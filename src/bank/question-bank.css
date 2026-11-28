@@ -421,6 +421,8 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
   .qb-annotate-group + .qb-annotate-group { padding-top: 4px; }
   .qb-annotate-tool, .qb-annotate-colour, .qb-annotate-size, .qb-annotate-text { min-width: 34px; min-height: 34px; }
   .qb-annotate-colour span { width: 18px; height: 18px; }
+  .qb-annotate-pen, .qb-annotate-add { width: 34px; height: 48px; }
+  .qb-annotate-pen > svg { width: 25px; height: 41px; }
 }
 /* On a very short screen (a laptop outside Display) the rail goes four buttons wide, so every tool stays in view. */
 @media (max-height: 800px) { .qb-annotate-group { grid-template-columns: repeat(4, 34px); } .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 151px; } }
@@ -439,7 +441,36 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-bar.is-left { order: -1; border-left: 0; border-right: 1px solid #dce4ec; }
 .qb-annotate-bar.is-floating { position: absolute; max-height: calc(100% - 16px); border: 1px solid #cad4df; border-radius: 8px; box-shadow: 0 4px 20px #18324e33; }
 /* Colours and sizes stay in place but read as inactive while a non-drawing tool is chosen. */
-.qb-annotate-bar[data-drawing=false] .qb-annotate-colour, .qb-annotate-bar[data-drawing=false] .qb-annotate-size { opacity: .45; }
+/* Pens and highlighters: each its own close-up coloured icon. The chosen one drops down and is outlined, as in OneNote. */
+.qb-annotate-defs { position: absolute; }
+.qb-annotate-pen { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; width: 40px; height: 54px; padding: 0; overflow: hidden; border: 0; border-radius: 0 0 6px 6px; background: transparent; cursor: pointer; }
+.qb-annotate-pen > svg { width: 28px; height: 46px; transform: translateY(-10px); transition: transform .12s; }
+.qb-annotate-pen:hover > svg { transform: translateY(-7px); }
+.qb-annotate-pen[aria-pressed=true] { background: #e3eefc; box-shadow: 0 0 0 1px #1d6fd6; }
+.qb-annotate-pen[aria-pressed=true] > svg { transform: translateY(-1px); }
+.qb-annotate-chevron { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px 0 6px 0; background: #f7f9fcd9; color: #253e59; }
+.qb-annotate-chevron svg { width: 13px; height: 13px; }
+.qb-annotate-pen:hover .qb-annotate-chevron { color: #1d6fd6; }
+.qb-annotate-add { display: grid; place-items: center; width: 40px; height: 54px; padding: 0; border: 1px dashed #cad4df; border-radius: 6px; background: transparent; color: #6b7a8c; cursor: pointer; }
+.qb-annotate-add:hover:not(:disabled) { background: #edf4ff; }
+.qb-annotate-add:disabled { opacity: .4; cursor: default; }
+.qb-annotate-bar[data-drawing=false] .qb-annotate-pen > svg { opacity: .7; }
+/* The chosen pen's pop-up: preview, thickness, colours, more colours and delete. */
+.qb-pen-menu { position: fixed; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: 236px; padding: 10px; border: 1px solid #cad4df; border-radius: 10px; background: #fff; box-shadow: 0 10px 30px #141e3240; color: #253e59; }
+.qb-pen-preview { width: 100%; height: 50px; border: 1px solid #dce4ec; border-radius: 6px; background: #fff; }
+.qb-pen-label { margin: 2px 0 0; font-size: 12px; font-weight: 600; }
+.qb-pen-thickness { display: flex; align-items: center; justify-content: space-between; }
+.qb-pen-thickness button { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
+.qb-pen-thickness button:disabled { opacity: .35; cursor: default; }
+.qb-pen-dot i { display: block; border-radius: 50%; background: #253e59; }
+.qb-pen-dot[aria-pressed=true] { box-shadow: 0 0 0 2px #1d6fd6; }
+.qb-pen-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.qb-pen-swatch { aspect-ratio: 1; padding: 0; border: 1px solid #0003; border-radius: 5px; cursor: pointer; }
+.qb-pen-swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1d6fd6; }
+.qb-pen-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border: 0; border-top: 1px solid #dce4ec; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.qb-pen-row:hover:not(:disabled) { background: #edf4ff; }
+.qb-pen-row:disabled { opacity: .4; cursor: default; }
+.qb-pen-menu button:focus-visible, .qb-annotate-pen:focus-visible, .qb-annotate-add:focus-visible { outline: 2px solid #1d6fd6; outline-offset: 1px; }
 /* Worked solutions: the cut in slices with added room between, and the working over it. */
 .qb-worked-surface { position: relative; background: #fff; }
 .qb-worked-slice { position: absolute; left: 0; right: 0; overflow: hidden; }

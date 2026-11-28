@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { addPoint, isStylusEraser, polylinePath, strokePath, touchesStroke, type AnnotationTool, type Stroke, type StrokeKind } from "./annotations";
-import { highlighterLine, penOutline } from "./inkShape";
+import { highlighterChisel, penOutline } from "./inkShape";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 
 export interface AnnotationSettings {
@@ -223,11 +223,11 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
 
 /**
  * One stroke of ink. Freehand pen ink is a filled, smoothed outline that is thicker when slow and tapers at the ends,
- * with a hairline edge so it looks crisp; the highlighter is a smoothed even line; ruled strokes go exactly through
+ * with a hairline edge so it looks crisp; the highlighter is an upright chisel band; ruled strokes go exactly through
  * their points. Finished strokes are memoised, so only the stroke being drawn is reshaped on each move.
  */
 const InkPath = memo(function InkPath({ stroke }: { stroke: Stroke }) {
+  if (stroke.kind === "highlighter") return <path d={highlighterChisel(stroke.points, stroke.size, stroke.ruled)} fill={stroke.colour}/>;
   if (stroke.ruled) return <path d={polylinePath(stroke.points)} stroke={stroke.colour} strokeWidth={stroke.size} fill="none" strokeLinecap="round" strokeLinejoin="round"/>;
-  if (stroke.kind === "highlighter") return <path d={highlighterLine(stroke.points)} stroke={stroke.colour} strokeWidth={stroke.size} fill="none" strokeLinecap="round" strokeLinejoin="round"/>;
   return <path d={penOutline(stroke.points, stroke.size, stroke.scale)} fill={stroke.colour} stroke={stroke.colour} strokeWidth={0.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>;
 });

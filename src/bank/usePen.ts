@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
-import { HIGHLIGHTER_COLOURS, layerOf, PEN_COLOURS, readAnnotationPreferences, saveAnnotationPreferences, SIZES, toolCursor, withTool, type AnnotationAction, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
+import { currentPen, layerOf, readAnnotationPreferences, saveAnnotationPreferences, sizeWidth, toolCursor, withTool, type AnnotationAction, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
 const TOOL_KEYS: Record<string, AnnotationTool> = { h: "highlighter", e: "eraser", l: "laser", v: "hand" };
 
@@ -16,6 +16,7 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   useEffect(() => saveAnnotationPreferences(prefs), [prefs]);
   // Read by key handlers between renders, so a quick second key press sees the first.
   const now = useRef({ annotating, tool: prefs.tool }); now.current = { annotating, tool: prefs.tool };
+  const prefsRef = useRef(prefs); prefsRef.current = prefs;
 
   // Undo and redo follow the order of changes across the views on screen.
   const undoKeys = useRef<string[]>([]), redoKeys = useRef<string[]>([]);
@@ -37,10 +38,12 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   /** Forgets undo history, when a whole new set of ink is loaded. */
   const resetHistory = useCallback(() => { undoKeys.current = []; redoKeys.current = []; }, []);
 
-  const penSize = SIZES.find(s => s.value === prefs.penSize)!.pen, highlighterSize = SIZES.find(s => s.value === prefs.highlighterSize)!.highlighter;
-  const settings = useMemo<AnnotationSettings>(() => ({ tool: prefs.tool, penColour: prefs.penColour, highlighterColour: prefs.highlighterColour, penSize, highlighterSize, straight: prefs.straight }), [prefs, penSize, highlighterSize]);
+  const settings = useMemo<AnnotationSettings>(() => {
+    const pen = currentPen(prefs, "pen"), highlighter = currentPen(prefs, "highlighter");
+    return { tool: prefs.tool, penColour: pen.colour, highlighterColour: highlighter.colour, penSize: sizeWidth("pen", pen.size), highlighterSize: sizeWidth("highlighter", highlighter.size), straight: prefs.straight };
+  }, [prefs]);
   const highlighter = prefs.tool === "highlighter";
-  const cursor = (scale: number) => annotating ? toolCursor(prefs.tool, highlighter ? prefs.highlighterColour : prefs.penColour, highlighter ? highlighterSize : penSize, scale) : undefined;
+  const cursor = (scale: number) => annotating ? toolCursor(prefs.tool, highlighter ? settings.highlighterColour : settings.penColour, highlighter ? settings.highlighterSize : settings.penSize, scale) : undefined;
 
   const chooseTool = useCallback((tool: AnnotationTool) => { now.current = { annotating: true, tool }; setPrefs(p => withTool(p, tool)); setAnnotating(true); }, []);
   const close = useCallback(() => { now.current = { ...now.current, annotating: false }; setAnnotating(false); }, []);
@@ -49,7 +52,7 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
 
   /**
    * The pen's shortcuts: Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y, P (pick up or put down the pen), and while annotating
-   * H, E, L, V and the colour numbers. Returns true when the key was the pen's. The page handles Escape.
+   * H, E, L, V and the numbers, which pick that pen (or highlighter) on the rail. Returns true when the key was the pen's. The page handles Escape.
    */
   const handleKey = useCallback((e: KeyboardEvent, visible?: (key: string) => boolean): boolean => {
     const k = e.key.toLowerCase();
@@ -59,12 +62,11 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     if (!now.current.annotating) return false;
     const tool = TOOL_KEYS[k];
     if (tool) { e.preventDefault(); chooseTool(tool); return true; }
-    const n = Number.parseInt(e.key, 10);
-    const colours = now.current.tool === "highlighter" ? HIGHLIGHTER_COLOURS : PEN_COLOURS;
-    const c = n >= 1 ? colours[n - 1] : undefined;
-    if (!c) return false;
+    const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
+    const onHighlighter = now.current.tool === "highlighter";
+    if (n < 0 || n >= (onHighlighter ? prefsRef.current.highlighters : prefsRef.current.pens).length) return false;
     e.preventDefault();
-    setPrefs(p => (p.tool === "highlighter" ? { ...p, highlighterColour: c.value } : { ...withTool(p, "pen"), penColour: c.value }));
+    setPrefs(p => (onHighlighter ? { ...p, highlighter: n } : { ...withTool(p, "pen"), pen: n }));
     return true;
   }, [undo, redo, close, chooseTool]);
 

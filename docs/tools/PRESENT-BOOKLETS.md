@@ -18,9 +18,14 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   nearest side, as in the Question Bank.
 - The pen is one shared component with the Question Bank: `src/bank/usePen.ts` holds the pen's state, settings,
   undo and redo, pointer and keys, and both pages draw with `AnnotationBar.tsx`, `AnnotationLayer.tsx`,
-  `inkShape.ts` and `inkSnap.ts`. Change the pen there, never in one page. It has pen, highlighter, eraser, laser,
-  move, straight lines, 8 colours, sizes, shape snapping, level and upright within 5°, stylus-end erase, and undo
-  and redo across sides. Fist erase works only on boards that report contact size to the browser; Tim's SMART
+  `inkShape.ts` and `inkSnap.ts`. Change the pen there, never in one page. Pens and highlighters work as in
+  OneNote (Tim, 28 Nov 2026): each is its own coloured icon on the rail that remembers its own colour and one of six
+  sizes in printed millimetres (pens 0.3 to 3 mm, highlighters 3 to 15 mm); the chosen one drops down with an
+  outline, and tapping it again opens its pop-up (preview, thickness, recent colours, palette, More colours, Delete);
+  + adds a copy of the chosen one; number keys pick a pen. The rail starts with the eight pen colours and four
+  highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
+  colour where they overlap. Also eraser, laser, move, straight lines, shape snapping, level and upright within 5°,
+  stylus-end erase, and undo and redo across sides. Fist erase works only on boards that report contact size to the browser; Tim's SMART
   board does not (tested with CueCurve, Nov 2026), so it is not promised.
 - Coloured overlays (Off, Yellow, Blue, Green, Lilac) sit in the foot bar and share the Question Bank's saved choice.
 - Zoom: Fit width (default), Fit side, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
