@@ -43,7 +43,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 - Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
 - **Display** goes full screen with only the pages, the rail and a dock (page number, Pupil | Answers, Annotate,
   Exit Display). Escape puts the pen down first, then leaves Display. The current page stays at the top.
-- The right column's cards fold: Pages (with a dot on each page that has ink) and one small "Pen and keys" info card,
+- The right column's cards fold: Pages (a small picture of each page with its ink, drawn as it scrolls into view) and one small "Pen and keys" info card,
   the default pattern for help (Tim, 29 Nov 2026). Under 1,100 px wide the column hides.
 - Ink never reaches a download or link.
 

@@ -77,7 +77,13 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(present.getByRole("toolbar", { name: "Annotation tools (screen only)" })).toBeVisible();
   await drawOn(page, first);
   await expect(first.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
-  await expect(present.getByRole("button", { name: "Page 1, has ink" })).toBeVisible();
+  const thumb = present.getByRole("button", { name: "Page 1, has ink" });
+  await expect(thumb).toBeVisible();
+  // The Pages card shows each page as a small picture with its ink, not a dot.
+  await expect(thumb.locator("canvas.present-thumb-page")).toHaveCount(1);
+  await expect(thumb.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await expect(present.getByRole("button", { name: "Page 2" }).locator("svg.qb-annotations")).toHaveCount(0);
+  await present.locator(".present-sides").screenshot({ path: test.info().outputPath("present-thumbs.png") });
   await present.getByRole("button", { name: "Answers" }).click();
   await expect(first.locator(".qb-canvas-host canvas")).toHaveAttribute("aria-label", "Page 1 (answers)");
   await expect(first.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
