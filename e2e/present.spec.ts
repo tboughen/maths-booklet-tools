@@ -77,7 +77,13 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(present.getByRole("toolbar", { name: "Annotation tools (screen only)" })).toBeVisible();
   await drawOn(page, first);
   await expect(first.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
-  await expect(present.getByRole("button", { name: "Page 1, has ink" })).toBeVisible();
+  const thumb = present.getByRole("button", { name: "Page 1, has ink" });
+  await expect(thumb).toBeVisible();
+  // The Pages card shows each page as a small picture with its ink, not a dot.
+  await expect(thumb.locator("canvas.present-thumb-page")).toHaveCount(1);
+  await expect(thumb.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await expect(present.getByRole("button", { name: "Page 2" }).locator("svg.qb-annotations")).toHaveCount(0);
+  await present.locator(".present-sides").screenshot({ path: test.info().outputPath("present-thumbs.png") });
   await present.getByRole("button", { name: "Answers" }).click();
   await expect(first.locator(".qb-canvas-host canvas")).toHaveAttribute("aria-label", "Page 1 (answers)");
   await expect(first.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
@@ -392,4 +398,67 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   await page.screenshot({ path: test.info().outputPath("present-ruler.png") });
   await rail.getByRole("button", { name: "Tracing paper", exact: true }).click();
   await expect(present.locator(".qb-paper-sheet")).toBeVisible();
+});
+
+test("Select chooses ink to move, turn about its centre, resize, undo and delete", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await present.getByRole("button", { name: "Annotate" }).click();
+  const first = present.locator(".present-side").first(), layer = first.locator("svg.qb-annotations");
+  await drawOn(page, first);
+  await expect(layer).toHaveAttribute("data-strokes", "1");
+  const ink = layer.locator(".qb-ink-pen path").first(), side = (await first.boundingBox())!;
+  const before = (await ink.boundingBox())!;
+  await page.keyboard.press("s");
+  await expect(present.getByRole("button", { name: "Select, move, turn and resize ink" })).toHaveAttribute("aria-pressed", "true");
+  // Tap the stroke to choose it, then drag it.
+  const on = { x: side.x + 200, y: side.y + 230 };
+  await page.mouse.click(on.x, on.y);
+  await expect(layer.locator(".qb-ink-selection [data-handle=turn]")).toHaveCount(1);
+  await page.mouse.move(on.x, on.y); await page.mouse.down(); await page.mouse.move(on.x + 120, on.y + 60, { steps: 6 }); await page.mouse.up();
+  const moved = (await ink.boundingBox())!;
+  expect(moved.x - before.x).toBeCloseTo(120, -1);
+  expect(moved.y - before.y).toBeCloseTo(60, -1);
+  await expect(layer).toHaveAttribute("data-strokes", "1");
+  // Undo puts it back in one step.
+  await page.keyboard.press("Control+z");
+  expect(((await ink.boundingBox())!.x)).toBeCloseTo(before.x, 0);
+  // Drag a box round it, then turn it a quarter turn by its handle: the readout says so and it stands upright.
+  await page.mouse.move(side.x + 60, side.y + 150); await page.mouse.down(); await page.mouse.move(side.x + 360, side.y + 300, { steps: 6 }); await page.mouse.up();
+  const turn = (await layer.locator("[data-handle=turn]").boundingBox())!, box = (await layer.locator(".qb-ink-selection > rect").first().boundingBox())!;
+  const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, t = { x: turn.x + turn.width / 2, y: turn.y + turn.height / 2 };
+  await page.mouse.move(t.x, t.y); await page.mouse.down();
+  await page.mouse.move(c.x + (c.y - t.y) * 0.98, c.y + 4, { steps: 8 });
+  await expect(layer.locator(".qb-ink-selection text")).toHaveText("Turned 90° clockwise");
+  await page.mouse.up();
+  const turned = (await ink.boundingBox())!;
+  expect(Math.abs(turned.width - before.height)).toBeLessThan(4);
+  expect(Math.abs(turned.height - before.width)).toBeLessThan(4);
+  // Resize from the corner handle keeps the shape.
+  const size = (await layer.locator("[data-handle=size]").boundingBox())!;
+  await page.mouse.move(size.x + size.width / 2, size.y + size.height / 2); await page.mouse.down();
+  const grabbed = { x: size.x + size.width / 2, y: size.y + size.height / 2 };
+  await page.mouse.move(grabbed.x + 80, grabbed.y + 80 * (turned.height / turned.width), { steps: 6 }); await page.mouse.up();
+  const bigger = (await ink.boundingBox())!;
+  expect(bigger.height).toBeGreaterThan(turned.height * 1.1);
+  expect(bigger.width / bigger.height).toBeCloseTo(turned.width / turned.height, 1);
+  await first.screenshot({ path: test.info().outputPath("present-select.png") });
+  // Delete removes the chosen ink.
+  await page.keyboard.press("Delete");
+  await expect(layer).toHaveAttribute("data-strokes", "0");
+  // A press with Select on another page lets go of ink chosen here, so Delete never removes ink out of sight.
+  await present.getByRole("toolbar", { name: "Annotation tools (screen only)" }).getByRole("button", { name: /^Black pen/ }).click();
+  await drawOn(page, first);
+  await expect(layer).toHaveAttribute("data-strokes", "1");
+  await page.keyboard.press("s");
+  const again = (await first.boundingBox())!;
+  await page.mouse.click(again.x + 200, again.y + 230);
+  await expect(layer.locator("[data-handle=turn]")).toHaveCount(1);
+  const second = present.locator(".present-side").nth(1);
+  await second.scrollIntoViewIfNeeded();
+  const s2 = (await second.boundingBox())!;
+  await page.mouse.click(s2.x + 300, Math.max(s2.y, 0) + 300);
+  await page.keyboard.press("Delete");
+  await expect(layer).toHaveAttribute("data-strokes", "1");
 });

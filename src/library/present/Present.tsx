@@ -4,7 +4,7 @@
  * Bank's pen rail, zoom, coloured overlays and Display. Pupil | Answers swaps the page underneath: the answers copy
  * has the pupil copy's layout, so the ink on a side stays put. Ink is screen-only and never reaches a download.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Maximize2, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
@@ -418,11 +418,12 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
           <details className="present-card" open>
             <summary>Pages</summary>
             <div className="present-sides">
-              {sizes.map((_, i) => <button key={i} type="button" className="present-thumb" aria-current={side === i + 1 ? "true" : undefined} onClick={() => goTo(i + 1)} aria-label={`Page ${i + 1}${layerOf(ink, inkKey(i + 1)).strokes.length ? ", has ink" : ""}`}>
-                {stopped?.flag && stopped.side === i + 1 && <span className="present-flag" aria-label="(where you stopped)" />}{i + 1}{layerOf(ink, inkKey(i + 1)).strokes.length > 0 && <span className="present-ink-dot" aria-hidden="true" />}
-              </button>)}
+              {sizes.map((size, i) => { const strokes = layerOf(ink, inkKey(i + 1)).strokes; return <button key={i} type="button" className="present-thumb" aria-current={side === i + 1 ? "true" : undefined} onClick={() => goTo(i + 1)} aria-label={`Page ${i + 1}${strokes.length ? ", has ink" : ""}${stopped?.flag && stopped.side === i + 1 ? ", where you stopped" : ""}`}>
+                {pdf && <Thumb pdf={pdf} n={i + 1} size={size} strokes={strokes} settings={settings} />}
+                {stopped?.flag && stopped.side === i + 1 && <span className="present-flag" aria-hidden="true" />}<span className="present-thumb-number">{i + 1}</span>
+              </button>; })}
             </div>
-            <p className="present-hint">A dot marks a page with ink on it; the flag marks where you stopped.</p>
+            {stopped?.flag && <p className="present-hint">The flag marks where you stopped.</p>}
           </details>
           <details className="present-card present-notes" open>
             <summary>Teacher notes on this page</summary>
@@ -461,7 +462,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
               <dt>A</dt><dd>answers</dd>
               <dt>+ − 0</dt><dd>zoom (or Ctrl + wheel, pinch)</dd>
               <dt>P</dt><dd>pen</dd>
-              <dt>H E L V</dt><dd>highlighter, eraser, laser, move</dd>
+              <dt>H E L S V</dt><dd>highlighter, eraser, laser, select, move</dd>
               <dt>1–8</dt><dd>colour</dd>
               <dt>T</dt><dd>teacher notes</dd>
               <dt>N</dt><dd>quick feedback note</dd>
@@ -493,6 +494,50 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
 }
 
 /** One side: drawn when it is near the view, kept stretched at the old size while a zoom redraws it sharp. */
+/** A small picture of one page with its ink, drawn once it scrolls into the Pages card (Tim, 29 Nov 2026). */
+const THUMB_WIDTH = 120;
+const Thumb = memo(function Thumb({ pdf, n, size, strokes, settings }: { pdf: PDFDocumentProxy; n: number; size: Size; strokes: Stroke[]; settings: AnnotationSettings }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || seen) return;
+    if (typeof IntersectionObserver === "undefined") { setSeen(true); return; }
+    const watch = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setSeen(true); }, { rootMargin: "200px" });
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [seen]);
+  useEffect(() => {
+    const el = box.current;
+    if (!seen || !el) return;
+    // The other copy's picture goes at once, so an answer never lingers on the pupil copy.
+    el.querySelector("canvas")?.remove();
+    const show = (canvas: HTMLCanvasElement) => { el.querySelector("canvas")?.remove(); el.prepend(canvas); };
+    const cached = thumbCache.get(pdf)?.get(n);
+    if (cached) { show(cached); return; }
+    const controller = new AbortController();
+    void thumbSlot(() => controller.signal.aborted ? Promise.resolve() : renderPdfPage(pdf, n, (THUMB_WIDTH / size.width) * Math.min(window.devicePixelRatio || 1, 2), controller.signal).then((canvas) => {
+      canvas.className = "present-thumb-page"; canvas.setAttribute("aria-hidden", "true");
+      const pages = thumbCache.get(pdf) ?? new Map<number, HTMLCanvasElement>(); pages.set(n, canvas); thumbCache.set(pdf, pages);
+      if (!controller.signal.aborted) show(canvas);
+    })).catch(() => undefined);
+    return () => controller.abort();
+  }, [seen, pdf, n, size.width]);
+  return <span ref={box} className="present-thumb-picture" aria-hidden="true">
+    {strokes.length > 0 && <AnnotationLayer strokes={strokes} width={size.width} height={size.height} scale={THUMB_WIDTH / size.width} active={false} settings={settings} onCommit={noCommit} />}
+  </span>;
+});
+const noCommit = () => undefined;
+// Thumbnails are drawn two at a time so they never hold up the pages, and kept per copy so leaving Display or
+// switching copies back shows them at once.
+const thumbCache = new WeakMap<PDFDocumentProxy, Map<number, HTMLCanvasElement>>();
+let thumbBusy = 0;
+const thumbWaiting: (() => void)[] = [];
+function thumbSlot(job: () => Promise<unknown>): Promise<unknown> {
+  return new Promise<void>((go) => { if (thumbBusy < 2) { thumbBusy++; go(); } else thumbWaiting.push(() => { thumbBusy++; go(); }); })
+    .then(job).finally(() => { thumbBusy--; thumbWaiting.shift()?.(); });
+}
+
 function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, notesFrom, pins, pinMode, onPin, onPoint }: { pdf: PDFDocumentProxy; n: number; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; notesFrom?: PDFDocumentProxy; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(n <= 2);

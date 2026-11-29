@@ -26,7 +26,10 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   glitter picture under the page through all their strokes, so going over the same place never stacks, with a faint
   twinkle that stays still under reduced motion. The rail starts with the eight pen colours, the two sparkle pens and four
   highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
-  colour where they overlap. Also eraser, laser, move, straight lines, shape snapping, level and upright within 5°,
+  colour where they overlap. Select (S, Tim 29 Nov 2026): tap a stroke or drag a box round some to choose them (Shift adds), then drag to move,
+  turn by the round handle (level and upright within 5°, with a "Turned 90° clockwise" readout) or resize from the
+  corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Also eraser, laser,
+  move, straight lines, shape snapping, level and upright within 5°,
   stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
   `mathsToolsGeometry.ts`): a 15 cm ruler, a 180° protractor and compasses drawn at printed size with the page (so they
   grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°).
@@ -43,7 +46,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 - Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
 - **Display** goes full screen with only the pages, the rail and a dock (page number, Pupil | Answers, Annotate,
   Exit Display). Escape puts the pen down first, then leaves Display. The current page stays at the top.
-- The right column's cards fold: Pages (with a dot on each page that has ink) and one small "Pen and keys" info card,
+- The right column's cards fold: Pages (a small picture of each page with its ink, drawn as it scrolls into view) and one small "Pen and keys" info card,
   the default pattern for help (Tim, 29 Nov 2026). Under 1,100 px wide the column hides.
 - Ink never reaches a download or link.
 

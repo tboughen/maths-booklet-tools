@@ -11,7 +11,7 @@ import { loadPensSite, savePensSite } from "./penSync";
 import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type SavedPens, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
 const PENS_CHANGED = "qb-pens-changed";
-const TOOL_KEYS: Record<string, AnnotationTool> = { h: "highlighter", e: "eraser", l: "laser", v: "hand" };
+const TOOL_KEYS: Record<string, AnnotationTool> = { h: "highlighter", e: "eraser", l: "laser", s: "select", v: "hand" };
 
 export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction) => void) {
   const [annotating, setAnnotating] = useState(false);
