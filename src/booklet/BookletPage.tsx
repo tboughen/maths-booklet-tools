@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, Copy, Download, LibraryBig, LoaderCircle, Plus, RotateCcw, Trash2, X } from "lucide-react";
-import { siteBase } from "../site/routes";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, LibraryBig, LoaderCircle, PencilLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { pageHref, siteBase } from "../site/routes";
 import { PageHeading, Panel } from "../site/PageHeading";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorDownloadMenu } from "../site/EditorDownloadMenu";
@@ -45,6 +45,7 @@ import { DOCX_TYPE, wordKit } from "../export/word";
 import { BookletAiPanel } from "./ai/BookletAiPanel";
 import { isPlaceholder } from "./ai/make";
 import * as edit from "./edit";
+import { readView, VIEW_KEY, visiblePages, type PageView } from "./pageView";
 import "../site/settings-kit.css";
 import "../worksheet/worksheet.css";
 import "./booklet.css";
@@ -145,6 +146,23 @@ function ListField({ label, value, max, maxItems, onCommit, disabled }: { label:
   );
 }
 
+/** A title as the booklet prints it: *x* in maths italics, not with its stars. */
+function MathsWords({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(/\*([^*]+)\*/).map((part, i) =>
+        i % 2 ? (
+          <i key={i} className="bk-m">
+            {part}
+          </i>
+        ) : (
+          part
+        ),
+      )}
+    </>
+  );
+}
+
 const pdfName = (b: Booklet, view: "pupil" | "answers", lesson?: number) => (lesson === undefined ? bookletFileName(b, view) : lessonFileName(b, lesson, view));
 
 export default function BookletPage({ active = true }: { active?: boolean }) {
@@ -184,6 +202,19 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   const diagramOpener = useRef<HTMLElement | null>(null);
   const [diagramEdit, setDiagramEdit] = useState<{ kind: DiagramKind; envelope: unknown; lesson: number; section: number; card: number; path: number[]; fresh?: boolean } | null>(null);
   const [focus, setFocus] = useState(0);
+  /** The edit view (Tim 29 Nov 2026): a lesson opened from the library, one page at a time, without the builder around it. */
+  const [light, setLight] = useState(() => !!readExtras()?.library);
+  const [pageView, setPageViewState] = useState<PageView>(readView);
+  const setPageView = (v: PageView) => {
+    setPageViewState(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* Only the choice is lost. */
+    }
+  };
+  /** The page the edit view is on (0-based, as rendered). */
+  const [at, setAt] = useState(0);
   const file = useRef<HTMLInputElement>(null);
   const pagesRef = useRef<HTMLDivElement>(null);
   const b = history.present;
@@ -290,6 +321,19 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     return () => window.removeEventListener("keydown", key);
   });
 
+  useEffect(() => {
+    if (!active || !light || pageView === "all") return;
+    const key = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      const t = e.target as HTMLElement | null;
+      if (blocked || saving !== null || t?.closest("input, textarea, select, [contenteditable], dialog") || document.querySelector('[aria-modal="true"], [role="alertdialog"]')) return;
+      e.preventDefault();
+      step(e.key === "ArrowRight" ? 1 : -1);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+
   async function importFile(upload: File) {
     try {
       if (upload.size > MAX_FILE) throw Error("This file is too large to be a booklet.");
@@ -379,7 +423,26 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     downloadBlob(new Blob([r.bytes as BlobPart], { type: DOCX_TYPE }), name.replace(/\.pdf$/, ".docx"));
   }
   const editableName = () => bookletFileName(b).replace(/_A4\.pdf$/, ".json");
-  const showPage = (page: number) => pagesRef.current?.querySelector(`#bk-page-${page}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  // A one-lesson booklet (as the library keeps them) is edited from its lesson's first page: the cover is not part of it.
+  const firstPage = light && d.lessons.length === 1 ? Math.max(0, (shown.lessonPages[0] ?? 1) - 1) : 0;
+  const pageCount = shown.pages.length - firstPage;
+  const shownNow = visiblePages(shown.pages.length, pageView, at, firstPage);
+  const visible = light ? new Set(shownNow) : null;
+  const canBack = shownNow.length > 0 && shownNow[0] > firstPage;
+  const canOn = shownNow.length > 0 && shownNow[shownNow.length - 1] < shown.pages.length - 1;
+  /** Turn the page: the card editor closes rather than stay open for a card no longer on screen. */
+  const step = (dir: 1 | -1) => {
+    if (dir < 0 ? !canBack : !canOn) return;
+    setAt(dir < 0 ? shownNow[0] - 1 : shownNow[shownNow.length - 1] + 1);
+    setSelected(null);
+  };
+  const showPage = (page: number) => {
+    if (light) {
+      setAt(page - 1);
+      if (pageView !== "all") return;
+    }
+    window.requestAnimationFrame(() => pagesRef.current?.querySelector(`#bk-page-${page}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  };
 
   // The build's own lesson checks (booklet-checks.ts), live on the lesson being edited, for a lesson source file.
   const source = extras && !(opened.current && history.future.includes(opened.current)) ? extras : null;
@@ -417,6 +480,12 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [editing, diagramEdit]);
+
+  // In the edit view, an edit or undo that moves the open card to another page goes to that page with it.
+  const editingPage = editing && light && pageView !== "all" ? shown.cards.find((c) => sameSpot(editing, c))?.page : undefined;
+  useEffect(() => {
+    if (editingPage !== undefined && visible && !visible.has(editingPage - 1)) setAt(editingPage - 1);
+  }, [editingPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fromLibrary = source?.library ?? null;
   /** The build check problems on the booklet as it is saved (the panel may lag a keystroke behind). */
@@ -820,12 +889,54 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   return (
     <div className="app-shell booklet-editor ws-editor bk-editor">
       <main className="main-content" id={active ? "main-content" : undefined} tabIndex={-1}>
-        <PageHeading title="Booklet builder" description="Make an A4 unit booklet from a scheme of work unit with your own AI key: a check-in, worked examples, practice and diagnostics for every lesson. Edit any question and download the pupil and answers PDFs or Word files.">
+        {!light && <PageHeading title="Booklet builder" description="Make an A4 unit booklet from a scheme of work unit with your own AI key: a check-in, worked examples, practice and diagnostics for every lesson. Edit any question and download the pupil and answers PDFs or Word files.">
           <ResourceSaveStatus text={saveState} />
-        </PageHeading>
-        <section className="workspace">
+        </PageHeading>}
+        <section className={`workspace${light ? " bk-light" : ""}`}>
           <Panel className="editor-card">
-            <div className="editor-toolbar" role="group" aria-label="Resource utilities">
+            {light && (
+              <div className="bk-bar" role="group" aria-label="Edit this booklet">
+                <a className="bk-back" href={pageHref("library")}>
+                  <ArrowLeft size={16} aria-hidden="true" /> Resource library
+                </a>
+                <div className="bk-bar-title">
+                  <h1>
+                    <MathsWords text={d.lessons.length === 1 ? `${d.lessons[0].code ? `${d.lessons[0].code} ` : ""}${d.lessons[0].title}` : d.title} />
+                  </h1>
+                  <small>
+                    {fromLibrary ? `Your version of ${fromLibrary.version === "Main" ? "the library booklet" : fromLibrary.version}` : "Your booklet"} · {pageCount} pages · <ResourceSaveStatus text={saveState} />
+                  </small>
+                </div>
+                <HistoryButtons
+                  canUndo={!blocked && !!history.past.length}
+                  canRedo={!blocked && !!history.future.length}
+                  onUndo={undo}
+                  onRedo={redo}
+                  undoLabel={undoStepName(history)}
+                  redoLabel={redoStepName(history)}
+                />
+                <div className="bk-seg" role="group" aria-label="Pages to show">
+                  {(["1", "2", "all"] as const).map((v) => (
+                    <button key={v} type="button" aria-pressed={pageView === v} onClick={() => setPageView(v)}>
+                      {v === "1" ? "1 page" : v === "2" ? "2 pages" : "All"}
+                    </button>
+                  ))}
+                </div>
+                <AnswerPreviewToggle checked={answers} disabled={recovery !== null} onChange={setAnswers} />
+                <button className="file-menu-button" disabled={blocked} aria-haspopup="menu" aria-expanded={menu} aria-controls="booklet-files" onClick={() => setMenu(!menu)}>
+                  {busy ? <LoaderCircle className="spin" size={16} aria-hidden="true" /> : <Download size={16} aria-hidden="true" />} Download <ChevronDown size={16} aria-hidden="true" />
+                </button>
+                {fromLibrary && (
+                  <button className="tool-button bk-save-library" disabled={blocked || saving !== null} title={`Send your changes to the Resource library as an edit of ${fromLibrary.title || "this booklet"} (${fromLibrary.version})`} onClick={() => setSaving("")}>
+                    <LibraryBig size={16} aria-hidden="true" /> Save to library
+                  </button>
+                )}
+                <button className="tool-button bk-full" type="button" title="Show the whole Booklet builder: every page, the AI panel and the outline" onClick={() => setLight(false)}>
+                  Full builder
+                </button>
+              </div>
+            )}
+            {!light && <div className="editor-toolbar" role="group" aria-label="Resource utilities">
               <div className="tool-group" role="group" aria-label="History and reset">
                 <HistoryButtons
                   canUndo={!blocked && !!history.past.length}
@@ -835,6 +946,10 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                   undoLabel={undoStepName(history)}
                   redoLabel={redoStepName(history)}
                 />
+                <button className="tool-button" type="button" title="Edit page by page, without the builder around it" onClick={() => setLight(true)}>
+                  <PencilLine size={17} aria-hidden="true" />
+                  <span>Edit view</span>
+                </button>
                 <button className="tool-button reset-button" disabled={blocked} aria-label="Open the example booklet" onClick={() => setPending({ b: a7Booklet, extras: null, title: "Open the example booklet? It replaces the current one. You can undo it." })}>
                   <RotateCcw size={17} aria-hidden="true" />
                   <span>Example</span>
@@ -856,7 +971,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                   </button>
                 </div>
               </div>
-            </div>
+            </div>}
             <EditorDownloadMenu
               id="booklet-files"
               open={menu}
@@ -884,7 +999,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
-            <div className="ws-preview-bar">
+            {!light && <div className="ws-preview-bar">
               <span className="resource-size">
                 A4 portrait, {shown.pages.length} pages
               </span>
@@ -909,7 +1024,21 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 </select>
               </span>
               <AnswerPreviewToggle checked={answers} disabled={recovery !== null} onChange={setAnswers} />
-            </div>
+            </div>}
+            {light && pageView !== "all" && pageCount > 0 && (
+              <div className="bk-pager">
+                <button type="button" className="icon-button" aria-label="Previous page" disabled={!canBack} onClick={() => step(-1)}>
+                  <ChevronLeft size={18} aria-hidden="true" />
+                </button>
+                <span>
+                  {/* The page numbers printed on the pages. */}
+                  {shownNow.length > 1 ? `Pages ${shownNow[0] + 1} and ${shownNow[1] + 1}` : `Page ${shownNow[0] + 1}`}
+                </span>
+                <button type="button" className="icon-button" aria-label="Next page" disabled={!canOn} onClick={() => step(1)}>
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+            )}
             {message && (
               <p className="ws-message" role="status">
                 {message}
@@ -928,6 +1057,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                     opened.current = next;
                     setSelected(null);
                     setFocus(0);
+                    setAt(0);
+                    if (pending.extras?.library) setLight(true);
                     setMessage("");
                   }}
                 >
@@ -1020,11 +1151,19 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 </button>
               </div>
             )}
-            <div className={`bk-pages${printSize.actual ? " ws-actual" : ""}`} data-testid="booklet-pages" ref={pagesRef}>
-              {shown.pages.map((svg, i) => (
+            <div className={`bk-pages${light ? ` bk-view-${pageView}` : ""}${printSize.actual && !light ? " ws-actual" : ""}`} data-testid="booklet-pages" ref={pagesRef}>
+              {shown.pages.map((svg, i) => visible && !visible.has(i) ? null : (
                 <figure key={i} className={`ws-page bk-page${editing && (spotsByPage.get(i + 1) ?? []).some((c) => sameSpot(editing, c)) ? " editing" : ""}`} id={`bk-page-${i + 1}`}>
-                  <figcaption>Page {i + 1}</figcaption>
-                  <div className="bk-art-wrap" style={{ width: printSize.width(A4.page.width) }}>
+                  {light && pageView === "all" ? (
+                    <figcaption>
+                      <button type="button" className="bk-open-page" onClick={() => { setAt(i); setPageView("1"); }}>
+                        Page {i + 1}
+                      </button>
+                    </figcaption>
+                  ) : (
+                    <figcaption>Page {i + 1}</figcaption>
+                  )}
+                  <div className="bk-art-wrap" style={{ width: light ? undefined : printSize.width(A4.page.width) }}>
                     <div className="ws-art" dangerouslySetInnerHTML={{ __html: svg.replace('font-family="Inter, sans-serif"', 'font-family="MathsDock Worksheet, Inter, sans-serif"') }} />
                     {/* Click a card to edit it here. These are page controls only: the SVG, PDF and Word files never hold them. */}
                     {(spotsByPage.get(i + 1) ?? []).map((c) => {
@@ -1067,7 +1206,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 {cardBody(editing.lesson, editing.section, editing.card)}
               </section>
             )}
-            <BookletAiPanel
+            {!light && <BookletAiPanel
               current={b}
               focusLesson={focus}
               disabled={busy || recovery !== null || pending !== null}
@@ -1076,7 +1215,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 commit(next);
                 setMessage(note);
               }}
-            />
+            />}
             <section className="panel-card ws-checks" aria-label="Checks">
               <h2>Checks</h2>
               <ul>
@@ -1113,7 +1252,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 </div>
               )}
             </section>
-            <section className="panel-card ws-outline" aria-label="Booklet content">
+            {!light && <section className="panel-card ws-outline" aria-label="Booklet content">
               <h2>Cover</h2>
               <Field label="Title" value={d.title} max={80} disabled={blocked} onCommit={(v) => patch((x) => void (x.title = v))} />
               <div className="ws-line-edit">
@@ -1163,7 +1302,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
               </details>
               <h2>Lessons</h2>
               {d.lessons.map(lessonEditor)}
-            </section>
+            </section>}
           </aside>
         </section>
       </main>

@@ -405,6 +405,22 @@ test("Edit opens a library lesson in the Booklet builder, and Save to library se
   await expect(confirm).toContainText('from the Resource library');
   await confirm.getByRole("button", { name: "Open" }).click();
   await expect(page.getByTestId("build-checks")).toContainText("Build checks, lesson 3");
+  // The edit view (Tim 29 Nov 2026): the lesson alone, one page at a time, without the AI panel or the outline.
+  const pages = page.getByTestId("booklet-pages");
+  await expect(page.getByRole("group", { name: "Pages to show" }).getByRole("button", { name: "1 page" })).toHaveAttribute("aria-pressed", "true");
+  await expect(pages.locator(".bk-page")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Booklet content" })).toHaveCount(0);
+  const first = await pages.locator("figcaption").textContent();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(pages.locator("figcaption")).not.toHaveText(first ?? "");
+  await page.getByRole("button", { name: "2 pages" }).click();
+  await expect(pages.locator(".bk-page")).toHaveCount(2);
+  await page.getByRole("group", { name: "Pages to show" }).getByRole("button", { name: "All" }).click();
+  const all = await pages.locator(".bk-page").count();
+  expect(all).toBeGreaterThan(2);
+  await pages.getByRole("button", { name: first ?? "" }).click();
+  await expect(pages.locator(".bk-page")).toHaveCount(1);
+  await expect(pages.locator("figcaption")).toHaveText(first ?? "");
   await page.getByTestId("booklet-pages").locator(".bk-spot").first().click();
   const title = page.getByRole("region", { name: /^Edit / }).getByRole("textbox", { name: "Card title" });
   await title.fill("Gradients from coordinates");

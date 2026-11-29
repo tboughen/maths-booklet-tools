@@ -9,11 +9,18 @@ export const readView = (): PageView => {
     return "1";
   }
 };
-/** The pages one step of the edit view shows: one page, a pair (1-2, 3-4, …) or every page. */
-export function visiblePages(count: number, view: PageView, at: number): number[] {
-  if (count <= 0) return [];
-  const i = Math.max(0, Math.min(count - 1, at));
-  if (view === "all") return Array.from({ length: count }, (_, k) => k);
-  if (view === "2") return [i - (i % 2), i - (i % 2) + 1].filter((k) => k < count);
+/**
+ * The pages (0-based, as rendered) one step of the edit view shows, from `first` (the cover is skipped for a
+ * one-lesson booklet) to the last page: the page `at`, the facing pair it is in (printed pages 2-3, 4-5, …,
+ * with the cover alone), or every page.
+ */
+export function visiblePages(total: number, view: PageView, at: number, first = 0): number[] {
+  if (total <= first) return [];
+  const i = Math.max(first, Math.min(total - 1, at));
+  if (view === "all") return Array.from({ length: total - first }, (_, k) => k + first);
+  if (view === "2" && i >= 1) {
+    const s = i - ((i - 1) % 2);
+    return [s, s + 1].filter((k) => k >= first && k < total);
+  }
   return [i];
 }

@@ -129,6 +129,19 @@ undo step. Escape outside a field, or the close button, puts the editor away. `r
 `cards` (each card's page and box in millimetres) for this; the buttons are page controls and never reach
 the SVG, PDF or Word files.
 
+### The edit view (29 Nov 2026)
+
+Tim found the editor too heavy for a teacher dropping into a lesson. A booklet opened with Edit in the
+Resource library now opens in the edit view: a slim bar (Resource library, the lesson's title, Undo and Redo,
+1 page, 2 pages or All, Show answers, Download, Save to library, Full builder), the lesson's pages without the
+cover, and only the card editor and checks beside them. One page is the default and fits the screen top to bottom;
+2 pages shows facing pages; All shows every page small, and clicking one opens it alone. The arrow keys turn
+pages. The choice is remembered on the device (`maths-booklet-tools:booklet:page-view`). Page numbers are
+the printed ones. Full builder goes back to the whole page; Edit view in the builder's toolbar comes back.
+The view only changes what the screen shows: exports, files and checks are the same. `src/booklet/pageView.ts`
+works out which pages show. Still to come (mock-up https://claude.ai/artifact/R4CsCTzypw4MvqJ9yDEBSW):
+typing on the page, a small toolbar on the chosen question, and a quieter fold-down column.
+
 ### Diagrams in their own tools (28 Nov 2026)
 
 A diagram in the card being edited has **Edit the <diagram> in its tool**. The real MathsDock tool opens in a
