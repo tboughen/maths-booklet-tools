@@ -51,7 +51,9 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
   // The paper's own undo: what its ink and copy were before each change, and when the paper last changed.
   const past = useRef<{ ink: PaperStroke[]; copy?: PaperCopy }[]>([]);
   const changedAt = useRef(0), pageChangedAt = useRef(0);
-  const remember = () => { const p = live(); past.current.push({ ink: p.ink, copy: p.copy }); if (past.current.length > 100) past.current.shift(); changedAt.current = performance.now(); };
+  const remember = () => { const p = live(); past.current.push({ ink: p.ink, copy: p.copy }); if (past.current.length > 30) past.current.shift(); changedAt.current = performance.now(); };
+  const forget = (since: number) => { past.current.pop(); changedAt.current = since; };
+  const stylus = useRef(false);
 
   // Page ink changing (drawn, rubbed out or undone) makes Ctrl+Z belong to the page again.
   useEffect(() => {
@@ -61,6 +63,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     observer.observe(f, { subtree: true, attributes: true, attributeFilter: ["data-strokes"] });
     const undo = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
+      // Typing keeps its own undo.
+      if (e.target instanceof Element && e.target.closest("input, select, textarea, [contenteditable]")) return;
       if (!past.current.length || changedAt.current <= pageChangedAt.current) return;
       e.preventDefault(); e.stopImmediatePropagation();
       const before = past.current.pop()!;
@@ -96,7 +100,11 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       return;
     }
     if (!drawingTool) return;
+    // As on the page, once a stylus is in use a finger or palm on the paper never draws.
+    if (e.pointerType === "pen") stylus.current = true;
+    else if (e.pointerType === "touch" && stylus.current) return;
     if (settings.tool === "eraser") {
+      const since = changedAt.current;
       remember();
       let rubbed = false;
       const rub = (cx: number, cy: number) => {
@@ -105,7 +113,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
         if (ink.length !== now.ink.length) { rubbed = true; set({ ...now, ink }); }
       };
       rub(e.clientX, e.clientY);
-      follow(e, rub, () => { if (!rubbed) past.current.pop(); });
+      follow(e, rub, () => { if (!rubbed) forget(since); });
       return;
     }
     const highlighter = settings.tool === "highlighter";
@@ -191,7 +199,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       {turnHandle([PAPER_W / 2 + 7, -PAPER_H / 2 - 7], "Turn the tracing paper", turn)}
       {button(-21, "centre", centre ? "Remove the centre of rotation" : "Add a centre of rotation", !!centre || !!paper.pinning, toggleCentre)}
       {button(-7, "flip", "Flip the tracing paper over", paper.flip < 0, flip)}
-      {button(7, "copy", "Copy what's underneath", false, () => void copy())}
+      {button(7, "copy", "Copy what's underneath", false, () => { copy().catch(() => setReadout("The copy did not work in this browser")); })}
       {button(21, "clear", "Clear the tracing paper", false, clear)}
     </g>
     {centre && <g className="qb-maths-tool" transform={`translate(${centre[0]} ${centre[1]}) scale(${kc})`}>
@@ -216,7 +224,7 @@ function loadInk(layer: SVGSVGElement): Promise<HTMLImageElement | undefined> {
  * so the copy sits on the paper like a pencil tracing.
  */
 async function pictureUnder(frame: HTMLElement, box: { left: number; top: number; width: number; height: number }): Promise<string | undefined> {
-  const ratio = Math.min(2, window.devicePixelRatio || 1), canvas = document.createElement("canvas");
+  const ratio = Math.min(1.5, window.devicePixelRatio || 1), canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(box.width * ratio)); canvas.height = Math.max(1, Math.round(box.height * ratio));
   const x = canvas.getContext("2d", { willReadFrequently: true });
   if (!x) return undefined;
@@ -226,21 +234,24 @@ async function pictureUnder(frame: HTMLElement, box: { left: number; top: number
   const layers = [...frame.querySelectorAll<SVGSVGElement>(".qb-annotations")].filter(l => seen(l.getBoundingClientRect()));
   const pictures = await Promise.all(layers.map(loadInk));
   const read = () => x.getImageData(0, 0, canvas.width, canvas.height);
-  let pixels: ImageData;
+  let pixels: ImageData, out = canvas, ctx = x;
   try {
     layers.forEach((layer, i) => { const image = pictures[i]; if (image) x.drawImage(image, ...place(layer.getBoundingClientRect())); });
     pixels = read();
   } catch {
-    // A browser that will not read back a drawn SVG picture: copy the pages without the ink.
-    x.clearRect(0, 0, canvas.width, canvas.height);
-    for (const page of frame.querySelectorAll<HTMLCanvasElement>(".qb-canvas-host canvas")) { const r = page.getBoundingClientRect(); if (seen(r)) x.drawImage(page, ...place(r)); }
-    pixels = read();
+    // A browser that will not read back a drawn SVG picture: copy the pages without the ink, on a fresh canvas.
+    out = document.createElement("canvas"); out.width = canvas.width; out.height = canvas.height;
+    const fresh = out.getContext("2d", { willReadFrequently: true });
+    if (!fresh) return undefined;
+    ctx = fresh;
+    for (const page of frame.querySelectorAll<HTMLCanvasElement>(".qb-canvas-host canvas")) { const r = page.getBoundingClientRect(); if (seen(r)) fresh.drawImage(page, ...place(r)); }
+    try { pixels = fresh.getImageData(0, 0, out.width, out.height); } catch { return undefined; }
   }
   const d = pixels.data;
   for (let i = 0; i < d.length; i += 4) {
     const a = d[i + 3] / 255, light = a * (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) + (1 - a) * 255;
     d[i] = 58; d[i + 1] = 63; d[i + 2] = 71; d[i + 3] = Math.max(0, Math.min(255, (255 - light) * 1.5));
   }
-  x.putImageData(pixels, 0, 0);
-  return canvas.toDataURL("image/png");
+  ctx.putImageData(pixels, 0, 0);
+  return out.toDataURL("image/png");
 }
