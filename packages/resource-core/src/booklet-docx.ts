@@ -1,6 +1,6 @@
 import { typesetForPrint } from "./typeset";
 import { card as measureCard, growLastSpace } from "./render";
-import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, ncetmChipLabel, MISCONCEPTION, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
+import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, ncetmChipLabel, MISCONCEPTION, misconceptionBoxColours, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
 import { LESSON_WORDS, ncetmTag, checkInWords, endLabel, lessonShift, tileLines, lessonWords, sectionTitle, type Booklet, type LessonWords, type Intro, type Lesson, type Retrieval, type Revision, type Section } from "./booklet";
 import {
   CARD_RULE,
@@ -665,15 +665,15 @@ function noteFooter(lines: { left: NoteWord[][]; right: NoteWord[][] }, st: Hous
   const M = MISCONCEPTION;
   const [lb, rb] = misconceptionBoxes();
   const pitch = M.size * M.pitch;
-  const edge = { color: M.edge, width: 0.28 };
-  const box = (ls: NoteWord[][], w: number) => {
+  const box = (ls: NoteWord[][], w: number, k: number) => {
+    const c = misconceptionBoxColours(k), edge = { color: c.edge, width: 0.28 };
     const pad = (M.h - ls.length * pitch) / 2;
     const body = ls.map((line) => para(line.map((word, i) => { const o = { color: misconceptionToneColour(word.tone), sizeMm: M.size, bold: word.bold }; return (i ? run(" ", o) : "") + wordRunsOf(word.runs, o); }).join(""), { line: pitch, right: -WORD_WRAP_SLACK_MM })).join("");
-    return cell(gap(pad) + body, { width: w, shade: M.fill, borders: { top: edge, bottom: edge, right: edge, left: { color: M.edge, width: M.bar } }, margin: { left: M.padX, right: M.padX, top: 0, bottom: 0 }, vAlign: "top" });
+    return cell(gap(pad) + body, { width: w, shade: c.fill, borders: { top: edge, bottom: edge, right: edge, left: { color: c.edge, width: M.bar } }, margin: { left: M.padX, right: M.padX, top: 0, bottom: 0 }, vAlign: "top" });
   };
   const o = { color: st.navy, sizeMm: A4.pageNumber, bold: true };
   const mid = cell(gap(FOOT_TEXT_TOP - M.top) + para(run("Page ", o) + `<w:fldSimple w:instr=" PAGE ">${run("1", o)}</w:fldSimple>`, { line: lh(A4.pageNumber), align: "center" }), { width: rb.x - lb.w });
-  const content = table([lb.w, rb.x - lb.w, rb.w], [row([box(lines.left, lb.w), mid, box(lines.right, rb.w)], { mm: M.h, exact: true })]);
+  const content = table([lb.w, rb.x - lb.w, rb.w], [row([box(lines.left, lb.w, 0), mid, box(lines.right, rb.w, 1)], { mm: M.h, exact: true })]);
   return `${XML_HEAD}<w:ftr ${WORD_NAMESPACES}>${content}${gap(END_MM)}</w:ftr>`;
 }
 /** Distance from the page's foot to a misconception footer's last paragraph, so its boxes' top is at MISCONCEPTION.top. */

@@ -30,22 +30,34 @@
 .present-side.is-pinning { cursor: crosshair; }
 .present-pin { position: absolute; z-index: 3; width: 22px; height: 22px; margin: -22px 0 0 -2px; border-radius: 50% 50% 50% 0; background: #7b3fa0; box-shadow: 0 1px 4px #0005; pointer-events: none; }
 .present-pin.is-quick { width: 14px; height: 22px; margin: -22px 0 0 0; border-radius: 0; background: var(--md-amber, #b86a00); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
-.present-feedback[open] { display: grid; gap: 8px; }
-.present-feedback > .qb-button { justify-self: start; }
-.present-pin-row { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: start; }
-.present-pin-row > .library-link { grid-column: 2; justify-self: start; font-size: 13px; }
+/* Feedback looks as it does in the Resource library (Tim, 29 Nov): violet edge and wash, comments on white. */
+.present-card.present-feedback { border-color: #6a2fc4; background: #f1eafd; }
+.present-feedback > summary { color: #6a2fc4; }
+.present-feedback[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.present-pin-row { display: grid; gap: 6px; padding: 8px; border-radius: 6px; background: #fff; }
+.present-pin-head { display: flex; align-items: center; gap: 8px; }
+.present-pin-head .present-pin-where { flex: 1; }
+.present-pin-remove { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #536579; cursor: pointer; }
+.present-pin-remove:hover { background: #f1eafd; color: #6a2fc4; }
+.present-feedback-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.present-feedback-actions button { min-height: 36px; padding: 0 12px; border: 1px solid #6a2fc4; border-radius: 4px; background: #fff; color: #6a2fc4; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.present-feedback-actions button[aria-pressed=true] { background: #e6dafb; }
+.present-feedback-actions .present-feedback-send { background: #6a2fc4; color: #fff; }
+.present-feedback-actions button:disabled { opacity: .5; cursor: default; }
+.present-feedback-actions button:focus-visible, .present-pin-remove:focus-visible { outline: 2px solid #6a2fc4; outline-offset: 2px; }
 .present-pin-number { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #7b3fa0; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
-.present-pin-row label { display: grid; gap: 2px; min-width: 0; }
 .present-pin-where { font-size: 13px; font-weight: 600; color: #253e59; }
-.present-pin-row textarea { width: 100%; padding: 6px 8px; border: 1px solid #bac6d3; border-radius: 4px; font: inherit; font-size: 14px; resize: vertical; }
+.present-pin-row textarea { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid #bac6d3; border-radius: 4px; font: inherit; font-size: 14px; resize: vertical; }
 .present-ask-send { position: absolute; left: 50%; bottom: 24px; z-index: 8; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: #17212e; color: #fff; font-weight: 600; box-shadow: 0 4px 20px #0006; }
 .present-notes-crop { position: absolute; inset: 0; pointer-events: none; }
 .present-link-spot { position: absolute; z-index: 2; border-radius: 3px; }
 .present-link-spot:hover, .present-link-spot:focus-visible { outline: 2px solid var(--md-blue, #0f62fe); outline-offset: 1px; }
-.present-notes[open] { display: grid; gap: 6px; }
+.present-link-badge { position: absolute; z-index: 3; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 4px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; box-shadow: 0 1px 4px #0004; }
+.present-link-badge:focus-visible { outline: 2px solid var(--md-blue, #0f62fe); outline-offset: 2px; }
+.present-notes[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .present-note-link { display: flex; gap: 6px; align-items: baseline; padding: 4px 8px; border-left: 4px solid #16a34a; border-radius: 3px; background: #dcfce7; color: #14532d; font-size: 13px; font-weight: 700; text-decoration: none; }
-.present-note-link span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.present-note-watch, .present-note-ask { margin: 0; padding: 4px 8px; border-left: 4px solid #d97706; border-radius: 3px; background: #fff7e0; font-size: 13px; line-height: 1.4; }
+.present-note-link span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.present-note-watch, .present-note-ask { margin: 0; padding: 4px 8px; border-left: 4px solid #d97706; border-radius: 3px; background: #fff7e0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
 .present-note-ask { border-left-color: #6b7280; background: #f3f4f6; }
 .present-check { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 13px; color: #253e59; }
 .present-class-pill { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #d9f0ee; color: #0f6b67; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
@@ -60,9 +72,15 @@
 .present-resume .qb-button { justify-self: start; margin-top: 4px; }
 .present-flag { position: absolute; top: -3px; left: 5px; width: 10px; height: 16px; background: var(--md-amber, #b86a00); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
 .present-side-count { font-size: 14px; white-space: nowrap; }
-.present-overlays { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #536579; }
-.present-overlays button { min-height: 36px; padding: 0 10px; border: 1px solid #bac6d3; border-radius: 4px; color: #253e59; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.present-overlays button[aria-pressed=true] { border-color: var(--md-blue, #0f62fe); box-shadow: inset 0 0 0 2px var(--md-blue, #0f62fe); }
+/* Overlay: four colour squares and Off (a crossed white square), no words (Tim, 29 Nov). */
+.present-overlays { display: inline-flex; align-items: center; gap: 6px; }
+.present-overlays button { width: 30px; height: 30px; padding: 0; border: 1px solid #bac6d3; border-radius: 5px; cursor: pointer; }
+.present-overlays button.is-off { background-image: linear-gradient(to top right, transparent calc(50% - 1px), #94a3b8 calc(50% - 1px), #94a3b8 calc(50% + 1px), transparent calc(50% + 1px)); }
+.present-overlays button[aria-pressed=true] { border-color: var(--md-blue, #0f62fe); box-shadow: 0 0 0 2px var(--md-blue, #0f62fe); }
+.present-overlays button:focus-visible { outline: 2px solid var(--md-blue, #0f62fe); outline-offset: 3px; }
+.present-keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 8px 0 0; font-size: 13px; color: #536579; }
+.present-keys dt { font-weight: 700; color: #253e59; white-space: nowrap; }
+.present-keys dd { margin: 0; }
 .present-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .present-zoom-level { min-width: 64px; }
 .present-missing { display: grid; place-content: center; gap: 12px; text-align: center; }

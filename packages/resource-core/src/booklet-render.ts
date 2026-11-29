@@ -543,7 +543,12 @@ export const MISCONCEPTION = {
   edge: "#d97706",
   fill: "#fff7e0",
   muted: "#6b7280",
+  /** The Ask box is grey, as Present shows it (Tim, 29 Nov 2026): green NCETM, orange Watch for, grey Ask. */
+  askEdge: "#6b7280",
+  askFill: "#f3f4f6",
 } as const;
+/** The fill and edge of the Watch for box (0) or the Ask box (1). */
+export const misconceptionBoxColours = (k: number) => (k === 0 ? { fill: MISCONCEPTION.fill, edge: MISCONCEPTION.edge } : { fill: MISCONCEPTION.askFill, edge: MISCONCEPTION.askEdge });
 export type NoteWord = { text: string; tone: "warn" | "ink" | "muted"; bold: boolean; runs: Line };
 /** The two boxes' left edges (from the page's left margin) and their width. */
 export const misconceptionBoxes = () => {
@@ -591,7 +596,7 @@ export function misconceptionLines(m: Misconception, maths = false): { left: Not
   const M = MISCONCEPTION;
   const width = misconceptionTextWidth();
   const leftWords = [...split(M.label, "warn", true), ...split(m.watch, "ink", false, maths)];
-  const rightWords = [...split(M.ask, "warn", true), ...split(m.ask, "ink", false, maths), ...split(M.source, "muted", true), ...split(m.source, "muted")];
+  const rightWords = [...split(M.ask, "ink", true), ...split(m.ask, "ink", false, maths), ...split(M.source, "muted", true), ...split(m.source, "muted")];
   if ([...leftWords, ...rightWords].some((w) => hasFraction(w.runs))) return null;
   const left = wrapNote(leftWords, width);
   const right = wrapNote(rightWords, width);
@@ -638,8 +643,9 @@ function misconceptionSvg(lines: { left: NoteWord[][]; right: NoteWord[][] }): s
   const out: string[] = [];
   misconceptionBoxes().forEach((b, k) => {
     const x = A4.marginX + b.x;
-    out.push(rect(x, M.top, b.w, M.h, `rx="1.2" fill="${M.fill}" stroke="${M.edge}" stroke-width="0.28"`));
-    out.push(rect(x, M.top, M.bar, M.h, `rx="0.45" fill="${M.edge}"`));
+    const c = misconceptionBoxColours(k);
+    out.push(rect(x, M.top, b.w, M.h, `rx="1.2" fill="${c.fill}" stroke="${c.edge}" stroke-width="0.28"`));
+    out.push(rect(x, M.top, M.bar, M.h, `rx="0.45" fill="${c.edge}"`));
     const box = k === 0 ? lines.left : lines.right;
     const y0 = M.top + (M.h - box.length * pitch) / 2;
     box.forEach((line, i) => {

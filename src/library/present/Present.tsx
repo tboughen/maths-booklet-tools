@@ -300,7 +300,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   const sendPins = async () => {
     if (!feedback || !build || !pins.length) return;
     setSending(true); setSentMessage("");
-    const lines = pins.map((p) => `Side ${p.side} (${Math.round((p.x / (sizes[p.side - 1]?.width || 1)) * 100)}% across, ${Math.round((p.y / (sizes[p.side - 1]?.height || 1)) * 100)}% down): ${p.text.trim() || "flagged during a lesson, no words added"}`);
+    const lines = pins.map((p) => `Page ${p.side} (${Math.round((p.x / (sizes[p.side - 1]?.width || 1)) * 100)}% across, ${Math.round((p.y / (sizes[p.side - 1]?.height || 1)) * 100)}% down): ${p.text.trim() || "flagged during a lesson, no words added"}`);
     try {
       const warning = await feedback.send(build.resource, [`From Present (${buildLabel(build)}${showAnswers ? ", answers copy" : ""}):`, ...lines].join("\n"));
       setPins([]); setAskSend(false); setSentMessage(warning || `Sent ${lines.length} comment${lines.length === 1 ? "" : "s"} to the library feedback.`);
@@ -369,17 +369,17 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
       </header>}
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
-          <div ref={stage} data-scale={scale} className={`qb-stage present-stage${drawing ? " is-drawing" : ""}`} style={{ cursor }} onScroll={onScroll} tabIndex={-1} aria-label="Booklet sides">
+          <div ref={stage} data-scale={scale} className={`qb-stage present-stage${drawing ? " is-drawing" : ""}`} style={{ cursor }} onScroll={onScroll} tabIndex={-1} aria-label="Booklet pages">
             {docs.error ? <div className="qb-view-error" role="alert"><p>{docs.error}</p><button type="button" className="qb-button" onClick={() => setRetry((n) => n + 1)}><RotateCcw size={16} aria-hidden="true" />Try again</button><a className="qb-button" href={buildUrl(build.pupil)} target="_blank" rel="noreferrer">Open PDF</a></div>
               : !ready ? <p className="qb-view-status" role="status"><LoaderCircle className="spin" size={18} aria-hidden="true" /> Opening the booklet…</p>
-              : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} size={size} scale={scale} tint={tint} label={`Side ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} notesFrom={!showAnswers && notesOn && !mismatch ? docs.answers : undefined}
+              : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} notesFrom={!showAnswers && notesOn && !mismatch ? docs.answers : undefined}
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode && !annotating} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} />}
           {display && <div className="qb-display-dock present-dock">
-            <span className="present-side-count">Side {side} of {sizes.length}</span>
+            <span className="present-side-count">Page {side} of {sizes.length}</span>
             {build.answers && copySwitch}
             {annotateButton}
             <button type="button" className="qb-button" onClick={leaveDisplay}><X size={16} aria-hidden="true" />Exit Display <kbd>Esc</kbd></button>
@@ -392,7 +392,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
         </div>}
         {!display && <aside className="present-column" aria-label="Present settings">
           <details className="present-card present-class" open={classOpen} onToggle={(e) => setClassOpen(e.currentTarget.open)}>
-            <summary>{cls ? <>Class {cls}{stopped && <span className="present-summary-note"> · {stopped.flag ? "stopped at" : "on"} side {stopped.side}</span>}</> : "Class"}</summary>
+            <summary>{cls ? <>Class {cls}{stopped && <span className="present-summary-note"> · {stopped.flag ? "stopped at" : "on"} page {stopped.side}</span>}</> : "Class"}</summary>
             {!cls ? <>
               <p className="present-hint">Teaching which class? Your ink and where you got to are saved for each class.</p>
               {recent.length > 0 && <div className="present-recent" role="group" aria-label="Recent classes">{recent.map((c) => <button key={c.name} type="button" className="qb-button" onClick={() => chooseClass(c.name)}>{c.name}</button>)}</div>}
@@ -404,7 +404,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
             </> : <>
               {resume && resume.side > 1 && <div className="present-resume">
                 <b>Last time {new Date(resume.at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</b>
-                <span>{resume.flag ? "You stopped" : "You were"} at side {resume.side}</span>
+                <span>{resume.flag ? "You stopped" : "You were"} at page {resume.side}</span>
                 <button type="button" className="qb-button qb-primary" onClick={() => { goTo(resume.side); setResume(undefined); }}>Go to where we stopped</button>
               </div>}
               {newerBuild && <p className="present-warning">{cls} has ink on the {buildLabel(newerBuild)} build. <button type="button" className="library-link" onClick={() => onPick(newerBuild.resource.id, newerBuild.current ? undefined : newerBuild.at)}>Open that build</button></p>}
@@ -416,18 +416,18 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
             </>}
           </details>
           <details className="present-card" open>
-            <summary>Sides</summary>
+            <summary>Pages</summary>
             <div className="present-sides">
-              {sizes.map((_, i) => <button key={i} type="button" className="present-thumb" aria-current={side === i + 1 ? "true" : undefined} onClick={() => goTo(i + 1)} aria-label={`Side ${i + 1}${layerOf(ink, inkKey(i + 1)).strokes.length ? ", has ink" : ""}`}>
+              {sizes.map((_, i) => <button key={i} type="button" className="present-thumb" aria-current={side === i + 1 ? "true" : undefined} onClick={() => goTo(i + 1)} aria-label={`Page ${i + 1}${layerOf(ink, inkKey(i + 1)).strokes.length ? ", has ink" : ""}`}>
                 {stopped?.flag && stopped.side === i + 1 && <span className="present-flag" aria-label="(where you stopped)" />}{i + 1}{layerOf(ink, inkKey(i + 1)).strokes.length > 0 && <span className="present-ink-dot" aria-hidden="true" />}
               </button>)}
             </div>
-            <p className="present-hint">A dot marks a side with ink on it; the flag marks where you stopped.</p>
+            <p className="present-hint">A dot marks a page with ink on it; the flag marks where you stopped.</p>
           </details>
           <details className="present-card present-notes" open>
-            <summary>Teacher notes on this side</summary>
+            <summary>Teacher notes on this page</summary>
             {!ready ? <p className="present-hint">Looking for notes…</p> : !docs.answers ? <p className="present-hint">This booklet has no answers copy, so it has no teacher notes.</p>
-              : !hasNotes(notes[side]) ? <p className="present-hint">None on side {side}.</p>
+              : !hasNotes(notes[side]) ? <p className="present-hint">None on page {side}.</p>
               : <>
                 {notes[side].links.map((l) => <a key={l.url + l.box.x + l.box.y} className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a>)}
                 {notes[side].watch && <p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p>}
@@ -438,45 +438,53 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
           <details className="present-card present-feedback" open={feedbackOpen} onToggle={(e) => setFeedbackOpen(e.currentTarget.open)}>
             <summary>Feedback on this booklet{pins.length > 0 && <span className="present-summary-note"> · {pins.length} to send</span>}</summary>
             {feedback?.off ? <p className="present-hint">{feedback.off}</p> : <>
-              <button type="button" className="qb-button" aria-pressed={pinMode} onClick={() => setPinMode((v) => !v)}>{pinMode ? "Tap a spot on a side…" : "Pin a comment"}</button>
               {pins.map((p, i) => <div key={p.id} className="present-pin-row">
-                <button type="button" className="present-pin-number" title={`Go to side ${p.side}`} onClick={() => goTo(p.side)}>{i + 1}</button>
-                <label><span className="present-pin-where">Side {p.side}{p.quick ? " · quick note" : ""}</span>
-                  <textarea rows={2} value={p.text} placeholder="What should change here?" onChange={(e) => setPins((old) => old.map((x) => (x.id === p.id ? { ...x, text: e.target.value } : x)))} /></label>
-                <button type="button" className="library-link" aria-label={`Remove comment ${i + 1}`} onClick={() => setPins((old) => old.filter((x) => x.id !== p.id))}>Remove</button>
+                <div className="present-pin-head">
+                  <button type="button" className="present-pin-number" title={`Go to page ${p.side}`} onClick={() => goTo(p.side)}>{i + 1}</button>
+                  <span className="present-pin-where">Page {p.side}{p.quick ? " · quick note" : ""}</span>
+                  <button type="button" className="present-pin-remove" aria-label={`Remove comment ${i + 1}`} title="Remove" onClick={() => setPins((old) => old.filter((x) => x.id !== p.id))}><X size={14} aria-hidden="true" /></button>
+                </div>
+                <textarea rows={2} value={p.text} aria-label={`Comment ${i + 1} on page ${p.side}`} placeholder="What should change here?" onChange={(e) => setPins((old) => old.map((x) => (x.id === p.id ? { ...x, text: e.target.value } : x)))} />
               </div>)}
-              {pins.length > 0 && <button type="button" className="qb-button qb-primary" disabled={sending || !feedback} onClick={() => void sendPins()}>{sending ? "Sending…" : `Send ${pins.length} comment${pins.length === 1 ? "" : "s"}`}</button>}
-              <p className="present-hint">Comments go to the library feedback for this lesson. In a lesson, press N to drop a quick note on the side and carry on.</p>
+              <div className="present-feedback-actions">
+                <button type="button" className="present-feedback-pin" aria-pressed={pinMode} onClick={() => setPinMode((v) => !v)}>{pinMode ? "Tap a spot on a page…" : "Pin a comment"}</button>
+                {pins.length > 0 && <button type="button" className="present-feedback-send" disabled={sending || !feedback} onClick={() => void sendPins()}>{sending ? "Sending…" : `Send ${pins.length} comment${pins.length === 1 ? "" : "s"}`}</button>}
+              </div>
             </>}
             {sentMessage && <p className="library-status" role="status">{sentMessage}</p>}
           </details>
-          <details className="present-card" open>
-            <summary>Pen</summary>
-            <p className="present-hint">Press P or Annotate. Write anywhere, on a side or the grey around it. Draw and hold for a straight line or a shape; level and upright lines snap within 5°. A fist or the pen's other end rubs out.</p>
-            <p className="present-hint">Ink never goes into a download. Pupil and Answers share it. With a class chosen it is saved for that class.</p>
+          <details className="present-card present-info">
+            <summary>Pen and keys</summary>
+            <p className="present-hint">P or Annotate: write anywhere. Hold at the end of a stroke for a straight line or shape. Ink never goes into a download.</p>
+            <dl className="present-keys">
+              <dt>← →</dt><dd>pages</dd>
+              <dt>A</dt><dd>answers</dd>
+              <dt>+ − 0</dt><dd>zoom</dd>
+              <dt>P</dt><dd>pen</dd>
+              <dt>H E L V</dt><dd>highlighter, eraser, laser, move</dd>
+              <dt>1–8</dt><dd>colour</dd>
+              <dt>T</dt><dd>teacher notes</dd>
+              <dt>N</dt><dd>quick feedback note</dd>
+              <dt>Esc</dt><dd>pen down, then leave Display</dd>
+            </dl>
           </details>
-          <details className="present-card">
-            <summary>Keys</summary>
-            <p className="present-hint">← → or Page Up / Down: sides · A: answers · + − 0: zoom · Ctrl + wheel or pinch: zoom · P: pen · H E L V: highlighter, eraser, laser, move · 1–8: colour · Esc: put the pen down, then leave Display</p>
-          </details>
-          {mismatch && <p className="present-warning" role="status">The answers copy has a different number of sides, so ink may not line up when you switch.</p>}
+          {mismatch && <p className="present-warning" role="status">The answers copy has a different number of pages, so ink may not line up when you switch.</p>}
         </aside>}
       </div>
       {!display && <footer className="present-foot">
         <button type="button" className="qb-button" disabled={side <= 1} onClick={() => goTo(side - 1)}><ArrowLeft size={16} aria-hidden="true" />Previous</button>
-        <strong className="present-side-count">Side {side} of {sizes.length || "…"}</strong>
+        <strong className="present-side-count">Page {side} of {sizes.length || "…"}</strong>
         <button type="button" className="qb-button" disabled={side >= sizes.length} onClick={() => goTo(side + 1)}>Next<ArrowRight size={16} aria-hidden="true" /></button>
         <span className="present-spacer" />
         <div className="present-overlays" role="group" aria-label="Coloured overlay">
-          <span>Overlay</span>
-          {overlays.map((o) => <button key={o.value} type="button" aria-pressed={overlay === o.value} style={{ backgroundColor: o.colour }} onClick={() => setOverlay(o.value)}>{o.label}</button>)}
+          {overlays.map((o) => <button key={o.value} type="button" className={o.value === "off" ? "is-off" : undefined} aria-pressed={overlay === o.value} aria-label={o.value === "off" ? "No overlay" : `${o.label} overlay`} title={o.value === "off" ? "No overlay" : `${o.label} overlay`} style={{ backgroundColor: o.colour }} onClick={() => setOverlay(o.value)} />)}
         </div>
         <div className="present-zoom" role="group" aria-label="Zoom">
           <button type="button" className="qb-button" aria-label="Zoom out" onClick={() => changeZoom((z) => stepZoom(z, -1))}><Minus size={16} aria-hidden="true" /></button>
           <button type="button" className="qb-button present-zoom-level" title="Back to fit · 0" onClick={() => changeZoom(1)}>{Math.round(zoom * 100)}%</button>
           <button type="button" className="qb-button" aria-label="Zoom in" onClick={() => changeZoom((z) => stepZoom(z, 1))}><Plus size={16} aria-hidden="true" /></button>
           <button type="button" className="qb-button" aria-pressed={fit === "width" && zoom === 1} onClick={() => changeFit("width")}>Fit width</button>
-          <button type="button" className="qb-button" aria-pressed={fit === "side" && zoom === 1} onClick={() => changeFit("side")}>Fit side</button>
+          <button type="button" className="qb-button" aria-pressed={fit === "side" && zoom === 1} onClick={() => changeFit("side")}>Fit page</button>
         </div>
         {annotateButton}
       </footer>}
@@ -528,10 +536,14 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
         {near && notesFrom && hasNotes(notes) && <NotesCrop pdf={notesFrom} n={n} size={size} scale={scale} notes={notes!} />}
         {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
         <AnnotationLayer strokes={strokes} width={size.width} height={size.height} scale={scale} active={active} settings={settings} onCommit={onCommit} />
-        {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on side ${n}`} />)}
-        {!active && !pinMode && notes?.links.map((l) => <a key={l.url + l.box.x + l.box.y} className="present-link-spot" href={l.url} target="_blank" rel="noreferrer" title={l.url} aria-label="NCETM link" style={{ left: l.box.x * scale, top: l.box.y * scale, width: l.box.w * scale, height: l.box.h * scale }} />)}
+        {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on page ${n}`} />)}
+        {/* The NCETM chips open their page as in the side panel. With the pen up the whole chip is the link; while
+            drawing, a small arrow at its end stays clickable so ink can still go over the chip. */}
+        {!pinMode && notes?.links.map((l) => !active
+          ? <a key={l.url + l.box.x + l.box.y} className="present-link-spot" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: l.box.x * scale, top: l.box.y * scale, width: l.box.w * scale, height: l.box.h * scale }} />
+          : <a key={l.url + l.box.x + l.box.y} className="present-link-badge" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: (l.box.x + l.box.w) * scale, top: (l.box.y + l.box.h / 2) * scale }}>↗</a>)}
       </div>
-      {error && <div className="qb-view-error" role="alert"><p>Side {n} could not load.</p><button type="button" className="qb-button" onClick={() => setRetry((x) => x + 1)}><RotateCcw size={16} aria-hidden="true" />Retry</button></div>}
+      {error && <div className="qb-view-error" role="alert"><p>Page {n} could not load.</p><button type="button" className="qb-button" onClick={() => setRetry((x) => x + 1)}><RotateCcw size={16} aria-hidden="true" />Retry</button></div>}
     </div>
   );
 }

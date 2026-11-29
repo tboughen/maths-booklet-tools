@@ -61,7 +61,7 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   const present = page.getByRole("region", { name: /^Present A7\.04/ });
   await expect(present.locator(".present-side")).toHaveCount(3);
   await expect(present.locator(".present-side").first().locator(".qb-canvas-host canvas")).toBeVisible();
-  await expect(present.getByText("Side 1 of 3")).toBeVisible();
+  await expect(present.getByText("Page 1 of 3")).toBeVisible();
   // The version list holds the current build and the earlier one from the history.
   await expect(present.locator(".present-version select option")).toHaveCount(2);
 
@@ -77,9 +77,9 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(present.getByRole("toolbar", { name: "Annotation tools (screen only)" })).toBeVisible();
   await drawOn(page, first);
   await expect(first.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
-  await expect(present.getByRole("button", { name: "Side 1, has ink" })).toBeVisible();
+  await expect(present.getByRole("button", { name: "Page 1, has ink" })).toBeVisible();
   await present.getByRole("button", { name: "Answers" }).click();
-  await expect(first.locator(".qb-canvas-host canvas")).toHaveAttribute("aria-label", "Side 1 (answers)");
+  await expect(first.locator(".qb-canvas-host canvas")).toHaveAttribute("aria-label", "Page 1 (answers)");
   await expect(first.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
   await page.keyboard.press("Control+z");
   await expect(first.locator("svg.qb-annotations")).toHaveCount(1);
@@ -90,17 +90,17 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(present.getByRole("toolbar", { name: "Annotation tools (screen only)" })).toBeHidden();
 
   // A coloured overlay tints the sides, as in the Question Bank.
-  await present.getByRole("group", { name: "Coloured overlay" }).getByRole("button", { name: "Yellow" }).click();
+  await present.getByRole("group", { name: "Coloured overlay" }).getByRole("button", { name: "Yellow overlay" }).click();
   await expect(first.locator(".qb-coloured-overlay")).toHaveCSS("background-color", "rgb(255, 248, 207)");
 
   // Zoom keeps a side's shape; Next steps a side.
   await present.getByRole("button", { name: "Zoom in" }).click();
   await expect(present.locator(".present-zoom-level")).toHaveText("125%");
-  await present.getByRole("button", { name: "Fit side" }).click();
+  await present.getByRole("button", { name: "Fit page" }).click();
   const fitted = (await first.boundingBox())!;
   expect(fitted.height).toBeLessThanOrEqual(stage.height);
   await present.getByRole("button", { name: "Next" }).click();
-  await expect(present.getByText("Side 2 of 3")).toBeVisible();
+  await expect(present.getByText("Page 2 of 3")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("present.png") });
 
@@ -108,7 +108,7 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await present.getByRole("button", { name: "Display" }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeHidden();
   await expect(present.getByRole("button", { name: /Exit Display/ })).toBeVisible();
-  await expect(present.locator(".present-dock")).toContainText("Side 2 of 3");
+  await expect(present.locator(".present-dock")).toContainText("Page 2 of 3");
   await page.screenshot({ path: test.info().outputPath("present-display.png") });
   await present.getByRole("button", { name: /Exit Display/ }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
@@ -152,18 +152,18 @@ test("a class keeps its ink and where it stopped, and another class starts clean
   await drawOn(page, side(2));
   await expect(side(2).locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
   await card.getByRole("button", { name: "⚑ We stopped here" }).click();
-  await expect(present.getByRole("button", { name: /^Side 2, has ink/ }).locator(".present-flag")).toHaveCount(1);
-  await expect(card.locator("summary")).toContainText("stopped at side 2");
+  await expect(present.getByRole("button", { name: /^Page 2, has ink/ }).locator(".present-flag")).toHaveCount(1);
+  await expect(card.locator("summary")).toContainText("stopped at page 2");
   await page.waitForTimeout(600);
 
   // Next lesson: the class is offered, its ink is back and it can go to where it stopped.
   await page.reload();
   const again = page.getByRole("region", { name: /^Present A7\.04/ });
   await again.locator(".present-recent").getByRole("button", { name: "9X" }).click();
-  await expect(again.locator(".present-resume")).toContainText("You stopped at side 2");
+  await expect(again.locator(".present-resume")).toContainText("You stopped at page 2");
   await page.screenshot({ path: test.info().outputPath("present-class.png") });
   await again.getByRole("button", { name: "Go to where we stopped" }).click();
-  await expect(again.getByText("Side 2 of 3", { exact: true })).toBeVisible();
+  await expect(again.getByText("Page 2 of 3", { exact: true })).toBeVisible();
   await expect(again.locator('.present-side[data-side="2"] svg.qb-annotations')).toHaveAttribute("data-strokes", "1");
 
   // Another class has its own (empty) ink.
@@ -191,8 +191,8 @@ test("a class's ink saved on the site on another computer opens here, and new in
   await card.getByPlaceholder("For example 9X").fill("9X");
   await card.getByRole("button", { name: "Teach" }).click();
   await expect(card.locator(".present-saved")).toContainText("saved on MathsDock for 9X");
-  await expect(card.locator(".present-resume")).toContainText("You stopped at side 3");
-  await expect(present.getByRole("button", { name: /^Side 3, has ink/ })).toBeVisible();
+  await expect(card.locator(".present-resume")).toContainText("You stopped at page 3");
+  await expect(present.getByRole("button", { name: /^Page 3, has ink/ })).toBeVisible();
   expect(puts).toHaveLength(0);
 
   await present.getByRole("button", { name: "Annotate" }).click();
@@ -241,7 +241,12 @@ test("teacher notes from the answers copy show on the pupil copy on screen only,
   await expect(card.getByRole("link", { name: "NCETM Explain Gradient 4.2 ↗" })).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
   const side1 = present.locator('.present-side[data-side="1"]');
   await expect(side1.locator(".present-notes-crop")).toHaveCount(1);
-  await expect(side1.getByRole("link", { name: "NCETM link" })).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
+  await expect(side1.getByRole("link", { name: "Open NCETM Explain Gradient 4.2" })).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
+  // With the pen in hand the chip takes ink, and a small arrow at its end still opens the link.
+  await present.getByRole("button", { name: "Annotate" }).click();
+  await expect(side1.locator(".present-link-badge")).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
+  await expect(side1.locator(".present-link-spot")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(present.locator('.present-side[data-side="2"] .present-notes-crop')).toHaveCount(0);
   // The band really is drawn from the answers page: amber shows in the footer of the pupil side.
   await expect.poll(() => side1.locator(".present-notes-crop").evaluate((c: HTMLCanvasElement) => { const x = c.getContext("2d")!; const k = c.width / 595; const d = x.getImageData(60 * k, (842 - 30) * k, 1, 1).data; return [d[0] > 180, d[1] < 160, d[2] < 60].every(Boolean); })).toBe(true);
@@ -252,7 +257,7 @@ test("teacher notes from the answers copy show on the pupil copy on screen only,
   await page.keyboard.press("t");
   await present.getByRole("button", { name: "Answers" }).click();
   await expect(side1.locator(".present-notes-crop")).toHaveCount(0);
-  await expect(side1.getByRole("link", { name: "NCETM link" })).toBeVisible();
+  await expect(side1.getByRole("link", { name: "Open NCETM Explain Gradient 4.2" })).toBeVisible();
 });
 
 test("a pinned comment and a quick note from Display go to the lesson's library feedback", async ({ page }) => {
@@ -271,7 +276,7 @@ test("a pinned comment and a quick note from Display go to the lesson's library 
   await card.getByRole("button", { name: "Send 1 comment" }).click();
   await expect(card.getByRole("status")).toHaveText("Sent 1 comment to the library feedback.");
   expect(sent[0]).toMatchObject({ action: "comment", year: 9, unit: "A7", version: "Main", lesson: "A7.04", booklet: null });
-  expect(sent[0].text).toMatch(/^From Present \(Main · 22 Nov 2026\):\nSide 1 \(40% across, 20% down\): Q3 too hard straight after Q2$/);
+  expect(sent[0].text).toMatch(/^From Present \(Main · 22 Nov 2026\):\nPage 1 \(40% across, 20% down\): Q3 too hard straight after Q2$/);
   await expect(side1.locator(".present-pin")).toHaveCount(0);
 
   // In Display, N drops a quick note and nothing is asked until Display ends.
@@ -284,7 +289,7 @@ test("a pinned comment and a quick note from Display go to the lesson's library 
   await expect(ask).toContainText("Send 1 note as feedback?");
   await ask.getByRole("button", { name: "Send" }).click();
   await expect(ask).toHaveCount(0);
-  expect(sent[1].text).toMatch(/Side 1 .*flagged during a lesson, no words added$/);
+  expect(sent[1].text).toMatch(/Page 1 .*flagged during a lesson, no words added$/);
 });
 
 test("the pen rail moves by its grip, docks at an edge, is remembered and double-click puts it back", async ({ page }) => {
