@@ -612,7 +612,7 @@ test('an adaptation request needs sign-in, a scheme unit, a lesson of it, a kind
   assert.equal((await adapt('POST', adaptAsk, { signed: false })).response.status, 403);
   assert.equal((await adapt('POST', adaptAsk, { env: env0 })).response.status, 503);
   for (const [change, message] of [[{ year: 6 }, 'year'], [{ unit: 'STARTERS' }, 'scheme unit'], [{ lesson: 'A4.03' }, 'lesson'], [{ kind: 'bespoke' }, 'easier'], [{ kind: 'constructor' }, 'easier'],
-    [{ name: 'Main' }, 'short name'], [{ name: 'Easier · 9X' }, 'short name'], [{ name: 'x'.repeat(41) }, 'short name'], [{ text: ' ' }, 'change'], [{ text: 'x'.repeat(2001) }, '2000']]) {
+    [{ name: 'Main' }, 'short name'], [{ name: 'Easier · 9X' }, 'short name'], [{ name: 'x'.repeat(41) }, 'short name'], [{ text: ' ' }, 'change'], [{ text: 'x'.repeat(2001) }, '2000'], [{ ourTurns: 4 }, 'we dos'], [{ ourTurns: 'two' }, 'we dos']]) {
     const { response, data, sent } = await adapt('POST', { ...adaptAsk, ...change });
     assert.equal(response.status, 400, JSON.stringify(change));
     assert.match(data.error, new RegExp(message), JSON.stringify(change));
@@ -640,6 +640,17 @@ test('an adaptation request alerts Tim through an assigned issue and lists only 
   assert.deepEqual(listed.data.requests, [{ number: 52, when: mine.created_at, lesson: 'A7.03', kind: 'easier', name: 'Easier (9X)', who: 'Sam Jones', mine: true }]);
   assert.equal(meta.from, 'sam.jones%40school.example');
   assert.equal((await adapt('GET', undefined, { query: '?year=9&unit=../x' })).response.status, 400);
+  assert.equal(meta.ourTurns, undefined);
+  assert.doesNotMatch(issue.body, /More modelling/);
+});
+
+test('an adaptation can ask for more modelling: 2 or 3 we dos a stage (N39)', async () => {
+  const { response, sent } = await adapt('POST', { ...adaptAsk, ourTurns: 2 });
+  assert.equal(response.status, 201);
+  const body = sent[0][2].body;
+  assert.equal(JSON.parse(/<!-- adapt-request (\{.*?\}) -->/.exec(body)[1]).ourTurns, 2);
+  assert.match(body, /More modelling: 2 our turns \(we dos\) in each stage instead of 1/);
+  assert.doesNotMatch((await adapt('POST', { ...adaptAsk, ourTurns: 1 })).sent[0][2].body, /More modelling/);
 });
 
 // Present's saved ink (present-ink.mjs).

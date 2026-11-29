@@ -468,8 +468,14 @@ function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
       let y = 0;
       const out: string[] = [];
       item.steps.forEach((s, i) => {
-        const f = para(s.text, w - indent, ctx, { x: indent });
+        // N38: the new step is bold, with a NEW tag at the right of its first line.
+        const room = s.isNew ? NEW_TAG.w + NEW_TAG.gap : 0;
+        const f = para(s.text, w - indent - room, ctx, { x: indent, ...(s.isNew ? { base: "bold" as const } : {}) });
         out.push(at(f, 0, y), textSvg([{ text: labels[i], style: "bold" }], 0, y + (f.first ?? baseline(S.body)), S.body, st.navy));
+        if (s.isNew) {
+          const ty = y + (f.first ?? baseline(S.body)) - S.body * 0.36 - NEW_TAG.h / 2;
+          out.push(`<rect x="${n(w - NEW_TAG.w)}" y="${n(ty)}" width="${NEW_TAG.w}" height="${NEW_TAG.h}" rx="1.2" fill="${st.navy}"/>`, textSvg([{ text: NEW_TAG.text, style: "bold" }], w - NEW_TAG.w / 2, ty + NEW_TAG.h / 2 + NEW_TAG.size * 0.36, NEW_TAG.size, "white", "middle"));
+        }
         y += f.h + (i < item.steps.length - 1 ? 1.2 : 0);
       });
       return { h: y, svg: out.join("") };
@@ -705,6 +711,13 @@ export function tooWideMessage(tool: string, width: number, room: number, worked
   return `A diagram is ${n(width)} mm wide; the card has ${n(room)} mm. Diagrams are never shrunk to fit.${hint}`;
 }
 
+/** N38: the New step header words, and its steps icon (a small staircase, never the Did you know bulb). */
+export const NEW_STEP_LABEL = "New step";
+export const newStepIcon = (cx: number, cy: number, colour: string) =>
+  `<path transform="translate(${n(cx)},${n(cy)})" d="M-2.4 2 L-0.8 2 L-0.8 0.4 L0.8 0.4 L0.8 -1.2 L2.4 -1.2 L2.4 -2.4" fill="none" stroke="${colour}" stroke-width="0.55" stroke-linejoin="round" stroke-linecap="round"/>`;
+/** N38: the NEW tag beside a New step's one new step. */
+export const NEW_TAG = { w: 9, h: 4.2, size: 2.8, gap: 1.2, text: "NEW" } as const;
+
 /**
  * One framed question card. A null number leaves out the number tile (worked examples, notes). A
  * letter (a lettered booklet question) prints in the tile and makes its parts i), ii).
@@ -724,6 +737,20 @@ export function card(c: Card, number: number | string | null, w: number, ctx: An
   const h = top + body.h + pad + stretch;
   const out: string[] = [];
   const titleY = pad + S.tile / 2 + S.cardTitle * 0.36;
+  if (c.newStep) {
+    // N38 (Tim, 29 November 2026, design A): a New step's worked example: navy border, navy header strip with the steps icon.
+    const strip = pad + S.tile + 1;
+    const r = 2,
+      x1 = w - 0.4;
+    out.push(`<rect x="0.4" y="0.4" width="${n(w - 0.8)}" height="${n(h - 0.8)}" rx="${r}" fill="white" stroke="${st.navy}" stroke-width="0.8"/>`);
+    out.push(`<path d="M0.4 ${n(strip)} V${n(0.4 + r)} Q0.4 0.4 ${n(0.4 + r)} 0.4 H${n(x1 - r)} Q${n(x1)} 0.4 ${n(x1)} ${n(0.4 + r)} V${n(strip)} Z" fill="${st.navy}"/>`);
+    out.push(newStepIcon(pad + 2.4, titleY - S.cardTitle * 0.36, "white"));
+    const head = [{ text: NEW_STEP_LABEL, style: "bold" as const }, ...(c.title.trim() ? [{ text: "  ·  ", style: "regular" as const }, ...titleRuns(c.title.trim(), !!ctx.maths, "regular")] : [])];
+    out.push(textSvg(head, pad + 6.2, titleY, S.cardTitle, "white"));
+    if (plainWidth(`${NEW_STEP_LABEL}  ·  ${c.title.trim()}`, S.cardTitle, "bold") > w - pad * 2 - 6.2) issue(ctx, "The card title is wider than the card.");
+    out.push(at(body, pad, top));
+    return { h, svg: out.join("") };
+  }
   // A white framed card with a soft-blue number tile, as on the MathsDock home page.
   out.push(`<rect x="0.15" y="0.15" width="${n(w - 0.3)}" height="${n(h - 0.3)}" rx="2" fill="white" stroke="${st.rule}" stroke-width="0.45"/>`);
   const titleX = number === null ? pad : pad + S.tile + 2.8;

@@ -292,6 +292,8 @@ export function sectionStages(lesson: Lesson): (string | null)[] {
   let cur: string | null = null;
   return lesson.sections.map((s) => {
     if (s.startBanner.trim()) cur = String(++count);
+    // N37: a long stage 2 has no STOP banner and runs straight into the Challenge, which still lights C.
+    if (count === total && count > 0 && cur !== BOOKEND.challenge && (s.kind === "challenge" || /^Challenge/i.test(s.title.trim()))) cur = BOOKEND.challenge;
     const here = cur;
     if (s.endBanner.trim() && count === total) cur = BOOKEND.challenge;
     return here;

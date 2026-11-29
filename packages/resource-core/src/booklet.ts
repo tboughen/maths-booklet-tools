@@ -93,6 +93,8 @@ export const sectionSchema = z
     startBanner: text(60).default(""),
     /** Shaded banner printed after the section's last card, e.g. "End of part 1": marks where pupils stop (STOP on the right). */
     endBanner: text(60).default(""),
+    /** N39 (Tim, 29 November 2026): why this worked section has two or three our turns (one is the default). Never printed; the script checks need it for any extra our turn. */
+    ourTurnsReason: text(160).optional(),
     /** 2 puts cards side by side in rows (worked example | your turn, pairs of short questions). */
     columns: z.union([z.literal(1), z.literal(2)]).default(1),
     /** Question labels: continue the lesson's run of numbers (default), restart at 1, or letters A, B, C… */
@@ -343,6 +345,8 @@ export function lessonLabels(lesson: Pick<Lesson, "sections">): QuestionLabel[][
   let number = 0,
     letter = 0;
   return lesson.sections.map((s) => {
+    // N38: a New step's worked example is unnumbered; the helped question beside it is numbered in the run.
+    if (s.kind === "worked" && s.cards[0]?.newStep) return s.cards.map((_, i) => (i === 0 ? null : ++number));
     if (UNNUMBERED.has(s.kind)) return s.cards.map(() => null);
     if (s.numbering === "letters") return s.cards.map(() => questionLetter(letter++));
     if (s.numbering === "restart") number = 0;

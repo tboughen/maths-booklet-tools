@@ -109,6 +109,9 @@ feedback and history as usual.
 - **Asking:** "Adapt" on any made lesson row, or "Adapt whole unit" (scheme units only). The form asks what
   kind (Easier, Harder, Different approach), for which class (optional), and what should change. It can add
   the lesson to an adaptation the unit already has; on an adaptation's tab that is the default.
+  It also asks how many we dos (our turns) each stage has: 1 (usual), or 2 or 3 for more modelling
+  (rule N39, Tim 29 Nov 2026). The issue then says so and the marker carries `ourTurns`; the build gives
+  each worked section the reason in `ourTurnsReason`.
 - **Naming:** kind and class, as "Easier (9X)"; a different approach may use the teacher's own short name
   ("Bar models first (9X)"). Names follow the version rule: up to 40 letters, digits and spaces.
 - **Sending:** `POST /api/library/adapt` (`scripts/cloudflare/adapt-requests.mjs`) opens an issue in the bank
