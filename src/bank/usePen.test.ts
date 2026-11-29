@@ -35,7 +35,7 @@ describe("the shared pen", () => {
     expect(result.current.pen.canUndo(() => true)).toBe(false);
   });
 
-  it("has the same keys everywhere: P picks up and puts down the pen, tool letters and colour numbers only while annotating", () => {
+  it("has the same keys everywhere: P picks up and puts down the pen, tool letters and pen numbers only while annotating", () => {
     const { result } = setup();
     let handled = false;
     act(() => { handled = result.current.pen.handleKey(key("e")); });
@@ -43,7 +43,8 @@ describe("the shared pen", () => {
     act(() => { result.current.pen.handleKey(key("p")); });
     expect(result.current.pen.annotating).toBe(true);
     act(() => { result.current.pen.handleKey(key("3")); });
-    expect(result.current.pen.prefs.penColour).toBe("#e8343a");
+    expect(result.current.pen.prefs.pen).toBe(2);
+    expect(result.current.pen.settings.penColour).toBe("#e8343a");
     act(() => { result.current.pen.handleKey(key("e")); });
     expect(result.current.pen.prefs.tool).toBe("eraser");
     expect(result.current.pen.drawing).toBe(true);
