@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { Eraser, GripHorizontal, Hand, Palette, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
 import { isSparkle } from "./sparkleColours";
+import type { MathsTool } from "./mathsToolsGeometry";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
 const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
@@ -21,6 +22,8 @@ interface Props {
   onClear: () => void;
   onClearAll: () => void;
   onClose: () => void;
+  /** Which maths tools are out, and how to put one out or away. */
+  mathsTools?: { on: (tool: MathsTool | "loupe") => boolean; onToggle: (tool: MathsTool | "loupe") => void };
   /** Present lets the rail be dragged by a grip (Tim, 28 Nov 2026); the Question Bank keeps it fixed. */
   movable?: { place: RailPlace; onPlace: (place: RailPlace) => void };
 }
@@ -64,6 +67,15 @@ function moveAlongRail(event: KeyboardEvent<HTMLDivElement>) {
 
 /** A button pressed with a pen, finger or mouse doesn't keep focus, so arrow keys and a clicker still step questions. */
 const press = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) => { action(); if (event.detail > 0) event.currentTarget.blur(); };
+
+/** The maths tools, as line art in the house style: navy line, a second colour only where it helps. */
+const lineArt = (body: ReactNode) => <svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>;
+const MATHS_TOOLS: { value: MathsTool | "loupe"; label: string; icon: ReactNode }[] = [
+  { value: "ruler", label: "Ruler", icon: lineArt(<><path d="M3 21.5L21.5 3l7.5 7.5L10.5 29z"/><path d="M8 16.5l2.5 2.5M11.5 13l1.8 1.8M15 9.5l2.5 2.5M18.5 6l1.8 1.8"/></>) },
+  { value: "protractor", label: "Protractor", icon: lineArt(<><path d="M3 24a13 13 0 0 1 26 0z"/><path d="M9.5 24a6.5 6.5 0 0 1 13 0"/><path d="M16 11v2.5M8.2 13.7l1.6 1.9M23.8 13.7l-1.6 1.9M4.8 18.8l2.3.9M27.2 18.8l-2.3.9"/><path d="M16 24v-2.5" stroke="#1d6fd6"/><circle cx="16" cy="24" r="1.2" stroke="#1d6fd6"/></>) },
+  { value: "compasses", label: "Compasses", icon: lineArt(<><path d="M16 2.5v3"/><circle cx="16" cy="7.5" r="2"/><path d="M14.8 9.2L7.5 26.5M7.5 26.5l-1 3"/><path d="M17.2 9.2l6 14.3"/><path d="M22.2 21.2l2.6-1.1 2.2 5.3-1.4 3-2.6-1.1z" stroke="#1d6fd6"/><path d="M10.5 19.5h9.5"/></>) },
+  { value: "loupe", label: "Magnifier for the ruler and protractor", icon: lineArt(<><circle cx="13.5" cy="13.5" r="9"/><path d="M20 20l8.5 8.5"/><path d="M9.5 13.5h8M13.5 9.5v8"/></>) },
+];
 
 /** Close-up pens, as OneNote shows them: the end of the barrel, a silver collar and a large coloured nib. */
 function PenIcon({ kind, colour: chosen }: { kind: StrokeKind; colour: string }) {
@@ -153,7 +165,7 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
  * at the board finds everything on one side. The tools are toggle buttons with one pressed at a time.
  * Nothing here reaches exports, links or saved files.
  */
-export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, movable }: Props) {
+export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, mathsTools, movable }: Props) {
   const [menu, setMenu] = useState<Menu>();
   const chosenIndex = (kind: StrokeKind) => kind === "highlighter" ? p.highlighter : p.pen;
   // Picking up another tool or pen (by key or button) closes the pop-up, so it never edits a pen that isn't chosen.
@@ -196,9 +208,10 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     {movable && <button type="button" className="qb-annotate-grip" title="Drag to move the pen tools · double-click to put them back" aria-label="Move the pen tools" onPointerDown={(e) => startDrag(e, movable.onPlace)} onDoubleClick={() => movable.onPlace("right")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); movable.onPlace(place === "left" ? "right" : "left"); } }}><GripHorizontal size={18}/></button>}
     {pens("pen")}
     {pens("highlighter")}
-    <div className="qb-annotate-group" role="group" aria-label="Tools">
+    <div className="qb-annotate-group" role="group" aria-label={mathsTools ? "Tools and maths tools" : "Tools"}>
       {tools.map(tool => <button key={tool.value} type="button" aria-pressed={p.tool === tool.value} className="qb-annotate-tool" title={`${tool.label} · ${tool.key}`} aria-label={tool.label} onClick={press(() => { setMenu(undefined); set({ tool: tool.value }); })}><tool.icon size={18}/></button>)}
       <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
+      {mathsTools && MATHS_TOOLS.map(tool => <button key={tool.value} type="button" aria-pressed={mathsTools.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools.onToggle(tool.value))}>{tool.icon}</button>)}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
       <button type="button" className="qb-annotate-tool" disabled={!canUndo} title="Undo · Ctrl+Z" aria-label="Undo annotation" onClick={press(onUndo)}><Undo2 size={18}/></button>

@@ -27,7 +27,12 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   twinkle that stays still under reduced motion. The rail starts with the eight pen colours, the two sparkle pens and four
   highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
   colour where they overlap. Also eraser, laser, move, straight lines, shape snapping, level and upright within 5°,
-  stylus-end erase, and undo and redo across sides. Fist erase works only on boards that report contact size to the browser; Tim's SMART
+  stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
+  `mathsToolsGeometry.ts`): a 15 cm ruler, a 180° protractor and compasses drawn at printed size with the page (so they
+  grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°).
+  The ruler and protractor are solid: ink that reaches them is pushed to the nearest edge through `inkGuide.ts`. The
+  compasses' needle moves them, the pencil leg sets the radius to the nearest mm, and swinging the top draws an arc
+  with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor. Tools are screen only. Fist erase works only on boards that report contact size to the browser; Tim's SMART
   board does not (tested with CueCurve, Nov 2026), so it is not promised.
 - Coloured overlays (Off, Yellow, Blue, Green, Lilac) sit in the foot bar and share the Question Bank's saved choice.
 - Zoom: Fit width (default), Fit side, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.

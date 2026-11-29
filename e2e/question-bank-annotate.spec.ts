@@ -300,6 +300,37 @@ test.describe("question viewer annotations", () => {
     expect(Math.abs(annotate.x + annotate.width - (rail.x + rail.width))).toBeLessThan(40);
     await expect(page.locator(".qb-footer .qb-image-actions")).toBeInViewport({ ratio: 1 });
   });
+
+  test("ruler, protractor and compasses at printed size steer and add ink", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    for (const name of ["Ruler", "Protractor", "Compasses"]) await bar.getByRole("button", { name, exact: true }).click();
+    const scale = Number(await page.locator(".qb-stage").first().getAttribute("data-scale"));
+    const ruler = page.locator('[aria-label="Move the ruler"]');
+    const r = (await ruler.boundingBox())!;
+    expect(Math.abs(r.width - 162 * scale * 72 / 25.4)).toBeLessThan(3);
+    // A line drawn from above the ruler into it stops at its top edge.
+    await page.mouse.move(r.x + 40, r.y - 8);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width - 40, r.y + 10, { steps: 12 });
+    await page.mouse.up();
+    expect(await strokes(page)).toBe(1);
+    const line = (await ink(page).first().boundingBox())!;
+    expect(line.y + line.height).toBeLessThan(r.y + 6);
+    // Swinging the compasses draws an arc.
+    const swing = (await page.locator('[aria-label="Swing the compasses to draw an arc"]').boundingBox())!;
+    await page.mouse.move(swing.x + swing.width / 2, swing.y + swing.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(swing.x + 120, swing.y + 60, { steps: 15 });
+    await page.mouse.up();
+    await expect.poll(() => strokes(page)).toBe(2);
+    await bar.getByRole("button", { name: "Ruler", exact: true }).click();
+    await expect(ruler).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe("question viewer annotations on touch boards", () => {
