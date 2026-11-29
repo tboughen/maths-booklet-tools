@@ -1,6 +1,6 @@
 import { typesetForPrint } from "./typeset";
 import { card as measureCard, growLastSpace } from "./render";
-import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, ncetmChipLabel, MISCONCEPTION, misconceptionBoxColours, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
+import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, bookletCode, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, ncetmChipLabel, MISCONCEPTION, misconceptionBoxColours, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
 import { LESSON_WORDS, ncetmTag, checkInWords, endLabel, lessonShift, tileLines, lessonWords, sectionTitle, type Booklet, type LessonWords, type Intro, type Lesson, type Retrieval, type Revision, type Section } from "./booklet";
 import {
   CARD_RULE,
@@ -391,9 +391,9 @@ function notesPage(p: NotesPage, st: HouseStyle): string {
 
 function cover(doc: Booklet["document"], contents: { label: string; title: string; page: number }[], st: HouseStyle): string {
   const out: string[] = [];
-  const code = doc.code.trim();
+  const code = bookletCode(doc);
   const codeSize = 16 * 0.3528;
-  const tileW = code ? Math.max(18, plainWidth(doc.code, codeSize, "bold") + 8) : 0;
+  const tileW = code ? Math.max(18, plainWidth(code, codeSize, "bold") + 8) : 0;
   const tx = code ? tileW + 5 : 0;
   const groupW = doc.group.trim() ? plainWidth(doc.group, A4.small, "bold") + 6 : 0;
   const titleW = W - tx - (groupW ? groupW + 4 : 0);
@@ -405,9 +405,9 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
   const cells: string[] = [];
   if (code) {
     grid.push(tileW, 5);
-    const codeRun = para(run(doc.code, { bold: true, color: "#ffffff", sizeMm: codeSize }), { align: "center", line: lh(codeSize) });
+    const codeRun = para(run(code, { bold: true, color: "#ffffff", sizeMm: codeSize }), { align: "center", line: lh(codeSize) });
     cells.push(
-      rowH > 18 ? cell(tile(doc.code, tileW, 18, codeSize, st), { width: tileW }) : cell(codeRun, { width: tileW, shade: st.navy, vAlign: "center" }),
+      rowH > 18 ? cell(tile(code, tileW, 18, codeSize, st), { width: tileW }) : cell(codeRun, { width: tileW, shade: st.navy, vAlign: "center" }),
       cell(gap(END_MM), { width: 5 }),
     );
   }
@@ -466,7 +466,7 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
 function introPage(doc: Booklet["document"], intro: Intro, st: HouseStyle): string {
   const out: string[] = [];
   out.push(textPara(INTRO_TITLE, A4.lessonTitle, { color: st.navy, bold: true }));
-  const sub = [doc.code, doc.title].filter((s) => s.trim()).join(" • ");
+  const sub = [bookletCode(doc), doc.title].filter((s) => s.trim()).join(" • ");
   if (sub) out.push(para(runs(fitLine(sub, A4.small, W), { color: st.muted, sizeMm: A4.small }), { line: lh(A4.small) }));
   out.push(gap(4));
   const boxes: [string, string[]][] = (
@@ -755,7 +755,7 @@ export async function writeBookletDocx(saved: Booklet, options: BookletDocxOptio
     pages.push({ xml: gap(COVER_DROP) + revisionPageXml(doc.revision, ctx), footer: "page" });
   }
 
-  const label = fitLine([doc.code, doc.title].filter((s) => s.trim()).join(" · "), A4.small, W - 30);
+  const label = fitLine([bookletCode(doc), doc.title].filter((s) => s.trim()).join(" · "), A4.small, W - 30);
   const footerType = "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml";
   const parts: ExtraPart[] = [{ name: "footer1.xml", id: "rIdFooter1", relType: "footer", contentType: footerType, xml: footerPart(label, st, false) }];
   // The cover has no footer: the whole booklet's first page uses an empty one.
@@ -813,8 +813,8 @@ export async function writeBookletDocx(saved: Booklet, options: BookletDocxOptio
     ctx,
     options,
     title: `${doc.title}${lessonNo}${view === "answers" ? " (answers)" : ""}`,
-    subject: [doc.code, doc.group].filter(Boolean).join(" "),
-    keywords: ["MathsDock booklet", doc.code, doc.group, view === "answers" ? "answers" : "pupil"].filter(Boolean).join("; "),
+    subject: [bookletCode(doc), doc.group].filter(Boolean).join(" "),
+    keywords: ["MathsDock booklet", bookletCode(doc), doc.group, view === "answers" ? "answers" : "pupil"].filter(Boolean).join("; "),
     description: `Made by MathsDock from the booklet source. Edit the source and remake this file to keep the pupil and answer copies in step.`,
     pages: pages.length,
     parts,

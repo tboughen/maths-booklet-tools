@@ -174,9 +174,9 @@ function Key() {
   );
 }
 
-/** One segment per lesson, with a gap where each later part starts. */
+/** One segment per lesson, with a navy tick across the ring where each later piece of a split unit starts (Tim, 29 November 2026, option B). */
 function Ring({ rows, starts, label }: { rows: LessonRow[]; starts: number[]; label: string }) {
-  const n = Math.max(rows.length, 1), r = 22, c = 2 * Math.PI * r, partGap = 7, gap = n > 14 ? 1.4 : 2.2;
+  const n = Math.max(rows.length, 1), r = 22, c = 2 * Math.PI * r, partGap = 4, gap = n > 14 ? 1.4 : 2.2;
   const seg = (c - starts.length * partGap) / n;
   const segments: { state: LessonState; at: number }[] = [];
   let at = 0;
@@ -186,9 +186,15 @@ function Ring({ rows, starts, label }: { rows: LessonRow[]; starts: number[]; la
     at += seg;
   });
   const dash = rows.length ? `${Math.max(seg - gap, 0.5)} ${c - seg + gap}` : `${c} 0`;
+  // Each tick sits in the middle of its gap: the ring starts at the top and runs clockwise.
+  const ticks = starts.filter((i) => i > 0 && i < segments.length).map((i) => {
+    const a = (segments[i].at - partGap / 2 - gap / 2) / r - Math.PI / 2;
+    return { x1: 28 + (r - 5.5) * Math.cos(a), y1: 28 + (r - 5.5) * Math.sin(a), x2: 28 + (r + 5.5) * Math.cos(a), y2: 28 + (r + 5.5) * Math.sin(a) };
+  });
   return (
     <svg className="library-ring" viewBox="0 0 56 56" aria-hidden="true">
       {segments.map((s, i) => <circle key={i} cx="28" cy="28" r={r} className={`is-${s.state}`} strokeDasharray={dash} strokeDashoffset={-s.at} transform="rotate(-90 28 28)" />)}
+      {ticks.map((t, i) => <line key={`t${i}`} className="library-ring-tick" {...t} />)}
       <text x="28" y="32" textAnchor="middle" className={label.length > 3 ? "is-long" : undefined}>{label}</text>
     </svg>
   );

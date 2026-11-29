@@ -56,7 +56,10 @@
 .library-sq { display: inline-block; width: 11px; height: 11px; border-radius: 2px; background: var(--lib-state); flex: none; }
 .library-squares { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .library-sq-wrap { display: inline-flex; gap: 3px; }
-.library-gap { display: inline-block; width: 6px; }
+/* Where a piece of a split unit starts (option B): a navy tick between the squares and across the ring. */
+.library-gap { display: inline-block; align-self: center; width: 2px; height: 15px; margin: 0 2px; border-radius: 1px; background: var(--md-navy); }
+.library-map-cell .library-gap { height: 12px; }
+.library-ring-tick { stroke: var(--md-navy); stroke-width: 2; stroke-linecap: round; }
 .library-legend { display: flex; flex-wrap: wrap; gap: 18px; color: var(--md-ink-2); font-size: var(--md-text-sm); margin: -6px 0 12px; }
 .library-legend span { display: inline-flex; align-items: center; gap: 6px; }
 
