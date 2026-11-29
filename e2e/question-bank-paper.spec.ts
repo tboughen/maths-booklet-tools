@@ -39,7 +39,7 @@ test.describe("question bank: open a paper", () => {
     await page.getByRole("combobox", { name: "Sparx code, topic or paper" }).focus();
     await page.getByRole("button", { name: /Browse all \d+ papers/ }).click();
     const all = page.getByRole("group", { name: "All papers" });
-    await expect(all.getByRole("button")).toHaveCount(150);
+    await expect(all.getByRole("button")).toHaveCount(153); // 150 GCSE papers + 3 KS2 2026 tests
     // The keyboard lands in the grid, and Escape returns to the search box.
     await expect(all.getByRole("button").first()).toBeFocused();
     await page.keyboard.press("Escape");

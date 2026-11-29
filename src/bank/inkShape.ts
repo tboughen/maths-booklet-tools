@@ -172,3 +172,27 @@ export function highlighterLine(points: Point[]): string {
   if (samples.length === 1) return `M${f(samples[0].x)} ${f(samples[0].y)}L${f(samples[0].x + 0.01)} ${f(samples[0].y)}`;
   return samples.map((s, i) => `${i ? "L" : "M"}${f(s.x)} ${f(s.y)}`).join("");
 }
+
+/**
+ * A chisel-tip highlighter held upright, as in OneNote: sweeping across the page lays a band as tall as the nib with
+ * straight upright ends; moving up and down leaves a thin line. Each step is the exact outline the nib covers between
+ * two smoothed points, all wound the same way, so the pieces fill once where they overlap and the edges never step.
+ */
+export function highlighterChisel(points: Point[], size: number, ruled = false): string {
+  if (!points.length) return "";
+  const pts = ruled || points.length < 3 ? points : shapedSamples(points, HIGHLIGHTER_UNIT).map(s => [s.x, s.y] as Point);
+  const h = size / 2, w = size * 0.12;
+  const corners = ([x, y]: Point): Point[] => [[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]];
+  const hull = (q: Point[]) => {
+    q = [...q].sort((m, n) => m[0] - n[0] || m[1] - n[1]);
+    const cross = (o: Point, m: Point, n: Point) => (m[0] - o[0]) * (n[1] - o[1]) - (m[1] - o[1]) * (n[0] - o[0]);
+    const lower: Point[] = [], upper: Point[] = [];
+    for (const p of q) { while (lower.length > 1 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop(); lower.push(p); }
+    for (const p of q.reverse()) { while (upper.length > 1 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop(); upper.push(p); }
+    return "M" + [...lower.slice(0, -1), ...upper.slice(0, -1)].map(([x, y]) => `${f(x)} ${f(y)}`).join("L") + "Z";
+  };
+  if (pts.length === 1) return hull(corners(pts[0]));
+  let d = "";
+  for (let i = 1; i < pts.length; i++) d += hull([...corners(pts[i - 1]), ...corners(pts[i])]);
+  return d;
+}

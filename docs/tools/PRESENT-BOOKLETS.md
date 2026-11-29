@@ -16,9 +16,29 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 - **Version** lists the same booklet in every version (Main first) and each one's earlier builds from its history.
 - The surround is light grey (`#eef1f5`), not white or dark, and is writable: a pen-down beside a side draws on the
   nearest side, as in the Question Bank.
-- The pen rail, keys and ink are the Question Bank's (`src/bank/AnnotationBar.tsx`, `AnnotationLayer.tsx`,
-  `inkShape.ts`, `inkSnap.ts`): pen, highlighter, eraser, laser, move, straight lines, 8 colours, sizes, shape
-  snapping, level and upright within 5°, fist and stylus-end erase, undo and redo across sides.
+- The pen is one shared component with the Question Bank: `src/bank/usePen.ts` holds the pen's state, settings,
+  undo and redo, pointer and keys, and both pages draw with `AnnotationBar.tsx`, `AnnotationLayer.tsx`,
+  `inkShape.ts` and `inkSnap.ts`. Change the pen there, never in one page. Pens and highlighters work as in
+  OneNote (Tim, 28 Nov 2026): each is its own coloured icon on the rail that remembers its own colour and one of six
+  sizes in printed millimetres (pens 0.3 to 3 mm, highlighters 3 to 15 mm); the chosen one drops down with an
+  outline, and tapping it again opens its pop-up (preview, thickness, recent colours, palette, More colours, Delete);
+  + adds a copy of the chosen one; number keys pick a pen. Rainbow and Galaxy sparkle pens (`sparkle.tsx`) reveal one
+  glitter picture under the page through all their strokes, so going over the same place never stacks, with a faint
+  twinkle that stays still under reduced motion. The rail starts with the eight pen colours, the two sparkle pens and four
+  highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
+  colour where they overlap. Also eraser, laser, move, straight lines, shape snapping, level and upright within 5°,
+  stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
+  `mathsToolsGeometry.ts`): a 15 cm ruler, a 180° protractor and compasses drawn at printed size with the page (so they
+  grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°).
+  The ruler and protractor are solid: ink that reaches them is pushed to the nearest edge through `inkGuide.ts`. The
+  compasses' needle moves them, the pencil leg sets the radius to the nearest mm, and swinging the top draws an arc
+  with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor. Tracing paper
+  (`TracingPaper.tsx`) is a 120 × 90 mm see-through sheet: ink that starts on it stays on the paper and moves with it;
+  slide it by its tab, turn it by its handle (quarter turns snap, the readout says "Turned 90° clockwise"); add a centre
+  of rotation (on the paper only, snapping to line ends within 2.5 mm) to pin it and turn about that point; flip it over
+  (about the centre if set); copy what is underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when
+  that was the last ink drawn. Tools are screen only. Fist erase works only on boards that report contact size to the browser; Tim's SMART
+  board does not (tested with CueCurve, Nov 2026), so it is not promised.
 - Coloured overlays (Off, Yellow, Blue, Green, Lilac) sit in the foot bar and share the Question Bank's saved choice.
 - Zoom: Fit width (default), Fit side, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
 - **Display** goes full screen with only the sides, the rail and a dock (side number, Pupil | Answers, Annotate,
@@ -83,8 +103,11 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 ## Movable pen rail
 
 - In Present the rail has a grip at the top (`AnnotationBar`'s optional `movable`). Drag it anywhere over the sides;
-  let go within 48 px of the left or right edge and it docks there. Double-click the grip (or press Enter on it) to
-  put it back. Where it was left is remembered on this computer (`present-rail`).
+  let go with the pointer within 64 px of an edge and it docks along it: left, right, top or bottom (Tim, 29 Nov 2026).
+  Along the top or bottom it is one horizontal bar of the same tools; pen pop-ups open below or above it, and with
+  the bar at the bottom the Display dock moves to the top. Double-click the grip to put it back on the right; Enter on
+  the grip moves it round the edges (right, bottom, left, top). Where it was left is remembered on this computer
+  (`present-rail`).
 - The Question Bank's rail stays fixed until Tim asks for the same there.
 
 Open questions answered with the recommended option unless Tim says otherwise: ink saved on the site behind staff

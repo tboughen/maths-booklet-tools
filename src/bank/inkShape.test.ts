@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highlighterLine, penOutline, strokeSpeeds, type Point } from "./inkShape";
+import { highlighterChisel, highlighterLine, penOutline, strokeSpeeds, type Point } from "./inkShape";
 
 const numbers = (d: string) => (d.match(/-?\d+(\.\d+)?/g) ?? []).map(Number);
 /** The outline's points as [x, y] pairs, skipping the arc radii and flags. */
@@ -95,5 +95,15 @@ describe("ink shaping", () => {
     const started = performance.now();
     penOutline(long, 3.5, 1);
     expect(performance.now() - started).toBeLessThan(250);
+  });
+
+  it("draws the highlighter as an upright chisel: a full-height band across, straight upright ends, one piece per step", () => {
+    const band = highlighterChisel([[0, 0], [100, 0]], 20, true);
+    expect(band.match(/M/g)).toHaveLength(1);
+    const ys = numbers(band).filter((_, i) => i % 2 === 1);
+    expect(Math.min(...ys)).toBe(-10);
+    expect(Math.max(...ys)).toBe(10);
+    expect(highlighterChisel([[5, 5]], 10)).toMatch(/^M/);
+    expect(highlighterChisel([], 10)).toBe("");
   });
 });

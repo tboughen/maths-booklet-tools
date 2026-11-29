@@ -1,0 +1,41 @@
+// The screen pen's pens and highlighters (src/bank/annotations.ts SavedPens), saved on the site so each teacher's pens
+// follow them between computers. One small JSON object per teacher in the private R2 bucket, under
+// pen-settings/<hash of the signed-in email>.json. Only the signed-in teacher can read or write their own.
+import { teacherFolder } from './present-ink.mjs';
+
+export const pensPrefix = 'pen-settings/';
+export const pensLimit = 8_000;
+const colour = /^(#[0-9a-f]{6}|rainbow|galaxy)$/;
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+const toolList = (list) => Array.isArray(list) && list.length >= 1 && list.length <= 24 && list.every(t => t && colour.test(t.colour) && Number.isInteger(t.size) && t.size >= 0 && t.size <= 5);
+const colourList = (list) => Array.isArray(list) && list.length <= 6 && list.every(c => typeof c === 'string' && colour.test(c));
+
+/** Saved pens are sound when they have the shape the pen writes. */
+export function soundPens(p) {
+  return !!p && p.schema === 1 && typeof p.updated === 'string' && p.updated.length <= 40 && toolList(p.pens) && toolList(p.highlighters)
+    && Number.isInteger(p.pen) && p.pen >= 0 && p.pen < p.pens.length && Number.isInteger(p.highlighter) && p.highlighter >= 0 && p.highlighter < p.highlighters.length
+    && colourList(p.recentPens) && colourList(p.recentHighlighters);
+}
+
+/** GET: {pens} or {pens: null}. PUT {pens}: saves them (JSON only, so a cross-site form cannot write). */
+export async function penSettings(request, env, claims) {
+  if (!env.BANK) return json(503, { error: 'Saving on the site is not available.' });
+  const email = claims?.email;
+  if (!email) return json(403, { error: 'Sign in again to keep your pens.' });
+  const key = `${pensPrefix}${await teacherFolder(email)}.json`;
+  if (request.method === 'GET') {
+    const object = await env.BANK.get(key);
+    const pens = object ? await object.json().catch(() => null) : null;
+    return json(200, { pens: soundPens(pens) ? pens : null });
+  }
+  if (request.method !== 'PUT') return json(405, { error: 'Method not allowed' });
+  if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return json(415, { error: 'The pens could not be read.' });
+  const text = await request.text();
+  if (text.length > pensLimit) return json(413, { error: 'The pens could not be saved.' });
+  let body;
+  try { body = JSON.parse(text); } catch { return json(400, { error: 'The pens could not be read.' }); }
+  if (!soundPens(body?.pens)) return json(400, { error: 'The pens could not be read.' });
+  const p = body.pens;
+  await env.BANK.put(key, JSON.stringify({ schema: 1, updated: p.updated, pens: p.pens, highlighters: p.highlighters, pen: p.pen, highlighter: p.highlighter, recentPens: p.recentPens, recentHighlighters: p.recentHighlighters }), { httpMetadata: { contentType: 'application/json' } });
+  return json(200, { ok: true });
+}

@@ -1,6 +1,9 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import { addPoint, isStylusEraser, polylinePath, strokePath, touchesStroke, type AnnotationTool, type Stroke, type StrokeKind } from "./annotations";
-import { highlighterLine, penOutline } from "./inkShape";
+import { highlighterChisel, penOutline } from "./inkShape";
+import { SparkleInk } from "./sparkle";
+import { isSparkle } from "./sparkleColours";
+import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 
 export interface AnnotationSettings {
@@ -50,6 +53,7 @@ type Draft =
 
 export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit }: Props) {
   const svg = useRef<SVGSVGElement>(null);
+  const sparkleId = `qb-sparkle-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [draft, setDraft] = useState<Draft>();
   const [trails, setTrails] = useState<{ id: number; points: [number, number, number][] }[]>([]);
   const live = useRef({ strokes, scale, settings, onCommit, draft });
@@ -61,10 +65,24 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     let current: Draft | undefined;
     let settle = 0, hold = 0;
     const set = (next: Draft | undefined) => { current = next; setDraft(next ? { ...next } as Draft : undefined); };
-    const at = (event: PointerEvent): [number, number] => {
+    // A pen point inside the ruler or protractor is first pushed out to its edge.
+    const toView = (clientX: number, clientY: number): [number, number] => {
       const rect = el.getBoundingClientRect(), s = live.current.scale || 1;
-      return [(event.clientX - rect.left) / s, (event.clientY - rect.top) / s];
+      return [(clientX - rect.left) / s, (clientY - rect.top) / s];
     };
+    // Only drawing is steered: the eraser and laser go where the pointer is.
+    let memo: GuideMemo = { edges: {} };
+    const at = (event: PointerEvent, guided = current?.tool === "draw"): [number, number] => {
+      const guide = guided ? guideFor(el) : undefined;
+      return toView(...(guide?.(event.clientX, event.clientY, memo) ?? [event.clientX, event.clientY]));
+    };
+    // A compasses arc arrives as client points and is drawn exactly through them with the chosen pen.
+    const added = (event: Event) => {
+      const { points } = (event as CustomEvent<InkAddDetail>).detail, { strokes: existing, settings: s, onCommit: commit } = live.current;
+      if (points.length < 2) return;
+      commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: s.penColour, size: s.penSize, scale: live.current.scale || 1, points: points.map(([x, y]) => toView(x, y)), ruled: true }]);
+    };
+    el.addEventListener(INK_ADD, added);
     const eraseAt = (draft: Extract<Draft, { tool: "erase" }>, point: [number, number]) => {
       let changed = false;
       for (const stroke of live.current.strokes) if (!draft.erased.has(stroke.id) && touchesStroke(stroke, point, draft.radius)) { draft.erased.add(stroke.id); changed = true; }
@@ -99,7 +117,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       (event as ClaimedPointerEvent).qbClaimed = true;
       event.preventDefault();
       try { el.setPointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
-      const point = at(event);
+      memo = { edges: {} };
+      const point = at(event, tool === "pen" || tool === "highlighter");
       if (tool === "eraser") {
         const draft: Draft = { tool: "erase", id: event.pointerId, type: event.pointerType, radius: ERASER_RADIUS, erased: new Set() };
         set(draft); eraseAt(draft, point);
@@ -123,7 +142,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     const move = (event: PointerEvent) => {
       if (!current || event.pointerId !== current.id) return;
       const events = event.getCoalescedEvents?.() ?? [];
-      const points = (events.length ? events : [event]).map(at);
+      const points = (events.length ? events : [event]).map(e => at(e));
       if (current.tool === "erase") { for (const p of points) eraseAt(current, p); return; }
       if (current.tool === "laser") {
         const now = performance.now(), id = current.id;
@@ -140,7 +159,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       for (const p of points) next = addPoint(next, p, CAPTURE_SPACING / Math.max(live.current.scale, 0.01));
       // The browser's guess at where the pen goes next is drawn on the end of the live stroke to hide lag, and is
       // replaced by each new reading, so it is never kept.
-      const predicted = (event.getPredictedEvents?.() ?? []).slice(0, 2).map(at);
+      const predicted = (event.getPredictedEvents?.() ?? []).slice(0, 2).map(e => at(e));
       if (next !== current.points || predicted.length || current.predicted.length || current.ruled) set({ ...current, points: next, ruled: false, predicted });
       // If the pen comes to rest, take the guess away rather than leave it overshooting until the pen lifts.
       clearTimeout(settle);
@@ -157,7 +176,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       if (done.tool === "laser") return;
       const highlighter = done.kind === "highlighter";
       // The pen's last position is kept even when it was too close to the previous point to be captured.
-      const last = at(event), points = done.ruled ? done.points : [...done.points];
+      const last = at(event, true), points = done.ruled ? done.points : [...done.points];
       if (!done.ruled && points.length > 1) { const end = points[points.length - 1]; if (end[0] !== last[0] || end[1] !== last[1]) points.push(last); }
       commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: done.kind, colour: highlighter ? s.highlighterColour : s.penColour, size: highlighter ? s.highlighterSize : s.penSize, scale: live.current.scale || 1, points, ...(done.ruled ? { ruled: true } : {}) }]);
     };
@@ -194,6 +213,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
+      el.removeEventListener(INK_ADD, added);
       setDraft(undefined);
     };
   }, [active]);
@@ -216,18 +236,19 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   const path = (stroke: Stroke, key: string) => <InkPath key={key} stroke={stroke}/>;
   return <svg ref={svg} className={`qb-annotations${active ? ` qb-annotating qb-tool-${s.tool}` : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" data-strokes={visible.length}>
     <g className="qb-ink-highlighter">{visible.filter(stroke => stroke.kind === "highlighter").map(stroke => path(stroke, stroke.id))}{pending?.kind === "highlighter" && path(pending, "pending")}</g>
-    <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen").map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && path(pending, "pending")}</g>
+    <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen" && !isSparkle(stroke.colour)).map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && !isSparkle(pending.colour) && path(pending, "pending")}</g>
+    <SparkleInk strokes={pending?.kind === "pen" && isSparkle(pending.colour) ? [...visible, pending] : visible} width={width} height={height} id={sparkleId}/>
     <g className="qb-ink-laser">{trails.map(trail => <path key={trail.id} d={strokePath(trail.points.map(p => [p[0], p[1]]))} stroke="#ff2a2a" strokeWidth={5 / Math.max(scale, 0.01)} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}</g>
   </svg>;
 }
 
 /**
  * One stroke of ink. Freehand pen ink is a filled, smoothed outline that is thicker when slow and tapers at the ends,
- * with a hairline edge so it looks crisp; the highlighter is a smoothed even line; ruled strokes go exactly through
+ * with a hairline edge so it looks crisp; the highlighter is an upright chisel band; ruled strokes go exactly through
  * their points. Finished strokes are memoised, so only the stroke being drawn is reshaped on each move.
  */
 const InkPath = memo(function InkPath({ stroke }: { stroke: Stroke }) {
+  if (stroke.kind === "highlighter") return <path d={highlighterChisel(stroke.points, stroke.size, stroke.ruled)} fill={stroke.colour}/>;
   if (stroke.ruled) return <path d={polylinePath(stroke.points)} stroke={stroke.colour} strokeWidth={stroke.size} fill="none" strokeLinecap="round" strokeLinejoin="round"/>;
-  if (stroke.kind === "highlighter") return <path d={highlighterLine(stroke.points)} stroke={stroke.colour} strokeWidth={stroke.size} fill="none" strokeLinecap="round" strokeLinejoin="round"/>;
   return <path d={penOutline(stroke.points, stroke.size, stroke.scale)} fill={stroke.colour} stroke={stroke.colour} strokeWidth={0.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>;
 });

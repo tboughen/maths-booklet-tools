@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPoint, annotationReducer, hasInk, isStylusEraser, layerOf, readAnnotationPreferences, saveAnnotationPreferences, defaultAnnotationPreferences, withTool, strokePath, toolCursor, touchesStroke, type AnnotationState, type Stroke } from "./annotations";
+import { addPoint, annotationReducer, hasInk, isStylusEraser, layerOf, readAnnotationPreferences, saveAnnotationPreferences, localPensUpdated, pensFrom, samePens, defaultAnnotationPreferences, withTool, sizeWidth, penName, withRecent, strokePath, toolCursor, touchesStroke, type AnnotationState, type Stroke } from "./annotations";
 
 const stroke = (id: string, points: [number, number][], size = 2): Stroke => ({ id, kind: "pen", colour: "#000", size, scale: 1, points });
 
@@ -56,14 +56,54 @@ describe("screen-only annotations", () => {
     expect(isStylusEraser({ pointerType: "pen", buttons: 1, button: 0 })).toBe(false);
     expect(isStylusEraser({ pointerType: "mouse", buttons: 32, button: 0 })).toBe(false);
   });
-  it("remembers each tool's colour and size, but always starts on the pen with straight lines off", () => {
-    localStorage.setItem("qb-annotate", JSON.stringify({ tool: "laser", straight: true, penColour: "#7b3fc4", highlighterColour: "#00f900", penSize: "thick", highlighterSize: "huge" }));
-    expect(readAnnotationPreferences()).toEqual({ tool: "pen", straight: false, penColour: "#7b3fc4", highlighterColour: "#00f900", penSize: "thick", highlighterSize: "medium" });
-    saveAnnotationPreferences({ ...defaultAnnotationPreferences, tool: "eraser", straight: true, penSize: "thin" });
-    expect(JSON.parse(localStorage.getItem("qb-annotate")!)).toEqual({ penColour: "#1b1b1b", highlighterColour: "#fffc00", penSize: "thin", highlighterSize: "medium" });
-    localStorage.setItem("qb-annotate", "not json");
+  it("remembers each pen's colour and size and which is chosen, but always starts on the pen with straight lines off", () => {
+    const pens = [{ colour: "#7b3fc4", size: 5 }, { colour: "#123abc", size: 0 }, { colour: "red", size: 1 }, { colour: "#e8343a", size: 9 }];
+    localStorage.setItem("qb-pens", JSON.stringify({ tool: "laser", straight: true, pens, pen: 1, highlighter: 7, recentPens: ["#123abc", 4], highlighters: [] }));
+    expect(readAnnotationPreferences()).toEqual({ ...defaultAnnotationPreferences, pens: pens.slice(0, 2), pen: 1, recentPens: ["#123abc"] });
+    saveAnnotationPreferences({ ...defaultAnnotationPreferences, tool: "eraser", straight: true, pen: 2 }, "2026-11-29T05:00:00.000Z");
+    const saved = JSON.parse(localStorage.getItem("qb-pens")!);
+    expect(localPensUpdated()).toBe("2026-11-29T05:00:00.000Z");
+    expect(saved).not.toHaveProperty("tool");
+    expect(saved).not.toHaveProperty("straight");
+    expect(saved.pen).toBe(2);
+    localStorage.setItem("qb-pens", "not json");
     expect(readAnnotationPreferences()).toEqual(defaultAnnotationPreferences);
-    localStorage.removeItem("qb-annotate");
+    localStorage.removeItem("qb-pens");
+  });
+  it("reads pens saved on the site the same careful way, and compares only the pens", () => {
+    const site = pensFrom({ schema: 1, updated: "x", pens: [{ colour: "#e8343a", size: 2 }, { colour: "javascript:", size: 1 }], pen: 4 }, { ...defaultAnnotationPreferences, tool: "eraser" });
+    expect(site.pens).toEqual([{ colour: "#e8343a", size: 2 }]);
+    expect(site.pen).toBe(0);
+    expect(site.tool).toBe("eraser");
+    expect(samePens(site, { ...site, tool: "laser", straight: true })).toBe(true);
+    expect(samePens(site, { ...site, pen: 0, pens: [{ colour: "#e8343a", size: 3 }] })).toBe(false);
+  });
+  it("keeps sparkle pens only as pens, never as highlighters", () => {
+    localStorage.setItem("qb-pens", JSON.stringify({ pens: [{ colour: "rainbow", size: 2 }, { colour: "toString", size: 2 }], highlighters: [{ colour: "galaxy", size: 2 }], recentHighlighters: ["rainbow", "#00f900"] }));
+    const p = readAnnotationPreferences();
+    expect(p.pens).toEqual([{ colour: "rainbow", size: 2 }]);
+    expect(p.highlighters).toEqual(defaultAnnotationPreferences.highlighters);
+    expect(p.recentHighlighters).toEqual(["#00f900"]);
+    expect(decodeURIComponent(toolCursor("pen", "rainbow", 3.5, 1)!)).not.toContain("rainbow");
+    localStorage.removeItem("qb-pens");
+  });
+  it("erases a highlighter only where its upright chisel band is", () => {
+    const upright: Stroke = { id: "h", kind: "highlighter", colour: "#fffc00", size: 40, scale: 1, points: [[100, 0], [100, 100]] };
+    expect(touchesStroke(upright, [100, 50], 2)).toBe(true);
+    expect(touchesStroke(upright, [106, 50], 2)).toBe(true);
+    expect(touchesStroke(upright, [118, 50], 2)).toBe(false);
+    const across: Stroke = { ...upright, points: [[0, 100], [100, 100]] };
+    expect(touchesStroke(across, [50, 118], 2)).toBe(true);
+    expect(touchesStroke(across, [50, 125], 2)).toBe(false);
+  });
+  it("gives sizes in printed millimetres, names pens by colour and size, and keeps six recent colours", () => {
+    expect(sizeWidth("pen", 5)).toBeCloseTo(3 * 72 / 25.4);
+    expect(sizeWidth("highlighter", 0)).toBeCloseTo(3 * 72 / 25.4);
+    expect(penName("pen", { colour: "#e8343a", size: 3 })).toBe("Red pen, thick");
+    expect(penName("highlighter", { colour: "#abcdef", size: 0 })).toBe("Custom colour highlighter, extra thin");
+    expect(penName("pen", { colour: "galaxy", size: 1 })).toBe("Galaxy sparkle pen, thin");
+    expect(withRecent(["#111111", "#222222", "#333333", "#444444", "#555555", "#666666"], "#333333")).toEqual(["#333333", "#111111", "#222222", "#444444", "#555555", "#666666"]);
+    expect(withRecent(["#111111", "#222222", "#333333", "#444444", "#555555", "#666666"], "#777777")).toHaveLength(6);
   });
   it("turns straight lines off when the tool changes, and only then", () => {
     const on = { ...defaultAnnotationPreferences, straight: true };

@@ -27,7 +27,7 @@ test.describe("question viewer annotations", () => {
     await draw(page, [100, 100], [300, 140]);
     await draw(page, [100, 200], [300, 240]);
     expect(await strokes(page)).toBe(2);
-    await bar.getByRole("button", { name: "Highlighter" }).click();
+    await bar.getByRole("button", { name: /^Yellow highlighter/ }).click();
     await draw(page, [120, 300], [380, 300]);
     expect(await strokes(page)).toBe(3);
     await expect(page.locator(".qb-ink-highlighter path")).toHaveCount(1);
@@ -184,25 +184,79 @@ test.describe("question viewer annotations", () => {
     expect(await last().getAttribute("fill")).not.toBe("none");
   });
 
-  test("each tool keeps its own size, eight pen colours, and changing tool turns straight lines off", async ({ page }) => {
+  test("each pen and highlighter keeps its own colour and size, the chosen one opens its pop-up, and changing tool turns straight lines off", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");
     const bar = page.locator(".qb-annotate-bar");
-    await expect(bar.getByRole("group", { name: "Pen colour" }).getByRole("button")).toHaveCount(8);
+    const pens = bar.getByRole("group", { name: "Pens" }), highlighters = bar.getByRole("group", { name: "Highlighters" });
+    await expect(pens.getByRole("button", { name: / pen, / })).toHaveCount(10);
+    await expect(highlighters.getByRole("button", { name: / highlighter, / })).toHaveCount(4);
+    // The two sparkle pens close the pens group, drawn through one shared glitter picture.
+    await expect(pens.getByRole("button", { name: /^Rainbow sparkle pen/ })).toHaveCount(1);
+    await expect(pens.getByRole("button", { name: /^Galaxy sparkle pen/ })).toHaveCount(1);
     await page.keyboard.press("7");
-    await expect(bar.getByRole("button", { name: "Purple" })).toHaveAttribute("aria-pressed", "true");
-    await bar.getByRole("button", { name: "Thin" }).click();
+    const purple = pens.getByRole("button", { name: /^Purple pen/ });
+    await expect(purple).toHaveAttribute("aria-pressed", "true");
+    // Tapping the chosen pen again opens its pop-up; thickness is the pen's own.
+    await purple.click();
+    const menu = page.getByRole("dialog", { name: /Purple pen, thick settings/ });
+    await menu.getByRole("button", { name: "Thin", exact: true }).click();
+    await expect(pens.getByRole("button", { name: "Purple pen, thin" })).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
+    await expect(bar).toBeVisible();
     await page.keyboard.press("h");
-    await bar.getByRole("button", { name: "Thick" }).click();
+    await highlighters.getByRole("button", { name: /^Yellow highlighter/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Biggest" }).click();
     await page.keyboard.press("p");
-    await expect(bar.getByRole("button", { name: "Thin" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(pens.getByRole("button", { name: "Purple pen, thin" })).toHaveAttribute("aria-pressed", "true");
+    await expect(highlighters.getByRole("button", { name: "Yellow highlighter, biggest" })).toHaveCount(1);
+    // Straight lines stay on while changing pen, and turn off when the tool changes.
     await bar.getByRole("button", { name: "Straight lines" }).click();
-    await expect(bar.getByRole("button", { name: "Straight lines" })).toHaveAttribute("aria-pressed", "true");
-    await bar.getByRole("button", { name: "Blue" }).click();
+    await pens.getByRole("button", { name: /^Blue pen/ }).click();
     await expect(bar.getByRole("button", { name: "Straight lines" })).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("h");
-    await expect(bar.getByRole("button", { name: "Thick" })).toHaveAttribute("aria-pressed", "true");
     await expect(bar.getByRole("button", { name: "Straight lines" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  test("+ adds a copy of the chosen pen with its pop-up open; colours, recent colours and delete; the pens are remembered", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.locator(".qb-annotate-bar"), pens = bar.getByRole("group", { name: "Pens" });
+    await pens.getByRole("button", { name: /^Red pen/ }).click();
+    await pens.getByRole("button", { name: "Add a pen" }).click();
+    await expect(pens.getByRole("button", { name: /^Red pen/ })).toHaveCount(2);
+    const menu = page.getByRole("dialog", { name: /settings$/ });
+    await menu.getByRole("group", { name: "Colours" }).getByRole("button", { name: "Gold" }).click();
+    await expect(pens.getByRole("button", { name: "Gold pen, thick" })).toHaveAttribute("aria-pressed", "true");
+    await expect(menu.getByRole("group", { name: "Recent colours" }).getByRole("button", { name: "Gold" })).toHaveCount(1);
+    await open(page);
+    await page.keyboard.press("p");
+    await expect(pens.getByRole("button", { name: /^Gold pen/ })).toHaveCount(1);
+    // The chosen pen is remembered too, so one tap opens its pop-up.
+    await expect(pens.getByRole("button", { name: /^Gold pen/ })).toHaveAttribute("aria-pressed", "true");
+    await pens.getByRole("button", { name: /^Gold pen/ }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Delete pen" }).click();
+    await expect(pens.getByRole("button", { name: /^Gold pen/ })).toHaveCount(0);
+    await expect(pens.getByRole("button", { name: / pen, / })).toHaveCount(10);
+  });
+
+  test("sparkle pens draw through one glitter picture per pen, and going over the same place adds no second layer", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const pens = page.locator(".qb-annotate-bar").getByRole("group", { name: "Pens" });
+    await pens.getByRole("button", { name: /^Rainbow sparkle pen/ }).click();
+    await draw(page, [100, 300], [400, 320]);
+    await draw(page, [100, 320], [400, 300]);
+    await pens.getByRole("button", { name: /^Galaxy sparkle pen/ }).click();
+    await draw(page, [100, 400], [400, 420]);
+    expect(await strokes(page)).toBe(3);
+    const layer = page.locator(".qb-stage .qb-annotations").first();
+    await expect(layer.locator("[data-sparkle=rainbow] mask path")).toHaveCount(2);
+    await expect(layer.locator("[data-sparkle=rainbow] > g[mask]")).toHaveCount(1);
+    await expect(layer.locator("[data-sparkle=galaxy] mask path")).toHaveCount(1);
+    await expect(layer.locator(".qb-ink-pen path")).toHaveCount(0);
   });
 
   test("the tools sit on a rail right of the page above Annotate; arrow keys move along it, and a tapped button doesn't keep focus", async ({ page }) => {
@@ -216,9 +270,9 @@ test.describe("question viewer annotations", () => {
     expect(annotate.x + annotate.width).toBeGreaterThan(rail.x);
     expect(rail.height).toBeGreaterThan(rail.width);
     // Every control is in view without scrolling the rail.
-    for (const name of ["Pen", "Orange", "Thick", "Clear this view", "Close annotation tools"]) await expect(bar.getByRole("button", { name, exact: true })).toBeInViewport();
-    await bar.getByRole("button", { name: "Highlighter" }).click();
-    await expect(bar.getByRole("button", { name: "Highlighter" })).not.toBeFocused();
+    for (const name of [/^Black pen/, /^Orange pen/, /^Pink highlighter/, /^Clear this view$/, /^Close annotation tools$/]) await expect(bar.getByRole("button", { name })).toBeInViewport();
+    await bar.getByRole("button", { name: /^Yellow highlighter/ }).click();
+    await expect(bar.getByRole("button", { name: /^Yellow highlighter/ })).not.toBeFocused();
     // Zoomed in, the overview map's button sits clear of the rail.
     await page.keyboard.press("+");
     await page.keyboard.press("+");
@@ -226,10 +280,10 @@ test.describe("question viewer annotations", () => {
     await expect(toggle).toBeVisible();
     const map = (await toggle.boundingBox())!;
     expect(map.x + map.width).toBeLessThanOrEqual(rail.x);
-    await bar.getByRole("button", { name: "Pen", exact: true }).focus();
+    await bar.getByRole("button", { name: /^Black pen/ }).focus();
     const before = await page.locator(".qb-navigation strong").textContent();
     await page.keyboard.press("ArrowDown");
-    await expect(bar.getByRole("button", { name: "Highlighter" })).toBeFocused();
+    await expect(bar.getByRole("button", { name: /^Grey pen/ })).toBeFocused();
     await page.keyboard.press("End");
     await expect(bar.getByRole("button", { name: "Close annotation tools" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
@@ -245,6 +299,98 @@ test.describe("question viewer annotations", () => {
     const [annotate, rail] = [(await button.boundingBox())!, (await page.locator(".qb-annotate-bar").boundingBox())!];
     expect(Math.abs(annotate.x + annotate.width - (rail.x + rail.width))).toBeLessThan(40);
     await expect(page.locator(".qb-footer .qb-image-actions")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("ruler, protractor and compasses at printed size steer and add ink", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    for (const name of ["Ruler", "Protractor", "Compasses"]) await bar.getByRole("button", { name, exact: true }).click();
+    const scale = Number(await page.locator(".qb-stage").first().getAttribute("data-scale"));
+    const ruler = page.locator('[aria-label="Move the ruler"]');
+    const r = (await ruler.boundingBox())!;
+    expect(Math.abs(r.width - 162 * scale * 72 / 25.4)).toBeLessThan(3);
+    // A line drawn from above the ruler into it stops at its top edge.
+    await page.mouse.move(r.x + 40, r.y - 8);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width - 40, r.y + 10, { steps: 12 });
+    await page.mouse.up();
+    expect(await strokes(page)).toBe(1);
+    const line = (await ink(page).first().boundingBox())!;
+    expect(line.y + line.height).toBeLessThan(r.y + 6);
+    // Swinging the compasses draws an arc.
+    const swing = (await page.locator('[aria-label="Swing the compasses to draw an arc"]').boundingBox())!;
+    await page.mouse.move(swing.x + swing.width / 2, swing.y + swing.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(swing.x + 120, swing.y + 60, { steps: 15 });
+    await page.mouse.up();
+    await expect.poll(() => strokes(page)).toBe(2);
+    await bar.getByRole("button", { name: "Ruler", exact: true }).click();
+    await expect(ruler).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test("pens follow the teacher's sign-in: the site's newer copy is used and a change goes back to the site", async ({ page }) => {
+    const saved: unknown[] = [];
+    await page.route("**/api/pens", (route) => {
+      if (route.request().method() === "PUT") { saved.push(route.request().postDataJSON()); return route.fulfill({ contentType: "application/json", body: '{"ok":true}' }); }
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ pens: { schema: 1, updated: "2099-01-01T00:00:00.000Z", pens: [{ colour: "#e8343a", size: 5 }, { colour: "#1b1b1b", size: 1 }], highlighters: [{ colour: "#00f900", size: 2 }], pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [] } }) });
+    });
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await expect(bar.getByRole("button", { name: /pen,/ })).toHaveCount(2);
+    await expect(bar.getByRole("button", { name: "Red pen, biggest" })).toHaveAttribute("aria-pressed", "true");
+    await bar.getByRole("button", { name: "Add a pen" }).click();
+    await expect.poll(() => saved.length, { timeout: 5000 }).toBe(1);
+    expect((saved[0] as { pens: { pens: unknown[] } }).pens.pens).toHaveLength(3);
+  });
+
+  test("tracing paper keeps its own ink, copies what is underneath, pins, turns and flips", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Tracing paper", exact: true }).click();
+    const sheet = page.locator(".qb-paper-sheet");
+    const paperInk = page.locator(".qb-tracing-paper g[clip-path] path");
+    const s = (await sheet.boundingBox())!;
+    const scale = Number(await page.locator(".qb-stage").first().getAttribute("data-scale"));
+    expect(Math.abs(s.width - 120 * scale * 72 / 25.4)).toBeLessThan(3);
+    await page.mouse.move(s.x + 40, s.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(s.x + 200, s.y + 120, { steps: 10 });
+    await page.mouse.up();
+    await expect(paperInk).toHaveCount(1);
+    expect(await strokes(page)).toBe(0);
+    await page.keyboard.press("Control+z");
+    await expect(paperInk).toHaveCount(0);
+    await page.getByRole("button", { name: "Copy what's underneath" }).click();
+    await expect(page.locator(".qb-tracing-paper image")).toHaveCount(1);
+    await page.getByRole("button", { name: "Add a centre of rotation" }).click();
+    await page.mouse.click(s.x + 60, s.y + 60);
+    await expect(page.getByRole("button", { name: "Centre of rotation", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tracing paper pinned by its centre of rotation" })).toBeVisible();
+    const handle = (await page.getByRole("button", { name: "Turn the tracing paper" }).boundingBox())!;
+    const centre = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
+    const [cx, cy] = [centre.x + centre.width / 2, centre.y + centre.height / 2], [hx, hy] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+    const r = Math.hypot(hx - cx, hy - cy), a0 = Math.atan2(hy - cy, hx - cx);
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(cx + r * Math.cos(a0 + i * Math.PI / 20), cy + r * Math.sin(a0 + i * Math.PI / 20));
+    await expect(page.getByRole("status").filter({ hasText: "Turned 90° clockwise" })).toBeVisible();
+    await page.mouse.up();
+    // The centre of rotation stays where it was pinned.
+    const after = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
+    expect(Math.abs(after.x - centre.x) + Math.abs(after.y - centre.y)).toBeLessThan(2);
+    await page.getByRole("button", { name: "Flip the tracing paper over" }).click();
+    await expect(page.getByRole("button", { name: "Flip the tracing paper over" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Clear the tracing paper" }).click();
+    await expect(page.locator(".qb-tracing-paper image")).toHaveCount(0);
+    expect(errors).toEqual([]);
   });
 });
 
@@ -267,7 +413,7 @@ test.describe("question viewer annotations on touch boards", () => {
     await touch("touchEnd", []);
     await expect.poll(() => strokes(page)).toBe(2);
     await expect(page.getByText("Fist eraser")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Pen", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: /^Black pen/ })).toHaveAttribute("aria-pressed", "true");
     // A second finger turns a stroke into a pinch, leaving no ink.
     const cx = 400, cy = 300;
     await touch("touchStart", [{ x: cx - 40, y: cy }]);
