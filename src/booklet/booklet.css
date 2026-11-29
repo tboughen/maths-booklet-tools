@@ -69,3 +69,36 @@
 .bk-item-moves .icon-button { width: 26px; height: 26px; min-width: 0; padding: 0; }
 .bk-add-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 8px 0; }
 .bk-add-row .ws-field { flex: 1 1 180px; margin: 0; }
+
+/* The edit view (Tim 29 Nov 2026): a slim bar, one page (or two, or all) at a time, and the card editor beside it. */
+.bk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin: -4px -4px 8px; border-radius: 8px; background: #173b63; color: #fff; }
+.bk-bar .tool-button, .bk-bar .file-menu-button, .bk-bar .icon-button { color: #fff; background: transparent; border-color: transparent; }
+.bk-bar .tool-button:hover:not(:disabled), .bk-bar .file-menu-button:hover:not(:disabled), .bk-bar .icon-button:hover:not(:disabled) { background: #24507f; }
+.bk-bar .bk-save-library { background: #fff; color: #173b63; font-weight: 600; }
+.bk-bar .bk-save-library:hover:not(:disabled) { background: #e7eef7; color: #173b63; }
+.site-app .bk-bar label.answer-switch:not(:has(input:checked)) { color: #dce8f5; }
+.site-app .bk-bar label.answer-switch:has(input:checked) { color: #ffb3d1; }
+.booklet-editor .bk-bar-title .resource-save-status { display: inline-flex; color: #b9cde3; font-size: inherit; }
+.bk-bar :disabled { opacity: 0.5; }
+.bk-back { display: inline-flex; align-items: center; gap: 4px; color: #cfe0f3; text-decoration: none; }
+.bk-back:hover { text-decoration: underline; }
+.bk-bar-title { flex: 1 1 220px; min-width: 0; }
+.bk-bar-title h1 { margin: 0; font-family: inherit; font-size: 1rem; font-weight: 600; color: #fff; text-wrap: balance; }
+.bk-m { font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; font-weight: 400; }
+.bk-bar-title small { display: block; font-weight: 400; font-size: 0.78rem; color: #b9cde3; }
+.bk-bar-title small * { color: inherit; font-size: inherit; }
+.bk-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: #24507f; }
+.bk-seg button { border: 0; background: none; color: #dce8f5; padding: 5px 10px; border-radius: 6px; font: inherit; cursor: pointer; }
+.bk-seg button[aria-pressed="true"] { background: #fff; color: #173b63; font-weight: 600; }
+.bk-seg button:focus-visible, .bk-open-page:focus-visible { outline: 2px solid #9cc3f5; outline-offset: 2px; }
+.bk-full { font-size: 0.85rem; opacity: 0.85; }
+.bk-pager { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 4px 0 10px; color: var(--md-ink-2, #5d6470); font-variant-numeric: tabular-nums; }
+.bk-pager .icon-button { border: 1px solid #d5dbe3; background: #fff; }
+/* One page fits the screen top to bottom, like Fit page in Present. */
+.bk-pages.bk-view-1 { grid-template-columns: minmax(0, min(760px, calc((100dvh - 230px) * 210 / 297))); justify-content: center; }
+.bk-pages.bk-view-2 { --bk-fit: calc((100dvh - 230px) * 210 / 297); }
+.bk-pages.bk-view-2 { grid-template-columns: repeat(2, minmax(0, min(620px, var(--bk-fit)))); justify-content: center; }
+.bk-pages.bk-view-all { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+@media (max-width: 760px) { .bk-pages.bk-view-2 { grid-template-columns: minmax(0, 1fr); } }
+.bk-light .bk-page { content-visibility: visible; }
+.bk-open-page { border: 0; background: none; padding: 0; color: #24507f; font: inherit; text-decoration: underline; cursor: pointer; }
