@@ -27,7 +27,7 @@ export function adaptName(kind: AdaptKind, className: string, own = ""): string 
 /** The kind an existing adaptation was made as: from its booklets, or read from its name. */
 export const kindOf = (name: string, recorded?: AdaptKind): AdaptKind => recorded ?? (/^easier/i.test(name) ? "easier" : /^harder/i.test(name) ? "harder" : "different");
 
-export type AdaptRequestBody = { year: number; unit: string; lesson: string | null; kind: AdaptKind; name: string; text: string };
+export type AdaptRequestBody = { year: number; unit: string; lesson: string | null; kind: AdaptKind; name: string; text: string; ourTurns?: 2 | 3 };
 export type AdaptAsked = { number: number; when: string; lesson: string | null; kind: AdaptKind; name: string; who: string; mine: boolean };
 
 export async function loadAdaptRequests(year: number, unit: string, fetcher: typeof fetch = fetch): Promise<AdaptAsked[]> {

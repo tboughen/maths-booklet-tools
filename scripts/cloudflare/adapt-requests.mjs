@@ -33,7 +33,10 @@ export function adaptRequest(body) {
   const text = clean(body?.text);
   if (!text) return { error: 'Say what should change.' };
   if (text.length > adaptLimits.text) return { error: `Keep it under ${adaptLimits.text} characters.` };
-  return { year, unit, lesson, kind: body.kind, name, text };
+  // More modelling (rule N39, Tim 29 Nov 2026): 2 or 3 our turns (we dos) a stage instead of the usual 1.
+  const ourTurns = body?.ourTurns === undefined || body?.ourTurns === null ? 1 : Number(body.ourTurns);
+  if (![1, 2, 3].includes(ourTurns)) return { error: 'Choose 1, 2 or 3 we dos a stage.' };
+  return { year, unit, lesson, kind: body.kind, name, text, ...(ourTurns > 1 ? { ourTurns } : {}) };
 }
 
 function github(env, fetcher) {
@@ -48,12 +51,13 @@ function github(env, fetcher) {
 
 /** The issue body: a hidden marker the build reads, then the request in words for Tim's email. */
 export function issueBody(request, email, when) {
-  const meta = { year: request.year, unit: request.unit, lesson: request.lesson, kind: request.kind, name: request.name, from: encodeURIComponent(String(email).toLowerCase()), at: when };
+  const meta = { year: request.year, unit: request.unit, lesson: request.lesson, kind: request.kind, name: request.name, ...(request.ourTurns ? { ourTurns: request.ourTurns } : {}), from: encodeURIComponent(String(email).toLowerCase()), at: when };
   const what = request.lesson ? `lesson ${request.lesson}` : `the whole of unit ${request.unit}`;
   return [
     `<!-- adapt-request ${JSON.stringify(meta)} -->`,
     `**${nameOf(email)}** (${String(email).replace(/[\r\n`]+/g, ' ').slice(0, 200)}) asked for an adaptation of ${what}, Year ${request.year}: **${adaptKinds[request.kind]}**, to sit beside Main as "${request.name}".`,
     '', '> ' + request.text.split('\n').join('\n> '),
+    ...(request.ourTurns ? ['', `More modelling: ${request.ourTurns} our turns (we dos) in each stage instead of 1. Give each worked section the reason in ourTurnsReason (rule N39).`] : []),
     '', `Build it from Main, keep the lesson structure, and add it to the Resource library as version "${request.name}", waiting for a check. Close this issue to say no.`,
   ].join('\n');
 }

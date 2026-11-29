@@ -15,6 +15,7 @@ export default function AdaptForm({ year, unit, lesson, title, existing, current
   const [className, setClassName] = useState("");
   const [own, setOwn] = useState("");
   const [text, setText] = useState("");
+  const [ourTurns, setOurTurns] = useState<1 | 2 | 3>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const name = target || adaptName(kind, className, own);
@@ -23,7 +24,7 @@ export default function AdaptForm({ year, unit, lesson, title, existing, current
   async function send() {
     setBusy(true); setError("");
     try {
-      const { number } = await sendAdaptRequest({ year, unit, lesson, kind: sentKind, name, text: text.trim() });
+      const { number } = await sendAdaptRequest({ year, unit, lesson, kind: sentKind, name, text: text.trim(), ...(ourTurns > 1 ? { ourTurns: ourTurns as 2 | 3 } : {}) });
       onSent({ number: number ?? 0, when: new Date().toISOString(), lesson, kind: sentKind, name, who: "You", mine: true }, `Sent to Tim. ${lesson ?? `The whole of ${unit}`} arrives under “${name}” as waiting.`);
     } catch (e) { setError((e as Error).message); setBusy(false); }
   }
@@ -54,6 +55,10 @@ export default function AdaptForm({ year, unit, lesson, title, existing, current
         <span>What should change?</span>
         <textarea rows={3} value={text} maxLength={ADAPT_TEXT_MAX} autoFocus placeholder="For example: more whole-number questions first, no fraction gradients, scaled axes in stage 2." onChange={(e) => setText(e.target.value)} />
       </label>
+      <fieldset>
+        <legend>We dos (our turns) in each stage</legend>
+        {([1, 2, 3] as const).map((n) => <label key={n}><input type="radio" name={`${id}-turns`} checked={ourTurns === n} onChange={() => setOurTurns(n)} />{n === 1 ? "1 (usual)" : `${n}: more modelling`}</label>)}
+      </fieldset>
       <div className="library-actions">
         <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void send()}>{busy ? "Sending…" : "Send request"}</button>
         <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>
