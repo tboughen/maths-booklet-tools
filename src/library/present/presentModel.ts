@@ -5,10 +5,24 @@
 import { fileHref, type Library, type LibraryFile, type Resource } from "../model";
 
 /** One build of a booklet that can be presented: a version's current files, or an earlier build from its history. */
-export type PresentBuild = { key: string; at: string; resource: Resource; version: string; updated: string; current: boolean; pupil: LibraryFile; answers?: LibraryFile };
+export type PresentBuild = {
+  key: string; at: string; resource: Resource; version: string; updated: string; current: boolean;
+  /** The files shown: a silent starter run's board copies (one card a page) when it has them. */
+  pupil: LibraryFile; answers?: LibraryFile;
+  /** The files to download and print, as delivered. */
+  print: { pupil: LibraryFile; answers?: LibraryFile };
+};
 
 const pdf = (files: LibraryFile[], role: LibraryFile["role"]) => files.find((f) => f.role === role && f.format === "pdf");
 export const canPresent = (files: LibraryFile[]) => !!pdf(files, "pupil");
+
+/** One build's files: on screen a starter run shows its board copies, falling back to the print copies. */
+function filesOf(files: LibraryFile[]) {
+  const pupil = pdf(files, "pupil");
+  if (!pupil) return undefined;
+  const answers = pdf(files, "answers"), board = pdf(files, "board");
+  return { pupil: board ?? pupil, answers: board ? pdf(files, "board-answers") ?? answers : answers, print: { pupil, answers } };
+}
 
 /** The same booklet in every version: the same lesson, or the same unit booklet part. */
 function sameBooklet(a: Resource, b: Resource) {
@@ -33,11 +47,11 @@ export function presentBuilds(list: Library, resource: Resource): PresentBuild[]
   family.sort((a, b) => order(a) - order(b) || a.version.localeCompare(b.version));
   const builds: PresentBuild[] = [];
   for (const r of family) {
-    const pupil = pdf(r.files, "pupil");
-    if (pupil) builds.push({ key: `${r.id}@${buildAt(r.updated, r.files)}`, at: buildAt(r.updated, r.files), resource: r, version: r.version, updated: r.updated, current: true, pupil, answers: pdf(r.files, "answers") });
+    const now = filesOf(r.files);
+    if (now) builds.push({ key: `${r.id}@${buildAt(r.updated, r.files)}`, at: buildAt(r.updated, r.files), resource: r, version: r.version, updated: r.updated, current: true, ...now });
     for (const old of r.history) {
-      const oldPupil = pdf(old.files, "pupil");
-      if (oldPupil) builds.push({ key: `${r.id}@${buildAt(old.updated, old.files)}`, at: buildAt(old.updated, old.files), resource: r, version: r.version, updated: old.updated, current: false, pupil: oldPupil, answers: pdf(old.files, "answers") });
+      const then = filesOf(old.files);
+      if (then) builds.push({ key: `${r.id}@${buildAt(old.updated, old.files)}`, at: buildAt(old.updated, old.files), resource: r, version: r.version, updated: old.updated, current: false, ...then });
     }
   }
   return builds;
@@ -54,6 +68,36 @@ export function findBuild(list: Library, id: string, at?: string): { builds: Pre
 }
 
 export const buildUrl = (file: LibraryFile) => fileHref(file);
+
+/** A build key names its resource before the "@". */
+export const keyResource = (list: Library, key: string) => list.resources.find((r) => r.id === key.slice(0, key.indexOf("@")));
+
+/**
+ * Where a class goes next between its silent starter and its lesson (Tim, 29 Nov 2026): the newest build the class has
+ * anything saved for that is a starter run (`want` "starter") or a booklet ("lesson"). `builds` are the class's saved
+ * builds with their dates, newest first or not.
+ */
+export function classNext(list: Library, builds: { build: string; updated: string }[], want: "starter" | "lesson") {
+  const sorted = [...builds].sort((a, b) => b.updated.localeCompare(a.updated));
+  for (const b of sorted) {
+    const r = keyResource(list, b.build);
+    if (r && !!r.starter === (want === "starter")) return { resource: r, at: b.build.slice(b.build.indexOf("@") + 1) };
+  }
+  return undefined;
+}
+
+/** The local day of an ISO time, as 2026-11-29. */
+const localDay = (iso: string | Date) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+/**
+ * The page a starter run opens on for a class: the starter it was on, again on the same day, or the next starter on a
+ * later day (each lesson moves the class on one starter). The first starter when the class has not used the run.
+ */
+export function starterPage(stopped: { side: number; at: string } | undefined, pages: number, today = new Date()) {
+  if (!stopped || pages < 1) return 1;
+  const side = Math.min(Math.max(1, stopped.side), pages);
+  return localDay(stopped.at) < localDay(today) ? Math.min(side + 1, pages) : side;
+}
 export const dayName = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 /** "Main · 25 Nov 2026", with "(earlier)" for a replaced build. */
 export const buildLabel = (b: PresentBuild) => `${b.version} · ${dayName(b.updated)}${b.current ? "" : " (earlier)"}`;

@@ -99,6 +99,29 @@ they stay in the Cover library (`COVER-REQUESTS.md`).
   Queue it and the nightly run rebuilds it as a real booklet in the unit the comments name, with versions.
 - The status switch and comments work as for a unit booklet.
 
+## Silent starter runs
+
+Tim, 29 Nov 2026. Each run of up to six silent starters is ONE one-off entry on its year's One-offs shelf: page n of
+its PDF is starter n (say in `note` if the run starts later, for example "Page 1 is starter 4"). A new starter joins
+its run's PDF and the entry is updated; never add a separate entry for one starter.
+
+- `starter: true` marks a run. `classes` (optional) lists the classes it was made for, as capitals and digits
+  (`["9X1", "9X4"]`). `owner` is the teacher's lower-case school sign-in email; a run with no owner shows to everyone.
+- Files: `pupil` (and `answers` if any) are the print copies, two cards on each A4 sheet. `board` (and
+  `board-answers`) are the screen copies Present shows, one card a page:
+  `node scripts/library/starter-board.mjs <run>_pupil.pdf <run>_board.pdf`. They are never listed as downloads.
+- The page lists a teacher's own runs (and runs with no owner) under **My silent starters**. Other teachers' runs are
+  left out of the list (library editors see them folded away) until the head of department has been consulted about
+  sharing. This tidies the list; it is not privacy: the served list still holds every run for signed-in staff.
+- In Present, a starter run opens each class on its starter for the day: the starter it was on, or the next one on
+  a later day. **L** (or the Lesson button) goes to the booklet the class last had open in Present, where it
+  stopped; **S** on a booklet goes back to the class's starter (docs/tools/PRESENT-BOOKLETS.md).
+- **Save to my library** in the Starter tool sends the run to `/api/library/edit` with `kind: "starter"` and the
+  classes. The site keeps it under `library/edits/<sha256>/starter-run.json` and opens a `library-edit` issue titled
+  "Silent starter run: …" whose hidden `library-starter` marker names the owner and classes. To build it: render the
+  pupil (and answers) PDF from the saved run, make the board copy, add or update the run entry with `owner`,
+  `classes`, `starter: true` and status waiting, merge, publish, and close the issue.
+
 ## Adaptations
 
 Tim, 28 Nov 2026 (mock-up https://claude.ai/artifact/Qh2r2AWPkQnwf3YWQyeZQ8, option A). A teacher asks for a

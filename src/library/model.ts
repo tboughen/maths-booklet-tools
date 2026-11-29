@@ -7,14 +7,19 @@
 import { pageHref, siteBase } from "../site/routes";
 
 export type ResourceType = "unit-booklet" | "lesson-booklet" | "revision-lesson" | "one-off";
-/** `source` is the lesson source a build wrote: it opens the booklet in the Booklet builder rather than downloading. */
-export type LibraryFile = { role: "pupil" | "answers" | "source"; format: "pdf" | "docx" | "json"; name: string; bytes: number; href: string };
+/**
+ * `source` is the lesson source a build wrote: it opens the booklet in the Booklet builder rather than downloading.
+ * `board` and `board-answers` are a silent starter run's screen copies (one card a page), shown in Present, never listed.
+ */
+export type LibraryFile = { role: "pupil" | "answers" | "source" | "board" | "board-answers"; format: "pdf" | "docx" | "json"; name: string; bytes: number; href: string };
 export type Earlier = { updated: string; note?: string; files: LibraryFile[] };
 export type Resource = {
   id: string; year: number; unit: string; lesson?: string; version: string; part?: string; note?: string;
   title: string; type: ResourceType; status: "ready" | "waiting"; updated: string; files: LibraryFile[]; history: Earlier[];
   /** One-offs only: the class, the day it is used, who asked for it, their sign-in email (they may delete it) and Kept (never folds away). */
   class?: string; used?: string; askedBy?: string; owner?: string; kept?: boolean;
+  /** A silent starter run (one-offs only): page n is a starter, and the classes it was made for. */
+  starter?: boolean; classes?: string[];
   /** What an adaptation (a version beside Main) was made for, when a teacher asked for it. */
   adaptation?: { kind: "easier" | "harder" | "different"; from?: string };
   /** Set when an editor ticked ✓ Checked on this version on the page (not in the published list). */
@@ -44,10 +49,10 @@ export const typeNames: Record<ResourceType, string> = {
   "revision-lesson": "Revision lesson",
   "one-off": "One-off",
 };
-const roleNames = { pupil: "Pupil", answers: "Answers", source: "Lesson source" } as const;
+const roleNames = { pupil: "Pupil", answers: "Answers", source: "Lesson source", board: "Board", "board-answers": "Board answers" } as const;
 export const fileLabel = (file: LibraryFile) => `${roleNames[file.role]} ${file.format === "pdf" ? "PDF" : file.format === "docx" ? "Word" : "file"}`;
-/** The files to download: the lesson source opens in the Booklet builder instead. */
-export const downloads = (files: LibraryFile[]) => files.filter((f) => f.role !== "source");
+/** The files to download: the lesson source opens in the Booklet builder instead, and a starter's board copies show in Present. */
+export const downloads = (files: LibraryFile[]) => files.filter((f) => f.role === "pupil" || f.role === "answers");
 /** Opens a booklet in the Booklet builder, to edit it and save it back as a new version; null without a lesson source. */
 export function editHref(r: Resource): string | null {
   const source = r.files.find((f) => f.role === "source");
@@ -91,6 +96,18 @@ export function foldDay(r: Resource) {
   return isoDay(d);
 }
 /** A year's one-offs: current (newest use first), kept (never fold) and past (folded away). Deleted ones are left out. */
+/**
+ * A year's silent starter runs (Tim, 29 Nov 2026): teachers make their own for their own classes, and sharing waits
+ * for the head of department, so a teacher's list holds their own runs (and older runs that name no owner).
+ * `others` is for library editors only.
+ */
+export function starterRuns(list: Library, year: number, me: string) {
+  const runs = list.resources.filter((r) => r.year === year && r.type === "one-off" && r.starter).sort((a, b) => byLesson(a.title, b.title));
+  const who = me.trim().toLowerCase();
+  const isMine = (r: Resource) => !r.owner || (!!who && r.owner.toLowerCase() === who);
+  return { mine: runs.filter(isMine), others: runs.filter((r) => !isMine(r)) };
+}
+
 export function oneOffs(list: Library, year: number, today = new Date()) {
   const all = list.resources.filter((r) => r.year === year && r.type === "one-off");
   const when = (r: Resource) => r.used ?? r.updated;

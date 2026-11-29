@@ -80,6 +80,13 @@ change is one undo step; the run autosaves on the device like the worksheet. Dow
 Word, and the same three as PDF; a download is refused while a question does not fit. Steps are
 in `src/starter/edit.ts`; browser checks in `e2e/starters.spec.ts` (`--project=starters`).
 
+## Save to my library
+
+File > **Save to my library…** (Tim, 29 Nov 2026) sends the run, with the classes it is for and an optional note, to
+the site (`src/starter/library.ts`). The site keeps it and tells Tim; once built it is the teacher's own run in the
+Resource library, opened in Present with the class's starter for the day (docs/content/RESOURCE-LIBRARY.md
+"Silent starter runs").
+
 ## Board view
 
 **Board** on the Starter builder toolbar (`src/starter/StarterBoard.tsx`, Tim 18 Nov: "same card,
