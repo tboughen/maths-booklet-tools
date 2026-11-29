@@ -3,7 +3,7 @@ import { Eraser, GripHorizontal, Hand, MousePointer2, Palette, Shapes, Plus, Red
 import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
-import { SHAPE_EVENT, SHAPES, shapeIcon, type ShapeDrop } from "./inkShapes";
+import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, type ShapeDrop } from "./inkShapes";
 export type { RailPlace } from "./railPlace";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
@@ -180,7 +180,7 @@ function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (
     window.addEventListener("pointerdown", away, true); window.addEventListener("keydown", key, true);
     return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", key, true); };
   }, [anchor, onClose]);
-  const groups = ["Lines", "Shapes", "Maths"] as const;
+  const groups = SHAPE_GROUPS;
   return <div ref={box} className="qb-pen-menu" role="dialog" aria-label="Shapes" style={{ ...(at ? { left: at.left, top: at.top } : { visibility: "hidden" }), width: 264 }}>
     {groups.map(g => <div key={g} style={{ display: "contents" }}>
       <p className="qb-pen-label">{g}</p>

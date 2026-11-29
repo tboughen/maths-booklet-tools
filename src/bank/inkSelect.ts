@@ -1,4 +1,5 @@
 import { touchesStroke, type Stroke } from "./annotations";
+import { shapeById } from "./inkShapes";
 
 /** Selecting ink (Tim, 29 Nov 2026): tap a stroke or drag a box round some, then move, turn or resize them. */
 export interface Box { x: number; y: number; w: number; h: number }
@@ -49,7 +50,8 @@ export function transformStrokes(strokes: Stroke[], ids: ReadonlySet<string>, c:
   if (!ids.size || (c.dx === 0 && c.dy === 0 && c.angle === 0 && c.factor === 1)) return strokes;
   // Freehand pen ink takes its width from how fast it was drawn (point spacing × scale), so its scale changes
   // against the resize to keep the same look.
-  return strokes.map(s => ids.has(s.id) ? { ...s, points: s.points.map(p => transformPoint(p, c)), ...(c.factor !== 1 && s.kind === "pen" && !s.ruled ? { scale: s.scale / c.factor } : {}) } : s);
+  // A shape's corners move with it, and its arrowheads and right-angle marks grow or shrink with a resize.
+  return strokes.map(s => ids.has(s.id) ? { ...s, points: s.points.map(p => transformPoint(p, c)), ...(c.factor !== 1 && s.kind === "pen" && !s.ruled ? { scale: s.scale / c.factor } : {}), ...(s.shape ? { shape: { ...s.shape, v: s.shape.v.map(p => transformPoint(p, c)), unit: s.shape.unit * c.factor } } : {}) } : s);
 }
 
 /** The turn from where the handle was grabbed to where it is now, snapping to level or upright within 5°. */
@@ -72,3 +74,24 @@ export const turnLabel = (angle: number) => {
   const deg = Math.round(angle * 180 / Math.PI);
   return deg === 0 ? "" : `Turned ${Math.abs(deg)}° ${deg > 0 ? "clockwise" : "anticlockwise"}`;
 };
+
+/** The one shape with corners that is chosen, if the choice is exactly one such shape; its dots can reshape it. */
+export function chosenShape(strokes: Stroke[], ids: ReadonlySet<string>) {
+  const chosen = strokes.filter(s => ids.has(s.id)), first = chosen[0];
+  if (!first?.shape || !first.group || chosen.some(s => s.group !== first.group)) return undefined;
+  const all = strokes.filter(s => s.group === first.group), def = shapeById(first.shape.id);
+  // A shape with a part rubbed out (an arrowhead, say) can no longer be redrawn from its corners, so it gets no dots.
+  if (!def?.corners || all.length !== chosen.length || def.corners.outline(first.shape.v, first.shape.unit).length !== all.length) return undefined;
+  const handles = def.corners.handles ?? first.shape.v.map((_, i) => i);
+  return { group: first.group, shape: first.shape, corners: def.corners, handles };
+}
+
+/** The shape redrawn from new corners: the same strokes, ids, colour and width, through the new outline. */
+export function reshape(strokes: Stroke[], group: string, v: Point[]): Stroke[] {
+  const members = strokes.filter(s => s.group === group), first = members[0], def = first?.shape && shapeById(first.shape.id);
+  if (!first?.shape || !def?.corners) return strokes;
+  const parts = def.corners.outline(v, first.shape.unit), shape = { ...first.shape, v };
+  if (parts.length !== members.length) return strokes;
+  const byId = new Map(members.map((s, i) => [s.id, { ...s, points: parts[i].points, shape }]));
+  return strokes.map(s => byId.get(s.id) ?? s);
+}

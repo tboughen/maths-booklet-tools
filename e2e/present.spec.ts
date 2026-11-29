@@ -505,25 +505,53 @@ test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids 
   await expect(present.locator(".present-side").first().locator("svg.qb-annotations")).toHaveCount(1);
   await rail.getByRole("button", { name: "Shapes" }).click();
   const menu = page.getByRole("dialog", { name: "Shapes" });
-  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Coordinate grid", "Ratio table", "Grid for a single bracket", "Grid for double brackets"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon", "Coordinate grid", "Ratio table", "Grid for a single bracket", "Grid for double brackets"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("present-shapes-menu.png") });
   await menu.getByRole("button", { name: "Grid for double brackets", exact: true }).click();
   await expect(menu).toHaveCount(0);
   const layer = present.locator(".present-side").first().locator("svg.qb-annotations");
-  // Four lines across and four down; the corner cell is left open.
-  await expect(layer).toHaveAttribute("data-strokes", "8");
+  // As the Diagram Builder draws it: two lines down, two across, no border, and × in the corner.
+  await expect(layer).toHaveAttribute("data-strokes", "6");
   await expect(rail.getByRole("button", { name: "Select, move, turn and resize ink" })).toHaveAttribute("aria-pressed", "true");
-  // Printed size: 68 mm wide at this zoom.
+  // Printed size: three 15 mm cells, 45 mm wide at this zoom.
   const scale = Number(await present.locator(".qb-stage").first().getAttribute("data-scale"));
   const grid = (await layer.locator(".qb-ink-pen").boundingBox())!;
-  expect(Math.abs(grid.width - 68 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
+  expect(Math.abs(grid.width - 45 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
   await expect(layer.locator("[data-handle=size]")).toHaveCount(1);
   // It moves as one: drag one line and every line goes with it.
-  const from = { x: grid.x + grid.width / 2, y: grid.y + grid.height - 1 };
+  const from = { x: grid.x + grid.width / 3, y: grid.y + grid.height / 2 + 20 };
   await page.mouse.click(grid.x - 200, grid.y - 100);
   await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(from.x - 100, from.y + 40, { steps: 5 }); await page.mouse.up();
   const after = (await layer.locator(".qb-ink-pen").boundingBox())!;
   expect(after.x - grid.x).toBeCloseTo(-100, -1);
   expect(after.width).toBeCloseTo(grid.width, 0);
   await page.screenshot({ path: test.info().outputPath("present-shape-grid.png") });
+});
+
+test("a chosen shape has yellow dots that move its corners while it stays the same kind of shape", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await present.getByRole("button", { name: "Annotate" }).click();
+  const rail = present.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+  await expect(present.locator(".present-side").first().locator("svg.qb-annotations")).toHaveCount(1);
+  await rail.getByRole("button", { name: "Shapes" }).click();
+  await page.getByRole("dialog", { name: "Shapes" }).getByRole("button", { name: "Parallelogram", exact: true }).click();
+  const layer = present.locator(".present-side").first().locator("svg.qb-annotations");
+  const dots = layer.locator("[data-handle=corner]");
+  await expect(dots).toHaveCount(4);
+  const path = layer.locator(".qb-ink-pen path").first(), before = await path.getAttribute("d");
+  const dot = (await dots.nth(0).boundingBox())!, c = { x: dot.x + dot.width / 2, y: dot.y + dot.height / 2 };
+  await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x - 60, c.y - 30, { steps: 6 }); await page.mouse.up();
+  await expect(layer).toHaveAttribute("data-strokes", "1");
+  expect(await path.getAttribute("d")).not.toBe(before);
+  // Still a parallelogram: opposite sides are the same vector.
+  const v = (await path.getAttribute("d"))!.match(/-?\d+(\.\d+)?/g)!.map(Number);
+  const p = [0, 1, 2, 3].map(i => [v[2 * i], v[2 * i + 1]]);
+  expect(p[1][0] - p[0][0]).toBeCloseTo(p[2][0] - p[3][0], 0);
+  expect(p[1][1] - p[0][1]).toBeCloseTo(p[2][1] - p[3][1], 0);
+  await page.screenshot({ path: test.info().outputPath("present-shape-corners.png") });
+  // One undo puts it back.
+  await page.keyboard.press("Control+z");
+  await expect.poll(() => path.getAttribute("d")).toBe(before);
 });
