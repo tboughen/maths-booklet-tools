@@ -173,18 +173,34 @@ const tools = (value: unknown, fallback: PenTool[]): PenTool[] => {
 const colours = (value: unknown) => Array.isArray(value) ? value.filter((c): c is string => typeof c === "string" && COLOUR.test(c)).slice(0, MAX_RECENT) : [];
 const index = (value: unknown, length: number) => Number.isInteger(value) && (value as number) >= 0 && (value as number) < length ? value as number : 0;
 
-/** The pens are remembered on this device; the ink itself is never remembered here. */
-export function readAnnotationPreferences(): AnnotationPreferences {
-  try {
-    const saved = JSON.parse(localStorage.getItem("qb-pens") || "{}") as Record<string, unknown>;
-    const pens = tools(saved.pens, DEFAULT_PENS), highlighters = tools(saved.highlighters, DEFAULT_HIGHLIGHTERS).filter(t => t.colour.startsWith("#"));
-    if (!highlighters.length) highlighters.push(...DEFAULT_HIGHLIGHTERS);
-    return { ...defaultAnnotationPreferences, pens, highlighters, pen: index(saved.pen, pens.length), highlighter: index(saved.highlighter, highlighters.length), recentPens: colours(saved.recentPens), recentHighlighters: colours(saved.recentHighlighters).filter(c => c.startsWith("#")) };
-  } catch { return { ...defaultAnnotationPreferences }; }
-}
+/**
+ * The pens as saved: on this device (`qb-pens`) and, behind staff sign-in, on the site (/api/pens), so they follow the
+ * teacher between computers; the copy changed most recently wins. The ink itself is never saved with them.
+ */
+export interface SavedPens { schema: 1; updated: string; pens: PenTool[]; highlighters: PenTool[]; pen: number; highlighter: number; recentPens: string[]; recentHighlighters: string[] }
 
-export function saveAnnotationPreferences({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters }: AnnotationPreferences) {
-  try { localStorage.setItem("qb-pens", JSON.stringify({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters })); } catch { /* Optional device preference. */ }
+/** Saved pens, checked: anything unknown falls back to the defaults. */
+export function pensFrom(value: unknown, base: AnnotationPreferences = defaultAnnotationPreferences): AnnotationPreferences {
+  const saved = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const pens = tools(saved.pens, DEFAULT_PENS), highlighters = tools(saved.highlighters, DEFAULT_HIGHLIGHTERS).filter(t => t.colour.startsWith("#"));
+  if (!highlighters.length) highlighters.push(...DEFAULT_HIGHLIGHTERS);
+  return { ...base, pens, highlighters, pen: index(saved.pen, pens.length), highlighter: index(saved.highlighter, highlighters.length), recentPens: colours(saved.recentPens), recentHighlighters: colours(saved.recentHighlighters).filter(c => c.startsWith("#")) };
+}
+export const savedPens = ({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters }: AnnotationPreferences, updated: string): SavedPens => ({ schema: 1, updated, pens, highlighters, pen, highlighter, recentPens, recentHighlighters });
+/** True when two sets of preferences have the same pens (the tool chosen and straight lines are not saved). */
+export const samePens = (a: AnnotationPreferences, b: AnnotationPreferences) => JSON.stringify(savedPens(a, "")) === JSON.stringify(savedPens(b, ""));
+
+function readLocal(): Record<string, unknown> {
+  try { const v = JSON.parse(localStorage.getItem("qb-pens") || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
+}
+export function readAnnotationPreferences(): AnnotationPreferences {
+  return pensFrom(readLocal());
+}
+/** When the pens on this device were last changed ("" when never). */
+export const localPensUpdated = () => { const u = readLocal().updated; return typeof u === "string" ? u : ""; };
+
+export function saveAnnotationPreferences(prefs: AnnotationPreferences, updated: string) {
+  try { localStorage.setItem("qb-pens", JSON.stringify(savedPens(prefs, updated))); } catch { /* Optional device preference. */ }
 }
 
 /** A colour just used goes to the front of the recent colours. */

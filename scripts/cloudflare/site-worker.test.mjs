@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ukToday } from './cover-requests.mjs';
-import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, servePresentInk, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
+import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, servePresentInk, servePenSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
 import { gatedCache as verifierCache } from './upload-core.mjs';
 import { assertGatedWorker } from './gated-config.mjs';
 
@@ -690,5 +690,38 @@ test('Present ink refuses what it should', async () => {
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 1: [{ id: 'a', kind: 'eraser', points: [] }] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, pad: 'x'.repeat(1_500_001) } }, env })).response.status, 413);
   assert.equal((await ink('DELETE', { env })).response.status, 405);
+  assert.equal(env.BANK.store.size, 0);
+});
+
+// Each teacher's pens (pen-settings.mjs).
+const savedPens = { schema: 1, updated: '2026-11-29T05:40:00.000Z', pens: [{ colour: '#1b1b1b', size: 3 }, { colour: 'rainbow', size: 2 }], highlighters: [{ colour: '#fffc00', size: 2 }], pen: 1, highlighter: 0, recentPens: ['#e8343a'], recentHighlighters: [] };
+async function pens(method, { body, email = 'Teacher@School.example', signed = true, env, type = 'application/json' } = {}) {
+  const headers = { 'Content-Type': type, ...(signed ? { 'Cf-Access-Jwt-Assertion': await token({ email }) } : {}) };
+  const response = await servePenSettings(new Request('https://mathsdock.co.uk/api/pens', { method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), env, { fetcher: certs });
+  return { response, data: await response.json() };
+}
+
+test('pens are saved per teacher under a hashed name, and follow them', async () => {
+  const BANK = inkBucket(), env = { ...env0, BANK };
+  assert.deepEqual((await pens('GET', { env })).data, { pens: null });
+  assert.equal((await pens('PUT', { body: { pens: { ...savedPens, extra: 'dropped' } }, env })).response.status, 200);
+  const [key] = BANK.store.keys();
+  assert.match(key, /^pen-settings\/[0-9a-f]{32}\.json$/);
+  assert.deepEqual((await pens('GET', { env, email: ' teacher@school.example ' })).data, { pens: savedPens });
+  assert.deepEqual((await pens('GET', { env, email: 'colleague@school.example' })).data, { pens: null });
+  assert.equal(new TextEncoder().encode(BANK.store.get(key).body).length < 1000, true);
+});
+
+test('pens refuse what they should', async () => {
+  const env = { ...env0, BANK: inkBucket() };
+  assert.equal((await pens('GET', { env, signed: false })).response.status, 403);
+  assert.equal((await pens('GET', { env: env0 })).response.status, 503);
+  assert.equal((await pens('PUT', { body: { pens: savedPens }, env, type: 'text/plain' })).response.status, 415);
+  assert.equal((await pens('PUT', { body: '{', env })).response.status, 400);
+  assert.equal((await pens('PUT', { body: { pens: { ...savedPens, pens: [{ colour: 'url(x)', size: 1 }] } }, env })).response.status, 400);
+  assert.equal((await pens('PUT', { body: { pens: { ...savedPens, pen: 5 } }, env })).response.status, 400);
+  assert.equal((await pens('PUT', { body: { pens: { ...savedPens, recentPens: Array(7).fill('#111111') } }, env })).response.status, 400);
+  assert.equal((await pens('PUT', { body: { pens: savedPens, pad: 'x'.repeat(8_001) }, env })).response.status, 413);
+  assert.equal((await pens('DELETE', { env })).response.status, 405);
   assert.equal(env.BANK.store.size, 0);
 });

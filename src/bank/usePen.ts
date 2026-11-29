@@ -7,7 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
-import { currentPen, layerOf, readAnnotationPreferences, saveAnnotationPreferences, sizeWidth, toolCursor, withTool, type AnnotationAction, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
+import { loadPensSite, savePensSite } from "./penSync";
+import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
 const TOOL_KEYS: Record<string, AnnotationTool> = { h: "highlighter", e: "eraser", l: "laser", v: "hand" };
 
@@ -21,7 +22,26 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
     return { ...m, [tool]: tool === "compasses" ? { x: NaN, y: NaN, r: 50, a: 0 } : tool === "trace" ? newTracingPaper() : { x: NaN, y: NaN, t: 0 } };
   }), []);
-  useEffect(() => saveAnnotationPreferences(prefs), [prefs]);
+  // The pens follow the teacher's sign-in: a change is kept on this device at once and on the site two seconds later;
+  // on opening, the site's copy is used if it was changed more recently than this device's.
+  const saved = useRef({ prefs, updated: localPensUpdated() }), toSite = useRef(0);
+  useEffect(() => {
+    let live = true;
+    void loadPensSite().then(site => {
+      if (!live || !site || site.updated <= saved.current.updated) return;
+      saved.current = { prefs: pensFrom(site, saved.current.prefs), updated: site.updated };
+      setPrefs(p => pensFrom(site, p));
+    });
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    if (samePens(prefs, saved.current.prefs)) { saveAnnotationPreferences(prefs, saved.current.updated); return; }
+    const updated = new Date().toISOString();
+    saved.current = { prefs, updated };
+    saveAnnotationPreferences(prefs, updated);
+    clearTimeout(toSite.current);
+    toSite.current = window.setTimeout(() => void savePensSite(savedPens(prefs, updated)), 2000);
+  }, [prefs]);
   // Read by key handlers between renders, so a quick second key press sees the first.
   const now = useRef({ annotating, tool: prefs.tool }); now.current = { annotating, tool: prefs.tool };
   const prefsRef = useRef(prefs); prefsRef.current = prefs;
