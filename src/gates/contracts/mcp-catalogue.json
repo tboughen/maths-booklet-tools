@@ -489,6 +489,10 @@
                               "type": "string",
                               "maxLength": 60
                             },
+                            "ourTurnsReason": {
+                              "type": "string",
+                              "maxLength": 160
+                            },
                             "columns": {
                               "default": 1,
                               "anyOf": [
@@ -976,6 +980,10 @@
                                                   "text": {
                                                     "type": "string",
                                                     "maxLength": 300
+                                                  },
+                                                  "isNew": {
+                                                    "type": "boolean",
+                                                    "const": true
                                                   }
                                                 },
                                                 "required": [
@@ -1512,6 +1520,10 @@
                                                             "text": {
                                                               "type": "string",
                                                               "maxLength": 300
+                                                            },
+                                                            "isNew": {
+                                                              "type": "boolean",
+                                                              "const": true
                                                             }
                                                           },
                                                           "required": [
@@ -1659,6 +1671,10 @@
                                     "description": "Hidden worked solution: stored with the question, never printed."
                                   },
                                   "wide": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "newStep": {
                                     "type": "boolean",
                                     "const": true
                                   },
@@ -3011,6 +3027,10 @@
                                                   "text": {
                                                     "type": "string",
                                                     "maxLength": 300
+                                                  },
+                                                  "isNew": {
+                                                    "type": "boolean",
+                                                    "const": true
                                                   }
                                                 },
                                                 "required": [
@@ -3547,6 +3567,10 @@
                                                             "text": {
                                                               "type": "string",
                                                               "maxLength": 300
+                                                            },
+                                                            "isNew": {
+                                                              "type": "boolean",
+                                                              "const": true
                                                             }
                                                           },
                                                           "required": [
@@ -3694,6 +3718,10 @@
                                     "description": "Hidden worked solution: stored with the question, never printed."
                                   },
                                   "wide": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "newStep": {
                                     "type": "boolean",
                                     "const": true
                                   },
@@ -4290,6 +4318,10 @@
                                                   "text": {
                                                     "type": "string",
                                                     "maxLength": 300
+                                                  },
+                                                  "isNew": {
+                                                    "type": "boolean",
+                                                    "const": true
                                                   }
                                                 },
                                                 "required": [
@@ -4838,6 +4870,10 @@
                                                             "text": {
                                                               "type": "string",
                                                               "maxLength": 300
+                                                            },
+                                                            "isNew": {
+                                                              "type": "boolean",
+                                                              "const": true
                                                             }
                                                           },
                                                           "required": [
@@ -4989,6 +5025,10 @@
                                     "description": "Hidden worked solution: stored with the question, never printed."
                                   },
                                   "wide": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "newStep": {
                                     "type": "boolean",
                                     "const": true
                                   },

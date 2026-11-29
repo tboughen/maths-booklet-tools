@@ -470,7 +470,7 @@ function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
       item.steps.forEach((s, i) => {
         // N38: the new step is bold, with a NEW tag at the right of its first line.
         const room = s.isNew ? NEW_TAG.w + NEW_TAG.gap : 0;
-        const f = para(s.isNew ? `**${s.text.replace(/\*\*/g, "")}**` : s.text, w - indent - room, ctx, { x: indent });
+        const f = para(s.text, w - indent - room, ctx, { x: indent, ...(s.isNew ? { base: "bold" as const } : {}) });
         out.push(at(f, 0, y), textSvg([{ text: labels[i], style: "bold" }], 0, y + (f.first ?? baseline(S.body)), S.body, st.navy));
         if (s.isNew) {
           const ty = y + (f.first ?? baseline(S.body)) - S.body * 0.36 - NEW_TAG.h / 2;
@@ -745,7 +745,9 @@ export function card(c: Card, number: number | string | null, w: number, ctx: An
     out.push(`<rect x="0.4" y="0.4" width="${n(w - 0.8)}" height="${n(h - 0.8)}" rx="${r}" fill="white" stroke="${st.navy}" stroke-width="0.8"/>`);
     out.push(`<path d="M0.4 ${n(strip)} V${n(0.4 + r)} Q0.4 0.4 ${n(0.4 + r)} 0.4 H${n(x1 - r)} Q${n(x1)} 0.4 ${n(x1)} ${n(0.4 + r)} V${n(strip)} Z" fill="${st.navy}"/>`);
     out.push(newStepIcon(pad + 2.4, titleY - S.cardTitle * 0.36, "white"));
-    out.push(textSvg([{ text: NEW_STEP_LABEL, style: "bold" }, { text: c.title.trim() ? `  ·  ${c.title.trim()}` : "", style: "regular" }], pad + 6.2, titleY, S.cardTitle, "white"));
+    const head = [{ text: NEW_STEP_LABEL, style: "bold" as const }, ...(c.title.trim() ? [{ text: "  ·  ", style: "regular" as const }, ...titleRuns(c.title.trim(), !!ctx.maths, "regular")] : [])];
+    out.push(textSvg(head, pad + 6.2, titleY, S.cardTitle, "white"));
+    if (plainWidth(`${NEW_STEP_LABEL}  ·  ${c.title.trim()}`, S.cardTitle, "bold") > w - pad * 2 - 6.2) issue(ctx, "The card title is wider than the card.");
     out.push(at(body, pad, top));
     return { h, svg: out.join("") };
   }

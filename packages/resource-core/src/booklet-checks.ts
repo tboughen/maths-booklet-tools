@@ -297,7 +297,8 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
   // N35 (Tim, 28 November 2026): every stage has one "spot the mistake" or "explain why" card, from the lesson's
   // misconception list. A stage runs from a START banner to the next one; the Challenge is not a stage. Cover lessons are exempt.
   if (!lesson.cover) {
-    const MISTAKE = /\bmistakes?\b|\berrors?\b|explain why|is (?:\S+ ){1,3}(?:correct|right)\?|\b(?:says|thinks|claims)\b/i;
+    // Mistake phrasings only: "error" alone would pass every error-intervals stage, "says" every "the table says".
+    const MISTAKE = /\bmistakes?\b|\b(?:an|the|any) errors?\b|\berrors? in\b|spot the|explain why|is (?:\S+ ){1,3}(?:correct|right)\?|\b[A-Z][a-z]+ (?:says|thinks|claims|said|thought|claimed)\b/;
     let stage: { name: string; si: number; found: boolean } | null = null;
     const close = () => {
       if (stage && !stage.found) fail("N35", `"${stage.name}" (${placeOf(stage.si, 0)} on)`, 'This stage has no "spot the mistake" or "explain why" card. Add one, built from the lesson\'s misconception list (N35).');
@@ -525,6 +526,14 @@ export interface LessonSource {
  * script checks. The build adds only its file checks (Word files, the PDF text). `pupilText` is the pupil copy's
  * text when the caller has it (the build reads the PDF); otherwise it is read from the drawn pages.
  */
+/** The steps marked new (N38) anywhere in these items, parts included. */
+function newSteps(items: readonly unknown[]): unknown[] {
+  return items.flatMap((i) => {
+    const it = i as { type?: string; steps?: { isNew?: boolean }[]; items?: unknown[] };
+    return [...(it.type === "steps" ? (it.steps ?? []).filter((t) => t.isNew) : []), ...(Array.isArray(it.items) ? newSteps(it.items) : [])];
+  });
+}
+
 export function lessonChecks(source: LessonSource, li: number, options: { pupilText?: string } = {}): ScriptCheckResult & { pages: { pupil: string[]; answers: string[] } } {
   const findings: ScriptCheck[] = [];
   const warnings: ScriptCheck[] = [];
@@ -558,12 +567,13 @@ export function lessonChecks(source: LessonSource, li: number, options: { pupilT
     if (x.startBanner.trim()) stageNo++;
     x.cards.forEach((c, ci) => {
       if (c.newStep && (x.kind !== "worked" || ci !== 0)) fail("N38", `section ${si + 1}, card ${ci + 1}`, "Only a worked section's first card (its worked example) can be a New step (N38).");
+      if (!(c.newStep && x.kind === "worked" && ci === 0) && newSteps(c.items).length) fail("N38", `section ${si + 1}, card ${ci + 1}`, "Only a New step's worked example marks a step as new (bold, NEW tag) (N38).");
     });
     if (x.kind === "worked" && x.cards[0]?.newStep) {
       if (stageNo < 2) fail("N38", `section ${si + 1}`, "A New step belongs in a long stage 2, after the stage 2 START banner (N37, N38).");
       if (x.startBanner.trim()) fail("N38", `section ${si + 1}`, "A New step has no START banner: it is not a stage (N38).");
       if (x.cards.length !== 2) fail("N38", `section ${si + 1}`, `A New step has its worked example and one helped question beside it; this one has ${x.cards.length} card(s) (N38).`);
-      const isNew = x.cards[0].items.flatMap((i) => (i.type === "steps" ? i.steps.filter((t) => t.isNew) : []));
+      const isNew = newSteps(x.cards[0].items);
       if (isNew.length !== 1) fail("N38", `section ${si + 1}`, `A New step marks exactly one step as new (bold, NEW tag); this one marks ${isNew.length} (N38).`);
     }
   });

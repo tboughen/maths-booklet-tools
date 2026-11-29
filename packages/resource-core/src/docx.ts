@@ -641,7 +641,7 @@ function leaf(item: Leaf, w: number, indent: number, ctx: WordCtx, extra: number
       const hang = Math.min(Math.max(...labels.map((l) => plainWidth(l, S.body, "bold"))) + 2, w * 0.35);
       return item.steps
         .map((s, i) =>
-          para(run(labels[i], { bold: true, color: st.navy }) + tab() + mt(s.isNew ? `**${s.text.replace(/\*\*/g, "")}**` : s.text, ctx) + (s.isNew ? run("  NEW", { bold: true, color: st.navy, sizeMm: 2.8 }) : ""), {
+          para(run(labels[i], { bold: true, color: st.navy }) + tab() + (s.isNew ? mt(s.text, ctx, {}, "bold") : mt(s.text, ctx)) + (s.isNew ? run("  NEW", { bold: true, color: st.navy, sizeMm: 2.8 }) : ""), {
             grow: grows(ctx, s.text),
             left: indent + hang,
             hanging: hang,
@@ -753,7 +753,7 @@ export function cardCell(c: Card, number: number | string | null, w: number, ctx
   const inner = w - pad * 2;
   // N38: a New step's worked example: white "New step · title" on a navy strip (the PDF also draws the steps icon and a navy border).
   const titleXml = c.newStep
-    ? run("New step", { bold: true, color: "#ffffff", sizeMm: S.cardTitle }) + run(c.title.trim() ? `  ·  ${c.title.trim()}` : "", { color: "#ffffff", sizeMm: S.cardTitle })
+    ? run("New step", { bold: true, color: "#ffffff", sizeMm: S.cardTitle }) + (c.title.trim() ? run("  ·  ", { color: "#ffffff", sizeMm: S.cardTitle }) + wordRuns(titleRuns(c.title.trim(), !!ctx.maths, "regular"), { color: "#ffffff", sizeMm: S.cardTitle }, false) : "")
     : titleWordRuns(c.title, { bold: true, color: st.navy, sizeMm: S.cardTitle }, !!ctx.maths);
   const titleCell = (width: number) => cell(para(titleXml, { line: lineBox(S.cardTitle) }), { width, vAlign: "center", ...(c.newStep ? { shade: st.navy } : {}) });
   const titleRow =

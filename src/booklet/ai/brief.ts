@@ -169,7 +169,7 @@ function revealing(lesson: Lesson): string[] {
   lesson.sections.forEach((s, si) =>
     s.cards.forEach((c, ci) => {
       // A worked example may show its answer; only pupil cards are checked.
-      if (s.kind === "worked" && ci % 2 === 0) return;
+      if (s.kind === "worked" && ci === 0) return; // N39: one worked example, then one to three our turns.
       c.items.forEach((it, ii) => visit(it as never, `lesson.sections.${si}.cards.${ci}.items.${ii}`));
     }),
   );

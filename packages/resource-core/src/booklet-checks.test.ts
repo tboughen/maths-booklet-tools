@@ -75,6 +75,34 @@ describe("booklet build checks, shared by the build script and the Booklet build
     expect(svg).toContain("New step");
   });
 
+  it("prints a new step's maths letters in the maths font, never its asterisks, and allows NEW only there (N38)", () => {
+    const b = structuredClone(one());
+    const lesson = b.document.lessons[0];
+    const wi = lesson.sections.findIndex((s) => s.kind === "worked");
+    const step = structuredClone(lesson.sections[wi]);
+    step.startBanner = "";
+    step.cards = [{ type: "card", title: "Draw *y* = 2*x*", newStep: true, items: [{ type: "steps", steps: [{ label: "", text: "Divide both sides by *x*", isNew: true }] }] } as never, structuredClone(lesson.sections.find((s) => s.kind === "practice" && s.cards.length)!.cards[0])];
+    lesson.sections.splice(wi + 1, 0, step);
+    const svg = svgPlainText(renderBooklet(b, { view: "pupil", style: "mathsdock" }).pages);
+    expect(svg).toMatch(/Divide both sides by\s*x/);
+    expect(svg).not.toMatch(/\*x|\*y/);
+    const other = lesson.sections.find((s) => s.kind === "practice" && s.cards.length)!;
+    other.cards[0].items.push({ type: "part", text: "Then", items: [{ type: "steps", steps: [{ label: "", text: "Add", isNew: true }] }] } as never);
+    expect(lessonChecks({ booklet: b, working: [] }, 0).findings.some((f) => f.check === "N38" && /Only a New step's worked example/.test(f.message))).toBe(true);
+  });
+
+  it("does not take an error interval or 'the table says' for a mistake card (N35)", () => {
+    const b = structuredClone(one());
+    const lesson = b.document.lessons[0];
+    lesson.sections.forEach((s, i) => { if (s.kind === "worked") s.startBanner = `Stage ${i}`; if (s.kind === "mistake") s.kind = "practice"; });
+    for (const s of lesson.sections) if (s.kind !== "worked") s.cards = s.cards.filter((c) => !/spot the mistake|explain|correct\?|says|thinks|claims|mistake|error/i.test(JSON.stringify(c)));
+    for (const s of lesson.sections) if (s.kind === "practice") s.title = "Error intervals: the table says";
+    const n35 = scriptChecks({ source: { working: [] }, lesson, lessonNumber: 1, pages: {} }).findings.filter((f) => f.check === "N35");
+    expect(n35.length).toBeGreaterThan(0);
+    for (const s of lesson.sections) if (s.kind === "practice") s.title = "Leah says";
+    expect(scriptChecks({ source: { working: [] }, lesson, lessonNumber: 1, pages: {} }).findings.filter((f) => f.check === "N35").length).toBeLessThan(n35.length);
+  });
+
   it("reads the printed words off the pages for the wording rules", () => {
     expect(svgPlainText(['<svg><text x="1">Go <tspan font-style="italic">x</tspan> &amp; y</text><text>across</text></svg>'])).toBe("Go x & y\nacross");
     const b = structuredClone(one());
