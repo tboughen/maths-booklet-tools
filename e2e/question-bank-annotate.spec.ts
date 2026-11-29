@@ -549,7 +549,7 @@ test.describe("question viewer annotations", () => {
     await page.mouse.move(corner.x + corner.width / 2 + 200 * mm, corner.y + corner.height / 2 - 200 * mm, { steps: 6 });
     await page.mouse.up();
     const smallest = (await sheet.boundingBox())!;
-    expect(Math.abs(smallest.width - 60 * mm)).toBeLessThan(3);
+    expect(Math.abs(smallest.width - 80 * mm)).toBeLessThan(3);
     expect(Math.abs(smallest.height - 40 * mm)).toBeLessThan(3);
     expect(Math.abs(smallest.x + smallest.width - (wider.x + wider.width))).toBeLessThan(1);
     expect(Math.abs(smallest.y - wider.y)).toBeLessThan(1);
@@ -567,6 +567,50 @@ test.describe("question viewer annotations", () => {
     await page.mouse.up();
     const tab = (await page.getByRole("button", { name: "Move the tracing paper" }).boundingBox())!, view = (await page.locator(".qb-maths-tools").first().boundingBox())!;
     expect(tab.y + tab.height / 2).toBeGreaterThan(view.y);
+  });
+
+  test("tracing paper puts its ink onto the page, and the tools' handles keep their size through zoom", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Tracing paper", exact: true }).click();
+    await bar.getByRole("button", { name: "Ruler", exact: true }).click();
+    const sheet = page.locator(".qb-paper-sheet"), paperInk = page.locator(".qb-tracing-paper g[clip-path] path");
+    const s = (await sheet.boundingBox())!;
+    // Low on the sheet, clear of the ruler.
+    await page.mouse.move(s.x + 30, s.y + s.height - 50);
+    await page.mouse.down();
+    await page.mouse.move(s.x + 90, s.y + s.height - 25, { steps: 6 });
+    await page.mouse.up();
+    await expect(paperInk).toHaveCount(1);
+    const before = (await paperInk.boundingBox())!;
+    await page.getByRole("button", { name: "Put the ink onto the page" }).click();
+    // The page has the ink where it lay; the paper keeps its own copy. Ctrl+Z takes it off the page again.
+    await expect.poll(() => strokes(page)).toBe(1);
+    await expect(paperInk).toHaveCount(1);
+    const onPage = (await ink(page).last().boundingBox())!;
+    expect(Math.abs(onPage.x + onPage.width / 2 - (before.x + before.width / 2))).toBeLessThan(4);
+    expect(Math.abs(onPage.y + onPage.height / 2 - (before.y + before.height / 2))).toBeLessThan(4);
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => strokes(page)).toBe(0);
+    // Flipped over, it goes down mirrored, where the paper now shows it.
+    await page.getByRole("button", { name: "Flip the tracing paper over" }).click();
+    const flipped = (await paperInk.boundingBox())!;
+    await page.getByRole("button", { name: "Put the ink onto the page" }).click();
+    await expect.poll(() => strokes(page)).toBe(1);
+    const down = (await ink(page).last().boundingBox())!;
+    expect(Math.abs(down.x + down.width / 2 - (flipped.x + flipped.width / 2))).toBeLessThan(4);
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => strokes(page)).toBe(0);
+    // Zoomed in, the tools grow with the page but their handles stay the same size on screen.
+    const sizes = async () => Promise.all(["Turn the tracing paper", "Turn the ruler", "Clear the tracing paper"].map(async name => (await page.getByRole("button", { name }).boundingBox())!.width));
+    const sheetBefore = (await sheet.boundingBox())!.width, handlesBefore = await sizes();
+    await page.getByRole("button", { name: "Zoom in" }).first().click();
+    await expect.poll(async () => (await sheet.boundingBox())!.width).toBeGreaterThan(sheetBefore * 1.1);
+    const handlesAfter = await sizes();
+    handlesAfter.forEach((w, i) => expect(Math.abs(w - handlesBefore[i])).toBeLessThan(1.5));
+    expect(handlesBefore[0]).toBeGreaterThan(22);
+    expect(handlesBefore[0]).toBeLessThan(32);
   });
 });
 

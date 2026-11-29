@@ -11,6 +11,9 @@ export const setInkGuide = (frame: Element, guide: InkGuide | undefined) => { if
 /** The guide of the tools over this element's frame, if any are out. */
 export const guideFor = (el: Element): InkGuide | undefined => { const frame = el.closest(".qb-stage-frame"); return frame ? guides.get(frame) : undefined; };
 
-/** Ink the maths tools add to a page (a compasses arc), as client-pixel points, drawn with the chosen pen. */
+/**
+ * Ink the maths tools add to a page, as client-pixel points: a compasses arc (`points`, drawn with the chosen pen), or
+ * the tracing paper's ink put onto the page (`strokes`, each in its own pen, `size` in view units), as one undo step.
+ */
 export const INK_ADD = "qb-ink-add";
-export interface InkAddDetail { points: [number, number][] }
+export interface InkAddDetail { points?: [number, number][]; strokes?: { kind: "pen" | "highlighter"; colour: string; size: number; points: [number, number][] }[] }

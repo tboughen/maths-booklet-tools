@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, paperSides, resizePaperBox, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
+import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, clipToBox, paperSides, resizePaperBox, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
 
 describe("maths tools geometry", () => {
   it("snaps level and upright within 5° only", () => {
@@ -72,11 +72,22 @@ describe("tracing paper geometry", () => {
     expect(keepOnPaper([-60, -45, 100, 45], [90, 10])).toEqual([90, 10]);
   });
 
+  it("cuts ink exactly at the sheet's edges for putting it down", () => {
+    const box: [number, number, number, number] = [-10, -10, 10, 10];
+    expect(clipToBox([[0, 0], [20, 0]], box)).toEqual([[[0, 0], [10, 0]]]);
+    // In, out and back in: two parts, each cut at the edge.
+    expect(clipToBox([[-5, 0], [20, 0], [20, 5], [5, 5]], box)).toEqual([[[-5, 0], [10, 0]], [[10, 5], [5, 5]]]);
+    // Both ends hidden but crossing the sheet; a hidden dot; a dot on the sheet.
+    expect(clipToBox([[-20, 0], [20, 0]], box)).toEqual([[[-10, 0], [10, 0]]]);
+    expect(clipToBox([[30, 30]], box)).toEqual([]);
+    expect(clipToBox([[1, 1]], box)).toEqual([[[1, 1]]]);
+  });
+
   it("resizes from an edge or corner, keeping the other edges still, between its smallest and A3", () => {
     expect(resizePaperBox(paper.box, 1, 0, [100, 0])).toEqual([-60, -45, 100, 45]);
     expect(resizePaperBox(paper.box, -1, -1, [-80, -60])).toEqual([-80, -60, 60, 45]);
-    // Never smaller than 60 × 40 mm, never larger than A3.
-    expect(resizePaperBox(paper.box, 1, 1, [-100, -100])).toEqual([-60, -45, 0, -5]);
+    // Never smaller than 80 × 40 mm, never larger than A3.
+    expect(resizePaperBox(paper.box, 1, 1, [-100, -100])).toEqual([-60, -45, 20, -5]);
     expect(resizePaperBox(paper.box, -1, 0, [-1000, 0])).toEqual([-360, -45, 60, 45]);
     // A centre of rotation stays on the sheet.
     expect(resizePaperBox(paper.box, 1, 0, [-10, 0], [20, 0])).toEqual([-60, -45, 20, 45]);

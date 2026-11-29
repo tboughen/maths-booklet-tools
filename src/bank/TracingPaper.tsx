@@ -1,7 +1,8 @@
 /**
  * The pen's tracing paper (Tim, 28 Nov 2026): a see-through sheet at printed size, 120 × 90 mm when it comes out. Ink
  * that starts on it lands on the paper and moves, turns and flips with it. Drag an edge or corner to resize it (Tim,
- * 29 Nov 2026): the opposite edges stay still and so does the ink. Slide it by its tab; turn it with the blue arrow (quarter turns
+ * 29 Nov 2026): the opposite edges stay still and so does the ink. Put its ink onto the page under it, where it lies
+ * now, turned and flipped as the paper is (Tim, 29 Nov 2026); the paper keeps its own copy. Slide it by its tab; turn it with the blue arrow (quarter turns
  * snap); add a centre of rotation on the paper to pin it and turn it about that point; flip it over; copy what is
  * underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when that was the last ink drawn. Screen only.
  */
@@ -10,7 +11,8 @@ import { PT_PER_MM, strokePath, toolCursor } from "./annotations";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { guideFor, type GuideMemo } from "./inkGuide";
 import { highlighterChisel } from "./inkShape";
-import { flipPaperAbout, keepOnPaper, onPaper, PAPER_SNAP, paperLocal, paperMiddle, paperSides, paperWorld, resizePaperBox, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
+import { INK_ADD, type InkAddDetail } from "./inkGuide";
+import { clipToBox, flipPaperAbout, handleScale, keepOnPaper, onPaper, PAPER_SNAP, paperLocal, paperMiddle, paperSides, paperWorld, resizePaperBox, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
 
 interface Props {
@@ -27,13 +29,15 @@ interface Props {
   setReadout: (text: string) => void;
   /** Follows one pointer until it lifts. */
   follow: (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => void;
-  turnHandle: (at: P, label: string, onPointerDown: (e: ReactPointerEvent) => void) => ReactNode;
+  /** A turn handle at `at` (paper mm), `u` handle mm to the paper mm. */
+  turnHandle: (at: P, u: number, label: string, onPointerDown: (e: ReactPointerEvent) => void) => ReactNode;
 }
 
 const ICONS = {
   centre: "M0 -3.4v2M0 1.4v2M-3.4 0h2M1.4 0h2M-.7 0a.7 .7 0 1 0 1.4 0a.7 .7 0 1 0 -1.4 0",
   flip: "M-.6 -2.8v5.6M-1.6 2.2l-2.2-2.2 2.2-2.2zM1.6 -2.2l2.2 2.2-2.2 2.2z",
   copy: "M-2.6 -1.4h3.6v4.2h-3.6zM-1 -1.4v-1.4h3.6v4.2h-1.6",
+  down: "M0 -3.2v4.2M-1.9 -.9l1.9 1.9 1.9-1.9M-3 3h6",
   clear: "M-2.4 -1.8h4.8M-.9 -1.8v-.9h1.8v.9M-1.8 -1.8l.4 4.4h2.8l.4-4.4",
 };
 
@@ -142,7 +146,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     const start = [e.clientX, e.clientY], from = live(), sides = paperSides(from);
     follow(e, (x, y) => {
       // The tab never leaves the frame, so the paper can always be picked up again.
-      const box = frame()?.getBoundingClientRect(), scale = k(from.x, from.y), [tx, ty] = rot([(sides.l + sides.r) / 2, sides.t - 3], from.t).map(v => v * scale);
+      const box = frame()?.getBoundingClientRect(), scale = k(from.x, from.y), [tx, ty] = rot([(sides.l + sides.r) / 2, sides.t - 3.25 * handleScale(scale)], from.t).map(v => v * scale);
       let nx = from.x + x - start[0], ny = from.y + y - start[1];
       if (box) { nx = Math.max(8 - tx, Math.min(box.width - 8 - tx, nx)); ny = Math.max(8 - ty, Math.min(box.height - 8 - ty, ny)); }
       set({ ...live(), x: nx, y: ny });
@@ -159,7 +163,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     }, () => setReadout(""));
   };
   const button = (x: number, icon: keyof typeof ICONS, label: string, pressed: boolean, act: () => void) =>
-    <g key={icon} className="qb-tool-grip qb-paper-button" transform={`translate(${mid + x} ${sides.b + 8.5}) rotate(${-deg(paper.t)})`} role="button" aria-label={label} aria-pressed={pressed}
+    <g key={icon} className="qb-tool-grip qb-paper-button" transform={`translate(${mid + x * u} ${sides.b + 8.5 * u}) rotate(${-deg(paper.t)}) scale(${u})`} role="button" aria-label={label} aria-pressed={pressed}
       onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); act(); }}>
       <title>{label}</title>
       <circle r={5.8} fill={pressed ? "#1e6fe8" : "#fff"} stroke="#1e6fe8" strokeWidth={0.5}/>
@@ -181,9 +185,35 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     remember();
     set({ ...live(), copy: { src, at: [(left - p.x) / scale, (top - p.y) / scale], w: w / scale, h: h / scale, t: p.t, flip: p.flip } });
   };
+  // The paper's ink onto the page under it, where it lies now; ink a smaller sheet hides stays on the paper only.
+  const putDown = () => {
+    const f = frame(), p = live(), scale = k(p.x, p.y), [ox, oy] = origin();
+    if (!f) return;
+    // Each part of a line goes to the page it lies over; parts over no page (a gap between panes) are left out.
+    const pages = [...f.querySelectorAll(".qb-annotations.qb-annotating")].map(layer => ({ layer, r: layer.getBoundingClientRect() }));
+    const pageAt = ([x, y]: P) => pages.find(({ r }) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)?.layer;
+    const byLayer = new Map<Element, NonNullable<InkAddDetail["strokes"]>>();
+    const add = (layer: Element | undefined, s: PaperStroke, points: P[]) => {
+      if (!layer || !points.length) return;
+      if (!byLayer.has(layer)) byLayer.set(layer, []);
+      byLayer.get(layer)!.push({ kind: s.kind, colour: s.colour, size: s.size * PT_PER_MM, points });
+    };
+    for (const s of p.ink) for (const run of clipToBox(s.points, p.box)) {
+      let part: P[] = [], on: Element | undefined;
+      for (const q of run) {
+        const [x, y] = paperWorld(p, q, scale), w: P = [x + ox, y + oy], layer = pageAt(w);
+        if (layer !== on) { add(on, s, part); part = []; on = layer; }
+        part.push(w);
+      }
+      add(on, s, part);
+    }
+    if (!byLayer.size) { setReadout("There is no ink on the tracing paper to put down"); setTimeout(() => setReadout(""), 2000); return; }
+    // One undo step on each page it lands on.
+    for (const [layer, strokes] of byLayer) layer.dispatchEvent(new CustomEvent<InkAddDetail>(INK_ADD, { detail: { strokes } }));
+  };
   const clear = () => { const p = live(); if (!p.ink.length && !p.copy) return; remember(); set({ ...p, ink: [], copy: undefined }); };
 
-  const centre = paper.centre, kc = centre ? k(centre[0], centre[1]) : kp;
+  const centre = paper.centre, kc = centre ? k(centre[0], centre[1]) : kp, u = handleScale(kp);
   const moveCentre = (e: ReactPointerEvent) => {
     const [ox, oy] = origin();
     // Dragged past an edge of the paper, it slides along that edge instead of stopping.
@@ -201,7 +231,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     const tabIn = (box: typeof from.box) => {
       const f = frame()?.getBoundingClientRect();
       if (!f) return true;
-      const sides = paperSides({ ...from, box }), [tx, ty] = rot([(sides.l + sides.r) / 2, sides.t - 3], from.t).map(v => v * scale), x = from.x + tx, y = from.y + ty;
+      const sides = paperSides({ ...from, box }), [tx, ty] = rot([(sides.l + sides.r) / 2, sides.t - 3.25 * handleScale(scale)], from.t).map(v => v * scale), x = from.x + tx, y = from.y + ty;
       return x >= 8 && x <= f.width - 8 && y >= 8 && y <= f.height - 8;
     };
     const grab = paperLocal(from, [e.clientX - ox, e.clientY - oy], scale), edge: P = [sx < 0 ? l : r, sy < 0 ? t : b];
@@ -221,8 +251,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
   };
   const [bl, bt, br, bb] = paper.box, sides = paperSides(paper), mid = (sides.l + sides.r) / 2;
   const grips = ([[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [1, 1], [-1, 1]] as const).map(([sx, sy]) => {
-    // In paper mm (as the ink); a grip reaches 1 mm in and 3 mm out, a corner 4 mm square past the corner.
-    const span = (s: number, lo: number, hi: number, corner: boolean) => s < 0 ? [lo - 3, lo + 1] : s > 0 ? [hi - 1, hi + 3] : corner ? [lo, hi] : [lo + 1, hi - 1];
+    // In paper mm (as the ink); a grip reaches 1 and 3 handle mm in and out, a corner a 4 handle mm square.
+    const span = (s: number, lo: number, hi: number, corner: boolean) => s < 0 ? [lo - 3 * u, lo + u] : s > 0 ? [hi - u, hi + 3 * u] : corner ? [lo, hi] : [lo + u, hi - u];
     const corner = sx !== 0 && sy !== 0, [x0, x1] = span(sx, bl, br, corner), [y0, y1] = span(sy, bt, bb, corner);
     // Named as it shows on screen: flipped over, the inked right edge is on the left.
     const side = sx * paper.flip, name = `${sy < 0 ? "top" : sy > 0 ? "bottom" : ""}${sx && sy ? " " : ""}${side < 0 ? "left" : side > 0 ? "right" : ""}`;
@@ -248,19 +278,22 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
         </g>
         {grips}
         {/* Small corner marks show the sheet can be resized. */}
-        <path d={`M${bl} ${bt + 4}V${bt}H${bl + 4}M${br - 4} ${bt}H${br}V${bt + 4}M${br} ${bb - 4}V${bb}H${br - 4}M${bl + 4} ${bb}H${bl}V${bb - 4}`} fill="none" stroke="#6c808c" strokeWidth={0.6} strokeLinecap="round" pointerEvents="none"/>
+        <path d={`M${bl} ${bt + 4 * u}V${bt}H${bl + 4 * u}M${br - 4 * u} ${bt}H${br}V${bt + 4 * u}M${br} ${bb - 4 * u}V${bb}H${br - 4 * u}M${bl + 4 * u} ${bb}H${bl}V${bb - 4 * u}`} fill="none" stroke="#6c808c" strokeWidth={0.6 * u} strokeLinecap="round" pointerEvents="none"/>
       </g>
       <g className={centre ? undefined : "qb-tool-grip"} opacity={centre ? 0.45 : 1} onPointerDown={slide} role="button" aria-label={centre ? "Tracing paper pinned by its centre of rotation" : "Move the tracing paper"}>
-        <rect x={mid - 11} y={sides.t - 6.5} width={22} height={6.5} rx={2} fill="#fff" stroke="#9fb0c6" strokeWidth={0.3}/>
-        {[-4, 0, 4].flatMap(dx => [-4.6, -2.6].map(dy => <circle key={`${dx}${dy}`} cx={mid + dx} cy={sides.t + dy} r={0.55} fill="#6c808c"/>))}
+        <g transform={`translate(${mid} ${sides.t}) scale(${u})`}>
+          <rect x={-11} y={-6.5} width={22} height={6.5} rx={2} fill="#fff" stroke="#9fb0c6" strokeWidth={0.3}/>
+          {[-4, 0, 4].flatMap(dx => [-4.6, -2.6].map(dy => <circle key={`${dx}${dy}`} cx={dx} cy={dy} r={0.55} fill="#6c808c"/>))}
+        </g>
       </g>
-      {turnHandle([sides.r + 7, sides.t - 7], "Turn the tracing paper", turn)}
-      {button(-21, "centre", centre ? "Remove the centre of rotation" : "Add a centre of rotation", !!centre || !!paper.pinning, toggleCentre)}
-      {button(-7, "flip", "Flip the tracing paper over", paper.flip < 0, flip)}
-      {button(7, "copy", "Copy what's underneath", false, () => { copy().catch(() => setReadout("The copy did not work in this browser")); })}
-      {button(21, "clear", "Clear the tracing paper", false, clear)}
+      {turnHandle([sides.r + 7 * u, sides.t - 7 * u], u, "Turn the tracing paper", turn)}
+      {button(-28, "centre", centre ? "Remove the centre of rotation" : "Add a centre of rotation", !!centre || !!paper.pinning, toggleCentre)}
+      {button(-14, "flip", "Flip the tracing paper over", paper.flip < 0, flip)}
+      {button(0, "copy", "Copy what's underneath", false, () => { copy().catch(() => setReadout("The copy did not work in this browser")); })}
+      {button(14, "down", "Put the ink onto the page", false, putDown)}
+      {button(28, "clear", "Clear the tracing paper", false, clear)}
     </g>
-    {centre && <g className="qb-maths-tool" transform={`translate(${centre[0]} ${centre[1]}) scale(${kc})`}>
+    {centre && <g className="qb-maths-tool" transform={`translate(${centre[0]} ${centre[1]}) scale(${kc * handleScale(kc)})`}>
       <g className="qb-tool-grip" onPointerDown={moveCentre} role="button" aria-label="Centre of rotation">
         <circle r={4.5} fill="transparent"/>
         <circle r={2.6} fill="rgba(216,27,96,.12)" stroke="#d81b60" strokeWidth={0.4}/>

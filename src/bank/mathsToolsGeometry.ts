@@ -24,8 +24,16 @@ export type PaperBox = [number, number, number, number];
  */
 export interface TracingPaper { x: number; y: number; t: number; flip: 1 | -1; box: PaperBox; centre?: P; tPin: number; pinning?: boolean; ink: PaperStroke[]; copy?: PaperCopy }
 export const PAPER_W = 120, PAPER_H = 90, PAPER_SNAP = 2.5;
-/** The smallest sheet still holds its four buttons; the largest is an A3 sheet. */
-export const PAPER_MIN: P = [60, 40], PAPER_MAX: P = [420, 297];
+/** The smallest sheet still holds its five buttons at a usual zoom; the largest is an A3 sheet. */
+export const PAPER_MIN: P = [80, 40], PAPER_MAX: P = [420, 297];
+/**
+ * The tools are drawn at printed size, so they grow and shrink with the page; their buttons and handles do not (Tim,
+ * 29 Nov 2026). Handles are drawn in "handle mm" and shown at `UI_PX` screen pixels each at any zoom: a turn handle is
+ * about 26 px across: small at 100% (Tim, 29 Nov 2026), still big enough for a finger. `k` is pixels per printed mm; this is the scale that turns
+ * handle mm into printed mm.
+ */
+export const UI_PX = 2.4;
+export const handleScale = (k: number) => UI_PX / k;
 export const newTracingPaper = (): TracingPaper => ({ x: NaN, y: NaN, t: 0, flip: 1, box: [-PAPER_W / 2, -PAPER_H / 2, PAPER_W / 2, PAPER_H / 2], tPin: 0, ink: [] });
 /** The sheet's edges as drawn the right way up (unflipped), for the tab, buttons and turn handle. */
 export const paperSides = ({ box: [l, t, r, b], flip }: TracingPaper) => flip === 1 ? { l, t, r, b } : { l: -r, t, r: -l, b };
@@ -49,6 +57,32 @@ export const paperLocal = (p: TracingPaper, [x, y]: P, k: number): P => { const 
 /** A paper point (mm) back in frame pixels. */
 export const paperWorld = (p: TracingPaper, [lx, ly]: P, k: number): P => { const [wx, wy] = rot([lx * p.flip, ly], p.t); return [p.x + wx * k, p.y + wy * k]; };
 export const onPaper = ([l, t, r, b]: PaperBox, [lx, ly]: P) => lx >= l && lx <= r && ly >= t && ly <= b;
+/**
+ * The parts of a line of paper points that lie on the sheet, cut exactly where it crosses an edge, so ink put down
+ * from a smaller sheet ends where the sheet's edge hid it.
+ */
+export function clipToBox(points: P[], box: PaperBox): P[][] {
+  const [l, t, r, b] = box, runs: P[][] = [];
+  if (points.length === 1) return onPaper(box, points[0]) ? [[points[0]]] : [];
+  let run: P[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], dx = points[i][0] - ax, dy = points[i][1] - ay;
+    // Liang–Barsky: the part of this segment inside the box, as t0..t1 along it.
+    let t0 = 0, t1 = 1, seen = true;
+    for (const [pp, q] of [[-dx, ax - l], [dx, r - ax], [-dy, ay - t], [dy, b - ay]]) {
+      if (pp === 0) { if (q < 0) seen = false; continue; }
+      const u = q / pp;
+      if (pp < 0) t0 = Math.max(t0, u); else t1 = Math.min(t1, u);
+    }
+    if (!seen || t0 > t1) { if (run.length) runs.push(run); run = []; continue; }
+    const from: P = [ax + dx * t0, ay + dy * t0], to: P = [ax + dx * t1, ay + dy * t1];
+    if (!run.length || t0 > 0) { if (run.length) runs.push(run); run = [from]; }
+    run.push(to);
+    if (t1 < 1) { runs.push(run); run = []; }
+  }
+  if (run.length) runs.push(run);
+  return runs;
+}
 /** A paper point (mm) kept on the paper: dragged past an edge, it slides along that edge. */
 export const keepOnPaper = ([l, t, r, b]: PaperBox, [lx, ly]: P): P => [Math.max(l, Math.min(r, lx)), Math.max(t, Math.min(b, ly))];
 /** How far the paper has turned since it was pinned (or since it came out), as a teacher says it. */
