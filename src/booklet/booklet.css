@@ -102,3 +102,39 @@
 @media (max-width: 760px) { .bk-pages.bk-view-2 { grid-template-columns: minmax(0, 1fr); } }
 .bk-light .bk-page { content-visibility: visible; }
 .bk-open-page { border: 0; background: none; padding: 0; color: #24507f; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Typing on the page (edit view): the open card's words take clicks, and a box opens over the words clicked. */
+.bk-light .bk-spot.on { pointer-events: none; }
+.bk-light .bk-page.editing .ws-art g[data-item] { cursor: text; }
+.bk-type { position: absolute; z-index: 6; display: grid; gap: 4px; max-width: calc(100% - 8px); }
+.bk-type-box { background: #fff; border: 2px solid #2b6cd9; border-radius: 4px; padding: 3px 5px; box-shadow: 0 4px 16px rgb(23 60 101 / 25%); font-family: "MathsDock Worksheet", Inter, system-ui, sans-serif; line-height: 1.35; color: #262720; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bk-type-box:focus-visible { box-shadow: 0 0 0 3px rgb(43 108 217 / 35%), 0 4px 16px rgb(23 60 101 / 25%); }
+.bk-type-hint { justify-self: start; background: #1d2733; color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+
+/* The chosen question's toolbar, just above its top right corner (edit view). Never in exports. */
+.bk-card-tools { position: absolute; z-index: 5; transform: translateY(calc(-100% - 4px)); display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: #1d2733; box-shadow: 0 4px 12px rgb(0 0 0 / 20%); white-space: nowrap; }
+.bk-card-tools button { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 5px; padding: 4px 8px; background: none; color: #fff; font: 500 12px/1.2 var(--md-font, Inter, system-ui, sans-serif); cursor: pointer; }
+.bk-card-tools button:hover:not(:disabled) { background: #3a4a5c; }
+.bk-card-tools button:disabled { opacity: 0.4; cursor: default; }
+.bk-card-tools button:focus-visible { outline: 2px solid #9cc3f5; outline-offset: 1px; }
+
+/* The edit view's column: fold-down cards as in Present, a one-line list of what to fix, and page numbers. */
+.bk-fold > summary { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; list-style: none; }
+.bk-fold > summary::-webkit-details-marker { display: none; }
+.bk-fold > summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid #5d6470; border-bottom: 2px solid #5d6470; transform: rotate(45deg); transition: transform 0.15s; }
+.bk-fold[open] > summary::after { transform: rotate(-135deg); }
+.bk-fold[open] > summary { margin-bottom: 8px; }
+.bk-chip { border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; }
+.bk-chip.ok { background: #e5f4ea; color: #1e7a46; }
+.bk-chip.warn { background: #fdf0dc; color: #8a4b00; }
+.bk-fix { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.bk-fix li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.bk-fix li > span { flex: 1; min-width: 0; }
+.bk-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bk-thumb { position: relative; aspect-ratio: 210 / 297; border: 1px solid #d5dbe3; border-radius: 4px; background: #fff; color: #5d6470; font: inherit; cursor: pointer; }
+.bk-thumb[aria-current="page"] { border: 2px solid #2b6cd9; color: #2b6cd9; font-weight: 600; }
+.bk-thumb-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #c26a00; }
+.bk-all-checks > details > summary { cursor: pointer; color: var(--md-ink-2, #5d6470); }
+.bk-all-checks h2 { font-size: 1rem; }
+.bk-more { margin-top: 8px; }
+.bk-more > summary { cursor: pointer; color: var(--md-ink-2, #5d6470); margin-bottom: 6px; }

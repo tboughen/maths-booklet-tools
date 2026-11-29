@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, LibraryBig, LoaderCircle, PencilLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { pageHref, siteBase } from "../site/routes";
 import { PageHeading, Panel } from "../site/PageHeading";
@@ -46,6 +46,8 @@ import { BookletAiPanel } from "./ai/BookletAiPanel";
 import { isPlaceholder } from "./ai/make";
 import * as edit from "./edit";
 import { readView, VIEW_KEY, visiblePages, type PageView } from "./pageView";
+import { fieldProblem, firstSentence, readField, SPACE_SIZES, spacesOf, writeField, type PageField } from "./onPage";
+import { TypeOnPage } from "./TypeOnPage";
 import "../site/settings-kit.css";
 import "../worksheet/worksheet.css";
 import "./booklet.css";
@@ -213,6 +215,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
       /* Only the choice is lost. */
     }
   };
+  /** Words being typed on the page: where they are in the open card, and the box over them. */
+  const [typing, setTyping] = useState<{ path: string; field: PageField; page: number; box: { left: number; top: number; width: number; height: number }; fontPx: number } | null>(null);
   /** The page the edit view is on (0-based, as rendered). */
   const [at, setAt] = useState(0);
   const file = useRef<HTMLInputElement>(null);
@@ -220,7 +224,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   const b = history.present;
   const d = b.document;
   const blocked = busy || aiBusy || recovery !== null || pending !== null || diagramEdit !== null;
-  const shown = useMemo(() => renderBooklet(b, { view: answers ? "answers" : "pupil" }), [b, answers]);
+  // The edit view marks each card's words on the page, so a click finds them (screen only; exports render without).
+  const shown = useMemo(() => renderBooklet(b, { view: answers ? "answers" : "pupil", marks: light }), [b, answers, light]);
   const issues = shown.issues;
 
   function commit(next: Booklet): boolean {
@@ -487,6 +492,43 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     if (editingPage !== undefined && visible && !visible.has(editingPage - 1)) setAt(editingPage - 1);
   }, [editingPage, pageView]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The typing box belongs to one card on one page: anything that moves the view puts it away.
+  useEffect(() => setTyping(null), [selected, at, pageView, light, answers, history.present]);
+  /** A click on the open card's words opens the typing box over them (edit view only). */
+  const typeAt = (e: ReactMouseEvent<HTMLDivElement>, page: number) => {
+    if (!light || !editing || blocked) return;
+    const t = e.target as Element;
+    const cardG = t.closest("g[data-card]");
+    if (cardG?.getAttribute("data-card") !== `${editing.lesson}.${editing.section}.${editing.card}`) return;
+    const g = t.closest("g[data-item]");
+    if (!g) return;
+    const path = g.getAttribute("data-item") ?? "";
+    const field = readField(d.lessons[editing.lesson].sections[editing.section].cards[editing.card], path);
+    if (!field) {
+      setMessage("Change this part of the question in the column on the right.");
+      return;
+    }
+    const wrap = e.currentTarget.getBoundingClientRect();
+    const r = g.getBoundingClientRect();
+    setMessage("");
+    setTyping({ path, field, page, box: { left: r.left - wrap.left - 4, top: r.top - wrap.top - 4, width: r.width + 8, height: r.height + 8 }, fontPx: (wrap.width / A4.page.width) * 3.88 });
+  };
+  /** The typed words go back in the card as one undo step; false (with the reason shown) keeps the box open. */
+  const typeIn = (value: string): boolean => {
+    if (!typing || !editing) return false;
+    const problem = fieldProblem(typing.field, value);
+    if (problem) {
+      setMessage(problem);
+      return false;
+    }
+    const card = d.lessons[editing.lesson].sections[editing.section].cards[editing.card];
+    const next = writeField(card, typing.path, value);
+    if (!next) return false;
+    const ok = patch((x) => void (x.lessons[editing.lesson].sections[editing.section].cards[editing.card] = next));
+    if (ok) setTyping(null);
+    return ok;
+  };
+
   const fromLibrary = source?.library ?? null;
   /** The build check problems on the booklet as it is saved (the panel may lag a keystroke behind). */
   const failingNow = () => {
@@ -539,12 +581,69 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     { ok: true, text: "Saved answers print only in the answers PDF and Word file." },
   ];
 
-  /** A card's moves and fields: the same editor in the outline and on the page. */
-  const cardBody = (li: number, si: number, ci: number): ReactNode => {
+  /** The leaf's diagram in its own tool; Done puts the envelope back at the same place in the card. */
+  const openDiagram = (li: number, si: number, ci: number, path: number[], leaf: Leaf) => {
+    if (leaf.type !== "diagram") return undefined;
+    return () => {
+      let envelope: unknown;
+      try {
+        envelope = diagramEnvelope(leaf.diagram);
+      } catch (err) {
+        setMessage(`This diagram cannot open in its tool: ${err instanceof Error ? err.message : String(err)}`);
+        return;
+      }
+      diagramOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDiagramEdit({ kind: leaf.diagram.tool, envelope, lesson: li, section: si, card: ci, path });
+    };
+  };
+  /** The card's first diagram and where it sits, for the page toolbar's Edit button. */
+  const firstDiagram = (li: number, si: number, ci: number): { path: number[]; leaf: Leaf } | null => {
+    const items = d.lessons[li].sections[si].cards[ci].items;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.type === "diagram") return { path: [i], leaf: it };
+      if (it.type === "part") {
+        const j = it.items.findIndex((x) => x.type === "diagram");
+        if (j >= 0) return { path: [i, j], leaf: it.items[j] };
+      }
+    }
+    return null;
+  };
+  /** The small toolbar over the chosen question on the page (edit view). Screen only: exports never hold it. */
+  const pageToolbar = (c: CardSpot) => {
+    const m = cardMoves(c.lesson, c.section, c.card);
+    const diagram = firstDiagram(c.lesson, c.section, c.card);
+    const open = diagram ? openDiagram(c.lesson, c.section, c.card, diagram.path, diagram.leaf) : undefined;
+    const label = diagram?.leaf.type === "diagram" ? FAMILIES[diagram.leaf.diagram.tool].label : "";
+    return (
+      <div className="bk-card-tools" role="toolbar" aria-label={`${selectedName(c)} tools`} style={{ right: `${100 - ((c.x + c.w) / A4.page.width) * 100}%`, top: `${(c.y / A4.page.height) * 100}%` }}>
+        <button type="button" aria-label="Move up" title="Move up" disabled={!m.canUp} onClick={m.up}>
+          <ArrowUp size={15} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Move down" title="Move down" disabled={!m.canDown} onClick={m.down}>
+          <ArrowDown size={15} aria-hidden="true" />
+        </button>
+        <button type="button" disabled={!m.canCopy} onClick={m.copy}>
+          <Copy size={14} aria-hidden="true" /> Copy
+        </button>
+        {open && (
+          <button type="button" disabled={blocked} onClick={open} title={`Edit the ${label} in its tool`}>
+            Edit {label}
+          </button>
+        )}
+        <button type="button" disabled={!m.canAdd} onClick={m.addAfter}>
+          <Plus size={14} aria-hidden="true" /> Question after
+        </button>
+        <button type="button" disabled={!m.canRemove} onClick={m.remove}>
+          <Trash2 size={14} aria-hidden="true" /> Delete
+        </button>
+      </div>
+    );
+  };
+  /** A card's moves (up, down, copy, delete, a new question after it): the same in the column and the page toolbar. */
+  const cardMoves = (li: number, si: number, ci: number) => {
     const lesson = d.lessons[li];
     const section = lesson.sections[si];
-    const card = section.cards[ci];
-    const setLesson = (f: (l: Lesson) => void) => patch((x) => f(x.lessons[li]));
     /** A move or delete; the card being edited on the page keeps its editor as it moves. */
     const move = (next: Booklet, to: Spot | null) => {
       if (blocked || next === b || !commit(next)) return;
@@ -552,6 +651,30 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
       // Another card's place in these sections may have shifted: put its editor away rather than show the wrong card.
       else if (selected && selected.lesson === li && (selected.section === si || selected.section === to?.section)) setSelected(null);
     };
+    const lastHere = ci === section.cards.length - 1;
+    return {
+      canUp: !blocked && !(ci === 0 && si === 0),
+      canDown: !blocked && !(lastHere && si === lesson.sections.length - 1),
+      canCopy: !blocked && section.cards.length < 16,
+      canRemove: !blocked && section.cards.length > 1,
+      canAdd: !blocked && section.cards.length < 16,
+      up: () => move(ci === 0 ? edit.moveCardAcross(b, li, si, ci, -1) : edit.moveCardIn(b, li, si, ci, ci - 1), ci === 0 ? { lesson: li, section: si - 1, card: lesson.sections[si - 1]?.cards.length ?? 0 } : { lesson: li, section: si, card: ci - 1 }),
+      down: () => move(lastHere ? edit.moveCardAcross(b, li, si, ci, 1) : edit.moveCardIn(b, li, si, ci, ci + 1), lastHere ? { lesson: li, section: si + 1, card: 0 } : { lesson: li, section: si, card: ci + 1 }),
+      copy: () => apply((x) => edit.duplicateCard(x, li, si, ci)),
+      remove: () => move(edit.removeCard(b, li, si, ci), null),
+      // The editor goes to the new question, ready for its words.
+      addAfter: () => {
+        if (!blocked && commit(edit.insertCardAfter(b, li, si, ci, edit.newCard()))) setSelected({ lesson: li, section: si, card: ci + 1 });
+      },
+    };
+  };
+  /** A card's moves and fields: the same editor in the outline and on the page. */
+  const cardBody = (li: number, si: number, ci: number): ReactNode => {
+    const lesson = d.lessons[li];
+    const section = lesson.sections[si];
+    const card = section.cards[ci];
+    const setLesson = (f: (l: Lesson) => void) => patch((x) => f(x.lessons[li]));
+    const moves = cardMoves(li, si, ci);
     const setItem = (path: number[], next: Item | Leaf) =>
       setLesson((l) => {
         const items = l.sections[si].cards[ci].items;
@@ -572,39 +695,25 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
         </button>
       </div>
     );
-    /** The leaf's diagram in its own tool; Done puts the envelope back at the same place in the card. */
-    const editDiagram = (path: number[], leaf: Leaf) => {
-      if (leaf.type !== "diagram") return undefined;
-      return () => {
-        let envelope: unknown;
-        try {
-          envelope = diagramEnvelope(leaf.diagram);
-        } catch (err) {
-          setMessage(`This diagram cannot open in its tool: ${err instanceof Error ? err.message : String(err)}`);
-          return;
-        }
-        diagramOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setDiagramEdit({ kind: leaf.diagram.tool, envelope, lesson: li, section: si, card: ci, path });
-      };
-    };
+    const editDiagram = (path: number[], leaf: Leaf) => openDiagram(li, si, ci, path, leaf);
     return (
       <>
                     <div className="ws-card-moves" role="group" aria-label={`Card ${card.title}`}>
-                      <button className="icon-button" aria-label={`Move ${card.title} up`} disabled={blocked || (ci === 0 && si === 0)} onClick={() => move(ci === 0 ? edit.moveCardAcross(b, li, si, ci, -1) : edit.moveCardIn(b, li, si, ci, ci - 1), ci === 0 ? { lesson: li, section: si - 1, card: lesson.sections[si - 1]?.cards.length ?? 0 } : { lesson: li, section: si, card: ci - 1 })}>
+                      <button className="icon-button" aria-label={`Move ${card.title} up`} disabled={!moves.canUp} onClick={moves.up}>
                         <ArrowUp size={15} aria-hidden="true" />
                       </button>
                       <button
                         className="icon-button"
                         aria-label={`Move ${card.title} down`}
-                        disabled={blocked || (ci === section.cards.length - 1 && si === lesson.sections.length - 1)}
-                        onClick={() => move(ci === section.cards.length - 1 ? edit.moveCardAcross(b, li, si, ci, 1) : edit.moveCardIn(b, li, si, ci, ci + 1), ci === section.cards.length - 1 ? { lesson: li, section: si + 1, card: 0 } : { lesson: li, section: si, card: ci + 1 })}
+                        disabled={!moves.canDown}
+                        onClick={moves.down}
                       >
                         <ArrowDown size={15} aria-hidden="true" />
                       </button>
-                      <button className="icon-button" aria-label={`Duplicate ${card.title}`} disabled={blocked || section.cards.length >= 16} onClick={() => apply((x) => edit.duplicateCard(x, li, si, ci))}>
+                      <button className="icon-button" aria-label={`Duplicate ${card.title}`} disabled={!moves.canCopy} onClick={moves.copy}>
                         <Copy size={15} aria-hidden="true" />
                       </button>
-                      <button className="icon-button" aria-label={`Delete ${card.title}`} disabled={blocked || section.cards.length < 2} onClick={() => move(edit.removeCard(b, li, si, ci), null)}>
+                      <button className="icon-button" aria-label={`Delete ${card.title}`} disabled={!moves.canRemove} onClick={moves.remove}>
                         <Trash2 size={15} aria-hidden="true" />
                       </button>
                     </div>
@@ -710,11 +819,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                       </label>
                       <button
                         className="tool-button bk-small"
-                        disabled={blocked || section.cards.length >= 16}
-                        onClick={() => {
-                          // The editor goes to the new question, ready for its words.
-                          if (commit(edit.insertCardAfter(b, li, si, ci, edit.newCard()))) setSelected({ lesson: li, section: si, card: ci + 1 });
-                        }}
+                        disabled={!moves.canAdd}
+                        onClick={moves.addAfter}
                       >
                         <Plus size={15} aria-hidden="true" /> Add a question after this
                       </button>
@@ -885,6 +991,56 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
       </details>
     );
   };
+
+  /** Every check, in full: the builder's Checks panel, and All checks under This lesson in the edit view. */
+  const allChecks = () => (
+    <>
+      <h2>Checks</h2>
+              <ul>
+                {checks.map((c, i) => (
+                  <li key={i} className={c.ok ? "ok" : "problem"}>
+                    <span aria-hidden="true">{c.ok ? "✓" : "!"}</span> {c.text}
+                  </li>
+                ))}
+              </ul>
+              {build && (
+                <div className="bk-build-checks" data-testid="build-checks">
+                  <h3>
+                    Build checks, lesson {Number(source?.lessonNumber ?? 1) + checkLesson}
+                    {later !== b && <span className="bk-tag"> updating…</span>}
+                  </h3>
+                  <p className="ws-hint">The same checks the booklet build runs. Problems must be fixed before the lesson goes in the library; warnings are for you to look at.</p>
+                  <ul>
+                    {build.findings.length === 0 && (
+                      <li className="ok">
+                        <span aria-hidden="true">✓</span> No problems.
+                      </li>
+                    )}
+                    {build.findings.map((f, i) => (
+                      <li key={`f${i}`} className="problem">
+                        <span aria-hidden="true">!</span> <strong>{f.check}</strong> {f.where}: {f.message}
+                      </li>
+                    ))}
+                    {build.warnings.map((f, i) => (
+                      <li key={`w${i}`} className="warn">
+                        <span aria-hidden="true">?</span> <strong>{f.check}</strong> {f.where}: {f.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+    </>
+  );
+  // The edit view's short list: each problem in a line, with the page it is on where there is one.
+  // The booklet standard's own build checks are Tim's: they show under All checks and go with a save, not in this list.
+  const onPageText = (page: number | undefined, message: string) => `${page ? `Page ${page}: ` : ""}${firstSentence(message.replace(/^Page \d+:\s*/, ""))}`;
+  const toFix: { text: string; page?: number }[] = [
+    ...issues.map((i) => ({ text: onPageText(i.page, i.message), page: i.page })),
+    ...gaps.gaps.map((g) => ({ text: onPageText(g.page, g.message), page: g.page })),
+    ...(gaps.error ? [{ text: `The empty space check could not run: ${firstSentence(gaps.error)}` }] : []),
+  ];
+  const standardNotes = (build?.findings ?? []).filter((f) => f.check !== "N21").length;
+  const pagesToFix = new Set(toFix.flatMap((f) => (f.page === undefined ? [] : [f.page])));
 
   return (
     <div className="app-shell booklet-editor ws-editor bk-editor">
@@ -1163,8 +1319,10 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                   ) : (
                     <figcaption>Page {i + 1}</figcaption>
                   )}
-                  <div className="bk-art-wrap" style={{ width: light ? undefined : printSize.width(A4.page.width) }}>
+                  <div className="bk-art-wrap" style={{ width: light ? undefined : printSize.width(A4.page.width) }} onClick={(e) => typeAt(e, i + 1)}>
                     <div className="ws-art" dangerouslySetInnerHTML={{ __html: svg.replace('font-family="Inter, sans-serif"', 'font-family="MathsDock Worksheet, Inter, sans-serif"') }} />
+                    {light && pageView !== "all" && editing && (spotsByPage.get(i + 1) ?? []).filter((c) => sameSpot(editing, c)).map((c) => <div key="tools">{pageToolbar(c)}</div>)}
+                    {typing && typing.page === i + 1 && <TypeOnPage key={typing.path} field={typing.field} box={typing.box} fontPx={typing.fontPx} onCommit={typeIn} onCancel={() => setTyping(null)} />}
                     {/* Click a card to edit it here. These are page controls only: the SVG, PDF and Word files never hold them. */}
                     {(spotsByPage.get(i + 1) ?? []).map((c) => {
                       const on = sameSpot(editing, c);
@@ -1195,15 +1353,50 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
             {editing && (
               <section className="panel-card ws-outline bk-selected" aria-label={`Edit ${selectedName(editing)}`} ref={selectedRef}>
                 <div className="bk-selected-head">
-                  <h2>{selectedName(editing)}</h2>
+                  <h2>{light ? <MathsWords text={selectedName(editing)} /> : selectedName(editing)}</h2>
                   <button type="button" className="icon-button" aria-label="Close the card editor" onClick={() => setSelected(null)}>
                     <X size={16} aria-hidden="true" />
                   </button>
                 </div>
-                <p className="ws-hint">
-                  Lesson {editing.lesson + 1 + lessonShift(d)}, {sectionTitle(d.lessons[editing.lesson].sections[editing.section])}. Changes show on the page at once; Undo takes back each one.
-                </p>
-                {cardBody(editing.lesson, editing.section, editing.card)}
+                {light ? (
+                  <>
+                    <p className="ws-hint">Click the words on the page and type. The bar above the question moves, copies or deletes it.</p>
+                    {spacesOf(d.lessons[editing.lesson].sections[editing.section].cards[editing.card]).map((sp, k, all) => (
+                      <label key={sp.path.join(".")} className="ws-field">
+                        <span>{sp.kind === "drawing" ? "Space to draw" : "Space to write"}{all.length > 1 ? ` (${k + 1})` : ""}</span>
+                        <select
+                          value={sp.heightMm}
+                          disabled={blocked}
+                          onChange={(e) =>
+                            patch((x) => {
+                              const items = x.lessons[editing.lesson].sections[editing.section].cards[editing.card].items;
+                              const leaf = sp.path.length === 1 ? items[sp.path[0]] : (items[sp.path[0]] as Extract<Item, { type: "part" }>).items[sp.path[1]];
+                              if (leaf.type === "space") leaf.heightMm = Number(e.target.value);
+                            })
+                          }
+                        >
+                          {!SPACE_SIZES.some(([mm]) => mm === sp.heightMm) && <option value={sp.heightMm}>As it is ({sp.heightMm} mm)</option>}
+                          {SPACE_SIZES.map(([mm, name]) => (
+                            <option key={mm} value={mm}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                    <details className="bk-more">
+                      <summary>More</summary>
+                      {cardBody(editing.lesson, editing.section, editing.card)}
+                    </details>
+                  </>
+                ) : (
+                  <>
+                    <p className="ws-hint">
+                      Lesson {editing.lesson + 1 + lessonShift(d)}, {sectionTitle(d.lessons[editing.lesson].sections[editing.section])}. Changes show on the page at once; Undo takes back each one.
+                    </p>
+                    {cardBody(editing.lesson, editing.section, editing.card)}
+                  </>
+                )}
               </section>
             )}
             {!light && <BookletAiPanel
@@ -1216,41 +1409,49 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 setMessage(note);
               }}
             />}
-            <section className="panel-card ws-checks" aria-label="Checks">
-              <h2>Checks</h2>
-              <ul>
-                {checks.map((c, i) => (
-                  <li key={i} className={c.ok ? "ok" : "problem"}>
-                    <span aria-hidden="true">{c.ok ? "✓" : "!"}</span> {c.text}
-                  </li>
-                ))}
-              </ul>
-              {build && (
-                <div className="bk-build-checks" data-testid="build-checks">
-                  <h3>
-                    Build checks, lesson {Number(source?.lessonNumber ?? 1) + checkLesson}
-                    {later !== b && <span className="bk-tag"> updating…</span>}
-                  </h3>
-                  <p className="ws-hint">The same checks the booklet build runs. Problems must be fixed before the lesson goes in the library; warnings are for you to look at.</p>
-                  <ul>
-                    {build.findings.length === 0 && (
-                      <li className="ok">
-                        <span aria-hidden="true">✓</span> No problems.
-                      </li>
-                    )}
-                    {build.findings.map((f, i) => (
-                      <li key={`f${i}`} className="problem">
-                        <span aria-hidden="true">!</span> <strong>{f.check}</strong> {f.where}: {f.message}
+            {light && (
+              <details className="panel-card bk-fold" open aria-label="This lesson">
+                <summary>
+                  This lesson <span className={`bk-chip ${toFix.length ? "warn" : "ok"}`}>{toFix.length ? `${toFix.length} to fix` : "All good"}</span>
+                </summary>
+                {toFix.length > 0 && (
+                  <ul className="bk-fix">
+                    {toFix.slice(0, 6).map((f, i) => (
+                      <li key={i}>
+                        <span>{f.text}</span>
+                        {f.page !== undefined && (
+                          <button type="button" className="tool-button bk-small" onClick={() => showPage(f.page!)}>
+                            Show me
+                          </button>
+                        )}
                       </li>
                     ))}
-                    {build.warnings.map((f, i) => (
-                      <li key={`w${i}`} className="warn">
-                        <span aria-hidden="true">?</span> <strong>{f.check}</strong> {f.where}: {f.message}
-                      </li>
-                    ))}
+                    {toFix.length > 6 && <li className="ws-hint">and {toFix.length - 6} more under All checks.</li>}
                   </ul>
+                )}
+                <p className="ws-hint">
+                  {pageCount} pages. Answers print only in the answers copy.
+                  {standardNotes > 0 && ` ${standardNotes} booklet-standard note${standardNotes === 1 ? "" : "s"} for Tim under All checks.`}
+                </p>
+              </details>
+            )}
+            {light && (
+              <details className="panel-card bk-fold" aria-label="Pages">
+                <summary>Pages</summary>
+                <div className="bk-thumbs">
+                  {shown.pages.map((_, i) =>
+                    i < firstPage ? null : (
+                      <button key={i} type="button" className="bk-thumb" aria-current={visible?.has(i) && pageView !== "all" ? "page" : undefined} aria-label={`Page ${i + 1}${pagesToFix.has(i + 1) ? ", has something to fix" : ""}`} onClick={() => showPage(i + 1)}>
+                        {i + 1}
+                        {pagesToFix.has(i + 1) && <span className="bk-thumb-dot" aria-hidden="true" />}
+                      </button>
+                    ),
+                  )}
                 </div>
-              )}
+              </details>
+            )}
+            <section className={`panel-card ws-checks${light ? " bk-all-checks" : ""}`} aria-label="Checks">
+              {light ? <details><summary>All checks</summary>{allChecks()}</details> : allChecks()}
             </section>
             {!light && <section className="panel-card ws-outline" aria-label="Booklet content">
               <h2>Cover</h2>

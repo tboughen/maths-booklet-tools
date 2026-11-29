@@ -139,8 +139,29 @@ cover, and only the card editor and checks beside them. One page is the default 
 pages. The choice is remembered on the device (`maths-booklet-tools:booklet:page-view`). Page numbers are
 the printed ones. Full builder goes back to the whole page; Edit view in the builder's toolbar comes back.
 The view only changes what the screen shows: exports, files and checks are the same. `src/booklet/pageView.ts`
-works out which pages show. Still to come (mock-up https://claude.ai/artifact/R4CsCTzypw4MvqJ9yDEBSW):
-typing on the page, a small toolbar on the chosen question, and a quieter fold-down column.
+works out which pages show.
+
+Typing on the page: in the edit view, click a question to choose it, then click its words where they are
+printed. A box opens over them with maths letters in italics; Enter keeps the change (one undo step), Escape
+leaves the words as they were, clicking away keeps them, and Ctrl+I (Cmd+I) makes a maths letter italic. Titles,
+words, key facts, claims and question parts take typing; bullet points and steps take one line each (Shift+Enter
+for a new line; a step keeps its label and New tag). Answers, blanks, tables and diagrams are never changed this
+way: they stay in the column. The page finds the words through marks the renderer adds only when asked
+(`renderBooklet(b, { marks: true })`: `data-card="lesson.section.card"` and `data-item="title" | "2" | "1.0"`);
+exports never ask, and the marked drawing is the same picture (`booklet-marks.test.ts`). `src/booklet/onPage.ts`
+reads and writes the words; `TypeOnPage.tsx` is the box.
+
+The chosen question has a small toolbar just above its top right corner on the page: Move up, Move down,
+Copy, Edit (the card's first diagram, in its own tool), Question after (a new question, chosen and ready for
+its words) and Delete. They are the same moves as the column's buttons (`cardMoves` in BookletPage.tsx), each
+one undo step.
+
+The column in the edit view is quiet, in fold-down cards as in Present. The chosen question shows one line of
+help, a plain "Space to write" (or "Space to draw") choice for each space (Small, Medium, Large, Very large, or
+"As it is"), and More, folded shut, with every card setting as before. This lesson shows "All good" or "N to fix"
+with each layout or empty-space problem in one line and Show me to go to its page; the booklet standard's build
+checks are Tim's, so they count as notes under All checks (folded, with every check in full) and go with a save.
+Pages lists the page numbers, with a dot on a page that has something to fix.
 
 ### Diagrams in their own tools (28 Nov 2026)
 
