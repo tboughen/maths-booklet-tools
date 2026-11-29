@@ -85,7 +85,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   const [notesShown, setNotesShown] = useState<NoteKinds>(readShown);
   useEffect(() => { try { localStorage.setItem(SHOWN_KEY, JSON.stringify(notesShown)); } catch { /* not saved */ } }, [notesShown]);
   const tick = (kind: keyof NoteKinds) => <input type="checkbox" className="present-note-tick" checked={notesShown[kind]} onChange={(e) => setNotesShown((v) => ({ ...v, [kind]: e.target.checked }))}
-    aria-label={`Show ${kind === "ncetm" ? "the NCETM link" : kind === "watch" ? "Watch for" : "Ask"} on the pupil copy`} title="Show on the pupil copy" />;
+    aria-label={`Show ${kind === "ncetm" ? "the NCETM links" : kind === "watch" ? "Watch for" : "Ask"} on the pupil copy`} title="Show on the pupil copy" />;
   const [notes, setNotes] = useState<Record<number, SideNotes>>({});
   // Feedback: comments pinned to a spot on a side, sent together; never shown or offered in Display except N's flag.
   const [pins, setPins] = useState<Pin[]>([]);
@@ -321,6 +321,8 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
       const target = e.target as HTMLElement;
       // Keys still work from a tick box (a teacher note's tick, say), which takes no typing.
       if (target.closest("input:not([type=checkbox]), select, textarea, [contenteditable='true']")) return;
+      // Arrow and page keys stay with the tick box, so turning a page never pulls focus out of the panel.
+      if (target.closest("input[type=checkbox]") && /^(Arrow|Page)/.test(e.key)) return;
       const k = e.key.toLowerCase();
       if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (display) leaveDisplay(); return; }
       if (handlePenKey(e, onBuild)) return;
@@ -436,7 +438,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
             {!ready ? <p className="present-hint">Looking for notes…</p> : !docs.answers ? <p className="present-hint">This booklet has no answers copy, so it has no teacher notes.</p>
               : !hasNotes(notes[side]) ? <p className="present-hint">None on page {side}.</p>
               : <>
-                {notes[side].links.map((l) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{tick("ncetm")}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
+                {notes[side].links.map((l, i) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{i === 0 ? tick("ncetm") : <span className="present-note-tick" aria-hidden="true" />}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
                 {notes[side].watch && <div className="present-note-row">{tick("watch")}<p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p></div>}
                 {notes[side].ask && <div className="present-note-row">{tick("ask")}<p className="present-note-ask"><b>Ask</b> {notes[side].ask}</p></div>}
               </>}
@@ -617,13 +619,22 @@ function NotesOnPage({ notes, show, scale }: { notes: SideNotes; show: NoteKinds
   const page = useRef<HTMLDivElement>(null);
   // The boxes keep their printed size. If this screen's font sets the words a little wider than the PDF did, they are
   // eased down just enough to fit rather than cut off.
+  const [fontsReady, setFontsReady] = useState(0);
+  useEffect(() => { let live = true; void document.fonts?.ready.then(() => { if (live) setFontsReady((n) => n + 1); }); return () => { live = false; }; }, []);
   useLayoutEffect(() => {
     for (const box of page.current?.querySelectorAll<HTMLElement>(":scope > span") ?? []) {
+      // Always from the printed 8 pt, so the size never creeps down render by render; a few halving steps find the
+      // largest size up to 8 pt that fits, since wrapped words do not shrink in proportion.
       const words = box.querySelector<HTMLElement>(".present-page-words");
-      const over = words ? words.offsetHeight / box.clientHeight : box.scrollWidth / box.clientWidth;
-      if (over > 1.01) box.style.fontSize = `${parseFloat(box.style.fontSize) / over}px`;
+      const fits = () => (words ? words.offsetHeight <= box.clientHeight + 0.5 : box.scrollWidth <= box.clientWidth + 0.5);
+      const full = 8 * scale;
+      box.style.fontSize = `${full}px`;
+      if (fits()) continue;
+      let lo = full * 0.6, hi = full;
+      for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; box.style.fontSize = `${mid}px`; if (fits()) lo = mid; else hi = mid; }
+      box.style.fontSize = `${lo}px`;
     }
-  });
+  }, [notes, show, scale, fontsReady]);
   return <div ref={page} className="present-notes-page" aria-hidden="true">
     {show.ncetm && notes.links.map((l) => { const [tag, ...rest] = (l.label ?? "NCETM").split(" "); return <span key={l.url + l.box.x + l.box.y} className="present-page-chip" style={at(l.box)}><b>{tag}</b> {rest.join(" ")}</span>; })}
     {show.watch && notes.watch && <span className="present-page-watch" style={at(boxes.watch)}><span className="present-page-words"><b>Watch for</b> {notes.watch}</span></span>}

@@ -278,7 +278,7 @@ test("teacher notes from the answers copy show on the pupil copy on screen only,
   await card.getByRole("checkbox", { name: "Show Ask on the pupil copy" }).uncheck();
   await expect(side1.locator(".present-page-ask")).toHaveCount(0);
   await expect(side1.locator(".present-page-watch")).toHaveCount(1);
-  await card.getByRole("checkbox", { name: "Show the NCETM link on the pupil copy" }).uncheck();
+  await card.getByRole("checkbox", { name: "Show the NCETM links on the pupil copy" }).uncheck();
   await expect(side1.locator(".present-page-chip")).toHaveCount(0);
   await expect(spot).toHaveCount(0);
   // T turns them all off, then all back on.
