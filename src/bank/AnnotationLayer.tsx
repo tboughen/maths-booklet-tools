@@ -1,11 +1,12 @@
 import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
-import { addPoint, isStylusEraser, polylinePath, strokePath, touchesStroke, type AnnotationTool, type Stroke, type StrokeKind } from "./annotations";
+import { addPoint, isStylusEraser, polylinePath, PT_PER_MM, sizeWidth, strokePath, touchesStroke, type AnnotationTool, type Stroke, type StrokeKind } from "./annotations";
 import { highlighterChisel, penOutline } from "./inkShape";
 import { SparkleInk } from "./sparkle";
 import { isSparkle } from "./sparkleColours";
 import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
-import { boxOf, NO_CHANGE, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, type Box, type Change, type Point } from "./inkSelect";
+import { boxOf, NO_CHANGE, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, withGroups, type Box, type Change, type Point } from "./inkSelect";
+import { shapeById, SHAPE_EVENT } from "./inkShapes";
 
 export interface AnnotationSettings {
   tool: AnnotationTool;
@@ -120,8 +121,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       }
       const hit = strokeAt(all, point, STROKE_HIT / scale);
       if (hit) {
-        const next = new Set(event.shiftKey ? ids : []);
-        if (event.shiftKey && next.has(hit.id)) next.delete(hit.id); else next.add(hit.id);
+        const piece = withGroups(all, [hit.id]), next = new Set(event.shiftKey ? ids : []);
+        if (event.shiftKey && next.has(hit.id)) piece.forEach(id => next.delete(id)); else piece.forEach(id => next.add(id));
         choose(next);
         if (!next.has(hit.id)) return set({ tool: "marquee", id: event.pointerId, type: event.pointerType, start: point, end: point, add: true });
         const nb = boxOf(all.filter(stroke => next.has(stroke.id)))!, h = handlesOf(nb, scale, live.current);
@@ -147,6 +148,31 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: s.penColour, size: s.penSize, scale: live.current.scale || 1, points: points.map(([x, y]) => toView(x, y)), ruled: true }]);
     };
     el.addEventListener(INK_ADD, added);
+    // The shape tool drops a shape at printed size in the middle of the view, on the page nearest the middle, chosen
+    // so it can be moved, turned and resized straight away.
+    const dropShape = (event: Event) => {
+      const shape = shapeById((event as CustomEvent<string>).detail);
+      if (!shape) return;
+      const stage = el.closest<HTMLElement>(".qb-stage"), area = stage?.getBoundingClientRect();
+      const cx = area ? (Math.max(area.left, 0) + Math.min(area.right, window.innerWidth)) / 2 : window.innerWidth / 2;
+      const cy = area ? (Math.max(area.top, 0) + Math.min(area.bottom, window.innerHeight)) / 2 : window.innerHeight / 2;
+      let nearest: Element = el, best = Infinity;
+      for (const layer of (stage ?? document).querySelectorAll(".qb-annotations.qb-annotating")) {
+        const r = layer.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - cx, 0, cx - r.right), Math.max(r.top - cy, 0, cy - r.bottom));
+        if (d < best) { best = d; nearest = layer; }
+      }
+      if (nearest !== el) return;
+      const { strokes: existing, settings: s, onCommit: commit, scale: z } = live.current, scale = z || 1;
+      const parts = shape.parts(), all = parts.flatMap(p => p.points);
+      const halfW = Math.max(...all.map(p => Math.abs(p[0]))) * PT_PER_MM, halfH = Math.max(...all.map(p => Math.abs(p[1]))) * PT_PER_MM;
+      const rect = el.getBoundingClientRect(), vw = rect.width / scale, vh = rect.height / scale;
+      const at: Point = [Math.max(halfW, Math.min(vw - halfW, (cx - rect.left) / scale)), Math.max(halfH, Math.min(vh - halfH, (cy - rect.top) / scale))];
+      const group = `g${Date.now().toString(36)}-${strokeCount++}`, colour = isSparkle(s.penColour) ? "#1b1b1b" : s.penColour;
+      const added = parts.map((part): Stroke => ({ id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: part.faint ? "#a3adb8" : colour, size: sizeWidth("pen", part.faint ? 0 : 1), scale, points: part.points.map(([x, y]) => [at[0] + x * PT_PER_MM, at[1] + y * PT_PER_MM]), ruled: true, group }));
+      commit([...existing, ...added]);
+      choose(new Set(added.map(stroke => stroke.id)));
+    };
+    window.addEventListener(SHAPE_EVENT, dropShape);
     const eraseAt = (draft: Extract<Draft, { tool: "erase" }>, point: [number, number]) => {
       let changed = false;
       for (const stroke of live.current.strokes) if (!draft.erased.has(stroke.id) && touchesStroke(stroke, point, draft.radius)) { draft.erased.add(stroke.id); changed = true; }
@@ -250,7 +276,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       if (done.tool === "laser") return;
       if (done.tool === "marquee") {
         const scale = live.current.scale || 1, tap = Math.hypot(done.end[0] - done.start[0], done.end[1] - done.start[1]) * scale < 4;
-        const caught = tap ? [] : strokesIn(existing, done.start, done.end);
+        const caught = tap ? [] : withGroups(existing, strokesIn(existing, done.start, done.end));
         choose(new Set([...(done.add ? live.current.selected : []), ...caught]));
         return;
       }
@@ -295,6 +321,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
       el.removeEventListener(INK_ADD, added);
+      window.removeEventListener(SHAPE_EVENT, dropShape);
       setDraft(undefined);
     };
   }, [active, sparkleId]);

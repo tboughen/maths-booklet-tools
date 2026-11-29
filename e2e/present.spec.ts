@@ -342,14 +342,14 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   // A tap on the grip leaves it where it is; dragging the bar away floats it where it is let go.
   await grip.click();
   await expect(rail).toHaveClass(/is-bottom/);
-  await drag(900, 300);
+  await drag(900, 200);
   await expect(rail).toHaveClass(/is-floating/);
   expect((await rail.boundingBox())!.x).toBeGreaterThan(600);
   // While dragging only an outline moves, and it turns into a band along the side it will dock to as soon as it
   // touches that side; the rail itself stays put until it is let go.
   const g = (await grip.boundingBox())!, before = (await rail.boundingBox())!;
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
-  await page.mouse.move(900, 340, { steps: 4 });
+  await page.mouse.move(900, 240, { steps: 4 });
   const ghost = present.locator(".qb-rail-ghost");
   await expect(ghost).toHaveAttribute("data-place", "floating");
   expect((await rail.boundingBox())!.y).toBeCloseTo(before.y, 0);
@@ -366,7 +366,7 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   await page.mouse.up();
   await expect(ghost).toHaveCount(0);
   await expect(rail).toHaveClass(/is-bottom/);
-  await drag(900, 300);
+  await drag(900, 200);
   await expect(rail).toHaveClass(/is-floating/);
   const afloat = (await rail.boundingBox())!;
   expect(afloat.y + afloat.height).toBeLessThanOrEqual(frame.y + frame.height + 1);
@@ -461,4 +461,36 @@ test("Select chooses ink to move, turn about its centre, resize, undo and delete
   await page.mouse.click(s2.x + 300, Math.max(s2.y, 0) + 300);
   await page.keyboard.press("Delete");
   await expect(layer).toHaveAttribute("data-strokes", "1");
+});
+
+test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids at printed size, ready to move", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await present.getByRole("button", { name: "Annotate" }).click();
+  const rail = present.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+  await expect(present.locator(".present-side").first().locator("svg.qb-annotations")).toHaveCount(1);
+  await rail.getByRole("button", { name: "Shapes" }).click();
+  const menu = page.getByRole("dialog", { name: "Shapes" });
+  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Coordinate grid", "Ratio table", "Grid for a single bracket", "Grid for double brackets"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("present-shapes-menu.png") });
+  await menu.getByRole("button", { name: "Grid for double brackets", exact: true }).click();
+  await expect(menu).toHaveCount(0);
+  const layer = present.locator(".present-side").first().locator("svg.qb-annotations");
+  // Four lines across and four down; the corner cell is left open.
+  await expect(layer).toHaveAttribute("data-strokes", "8");
+  await expect(rail.getByRole("button", { name: "Select, move, turn and resize ink" })).toHaveAttribute("aria-pressed", "true");
+  // Printed size: 68 mm wide at this zoom.
+  const scale = Number(await present.locator(".qb-stage").first().getAttribute("data-scale"));
+  const grid = (await layer.locator(".qb-ink-pen").boundingBox())!;
+  expect(Math.abs(grid.width - 68 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
+  await expect(layer.locator("[data-handle=size]")).toHaveCount(1);
+  // It moves as one: drag one line and every line goes with it.
+  const from = { x: grid.x + grid.width / 2, y: grid.y + grid.height - 1 };
+  await page.mouse.click(grid.x - 200, grid.y - 100);
+  await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(from.x - 100, from.y + 40, { steps: 5 }); await page.mouse.up();
+  const after = (await layer.locator(".qb-ink-pen").boundingBox())!;
+  expect(after.x - grid.x).toBeCloseTo(-100, -1);
+  expect(after.width).toBeCloseTo(grid.width, 0);
+  await page.screenshot({ path: test.info().outputPath("present-shape-grid.png") });
 });

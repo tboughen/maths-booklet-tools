@@ -28,7 +28,12 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
   colour where they overlap. Select (S, Tim 29 Nov 2026): tap a stroke or drag a box round some to choose them (Shift adds), then drag to move,
   turn by the round handle (level and upright within 5°, with a "Turned 90° clockwise" readout) or resize from the
-  corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Also eraser, laser,
+  corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Shapes (Tim 29 Nov 2026, `inkShapes.ts`): line,
+  arrow, double arrow; square, rectangle, circle, ellipse, triangle, right-angled triangle, parallelogram, trapezium,
+  rhombus, kite, pentagon, hexagon; coordinate axes (1 cm ticks), a coordinate grid, first-quadrant axes, a
+  two-column ratio table and grids for expanding a single or double bracket. Each drops at printed size in the chosen
+  pen's colour at 0.5 mm in the middle of the view, already chosen with Select, and moves, turns and resizes as one.
+  Also eraser, laser,
   move, straight lines, shape snapping, level and upright within 5°,
   stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
   `mathsToolsGeometry.ts`): a 15 cm ruler, a 180° protractor and compasses drawn at printed size with the page (so they
