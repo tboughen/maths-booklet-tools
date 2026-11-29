@@ -11,17 +11,20 @@ describe("maths tools geometry", () => {
   });
 
   it("pushes a point inside the ruler out to its nearest edge", () => {
-    expect(pushOutRuler([0, RULER_TOP + 1])).toEqual([0, RULER_TOP]);
-    expect(pushOutRuler([10, RULER_TOP + RULER_H - 2])).toEqual([10, RULER_TOP + RULER_H]);
+    expect(pushOutRuler([0, RULER_TOP + 1])?.point).toEqual([0, RULER_TOP]);
+    expect(pushOutRuler([10, RULER_TOP + RULER_H - 2])?.point).toEqual([10, RULER_TOP + RULER_H]);
+    // A stroke that met the top edge stays on it past the middle, so it never cuts across the ruler.
+    const first = pushOutRuler([0, RULER_TOP + 1])!;
+    expect(pushOutRuler([5, RULER_TOP + RULER_H - 1], first.edge)?.point).toEqual([5, RULER_TOP]);
     expect(pushOutRuler([0, RULER_TOP - 1])).toBeUndefined();
     expect(pushOutRuler([200, 0])).toBeUndefined();
   });
 
   it("pushes a point inside the protractor out to the arc or the base", () => {
-    const [x, y] = pushOutProtractor([0, -PROT_R])!;
+    const [x, y] = pushOutProtractor([0, -PROT_R])!.point;
     expect(x).toBeCloseTo(0);
     expect(y).toBeCloseTo(-(PROT_R + 4));
-    expect(pushOutProtractor([5, PROT_BASE - 1])).toEqual([5, PROT_BASE]);
+    expect(pushOutProtractor([5, PROT_BASE - 1])?.point).toEqual([5, PROT_BASE]);
     expect(pushOutProtractor([0, -PROT_R - 10])).toBeUndefined();
   });
 
@@ -30,6 +33,9 @@ describe("maths tools geometry", () => {
     expect(s.p[0]).toBeCloseTo(40);
     expect(s.p[1]).toBeCloseTo(0);
     expect(s.hinge[1]).toBeLessThan(0);
+    // Swinging past straight down keeps the hinge on the same side of the legs.
+    const before = compassesShape(40, rad(89)), after = compassesShape(40, rad(91));
+    expect(Math.hypot(before.hinge[0] - after.hinge[0], before.hinge[1] - after.hinge[1])).toBeLessThan(2);
     expect(compassesShape(500, 0).r).toBe(180);
     expect(compassesShape(0, 0).r).toBe(2);
   });

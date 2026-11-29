@@ -3,7 +3,7 @@ import { addPoint, isStylusEraser, polylinePath, strokePath, touchesStroke, type
 import { highlighterChisel, penOutline } from "./inkShape";
 import { SparkleInk } from "./sparkle";
 import { isSparkle } from "./sparkleColours";
-import { INK_ADD, inkGuide, type InkAddDetail } from "./inkGuide";
+import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 
 export interface AnnotationSettings {
@@ -70,7 +70,12 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const rect = el.getBoundingClientRect(), s = live.current.scale || 1;
       return [(clientX - rect.left) / s, (clientY - rect.top) / s];
     };
-    const at = (event: PointerEvent): [number, number] => toView(...(inkGuide.current?.(event.clientX, event.clientY) ?? [event.clientX, event.clientY]));
+    // Only drawing is steered: the eraser and laser go where the pointer is.
+    let memo: GuideMemo = { edges: {} };
+    const at = (event: PointerEvent, guided = current?.tool === "draw"): [number, number] => {
+      const guide = guided ? guideFor(el) : undefined;
+      return toView(...(guide?.(event.clientX, event.clientY, memo) ?? [event.clientX, event.clientY]));
+    };
     // A compasses arc arrives as client points and is drawn exactly through them with the chosen pen.
     const added = (event: Event) => {
       const { points } = (event as CustomEvent<InkAddDetail>).detail, { strokes: existing, settings: s, onCommit: commit } = live.current;
@@ -112,7 +117,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       (event as ClaimedPointerEvent).qbClaimed = true;
       event.preventDefault();
       try { el.setPointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
-      const point = at(event);
+      memo = { edges: {} };
+      const point = at(event, tool === "pen" || tool === "highlighter");
       if (tool === "eraser") {
         const draft: Draft = { tool: "erase", id: event.pointerId, type: event.pointerType, radius: ERASER_RADIUS, erased: new Set() };
         set(draft); eraseAt(draft, point);
@@ -136,7 +142,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     const move = (event: PointerEvent) => {
       if (!current || event.pointerId !== current.id) return;
       const events = event.getCoalescedEvents?.() ?? [];
-      const points = (events.length ? events : [event]).map(at);
+      const points = (events.length ? events : [event]).map(e => at(e));
       if (current.tool === "erase") { for (const p of points) eraseAt(current, p); return; }
       if (current.tool === "laser") {
         const now = performance.now(), id = current.id;
@@ -153,7 +159,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       for (const p of points) next = addPoint(next, p, CAPTURE_SPACING / Math.max(live.current.scale, 0.01));
       // The browser's guess at where the pen goes next is drawn on the end of the live stroke to hide lag, and is
       // replaced by each new reading, so it is never kept.
-      const predicted = (event.getPredictedEvents?.() ?? []).slice(0, 2).map(at);
+      const predicted = (event.getPredictedEvents?.() ?? []).slice(0, 2).map(e => at(e));
       if (next !== current.points || predicted.length || current.predicted.length || current.ruled) set({ ...current, points: next, ruled: false, predicted });
       // If the pen comes to rest, take the guess away rather than leave it overshooting until the pen lifts.
       clearTimeout(settle);
@@ -170,7 +176,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       if (done.tool === "laser") return;
       const highlighter = done.kind === "highlighter";
       // The pen's last position is kept even when it was too close to the previous point to be captured.
-      const last = at(event), points = done.ruled ? done.points : [...done.points];
+      const last = at(event, true), points = done.ruled ? done.points : [...done.points];
       if (!done.ruled && points.length > 1) { const end = points[points.length - 1]; if (end[0] !== last[0] || end[1] !== last[1]) points.push(last); }
       commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: done.kind, colour: highlighter ? s.highlighterColour : s.penColour, size: highlighter ? s.highlighterSize : s.penSize, scale: live.current.scale || 1, points, ...(done.ruled ? { ruled: true } : {}) }]);
     };

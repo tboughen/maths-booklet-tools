@@ -5,9 +5,9 @@
  * are solid, so the pen draws along their edges. The compasses set their radius from the pencil leg and draw an arc
  * with the chosen pen when swung by the top. Tools are screen only: they never reach ink files, exports or prints.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { PT_PER_MM } from "./annotations";
-import { INK_ADD, inkGuide, type InkAddDetail } from "./inkGuide";
+import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
 import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, snapAngle, type MathsToolsState, type P } from "./mathsToolsGeometry";
 
 interface Props {
@@ -31,6 +31,8 @@ function scaleAt(frame: HTMLElement, x: number, y: number): number {
 function follow(e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) {
   e.stopPropagation(); e.preventDefault();
   const id = e.pointerId;
+  // Captured, so a drag ends even when the pointer lifts outside the window.
+  try { (e.target as Element).setPointerCapture(id); } catch { /* Capture is optional. */ }
   const onMove = (ev: PointerEvent) => { if (ev.pointerId === id) move(ev.clientX, ev.clientY); };
   const onUp = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); end?.(); };
   window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
@@ -78,6 +80,7 @@ function Protractor(): ReactNode {
 
 export function MathsTools({ state, onChange, pen }: Props) {
   const svg = useRef<SVGSVGElement>(null);
+  const scene = `qb-maths-tools-${useId().replace(/:/g, "")}`;
   const [, redraw] = useState(0);
   const [readout, setReadout] = useState("");
   const [arc, setArc] = useState<P[]>();
@@ -100,20 +103,22 @@ export function MathsTools({ state, onChange, pen }: Props) {
     return () => { observer.disconnect(); resize.disconnect(); };
   }, []);
 
-  // Solid tools: the pen is pushed out of the ruler and protractor to their nearest edge.
+  // Solid tools: the pen is pushed out of the ruler and protractor to an edge, for the pages in this frame only.
   useEffect(() => {
-    inkGuide.current = (cx, cy) => {
+    const f = frame();
+    if (!f) return;
+    setInkGuide(f, (cx, cy, memo) => {
       const s = live.current, [ox, oy] = origin();
       let x = cx - ox, y = cy - oy;
-      for (const [tool, push] of [[s.ruler, pushOutRuler], [s.protractor, pushOutProtractor]] as const) {
-        if (!tool) continue;
-        const scale = kRef.current(tool.x, tool.y), local = rot([(x - tool.x) / scale, (y - tool.y) / scale], -tool.t), out = push(local);
-        if (out) { const back = rot(out, tool.t); x = tool.x + back[0] * scale; y = tool.y + back[1] * scale; }
+      for (const [name, tool, push] of [["ruler", s.ruler, pushOutRuler], ["protractor", s.protractor, pushOutProtractor]] as const) {
+        if (!tool || Number.isNaN(tool.x)) continue;
+        const scale = kRef.current(tool.x, tool.y), local = rot([(x - tool.x) / scale, (y - tool.y) / scale], -tool.t), out = push(local, memo.edges[name]);
+        if (out) { memo.edges[name] = out.edge; const back = rot(out.point, tool.t); x = tool.x + back[0] * scale; y = tool.y + back[1] * scale; }
       }
       return [x + ox, y + oy];
-    };
-    return () => { inkGuide.current = null; };
-  });
+    });
+    return () => setInkGuide(f, undefined);
+  }, []);
 
   // The magnifier follows the pointer while it is near the ruler or protractor.
   useEffect(() => {
@@ -166,7 +171,8 @@ export function MathsTools({ state, onChange, pen }: Props) {
     const moveNeedle = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.compasses! }; follow(e, (x, y) => change({ ...live.current, compasses: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
     // The pencil leg sets the radius: a whole number of millimetres, shown as it changes.
     const setRadius = (e: ReactPointerEvent) => follow(e, (x, y) => {
-      const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), off = [ph[0] - p[0], ph[1] - p[1]];
+      // The handle sits 9 mm up the pencil leg from the point, measured from the leg as it is now.
+      const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), now = compassesShape(c.r, c.a), u = unit(now.p, now.hinge), off = [u[0] * 9, u[1] * 9];
       const q: P = [(x - ox - c.x) / s - off[0], (y - oy - c.y) / s - off[1]];
       const radius = Math.max(COMP_MIN, Math.min(COMP_MAX, Math.round(Math.hypot(...q))));
       change({ ...live.current, compasses: { ...c, r: radius, a: Math.atan2(q[1], q[0]) } }); setReadout(`Radius ${(radius / 10).toFixed(1)} cm`);
@@ -223,14 +229,15 @@ export function MathsTools({ state, onChange, pen }: Props) {
     if (changed) change(next);
   });
 
-  // The tools lie over the pages' stages only, never over the pen rail or the foot bar.
+  // The tools are placed in the whole frame, so they stay put on the page when a pane or header changes the stages'
+  // box, and are shown over the pages' stages only, never over the pen rail or the foot bar.
   const f = frame(), area = f ? stagesBox(f) : undefined;
   return <>
-    <svg ref={svg} className="qb-maths-tools" aria-label="Maths tools (screen only)" style={area}>
-      <g id="qb-maths-tools-scene" fontFamily="Inter, sans-serif">{parts}</g>
+    <svg ref={svg} className="qb-maths-tools" aria-label="Maths tools (screen only)" style={area && { clipPath: `inset(${area.top}px ${area.right}px ${area.bottom}px ${area.left}px)` }}>
+      <g id={scene} fontFamily="Inter, sans-serif">{parts}</g>
     </svg>
     {readout && <div className="qb-maths-readout" role="status" style={area && { left: area.left + 12, top: area.top + 10 }}>{readout}</div>}
-    {loupe && <Loupe at={loupe} svg={svg.current} k={k(loupe[0], loupe[1])} offset={area ? [area.left, area.top] : [0, 0]}/>}
+    {loupe && <Loupe at={loupe} scene={scene} svg={svg.current} k={k(loupe[0], loupe[1])}/>}
   </>;
 }
 
@@ -238,7 +245,7 @@ function stagesBox(frame: HTMLElement) {
   const fr = frame.getBoundingClientRect(), stages = [...frame.querySelectorAll<HTMLElement>(".qb-stage")].map(s => s.getBoundingClientRect()).filter(r => r.width);
   if (!stages.length) return undefined;
   const left = Math.min(...stages.map(r => r.left)), top = Math.min(...stages.map(r => r.top)), right = Math.max(...stages.map(r => r.right)), bottom = Math.max(...stages.map(r => r.bottom));
-  return { left: left - fr.left, top: top - fr.top, width: right - left, height: bottom - top };
+  return { left: left - fr.left, top: top - fr.top, right: fr.right - right, bottom: fr.bottom - bottom };
 }
 
 /** Sends an arc to the page layer under (or nearest) the needle, which draws it with the chosen pen. */
@@ -269,7 +276,7 @@ function inkPicture(layer: SVGSVGElement, onReady: () => void): HTMLImageElement
  * A round close-up beside the pointer, three times larger: the page and its ink copied from the screen, with the tools
  * drawn over them, so a scale can be read against a line exactly.
  */
-function Loupe({ at, svg, k, offset }: { at: P; svg: SVGSVGElement | null; k: number; offset: P }) {
+function Loupe({ at, scene, svg, k }: { at: P; scene: string; svg: SVGSVGElement | null; k: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [, setInkReady] = useState(0);
   const span = LOUPE / ZOOM;
@@ -297,8 +304,8 @@ function Loupe({ at, svg, k, offset }: { at: P; svg: SVGSVGElement | null; k: nu
   });
   const box = svg?.getBoundingClientRect();
   const left = Math.max(8, Math.min((box?.width ?? 0) - LOUPE - 8, at[0] - LOUPE / 2)), top = at[1] - LOUPE - 40 < 8 ? at[1] + 40 : at[1] - LOUPE - 40;
-  return <div className="qb-maths-loupe" style={{ left: left + offset[0], top: Math.max(8, top) + offset[1] }} aria-hidden="true" data-mm={(span / k).toFixed(1)}>
+  return <div className="qb-maths-loupe" style={{ left, top: Math.max(8, top) }} aria-hidden="true" data-mm={(span / k).toFixed(1)}>
     <canvas ref={canvas}/>
-    <svg viewBox={`${at[0] - span / 2} ${at[1] - span / 2} ${span} ${span}`}><use href="#qb-maths-tools-scene"/></svg>
+    <svg viewBox={`${at[0] - span / 2} ${at[1] - span / 2} ${span} ${span}`}><use href={`#${scene}`}/></svg>
   </div>;
 }

@@ -1,9 +1,15 @@
 /**
  * Lets the maths tools steer the pen. The ruler and protractor are solid: while one is out, a pen point that lands
- * inside it is pushed out to its nearest edge, so drawing against an edge gives a clean line along it. The pen's
- * layers pass every pointer position (in client pixels) through `inkGuide.current` before turning it into ink.
+ * inside it is pushed out to an edge, so drawing against an edge gives a clean line along it. Each set of tools
+ * registers a guide for its own frame (`.qb-stage-frame`), so the Question Bank and Present never steer each other's pen.
+ * A stroke keeps one memo, so once it meets an edge it stays on that edge and never jumps across the tool.
  */
-export const inkGuide: { current: ((x: number, y: number) => [number, number]) | null } = { current: null };
+export interface GuideMemo { edges: Record<string, number> }
+export type InkGuide = (x: number, y: number, memo: GuideMemo) => [number, number];
+const guides = new WeakMap<Element, InkGuide>();
+export const setInkGuide = (frame: Element, guide: InkGuide | undefined) => { if (guide) guides.set(frame, guide); else guides.delete(frame); };
+/** The guide of the tools over this element's frame, if any are out. */
+export const guideFor = (el: Element): InkGuide | undefined => { const frame = el.closest(".qb-stage-frame"); return frame ? guides.get(frame) : undefined; };
 
 /** Ink the maths tools add to a page (a compasses arc), as client-pixel points, drawn with the chosen pen. */
 export const INK_ADD = "qb-ink-add";
