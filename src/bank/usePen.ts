@@ -7,8 +7,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
-import { currentPen, layerOf, readAnnotationPreferences, saveAnnotationPreferences, sizeWidth, toolCursor, withTool, type AnnotationAction, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
+import { loadPensSite, savePensSite } from "./penSync";
+import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type SavedPens, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
+const PENS_CHANGED = "qb-pens-changed";
 const TOOL_KEYS: Record<string, AnnotationTool> = { h: "highlighter", e: "eraser", l: "laser", v: "hand" };
 
 export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction) => void) {
@@ -21,7 +23,41 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
     return { ...m, [tool]: tool === "compasses" ? { x: NaN, y: NaN, r: 50, a: 0 } : tool === "trace" ? newTracingPaper() : { x: NaN, y: NaN, t: 0 } };
   }), []);
-  useEffect(() => saveAnnotationPreferences(prefs), [prefs]);
+  // The pens follow the teacher's sign-in: a change is kept on this device at once and on the site two seconds later
+  // (or straight away if the page is closing); on opening, whichever of this device's and the site's copies changed
+  // last wins, and a newer copy here is sent up. The Question Bank and Present each have a pen: a change in one
+  // reaches the other at once, so neither saves an old copy over the other's.
+  const saved = useRef({ prefs, updated: localPensUpdated() }), toSite = useRef(0), pending = useRef<SavedPens | undefined>(undefined);
+  const flush = useCallback(() => { clearTimeout(toSite.current); if (pending.current) { void savePensSite(pending.current); pending.current = undefined; } }, []);
+  useEffect(() => {
+    let live = true;
+    void loadPensSite().then(site => {
+      if (!live || site === undefined) return;
+      if (site && site.updated > saved.current.updated) {
+        saved.current = { prefs: pensFrom(site, saved.current.prefs), updated: site.updated };
+        setPrefs(p => pensFrom(site, p));
+      } else if (saved.current.updated && (!site || saved.current.updated > site.updated)) void savePensSite(savedPens(saved.current.prefs, saved.current.updated));
+    });
+    const changed = (e: Event) => {
+      const { pens, from } = (e as CustomEvent<{ pens: SavedPens; from: unknown }>).detail;
+      if (from === saved || pens.updated <= saved.current.updated) return;
+      saved.current = { prefs: pensFrom(pens, saved.current.prefs), updated: pens.updated };
+      setPrefs(p => pensFrom(pens, p));
+    };
+    window.addEventListener(PENS_CHANGED, changed);
+    window.addEventListener("pagehide", flush);
+    return () => { live = false; window.removeEventListener(PENS_CHANGED, changed); window.removeEventListener("pagehide", flush); flush(); };
+  }, [flush]);
+  useEffect(() => {
+    if (samePens(prefs, saved.current.prefs)) { saveAnnotationPreferences(prefs, saved.current.updated); return; }
+    const updated = new Date().toISOString(), pens = savedPens(prefs, updated);
+    saved.current = { prefs, updated };
+    saveAnnotationPreferences(prefs, updated);
+    window.dispatchEvent(new CustomEvent(PENS_CHANGED, { detail: { pens, from: saved } }));
+    pending.current = pens;
+    clearTimeout(toSite.current);
+    toSite.current = window.setTimeout(flush, 2000);
+  }, [prefs, flush]);
   // Read by key handlers between renders, so a quick second key press sees the first.
   const now = useRef({ annotating, tool: prefs.tool }); now.current = { annotating, tool: prefs.tool };
   const prefsRef = useRef(prefs); prefsRef.current = prefs;

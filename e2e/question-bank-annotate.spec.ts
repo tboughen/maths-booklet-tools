@@ -332,6 +332,22 @@ test.describe("question viewer annotations", () => {
     expect(errors).toEqual([]);
   });
 
+  test("pens follow the teacher's sign-in: the site's newer copy is used and a change goes back to the site", async ({ page }) => {
+    const saved: unknown[] = [];
+    await page.route("**/api/pens", (route) => {
+      if (route.request().method() === "PUT") { saved.push(route.request().postDataJSON()); return route.fulfill({ contentType: "application/json", body: '{"ok":true}' }); }
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ pens: { schema: 1, updated: "2099-01-01T00:00:00.000Z", pens: [{ colour: "#e8343a", size: 5 }, { colour: "#1b1b1b", size: 1 }], highlighters: [{ colour: "#00f900", size: 2 }], pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [] } }) });
+    });
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await expect(bar.getByRole("button", { name: /pen,/ })).toHaveCount(2);
+    await expect(bar.getByRole("button", { name: "Red pen, biggest" })).toHaveAttribute("aria-pressed", "true");
+    await bar.getByRole("button", { name: "Add a pen" }).click();
+    await expect.poll(() => saved.length, { timeout: 5000 }).toBe(1);
+    expect((saved[0] as { pens: { pens: unknown[] } }).pens.pens).toHaveLength(3);
+  });
+
   test("tracing paper keeps its own ink, copies what is underneath, pins, turns and flips", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
