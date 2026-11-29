@@ -251,7 +251,7 @@ test("ink drawn before choosing a class goes with the class, and ink drawn just 
   await expect(page.locator('.present-side[data-side="1"] svg.qb-annotations')).toHaveAttribute("data-strokes", "2");
 });
 
-test("teacher notes from the answers copy show on the pupil copy on screen only, and T hides them", async ({ page }) => {
+test("teacher notes from the answers copy show on the pupil copy on screen only, each with its own tick, and T hides them", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   const present = page.getByRole("region", { name: /^Present A7\.04/ });
@@ -260,23 +260,42 @@ test("teacher notes from the answers copy show on the pupil copy on screen only,
   await expect(card.locator(".present-note-ask")).toHaveText("Ask which way is the line going?");
   await expect(card.getByRole("link", { name: "NCETM Explain Gradient 4.2 ↗" })).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
   const side1 = present.locator('.present-side[data-side="1"]');
-  await expect(side1.locator(".present-notes-crop")).toHaveCount(1);
-  await expect(side1.getByRole("link", { name: "Open NCETM Explain Gradient 4.2" })).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
+  // Drawn on the page in the side panel's colours: green NCETM, orange Watch for, grey Ask.
+  await expect(side1.locator(".present-page-chip")).toHaveText("NCETM Explain Gradient 4.2");
+  await expect(side1.locator(".present-page-chip")).toHaveCSS("background-color", "rgb(220, 252, 231)");
+  await expect(side1.locator(".present-page-watch")).toHaveText("Watch for change in x over change in y");
+  await expect(side1.locator(".present-page-watch")).toHaveCSS("background-color", "rgb(255, 247, 224)");
+  await expect(side1.locator(".present-page-ask")).toHaveText("Ask: which way is the line going?");
+  await expect(side1.locator(".present-page-ask")).toHaveCSS("background-color", "rgb(243, 244, 246)");
+  // The link lies exactly over its chip.
+  const spot = side1.getByRole("link", { name: "Open NCETM Explain Gradient 4.2" });
+  await expect(spot).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
+  const [chipBox, spotBox] = [await side1.locator(".present-page-chip").boundingBox(), await spot.boundingBox()];
+  for (const k of ["x", "y", "width", "height"] as const) expect(Math.abs(chipBox![k] - spotBox![k])).toBeLessThan(1);
+  await expect(present.locator('.present-side[data-side="2"] .present-page-watch')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("present-notes.png") });
+  // Each kind has its own tick.
+  await card.getByRole("checkbox", { name: "Show Ask on the pupil copy" }).uncheck();
+  await expect(side1.locator(".present-page-ask")).toHaveCount(0);
+  await expect(side1.locator(".present-page-watch")).toHaveCount(1);
+  await card.getByRole("checkbox", { name: "Show the NCETM links on the pupil copy" }).uncheck();
+  await expect(side1.locator(".present-page-chip")).toHaveCount(0);
+  await expect(spot).toHaveCount(0);
+  // T turns them all off, then all back on.
+  await page.keyboard.press("t");
+  await expect(side1.locator(".present-page-watch")).toHaveCount(0);
+  await expect(card.getByRole("checkbox", { name: "Show Watch for on the pupil copy" })).not.toBeChecked();
+  await page.keyboard.press("t");
+  await expect(side1.locator(".present-page-ask")).toHaveCount(1);
+  await expect(card.getByRole("checkbox", { name: "Show Ask on the pupil copy" })).toBeChecked();
   // With the pen in hand the chip takes ink, and a small arrow at its end still opens the link.
   await present.getByRole("button", { name: "Annotate" }).click();
   await expect(side1.locator(".present-link-badge")).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
   await expect(side1.locator(".present-link-spot")).toHaveCount(0);
   await page.keyboard.press("Escape");
-  await expect(present.locator('.present-side[data-side="2"] .present-notes-crop')).toHaveCount(0);
-  // The band really is drawn from the answers page: amber shows in the footer of the pupil side.
-  await expect.poll(() => side1.locator(".present-notes-crop").evaluate((c: HTMLCanvasElement) => { const x = c.getContext("2d")!; const k = c.width / 595; const d = x.getImageData(60 * k, (842 - 30) * k, 1, 1).data; return [d[0] > 180, d[1] < 160, d[2] < 60].every(Boolean); })).toBe(true);
-  await page.screenshot({ path: test.info().outputPath("present-notes.png") });
-  await page.keyboard.press("t");
-  await expect(side1.locator(".present-notes-crop")).toHaveCount(0);
-  await expect(card.getByRole("checkbox")).not.toBeChecked();
-  await page.keyboard.press("t");
+  // The answers copy prints its own notes, so nothing is drawn over it; its chip still opens the link.
   await present.getByRole("button", { name: "Answers" }).click();
-  await expect(side1.locator(".present-notes-crop")).toHaveCount(0);
+  await expect(side1.locator(".present-page-chip")).toHaveCount(0);
   await expect(side1.getByRole("link", { name: "Open NCETM Explain Gradient 4.2" })).toBeVisible();
 });
 

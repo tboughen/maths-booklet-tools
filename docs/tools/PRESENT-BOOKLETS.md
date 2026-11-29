@@ -96,12 +96,15 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 - `src/library/present/teacherNotes.ts` reads each answers side's NCETM chips (its web links, named by the words
   inside each chip) and its Watch for / Ask band (the text in the misconception band of the footer, whose place
   matches `MISCONCEPTION` in `booklet-render.ts`; a unit test keeps the two in step).
-- On the pupil copy, those parts of the answers page are drawn over the pupil side at the same size, clipped to the
-  chips and the band, so they look exactly as printed and no answer shows. T (or the card's tick box) hides them.
-- Chips are clickable on both copies. While the pen is out the chip takes ink, and a small green arrow at its end
-  opens the link. The "Teacher notes on this page" card lists the page's links and its Watch for and Ask words in
-  the printed colours: green NCETM, orange Watch for, grey Ask (the Ask box prints grey from 29 Nov 2026; older
-  builds show it orange until rebuilt).
+- On the pupil copy, Present draws those notes on screen where the answers copy prints them, at their printed size
+  (8 pt), in the side panel's colours: green NCETM chip, orange Watch for box, grey Ask box (Tim, 29 Nov 2026). They
+  are redrawn rather than cut from the answers page, so older builds printed in other colours match too. If the
+  screen font sets the words a little wider than the PDF, they are eased down to fit the printed box.
+- Each note in the "Teacher notes on this page" card has its own tick on the left (NCETM, Watch for, Ask); a tick
+  covers that kind on every page and is remembered in the browser. T turns them all off, or all back on, and works
+  from a tick box too.
+- Chips are clickable on both copies, and the click area lies exactly over the chip. While the pen is out the chip
+  takes ink, and a small green arrow at its end opens the link. An unticked NCETM chip leaves no link on the page.
 - On screen Present says pages, not sides, to match the page numbers printed in each footer (Tim, 29 Nov 2026).
 - Booklets without notes (older builds) simply show none; no rebuild is needed.
 

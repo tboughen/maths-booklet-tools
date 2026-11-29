@@ -21,7 +21,7 @@ import { classRecord, className, lastBuildFor, loadClass, loadClassSite, newerRe
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
 const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag]);
-import { hasNotes, sideNotes, type SideNotes } from "./teacherNotes";
+import { ALL_NOTES, askParts, hasNotes, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
 import { buildLabel, buildUrl, findBuild, fitScale, stepZoom, type PresentBuild, type ZoomFit } from "./presentModel";
 import "./present.css";
 
@@ -80,8 +80,12 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   const [resume, setResume] = useState<Stopped>();
   const [saveError, setSaveError] = useState(false);
   const [typed, setTyped] = useState("");
-  // Teacher notes from the answers copy, shown on the pupil copy on screen only (T hides them).
-  const [notesOn, setNotesOn] = useState(true);
+  // Teacher notes from the answers copy, shown on the pupil copy on screen only: each kind has its own tick, and T
+  // turns them all off or on. The ticks are remembered in this browser.
+  const [notesShown, setNotesShown] = useState<NoteKinds>(readShown);
+  useEffect(() => { try { localStorage.setItem(SHOWN_KEY, JSON.stringify(notesShown)); } catch { /* not saved */ } }, [notesShown]);
+  const tick = (kind: keyof NoteKinds) => <input type="checkbox" className="present-note-tick" checked={notesShown[kind]} onChange={(e) => setNotesShown((v) => ({ ...v, [kind]: e.target.checked }))}
+    aria-label={`Show ${kind === "ncetm" ? "the NCETM links" : kind === "watch" ? "Watch for" : "Ask"} on the pupil copy`} title="Show on the pupil copy" />;
   const [notes, setNotes] = useState<Record<number, SideNotes>>({});
   // Feedback: comments pinned to a spot on a side, sent together; never shown or offered in Display except N's flag.
   const [pins, setPins] = useState<Pin[]>([]);
@@ -315,7 +319,10 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   useEffect(() => {
     function key(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
-      if (target.closest("input, select, textarea, [contenteditable='true']")) return;
+      // Keys still work from a tick box (a teacher note's tick, say), which takes no typing.
+      if (target.closest("input:not([type=checkbox]), select, textarea, [contenteditable='true']")) return;
+      // Arrow and page keys stay with the tick box, so turning a page never pulls focus out of the panel.
+      if (target.closest("input[type=checkbox]") && /^(Arrow|Page)/.test(e.key)) return;
       const k = e.key.toLowerCase();
       if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (display) leaveDisplay(); return; }
       if (handlePenKey(e, onBuild)) return;
@@ -327,7 +334,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
       if (e.key === "-" || e.key === "_") { e.preventDefault(); changeZoom((z) => stepZoom(z, -1)); return; }
       if (e.key === "0") { e.preventDefault(); changeZoom(1); return; }
       if (k === "n") { e.preventDefault(); const at = lastPoint.current?.side === side ? lastPoint.current : { side, x: (sizes[side - 1]?.width ?? 595) - 40, y: 60 }; addPin(at.side, at.x, at.y, true); return; }
-      if (k === "t" && !now.current.annotating) { e.preventDefault(); setNotesOn((v) => !v); return; }
+      if (k === "t" && !now.current.annotating) { e.preventDefault(); setNotesShown(toggleAllNotes); return; }
       if (k === "a" && docs.answers) { e.preventDefault(); setAnswers((v) => !v); return; }
     }
     window.addEventListener("keydown", key);
@@ -373,7 +380,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
           <div ref={stage} data-scale={scale} className={`qb-stage present-stage${drawing ? " is-drawing" : ""}`} style={{ cursor }} onScroll={onScroll} tabIndex={-1} aria-label="Booklet pages">
             {docs.error ? <div className="qb-view-error" role="alert"><p>{docs.error}</p><button type="button" className="qb-button" onClick={() => setRetry((n) => n + 1)}><RotateCcw size={16} aria-hidden="true" />Try again</button><a className="qb-button" href={buildUrl(build.pupil)} target="_blank" rel="noreferrer">Open PDF</a></div>
               : !ready ? <p className="qb-view-status" role="status"><LoaderCircle className="spin" size={18} aria-hidden="true" /> Opening the booklet…</p>
-              : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} notesFrom={!showAnswers && notesOn && !mismatch ? docs.answers : undefined}
+              : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} answers={showAnswers} show={!showAnswers && !mismatch && docs.answers ? notesShown : undefined}
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode && !annotating} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
@@ -431,11 +438,11 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
             {!ready ? <p className="present-hint">Looking for notes…</p> : !docs.answers ? <p className="present-hint">This booklet has no answers copy, so it has no teacher notes.</p>
               : !hasNotes(notes[side]) ? <p className="present-hint">None on page {side}.</p>
               : <>
-                {notes[side].links.map((l) => <a key={l.url + l.box.x + l.box.y} className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a>)}
-                {notes[side].watch && <p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p>}
-                {notes[side].ask && <p className="present-note-ask"><b>Ask</b> {notes[side].ask}</p>}
+                {notes[side].links.map((l, i) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{i === 0 ? tick("ncetm") : <span className="present-note-tick" aria-hidden="true" />}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
+                {notes[side].watch && <div className="present-note-row">{tick("watch")}<p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p></div>}
+                {notes[side].ask && <div className="present-note-row">{tick("ask")}<p className="present-note-ask"><b>Ask</b> {notes[side].ask}</p></div>}
               </>}
-            <label className="present-check"><input type="checkbox" checked={notesOn} onChange={(e) => setNotesOn(e.target.checked)} /> Show them on the pupil copy · T</label>
+            <p className="present-hint present-notes-hint">Ticked notes show on the pupil copy. T turns them all off or on.</p>
           </details>
           <details className="present-card present-feedback" open={feedbackOpen} onToggle={(e) => setFeedbackOpen(e.currentTarget.open)}>
             <summary>Feedback on this booklet{pins.length > 0 && <span className="present-summary-note"> · {pins.length} to send</span>}</summary>
@@ -537,7 +544,7 @@ function thumbSlot(job: () => Promise<unknown>): Promise<unknown> {
     .then(job).finally(() => { thumbBusy--; thumbWaiting.shift()?.(); });
 }
 
-function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, notesFrom, pins, pinMode, onPin, onPoint }: { pdf: PDFDocumentProxy; n: number; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; notesFrom?: PDFDocumentProxy; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
+function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint }: { pdf: PDFDocumentProxy; n: number; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(n <= 2);
   const [error, setError] = useState(false);
@@ -577,13 +584,13 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
       onClick={pinMode ? (e) => { const r = e.currentTarget.getBoundingClientRect(); onPin((e.clientX - r.left) / scale, (e.clientY - r.top) / scale); } : undefined}>
       <div className="qb-canvas-surface">
         <div ref={host} className="qb-canvas-host" />
-        {near && notesFrom && hasNotes(notes) && <NotesCrop pdf={notesFrom} n={n} size={size} scale={scale} notes={notes!} />}
+        {show && hasNotes(notes) && <NotesOnPage notes={notes!} show={show} scale={scale} />}
         {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
         <AnnotationLayer strokes={strokes} width={size.width} height={size.height} scale={scale} active={active} settings={settings} onCommit={onCommit} />
         {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on page ${n}`} />)}
         {/* The NCETM chips open their page as in the side panel. With the pen up the whole chip is the link; while
             drawing, a small arrow at its end stays clickable so ink can still go over the chip. */}
-        {!pinMode && notes?.links.map((l) => !active
+        {!pinMode && (answers || show?.ncetm) && notes?.links.map((l) => !active
           ? <a key={l.url + l.box.x + l.box.y} className="present-link-spot" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: l.box.x * scale, top: l.box.y * scale, width: l.box.w * scale, height: l.box.h * scale }} />
           : <a key={l.url + l.box.x + l.box.y} className="present-link-badge" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: Math.min(l.box.x + l.box.w, size.width - 6) * scale, top: (l.box.y + l.box.h / 2) * scale }}>↗</a>)}
       </div>
@@ -592,26 +599,45 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
   );
 }
 
+const SHOWN_KEY = "present-notes-shown";
+function readShown(): NoteKinds {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHOWN_KEY) ?? "null") as Partial<NoteKinds> | null;
+    if (v && typeof v === "object") return { ncetm: v.ncetm !== false, watch: v.watch !== false, ask: v.ask !== false };
+  } catch { /* the default */ }
+  return ALL_NOTES;
+}
+
 /**
- * The answers copy's teacher notes laid over the pupil side: the answers page drawn at the same size and clipped to
- * the NCETM chips and the misconception band, so they look exactly as printed and nothing else of the answers shows.
+ * The answers copy's teacher notes drawn on the pupil side, on screen only, where the answers copy prints them and at
+ * its size (8 pt), in the side panel's colours: green NCETM chips, the orange Watch for box and the grey Ask box.
+ * Ink goes over them; the chips' links are the spots laid on top in Side.
  */
-function NotesCrop({ pdf, n, size, scale, notes }: { pdf: PDFDocumentProxy; n: number; size: Size; scale: number; notes: SideNotes }) {
-  const host = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    const ratio = Math.min(window.devicePixelRatio || 1, 3);
-    const timer = window.setTimeout(() => void renderPdfPage(pdf, n, scale * ratio, controller.signal).then((source) => {
-      const out = host.current;
-      if (controller.signal.aborted || !out) return;
-      out.width = source.width; out.height = source.height;
-      const k = source.width / size.width;
-      const context = out.getContext("2d");
-      if (!context) return;
-      const boxes = [...notes.links.map((l) => l.box), ...(notes.band ? [notes.band] : [])];
-      for (const b of boxes) { const pad = 1; context.drawImage(source, (b.x - pad) * k, (b.y - pad) * k, (b.w + 2 * pad) * k, (b.h + 2 * pad) * k, (b.x - pad) * k, (b.y - pad) * k, (b.w + 2 * pad) * k, (b.h + 2 * pad) * k); }
-    }).catch(() => undefined), 60);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [pdf, n, size, scale, notes]);
-  return <canvas ref={host} className="present-notes-crop" aria-hidden="true" style={{ width: size.width * scale, height: size.height * scale }} />;
+function NotesOnPage({ notes, show, scale }: { notes: SideNotes; show: NoteKinds; scale: number }) {
+  const at = (b: { x: number; y: number; w: number; h: number }) => ({ left: b.x * scale, top: b.y * scale, width: b.w * scale, height: b.h * scale, fontSize: 8 * scale });
+  const boxes = noteBoxes(), ask = notes.ask ? askParts(notes.ask) : undefined;
+  const page = useRef<HTMLDivElement>(null);
+  // The boxes keep their printed size. If this screen's font sets the words a little wider than the PDF did, they are
+  // eased down just enough to fit rather than cut off.
+  const [fontsReady, setFontsReady] = useState(0);
+  useEffect(() => { let live = true; void document.fonts?.ready.then(() => { if (live) setFontsReady((n) => n + 1); }); return () => { live = false; }; }, []);
+  useLayoutEffect(() => {
+    for (const box of page.current?.querySelectorAll<HTMLElement>(":scope > span") ?? []) {
+      // Always from the printed 8 pt, so the size never creeps down render by render; a few halving steps find the
+      // largest size up to 8 pt that fits, since wrapped words do not shrink in proportion.
+      const words = box.querySelector<HTMLElement>(".present-page-words");
+      const fits = () => (words ? words.offsetHeight <= box.clientHeight + 0.5 : box.scrollWidth <= box.clientWidth + 0.5);
+      const full = 8 * scale;
+      box.style.fontSize = `${full}px`;
+      if (fits()) continue;
+      let lo = full * 0.6, hi = full;
+      for (let i = 0; i < 6; i++) { const mid = (lo + hi) / 2; box.style.fontSize = `${mid}px`; if (fits()) lo = mid; else hi = mid; }
+      box.style.fontSize = `${lo}px`;
+    }
+  }, [notes, show, scale, fontsReady]);
+  return <div ref={page} className="present-notes-page" aria-hidden="true">
+    {show.ncetm && notes.links.map((l) => { const [tag, ...rest] = (l.label ?? "NCETM").split(" "); return <span key={l.url + l.box.x + l.box.y} className="present-page-chip" style={at(l.box)}><b>{tag}</b> {rest.join(" ")}</span>; })}
+    {show.watch && notes.watch && <span className="present-page-watch" style={at(boxes.watch)}><span className="present-page-words"><b>Watch for</b> {notes.watch}</span></span>}
+    {show.ask && ask && <span className="present-page-ask" style={at(boxes.ask)}><span className="present-page-words"><b>Ask:</b> {ask.question}{ask.source && <> <b className="present-page-source">Source:</b> <span className="present-page-source">{ask.source}</span></>}</span></span>}
+  </div>;
 }

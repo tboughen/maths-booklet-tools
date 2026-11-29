@@ -36,7 +36,7 @@
 /* Feedback looks as it does in the Resource library (Tim, 29 Nov): violet edge and wash, comments on white. */
 .present-card.present-feedback { border-color: #6a2fc4; background: #f1eafd; }
 .present-feedback > summary { color: #6a2fc4; }
-.present-feedback[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.present-feedback[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .present-pin-row { display: grid; gap: 6px; padding: 8px; border-radius: 6px; background: #fff; }
 .present-pin-head { display: flex; align-items: center; gap: 8px; }
 .present-pin-head .present-pin-where { flex: 1; }
@@ -52,9 +52,17 @@
 .present-pin-where { font-size: 13px; font-weight: 600; color: #253e59; }
 .present-pin-row textarea { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid #bac6d3; border-radius: 4px; font: inherit; font-size: 14px; resize: vertical; }
 .present-ask-send { position: absolute; left: 50%; bottom: 24px; z-index: 8; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: #17212e; color: #fff; font-weight: 600; box-shadow: 0 4px 20px #0006; }
-.present-notes-crop { position: absolute; inset: 0; pointer-events: none; }
-.present-link-spot { position: absolute; z-index: 2; border-radius: 3px; }
-.present-link-spot:hover, .present-link-spot:focus-visible { outline: 2px solid var(--md-blue, #0f62fe); outline-offset: 1px; }
+.present-notes-page { position: absolute; inset: 0; pointer-events: none; font-family: var(--md-font, Inter, system-ui, sans-serif); line-height: 1.2; }
+.present-notes-page > span { position: absolute; box-sizing: border-box; overflow: hidden; }
+.present-page-chip { padding: 0 0.4em 0 0.5em; border: 1px solid #16a34a; border-left-width: 0.32em; border-radius: 0.32em; background: #dcfce7; color: #14532d; line-height: 1; white-space: nowrap; display: flex; align-items: center; gap: 0.3em; }
+.present-page-watch, .present-page-ask { display: flex; align-items: center; padding: 0 0.6em 0 0.65em; border: 1px solid #d97706; border-left-width: 0.32em; border-radius: 0.42em; background: #fff7e0; color: #1f2937; overflow-wrap: anywhere; }
+.present-page-watch b { color: #92400e; }
+.present-page-ask { border-color: #6b7280; background: #f3f4f6; }
+.present-page-source { color: #6b7280; }
+/* The link spot lies exactly over its chip: hover and focus mark the chip itself rather than a ring around it. */
+.present-link-spot { position: absolute; z-index: 2; box-sizing: border-box; border-radius: 3px; }
+.present-link-spot:hover { background: #16a34a26; box-shadow: inset 0 0 0 1px #16a34a; }
+.present-link-spot:focus-visible { outline: 2px solid #16a34a; outline-offset: 0; }
 .present-link-badge { position: absolute; z-index: 3; display: grid; place-items: center; width: 22px; height: 22px; margin: -11px 0 0 4px; border-radius: 50%; background: #16a34a; color: #fff; font-size: 13px; font-weight: 700; text-decoration: none; box-shadow: 0 1px 4px #0004; }
 .present-link-badge:focus-visible { outline: 2px solid var(--md-blue, #0f62fe); outline-offset: 2px; }
 .present-notes[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -63,6 +71,10 @@
 .present-note-watch, .present-note-ask { margin: 0; padding: 4px 8px; border-left: 4px solid #d97706; border-radius: 3px; background: #fff7e0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
 .present-note-ask { border-left-color: #6b7280; background: #f3f4f6; }
 .present-check { display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 13px; color: #253e59; }
+.present-note-row { display: flex; gap: 6px; align-items: flex-start; }
+.present-note-row > :last-child { flex: 1; min-width: 0; }
+.present-note-tick { flex: none; width: 16px; height: 16px; margin: 5px 0 0; accent-color: var(--md-blue, #0f62fe); cursor: pointer; }
+.present-notes-hint { margin: 2px 0 0; }
 .present-class-pill { min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #d9f0ee; color: #0f6b67; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .present-summary-note { margin-left: 5px; font-weight: 500; color: #536579; }
 .present-class[open] { display: grid; gap: 8px; }
