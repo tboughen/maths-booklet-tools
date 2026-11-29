@@ -5,7 +5,7 @@ import { SparkleInk } from "./sparkle";
 import { isSparkle } from "./sparkleColours";
 import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
-import { boxOf, NO_CHANGE, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, withGroups, type Box, type Change, type Point } from "./inkSelect";
+import { boxOf, chosenShape, NO_CHANGE, reshape, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, withGroups, type Box, type Change, type Point } from "./inkSelect";
 import { shapeById, SHAPE_EVENT, type ShapeDrop } from "./inkShapes";
 
 export interface AnnotationSettings {
@@ -53,7 +53,8 @@ type Draft =
   | { tool: "erase"; id: number; type: string; radius: number; erased: Set<string> }
   | { tool: "laser"; id: number; type: string }
   | { tool: "marquee"; id: number; type: string; start: Point; end: Point; add: boolean }
-  | { tool: "change"; id: number; type: string; mode: "move" | "turn" | "size"; from: Point; change: Change };
+  | { tool: "change"; id: number; type: string; mode: "move" | "turn" | "size"; from: Point; change: Change }
+  | { tool: "corner"; id: number; type: string; group: string; index: number; start: Point[]; v: Point[] };
 
 /** One layer at a time holds a selection: choosing ink on one page lets go of the others'. */
 const SELECT_EVENT = "qb-ink-select";
@@ -113,6 +114,15 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const { strokes: all, scale: z, selected: ids } = live.current, scale = z || 1;
       const b = boxOf(all.filter(stroke => ids.has(stroke.id)));
       const change = (mode: "move" | "turn" | "size", centre: Point, anchor: Point) => set({ tool: "change", id: event.pointerId, type: event.pointerType, mode, from: point, change: { ...NO_CHANGE, centre, anchor } });
+      // A chosen shape's yellow dots come first: drag one to move that corner, the shape keeping its kind.
+      const shape = chosenShape(all, ids);
+      if (shape) {
+        const gap = (q: Point) => Math.hypot(point[0] - q[0], point[1] - q[1]);
+        const index = shape.handles.filter(i => gap(shape.shape.v[i]) <= HANDLE_HIT / scale).sort((i, j) => gap(shape.shape.v[i]) - gap(shape.shape.v[j]))[0];
+        // A corner at the corner of the box sits beside the resize handle: whichever is nearer the press wins.
+        const size = b && handlesOf(b, scale, live.current).size;
+        if (index !== undefined && !(size && gap(size) < gap(shape.shape.v[index]))) return set({ tool: "corner", id: event.pointerId, type: event.pointerType, group: shape.group, index, start: shape.shape.v, v: shape.shape.v });
+      }
       if (b) {
         const h = handlesOf(b, scale, live.current), hit = HANDLE_HIT / scale;
         if (near(point, h.turn, hit)) return change("turn", h.centre, h.anchor);
@@ -169,7 +179,10 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const fit = (c: number, half: number, span: number) => span < 2 * half ? span / 2 : Math.max(half, Math.min(span - half, c));
       const at: Point = [fit((cx - rect.left) / scale, halfW, vw), fit((cy - rect.top) / scale, halfH, vh)];
       const group = `g${Date.now().toString(36)}-${strokeCount++}`, colour = isSparkle(s.penColour) ? "#1b1b1b" : s.penColour;
-      const added = parts.map((part): Stroke => ({ id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: part.faint ? "#a3adb8" : colour, size: sizeWidth("pen", part.faint ? 0 : 1), scale, points: part.points.map(([x, y]) => [at[0] + x * PT_PER_MM, at[1] + y * PT_PER_MM]), ruled: true, group }));
+      const page = ([x, y]: Point): Point => [at[0] + x * PT_PER_MM, at[1] + y * PT_PER_MM];
+      // A shape with corners remembers them, so its yellow dots can reshape it later.
+      const corners = shape.corners ? { shape: { id: shape.id, v: shape.corners.start.map(page), unit: PT_PER_MM } } : {};
+      const added = parts.map((part): Stroke => ({ id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: part.faint ? "#a3adb8" : colour, size: sizeWidth("pen", part.faint ? 0 : 1), scale, points: part.points.map(page), ruled: true, group, ...corners }));
       commit([...existing, ...added]);
       choose(new Set(added.map(stroke => stroke.id)));
     };
@@ -237,6 +250,11 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const points = (events.length ? events : [event]).map(e => at(e));
       if (current.tool === "erase") { for (const p of points) eraseAt(current, p); return; }
       if (current.tool === "marquee") { set({ ...current, end: points[points.length - 1] }); return; }
+      if (current.tool === "corner") {
+        const end = points[points.length - 1], shape = chosenShape(live.current.strokes, live.current.selected);
+        if (shape) set({ ...current, v: shape.corners.drag(current.start, current.index, end) });
+        return;
+      }
       if (current.tool === "change") {
         const end = points[points.length - 1], c = current.change;
         const next: Change = current.mode === "move" ? { ...c, dx: end[0] - current.from[0], dy: end[1] - current.from[1] }
@@ -282,6 +300,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
         return;
       }
       if (done.tool === "change") { const next = transformStrokes(existing, live.current.selected, done.change); if (next !== existing) commit(next); return; }
+      if (done.tool === "corner") { const next = reshape(existing, done.group, done.v); if (next !== existing) commit(next); return; }
       const highlighter = done.kind === "highlighter";
       // The pen's last position is kept even when it was too close to the previous point to be captured.
       const last = at(event, true), points = done.ruled ? done.points : [...done.points];
@@ -340,7 +359,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   const erased = draft?.tool === "erase" ? draft.erased : undefined;
   const kept = erased?.size ? strokes.filter(stroke => !erased.has(stroke.id)) : strokes;
   // Chosen ink follows a move, turn or resize live; it is committed as one undoable step when the pointer lifts.
-  const visible = draft?.tool === "change" ? transformStrokes(kept, selected, draft.change) : kept;
+  const visible = draft?.tool === "change" ? transformStrokes(kept, selected, draft.change) : draft?.tool === "corner" ? reshape(kept, draft.group, draft.v) : kept;
   if (!active && !visible.length && !trails.length) return null;
   const s = settings;
   const pending: Stroke | undefined = draft?.tool === "draw" ? { id: "pending", kind: draft.kind, colour: draft.kind === "highlighter" ? s.highlighterColour : s.penColour, size: draft.kind === "highlighter" ? s.highlighterSize : s.penSize, scale: scale || 1, points: draft.predicted.length ? [...draft.points, ...draft.predicted] : draft.points, ruled: draft.ruled } : undefined;
@@ -359,6 +378,7 @@ function Selection({ strokes, selected, draft, scale, page }: { strokes: Stroke[
   const line = 1.5 / scale, b = selected.size ? boxOf(strokes.filter(stroke => selected.has(stroke.id))) : undefined;
   const marquee = draft?.tool === "marquee" ? draft : undefined, h = b && handlesOf(b, scale, page), r = 8 / scale;
   const turning = draft?.tool === "change" && draft.mode === "turn" ? turnLabel(draft.change.angle) : "";
+  const shape = chosenShape(strokes, selected);
   return <g className="qb-ink-selection" fill="none" stroke="#1d6fd6" strokeWidth={line}>
     {marquee && <rect x={Math.min(marquee.start[0], marquee.end[0])} y={Math.min(marquee.start[1], marquee.end[1])} width={Math.abs(marquee.end[0] - marquee.start[0])} height={Math.abs(marquee.end[1] - marquee.start[1])} strokeDasharray={`${4 / scale} ${3 / scale}`} fill="#1d6fd614"/>}
     {b && h && <>
@@ -367,6 +387,7 @@ function Selection({ strokes, selected, draft, scale, page }: { strokes: Stroke[
       <circle cx={h.turn[0]} cy={h.turn[1]} r={r} fill="#fff" data-handle="turn"/>
       <path d={`M${h.turn[0] - r * 0.45} ${h.turn[1] + r * 0.1}a${r * 0.5} ${r * 0.5} 0 1 1 ${r * 0.45} ${r * 0.45}`} strokeWidth={line * 0.9}/>
       <rect x={h.size[0] - r * 0.8} y={h.size[1] - r * 0.8} width={r * 1.6} height={r * 1.6} fill="#fff" data-handle="size"/>
+      {shape?.handles.map(i => <circle key={i} cx={shape.shape.v[i][0]} cy={shape.shape.v[i][1]} r={r * 0.8} fill="#ffd400" stroke="#8a6d00" strokeWidth={line * 0.8} data-handle="corner"/>)}
       {turning && <text x={h.turn[0] + r * 1.6} y={h.turn[1] + r * 0.4} fill="#1d6fd6" stroke="#fff" strokeWidth={3 / scale} paintOrder="stroke" fontSize={13 / scale} fontFamily="Inter, system-ui, sans-serif">{turning}</text>}
     </>}
   </g>;

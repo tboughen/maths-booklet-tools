@@ -28,11 +28,17 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
   colour where they overlap. Select (S, Tim 29 Nov 2026): tap a stroke or drag a box round some to choose them (Shift adds), then drag to move,
   turn by the round handle (level and upright within 5°, with a "Turned 90° clockwise" readout) or resize from the
-  corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Shapes (Tim 29 Nov 2026, `inkShapes.ts`): line,
-  arrow, double arrow; square, rectangle, circle, ellipse, triangle, right-angled triangle, parallelogram, trapezium,
-  rhombus, kite, pentagon, hexagon; coordinate axes (1 cm ticks), a coordinate grid, first-quadrant axes, a
-  two-column ratio table and grids for expanding a single or double bracket. Each drops at printed size in the chosen
-  pen's colour at 0.5 mm in the middle of the view, already chosen with Select, and moves, turns and resizes as one.
+  corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Shapes (Tim 29 Nov 2026, `inkShapes.ts`): lines (line,
+  arrow, double arrow); triangles (any, equilateral, isosceles, right-angled, obtuse); quadrilaterals (square,
+  rectangle, parallelogram, rhombus, kite, trapezium, isosceles and right-angled trapezium, arrowhead, any); polygons
+  (regular pentagon to decagon, irregular pentagon and hexagon, circle, ellipse); maths (coordinate axes with 1 cm
+  ticks, a coordinate grid, first-quadrant axes, a two-column ratio table, and grids for expanding a single or double
+  bracket drawn as the Diagram Builder draws them: 15 mm cells, inside lines only, × in the corner). Each drops at
+  printed size in the chosen pen's colour at 0.5 mm in the middle of the view, already chosen with Select, and moves,
+  turns and resizes as one. A chosen shape with corners shows a yellow dot on each movable corner: dragging one moves
+  that corner and the shape keeps its kind (a parallelogram stays a parallelogram, a rectangle keeps its right angles,
+  an isosceles triangle stays isosceles; a right-angled triangle's sharp corners slide along their sides). The corners
+  are kept on the strokes (`Stroke.shape`) and follow every move, turn and resize; each drag is one undo step.
   Also eraser, laser,
   move, straight lines, shape snapping, level and upright within 5°,
   stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
