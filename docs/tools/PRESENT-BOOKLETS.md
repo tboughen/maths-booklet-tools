@@ -103,8 +103,11 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 ## Movable pen rail
 
 - In Present the rail has a grip at the top (`AnnotationBar`'s optional `movable`). Drag it anywhere over the sides;
-  let go within 48 px of the left or right edge and it docks there. Double-click the grip (or press Enter on it) to
-  put it back. Where it was left is remembered on this computer (`present-rail`).
+  let go with the pointer within 64 px of an edge and it docks along it: left, right, top or bottom (Tim, 29 Nov 2026).
+  Along the top or bottom it is one horizontal bar of the same tools; pen pop-ups open below or above it, and with
+  the bar at the bottom the Display dock moves to the top. Double-click the grip to put it back on the right; Enter on
+  the grip moves it round the edges (right, bottom, left, top). Where it was left is remembered on this computer
+  (`present-rail`).
 - The Question Bank's rail stays fixed until Tim asks for the same there.
 
 Open questions answered with the recommended option unless Tim says otherwise: ink saved on the site behind staff

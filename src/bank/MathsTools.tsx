@@ -104,7 +104,9 @@ export function MathsTools({ state, onChange, settings }: Props) {
     if (!f) return;
     const observer = new MutationObserver(() => redraw(n => n + 1));
     for (const stage of f.querySelectorAll(".qb-stage")) observer.observe(stage, { attributes: true, attributeFilter: ["data-scale"] });
+    // The stages too: moving the pen rail between a side and the top or bottom reshapes them, not the frame.
     const resize = new ResizeObserver(() => redraw(n => n + 1)); resize.observe(f);
+    for (const stage of f.querySelectorAll(".qb-stage")) resize.observe(stage);
     return () => { observer.disconnect(); resize.disconnect(); };
   }, [frame]);
 
