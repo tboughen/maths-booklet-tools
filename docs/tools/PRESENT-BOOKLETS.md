@@ -40,7 +40,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   that was the last ink drawn. Tools are screen only. Fist erase works only on boards that report contact size to the browser; Tim's SMART
   board does not (tested with CueCurve, Nov 2026), so it is not promised.
 - Coloured overlays (Off, Yellow, Blue, Green, Lilac) sit in the foot bar and share the Question Bank's saved choice.
-- Zoom: Fit width (default), Fit side, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
+- Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
 - **Display** goes full screen with only the sides, the rail and a dock (side number, Pupil | Answers, Annotate,
   Exit Display). Escape puts the pen down first, then leaves Display. The current side stays at the top.
 - The right column's cards fold: Sides (with a dot on each side that has ink), Pen, Keys. Under 1,100 px wide the
@@ -87,8 +87,11 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   matches `MISCONCEPTION` in `booklet-render.ts`; a unit test keeps the two in step).
 - On the pupil copy, those parts of the answers page are drawn over the pupil side at the same size, clipped to the
   chips and the band, so they look exactly as printed and no answer shows. T (or the card's tick box) hides them.
-- Chips are clickable on both copies, except while the pen is out. The "Teacher notes on this side" card lists the
-  side's links and its Watch for and Ask words.
+- Chips are clickable on both copies. While the pen is out the chip takes ink, and a small green arrow at its end
+  opens the link. The "Teacher notes on this page" card lists the page's links and its Watch for and Ask words in
+  the printed colours: green NCETM, orange Watch for, grey Ask (the Ask box prints grey from 29 Nov 2026; older
+  builds show it orange until rebuilt).
+- On screen Present says pages, not sides, to match the page numbers printed in each footer (Tim, 29 Nov 2026).
 - Booklets without notes (older builds) simply show none; no rebuild is needed.
 
 ## Feedback while looking or teaching
