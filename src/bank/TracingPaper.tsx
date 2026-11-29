@@ -5,11 +5,11 @@
  * underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when that was the last ink drawn. Screen only.
  */
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { PT_PER_MM, strokePath } from "./annotations";
+import { PT_PER_MM, strokePath, toolCursor } from "./annotations";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { guideFor, type GuideMemo } from "./inkGuide";
 import { highlighterChisel } from "./inkShape";
-import { flipPaperAbout, onPaper, PAPER_H, PAPER_SNAP, PAPER_W, paperLocal, paperWorld, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
+import { flipPaperAbout, keepOnPaper, PAPER_H, PAPER_SNAP, PAPER_W, paperLocal, paperWorld, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
 
 interface Props {
@@ -176,15 +176,19 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
   const centre = paper.centre, kc = centre ? k(centre[0], centre[1]) : kp;
   const moveCentre = (e: ReactPointerEvent) => {
     const [ox, oy] = origin();
-    follow(e, (x, y) => { const p = live(), point: P = [x - ox, y - oy]; if (onPaper(paperLocal(p, point, k(p.x, p.y)))) set({ ...p, centre: snap(point) }); });
+    // Dragged past an edge of the paper, it slides along that edge instead of stopping.
+    follow(e, (x, y) => { const p = live(), scale = k(p.x, p.y), l = keepOnPaper(paperLocal(p, [x - ox, y - oy], scale)); set({ ...p, centre: snap(paperWorld(p, l, scale)) }); });
   };
   const ink = drawing ? [...paper.ink, drawing] : paper.ink;
+  // The pen keeps its own pointer over the paper, the same as over the page.
+  const highlighting = settings.tool === "highlighter";
+  const sheetCursor = toolCursor(settings.tool, highlighting ? settings.highlighterColour : settings.penColour, highlighting ? settings.highlighterSize : settings.penSize, kp / PT_PER_MM) ?? "crosshair";
   return <>
     <g className="qb-maths-tool qb-tracing-paper" transform={`translate(${paper.x} ${paper.y}) rotate(${deg(paper.t)}) scale(${kp})`}>
       <g transform={`scale(${paper.flip} 1)`}>
         <clipPath id={clip}><rect x={-PAPER_W / 2} y={-PAPER_H / 2} width={PAPER_W} height={PAPER_H}/></clipPath>
         <rect className="qb-paper-sheet" x={-PAPER_W / 2} y={-PAPER_H / 2} width={PAPER_W} height={PAPER_H} rx={0.6} fill="rgba(247,249,252,.58)" stroke="#9fb0c6" strokeWidth={0.3}
-          style={{ pointerEvents: drawingTool || paper.pinning ? "all" : "none", cursor: paper.pinning ? "copy" : "crosshair" }} onPointerDown={onSheet} aria-label="Tracing paper"/>
+          style={{ pointerEvents: drawingTool || paper.pinning ? "all" : "none", cursor: paper.pinning ? "copy" : sheetCursor }} onPointerDown={onSheet} aria-label="Tracing paper"/>
         <g clipPath={`url(#${clip})`} pointerEvents="none">
           {paper.copy && <g transform={`scale(${paper.copy.flip} 1) rotate(${-deg(paper.copy.t)})`} opacity={0.85}>
             <image href={paper.copy.src} x={paper.copy.at[0]} y={paper.copy.at[1]} width={paper.copy.w} height={paper.copy.h} preserveAspectRatio="none"/>

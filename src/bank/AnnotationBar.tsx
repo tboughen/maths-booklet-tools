@@ -116,7 +116,7 @@ const lineArt = (body: ReactNode) => <svg viewBox="0 0 32 32" width="26" height=
 const MATHS_TOOLS: { value: MathsTool | "loupe"; label: string; icon: ReactNode }[] = [
   { value: "ruler", label: "Ruler", icon: lineArt(<><path d="M3 21.5L21.5 3l7.5 7.5L10.5 29z"/><path d="M8 16.5l2.5 2.5M11.5 13l1.8 1.8M15 9.5l2.5 2.5M18.5 6l1.8 1.8"/></>) },
   { value: "protractor", label: "Protractor", icon: lineArt(<><path d="M3 24a13 13 0 0 1 26 0z"/><path d="M9.5 24a6.5 6.5 0 0 1 13 0"/><path d="M16 11v2.5M8.2 13.7l1.6 1.9M23.8 13.7l-1.6 1.9M4.8 18.8l2.3.9M27.2 18.8l-2.3.9"/><path d="M16 24v-2.5" stroke="#1d6fd6"/><circle cx="16" cy="24" r="1.2" stroke="#1d6fd6"/></>) },
-  { value: "compasses", label: "Compasses", icon: lineArt(<><path d="M16 2.5v3"/><circle cx="16" cy="7.5" r="2"/><path d="M14.8 9.2L7.5 26.5M7.5 26.5l-1 3"/><path d="M17.2 9.2l6 14.3"/><path d="M22.2 21.2l2.6-1.1 2.2 5.3-1.4 3-2.6-1.1z" stroke="#1d6fd6"/><path d="M10.5 19.5h9.5"/></>) },
+  { value: "compasses", label: "Compasses", icon: lineArt(<><path d="M16 2.5v3"/><circle cx="16" cy="7.5" r="2"/><path d="M14.9 9.3L8.2 26.2M8.2 26.2l-1 3.3"/><path d="M17.1 9.3l6.7 16.9"/><path d="M22.4 25.4l2.8-1.1M23.8 26.2l1 3.3" stroke="#1d6fd6"/></>) },
   { value: "trace", label: "Tracing paper", icon: lineArt(<><path d="M5 4h16l6 6v18H5z"/><path d="M21 4v6h6"/><path d="M10 23.5l5.5-9.5 5.5 9.5z" stroke="#1d6fd6" strokeDasharray="2.2 1.8"/></>) },
   { value: "loupe", label: "Magnifier for the ruler and protractor", icon: lineArt(<><circle cx="13.5" cy="13.5" r="9"/><path d="M20 20l8.5 8.5"/><path d="M9.5 13.5h8M13.5 9.5v8"/></>) },
 ];
@@ -170,9 +170,24 @@ function popupPlace(anchor: HTMLElement, el: HTMLElement): { left: number; top: 
  * pictures. Choosing one drops it at printed size in the middle of the view, chosen with Select so it can be moved,
  * turned and resized at once. Styled with the pen pop-up's classes, so it adds nothing to the site's first load.
  */
-function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (id: string) => void; onClose: () => void }) {
+/** The shapes' line, chosen before a shape goes down: black, medium (3 of the 6 thicknesses) unless changed here. */
+const SHAPE_PEN_KEY = "qb-shape-pen";
+const DEFAULT_SHAPE_PEN = { colour: "#1b1b1b", size: 2 };
+/** The pen palette less white and the sparkle pens, which would not show as a shape's line. */
+const SHAPE_COLOURS: string[] = PEN_PALETTE.filter(c => !isSparkle(c) && c !== "#ffffff");
+function readShapePen(): { colour: string; size: number } {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHAPE_PEN_KEY) ?? "null") as { colour?: unknown; size?: unknown } | null;
+    if (v && typeof v.colour === "string" && SHAPE_COLOURS.includes(v.colour) && Number.isInteger(v.size) && (v.size as number) >= 0 && (v.size as number) < SIZES.length) return { colour: v.colour, size: v.size as number };
+  } catch { /* A blocked or spoilt store gives the default. */ }
+  return DEFAULT_SHAPE_PEN;
+}
+
+function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (id: string, line: { colour: string; size: number }) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number }>();
+  const [line, setLine] = useState(readShapePen);
+  const choose = (next: { colour: string; size: number }) => { setLine(next); try { localStorage.setItem(SHAPE_PEN_KEY, JSON.stringify(next)); } catch { /* Kept for this menu only. */ } };
   useLayoutEffect(() => { if (box.current) setAt(popupPlace(anchor, box.current)); }, [anchor]);
   useEffect(() => {
     const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !anchor.contains(t)) onClose(); };
@@ -182,11 +197,20 @@ function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (
   }, [anchor, onClose]);
   const groups = SHAPE_GROUPS;
   return <div ref={box} className="qb-pen-menu" role="dialog" aria-label="Shapes" style={{ ...(at ? { left: at.left, top: at.top } : { visibility: "hidden" }), width: 264 }}>
+    <p className="qb-pen-label">Line thickness</p>
+    <div className="qb-pen-thickness" role="group" aria-label="Shape line thickness">
+      <button type="button" aria-label="Thinner" disabled={line.size === 0} onClick={() => choose({ ...line, size: line.size - 1 })}>−</button>
+      {SIZES.map((size, k) => <button key={size.label} type="button" className="qb-pen-dot" aria-pressed={k === line.size} title={size.label} aria-label={size.label} onClick={() => choose({ ...line, size: k })}><i style={{ width: 3 + k * 2.6, height: 3 + k * 2.6 }}/></button>)}
+      <button type="button" aria-label="Thicker" disabled={line.size === SIZES.length - 1} onClick={() => choose({ ...line, size: line.size + 1 })}>+</button>
+    </div>
+    <p className="qb-pen-label">Line colour</p>
+    <div className="qb-pen-swatches" role="group" aria-label="Shape line colour">{SHAPE_COLOURS.map(colour => <button key={colour} type="button" className="qb-pen-swatch" aria-pressed={line.colour === colour} title={colourName(colour)} aria-label={colourName(colour)} style={{ backgroundColor: colour }} onClick={() => choose({ ...line, colour })}/>)}</div>
     {groups.map(g => <div key={g} style={{ display: "contents" }}>
       <p className="qb-pen-label">{g}</p>
       <div role="group" aria-label={g} style={{ display: "grid", gridTemplateColumns: "repeat(6, 38px)", gap: 4 }}>
-        {SHAPES.filter(shape => shape.group === g).map(shape => { const icon = shapeIcon(shape); return <button key={shape.id} type="button" title={shape.label} aria-label={shape.label} onClick={() => onPick(shape.id)} style={{ width: 38, height: 38, padding: 2, border: "1px solid #cad4df", borderRadius: 6, background: "#fff", color: "#1d3557", cursor: "pointer" }}>
-          <svg viewBox="0 0 32 32" width="32" height="32" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon.faint && <path d={icon.faint} stroke="#a3adb8" strokeWidth=".7"/>}<path d={icon.d} stroke="currentColor" strokeWidth="1.5"/></svg>
+        {SHAPES.filter(shape => shape.group === g).map(shape => { const icon = shapeIcon(shape), name = shape.sides ? `${shape.label}, ${shape.sides} sides` : shape.label; return <button key={shape.id} type="button" title={name} aria-label={name} onClick={() => onPick(shape.id, line)} style={{ width: 38, height: 38, padding: 2, border: "1px solid #cad4df", borderRadius: 6, background: "#fff", color: "#1d3557", cursor: "pointer" }}>
+          <svg viewBox="0 0 32 32" width="32" height="32" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon.faint && <path d={icon.faint} stroke="#a3adb8" strokeWidth=".7"/>}<path d={icon.d} stroke="currentColor" strokeWidth="1.5"/>
+            {shape.sides && <text x="16" y="16" dy=".36em" textAnchor="middle" fontSize="11" fontWeight="600" fill="currentColor" stroke="none" fontFamily="Inter, sans-serif">{shape.sides}</text>}</svg>
         </button>; })}
       </div>
     </div>)}
@@ -316,7 +340,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
       <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
     </div>
-    {shapes && <ShapeMenu anchor={shapes} onClose={() => setShapes(undefined)} onPick={(id) => { const view = viewMiddle(shapes); setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail: { id, ...view } })); }}/>}
+    {shapes && <ShapeMenu anchor={shapes} onClose={() => setShapes(undefined)} onPick={(id, line) => { const view = viewMiddle(shapes); setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail: { id, ...view, ...line } })); }}/>}
     {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
   </div>;
 }

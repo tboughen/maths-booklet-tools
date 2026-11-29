@@ -505,7 +505,7 @@ test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids 
   await expect(present.locator(".present-side").first().locator("svg.qb-annotations")).toHaveCount(1);
   await rail.getByRole("button", { name: "Shapes" }).click();
   const menu = page.getByRole("dialog", { name: "Shapes" });
-  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon", "Coordinate grid", "Ratio table", "Grid for a single bracket", "Grid for double brackets"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon, 8 sides", "Irregular pentagon, 5 sides", "Coordinate grid", "Ratio table", "Grid for a single bracket", "Grid for double brackets"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("present-shapes-menu.png") });
   await menu.getByRole("button", { name: "Grid for double brackets", exact: true }).click();
   await expect(menu).toHaveCount(0);
@@ -526,6 +526,44 @@ test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids 
   expect(after.x - grid.x).toBeCloseTo(-100, -1);
   expect(after.width).toBeCloseTo(grid.width, 0);
   await page.screenshot({ path: test.info().outputPath("present-shape-grid.png") });
+});
+
+test("shapes go down in the line chosen first, black and medium unless changed; the ratio table is drawn as the Diagram Builder draws it", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await present.getByRole("button", { name: "Annotate" }).click();
+  const rail = present.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+  const layer = present.locator(".present-side").first().locator("svg.qb-annotations");
+  await expect(layer).toHaveCount(1);
+  await rail.getByRole("button", { name: "Shapes" }).click();
+  const menu = page.getByRole("dialog", { name: "Shapes" });
+  await expect(menu.getByRole("group", { name: "Shape line thickness" }).getByRole("button", { name: "Medium" })).toHaveAttribute("aria-pressed", "true");
+  await expect(menu.getByRole("group", { name: "Shape line colour" }).locator("[aria-pressed=true]")).toHaveCount(1);
+  // The regular polygons say how many sides they have.
+  await expect(menu.getByRole("button", { name: "Heptagon, 7 sides" }).locator("text")).toHaveText("7");
+  await menu.getByRole("button", { name: "Ratio table", exact: true }).click();
+  // Only the inside rules, as the Diagram Builder draws a ratio table: the line under the headings and the one between the columns.
+  await expect(layer).toHaveAttribute("data-strokes", "2");
+  const first = layer.locator(".qb-ink-pen path").first();
+  await expect(first).toHaveAttribute("stroke", "#1b1b1b");
+  const medium = Number(await first.getAttribute("stroke-width"));
+  expect(medium).toBeCloseTo(0.8 * 72 / 25.4, 2);
+  const scale = Number(await present.locator(".qb-stage").first().getAttribute("data-scale"));
+  const table = (await layer.locator(".qb-ink-pen").boundingBox())!;
+  expect(Math.abs(table.width - 30 * scale * 72 / 25.4)).toBeLessThan(8);
+  expect(Math.abs(table.height - 40 * scale * 72 / 25.4)).toBeLessThan(8);
+  // A thick red line, chosen before the shape goes down, and remembered for the next one.
+  await rail.getByRole("button", { name: "Shapes" }).click();
+  await menu.getByRole("group", { name: "Shape line thickness" }).getByRole("button", { name: "Thick", exact: true }).click();
+  await menu.getByRole("group", { name: "Shape line colour" }).getByRole("button", { name: "Red", exact: true }).click();
+  await menu.getByRole("button", { name: "Square", exact: true }).click();
+  await expect(layer).toHaveAttribute("data-strokes", "3");
+  const square = layer.locator(".qb-ink-pen path").last();
+  expect(Number(await square.getAttribute("stroke-width"))).toBeCloseTo(1.2 * 72 / 25.4, 2);
+  await expect(square).toHaveAttribute("stroke", "#e8343a");
+  await rail.getByRole("button", { name: "Shapes" }).click();
+  await expect(menu.getByRole("group", { name: "Shape line thickness" }).getByRole("button", { name: "Thick", exact: true })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("a chosen shape has yellow dots that move its corners while it stays the same kind of shape", async ({ page }) => {

@@ -31,10 +31,10 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Shapes (Tim 29 Nov 2026, `inkShapes.ts`): lines (line,
   arrow, double arrow); triangles (any, equilateral, isosceles, right-angled, obtuse); quadrilaterals (square,
   rectangle, parallelogram, rhombus, kite, trapezium, isosceles and right-angled trapezium, arrowhead, any); polygons
-  (regular pentagon to decagon, irregular pentagon and hexagon, circle, ellipse); maths (coordinate axes with 1 cm
-  ticks, a coordinate grid, first-quadrant axes, a two-column ratio table, and grids for expanding a single or double
+  (regular pentagon to decagon, irregular pentagon and hexagon, each button showing its number of sides; circle, ellipse); maths (coordinate axes with 1 cm
+  ticks, a coordinate grid, first-quadrant axes, a ratio table drawn as the Diagram Builder draws it (two 15 mm columns, a 10 mm heading band and three 10 mm rows, inside rules only), and grids for expanding a single or double
   bracket drawn as the Diagram Builder draws them: 15 mm cells, inside lines only, × in the corner). Each drops at
-  printed size in the chosen pen's colour at 0.5 mm in the middle of the view, already chosen with Select, and moves,
+  printed size in the middle of the view in the line chosen at the top of the Shapes menu (thickness from the pen's six, colour from the pen palette; black and Medium 0.8 mm unless changed, remembered on this device as `qb-shape-pen`), already chosen with Select, and moves,
   turns and resizes as one. A chosen shape with corners shows a yellow dot on each movable corner: dragging one moves
   that corner and the shape keeps its kind (a parallelogram stays a parallelogram, a rectangle keeps its right angles,
   an isosceles triangle stays isosceles; a right-angled triangle's sharp corners slide along their sides). The corners
@@ -43,13 +43,13 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   move, straight lines, shape snapping, level and upright within 5°,
   stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
   `mathsToolsGeometry.ts`): a 15 cm ruler, a 180° protractor and compasses drawn at printed size with the page (so they
-  grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°).
+  grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°). The ruler turns about its pink centre of rotation, which the teacher drags anywhere on the ruler along its 0 to 15 cm scale (whole mm, catching on the measuring edge and the starting line; it is picked up only inside the ruler, so a pen beside it still rules along the edge; the readout says "Turns about 4.3 cm"); dragged past an edge it slides along that edge.
   The ruler and protractor are solid: ink that reaches them is pushed to the nearest edge through `inkGuide.ts`. The
   compasses' needle moves them, the pencil leg sets the radius to the nearest mm, and swinging the top draws an arc
-  with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor. Tracing paper
-  (`TracingPaper.tsx`) is a 120 × 90 mm see-through sheet: ink that starts on it stays on the paper and moves with it;
+  with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor; it is off until the teacher turns it on. Tracing paper
+  (`TracingPaper.tsx`) is a 120 × 90 mm see-through sheet: ink that starts on it stays on the paper and moves with it, and the pen keeps its own pointer over it;
   slide it by its tab, turn it by its handle (quarter turns snap, the readout says "Turned 90° clockwise"); add a centre
-  of rotation (on the paper only, snapping to line ends within 2.5 mm) to pin it and turn about that point; flip it over
+  of rotation (on the paper only, snapping to line ends within 2.5 mm; dragged past an edge it slides along that edge) to pin it and turn about that point; flip it over
   (about the centre if set); copy what is underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when
   that was the last ink drawn. Tools are screen only. Fist erase works only on boards that report contact size to the browser; Tim's SMART
   board does not (tested with CueCurve, Nov 2026), so it is not promised.

@@ -12,7 +12,8 @@
 /** Sent by the rail with a shape id; the layer of the page in the middle of the view drops the shape there. */
 export const SHAPE_EVENT = "qb-ink-shape";
 /** The shape, and the middle of the rail's view in client pixels. */
-export interface ShapeDrop { id: string; x: number; y: number }
+/** A shape to drop at a client point, with its line's colour and thickness (one of the pen's six sizes). */
+export interface ShapeDrop { id: string; x: number; y: number; colour?: string; size?: number }
 
 export type MmPoint = [number, number];
 export interface ShapePart { points: MmPoint[]; faint?: boolean }
@@ -24,7 +25,8 @@ export const SHAPE_GROUPS: readonly ShapeGroup[] = ["Lines", "Triangles", "Quadr
  * lists the corners that have a dot (all of them if left out).
  */
 export interface Corners { start: MmPoint[]; outline: (v: MmPoint[], unit: number) => ShapePart[]; drag: (v: MmPoint[], i: number, p: MmPoint) => MmPoint[]; handles?: number[] }
-export interface ShapeDef { id: string; label: string; group: ShapeGroup; parts: () => ShapePart[]; corners?: Corners }
+/** `sides` is shown on a polygon's button, so nobody has to count them. */
+export interface ShapeDef { id: string; label: string; group: ShapeGroup; parts: () => ShapePart[]; corners?: Corners; sides?: number }
 
 const closed = (points: MmPoint[]): MmPoint[] => [...points, points[0]];
 const regular = (n: number, r: number, turn = -Math.PI / 2): MmPoint[] => Array.from({ length: n }, (_, i) => [r * Math.cos(turn + (2 * Math.PI * i) / n), r * Math.sin(turn + (2 * Math.PI * i) / n)] as MmPoint);
@@ -136,12 +138,14 @@ function axes(x0: number, x1: number, y0: number, y1: number, grid: boolean): Sh
 }
 
 /** A table of cells with every line drawn. */
-function table(cols: number[], rows: number[]): ShapePart[] {
-  const width = cols.reduce((a, b) => a + b, 0), height = rows.reduce((a, b) => a + b, 0);
-  const left = -width / 2, top = -height / 2, xs = [left], ys = [top];
-  for (const c of cols) xs.push(xs[xs.length - 1] + c);
-  for (const r of rows) ys.push(ys[ys.length - 1] + r);
-  return [...ys.map(y => line([left, y], [xs[xs.length - 1], y])), ...xs.map(x => line([x, top], [x, ys[ys.length - 1]]))];
+/**
+ * The Diagram Builder's ratio table (packages/ratio-table-core `renderRatioSvg`): 15 mm columns, a 10 mm heading band
+ * and 10 mm rows, with only the inside rules drawn, the line under the headings and the line between the columns.
+ */
+export const RATIO_COLUMN = 15, RATIO_ROW = 10;
+function ratioTable(rows: number): ShapePart[] {
+  const w = 2 * RATIO_COLUMN, h = (rows + 1) * RATIO_ROW, left = -w / 2, top = -h / 2;
+  return [line([left, top + RATIO_ROW], [left + w, top + RATIO_ROW]), line([0, top], [0, top + h])];
 }
 
 /**
@@ -200,20 +204,20 @@ export const SHAPES: ShapeDef[] = [
   shapeOf("right-trapezium", "Right-angled trapezium", "Quadrilaterals", corners([[-28, -16], [10, -16], [28, 16], [-28, 16]], rightTrapezium, rightTrapeziumOutline)),
   shapeOf("arrowhead", "Arrowhead", "Quadrilaterals", corners([[0, -22], [18, 22], [0, 8], [-18, 22]], kite)),
   shapeOf("quadrilateral", "Quadrilateral", "Quadrilaterals", corners([[-18, -18], [24, -12], [16, 20], [-26, 14]])),
-  { id: "pentagon", label: "Pentagon", group: "Polygons", parts: () => polygon(regular(5, 22)) },
-  { id: "hexagon", label: "Hexagon", group: "Polygons", parts: () => polygon(regular(6, 22, 0)) },
-  { id: "heptagon", label: "Heptagon", group: "Polygons", parts: () => polygon(regular(7, 22)) },
-  { id: "octagon", label: "Octagon", group: "Polygons", parts: () => polygon(regular(8, 22, Math.PI / 8)) },
-  { id: "nonagon", label: "Nonagon", group: "Polygons", parts: () => polygon(regular(9, 22)) },
-  { id: "decagon", label: "Decagon", group: "Polygons", parts: () => polygon(regular(10, 22, 0)) },
-  shapeOf("irregular-pentagon", "Irregular pentagon", "Polygons", corners([[-4, -22], [24, -6], [16, 20], [-18, 18], [-26, -6]])),
-  shapeOf("irregular-hexagon", "Irregular hexagon", "Polygons", corners([[-12, -20], [16, -22], [28, 0], [14, 20], [-16, 18], [-28, -2]])),
+  { id: "pentagon", label: "Pentagon", group: "Polygons", parts: () => polygon(regular(5, 22)), sides: 5 },
+  { id: "hexagon", label: "Hexagon", group: "Polygons", parts: () => polygon(regular(6, 22, 0)), sides: 6 },
+  { id: "heptagon", label: "Heptagon", group: "Polygons", parts: () => polygon(regular(7, 22)), sides: 7 },
+  { id: "octagon", label: "Octagon", group: "Polygons", parts: () => polygon(regular(8, 22, Math.PI / 8)), sides: 8 },
+  { id: "nonagon", label: "Nonagon", group: "Polygons", parts: () => polygon(regular(9, 22)), sides: 9 },
+  { id: "decagon", label: "Decagon", group: "Polygons", parts: () => polygon(regular(10, 22, 0)), sides: 10 },
+  { ...shapeOf("irregular-pentagon", "Irregular pentagon", "Polygons", corners([[-4, -22], [24, -6], [16, 20], [-18, 18], [-26, -6]])), sides: 5 },
+  { ...shapeOf("irregular-hexagon", "Irregular hexagon", "Polygons", corners([[-12, -20], [16, -22], [28, 0], [14, 20], [-16, 18], [-28, -2]])), sides: 6 },
   { id: "circle", label: "Circle", group: "Polygons", parts: () => [{ points: ellipse(20, 20) }] },
   { id: "ellipse", label: "Ellipse", group: "Polygons", parts: () => [{ points: ellipse(30, 18) }] },
   { id: "axes", label: "Coordinate axes", group: "Maths", parts: () => axes(-50, 50, -40, 40, false) },
   { id: "axes-grid", label: "Coordinate grid", group: "Maths", parts: () => axes(-50, 50, -40, 40, true) },
   { id: "axes-first", label: "First quadrant axes", group: "Maths", parts: () => axes(0, 80, 0, 60, true).map(p => ({ ...p, points: p.points.map(([x, y]) => [x - 40, y + 30] as MmPoint) })) },
-  { id: "ratio-table", label: "Ratio table", group: "Maths", parts: () => table([26, 26], [11, 11, 11, 11]) },
+  { id: "ratio-table", label: "Ratio table", group: "Maths", parts: () => ratioTable(3) },
   { id: "single-bracket", label: "Grid for a single bracket", group: "Maths", parts: () => bracketGrid(2, 3) },
   { id: "double-bracket", label: "Grid for double brackets", group: "Maths", parts: () => bracketGrid(3, 3) },
 ];
