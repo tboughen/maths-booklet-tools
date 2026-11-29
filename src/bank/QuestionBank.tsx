@@ -358,7 +358,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
           {displayNotes.length>0&&<div className="qb-display-notes" role="note" aria-label="Source notes">{displayNotes.map((note,i)=><p className="qb-erratum" key={i}>{note}</p>)}</div>}
           <div className="qb-stage-frame"><div className="qb-panes">{on.map(renderPane)}</div>
           {question&&pen.annotating&&<AnnotationBar preferences={pen.prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(isVisibleKey)} canRedo={pen.canRedo(isVisibleKey)} hasInk={viewHasInk} anyInk={hasInk(ink)} onUndo={()=>pen.undo(isVisibleKey)} onRedo={()=>pen.redo(isVisibleKey)} onClear={()=>pen.clear(visibleKeys)} onClearAll={()=>pen.clear(Object.keys(ink))} onClose={pen.close} mathsTools={{on:t=>t==="loupe"?pen.mathsTools.loupe:!!pen.mathsTools[t],onToggle:pen.toggleMathsTool}}/>}
-          {question&&pen.annotating&&<MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} pen={{colour:pen.settings.penColour,width:pen.settings.penSize}}/>}
+          {question&&pen.annotating&&<MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={pen.settings}/>}
           {question&&display&&<div className="qb-display-dock">{annotateButton}<ZoomControls floating zoom={zoom} onStep={zoomStep} onFit={zoomFit}/></div>}
           </div>
           <footer className="qb-footer">

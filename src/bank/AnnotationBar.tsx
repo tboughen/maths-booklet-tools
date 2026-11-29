@@ -74,6 +74,7 @@ const MATHS_TOOLS: { value: MathsTool | "loupe"; label: string; icon: ReactNode 
   { value: "ruler", label: "Ruler", icon: lineArt(<><path d="M3 21.5L21.5 3l7.5 7.5L10.5 29z"/><path d="M8 16.5l2.5 2.5M11.5 13l1.8 1.8M15 9.5l2.5 2.5M18.5 6l1.8 1.8"/></>) },
   { value: "protractor", label: "Protractor", icon: lineArt(<><path d="M3 24a13 13 0 0 1 26 0z"/><path d="M9.5 24a6.5 6.5 0 0 1 13 0"/><path d="M16 11v2.5M8.2 13.7l1.6 1.9M23.8 13.7l-1.6 1.9M4.8 18.8l2.3.9M27.2 18.8l-2.3.9"/><path d="M16 24v-2.5" stroke="#1d6fd6"/><circle cx="16" cy="24" r="1.2" stroke="#1d6fd6"/></>) },
   { value: "compasses", label: "Compasses", icon: lineArt(<><path d="M16 2.5v3"/><circle cx="16" cy="7.5" r="2"/><path d="M14.8 9.2L7.5 26.5M7.5 26.5l-1 3"/><path d="M17.2 9.2l6 14.3"/><path d="M22.2 21.2l2.6-1.1 2.2 5.3-1.4 3-2.6-1.1z" stroke="#1d6fd6"/><path d="M10.5 19.5h9.5"/></>) },
+  { value: "trace", label: "Tracing paper", icon: lineArt(<><path d="M5 4h16l6 6v18H5z"/><path d="M21 4v6h6"/><path d="M10 23.5l5.5-9.5 5.5 9.5z" stroke="#1d6fd6" strokeDasharray="2.2 1.8"/></>) },
   { value: "loupe", label: "Magnifier for the ruler and protractor", icon: lineArt(<><circle cx="13.5" cy="13.5" r="9"/><path d="M20 20l8.5 8.5"/><path d="M9.5 13.5h8M13.5 9.5v8"/></>) },
 ];
 

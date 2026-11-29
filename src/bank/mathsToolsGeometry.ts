@@ -5,9 +5,48 @@ export interface MathsToolsState {
   ruler?: { x: number; y: number; t: number };
   protractor?: { x: number; y: number; t: number };
   compasses?: { x: number; y: number; r: number; a: number };
+  trace?: TracingPaper;
   loupe: boolean;
 }
-export type MathsTool = "ruler" | "protractor" | "compasses";
+export type MathsTool = "ruler" | "protractor" | "compasses" | "trace";
+
+/** Ink on the tracing paper, in mm on the paper (its middle is 0, 0), so it moves, turns and flips with it. */
+export interface PaperStroke { kind: "pen" | "highlighter"; colour: string; size: number; points: P[] }
+/** What was under the paper when copied: a picture placed in mm about the paper's middle at that moment. */
+export interface PaperCopy { src: string; at: P; w: number; h: number; t: number; flip: 1 | -1 }
+/**
+ * The tracing paper: its middle (frame pixels), turn (radians) and whether it is flipped over. A centre of rotation
+ * (frame pixels) pins it to the page; `tPin` is its turn when pinned, so the readout says how far it has turned since.
+ */
+export interface TracingPaper { x: number; y: number; t: number; flip: 1 | -1; centre?: P; tPin: number; pinning?: boolean; ink: PaperStroke[]; copy?: PaperCopy }
+export const PAPER_W = 120, PAPER_H = 90, PAPER_SNAP = 2.5;
+export const newTracingPaper = (): TracingPaper => ({ x: NaN, y: NaN, t: 0, flip: 1, tPin: 0, ink: [] });
+/** A frame point (pixels) on the paper, in paper mm; `k` is pixels per mm. */
+export const paperLocal = (p: TracingPaper, [x, y]: P, k: number): P => { const [lx, ly] = rot([(x - p.x) / k, (y - p.y) / k], -p.t); return [lx * p.flip, ly]; };
+/** A paper point (mm) back in frame pixels. */
+export const paperWorld = (p: TracingPaper, [lx, ly]: P, k: number): P => { const [wx, wy] = rot([lx * p.flip, ly], p.t); return [p.x + wx * k, p.y + wy * k]; };
+export const onPaper = ([lx, ly]: P) => Math.abs(lx) <= PAPER_W / 2 && Math.abs(ly) <= PAPER_H / 2;
+/** How far the paper has turned since it was pinned (or since it came out), as a teacher says it. */
+export function turnedText(p: TracingPaper) {
+  const d = Math.round(((deg(p.t - (p.centre ? p.tPin : 0)) % 360) + 360) % 360);
+  return d === 0 || d === 360 ? "Not turned" : d <= 180 ? `Turned ${d}° clockwise` : `Turned ${360 - d}° anticlockwise`;
+}
+/** Turns the paper by `by` radians about a frame point, keeping that point still. */
+export function turnPaperAbout(p: TracingPaper, pivot: P, by: number): TracingPaper {
+  const [ox, oy] = rot([p.x - pivot[0], p.y - pivot[1]], by);
+  return { ...p, x: pivot[0] + ox, y: pivot[1] + oy, t: p.t + by };
+}
+/** Flips the paper over the upright line (on the paper) through a frame point, keeping that point still. */
+export function flipPaperAbout(p: TracingPaper, pivot: P, k: number): TracingPaper {
+  const l = paperLocal(p, pivot, k), flipped: TracingPaper = { ...p, flip: p.flip === 1 ? -1 : 1 }, now = paperWorld(flipped, l, k);
+  return { ...flipped, x: p.x + pivot[0] - now[0], y: p.y + pivot[1] - now[1] };
+}
+/** Quarter turns (relative to `base`) snap within 4°. */
+export function snapQuarter(t: number, base: number) {
+  let rel = ((deg(t - base) % 360) + 360) % 360;
+  for (const q of [0, 90, 180, 270, 360]) if (Math.abs(rel - q) <= 4) rel = q % 360;
+  return base + rad(rel);
+}
 export const noMathsTools: MathsToolsState = { loupe: true };
 
 export const RULER = 150, RULER_PAD = 6, RULER_H = 30, RULER_TOP = -19;

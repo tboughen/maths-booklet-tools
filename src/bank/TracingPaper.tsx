@@ -1,0 +1,246 @@
+/**
+ * The pen's tracing paper (Tim, 28 Nov 2026): a see-through 120 × 90 mm sheet at printed size. Ink that starts on it
+ * lands on the paper and moves, turns and flips with it. Slide it by its tab; turn it with the blue arrow (quarter turns
+ * snap); add a centre of rotation on the paper to pin it and turn it about that point; flip it over; copy what is
+ * underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when that was the last ink drawn. Screen only.
+ */
+import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { PT_PER_MM, strokePath } from "./annotations";
+import type { AnnotationSettings } from "./AnnotationLayer";
+import { guideFor, type GuideMemo } from "./inkGuide";
+import { highlighterChisel } from "./inkShape";
+import { flipPaperAbout, onPaper, PAPER_H, PAPER_SNAP, PAPER_W, paperLocal, paperWorld, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
+import { isSparkle, sparkleSwatch } from "./sparkleColours";
+
+interface Props {
+  paper: TracingPaper;
+  /** The paper as it is right now (the newest state, even mid-drag). */
+  live: () => TracingPaper;
+  set: (next: TracingPaper) => void;
+  /** Pixels per printed mm at a frame point. */
+  k: (x: number, y: number) => number;
+  /** The tools' frame's top-left corner in client pixels. */
+  origin: () => P;
+  frame: () => HTMLElement | undefined;
+  settings: AnnotationSettings;
+  setReadout: (text: string) => void;
+  /** Follows one pointer until it lifts. */
+  follow: (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => void;
+  turnHandle: (at: P, label: string, onPointerDown: (e: ReactPointerEvent) => void) => ReactNode;
+}
+
+const ICONS = {
+  centre: "M0 -3.4v2M0 1.4v2M-3.4 0h2M1.4 0h2M-.7 0a.7 .7 0 1 0 1.4 0a.7 .7 0 1 0 -1.4 0",
+  flip: "M-.6 -2.8v5.6M-1.6 2.2l-2.2-2.2 2.2-2.2zM1.6 -2.2l2.2 2.2-2.2 2.2z",
+  copy: "M-2.6 -1.4h3.6v4.2h-3.6zM-1 -1.4v-1.4h3.6v4.2h-1.6",
+  clear: "M-2.4 -1.8h4.8M-.9 -1.8v-.9h1.8v.9M-1.8 -1.8l.4 4.4h2.8l.4-4.4",
+};
+
+/** One paper stroke: pens as a round-ended line, highlighters as the upright chisel band, sparkle pens in their swatch. */
+function PaperInk({ stroke }: { stroke: PaperStroke }) {
+  if (stroke.kind === "highlighter") return <path d={highlighterChisel(stroke.points, stroke.size)} fill={stroke.colour} opacity={0.5}/>;
+  const colour = isSparkle(stroke.colour) ? sparkleSwatch[stroke.colour] : stroke.colour;
+  return stroke.points.length === 1
+    ? <circle cx={stroke.points[0][0]} cy={stroke.points[0][1]} r={stroke.size / 2} fill={colour}/>
+    : <path d={strokePath(stroke.points)} fill="none" stroke={colour} strokeWidth={stroke.size} strokeLinecap="round" strokeLinejoin="round"/>;
+}
+
+export function TracingPaperTool({ paper, live, set, k, origin, frame, settings, setReadout, follow, turnHandle }: Props) {
+  const clip = useId().replace(/:/g, "");
+  const [drawing, setDrawing] = useState<PaperStroke>();
+  // The paper's own undo: what its ink and copy were before each change, and when the paper last changed.
+  const past = useRef<{ ink: PaperStroke[]; copy?: PaperCopy }[]>([]);
+  const changedAt = useRef(0), pageChangedAt = useRef(0);
+  const remember = () => { const p = live(); past.current.push({ ink: p.ink, copy: p.copy }); if (past.current.length > 100) past.current.shift(); changedAt.current = performance.now(); };
+
+  // Page ink changing (drawn, rubbed out or undone) makes Ctrl+Z belong to the page again.
+  useEffect(() => {
+    const f = frame();
+    if (!f) return;
+    const observer = new MutationObserver(() => { pageChangedAt.current = performance.now(); });
+    observer.observe(f, { subtree: true, attributes: true, attributeFilter: ["data-strokes"] });
+    const undo = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
+      if (!past.current.length || changedAt.current <= pageChangedAt.current) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      const before = past.current.pop()!;
+      set({ ...live(), ink: before.ink, copy: before.copy });
+    };
+    window.addEventListener("keydown", undo, true);
+    return () => { observer.disconnect(); window.removeEventListener("keydown", undo, true); };
+  }, [frame, live, set]);
+
+  const kp = k(paper.x, paper.y);
+  // Ink on the paper is steered by the ruler and protractor too; one memo a stroke keeps it on one edge.
+  const memo = useRef<GuideMemo>({ edges: {} });
+  const at = (cx: number, cy: number): P => { const f = frame(), [ox, oy] = origin(), [gx, gy] = (f && guideFor(f)?.(cx, cy, memo.current)) ?? [cx, cy]; return [gx - ox, gy - oy]; };
+  /** A centre of rotation snaps to the ends of lines drawn on the paper within 2.5 mm. */
+  const snap = (point: P): P => {
+    const p = live(), scale = k(p.x, p.y);
+    let best = point, distance = PAPER_SNAP * scale;
+    for (const s of p.ink) for (const end of [s.points[0], s.points[s.points.length - 1]]) {
+      const w = paperWorld(p, end, scale), d = Math.hypot(w[0] - point[0], w[1] - point[1]);
+      if (d < distance) { distance = d; best = w; }
+    }
+    return best;
+  };
+
+  const drawingTool = settings.tool === "pen" || settings.tool === "highlighter" || settings.tool === "eraser";
+  const onSheet = (e: ReactPointerEvent) => {
+    if (e.button > 0) return;
+    const p = live(), scale = k(p.x, p.y), [ox, oy] = origin();
+    if (p.pinning) {
+      e.stopPropagation(); e.preventDefault();
+      const point = snap([e.clientX - ox, e.clientY - oy]);
+      set({ ...p, centre: point, tPin: p.t, pinning: false }); setReadout("");
+      return;
+    }
+    if (!drawingTool) return;
+    if (settings.tool === "eraser") {
+      remember();
+      let rubbed = false;
+      const rub = (cx: number, cy: number) => {
+        const now = live(), l = paperLocal(now, [cx - ox, cy - oy], scale);
+        const ink = now.ink.filter(s => !s.points.some(q => Math.hypot(q[0] - l[0], q[1] - l[1]) < 3 + s.size / 2));
+        if (ink.length !== now.ink.length) { rubbed = true; set({ ...now, ink }); }
+      };
+      rub(e.clientX, e.clientY);
+      follow(e, rub, () => { if (!rubbed) past.current.pop(); });
+      return;
+    }
+    const highlighter = settings.tool === "highlighter";
+    memo.current = { edges: {} };
+    const stroke: PaperStroke = { kind: highlighter ? "highlighter" : "pen", colour: highlighter ? settings.highlighterColour : settings.penColour, size: (highlighter ? settings.highlighterSize : settings.penSize) / PT_PER_MM, points: [paperLocal(p, at(e.clientX, e.clientY), scale)] };
+    setDrawing(stroke);
+    follow(e, (cx, cy) => {
+      const q = paperLocal(live(), at(cx, cy), scale), last = stroke.points[stroke.points.length - 1];
+      if (Math.hypot(q[0] - last[0], q[1] - last[1]) > 0.35) { stroke.points = [...stroke.points, q]; setDrawing({ ...stroke }); }
+    }, () => { setDrawing(undefined); remember(); const now = live(); set({ ...now, ink: [...now.ink, stroke] }); });
+  };
+
+  // Slide by the tab; a centre of rotation pins the paper, as a pencil point through real tracing paper would.
+  const slide = (e: ReactPointerEvent) => {
+    if (live().centre) return;
+    const start = [e.clientX, e.clientY], from = live();
+    follow(e, (x, y) => {
+      // The tab never leaves the frame, so the paper can always be picked up again.
+      const box = frame()?.getBoundingClientRect(), scale = k(from.x, from.y), [tx, ty] = rot([0, -PAPER_H / 2 - 3], from.t).map(v => v * scale);
+      let nx = from.x + x - start[0], ny = from.y + y - start[1];
+      if (box) { nx = Math.max(8 - tx, Math.min(box.width - 8 - tx, nx)); ny = Math.max(8 - ty, Math.min(box.height - 8 - ty, ny)); }
+      set({ ...live(), x: nx, y: ny });
+    });
+  };
+  // Turn about the centre of rotation, or the middle; quarter turns snap.
+  const turn = (e: ReactPointerEvent) => {
+    const from = live(), pivot: P = from.centre ?? [from.x, from.y], [ox, oy] = origin();
+    const a0 = Math.atan2(e.clientY - oy - pivot[1], e.clientX - ox - pivot[0]);
+    follow(e, (x, y) => {
+      const raw = from.t + Math.atan2(y - oy - pivot[1], x - ox - pivot[0]) - a0, t = snapQuarter(raw, from.centre ? from.tPin : 0);
+      const next = turnPaperAbout(from, pivot, t - from.t);
+      set({ ...live(), x: next.x, y: next.y, t: next.t }); setReadout(turnedText(next));
+    }, () => setReadout(""));
+  };
+  const button = (x: number, icon: keyof typeof ICONS, label: string, pressed: boolean, act: () => void) =>
+    <g key={icon} className="qb-tool-grip qb-paper-button" transform={`translate(${x} ${PAPER_H / 2 + 8.5}) rotate(${-deg(paper.t)})`} role="button" aria-label={label} aria-pressed={pressed}
+      onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); act(); }}>
+      <title>{label}</title>
+      <circle r={5.8} fill={pressed ? "#1e6fe8" : "#fff"} stroke="#1e6fe8" strokeWidth={0.5}/>
+      <path d={ICONS[icon]} transform="scale(1.3)" stroke={pressed ? "#fff" : "#1e6fe8"} strokeWidth={0.45} fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+    </g>;
+  const toggleCentre = () => {
+    const p = live();
+    if (p.centre) { set({ ...p, centre: undefined, pinning: false }); setReadout(""); }
+    else { set({ ...p, pinning: !p.pinning }); setReadout(p.pinning ? "" : "Tap the paper where it turns about"); }
+  };
+  const flip = () => { const p = live(), scale = k(p.x, p.y); set(flipPaperAbout(p, p.centre ?? [p.x, p.y], scale)); };
+  const copy = async () => {
+    const f = frame(), p = live(), scale = k(p.x, p.y), [ox, oy] = origin();
+    if (!f) return;
+    const corners = ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as P[]).map(([sx, sy]) => paperWorld(p, [sx * PAPER_W / 2, sy * PAPER_H / 2], scale));
+    const left = Math.min(...corners.map(c => c[0])), top = Math.min(...corners.map(c => c[1])), w = Math.max(...corners.map(c => c[0])) - left, h = Math.max(...corners.map(c => c[1])) - top;
+    const src = await pictureUnder(f, { left: left + ox, top: top + oy, width: w, height: h });
+    if (!src) return;
+    remember();
+    set({ ...live(), copy: { src, at: [(left - p.x) / scale, (top - p.y) / scale], w: w / scale, h: h / scale, t: p.t, flip: p.flip } });
+  };
+  const clear = () => { const p = live(); if (!p.ink.length && !p.copy) return; remember(); set({ ...p, ink: [], copy: undefined }); };
+
+  const centre = paper.centre, kc = centre ? k(centre[0], centre[1]) : kp;
+  const moveCentre = (e: ReactPointerEvent) => {
+    const [ox, oy] = origin();
+    follow(e, (x, y) => { const p = live(), point: P = [x - ox, y - oy]; if (onPaper(paperLocal(p, point, k(p.x, p.y)))) set({ ...p, centre: snap(point) }); });
+  };
+  const ink = drawing ? [...paper.ink, drawing] : paper.ink;
+  return <>
+    <g className="qb-maths-tool qb-tracing-paper" transform={`translate(${paper.x} ${paper.y}) rotate(${deg(paper.t)}) scale(${kp})`}>
+      <g transform={`scale(${paper.flip} 1)`}>
+        <clipPath id={clip}><rect x={-PAPER_W / 2} y={-PAPER_H / 2} width={PAPER_W} height={PAPER_H}/></clipPath>
+        <rect className="qb-paper-sheet" x={-PAPER_W / 2} y={-PAPER_H / 2} width={PAPER_W} height={PAPER_H} rx={0.6} fill="rgba(247,249,252,.58)" stroke="#9fb0c6" strokeWidth={0.3}
+          style={{ pointerEvents: drawingTool || paper.pinning ? "all" : "none", cursor: paper.pinning ? "copy" : "crosshair" }} onPointerDown={onSheet} aria-label="Tracing paper"/>
+        <g clipPath={`url(#${clip})`} pointerEvents="none">
+          {paper.copy && <g transform={`scale(${paper.copy.flip} 1) rotate(${-deg(paper.copy.t)})`} opacity={0.85}>
+            <image href={paper.copy.src} x={paper.copy.at[0]} y={paper.copy.at[1]} width={paper.copy.w} height={paper.copy.h} preserveAspectRatio="none"/>
+          </g>}
+          {ink.map((stroke, i) => <PaperInk key={i} stroke={stroke}/>)}
+        </g>
+      </g>
+      <g className={centre ? undefined : "qb-tool-grip"} opacity={centre ? 0.45 : 1} onPointerDown={slide} role="button" aria-label={centre ? "Tracing paper pinned by its centre of rotation" : "Move the tracing paper"}>
+        <rect x={-11} y={-PAPER_H / 2 - 6.5} width={22} height={6.5} rx={2} fill="#fff" stroke="#9fb0c6" strokeWidth={0.3}/>
+        {[-4, 0, 4].flatMap(dx => [-4.6, -2.6].map(dy => <circle key={`${dx}${dy}`} cx={dx} cy={-PAPER_H / 2 + dy} r={0.55} fill="#6c808c"/>))}
+      </g>
+      {turnHandle([PAPER_W / 2 + 7, -PAPER_H / 2 - 7], "Turn the tracing paper", turn)}
+      {button(-21, "centre", centre ? "Remove the centre of rotation" : "Add a centre of rotation", !!centre || !!paper.pinning, toggleCentre)}
+      {button(-7, "flip", "Flip the tracing paper over", paper.flip < 0, flip)}
+      {button(7, "copy", "Copy what's underneath", false, () => void copy())}
+      {button(21, "clear", "Clear the tracing paper", false, clear)}
+    </g>
+    {centre && <g className="qb-maths-tool" transform={`translate(${centre[0]} ${centre[1]}) scale(${kc})`}>
+      <g className="qb-tool-grip" onPointerDown={moveCentre} role="button" aria-label="Centre of rotation">
+        <circle r={4.5} fill="transparent"/>
+        <circle r={2.6} fill="rgba(216,27,96,.12)" stroke="#d81b60" strokeWidth={0.4}/>
+        <path d="M0 -4.2v2.6M0 1.6v2.6M-4.2 0h2.6M1.6 0h2.6" stroke="#d81b60" strokeWidth={0.4} strokeLinecap="round"/>
+        <circle r={0.55} fill="#d81b60"/>
+      </g>
+    </g>}
+  </>;
+}
+
+/** A picture of the image of an SVG ink layer, once loaded. */
+function loadInk(layer: SVGSVGElement): Promise<HTMLImageElement | undefined> {
+  const markup = new XMLSerializer().serializeToString(layer).replace("<svg", `<svg width="${layer.viewBox.baseVal.width}" height="${layer.viewBox.baseVal.height}"`);
+  return new Promise(resolve => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => resolve(undefined); image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`; });
+}
+
+/**
+ * What is under a client rectangle, the pages and their ink, as a graphite picture: dark marks stay, white goes clear,
+ * so the copy sits on the paper like a pencil tracing.
+ */
+async function pictureUnder(frame: HTMLElement, box: { left: number; top: number; width: number; height: number }): Promise<string | undefined> {
+  const ratio = Math.min(2, window.devicePixelRatio || 1), canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(box.width * ratio)); canvas.height = Math.max(1, Math.round(box.height * ratio));
+  const x = canvas.getContext("2d", { willReadFrequently: true });
+  if (!x) return undefined;
+  const seen = (r: DOMRect) => r.width > 0 && r.right >= box.left && r.left <= box.left + box.width && r.bottom >= box.top && r.top <= box.top + box.height;
+  const place = (r: DOMRect) => [(r.left - box.left) * ratio, (r.top - box.top) * ratio, r.width * ratio, r.height * ratio] as const;
+  for (const page of frame.querySelectorAll<HTMLCanvasElement>(".qb-canvas-host canvas")) { const r = page.getBoundingClientRect(); if (seen(r)) x.drawImage(page, ...place(r)); }
+  const layers = [...frame.querySelectorAll<SVGSVGElement>(".qb-annotations")].filter(l => seen(l.getBoundingClientRect()));
+  const pictures = await Promise.all(layers.map(loadInk));
+  const read = () => x.getImageData(0, 0, canvas.width, canvas.height);
+  let pixels: ImageData;
+  try {
+    layers.forEach((layer, i) => { const image = pictures[i]; if (image) x.drawImage(image, ...place(layer.getBoundingClientRect())); });
+    pixels = read();
+  } catch {
+    // A browser that will not read back a drawn SVG picture: copy the pages without the ink.
+    x.clearRect(0, 0, canvas.width, canvas.height);
+    for (const page of frame.querySelectorAll<HTMLCanvasElement>(".qb-canvas-host canvas")) { const r = page.getBoundingClientRect(); if (seen(r)) x.drawImage(page, ...place(r)); }
+    pixels = read();
+  }
+  const d = pixels.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3] / 255, light = a * (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) + (1 - a) * 255;
+    d[i] = 58; d[i + 1] = 63; d[i + 2] = 71; d[i + 3] = Math.max(0, Math.min(255, (255 - light) * 1.5));
+  }
+  x.putImageData(pixels, 0, 0);
+  return canvas.toDataURL("image/png");
+}
