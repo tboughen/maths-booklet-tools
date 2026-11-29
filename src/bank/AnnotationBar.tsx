@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { Eraser, GripHorizontal, Hand, Palette, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
 import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
+import type { RailPlace } from "./railPlace";
+export type { RailPlace } from "./railPlace";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
 const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
@@ -28,12 +30,12 @@ interface Props {
   movable?: { place: RailPlace; onPlace: (place: RailPlace) => void };
 }
 
-/** Where a movable rail sits: docked at the right (the default) or left edge, or floating at a spot in its frame. */
-export type RailPlace = "right" | "left" | { x: number; y: number };
-/** Dropped this close to a side of the frame, the rail docks there. */
-const SNAP = 48;
+/** Let go with the pointer this close to a side of the frame, and the rail docks along that side. */
+const SNAP = 64;
+/** Enter on the grip moves the rail round the edges in this order. */
+const NEXT_EDGE: Record<string, RailPlace> = { right: "bottom", bottom: "left", left: "top", top: "right" };
 
-/** Drag the rail by its grip; let go near an edge to dock it there; double-click puts it back on the right. */
+/** Drag the rail by its grip; let go near an edge to dock it there (left, right, top or bottom); double-click puts it back on the right. */
 function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place: RailPlace) => void) {
   const rail = event.currentTarget.closest<HTMLElement>(".qb-annotate-bar"), frame = rail?.parentElement;
   if (!rail || !frame) return;
@@ -46,8 +48,10 @@ function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place:
   const move = (e: PointerEvent) => onPlace(at(e));
   const up = (e: PointerEvent) => {
     grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up);
-    const p = at(e);
-    onPlace(p.x < SNAP ? "left" : p.x > f.width - r.width - SNAP ? "right" : p);
+    // The pointer, not the rail, decides the edge: a docked rail fills a whole side, so its own box is always at one.
+    const edges: [RailPlace, number][] = [["left", e.clientX - f.left], ["right", f.right - e.clientX], ["top", e.clientY - f.top], ["bottom", f.bottom - e.clientY]];
+    const [edge, distance] = edges.sort((a, b) => a[1] - b[1])[0];
+    onPlace(distance < SNAP ? edge : at(e));
   };
   grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
 }
@@ -114,9 +118,11 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
     const el = box.current;
     if (!el) return;
     const a = menu.anchor.getBoundingClientRect(), m = el.getBoundingClientRect(), rail = menu.anchor.closest(".qb-annotate-bar")!.getBoundingClientRect();
-    const onLeft = rail.left + rail.width / 2 < window.innerWidth / 2;
-    const left = onLeft ? rail.right + 8 : rail.left - m.width - 8;
-    setAt({ left: Math.max(8, Math.min(window.innerWidth - m.width - 8, left)), top: Math.max(8, Math.min(window.innerHeight - m.height - 8, a.top)) });
+    // Beside a rail down a side; below or above a bar along the top or bottom.
+    let left: number, top: number;
+    if (rail.width > rail.height) { left = a.left; top = rail.top + rail.height / 2 < window.innerHeight / 2 ? rail.bottom + 8 : rail.top - m.height - 8; }
+    else { left = rail.left + rail.width / 2 < window.innerWidth / 2 ? rail.right + 8 : rail.left - m.width - 8; top = a.top; }
+    setAt({ left: Math.max(8, Math.min(window.innerWidth - m.width - 8, left)), top: Math.max(8, Math.min(window.innerHeight - m.height - 8, top)) });
   }, [menu]);
   useEffect(() => {
     const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !menu.anchor.contains(t)) onClose(); };
@@ -202,11 +208,12 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-add" title={highlighter ? "Add a highlighter" : "Add a pen"} aria-label={highlighter ? "Add a highlighter" : "Add a pen"} disabled={list.length >= 24} onClick={(e) => add(e.currentTarget)}><Plus size={18}/></button>
     </div>;
   };
-  return <div className={`qb-annotate-bar${place === "left" ? " is-left" : ""}${floating ? " is-floating" : ""}`} role="toolbar" aria-orientation="vertical" aria-label="Annotation tools (screen only)" data-drawing={drawing} onKeyDown={moveAlongRail} style={floating ? { left: `clamp(0px, ${floating.x}px, calc(100% - 64px))`, top: `clamp(0px, ${floating.y}px, calc(100% - 160px))` } : undefined}>
+  const across = place === "top" || place === "bottom";
+  return <div className={`qb-annotate-bar${place === "left" ? " is-left" : ""}${across ? ` is-horizontal is-${place}` : ""}${floating ? " is-floating" : ""}`} role="toolbar" aria-orientation={across ? "horizontal" : "vertical"} aria-label="Annotation tools (screen only)" data-drawing={drawing} onKeyDown={moveAlongRail} style={floating ? { left: `clamp(0px, ${floating.x}px, calc(100% - 64px))`, top: `clamp(0px, ${floating.y}px, calc(100% - 160px))` } : undefined}>
     <svg width="0" height="0" className="qb-annotate-defs" aria-hidden="true"><defs><linearGradient id="qb-pen-shade" x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55"/><stop offset=".45" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".28"/></linearGradient>
       <linearGradient id="qb-rail-rainbow" x1="0" y1="0" x2="0" y2="1">{["#ff2d2d", "#ff9a1a", "#ffd91a", "#2fc850", "#1aa0ff", "#a03be0"].map((c, i) => <stop key={c} offset={i / 5} stopColor={c}/>)}</linearGradient>
       <linearGradient id="qb-rail-galaxy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2b1470"/><stop offset=".45" stopColor="#8e2ad0"/><stop offset=".7" stopColor="#2fc0d8"/><stop offset="1" stopColor="#1a3fa8"/></linearGradient></defs></svg>
-    {movable && <button type="button" className="qb-annotate-grip" title="Drag to move the pen tools · double-click to put them back" aria-label="Move the pen tools" onPointerDown={(e) => startDrag(e, movable.onPlace)} onDoubleClick={() => movable.onPlace("right")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); movable.onPlace(place === "left" ? "right" : "left"); } }}><GripHorizontal size={18}/></button>}
+    {movable && <button type="button" className="qb-annotate-grip" title="Drag to move the pen tools · double-click to put them back" aria-label="Move the pen tools" onPointerDown={(e) => startDrag(e, movable.onPlace)} onDoubleClick={() => movable.onPlace("right")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); movable.onPlace(typeof place === "string" ? NEXT_EDGE[place] : "right"); } }}><GripHorizontal size={18}/></button>}
     {pens("pen")}
     {pens("highlighter")}
     <div className="qb-annotate-group" role="group" aria-label={mathsTools ? "Tools and maths tools" : "Tools"}>

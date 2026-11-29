@@ -309,6 +309,32 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   expect((await rail.boundingBox())!.x).toBeLessThan(20);
   await grip.dblclick();
   await expect(rail).not.toHaveClass(/is-left|is-floating/);
+  // Along the top or bottom it is one bar, the pop-up opens below or above it, and the Display dock stays clear.
+  const frame = (await present.locator(".present-frame").boundingBox())!;
+  await drag(900, frame.y + 8);
+  await expect(rail).toHaveClass(/is-top/);
+  await expect(rail).toHaveAttribute("aria-orientation", "horizontal");
+  const bar = (await rail.boundingBox())!;
+  expect(bar.width).toBeGreaterThan(bar.height * 4);
+  expect(Math.abs(bar.y - frame.y)).toBeLessThan(2);
+  // The black pen is already chosen, so one tap opens its pop-up.
+  await rail.getByRole("button", { name: /^Black pen/ }).click();
+  const menu = (await page.getByRole("dialog", { name: /settings$/ }).boundingBox())!;
+  expect(menu.y).toBeGreaterThan(bar.y + bar.height - 1);
+  await page.keyboard.press("Escape");
+  await page.screenshot({ path: test.info().outputPath("present-rail-top.png") });
+  await drag(900, frame.y + frame.height - 8);
+  await expect(rail).toHaveClass(/is-bottom/);
+  const low = (await rail.boundingBox())!;
+  expect(Math.abs(low.y + low.height - (frame.y + frame.height))).toBeLessThan(2);
+  await page.screenshot({ path: test.info().outputPath("present-rail-bottom.png") });
+  await grip.focus();
+  await page.keyboard.press("Enter");
+  await expect(rail).toHaveClass(/is-left/);
+  await page.keyboard.press("Enter");
+  await expect(rail).toHaveClass(/is-top/);
+  await grip.dblclick();
+  await expect(rail).not.toHaveClass(/is-left|is-floating|is-top|is-bottom/);
   // The maths tools come out over the side at printed size.
   await rail.getByRole("button", { name: "Ruler", exact: true }).click();
   const ruler = present.locator('[aria-label="Move the ruler"]');

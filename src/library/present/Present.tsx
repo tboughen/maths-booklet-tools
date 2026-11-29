@@ -8,7 +8,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Maximize2, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
-import { AnnotationBar, type RailPlace } from "../../bank/AnnotationBar";
+import { AnnotationBar } from "../../bank/AnnotationBar";
+import { isRailPlace, type RailPlace } from "../../bank/railPlace";
 import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationLayer";
 import { MathsTools } from "../../bank/MathsTools";
 import { usePen } from "../../bank/usePen";
@@ -67,7 +68,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   const pen = usePen(ink, dispatchInk);
   const { annotating, prefs, resetHistory, handleKey: handlePenKey, close: closePen } = pen;
   // The pen rail can be moved; where it was left is remembered on this computer.
-  const [rail, setRail] = useState<RailPlace>(() => { try { const v = JSON.parse(localStorage.getItem("present-rail") ?? '"right"'); return v === "left" || (v && typeof v.x === "number" && typeof v.y === "number") ? v : "right"; } catch { return "right"; } });
+  const [rail, setRail] = useState<RailPlace>(() => { try { const v = JSON.parse(localStorage.getItem("present-rail") ?? '"right"'); return isRailPlace(v) ? v : "right"; } catch { return "right"; } });
   useEffect(() => { try { localStorage.setItem("present-rail", JSON.stringify(rail)); } catch { /* A convenience only. */ } }, [rail]);
   const [side, setSide] = useState(1);
   // The class being taught: its ink and place are saved for each exact build. No class means nothing is saved.

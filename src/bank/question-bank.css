@@ -437,6 +437,18 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-grip:hover { background: #edf4ff; }
 .qb-annotate-grip:active { cursor: grabbing; }
 .qb-annotate-bar.is-left { order: -1; border-left: 0; border-right: 1px solid #dce4ec; }
+/* Docked along the top or bottom, the rail is one bar of the same tools, wrapping onto a second line if it must. */
+.qb-stage-frame:has(> .qb-annotate-bar.is-horizontal), .present .present-frame:has(> .qb-annotate-bar.is-horizontal) { flex-direction: column; --qb-rail-width: 0px; }
+.qb-annotate-bar.is-horizontal { flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; border-left: 0; }
+.qb-annotate-bar.is-top { order: -1; border-bottom: 1px solid #dce4ec; }
+.qb-annotate-bar.is-bottom { border-top: 1px solid #dce4ec; }
+.qb-annotate-bar.is-horizontal .qb-annotate-group { grid-template-columns: none; grid-auto-flow: column; align-items: center; }
+.qb-annotate-bar.is-horizontal .qb-annotate-group + .qb-annotate-group { padding-top: 0; border-top: 0; padding-left: 6px; border-left: 1px solid #dce4ec; }
+.qb-annotate-bar.is-horizontal .qb-annotate-add { grid-column: auto; width: 26px; height: 38px; }
+.qb-annotate-bar.is-horizontal .qb-annotate-text { grid-column: auto; }
+.qb-annotate-bar.is-horizontal .qb-annotate-grip { min-height: 38px; min-width: 28px; transform: rotate(90deg); }
+/* With the bar along the bottom, the Display dock moves to the top so it never covers the bar. */
+.qb-stage-frame:has(> .qb-annotate-bar.is-bottom) .qb-display-dock { top: 16px; bottom: auto; }
 .qb-annotate-bar.is-floating { position: absolute; max-height: calc(100% - 16px); border: 1px solid #cad4df; border-radius: 8px; box-shadow: 0 4px 20px #18324e33; }
 /* Colours and sizes stay in place but read as inactive while a non-drawing tool is chosen. */
 /* Pens and highlighters: each its own close-up coloured icon. The chosen one drops down and is outlined, as in OneNote. */
