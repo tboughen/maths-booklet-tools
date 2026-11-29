@@ -186,6 +186,18 @@ test('a signed-in report becomes an issue in the private bank repository naming 
   assert.equal(forged.match(/^- \*\*From:/gm).length, 1);
 });
 
+test('a "shown too early" report needs no description and gets its own title', async () => {
+  const { response, sent } = await report({ ...reportBody, kind: 'early', message: '', readyAfter: 'A8.10 (Year 9, autumn)' });
+  assert.equal(response.status, 201);
+  const issue = JSON.parse(sent[0][1].body);
+  assert.equal(issue.title, 'Shown too early: June 2024 1F Q3');
+  assert.match(issue.body, /^\(No description\.\)/);
+  assert.match(issue.body, /\*\*Kind:\*\* `Shown too early`/);
+  assert.match(issue.body, /\*\*Ready after:\*\* `A8\.10 \(Year 9, autumn\)`/);
+  const plain = JSON.parse((await report({ ...reportBody, readyAfter: 'A8.10' })).sent[0][1].body).body;
+  assert.doesNotMatch(plain, /Ready after|Kind/);
+});
+
 test('reports need sign-in, a description, a question and the token, and only POST', async () => {
   assert.equal((await report(reportBody, { signed: false })).response.status, 403);
   assert.equal((await report({ ...reportBody, message: '   ' })).response.status, 400);

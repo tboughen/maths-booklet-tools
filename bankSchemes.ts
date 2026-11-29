@@ -4,7 +4,7 @@
 // site Worker only to signed-in staff. No Node or browser side effects.
 
 export const SCHEMES_PATH = "bank/schemes.json";
-export const schemeIds = ["school", "skillSheets"] as const;
+export const schemeIds = ["school", "skillSheets", "questionTags"] as const;
 export type SchemeId = (typeof schemeIds)[number];
 export interface SchemeIndex {
   schemaVersion: 1;
@@ -12,6 +12,8 @@ export interface SchemeIndex {
   school?: string;
   /** Levelled question banks for skill sheets on the Assessment Follow-Up page (src/assessment/skills). */
   skillSheets?: string;
+  /** Exam question parts tagged with scheme objectives, read by the Question Bank report dialog (src/bank/readiness.ts). */
+  questionTags?: string;
 }
 
 const sourcePath = /^bank\/assets\/schemes\/[a-z0-9-]+\.json$/;
