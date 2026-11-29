@@ -24,8 +24,16 @@ export type PaperBox = [number, number, number, number];
  */
 export interface TracingPaper { x: number; y: number; t: number; flip: 1 | -1; box: PaperBox; centre?: P; tPin: number; pinning?: boolean; ink: PaperStroke[]; copy?: PaperCopy }
 export const PAPER_W = 120, PAPER_H = 90, PAPER_SNAP = 2.5;
-/** The smallest sheet still holds its four buttons; the largest is an A3 sheet. */
-export const PAPER_MIN: P = [60, 40], PAPER_MAX: P = [420, 297];
+/** The smallest sheet still holds its five buttons at a usual zoom; the largest is an A3 sheet. */
+export const PAPER_MIN: P = [80, 40], PAPER_MAX: P = [420, 297];
+/**
+ * The tools are drawn at printed size, so they grow and shrink with the page; their buttons and handles do not (Tim,
+ * 29 Nov 2026). Handles are drawn in "handle mm" and shown at `UI_PX` screen pixels each at any zoom: a turn handle is
+ * about 40 px across, big enough for a finger on a board. `k` is pixels per printed mm; this is the scale that turns
+ * handle mm into printed mm.
+ */
+export const UI_PX = 3.6;
+export const handleScale = (k: number) => UI_PX / k;
 export const newTracingPaper = (): TracingPaper => ({ x: NaN, y: NaN, t: 0, flip: 1, box: [-PAPER_W / 2, -PAPER_H / 2, PAPER_W / 2, PAPER_H / 2], tPin: 0, ink: [] });
 /** The sheet's edges as drawn the right way up (unflipped), for the tab, buttons and turn handle. */
 export const paperSides = ({ box: [l, t, r, b], flip }: TracingPaper) => flip === 1 ? { l, t, r, b } : { l: -r, t, r: -l, b };

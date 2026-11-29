@@ -10,7 +10,7 @@ import { PT_PER_MM } from "./annotations";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { TracingPaperTool } from "./TracingPaper";
 import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
-import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
+import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, handleScale, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
 
 interface Props {
   state: MathsToolsState;
@@ -41,8 +41,9 @@ function follow(e: ReactPointerEvent, move: (x: number, y: number) => void, end?
 }
 
 /** The blue round turn handle, drawn at a point in mm. */
-function TurnHandle({ at, label, onPointerDown }: { at: P; label: string; onPointerDown: (e: ReactPointerEvent) => void }) {
-  return <g className="qb-tool-grip" transform={`translate(${at[0]} ${at[1]})`} role="button" aria-label={label} onPointerDown={onPointerDown}>
+/** A turn handle at `at` (printed mm in its tool), `u` handle mm to the printed mm, so it is the same size at any zoom. */
+function TurnHandle({ at, u, label, onPointerDown }: { at: P; u: number; label: string; onPointerDown: (e: ReactPointerEvent) => void }) {
+  return <g className="qb-tool-grip" transform={`translate(${at[0]} ${at[1]}) scale(${u})`} role="button" aria-label={label} onPointerDown={onPointerDown}>
     <title>{label}</title>
     <circle r={5.5} fill="#1e6fe8" fillOpacity={0.9} stroke="#fff" strokeWidth={0.8}/>
     <path d="M0 -2.7A2.7 2.7 0 1 1 -2.7 .6" stroke="#fff" strokeWidth={0.75} fill="none" strokeLinecap="round"/>
@@ -146,26 +147,26 @@ export function MathsTools({ state, onChange, settings }: Props) {
   const parts: ReactNode[] = [];
   // The tracing paper lies under the other tools, so the ruler can rest on it.
   if (trace) parts.push(<TracingPaperTool key="trace" paper={trace} live={liveTrace} set={setTrace} k={k} origin={origin} frame={frame} settings={settings} setReadout={setReadout} follow={follow}
-    turnHandle={(at, label, onPointerDown) => <TurnHandle at={at} label={label} onPointerDown={onPointerDown}/>}/>);
+    turnHandle={(at, u, label, onPointerDown) => <TurnHandle at={at} u={u} label={label} onPointerDown={onPointerDown}/>}/>);
   if (prot) {
-    const scale = k(prot.x, prot.y), r = PROT_R;
+    const scale = k(prot.x, prot.y), r = PROT_R, u = handleScale(scale);
     const move = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.protractor! }; follow(e, (x, y) => change({ ...live.current, protractor: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
     const turn = (e: ReactPointerEvent) => follow(e, (x, y) => { const [ox, oy] = origin(), p = live.current.protractor!; const t = snapAngle(Math.atan2(y - oy - p.y, x - ox - p.x) + Math.PI / 2); change({ ...live.current, protractor: { ...p, t } }); setReadout(`Protractor at ${angleText(t)}`); }, () => setReadout(""));
     parts.push(<g key="protractor" className="qb-maths-tool" transform={`translate(${prot.x} ${prot.y}) rotate(${deg(prot.t)}) scale(${scale})`}>
       <path className="qb-tool-grip" d={`M${-r - 4} 0A${r + 4} ${r + 4} 0 0 1 ${r + 4} 0L${r + 4} ${PROT_BASE}L${-r - 4} ${PROT_BASE}Z`} fill="rgba(214,232,255,.55)" stroke="#3c5f8f" strokeWidth={0.3} onPointerDown={move} aria-label="Move the protractor"/>
       <Protractor/>
-      <TurnHandle at={[0, -r - 11]} label="Turn the protractor" onPointerDown={turn}/>
+      <TurnHandle at={[0, -r - 4 - 7 * u]} u={u} label="Turn the protractor" onPointerDown={turn}/>
     </g>);
   }
   if (ruler) {
-    const scale = k(ruler.x, ruler.y);
+    const scale = k(ruler.x, ruler.y), u = handleScale(scale);
     const move = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.ruler! }; follow(e, (x, y) => change({ ...live.current, ruler: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
-    const handleAt: P = [RULER / 2 + 13, -4], c = ruler.c ?? [0, 0];
-    const hx0 = Math.max(-RULER / 2 - RULER_PAD, c[0] - 4.5), hx1 = Math.min(RULER / 2 + RULER_PAD, c[0] + 4.5), hy0 = Math.max(RULER_TOP, c[1] - 4.5), hy1 = Math.min(RULER_TOP + RULER_H, c[1] + 4.5);
+    const handleAt: P = [RULER / 2 + RULER_PAD + 7 * u, -4], c = ruler.c ?? [0, 0], g = 4.5 * u;
+    const hx0 = Math.max(-RULER / 2 - RULER_PAD, c[0] - g), hx1 = Math.min(RULER / 2 + RULER_PAD, c[0] + g), hy0 = Math.max(RULER_TOP, c[1] - g), hy1 = Math.min(RULER_TOP + RULER_H, c[1] + g);
     const hit = { x: hx0 - c[0], y: hy0 - c[1], w: hx1 - hx0, h: hy1 - hy0 };
     // It turns about its centre of rotation, which stays still; the handle stays under the pointer.
     const turn = (e: ReactPointerEvent) => {
-      const from = live.current.ruler!, at = from.c ?? [0, 0], s = k(from.x, from.y), w = rot(at, from.t), pivot: P = [from.x + w[0] * s, from.y + w[1] * s];
+      const from = live.current.ruler!, at = from.c ?? [0, 0], s = k(from.x, from.y), w = rot(at, from.t), pivot: P = [from.x + w[0] * s, from.y + w[1] * s], handleAt: P = [RULER / 2 + RULER_PAD + 7 * handleScale(s), -4];
       const offset = Math.atan2(handleAt[1] - at[1], handleAt[0] - at[0]);
       follow(e, (x, y) => {
         const [ox, oy] = origin(), t = snapAngle(Math.atan2(y - oy - pivot[1], x - ox - pivot[0]) - offset), v = rot(at, t);
@@ -188,26 +189,27 @@ export function MathsTools({ state, onChange, settings }: Props) {
         <title>Drag to choose where the ruler turns about</title>
         {/* It is picked up only inside the ruler, so a pen put down beside it at an edge still draws along that edge. */}
         <rect x={hit.x} y={hit.y} width={hit.w} height={hit.h} fill="transparent"/>
-        <g pointerEvents="none">
+        <g pointerEvents="none" transform={`scale(${u})`}>
           <circle r={2.6} fill="rgba(216,27,96,.12)" stroke="#d81b60" strokeWidth={0.4}/>
           <path d="M0 -4.2v2.6M0 1.6v2.6M-4.2 0h2.6M1.6 0h2.6" stroke="#d81b60" strokeWidth={0.4} strokeLinecap="round"/>
           <circle r={0.55} fill="#d81b60"/>
         </g>
       </g>
-      <TurnHandle at={handleAt} label="Turn the ruler" onPointerDown={turn}/>
+      <TurnHandle at={handleAt} u={u} label="Turn the ruler" onPointerDown={turn}/>
     </g>);
   }
   if (comp) {
-    const scale = k(comp.x, comp.y), { p, hinge, top, r } = compassesShape(comp.r, comp.a);
+    const scale = k(comp.x, comp.y), u = handleScale(scale), { p, hinge, top, r } = compassesShape(comp.r, comp.a);
     const unit = (a: P, b: P): P => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
     const un = unit([0, 0], hinge), up = unit(p, hinge), side: P = [-un[1], un[0]], legLen = Math.hypot(...hinge) || 1;
-    const nh: P = [un[0] * 9, un[1] * 9], ph: P = [p[0] + up[0] * 9, p[1] + up[1] * 9];
+    // Grab handles sit up each leg, just clear of the points (a handle's width plus 5 mm), at most halfway up the leg.
+    const along = Math.min(Math.hypot(...hinge) / 2, 5 + 4 * u), nh: P = [un[0] * along, un[1] * along], ph: P = [p[0] + up[0] * along, p[1] + up[1] * along];
     const colour = pen.colour.startsWith("#") ? pen.colour : "#7b3fc4";
     const moveNeedle = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.compasses! }; follow(e, (x, y) => change({ ...live.current, compasses: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
     // The pencil leg sets the radius: a whole number of millimetres, shown as it changes.
     const setRadius = (e: ReactPointerEvent) => follow(e, (x, y) => {
-      // The handle sits 9 mm up the pencil leg from the point, measured from the leg as it is now.
-      const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), now = compassesShape(c.r, c.a), u = unit(now.p, now.hinge), off = [u[0] * 9, u[1] * 9];
+      // The handle sits up the pencil leg from the point, measured from the leg as it is now.
+      const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), now = compassesShape(c.r, c.a), d = unit(now.p, now.hinge), a = Math.min(Math.hypot(...now.hinge) / 2, 5 + 4 * handleScale(s)), off = [d[0] * a, d[1] * a];
       const q: P = [(x - ox - c.x) / s - off[0], (y - oy - c.y) / s - off[1]];
       const radius = Math.max(COMP_MIN, Math.min(COMP_MAX, Math.round(Math.hypot(...q))));
       change({ ...live.current, compasses: { ...c, r: radius, a: Math.atan2(q[1], q[0]) } }); setReadout(`Radius ${(radius / 10).toFixed(1)} cm`);
@@ -245,9 +247,9 @@ export function MathsTools({ state, onChange, settings }: Props) {
         <circle cx={p[0]} cy={p[1]} r={1.1} fill={colour}/>
       </g>
       {/* Grab handles sit up each leg, just clear of the points, so a finger never hides the needle or the pencil. */}
-      <circle className="qb-tool-grip" cx={nh[0]} cy={nh[1]} r={4} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4} onPointerDown={moveNeedle} role="button" aria-label="Move the compasses"/>
-      <circle className="qb-tool-grip" cx={ph[0]} cy={ph[1]} r={4} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4} strokeDasharray="1 .8" onPointerDown={setRadius} role="button" aria-label={`Set the radius, now ${(r / 10).toFixed(1)} cm`}/>
-      <TurnHandle at={top} label="Swing the compasses to draw an arc" onPointerDown={swing}/>
+      <circle className="qb-tool-grip" cx={nh[0]} cy={nh[1]} r={4 * u} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4 * u} onPointerDown={moveNeedle} role="button" aria-label="Move the compasses"/>
+      <circle className="qb-tool-grip" cx={ph[0]} cy={ph[1]} r={4 * u} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4 * u} strokeDasharray={`${u} ${0.8 * u}`} onPointerDown={setRadius} role="button" aria-label={`Set the radius, now ${(r / 10).toFixed(1)} cm`}/>
+      <TurnHandle at={top} u={u} label="Swing the compasses to draw an arc" onPointerDown={swing}/>
     </g>);
   }
 

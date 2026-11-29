@@ -75,8 +75,8 @@ describe("tracing paper geometry", () => {
   it("resizes from an edge or corner, keeping the other edges still, between its smallest and A3", () => {
     expect(resizePaperBox(paper.box, 1, 0, [100, 0])).toEqual([-60, -45, 100, 45]);
     expect(resizePaperBox(paper.box, -1, -1, [-80, -60])).toEqual([-80, -60, 60, 45]);
-    // Never smaller than 60 × 40 mm, never larger than A3.
-    expect(resizePaperBox(paper.box, 1, 1, [-100, -100])).toEqual([-60, -45, 0, -5]);
+    // Never smaller than 80 × 40 mm, never larger than A3.
+    expect(resizePaperBox(paper.box, 1, 1, [-100, -100])).toEqual([-60, -45, 20, -5]);
     expect(resizePaperBox(paper.box, -1, 0, [-1000, 0])).toEqual([-360, -45, 60, 45]);
     // A centre of rotation stays on the sheet.
     expect(resizePaperBox(paper.box, 1, 0, [-10, 0], [20, 0])).toEqual([-60, -45, 20, 45]);

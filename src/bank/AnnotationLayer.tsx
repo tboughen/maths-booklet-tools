@@ -58,7 +58,8 @@ type Draft =
 
 /** One layer at a time holds a selection: choosing ink on one page lets go of the others'. */
 const SELECT_EVENT = "qb-ink-select";
-const SELECT_PAD = 6, HANDLE_GAP = 26, HANDLE_HIT = 16, STROKE_HIT = 8;
+// Screen pixels at any zoom; the handles match the maths tools' handles in size (Tim, 29 Nov 2026).
+const SELECT_PAD = 6, HANDLE_GAP = 32, HANDLE_HIT = 20, STROKE_HIT = 8;
 /** Where the selection's turn and resize handles are, in page units at this zoom. */
 function handlesOf(b: Box, scale: number, page: { width: number; height: number }) {
   const pad = SELECT_PAD / scale, edge = 10 / scale, inside = (x: number, y: number): Point => [Math.max(edge, Math.min(page.width - edge, x)), Math.max(edge, Math.min(page.height - edge, y))];
@@ -153,9 +154,18 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     };
     // A compasses arc arrives as client points and is drawn exactly through them with the chosen pen.
     const added = (event: Event) => {
-      const { points } = (event as CustomEvent<InkAddDetail>).detail, { strokes: existing, settings: s, onCommit: commit } = live.current;
-      if (points.length < 2) return;
-      commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: s.penColour, size: s.penSize, scale: live.current.scale || 1, points: points.map(([x, y]) => toView(x, y)), ruled: true }]);
+      const { points, strokes: given } = (event as CustomEvent<InkAddDetail>).detail, { strokes: existing, settings: s, onCommit: commit } = live.current, scale = live.current.scale || 1;
+      if (given) {
+        // The tracing paper's ink, each stroke exactly as it lay on the paper, in its own pen.
+        const added = given.filter(g => g.points.length).map((g): Stroke => {
+          const view = g.points.map(([x, y]) => toView(x, y));
+          return { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: g.kind, colour: g.colour, size: g.size, scale, points: view.length === 1 ? [view[0], view[0]] : view, ruled: true };
+        });
+        if (added.length) commit([...existing, ...added]);
+        return;
+      }
+      if (!points || points.length < 2) return;
+      commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: s.penColour, size: s.penSize, scale, points: points.map(([x, y]) => toView(x, y)), ruled: true }]);
     };
     el.addEventListener(INK_ADD, added);
     // The shape tool drops a shape at printed size in the middle of the view, on the page nearest the middle, chosen
@@ -378,7 +388,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
 /** The chosen ink's dashed box with its turn handle (top) and resize handle (corner), and the box being dragged. */
 function Selection({ strokes, selected, draft, scale, page }: { strokes: Stroke[]; selected: ReadonlySet<string>; draft?: Draft; scale: number; page: { width: number; height: number } }) {
   const line = 1.5 / scale, b = selected.size ? boxOf(strokes.filter(stroke => selected.has(stroke.id))) : undefined;
-  const marquee = draft?.tool === "marquee" ? draft : undefined, h = b && handlesOf(b, scale, page), r = 8 / scale;
+  const marquee = draft?.tool === "marquee" ? draft : undefined, h = b && handlesOf(b, scale, page), r = 11 / scale;
   const turning = draft?.tool === "change" && draft.mode === "turn" ? turnLabel(draft.change.angle) : "";
   const shape = chosenShape(strokes, selected);
   return <g className="qb-ink-selection" fill="none" stroke="#1d6fd6" strokeWidth={line}>
