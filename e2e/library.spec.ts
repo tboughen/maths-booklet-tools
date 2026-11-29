@@ -422,9 +422,19 @@ test("Edit opens a library lesson in the Booklet builder, and Save to library se
   await expect(pages.locator(".bk-page")).toHaveCount(1);
   await expect(pages.locator("figcaption")).toHaveText(first ?? "");
   await page.getByTestId("booklet-pages").locator(".bk-spot").first().click();
+  // Typing on the page: click the question's title where it is printed, type, and Enter keeps it.
+  await pages.locator(".bk-page.editing g[data-item='title']").first().click();
+  const onPage = page.getByRole("textbox", { name: "Question title" });
+  await expect(onPage).toBeFocused();
+  await onPage.press("Escape");
+  await expect(onPage).toHaveCount(0);
+  await pages.locator(".bk-page.editing g[data-item='title']").first().click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Gradients from coordinates");
+  await page.keyboard.press("Enter");
+  await expect(onPage).toHaveCount(0);
   const title = page.getByRole("region", { name: /^Edit / }).getByRole("textbox", { name: "Card title" });
-  await title.fill("Gradients from coordinates");
-  await title.press("Enter");
+  await expect(title).toHaveValue("Gradients from coordinates");
   await page.getByRole("button", { name: "Save to library" }).click();
   const box = page.getByRole("form", { name: "Save to library" });
   await box.getByRole("button", { name: "Save to library" }).click();

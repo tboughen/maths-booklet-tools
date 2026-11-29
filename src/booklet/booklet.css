@@ -102,3 +102,11 @@
 @media (max-width: 760px) { .bk-pages.bk-view-2 { grid-template-columns: minmax(0, 1fr); } }
 .bk-light .bk-page { content-visibility: visible; }
 .bk-open-page { border: 0; background: none; padding: 0; color: #24507f; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Typing on the page (edit view): the open card's words take clicks, and a box opens over the words clicked. */
+.bk-light .bk-spot.on { pointer-events: none; }
+.bk-light .bk-page.editing .ws-art g[data-item] { cursor: text; }
+.bk-type { position: absolute; z-index: 6; display: grid; gap: 4px; max-width: calc(100% - 8px); }
+.bk-type-box { background: #fff; border: 2px solid #2b6cd9; border-radius: 4px; padding: 3px 5px; box-shadow: 0 4px 16px rgb(23 60 101 / 25%); font-family: "MathsDock Worksheet", Inter, system-ui, sans-serif; line-height: 1.35; color: #262720; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bk-type-box:focus-visible { box-shadow: 0 0 0 3px rgb(43 108 217 / 35%), 0 4px 16px rgb(23 60 101 / 25%); }
+.bk-type-hint { justify-self: start; background: #1d2733; color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }

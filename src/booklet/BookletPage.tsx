@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Copy, Download, LibraryBig, LoaderCircle, PencilLine, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { pageHref, siteBase } from "../site/routes";
 import { PageHeading, Panel } from "../site/PageHeading";
@@ -46,6 +46,8 @@ import { BookletAiPanel } from "./ai/BookletAiPanel";
 import { isPlaceholder } from "./ai/make";
 import * as edit from "./edit";
 import { readView, VIEW_KEY, visiblePages, type PageView } from "./pageView";
+import { readField, writeField, type PageField } from "./onPage";
+import { TypeOnPage } from "./TypeOnPage";
 import "../site/settings-kit.css";
 import "../worksheet/worksheet.css";
 import "./booklet.css";
@@ -213,6 +215,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
       /* Only the choice is lost. */
     }
   };
+  /** Words being typed on the page: where they are in the open card, and the box over them. */
+  const [typing, setTyping] = useState<{ path: string; field: PageField; page: number; box: { left: number; top: number; width: number; height: number }; fontPx: number } | null>(null);
   /** The page the edit view is on (0-based, as rendered). */
   const [at, setAt] = useState(0);
   const file = useRef<HTMLInputElement>(null);
@@ -220,7 +224,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   const b = history.present;
   const d = b.document;
   const blocked = busy || aiBusy || recovery !== null || pending !== null || diagramEdit !== null;
-  const shown = useMemo(() => renderBooklet(b, { view: answers ? "answers" : "pupil" }), [b, answers]);
+  // The edit view marks each card's words on the page, so a click finds them (screen only; exports render without).
+  const shown = useMemo(() => renderBooklet(b, { view: answers ? "answers" : "pupil", marks: light }), [b, answers, light]);
   const issues = shown.issues;
 
   function commit(next: Booklet): boolean {
@@ -486,6 +491,38 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   useEffect(() => {
     if (editingPage !== undefined && visible && !visible.has(editingPage - 1)) setAt(editingPage - 1);
   }, [editingPage, pageView]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The typing box belongs to one card on one page: anything that moves the view puts it away.
+  useEffect(() => setTyping(null), [selected, at, pageView, light, answers]);
+  /** A click on the open card's words opens the typing box over them (edit view only). */
+  const typeAt = (e: ReactMouseEvent<HTMLDivElement>, page: number) => {
+    if (!light || !editing || blocked) return;
+    const t = e.target as Element;
+    const cardG = t.closest("g[data-card]");
+    if (cardG?.getAttribute("data-card") !== `${editing.lesson}.${editing.section}.${editing.card}`) return;
+    const g = t.closest("g[data-item]");
+    if (!g) return;
+    const path = g.getAttribute("data-item") ?? "";
+    const field = readField(d.lessons[editing.lesson].sections[editing.section].cards[editing.card], path);
+    if (!field) {
+      setMessage("Change this part of the question in the column on the right.");
+      return;
+    }
+    const wrap = e.currentTarget.getBoundingClientRect();
+    const r = g.getBoundingClientRect();
+    setMessage("");
+    setTyping({ path, field, page, box: { left: r.left - wrap.left - 4, top: r.top - wrap.top - 4, width: r.width + 8, height: r.height + 8 }, fontPx: (wrap.width / A4.page.width) * 3.88 });
+  };
+  /** The typed words go back in the card as one undo step; false (with the reason shown) keeps the box open. */
+  const typeIn = (value: string): boolean => {
+    if (!typing || !editing) return false;
+    const card = d.lessons[editing.lesson].sections[editing.section].cards[editing.card];
+    const next = writeField(card, typing.path, value);
+    if (!next) return false;
+    const ok = patch((x) => void (x.lessons[editing.lesson].sections[editing.section].cards[editing.card] = next));
+    if (ok) setTyping(null);
+    return ok;
+  };
 
   const fromLibrary = source?.library ?? null;
   /** The build check problems on the booklet as it is saved (the panel may lag a keystroke behind). */
@@ -1163,8 +1200,9 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                   ) : (
                     <figcaption>Page {i + 1}</figcaption>
                   )}
-                  <div className="bk-art-wrap" style={{ width: light ? undefined : printSize.width(A4.page.width) }}>
+                  <div className="bk-art-wrap" style={{ width: light ? undefined : printSize.width(A4.page.width) }} onClick={(e) => typeAt(e, i + 1)}>
                     <div className="ws-art" dangerouslySetInnerHTML={{ __html: svg.replace('font-family="Inter, sans-serif"', 'font-family="MathsDock Worksheet, Inter, sans-serif"') }} />
+                    {typing && typing.page === i + 1 && <TypeOnPage field={typing.field} box={typing.box} fontPx={typing.fontPx} onCommit={typeIn} onCancel={() => setTyping(null)} />}
                     {/* Click a card to edit it here. These are page controls only: the SVG, PDF and Word files never hold them. */}
                     {(spotsByPage.get(i + 1) ?? []).map((c) => {
                       const on = sameSpot(editing, c);

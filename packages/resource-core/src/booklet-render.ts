@@ -57,6 +57,8 @@ export interface BookletRenderOptions {
   /** For a lesson printed on its own from a one-lesson booklet: added to the printed lesson
    * and page numbers so they match the full booklet. */
   numbering?: { lessonOffset: number; pageOffset: number };
+  /** On-screen editors only: mark each lesson card and its items (data-card, data-item) so a click on the page finds them. Exports never set it. */
+  marks?: boolean;
 }
 export interface RenderedBooklet {
   /** One SVG per A4 page, 210 × 297 mm, user units in millimetres, in reading order. */
@@ -1397,7 +1399,7 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
   const doc = booklet.document;
   const st = styles[options.style ?? "mathsdock"];
   const view = options.view ?? "pupil";
-  const ctx: BCtx = { st, view, diagrams: 0, issues: [], where: { lesson: 0 }, maths: doc.notation === "maths" };
+  const ctx: BCtx = { st, view, diagrams: 0, issues: [], where: { lesson: 0 }, maths: doc.notation === "maths", marks: options.marks || undefined };
   const issues: BookletIssue[] = [];
   const contentTop = A4.top;
   const contHead = BADGE_HEAD;
@@ -1484,7 +1486,7 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
         const slack = Math.max(0, c.h - natural);
         const grown = growLastSpace(section.cards[c.index], slack);
         const f = grown ? card(grown, c.number, c.w, ctx, extra, GROW_MARGIN) : card(section.cards[c.index], c.number, c.w, ctx, extra, slack);
-        out.push(at(f, A4.marginX + c.x, yy + c.dy));
+        out.push(ctx.marks ? `<g data-card="${p.lesson - 1}.${block.section}.${c.index}">${at(f, A4.marginX + c.x, yy + c.dy)}</g>` : at(f, A4.marginX + c.x, yy + c.dy));
         spots.push({ page: pages.length + 1, lesson: p.lesson - 1, section: block.section, card: c.index, x: A4.marginX + c.x, y: yy + c.dy, w: c.w, h: c.h });
       });
     }
