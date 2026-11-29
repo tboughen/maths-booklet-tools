@@ -436,10 +436,6 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-grip { display: grid; place-items: center; min-height: 28px; border: 0; border-radius: 6px; background: transparent; color: #6b7a8c; cursor: grab; touch-action: none; }
 .qb-annotate-grip:hover { background: #edf4ff; }
 .qb-annotate-grip:active { cursor: grabbing; }
-/* While the rail is dragged only this outline moves; it becomes a blue band along the side it will dock to. */
-.qb-rail-ghost { position: absolute; z-index: 9; box-sizing: border-box; border: 2px dashed #1d6fd6; border-radius: 8px; background: #1d6fd614; pointer-events: none; transition: left .06s, top .06s, width .12s, height .12s; }
-.qb-rail-ghost.is-docking { border-style: solid; border-radius: 0; background: #1d6fd633; }
-@media (prefers-reduced-motion: reduce) { .qb-rail-ghost { transition: none; } }
 .qb-annotate-bar.is-left { order: -1; border-left: 0; border-right: 1px solid #dce4ec; }
 /* Docked along the top or bottom, the rail is one bar of the same tools, wrapping onto a second line if it must. */
 .qb-stage-frame:has(> .qb-annotate-bar.is-horizontal), .present .present-frame:has(> .qb-annotate-bar.is-horizontal) { flex-direction: column; --qb-rail-width: 0px; }

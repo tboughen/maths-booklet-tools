@@ -60,9 +60,12 @@ function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place:
     const { b, place } = target(e), band = upright ? r.width : 64;
     const rect = place === "left" ? { x: 0, y: 0, w: band, h: f.height } : place === "right" ? { x: f.width - band, y: 0, w: band, h: f.height }
       : place === "top" ? { x: 0, y: 0, w: f.width, h: upright ? 56 : r.height } : place === "bottom" ? { x: 0, y: f.height - (upright ? 56 : r.height), w: f.width, h: upright ? 56 : r.height } : b;
-    ghost.classList.toggle("is-docking", typeof place === "string");
+    const docking = typeof place === "string";
+    ghost.classList.toggle("is-docking", docking);
     ghost.dataset.place = typeof place === "string" ? place : "floating";
-    Object.assign(ghost.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
+    // Styled here, not in the stylesheet, so the outline costs the site's first load nothing.
+    Object.assign(ghost.style, { position: "absolute", zIndex: "9", boxSizing: "border-box", pointerEvents: "none", border: `2px ${docking ? "solid" : "dashed"} #1d6fd6`, borderRadius: docking ? "0" : "8px", background: docking ? "#1d6fd633" : "#1d6fd614",
+      left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
   };
   // A tap or double-click on the grip leaves the rail where it is; only a real drag moves it.
   const move = (e: PointerEvent) => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; moved = true; show(e); };
