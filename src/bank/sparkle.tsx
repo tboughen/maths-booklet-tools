@@ -49,19 +49,26 @@ const RAINBOW = ["#ff2d2d", "#ff9a1a", "#ffd91a", "#2fc850", "#1aa0ff", "#3b3fd8
 const still = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Four-pointed sparkles spread across the page, in three sets that twinkle out of step. */
-const Field = memo(function Field({ width, height, calm }: { width: number; height: number; calm: boolean }) {
+const Field = memo(function Field({ x: left, y: top, width, height, calm }: { x: number; y: number; width: number; height: number; calm: boolean }) {
   const sets = useMemo(() => {
     let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const count = Math.min(900, Math.round(width * height * 0.00058));
+    const count = Math.min(1500, Math.round(width * height * 0.00058));
     return [0, 1, 2].map(() => Array.from({ length: count }, () => {
-      const cx = r() * width, cy = r() * height, k = 0.85 + r() * 1;
+      const cx = left + r() * width, cy = top + r() * height, k = 0.85 + r() * 1;
       return `M${cx} ${cy - k}L${cx + k * 0.2} ${cy - k * 0.2}L${cx + k} ${cy}L${cx + k * 0.2} ${cy + k * 0.2}L${cx} ${cy + k}L${cx - k * 0.2} ${cy + k * 0.2}L${cx - k} ${cy}L${cx - k * 0.2} ${cy - k * 0.2}Z`;
     }).join(""));
-  }, [width, height]);
+  }, [left, top, width, height]);
   return <>{sets.map((d, k) => <g key={k} opacity={calm ? 0.45 : 0.2}>
     {!calm && <animate attributeName="opacity" values=".1;.7;.1" dur={`${3.2 + k * 0.7}s`} begin={`${k * 1.1}s`} repeatCount="indefinite"/>}
     <path d={d} fill="#fff"/>
   </g>)}</>;
+});
+
+/** One stroke's shape in its pen's mask; finished strokes are memoised, so only the stroke being drawn is reshaped. */
+const MaskPath = memo(function MaskPath({ stroke: s }: { stroke: Stroke }) {
+  return s.ruled
+    ? <path d={polylinePath(s.points)} fill="none" stroke="#fff" strokeWidth={sparkleWidth(s.size)} strokeLinecap="round" strokeLinejoin="round"/>
+    : <path d={penOutline(s.points, sparkleWidth(s.size), s.scale)} fill="#fff" stroke="#fff" strokeWidth={0.5}/>;
 });
 
 /** The sparkle ink on one page: for each sparkle pen used, its glitter picture shown through all its strokes. */
@@ -69,7 +76,8 @@ export function SparkleInk({ strokes, width, height, id }: { strokes: Stroke[]; 
   const used = (Object.keys(SPARKLES) as Sparkle[]).filter(kind => strokes.some(s => s.colour === kind));
   if (!used.length) return null;
   const { grain, nebula } = glitter(), calm = still();
-  const box = { x: 0, y: 0, width, height };
+  // Ink can run off the page into the white space around it, so the glitter reaches well past the page edges.
+  const pad = Math.max(width, height) / 2, box = { x: -pad, y: -pad, width: width + 2 * pad, height: height + 2 * pad };
   return <g className="qb-ink-sparkle">
     <defs>
       <pattern id={`${id}-grain`} patternUnits="userSpaceOnUse" width={45} height={45}>{grain && <image href={grain} width={45} height={45} preserveAspectRatio="none"/>}</pattern>
@@ -84,14 +92,12 @@ export function SparkleInk({ strokes, width, height, id }: { strokes: Stroke[]; 
     </defs>
     {used.map(kind => <g key={kind} data-sparkle={kind}>
       <mask id={`${id}-${kind}-mask`} maskUnits="userSpaceOnUse" {...box}>
-        {strokes.filter(s => s.colour === kind).map(s => s.ruled
-          ? <path key={s.id} d={polylinePath(s.points)} fill="none" stroke="#fff" strokeWidth={sparkleWidth(s.size)} strokeLinecap="round" strokeLinejoin="round"/>
-          : <path key={s.id} d={penOutline(s.points, sparkleWidth(s.size), s.scale)} fill="#fff" stroke="#fff" strokeWidth={0.5}/>)}
+        {strokes.filter(s => s.colour === kind).map(s => <MaskPath key={s.id} stroke={s}/>)}
       </mask>
       <g mask={`url(#${id}-${kind}-mask)`}>
         <rect {...box} fill={`url(#${id}-${kind})`}/>
         <rect {...box} fill={`url(#${id}-grain)`}/>
-        <Field width={width} height={height} calm={calm}/>
+        <Field {...box} calm={calm}/>
       </g>
     </g>)}
   </g>;
