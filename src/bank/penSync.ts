@@ -8,7 +8,12 @@ import type { SavedPens } from "./annotations";
 
 const url = () => `${siteBase()}api/pens`;
 async function siteJson<T>(response: Response): Promise<T | undefined> {
-  if (!response.ok || !/^application\/json/i.test(response.headers.get("Content-Type") || "")) return undefined;
+  if (!response.ok || !/^application\/json/i.test(response.headers.get("Content-Type") || "")) {
+    // Read the unwanted body (a sign-in page, or the site's page where saving is not available) to the end: a body left
+    // unread keeps the request open in the browser, so the page never settles (the release gates wait for that).
+    await response.arrayBuffer().catch(() => undefined);
+    return undefined;
+  }
   return (await response.json().catch(() => undefined)) as T | undefined;
 }
 
