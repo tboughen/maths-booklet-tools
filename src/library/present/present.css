@@ -14,7 +14,7 @@
 /* The surround is light grey, not white or dark, so a teacher can point and write beside a side in the same colours. */
 /* The stage and its overview map share a box, so the map stays clear of a rail docked on the left. */
 .present-stage-wrap { position: relative; flex: 1 1 auto; display: flex; min-width: 0; min-height: 0; }
-.present .qb-stage.present-stage { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; gap: 24px; height: auto; min-height: 0; padding: 16px 24px 40vh; overflow: auto; background: #eef1f5; touch-action: pan-x pan-y; }
+.present .qb-stage.present-stage { flex: 1 1 auto; display: flex; flex-direction: column; align-items: safe center; gap: 24px; height: auto; min-height: 0; padding: 16px 24px 40vh; overflow: auto; background: #eef1f5; touch-action: pan-x pan-y; }
 .present .qb-stage.present-stage.is-drawing { touch-action: none; }
 .present-side { flex: 0 0 auto; position: relative; background: #fff; box-shadow: 0 1px 8px #18324e33; }
 .present-side .qb-view-error { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; background: #ffffffee; }
@@ -98,6 +98,9 @@
 /* Display: the whole screen for the sides; the dock sits bottom right, left of the rail. */
 .present.is-display .qb-stage.present-stage { padding-top: 24px; }
 .present-dock .present-zoom .qb-button { min-height: 36px; }
+/* The dock wraps rather than run under the rail or over the overview map on a narrower board. */
+.present-dock { flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - var(--qb-rail-width, 0px) - 220px); }
+.present-stage-wrap > :is(.qb-overview, .qb-overview-toggle) { z-index: 7; }
 .present-dock { background: #ffffffee; border: 1px solid #cad4df; border-radius: 6px; padding: 6px 8px; box-shadow: 0 2px 16px #18324e22; }
 .present-frame:has(> .qb-annotate-bar) .present-dock { right: calc(var(--qb-rail-width) + 16px); }
 @media (max-width: 1100px) { .present-column { display: none; } }
