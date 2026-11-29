@@ -328,6 +328,14 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   const low = (await rail.boundingBox())!;
   expect(Math.abs(low.y + low.height - (frame.y + frame.height))).toBeLessThan(2);
   await page.screenshot({ path: test.info().outputPath("present-rail-bottom.png") });
+  // A tap on the grip leaves it where it is; dragging the bar away floats it where it is let go.
+  await grip.click();
+  await expect(rail).toHaveClass(/is-bottom/);
+  await drag(900, 500);
+  await expect(rail).toHaveClass(/is-floating/);
+  expect((await rail.boundingBox())!.x).toBeGreaterThan(600);
+  await drag(900, frame.y + frame.height - 8);
+  await expect(rail).toHaveClass(/is-bottom/);
   await grip.focus();
   await page.keyboard.press("Enter");
   await expect(rail).toHaveClass(/is-left/);

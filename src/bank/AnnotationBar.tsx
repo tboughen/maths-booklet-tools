@@ -43,11 +43,16 @@ function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place:
   const grip = event.currentTarget;
   grip.setPointerCapture(event.pointerId);
   const r = rail.getBoundingClientRect(), f = frame.getBoundingClientRect();
-  const dx = event.clientX - r.left, dy = event.clientY - r.top;
-  const at = (e: PointerEvent) => ({ x: Math.max(0, Math.min(f.width - r.width, e.clientX - f.left - dx)), y: Math.max(0, Math.min(f.height - r.height, e.clientY - f.top - dy)) });
-  const move = (e: PointerEvent) => onPlace(at(e));
+  // A docked rail fills a side; once lifted it floats at its own size, a narrow column.
+  const w = Math.min(r.width, 160), h = Math.min(r.height, f.height * 0.6);
+  const dx = Math.min(event.clientX - r.left, w - 8), dy = Math.min(event.clientY - r.top, h - 8), x0 = event.clientX, y0 = event.clientY;
+  let moved = false;
+  const at = (e: PointerEvent) => ({ x: Math.max(0, Math.min(f.width - w, e.clientX - f.left - dx)), y: Math.max(0, Math.min(f.height - h, e.clientY - f.top - dy)) });
+  // A tap or double-click on the grip leaves the rail where it is; only a real drag moves it.
+  const move = (e: PointerEvent) => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; moved = true; onPlace(at(e)); };
   const up = (e: PointerEvent) => {
     grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up);
+    if (!moved) return;
     // The pointer, not the rail, decides the edge: a docked rail fills a whole side, so its own box is always at one.
     const edges: [RailPlace, number][] = [["left", e.clientX - f.left], ["right", f.right - e.clientX], ["top", e.clientY - f.top], ["bottom", f.bottom - e.clientY]];
     const [edge, distance] = edges.sort((a, b) => a[1] - b[1])[0];
