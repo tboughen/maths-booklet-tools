@@ -555,3 +555,38 @@ test("a chosen shape has yellow dots that move its corners while it stays the sa
   await page.keyboard.press("Control+z");
   await expect.poll(() => path.getAttribute("d")).toBe(before);
 });
+
+test("zoomed in, an overview map shows where you are on the page, and Display has zoom and fit controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+  await expect(present.locator(".qb-overview")).toHaveCount(0);
+  const zoom = present.locator(".present-foot").getByRole("group", { name: "Zoom" });
+  await zoom.getByRole("button", { name: "Zoom in" }).click();
+  await zoom.getByRole("button", { name: "Zoom in" }).click();
+  const map = present.getByRole("group", { name: /^Overview map of page/ });
+  await expect(map).toBeVisible();
+  const box = map.locator(".qb-overview-box");
+  await expect.poll(async () => (await box.boundingBox())?.width ?? 0).toBeGreaterThan(10);
+  // Clicking the bottom right of the map takes the view there.
+  const stage = present.locator(".present-stage");
+  const before = await stage.evaluate((el) => [el.scrollLeft, el.scrollTop]);
+  const m = (await map.locator(".qb-overview-map").boundingBox())!;
+  await page.mouse.click(m.x + m.width - 4, m.y + m.height - 4);
+  const after = await stage.evaluate((el) => [el.scrollLeft, el.scrollTop]);
+  expect(after[1]).toBeGreaterThan(before[1]);
+  await page.screenshot({ path: test.info().outputPath("present-overview.png") });
+  // Display keeps the zoom: in, out, back to fit, Fit width and Fit page.
+  await present.getByRole("button", { name: "Display" }).click();
+  const dock = present.locator(".present-dock").getByRole("group", { name: "Zoom" });
+  await expect(dock.getByRole("button", { name: /^Zoom \d+%/ })).toBeVisible();
+  await dock.getByRole("button", { name: /^Zoom \d+%/ }).click();
+  await expect(dock.getByRole("button", { name: "Zoom 100%. Back to fit" })).toBeVisible();
+  await expect(present.locator(".qb-overview")).toHaveCount(0);
+  await dock.getByRole("button", { name: "Fit page" }).click();
+  await expect(dock.getByRole("button", { name: "Fit page" })).toHaveAttribute("aria-pressed", "true");
+  await dock.getByRole("button", { name: "Zoom in" }).click();
+  await expect(present.getByRole("group", { name: /^Overview map of page/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("present-display-zoom.png") });
+});

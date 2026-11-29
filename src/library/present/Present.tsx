@@ -6,7 +6,7 @@
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Maximize2, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, Maximize2, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
 import { AnnotationBar } from "../../bank/AnnotationBar";
 import { isRailPlace, type RailPlace } from "../../bank/railPlace";
@@ -362,6 +362,14 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
     <button type="button" className="qb-button" aria-pressed={showAnswers} disabled={!build.answers} title={build.answers ? "Answers · A" : "This booklet has no answers copy"} onClick={() => setAnswers(true)}>Answers</button>
   </div>;
 
+  // Zoom in and out, the zoom (tap it to go back to fit), Fit width and Fit page: in the foot bar, and in the Display dock.
+  const zoomControls = <div className="present-zoom" role="group" aria-label="Zoom">
+    <button type="button" className="qb-button" aria-label="Zoom out" title="Zoom out · −" onClick={() => changeZoom((z) => stepZoom(z, -1))}><Minus size={16} aria-hidden="true" /></button>
+    <button type="button" className="qb-button present-zoom-level" title="Back to fit · 0" aria-label={`Zoom ${Math.round(zoom * 100)}%. Back to fit`} onClick={() => changeZoom(1)}>{Math.round(zoom * 100)}%</button>
+    <button type="button" className="qb-button" aria-label="Zoom in" title="Zoom in · +" onClick={() => changeZoom((z) => stepZoom(z, 1))}><Plus size={16} aria-hidden="true" /></button>
+    <button type="button" className="qb-button" aria-pressed={fit === "width" && zoom === 1} onClick={() => changeFit("width")}>Fit width</button>
+    <button type="button" className="qb-button" aria-pressed={fit === "side" && zoom === 1} onClick={() => changeFit("side")}>Fit page</button>
+  </div>;
   return (
     <div ref={root} className={`present${display ? " is-display" : ""}`} role="region" aria-label={`Present ${title}`}>
       {!display && <header className="present-top">
@@ -377,6 +385,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
       </header>}
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
+          <div className="present-stage-wrap">
           <div ref={stage} data-scale={scale} className={`qb-stage present-stage${drawing ? " is-drawing" : ""}`} style={{ cursor }} onScroll={onScroll} tabIndex={-1} aria-label="Booklet pages">
             {docs.error ? <div className="qb-view-error" role="alert"><p>{docs.error}</p><button type="button" className="qb-button" onClick={() => setRetry((n) => n + 1)}><RotateCcw size={16} aria-hidden="true" />Try again</button><a className="qb-button" href={buildUrl(build.pupil)} target="_blank" rel="noreferrer">Open PDF</a></div>
               : !ready ? <p className="qb-view-status" role="status"><LoaderCircle className="spin" size={18} aria-hidden="true" /> Opening the booklet…</p>
@@ -384,11 +393,14 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode && !annotating} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
+          {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
+          </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} />}
           {display && <div className="qb-display-dock present-dock">
             <span className="present-side-count">Page {side} of {sizes.length}</span>
             {build.answers && copySwitch}
+            {zoomControls}
             {annotateButton}
             <button type="button" className="qb-button" onClick={leaveDisplay}><X size={16} aria-hidden="true" />Exit Display <kbd>Esc</kbd></button>
           </div>}
@@ -486,13 +498,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
         <button type="button" className="qb-button" disabled={side >= sizes.length} onClick={() => goTo(side + 1)}>Next<ArrowRight size={16} aria-hidden="true" /></button>
         <span className="present-spacer" />
         <OverlaySquares value={overlay} onChange={setOverlay} size={30} />
-        <div className="present-zoom" role="group" aria-label="Zoom">
-          <button type="button" className="qb-button" aria-label="Zoom out" onClick={() => changeZoom((z) => stepZoom(z, -1))}><Minus size={16} aria-hidden="true" /></button>
-          <button type="button" className="qb-button present-zoom-level" title="Back to fit · 0" onClick={() => changeZoom(1)}>{Math.round(zoom * 100)}%</button>
-          <button type="button" className="qb-button" aria-label="Zoom in" onClick={() => changeZoom((z) => stepZoom(z, 1))}><Plus size={16} aria-hidden="true" /></button>
-          <button type="button" className="qb-button" aria-pressed={fit === "width" && zoom === 1} onClick={() => changeFit("width")}>Fit width</button>
-          <button type="button" className="qb-button" aria-pressed={fit === "side" && zoom === 1} onClick={() => changeFit("side")}>Fit page</button>
-        </div>
+        {zoomControls}
         {annotateButton}
       </footer>}
     </div>
@@ -639,5 +645,69 @@ function NotesOnPage({ notes, show, scale }: { notes: SideNotes; show: NoteKinds
     {show.ncetm && notes.links.map((l) => { const [tag, ...rest] = (l.label ?? "NCETM").split(" "); return <span key={l.url + l.box.x + l.box.y} className="present-page-chip" style={at(l.box)}><b>{tag}</b> {rest.join(" ")}</span>; })}
     {show.watch && notes.watch && <span className="present-page-watch" style={at(boxes.watch)}><span className="present-page-words"><b>Watch for</b> {notes.watch}</span></span>}
     {show.ask && ask && <span className="present-page-ask" style={at(boxes.ask)}><span className="present-page-words"><b>Ask:</b> {ask.question}{ask.source && <> <b className="present-page-source">Source:</b> <span className="present-page-source">{ask.source}</span></>}</span></span>}
+  </div>;
+}
+
+const OVERVIEW_SIZE = 168;
+const overviewShown = () => { try { return localStorage.getItem("qb-overview") !== "hidden"; } catch { return true; } };
+/**
+ * The Question Bank's overview map, for the page in view (Tim, 29 Nov 2026): while zoomed in, a small picture of the
+ * whole page with a box for the part on screen. Click or drag in it to move there. It copies only the page's own
+ * drawing, so it never shows anything the page is not showing; shown or hidden is shared with the Question Bank.
+ */
+function PageOverview({ stage, side, active, redrawKey }: { stage: React.RefObject<HTMLDivElement | null>; side: number; active: boolean; redrawKey: string }) {
+  const [open, setOpen] = useState(overviewShown);
+  const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), ratio = useRef(1);
+  useEffect(() => { try { localStorage.setItem("qb-overview", open ? "shown" : "hidden"); } catch { /* Optional device preference. */ } }, [open]);
+  const pageOf = useCallback(() => stage.current?.querySelector<HTMLElement>(`.present-side[data-side="${side}"]`) ?? null, [stage, side]);
+  const draw = useCallback((full: boolean) => {
+    const el = stage.current, page = pageOf(), map = canvas.current, frame = box.current;
+    if (!el || !page || !map || !frame) return;
+    const pw = page.offsetWidth, ph = page.offsetHeight, r = Math.min(OVERVIEW_SIZE / pw, OVERVIEW_SIZE / ph);
+    ratio.current = r;
+    const s = el.getBoundingClientRect(), p = page.getBoundingClientRect();
+    const x0 = Math.max(0, s.left - p.left), y0 = Math.max(0, s.top - p.top), x1 = Math.min(pw, s.right - p.left), y1 = Math.min(ph, s.bottom - p.top);
+    Object.assign(frame.style, { left: `${x0 * r}px`, top: `${y0 * r}px`, width: `${Math.max(0, x1 - x0) * r}px`, height: `${Math.max(0, y1 - y0) * r}px` });
+    if (!full) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.max(1, Math.round(pw * r)), h = Math.max(1, Math.round(ph * r));
+    map.style.width = `${w}px`; map.style.height = `${h}px`; map.width = Math.round(w * dpr); map.height = Math.round(h * dpr);
+    const context = map.getContext("2d");
+    if (!context) return;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.fillStyle = "#fff"; context.fillRect(0, 0, w, h);
+    const source = page.querySelector<HTMLCanvasElement>(".qb-canvas-host canvas");
+    if (source) try { context.drawImage(source, 0, 0, w, h); } catch { /* A page still being drawn. */ }
+  }, [stage, pageOf]);
+  useEffect(() => {
+    const el = stage.current, page = pageOf();
+    if (!el || !page || !active || !open) return;
+    let frame = 0, full = true;
+    const schedule = (redraw: boolean) => { full ||= redraw; if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(full); full = false; }); };
+    const onScroll = () => schedule(false);
+    const resize = new ResizeObserver(() => schedule(true));
+    const mutation = new MutationObserver(() => schedule(true));
+    resize.observe(el); mutation.observe(page.querySelector(".qb-canvas-host") ?? page, { childList: true, subtree: true });
+    el.addEventListener("scroll", onScroll, { passive: true });
+    schedule(true);
+    return () => { if (frame) cancelAnimationFrame(frame); resize.disconnect(); mutation.disconnect(); el.removeEventListener("scroll", onScroll); };
+  }, [stage, pageOf, active, open, draw, redrawKey]);
+  const moveTo = (event: React.PointerEvent<HTMLDivElement>) => {
+    const el = stage.current, page = pageOf();
+    if (!el || !page) return;
+    const m = event.currentTarget.getBoundingClientRect(), r = ratio.current, s = el.getBoundingClientRect(), p = page.getBoundingClientRect();
+    const x = (event.clientX - m.left) / r, y = (event.clientY - m.top) / r;
+    el.scrollLeft += p.left + x - (s.left + el.clientWidth / 2);
+    el.scrollTop += p.top + y - (s.top + el.clientHeight / 2);
+  };
+  if (!active) return null;
+  if (!open) return <button type="button" className="qb-button qb-overview-toggle" onClick={() => setOpen(true)} aria-label="Show overview map" title="Show overview map"><MapIcon size={16} aria-hidden="true" /></button>;
+  return <div className="qb-overview" role="group" aria-label={`Overview map of page ${side}`}>
+    <button type="button" className="qb-overview-close" onClick={() => setOpen(false)} aria-label="Hide overview map" title="Hide overview map"><X size={14} aria-hidden="true" /></button>
+    <div className="qb-overview-map" aria-hidden="true"
+      onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); moveTo(event); }}
+      onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) moveTo(event); }}>
+      <canvas ref={canvas} />
+      <div ref={box} className="qb-overview-box" />
+    </div>
   </div>;
 }
