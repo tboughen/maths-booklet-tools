@@ -300,7 +300,7 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   const rail = present.getByRole("toolbar", { name: "Annotation tools (screen only)" });
   const grip = rail.getByRole("button", { name: "Move the pen tools" });
   const drag = async (x: number, y: number) => { const g = (await grip.boundingBox())!; await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); };
-  await drag(800, 700);
+  await drag(800, 250);
   await expect(rail).toHaveClass(/is-floating/);
   const floated = (await rail.boundingBox())!;
   expect(floated.x).toBeGreaterThan(600);
@@ -336,9 +336,25 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   // A tap on the grip leaves it where it is; dragging the bar away floats it where it is let go.
   await grip.click();
   await expect(rail).toHaveClass(/is-bottom/);
-  await drag(900, 500);
+  await drag(900, 300);
   await expect(rail).toHaveClass(/is-floating/);
   expect((await rail.boundingBox())!.x).toBeGreaterThan(600);
+  // While dragging only an outline moves, and it turns into a band along the side it will dock to as soon as it
+  // touches that side; the rail itself stays put until it is let go.
+  const g = (await grip.boundingBox())!, before = (await rail.boundingBox())!;
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+  await page.mouse.move(900, 340, { steps: 4 });
+  const ghost = present.locator(".qb-rail-ghost");
+  await expect(ghost).toHaveAttribute("data-place", "floating");
+  expect((await rail.boundingBox())!.y).toBeCloseTo(before.y, 0);
+  await page.mouse.move(900, frame.y + frame.height - 40, { steps: 6 });
+  await expect(ghost).toHaveAttribute("data-place", "bottom");
+  await expect(ghost).toHaveClass(/is-docking/);
+  await page.mouse.up();
+  await expect(ghost).toHaveCount(0);
+  await expect(rail).toHaveClass(/is-bottom/);
+  await drag(900, 300);
+  await expect(rail).toHaveClass(/is-floating/);
   await drag(900, frame.y + frame.height - 8);
   await expect(rail).toHaveClass(/is-bottom/);
   await grip.focus();

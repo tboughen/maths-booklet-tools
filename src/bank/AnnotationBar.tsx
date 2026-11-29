@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { Eraser, GripHorizontal, Hand, Palette, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
 import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
-import type { RailPlace } from "./railPlace";
+import { dropPlace, type RailPlace } from "./railPlace";
 export type { RailPlace } from "./railPlace";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
@@ -30,12 +30,14 @@ interface Props {
   movable?: { place: RailPlace; onPlace: (place: RailPlace) => void };
 }
 
-/** Let go with the pointer this close to a side of the frame, and the rail docks along that side. */
-const SNAP = 64;
 /** Enter on the grip moves the rail round the edges in this order. */
 const NEXT_EDGE: Record<string, RailPlace> = { right: "bottom", bottom: "left", left: "top", top: "right" };
 
-/** Drag the rail by its grip; let go near an edge to dock it there (left, right, top or bottom); double-click puts it back on the right. */
+/**
+ * Drag the rail by its grip. While dragging, only an outline moves (the rail and the pages stay put, so nothing
+ * re-lays out and the drag is smooth); it turns into a band along the side it will dock to (see `dropPlace`).
+ * Double-click puts it back on the right.
+ */
 function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place: RailPlace) => void) {
   const rail = event.currentTarget.closest<HTMLElement>(".qb-annotate-bar"), frame = rail?.parentElement;
   if (!rail || !frame) return;
@@ -43,20 +45,33 @@ function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place:
   const grip = event.currentTarget;
   grip.setPointerCapture(event.pointerId);
   const r = rail.getBoundingClientRect(), f = frame.getBoundingClientRect();
-  // A docked rail fills a side; once lifted it floats at its own size, a narrow column.
-  const w = Math.min(r.width, 160), h = Math.min(r.height, f.height * 0.6);
+  // The outline has the shape the rail will have when let go: a floating rail is always an upright column as tall as
+  // its tools (at most most of the frame), so a bar dragged off the top or bottom turns upright straight away.
+  const upright = rail.getAttribute("aria-orientation") !== "horizontal";
+  const kids = [...rail.children].filter((c) => c instanceof HTMLElement && c.offsetHeight > 0) as HTMLElement[];
+  const first = kids[0]?.getBoundingClientRect(), last = kids[kids.length - 1]?.getBoundingClientRect();
+  const content = first && last ? (upright ? last.bottom - first.top : last.right - first.left) + 14 : upright ? r.height : r.width;
+  const w = Math.min(upright ? r.width : r.height, 160), h = Math.max(120, Math.min(content, f.height * 0.6));
   const dx = Math.min(event.clientX - r.left, w - 8), dy = Math.min(event.clientY - r.top, h - 8), x0 = event.clientX, y0 = event.clientY;
-  let moved = false;
-  const at = (e: PointerEvent) => ({ x: Math.max(0, Math.min(f.width - w, e.clientX - f.left - dx)), y: Math.max(0, Math.min(f.height - h, e.clientY - f.top - dy)) });
+  let moved = false, ghost: HTMLDivElement | undefined;
+  const box = (e: PointerEvent) => ({ x: Math.max(0, Math.min(f.width - w, e.clientX - f.left - dx)), y: Math.max(0, Math.min(f.height - h, e.clientY - f.top - dy)), w, h });
+  const target = (e: PointerEvent) => { const b = box(e); return { b, place: dropPlace(b, f, { x: e.clientX - f.left, y: e.clientY - f.top }) }; };
+  const show = (e: PointerEvent) => {
+    if (!ghost) { ghost = document.createElement("div"); ghost.className = "qb-rail-ghost"; ghost.setAttribute("aria-hidden", "true"); frame.appendChild(ghost); }
+    const { b, place } = target(e), band = upright ? r.width : 64;
+    const rect = place === "left" ? { x: 0, y: 0, w: band, h: f.height } : place === "right" ? { x: f.width - band, y: 0, w: band, h: f.height }
+      : place === "top" ? { x: 0, y: 0, w: f.width, h: upright ? 56 : r.height } : place === "bottom" ? { x: 0, y: f.height - (upright ? 56 : r.height), w: f.width, h: upright ? 56 : r.height } : b;
+    ghost.classList.toggle("is-docking", typeof place === "string");
+    ghost.dataset.place = typeof place === "string" ? place : "floating";
+    Object.assign(ghost.style, { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
+  };
   // A tap or double-click on the grip leaves the rail where it is; only a real drag moves it.
-  const move = (e: PointerEvent) => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; moved = true; onPlace(at(e)); };
+  const move = (e: PointerEvent) => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; moved = true; show(e); };
   const up = (e: PointerEvent) => {
     grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up);
-    if (!moved) return;
-    // The pointer, not the rail, decides the edge: a docked rail fills a whole side, so its own box is always at one.
-    const edges: [RailPlace, number][] = [["left", e.clientX - f.left], ["right", f.right - e.clientX], ["top", e.clientY - f.top], ["bottom", f.bottom - e.clientY]];
-    const [edge, distance] = edges.sort((a, b) => a[1] - b[1])[0];
-    onPlace(distance < SNAP ? edge : at(e));
+    ghost?.remove();
+    if (!moved || e.type === "pointercancel") return;
+    onPlace(target(e).place);
   };
   grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
 }
