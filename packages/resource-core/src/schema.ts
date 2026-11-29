@@ -170,7 +170,7 @@ const leafItems = [
       beside,
       /** A worked method, one step a line: "Step 1: Mark two perfect points." An empty label prints "Step n". */
       steps: z
-        .array(z.object({ label: text(24).default(""), text: text(300) }).strict())
+        .array(z.object({ label: text(24).default(""), text: text(300), /** The one new step of a New step worked example (N38): bold, with a NEW tag. */ isNew: z.literal(true).optional() }).strict())
         .min(1)
         .max(8),
     })
@@ -272,6 +272,8 @@ export const cardSchema = z
     working: workingSchema.optional(),
     /** Booklets, two-column sections: the card takes the whole width, across both columns. */
     wide: z.literal(true).optional(),
+    /** Booklets (N38, Tim 29 November 2026): this worked example teaches a New step inside a long stage 2: a navy header strip with the steps icon and "New step", and a navy border. Only on a worked section's first card. */
+    newStep: z.literal(true).optional(),
     /**
      * Booklets, two-column sections: the card stands tall in one column beside the next 2 to 6
      * cards, which stack in the other column (a tall diagram beside several short questions).

@@ -70,7 +70,7 @@ function labels(lesson: J): Label[] {
     if (s.kind !== "check-in" && !(s.kind === "practice" && /^From /i.test(s.title ?? ""))) opening = false;
     if (lesson.cover && !opening && s.numbering === "restart") num = 0;
     s.cards.forEach((c: J, ci: number) => {
-      if (s.kind === "worked") {
+      if (s.kind === "worked" && (ci === 0 || !s.cards[0]?.newStep)) {
         out.push({ si, ci, label: ci === 0 ? "Worked example" : "Our turn", kind: ci === 0 ? "we" : "ot" });
         return;
       }
@@ -546,8 +546,34 @@ export function lessonChecks(source: LessonSource, li: number, options: { pupilT
   if (pages.pupil.length !== pages.answers.length) fail("B2", "lesson", `The pupil copy is ${pages.pupil.length} sides and the answers copy ${pages.answers.length}.`);
   const kinds: Record<string, number> = {};
   for (const s of lesson.sections) kinds[s.kind] = (kinds[s.kind] ?? 0) + 1;
-  const cycles = kinds.worked ?? 0;
-  if (cycles < 2 || cycles > 3) fail("B9", "lesson", `The lesson has ${cycles} worked example section(s); a lesson has two or three cycles.`);
+  // N37 (Tim, 29 November 2026): one to three stages (three only in extremis, reason in the spine); a New step (N38) is not a stage.
+  const steps = lesson.sections.filter((x) => x.kind === "worked" && x.cards[0]?.newStep).length;
+  const cycles = (kinds.worked ?? 0) - steps;
+  if (!lesson.cover && (cycles < 1 || cycles > 3)) fail("B9", "lesson", `The lesson has ${cycles} worked example section(s), not counting a New step; a lesson has one to three stages (N37).`);
+  if (lesson.cover && (cycles < 2 || cycles > 3)) fail("B9", "lesson", `The lesson has ${cycles} worked example section(s); a cover lesson has two or three cycles.`);
+  // N38: at most one New step a lesson, on a worked section's first card, never in stage 1.
+  if (steps > 1) fail("N38", "lesson", `The lesson has ${steps} New steps; at most one a lesson (N38).`);
+  let stageNo = 0;
+  lesson.sections.forEach((x, si) => {
+    if (x.startBanner.trim()) stageNo++;
+    x.cards.forEach((c, ci) => {
+      if (c.newStep && (x.kind !== "worked" || ci !== 0)) fail("N38", `section ${si + 1}, card ${ci + 1}`, "Only a worked section's first card (its worked example) can be a New step (N38).");
+    });
+    if (x.kind === "worked" && x.cards[0]?.newStep) {
+      if (stageNo < 2) fail("N38", `section ${si + 1}`, "A New step belongs in a long stage 2, after the stage 2 START banner (N37, N38).");
+      if (x.startBanner.trim()) fail("N38", `section ${si + 1}`, "A New step has no START banner: it is not a stage (N38).");
+      if (x.cards.length !== 2) fail("N38", `section ${si + 1}`, `A New step has its worked example and one helped question beside it; this one has ${x.cards.length} card(s) (N38).`);
+      const isNew = x.cards[0].items.flatMap((i) => (i.type === "steps" ? i.steps.filter((t) => t.isNew) : []));
+      if (isNew.length !== 1) fail("N38", `section ${si + 1}`, `A New step marks exactly one step as new (bold, NEW tag); this one marks ${isNew.length} (N38).`);
+    }
+  });
+  // N39 (Tim, 29 November 2026): one our turn a stage; two or three only with the reason line that switches it on.
+  lesson.sections.forEach((x, si) => {
+    if (x.kind !== "worked" || x.cards[0]?.newStep || lesson.cover) return;
+    const ours = x.cards.length - 1;
+    if (ours > 3) fail("N39", `section ${si + 1}`, `This stage has ${ours} our turns; at most three, and one is the default (N39).`);
+    else if (ours > 1 && !x.ourTurnsReason?.trim()) fail("N39", `section ${si + 1}`, `This stage has ${ours} our turns but no ourTurnsReason. One our turn is the default; set ourTurnsReason to say why this version needs more (N39).`);
+  });
   // B11 (cover template, Tim 27 Nov 2026): a cover lesson has no We do, and its Silent starter is numbered, never lettered.
   if (lesson.cover)
     lesson.sections.forEach((s, si) => {

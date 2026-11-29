@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { a7Booklet } from "./booklet-fixtures";
 import { lessonChecks, scriptChecks, svgPlainText } from "./booklet-checks";
 import { renderBooklet, singleLessonBooklet } from "./booklet-render";
-import { validateBooklet, type Booklet } from "./booklet";
+import { lessonLabels, validateBooklet, type Booklet } from "./booklet";
 
 const one = (): Booklet => validateBooklet(singleLessonBooklet(a7Booklet, 0).booklet);
 
@@ -44,6 +44,35 @@ describe("booklet build checks, shared by the build script and the Booklet build
       if (s.startBanner) s.kind = "mistake";
     });
     expect(n35(lesson)).toHaveLength(0);
+  });
+
+  it("allows extra our turns only with a reason (N39)", () => {
+    const b = structuredClone(one());
+    const w = b.document.lessons[0].sections.find((s) => s.kind === "worked")!;
+    w.cards.push(structuredClone(w.cards[w.cards.length - 1]));
+    if (w.cards.length < 3) w.cards.push(structuredClone(w.cards[1]));
+    const n39 = () => lessonChecks({ booklet: b, working: [] }, 0).findings.filter((f) => f.check === "N39");
+    expect(n39()).toHaveLength(1);
+    w.ourTurnsReason = "Easier version for 9X: pupils need more modelling.";
+    expect(n39()).toHaveLength(0);
+  });
+
+  it("numbers the helped question beside a New step and checks where it sits (N38)", () => {
+    const b = structuredClone(one());
+    const lesson = b.document.lessons[0];
+    const wi = lesson.sections.findIndex((s) => s.kind === "worked");
+    const step = structuredClone(lesson.sections[wi]);
+    step.startBanner = "";
+    step.cards = [{ ...structuredClone(step.cards[0]), newStep: true }, structuredClone(lesson.sections.find((s) => s.kind === "practice" && s.cards.length)!.cards[0])];
+    lesson.sections.splice(wi + 1, 0, step);
+    const labels = lessonLabels(lesson)[wi + 1];
+    expect(labels[0]).toBeNull();
+    expect(typeof labels[1]).toBe("number");
+    const n38 = lessonChecks({ booklet: b, working: [] }, 0).findings.filter((f) => f.check === "N38").map((f) => f.message);
+    expect(n38.some((m) => /stage 2/.test(m))).toBe(true);
+    expect(n38.some((m) => /exactly one step/.test(m))).toBe(true);
+    const svg = renderBooklet(b, { view: "pupil", style: "mathsdock" }).pages.join("");
+    expect(svg).toContain("New step");
   });
 
   it("reads the printed words off the pages for the wording rules", () => {
