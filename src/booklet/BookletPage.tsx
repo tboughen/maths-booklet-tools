@@ -46,7 +46,7 @@ import { BookletAiPanel } from "./ai/BookletAiPanel";
 import { isPlaceholder } from "./ai/make";
 import * as edit from "./edit";
 import { readView, VIEW_KEY, visiblePages, type PageView } from "./pageView";
-import { readField, writeField, type PageField } from "./onPage";
+import { firstSentence, readField, SPACE_SIZES, spacesOf, writeField, type PageField } from "./onPage";
 import { TypeOnPage } from "./TypeOnPage";
 import "../site/settings-kit.css";
 import "../worksheet/worksheet.css";
@@ -987,6 +987,56 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     );
   };
 
+  /** Every check, in full: the builder's Checks panel, and All checks under This lesson in the edit view. */
+  const allChecks = () => (
+    <>
+      <h2>Checks</h2>
+              <ul>
+                {checks.map((c, i) => (
+                  <li key={i} className={c.ok ? "ok" : "problem"}>
+                    <span aria-hidden="true">{c.ok ? "✓" : "!"}</span> {c.text}
+                  </li>
+                ))}
+              </ul>
+              {build && (
+                <div className="bk-build-checks" data-testid="build-checks">
+                  <h3>
+                    Build checks, lesson {Number(source?.lessonNumber ?? 1) + checkLesson}
+                    {later !== b && <span className="bk-tag"> updating…</span>}
+                  </h3>
+                  <p className="ws-hint">The same checks the booklet build runs. Problems must be fixed before the lesson goes in the library; warnings are for you to look at.</p>
+                  <ul>
+                    {build.findings.length === 0 && (
+                      <li className="ok">
+                        <span aria-hidden="true">✓</span> No problems.
+                      </li>
+                    )}
+                    {build.findings.map((f, i) => (
+                      <li key={`f${i}`} className="problem">
+                        <span aria-hidden="true">!</span> <strong>{f.check}</strong> {f.where}: {f.message}
+                      </li>
+                    ))}
+                    {build.warnings.map((f, i) => (
+                      <li key={`w${i}`} className="warn">
+                        <span aria-hidden="true">?</span> <strong>{f.check}</strong> {f.where}: {f.message}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+    </>
+  );
+  // The edit view's short list: each problem in a line, with the page it is on where there is one.
+  // The booklet standard's own build checks are Tim's: they show under All checks and go with a save, not in this list.
+  const onPageText = (page: number | undefined, message: string) => `${page ? `Page ${page}: ` : ""}${firstSentence(message.replace(/^Page \d+:\s*/, ""))}`;
+  const toFix: { text: string; page?: number }[] = [
+    ...issues.map((i) => ({ text: onPageText(i.page, i.message), page: i.page })),
+    ...gaps.gaps.map((g) => ({ text: onPageText(g.page, g.message), page: g.page })),
+    ...(gaps.error ? [{ text: `The empty space check could not run: ${firstSentence(gaps.error)}` }] : []),
+  ];
+  const standardNotes = (build?.findings ?? []).filter((f) => f.check !== "N21").length;
+  const pagesToFix = new Set(toFix.flatMap((f) => (f.page === undefined ? [] : [f.page])));
+
   return (
     <div className="app-shell booklet-editor ws-editor bk-editor">
       <main className="main-content" id={active ? "main-content" : undefined} tabIndex={-1}>
@@ -1298,15 +1348,50 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
             {editing && (
               <section className="panel-card ws-outline bk-selected" aria-label={`Edit ${selectedName(editing)}`} ref={selectedRef}>
                 <div className="bk-selected-head">
-                  <h2>{selectedName(editing)}</h2>
+                  <h2>{light ? <MathsWords text={selectedName(editing)} /> : selectedName(editing)}</h2>
                   <button type="button" className="icon-button" aria-label="Close the card editor" onClick={() => setSelected(null)}>
                     <X size={16} aria-hidden="true" />
                   </button>
                 </div>
-                <p className="ws-hint">
-                  Lesson {editing.lesson + 1 + lessonShift(d)}, {sectionTitle(d.lessons[editing.lesson].sections[editing.section])}. Changes show on the page at once; Undo takes back each one.
-                </p>
-                {cardBody(editing.lesson, editing.section, editing.card)}
+                {light ? (
+                  <>
+                    <p className="ws-hint">Click the words on the page and type. The bar above the question moves, copies or deletes it.</p>
+                    {spacesOf(d.lessons[editing.lesson].sections[editing.section].cards[editing.card]).map((sp, k, all) => (
+                      <label key={sp.path.join(".")} className="ws-field">
+                        <span>{sp.kind === "drawing" ? "Space to draw" : "Space to write"}{all.length > 1 ? ` (${k + 1})` : ""}</span>
+                        <select
+                          value={sp.heightMm}
+                          disabled={blocked}
+                          onChange={(e) =>
+                            patch((x) => {
+                              const items = x.lessons[editing.lesson].sections[editing.section].cards[editing.card].items;
+                              const leaf = sp.path.length === 1 ? items[sp.path[0]] : (items[sp.path[0]] as Extract<Item, { type: "part" }>).items[sp.path[1]];
+                              if (leaf.type === "space") leaf.heightMm = Number(e.target.value);
+                            })
+                          }
+                        >
+                          {!SPACE_SIZES.some(([mm]) => mm === sp.heightMm) && <option value={sp.heightMm}>As it is ({sp.heightMm} mm)</option>}
+                          {SPACE_SIZES.map(([mm, name]) => (
+                            <option key={mm} value={mm}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ))}
+                    <details className="bk-more">
+                      <summary>More</summary>
+                      {cardBody(editing.lesson, editing.section, editing.card)}
+                    </details>
+                  </>
+                ) : (
+                  <>
+                    <p className="ws-hint">
+                      Lesson {editing.lesson + 1 + lessonShift(d)}, {sectionTitle(d.lessons[editing.lesson].sections[editing.section])}. Changes show on the page at once; Undo takes back each one.
+                    </p>
+                    {cardBody(editing.lesson, editing.section, editing.card)}
+                  </>
+                )}
               </section>
             )}
             {!light && <BookletAiPanel
@@ -1319,41 +1404,49 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 setMessage(note);
               }}
             />}
-            <section className="panel-card ws-checks" aria-label="Checks">
-              <h2>Checks</h2>
-              <ul>
-                {checks.map((c, i) => (
-                  <li key={i} className={c.ok ? "ok" : "problem"}>
-                    <span aria-hidden="true">{c.ok ? "✓" : "!"}</span> {c.text}
-                  </li>
-                ))}
-              </ul>
-              {build && (
-                <div className="bk-build-checks" data-testid="build-checks">
-                  <h3>
-                    Build checks, lesson {Number(source?.lessonNumber ?? 1) + checkLesson}
-                    {later !== b && <span className="bk-tag"> updating…</span>}
-                  </h3>
-                  <p className="ws-hint">The same checks the booklet build runs. Problems must be fixed before the lesson goes in the library; warnings are for you to look at.</p>
-                  <ul>
-                    {build.findings.length === 0 && (
-                      <li className="ok">
-                        <span aria-hidden="true">✓</span> No problems.
-                      </li>
-                    )}
-                    {build.findings.map((f, i) => (
-                      <li key={`f${i}`} className="problem">
-                        <span aria-hidden="true">!</span> <strong>{f.check}</strong> {f.where}: {f.message}
+            {light && (
+              <details className="panel-card bk-fold" open aria-label="This lesson">
+                <summary>
+                  This lesson <span className={`bk-chip ${toFix.length ? "warn" : "ok"}`}>{toFix.length ? `${toFix.length} to fix` : "All good"}</span>
+                </summary>
+                {toFix.length > 0 && (
+                  <ul className="bk-fix">
+                    {toFix.slice(0, 6).map((f, i) => (
+                      <li key={i}>
+                        <span>{f.text}</span>
+                        {f.page !== undefined && (
+                          <button type="button" className="tool-button bk-small" onClick={() => showPage(f.page!)}>
+                            Show me
+                          </button>
+                        )}
                       </li>
                     ))}
-                    {build.warnings.map((f, i) => (
-                      <li key={`w${i}`} className="warn">
-                        <span aria-hidden="true">?</span> <strong>{f.check}</strong> {f.where}: {f.message}
-                      </li>
-                    ))}
+                    {toFix.length > 6 && <li className="ws-hint">and {toFix.length - 6} more under All checks.</li>}
                   </ul>
+                )}
+                <p className="ws-hint">
+                  {pageCount} pages. Answers print only in the answers copy.
+                  {standardNotes > 0 && ` ${standardNotes} booklet-standard note${standardNotes === 1 ? "" : "s"} for Tim under All checks.`}
+                </p>
+              </details>
+            )}
+            {light && (
+              <details className="panel-card bk-fold" aria-label="Pages">
+                <summary>Pages</summary>
+                <div className="bk-thumbs">
+                  {shown.pages.map((_, i) =>
+                    i < firstPage ? null : (
+                      <button key={i} type="button" className="bk-thumb" aria-current={visible?.has(i) && pageView !== "all" ? "page" : undefined} aria-label={`Page ${i + 1}${pagesToFix.has(i + 1) ? ", has something to fix" : ""}`} onClick={() => showPage(i + 1)}>
+                        {i + 1}
+                        {pagesToFix.has(i + 1) && <span className="bk-thumb-dot" aria-hidden="true" />}
+                      </button>
+                    ),
+                  )}
                 </div>
-              )}
+              </details>
+            )}
+            <section className={`panel-card ws-checks${light ? " bk-all-checks" : ""}`} aria-label="Checks">
+              {light ? <details><summary>All checks</summary>{allChecks()}</details> : allChecks()}
             </section>
             {!light && <section className="panel-card ws-outline" aria-label="Booklet content">
               <h2>Cover</h2>

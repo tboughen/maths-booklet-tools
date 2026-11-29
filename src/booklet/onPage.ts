@@ -108,3 +108,25 @@ export function fromHtml(root: Node): string {
   root.childNodes.forEach((c) => walk(c, false));
   return out.replace(/\*\*/g, "").replace(/\n+$/, "");
 }
+
+/** A card's working and drawing spaces, with where each sits, for the column's plain "Space to write" choice. */
+export function spacesOf(card: Card): { path: number[]; kind: "working" | "drawing"; heightMm: number }[] {
+  const out: { path: number[]; kind: "working" | "drawing"; heightMm: number }[] = [];
+  card.items.forEach((it, i) => {
+    if (it.type === "space") out.push({ path: [i], kind: it.kind, heightMm: it.heightMm });
+    if (it.type === "part") it.items.forEach((leaf, j) => leaf.type === "space" && out.push({ path: [i, j], kind: leaf.kind, heightMm: leaf.heightMm }));
+  });
+  return out;
+}
+/** The sizes a teacher picks from, in millimetres of printed height. */
+export const SPACE_SIZES: [number, string][] = [
+  [12, "Small (a line or two)"],
+  [20, "Medium (about 3 lines)"],
+  [35, "Large (about 5 lines)"],
+  [60, "Very large (half a page column)"],
+];
+/** The first sentence of a check's message, for the one-line list (the whole message stays under All checks). */
+export const firstSentence = (s: string) => {
+  const m = /^(.+?[.!?])(\s|$)/.exec(s.trim());
+  return m ? m[1] : s.trim();
+};

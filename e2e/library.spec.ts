@@ -433,14 +433,19 @@ test("Edit opens a library lesson in the Booklet builder, and Save to library se
   await page.keyboard.type("Gradients from coordinates");
   await page.keyboard.press("Enter");
   await expect(onPage).toHaveCount(0);
-  const title = page.getByRole("region", { name: /^Edit / }).getByRole("textbox", { name: "Card title" });
+  // The column is quiet: the full card settings wait under More.
+  const editor = page.getByRole("region", { name: /^Edit / });
+  await expect(editor.getByRole("textbox", { name: "Card title" })).toHaveCount(0);
+  await editor.getByText("More", { exact: true }).click();
+  const title = editor.getByRole("textbox", { name: "Card title" });
   await expect(title).toHaveValue("Gradients from coordinates");
   // The chosen question's toolbar on the page: a new question after it opens ready for words, and Undo takes it back.
   const tools = page.getByRole("toolbar", { name: /tools$/ });
   await expect(tools.getByRole("button", { name: "Move up" })).toBeVisible();
   const before = await pages.locator(".bk-spot").count();
   await tools.getByRole("button", { name: "Question after" }).click();
-  await expect(page.getByRole("region", { name: /^Edit / }).getByRole("textbox", { name: "Card title" })).toHaveValue("New question");
+  await expect(page.getByRole("region", { name: /^Edit / }).getByRole("textbox", { name: "Card title", includeHidden: true })).toHaveValue("New question");
+  await expect(page.locator(".bk-fold").first().locator(".bk-chip")).toHaveText(/to fix|All good/);
   await page.getByRole("button", { name: "Undo" }).first().click();
   await expect(pages.locator(".bk-spot")).toHaveCount(before);
   await page.getByRole("button", { name: "Save to library" }).click();

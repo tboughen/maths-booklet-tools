@@ -156,7 +156,12 @@ Copy, Edit (the card's first diagram, in its own tool), Question after (a new qu
 its words) and Delete. They are the same moves as the column's buttons (`cardMoves` in BookletPage.tsx), each
 one undo step.
 
-Still to come (mock-up https://claude.ai/artifact/R4CsCTzypw4MvqJ9yDEBSW): a quieter fold-down column.
+The column in the edit view is quiet, in fold-down cards as in Present. The chosen question shows one line of
+help, a plain "Space to write" (or "Space to draw") choice for each space (Small, Medium, Large, Very large, or
+"As it is"), and More, folded shut, with every card setting as before. This lesson shows "All good" or "N to fix"
+with each layout or empty-space problem in one line and Show me to go to its page; the booklet standard's build
+checks are Tim's, so they count as notes under All checks (folded, with every check in full) and go with a save.
+Pages lists the page numbers, with a dot on a page that has something to fix.
 
 ### Diagrams in their own tools (28 Nov 2026)
 
