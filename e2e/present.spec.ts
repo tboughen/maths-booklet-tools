@@ -447,4 +447,18 @@ test("Select chooses ink to move, turn about its centre, resize, undo and delete
   // Delete removes the chosen ink.
   await page.keyboard.press("Delete");
   await expect(layer).toHaveAttribute("data-strokes", "0");
+  // A press with Select on another page lets go of ink chosen here, so Delete never removes ink out of sight.
+  await present.getByRole("toolbar", { name: "Annotation tools (screen only)" }).getByRole("button", { name: /^Black pen/ }).click();
+  await drawOn(page, first);
+  await expect(layer).toHaveAttribute("data-strokes", "1");
+  await page.keyboard.press("s");
+  const again = (await first.boundingBox())!;
+  await page.mouse.click(again.x + 200, again.y + 230);
+  await expect(layer.locator("[data-handle=turn]")).toHaveCount(1);
+  const second = present.locator(".present-side").nth(1);
+  await second.scrollIntoViewIfNeeded();
+  const s2 = (await second.boundingBox())!;
+  await page.mouse.click(s2.x + 300, Math.max(s2.y, 0) + 300);
+  await page.keyboard.press("Delete");
+  await expect(layer).toHaveAttribute("data-strokes", "1");
 });

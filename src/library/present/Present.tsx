@@ -510,11 +510,17 @@ const Thumb = memo(function Thumb({ pdf, n, size, strokes, settings }: { pdf: PD
   useEffect(() => {
     const el = box.current;
     if (!seen || !el) return;
+    // The other copy's picture goes at once, so an answer never lingers on the pupil copy.
+    el.querySelector("canvas")?.remove();
+    const show = (canvas: HTMLCanvasElement) => { el.querySelector("canvas")?.remove(); el.prepend(canvas); };
+    const cached = thumbCache.get(pdf)?.get(n);
+    if (cached) { show(cached); return; }
     const controller = new AbortController();
-    void renderPdfPage(pdf, n, (THUMB_WIDTH / size.width) * Math.min(window.devicePixelRatio || 1, 2), controller.signal).then((canvas) => {
+    void thumbSlot(() => controller.signal.aborted ? Promise.resolve() : renderPdfPage(pdf, n, (THUMB_WIDTH / size.width) * Math.min(window.devicePixelRatio || 1, 2), controller.signal).then((canvas) => {
       canvas.className = "present-thumb-page"; canvas.setAttribute("aria-hidden", "true");
-      el.querySelector("canvas")?.remove(); el.prepend(canvas);
-    }).catch(() => undefined);
+      const pages = thumbCache.get(pdf) ?? new Map<number, HTMLCanvasElement>(); pages.set(n, canvas); thumbCache.set(pdf, pages);
+      if (!controller.signal.aborted) show(canvas);
+    })).catch(() => undefined);
     return () => controller.abort();
   }, [seen, pdf, n, size.width]);
   return <span ref={box} className="present-thumb-picture" aria-hidden="true">
@@ -522,6 +528,15 @@ const Thumb = memo(function Thumb({ pdf, n, size, strokes, settings }: { pdf: PD
   </span>;
 });
 const noCommit = () => undefined;
+// Thumbnails are drawn two at a time so they never hold up the pages, and kept per copy so leaving Display or
+// switching copies back shows them at once.
+const thumbCache = new WeakMap<PDFDocumentProxy, Map<number, HTMLCanvasElement>>();
+let thumbBusy = 0;
+const thumbWaiting: (() => void)[] = [];
+function thumbSlot(job: () => Promise<unknown>): Promise<unknown> {
+  return new Promise<void>((go) => { if (thumbBusy < 2) { thumbBusy++; go(); } else thumbWaiting.push(() => { thumbBusy++; go(); }); })
+    .then(job).finally(() => { thumbBusy--; thumbWaiting.shift()?.(); });
+}
 
 function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, notesFrom, pins, pinMode, onPin, onPoint }: { pdf: PDFDocumentProxy; n: number; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; notesFrom?: PDFDocumentProxy; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);

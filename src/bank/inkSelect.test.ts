@@ -17,6 +17,12 @@ describe("choosing and changing ink", () => {
     const turned = transformStrokes([a], new Set(["a"]), { ...NO_CHANGE, angle: Math.PI / 2, centre: [5, 0] });
     expect(turned[0].points.map(([x, y]) => [Math.round(x), Math.round(y)])).toEqual([[5, -5], [5, 5]]);
   });
+  it("keeps freehand pen ink the same thickness when resized", () => {
+    const [big] = transformStrokes([a], new Set(["a"]), { ...NO_CHANGE, factor: 2 });
+    expect(big.scale).toBe(0.5);
+    const [ruled] = transformStrokes([{ ...a, ruled: true }], new Set(["a"]), { ...NO_CHANGE, factor: 2 });
+    expect(ruled.scale).toBe(1);
+  });
   it("snaps a turn to a quarter within 5° and reads it out", () => {
     expect(turnAngle([0, 0], [0, -10], [10, -0.5])).toBeCloseTo(Math.PI / 2);
     expect(turnAngle([0, 0], [0, -10], [10, -3]) * 180 / Math.PI).toBeCloseTo(73.3, 0);

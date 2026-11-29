@@ -40,7 +40,9 @@ export function transformPoint([x, y]: Point, c: Change): Point {
 
 export function transformStrokes(strokes: Stroke[], ids: ReadonlySet<string>, c: Change): Stroke[] {
   if (!ids.size || (c.dx === 0 && c.dy === 0 && c.angle === 0 && c.factor === 1)) return strokes;
-  return strokes.map(s => ids.has(s.id) ? { ...s, points: s.points.map(p => transformPoint(p, c)) } : s);
+  // Freehand pen ink takes its width from how fast it was drawn (point spacing × scale), so its scale changes
+  // against the resize to keep the same look.
+  return strokes.map(s => ids.has(s.id) ? { ...s, points: s.points.map(p => transformPoint(p, c)), ...(c.factor !== 1 && s.kind === "pen" && !s.ruled ? { scale: s.scale / c.factor } : {}) } : s);
 }
 
 /** The turn from where the handle was grabbed to where it is now, snapping to level or upright within 5°. */
