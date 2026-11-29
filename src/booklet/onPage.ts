@@ -12,6 +12,8 @@ export interface PageField {
   max: number;
   /** One entry a line (bullets, steps): Enter adds a line, and the box keeps the lines. */
   lines: boolean;
+  /** Steps keep their number on the page, so each step's label and New tag stay with it (adding or removing one is in More). */
+  count?: number;
 }
 
 function itemAt(card: Card, path: string): Item | Leaf | undefined {
@@ -37,37 +39,50 @@ export function readField(card: Card, path: string): PageField | null {
     case "bullets":
       return { name: "Bullet points", value: it.items.join("\n"), max: 200, lines: true };
     case "steps":
-      return { name: "Steps", value: it.steps.map((s) => s.text).join("\n"), max: 300, lines: true };
+      return { name: "Steps", value: it.steps.map((s) => s.text).join("\n"), max: 300, lines: true, count: it.steps.length };
     default:
       return null;
   }
 }
 
+/** Why typed words cannot go back as they are, in the teacher's words; "" when they can. */
+export function fieldProblem(field: PageField, value: string): string {
+  const lines = value.split("\n").map((l) => l.trim()).filter(Boolean);
+  const longest = field.lines ? Math.max(0, ...lines.map((l) => l.length)) : value.trim().length;
+  if (longest > field.max) return `${field.lines ? "A line" : "This"} is ${longest} characters; the most is ${field.max}. Shorten it, or press Esc to leave it as it was.`;
+  if (field.count !== undefined && lines.length !== field.count) return `Keep ${field.count} lines, one for each step. To add or remove a step, use More in the column.`;
+  return "";
+}
+
+/** Line breaks and other control characters become spaces where a field takes one line. */
+// eslint-disable-next-line no-control-regex -- control characters are what this removes
+const oneLine = (s: string) => s.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/ {2,}/g, " ").trim();
+
 /** The card with the words put back at `path`; null when nothing there takes words. Never touches answers or blanks. */
 export function writeField(card: Card, path: string, value: string): Card | null {
   const next = structuredClone(card);
   if (path === "title") {
-    next.title = value.trim();
+    next.title = oneLine(value);
     return next;
   }
   const it = itemAt(next, path);
   if (!it) return null;
   const lines = value
     .split("\n")
-    .map((l) => l.trim())
+    .map(oneLine)
     .filter(Boolean);
   switch (it.type) {
     case "text":
     case "info":
     case "claim":
     case "part":
-      it.text = value.trim();
+      it.text = oneLine(value);
       return next;
     case "bullets":
       it.items = lines.length ? lines : [""];
       return next;
     case "steps":
-      // Each line keeps its step's label and New tag; extra lines are new steps, and fewer lines drop the last steps.
+      // Each line keeps its step's label and New tag (fieldProblem keeps the count the same on the page).
       it.steps = (lines.length ? lines : [""]).map((text, i) => ({ ...(it.steps[i] ?? { label: "" }), text }));
       return next;
     default:

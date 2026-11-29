@@ -46,7 +46,7 @@ import { BookletAiPanel } from "./ai/BookletAiPanel";
 import { isPlaceholder } from "./ai/make";
 import * as edit from "./edit";
 import { readView, VIEW_KEY, visiblePages, type PageView } from "./pageView";
-import { firstSentence, readField, SPACE_SIZES, spacesOf, writeField, type PageField } from "./onPage";
+import { fieldProblem, firstSentence, readField, SPACE_SIZES, spacesOf, writeField, type PageField } from "./onPage";
 import { TypeOnPage } from "./TypeOnPage";
 import "../site/settings-kit.css";
 import "../worksheet/worksheet.css";
@@ -493,7 +493,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   }, [editingPage, pageView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The typing box belongs to one card on one page: anything that moves the view puts it away.
-  useEffect(() => setTyping(null), [selected, at, pageView, light, answers]);
+  useEffect(() => setTyping(null), [selected, at, pageView, light, answers, history.present]);
   /** A click on the open card's words opens the typing box over them (edit view only). */
   const typeAt = (e: ReactMouseEvent<HTMLDivElement>, page: number) => {
     if (!light || !editing || blocked) return;
@@ -516,6 +516,11 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   /** The typed words go back in the card as one undo step; false (with the reason shown) keeps the box open. */
   const typeIn = (value: string): boolean => {
     if (!typing || !editing) return false;
+    const problem = fieldProblem(typing.field, value);
+    if (problem) {
+      setMessage(problem);
+      return false;
+    }
     const card = d.lessons[editing.lesson].sections[editing.section].cards[editing.card];
     const next = writeField(card, typing.path, value);
     if (!next) return false;
@@ -1317,7 +1322,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                   <div className="bk-art-wrap" style={{ width: light ? undefined : printSize.width(A4.page.width) }} onClick={(e) => typeAt(e, i + 1)}>
                     <div className="ws-art" dangerouslySetInnerHTML={{ __html: svg.replace('font-family="Inter, sans-serif"', 'font-family="MathsDock Worksheet, Inter, sans-serif"') }} />
                     {light && pageView !== "all" && editing && (spotsByPage.get(i + 1) ?? []).filter((c) => sameSpot(editing, c)).map((c) => <div key="tools">{pageToolbar(c)}</div>)}
-                    {typing && typing.page === i + 1 && <TypeOnPage field={typing.field} box={typing.box} fontPx={typing.fontPx} onCommit={typeIn} onCancel={() => setTyping(null)} />}
+                    {typing && typing.page === i + 1 && <TypeOnPage key={typing.path} field={typing.field} box={typing.box} fontPx={typing.fontPx} onCommit={typeIn} onCancel={() => setTyping(null)} />}
                     {/* Click a card to edit it here. These are page controls only: the SVG, PDF and Word files never hold them. */}
                     {(spotsByPage.get(i + 1) ?? []).map((c) => {
                       const on = sameSpot(editing, c);

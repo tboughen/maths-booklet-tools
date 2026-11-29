@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromHtml, readField, toHtml, writeField } from "./onPage";
+import { fieldProblem, fromHtml, readField, toHtml, writeField } from "./onPage";
 import type { Card } from "../../packages/resource-core/src/index";
 
 const card = {
@@ -24,10 +24,16 @@ describe("typing on the page", () => {
     const next = writeField(card, "1", "Which value in the table is wrong?")!;
     expect((next.items[1] as { text: string }).text).toBe("Which value in the table is wrong?");
     expect(JSON.stringify(next.items[1])).toContain('"answer":"6"');
-    const steps = writeField(card, "2", "Work out each *y*.\nPlot the points.\nJoin them.")!.items[2] as { steps: { label: string; text: string; isNew?: true }[] };
-    expect(steps.steps).toEqual([{ label: "", text: "Work out each *y*." }, { label: "B", text: "Plot the points.", isNew: true }, { label: "", text: "Join them." }]);
+    const steps = writeField(card, "2", "Work out each *y*.\nPlot the points.")!.items[2] as { steps: { label: string; text: string; isNew?: true }[] };
+    expect(steps.steps).toEqual([{ label: "", text: "Work out each *y*." }, { label: "B", text: "Plot the points.", isNew: true }]);
+    expect((writeField(card, "0", "Two\nlines")!.items[0] as { text: string }).text).toBe("Two lines");
     expect(writeField(card, "1.0", "x")).toBeNull();
     expect(card.title).toBe("Ezra's graph");
+  });
+  it("says why words cannot go back: too long, or a step added or taken away", () => {
+    expect(fieldProblem(readField(card, "title")!, "x".repeat(61))).toMatch(/most is 60/);
+    expect(fieldProblem(readField(card, "2")!, "One\nTwo\nThree")).toMatch(/Keep 2 lines/);
+    expect(fieldProblem(readField(card, "2")!, "One\nTwo")).toBe("");
   });
   it("shows maths letters in italics and turns them back into stars", () => {
     const box = document.createElement("div");

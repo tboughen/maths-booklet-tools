@@ -9,9 +9,13 @@ import { fromHtml, toHtml, type PageField } from "./onPage";
 export function TypeOnPage({ field, box, fontPx, onCommit, onCancel }: { field: PageField; box: { left: number; top: number; width: number; height: number }; fontPx: number; onCommit: (value: string) => boolean; onCancel: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const done = useRef(false);
+  /** Only real typing commits: opening and leaving the box never rewrites words the teacher did not change. */
+  const dirty = useRef(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    done.current = false;
+    dirty.current = false;
     el.innerHTML = toHtml(field.value);
     el.focus();
     // The caret goes at the end of the words.
@@ -25,8 +29,12 @@ export function TypeOnPage({ field, box, fontPx, onCommit, onCancel }: { field: 
   const keep = () => {
     if (done.current || !ref.current) return;
     const value = fromHtml(ref.current);
-    if (value.length > field.max * (field.lines ? 8 : 1)) return;
-    if (value === field.value || onCommit(value)) done.current = true;
+    if (!dirty.current || value === field.value) {
+      done.current = true;
+      onCancel();
+      return;
+    }
+    if (onCommit(value)) done.current = true;
     else ref.current.focus();
   };
   return (
@@ -41,6 +49,7 @@ export function TypeOnPage({ field, box, fontPx, onCommit, onCancel }: { field: 
         suppressContentEditableWarning
         spellCheck
         style={{ fontSize: Math.max(13, fontPx) }}
+        onInput={() => (dirty.current = true)}
         onKeyDown={(e) => {
           e.stopPropagation();
           if (e.key === "Escape") {
@@ -53,12 +62,14 @@ export function TypeOnPage({ field, box, fontPx, onCommit, onCancel }: { field: 
           } else if (e.key.toLowerCase() === "i" && (e.ctrlKey || e.metaKey)) {
             e.preventDefault();
             document.execCommand("italic");
+            dirty.current = true;
           }
         }}
         onPaste={(e) => {
           // Plain words only: pasted styling never comes in.
           e.preventDefault();
           document.execCommand("insertText", false, e.clipboardData.getData("text/plain"));
+          dirty.current = true;
         }}
         onBlur={keep}
       />
