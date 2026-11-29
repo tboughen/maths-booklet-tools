@@ -331,6 +331,51 @@ test.describe("question viewer annotations", () => {
     await expect(ruler).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test("tracing paper keeps its own ink, copies what is underneath, pins, turns and flips", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Tracing paper", exact: true }).click();
+    const sheet = page.locator(".qb-paper-sheet");
+    const paperInk = page.locator(".qb-tracing-paper g[clip-path] path");
+    const s = (await sheet.boundingBox())!;
+    const scale = Number(await page.locator(".qb-stage").first().getAttribute("data-scale"));
+    expect(Math.abs(s.width - 120 * scale * 72 / 25.4)).toBeLessThan(3);
+    await page.mouse.move(s.x + 40, s.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(s.x + 200, s.y + 120, { steps: 10 });
+    await page.mouse.up();
+    await expect(paperInk).toHaveCount(1);
+    expect(await strokes(page)).toBe(0);
+    await page.keyboard.press("Control+z");
+    await expect(paperInk).toHaveCount(0);
+    await page.getByRole("button", { name: "Copy what's underneath" }).click();
+    await expect(page.locator(".qb-tracing-paper image")).toHaveCount(1);
+    await page.getByRole("button", { name: "Add a centre of rotation" }).click();
+    await page.mouse.click(s.x + 60, s.y + 60);
+    await expect(page.getByRole("button", { name: "Centre of rotation", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tracing paper pinned by its centre of rotation" })).toBeVisible();
+    const handle = (await page.getByRole("button", { name: "Turn the tracing paper" }).boundingBox())!;
+    const centre = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
+    const [cx, cy] = [centre.x + centre.width / 2, centre.y + centre.height / 2], [hx, hy] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
+    const r = Math.hypot(hx - cx, hy - cy), a0 = Math.atan2(hy - cy, hx - cx);
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    for (let i = 1; i <= 10; i++) await page.mouse.move(cx + r * Math.cos(a0 + i * Math.PI / 20), cy + r * Math.sin(a0 + i * Math.PI / 20));
+    await expect(page.getByRole("status").filter({ hasText: "Turned 90° clockwise" })).toBeVisible();
+    await page.mouse.up();
+    // The centre of rotation stays where it was pinned.
+    const after = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
+    expect(Math.abs(after.x - centre.x) + Math.abs(after.y - centre.y)).toBeLessThan(2);
+    await page.getByRole("button", { name: "Flip the tracing paper over" }).click();
+    await expect(page.getByRole("button", { name: "Flip the tracing paper over" })).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "Clear the tracing paper" }).click();
+    await expect(page.locator(".qb-tracing-paper image")).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
 });
 
 test.describe("question viewer annotations on touch boards", () => {

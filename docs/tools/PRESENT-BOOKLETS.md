@@ -32,7 +32,12 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°).
   The ruler and protractor are solid: ink that reaches them is pushed to the nearest edge through `inkGuide.ts`. The
   compasses' needle moves them, the pencil leg sets the radius to the nearest mm, and swinging the top draws an arc
-  with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor. Tools are screen only. Fist erase works only on boards that report contact size to the browser; Tim's SMART
+  with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor. Tracing paper
+  (`TracingPaper.tsx`) is a 120 × 90 mm see-through sheet: ink that starts on it stays on the paper and moves with it;
+  slide it by its tab, turn it by its handle (quarter turns snap, the readout says "Turned 90° clockwise"); add a centre
+  of rotation (on the paper only, snapping to line ends within 2.5 mm) to pin it and turn about that point; flip it over
+  (about the centre if set); copy what is underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when
+  that was the last ink drawn. Tools are screen only. Fist erase works only on boards that report contact size to the browser; Tim's SMART
   board does not (tested with CueCurve, Nov 2026), so it is not promised.
 - Coloured overlays (Off, Yellow, Blue, Green, Lilac) sit in the foot bar and share the Question Bank's saved choice.
 - Zoom: Fit width (default), Fit side, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.

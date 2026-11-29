@@ -316,4 +316,6 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   const scale = Number(await present.locator(".qb-stage").first().getAttribute("data-scale"));
   expect(Math.abs((await ruler.boundingBox())!.width - 162 * scale * 72 / 25.4)).toBeLessThan(3);
   await page.screenshot({ path: test.info().outputPath("present-ruler.png") });
+  await rail.getByRole("button", { name: "Tracing paper", exact: true }).click();
+  await expect(present.locator(".qb-paper-sheet")).toBeVisible();
 });

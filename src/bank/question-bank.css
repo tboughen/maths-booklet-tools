@@ -423,7 +423,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
   .qb-annotate-colour span { width: 18px; height: 18px; }
 }
 /* On a very short screen (a laptop outside Display) the rail goes four buttons wide, so every tool stays in view. */
-@media (max-height: 800px) { .qb-annotate-group { grid-template-columns: repeat(4, 34px); } .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 151px; } }
+@media (max-height: 800px) { .qb-annotate-bar { gap: 2px; } .qb-annotate-group + .qb-annotate-group { padding-top: 2px; } .qb-annotate-group { grid-template-columns: repeat(4, 34px); } .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 151px; } }
 /* Windows contrast themes: the chosen tool, colour and size get an outline in the theme's highlight colour. */
 @media (forced-colors: active) { .qb-annotate-bar [aria-pressed=true] { outline: 3px solid Highlight; outline-offset: -3px; } }
 .qb-annotate-text { min-height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #253e59; font: inherit; font-size: 13px; cursor: pointer; }

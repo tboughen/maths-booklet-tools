@@ -7,14 +7,16 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { PT_PER_MM } from "./annotations";
+import type { AnnotationSettings } from "./AnnotationLayer";
+import { TracingPaperTool } from "./TracingPaper";
 import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
-import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, snapAngle, type MathsToolsState, type P } from "./mathsToolsGeometry";
+import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, snapAngle, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
 
 interface Props {
   state: MathsToolsState;
   onChange: (next: MathsToolsState) => void;
-  /** The chosen pen's colour and width (view units) for compasses arcs. */
-  pen: { colour: string; width: number };
+  /** The pen's tool, colours and widths (view units): compasses arcs and ink on the tracing paper use them. */
+  settings: AnnotationSettings;
 }
 
 /** The scale (screen pixels per view unit) of the page under a point: each stage says its own in data-scale. */
@@ -78,7 +80,8 @@ function Protractor(): ReactNode {
   </g>;
 }
 
-export function MathsTools({ state, onChange, pen }: Props) {
+export function MathsTools({ state, onChange, settings }: Props) {
+  const pen = { colour: settings.penColour, width: settings.penSize };
   const svg = useRef<SVGSVGElement>(null);
   const scene = `qb-maths-tools-${useId().replace(/:/g, "")}`;
   const [, redraw] = useState(0);
@@ -87,11 +90,13 @@ export function MathsTools({ state, onChange, pen }: Props) {
   const [loupe, setLoupe] = useState<P>();
   const live = useRef(state); live.current = state;
   const change = (next: MathsToolsState) => { live.current = next; onChange(next); };
-  const frame = () => svg.current?.parentElement as HTMLElement | undefined;
+  const [frame] = useState(() => () => svg.current?.parentElement as HTMLElement | undefined);
   const origin = (): P => { const r = svg.current?.getBoundingClientRect(); return r ? [r.left, r.top] : [0, 0]; };
   /** Pixels per printed mm at a point in the frame. */
   const k = (x: number, y: number) => { const f = frame(), [ox, oy] = origin(); return f ? scaleAt(f, ox + x, oy + y) * PT_PER_MM : PT_PER_MM; };
   const kRef = useRef(k); kRef.current = k;
+  const [liveTrace] = useState(() => () => live.current.trace!);
+  const [setTrace] = useState(() => (trace: TracingPaper) => change({ ...live.current, trace }));
 
   // Zooming or scrolling changes the scale under the tools, so redraw them when a stage resizes or zooms.
   useEffect(() => {
@@ -101,7 +106,7 @@ export function MathsTools({ state, onChange, pen }: Props) {
     for (const stage of f.querySelectorAll(".qb-stage")) observer.observe(stage, { attributes: true, attributeFilter: ["data-scale"] });
     const resize = new ResizeObserver(() => redraw(n => n + 1)); resize.observe(f);
     return () => { observer.disconnect(); resize.disconnect(); };
-  }, []);
+  }, [frame]);
 
   // Solid tools: the pen is pushed out of the ruler and protractor to an edge, for the pages in this frame only.
   useEffect(() => {
@@ -118,7 +123,7 @@ export function MathsTools({ state, onChange, pen }: Props) {
       return [x + ox, y + oy];
     });
     return () => setInkGuide(f, undefined);
-  }, []);
+  }, [frame]);
 
   // The magnifier follows the pointer while it is near the ruler or protractor.
   useEffect(() => {
@@ -135,12 +140,15 @@ export function MathsTools({ state, onChange, pen }: Props) {
     };
     window.addEventListener("pointermove", move);
     return () => window.removeEventListener("pointermove", move);
-  }, [state.loupe, state.ruler, state.protractor]);
+  }, [frame, state.loupe, state.ruler, state.protractor]);
 
   // A tool just put out has no place until the first layout puts it near the middle.
   const placed = <T extends { x: number }>(tool?: T) => tool && !Number.isNaN(tool.x) ? tool : undefined;
-  const ruler = placed(state.ruler), prot = placed(state.protractor), comp = placed(state.compasses);
+  const ruler = placed(state.ruler), prot = placed(state.protractor), comp = placed(state.compasses), trace = placed(state.trace);
   const parts: ReactNode[] = [];
+  // The tracing paper lies under the other tools, so the ruler can rest on it.
+  if (trace) parts.push(<TracingPaperTool key="trace" paper={trace} live={liveTrace} set={setTrace} k={k} origin={origin} frame={frame} settings={settings} setReadout={setReadout} follow={follow}
+    turnHandle={(at, label, onPointerDown) => <TurnHandle at={at} label={label} onPointerDown={onPointerDown}/>}/>);
   if (prot) {
     const scale = k(prot.x, prot.y), r = PROT_R;
     const move = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.protractor! }; follow(e, (x, y) => change({ ...live.current, protractor: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
@@ -225,6 +233,7 @@ export function MathsTools({ state, onChange, pen }: Props) {
     let changed = false;
     if (s.ruler && Number.isNaN(s.ruler.x)) { next.ruler = { x: w * 0.45, y: h * 0.35, t: 0 }; changed = true; }
     if (s.protractor && Number.isNaN(s.protractor.x)) { next.protractor = { x: w * 0.45, y: h * 0.65, t: 0 }; changed = true; }
+    if (s.trace && Number.isNaN(s.trace.x)) { next.trace = { ...s.trace, x: w * 0.4, y: h * 0.45 }; changed = true; }
     if (s.compasses && Number.isNaN(s.compasses.x)) { next.compasses = { x: w * 0.35, y: h * 0.6, r: 50, a: rad(-20) }; changed = true; }
     if (changed) change(next);
   });

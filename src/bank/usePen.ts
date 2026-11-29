@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
-import { noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
+import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { currentPen, layerOf, readAnnotationPreferences, saveAnnotationPreferences, sizeWidth, toolCursor, withTool, type AnnotationAction, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
 const TOOL_KEYS: Record<string, AnnotationTool> = { h: "highlighter", e: "eraser", l: "laser", v: "hand" };
@@ -19,7 +19,7 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const toggleMathsTool = useCallback((tool: MathsTool | "loupe") => setMathsTools(m => {
     if (tool === "loupe") return { ...m, loupe: !m.loupe };
     if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
-    return { ...m, [tool]: tool === "compasses" ? { x: NaN, y: NaN, r: 50, a: 0 } : { x: NaN, y: NaN, t: 0 } };
+    return { ...m, [tool]: tool === "compasses" ? { x: NaN, y: NaN, r: 50, a: 0 } : tool === "trace" ? newTracingPaper() : { x: NaN, y: NaN, t: 0 } };
   }), []);
   useEffect(() => saveAnnotationPreferences(prefs), [prefs]);
   // Read by key handlers between renders, so a quick second key press sees the first.
