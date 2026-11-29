@@ -80,7 +80,8 @@ export function chosenShape(strokes: Stroke[], ids: ReadonlySet<string>) {
   const chosen = strokes.filter(s => ids.has(s.id)), first = chosen[0];
   if (!first?.shape || !first.group || chosen.some(s => s.group !== first.group)) return undefined;
   const all = strokes.filter(s => s.group === first.group), def = shapeById(first.shape.id);
-  if (!def?.corners || all.length !== chosen.length) return undefined;
+  // A shape with a part rubbed out (an arrowhead, say) can no longer be redrawn from its corners, so it gets no dots.
+  if (!def?.corners || all.length !== chosen.length || def.corners.outline(first.shape.v, first.shape.unit).length !== all.length) return undefined;
   const handles = def.corners.handles ?? first.shape.v.map((_, i) => i);
   return { group: first.group, shape: first.shape, corners: def.corners, handles };
 }

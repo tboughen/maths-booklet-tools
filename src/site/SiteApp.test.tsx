@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import SiteApp from "./SiteApp";
 
@@ -35,7 +35,8 @@ describe("route focus (S95)", () => {
     const heading = await screen.findByRole("heading", {
       level: 1,
       name: /diagram builder/i,
-    });
-    expect(document.activeElement).toBe(heading);
+    }, { timeout: 5000 });
+    // Focus moves in the page's ready effect, which can run just after the heading first appears.
+    await waitFor(() => expect(document.activeElement).toBe(heading), { timeout: 5000 });
   });
 });

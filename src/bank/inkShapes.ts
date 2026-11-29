@@ -159,6 +159,26 @@ function bracketGrid(rows: number, cols: number): ShapePart[] {
   return parts;
 }
 
+const crosses = (a: MmPoint, b: MmPoint, c: MmPoint, d: MmPoint) => {
+  const side = (p: MmPoint, q: MmPoint, r: MmPoint) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]));
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+};
+/**
+ * Corner i of a shape dragged to p, or undefined if that would spoil it: two corners on top of each other (a side
+ * folded away) or, for a polygon, sides that cross (a trapezium turned into a bow tie). The shape then stays as it
+ * was last good.
+ */
+export function dragCorner(c: Corners, v: MmPoint[], i: number, p: MmPoint, least = 1): MmPoint[] | undefined {
+  const next = c.drag(v, i, p);
+  if (next.some(q => !Number.isFinite(q[0]) || !Number.isFinite(q[1]))) return undefined;
+  for (let a = 0; a < next.length; a++) for (let b = a + 1; b < next.length; b++) if (Math.hypot(next[a][0] - next[b][0], next[a][1] - next[b][1]) < least) return undefined;
+  if (next.length >= 4) for (let a = 0; a < next.length; a++) for (let b = a + 2; b < next.length; b++) {
+    if (a === 0 && b === next.length - 1) continue;
+    if (crosses(next[a], next[a + 1], next[b], next[(b + 1) % next.length])) return undefined;
+  }
+  return next;
+}
+
 const shapeOf = (id: string, label: string, group: ShapeGroup, c: Corners): ShapeDef => ({ id, label, group, parts: fromCorners(c), corners: c });
 
 export const SHAPES: ShapeDef[] = [

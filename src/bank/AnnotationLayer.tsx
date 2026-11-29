@@ -6,7 +6,7 @@ import { isSparkle } from "./sparkleColours";
 import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 import { boxOf, chosenShape, NO_CHANGE, reshape, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, withGroups, type Box, type Change, type Point } from "./inkSelect";
-import { shapeById, SHAPE_EVENT, type ShapeDrop } from "./inkShapes";
+import { dragCorner, shapeById, SHAPE_EVENT, type ShapeDrop } from "./inkShapes";
 
 export interface AnnotationSettings {
   tool: AnnotationTool;
@@ -252,7 +252,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       if (current.tool === "marquee") { set({ ...current, end: points[points.length - 1] }); return; }
       if (current.tool === "corner") {
         const end = points[points.length - 1], shape = chosenShape(live.current.strokes, live.current.selected);
-        if (shape) set({ ...current, v: shape.corners.drag(current.start, current.index, end) });
+        const v = shape && dragCorner(shape.corners, current.start, current.index, end, 2 / (live.current.scale || 1));
+        if (v) set({ ...current, v });
         return;
       }
       if (current.tool === "change") {
@@ -300,7 +301,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
         return;
       }
       if (done.tool === "change") { const next = transformStrokes(existing, live.current.selected, done.change); if (next !== existing) commit(next); return; }
-      if (done.tool === "corner") { const next = reshape(existing, done.group, done.v); if (next !== existing) commit(next); return; }
+      // A tap on a dot that moves nothing adds no undo step.
+      if (done.tool === "corner") { if (done.v !== done.start) { const next = reshape(existing, done.group, done.v); if (next !== existing) commit(next); } return; }
       const highlighter = done.kind === "highlighter";
       // The pen's last position is kept even when it was too close to the previous point to be captured.
       const last = at(event, true), points = done.ruled ? done.points : [...done.points];

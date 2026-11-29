@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRACKET_CELL, shapeById, shapeIcon, SHAPES, SHAPE_GROUPS, type MmPoint } from "./inkShapes";
+import { BRACKET_CELL, dragCorner, shapeById, shapeIcon, SHAPES, SHAPE_GROUPS, type MmPoint } from "./inkShapes";
 import { chosenShape, reshape, transformStrokes } from "./inkSelect";
 import type { Stroke } from "./annotations";
 
@@ -83,6 +83,13 @@ describe("dragging a corner keeps the shape's kind", () => {
     expect(dot(sub(r[0], r[1]), sub(r[2], r[1]))).toBeCloseTo(0);
     expect(shapeById("right-triangle")!.corners!.handles).toEqual([0, 2]);
   });
+  it("refuses a drag that would cross sides or put one corner on another", () => {
+    const c = shapeById("right-trapezium")!.corners!;
+    expect(dragCorner(c, c.start, 1, [-40, -16])).toBeUndefined();
+    const r = shapeById("right-triangle")!.corners!;
+    expect(dragCorner(r, r.start, 0, [-22, 18])).toBeUndefined();
+    expect(dragCorner(c, c.start, 1, [0, -16])).toBeDefined();
+  });
   it("lets a plain triangle's corner go anywhere", () => close(drag("triangle", 0, [7, -40])[0], [7, -40]));
 });
 
@@ -102,6 +109,12 @@ describe("a dropped shape on the page", () => {
     const moved = transformStrokes(strokes, new Set(["s0"]), { dx: 10, dy: 0, angle: 0, factor: 2, centre: [0, 0], anchor: [100, 100] });
     close(moved[0].shape!.v[0], [100 + (v[0][0] - 100) * 2 + 10, 100 + (v[0][1] - 100) * 2]);
     expect(moved[0].shape!.unit).toBeCloseTo(2 * k);
+  });
+  it("offers no dots once part of an arrow has been rubbed out", () => {
+    const arrow = shapeById("arrow")!, av = arrow.corners!.start;
+    const parts = arrow.corners!.outline(av, 1).map((p, i): Stroke => ({ id: `a${i}`, kind: "pen", colour: "#000", size: 1, scale: 1, points: p.points, ruled: true, group: "h", shape: { id: "arrow", v: av, unit: 1 } }));
+    expect(chosenShape(parts, new Set(["a0", "a1"]))).toBeDefined();
+    expect(chosenShape(parts.slice(0, 1), new Set(["a0"]))).toBeUndefined();
   });
   it("offers no dots when other ink is chosen with it", () => {
     expect(chosenShape([...strokes, { id: "x", kind: "pen", colour: "#000", size: 1, scale: 1, points: [[0, 0], [1, 1]] }], new Set(["s0", "x"]))).toBeUndefined();
