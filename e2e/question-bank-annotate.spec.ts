@@ -66,6 +66,27 @@ test.describe("question viewer annotations", () => {
     expect(await cursor()).not.toContain("data:image");
   });
 
+  test("a shape drops once, on one pane, even with the mark scheme beside the question, and stays on a short view", async ({ page }) => {
+    await open(page);
+    await paneSwitch(page, "Mark scheme").click();
+    await expect(pane(page, "Mark scheme").locator("canvas").first()).toBeVisible();
+    await page.keyboard.press("p");
+    const rail = page.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+    await rail.getByRole("button", { name: "Shapes" }).click();
+    await page.getByRole("dialog", { name: "Shapes" }).getByRole("button", { name: "Coordinate grid", exact: true }).click();
+    const counts = await page.locator(".qb-stage .qb-annotations").evaluateAll(els => els.map(e => Number(e.getAttribute("data-strokes"))));
+    expect(counts.filter(n => n > 0)).toEqual([20]);
+    // The whole grid is on the view it landed on (centred when the view is shorter than the grid).
+    const layer = page.locator(".qb-stage .qb-annotations[data-strokes='20']");
+    const view = (await layer.boundingBox())!, grid = (await layer.locator(".qb-ink-pen").boundingBox())!;
+    expect(grid.x).toBeGreaterThanOrEqual(view.x - 2);
+    expect(grid.x + grid.width).toBeLessThanOrEqual(view.x + view.width + 2);
+    if (grid.height <= view.height) { expect(grid.y).toBeGreaterThanOrEqual(view.y - 2); expect(grid.y + grid.height).toBeLessThanOrEqual(view.y + view.height + 2); }
+    else expect(Math.abs((grid.y + grid.height / 2) - (view.y + view.height / 2))).toBeLessThan(3);
+    await page.keyboard.press("Control+z");
+    await expect(page.locator(".qb-stage .qb-annotations[data-strokes='20']")).toHaveCount(0);
+  });
+
   test("ink stays with its view: on the question and not the mark scheme, kept after Next and Previous", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");

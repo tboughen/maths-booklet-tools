@@ -6,7 +6,7 @@ import { isSparkle } from "./sparkleColours";
 import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 import { boxOf, NO_CHANGE, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, withGroups, type Box, type Change, type Point } from "./inkSelect";
-import { shapeById, SHAPE_EVENT } from "./inkShapes";
+import { shapeById, SHAPE_EVENT, type ShapeDrop } from "./inkShapes";
 
 export interface AnnotationSettings {
   tool: AnnotationTool;
@@ -151,13 +151,12 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // The shape tool drops a shape at printed size in the middle of the view, on the page nearest the middle, chosen
     // so it can be moved, turned and resized straight away.
     const dropShape = (event: Event) => {
-      const shape = shapeById((event as CustomEvent<string>).detail);
+      const { id, x: cx, y: cy } = (event as CustomEvent<ShapeDrop>).detail, shape = shapeById(id);
       if (!shape) return;
-      const stage = el.closest<HTMLElement>(".qb-stage"), area = stage?.getBoundingClientRect();
-      const cx = area ? (Math.max(area.left, 0) + Math.min(area.right, window.innerWidth)) / 2 : window.innerWidth / 2;
-      const cy = area ? (Math.max(area.top, 0) + Math.min(area.bottom, window.innerHeight)) / 2 : window.innerHeight / 2;
+      // Every layer on the page makes the same choice (nearest the middle of the rail's view, first on a tie), so
+      // exactly one page takes the shape even with the question and mark scheme side by side.
       let nearest: Element = el, best = Infinity;
-      for (const layer of (stage ?? document).querySelectorAll(".qb-annotations.qb-annotating")) {
+      for (const layer of document.querySelectorAll(".qb-annotations.qb-annotating")) {
         const r = layer.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - cx, 0, cx - r.right), Math.max(r.top - cy, 0, cy - r.bottom));
         if (d < best) { best = d; nearest = layer; }
       }
@@ -166,7 +165,9 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const parts = shape.parts(), all = parts.flatMap(p => p.points);
       const halfW = Math.max(...all.map(p => Math.abs(p[0]))) * PT_PER_MM, halfH = Math.max(...all.map(p => Math.abs(p[1]))) * PT_PER_MM;
       const rect = el.getBoundingClientRect(), vw = rect.width / scale, vh = rect.height / scale;
-      const at: Point = [Math.max(halfW, Math.min(vw - halfW, (cx - rect.left) / scale)), Math.max(halfH, Math.min(vh - halfH, (cy - rect.top) / scale))];
+      // Kept on the page; a shape bigger than a short view is centred on it at printed size (resize it with Select).
+      const fit = (c: number, half: number, span: number) => span < 2 * half ? span / 2 : Math.max(half, Math.min(span - half, c));
+      const at: Point = [fit((cx - rect.left) / scale, halfW, vw), fit((cy - rect.top) / scale, halfH, vh)];
       const group = `g${Date.now().toString(36)}-${strokeCount++}`, colour = isSparkle(s.penColour) ? "#1b1b1b" : s.penColour;
       const added = parts.map((part): Stroke => ({ id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: part.faint ? "#a3adb8" : colour, size: sizeWidth("pen", part.faint ? 0 : 1), scale, points: part.points.map(([x, y]) => [at[0] + x * PT_PER_MM, at[1] + y * PT_PER_MM]), ruled: true, group }));
       commit([...existing, ...added]);

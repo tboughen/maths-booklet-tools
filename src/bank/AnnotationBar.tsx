@@ -3,7 +3,7 @@ import { Eraser, GripHorizontal, Hand, MousePointer2, Palette, Shapes, Plus, Red
 import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
-import { SHAPE_EVENT, SHAPES, shapeIcon } from "./inkShapes";
+import { SHAPE_EVENT, SHAPES, shapeIcon, type ShapeDrop } from "./inkShapes";
 export type { RailPlace } from "./railPlace";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
@@ -142,6 +142,19 @@ function PenIcon({ kind, colour: chosen }: { kind: StrokeKind; colour: string })
 }
 
 type Menu = { kind: StrokeKind; index: number; anchor: HTMLElement };
+
+/** The middle of the view beside the rail (its frame, less the rail), in client pixels, inside the window. */
+function viewMiddle(anchor: HTMLElement): { x: number; y: number } {
+  const rail = anchor.closest<HTMLElement>(".qb-annotate-bar"), frame = rail?.parentElement;
+  const f = frame?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight), r = rail?.getBoundingClientRect();
+  let { left, right, top, bottom } = f;
+  if (r && !rail!.classList.contains("is-floating")) {
+    if (rail!.classList.contains("is-top")) top = r.bottom; else if (rail!.classList.contains("is-bottom")) bottom = r.top;
+    else if (rail!.classList.contains("is-left")) left = r.right; else right = Math.min(right, r.left);
+  }
+  left = Math.max(left, 0); top = Math.max(top, 0); right = Math.min(right, window.innerWidth); bottom = Math.min(bottom, window.innerHeight);
+  return { x: (left + right) / 2, y: (top + bottom) / 2 };
+}
 
 /** Where a rail pop-up opens: beside a rail down a side, below or above a bar along the top or bottom, on screen. */
 function popupPlace(anchor: HTMLElement, el: HTMLElement): { left: number; top: number } {
@@ -293,7 +306,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     <div className="qb-annotate-group" role="group" aria-label={mathsTools ? "Tools and maths tools" : "Tools"}>
       {tools.map(tool => <button key={tool.value} type="button" aria-pressed={p.tool === tool.value} className="qb-annotate-tool" title={`${tool.label} · ${tool.key}`} aria-label={tool.label} onClick={press(() => { setMenu(undefined); set({ tool: tool.value }); })}><tool.icon size={18}/></button>)}
       <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
-      <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, axes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); }}><Shapes size={18}/></button>
+      <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, axes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
       {mathsTools && MATHS_TOOLS.map(tool => <button key={tool.value} type="button" aria-pressed={mathsTools.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools.onToggle(tool.value))}>{tool.icon}</button>)}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
@@ -303,7 +316,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
       <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
     </div>
-    {shapes && <ShapeMenu anchor={shapes} onClose={() => setShapes(undefined)} onPick={(id) => { setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent(SHAPE_EVENT, { detail: id })); }}/>}
+    {shapes && <ShapeMenu anchor={shapes} onClose={() => setShapes(undefined)} onPick={(id) => { const view = viewMiddle(shapes); setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail: { id, ...view } })); }}/>}
     {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
   </div>;
 }

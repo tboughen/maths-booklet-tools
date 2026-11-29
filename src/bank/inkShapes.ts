@@ -6,6 +6,8 @@
  */
 /** Sent by the rail with a shape id; the layer of the page in the middle of the view drops the shape there. */
 export const SHAPE_EVENT = "qb-ink-shape";
+/** The shape, and the middle of the rail's view in client pixels. */
+export interface ShapeDrop { id: string; x: number; y: number }
 
 export type MmPoint = [number, number];
 export interface ShapePart { points: MmPoint[]; faint?: boolean }
