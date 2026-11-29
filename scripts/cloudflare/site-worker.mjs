@@ -161,17 +161,19 @@ export async function submitReport(request, env, { fetcher = fetch, ...options }
   let body;
   try { body = await request.json(); } catch { return json(400, { error: 'The report could not be read.' }); }
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
-  if (!message) return json(400, { error: 'Describe the problem before sending.' });
+  // "Shown too early" (the question needs something the class has not been taught) can be sent without a description.
+  const early = body?.kind === 'early';
+  if (!message && !early) return json(400, { error: 'Describe the problem before sending.' });
   if (message.length > reportLimits.message) return json(400, { error: `Keep the description under ${reportLimits.message} characters.` });
   const source = field(body.source), question = field(body.question);
   if (!source || !question) return json(400, { error: 'The report must name a question.' });
   const sender = field(claims.email) || 'unknown sender';
-  const details = [['Question', `${source} (${question})`], ['Showing', field(body.showing)], ['Sparx code', field(body.code)], ['Catalogue', field(body.version)], ['Link', field(body.link)], ['From', sender]]
+  const details = [['Question', `${source} (${question})`], ['Kind', early ? 'Shown too early' : ''], ['Ready after', early ? field(body.readyAfter) : ''], ['Showing', field(body.showing)], ['Sparx code', field(body.code)], ['Catalogue', field(body.version)], ['Link', field(body.link)], ['From', sender]]
     .filter(([, value]) => value).map(([name, value]) => `- **${name}:** \`${value}\``).join('\n');
   const response = await fetcher(`https://api.github.com/repos/${reportRepo}/issues`, {
     method: 'POST',
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${env.REPORT_GITHUB_TOKEN}`, 'Content-Type': 'application/json', 'User-Agent': 'mathsdock-site', 'X-GitHub-Api-Version': '2022-11-28' },
-    body: JSON.stringify({ title: `Question bank report: ${source}`, body: `${message}\n\n${details}` }),
+    body: JSON.stringify({ title: `${early ? 'Shown too early' : 'Question bank report'}: ${source}`, body: `${message || '(No description.)'}\n\n${details}` }),
   });
   if (!response.ok) return json(502, { error: 'The report could not be sent. Try again later.' });
   return json(201, { ok: true });
