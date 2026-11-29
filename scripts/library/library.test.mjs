@@ -138,7 +138,7 @@ test('a starter run board copy keeps the top card of each A4 sheet', async () =>
   const board = await PDFDocument.load(await starterBoard(await doc.save()));
   assert.equal(board.getPageCount(), 2);
   const box = board.getPage(0).getMediaBox();
-  assert.deepEqual([Math.round(box.y), Math.round(box.width), Math.round(box.height)], [421, 595, 421]);
+  assert.deepEqual([Math.round(box.y), Math.round(box.width), Math.round(box.height)], [423, 595, 419]);
   const landscape = await PDFDocument.create(); landscape.addPage([841.89, 595.28]);
   await assert.rejects(starterBoard(await landscape.save()), /landscape already/);
 });

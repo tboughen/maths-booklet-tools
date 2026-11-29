@@ -67,7 +67,7 @@ export function checkLibrary(list, root) {
     if (r.part !== undefined && !(units.get(`${r.year}/${r.unit}`)?.parts ?? []).some(p => p.name === r.part)) problems.push(`${at}: part ${r.part} is not a part of ${r.unit}.`);
     if (r.note !== undefined && typeof r.note !== 'string') problems.push(`${at}: the note must be a sentence.`);
     if (r.type === 'one-off') checkOneOff(at, r, problems);
-    else if (r.unit === oneOffShelf || ['class', 'used', 'askedBy', 'owner', 'kept', 'starter', 'classes'].some(k => r[k] !== undefined)) problems.push(`${at}: only a one-off sits on the ${oneOffShelf} shelf or has a class, used date, askedBy, owner or kept.`);
+    else if (r.unit === oneOffShelf || ['class', 'used', 'askedBy', 'owner', 'kept', 'starter', 'classes'].some(k => r[k] !== undefined)) problems.push(`${at}: only a one-off sits on the ${oneOffShelf} shelf or has a class, used date, askedBy, owner, kept, starter or classes.`);
     checkFiles(at, r, r.files, root, problems);
     if (r.history !== undefined && !Array.isArray(r.history)) problems.push(`${at}: history must be a list.`);
     for (const old of Array.isArray(r.history) ? r.history : []) {

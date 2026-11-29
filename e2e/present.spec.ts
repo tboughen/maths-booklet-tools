@@ -630,5 +630,19 @@ test("a silent starter run shows its board copy, opens the class on its starter,
   await expect(back.getByText("Page 2 of 6", { exact: true })).toBeVisible();
   await page.keyboard.press("s");
   await expect(page).toHaveURL(/present=y9-run-2-silent-starters/);
-  await expect(page.getByRole("region", { name: /^Present Run 2/ }).getByText("Page 1 of 6", { exact: true })).toBeVisible();
+  const again = page.getByRole("region", { name: /^Present Run 2/ });
+  await expect(again.getByText("Page 1 of 6", { exact: true })).toBeVisible();
+
+  // The run is rebuilt with a new starter (a new build): the class carries on from its place, with no "older build" prompt.
+  await again.getByRole("button", { name: "Next" }).click();
+  await again.getByRole("button", { name: "Next" }).click();
+  await expect(again.getByText("Page 3 of 6", { exact: true })).toBeVisible();
+  await page.waitForTimeout(600);
+  const run = list.resources.find((r: { id: string }) => r.id === "y9-run-2-silent-starters");
+  run.updated = "2026-11-30"; run.files = [file("pupil", "e"), file("board", "f")];
+  await page.reload();
+  const rebuilt = page.getByRole("region", { name: /^Present Run 2/ });
+  await rebuilt.locator(".present-recent").getByRole("button", { name: "9X" }).click();
+  await expect(rebuilt.getByText("Page 3 of 6", { exact: true })).toBeVisible();
+  await expect(rebuilt.locator(".present-warning")).toHaveCount(0);
 });

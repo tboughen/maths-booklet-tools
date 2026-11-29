@@ -624,6 +624,10 @@ test('a teacher saves their own silent starter run from the Starter tool: kept, 
   assert.match(issue.title, /^Silent starter run: Run 3, from Sam Jones$/);
   assert.match(issue.body, /<!-- library-starter .*"classes":\["9X1","9X4"\]/);
   assert.match(issue.body, /owned by sam\.jones@\u200bschool\.example/);
+  // The same file for other classes is a new save with its own issue, not a retry.
+  const other = await edit('POST', { ...ask, classes: '9Y2' }, { BANK });
+  assert.notEqual(other.data.edit.key, data.edit.key);
+  assert.equal(other.sent.length, 1);
 });
 
 // Adaptation requests.

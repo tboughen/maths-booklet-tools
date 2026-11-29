@@ -21,7 +21,7 @@ function filesOf(files: LibraryFile[]) {
   const pupil = pdf(files, "pupil");
   if (!pupil) return undefined;
   const answers = pdf(files, "answers"), board = pdf(files, "board");
-  return { pupil: board ?? pupil, answers: board ? pdf(files, "board-answers") : answers, print: { pupil, answers } };
+  return { pupil: board ?? pupil, answers: board ? pdf(files, "board-answers") ?? answers : answers, print: { pupil, answers } };
 }
 
 /** The same booklet in every version: the same lesson, or the same unit booklet part. */

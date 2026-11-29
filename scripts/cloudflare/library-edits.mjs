@@ -103,7 +103,10 @@ async function saveEdit(env, claims, body, fetcher) {
   const parsed = checkEdit(body);
   if (parsed.error) return json(400, { error: parsed.error });
   const email = String(claims.email || '').toLowerCase();
-  const sha = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parsed.text)));
+  // A starter run is that teacher's, for those classes: the same file saved by someone else, or for other classes, is
+  // a new save, not a retry.
+  const keyed = parsed.kind === 'starter' ? `${parsed.text}\n${email}\n${parsed.classes.join(',')}` : parsed.text;
+  const sha = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(keyed)));
   const key = parsed.kind === 'starter' ? `library/edits/${sha}/starter-run.json` : `library/edits/${sha}/${parsed.resource}.json`;
   const at = new Date().toISOString();
   await env.BANK.put(key, parsed.text, { httpMetadata: { contentType: 'application/json' }, customMetadata: { by: nameOf(email), resource: parsed.resource, at } });
@@ -123,7 +126,7 @@ async function saveEdit(env, claims, body, fetcher) {
   try {
     listed = await update(edits => {
       // The same file saved again (a retry) is the same edit, with its issue.
-      edit = edits.find(e => e.key === key) ?? { resource: parsed.resource, version: parsed.version, title: parsed.title, note: parsed.note, key, by: nameOf(email), at, failing: parsed.failing, issue: null, ...(parsed.kind ? { kind: parsed.kind, classes: parsed.classes } : {}) };
+      edit = edits.find(e => e.key === key) ?? { resource: parsed.resource, version: parsed.version, title: parsed.title, note: parsed.note, key, by: nameOf(email), at, failing: parsed.failing, issue: null, ...(parsed.kind ? { kind: parsed.kind, classes: parsed.classes, owner: email } : {}) };
       return edits.some(e => e.key === key) ? null : [...edits, edit];
     });
   } catch { return json(500, { error: 'The list of saved edits could not be read. Tell Tim.' }); }

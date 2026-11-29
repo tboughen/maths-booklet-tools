@@ -296,9 +296,22 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
     const isStarter = !!build.resource.starter, done = `${cls}|${build.key}`;
     if (autoDone.current === done || (!isStarter && autoGo.current !== build.key)) return;
     autoDone.current = done; autoGo.current = "";
-    const target = isStarter ? starterPage(resume, sizes.length) : resume?.side ?? 1;
-    goTo(Math.min(target, sizes.length)); if (target > 1) setResume(undefined);
-  }, [settled, ready, build, cls, resume, sizes.length, goTo]);
+    if (!isStarter) { const target = resume?.side ?? 1; goTo(Math.min(target, sizes.length)); if (target > 1) setResume(undefined); return; }
+    // A run rebuilt with a new starter is a new build: the class carries on from its place in the newest earlier build.
+    const place = async () => {
+      if (resume || !cls) return resume;
+      const earlier = [...localBuilds(cls), ...siteList].filter((b) => b.build !== build.key && b.build.startsWith(`${build.resource.id}@`)).sort((a, b) => b.updated.localeCompare(a.updated))[0];
+      if (!earlier) return undefined;
+      return (newerRecord(loadClass(cls, earlier.build), (await loadClassSite(cls, earlier.build)) ?? undefined))?.stopped;
+    };
+    void place().then((from) => {
+      if (autoDone.current !== done) return; // Another class or build since.
+      const target = Math.min(starterPage(from, sizes.length), sizes.length);
+      goTo(target); setResume(undefined);
+      // Each starter is that day's: the place moves on with the class, even past a flag set by hand.
+      setStopped({ side: target, at: new Date().toISOString(), flag: false });
+    });
+  }, [settled, ready, build, cls, resume, sizes.length, goTo, siteList]);
   // The class's starter and its lesson (Tim, 29 Nov 2026): one press moves between them in the same window, keeping
   // the class, Display, pen and overlay. Each is the newest one the class has used.
   const next = useMemo(() => {
@@ -316,7 +329,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   }, [next, list, onPick]);
   const nextLabel = next ? (next.resource.starter ? `Starter: ${next.resource.title}` : `Lesson: ${next.resource.lesson ? `${next.resource.lesson} ` : ""}${next.resource.title}`) : "";
   const chooseClass = (text: string) => { const name = className(text); if (!name) return; setRecent(rememberClass(name)); setCls(name); setTyped(""); };
-  const newerBuild = useMemo(() => { if (!cls || !build) return undefined; const k = lastBuildFor(cls, builds.map((b) => b.key), siteList); return k && k !== build.key ? builds.find((b) => b.key === k) : undefined; }, [cls, build, builds, siteList]);
+  const newerBuild = useMemo(() => { if (!cls || !build || build.resource.starter) return undefined; const k = lastBuildFor(cls, builds.map((b) => b.key), siteList); return k && k !== build.key ? builds.find((b) => b.key === k) : undefined; }, [cls, build, builds, siteList]);
   const buildKeyRef = useRef(build?.key); buildKeyRef.current = build?.key;
   const onBuild = useCallback((key: string) => key.startsWith(`${buildKeyRef.current}|`), []);
   const clearSide = () => pen.clear([inkKey(side)]);

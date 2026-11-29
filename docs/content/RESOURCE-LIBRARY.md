@@ -110,8 +110,9 @@ its run's PDF and the entry is updated; never add a separate entry for one start
 - Files: `pupil` (and `answers` if any) are the print copies, two cards on each A4 sheet. `board` (and
   `board-answers`) are the screen copies Present shows, one card a page:
   `node scripts/library/starter-board.mjs <run>_pupil.pdf <run>_board.pdf`. They are never listed as downloads.
-- The page lists a teacher's own runs (and runs with no owner) under **My silent starters**. Other teachers' runs show
-  only to library editors, folded away, until the head of department has been consulted about sharing.
+- The page lists a teacher's own runs (and runs with no owner) under **My silent starters**. Other teachers' runs are
+  left out of the list (library editors see them folded away) until the head of department has been consulted about
+  sharing. This tidies the list; it is not privacy: the served list still holds every run for signed-in staff.
 - In Present, a starter run opens each class on its starter for the day: the starter it was on, or the next one on
   a later day. **L** (or the Lesson button) goes to the booklet the class last had open in Present, where it
   stopped; **S** on a booklet goes back to the class's starter (docs/tools/PRESENT-BOOKLETS.md).
