@@ -45,18 +45,17 @@ function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place:
   const grip = event.currentTarget;
   grip.setPointerCapture(event.pointerId);
   const r = rail.getBoundingClientRect(), f = frame.getBoundingClientRect();
-  // The outline has the shape the rail will have when let go: a floating rail is always an upright column as tall as
-  // its tools (at most most of the frame), so a bar dragged off the top or bottom turns upright straight away.
+  // The outline is exactly the size the rail will have when let go as a floating column (measured from a hidden
+  // copy), so the cue shows the moment the real tools would touch a side, and a bar dragged off the top or bottom
+  // turns upright straight away.
   const upright = rail.getAttribute("aria-orientation") !== "horizontal";
-  const kids = [...rail.children].filter((c) => c instanceof HTMLElement && c.offsetHeight > 0) as HTMLElement[];
-  const first = kids[0]?.getBoundingClientRect(), last = kids[kids.length - 1]?.getBoundingClientRect();
-  const content = first && last ? (upright ? last.bottom - first.top : last.right - first.left) + 14 : upright ? r.height : r.width;
-  const w = Math.min(upright ? r.width : r.height, 160), h = Math.max(120, Math.min(content, f.height * 0.6));
+  const { w, h } = floatingSize(rail, frame);
   const dx = Math.min(event.clientX - r.left, w - 8), dy = Math.min(event.clientY - r.top, h - 8), x0 = event.clientX, y0 = event.clientY;
   let moved = false, ghost: HTMLDivElement | undefined;
   const box = (e: PointerEvent) => ({ x: Math.max(0, Math.min(f.width - w, e.clientX - f.left - dx)), y: Math.max(0, Math.min(f.height - h, e.clientY - f.top - dy)), w, h });
   const target = (e: PointerEvent) => { const b = box(e); return { b, place: dropPlace(b, f, { x: e.clientX - f.left, y: e.clientY - f.top }) }; };
   const show = (e: PointerEvent) => {
+    if (!grip.isConnected) return;
     if (!ghost) { ghost = document.createElement("div"); ghost.className = "qb-rail-ghost"; ghost.setAttribute("aria-hidden", "true"); frame.appendChild(ghost); }
     const { b, place } = target(e), band = upright ? r.width : 64;
     const rect = place === "left" ? { x: 0, y: 0, w: band, h: f.height } : place === "right" ? { x: f.width - band, y: 0, w: band, h: f.height }
@@ -68,12 +67,27 @@ function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place:
   // A tap or double-click on the grip leaves the rail where it is; only a real drag moves it.
   const move = (e: PointerEvent) => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; moved = true; show(e); };
   const up = (e: PointerEvent) => {
-    grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up);
+    grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up); grip.removeEventListener("lostpointercapture", up);
     ghost?.remove();
-    if (!moved || e.type === "pointercancel") return;
+    if (!moved || e.type !== "pointerup") return;
     onPlace(target(e).place);
   };
-  grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
+  grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up); grip.addEventListener("lostpointercapture", up);
+}
+
+/** The floating column's size, from a hidden copy of the rail laid out as a floating rail in the same frame. */
+function floatingSize(rail: HTMLElement, frame: HTMLElement): { w: number; h: number } {
+  const copy = rail.cloneNode(true) as HTMLElement;
+  copy.classList.remove("is-horizontal", "is-top", "is-bottom", "is-left");
+  copy.classList.add("is-floating");
+  copy.setAttribute("aria-orientation", "vertical"); copy.setAttribute("aria-hidden", "true"); copy.removeAttribute("aria-label"); copy.removeAttribute("role");
+  copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  Object.assign(copy.style, { left: "0px", top: "0px", visibility: "hidden", pointerEvents: "none" });
+  frame.appendChild(copy);
+  const r = copy.getBoundingClientRect();
+  copy.remove();
+  const f = frame.getBoundingClientRect();
+  return { w: Math.min(r.width, f.width), h: Math.min(r.height, f.height) };
 }
 
 /** Arrow keys, Home and End move along the rail; they don't step questions while focus is on it. */
@@ -197,6 +211,8 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
   const chosenIndex = (kind: StrokeKind) => kind === "highlighter" ? p.highlighter : p.pen;
   // Picking up another tool or pen (by key or button) closes the pop-up, so it never edits a pen that isn't chosen.
   const menuChosen = menu?.kind === "highlighter" ? p.highlighter : p.pen;
+  // A drag's outline goes with the rail if the rail closes mid-drag (P, Escape, leaving Present).
+  useEffect(() => () => document.querySelectorAll(".qb-rail-ghost").forEach((g) => g.remove()), []);
   useEffect(() => { if (menu && (menu.kind !== p.tool || menu.index !== menuChosen)) setMenu(undefined); }, [menu, p.tool, menuChosen]);
   const set = (patch: Partial<AnnotationPreferences>) => onChange({ ...(patch.tool ? withTool(p, patch.tool) : p), ...patch });
   const drawing = p.tool === "pen" || p.tool === "highlighter";
