@@ -485,7 +485,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   const editingPage = editing && light && pageView !== "all" ? shown.cards.find((c) => sameSpot(editing, c))?.page : undefined;
   useEffect(() => {
     if (editingPage !== undefined && visible && !visible.has(editingPage - 1)) setAt(editingPage - 1);
-  }, [editingPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editingPage, pageView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fromLibrary = source?.library ?? null;
   /** The build check problems on the booklet as it is saved (the panel may lag a keystroke behind). */
@@ -1156,7 +1156,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                 <figure key={i} className={`ws-page bk-page${editing && (spotsByPage.get(i + 1) ?? []).some((c) => sameSpot(editing, c)) ? " editing" : ""}`} id={`bk-page-${i + 1}`}>
                   {light && pageView === "all" ? (
                     <figcaption>
-                      <button type="button" className="bk-open-page" onClick={() => { setAt(i); setPageView("1"); }}>
+                      <button type="button" className="bk-open-page" onClick={() => { setSelected(null); setAt(i); setPageView("1"); }}>
                         Page {i + 1}
                       </button>
                     </figcaption>
