@@ -230,7 +230,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
       if(e.key==="Escape"){if(penNow.current.annotating){closePen();return;}leaveDisplay();return;}
       if((e.target as HTMLElement)?.closest("input,select,textarea,dialog,[contenteditable=true]")||reviewOpen)return;
       if(handlePenKey(e,isVisibleKeyRef.current))return;
-      if((e.target as HTMLElement)?.closest(".qb-annotate-bar")&&e.key.startsWith("Arrow"))return;
+      if((e.target as HTMLElement)?.closest(".qb-annotate-bar")&&e.key.startsWith("Arrow")&&!e.shiftKey)return;
       if(e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.startsWith("Arrow")){
         // Shift + arrows pan a zoomed view; plain arrows still change question (presentation clickers).
         e.preventDefault();panBy(e.key==="ArrowLeft"?-.15:e.key==="ArrowRight"?.15:0,e.key==="ArrowUp"?-.15:e.key==="ArrowDown"?.15:0);return;

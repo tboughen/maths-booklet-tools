@@ -12,8 +12,8 @@ interface Props {
 
 /** Room layout and the overlay squares, shown straight in the foot bar as in Present (Tim, 29 Nov 2026). */
 export function OverlayControls({ value, onChange, room, onRoomChange }: Props) {
-  // Arrow keys choose colours without navigating away from the question.
-  return <div className="qb-view-tools" onKeyDown={event => event.stopPropagation()}>
+  // The squares keep their own arrow keys; every other key (Page Down on a clicker, P, M) still reaches the question.
+  return <div className="qb-view-tools">
     <label className="qb-layout">Room <select aria-label="Room layout" value={room} onChange={event => onRoomChange(event.target.value as RoomLayout)}>
       <option value="auto">Auto</option><option value="single">Single view</option><option value="two">Two views</option>
     </select></label>

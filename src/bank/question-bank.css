@@ -415,6 +415,8 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-bar.is-left { order: -1; border-left: 0; border-right: 1px solid #dce4ec; }
 /* Docked along the top or bottom, the rail is one bar of the same tools, wrapping onto a second line if it must. */
 .qb-stage-frame:has(> .qb-annotate-bar.is-horizontal), .present .present-frame:has(> .qb-annotate-bar.is-horizontal) { flex-direction: column; --qb-rail-width: 0px; }
+/* Only a rail on the right pushes the Display dock in from the right. */
+.qb-stage-frame:has(> .qb-annotate-bar:is(.is-left, .is-floating)), .present .present-frame:has(> .qb-annotate-bar:is(.is-left, .is-floating)) { --qb-rail-width: 0px; }
 .qb-annotate-bar.is-horizontal { flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; border-left: 0; }
 .qb-annotate-bar.is-top { order: -1; border-bottom: 1px solid #dce4ec; }
 .qb-annotate-bar.is-bottom { border-top: 1px solid #dce4ec; }
