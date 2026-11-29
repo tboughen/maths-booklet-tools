@@ -457,9 +457,9 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
             <summary>Pen and keys</summary>
             <p className="present-hint">P or Annotate: write anywhere. Hold at the end of a stroke for a straight line or shape. Ink never goes into a download.</p>
             <dl className="present-keys">
-              <dt>← →</dt><dd>pages</dd>
+              <dt>← → PgUp PgDn</dt><dd>pages</dd>
               <dt>A</dt><dd>answers</dd>
-              <dt>+ − 0</dt><dd>zoom</dd>
+              <dt>+ − 0</dt><dd>zoom (or Ctrl + wheel, pinch)</dd>
               <dt>P</dt><dd>pen</dd>
               <dt>H E L V</dt><dd>highlighter, eraser, laser, move</dd>
               <dt>1–8</dt><dd>colour</dd>
@@ -541,7 +541,7 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
             drawing, a small arrow at its end stays clickable so ink can still go over the chip. */}
         {!pinMode && notes?.links.map((l) => !active
           ? <a key={l.url + l.box.x + l.box.y} className="present-link-spot" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: l.box.x * scale, top: l.box.y * scale, width: l.box.w * scale, height: l.box.h * scale }} />
-          : <a key={l.url + l.box.x + l.box.y} className="present-link-badge" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: (l.box.x + l.box.w) * scale, top: (l.box.y + l.box.h / 2) * scale }}>↗</a>)}
+          : <a key={l.url + l.box.x + l.box.y} className="present-link-badge" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: Math.min(l.box.x + l.box.w, size.width - 6) * scale, top: (l.box.y + l.box.h / 2) * scale }}>↗</a>)}
       </div>
       {error && <div className="qb-view-error" role="alert"><p>Page {n} could not load.</p><button type="button" className="qb-button" onClick={() => setRetry((x) => x + 1)}><RotateCcw size={16} aria-hidden="true" />Retry</button></div>}
     </div>

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { Eraser, GripHorizontal, Hand, Palette, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
 import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
-import type { RailPlace } from "./railPlace";
+import { dropPlace, type RailPlace } from "./railPlace";
 export type { RailPlace } from "./railPlace";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
@@ -30,12 +30,14 @@ interface Props {
   movable?: { place: RailPlace; onPlace: (place: RailPlace) => void };
 }
 
-/** Let go with the pointer this close to a side of the frame, and the rail docks along that side. */
-const SNAP = 64;
 /** Enter on the grip moves the rail round the edges in this order. */
 const NEXT_EDGE: Record<string, RailPlace> = { right: "bottom", bottom: "left", left: "top", top: "right" };
 
-/** Drag the rail by its grip; let go near an edge to dock it there (left, right, top or bottom); double-click puts it back on the right. */
+/**
+ * Drag the rail by its grip. While dragging, only an outline moves (the rail and the pages stay put, so nothing
+ * re-lays out and the drag is smooth); it turns into a band along the side it will dock to (see `dropPlace`).
+ * Double-click puts it back on the right.
+ */
 function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place: RailPlace) => void) {
   const rail = event.currentTarget.closest<HTMLElement>(".qb-annotate-bar"), frame = rail?.parentElement;
   if (!rail || !frame) return;
@@ -43,22 +45,52 @@ function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place:
   const grip = event.currentTarget;
   grip.setPointerCapture(event.pointerId);
   const r = rail.getBoundingClientRect(), f = frame.getBoundingClientRect();
-  // A docked rail fills a side; once lifted it floats at its own size, a narrow column.
-  const w = Math.min(r.width, 160), h = Math.min(r.height, f.height * 0.6);
+  // The outline is exactly the size the rail will have when let go as a floating column (measured from a hidden
+  // copy), so the cue shows the moment the real tools would touch a side, and a bar dragged off the top or bottom
+  // turns upright straight away.
+  const upright = rail.getAttribute("aria-orientation") !== "horizontal";
+  const { w, h } = floatingSize(rail, frame);
   const dx = Math.min(event.clientX - r.left, w - 8), dy = Math.min(event.clientY - r.top, h - 8), x0 = event.clientX, y0 = event.clientY;
-  let moved = false;
-  const at = (e: PointerEvent) => ({ x: Math.max(0, Math.min(f.width - w, e.clientX - f.left - dx)), y: Math.max(0, Math.min(f.height - h, e.clientY - f.top - dy)) });
-  // A tap or double-click on the grip leaves the rail where it is; only a real drag moves it.
-  const move = (e: PointerEvent) => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; moved = true; onPlace(at(e)); };
-  const up = (e: PointerEvent) => {
-    grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up);
-    if (!moved) return;
-    // The pointer, not the rail, decides the edge: a docked rail fills a whole side, so its own box is always at one.
-    const edges: [RailPlace, number][] = [["left", e.clientX - f.left], ["right", f.right - e.clientX], ["top", e.clientY - f.top], ["bottom", f.bottom - e.clientY]];
-    const [edge, distance] = edges.sort((a, b) => a[1] - b[1])[0];
-    onPlace(distance < SNAP ? edge : at(e));
+  let moved = false, ghost: HTMLDivElement | undefined;
+  const box = (e: PointerEvent) => ({ x: Math.max(0, Math.min(f.width - w, e.clientX - f.left - dx)), y: Math.max(0, Math.min(f.height - h, e.clientY - f.top - dy)), w, h });
+  const target = (e: PointerEvent) => { const b = box(e); return { b, place: dropPlace(b, f, { x: e.clientX - f.left, y: e.clientY - f.top }) }; };
+  const show = (e: PointerEvent) => {
+    if (!grip.isConnected) return;
+    if (!ghost) { ghost = document.createElement("div"); ghost.className = "qb-rail-ghost"; ghost.setAttribute("aria-hidden", "true"); frame.appendChild(ghost); }
+    const { b, place } = target(e), band = upright ? r.width : 64;
+    const rect = place === "left" ? { x: 0, y: 0, w: band, h: f.height } : place === "right" ? { x: f.width - band, y: 0, w: band, h: f.height }
+      : place === "top" ? { x: 0, y: 0, w: f.width, h: upright ? 56 : r.height } : place === "bottom" ? { x: 0, y: f.height - (upright ? 56 : r.height), w: f.width, h: upright ? 56 : r.height } : b;
+    const docking = typeof place === "string";
+    ghost.classList.toggle("is-docking", docking);
+    ghost.dataset.place = typeof place === "string" ? place : "floating";
+    // Styled here, not in the stylesheet, so the outline costs the site's first load nothing.
+    Object.assign(ghost.style, { position: "absolute", zIndex: "9", boxSizing: "border-box", pointerEvents: "none", border: `2px ${docking ? "solid" : "dashed"} #1d6fd6`, borderRadius: docking ? "0" : "8px", background: docking ? "#1d6fd633" : "#1d6fd614",
+      left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
   };
-  grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up);
+  // A tap or double-click on the grip leaves the rail where it is; only a real drag moves it.
+  const move = (e: PointerEvent) => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; moved = true; show(e); };
+  const up = (e: PointerEvent) => {
+    grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up); grip.removeEventListener("lostpointercapture", up);
+    ghost?.remove();
+    if (!moved || e.type !== "pointerup") return;
+    onPlace(target(e).place);
+  };
+  grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up); grip.addEventListener("lostpointercapture", up);
+}
+
+/** The floating column's size, from a hidden copy of the rail laid out as a floating rail in the same frame. */
+function floatingSize(rail: HTMLElement, frame: HTMLElement): { w: number; h: number } {
+  const copy = rail.cloneNode(true) as HTMLElement;
+  copy.classList.remove("is-horizontal", "is-top", "is-bottom", "is-left");
+  copy.classList.add("is-floating");
+  copy.setAttribute("aria-orientation", "vertical"); copy.setAttribute("aria-hidden", "true"); copy.removeAttribute("aria-label"); copy.removeAttribute("role");
+  copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  Object.assign(copy.style, { left: "0px", top: "0px", visibility: "hidden", pointerEvents: "none" });
+  frame.appendChild(copy);
+  const r = copy.getBoundingClientRect();
+  copy.remove();
+  const f = frame.getBoundingClientRect();
+  return { w: Math.min(r.width, f.width), h: Math.min(r.height, f.height) };
 }
 
 /** Arrow keys, Home and End move along the rail; they don't step questions while focus is on it. */
@@ -182,6 +214,8 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
   const chosenIndex = (kind: StrokeKind) => kind === "highlighter" ? p.highlighter : p.pen;
   // Picking up another tool or pen (by key or button) closes the pop-up, so it never edits a pen that isn't chosen.
   const menuChosen = menu?.kind === "highlighter" ? p.highlighter : p.pen;
+  // A drag's outline goes with the rail if the rail closes mid-drag (P, Escape, leaving Present).
+  useEffect(() => () => document.querySelectorAll(".qb-rail-ghost").forEach((g) => g.remove()), []);
   useEffect(() => { if (menu && (menu.kind !== p.tool || menu.index !== menuChosen)) setMenu(undefined); }, [menu, p.tool, menuChosen]);
   const set = (patch: Partial<AnnotationPreferences>) => onChange({ ...(patch.tool ? withTool(p, patch.tool) : p), ...patch });
   const drawing = p.tool === "pen" || p.tool === "highlighter";

@@ -41,10 +41,10 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   board does not (tested with CueCurve, Nov 2026), so it is not promised.
 - Coloured overlays (Off, Yellow, Blue, Green, Lilac) sit in the foot bar and share the Question Bank's saved choice.
 - Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
-- **Display** goes full screen with only the sides, the rail and a dock (side number, Pupil | Answers, Annotate,
-  Exit Display). Escape puts the pen down first, then leaves Display. The current side stays at the top.
-- The right column's cards fold: Sides (with a dot on each side that has ink), Pen, Keys. Under 1,100 px wide the
-  column hides.
+- **Display** goes full screen with only the pages, the rail and a dock (page number, Pupil | Answers, Annotate,
+  Exit Display). Escape puts the pen down first, then leaves Display. The current page stays at the top.
+- The right column's cards fold: Pages (with a dot on each page that has ink) and one small "Pen and keys" info card,
+  the default pattern for help (Tim, 29 Nov 2026). Under 1,100 px wide the column hides.
 - Ink never reaches a download or link.
 
 ## Classes and where you got to (second step)
@@ -105,8 +105,10 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 
 ## Movable pen rail
 
-- In Present the rail has a grip at the top (`AnnotationBar`'s optional `movable`). Drag it anywhere over the sides;
-  let go with the pointer within 64 px of an edge and it docks along it: left, right, top or bottom (Tim, 29 Nov 2026).
+- In Present the rail has a grip at the top (`AnnotationBar`'s optional `movable`). Drag it anywhere over the pages.
+  While dragging only a dashed outline moves (no relayout, so no jerk); it has the upright shape the rail takes when
+  let go. As soon as the outline touches a side (for the bottom, the moment the bottom of the pen tools touches it), it turns into a solid blue band along that side to show where the rail will dock (`dropPlace` in
+  `railPlace.ts`; Tim, 29 Nov 2026).
   Along the top or bottom it is one horizontal bar of the same tools; pen pop-ups open below or above it, and with
   the bar at the bottom the Display dock moves to the top. Double-click the grip to put it back on the right; Enter on
   the grip moves it round the edges (right, bottom, left, top). Where it was left is remembered on this computer
