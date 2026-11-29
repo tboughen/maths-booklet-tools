@@ -6,3 +6,4 @@ export { renderBooklet, bookletGaps, GAP_LIMIT, type BookletGap, bookletFileName
 export { scriptChecks, lessonChecks, svgPlainText, type LessonSource, RULER, type ScriptCheck, type ScriptCheckResult, type ScriptCheckInput } from "./booklet-checks";
 export * from "./starter";
 export { renderStarterRun, starterFileName, slotBoxes, slotContent, STARTER, type StarterIssue, type RenderedStarters, type StarterRenderOptions } from "./starter-render";
+export { planUnitParts, partPageProblems, TOPIC_PAGES, LESSON_SIDES, type UnitPart, type UnitSplit } from "./booklet-parts";

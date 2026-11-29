@@ -146,7 +146,8 @@ describe("a unit in parts", () => {
   });
 
   it("puts Part n of m on the Word cover", async () => {
-    const p = topicPartBooklet(booklet({}, 3), 0, 1, { n: 1, of: 2 });
+    const whole = booklet({}, 3);
+    const p = topicPartBooklet(whole, 0, 1, { n: 1, of: 2 }, { retrieval: whole.document.retrieval, revision: { ...whole.document.revision!, cards: whole.document.revision!.cards.slice(0, 2) } });
     const { bytes } = await writeBookletDocx(p, { view: "pupil", fonts, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
     const zip = unzipSync(bytes);
     expect(strFromU8(zip["word/document.xml"])).toContain("Part\u00a01\u00a0of\u00a02");

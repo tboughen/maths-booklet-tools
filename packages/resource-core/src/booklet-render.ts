@@ -1600,11 +1600,13 @@ export function topicLessonBooklet(booklet: Booklet, lesson: number, o: { coverN
  * topic pages (N33, Tim 25 November 2026: the photocopiers take at most 64 sides). The cover reads
  * "Part n of m" and lists only this part's lessons; the topic introduction lists the whole unit
  * with this part's lessons highlighted. Under N33 Know it and Do it in an earlier part cover only
- * that part's lessons, so pass them in o; left out, the unit's own pages are kept (the last part).
+ * that part's lessons, so they must be passed in o; only the last part may leave them out and keep the unit's own.
  */
 export function topicPartBooklet(booklet: Booklet, from: number, to: number, part: { n: number; of: number }, o: { coverNote?: string; retrieval?: Booklet["document"]["retrieval"]; revision?: Booklet["document"]["revision"] } = {}): Booklet {
   const doc = booklet.document;
   if (from < 0 || to < from || to >= doc.lessons.length) throw new RangeError(`Lessons ${from} to ${to} are not in this ${doc.lessons.length}-lesson booklet.`);
+  // An earlier part must be given its own Know it and Do it (Tim 29 November 2026): left out, it would quietly print the whole unit's, with lessons not yet taught.
+  if (part.n < part.of && (o.retrieval === undefined || o.revision === undefined)) throw new Error(`Part ${part.n} of ${part.of} is an earlier part: pass its own Know it and Do it pages, covering lessons ${doc.firstLessonNumber + from} to ${doc.firstLessonNumber + to} only (N33).`);
   const highlight = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight } : null;
   return { ...booklet, document: { ...doc, intro, part, retrieval: o.retrieval === undefined ? doc.retrieval : o.retrieval, revision: o.revision === undefined ? doc.revision : o.revision, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + from, lessons: doc.lessons.slice(from, to + 1) } };
