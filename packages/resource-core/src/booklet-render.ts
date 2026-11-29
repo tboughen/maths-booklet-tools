@@ -911,10 +911,14 @@ export function introLessons(doc: Booklet["document"], intro: Intro): string[] {
   return doc.lessons.map((l, i) => `${lessonLabel(lessonWords(doc), i + 1 + lessonShift(doc))}: ${[l.code, l.title].filter((t) => t.trim()).join(" ")}`);
 }
 
-/** The cover title: the topic title, and "Part 1 of 2" when the unit prints in parts (N33). */
+/** The cover title: the topic title. A piece of a split unit is named by its code, A4a, A4b (Tim, 29 November 2026), not in the title. */
 export function coverTitle(doc: Booklet["document"]): string {
-  // No-break spaces keep "Part 1 of 2" on one line when the title wraps.
-  return doc.part ? `${doc.title}: Part\u00a0${doc.part.n}\u00a0of\u00a0${doc.part.of}` : doc.title;
+  return doc.title;
+}
+/** The booklet's code: the unit code, with a, b, c... for each piece of a unit printed in pieces (N33; Tim 29 Nov 2026: "A4a, A4b"). */
+export function bookletCode(doc: Pick<Booklet["document"], "code" | "part">): string {
+  const code = doc.code.trim();
+  return code && doc.part ? `${code}${"abcdefghi"[doc.part.n - 1]}` : code;
 }
 
 /** The cover's contents heading and the introduction page's title (N30: the topic pages). */
@@ -927,11 +931,12 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
   let y = A4.top;
   // Unit code tile, title and group: the booklet is identifiable from across the room.
   let tx = x0;
-  if (doc.code.trim()) {
+  const tileCode = bookletCode(doc);
+  if (tileCode) {
     const size = 16 * 0.3528;
-    const tw = Math.max(18, plainWidth(doc.code, size, "bold") + 8);
+    const tw = Math.max(18, plainWidth(tileCode, size, "bold") + 8);
     out.push(rect(x0, y, tw, 18, `rx="2.2" fill="${st.navy}"`));
-    out.push(textSvg([{ text: doc.code, style: "bold" }], x0 + tw / 2, y + 9 + size * 0.36, size, "white", "middle"));
+    out.push(textSvg([{ text: tileCode, style: "bold" }], x0 + tw / 2, y + 9 + size * 0.36, size, "white", "middle"));
     tx = x0 + tw + 5;
   }
   const groupW = doc.group.trim() ? plainWidth(doc.group, A4.small, "bold") + 6 : 0;
@@ -987,7 +992,7 @@ function introPage(doc: Booklet["document"], intro: Intro, st: HouseStyle, issue
   let y = A4.top;
   out.push(textSvg(parseRuns(INTRO_TITLE, "bold"), x0, y + base(A4.lessonTitle), A4.lessonTitle, st.navy));
   y += lh(A4.lessonTitle);
-  const sub = [doc.code, doc.title].filter((s) => s.trim()).join(" • ");
+  const sub = [bookletCode(doc), doc.title].filter((s) => s.trim()).join(" • ");
   if (sub) {
     out.push(textSvg(parseRuns(fitLine(sub, A4.small, W)), x0, y + base(A4.small), A4.small, st.muted));
     y += lh(A4.small);
@@ -1409,7 +1414,7 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
   const glyphs = (value: unknown, where: Omit<BookletIssue, "message">, place: string) => {
     for (const c of missingCharacters(value)) issues.push({ ...where, message: missingCharacterMessage(place, c) });
   };
-  glyphs({ title: coverTitle(doc), code: doc.code, group: doc.group, coverNote: doc.coverNote }, { lesson: 0, page: 1 }, "The cover");
+  glyphs({ title: coverTitle(doc), code: bookletCode(doc), group: doc.group, coverNote: doc.coverNote }, { lesson: 0, page: 1 }, "The cover");
   if (doc.intro) glyphs(doc.intro, { lesson: 0, page: 2 }, "The unit introduction");
   glyphs({ lessonName: doc.lessonName, lessonBadge: doc.lessonBadge }, { lesson: 0, page: 1 }, "The lesson name");
   doc.lessons.forEach((l, li) => {
@@ -1528,7 +1533,7 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
   // The four topic pages (N30): folded A3 needs a multiple of 4 sides, and each lesson opens on a right-hand (odd) page so its stage spreads open together.
   if (!options.numbering) {
     if (pages.length > doc.maxSides) issues.push({ lesson: 0, page: 1, message: `The booklet has ${pages.length} sides; the photocopier takes at most ${doc.maxSides}. Split the unit into parts at lesson breaks (topicPartBooklet), each part a full booklet with the four topic pages.` });
-    if (doc.part && doc.part.n > doc.part.of) issues.push({ lesson: 0, page: 1, message: `The cover says Part ${doc.part.n} of ${doc.part.of}: the part number is more than the number of parts.` });
+    if (doc.part && doc.part.n > doc.part.of) issues.push({ lesson: 0, page: 1, message: `The booklet is piece ${doc.part.n} of a unit in ${doc.part.of} pieces: the piece number is more than the number of pieces.` });
   }
   if (doc.revision && !options.numbering) {
     if (pages.length % 4) issues.push({ lesson: 0, revision: true, page: pages.length, message: `The booklet has ${pages.length} sides; folded A3 needs a multiple of 4. Use the four topic pages: cover, topic introduction, Know it (fold-over page) and Do it (revision page).` });
@@ -1551,11 +1556,11 @@ function dedupe(list: BookletIssue[]): BookletIssue[] {
   });
 }
 
-/** Guide-style file name: [code]_[title]_Booklet_A4.pdf, with _Answers before _A4 and _Part 1 of 2 after the title for a part (N33). */
+/** Guide-style file name: [code]_[title]_Booklet_A4.pdf, with _Answers before _A4; a piece of a split unit has its lettered code, A4a (N33). */
 export function bookletFileName(booklet: Booklet, view: View = "pupil"): string {
   const d = booklet.document;
   const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
-  const parts = [d.code, d.title, d.part ? `Part ${d.part.n} of ${d.part.of}` : ""].map(safe).filter(Boolean);
+  const parts = [bookletCode(d), d.title].map(safe).filter(Boolean);
   return `${parts.join("_") || "Booklet"}_Booklet${view === "answers" ? "_Answers" : ""}_A4.pdf`;
 }
 

@@ -74,7 +74,7 @@ export function partPageProblems(unit: Booklet, part: Booklet): string[] {
   const u = unit.document, p = part.document;
   if (!p.part) return [];
   const out: string[] = [];
-  const label = `Part ${p.part.n} of ${p.part.of}`;
+  const label = u.code.trim() ? `${u.code.trim()}${"abcdefghi"[p.part.n - 1]}` : `Piece ${p.part.n}`;
   const first = p.firstLessonNumber, last = first + p.lessons.length - 1;
   if (p.part.n < p.part.of) {
     if (!p.retrieval) out.push(`${label} has no Know it page of its own. Write one for lessons ${first} to ${last} only.`);

@@ -267,7 +267,7 @@ export const bookletSchema = z
         /**
          * Which part of a split unit this booklet is, or null for a whole unit (N33, Tim 25 November
          * 2026: the photocopiers take at most 64 sides, so a long unit prints as parts). The cover
-         * title then reads "A4 title: Part 1 of 2"; topicPartBooklet makes a part.
+         * code then prints lettered, A4a, A4b (Tim, 29 November 2026); topicPartBooklet makes a part.
          */
         part: z.object({ n: z.number().int().min(1).max(9), of: z.number().int().min(2).max(9) }).strict().nullable().default(null),
         /** The most sides the photocopier can staple (default 64); a longer booklet is reported, and should be split into parts. */
