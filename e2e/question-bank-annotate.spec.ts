@@ -515,6 +515,59 @@ test.describe("question viewer annotations", () => {
     await expect(page.locator(".qb-tracing-paper image")).toHaveCount(0);
     expect(errors).toEqual([]);
   });
+
+  test("tracing paper resizes from its edges and corners, its ink staying put and the pen still drawing", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Tracing paper", exact: true }).click();
+    const sheet = page.locator(".qb-paper-sheet"), paperInk = page.locator(".qb-tracing-paper g[clip-path] path");
+    const s = (await sheet.boundingBox())!, mm = s.width / 120;
+    // The pen keeps its pen pointer over the paper, even just inside an edge.
+    expect(await sheet.evaluate(n => getComputedStyle(n).cursor)).not.toMatch(/resize|grab/);
+    await page.mouse.move(s.x + 30, s.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(s.x + 90, s.y + 60, { steps: 6 });
+    await page.mouse.up();
+    await expect(paperInk).toHaveCount(1);
+    const inkBefore = (await paperInk.boundingBox())!;
+    const right = page.getByRole("button", { name: "Resize the tracing paper from its right edge" });
+    await expect(right).toHaveCSS("cursor", "ew-resize");
+    const r = (await right.boundingBox())!;
+    await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(r.x + r.width / 2 + 40 * mm, r.y + r.height / 2, { steps: 6 });
+    await expect(page.getByRole("status").filter({ hasText: "160 × 90 mm" })).toBeVisible();
+    await page.mouse.up();
+    const wider = (await sheet.boundingBox())!;
+    expect(Math.abs(wider.width - 160 * mm)).toBeLessThan(3);
+    expect(Math.abs(wider.x - s.x)).toBeLessThan(1);
+    // The bottom-left corner: the top and right edges stay still.
+    const corner = (await page.getByRole("button", { name: "Resize the tracing paper from its bottom left corner" }).boundingBox())!;
+    await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(corner.x + corner.width / 2 + 200 * mm, corner.y + corner.height / 2 - 200 * mm, { steps: 6 });
+    await page.mouse.up();
+    const smallest = (await sheet.boundingBox())!;
+    expect(Math.abs(smallest.width - 60 * mm)).toBeLessThan(3);
+    expect(Math.abs(smallest.height - 40 * mm)).toBeLessThan(3);
+    expect(Math.abs(smallest.x + smallest.width - (wider.x + wider.width))).toBeLessThan(1);
+    expect(Math.abs(smallest.y - wider.y)).toBeLessThan(1);
+    // The ink never moved; the sheet's buttons came with its edges.
+    const inkAfter = (await paperInk.boundingBox())!;
+    expect(Math.abs(inkAfter.x - inkBefore.x) + Math.abs(inkAfter.y - inkBefore.y)).toBeLessThan(1);
+    const flip = (await page.getByRole("button", { name: "Flip the tracing paper over" }).boundingBox())!;
+    expect(flip.y).toBeGreaterThan(smallest.y + smallest.height);
+    expect(await strokes(page)).toBe(0);
+    // Dragged far past the top of the view, the top edge stops while the tab can still be reached.
+    const top = (await page.getByRole("button", { name: "Resize the tracing paper from its top edge" }).boundingBox())!;
+    await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(top.x + top.width / 2, top.y - 2000, { steps: 8 });
+    await page.mouse.up();
+    const tab = (await page.getByRole("button", { name: "Move the tracing paper" }).boundingBox())!, view = (await page.locator(".qb-maths-tools").first().boundingBox())!;
+    expect(tab.y + tab.height / 2).toBeGreaterThan(view.y);
+  });
 });
 
 test.describe("question viewer annotations on touch boards", () => {

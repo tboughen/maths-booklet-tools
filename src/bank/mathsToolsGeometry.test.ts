@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
+import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, paperSides, resizePaperBox, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
 
 describe("maths tools geometry", () => {
   it("snaps level and upright within 5° only", () => {
@@ -66,9 +66,22 @@ describe("tracing paper geometry", () => {
   });
 
   it("keeps a centre of rotation on the paper, sliding along an edge when dragged past it", () => {
-    expect(keepOnPaper([90, 10])).toEqual([60, 10]);
-    expect(keepOnPaper([-20, -70])).toEqual([-20, -45]);
-    expect(keepOnPaper([100, 100])).toEqual([60, 45]);
+    expect(keepOnPaper(paper.box, [90, 10])).toEqual([60, 10]);
+    expect(keepOnPaper(paper.box, [-20, -70])).toEqual([-20, -45]);
+    expect(keepOnPaper(paper.box, [100, 100])).toEqual([60, 45]);
+    expect(keepOnPaper([-60, -45, 100, 45], [90, 10])).toEqual([90, 10]);
+  });
+
+  it("resizes from an edge or corner, keeping the other edges still, between its smallest and A3", () => {
+    expect(resizePaperBox(paper.box, 1, 0, [100, 0])).toEqual([-60, -45, 100, 45]);
+    expect(resizePaperBox(paper.box, -1, -1, [-80, -60])).toEqual([-80, -60, 60, 45]);
+    // Never smaller than 60 × 40 mm, never larger than A3.
+    expect(resizePaperBox(paper.box, 1, 1, [-100, -100])).toEqual([-60, -45, 0, -5]);
+    expect(resizePaperBox(paper.box, -1, 0, [-1000, 0])).toEqual([-360, -45, 60, 45]);
+    // A centre of rotation stays on the sheet.
+    expect(resizePaperBox(paper.box, 1, 0, [-10, 0], [20, 0])).toEqual([-60, -45, 20, 45]);
+    // Flipped over, the sheet's left edge as drawn is its right edge as inked.
+    expect(paperSides({ ...paper, box: [-60, -45, 100, 45], flip: -1 })).toEqual({ l: -100, t: -45, r: 60, b: 45 });
   });
 
   it("keeps the ruler's centre of rotation on the ruler, on whole millimetres, catching on its edge and middle", () => {

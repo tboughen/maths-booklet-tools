@@ -15,20 +15,42 @@ export type MathsTool = "ruler" | "protractor" | "compasses" | "trace";
 export interface PaperStroke { kind: "pen" | "highlighter"; colour: string; size: number; points: P[] }
 /** What was under the paper when copied: a picture placed in mm about the paper's middle at that moment. */
 export interface PaperCopy { src: string; at: P; w: number; h: number; t: number; flip: 1 | -1 }
+/** The sheet's left, top, right and bottom edges in mm on the paper (as its ink), so resizing never moves the ink. */
+export type PaperBox = [number, number, number, number];
 /**
- * The tracing paper: its middle (frame pixels), turn (radians) and whether it is flipped over. A centre of rotation
- * (frame pixels) pins it to the page; `tPin` is its turn when pinned, so the readout says how far it has turned since.
+ * The tracing paper: where its ink's 0, 0 lies (frame pixels), turn (radians), whether it is flipped over and the
+ * sheet's edges about that point. A centre of rotation (frame pixels) pins it to the page; `tPin` is its turn when
+ * pinned, so the readout says how far it has turned since.
  */
-export interface TracingPaper { x: number; y: number; t: number; flip: 1 | -1; centre?: P; tPin: number; pinning?: boolean; ink: PaperStroke[]; copy?: PaperCopy }
+export interface TracingPaper { x: number; y: number; t: number; flip: 1 | -1; box: PaperBox; centre?: P; tPin: number; pinning?: boolean; ink: PaperStroke[]; copy?: PaperCopy }
 export const PAPER_W = 120, PAPER_H = 90, PAPER_SNAP = 2.5;
-export const newTracingPaper = (): TracingPaper => ({ x: NaN, y: NaN, t: 0, flip: 1, tPin: 0, ink: [] });
+/** The smallest sheet still holds its four buttons; the largest is an A3 sheet. */
+export const PAPER_MIN: P = [60, 40], PAPER_MAX: P = [420, 297];
+export const newTracingPaper = (): TracingPaper => ({ x: NaN, y: NaN, t: 0, flip: 1, box: [-PAPER_W / 2, -PAPER_H / 2, PAPER_W / 2, PAPER_H / 2], tPin: 0, ink: [] });
+/** The sheet's edges as drawn the right way up (unflipped), for the tab, buttons and turn handle. */
+export const paperSides = ({ box: [l, t, r, b], flip }: TracingPaper) => flip === 1 ? { l, t, r, b } : { l: -r, t, r: -l, b };
+/** The middle of the sheet in mm on the paper (as its ink). */
+export const paperMiddle = ({ box: [l, t, r, b] }: TracingPaper): P => [(l + r) / 2, (t + b) / 2];
+/**
+ * The sheet with the edges on side `sx` (-1 left, 1 right, 0 neither) and `sy` (-1 top, 1 bottom, 0 neither) taken to
+ * a paper point, the other edges staying still; never smaller than `PAPER_MIN` or larger than `PAPER_MAX`, and never
+ * pulled off a centre of rotation (`pin`, paper mm) that holds it to the page.
+ */
+export function resizePaperBox([l, t, r, b]: PaperBox, sx: number, sy: number, [px, py]: P, pin?: P): PaperBox {
+  const [minW, minH] = PAPER_MIN, [maxW, maxH] = PAPER_MAX, clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  if (sx < 0) l = Math.min(clamp(px, r - maxW, r - minW), pin?.[0] ?? Infinity);
+  if (sx > 0) r = Math.max(clamp(px, l + minW, l + maxW), pin?.[0] ?? -Infinity);
+  if (sy < 0) t = Math.min(clamp(py, b - maxH, b - minH), pin?.[1] ?? Infinity);
+  if (sy > 0) b = Math.max(clamp(py, t + minH, t + maxH), pin?.[1] ?? -Infinity);
+  return [l, t, r, b];
+}
 /** A frame point (pixels) on the paper, in paper mm; `k` is pixels per mm. */
 export const paperLocal = (p: TracingPaper, [x, y]: P, k: number): P => { const [lx, ly] = rot([(x - p.x) / k, (y - p.y) / k], -p.t); return [lx * p.flip, ly]; };
 /** A paper point (mm) back in frame pixels. */
 export const paperWorld = (p: TracingPaper, [lx, ly]: P, k: number): P => { const [wx, wy] = rot([lx * p.flip, ly], p.t); return [p.x + wx * k, p.y + wy * k]; };
-export const onPaper = ([lx, ly]: P) => Math.abs(lx) <= PAPER_W / 2 && Math.abs(ly) <= PAPER_H / 2;
+export const onPaper = ([l, t, r, b]: PaperBox, [lx, ly]: P) => lx >= l && lx <= r && ly >= t && ly <= b;
 /** A paper point (mm) kept on the paper: dragged past an edge, it slides along that edge. */
-export const keepOnPaper = ([lx, ly]: P): P => [Math.max(-PAPER_W / 2, Math.min(PAPER_W / 2, lx)), Math.max(-PAPER_H / 2, Math.min(PAPER_H / 2, ly))];
+export const keepOnPaper = ([l, t, r, b]: PaperBox, [lx, ly]: P): P => [Math.max(l, Math.min(r, lx)), Math.max(t, Math.min(b, ly))];
 /** How far the paper has turned since it was pinned (or since it came out), as a teacher says it. */
 export function turnedText(p: TracingPaper) {
   const d = Math.round(((deg(p.t - (p.centre ? p.tPin : 0)) % 360) + 360) % 360);
