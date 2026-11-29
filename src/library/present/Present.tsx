@@ -14,7 +14,8 @@ import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationL
 import { MathsTools } from "../../bank/MathsTools";
 import { usePen } from "../../bank/usePen";
 import { annotationReducer, hasInk, type AnnotationAction, type AnnotationState, layerOf, type Stroke } from "../../bank/annotations";
-import { overlayPreference, overlays, type Overlay } from "../../bank/overlays";
+import { overlayColour, overlayPreference, type Overlay } from "../../bank/overlays";
+import { OverlaySquares } from "../../bank/OverlaySquares";
 import type { Library, Resource } from "../model";
 import { classRecord, className, lastBuildFor, loadClass, loadClassSite, newerRecord, recentClasses, rememberClass, saveClass, saveClassSite, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
 
@@ -345,7 +346,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   if (!build) return <div className="present present-missing" role="alert"><p>This booklet is no longer in the library.</p><button type="button" className="qb-button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true" />Back to the library</button></div>;
   const title = build.resource.lesson ? `${build.resource.lesson} ${build.resource.title}` : build.resource.title;
   const file = showAnswers ? build.answers! : build.pupil;
-  const tint = overlay === "off" ? undefined : overlays.find((o) => o.value === overlay)?.colour;
+  const tint = overlayColour(overlay);
   const cursor = pen.cursor(scale);
   const sideHasInk = layerOf(ink, inkKey(side)).strokes.length > 0;
   const annotateButton = <button type="button" className="qb-button qb-annotate-toggle" aria-pressed={annotating} title="Annotate on screen · P" onClick={pen.toggle}><Pencil size={16} aria-hidden="true" />Annotate</button>;
@@ -477,9 +478,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
         <strong className="present-side-count">Page {side} of {sizes.length || "…"}</strong>
         <button type="button" className="qb-button" disabled={side >= sizes.length} onClick={() => goTo(side + 1)}>Next<ArrowRight size={16} aria-hidden="true" /></button>
         <span className="present-spacer" />
-        <div className="present-overlays" role="group" aria-label="Coloured overlay">
-          {overlays.map((o) => <button key={o.value} type="button" className={o.value === "off" ? "is-off" : undefined} aria-pressed={overlay === o.value} aria-label={o.value === "off" ? "No overlay" : `${o.label} overlay`} title={o.value === "off" ? "No overlay" : `${o.label} overlay`} style={{ backgroundColor: o.colour }} onClick={() => setOverlay(o.value)} />)}
-        </div>
+        <OverlaySquares value={overlay} onChange={setOverlay} size={30} />
         <div className="present-zoom" role="group" aria-label="Zoom">
           <button type="button" className="qb-button" aria-label="Zoom out" onClick={() => changeZoom((z) => stepZoom(z, -1))}><Minus size={16} aria-hidden="true" /></button>
           <button type="button" className="qb-button present-zoom-level" title="Back to fit · 0" onClick={() => changeZoom(1)}>{Math.round(zoom * 100)}%</button>

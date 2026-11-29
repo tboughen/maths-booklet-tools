@@ -96,8 +96,22 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(present.getByRole("toolbar", { name: "Annotation tools (screen only)" })).toBeHidden();
 
   // A coloured overlay tints the sides, as in the Question Bank.
-  await present.getByRole("group", { name: "Coloured overlay" }).getByRole("button", { name: "Yellow overlay" }).click();
+  const squares = present.getByRole("radiogroup", { name: "Coloured overlay" });
+  await squares.getByRole("radio", { name: "Yellow overlay" }).click();
   await expect(first.locator(".qb-coloured-overlay")).toHaveCSS("background-color", "rgb(255, 248, 207)");
+  // Arrow keys move the colour, not the page.
+  await page.keyboard.press("ArrowRight");
+  await expect(first.locator(".qb-coloured-overlay")).toHaveCSS("background-color", "rgb(237, 247, 251)");
+  await expect(present.getByText("Page 1 of 3")).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  // Tapping the chosen colour again alters it, as with the pens; the Question Bank shares the same colours.
+  await squares.getByRole("radio", { name: /^Yellow overlay/ }).click();
+  await page.getByRole("dialog", { name: "Yellow overlay settings" }).getByRole("button", { name: "Peach" }).click();
+  await expect(first.locator(".qb-coloured-overlay")).toHaveCSS("background-color", "rgb(253, 231, 211)");
+  await page.keyboard.press("Escape");
+  // Focus goes back to the altered square, which is still the chosen one.
+  await expect(squares.getByRole("radio", { name: /^Peach overlay/ })).toBeFocused();
+  expect(await page.evaluate(() => localStorage.getItem("qb-overlays"))).toBe(JSON.stringify(["#FDE7D3", "#EDF7FB", "#EEF8ED", "#F4EFFB"]));
 
   // Zoom keeps a side's shape; Next steps a side.
   await present.getByRole("button", { name: "Zoom in" }).click();

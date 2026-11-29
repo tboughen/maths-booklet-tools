@@ -243,19 +243,13 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-overlay-panel .qb-layout { margin-top: 12px; }
 .qb-overlay-palette { border: 0; padding: 0; margin: 0; min-width: 0; }
 .qb-overlay-palette legend { padding: 0; font-size: 13px; color: #253e59; }
-.qb-overlay-palette > div { display: flex; gap: 3px; }
-.qb-overlay-palette label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 38px; min-height: 36px; cursor: pointer; font-size: 11px; color: #253e59; }
-.qb-overlay-palette input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .qb-overlay-swatch { display: inline-grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border: 1px solid #aebdcc; border-radius: 50%; color: #006b76; }
-.qb-overlay-palette input:checked + .qb-overlay-swatch { border: 2px solid #007984; outline: 1px solid #007984; outline-offset: 2px; }
-.qb-overlay-palette input:focus-visible + .qb-overlay-swatch { outline: 3px solid #0f62fe; outline-offset: 3px; }
 @container question-controls (min-width: 1100px) {
   .qb-view-tools { flex-basis: auto; }
   .qb-overlay-menu { display: none; }
   .qb-overlay-inline { display: flex; align-items: center; gap: 16px; }
   .qb-overlay-inline .qb-overlay-palette { display: flex; align-items: center; gap: 6px; }
   .qb-overlay-inline .qb-overlay-palette legend { float: left; margin-right: 6px; line-height: 36px; }
-  .qb-overlay-inline .qb-overlay-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 @media print {
   .qb-coloured-overlay { display: none !important; }

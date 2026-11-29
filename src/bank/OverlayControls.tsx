@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { ChevronDown } from "lucide-react";
 import type { RoomLayout } from "./model";
 
-import { overlays, type Overlay } from "./overlays";
+import { overlayColour, overlayName, type Overlay } from "./overlays";
+import { OverlaySquares } from "./OverlaySquares";
 
 interface Props {
   value: Overlay;
@@ -12,20 +13,14 @@ interface Props {
 }
 
 function Palette({ value, onChange }: Pick<Props, "value" | "onChange">) {
-  const name = useId();
   return <fieldset className="qb-overlay-palette">
     <legend>Overlay</legend>
-    <div>{overlays.map(option => <label key={option.value} title={option.label}>
-      <input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)}/>
-      <span className="qb-overlay-swatch" style={{ backgroundColor: option.colour }} aria-hidden="true">{value === option.value && <Check size={15}/>}</span>
-      <span className="qb-overlay-name">{option.label}</span>
-    </label>)}</div>
+    <OverlaySquares value={value} onChange={onChange} size={26}/>
   </fieldset>;
 }
 
 export function OverlayControls({ value, onChange, room, onRoomChange }: Props) {
   const menu = useRef<HTMLDetailsElement>(null);
-  const current = overlays.find(option => option.value === value)!;
   useEffect(() => {
     const dismiss = (event: Event) => {
       if (menu.current && !menu.current.contains(event.target as Node)) menu.current.open = false;
@@ -50,8 +45,8 @@ export function OverlayControls({ value, onChange, room, onRoomChange }: Props) 
   }}>
     <div className="qb-overlay-inline">{roomControl}<Palette value={value} onChange={onChange}/></div>
     <details ref={menu} className="qb-overlay-menu">
-      <summary className="qb-button" tabIndex={0} aria-label={`View options: overlay ${current.label}`}>
-        <span className="qb-overlay-swatch" style={{ backgroundColor: current.colour }} aria-hidden="true"/>
+      <summary className="qb-button" tabIndex={0} aria-label={`View options: overlay ${overlayName(value)}`}>
+        <span className="qb-overlay-swatch" style={{ backgroundColor: overlayColour(value) ?? "#FFFFFF" }} aria-hidden="true"/>
         View <ChevronDown size={14}/>
       </summary>
       <div className="qb-overlay-panel"><Palette value={value} onChange={onChange}/>{roomControl}</div>

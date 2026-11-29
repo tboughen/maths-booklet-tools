@@ -12,7 +12,7 @@ import { MathsTools } from "./MathsTools";
 import { usePen } from "./usePen";
 import { annotationReducer, hasInk, layerOf } from "./annotations";
 import { OverlayControls } from "./OverlayControls";
-import { overlayPreference, overlays, type Overlay } from "./overlays";
+import { overlayColour, overlayPreference, type Overlay } from "./overlays";
 import { assetUrl, downloadBlob, preloadQuestion, questionImage, stackImage } from "./pdf";
 import { catalogueCoverage } from "./coverage";
 import { addedNote, servedParts } from "./cuts";
@@ -295,7 +295,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
         <span className="qb-step-count" aria-live="polite">Step {stepsShown} of {shownSteps.length}</span>
         <button className="qb-button" aria-label="Next step" aria-disabled={stepsShown>=shownSteps.length} onClick={()=>setStepsShown(n=>Math.min(shownSteps.length,n+1))}><ArrowRight size={16}/></button></>}
     </div>;
-  const tint=overlay==="off"?undefined:overlays.find(option=>option.value===overlay)?.colour;
+  const tint=overlayColour(overlay);
   /** One pane: its name when it has neighbours or options, its stage, and its overview map while zoomed in. */
   const renderPane=(shown:ViewRole)=>{
     const pane=panes[shown],{Icon,name}=PANES.find(item=>item.role===shown)!;
