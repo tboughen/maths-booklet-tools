@@ -75,7 +75,7 @@ describe("tracing paper geometry", () => {
     expect(rulerPivot([12.4, 0.8])).toEqual([12, 0]);
     expect(rulerPivot([30.6, RULER_TOP + 1.2])).toEqual([31, RULER_TOP]);
     // Past an end it slides up and down that end; past the top or bottom it slides along.
-    expect(rulerPivot([200, 6])).toEqual([81, 6]);
+    expect(rulerPivot([200, 6])).toEqual([75, 6]);
     expect(rulerPivot([-20, -60])).toEqual([-20, RULER_TOP]);
     expect(rulerPivot([5, 50])).toEqual([5, RULER_TOP + RULER_H]);
     expect(rulerPivotText([-75, RULER_TOP])).toBe("Turns about 0.0 cm");

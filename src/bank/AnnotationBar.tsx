@@ -173,10 +173,12 @@ function popupPlace(anchor: HTMLElement, el: HTMLElement): { left: number; top: 
 /** The shapes' line, chosen before a shape goes down: black, medium (3 of the 6 thicknesses) unless changed here. */
 const SHAPE_PEN_KEY = "qb-shape-pen";
 const DEFAULT_SHAPE_PEN = { colour: "#1b1b1b", size: 2 };
+/** The pen palette less white and the sparkle pens, which would not show as a shape's line. */
+const SHAPE_COLOURS: string[] = PEN_PALETTE.filter(c => !isSparkle(c) && c !== "#ffffff");
 function readShapePen(): { colour: string; size: number } {
   try {
     const v = JSON.parse(localStorage.getItem(SHAPE_PEN_KEY) ?? "null") as { colour?: unknown; size?: unknown } | null;
-    if (v && typeof v.colour === "string" && /^#[0-9a-f]{6}$/i.test(v.colour) && Number.isInteger(v.size) && (v.size as number) >= 0 && (v.size as number) < SIZES.length) return { colour: v.colour, size: v.size as number };
+    if (v && typeof v.colour === "string" && SHAPE_COLOURS.includes(v.colour) && Number.isInteger(v.size) && (v.size as number) >= 0 && (v.size as number) < SIZES.length) return { colour: v.colour, size: v.size as number };
   } catch { /* A blocked or spoilt store gives the default. */ }
   return DEFAULT_SHAPE_PEN;
 }
@@ -194,7 +196,6 @@ function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (
     return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", key, true); };
   }, [anchor, onClose]);
   const groups = SHAPE_GROUPS;
-  const colours = PEN_PALETTE.filter(c => !isSparkle(c) && c !== "#ffffff");
   return <div ref={box} className="qb-pen-menu" role="dialog" aria-label="Shapes" style={{ ...(at ? { left: at.left, top: at.top } : { visibility: "hidden" }), width: 264 }}>
     <p className="qb-pen-label">Line thickness</p>
     <div className="qb-pen-thickness" role="group" aria-label="Shape line thickness">
@@ -203,7 +204,7 @@ function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (
       <button type="button" aria-label="Thicker" disabled={line.size === SIZES.length - 1} onClick={() => choose({ ...line, size: line.size + 1 })}>+</button>
     </div>
     <p className="qb-pen-label">Line colour</p>
-    <div className="qb-pen-swatches" role="group" aria-label="Shape line colour">{colours.map(colour => <button key={colour} type="button" className="qb-pen-swatch" aria-pressed={line.colour === colour} title={colourName(colour)} aria-label={colourName(colour)} style={{ backgroundColor: colour }} onClick={() => choose({ ...line, colour })}/>)}</div>
+    <div className="qb-pen-swatches" role="group" aria-label="Shape line colour">{SHAPE_COLOURS.map(colour => <button key={colour} type="button" className="qb-pen-swatch" aria-pressed={line.colour === colour} title={colourName(colour)} aria-label={colourName(colour)} style={{ backgroundColor: colour }} onClick={() => choose({ ...line, colour })}/>)}</div>
     {groups.map(g => <div key={g} style={{ display: "contents" }}>
       <p className="qb-pen-label">{g}</p>
       <div role="group" aria-label={g} style={{ display: "grid", gridTemplateColumns: "repeat(6, 38px)", gap: 4 }}>

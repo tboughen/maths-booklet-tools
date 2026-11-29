@@ -423,6 +423,14 @@ test.describe("question viewer annotations", () => {
     const [qx, qy] = middle((await pivot.boundingBox())!);
     expect(Math.abs(qy - body.y)).toBeLessThan(3);
     expect(Math.abs(qx - (body.x + body.width * 0.2))).toBeLessThan(4);
+    // A pen put down just outside the ruler beside the crosshair draws along the edge; the crosshair stays.
+    await page.mouse.move(qx, qy - 6);
+    await page.mouse.down();
+    await page.mouse.move(qx + 120, qy - 6, { steps: 8 });
+    await page.mouse.up();
+    expect(await strokes(page)).toBe(1);
+    const [sx, sy] = middle((await pivot.boundingBox())!);
+    expect(Math.hypot(sx - qx, sy - qy)).toBeLessThan(1);
     // Turning keeps the crosshair still.
     const handle = (await page.getByRole("button", { name: "Turn the ruler" }).boundingBox())!;
     const [hx, hy] = middle(handle), r = Math.hypot(hx - qx, hy - qy), a0 = Math.atan2(hy - qy, hx - qx);

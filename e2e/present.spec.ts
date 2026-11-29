@@ -556,14 +556,12 @@ test("shapes go down in the line chosen first, black and medium unless changed; 
   // A thick red line, chosen before the shape goes down, and remembered for the next one.
   await rail.getByRole("button", { name: "Shapes" }).click();
   await menu.getByRole("group", { name: "Shape line thickness" }).getByRole("button", { name: "Thick", exact: true }).click();
-  await menu.getByRole("group", { name: "Shape line colour" }).locator("[aria-pressed=false]").nth(3).click();
-  const red = await menu.getByRole("group", { name: "Shape line colour" }).locator("[aria-pressed=true]").evaluate(b => getComputedStyle(b).backgroundColor);
+  await menu.getByRole("group", { name: "Shape line colour" }).getByRole("button", { name: "Red", exact: true }).click();
   await menu.getByRole("button", { name: "Square", exact: true }).click();
   await expect(layer).toHaveAttribute("data-strokes", "3");
   const square = layer.locator(".qb-ink-pen path").last();
   expect(Number(await square.getAttribute("stroke-width"))).toBeCloseTo(1.2 * 72 / 25.4, 2);
-  const rgb = (hex: string) => `rgb(${[1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
-  expect(rgb((await square.getAttribute("stroke"))!)).toBe(red);
+  await expect(square).toHaveAttribute("stroke", "#e8343a");
   await rail.getByRole("button", { name: "Shapes" }).click();
   await expect(menu.getByRole("group", { name: "Shape line thickness" }).getByRole("button", { name: "Thick", exact: true })).toHaveAttribute("aria-pressed", "true");
 });

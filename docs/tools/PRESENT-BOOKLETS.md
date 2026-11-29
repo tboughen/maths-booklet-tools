@@ -43,7 +43,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   move, straight lines, shape snapping, level and upright within 5°,
   stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
   `mathsToolsGeometry.ts`): a 15 cm ruler, a 180° protractor and compasses drawn at printed size with the page (so they
-  grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°). The ruler turns about its pink centre of rotation, which the teacher drags anywhere on the ruler (whole mm along it, catching on the measuring edge and middle line; the readout says "Turns about 4.3 cm"); dragged past an edge it slides along that edge.
+  grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°). The ruler turns about its pink centre of rotation, which the teacher drags anywhere on the ruler along its 0 to 15 cm scale (whole mm, catching on the measuring edge and the starting line; it is picked up only inside the ruler, so a pen beside it still rules along the edge; the readout says "Turns about 4.3 cm"); dragged past an edge it slides along that edge.
   The ruler and protractor are solid: ink that reaches them is pushed to the nearest edge through `inkGuide.ts`. The
   compasses' needle moves them, the pencil leg sets the radius to the nearest mm, and swinging the top draws an arc
   with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor; it is off until the teacher turns it on. Tracing paper

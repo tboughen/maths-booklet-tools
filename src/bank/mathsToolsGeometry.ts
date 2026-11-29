@@ -55,11 +55,12 @@ export const noMathsTools: MathsToolsState = { loupe: false };
 
 export const RULER = 150, RULER_PAD = 6, RULER_H = 30, RULER_TOP = -19;
 /**
- * The ruler's centre of rotation (ruler mm from its middle) kept on the ruler: dragged past an edge, it slides along
- * that edge. It catches on whole millimetres along the ruler, and on the measuring edge and middle line within 1.5 mm.
+ * The ruler's centre of rotation (ruler mm from its middle) kept on the ruler's scale, 0 to 15 cm, and its body:
+ * dragged past an edge, it slides along that edge. It catches on whole millimetres along the scale, and within 1.5 mm
+ * on the measuring edge and on the line where it starts (y 0).
  */
 export function rulerPivot([x, y]: P): P {
-  const left = -RULER / 2 - RULER_PAD, right = RULER / 2 + RULER_PAD, top = RULER_TOP, bottom = RULER_TOP + RULER_H;
+  const left = -RULER / 2, right = RULER / 2, top = RULER_TOP, bottom = RULER_TOP + RULER_H;
   x = Math.round(Math.max(left, Math.min(right, x)));
   y = Math.max(top, Math.min(bottom, y));
   if (Math.abs(y - top) <= 1.5) y = top; else if (Math.abs(y) <= 1.5) y = 0;
