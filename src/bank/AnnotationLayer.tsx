@@ -1,6 +1,8 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useId, useRef, useState } from "react";
 import { addPoint, isStylusEraser, polylinePath, strokePath, touchesStroke, type AnnotationTool, type Stroke, type StrokeKind } from "./annotations";
 import { highlighterChisel, penOutline } from "./inkShape";
+import { SparkleInk } from "./sparkle";
+import { isSparkle } from "./sparkleColours";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 
 export interface AnnotationSettings {
@@ -50,6 +52,7 @@ type Draft =
 
 export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit }: Props) {
   const svg = useRef<SVGSVGElement>(null);
+  const sparkleId = `qb-sparkle-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [draft, setDraft] = useState<Draft>();
   const [trails, setTrails] = useState<{ id: number; points: [number, number, number][] }[]>([]);
   const live = useRef({ strokes, scale, settings, onCommit, draft });
@@ -216,7 +219,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   const path = (stroke: Stroke, key: string) => <InkPath key={key} stroke={stroke}/>;
   return <svg ref={svg} className={`qb-annotations${active ? ` qb-annotating qb-tool-${s.tool}` : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" data-strokes={visible.length}>
     <g className="qb-ink-highlighter">{visible.filter(stroke => stroke.kind === "highlighter").map(stroke => path(stroke, stroke.id))}{pending?.kind === "highlighter" && path(pending, "pending")}</g>
-    <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen").map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && path(pending, "pending")}</g>
+    <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen" && !isSparkle(stroke.colour)).map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && !isSparkle(pending.colour) && path(pending, "pending")}</g>
+    <SparkleInk strokes={pending?.kind === "pen" && isSparkle(pending.colour) ? [...visible, pending] : visible} width={width} height={height} id={sparkleId}/>
     <g className="qb-ink-laser">{trails.map(trail => <path key={trail.id} d={strokePath(trail.points.map(p => [p[0], p[1]]))} stroke="#ff2a2a" strokeWidth={5 / Math.max(scale, 0.01)} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}</g>
   </svg>;
 }

@@ -1,3 +1,4 @@
+import { isSparkle, sparkleSwatch } from "./sparkleColours";
 /**
  * Screen-only teacher annotations for the question viewer. Ink lives in memory for the session, one layer per
  * view (question, mark scheme and worked solution never share a layer). It is never saved, linked or exported.
@@ -30,15 +31,17 @@ export const sizeWidth = (kind: StrokeKind, size: number) => SIZES[Math.max(0, M
 
 /** One pen or highlighter on the rail, as in OneNote: it remembers its own colour and size. */
 export interface PenTool { colour: string; size: number }
-const COLOUR = /^#[0-9a-f]{6}$/;
+/** A plain colour, or one of the two sparkle pens (`rainbow`, `galaxy`), which only pens can be. */
+const COLOUR = /^(#[0-9a-f]{6}|rainbow|galaxy)$/;
 /** Colours offered in a pen's pop-up; at least 3:1 against white so they read on a projector, plus white for dark backgrounds. */
-export const PEN_PALETTE = ["#1b1b1b", "#3a3f47", "#6c808c", "#ffffff", "#e8343a", "#c8102e", "#e8730c", "#f2b705", "#17a34a", "#6cc04a", "#1e6fe8", "#0a4fa3", "#16a6d9", "#7b3fc4", "#a0179b", "#d9339c"] as const;
+export const PEN_PALETTE = ["#1b1b1b", "#3a3f47", "#6c808c", "#ffffff", "#e8343a", "#c8102e", "#e8730c", "#f2b705", "#17a34a", "#6cc04a", "#1e6fe8", "#0a4fa3", "#16a6d9", "#7b3fc4", "#a0179b", "#d9339c", "rainbow", "galaxy"] as const;
 /** Highlighter brights and pastels; they sit under the ink in multiply mode. */
 export const HIGHLIGHTER_PALETTE = ["#fffc00", "#00f900", "#00fdff", "#ff40ff", "#ff8c1a", "#a8e070", "#a8d8ff", "#ffaad4", "#ff2d5a", "#16b84e", "#1a6fc2", "#d8b4ff", "#ff3b1f", "#e6e6e6", "#9a9a9a", "#000000"] as const;
-/** The rail a teacher starts with: the eight pen colours teachers already know (black first), and four highlighters. */
-export const DEFAULT_PENS: PenTool[] = ["#1b1b1b", "#6c808c", "#e8343a", "#1e6fe8", "#17a34a", "#d9339c", "#7b3fc4", "#e8730c"].map(colour => ({ colour, size: 3 }));
+/** The rail a teacher starts with: the eight pen colours teachers already know (black first), the two sparkle pens, and four highlighters. */
+export const DEFAULT_PENS: PenTool[] = ["#1b1b1b", "#6c808c", "#e8343a", "#1e6fe8", "#17a34a", "#d9339c", "#7b3fc4", "#e8730c", "rainbow", "galaxy"].map(colour => ({ colour, size: 3 }));
 export const DEFAULT_HIGHLIGHTERS: PenTool[] = ["#fffc00", "#00f900", "#00fdff", "#ff40ff"].map(colour => ({ colour, size: 2 }));
 const COLOUR_NAMES: Record<string, string> = { "#1b1b1b": "Black", "#3a3f47": "Charcoal", "#6c808c": "Grey", "#ffffff": "White", "#e8343a": "Red", "#c8102e": "Dark red", "#e8730c": "Orange", "#f2b705": "Gold", "#17a34a": "Green", "#6cc04a": "Light green", "#1e6fe8": "Blue", "#0a4fa3": "Dark blue", "#16a6d9": "Sky blue", "#7b3fc4": "Purple", "#a0179b": "Plum", "#d9339c": "Pink",
+  rainbow: "Rainbow sparkle", galaxy: "Galaxy sparkle",
   "#fffc00": "Yellow", "#00f900": "Green", "#00fdff": "Blue", "#ff40ff": "Pink", "#ff8c1a": "Orange", "#a8e070": "Pale green", "#a8d8ff": "Pale blue", "#ffaad4": "Pale pink", "#ff2d5a": "Red", "#16b84e": "Dark green", "#1a6fc2": "Dark blue", "#d8b4ff": "Lilac", "#ff3b1f": "Scarlet", "#e6e6e6": "Light grey", "#9a9a9a": "Grey", "#000000": "Black" };
 /** A colour's everyday name, or "Custom colour" for one picked under More colours. */
 export const colourName = (colour: string) => COLOUR_NAMES[colour] ?? "Custom colour";
@@ -174,8 +177,9 @@ const index = (value: unknown, length: number) => Number.isInteger(value) && (va
 export function readAnnotationPreferences(): AnnotationPreferences {
   try {
     const saved = JSON.parse(localStorage.getItem("qb-pens") || "{}") as Record<string, unknown>;
-    const pens = tools(saved.pens, DEFAULT_PENS), highlighters = tools(saved.highlighters, DEFAULT_HIGHLIGHTERS);
-    return { ...defaultAnnotationPreferences, pens, highlighters, pen: index(saved.pen, pens.length), highlighter: index(saved.highlighter, highlighters.length), recentPens: colours(saved.recentPens), recentHighlighters: colours(saved.recentHighlighters) };
+    const pens = tools(saved.pens, DEFAULT_PENS), highlighters = tools(saved.highlighters, DEFAULT_HIGHLIGHTERS).filter(t => t.colour.startsWith("#"));
+    if (!highlighters.length) highlighters.push(...DEFAULT_HIGHLIGHTERS);
+    return { ...defaultAnnotationPreferences, pens, highlighters, pen: index(saved.pen, pens.length), highlighter: index(saved.highlighter, highlighters.length), recentPens: colours(saved.recentPens), recentHighlighters: colours(saved.recentHighlighters).filter(c => c.startsWith("#")) };
   } catch { return { ...defaultAnnotationPreferences }; }
 }
 
@@ -196,6 +200,7 @@ const svgCursor = (body: string, x: number, y: number, fallback: string) =>
  */
 export function toolCursor(tool: AnnotationTool, colour: string, size: number, scale: number): string | undefined {
   if (tool === "hand") return undefined;
+  colour = isSparkle(colour) ? sparkleSwatch[colour] : colour;
   if (tool === "pen") {
     const r = Math.max(2.5, Math.min(11, size * scale / 2));
     return svgCursor(`<circle cx="16" cy="16" r="${r + 2}" fill="white" fill-opacity=".9"/><circle cx="16" cy="16" r="${r + 2}" fill="none" stroke="#33415c" stroke-width="1"/><circle cx="16" cy="16" r="${r}" fill="${colour}"/>`, 16, 16, "crosshair");
