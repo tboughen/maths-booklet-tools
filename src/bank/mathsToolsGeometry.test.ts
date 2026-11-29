@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout } from "./mathsToolsGeometry";
+import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
 
 describe("maths tools geometry", () => {
   it("snaps level and upright within 5° only", () => {
@@ -63,5 +63,37 @@ describe("tracing paper geometry", () => {
     expect(flipped.flip).toBe(-1);
     const l = paperLocal(paper, pivot, 3), now = paperWorld(flipped, l, 3);
     expect(now[0]).toBeCloseTo(110); expect(now[1]).toBeCloseTo(90);
+  });
+
+  it("keeps a centre of rotation on the paper, sliding along an edge when dragged past it", () => {
+    expect(keepOnPaper([90, 10])).toEqual([60, 10]);
+    expect(keepOnPaper([-20, -70])).toEqual([-20, -45]);
+    expect(keepOnPaper([100, 100])).toEqual([60, 45]);
+  });
+
+  it("keeps the ruler's centre of rotation on the ruler, on whole millimetres, catching on its edge and middle", () => {
+    expect(rulerPivot([12.4, 0.8])).toEqual([12, 0]);
+    expect(rulerPivot([30.6, RULER_TOP + 1.2])).toEqual([31, RULER_TOP]);
+    // Past an end it slides up and down that end; past the top or bottom it slides along.
+    expect(rulerPivot([200, 6])).toEqual([81, 6]);
+    expect(rulerPivot([-20, -60])).toEqual([-20, RULER_TOP]);
+    expect(rulerPivot([5, 50])).toEqual([5, RULER_TOP + RULER_H]);
+    expect(rulerPivotText([-75, RULER_TOP])).toBe("Turns about 0.0 cm");
+    expect(rulerPivotText([-32, RULER_TOP])).toBe("Turns about 4.3 cm");
+  });
+
+  it("turns the ruler about its centre of rotation, which stays still", () => {
+    const ruler = { x: 300, y: 200, t: 0, c: [-40, RULER_TOP] as [number, number] }, k = 3;
+    const where = (r: { x: number; y: number; t: number; c?: [number, number] }) => { const w = rot(r.c ?? [0, 0], r.t); return [r.x + w[0] * k, r.y + w[1] * k]; };
+    const turned = turnRulerAbout(ruler, rad(70), k);
+    expect(turned.t).toBeCloseTo(rad(70));
+    const [a, b] = [where(ruler), where(turned)];
+    expect(b[0]).toBeCloseTo(a[0]); expect(b[1]).toBeCloseTo(a[1]);
+    // With no centre chosen it turns about its middle.
+    expect(turnRulerAbout({ x: 300, y: 200, t: 0 }, 1, k)).toMatchObject({ x: 300, y: 200, t: 1 });
+  });
+
+  it("starts with the magnifier off", () => {
+    expect(noMathsTools.loupe).toBe(false);
   });
 });

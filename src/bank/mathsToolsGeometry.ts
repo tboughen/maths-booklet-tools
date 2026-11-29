@@ -2,7 +2,8 @@
 export type P = [number, number];
 /** Where each tool lies: positions in pixels within the tools' frame, angles in radians, the compasses' radius in mm. */
 export interface MathsToolsState {
-  ruler?: { x: number; y: number; t: number };
+  /** `c` is the point it turns about, in mm from its middle along and across it (the middle when absent). */
+  ruler?: { x: number; y: number; t: number; c?: P };
   protractor?: { x: number; y: number; t: number };
   compasses?: { x: number; y: number; r: number; a: number };
   trace?: TracingPaper;
@@ -26,6 +27,8 @@ export const paperLocal = (p: TracingPaper, [x, y]: P, k: number): P => { const 
 /** A paper point (mm) back in frame pixels. */
 export const paperWorld = (p: TracingPaper, [lx, ly]: P, k: number): P => { const [wx, wy] = rot([lx * p.flip, ly], p.t); return [p.x + wx * k, p.y + wy * k]; };
 export const onPaper = ([lx, ly]: P) => Math.abs(lx) <= PAPER_W / 2 && Math.abs(ly) <= PAPER_H / 2;
+/** A paper point (mm) kept on the paper: dragged past an edge, it slides along that edge. */
+export const keepOnPaper = ([lx, ly]: P): P => [Math.max(-PAPER_W / 2, Math.min(PAPER_W / 2, lx)), Math.max(-PAPER_H / 2, Math.min(PAPER_H / 2, ly))];
 /** How far the paper has turned since it was pinned (or since it came out), as a teacher says it. */
 export function turnedText(p: TracingPaper) {
   const d = Math.round(((deg(p.t - (p.centre ? p.tPin : 0)) % 360) + 360) % 360);
@@ -47,9 +50,28 @@ export function snapQuarter(t: number, base: number) {
   for (const q of [0, 90, 180, 270, 360]) if (Math.abs(rel - q) <= 4) rel = q % 360;
   return base + rad(rel);
 }
-export const noMathsTools: MathsToolsState = { loupe: true };
+/** The magnifier stays off until the teacher turns it on; putting out a tool never turns it on (Tim, 29 Nov 2026). */
+export const noMathsTools: MathsToolsState = { loupe: false };
 
 export const RULER = 150, RULER_PAD = 6, RULER_H = 30, RULER_TOP = -19;
+/**
+ * The ruler's centre of rotation (ruler mm from its middle) kept on the ruler: dragged past an edge, it slides along
+ * that edge. It catches on whole millimetres along the ruler, and on the measuring edge and middle line within 1.5 mm.
+ */
+export function rulerPivot([x, y]: P): P {
+  const left = -RULER / 2 - RULER_PAD, right = RULER / 2 + RULER_PAD, top = RULER_TOP, bottom = RULER_TOP + RULER_H;
+  x = Math.round(Math.max(left, Math.min(right, x)));
+  y = Math.max(top, Math.min(bottom, y));
+  if (Math.abs(y - top) <= 1.5) y = top; else if (Math.abs(y) <= 1.5) y = 0;
+  return [x, y];
+}
+/** Where on the scale the ruler turns about, as a teacher says it. */
+export const rulerPivotText = ([x]: P) => `Turns about ${(Math.max(0, Math.min(RULER, x + RULER / 2)) / 10).toFixed(1)} cm`;
+/** The ruler turned to `t` about its centre of rotation, which stays still on screen; `k` is pixels per mm. */
+export function turnRulerAbout(r: { x: number; y: number; t: number; c?: P }, t: number, k: number) {
+  const c = r.c ?? [0, 0], was = rot(c, r.t), now = rot(c, t);
+  return { ...r, t, x: r.x + (was[0] - now[0]) * k, y: r.y + (was[1] - now[1]) * k };
+}
 export const PROT_R = 60, PROT_BASE = 7;
 export const COMP_MIN = 2, COMP_MAX = 180;
 export const deg = (r: number) => r * 180 / Math.PI, rad = (d: number) => d * Math.PI / 180;

@@ -397,6 +397,45 @@ test.describe("question viewer annotations", () => {
     expect(errors).toEqual([]);
   });
 
+  test("the ruler turns about a centre of rotation the teacher moves, which slides along an edge; the magnifier stays off", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Ruler", exact: true }).click();
+    const body = (await page.locator('[aria-label="Move the ruler"]').boundingBox())!;
+    const pivot = page.getByRole("button", { name: "Ruler's centre of rotation" });
+    const middle = (b: { x: number; y: number; width: number; height: number }) => [b.x + b.width / 2, b.y + b.height / 2];
+    // Putting out the ruler never turns the magnifier on.
+    await page.mouse.move(body.x + body.width / 2, body.y + 6);
+    await expect(page.locator(".qb-maths-loupe")).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: "Magnifier for the ruler and protractor" })).toHaveAttribute("aria-pressed", "false");
+    // Drag the crosshair to the left, then on past the top edge: it slides along the top edge instead of stopping.
+    const [px, py] = middle((await pivot.boundingBox())!);
+    await page.mouse.move(px, py);
+    await page.mouse.down();
+    await page.mouse.move(body.x + body.width * 0.25, py, { steps: 6 });
+    await page.mouse.move(body.x + body.width * 0.25, body.y - 80, { steps: 6 });
+    await page.mouse.move(body.x + body.width * 0.2, body.y - 80, { steps: 6 });
+    await expect(page.getByRole("status").filter({ hasText: /Turns about \d+\.\d cm/ })).toBeVisible();
+    await page.mouse.up();
+    const [qx, qy] = middle((await pivot.boundingBox())!);
+    expect(Math.abs(qy - body.y)).toBeLessThan(3);
+    expect(Math.abs(qx - (body.x + body.width * 0.2))).toBeLessThan(4);
+    // Turning keeps the crosshair still.
+    const handle = (await page.getByRole("button", { name: "Turn the ruler" }).boundingBox())!;
+    const [hx, hy] = middle(handle), r = Math.hypot(hx - qx, hy - qy), a0 = Math.atan2(hy - qy, hx - qx);
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(qx + r * Math.cos(a0 + i * Math.PI / 24), qy + r * Math.sin(a0 + i * Math.PI / 24));
+    await expect(page.getByRole("status").filter({ hasText: "Ruler at 60°" })).toBeVisible();
+    await page.mouse.up();
+    const [ax, ay] = middle((await pivot.boundingBox())!);
+    expect(Math.hypot(ax - qx, ay - qy)).toBeLessThan(2);
+    expect(errors).toEqual([]);
+  });
+
   test("pens follow the teacher's sign-in: the site's newer copy is used and a change goes back to the site", async ({ page }) => {
     const saved: unknown[] = [];
     await page.route("**/api/pens", (route) => {
@@ -451,6 +490,17 @@ test.describe("question viewer annotations", () => {
     // The centre of rotation stays where it was pinned.
     const after = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
     expect(Math.abs(after.x - centre.x) + Math.abs(after.y - centre.y)).toBeLessThan(2);
+    // Dragged past the paper's edge, the centre of rotation slides along that edge instead of stopping.
+    const sheetNow = (await sheet.boundingBox())!;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    await page.mouse.move(sheetNow.x - 120, cy, { steps: 6 });
+    const edgeA = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
+    await page.mouse.move(sheetNow.x - 120, cy + 60, { steps: 6 });
+    await page.mouse.up();
+    const edgeB = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
+    expect(edgeB.y - edgeA.y).toBeGreaterThan(40);
+    expect(Math.abs(edgeB.x - edgeA.x)).toBeLessThan(3);
     await page.getByRole("button", { name: "Flip the tracing paper over" }).click();
     await expect(page.getByRole("button", { name: "Flip the tracing paper over" })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Clear the tracing paper" }).click();
