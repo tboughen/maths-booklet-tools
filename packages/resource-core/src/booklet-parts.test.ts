@@ -84,6 +84,8 @@ describe("each part's own topic pages", () => {
     expect(problems.some((m) => /names a later lesson \(lesson 2, lesson 3\)/.test(m))).toBe(true);
     const byCode = topicPartBooklet(u, 0, 1, { n: 1, of: 2 }, { retrieval: { ...u.document.retrieval!, items: [{ question: "Recall A4.03.", answer: "x", heading: "" }] }, revision: { ...u.document.revision!, cards: u.document.revision!.cards.slice(0, 1) } });
     expect(partPageProblems(u, byCode).some((m) => m.includes("A4.03"))).toBe(true);
+    const range = topicPartBooklet(u, 0, 1, { n: 1, of: 2 }, { retrieval: { ...u.document.retrieval!, items: [{ question: "From lessons 0 to 3: what is a term?", answer: "x", heading: "" }] }, revision: { ...u.document.revision!, cards: u.document.revision!.cards.slice(0, 1) } });
+    expect(partPageProblems(u, range).some((m) => m.includes("lesson 3"))).toBe(true);
   });
 
   it("finds a part whose topic introduction differs from the unit's", () => {

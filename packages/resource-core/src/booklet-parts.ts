@@ -43,6 +43,7 @@ export function planUnitParts(lessonSides: number[], o: { breaks?: number[]; max
   if (bad.length) problems.push(`A topic break must follow one lesson and come before another: ${bad.join(", ")} is not between two lessons.`);
   const cuts = (marked.length ? [...new Set(marked)].filter((b) => !bad.includes(b)) : Array.from({ length: n - 1 }, (_, i) => i)).sort((a, b) => a - b);
   if (!marked.length) problems.push(`The unit has ${whole} sides, more than ${max}, and no topic break is marked. The split below uses the most even lesson break: mark the unit's topic breaks to choose a natural one.`);
+  if (cuts.length > 24) return { parts: [], problems: [...problems, `The unit has ${n} lessons and too many possible breaks to try: mark its topic breaks.`] };
   let best: { parts: UnitPart[]; spread: number; top: number } | null = null;
   for (let mask = 1; mask < 1 << cuts.length; mask++) {
     const at = cuts.filter((_, i) => mask & (1 << i));
@@ -86,8 +87,9 @@ export function partPageProblems(unit: Booklet, part: Booklet): string[] {
   const laterCodes = u.lessons.slice(last - u.firstLessonNumber + 1).map((l) => (l as { code?: string }).code ?? "").filter(Boolean);
   const named = (what: string, value: unknown) => {
     const text = JSON.stringify(value ?? "");
-    const numbers = [...text.matchAll(/\bLessons? (\d+)\b/gi)].map((m) => Number(m[1])).filter((k) => k > last);
-    const codes = laterCodes.filter((c) => text.includes(c));
+    // "Lesson 7", and every number of "Lessons 3 to 7", "Lessons 2, 4 and 5".
+    const numbers = [...text.matchAll(/\bLessons? (\d+(?:\s*(?:,|and|to|-|–)\s*\d+)*)/gi)].flatMap((m) => m[1].match(/\d+/g)!.map(Number)).filter((k) => k > last);
+    const codes = laterCodes.filter((c) => new RegExp(`(^|[^\\w.])${c.replace(/\./g, "\\.")}(?![\\w.]*\\d)`).test(text));
     if (numbers.length || codes.length) out.push(`${label}'s ${what} names a later lesson (${[...new Set(numbers.map((k) => `lesson ${k}`)), ...codes].join(", ")}). Nothing after lesson ${last} is taught yet.`);
   };
   named("Know it page", p.retrieval);

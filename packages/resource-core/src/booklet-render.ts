@@ -918,7 +918,7 @@ export function coverTitle(doc: Booklet["document"]): string {
 /** The booklet's code: the unit code, with a, b, c... for each piece of a unit printed in pieces (N33; Tim 29 Nov 2026: "A4a, A4b"). */
 export function bookletCode(doc: Pick<Booklet["document"], "code" | "part">): string {
   const code = doc.code.trim();
-  return code && doc.part ? `${code}${"abcdefghi"[doc.part.n - 1]}` : code;
+  return code && doc.part ? `${code}${"abcdefghi"[doc.part.n - 1]}` : doc.code;
 }
 
 /** The cover's contents heading and the introduction page's title (N30: the topic pages). */
