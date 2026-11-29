@@ -10,7 +10,7 @@ export type StrokeKind = "pen" | "highlighter";
  * `scale` is the zoom the stroke was drawn at, which fixes how fast the pen was moving on screen and so how wide the ink
  * is. `ruled` strokes (straight lines and snapped shapes) are drawn at an even width through their exact points.
  */
-export interface Stroke { id: string; kind: StrokeKind; colour: string; size: number; scale: number; points: [number, number][]; ruled?: boolean }
+export interface Stroke { id: string; kind: StrokeKind; colour: string; size: number; scale: number; points: [number, number][]; ruled?: boolean; /** Strokes dropped in together by the shape tool are chosen together. */ group?: string }
 
 /** Points (the ink's view units) in a millimetre of the printed page. */
 export const PT_PER_MM = 72 / 25.4;

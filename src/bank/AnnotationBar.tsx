@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Eraser, GripHorizontal, Hand, MousePointer2, Palette, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
+import { Eraser, GripHorizontal, Hand, MousePointer2, Palette, Shapes, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
 import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
+import { SHAPE_EVENT, SHAPES, shapeIcon, type ShapeDrop } from "./inkShapes";
 export type { RailPlace } from "./railPlace";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
@@ -142,6 +143,56 @@ function PenIcon({ kind, colour: chosen }: { kind: StrokeKind; colour: string })
 
 type Menu = { kind: StrokeKind; index: number; anchor: HTMLElement };
 
+/** The middle of the view beside the rail (its frame, less the rail), in client pixels, inside the window. */
+function viewMiddle(anchor: HTMLElement): { x: number; y: number } {
+  const rail = anchor.closest<HTMLElement>(".qb-annotate-bar"), frame = rail?.parentElement;
+  const f = frame?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight), r = rail?.getBoundingClientRect();
+  let { left, right, top, bottom } = f;
+  if (r && !rail!.classList.contains("is-floating")) {
+    if (rail!.classList.contains("is-top")) top = r.bottom; else if (rail!.classList.contains("is-bottom")) bottom = r.top;
+    else if (rail!.classList.contains("is-left")) left = r.right; else right = Math.min(right, r.left);
+  }
+  left = Math.max(left, 0); top = Math.max(top, 0); right = Math.min(right, window.innerWidth); bottom = Math.min(bottom, window.innerHeight);
+  return { x: (left + right) / 2, y: (top + bottom) / 2 };
+}
+
+/** Where a rail pop-up opens: beside a rail down a side, below or above a bar along the top or bottom, on screen. */
+function popupPlace(anchor: HTMLElement, el: HTMLElement): { left: number; top: number } {
+  const a = anchor.getBoundingClientRect(), m = el.getBoundingClientRect(), rail = anchor.closest(".qb-annotate-bar")!.getBoundingClientRect();
+  let left: number, top: number;
+  if (rail.width > rail.height) { left = a.left; top = rail.top + rail.height / 2 < window.innerHeight / 2 ? rail.bottom + 8 : rail.top - m.height - 8; }
+  else { left = rail.left + rail.width / 2 < window.innerWidth / 2 ? rail.right + 8 : rail.left - m.width - 8; top = a.top; }
+  return { left: Math.max(8, Math.min(window.innerWidth - m.width - 8, left)), top: Math.max(8, Math.min(window.innerHeight - m.height - 8, top)) };
+}
+
+/**
+ * The shape tool's pop-up: lines, basic shapes and maths shapes (axes, grids, ratio table, bracket grids) as
+ * pictures. Choosing one drops it at printed size in the middle of the view, chosen with Select so it can be moved,
+ * turned and resized at once. Styled with the pen pop-up's classes, so it adds nothing to the site's first load.
+ */
+function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (id: string) => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number }>();
+  useLayoutEffect(() => { if (box.current) setAt(popupPlace(anchor, box.current)); }, [anchor]);
+  useEffect(() => {
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !anchor.contains(t)) onClose(); };
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); onClose(); anchor.focus(); } };
+    window.addEventListener("pointerdown", away, true); window.addEventListener("keydown", key, true);
+    return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", key, true); };
+  }, [anchor, onClose]);
+  const groups = ["Lines", "Shapes", "Maths"] as const;
+  return <div ref={box} className="qb-pen-menu" role="dialog" aria-label="Shapes" style={{ ...(at ? { left: at.left, top: at.top } : { visibility: "hidden" }), width: 264 }}>
+    {groups.map(g => <div key={g} style={{ display: "contents" }}>
+      <p className="qb-pen-label">{g}</p>
+      <div role="group" aria-label={g} style={{ display: "grid", gridTemplateColumns: "repeat(6, 38px)", gap: 4 }}>
+        {SHAPES.filter(shape => shape.group === g).map(shape => { const icon = shapeIcon(shape); return <button key={shape.id} type="button" title={shape.label} aria-label={shape.label} onClick={() => onPick(shape.id)} style={{ width: 38, height: 38, padding: 2, border: "1px solid #cad4df", borderRadius: 6, background: "#fff", color: "#1d3557", cursor: "pointer" }}>
+          <svg viewBox="0 0 32 32" width="32" height="32" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon.faint && <path d={icon.faint} stroke="#a3adb8" strokeWidth=".7"/>}<path d={icon.d} stroke="currentColor" strokeWidth="1.5"/></svg>
+        </button>; })}
+      </div>
+    </div>)}
+  </div>;
+}
+
 /**
  * The chosen pen's pop-up, as in OneNote: a preview of its line, its thickness, recent and palette colours, more
  * colours, and delete. It opens beside the pen, on the page side of the rail, and stays on screen.
@@ -155,12 +206,7 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
-    const a = menu.anchor.getBoundingClientRect(), m = el.getBoundingClientRect(), rail = menu.anchor.closest(".qb-annotate-bar")!.getBoundingClientRect();
-    // Beside a rail down a side; below or above a bar along the top or bottom.
-    let left: number, top: number;
-    if (rail.width > rail.height) { left = a.left; top = rail.top + rail.height / 2 < window.innerHeight / 2 ? rail.bottom + 8 : rail.top - m.height - 8; }
-    else { left = rail.left + rail.width / 2 < window.innerWidth / 2 ? rail.right + 8 : rail.left - m.width - 8; top = a.top; }
-    setAt({ left: Math.max(8, Math.min(window.innerWidth - m.width - 8, left)), top: Math.max(8, Math.min(window.innerHeight - m.height - 8, top)) });
+    setAt(popupPlace(menu.anchor, el));
   }, [menu]);
   useEffect(() => {
     const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !menu.anchor.contains(t)) onClose(); };
@@ -212,6 +258,7 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
  */
 export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, mathsTools, movable }: Props) {
   const [menu, setMenu] = useState<Menu>();
+  const [shapes, setShapes] = useState<HTMLElement>();
   const chosenIndex = (kind: StrokeKind) => kind === "highlighter" ? p.highlighter : p.pen;
   // Picking up another tool or pen (by key or button) closes the pop-up, so it never edits a pen that isn't chosen.
   const menuChosen = menu?.kind === "highlighter" ? p.highlighter : p.pen;
@@ -259,6 +306,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     <div className="qb-annotate-group" role="group" aria-label={mathsTools ? "Tools and maths tools" : "Tools"}>
       {tools.map(tool => <button key={tool.value} type="button" aria-pressed={p.tool === tool.value} className="qb-annotate-tool" title={`${tool.label} · ${tool.key}`} aria-label={tool.label} onClick={press(() => { setMenu(undefined); set({ tool: tool.value }); })}><tool.icon size={18}/></button>)}
       <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
+      <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, axes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
       {mathsTools && MATHS_TOOLS.map(tool => <button key={tool.value} type="button" aria-pressed={mathsTools.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools.onToggle(tool.value))}>{tool.icon}</button>)}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
@@ -268,6 +316,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
       <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
     </div>
+    {shapes && <ShapeMenu anchor={shapes} onClose={() => setShapes(undefined)} onPick={(id) => { const view = viewMiddle(shapes); setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail: { id, ...view } })); }}/>}
     {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
   </div>;
 }

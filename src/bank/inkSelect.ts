@@ -19,6 +19,13 @@ export function strokesIn(strokes: Stroke[], a: Point, b: Point): string[] {
   return strokes.filter(s => s.points.some(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)).map(s => s.id);
 }
 
+/** Choosing one stroke of a shape chooses the whole shape. */
+export function withGroups(strokes: Stroke[], ids: Iterable<string>): Set<string> {
+  const chosen = new Set(ids), groups = new Set(strokes.filter(s => s.group && chosen.has(s.id)).map(s => s.group));
+  for (const s of strokes) if (s.group && groups.has(s.group)) chosen.add(s.id);
+  return chosen;
+}
+
 /** The top stroke under a point (the last drawn wins). */
 export function strokeAt(strokes: Stroke[], point: Point, radius: number): Stroke | undefined {
   for (let i = strokes.length - 1; i >= 0; i--) if (touchesStroke(strokes[i], point, radius)) return strokes[i];
