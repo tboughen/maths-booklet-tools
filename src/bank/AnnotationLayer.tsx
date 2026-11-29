@@ -161,7 +161,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // The shape tool drops a shape at printed size in the middle of the view, on the page nearest the middle, chosen
     // so it can be moved, turned and resized straight away.
     const dropShape = (event: Event) => {
-      const { id, x: cx, y: cy } = (event as CustomEvent<ShapeDrop>).detail, shape = shapeById(id);
+      const { id, x: cx, y: cy, colour: lineColour, size: lineSize } = (event as CustomEvent<ShapeDrop>).detail, shape = shapeById(id);
       if (!shape) return;
       // Every layer on the page makes the same choice (nearest the middle of the rail's view, first on a tie), so
       // exactly one page takes the shape even with the question and mark scheme side by side.
@@ -178,11 +178,11 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       // Kept on the page; a shape bigger than a short view is centred on it at printed size (resize it with Select).
       const fit = (c: number, half: number, span: number) => span < 2 * half ? span / 2 : Math.max(half, Math.min(span - half, c));
       const at: Point = [fit((cx - rect.left) / scale, halfW, vw), fit((cy - rect.top) / scale, halfH, vh)];
-      const group = `g${Date.now().toString(36)}-${strokeCount++}`, colour = isSparkle(s.penColour) ? "#1b1b1b" : s.penColour;
+      const group = `g${Date.now().toString(36)}-${strokeCount++}`, colour = lineColour ?? (isSparkle(s.penColour) ? "#1b1b1b" : s.penColour), width = lineSize ?? 2;
       const page = ([x, y]: Point): Point => [at[0] + x * PT_PER_MM, at[1] + y * PT_PER_MM];
       // A shape with corners remembers them, so its yellow dots can reshape it later.
       const corners = shape.corners ? { shape: { id: shape.id, v: shape.corners.start.map(page), unit: PT_PER_MM } } : {};
-      const added = parts.map((part): Stroke => ({ id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: part.faint ? "#a3adb8" : colour, size: sizeWidth("pen", part.faint ? 0 : 1), scale, points: part.points.map(page), ruled: true, group, ...corners }));
+      const added = parts.map((part): Stroke => ({ id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: part.faint ? "#a3adb8" : colour, size: sizeWidth("pen", part.faint ? 0 : width), scale, points: part.points.map(page), ruled: true, group, ...corners }));
       commit([...existing, ...added]);
       choose(new Set(added.map(stroke => stroke.id)));
     };

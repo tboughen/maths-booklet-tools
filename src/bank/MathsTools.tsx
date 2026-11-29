@@ -10,7 +10,7 @@ import { PT_PER_MM } from "./annotations";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { TracingPaperTool } from "./TracingPaper";
 import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
-import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, snapAngle, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
+import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
 
 interface Props {
   state: MathsToolsState;
@@ -57,11 +57,7 @@ function Ruler(): ReactNode {
     ticks.push(<line key={mm} x1={x} y1={RULER_TOP} x2={x} y2={RULER_TOP + h} stroke="#1f3556" strokeWidth={mm % 10 === 0 ? 0.22 : 0.15}/>);
     if (mm % 10 === 0) ticks.push(<text key={`n${mm}`} x={x} y={RULER_TOP + 10.5} fontSize={3.3} textAnchor="middle" fill="#1f3556">{mm / 10}</text>);
   }
-  return <g pointerEvents="none">{ticks}
-    {/* The point it turns about: the middle of the ruler. */}
-    <path d="M-3.5 0H3.5M0 -3.5V3.5" stroke="#1e6fe8" strokeWidth={0.35}/>
-    <circle r={1.4} fill="none" stroke="#1e6fe8" strokeWidth={0.3}/>
-  </g>;
+  return <g pointerEvents="none">{ticks}</g>;
 }
 
 function Protractor(): ReactNode {
@@ -164,11 +160,40 @@ export function MathsTools({ state, onChange, settings }: Props) {
   if (ruler) {
     const scale = k(ruler.x, ruler.y);
     const move = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.ruler! }; follow(e, (x, y) => change({ ...live.current, ruler: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
-    const handleAt: P = [RULER / 2 + 13, -4];
-    const turn = (e: ReactPointerEvent) => follow(e, (x, y) => { const [ox, oy] = origin(), p = live.current.ruler!; const t = snapAngle(Math.atan2(y - oy - p.y, x - ox - p.x) - Math.atan2(handleAt[1], handleAt[0])); change({ ...live.current, ruler: { ...p, t } }); setReadout(`Ruler at ${angleText(t)}`); }, () => setReadout(""));
+    const handleAt: P = [RULER / 2 + 13, -4], c = ruler.c ?? [0, 0];
+    const hx0 = Math.max(-RULER / 2 - RULER_PAD, c[0] - 4.5), hx1 = Math.min(RULER / 2 + RULER_PAD, c[0] + 4.5), hy0 = Math.max(RULER_TOP, c[1] - 4.5), hy1 = Math.min(RULER_TOP + RULER_H, c[1] + 4.5);
+    const hit = { x: hx0 - c[0], y: hy0 - c[1], w: hx1 - hx0, h: hy1 - hy0 };
+    // It turns about its centre of rotation, which stays still; the handle stays under the pointer.
+    const turn = (e: ReactPointerEvent) => {
+      const from = live.current.ruler!, at = from.c ?? [0, 0], s = k(from.x, from.y), w = rot(at, from.t), pivot: P = [from.x + w[0] * s, from.y + w[1] * s];
+      const offset = Math.atan2(handleAt[1] - at[1], handleAt[0] - at[0]);
+      follow(e, (x, y) => {
+        const [ox, oy] = origin(), t = snapAngle(Math.atan2(y - oy - pivot[1], x - ox - pivot[0]) - offset), v = rot(at, t);
+        // The ruler is drawn at the scale of the page under its middle: place the middle at that scale, so the centre
+        // of rotation stays put even when a turn carries the middle over a page at another zoom.
+        let next = turnRulerAbout(from, t, s);
+        for (let i = 0; i < 2; i++) { const kn = k(next.x, next.y); next = { ...next, x: pivot[0] - v[0] * kn, y: pivot[1] - v[1] * kn }; }
+        change({ ...live.current, ruler: next }); setReadout(`Ruler at ${angleText(t)}`);
+      }, () => setReadout(""));
+    };
+    // The centre of rotation moves anywhere on the ruler; dragged past an edge it slides along that edge.
+    const movePivot = (e: ReactPointerEvent) => follow(e, (x, y) => {
+      const [ox, oy] = origin(), r = live.current.ruler!, s = k(r.x, r.y), at = rulerPivot(rot([(x - ox - r.x) / s, (y - oy - r.y) / s], -r.t));
+      change({ ...live.current, ruler: { ...r, c: at } }); setReadout(rulerPivotText(at));
+    }, () => setReadout(""));
     parts.push(<g key="ruler" className="qb-maths-tool" transform={`translate(${ruler.x} ${ruler.y}) rotate(${deg(ruler.t)}) scale(${scale})`}>
       <rect className="qb-tool-grip" x={-RULER / 2 - RULER_PAD} y={RULER_TOP} width={RULER + 2 * RULER_PAD} height={RULER_H} rx={1.5} fill="rgba(214,232,255,.6)" stroke="#3c5f8f" strokeWidth={0.3} onPointerDown={move} aria-label="Move the ruler"/>
       <Ruler/>
+      <g className="qb-tool-grip" transform={`translate(${c[0]} ${c[1]})`} onPointerDown={movePivot} role="button" aria-label="Ruler's centre of rotation">
+        <title>Drag to choose where the ruler turns about</title>
+        {/* It is picked up only inside the ruler, so a pen put down beside it at an edge still draws along that edge. */}
+        <rect x={hit.x} y={hit.y} width={hit.w} height={hit.h} fill="transparent"/>
+        <g pointerEvents="none">
+          <circle r={2.6} fill="rgba(216,27,96,.12)" stroke="#d81b60" strokeWidth={0.4}/>
+          <path d="M0 -4.2v2.6M0 1.6v2.6M-4.2 0h2.6M1.6 0h2.6" stroke="#d81b60" strokeWidth={0.4} strokeLinecap="round"/>
+          <circle r={0.55} fill="#d81b60"/>
+        </g>
+      </g>
       <TurnHandle at={handleAt} label="Turn the ruler" onPointerDown={turn}/>
     </g>);
   }
