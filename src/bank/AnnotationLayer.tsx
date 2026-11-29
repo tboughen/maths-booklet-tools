@@ -3,6 +3,7 @@ import { addPoint, isStylusEraser, polylinePath, strokePath, touchesStroke, type
 import { highlighterChisel, penOutline } from "./inkShape";
 import { SparkleInk } from "./sparkle";
 import { isSparkle } from "./sparkleColours";
+import { INK_ADD, inkGuide, type InkAddDetail } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 
 export interface AnnotationSettings {
@@ -64,10 +65,19 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     let current: Draft | undefined;
     let settle = 0, hold = 0;
     const set = (next: Draft | undefined) => { current = next; setDraft(next ? { ...next } as Draft : undefined); };
-    const at = (event: PointerEvent): [number, number] => {
+    // A pen point inside the ruler or protractor is first pushed out to its edge.
+    const toView = (clientX: number, clientY: number): [number, number] => {
       const rect = el.getBoundingClientRect(), s = live.current.scale || 1;
-      return [(event.clientX - rect.left) / s, (event.clientY - rect.top) / s];
+      return [(clientX - rect.left) / s, (clientY - rect.top) / s];
     };
+    const at = (event: PointerEvent): [number, number] => toView(...(inkGuide.current?.(event.clientX, event.clientY) ?? [event.clientX, event.clientY]));
+    // A compasses arc arrives as client points and is drawn exactly through them with the chosen pen.
+    const added = (event: Event) => {
+      const { points } = (event as CustomEvent<InkAddDetail>).detail, { strokes: existing, settings: s, onCommit: commit } = live.current;
+      if (points.length < 2) return;
+      commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: s.penColour, size: s.penSize, scale: live.current.scale || 1, points: points.map(([x, y]) => toView(x, y)), ruled: true }]);
+    };
+    el.addEventListener(INK_ADD, added);
     const eraseAt = (draft: Extract<Draft, { tool: "erase" }>, point: [number, number]) => {
       let changed = false;
       for (const stroke of live.current.strokes) if (!draft.erased.has(stroke.id) && touchesStroke(stroke, point, draft.radius)) { draft.erased.add(stroke.id); changed = true; }
@@ -197,6 +207,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
+      el.removeEventListener(INK_ADD, added);
       setDraft(undefined);
     };
   }, [active]);

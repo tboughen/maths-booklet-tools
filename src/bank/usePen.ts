@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
+import { noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { currentPen, layerOf, readAnnotationPreferences, saveAnnotationPreferences, sizeWidth, toolCursor, withTool, type AnnotationAction, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
 const TOOL_KEYS: Record<string, AnnotationTool> = { h: "highlighter", e: "eraser", l: "laser", v: "hand" };
@@ -13,6 +14,13 @@ const TOOL_KEYS: Record<string, AnnotationTool> = { h: "highlighter", e: "eraser
 export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction) => void) {
   const [annotating, setAnnotating] = useState(false);
   const [prefs, setPrefs] = useState<AnnotationPreferences>(readAnnotationPreferences);
+  // The maths tools lie where they were put while the pen is up; they come out near the middle of the view.
+  const [mathsTools, setMathsTools] = useState<MathsToolsState>(noMathsTools);
+  const toggleMathsTool = useCallback((tool: MathsTool | "loupe") => setMathsTools(m => {
+    if (tool === "loupe") return { ...m, loupe: !m.loupe };
+    if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
+    return { ...m, [tool]: tool === "compasses" ? { x: NaN, y: NaN, r: 50, a: 0 } : { x: NaN, y: NaN, t: 0 } };
+  }), []);
   useEffect(() => saveAnnotationPreferences(prefs), [prefs]);
   // Read by key handlers between renders, so a quick second key press sees the first.
   const now = useRef({ annotating, tool: prefs.tool }); now.current = { annotating, tool: prefs.tool };
@@ -70,5 +78,5 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     return true;
   }, [undo, redo, close, chooseTool]);
 
-  return { annotating, now, prefs, setPrefs, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, drawing: annotating && prefs.tool !== "hand" };
+  return { annotating, now, prefs, setPrefs, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, drawing: annotating && prefs.tool !== "hand" };
 }

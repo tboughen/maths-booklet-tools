@@ -413,16 +413,14 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-colour span { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #0003; }
 .qb-annotate-size span { display: block; border-radius: 50%; background: #253e59; }
 .qb-annotate-text { grid-column: 1 / -1; }
-/* On a short screen the rail gets a little smaller so it fits. */
-@media (max-height: 880px) {
+/* On a screen up to 1100 px high the rail gets a little smaller so every tool fits. */
+@media (max-height: 1100px) {
   .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 79px; }
   .qb-annotate-bar { gap: 4px; padding: 4px; }
   .qb-annotate-group { grid-template-columns: repeat(2, 34px); }
   .qb-annotate-group + .qb-annotate-group { padding-top: 4px; }
   .qb-annotate-tool, .qb-annotate-colour, .qb-annotate-size, .qb-annotate-text { min-width: 34px; min-height: 34px; }
   .qb-annotate-colour span { width: 18px; height: 18px; }
-  .qb-annotate-pen, .qb-annotate-add { width: 34px; height: 48px; }
-  .qb-annotate-pen > svg { width: 25px; height: 41px; }
 }
 /* On a very short screen (a laptop outside Display) the rail goes four buttons wide, so every tool stays in view. */
 @media (max-height: 800px) { .qb-annotate-group { grid-template-columns: repeat(4, 34px); } .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 151px; } }
@@ -443,7 +441,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 /* Colours and sizes stay in place but read as inactive while a non-drawing tool is chosen. */
 /* Pens and highlighters: each its own close-up coloured icon. The chosen one drops down and is outlined, as in OneNote. */
 .qb-annotate-defs { position: absolute; }
-.qb-annotate-pen { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; width: 40px; height: 54px; padding: 0; overflow: hidden; border: 0; border-radius: 0 0 6px 6px; background: transparent; cursor: pointer; }
+.qb-annotate-pen { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; width: 40px; height: 46px; padding: 0; overflow: hidden; border: 0; border-radius: 0 0 6px 6px; background: transparent; cursor: pointer; }
 .qb-annotate-pen > svg { width: 28px; height: 46px; transform: translateY(-10px); transition: transform .12s; }
 .qb-annotate-pen:hover > svg { transform: translateY(-7px); }
 .qb-annotate-pen[aria-pressed=true] { background: #e3eefc; box-shadow: 0 0 0 1px #1d6fd6; }
@@ -451,9 +449,15 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-chevron { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px 0 6px 0; background: #f7f9fcd9; color: #253e59; }
 .qb-annotate-chevron svg { width: 13px; height: 13px; }
 .qb-annotate-pen:hover .qb-annotate-chevron { color: #1d6fd6; }
-.qb-annotate-add { display: grid; place-items: center; width: 40px; height: 54px; padding: 0; border: 1px dashed #cad4df; border-radius: 6px; background: transparent; color: #6b7a8c; cursor: pointer; }
+.qb-annotate-add { grid-column: 1 / -1; display: grid; place-items: center; width: auto; height: 26px; padding: 0; border: 1px dashed #cad4df; border-radius: 6px; background: transparent; color: #6b7a8c; cursor: pointer; }
 .qb-annotate-add:hover:not(:disabled) { background: #edf4ff; }
 .qb-annotate-add:disabled { opacity: .4; cursor: default; }
+@media (max-height: 1100px) {
+  .qb-annotate-pen { width: 34px; height: 38px; }
+  .qb-annotate-pen > svg { width: 25px; height: 39px; }
+  .qb-annotate-add { height: 22px; }
+}
+@media (max-height: 800px) { .qb-annotate-add { grid-column: auto; height: 38px; } }
 .qb-annotate-bar[data-drawing=false] .qb-annotate-pen > svg { opacity: .7; }
 /* The chosen pen's pop-up: preview, thickness, colours, more colours and delete. */
 .qb-pen-menu { position: fixed; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: 236px; padding: 10px; border: 1px solid #cad4df; border-radius: 10px; background: #fff; box-shadow: 0 10px 30px #141e3240; color: #253e59; }
@@ -483,3 +487,14 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-worked-options label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #253e59; }
 .qb-step-count { min-width: 6.5em; text-align: center; font-size: 13px; color: #253e59; font-variant-numeric: tabular-nums; }
 .qb-button[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+
+/* The maths tools lie over the stages (placed by script), screen only; only their parts take the pointer. */
+.qb-maths-tools { position: absolute; inset: 0; z-index: 6; overflow: hidden; pointer-events: none; touch-action: none; user-select: none; }
+.qb-maths-tool .qb-tool-grip { pointer-events: auto; cursor: grab; }
+.qb-maths-tool .qb-tool-grip:active { cursor: grabbing; }
+.qb-maths-readout { position: absolute; z-index: 8; padding: 4px 9px; border: 1px solid #cad4df; border-radius: 6px; background: #fff; color: #253e59; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.qb-maths-loupe { position: absolute; z-index: 8; width: 190px; height: 190px; overflow: hidden; border: 3px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #cad4df, 0 6px 20px #141e3247; pointer-events: none; }
+.qb-maths-loupe canvas, .qb-maths-loupe svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.qb-maths-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px solid #1e6fe8; border-radius: 50%; }
+.qb-annotate-maths svg { display: block; }
+@media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe { display: none !important; } }

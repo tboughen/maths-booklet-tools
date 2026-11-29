@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Maximize2, 
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
 import { AnnotationBar, type RailPlace } from "../../bank/AnnotationBar";
 import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationLayer";
+import { MathsTools } from "../../bank/MathsTools";
 import { usePen } from "../../bank/usePen";
 import { annotationReducer, hasInk, type AnnotationAction, type AnnotationState, layerOf, type Stroke } from "../../bank/annotations";
 import { overlayPreference, overlays, type Overlay } from "../../bank/overlays";
@@ -367,14 +368,15 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
       </header>}
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
-          <div ref={stage} className={`qb-stage present-stage${drawing ? " is-drawing" : ""}`} style={{ cursor }} onScroll={onScroll} tabIndex={-1} aria-label="Booklet sides">
+          <div ref={stage} data-scale={scale} className={`qb-stage present-stage${drawing ? " is-drawing" : ""}`} style={{ cursor }} onScroll={onScroll} tabIndex={-1} aria-label="Booklet sides">
             {docs.error ? <div className="qb-view-error" role="alert"><p>{docs.error}</p><button type="button" className="qb-button" onClick={() => setRetry((n) => n + 1)}><RotateCcw size={16} aria-hidden="true" />Try again</button><a className="qb-button" href={buildUrl(build.pupil)} target="_blank" rel="noreferrer">Open PDF</a></div>
               : !ready ? <p className="qb-view-status" role="status"><LoaderCircle className="spin" size={18} aria-hidden="true" /> Opening the booklet…</p>
               : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} size={size} scale={scale} tint={tint} label={`Side ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} notesFrom={!showAnswers && notesOn && !mismatch ? docs.answers : undefined}
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode && !annotating} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
-          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} />}
+          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
+          {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} pen={{ colour: settings.penColour, width: settings.penSize }} />}
           {display && <div className="qb-display-dock present-dock">
             <span className="present-side-count">Side {side} of {sizes.length}</span>
             {build.answers && copySwitch}

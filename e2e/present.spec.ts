@@ -309,4 +309,11 @@ test("the pen rail moves by its grip, docks at an edge, is remembered and double
   expect((await rail.boundingBox())!.x).toBeLessThan(20);
   await grip.dblclick();
   await expect(rail).not.toHaveClass(/is-left|is-floating/);
+  // The maths tools come out over the side at printed size.
+  await rail.getByRole("button", { name: "Ruler", exact: true }).click();
+  const ruler = present.locator('[aria-label="Move the ruler"]');
+  await expect(ruler).toBeVisible();
+  const scale = Number(await present.locator(".qb-stage").first().getAttribute("data-scale"));
+  expect(Math.abs((await ruler.boundingBox())!.width - 162 * scale * 72 / 25.4)).toBeLessThan(3);
+  await page.screenshot({ path: test.info().outputPath("present-ruler.png") });
 });
