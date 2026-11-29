@@ -101,6 +101,11 @@
 .qb-dialog .qb-small { font-size: 12px; color: #64778d; margin-top: 20px; margin-bottom: 0; }
 .qb-report-label { display: block; font-weight: 600; margin-bottom: 6px; }
 .qb-report-message { width: 100%; font: inherit; padding: 8px; border: 1px solid #9fb3c8; border-radius: 3px; resize: vertical; }
+.qb-report-kind { border: 1px solid #ccd8e4; border-radius: 3px; padding: 12px 16px; margin: 0 0 16px; display: grid; gap: 10px; }
+.qb-report-kind legend { font-weight: 600; padding: 0 4px; }
+.qb-report-kind label { display: flex; gap: 8px; align-items: flex-start; }
+.qb-report-kind input { width: 18px; height: 18px; margin: 1px 0 0; flex-shrink: 0; accent-color: #0f62fe; }
+.qb-report-ready { background: #e8f0fe; border-radius: 6px; padding: 10px 12px; }
 .qb-export-error { background: #fff0e8; color: #9b3518; padding: 12px; }
 .spin { animation: qb-spin 1s linear infinite; }
 @keyframes qb-spin { to { transform: rotate(360deg); } }
@@ -232,31 +237,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 /* The tint is screen-only: PDF rendering and image exports retain their pixels. */
 .qb-canvas-surface { position: relative; isolation: isolate; }
 .qb-coloured-overlay { position: absolute; inset: 0; mix-blend-mode: multiply; pointer-events: none; }
-/* Replace the Room control's footprint; never add a row for the overlay picker. */
-.qb-controls { container-type: inline-size; container-name: question-controls; }
-.qb-view-tools { flex: 0 0 164px; min-width: 0; }
-.qb-overlay-inline { display: none; }
-.qb-overlay-menu { position: relative; }
-.qb-overlay-menu > summary { width: 100%; min-height: 36px; height: 36px; padding: 4px 9px; list-style: none; cursor: pointer; }
-.qb-overlay-menu > summary::-webkit-details-marker { display: none; }
-.qb-overlay-panel { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 20; width: 230px; padding: 12px; border: 1px solid #b5c4d3; border-radius: 5px; background: white; box-shadow: 0 6px 30px #173c6522; }
-.qb-overlay-panel .qb-layout { margin-top: 12px; }
-.qb-overlay-palette { border: 0; padding: 0; margin: 0; min-width: 0; }
-.qb-overlay-palette legend { padding: 0; font-size: 13px; color: #253e59; }
-.qb-overlay-palette > div { display: flex; gap: 3px; }
-.qb-overlay-palette label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 38px; min-height: 36px; cursor: pointer; font-size: 11px; color: #253e59; }
-.qb-overlay-palette input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.qb-overlay-swatch { display: inline-grid; place-items: center; flex-shrink: 0; width: 24px; height: 24px; border: 1px solid #aebdcc; border-radius: 50%; color: #006b76; }
-.qb-overlay-palette input:checked + .qb-overlay-swatch { border: 2px solid #007984; outline: 1px solid #007984; outline-offset: 2px; }
-.qb-overlay-palette input:focus-visible + .qb-overlay-swatch { outline: 3px solid #0f62fe; outline-offset: 3px; }
-@container question-controls (min-width: 1100px) {
-  .qb-view-tools { flex-basis: auto; }
-  .qb-overlay-menu { display: none; }
-  .qb-overlay-inline { display: flex; align-items: center; gap: 16px; }
-  .qb-overlay-inline .qb-overlay-palette { display: flex; align-items: center; gap: 6px; }
-  .qb-overlay-inline .qb-overlay-palette legend { float: left; margin-right: 6px; line-height: 36px; }
-  .qb-overlay-inline .qb-overlay-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-}
+.qb-view-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; min-width: 0; }
 @media print {
   .qb-coloured-overlay { display: none !important; }
   .qb-stage { background: white !important; }
@@ -413,8 +394,8 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-colour span { width: 22px; height: 22px; border-radius: 50%; border: 1px solid #0003; }
 .qb-annotate-size span { display: block; border-radius: 50%; background: #253e59; }
 .qb-annotate-text { grid-column: 1 / -1; }
-/* On a short screen the rail gets a little smaller so it fits. */
-@media (max-height: 880px) {
+/* On a screen up to 1100 px high the rail gets a little smaller so every tool fits. */
+@media (max-height: 1100px) {
   .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 79px; }
   .qb-annotate-bar { gap: 4px; padding: 4px; }
   .qb-annotate-group { grid-template-columns: repeat(2, 34px); }
@@ -423,7 +404,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
   .qb-annotate-colour span { width: 18px; height: 18px; }
 }
 /* On a very short screen (a laptop outside Display) the rail goes four buttons wide, so every tool stays in view. */
-@media (max-height: 800px) { .qb-annotate-group { grid-template-columns: repeat(4, 34px); } .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 151px; } }
+@media (max-height: 800px) { .qb-annotate-bar { gap: 2px; } .qb-annotate-group + .qb-annotate-group { padding-top: 2px; } .qb-annotate-group { grid-template-columns: repeat(4, 34px); } .qb-stage-frame:has(> .qb-annotate-bar) { --qb-rail-width: 151px; } }
 /* Windows contrast themes: the chosen tool, colour and size get an outline in the theme's highlight colour. */
 @media (forced-colors: active) { .qb-annotate-bar [aria-pressed=true] { outline: 3px solid Highlight; outline-offset: -3px; } }
 .qb-annotate-text { min-height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #253e59; font: inherit; font-size: 13px; cursor: pointer; }
@@ -432,8 +413,65 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 @media print { .qb-annotations, .qb-annotate-bar, .qb-display-dock { display: none !important; } }
 @media (max-width: 600px) { .qb-display-dock { left: 12px; right: 12px; justify-content: flex-end; flex-wrap: wrap; } }
 .qb-annotate-spare { visibility: hidden; }
+/* Present's movable rail: a grip on top, docked left or floating over the sides with a shadow. */
+.qb-annotate-grip { display: grid; place-items: center; min-height: 28px; border: 0; border-radius: 6px; background: transparent; color: #6b7a8c; cursor: grab; touch-action: none; }
+.qb-annotate-grip:hover { background: #edf4ff; }
+.qb-annotate-grip:active { cursor: grabbing; }
+.qb-annotate-bar.is-left { order: -1; border-left: 0; border-right: 1px solid #dce4ec; }
+/* Docked along the top or bottom, the rail is one bar of the same tools, wrapping onto a second line if it must. */
+.qb-stage-frame:has(> .qb-annotate-bar.is-horizontal), .present .present-frame:has(> .qb-annotate-bar.is-horizontal) { flex-direction: column; --qb-rail-width: 0px; }
+/* Only a rail on the right pushes the Display dock in from the right. */
+.qb-stage-frame:has(> .qb-annotate-bar:is(.is-left, .is-floating)), .present .present-frame:has(> .qb-annotate-bar:is(.is-left, .is-floating)) { --qb-rail-width: 0px; }
+.qb-annotate-bar.is-horizontal { flex-direction: row; flex-wrap: wrap; align-items: center; overflow: visible; border-left: 0; }
+.qb-annotate-bar.is-top { order: -1; border-bottom: 1px solid #dce4ec; }
+.qb-annotate-bar.is-bottom { border-top: 1px solid #dce4ec; }
+.qb-annotate-bar.is-horizontal .qb-annotate-group { grid-template-columns: none; grid-auto-flow: column; align-items: center; }
+.qb-annotate-bar.is-horizontal .qb-annotate-group + .qb-annotate-group { padding-top: 0; border-top: 0; padding-left: 6px; border-left: 1px solid #dce4ec; }
+.qb-annotate-bar.is-horizontal .qb-annotate-add { grid-column: auto; width: 26px; height: 38px; }
+.qb-annotate-bar.is-horizontal .qb-annotate-text { grid-column: auto; }
+.qb-annotate-bar.is-horizontal .qb-annotate-grip { min-height: 38px; min-width: 28px; transform: rotate(90deg); }
+/* With the bar along the bottom, the Display dock moves to the top so it never covers the bar. */
+.qb-stage-frame:has(> .qb-annotate-bar.is-bottom) .qb-display-dock { top: 16px; bottom: auto; }
+.qb-annotate-bar.is-floating { position: absolute; max-height: calc(100% - 16px); border: 1px solid #cad4df; border-radius: 8px; box-shadow: 0 4px 20px #18324e33; }
 /* Colours and sizes stay in place but read as inactive while a non-drawing tool is chosen. */
-.qb-annotate-bar[data-drawing=false] .qb-annotate-colour, .qb-annotate-bar[data-drawing=false] .qb-annotate-size { opacity: .45; }
+/* Pens and highlighters: each its own close-up coloured icon. The chosen one drops down and is outlined, as in OneNote. */
+.qb-annotate-defs { position: absolute; }
+.qb-annotate-pen { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; width: 40px; height: 46px; padding: 0; overflow: hidden; border: 0; border-radius: 0 0 6px 6px; background: transparent; cursor: pointer; }
+.qb-annotate-pen > svg { width: 28px; height: 46px; transform: translateY(-10px); transition: transform .12s; }
+.qb-annotate-pen:hover > svg { transform: translateY(-7px); }
+.qb-annotate-pen[aria-pressed=true] { background: #e3eefc; box-shadow: 0 0 0 1px #1d6fd6; }
+.qb-annotate-pen[aria-pressed=true] > svg { transform: translateY(-1px); }
+.qb-annotate-chevron { position: absolute; right: 0; bottom: 0; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 4px 0 6px 0; background: #f7f9fcd9; color: #253e59; }
+.qb-annotate-chevron svg { width: 13px; height: 13px; }
+.qb-annotate-pen:hover .qb-annotate-chevron { color: #1d6fd6; }
+.qb-annotate-add { grid-column: 1 / -1; display: grid; place-items: center; width: auto; height: 26px; padding: 0; border: 1px dashed #cad4df; border-radius: 6px; background: transparent; color: #6b7a8c; cursor: pointer; }
+.qb-annotate-add:hover:not(:disabled) { background: #edf4ff; }
+.qb-annotate-add:disabled { opacity: .4; cursor: default; }
+@media (max-height: 1100px) {
+  .qb-annotate-pen { width: 34px; height: 38px; }
+  .qb-annotate-pen > svg { width: 25px; height: 39px; }
+  .qb-annotate-add { height: 22px; }
+}
+@media (max-height: 800px) { .qb-annotate-add { grid-column: auto; height: 38px; } }
+.qb-annotate-bar[data-drawing=false] .qb-annotate-pen > svg { opacity: .7; }
+/* The chosen pen's pop-up: preview, thickness, colours, more colours and delete. */
+.qb-pen-menu { position: fixed; z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; width: 236px; padding: 10px; border: 1px solid #cad4df; border-radius: 10px; background: #fff; box-shadow: 0 10px 30px #141e3240; color: #253e59; }
+.qb-pen-preview { width: 100%; height: 50px; border: 1px solid #dce4ec; border-radius: 6px; background: #fff; }
+.qb-pen-label { margin: 2px 0 0; font-size: 12px; font-weight: 600; }
+.qb-pen-thickness { display: flex; align-items: center; justify-content: space-between; }
+.qb-pen-thickness button { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
+.qb-pen-thickness button:disabled { opacity: .35; cursor: default; }
+.qb-pen-dot i { display: block; border-radius: 50%; background: #253e59; }
+.qb-pen-dot[aria-pressed=true] { box-shadow: 0 0 0 2px #1d6fd6; }
+.qb-pen-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+.qb-pen-swatch { aspect-ratio: 1; padding: 0; border: 1px solid #0003; border-radius: 5px; cursor: pointer; }
+.qb-pen-swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1d6fd6; }
+.qb-pen-swatch.is-rainbow { background: linear-gradient(135deg, #ff2d2d, #ff9a1a, #ffd91a, #2fc850, #1aa0ff, #a03be0); }
+.qb-pen-swatch.is-galaxy { background: radial-gradient(circle at 30% 35%, #fff 0 1px, transparent 2px), radial-gradient(circle at 70% 65%, #fff 0 1px, transparent 2px), linear-gradient(135deg, #2b1470, #8e2ad0, #2fc0d8, #1a3fa8); }
+.qb-pen-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border: 0; border-top: 1px solid #dce4ec; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.qb-pen-row:hover:not(:disabled) { background: #edf4ff; }
+.qb-pen-row:disabled { opacity: .4; cursor: default; }
+.qb-pen-menu button:focus-visible, .qb-annotate-pen:focus-visible, .qb-annotate-add:focus-visible { outline: 2px solid #1d6fd6; outline-offset: 1px; }
 /* Worked solutions: the cut in slices with added room between, and the working over it. */
 .qb-worked-surface { position: relative; background: #fff; }
 .qb-worked-slice { position: absolute; left: 0; right: 0; overflow: hidden; }
@@ -444,3 +482,14 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-worked-options label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #253e59; }
 .qb-step-count { min-width: 6.5em; text-align: center; font-size: 13px; color: #253e59; font-variant-numeric: tabular-nums; }
 .qb-button[aria-disabled="true"] { opacity: 0.5; cursor: default; }
+
+/* The maths tools lie over the stages (placed by script), screen only; only their parts take the pointer. */
+.qb-maths-tools { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; overflow: hidden; pointer-events: none; touch-action: none; user-select: none; }
+.qb-maths-tool .qb-tool-grip { pointer-events: auto; cursor: grab; }
+.qb-maths-tool .qb-tool-grip:active { cursor: grabbing; }
+.qb-maths-readout { position: absolute; z-index: 8; padding: 4px 9px; border: 1px solid #cad4df; border-radius: 6px; background: #fff; color: #253e59; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.qb-maths-loupe { position: absolute; z-index: 8; width: 190px; height: 190px; overflow: hidden; border: 3px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #cad4df, 0 6px 20px #141e3247; pointer-events: none; }
+.qb-maths-loupe canvas, .qb-maths-loupe svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.qb-maths-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px solid #1e6fe8; border-radius: 50%; }
+.qb-annotate-maths svg { display: block; }
+@media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe { display: none !important; } }

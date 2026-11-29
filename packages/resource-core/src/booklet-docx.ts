@@ -1,7 +1,7 @@
 import { typesetForPrint } from "./typeset";
 import { card as measureCard, growLastSpace } from "./render";
-import { A4, BANNER, BOOKEND, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, sectionBanners, checkInBlock, checkInNote, CHECK_IN, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage } from "./booklet-render";
-import { LESSON_WORDS, lessonShift, lessonWords, sectionTitle, type Booklet, type LessonWords, type Intro, type Lesson, type Retrieval, type Section } from "./booklet";
+import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, ncetmChipLabel, MISCONCEPTION, misconceptionBoxColours, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
+import { LESSON_WORDS, ncetmTag, checkInWords, endLabel, lessonShift, tileLines, lessonWords, sectionTitle, type Booklet, type LessonWords, type Intro, type Lesson, type Retrieval, type Revision, type Section } from "./booklet";
 import {
   CARD_RULE,
   cardCell,
@@ -144,16 +144,24 @@ function lessonHead(doc: Booklet["document"], lesson: Lesson, number: number, ct
   const st = ctx.st;
   const B = BOOKEND;
   const h = startBlockHeight(doc, lesson);
-  const tw_ = startTextWidth();
+  const tw_ = startTextWidth(lesson);
   const tagW = W - startTextX() - tw_;
   const unit = unitLabel(doc);
   const navy = (content: string, width: number, vAlign: "top" | "center" = "center") => cell(content, { width, shade: st.navy, vAlign });
-  const tileCell = navy(linesTile([{ text: lessonWords(doc).badge, size: pt(10), color: st.navy, line: 5 }, { text: String(number), size: pt(26), color: st.navy, line: 10.5 }], B.tile, B.tile, "#ffffff"), B.tile);
+  const tl = tileLines(lessonWords(doc), number);
+  const tileText = tl.small
+    ? [...(tl.top ? [{ text: tl.top, size: pt(11), color: st.navy, line: 5.2 }] : []), { text: tl.main, size: pt(11), color: st.navy, line: 5.2 }]
+    : [{ text: tl.top, size: pt(10), color: st.navy, line: 5 }, { text: tl.main, size: pt(26), color: st.navy, line: 10.5 }];
+  const tileCell = navy(linesTile(tileText, B.tile, B.tile, "#ffffff"), B.tile);
   const text =
     (unit ? textPara(unit, START_SIZES.unit, { color: "#ffffff", bold: true, right: 0 }) + gap(START_SIZES.gap) : "") +
     textPara(lesson.title, START_SIZES.title, { color: "#ffffff", bold: true, right: 0 });
   // No START here (N28): the check-in banner carries it.
-  const tag = para("", { align: "right", line: lh(pt(14)), right: B.startPad });
+  // A cover lesson's class, room and date sit top right, as in the SVG; otherwise the cell is empty.
+  const tagLines = coverTag(lesson);
+  const tag = tagLines.length
+    ? tagLines.map((t, i) => para(run(t, { bold: !i, color: "#ffffff", sizeMm: COVER_TAG.size }), { align: "right", line: lh(COVER_TAG.size), right: B.startPad })).join(gap(COVER_TAG.gap))
+    : para("", { align: "right", line: lh(pt(14)), right: B.startPad });
   const out = [
     table(
       [B.startPad, B.tile, 5, tw_ + WORD_WRAP_SLACK_MM, tagW - WORD_WRAP_SLACK_MM],
@@ -200,7 +208,11 @@ function lessonHead(doc: Booklet["document"], lesson: Lesson, number: number, ct
 function cornerBadge(number: number, squares: string[], lit: string | null, pageNo: number, st: HouseStyle, words: LessonWords): string {
   const B = BOOKEND;
   const right = pageNo % 2 === 1;
-  const badge = cell(linesTile([{ text: words.badge, size: pt(10), color: "#ffffff", line: 4.6 }, { text: String(number), size: pt(24), color: "#ffffff", line: 9 }], B.badgeW, B.badgeH, st.navy), { width: B.badgeW });
+  const tl = tileLines(words, number);
+  const badgeText = tl.small
+    ? [...(tl.top ? [{ text: tl.top, size: pt(10), color: "#ffffff", line: 4.6 }] : []), { text: tl.main, size: pt(10), color: "#ffffff", line: 4.6 }]
+    : [{ text: tl.top, size: pt(10), color: "#ffffff", line: 4.6 }, { text: tl.main, size: pt(24), color: "#ffffff", line: 9 }];
+  const badge = cell(linesTile(badgeText, B.badgeW, B.badgeH, st.navy), { width: B.badgeW });
   const sq: { xml: string; w: number }[] = [];
   squares.forEach((label, i) => {
     if (i) sq.push({ xml: cell(gap(END_MM), { width: B.squareGap }), w: B.squareGap });
@@ -218,15 +230,19 @@ function cornerBadge(number: number, squares: string[], lit: string | null, page
   );
 }
 
-/** A section's heading, its instruction (on the same line when it fits) and the navy rule under it. */
-function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths: boolean): { xml: string; h: number } {
+/** A section's heading, its instruction (on the same line when it fits) and the navy rule under it. An answers copy may carry the section's NCETM chip at the line's right-hand end, as the PDF does. */
+function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths: boolean, chip?: { label: string; rid: string; tag: string }): { xml: string; h: number } {
   const title = sectionTitle(section) + (continued ? " (continued)" : "");
   const titleW = plainWidth(title, A4.heading, "bold");
   const ins = continued ? "" : section.instruction.trim();
   const inline = !!ins && plainWidth(ins, A4.small) <= W - titleW - 4;
   const head = titleWordRuns(title, { bold: true, color: st.navy, sizeMm: A4.heading }, maths);
+  const c = NCETM_CHIP;
+  const look = { color: c.ink, sizeMm: c.size, shade: c.fill, border: c.edge };
+  const chipXml = chip && !continued ? tab() + `<w:hyperlink r:id="${chip.rid}" w:history="1">${run(" " + chip.tag + "  ", { ...look, bold: true })}${run(chip.label + c.arrow + " ", look)}</w:hyperlink>` : "";
+  const tabs = [...(inline ? [{ pos: titleW + 4 }] : []), ...(chipXml ? [{ pos: W, align: "right" as const }] : [])];
   const out = [
-    para(inline ? head + tab() + runs(ins, { color: st.muted, sizeMm: A4.small }) : head, { line: lh(A4.heading), tabs: inline ? [{ pos: titleW + 4 }] : undefined, right: -WORD_WRAP_SLACK_MM }),
+    para((inline ? head + tab() + runs(ins, { color: st.muted, sizeMm: A4.small }) : head) + chipXml, { line: lh(A4.heading), tabs: tabs.length ? tabs : undefined, right: -WORD_WRAP_SLACK_MM }),
   ];
   let h = lh(A4.heading);
   if (ins && !inline) {
@@ -287,7 +303,14 @@ function lessonPage(doc: Booklet["document"], p: PlannedLessonPage, ctx: Ctx, le
       continue;
     }
     if (block.kind === "section") {
-      const head = sectionHead(section, st, block.continued, !!ctx.maths);
+      const label = ctx.view === "answers" && section.ncetm && !block.continued ? ncetmChipLabel(section.ncetm.label, headingLineRoom(section), ncetmTag(section.ncetm)) : null;
+      let chip: { label: string; rid: string; tag: string } | undefined;
+      if (label !== null && section.ncetm) {
+        const rid = `rIdLink${ctx.rels.length + 1}`;
+        ctx.rels.push({ id: rid, target: section.ncetm.url, type: "hyperlink" });
+        chip = { label, rid, tag: ncetmTag(section.ncetm) };
+      }
+      const head = sectionHead(section, st, block.continued, !!ctx.maths, chip);
       out.push(head.xml);
       cursor = block.y + head.h;
       continue;
@@ -374,7 +397,7 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
   const tx = code ? tileW + 5 : 0;
   const groupW = doc.group.trim() ? plainWidth(doc.group, A4.small, "bold") + 6 : 0;
   const titleW = W - tx - (groupW ? groupW + 4 : 0);
-  const titleH = lines(doc.title, A4.coverTitle, titleW, "bold") * lh(A4.coverTitle);
+  const titleH = lines(coverTitle(doc), A4.coverTitle, titleW, "bold") * lh(A4.coverTitle);
   // SVG: a title shorter than the tile is centred on it; a taller one starts 1 mm above it.
   const svgBottom = Math.max(18, titleH < 18 ? 18 : titleH - 1);
   const rowH = Math.max(18, titleH);
@@ -390,7 +413,7 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
   }
   const titleCellW = titleW + WORD_WRAP_SLACK_MM;
   grid.push(titleCellW);
-  cells.push(cell(textPara(doc.title, A4.coverTitle, { color: st.navy, bold: true, right: 0 }), { width: titleCellW, vAlign: titleH < 18 ? "center" : "top" }));
+  cells.push(cell(textPara(coverTitle(doc), A4.coverTitle, { color: st.navy, bold: true, right: 0 }), { width: titleCellW, vAlign: titleH < 18 ? "center" : "top" }));
   if (groupW) {
     grid.push(4 - WORD_WRAP_SLACK_MM, groupW);
     const pill = table([groupW], [row([cell(para(runs(doc.group, { bold: true, color: st.navy, sizeMm: A4.small }), { align: "center", line: lh(A4.small) }), { width: groupW, shade: st.tint, vAlign: "center" })], { mm: 6.4, exact: true })]);
@@ -418,7 +441,7 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
     y += 12;
   }
   out.push(gap(y - cursor));
-  out.push(para(runs("Contents", { bold: true, color: st.navy, sizeMm: A4.heading }), { line: lh(A4.heading) }), gap(1), ruleTable(W, 0.5, st.navy), gap(2));
+  out.push(para(runs(CONTENTS_HEADING, { bold: true, color: st.navy, sizeMm: A4.heading }), { line: lh(A4.heading) }), gap(1), ruleTable(W, 0.5, st.navy), gap(2));
   y += lh(A4.heading) + 1 + 2.5;
   const rowMm = 8.6;
   const textTop = rowMm / 2 + S.body * 0.34 - base(S.body);
@@ -442,7 +465,7 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
 
 function introPage(doc: Booklet["document"], intro: Intro, st: HouseStyle): string {
   const out: string[] = [];
-  out.push(textPara("Unit introduction", A4.lessonTitle, { color: st.navy, bold: true }));
+  out.push(textPara(INTRO_TITLE, A4.lessonTitle, { color: st.navy, bold: true }));
   const sub = [doc.code, doc.title].filter((s) => s.trim()).join(" • ");
   if (sub) out.push(para(runs(fitLine(sub, A4.small, W), { color: st.muted, sizeMm: A4.small }), { line: lh(A4.small) }));
   out.push(gap(4));
@@ -512,6 +535,17 @@ function introPage(doc: Booklet["document"], intro: Intro, st: HouseStyle): stri
     ];
     out.push(table([ww, W - ww], rows));
   }
+  // The topic's lessons, this booklet's highlighted (N30), as the SVG page places them.
+  const lessonLines = introLessons(doc, intro);
+  if (lessonLines.length) {
+    out.push(gap(7), para(runs("Lessons in this topic", { bold: true, color: st.navy, sizeMm: A4.heading }), { line: lh(A4.heading) }), gap(1.5));
+    const rows = lessonLines.map((line, i) => {
+      const on = intro.highlight.includes(i);
+      const h = lines(line, S.body, W - 4, on ? "bold" : "regular") * lh(S.body) + 1.2;
+      return row([cell(gap(0.6) + para(runs(line, on ? { bold: true, color: st.navy } : {}), { left: 2 }), { width: W, ...(on ? { shade: st.tint } : {}) })], { mm: h, exact: true });
+    });
+    out.push(table([W], rows));
+  }
   return out.join("");
 }
 
@@ -541,11 +575,11 @@ function retrievalPageXml(r: Retrieval, st: HouseStyle, maths: boolean): string 
     const h = heights[i];
     const b = { top: line, ...(i === r.items.length - 1 ? { bottom: line } : {}) };
     const q = wrap(it.question, S.body, qw, "regular", powersOnly(it.question, maths)).length * lh(S.body);
-    const write = h - R.pad * 2 - q;
+    const write = h - R.pad * 2 - q - retrievalHeadHeight(it);
     return row(
       [
-        cell(gap(R.pad) + para(runs(String(i + 1), { bold: true, color: st.navy })), { width: R.num, borders: b }),
-        cell(gap(R.pad) + para(runs(it.question, {}, "regular", powersOnly(it.question, maths))) + gap(Math.max(END_MM, write - lh(S.body))) + para(tab(), { tabs: [{ pos: qw, align: "right", leader: "dot" }] }), { width: qw + WORD_WRAP_SLACK_MM, borders: b }),
+        cell(gap(R.pad + retrievalHeadHeight(it)) + para(runs(String(i + 1), { bold: true, color: st.navy })), { width: R.num, borders: b }),
+        cell(gap(R.pad) + (it.heading?.trim() ? para(titleWordRuns(it.heading, { bold: true, color: st.navy }, maths), { line: lh(S.body), left: -R.num }) + gap(1.6) : "") + para(runs(it.question, {}, "regular", powersOnly(it.question, maths))) + gap(Math.max(END_MM, write - lh(S.body))) + para(tab(), { tabs: [{ pos: qw, align: "right", leader: "dot" }] }), { width: qw + WORD_WRAP_SLACK_MM, borders: b }),
         cell(gap(END_MM), { width: R.gap - WORD_WRAP_SLACK_MM, borders: { ...b, right: fold } }),
         cell(gap(Math.max(END_MM, h - R.pad - wrap(it.answer, S.body, retrievalAnswerWidth(), "regular", powersOnly(it.answer, maths)).length * lh(S.body))) + para(runs(it.answer, {}, "regular", powersOnly(it.answer, maths))), { width: rightW, margin, borders: { ...b, left: fold } }),
       ],
@@ -557,6 +591,45 @@ function retrievalPageXml(r: Retrieval, st: HouseStyle, maths: boolean): string 
   });
   out.push(table([R.num, qw + WORD_WRAP_SLACK_MM, R.gap - WORD_WRAP_SLACK_MM, rightW], [headRow, ...rows]));
   out.push(gap(1.5), para(runs("Fold back along the dashed line", { italic: true, color: st.muted, sizeMm: A4.small }), { line: lh(A4.small), left: leftW - 30, right: rightW - 30, align: "center" }));
+  return out.join("");
+}
+
+/** The "Do it" revision page (N30), as the SVG page places it: cards in rows, then the upside-down answers as a picture. */
+function revisionPageXml(r: Revision, ctx: Ctx): string {
+  const st = ctx.st;
+  const maths = !!ctx.maths;
+  const out: string[] = [];
+  out.push(para(titleWordRuns(r.title, { bold: true, color: st.navy, sizeMm: A4.lessonTitle }, maths), { line: lh(A4.lessonTitle), right: -WORD_WRAP_SLACK_MM }), gap(1));
+  if (r.instruction.trim()) out.push(textPara(r.instruction, S.body));
+  out.push(gap(4));
+  const quiet = { ...ctx, issues: [] };
+  const L = planRevision(r, (c, w) => measureCard(r.cards[c], null, w, quiet, 0, 0).h, maths);
+  let cursor = L.top;
+  const gapCell = () => cell(gap(END_MM), { width: A4.columnGap + CARD_RULE });
+  for (const rw of L.rows) {
+    if (rw.y - cursor > 0.005) out.push(gap(rw.y - cursor));
+    const w = rw.wide ? BOOKLET_WIDTHS.full : BOOKLET_WIDTHS.half;
+    const grid: number[] = [];
+    const cells: string[] = [];
+    rw.cards.forEach((ci, k) => {
+      if (k) {
+        grid.push(A4.columnGap + CARD_RULE);
+        cells.push(gapCell());
+      }
+      const fit = growLastSpace(r.cards[ci], rw.h - measureCard(r.cards[ci], null, w, quiet, 0, 0).h) ?? r.cards[ci];
+      grid.push(w - CARD_RULE);
+      cells.push(cardCell(fit, null, w, ctx, 0));
+    });
+    out.push(table(grid, [row(cells, { mm: rw.h - 2 * CARD_RULE }, true)]));
+    cursor = rw.y + rw.h;
+  }
+  if (L.answers.length) {
+    const h = L.answers.length * lh(REVISION.answerSize) + REVISION.answerGap;
+    if (L.answersTop - cursor > 0.005) out.push(gap(L.answersTop - cursor));
+    const dash = `<line x1="0" y1="1.2" x2="${W}" y2="1.2" stroke="${st.navy}" stroke-width="0.35" stroke-dasharray="2.4 1.6"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${h}mm" viewBox="0 0 ${W} ${h}" font-family="Inter" role="img" aria-label="Answers, upside down">${dash}${revisionAnswersSvg(L.answers, st, maths, 0, REVISION.answerGap)}</svg>`;
+    out.push(drawing({ svg, widthMm: W, heightMm: h }, W, 0, ctx));
+  }
   return out.join("");
 }
 
@@ -584,6 +657,28 @@ function footerPart(label: string, st: HouseStyle, empty: boolean): string {
   return `${XML_HEAD}<w:ftr ${WORD_NAMESPACES}>${content}${gap(END_MM)}</w:ftr>`;
 }
 
+/** A word's parsed runs as Word runs: maths letters in the maths font, as everywhere else (N16). */
+const wordRunsOf = (parsed: NoteWord["runs"], o: { color: string; sizeMm: number; bold: boolean }) =>
+  parsed.map((r) => run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: r.style === "italic", maths: r.style === "maths", sup: r.sup })).join("");
+/** A page footer that also carries a misconception (answers copy only): the "Watch for" box, the page number and the "Ask" box, as on the PDF page. */
+function noteFooter(lines: { left: NoteWord[][]; right: NoteWord[][] }, st: HouseStyle): string {
+  const M = MISCONCEPTION;
+  const [lb, rb] = misconceptionBoxes();
+  const pitch = M.size * M.pitch;
+  const box = (ls: NoteWord[][], w: number, k: number) => {
+    const c = misconceptionBoxColours(k), edge = { color: c.edge, width: 0.28 };
+    const pad = (M.h - ls.length * pitch) / 2;
+    const body = ls.map((line) => para(line.map((word, i) => { const o = { color: misconceptionToneColour(word.tone), sizeMm: M.size, bold: word.bold }; return (i ? run(" ", o) : "") + wordRunsOf(word.runs, o); }).join(""), { line: pitch, right: -WORD_WRAP_SLACK_MM })).join("");
+    return cell(gap(pad) + body, { width: w, shade: c.fill, borders: { top: edge, bottom: edge, right: edge, left: { color: c.edge, width: M.bar } }, margin: { left: M.padX, right: M.padX, top: 0, bottom: 0 }, vAlign: "top" });
+  };
+  const o = { color: st.navy, sizeMm: A4.pageNumber, bold: true };
+  const mid = cell(gap(FOOT_TEXT_TOP - M.top) + para(run("Page ", o) + `<w:fldSimple w:instr=" PAGE ">${run("1", o)}</w:fldSimple>`, { line: lh(A4.pageNumber), align: "center" }), { width: rb.x - lb.w });
+  const content = table([lb.w, rb.x - lb.w, rb.w], [row([box(lines.left, lb.w, 0), mid, box(lines.right, rb.w, 1)], { mm: M.h, exact: true })]);
+  return `${XML_HEAD}<w:ftr ${WORD_NAMESPACES}>${content}${gap(END_MM)}</w:ftr>`;
+}
+/** Distance from the page's foot to a misconception footer's last paragraph, so its boxes' top is at MISCONCEPTION.top. */
+const NOTE_FOOTER_DISTANCE = A4.page.height - (MISCONCEPTION.top + MISCONCEPTION.h + END_MM);
+
 /** The end band in the footer of a lesson's last page (N11): lesson tile, "End of lesson N" (or the booklet's own name), the page number and STOP. */
 function endBandFooter(number: number, st: HouseStyle, words: LessonWords = LESSON_WORDS): string {
   const B = BOOKEND;
@@ -591,21 +686,21 @@ function endBandFooter(number: number, st: HouseStyle, words: LessonWords = LESS
   const o = { bold: true, color: "#ffffff", sizeMm: size };
   const navy = (content: string, width: number) => cell(content, { width, shade: st.navy, vAlign: "center" });
   const restW = W - 3 - B.endTile - 3;
-  const text = para(run(`${words.end} ${number}`, o) + tab(o) + run("Page ", o) + `<w:fldSimple w:instr=" PAGE ">${run("1", o)}</w:fldSimple>` + tab(o) + run(B.stop, o), {
+  const text = para(run(endLabel(words, number), o) + tab(o) + run("Page ", o) + `<w:fldSimple w:instr=" PAGE ">${run("1", o)}</w:fldSimple>` + tab(o) + run(B.stop, o), {
     line: lh(size),
     tabs: [
       { pos: W / 2 - (3 + B.endTile + 3), align: "center" },
       { pos: restW - 5, align: "right" },
     ],
   });
-  const band = table([3, B.endTile, 3, restW], [row([navy(gap(END_MM), 3), navy(linesTile([{ text: String(number), size, color: st.navy }], B.endTile, B.endTile, "#ffffff"), B.endTile), navy(gap(END_MM), 3), navy(text, restW)], { mm: B.endH, exact: true })]);
+  const band = table([3, B.endTile, 3, restW], [row([navy(gap(END_MM), 3), (words.numbered ? navy(linesTile([{ text: String(number), size, color: st.navy }], B.endTile, B.endTile, "#ffffff"), B.endTile) : navy(gap(END_MM), B.endTile)), navy(gap(END_MM), 3), navy(text, restW)], { mm: B.endH, exact: true })]);
   return `${XML_HEAD}<w:ftr ${WORD_NAMESPACES}>${band}${gap(END_MM)}</w:ftr>`;
 }
 /** "End of check in" STOP in the footer of a lesson's first page (N28): a stage banner with the page number centred. */
-function checkInFooter(st: HouseStyle): string {
+function checkInFooter(st: HouseStyle, end: string = CHECK_IN.end): string {
   const o = { bold: true, color: "#ffffff", sizeMm: S.body };
   const num = { ...o, sizeMm: A4.pageNumber };
-  const text = para(run(CHECK_IN.end, o) + tab(o) + run("Page ", num) + `<w:fldSimple w:instr=" PAGE ">${run("1", num)}</w:fldSimple>` + tab(o) + run(BANNER.end, o), {
+  const text = para(run(end, o) + tab(o) + run("Page ", num) + `<w:fldSimple w:instr=" PAGE ">${run("1", num)}</w:fldSimple>` + tab(o) + run(BANNER.end, o), {
     line: lh(A4.pageNumber),
     left: BANNER.pad,
     right: BANNER.pad,
@@ -647,8 +742,18 @@ export async function writeBookletDocx(saved: Booklet, options: BookletDocxOptio
     if (doc.intro) pages.push({ xml: gap(COVER_DROP) + introPage(doc, doc.intro, st), footer: "page" });
   }
   const lessonOffset = (numbering?.lessonOffset ?? 0) + lessonShift(doc);
-  for (const p of plan.pages) pages.push({ xml: lessonPage(doc, p, ctx, lessonOffset, numbering?.pageOffset ?? 0), footer: p.last ? `end:${p.lesson + lessonOffset}` : p.checkInStop ? "checkin" : "page" });
+  const notes: { left: NoteWord[][]; right: NoteWord[][] }[] = [];
+  for (const p of plan.pages) {
+    // A page whose footer carries a misconception (answers only) is a Word section of its own, so the footer can hold the boxes.
+    const note = pageMisconception(doc.lessons[p.lesson - 1], p, view, !!ctx.maths).note;
+    if (note) notes.push(note.lines);
+    pages.push({ xml: lessonPage(doc, p, ctx, lessonOffset, numbering?.pageOffset ?? 0), footer: p.last ? `end:${p.lesson + lessonOffset}` : p.checkInStop ? (doc.lessons[p.lesson - 1].cover ? "checkin-cover" : "checkin") : note ? `note:${notes.length - 1}` : "page" });
+  }
   if (doc.retrieval && plan.retrievalPage) pages.push({ xml: gap(COVER_DROP) + retrievalPageXml(doc.retrieval, st, doc.notation === "maths"), footer: "page" });
+  if (doc.revision && plan.revisionPage) {
+    ctx.where = { lesson: 0, page: plan.revisionPage };
+    pages.push({ xml: gap(COVER_DROP) + revisionPageXml(doc.revision, ctx), footer: "page" });
+  }
 
   const label = fitLine([doc.code, doc.title].filter((s) => s.trim()).join(" · "), A4.small, W - 30);
   const footerType = "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml";
@@ -658,9 +763,17 @@ export async function writeBookletDocx(saved: Booklet, options: BookletDocxOptio
   const endFooters = new Map<string, string>();
   const footerId = (kind: string) => {
     if (kind === "page") return "rIdFooter1";
-    if (kind === "checkin") {
-      if (!parts.some((x) => x.id === "rIdCheckInFooter")) parts.push({ name: "footer-checkin.xml", id: "rIdCheckInFooter", relType: "footer", contentType: footerType, xml: checkInFooter(st) });
-      return "rIdCheckInFooter";
+    if (kind.startsWith("note:")) {
+      const k = Number(kind.slice(5));
+      const id = `rIdNoteFooter${k + 1}`;
+      if (!parts.some((x) => x.id === id)) parts.push({ name: `footer-note${k + 1}.xml`, id, relType: "footer", contentType: footerType, xml: noteFooter(notes[k], st) });
+      return id;
+    }
+    if (kind === "checkin" || kind === "checkin-cover") {
+      const cover = kind === "checkin-cover";
+      const id = cover ? "rIdCheckInCoverFooter" : "rIdCheckInFooter";
+      if (!parts.some((x) => x.id === id)) parts.push({ name: cover ? "footer-checkin-cover.xml" : "footer-checkin.xml", id, relType: "footer", contentType: footerType, xml: checkInFooter(st, checkInWords({ cover: cover || undefined }).end) });
+      return id;
     }
     if (!endFooters.has(kind)) {
       const k = endFooters.size + 1;
@@ -676,7 +789,7 @@ export async function writeBookletDocx(saved: Booklet, options: BookletDocxOptio
   const sectPr = (kind: string, first: boolean) =>
     `<w:sectPr><w:footerReference w:type="default" r:id="${footerId(kind)}"/>${first && !numbering ? `<w:footerReference w:type="first" r:id="rIdFooter2"/>` : ""}` +
     `<w:type w:val="nextPage"/><w:pgSz w:w="${tw(P.width)}" w:h="${tw(P.height)}"/>` +
-    `<w:pgMar w:top="${tw(BOOKEND.top - END_MM)}" w:right="${tw(A4.marginX)}" w:bottom="${tw(kind === "page" ? P.height - A4.bottom - WORD_FOOT_MM : END_BOTTOM)}" w:left="${tw(A4.marginX)}" w:header="0" w:footer="${tw(kind === "page" ? FOOTER_DISTANCE : kind === "checkin" ? CHECK_IN_FOOTER_DISTANCE : END_FOOTER_DISTANCE)}" w:gutter="0"/>` +
+    `<w:pgMar w:top="${tw(BOOKEND.top - END_MM)}" w:right="${tw(A4.marginX)}" w:bottom="${tw(kind === "page" || kind.startsWith("note:") ? P.height - A4.bottom - WORD_FOOT_MM : END_BOTTOM)}" w:left="${tw(A4.marginX)}" w:header="0" w:footer="${tw(kind === "page" ? FOOTER_DISTANCE : kind.startsWith("note:") ? NOTE_FOOTER_DISTANCE : kind.startsWith("checkin") ? CHECK_IN_FOOTER_DISTANCE : END_FOOTER_DISTANCE)}" w:gutter="0"/>` +
     `${first ? `<w:pgNumType w:start="${firstPage}"/>` : ""}<w:cols w:space="0"/>${first && !numbering ? "<w:titlePg/>" : ""}<w:docGrid w:linePitch="360"/></w:sectPr>`;
   let body = "";
   let first = true;
@@ -694,7 +807,7 @@ export async function writeBookletDocx(saved: Booklet, options: BookletDocxOptio
 
   const issues = [...rendered.issues];
   for (const i of ctx.issues) if (!issues.some((j) => j.message === i.message && j.lesson === i.lesson && j.section === i.section && j.question === i.question)) issues.push(i);
-  const lessonNo = numbering ? ` lesson ${numbering.lessonOffset + 1 + lessonShift(doc)}` : "";
+  const lessonNo = numbering && lessonWords(doc).numbered ? ` lesson ${numbering.lessonOffset + 1 + lessonShift(doc)}` : "";
   const bytes = await writePackage({
     body: body + LAST_PARAGRAPH + sect,
     ctx,

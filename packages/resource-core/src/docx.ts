@@ -641,7 +641,7 @@ function leaf(item: Leaf, w: number, indent: number, ctx: WordCtx, extra: number
       const hang = Math.min(Math.max(...labels.map((l) => plainWidth(l, S.body, "bold"))) + 2, w * 0.35);
       return item.steps
         .map((s, i) =>
-          para(run(labels[i], { bold: true, color: st.navy }) + tab() + mt(s.text, ctx), {
+          para(run(labels[i], { bold: true, color: st.navy }) + tab() + (s.isNew ? mt(s.text, ctx, {}, "bold") : mt(s.text, ctx)) + (s.isNew ? run("  NEW", { bold: true, color: st.navy, sizeMm: 2.8 }) : ""), {
             grow: grows(ctx, s.text),
             left: indent + hang,
             hanging: hang,
@@ -751,8 +751,11 @@ export function cardCell(c: Card, number: number | string | null, w: number, ctx
   const st = ctx.st,
     pad = S.cardPad;
   const inner = w - pad * 2;
-  const titleXml = titleWordRuns(c.title, { bold: true, color: st.navy, sizeMm: S.cardTitle }, !!ctx.maths);
-  const titleCell = (width: number) => cell(para(titleXml, { line: lineBox(S.cardTitle) }), { width, vAlign: "center" });
+  // N38: a New step's worked example: white "New step · title" on a navy strip (the PDF also draws the steps icon and a navy border).
+  const titleXml = c.newStep
+    ? run("New step", { bold: true, color: "#ffffff", sizeMm: S.cardTitle }) + (c.title.trim() ? run("  ·  ", { color: "#ffffff", sizeMm: S.cardTitle }) + wordRuns(titleRuns(c.title.trim(), !!ctx.maths, "regular"), { color: "#ffffff", sizeMm: S.cardTitle }, false) : "")
+    : titleWordRuns(c.title, { bold: true, color: st.navy, sizeMm: S.cardTitle }, !!ctx.maths);
+  const titleCell = (width: number) => cell(para(titleXml, { line: lineBox(S.cardTitle) }), { width, vAlign: "center", ...(c.newStep ? { shade: st.navy } : {}) });
   const titleRow =
     number === null
       ? table([inner], [row([titleCell(inner)], { mm: S.tile, exact: true })])
@@ -1050,6 +1053,8 @@ export async function writePackage(o: {
     `<Relationship Id="rIdFonts" Type="${REL}/fontTable" Target="fontTable.xml"/>`,
   ];
   for (const p of o.parts ?? []) docRels.push(`<Relationship Id="${p.id}" Type="${REL}/${p.relType}" Target="${p.name}"/>`);
+  // Web links (a booklet answers copy's NCETM chips): external targets.
+  for (const r of ctx.rels) if (r.type === "hyperlink") docRels.push(`<Relationship Id="${r.id}" Type="${REL}/hyperlink" Target="${x(r.target)}" TargetMode="External"/>`);
   for (const p of ctx.pictures) {
     const made = await options.picture(p.svg, p.widthMm, p.heightMm);
     files[`word/media/diagram${p.id}.png`] = made.png;

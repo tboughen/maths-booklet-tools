@@ -186,6 +186,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     steps: "Up to 8 steps, each {bubble or left/right, leftUnder?, rightUnder?, line}: the bubbles, then the line they lead to (blank if left out).",
     intentionalError: "true marks an error-spotting task, so bubbles that differ raise no warning.",
     lines,
+    bubbles: "plain (default): black ovals; house: navy rounded bubbles for house-style booklet pages.",
   },
   "written-method": {
     example,
@@ -240,6 +241,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     border: "Whether a border is drawn round the drawing area.",
     caption: "Text in a box under the drawing, such as \"Scale: 1 cm represents 4 km.\"",
     captionHidden: "true leaves the caption for the answers copy only.",
+    notAccurate: "true prints \"Diagram NOT accurately drawn\" under the drawing, for bearings and angle diagrams that are not to scale.",
     points: "Named points with x and y in centimetres from the bottom-left corner.",
     objects: "Segments, arcs, angles, north lines, bearings, polygons, text and shaded regions.",
     constructions: "Ruler-and-compasses helpers that draw their arcs; answer:true (default) shows them only on the answers copy.",
@@ -257,8 +259,10 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     example,
     worked,
     heights: "Cube counts per square: heights[row][column], row 0 the front, column 0 the left, 0 to 6 each.",
+    shapes: "Instead of heights: up to 4 prisms, pyramids, cylinders, cones, spheres or hemispheres in grid squares (x across, y back, z up, 0 to 12).",
+    lengths: "Up to 8 lengths such as \"6 cm\" beside lines between two corners of a shapes solid's 3D drawing, each shown or hidden.",
     panels: "Up to 6 views (isometric, plan, front or side), each drawn, blank or an answer.",
-    settings: "Cube edge (unitCm 0.5, 1 or 2), viewing arrows, isometric dot paper and maximum width.",
+    settings: "Cube or square edge (unitCm 0.5, 1 or 2), viewing arrows, isometric dot paper, maximum width and hiddenLines (none or dashed).",
   },
   area: {
     example,

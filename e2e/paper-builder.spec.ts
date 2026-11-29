@@ -2,6 +2,7 @@ import { test, expect, sourceAssetMatcher } from "./release-fixtures";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { PDFDocument } from "pdf-lib";
+import { collectionKind } from "../src/bank/model";
 
 const report=resolve("../../reports/sparx-paper-builder-integration-2026-10-11");
 const outputs=resolve("../../output/pdf/sparx-paper-builder-integration");
@@ -26,7 +27,7 @@ test("all 27 filter combinations have correct table counts and preserve selected
     const rows=await builder.locator("tbody tr").evaluateAll(rows=>rows.map(row=>({code:row.querySelector("td:nth-child(2) button")!.textContent!,available:Number(row.querySelector("td:nth-child(4)")!.textContent)})));
     expect(rows).toHaveLength(629);
     for(const row of rows){
-      const qs=raw.questions.filter(q=>q.codes.includes(row.code)&&(tier==="all"||q.tier===tier)&&(collection==="all"||(/^mock/i.test(q.collection)?"mock":"past")===collection)&&(calculator==="all"||q.calculator===(calculator==="yes")));
+      const qs=raw.questions.filter(q=>q.codes.includes(row.code)&&(tier==="all"||q.tier===tier)&&(collection==="all"||collectionKind(q)===collection)&&(calculator==="all"||q.calculator===(calculator==="yes")));
       const count=new Set(qs.map(q=>q.equivalentId?[q.id,q.equivalentId].sort().join("|"):q.id)).size;
       expect(row.available,`${row.code} ${tier} ${collection} ${calculator}`).toBe(count);
     }

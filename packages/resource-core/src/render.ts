@@ -50,6 +50,10 @@ export interface Ctx<W extends object = { side: number; column: number; question
   romanParts?: boolean;
   /** The message for a diagram wider than its room, when the worksheet's advice does not apply (silent starter slots). */
   tooWide?: (tool: string, width: number, room: number) => string;
+  /** On-screen editors only (the booklet edit view): each item and card title goes in a <g data-item="…"> so a click on the page finds what it is. Never set for exports. */
+  marks?: boolean;
+  /** The item path so far while marking a part's own items ("2." inside part 2). */
+  markAt?: string;
 }
 
 const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii"];
@@ -468,8 +472,14 @@ function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
       let y = 0;
       const out: string[] = [];
       item.steps.forEach((s, i) => {
-        const f = para(s.text, w - indent, ctx, { x: indent });
+        // N38: the new step is bold, with a NEW tag at the right of its first line.
+        const room = s.isNew ? NEW_TAG.w + NEW_TAG.gap : 0;
+        const f = para(s.text, w - indent - room, ctx, { x: indent, ...(s.isNew ? { base: "bold" as const } : {}) });
         out.push(at(f, 0, y), textSvg([{ text: labels[i], style: "bold" }], 0, y + (f.first ?? baseline(S.body)), S.body, st.navy));
+        if (s.isNew) {
+          const ty = y + (f.first ?? baseline(S.body)) - S.body * 0.36 - NEW_TAG.h / 2;
+          out.push(`<rect x="${n(w - NEW_TAG.w)}" y="${n(ty)}" width="${NEW_TAG.w}" height="${NEW_TAG.h}" rx="1.2" fill="${st.navy}"/>`, textSvg([{ text: NEW_TAG.text, style: "bold" }], w - NEW_TAG.w / 2, ty + NEW_TAG.h / 2 + NEW_TAG.size * 0.36, NEW_TAG.size, "white", "middle"));
+        }
         y += f.h + (i < item.steps.length - 1 ? 1.2 : 0);
       });
       return { h: y, svg: out.join("") };
@@ -492,12 +502,16 @@ function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
 export function items(list: Item[], w: number, ctx: AnyCtx, extra: number): Frag {
   const frags: Frag[] = [];
   let part = 0;
+  const at0 = ctx.markAt ?? "";
+  const mark = (i: number, svg: string) => (ctx.marks ? `<g data-item="${at0}${i}">${svg}</g>` : svg);
+  const marked = (i: number, f: Frag): Frag => (ctx.marks ? { ...f, svg: mark(i, f.svg) } : f);
   for (let i = 0; i < list.length; i++) {
     const it = list[i];
     if (it.type === "answerLine" && it.inline) {
+      const start = i;
       const group = [it];
       while (list[i + 1]?.type === "answerLine" && (list[i + 1] as typeof it).inline) group.push(list[++i] as typeof it);
-      for (const rowLines of (ctx.maths ? packAnswerLines(group, w, (l) => answerNeed(l, true)) : [group])) frags.push(answerRow(rowLines, w, ctx, group.length === 1));
+      for (const rowLines of (ctx.maths ? packAnswerLines(group, w, (l) => answerNeed(l, true)) : [group])) frags.push(marked(start, answerRow(rowLines, w, ctx, group.length === 1)));
     } else if (it.type === "part") {
       const label = partLabel(part++, ctx.romanParts);
       // An answer frame always takes a row of its own.
@@ -515,14 +529,25 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number): Frag
           textSvg([{ text: label, style: "regular" }], 0, baseline(S.body), S.body, ctx.st.ink) +
           head.svg +
           "</g>" +
-          at(row, S.partIndent + lastW + 3, head.h - lineBox(S.body) + lift - (S.answerRow - 2.6 - baseline(S.body)));
-        frags.push({ h: head.h + lift, svg });
+          (ctx.marks ? `<g data-item="${at0}${i}.0">` : "") +
+          at(row, S.partIndent + lastW + 3, head.h - lineBox(S.body) + lift - (S.answerRow - 2.6 - baseline(S.body))) +
+          (ctx.marks ? "</g>" : "");
+        frags.push(marked(i, { h: head.h + lift, svg }));
         continue;
       }
       const head = para(it.text, textW, ctx, { x: S.partIndent });
-      const sub = it.items.length ? items(it.items, w - S.partIndent, ctx, extra) : { h: 0, svg: "" };
+      let sub: Frag = { h: 0, svg: "" };
+      if (it.items.length) {
+        const outer = ctx.markAt;
+        if (ctx.marks) ctx.markAt = `${at0}${i}.`;
+        try {
+          sub = items(it.items, w - S.partIndent, ctx, extra);
+        } finally {
+          if (ctx.marks) ctx.markAt = outer;
+        }
+      }
       const svg = textSvg([{ text: label, style: "regular" }], 0, head.first ?? baseline(S.body), S.body, ctx.st.ink) + head.svg + at(sub, S.partIndent, head.h + S.itemGap);
-      frags.push({ h: head.h + (sub.h ? S.itemGap + sub.h : 0), svg });
+      frags.push(marked(i, { h: head.h + (sub.h ? S.itemGap + sub.h : 0), svg }));
     } else if ((list[i + 1] as Leaf | undefined)?.beside) {
       const right = list[++i] as Leaf;
       const lay = besideLayout(it, right, w, ctx);
@@ -534,8 +559,8 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number): Frag
       // Text beside a ratio table drops to its bottom row; an answer line beside a working space
       // sits at the bottom of the space, as it does under one.
       const top = (f: Frag, item: Leaf, other: Leaf, k: 0 | 1) => (besideBottom(item, other) ? h - f.h : place.tops[k]);
-      frags.push({ h, svg: at(a, lay.offset, top(a, it, right, 0)) + at(b, lay.offset + lay.left + BESIDE_GAP, top(b, right, it, 1)) });
-    } else frags.push(leaf(it, w, ctx, extra));
+      frags.push({ h, svg: mark(i - 1, at(a, lay.offset, top(a, it, right, 0))) + mark(i, at(b, lay.offset + lay.left + BESIDE_GAP, top(b, right, it, 1))) });
+    } else frags.push(marked(i, leaf(it, w, ctx, extra)));
   }
   let y = 0;
   const svg = frags
@@ -705,6 +730,13 @@ export function tooWideMessage(tool: string, width: number, room: number, worked
   return `A diagram is ${n(width)} mm wide; the card has ${n(room)} mm. Diagrams are never shrunk to fit.${hint}`;
 }
 
+/** N38: the New step header words, and its steps icon (a small staircase, never the Did you know bulb). */
+export const NEW_STEP_LABEL = "New step";
+export const newStepIcon = (cx: number, cy: number, colour: string) =>
+  `<path transform="translate(${n(cx)},${n(cy)})" d="M-2.4 2 L-0.8 2 L-0.8 0.4 L0.8 0.4 L0.8 -1.2 L2.4 -1.2 L2.4 -2.4" fill="none" stroke="${colour}" stroke-width="0.55" stroke-linejoin="round" stroke-linecap="round"/>`;
+/** N38: the NEW tag beside a New step's one new step. */
+export const NEW_TAG = { w: 9, h: 4.2, size: 2.8, gap: 1.2, text: "NEW" } as const;
+
 /**
  * One framed question card. A null number leaves out the number tile (worked examples, notes). A
  * letter (a lettered booklet question) prints in the tile and makes its parts i), ii).
@@ -724,6 +756,20 @@ export function card(c: Card, number: number | string | null, w: number, ctx: An
   const h = top + body.h + pad + stretch;
   const out: string[] = [];
   const titleY = pad + S.tile / 2 + S.cardTitle * 0.36;
+  if (c.newStep) {
+    // N38 (Tim, 29 November 2026, design A): a New step's worked example: navy border, navy header strip with the steps icon.
+    const strip = pad + S.tile + 1;
+    const r = 2,
+      x1 = w - 0.4;
+    out.push(`<rect x="0.4" y="0.4" width="${n(w - 0.8)}" height="${n(h - 0.8)}" rx="${r}" fill="white" stroke="${st.navy}" stroke-width="0.8"/>`);
+    out.push(`<path d="M0.4 ${n(strip)} V${n(0.4 + r)} Q0.4 0.4 ${n(0.4 + r)} 0.4 H${n(x1 - r)} Q${n(x1)} 0.4 ${n(x1)} ${n(0.4 + r)} V${n(strip)} Z" fill="${st.navy}"/>`);
+    out.push(newStepIcon(pad + 2.4, titleY - S.cardTitle * 0.36, "white"));
+    const head = [{ text: NEW_STEP_LABEL, style: "bold" as const }, ...(c.title.trim() ? [{ text: "  ·  ", style: "regular" as const }, ...titleRuns(c.title.trim(), !!ctx.maths, "regular")] : [])];
+    out.push(ctx.marks ? `<g data-item="title">${textSvg(head, pad + 6.2, titleY, S.cardTitle, "white")}</g>` : textSvg(head, pad + 6.2, titleY, S.cardTitle, "white"));
+    if (plainWidth(`${NEW_STEP_LABEL}  ·  ${c.title.trim()}`, S.cardTitle, "bold") > w - pad * 2 - 6.2) issue(ctx, "The card title is wider than the card.");
+    out.push(at(body, pad, top));
+    return { h, svg: out.join("") };
+  }
   // A white framed card with a soft-blue number tile, as on the MathsDock home page.
   out.push(`<rect x="0.15" y="0.15" width="${n(w - 0.3)}" height="${n(h - 0.3)}" rx="2" fill="white" stroke="${st.rule}" stroke-width="0.45"/>`);
   const titleX = number === null ? pad : pad + S.tile + 2.8;
@@ -731,7 +777,8 @@ export function card(c: Card, number: number | string | null, w: number, ctx: An
     out.push(`<rect x="${pad}" y="${pad}" width="${S.tile}" height="${S.tile}" rx="1.3" fill="${st.navy}"/>`);
     out.push(textSvg([{ text: String(number), style: "bold" }], pad + S.tile / 2, titleY, S.cardTitle, "white", "middle"));
   }
-  out.push(textSvg(titleRuns(c.title, !!ctx.maths), titleX, titleY, S.cardTitle, st.navy));
+  const title = textSvg(titleRuns(c.title, !!ctx.maths), titleX, titleY, S.cardTitle, st.navy);
+  out.push(ctx.marks ? `<g data-item="title">${title}</g>` : title);
   if (plainWidth(c.title, S.cardTitle, "bold") > w - titleX - pad) issue(ctx, "The card title is wider than the card.");
   out.push(at(body, pad, top));
   return { h, svg: out.join("") };

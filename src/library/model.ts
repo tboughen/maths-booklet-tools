@@ -1,17 +1,29 @@
 /**
- * The Resource library list (docs/content/RESOURCE-LIBRARY.md): every booklet and starter we have
+ * The Resource library list (docs/content/RESOURCE-LIBRARY.md): every booklet and one-off we have
  * made, by year and unit, with each unit's planned lessons, its versions (Main, Foundation, …) and
  * every replaced version kept in each resource's history. The list and its files are served by the
  * site Worker behind staff sign-in; scripts/library/publish.mjs writes them.
  */
-import { siteBase } from "../site/routes";
+import { pageHref, siteBase } from "../site/routes";
 
-export type ResourceType = "unit-booklet" | "lesson-booklet" | "revision-lesson" | "starter";
-export type LibraryFile = { role: "pupil" | "answers"; format: "pdf" | "docx"; name: string; bytes: number; href: string };
+export type ResourceType = "unit-booklet" | "lesson-booklet" | "revision-lesson" | "one-off";
+/**
+ * `source` is the lesson source a build wrote: it opens the booklet in the Booklet builder rather than downloading.
+ * `board` and `board-answers` are a silent starter run's screen copies (one card a page), shown in Present, never listed.
+ */
+export type LibraryFile = { role: "pupil" | "answers" | "source" | "board" | "board-answers"; format: "pdf" | "docx" | "json"; name: string; bytes: number; href: string };
 export type Earlier = { updated: string; note?: string; files: LibraryFile[] };
 export type Resource = {
   id: string; year: number; unit: string; lesson?: string; version: string; part?: string; note?: string;
   title: string; type: ResourceType; status: "ready" | "waiting"; updated: string; files: LibraryFile[]; history: Earlier[];
+  /** One-offs only: the class, the day it is used, who asked for it, their sign-in email (they may delete it) and Kept (never folds away). */
+  class?: string; used?: string; askedBy?: string; owner?: string; kept?: boolean;
+  /** A silent starter run (one-offs only): page n is a starter, and the classes it was made for. */
+  starter?: boolean; classes?: string[];
+  /** What an adaptation (a version beside Main) was made for, when a teacher asked for it. */
+  adaptation?: { kind: "easier" | "harder" | "different"; from?: string };
+  /** Set when an editor ticked ✓ Checked on this version on the page (not in the published list). */
+  checked?: Check;
 };
 export type Part = { name: string; from: string; to: string };
 export type LibraryUnit = { code: string; title: string; lessons?: { code: string; title: string }[]; parts?: Part[] };
@@ -19,20 +31,35 @@ export type LibrarySection = { name: string; estimate?: boolean; units: LibraryU
 export type LibraryYear = { year: number; now?: string; sections: LibrarySection[] };
 export type Library = { schema: "mathsdock-library-served/2"; published: string; years: LibraryYear[]; resources: Resource[] };
 
-/** An open feedback thread (scripts/cloudflare/library-feedback.mjs). A lesson of null is the whole unit. */
-export type Comment = { who: string; when: string; text: string };
-export type Thread = { number: number; year: number; unit: string; version: string; lesson: string | null; kind: "lesson" | "unit"; queued: boolean; agreed: boolean; opened: string; comments: Comment[] };
-export const threadKey = (year: number, unit: string, version: string, lesson: string | null) => `${year}|${unit}|${version}|${lesson ?? ""}`;
-export const threadMap = (threads: Thread[]) => new Map(threads.map((t) => [threadKey(t.year, t.unit, t.version, t.lesson), t]));
+/**
+ * An open feedback thread (scripts/cloudflare/library-feedback.mjs). A lesson of null is the whole unit,
+ * unless `booklet` names a unit booklet (its part, or "Unit booklet"). `mine` marks comments the signed-in
+ * person wrote, which they may delete.
+ */
+export type Comment = { id?: number; who: string; when: string; text: string; mine?: boolean };
+export type Thread = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; kind: "lesson" | "unit" | "booklet"; queued: boolean; agreed: boolean; opened: string; comments: Comment[] };
+export const threadKey = (year: number, unit: string, version: string, lesson: string | null, booklet?: string | null) => `${year}|${unit}|${version}|${lesson ?? ""}|${booklet ?? ""}`;
+export const threadMap = (threads: Thread[]) => new Map(threads.map((t) => [threadKey(t.year, t.unit, t.version, t.lesson, t.booklet), t]));
+/** The name a unit booklet's feedback and checks go by. */
+export const bookletName = (r: Resource) => r.part ?? "Unit booklet";
 
 export const typeNames: Record<ResourceType, string> = {
   "unit-booklet": "Unit booklet",
   "lesson-booklet": "Lesson booklet",
   "revision-lesson": "Revision lesson",
-  starter: "Silent starter",
+  "one-off": "One-off",
 };
-const roleNames = { pupil: "Pupil", answers: "Answers" } as const;
-export const fileLabel = (file: LibraryFile) => `${roleNames[file.role]} ${file.format === "pdf" ? "PDF" : "Word"}`;
+const roleNames = { pupil: "Pupil", answers: "Answers", source: "Lesson source", board: "Board", "board-answers": "Board answers" } as const;
+export const fileLabel = (file: LibraryFile) => `${roleNames[file.role]} ${file.format === "pdf" ? "PDF" : file.format === "docx" ? "Word" : "file"}`;
+/** The files to download: the lesson source opens in the Booklet builder instead, and a starter's board copies show in Present. */
+export const downloads = (files: LibraryFile[]) => files.filter((f) => f.role === "pupil" || f.role === "answers");
+/** Opens a booklet in the Booklet builder, to edit it and save it back as a new version; null without a lesson source. */
+export function editHref(r: Resource): string | null {
+  const source = r.files.find((f) => f.role === "source");
+  if (!source) return null;
+  const q = new URLSearchParams({ open: source.href, resource: r.id, version: r.version, title: r.lesson ? `${r.lesson} ${r.title}` : r.title });
+  return `${pageHref("booklets")}?${q}`;
+}
 export const fileHref = (file: LibraryFile) => siteBase() + file.href;
 
 export async function loadLibrary(fetcher: typeof fetch = fetch): Promise<Library> {
@@ -57,7 +84,41 @@ export function unitOf(list: Library, year: number, code: string): LibraryUnit |
 export const isSchemeUnit = (code: string) => /^(A|NP|SP|GM)\d+$/.test(code);
 export const unitLabel = (unit: LibraryUnit) => (isSchemeUnit(unit.code) ? unit.code : unit.title);
 /** The short name inside a ring: the code, or ST, MR and so on for the extra shelves. */
-export const ringLabel = (unit: LibraryUnit) => (isSchemeUnit(unit.code) ? unit.code : ({ STARTERS: "ST", MOCK: "MR", REVIEW: "REV" } as Record<string, string>)[unit.code] ?? unit.code.slice(0, 3));
+export const ringLabel = (unit: LibraryUnit) => (isSchemeUnit(unit.code) ? unit.code : ({ [ONE_OFF_SHELF]: "1×", REVIEW: "REV" } as Record<string, string>)[unit.code] ?? unit.code.slice(0, 3));
+/** Each year's One-offs shelf (Tim, 28 Nov): mock revision, follow-up sheets, silent starters and the like. */
+export const ONE_OFF_SHELF = "ONEOFFS";
+export const ONE_OFF_DAYS = 7;
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** The day a one-off folds into Past one-offs: 7 days after it is used (or made, if no date was given). */
+export function foldDay(r: Resource) {
+  const d = new Date(`${(r.used ?? r.updated).slice(0, 10)}T12:00:00`);
+  d.setDate(d.getDate() + ONE_OFF_DAYS);
+  return isoDay(d);
+}
+/** A year's one-offs: current (newest use first), kept (never fold) and past (folded away). Deleted ones are left out. */
+/**
+ * A year's silent starter runs (Tim, 29 Nov 2026): teachers make their own for their own classes, and sharing waits
+ * for the head of department, so a teacher's list holds their own runs (and older runs that name no owner).
+ * `others` is for library editors only.
+ */
+export function starterRuns(list: Library, year: number, me: string) {
+  const runs = list.resources.filter((r) => r.year === year && r.type === "one-off" && r.starter).sort((a, b) => byLesson(a.title, b.title));
+  const who = me.trim().toLowerCase();
+  const isMine = (r: Resource) => !r.owner || (!!who && r.owner.toLowerCase() === who);
+  return { mine: runs.filter(isMine), others: runs.filter((r) => !isMine(r)) };
+}
+
+export function oneOffs(list: Library, year: number, today = new Date()) {
+  const all = list.resources.filter((r) => r.year === year && r.type === "one-off");
+  const when = (r: Resource) => r.used ?? r.updated;
+  const newest = (a: Resource, b: Resource) => when(b).localeCompare(when(a)) || a.title.localeCompare(b.title);
+  const now = isoDay(today);
+  return {
+    current: all.filter((r) => !r.kept && foldDay(r) > now).sort(newest),
+    kept: all.filter((r) => r.kept).sort((a, b) => byLesson(a.title, b.title)),
+    past: all.filter((r) => !r.kept && foldDay(r) <= now).sort(newest),
+  };
+}
 export const resourcesFor = (list: Library, year: number, unit: string) => list.resources.filter((r) => r.year === year && r.unit === unit);
 
 /** Main first, then the other versions in the order they were added. */
@@ -66,7 +127,8 @@ export function versionsOf(list: Library, year: number, unit: string): string[] 
 }
 
 export type LessonState = "none" | "waiting" | "ready" | "feedback";
-export type LessonRow = { code: string; title: string; resource?: Resource; state: LessonState; thread?: Thread };
+/** `main` is the Main lesson shown, greyed, where an adaptation leaves a lesson as it is. */
+export type LessonRow = { code: string; title: string; resource?: Resource; state: LessonState; thread?: Thread; main?: Resource };
 /**
  * One row per lesson of one version: the planned lessons in order, with any made lesson the plan does
  * not name (A4.00 Unit start) in its place. Starters and booster booklets have no lesson code, so each
@@ -87,6 +149,17 @@ export function lessonPlan(list: Library, year: number, code: string, version: s
     if (thread) Object.assign(row, { thread, state: "feedback" });
   }
   return ordered;
+}
+/**
+ * An adaptation's rows (Tim, 28 Nov): the lessons it changes, and Main's lesson, greyed, for every lesson it leaves
+ * as it is, so a teacher sees the whole unit in one list. The squares and summary still count only its own lessons.
+ */
+export function adaptationPlan(list: Library, year: number, code: string, version: string, threads = new Map<string, Thread>()): LessonRow[] {
+  const rows = lessonPlan(list, year, code, version, threads);
+  if (version === "Main") return rows;
+  const main = new Map(lessonPlan(list, year, code, "Main").map((r) => [r.code, r.resource]));
+  // A lesson someone has asked for or commented on in this adaptation keeps its own row, so the thread stays open to read.
+  return rows.map((r) => (!r.resource && !r.thread && r.code && main.get(r.code) ? { ...r, main: main.get(r.code) } : r));
 }
 /** Where each part starts and ends among the rows, or null for a unit in one booklet. */
 export function partRanges(unit: LibraryUnit | undefined, rows: LessonRow[]) {
@@ -109,39 +182,73 @@ export function searchLibrary(list: Library, query: string): Resource[] {
   if (!words.length) return [];
   return list.resources.filter((r) => {
     const unit = unitOf(list, r.year, r.unit);
-    const text = normal(`${r.lesson ?? ""} ${r.unit} ${unit?.title ?? ""} ${r.title} ${typeNames[r.type]} ${r.version} ${r.part ?? ""} year ${r.year} y${r.year} ${r.status === "waiting" ? "waiting" : "ready"}`);
+    const text = normal(`${r.lesson ?? ""} ${r.unit} ${unit?.title ?? ""} ${r.title} ${typeNames[r.type]} ${r.class ?? ""} ${r.askedBy ?? ""} ${r.version} ${r.part ?? ""} year ${r.year} y${r.year} ${r.status === "waiting" ? "waiting" : "ready"}`);
     return words.every((w) => text.includes(w));
   }).sort((a, b) => a.year - b.year || byLesson(a.lesson ?? a.unit, b.lesson ?? b.unit) || byLesson(a.type, b.type) || byLesson(a.version, b.version));
 }
 
-export type View = "shelves" | "map";
-export type LibraryState = { year: number; unit?: string; version?: string; view: View; q: string };
+export type View = "shelves" | "map" | "cover";
+/** `present` (a resource id, with `at` for an earlier build) opens that booklet in Present over the page. */
+export type LibraryState = { year: number; unit?: string; version?: string; view: View; q: string; present?: string; at?: string };
 /** The page's state from its address: `?year=9&unit=A7&version=Foundation`, `?view=map`, `?q=gradient`. */
 export function readState(search: string, fallbackYear = 7): LibraryState {
   const p = new URLSearchParams(search);
   const year = Number(p.get("year"));
-  return { year: [7, 8, 9, 10, 11].includes(year) ? year : fallbackYear, unit: p.get("unit") || undefined, version: p.get("version") || undefined, view: p.get("view") === "map" ? "map" : "shelves", q: p.get("q") ?? "" };
+  return { year: [7, 8, 9, 10, 11].includes(year) ? year : fallbackYear, unit: p.get("unit") || undefined, version: p.get("version") || undefined, view: p.get("view") === "map" ? "map" : p.get("view") === "cover" ? "cover" : "shelves", q: p.get("q") ?? "", present: p.get("present") || undefined, at: (p.get("present") && p.get("at")) || undefined };
 }
 export function writeState(state: LibraryState): string {
   const p = new URLSearchParams();
   p.set("year", String(state.year));
   if (state.unit) p.set("unit", state.unit);
   if (state.unit && state.version && state.version !== "Main") p.set("version", state.version);
-  if (state.view === "map") p.set("view", "map");
+  if (state.view !== "shelves") p.set("view", state.view);
   if (state.q) p.set("q", state.q);
+  if (state.present) p.set("present", state.present);
+  if (state.present && state.at) p.set("at", state.at);
   return `?${p}`;
 }
 
+/** An editor's ✓ Checked on one version of a booklet: it stays only while that version is current. */
+export type Check = { updated: string; by: string; at: string };
+export type Checks = Record<string, Check>;
+/** The list as the page shows it: a waiting booklet checked at its current version is ready. */
+export function applyChecks(list: Library, checks: Checks): Library {
+  if (!Object.keys(checks).length) return list;
+  return { ...list, resources: list.resources.map((r) => { const c = checks[r.id]; return c && c.updated === r.updated && r.status === "waiting" ? { ...r, status: "ready", checked: c } : r; }) };
+}
+
 /** Feedback from the Worker. `off` when the Worker has no GitHub token yet. */
-export type Feedback = { threads: Thread[]; canAct: boolean; me: string } | { off: string };
+export type Feedback = { threads: Thread[]; checks: Checks; canAct: boolean; me: string } | { off: string };
 export async function loadFeedback(fetcher: typeof fetch = fetch): Promise<Feedback> {
   const response = await fetcher(`${siteBase()}api/library/feedback`, { cache: "no-store" });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || !Array.isArray(body.threads)) return { off: body.error ?? "Feedback could not be loaded." };
-  return { threads: body.threads, canAct: body.canAct === true, me: String(body.me ?? "") };
+  return { threads: body.threads, checks: body.checks && typeof body.checks === "object" ? body.checks : {}, canAct: body.canAct === true, me: String(body.me ?? "") };
 }
-export type FeedbackAction = { action: "comment" | "queue" | "unqueue" | "no-change" | "restore" | "agree" | "keep"; year: number; unit: string; version: string; lesson?: string | null; text?: string; updated?: string };
+export type FeedbackAction = { action: "comment" | "delete" | "queue" | "unqueue" | "no-change" | "restore" | "agree" | "keep" | "check" | "uncheck"; year: number; unit: string; version: string; lesson?: string | null; booklet?: string | null; text?: string; updated?: string; id?: string; close?: boolean; cancelQueued?: boolean; comment?: number };
+
+/** What an action does to the feedback the page holds, so the page can show it before the Worker answers. */
+export function predictFeedback(old: Feedback, a: FeedbackAction): Feedback {
+  if ("off" in old) return old;
+  if (a.action === "check" && a.id && a.updated) return { ...old, checks: { ...old.checks, [a.id]: { updated: a.updated, by: old.me, at: new Date().toISOString() } }, threads: a.close ? old.threads.filter((t) => !same(t, a) || (t.queued && !a.cancelQueued)) : old.threads };
+  if (a.action === "delete") return { ...old, threads: old.threads.flatMap((t) => { if (!same(t, a)) return [t]; const comments = t.comments.filter((c) => c.id !== a.comment); return comments.length || t.queued || t.agreed ? [{ ...t, comments }] : []; }) };
+  if (a.action === "uncheck" && a.id) { const checks = { ...old.checks }; delete checks[a.id]; return { ...old, checks }; }
+  if (a.action === "no-change" || a.action === "keep") return { ...old, threads: old.threads.filter((t) => !same(t, a)) };
+  const lesson = a.lesson ?? null, booklet = a.booklet ?? null, found = old.threads.find((t) => same(t, a));
+  const thread: Thread = found ?? { number: 0, year: a.year, unit: a.unit, version: a.version, lesson, booklet, kind: lesson ? "lesson" : booklet ? "booklet" : "unit", queued: false, agreed: false, opened: new Date().toISOString(), comments: [] };
+  const note = a.action === "comment" ? a.text?.trim() : a.action === "restore" ? `Make the version of ${a.updated} current again.` : a.action === "agree" ? "Agreed: plan the change." : "";
+  const next: Thread = {
+    ...thread,
+    queued: a.action === "queue" || a.action === "restore" ? true : a.action === "unqueue" ? false : thread.queued,
+    agreed: a.action === "agree" || thread.agreed,
+    comments: note ? [...thread.comments, { who: old.me, when: new Date().toISOString(), text: note, mine: true }] : thread.comments,
+  };
+  return { ...old, threads: found ? old.threads.map((t) => (t === found ? next : t)) : [next, ...old.threads] };
+}
+const same = (t: Thread, a: FeedbackAction) => t.year === a.year && t.unit === a.unit && t.version === a.version && t.lesson === (a.lesson ?? null) && (t.booklet ?? null) === (a.booklet ?? null);
 export async function sendFeedback(action: FeedbackAction, fetcher: typeof fetch = fetch) {
   const response = await fetcher(`${siteBase()}api/library/feedback`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) });
-  if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error ?? "That could not be saved.");
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error ?? "That could not be saved.");
+  return typeof body.warning === "string" ? body.warning : "";
 }

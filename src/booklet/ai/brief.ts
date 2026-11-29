@@ -145,7 +145,8 @@ ${JSON.stringify(exampleLessonSource)}
 
 /** One lesson as a booklet of its own, so it can be laid out and checked alone. */
 function soloBooklet(lesson: Lesson): Booklet {
-  return { tool: "resource", schemaVersion: 1, document: { kind: "booklet-a4", title: "Check", code: "", group: "", coverNote: "", nameLine: false, lessonName: "", lessonBadge: "", notation: "maths", intro: null, firstLessonNumber: 1, lessons: [lesson], retrieval: null } };
+  return { tool: "resource", schemaVersion: 1, document: { kind: "booklet-a4", title: "Check", code: "", group: "", coverNote: "", nameLine: false, lessonName: "", lessonBadge: "",
+    lessonNumbered: true, notation: "maths", intro: null, firstLessonNumber: 1, lessons: [lesson], retrieval: null, revision: null, part: null, maxSides: 64 } };
 }
 
 const REVEALING = /^(worked[A-Za-z]*|calculate|answerVisible)$/;
@@ -168,7 +169,7 @@ function revealing(lesson: Lesson): string[] {
   lesson.sections.forEach((s, si) =>
     s.cards.forEach((c, ci) => {
       // A worked example may show its answer; only pupil cards are checked.
-      if (s.kind === "worked" && ci % 2 === 0) return;
+      if (s.kind === "worked" && ci === 0) return; // N39: one worked example, then one to three our turns.
       c.items.forEach((it, ii) => visit(it as never, `lesson.sections.${si}.cards.${ci}.items.${ii}`));
     }),
   );

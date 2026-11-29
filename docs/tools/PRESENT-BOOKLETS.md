@@ -1,0 +1,162 @@
+# Present a booklet
+
+Tim's idea (28 Nov 2026): teach straight from a Resource library booklet instead of downloading the PDF and
+putting it into OneNote. He chose option A of the mock-ups (https://claude.ai/artifact/96Gav9V7F23nRYkby7jJ1t):
+one scrolling column of sides with the Question Bank's tools and a settings column on the right.
+
+## What it does now (first pull request)
+
+- **Present** is a navy link beside the PDF links on every library lesson, unit booklet, search result and earlier
+  build that has a pupil PDF. It opens over the library at `/library?…&present=<resource id>` (`&at=<updated>` for an
+  earlier build), so Back and a shared link both work.
+- The sides are the delivered PDFs drawn by pdf.js, exactly as printed. Nothing is re-laid-out. Sides draw when
+  they come near the view and stay stretched while a zoom redraws them sharp.
+- **Pupil | Answers** (key A) swaps the copy underneath. The answers copy has the pupil copy's layout, so one ink
+  layer per side serves both. If the two copies have different side counts the column says so.
+- **Version** lists the same booklet in every version (Main first) and each one's earlier builds from its history.
+- The surround is light grey (`#eef1f5`), not white or dark, and is writable: a pen-down beside a side draws on the
+  nearest side, as in the Question Bank.
+- The pen is one shared component with the Question Bank: `src/bank/usePen.ts` holds the pen's state, settings,
+  undo and redo, pointer and keys, and both pages draw with `AnnotationBar.tsx`, `AnnotationLayer.tsx`,
+  `inkShape.ts` and `inkSnap.ts`. Change the pen there, never in one page. Pens and highlighters work as in
+  OneNote (Tim, 28 Nov 2026): each is its own coloured icon on the rail that remembers its own colour and one of six
+  sizes in printed millimetres (pens 0.3 to 3 mm, highlighters 3 to 15 mm); the chosen one drops down with an
+  outline, and tapping it again opens its pop-up (preview, thickness, recent colours, palette, More colours, Delete);
+  + adds a copy of the chosen one; number keys pick a pen. Rainbow and Galaxy sparkle pens (`sparkle.tsx`) reveal one
+  glitter picture under the page through all their strokes, so going over the same place never stacks, with a faint
+  twinkle that stays still under reduced motion. The rail starts with the eight pen colours, the two sparkle pens and four
+  highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
+  colour where they overlap. Select (S, Tim 29 Nov 2026): tap a stroke or drag a box round some to choose them (Shift adds), then drag to move,
+  turn by the round handle (level and upright within 5°, with a "Turned 90° clockwise" readout) or resize from the
+  corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Shapes (Tim 29 Nov 2026, `inkShapes.ts`): lines (line,
+  arrow, double arrow); triangles (any, equilateral, isosceles, right-angled, obtuse); quadrilaterals (square,
+  rectangle, parallelogram, rhombus, kite, trapezium, isosceles and right-angled trapezium, arrowhead, any); polygons
+  (regular pentagon to decagon, irregular pentagon and hexagon, each button showing its number of sides; circle, ellipse); maths (coordinate axes with 1 cm
+  ticks, a coordinate grid, first-quadrant axes, a ratio table drawn as the Diagram Builder draws it (two 15 mm columns, a 10 mm heading band and three 10 mm rows, inside rules only), and grids for expanding a single or double
+  bracket drawn as the Diagram Builder draws them: 15 mm cells, inside lines only, × in the corner). Each drops at
+  printed size in the middle of the view in the line chosen at the top of the Shapes menu (thickness from the pen's six, colour from the pen palette; black and Medium 0.8 mm unless changed, remembered on this device as `qb-shape-pen`), already chosen with Select, and moves,
+  turns and resizes as one. A chosen shape with corners shows a yellow dot on each movable corner: dragging one moves
+  that corner and the shape keeps its kind (a parallelogram stays a parallelogram, a rectangle keeps its right angles,
+  an isosceles triangle stays isosceles; a right-angled triangle's sharp corners slide along their sides). The corners
+  are kept on the strokes (`Stroke.shape`) and follow every move, turn and resize; each drag is one undo step.
+  Also eraser, laser,
+  move, straight lines, shape snapping, level and upright within 5°,
+  stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
+  `mathsToolsGeometry.ts`): a 15 cm ruler, a 180° protractor and compasses drawn at printed size with the page (so they
+  grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°). The ruler turns about its pink centre of rotation, which the teacher drags anywhere on the ruler along its 0 to 15 cm scale (whole mm, catching on the measuring edge and the starting line; it is picked up only inside the ruler, so a pen beside it still rules along the edge; the readout says "Turns about 4.3 cm"); dragged past an edge it slides along that edge.
+  The ruler and protractor are solid: ink that reaches them is pushed to the nearest edge through `inkGuide.ts`. The
+  compasses' needle moves them, the pencil leg sets the radius to the nearest mm, and swinging the top draws an arc
+  with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor; it is off until the teacher turns it on. Tracing paper
+  (`TracingPaper.tsx`) is a 120 × 90 mm see-through sheet: ink that starts on it stays on the paper and moves with it, and the pen keeps its own pointer over it;
+  slide it by its tab, turn it by its handle (quarter turns snap, the readout says "Turned 90° clockwise"); add a centre
+  of rotation (on the paper only, snapping to line ends within 2.5 mm; dragged past an edge it slides along that edge) to pin it and turn about that point; flip it over
+  (about the centre if set); copy what is underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when
+  that was the last ink drawn. Tools are screen only. Fist erase works only on boards that report contact size to the browser; Tim's SMART
+  board does not (tested with CueCurve, Nov 2026), so it is not promised.
+- Coloured overlays sit in the foot bar as squares with no names (Off, then the teacher's colours, starting Yellow,
+  Blue, Green, Lilac), the same control as the Question Bank's (`OverlaySquares.tsx`). Tap the chosen colour again to
+  alter it (pale palette or More colours) or remove it; + adds one, up to 12 (Tim, 29 Nov 2026). The choice and the
+  list are kept on this computer (`qb-overlay`, `qb-overlays`) and shared with the Question Bank.
+- Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
+  The same zoom controls (out, the zoom (tap to go back to fit), in, Fit width, Fit page) are in the foot bar and in
+  the Display dock (Tim, 29 Nov 2026). Zoomed in, the Question Bank's overview map shows the page in view with a box for
+  the part on screen; click or drag in it to move. Shown or hidden is shared with the Question Bank (`qb-overview`).
+- **Display** goes full screen with only the pages, the rail and a dock (page number, Pupil | Answers, Annotate,
+  Exit Display). Escape puts the pen down first, then leaves Display. The current page stays at the top.
+- The right column's cards fold: Pages (a small picture of each page with its ink, drawn as it scrolls into view) and one small "Pen and keys" info card,
+  the default pattern for help (Tim, 29 Nov 2026). Under 1,100 px wide the column hides.
+- Ink never reaches a download or link.
+
+## Classes and where you got to (second step)
+
+- The Class card (top of the column, foldable; the teal pill in the top bar opens it) asks "Teaching which class?"
+  with recent classes as buttons. A class is a short label of letters and digits (`9 x` becomes `9X`, `10x-Ma` becomes
+  `10XMA`), never pupil data. Ink drawn before a class is chosen goes with the class.
+- With a class chosen, its ink and place are saved for that exact build (`src/library/present/presentStore.ts`):
+  in this browser at once (key `present-ink|<class>|<resource id>@<updated>.<tag>`, where the tag comes from the
+  pupil file so two builds published on the same day keep apart) and on the site ten seconds later, or
+  as soon as the teacher leaves Present or the page closes. Another class has its own ink.
+- The place follows the current side; **⚑ We stopped here** pins it by hand and shows a flag on that side's thumbnail.
+  Next time, "Last time … You stopped at side N" offers **Go to where we stopped** (never forced).
+- If the class has ink on a different build of this booklet, the card says so and offers to open that build, so a
+  rebuilt booklet never moves a class's ink.
+- Without a class, ink is kept until you leave.
+- The site copy follows the teacher between computers. When a class opens, Present reads the site copy and keeps
+  whichever copy is newer, adding any ink drawn while it waited; nothing is saved until that is settled (at most 4 s),
+  and opening a class saves nothing, only new ink or a new place does. Ink drawn just before closing is saved as
+  Present closes. When the site cannot be
+  reached (or on a preview without sign-in) the card says "saved in this browser" and carries on; a failed site save
+  is tried again every 30 seconds.
+
+### Site store
+
+- `/api/present/ink` in the site Worker (`scripts/cloudflare/present-ink.mjs`), behind the same Cloudflare Access
+  sign-in as the library. It reuses the existing private R2 bucket (`BANK`), so there is nothing to switch on.
+- One JSON object per teacher, class and build: `present-ink/<first 32 hex of SHA-256 of the signed-in email>/<class>/<build>.json`.
+  Addresses never appear in object names. Only the signed-in teacher reads or writes their own records.
+- `GET ?class=9X&build=<id>@<updated>` returns `{record}` (or `null`); `GET ?class=9X` lists that class's builds
+  (newest first, at most 200); `PUT` takes JSON `{class, build, record}` only (a cross-site form cannot write), up to
+  1.5 MB, and checks the record's shape. Class labels are `A-Z0-9`, at most 12; build keys match the library ids.
+- Writes are debounced to one every ten seconds while drawing, well inside R2's free monthly operations.
+- Nothing clears old records yet; a yearly clear-out of `present-ink/` is a later step if Tim wants one.
+
+## Teacher notes on both copies (third step)
+
+- `src/library/present/teacherNotes.ts` reads each answers side's NCETM chips (its web links, named by the words
+  inside each chip) and its Watch for / Ask band (the text in the misconception band of the footer, whose place
+  matches `MISCONCEPTION` in `booklet-render.ts`; a unit test keeps the two in step).
+- On the pupil copy, Present draws those notes on screen where the answers copy prints them, at their printed size
+  (8 pt), in the side panel's colours: green NCETM chip, orange Watch for box, grey Ask box (Tim, 29 Nov 2026). They
+  are redrawn rather than cut from the answers page, so older builds printed in other colours match too. If the
+  screen font sets the words a little wider than the PDF, they are eased down to fit the printed box.
+- Each note in the "Teacher notes on this page" card has its own tick on the left (NCETM, Watch for, Ask); a tick
+  covers that kind on every page and is remembered in the browser. T turns them all off, or all back on, and works
+  from a tick box too.
+- Chips are clickable on both copies, and the click area lies exactly over the chip. While the pen is out the chip
+  takes ink, and a small green arrow at its end opens the link. An unticked NCETM chip leaves no link on the page.
+- On screen Present says pages, not sides, to match the page numbers printed in each footer (Tim, 29 Nov 2026).
+- Booklets without notes (older builds) simply show none; no rebuild is needed.
+
+## Feedback while looking or teaching
+
+- The "Feedback on this booklet" card (folded until used): **Pin a comment**, then tap a spot on a side; each pin has
+  its own box. **Send** posts one comment to the library feedback for that lesson (or unit booklet part), naming the
+  build and each pin's side and place, through the library's own feedback route.
+- In a lesson, N drops a quick-note flag on the side under the pointer (or the current side) and nothing else
+  happens. Leaving Display with quick notes shows one line, "Send N notes as feedback?", with Send and Not now.
+- Display has no feedback or version controls.
+
+## Movable pen rail
+
+- In Present the rail has a grip at the top (`AnnotationBar`'s optional `movable`). Drag it anywhere over the pages.
+  While dragging only a dashed outline moves (no relayout, so no jerk); it has the upright shape the rail takes when
+  let go. As soon as the outline touches a side (for the bottom, the moment the bottom of the pen tools touches it), it turns into a solid blue band along that side to show where the rail will dock (`dropPlace` in
+  `railPlace.ts`; Tim, 29 Nov 2026).
+  Along the top or bottom it is one horizontal bar of the same tools; pen pop-ups open below or above it, and with
+  the bar at the bottom the Display dock moves to the top. Double-click the grip to put it back on the right; Enter on
+  the grip moves it round the edges (right, bottom, left, top). Where it was left is remembered on this computer
+  (`present-rail`).
+- The Question Bank's rail stays fixed until Tim asks for the same there.
+
+Open questions answered with the recommended option unless Tim says otherwise: ink saved on the site behind staff
+sign-in (built: reuses the private R2 bucket), private to each teacher, teacher notes on by default,
+kept for the school year, spare working space later, older booklets work without rebuilds.
+
+## Silent starters and the lesson that follows
+
+Tim, 29 Nov 2026. A silent starter run (a library one-off with `starter: true`, docs/content/RESOURCE-LIBRARY.md)
+opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and feedback pins.
+
+- It shows the run's `board` copy, one card a page, when it has one; the Pupil PDF button still downloads the print
+  copy (two cards on each sheet).
+- For a class it opens on that class's starter: the page it was on, again on the same day, or the next page on a
+  later day (`starterPage` in `presentModel.ts`). Present already saves the page each class is on.
+- **Lesson** (key L) on a starter opens the booklet this class last had open in Present (by the class's saved
+  records here and on the site, `classNext`), at the page it was on. **Starter** (key S) on a booklet goes back.
+  Both stay in the same Present window, so the class, Display, pen and overlay carry over. L only works with the pen
+  down (it picks the line pen while drawing).
+
+## Checks
+
+`npx playwright test --project=library` runs `e2e/present.spec.ts` with made-up three-side PDFs; unit tests are in
+`src/library/present/*.test.ts`; the site store's tests are in `scripts/cloudflare/site-worker.test.mjs`.

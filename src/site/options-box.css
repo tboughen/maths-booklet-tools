@@ -226,7 +226,8 @@
 
 /* A folded group: icon, name and summary in one row; the whole row opens it. */
 .md-kit .panel-card.md-fold {
-  gap: 0;
+  /* The 8 px gap between the row and the opened body comes from settings-kit.css; it must not depend on which
+     stylesheet loads last (29 Nov 2026: a gap of 0 here won only when the chunk order changed). */
   padding-block: 8px;
 }
 .md-fold-head {

@@ -316,6 +316,10 @@
                   "type": "string",
                   "maxLength": 12
                 },
+                "lessonNumbered": {
+                  "default": true,
+                  "type": "boolean"
+                },
                 "notation": {
                   "default": "plain",
                   "description": "maths (every new booklet): {3/4} prints as a stacked fraction, and typed maths prints as on a paper (x^2 as x², a true minus, <= as ≤, sqrt as √, pi as π, letters used as maths in italic). plain: text prints as typed.",
@@ -380,6 +384,25 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "lessons": {
+                          "default": [],
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 120
+                          }
+                        },
+                        "highlight": {
+                          "default": [],
+                          "maxItems": 20,
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 19
+                          }
                         }
                       },
                       "additionalProperties": false
@@ -393,7 +416,7 @@
                   "default": 1,
                   "type": "integer",
                   "minimum": 0,
-                  "maximum": 1
+                  "maximum": 20
                 },
                 "lessons": {
                   "minItems": 1,
@@ -466,6 +489,10 @@
                               "type": "string",
                               "maxLength": 60
                             },
+                            "ourTurnsReason": {
+                              "type": "string",
+                              "maxLength": 160
+                            },
                             "columns": {
                               "default": 1,
                               "anyOf": [
@@ -487,6 +514,55 @@
                                 "restart",
                                 "letters"
                               ]
+                            },
+                            "ncetm": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                },
+                                "url": {
+                                  "type": "string",
+                                  "maxLength": 300
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "explain",
+                                    "diagnose",
+                                    "extend"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "url"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "misconception": {
+                              "type": "object",
+                              "properties": {
+                                "watch": {
+                                  "type": "string",
+                                  "maxLength": 110
+                                },
+                                "ask": {
+                                  "type": "string",
+                                  "maxLength": 90
+                                },
+                                "source": {
+                                  "type": "string",
+                                  "maxLength": 45
+                                }
+                              },
+                              "required": [
+                                "watch",
+                                "ask",
+                                "source"
+                              ],
+                              "additionalProperties": false
                             },
                             "cards": {
                               "minItems": 1,
@@ -904,6 +980,10 @@
                                                   "text": {
                                                     "type": "string",
                                                     "maxLength": 300
+                                                  },
+                                                  "isNew": {
+                                                    "type": "boolean",
+                                                    "const": true
                                                   }
                                                 },
                                                 "required": [
@@ -1440,6 +1520,10 @@
                                                             "text": {
                                                               "type": "string",
                                                               "maxLength": 300
+                                                            },
+                                                            "isNew": {
+                                                              "type": "boolean",
+                                                              "const": true
                                                             }
                                                           },
                                                           "required": [
@@ -1590,6 +1674,10 @@
                                     "type": "boolean",
                                     "const": true
                                   },
+                                  "newStep": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
                                   "tall": {
                                     "type": "integer",
                                     "minimum": 2,
@@ -1617,6 +1705,29 @@
                           ],
                           "additionalProperties": false
                         }
+                      },
+                      "cover": {
+                        "type": "object",
+                        "properties": {
+                          "className": {
+                            "type": "string",
+                            "maxLength": 20
+                          },
+                          "room": {
+                            "type": "string",
+                            "maxLength": 20
+                          },
+                          "date": {
+                            "type": "string",
+                            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                          }
+                        },
+                        "required": [
+                          "className",
+                          "room",
+                          "date"
+                        ],
+                        "additionalProperties": false
                       },
                       "teacherNotes": {
                         "default": "",
@@ -1661,6 +1772,11 @@
                               "answer": {
                                 "type": "string",
                                 "maxLength": 80
+                              },
+                              "heading": {
+                                "default": "",
+                                "type": "string",
+                                "maxLength": 60
                               }
                             },
                             "required": [
@@ -1680,6 +1796,103 @@
                       "type": "null"
                     }
                   ]
+                },
+                "revision": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "title": {
+                          "default": "Revision",
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "instruction": {
+                          "default": "Read each example, then try the question below it. The answers are upside down at the bottom.",
+                          "type": "string",
+                          "maxLength": 160
+                        },
+                        "cards": {
+                          "minItems": 1,
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "propertyNames": {
+                              "type": "string"
+                            },
+                            "additionalProperties": {}
+                          },
+                          "description": "Booklet cards, exactly as in a lesson section's cards."
+                        },
+                        "answers": {
+                          "default": [],
+                          "maxItems": 16,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "label": {
+                                "type": "string",
+                                "maxLength": 8
+                              },
+                              "answer": {
+                                "type": "string",
+                                "maxLength": 60
+                              }
+                            },
+                            "required": [
+                              "label",
+                              "answer"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "cards"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "part": {
+                  "default": null,
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "n": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9
+                        },
+                        "of": {
+                          "type": "integer",
+                          "minimum": 2,
+                          "maximum": 9
+                        }
+                      },
+                      "required": [
+                        "n",
+                        "of"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "maxSides": {
+                  "default": 64,
+                  "type": "integer",
+                  "minimum": 4,
+                  "maximum": 400
                 }
               },
               "required": [
@@ -1688,7 +1901,7 @@
                 "lessons"
               ],
               "additionalProperties": false,
-              "description": "The booklet: cover fields, an optional unit introduction and the lessons in order."
+              "description": "The editable content inside an envelope. Change it with operations, not by hand."
             }
           },
           "required": [
@@ -2814,6 +3027,10 @@
                                                   "text": {
                                                     "type": "string",
                                                     "maxLength": 300
+                                                  },
+                                                  "isNew": {
+                                                    "type": "boolean",
+                                                    "const": true
                                                   }
                                                 },
                                                 "required": [
@@ -3350,6 +3567,10 @@
                                                             "text": {
                                                               "type": "string",
                                                               "maxLength": 300
+                                                            },
+                                                            "isNew": {
+                                                              "type": "boolean",
+                                                              "const": true
                                                             }
                                                           },
                                                           "required": [
@@ -3497,6 +3718,10 @@
                                     "description": "Hidden worked solution: stored with the question, never printed."
                                   },
                                   "wide": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "newStep": {
                                     "type": "boolean",
                                     "const": true
                                   },
@@ -4093,6 +4318,10 @@
                                                   "text": {
                                                     "type": "string",
                                                     "maxLength": 300
+                                                  },
+                                                  "isNew": {
+                                                    "type": "boolean",
+                                                    "const": true
                                                   }
                                                 },
                                                 "required": [
@@ -4641,6 +4870,10 @@
                                                             "text": {
                                                               "type": "string",
                                                               "maxLength": 300
+                                                            },
+                                                            "isNew": {
+                                                              "type": "boolean",
+                                                              "const": true
                                                             }
                                                           },
                                                           "required": [
@@ -4792,6 +5025,10 @@
                                     "description": "Hidden worked solution: stored with the question, never printed."
                                   },
                                   "wide": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "newStep": {
                                     "type": "boolean",
                                     "const": true
                                   },

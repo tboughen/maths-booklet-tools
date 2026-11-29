@@ -1,8 +1,13 @@
 import { libraryFeedback } from './library-feedback.mjs';
+import { coverRequests } from './cover-requests.mjs';
+import { libraryEdits } from './library-edits.mjs';
+import { adaptRequests } from './adapt-requests.mjs';
+import { presentInk } from './present-ink.mjs';
+import { penSettings } from './pen-settings.mjs';
 // MathsDock website Worker.
 //
 // Static assets are served directly by Workers Static Assets. Only
-// /bank/assets/*, /library-data/* and /api/report reach this script (see run_worker_first in wrangler.jsonc).
+// /bank/assets/*, /library-data/*, /api/report and the /api/library/* routes reach this script (see run_worker_first in wrangler.jsonc).
 // Question-bank PDFs and PNGs, and schemes of work (JSON), are read from the private R2 bucket through the
 // BANK binding, so they sit behind the same Cloudflare Access rule as the rest
 // of /bank instead of on a public R2 custom domain.
@@ -111,7 +116,8 @@ export async function serveBankAsset(request, env, options = {}) {
 // R2 bucket under library/. The list changes with each publish, so it is checked every time; each file
 // sits under its own SHA-256, so it never changes.
 export const libraryListKey = 'library/library.json';
-export const libraryFileKey = /^library\/files\/[a-f0-9]{64}\/([a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx))$/;
+// Edited lesson sources saved from the Booklet builder sit beside the files under library/edits/<sha256>/ (library-edits.mjs).
+export const libraryFileKey = /^library\/(?:files|edits)\/[a-f0-9]{64}\/([a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json))$/;
 const libraryTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json; charset=utf-8' };
 
 export async function serveLibrary(request, env, options = {}) {
@@ -128,7 +134,7 @@ export async function serveLibrary(request, env, options = {}) {
   if (file) {
     headers.set('Content-Type', libraryTypes[file[2]]);
     headers.set('Cache-Control', gatedCache);
-    // PDFs open in the browser; Word files download. Either way the file keeps its readable name.
+    // PDFs open in the browser; Word files and lesson sources download. Either way the file keeps its readable name.
     headers.set('Content-Disposition', `${file[2] === 'pdf' ? 'inline' : 'attachment'}; filename="${file[1]}"`);
   } else {
     headers.set('Content-Type', libraryTypes.json);
@@ -155,17 +161,19 @@ export async function submitReport(request, env, { fetcher = fetch, ...options }
   let body;
   try { body = await request.json(); } catch { return json(400, { error: 'The report could not be read.' }); }
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
-  if (!message) return json(400, { error: 'Describe the problem before sending.' });
+  // "Shown too early" (the question needs something the class has not been taught) can be sent without a description.
+  const early = body?.kind === 'early';
+  if (!message && !early) return json(400, { error: 'Describe the problem before sending.' });
   if (message.length > reportLimits.message) return json(400, { error: `Keep the description under ${reportLimits.message} characters.` });
   const source = field(body.source), question = field(body.question);
   if (!source || !question) return json(400, { error: 'The report must name a question.' });
   const sender = field(claims.email) || 'unknown sender';
-  const details = [['Question', `${source} (${question})`], ['Showing', field(body.showing)], ['Sparx code', field(body.code)], ['Catalogue', field(body.version)], ['Link', field(body.link)], ['From', sender]]
+  const details = [['Question', `${source} (${question})`], ['Kind', early ? 'Shown too early' : ''], ['Ready after', early ? field(body.readyAfter) : ''], ['Showing', field(body.showing)], ['Sparx code', field(body.code)], ['Catalogue', field(body.version)], ['Link', field(body.link)], ['From', sender]]
     .filter(([, value]) => value).map(([name, value]) => `- **${name}:** \`${value}\``).join('\n');
   const response = await fetcher(`https://api.github.com/repos/${reportRepo}/issues`, {
     method: 'POST',
     headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${env.REPORT_GITHUB_TOKEN}`, 'Content-Type': 'application/json', 'User-Agent': 'mathsdock-site', 'X-GitHub-Api-Version': '2022-11-28' },
-    body: JSON.stringify({ title: `Question bank report: ${source}`, body: `${message}\n\n${details}` }),
+    body: JSON.stringify({ title: `${early ? 'Shown too early' : 'Question bank report'}: ${source}`, body: `${message || '(No description.)'}\n\n${details}` }),
   });
   if (!response.ok) return json(502, { error: 'The report could not be sent. Try again later.' });
   return json(201, { ok: true });
@@ -180,6 +188,51 @@ export async function serveLibraryFeedback(request, env, { fetcher = fetch, ...o
   return libraryFeedback(request, env, claims, fetcher);
 }
 
+// Booklets edited on the site and saved to the library (library-edits.mjs), behind the same sign-in.
+export async function serveLibraryEdits(request, env, { fetcher = fetch, ...options } = {}) {
+  const settings = accessSettings(env);
+  if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
+  const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options });
+  if (!claims) return json(403, { error: 'Sign in again to save to the library.' });
+  return libraryEdits(request, env, claims, fetcher);
+}
+
+// Cover lesson requests from absent teachers (cover-requests.mjs), behind the same sign-in.
+export async function serveCoverRequests(request, env, { fetcher = fetch, ...options } = {}) {
+  const settings = accessSettings(env);
+  if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
+  const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options });
+  if (!claims) return json(403, { error: 'Sign in again to ask for a cover lesson.' });
+  return coverRequests(request, env, claims, fetcher);
+}
+
+// Adaptation requests from teachers (adapt-requests.mjs), behind the same sign-in.
+export async function serveAdaptRequests(request, env, { fetcher = fetch, ...options } = {}) {
+  const settings = accessSettings(env);
+  if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
+  const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options });
+  if (!claims) return json(403, { error: 'Sign in again to ask for an adaptation.' });
+  return adaptRequests(request, env, claims, fetcher);
+}
+
+// Present's saved ink and place for each class (present-ink.mjs), behind the same sign-in.
+export async function servePresentInk(request, env, { fetcher = fetch, ...options } = {}) {
+  const settings = accessSettings(env);
+  if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
+  const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options });
+  if (!claims) return json(403, { error: 'Sign in again to save your ink.' });
+  return presentInk(request, env, claims);
+}
+
+// Each teacher's pens and highlighters (pen-settings.mjs), behind the same sign-in.
+export async function servePenSettings(request, env, { fetcher = fetch, ...options } = {}) {
+  const settings = accessSettings(env);
+  if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
+  const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options });
+  if (!claims) return json(403, { error: 'Sign in again to keep your pens.' });
+  return penSettings(request, env, claims);
+}
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
@@ -187,6 +240,11 @@ export default {
     if (pathname.startsWith('/library-data/')) return serveLibrary(request, env);
     if (pathname === '/api/report') return submitReport(request, env);
     if (pathname === '/api/library/feedback') return serveLibraryFeedback(request, env);
+    if (pathname === '/api/library/cover') return serveCoverRequests(request, env);
+    if (pathname === '/api/library/edit') return serveLibraryEdits(request, env);
+    if (pathname === '/api/library/adapt') return serveAdaptRequests(request, env);
+    if (pathname === '/api/present/ink') return servePresentInk(request, env);
+    if (pathname === '/api/pens') return servePenSettings(request, env);
     // run_worker_first limits this script to these paths; anything else is static.
     return env.ASSETS ? env.ASSETS.fetch(request) : text(404, 'Not found');
   },

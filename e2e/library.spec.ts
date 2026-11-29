@@ -8,14 +8,20 @@ import { test, expect, type Page } from "./release-fixtures";
 const fixture = readFileSync(new URL("./fixtures/library.json", import.meta.url), "utf8");
 type Sent = Record<string, unknown>;
 const thread = (over: Sent) => ({ number: 7, year: 9, unit: "A7", version: "Main", lesson: "A7.04", kind: "lesson", queued: false, agreed: false, opened: "2026-11-25T09:00:00Z", comments: [{ who: "Sam Jones", when: "2026-11-25T09:00:00Z", text: "Question 12 needs a whole-number example first." }], ...over });
-async function open(page: Page, address = "/library", { threads = [thread({})] as Sent[], canAct = true, feedback = true } = {}) {
-  const sent: Sent[] = [];
-  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: fixture }));
+async function open(page: Page, address = "/library", { threads = [thread({})] as Sent[], canAct = true, feedback = true, list = fixture } = {}) {
+  const sent: Sent[] = [], checks: Record<string, Sent> = {};
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: list }));
   await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7" }));
   await page.route("**/api/library/feedback", async (route) => {
     if (!feedback) return route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Feedback isn't switched on yet." }) });
-    if (route.request().method() === "POST") { sent.push(route.request().postDataJSON()); return route.fulfill({ contentType: "application/json", body: '{"ok":true}' }); }
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads, canAct, me: "Tim Boughen" }) });
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      sent.push(body);
+      if (body.action === "check") checks[body.id] = { updated: body.updated, by: "Tim Boughen", at: "2026-11-25T12:00:00Z" };
+      if (body.action === "uncheck") delete checks[body.id];
+      return route.fulfill({ contentType: "application/json", body: '{"ok":true}' });
+    }
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads, checks, canAct, me: "Tim Boughen" }) });
   });
   await page.goto(address);
   return { main: page.getByRole("main"), sent };
@@ -52,12 +58,21 @@ test("a year shows rings in teaching order and a unit shows its parts, versions,
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("library-shelves.png") });
 
-  await detail.getByRole("group", { name: "Versions" }).getByRole("button", { name: "Foundation" }).click();
+  await detail.getByRole("group", { name: "Adaptations" }).getByRole("button", { name: "Foundation" }).click();
   await expect(page).toHaveURL(/year=9&unit=A7&version=Foundation$/);
   await expect(detail.locator(".library-rows > li.is-waiting")).toHaveCount(2);
-  await expect(detail).toContainText("Each version sits alongside the main one");
+  await expect(detail).toContainText("Each adaptation sits beside Main");
+  await expect(detail.locator(".library-rows > li.is-main").first()).toContainText("Same as Main");
   await page.goBack();
   await expect(page).toHaveURL(/\/library\?year=9$/);
+  await expect(detail).toContainText("Choose a unit");
+  // The open unit closes when clicked again, or when empty space among the units is clicked.
+  await a7.click();
+  await expect(page).toHaveURL(/year=9&unit=A7$/);
+  await a7.click();
+  await expect(page).toHaveURL(/\/library\?year=9$/);
+  await a7.click();
+  await units.getByRole("heading", { name: "Year 9", exact: true }).click();
   await expect(detail).toContainText("Choose a unit");
 });
 
@@ -87,12 +102,63 @@ test("staff comment on a lesson and the editor queues it, closes it or brings ba
   await expect(drawer).toBeHidden();
 });
 
+test("an editor sets the status switch to Checked and the lesson turns green at once, and Waiting undoes it", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { main, sent } = await open(page, "/library?year=9&unit=A7", { threads: [] });
+  const detail = main.getByRole("complementary", { name: "Unit resources" });
+  const a700 = detail.locator(".library-rows > li").filter({ hasText: "A7.00" });
+  await expect(a700).toHaveClass(/is-waiting/);
+  const status = a700.getByRole("group", { name: "Status of A7.00" });
+  await expect(status.getByRole("button", { name: "Waiting" })).toHaveAttribute("aria-pressed", "true");
+  await status.getByRole("button", { name: "Feedback" }).click();
+  await expect(status.getByRole("button", { name: "Feedback" })).toHaveAttribute("aria-pressed", "true");
+  await a700.getByRole("button", { name: "Cancel" }).click();
+  await expect(status.getByRole("button", { name: "Waiting" })).toHaveAttribute("aria-pressed", "true");
+  await expect(a700.getByRole("group", { name: "Feedback on A7.00" })).toHaveCount(0);
+  await status.getByRole("button", { name: "Checked" }).click();
+  await expect(a700).toHaveClass(/is-ready/);
+  await expect(a700).toContainText("Checked by Tim Boughen");
+  await expect(status.getByRole("button", { name: "Checked" })).toHaveAttribute("aria-pressed", "true");
+  expect(sent[0]).toMatchObject({ action: "check", year: 9, unit: "A7", version: "Main", lesson: "A7.00", id: "y9-a7-00-lesson-booklet", updated: "2026-11-22" });
+  await status.getByRole("button", { name: "Waiting" }).click();
+  await expect(a700).toHaveClass(/is-waiting/);
+  await expect.poll(() => sent.map((s) => s.action)).toEqual(["check", "uncheck"]);
+});
+
+test("anyone deletes their own comment with Undo, asks for a lesson not made yet, and a unit booklet has its own switch", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const mine = thread({ comments: [{ id: 5, who: "Tim Boughen", when: "2026-11-25T09:00:00Z", text: "Page 3 typo.", mine: true }, { id: 6, who: "Sam Jones", when: "2026-11-25T09:05:00Z", text: "Agreed." }] });
+  const { main, sent } = await open(page, "/library?year=9&unit=A7", { threads: [mine] });
+  const detail = main.getByRole("complementary", { name: "Unit resources" });
+  const box = detail.getByRole("group", { name: "Feedback on A7.04" });
+  await expect(box.getByRole("button", { name: /Delete your comment/ })).toHaveCount(1);
+  await box.getByRole("button", { name: /Delete your comment/ }).click();
+  await expect(box).toContainText("Comment deleted");
+  await box.getByRole("button", { name: "Undo" }).click();
+  await expect(box).toContainText("Page 3 typo.");
+  await box.getByRole("button", { name: /Delete your comment/ }).click();
+  await expect.poll(() => sent.map((s) => s.action), { timeout: 9000 }).toEqual(["delete"]);
+  expect(sent[0]).toMatchObject({ lesson: "A7.04", comment: 5 });
+  const booklet = detail.locator(".library-row.is-booklet").first();
+  await expect(booklet.getByRole("group", { name: /^Status of / })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("library-switch.png") });
+  await main.getByRole("navigation", { name: "Years" }).getByRole("button", { name: /^Year 9/ }).click();
+  await main.getByRole("region", { name: "Year 9 units" }).getByRole("button", { name: /^NP14/ }).click();
+  const none = detail.locator(".library-rows > li").filter({ hasText: "NP14.01" });
+  await none.getByRole("button", { name: "Ask for this" }).click();
+  await none.getByRole("textbox", { name: "Add a comment" }).fill("9X need it by Friday.");
+  await none.getByRole("button", { name: "Send" }).click();
+  await expect(none.getByRole("status")).toHaveText("Asked. It shows in Feedback to act on.");
+  expect(sent.at(-1)).toMatchObject({ action: "comment", lesson: "NP14.01", text: "9X need it by Friday." });
+});
+
 test("colleagues who are not editors can comment but not queue, and feedback that is off says so", async ({ page }) => {
   const { main } = await open(page, "/library?year=9&unit=A7", { canAct: false });
   const detail = main.getByRole("complementary", { name: "Unit resources" });
   const box = detail.getByRole("group", { name: "Feedback on A7.04" });
   await expect(box.getByRole("button", { name: "Send" })).toBeVisible();
   await expect(box.getByRole("button", { name: "Queue for tonight" })).toHaveCount(0);
+  await expect(detail.getByRole("button", { name: "Checked" })).toHaveCount(0);
   await page.unroute("**/api/library/feedback");
   await page.unroute("**/library-data/**");
   const off = await open(page, "/library?year=9&unit=A7", { feedback: false });
@@ -140,4 +206,297 @@ test("a list that cannot be loaded says so, and narrow screens do not spill side
   await open(page, "/library?year=9&unit=A7");
   await expect(page.getByRole("complementary", { name: "Unit resources" })).toContainText("A7.03");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("a teacher gives the class, room and date, describes a cover lesson, checks it against the scheme and presses Build now", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const sent: Sent[] = [];
+  const log = [{ number: 40, when: new Date(Date.now() - 3600000).toISOString(), year: 9, tier: "Higher", who: "Ann Lee", mine: false, text: "Mock revision for Paper 3.", state: "ready" }];
+  await page.route("**/api/library/cover", async (route) => {
+    if (route.request().method() === "POST") {
+      sent.push(route.request().postDataJSON());
+      const b = sent[0] as { className: string; room: string; date: string };
+      log.unshift({ number: 41, when: new Date().toISOString(), year: 10, tier: "Foundation", className: b.className, room: b.room, date: b.date, who: "Sam Jones", mine: true, text: "We're on NP17, lesson 3.", state: "building" } as (typeof log)[number]);
+      return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ number: 41, started: true }) });
+    }
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ requests: log, building: true }) });
+  });
+  const { main } = await open(page, "/library?view=cover");
+  const form = main.locator(".cover-form");
+  await expect(form.getByRole("heading", { name: "Create cover booklet" })).toBeVisible();
+  await expect(main.locator(".cover-log").getByRole("heading", { name: "Cover library" })).toBeVisible();
+  await expect(main.locator(".cover-log")).toContainText("Ann Lee");
+  // The date starts on the next weekday.
+  const date = form.getByLabel("Cover for (date)");
+  const next = await date.inputValue();
+  expect(new Date(`${next}T12:00:00`).getDay()).not.toBe(0);
+  expect(new Date(`${next}T12:00:00`).getDay()).not.toBe(6);
+  await expect(form.getByRole("button", { name: "Check and build" })).toBeDisabled();
+  await form.getByRole("button", { name: "Revise our unit up to a lesson" }).click();
+  await expect(form.locator("#cover-text")).toHaveValue("We're on unit … , lesson … . Revise the lessons so far.");
+  await form.getByRole("radio", { name: "Foundation" }).check();
+  // A lesson picked for one unit is dropped when the text names another unit.
+  await form.locator("#cover-text").fill("We're on NP17.");
+  await form.locator(".cover-upto select").selectOption("NP17.02");
+  await expect(form.locator(".cover-plan")).toContainText("NP17.01 to NP17.02");
+  await form.locator("#cover-text").fill("We're on SP8.");
+  await expect(form.locator(".cover-upto select")).toHaveValue("");
+  await form.locator("#cover-text").fill("We're on NP17, lesson 3. Revise the lessons so far.");
+  await form.getByRole("checkbox", { name: "This is cover work for myself or a colleague." }).check();
+  // Class and room are required before it builds.
+  await expect(form.getByRole("button", { name: "Check and build" })).toBeDisabled();
+  await form.getByLabel("Class", { exact: true }).fill("10X2");
+  await expect(form.getByRole("button", { name: "Check and build" })).toBeDisabled();
+  await expect(form).toContainText("Give the room.");
+  await form.getByLabel("Room", { exact: true }).fill("M4");
+  // The check shows live under the box; one press builds (Tim, 28 Nov: tick, Check and build, done).
+  await expect(form.locator(".cover-plan")).toContainText("Year 10 Foundation revising NP17.01 to NP17.03");
+  await expect(form).not.toContainText("Requests are logged.");
+  // The notes sit behind (i) tips that open on a tap.
+  const tip = form.getByRole("button", { name: "What you can ask for" });
+  await tip.click();
+  await expect(form.locator(".cover-tip.is-open .cover-tip-box")).toBeVisible();
+  await expect(form.locator(".cover-tip.is-open .cover-tip-box")).toContainText("Sparx codes");
+  await page.screenshot({ path: test.info().outputPath("library-cover.png") });
+  await tip.click();
+  await form.getByRole("button", { name: "Check and build" }).click();
+  await expect(form.getByRole("status")).toContainText("Building your cover booklet now");
+  expect(sent).toEqual([{ year: 10, tier: "Foundation", className: "10X2", room: "M4", date: next, absent: true, text: "We're on NP17, lesson 3. Revise the lessons so far.", plan: expect.stringContaining("NP17.01 to NP17.03"), attachment: null }]);
+  const first = main.locator(".cover-log li", { hasText: "Class 10X2" });
+  await expect(first).toContainText("Class 10X2 · Room M4");
+  await expect(first).toContainText("asked by you");
+  await page.screenshot({ path: test.info().outputPath("library-cover-sent.png") });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test("cover booklets live only in the Cover library: newest date first, PDFs, a 7-day fold and Delete for editors", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const data = JSON.parse(fixture);
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const pdf = (id: string, role: string) => ({ role, format: "pdf", name: `${id}_${role}.pdf`, bytes: 1, href: `library-data/files/${id}_${role}.pdf` });
+  const cover = (id: string, title: string, note: string) => ({ id, year: 9, unit: "REVIEW", version: "Main", title, type: "revision-lesson", status: "waiting", updated: day(-1), note, files: [pdf(id, "pupil"), pdf(id, "answers")], history: [] });
+  data.resources.push(cover("y9-cover-41", "Cover lesson 41", `Cover request #41. Class 9H1, room M4, ${day(1)}.`), cover("y9-cover-30", "Cover lesson 30", "Cover lesson, 2026-11-01"));
+  const log = [{ number: 41, when: new Date().toISOString(), year: 9, tier: "Higher", className: "9H1", room: "M4", date: day(1), who: "Ann Lee", mine: false, text: "Mock revision", state: "ready" },
+    { number: 42, when: new Date().toISOString(), year: 10, tier: "Foundation", className: "10X2", room: "S2", date: day(3), who: "Sam Jones", mine: true, text: "NP17", state: "waiting" },
+    { number: 43, when: new Date(Date.now() - 6 * 60000).toISOString(), since: new Date(Date.now() - 4 * 60000).toISOString(), year: 11, tier: "Foundation", className: "11F3", room: "S1", date: day(0), who: "Sam Jones", mine: true, text: "Mock Paper 3", state: "building" }];
+  const sent: Sent[] = [];
+  let removed: string[] = [];
+  await page.route("**/api/library/cover*", async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON();
+      sent.push(body);
+      removed = [...removed, body.id];
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, removed }) });
+    }
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(new URL(route.request().url()).searchParams.get("only") === "removed" ? { removed, canDelete: true } : { requests: log, building: true }) });
+  });
+  // Not on the shelf.
+  const { main } = await open(page, "/library?year=9&unit=REVIEW", { list: JSON.stringify(data) });
+  await expect(main).not.toContainText("Cover lesson 41");
+  await expect(main.getByRole("button", { name: /Delete cover/ })).toHaveCount(0);
+  await main.getByRole("button", { name: "Cover", exact: true }).click();
+  const lib = main.locator(".cover-log");
+  // Grouped by the date the cover is for: today, then coming up soonest first.
+  const todayItems = lib.getByRole("region", { name: "Today" }).locator("li");
+  await expect(todayItems).toHaveCount(1);
+  await expect(todayItems.first()).toContainText("Class 11F3 · Room S1");
+  await expect(todayItems.first().getByRole("progressbar", { name: "Building" })).toBeVisible();
+  await expect(todayItems.first()).toContainText(/About 1[12] minutes left/);
+  const items = lib.getByRole("region", { name: "Coming up" }).locator("li");
+  await expect(items).toHaveCount(2);
+  await expect(items.nth(0)).toContainText("Class 9H1 · Room M4");
+  await expect(items.nth(0)).toContainText("Ready");
+  await expect(items.nth(1)).toContainText("Class 10X2 · Room S2");
+  await expect(items.nth(1)).toContainText("Saved, waiting to start");
+  await expect(items.nth(0)).toContainText("Cover for");
+  await expect(items.nth(0).getByRole("link", { name: "Pupil PDF" })).toHaveAttribute("href", /y9-cover-41_pupil\.pdf$/);
+  await expect(items.nth(0).getByRole("link", { name: "Answers PDF" })).toHaveAttribute("href", /y9-cover-41_answers\.pdf$/);
+  const older = lib.locator(".cover-older");
+  await expect(older.locator("summary")).toHaveText("Older cover (1)");
+  await older.locator("summary").click();
+  await expect(older).toContainText("Sun 1 Nov");
+  await page.screenshot({ path: test.info().outputPath("cover-library.png") });
+  await items.nth(0).getByRole("button", { name: "Delete cover booklet" }).click();
+  await items.nth(0).getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(lib).not.toContainText("Class 9H1");
+  expect(sent).toEqual([{ action: "remove", id: "y9-cover-41" }]);
+  // Search never finds cover work.
+  await main.getByRole("searchbox").fill("Cover lesson 30");
+  await expect(main).not.toContainText("Older cover (");
+  await expect(main).toContainText("Nothing matches “Cover lesson 30”");
+});
+
+test("the Cover button sits top right in its own colour, apart from Shelves and Map", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.route("**/api/library/cover*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ requests: [], building: false, removed: [], canDelete: false }) }));
+  const { main } = await open(page);
+  const button = main.getByRole("button", { name: "Cover", exact: true });
+  await expect(main.getByRole("group", { name: "View" }).getByRole("button")).toHaveText(["Shelves", "Map"]);
+  await expect(button).toHaveCSS("color", "rgb(11, 110, 117)");
+  const box = (await button.boundingBox())!, views = (await main.getByRole("group", { name: "View" }).boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(views.y);
+  expect(Math.abs(box.x + box.width - (views.x + views.width))).toBeLessThan(4);
+  await page.screenshot({ path: test.info().outputPath("library-cover-button.png") });
+  await button.click();
+  await expect(button).toHaveAttribute("aria-pressed", "true");
+  await expect(main.locator(".cover-form")).toBeVisible();
+});
+
+test("the One-offs shelf shows class, day used and who asked, folds past ones away, and the asker deletes theirs", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const data = JSON.parse(fixture);
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const pdf = (id: string, role: string) => ({ role, format: "pdf", name: `${id}_${role}.pdf`, bytes: 1, href: `library-data/files/${id}_${role}.pdf` });
+  const oneOff = (id: string, title: string, used: string, owner?: string) => ({ id, year: 11, unit: "ONEOFFS", version: "Main", type: "one-off", title, class: "11X2", used, askedBy: "Ann Lee", owner, status: "waiting", updated: day(-2), files: [pdf(id, "pupil"), pdf(id, "answers")], history: [] });
+  data.resources.push(oneOff("y11-p1-revision", "Paper 1 revision", day(2), "ann.lee@school.example"), oneOff("y11-old-revision", "Old revision sheet", day(-10)));
+  let removed: string[] = [];
+  const sent: Sent[] = [];
+  await page.route("**/api/library/cover*", async (route) => {
+    if (route.request().method() === "POST") { const body = route.request().postDataJSON(); sent.push(body); removed = [...removed, body.id]; return route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, removed }) }); }
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ removed, canDelete: false, me: "ann.lee@school.example" }) });
+  });
+  const { main, sent: feedback } = await open(page, "/library?year=11&unit=ONEOFFS", { list: JSON.stringify(data), threads: [], canAct: true });
+  const panel = main.getByRole("complementary", { name: "Unit resources" });
+  await expect(panel.getByRole("heading", { name: "One-offs" })).toBeVisible();
+  const card = panel.locator("li", { hasText: "Paper 1 revision" });
+  await expect(card).toContainText("Class 11X2");
+  await expect(card).toContainText("asked for by Ann Lee");
+  await expect(card.getByRole("link", { name: "Pupil PDF" })).toBeVisible();
+  // Silent starters are kept: they never fold.
+  await expect(panel.getByRole("heading", { name: "Kept" })).toBeVisible();
+  // Ten days ago is folded away.
+  const past = panel.locator("details", { hasText: "Past one-offs (1)" });
+  await expect(past.getByText("Old revision sheet")).toBeHidden();
+  await past.locator("summary").click();
+  await expect(past.getByText("Old revision sheet")).toBeVisible();
+  // Not an editor and not the asker: no Delete on the old one.
+  await expect(past.getByRole("button", { name: "Delete" })).toHaveCount(0);
+  await card.getByRole("button", { name: "Keep as booklet" }).click();
+  await expect.poll(() => feedback.find((s) => s.action === "comment")).toMatchObject({ unit: "ONEOFFS", booklet: "y11-p1-revision" });
+  await card.getByRole("button", { name: "Delete" }).click();
+  await card.getByRole("button", { name: "Yes, delete it" }).click();
+  await expect(panel.getByText("Paper 1 revision")).toHaveCount(0);
+  expect(sent).toEqual([{ action: "remove", id: "y11-p1-revision" }]);
+});
+
+test("Edit opens a library lesson in the Booklet builder, and Save to library sends the edit with a note", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { a7Booklet } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { singleLessonBooklet } = await import("../packages/resource-core/src/index");
+  const lessonSource = { code: "A7.03", sides: 6, lessonNumber: 3, working: [], booklet: singleLessonBooklet(a7Booklet, 1).booklet };
+  const list = JSON.parse(fixture);
+  const sourceHref = `library-data/files/${"c".repeat(64)}/y9-a7-03-lesson-booklet_source.json`;
+  list.resources.find((r: { id: string }) => r.id === "y9-a7-03-lesson-booklet").files.push({ role: "source", format: "json", name: "y9-a7-03-lesson-booklet_source.json", bytes: 100, href: sourceHref });
+  const saved: Sent[] = [];
+  await page.route("**/api/library/edit", (route) => {
+    saved.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ edit: { key: "library/edits/x/y.json" }, alerted: true }) });
+  });
+  const { main } = await open(page, "/library?year=9&unit=A7", { list: JSON.stringify(list) });
+  // Registered after the page's own file route, so it wins for the lesson source.
+  await page.route(`**/${sourceHref}`, (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(lessonSource) }));
+  const row = main.getByRole("complementary", { name: "Unit resources" }).locator(".library-rows > li").filter({ hasText: "A7.03" });
+  // The lesson source is not a download: it shows as Edit, and the zip of the unit leaves it out.
+  await expect(row.getByRole("link", { name: /Lesson source/ })).toHaveCount(0);
+  await row.getByRole("link", { name: /^Edit / }).click();
+  await expect(page).toHaveURL(/\/booklets$/);
+  const confirm = page.getByRole("alertdialog");
+  await expect(confirm).toContainText('from the Resource library');
+  await confirm.getByRole("button", { name: "Open" }).click();
+  await expect(page.getByTestId("build-checks")).toContainText("Build checks, lesson 3");
+  // The edit view (Tim 29 Nov 2026): the lesson alone, one page at a time, without the AI panel or the outline.
+  const pages = page.getByTestId("booklet-pages");
+  await expect(page.getByRole("group", { name: "Pages to show" }).getByRole("button", { name: "1 page" })).toHaveAttribute("aria-pressed", "true");
+  await expect(pages.locator(".bk-page")).toHaveCount(1);
+  await expect(page.getByRole("region", { name: "Booklet content" })).toHaveCount(0);
+  const first = await pages.locator("figcaption").textContent();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(pages.locator("figcaption")).not.toHaveText(first ?? "");
+  await page.getByRole("button", { name: "2 pages" }).click();
+  await expect(pages.locator(".bk-page")).toHaveCount(2);
+  await page.getByRole("group", { name: "Pages to show" }).getByRole("button", { name: "All" }).click();
+  const all = await pages.locator(".bk-page").count();
+  expect(all).toBeGreaterThan(2);
+  await pages.getByRole("button", { name: first ?? "" }).click();
+  await expect(pages.locator(".bk-page")).toHaveCount(1);
+  await expect(pages.locator("figcaption")).toHaveText(first ?? "");
+  await page.getByTestId("booklet-pages").locator(".bk-spot").first().click();
+  // Typing on the page: click the question's title where it is printed, type, and Enter keeps it.
+  await pages.locator(".bk-page.editing g[data-item='title']").first().click();
+  const onPage = page.getByRole("textbox", { name: "Question title" });
+  await expect(onPage).toBeFocused();
+  await onPage.press("Escape");
+  await expect(onPage).toHaveCount(0);
+  await pages.locator(".bk-page.editing g[data-item='title']").first().click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.type("Gradients from coordinates");
+  await page.keyboard.press("Enter");
+  await expect(onPage).toHaveCount(0);
+  // The column is quiet: the full card settings wait under More.
+  const editor = page.getByRole("region", { name: /^Edit / });
+  await expect(editor.getByRole("textbox", { name: "Card title" })).toHaveCount(0);
+  await editor.getByText("More", { exact: true }).click();
+  const title = editor.getByRole("textbox", { name: "Card title" });
+  await expect(title).toHaveValue("Gradients from coordinates");
+  // The chosen question's toolbar on the page: a new question after it opens ready for words, and Undo takes it back.
+  const tools = page.getByRole("toolbar", { name: /tools$/ });
+  await expect(tools.getByRole("button", { name: "Move up" })).toBeVisible();
+  const before = await pages.locator(".bk-spot").count();
+  await tools.getByRole("button", { name: "Question after" }).click();
+  await expect(page.getByRole("region", { name: /^Edit / }).getByRole("textbox", { name: "Card title", includeHidden: true })).toHaveValue("New question");
+  await expect(page.locator(".bk-fold").first().locator(".bk-chip")).toHaveText(/to fix|All good/);
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(pages.locator(".bk-spot")).toHaveCount(before);
+  await page.getByRole("button", { name: "Save to library" }).click();
+  const box = page.getByRole("form", { name: "Save to library" });
+  await box.getByRole("button", { name: "Save to library" }).click();
+  await expect(page.locator(".ws-message")).toHaveText("Say in a few words what you changed.");
+  expect(saved).toHaveLength(0);
+  await box.getByRole("textbox", { name: "What did you change?" }).fill("Clearer first card title");
+  await box.getByRole("button", { name: "Save to library" }).click();
+  await expect(page.locator(".ws-message")).toContainText("Saved to the library. Tim has been told");
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatchObject({ resource: "y9-a7-03-lesson-booklet", version: "Main", note: "Clearer first card title" });
+  const sent = JSON.parse(saved[0].source as string);
+  expect(sent.sides).toBe(6);
+  expect(sent.library).toBeUndefined();
+  expect(sent.lessons).toBeUndefined();
+  expect(JSON.stringify(sent.booklet)).toContain("Gradients from coordinates");
+});
+
+test("a teacher asks for an easier or harder lesson, or adds a whole unit to an adaptation it already has", async ({ page }) => {
+  const sent: Sent[] = [];
+  await page.route("**/api/library/adapt*", async (route) => {
+    if (route.request().method() === "POST") { sent.push(route.request().postDataJSON()); return route.fulfill({ status: 201, contentType: "application/json", body: '{"number":52}' }); }
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ requests: [{ number: 50, when: "2026-11-27T09:00:00Z", lesson: "A7.05", kind: "easier", name: "Easier (9X)", who: "Sam Jones", mine: false }] }) });
+  });
+  const { main } = await open(page, "/library?year=9&unit=A7");
+  const detail = main.getByRole("complementary", { name: "Unit resources" });
+  await expect(detail.locator(".library-asked")).toContainText("Easier (9X) · A7.05 · Sam Jones");
+  const a703 = detail.locator(".library-rows > li").filter({ hasText: "A7.03" });
+  await a703.getByRole("button", { name: "Adapt" }).click();
+  const form = a703.getByRole("group", { name: "Adapt A7.03" });
+  await form.getByRole("radio", { name: "A new adaptation" }).check();
+  await form.getByRole("radio", { name: "Harder" }).check();
+  await form.getByLabel("For which class?").fill("9A");
+  await expect(form).toContainText("It will sit beside Main as “Harder (9A)”.");
+  await expect(form.getByRole("button", { name: "Send request" })).toBeDisabled();
+  await form.getByLabel("What should change?").fill("Fewer scaffolds and a proof question.");
+  await page.screenshot({ path: test.info().outputPath("library-adapt.png") });
+  await form.getByRole("button", { name: "Send request" }).click();
+  await expect(detail).toContainText("Sent to Tim. A7.03 arrives under “Harder (9A)” as waiting.");
+  await expect(detail.locator(".library-asked")).toContainText("Harder (9A) · A7.03 · you");
+  expect(sent).toEqual([{ year: 9, unit: "A7", lesson: "A7.03", kind: "harder", name: "Harder (9A)", text: "Fewer scaffolds and a proof question." }]);
+
+  // On an adaptation's tab, the whole-unit form adds to that adaptation by default.
+  await detail.getByRole("group", { name: "Adaptations" }).getByRole("button", { name: "Foundation" }).click();
+  await detail.getByRole("button", { name: "Adapt whole unit" }).click();
+  const unitForm = detail.getByRole("group", { name: "Adapt the whole of A7" });
+  await expect(unitForm.getByRole("radio", { name: "Foundation" })).toBeChecked();
+  await expect(unitForm.getByRole("radio", { name: "Harder" })).toHaveCount(0);
+  await unitForm.getByLabel("What should change?").fill("Every lesson, like A7.01.");
+  await unitForm.getByRole("button", { name: "Send request" }).click();
+  expect(sent[1]).toEqual({ year: 9, unit: "A7", lesson: null, kind: "different", name: "Foundation", text: "Every lesson, like A7.01." });
+  await expect(detail).not.toContainText("Requests are logged");
 });

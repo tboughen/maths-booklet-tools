@@ -32,3 +32,109 @@
 .bk-outline .ws-toolbar, .bk-outline .bk-section-head { flex-wrap: wrap; }
 .bk-lesson > .ws-card-moves { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .bk-notes-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Editing on the page: a button over each drawn card and the card's editor beside it. Never in exports. */
+.bk-art-wrap { position: relative; max-width: 100%; }
+.ws-actual .bk-art-wrap { max-width: none; }
+.bk-spot { position: absolute; padding: 0; margin: 0; border: 0; border-radius: 1.5%; background: transparent; cursor: text; }
+.bk-spot:hover { box-shadow: 0 0 0 2px rgba(43, 108, 217, 0.45); }
+.bk-spot:focus-visible { outline: 3px solid #2b6cd9; outline-offset: 1px; }
+.bk-spot.on { box-shadow: 0 0 0 3px #2b6cd9; background: rgba(43, 108, 217, 0.04); }
+.bk-selected { border: 2px solid #2b6cd9; }
+.bk-selected-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bk-selected-head h2 { margin: 0; }
+.bk-build-checks h3 { font-size: 0.95rem; margin: 12px 0 4px; }
+.bk-build-checks li.warn span { color: #a86200; }
+.bk-page.editing { content-visibility: visible; position: relative; z-index: 4; }
+
+/* A card's diagram in its own tool (booklet editor stage 4): the tool fills most of the screen above the booklet. */
+.bk-diagram-dialog { width: min(1800px, calc(100vw - 32px)); height: calc(100dvh - 32px); max-width: none; max-height: none; padding: 0; border: 0; border-radius: 8px; box-shadow: 0 12px 48px rgb(0 0 0 / 35%); display: grid; grid-template-rows: auto 1fr auto; overflow: hidden; }
+.bk-diagram-dialog:not([open]) { display: none; }
+.bk-diagram-dialog::backdrop { background: rgb(15 23 42 / 55%); }
+.bk-diagram-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #1f2d5c; color: #fff; }
+.bk-diagram-head h2 { margin: 0; font-size: 1.05rem; }
+.bk-diagram-head p { margin: 0; flex: 1; font-size: 0.9rem; opacity: 0.85; }
+.bk-diagram-head .icon-button { color: inherit; }
+.bk-diagram-frame { width: 100%; height: 100%; border: 0; background: #fff; }
+.bk-diagram-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid #d9dce6; }
+.bk-diagram-foot .ws-message { flex: 1; margin: 0; }
+.bk-diagram-done { font-weight: 600; }
+.bk-diagram-foot .bk-diagram-done { background: #0f62fe; border-color: #0f62fe; color: #fff; padding-inline: 20px; }
+.bk-diagram-foot .bk-diagram-done:disabled { opacity: 0.5; }
+.bk-diagram-foot .tool-button { min-height: 36px; padding-inline: 14px; border: 1px solid #c6cbd8; }
+
+/* Full editing (stage 5): each item's moves sit at its top right; the Add menus share a row. */
+.bk-editor :is(.ws-item, .ws-part) { position: relative; }
+.bk-item-moves { display: flex; justify-content: flex-end; gap: 2px; margin-bottom: 2px; }
+.bk-item-moves .icon-button { width: 26px; height: 26px; min-width: 0; padding: 0; }
+.bk-add-row { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 8px 0; }
+.bk-add-row .ws-field { flex: 1 1 180px; margin: 0; }
+
+/* The edit view (Tim 29 Nov 2026): a slim bar, one page (or two, or all) at a time, and the card editor beside it. */
+.bk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 12px; margin: -4px -4px 8px; border-radius: 8px; background: #173b63; color: #fff; }
+.bk-bar .tool-button, .bk-bar .file-menu-button, .bk-bar .icon-button { color: #fff; background: transparent; border-color: transparent; }
+.bk-bar .tool-button:hover:not(:disabled), .bk-bar .file-menu-button:hover:not(:disabled), .bk-bar .icon-button:hover:not(:disabled) { background: #24507f; }
+.bk-bar .bk-save-library { background: #fff; color: #173b63; font-weight: 600; }
+.bk-bar .bk-save-library:hover:not(:disabled) { background: #e7eef7; color: #173b63; }
+.site-app .bk-bar label.answer-switch:not(:has(input:checked)) { color: #dce8f5; }
+.site-app .bk-bar label.answer-switch:has(input:checked) { color: #ffb3d1; }
+.booklet-editor .bk-bar-title .resource-save-status { display: inline-flex; color: #b9cde3; font-size: inherit; }
+.bk-bar :disabled { opacity: 0.5; }
+.bk-back { display: inline-flex; align-items: center; gap: 4px; color: #cfe0f3; text-decoration: none; }
+.bk-back:hover { text-decoration: underline; }
+.bk-bar-title { flex: 1 1 220px; min-width: 0; }
+.bk-bar-title h1 { margin: 0; font-family: inherit; font-size: 1rem; font-weight: 600; color: #fff; text-wrap: balance; }
+.bk-m { font-family: "STIX Two Text", "Times New Roman", serif; font-style: italic; font-weight: 400; }
+.bk-bar-title small { display: block; font-weight: 400; font-size: 0.78rem; color: #b9cde3; }
+.bk-bar-title small * { color: inherit; font-size: inherit; }
+.bk-seg { display: inline-flex; padding: 2px; border-radius: 8px; background: #24507f; }
+.bk-seg button { border: 0; background: none; color: #dce8f5; padding: 5px 10px; border-radius: 6px; font: inherit; cursor: pointer; }
+.bk-seg button[aria-pressed="true"] { background: #fff; color: #173b63; font-weight: 600; }
+.bk-seg button:focus-visible, .bk-open-page:focus-visible { outline: 2px solid #9cc3f5; outline-offset: 2px; }
+.bk-full { font-size: 0.85rem; opacity: 0.85; }
+.bk-pager { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 4px 0 10px; color: var(--md-ink-2, #5d6470); font-variant-numeric: tabular-nums; }
+.bk-pager .icon-button { border: 1px solid #d5dbe3; background: #fff; }
+/* One page fits the screen top to bottom, like Fit page in Present. */
+.bk-pages.bk-view-1 { grid-template-columns: minmax(0, min(760px, calc((100dvh - 230px) * 210 / 297))); justify-content: center; }
+.bk-pages.bk-view-2 { --bk-fit: calc((100dvh - 230px) * 210 / 297); }
+.bk-pages.bk-view-2 { grid-template-columns: repeat(2, minmax(0, min(620px, var(--bk-fit)))); justify-content: center; }
+.bk-pages.bk-view-all { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
+@media (max-width: 760px) { .bk-pages.bk-view-2 { grid-template-columns: minmax(0, 1fr); } }
+.bk-light .bk-page { content-visibility: visible; }
+.bk-open-page { border: 0; background: none; padding: 0; color: #24507f; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* Typing on the page (edit view): the open card's words take clicks, and a box opens over the words clicked. */
+.bk-light .bk-spot.on { pointer-events: none; }
+.bk-light .bk-page.editing .ws-art g[data-item] { cursor: text; }
+.bk-type { position: absolute; z-index: 6; display: grid; gap: 4px; max-width: calc(100% - 8px); }
+.bk-type-box { background: #fff; border: 2px solid #2b6cd9; border-radius: 4px; padding: 3px 5px; box-shadow: 0 4px 16px rgb(23 60 101 / 25%); font-family: "MathsDock Worksheet", Inter, system-ui, sans-serif; line-height: 1.35; color: #262720; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.bk-type-box:focus-visible { box-shadow: 0 0 0 3px rgb(43 108 217 / 35%), 0 4px 16px rgb(23 60 101 / 25%); }
+.bk-type-hint { justify-self: start; background: #1d2733; color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+
+/* The chosen question's toolbar, just above its top right corner (edit view). Never in exports. */
+.bk-card-tools { position: absolute; z-index: 5; transform: translateY(calc(-100% - 4px)); display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: #1d2733; box-shadow: 0 4px 12px rgb(0 0 0 / 20%); white-space: nowrap; }
+.bk-card-tools button { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 5px; padding: 4px 8px; background: none; color: #fff; font: 500 12px/1.2 var(--md-font, Inter, system-ui, sans-serif); cursor: pointer; }
+.bk-card-tools button:hover:not(:disabled) { background: #3a4a5c; }
+.bk-card-tools button:disabled { opacity: 0.4; cursor: default; }
+.bk-card-tools button:focus-visible { outline: 2px solid #9cc3f5; outline-offset: 1px; }
+
+/* The edit view's column: fold-down cards as in Present, a one-line list of what to fix, and page numbers. */
+.bk-fold > summary { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; list-style: none; }
+.bk-fold > summary::-webkit-details-marker { display: none; }
+.bk-fold > summary::after { content: ""; margin-left: auto; width: 7px; height: 7px; border-right: 2px solid #5d6470; border-bottom: 2px solid #5d6470; transform: rotate(45deg); transition: transform 0.15s; }
+.bk-fold[open] > summary::after { transform: rotate(-135deg); }
+.bk-fold[open] > summary { margin-bottom: 8px; }
+.bk-chip { border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; }
+.bk-chip.ok { background: #e5f4ea; color: #1e7a46; }
+.bk-chip.warn { background: #fdf0dc; color: #8a4b00; }
+.bk-fix { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }
+.bk-fix li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; }
+.bk-fix li > span { flex: 1; min-width: 0; }
+.bk-thumbs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.bk-thumb { position: relative; aspect-ratio: 210 / 297; border: 1px solid #d5dbe3; border-radius: 4px; background: #fff; color: #5d6470; font: inherit; cursor: pointer; }
+.bk-thumb[aria-current="page"] { border: 2px solid #2b6cd9; color: #2b6cd9; font-weight: 600; }
+.bk-thumb-dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #c26a00; }
+.bk-all-checks > details > summary { cursor: pointer; color: var(--md-ink-2, #5d6470); }
+.bk-all-checks h2 { font-size: 1rem; }
+.bk-more { margin-top: 8px; }
+.bk-more > summary { cursor: pointer; color: var(--md-ink-2, #5d6470); margin-bottom: 6px; }

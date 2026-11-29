@@ -78,3 +78,67 @@ test('versions, parts and history are checked, and earlier versions are served t
   for (const words of ['same booklet of the same unit', 'must be a short name', 'part Part 9 is not a part', 'needs an updated date', 'A9, is not listed', 'part Part 3 must run'])
     assert.match(problems, new RegExp(words.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')), words);
 });
+
+test('a one-off sits on the One-offs shelf with a used date, its files anywhere in its year', () => {
+  const { root, list } = sample();
+  list.years[0].sections.push({ name: 'Also for Year 9', units: [{ code: 'ONEOFFS', title: 'One-offs' }] });
+  const oneOff = { id: 'y9-mock-p1', year: 9, unit: 'ONEOFFS', type: 'one-off', title: 'Mock revision', class: '9Y4', used: '2026-11-30', askedBy: 'Tim', owner: 'tim@school.example', status: 'waiting', updated: '2026-11-28',
+    files: [{ role: 'pupil', format: 'pdf', path: 'y9/A7/y9-a7-03-lesson-booklet_pupil.pdf' }] };
+  list.resources.push(oneOff);
+  assert.deepEqual(checkLibrary(list, root), []);
+  const { used, ...noDate } = oneOff;
+  assert.equal(used, '2026-11-30');
+  list.resources[1] = { ...noDate };
+  assert.match(checkLibrary(list, root).join(' '), /needs the date it is used/);
+  list.resources[1] = { ...noDate, kept: true };
+  assert.deepEqual(checkLibrary(list, root), []);
+  list.resources[1] = { ...oneOff, lesson: 'A7.03', owner: 'Tim' };
+  assert.match(checkLibrary(list, root).join(' '), /no lesson code.*owner must be/);
+  list.resources[1] = { ...oneOff, type: 'revision-lesson' };
+  assert.match(checkLibrary(list, root).join(' '), /only a one-off sits on the ONEOFFS shelf/);
+  list.resources[1] = { ...oneOff, unit: 'A7' };
+  assert.match(checkLibrary(list, root).join(' '), /a one-off sits on the ONEOFFS shelf/);
+});
+
+test('a booklet may carry its lesson source (JSON) so staff can edit it on the site; only the source role is JSON', () => {
+  const { root, list } = sample();
+  writeFileSync(join(root, 'files', 'y9', 'A7', 'y9-a7-03-lesson-booklet_source.json'), '{"booklet":{}}');
+  list.resources[0].files.push({ role: 'source', format: 'json', path: 'y9/A7/y9-a7-03-lesson-booklet_source.json' });
+  assert.deepEqual(checkLibrary(list, root), []);
+  const { list: served, uploads } = servedLibrary(list, root, '2026-11-28T12:00:00Z');
+  const source = served.resources[0].files.find(f => f.role === 'source');
+  assert.match(source.href, /^library-data\/files\/[a-f0-9]{64}\/y9-a7-03-lesson-booklet_source\.json$/);
+  assert.equal(uploads.find(u => u.key.endsWith('.json')).contentType, 'application/json');
+  for (const u of uploads) assert.ok(libraryFileKey.test(u.key), u.key);
+  list.resources[0].files.push({ role: 'pupil', format: 'json', path: 'y9/A7/y9-a7-03-lesson-booklet_source.json' });
+  assert.match(checkLibrary(list, root).join(), /role pupil and format json/);
+});
+
+test('a silent starter run may carry board copies (one card a page) and the classes it is for; nothing else may', () => {
+  const { root, list } = sample();
+  list.years[0].sections.push({ name: 'Also for Year 9', units: [{ code: 'ONEOFFS', title: 'One-offs' }] });
+  const run = { id: 'y9-run-2-silent-starters', year: 9, unit: 'ONEOFFS', type: 'one-off', title: 'Run 2 silent starters', kept: true, starter: true, classes: ['9X1'], status: 'waiting', updated: '2026-11-29',
+    files: [{ role: 'pupil', format: 'pdf', path: 'y9/A7/y9-a7-03-lesson-booklet_pupil.pdf' }, { role: 'board', format: 'pdf', path: 'y9/A7/y9-a7-03-lesson-booklet_answers.pdf' }] };
+  list.resources.push(run);
+  assert.deepEqual(checkLibrary(list, root), []);
+  list.resources[1] = { ...run, classes: ['9 x'] };
+  assert.match(checkLibrary(list, root).join(' '), /classes belong to a starter run/);
+  list.resources[1] = { ...run, starter: undefined, classes: undefined };
+  assert.match(checkLibrary(list, root).join(' '), /only a starter run has board copies/);
+  list.resources[1] = run;
+  list.resources[0] = { ...list.resources[0], starter: true };
+  assert.match(checkLibrary(list, root).join(' '), /only a one-off sits on the ONEOFFS shelf or has/);
+});
+
+test('a starter run board copy keeps the top card of each A4 sheet', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const { starterBoard } = await import('./starter-board.mjs');
+  const doc = await PDFDocument.create();
+  doc.addPage([595.28, 841.89]); doc.addPage([595.28, 841.89]);
+  const board = await PDFDocument.load(await starterBoard(await doc.save()));
+  assert.equal(board.getPageCount(), 2);
+  const box = board.getPage(0).getMediaBox();
+  assert.deepEqual([Math.round(box.y), Math.round(box.width), Math.round(box.height)], [423, 595, 419]);
+  const landscape = await PDFDocument.create(); landscape.addPage([841.89, 595.28]);
+  await assert.rejects(starterBoard(await landscape.save()), /landscape already/);
+});

@@ -121,6 +121,79 @@ button beside Lesson PDF. The page writes them with the connector's own writer a
 version compiled to WebAssembly (`src/export/word.ts`, loaded only when a Word file is first asked
 for), so the website and a chat give byte-identical files.
 
+### Editing on the page (28 Nov 2026)
+
+Each card drawn on the preview is a button. Clicking it outlines the card and opens its editor at the top of
+the right-hand column (the same fields as the outline); every change redraws the page at once and is one
+undo step. Escape outside a field, or the close button, puts the editor away. `renderBooklet` returns
+`cards` (each card's page and box in millimetres) for this; the buttons are page controls and never reach
+the SVG, PDF or Word files.
+
+### The edit view (29 Nov 2026)
+
+Tim found the editor too heavy for a teacher dropping into a lesson. A booklet opened with Edit in the
+Resource library now opens in the edit view: a slim bar (Resource library, the lesson's title, Undo and Redo,
+1 page, 2 pages or All, Show answers, Download, Save to library, Full builder), the lesson's pages without the
+cover, and only the card editor and checks beside them. One page is the default and fits the screen top to bottom;
+2 pages shows facing pages; All shows every page small, and clicking one opens it alone. The arrow keys turn
+pages. The choice is remembered on the device (`maths-booklet-tools:booklet:page-view`). Page numbers are
+the printed ones. Full builder goes back to the whole page; Edit view in the builder's toolbar comes back.
+The view only changes what the screen shows: exports, files and checks are the same. `src/booklet/pageView.ts`
+works out which pages show.
+
+Typing on the page: in the edit view, click a question to choose it, then click its words where they are
+printed. A box opens over them with maths letters in italics; Enter keeps the change (one undo step), Escape
+leaves the words as they were, clicking away keeps them, and Ctrl+I (Cmd+I) makes a maths letter italic. Titles,
+words, key facts, claims and question parts take typing; bullet points and steps take one line each (Shift+Enter
+for a new line; a step keeps its label and New tag). Answers, blanks, tables and diagrams are never changed this
+way: they stay in the column. The page finds the words through marks the renderer adds only when asked
+(`renderBooklet(b, { marks: true })`: `data-card="lesson.section.card"` and `data-item="title" | "2" | "1.0"`);
+exports never ask, and the marked drawing is the same picture (`booklet-marks.test.ts`). `src/booklet/onPage.ts`
+reads and writes the words; `TypeOnPage.tsx` is the box.
+
+The chosen question has a small toolbar just above its top right corner on the page: Move up, Move down,
+Copy, Edit (the card's first diagram, in its own tool), Question after (a new question, chosen and ready for
+its words) and Delete. They are the same moves as the column's buttons (`cardMoves` in BookletPage.tsx), each
+one undo step.
+
+The column in the edit view is quiet, in fold-down cards as in Present. The chosen question shows one line of
+help, a plain "Space to write" (or "Space to draw") choice for each space (Small, Medium, Large, Very large, or
+"As it is"), and More, folded shut, with every card setting as before. This lesson shows "All good" or "N to fix"
+with each layout or empty-space problem in one line and Show me to go to its page; the booklet standard's build
+checks are Tim's, so they count as notes under All checks (folded, with every check in full) and go with a save.
+Pages lists the page numbers, with a dot on a page that has something to fix.
+
+### Diagrams in their own tools (28 Nov 2026)
+
+A diagram in the card being edited has **Edit the <diagram> in its tool**. The real MathsDock tool opens in a
+dialog over the booklet with that diagram loaded, as a separate copy (`?resourceCopy=<id>&embed=booklet`, the
+copies worked documents use), so the teacher's own work in that tool is never touched. Inside the dialog the
+tool shows no site header and cannot switch to another tool. **Done** asks the tool to save, reads the copy
+back, checks both copies with the family's validator and puts the envelope back in the card as one undo step;
+the card redraws at its print size and the build checks run again. Cancel, Escape or the close button leave
+the card as it was. Every family works this way: `src/booklet/diagramTools.ts` lists where each tool keeps its
+document, and its test fails if a tool's key changes.
+
+### Full editing (28 Nov 2026)
+
+The card editor (in the outline and on the page) also moves each item up or down and removes it (a card keeps
+at least one item; the first item never prints beside anything). **Add to this card** adds words, a key fact
+box, an answer line, working or drawing space, a table, multiple choice, squared paper, or a new diagram of
+any family, which opens in its tool first and goes in the card on Done. New answer lines, tables and choices
+start blank: nothing is filled in. **Add a question after this** puts a new card straight after the one being
+edited and moves the editor to it; each section in the outline has **Add a section after this**. The Checks
+panel shows empty space (N21) and the 64-side limit (N33) live as the booklet changes.
+
+### Lesson source files and the build checks
+
+File > Open also takes a lesson source as booklet builds write it (`source.json`: the booklet under
+`booklet`, beside `working`, `sides`, `lessonNumber` and the plan). The page keeps those fields, saves
+them back with **Save lesson source file**, and runs the build's own lesson checks live on the lesson in
+focus: layout (P1), empty space (N21), sides (B2), cycles (B9), cover lessons (B11), check in (B7),
+multiple choice (B14), wording (L14, N14) and the script checks (M1, N13, L13, P9, B12, T10, N18, P10, M9).
+They live in `packages/resource-core/src/booklet-checks.ts`, the one copy for the site and the build
+script; change checks there, not in a copy beside the build.
+
 ## Tests
 
 `packages/resource-core/src/booklet.test.ts` checks the schema and layout rules on the A7 example.

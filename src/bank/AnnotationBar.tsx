@@ -1,12 +1,16 @@
-import type { KeyboardEvent, MouseEvent } from "react";
-import { Eraser, Hand, Highlighter, Pencil, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
-import { HIGHLIGHTER_COLOURS, PEN_COLOURS, SIZES, withTool, type AnnotationPreferences, type AnnotationTool } from "./annotations";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Eraser, GripHorizontal, Hand, MousePointer2, Palette, Shapes, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
+import { isSparkle } from "./sparkleColours";
+import type { MathsTool } from "./mathsToolsGeometry";
+import { dropPlace, type RailPlace } from "./railPlace";
+import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, type ShapeDrop } from "./inkShapes";
+export type { RailPlace } from "./railPlace";
+import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
-const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Pencil }[] = [
-  { value: "pen", label: "Pen", key: "P", icon: Pencil },
-  { value: "highlighter", label: "Highlighter", key: "H", icon: Highlighter },
+const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
   { value: "eraser", label: "Eraser", key: "E", icon: Eraser },
   { value: "laser", label: "Laser pointer", key: "L", icon: Zap },
+  { value: "select", label: "Select, move, turn and resize ink", key: "S", icon: MousePointer2 },
   { value: "hand", label: "Move", key: "V", icon: Hand },
 ];
 
@@ -22,6 +26,73 @@ interface Props {
   onClear: () => void;
   onClearAll: () => void;
   onClose: () => void;
+  /** Which maths tools are out, and how to put one out or away. */
+  mathsTools?: { on: (tool: MathsTool | "loupe") => boolean; onToggle: (tool: MathsTool | "loupe") => void };
+  /** Present lets the rail be dragged by a grip (Tim, 28 Nov 2026); the Question Bank keeps it fixed. */
+  movable?: { place: RailPlace; onPlace: (place: RailPlace) => void };
+}
+
+/** Enter on the grip moves the rail round the edges in this order. */
+const NEXT_EDGE: Record<string, RailPlace> = { right: "bottom", bottom: "left", left: "top", top: "right" };
+
+/**
+ * Drag the rail by its grip. While dragging, only an outline moves (the rail and the pages stay put, so nothing
+ * re-lays out and the drag is smooth); it turns into a band along the side it will dock to (see `dropPlace`).
+ * Double-click puts it back on the right.
+ */
+function startDrag(event: ReactPointerEvent<HTMLButtonElement>, onPlace: (place: RailPlace) => void) {
+  const rail = event.currentTarget.closest<HTMLElement>(".qb-annotate-bar"), frame = rail?.parentElement;
+  if (!rail || !frame) return;
+  event.preventDefault();
+  const grip = event.currentTarget;
+  grip.setPointerCapture(event.pointerId);
+  const r = rail.getBoundingClientRect(), f = frame.getBoundingClientRect();
+  // The outline is exactly the size the rail will have when let go as a floating column (measured from a hidden
+  // copy), so the cue shows the moment the real tools would touch a side, and a bar dragged off the top or bottom
+  // turns upright straight away.
+  const upright = rail.getAttribute("aria-orientation") !== "horizontal";
+  const { w, h } = floatingSize(rail, frame);
+  const dx = Math.min(event.clientX - r.left, w - 8), dy = Math.min(event.clientY - r.top, h - 8), x0 = event.clientX, y0 = event.clientY;
+  let moved = false, ghost: HTMLDivElement | undefined;
+  const box = (e: PointerEvent) => ({ x: Math.max(0, Math.min(f.width - w, e.clientX - f.left - dx)), y: Math.max(0, Math.min(f.height - h, e.clientY - f.top - dy)), w, h });
+  const target = (e: PointerEvent) => { const b = box(e); return { b, place: dropPlace(b, f, { x: e.clientX - f.left, y: e.clientY - f.top }) }; };
+  const show = (e: PointerEvent) => {
+    if (!grip.isConnected) return;
+    if (!ghost) { ghost = document.createElement("div"); ghost.className = "qb-rail-ghost"; ghost.setAttribute("aria-hidden", "true"); frame.appendChild(ghost); }
+    const { b, place } = target(e), band = upright ? r.width : 64;
+    const rect = place === "left" ? { x: 0, y: 0, w: band, h: f.height } : place === "right" ? { x: f.width - band, y: 0, w: band, h: f.height }
+      : place === "top" ? { x: 0, y: 0, w: f.width, h: upright ? 56 : r.height } : place === "bottom" ? { x: 0, y: f.height - (upright ? 56 : r.height), w: f.width, h: upright ? 56 : r.height } : b;
+    const docking = typeof place === "string";
+    ghost.classList.toggle("is-docking", docking);
+    ghost.dataset.place = typeof place === "string" ? place : "floating";
+    // Styled here, not in the stylesheet, so the outline costs the site's first load nothing.
+    Object.assign(ghost.style, { position: "absolute", zIndex: "9", boxSizing: "border-box", pointerEvents: "none", border: `2px ${docking ? "solid" : "dashed"} #1d6fd6`, borderRadius: docking ? "0" : "8px", background: docking ? "#1d6fd633" : "#1d6fd614",
+      left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` });
+  };
+  // A tap or double-click on the grip leaves the rail where it is; only a real drag moves it.
+  const move = (e: PointerEvent) => { if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 6) return; moved = true; show(e); };
+  const up = (e: PointerEvent) => {
+    grip.removeEventListener("pointermove", move); grip.removeEventListener("pointerup", up); grip.removeEventListener("pointercancel", up); grip.removeEventListener("lostpointercapture", up);
+    ghost?.remove();
+    if (!moved || e.type !== "pointerup") return;
+    onPlace(target(e).place);
+  };
+  grip.addEventListener("pointermove", move); grip.addEventListener("pointerup", up); grip.addEventListener("pointercancel", up); grip.addEventListener("lostpointercapture", up);
+}
+
+/** The floating column's size, from a hidden copy of the rail laid out as a floating rail in the same frame. */
+function floatingSize(rail: HTMLElement, frame: HTMLElement): { w: number; h: number } {
+  const copy = rail.cloneNode(true) as HTMLElement;
+  copy.classList.remove("is-horizontal", "is-top", "is-bottom", "is-left");
+  copy.classList.add("is-floating");
+  copy.setAttribute("aria-orientation", "vertical"); copy.setAttribute("aria-hidden", "true"); copy.removeAttribute("aria-label"); copy.removeAttribute("role");
+  copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+  Object.assign(copy.style, { left: "0px", top: "0px", visibility: "hidden", pointerEvents: "none" });
+  frame.appendChild(copy);
+  const r = copy.getBoundingClientRect();
+  copy.remove();
+  const f = frame.getBoundingClientRect();
+  return { w: Math.min(r.width, f.width), h: Math.min(r.height, f.height) };
 }
 
 /** Arrow keys, Home and End move along the rail; they don't step questions while focus is on it. */
@@ -40,40 +111,236 @@ function moveAlongRail(event: KeyboardEvent<HTMLDivElement>) {
 /** A button pressed with a pen, finger or mouse doesn't keep focus, so arrow keys and a clicker still step questions. */
 const press = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) => { action(); if (event.detail > 0) event.currentTarget.blur(); };
 
+/** The maths tools, as line art in the house style: navy line, a second colour only where it helps. */
+const lineArt = (body: ReactNode) => <svg viewBox="0 0 32 32" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{body}</svg>;
+const MATHS_TOOLS: { value: MathsTool | "loupe"; label: string; icon: ReactNode }[] = [
+  { value: "ruler", label: "Ruler", icon: lineArt(<><path d="M3 21.5L21.5 3l7.5 7.5L10.5 29z"/><path d="M8 16.5l2.5 2.5M11.5 13l1.8 1.8M15 9.5l2.5 2.5M18.5 6l1.8 1.8"/></>) },
+  { value: "protractor", label: "Protractor", icon: lineArt(<><path d="M3 24a13 13 0 0 1 26 0z"/><path d="M9.5 24a6.5 6.5 0 0 1 13 0"/><path d="M16 11v2.5M8.2 13.7l1.6 1.9M23.8 13.7l-1.6 1.9M4.8 18.8l2.3.9M27.2 18.8l-2.3.9"/><path d="M16 24v-2.5" stroke="#1d6fd6"/><circle cx="16" cy="24" r="1.2" stroke="#1d6fd6"/></>) },
+  { value: "compasses", label: "Compasses", icon: lineArt(<><path d="M16 2.5v3"/><circle cx="16" cy="7.5" r="2"/><path d="M14.9 9.3L8.2 26.2M8.2 26.2l-1 3.3"/><path d="M17.1 9.3l6.7 16.9"/><path d="M22.4 25.4l2.8-1.1M23.8 26.2l1 3.3" stroke="#1d6fd6"/></>) },
+  { value: "trace", label: "Tracing paper", icon: lineArt(<><path d="M5 4h16l6 6v18H5z"/><path d="M21 4v6h6"/><path d="M10 23.5l5.5-9.5 5.5 9.5z" stroke="#1d6fd6" strokeDasharray="2.2 1.8"/></>) },
+  { value: "loupe", label: "Magnifier for the ruler and protractor", icon: lineArt(<><circle cx="13.5" cy="13.5" r="9"/><path d="M20 20l8.5 8.5"/><path d="M9.5 13.5h8M13.5 9.5v8"/></>) },
+];
+
+/** Close-up pens, as OneNote shows them: the end of the barrel, a silver collar and a large coloured nib. */
+function PenIcon({ kind, colour: chosen }: { kind: StrokeKind; colour: string }) {
+  const colour = isSparkle(chosen) ? `url(#qb-rail-${chosen})` : chosen;
+  const shade = "url(#qb-pen-shade)", line = "#2b3240";
+  if (kind === "highlighter") return <svg viewBox="0 0 26 44" aria-hidden="true">
+    <path d="M1.5 1h23v13h-23z" fill={colour}/><path d="M1.5 1h23v13h-23z" fill={shade}/>
+    <path d="M5 3h5v9H5z" fill="#fff" opacity=".45"/>
+    <path d="M1.5 14Q6 20 7.5 29h11Q20 20 24.5 14z" fill="#e9edf2"/><path d="M1.5 14Q6 20 7.5 29h11Q20 20 24.5 14z" fill={shade}/>
+    <path d="M7.5 29h11v5.5L7.5 38z" fill={colour}/><path d="M7.5 29h11v5.5L7.5 38z" fill={shade}/>
+    <path d="M1.5 1h23v13h-23zM1.5 14Q6 20 7.5 29h11Q20 20 24.5 14M7.5 29v9l11-3.5V29" fill="none" stroke={line} strokeWidth="1.1" strokeLinejoin="round"/>
+  </svg>;
+  return <svg viewBox="0 0 26 44" aria-hidden="true">
+    <path d="M3 0h20v13H3z" fill={colour}/><path d="M3 0h20v13H3z" fill={shade}/>
+    <path d="M3 13h20l-5 13H8z" fill="#e9edf2"/><path d="M3 13h20l-5 13H8z" fill={shade}/>
+    <path d="M8 26h10l-5 15z" fill={colour}/><path d="M8 26h10l-5 15z" fill={shade}/>
+    <path d="M3 0v13l5 13 5 15 5-15 5-13V0" fill="none" stroke={line} strokeWidth="1.1" strokeLinejoin="round"/>
+    <path d="M3 13h20M8 26h10" stroke={line} strokeWidth=".8"/>
+  </svg>;
+}
+
+type Menu = { kind: StrokeKind; index: number; anchor: HTMLElement };
+
+/** The middle of the view beside the rail (its frame, less the rail), in client pixels, inside the window. */
+function viewMiddle(anchor: HTMLElement): { x: number; y: number } {
+  const rail = anchor.closest<HTMLElement>(".qb-annotate-bar"), frame = rail?.parentElement;
+  const f = frame?.getBoundingClientRect() ?? new DOMRect(0, 0, window.innerWidth, window.innerHeight), r = rail?.getBoundingClientRect();
+  let { left, right, top, bottom } = f;
+  if (r && !rail!.classList.contains("is-floating")) {
+    if (rail!.classList.contains("is-top")) top = r.bottom; else if (rail!.classList.contains("is-bottom")) bottom = r.top;
+    else if (rail!.classList.contains("is-left")) left = r.right; else right = Math.min(right, r.left);
+  }
+  left = Math.max(left, 0); top = Math.max(top, 0); right = Math.min(right, window.innerWidth); bottom = Math.min(bottom, window.innerHeight);
+  return { x: (left + right) / 2, y: (top + bottom) / 2 };
+}
+
+/** Where a rail pop-up opens: beside a rail down a side, below or above a bar along the top or bottom, on screen. */
+function popupPlace(anchor: HTMLElement, el: HTMLElement): { left: number; top: number } {
+  const a = anchor.getBoundingClientRect(), m = el.getBoundingClientRect(), rail = anchor.closest(".qb-annotate-bar")!.getBoundingClientRect();
+  let left: number, top: number;
+  if (rail.width > rail.height) { left = a.left; top = rail.top + rail.height / 2 < window.innerHeight / 2 ? rail.bottom + 8 : rail.top - m.height - 8; }
+  else { left = rail.left + rail.width / 2 < window.innerWidth / 2 ? rail.right + 8 : rail.left - m.width - 8; top = a.top; }
+  return { left: Math.max(8, Math.min(window.innerWidth - m.width - 8, left)), top: Math.max(8, Math.min(window.innerHeight - m.height - 8, top)) };
+}
+
+/**
+ * The shape tool's pop-up: lines, basic shapes and maths shapes (axes, grids, ratio table, bracket grids) as
+ * pictures. Choosing one drops it at printed size in the middle of the view, chosen with Select so it can be moved,
+ * turned and resized at once. Styled with the pen pop-up's classes, so it adds nothing to the site's first load.
+ */
+/** The shapes' line, chosen before a shape goes down: black, medium (3 of the 6 thicknesses) unless changed here. */
+const SHAPE_PEN_KEY = "qb-shape-pen";
+const DEFAULT_SHAPE_PEN = { colour: "#1b1b1b", size: 2 };
+/** The pen palette less white and the sparkle pens, which would not show as a shape's line. */
+const SHAPE_COLOURS: string[] = PEN_PALETTE.filter(c => !isSparkle(c) && c !== "#ffffff");
+function readShapePen(): { colour: string; size: number } {
+  try {
+    const v = JSON.parse(localStorage.getItem(SHAPE_PEN_KEY) ?? "null") as { colour?: unknown; size?: unknown } | null;
+    if (v && typeof v.colour === "string" && SHAPE_COLOURS.includes(v.colour) && Number.isInteger(v.size) && (v.size as number) >= 0 && (v.size as number) < SIZES.length) return { colour: v.colour, size: v.size as number };
+  } catch { /* A blocked or spoilt store gives the default. */ }
+  return DEFAULT_SHAPE_PEN;
+}
+
+function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (id: string, line: { colour: string; size: number }) => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number }>();
+  const [line, setLine] = useState(readShapePen);
+  const choose = (next: { colour: string; size: number }) => { setLine(next); try { localStorage.setItem(SHAPE_PEN_KEY, JSON.stringify(next)); } catch { /* Kept for this menu only. */ } };
+  useLayoutEffect(() => { if (box.current) setAt(popupPlace(anchor, box.current)); }, [anchor]);
+  useEffect(() => {
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !anchor.contains(t)) onClose(); };
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); onClose(); anchor.focus(); } };
+    window.addEventListener("pointerdown", away, true); window.addEventListener("keydown", key, true);
+    return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", key, true); };
+  }, [anchor, onClose]);
+  const groups = SHAPE_GROUPS;
+  return <div ref={box} className="qb-pen-menu" role="dialog" aria-label="Shapes" style={{ ...(at ? { left: at.left, top: at.top } : { visibility: "hidden" }), width: 264 }}>
+    <p className="qb-pen-label">Line thickness</p>
+    <div className="qb-pen-thickness" role="group" aria-label="Shape line thickness">
+      <button type="button" aria-label="Thinner" disabled={line.size === 0} onClick={() => choose({ ...line, size: line.size - 1 })}>−</button>
+      {SIZES.map((size, k) => <button key={size.label} type="button" className="qb-pen-dot" aria-pressed={k === line.size} title={size.label} aria-label={size.label} onClick={() => choose({ ...line, size: k })}><i style={{ width: 3 + k * 2.6, height: 3 + k * 2.6 }}/></button>)}
+      <button type="button" aria-label="Thicker" disabled={line.size === SIZES.length - 1} onClick={() => choose({ ...line, size: line.size + 1 })}>+</button>
+    </div>
+    <p className="qb-pen-label">Line colour</p>
+    <div className="qb-pen-swatches" role="group" aria-label="Shape line colour">{SHAPE_COLOURS.map(colour => <button key={colour} type="button" className="qb-pen-swatch" aria-pressed={line.colour === colour} title={colourName(colour)} aria-label={colourName(colour)} style={{ backgroundColor: colour }} onClick={() => choose({ ...line, colour })}/>)}</div>
+    {groups.map(g => <div key={g} style={{ display: "contents" }}>
+      <p className="qb-pen-label">{g}</p>
+      <div role="group" aria-label={g} style={{ display: "grid", gridTemplateColumns: "repeat(6, 38px)", gap: 4 }}>
+        {SHAPES.filter(shape => shape.group === g).map(shape => { const icon = shapeIcon(shape), name = shape.sides ? `${shape.label}, ${shape.sides} sides` : shape.label; return <button key={shape.id} type="button" title={name} aria-label={name} onClick={() => onPick(shape.id, line)} style={{ width: 38, height: 38, padding: 2, border: "1px solid #cad4df", borderRadius: 6, background: "#fff", color: "#1d3557", cursor: "pointer" }}>
+          <svg viewBox="0 0 32 32" width="32" height="32" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon.faint && <path d={icon.faint} stroke="#a3adb8" strokeWidth=".7"/>}<path d={icon.d} stroke="currentColor" strokeWidth="1.5"/>
+            {shape.sides && <text x="16" y="16" dy=".36em" textAnchor="middle" fontSize="11" fontWeight="600" fill="currentColor" stroke="none" fontFamily="Inter, sans-serif">{shape.sides}</text>}</svg>
+        </button>; })}
+      </div>
+    </div>)}
+  </div>;
+}
+
+/**
+ * The chosen pen's pop-up, as in OneNote: a preview of its line, its thickness, recent and palette colours, more
+ * colours, and delete. It opens beside the pen, on the page side of the rail, and stays on screen.
+ */
+function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; preferences: AnnotationPreferences; onChange: (next: AnnotationPreferences) => void; onClose: () => void }) {
+  const box = useRef<HTMLDivElement>(null), picker = useRef<HTMLInputElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number }>();
+  const highlighter = menu.kind === "highlighter";
+  const list = highlighter ? p.highlighters : p.pens, tool = list[menu.index];
+  const recent = highlighter ? p.recentHighlighters : p.recentPens;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setAt(popupPlace(menu.anchor, el));
+  }, [menu]);
+  useEffect(() => {
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !menu.anchor.contains(t)) onClose(); };
+    // Escape closes the pop-up only; the pen stays up.
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); onClose(); menu.anchor.focus(); } };
+    window.addEventListener("pointerdown", away, true); window.addEventListener("keydown", key, true);
+    return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", key, true); };
+  }, [menu, onClose]);
+  if (!tool) return null;
+  const update = (patch: Partial<PenTool>, colour?: string) => {
+    const next = list.map((t, i) => i === menu.index ? { ...t, ...patch } : t);
+    onChange(highlighter ? { ...p, highlighters: next, ...(colour ? { recentHighlighters: withRecent(p.recentHighlighters, colour) } : {}) } : { ...p, pens: next, ...(colour ? { recentPens: withRecent(p.recentPens, colour) } : {}) });
+  };
+  const setColour = (colour: string) => update({ colour }, colour);
+  const remove = () => {
+    if (list.length < 2) return;
+    const next = list.filter((_, i) => i !== menu.index);
+    const was = highlighter ? p.highlighter : p.pen;
+    const chosen = Math.max(0, Math.min(was > menu.index ? was - 1 : was, next.length - 1));
+    onChange(highlighter ? { ...p, highlighters: next, highlighter: chosen } : { ...p, pens: next, pen: chosen });
+    onClose();
+  };
+  const width = (highlighter ? SIZES[tool.size].highlighter : SIZES[tool.size].pen) * 3.78;
+  const swatch = (colour: string) => <button key={colour} type="button" className={`qb-pen-swatch${isSparkle(colour) ? ` is-${colour}` : ""}`} aria-pressed={tool.colour === colour} title={colourName(colour)} aria-label={colourName(colour)} style={isSparkle(colour) ? undefined : { backgroundColor: colour }} onClick={() => setColour(colour)}/>;
+  return <div ref={box} className="qb-pen-menu" role="dialog" aria-label={`${penName(menu.kind, tool)} settings`} style={at ? { left: at.left, top: at.top } : { visibility: "hidden" }}>
+    <svg className="qb-pen-preview" viewBox="0 0 220 50" aria-hidden="true">{highlighter
+      ? <path d="M14 26H206" stroke={tool.colour} strokeOpacity=".7" strokeWidth={Math.min(46, width)} fill="none"/>
+      : <path d="M14 34C50 8 90 40 130 20S190 14 206 26" stroke={isSparkle(tool.colour) ? `url(#qb-rail-${tool.colour})` : tool.colour} strokeWidth={Math.max(1, width * (isSparkle(tool.colour) ? 2 : 1.3))} fill="none" strokeLinecap="round"/>}</svg>
+    <p className="qb-pen-label">Thickness</p>
+    <div className="qb-pen-thickness" role="group" aria-label="Thickness">
+      <button type="button" aria-label="Thinner" disabled={tool.size === 0} onClick={() => update({ size: tool.size - 1 })}>−</button>
+      {SIZES.map((size, k) => <button key={size.label} type="button" className="qb-pen-dot" aria-pressed={k === tool.size} title={size.label} aria-label={size.label} onClick={() => update({ size: k })}><i style={{ width: 3 + k * 2.6, height: 3 + k * 2.6 }}/></button>)}
+      <button type="button" aria-label="Thicker" disabled={tool.size === SIZES.length - 1} onClick={() => update({ size: tool.size + 1 })}>+</button>
+    </div>
+    {recent.length > 0 && <><p className="qb-pen-label">Recent colours</p><div className="qb-pen-swatches" role="group" aria-label="Recent colours">{recent.map(swatch)}</div></>}
+    <p className="qb-pen-label">Colours</p>
+    <div className="qb-pen-swatches" role="group" aria-label="Colours">{(highlighter ? HIGHLIGHTER_PALETTE : PEN_PALETTE).map(swatch)}</div>
+    <button type="button" className="qb-pen-row" onClick={() => picker.current?.click()}><Palette size={18} aria-hidden="true"/>More colours…</button>
+    <input ref={picker} type="color" hidden value={isSparkle(tool.colour) ? "#7b3fc4" : tool.colour} onChange={(e) => setColour(e.target.value.toLowerCase())}/>
+    <button type="button" className="qb-pen-row" disabled={list.length < 2} onClick={remove}><Trash2 size={18} aria-hidden="true"/>Delete {highlighter ? "highlighter" : "pen"}</button>
+  </div>;
+}
+
 /**
  * The screen-only annotation tools, on a rail down the right edge of the viewer, above the Annotate button and under
  * Display: the top of a whiteboard is often out of reach, portrait question pages leave room at the side, and a teacher
  * at the board finds everything on one side. The tools are toggle buttons with one pressed at a time.
  * Nothing here reaches exports, links or saved files.
  */
-export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose }: Props) {
+export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, mathsTools, movable }: Props) {
+  const [menu, setMenu] = useState<Menu>();
+  const [shapes, setShapes] = useState<HTMLElement>();
+  const chosenIndex = (kind: StrokeKind) => kind === "highlighter" ? p.highlighter : p.pen;
+  // Picking up another tool or pen (by key or button) closes the pop-up, so it never edits a pen that isn't chosen.
+  const menuChosen = menu?.kind === "highlighter" ? p.highlighter : p.pen;
+  // A drag's outline goes with the rail if the rail closes mid-drag (P, Escape, leaving Present).
+  useEffect(() => () => document.querySelectorAll(".qb-rail-ghost").forEach((g) => g.remove()), []);
+  useEffect(() => { if (menu && (menu.kind !== p.tool || menu.index !== menuChosen)) setMenu(undefined); }, [menu, p.tool, menuChosen]);
   const set = (patch: Partial<AnnotationPreferences>) => onChange({ ...(patch.tool ? withTool(p, patch.tool) : p), ...patch });
-  const highlighter = p.tool === "highlighter";
-  const colours = highlighter ? HIGHLIGHTER_COLOURS : PEN_COLOURS;
-  const colour = highlighter ? p.highlighterColour : p.penColour;
   const drawing = p.tool === "pen" || p.tool === "highlighter";
-  const current = highlighter ? p.highlighterSize : p.penSize;
-  const COLOUR_SLOTS = Math.max(PEN_COLOURS.length, HIGHLIGHTER_COLOURS.length);
-  return <div className="qb-annotate-bar" role="toolbar" aria-orientation="vertical" aria-label="Annotation tools (screen only)" data-drawing={drawing} onKeyDown={moveAlongRail}>
-    <div className="qb-annotate-group" role="group" aria-label="Tool">
-      {tools.map(tool => <button key={tool.value} aria-pressed={p.tool === tool.value} className="qb-annotate-tool" title={`${tool.label} · ${tool.key}`} aria-label={tool.label} onClick={press(() => set({ tool: tool.value }))}><tool.icon size={18}/></button>)}
-      <button className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
-    </div>
-    {/* Every group is always present with the same number of slots, so no button ever moves: switching tool only
-        swaps the colours. Choosing a pen colour or size while on the eraser, laser or move tool picks up the pen. */}
-    <div className="qb-annotate-group" role="group" aria-label={highlighter ? "Highlighter colour" : "Pen colour"}>
-      {colours.map((option, i) => <button key={`${highlighter}-${option.value}`} aria-pressed={drawing && colour === option.value} className="qb-annotate-colour" title={`${option.label} · ${i + 1}`} aria-label={option.label} onClick={press(() => set(highlighter ? { highlighterColour: option.value } : { penColour: option.value, tool: "pen" }))}><span style={{ backgroundColor: option.value }}/></button>)}
-      {Array.from({ length: COLOUR_SLOTS - colours.length }, (_, i) => <span key={`spare-${i}`} className="qb-annotate-colour qb-annotate-spare" aria-hidden="true"/>)}
-    </div>
-    <div className="qb-annotate-group qb-annotate-sizes" role="group" aria-label="Size">
-      {SIZES.map(option => <button key={option.value} aria-pressed={drawing && current === option.value} className="qb-annotate-size" title={option.label} aria-label={option.label} onClick={press(() => set(highlighter ? { highlighterSize: option.value } : { penSize: option.value, tool: "pen" }))}><span style={{ width: 4 + SIZES.indexOf(option) * 4, height: 4 + SIZES.indexOf(option) * 4 }}/></button>)}
+  const place = movable?.place;
+  const floating = typeof place === "object" ? place : undefined;
+  // Each pen and highlighter is its own coloured icon, so no words are needed. Tap one to pick it up; tap the
+  // chosen one again for its thickness and colour. + adds a copy of the chosen one.
+  const pens = (kind: StrokeKind) => {
+    const highlighter = kind === "highlighter", list = highlighter ? p.highlighters : p.pens, chosen = highlighter ? p.highlighter : p.pen;
+    const choose = (index: number, anchor: HTMLElement) => {
+      if (p.tool === kind && chosen === index) { setMenu(m => m && m.kind === kind && m.index === index ? undefined : { kind, index, anchor }); return; }
+      setMenu(undefined);
+      onChange(highlighter ? { ...withTool(p, "highlighter"), highlighter: index } : { ...withTool(p, "pen"), pen: index });
+    };
+    const add = (anchor: HTMLElement) => {
+      const next = [...list, { ...list[chosen] }];
+      onChange(highlighter ? { ...withTool(p, "highlighter"), highlighters: next, highlighter: next.length - 1 } : { ...withTool(p, "pen"), pens: next, pen: next.length - 1 });
+      // The new pen's pop-up opens at once, so its colour can be changed straight away.
+      requestAnimationFrame(() => { const button = anchor.parentElement?.children[next.length - 1]; if (button instanceof HTMLElement) setMenu({ kind, index: next.length - 1, anchor: button }); });
+    };
+    return <div className="qb-annotate-group qb-annotate-pens" role="group" aria-label={highlighter ? "Highlighters" : "Pens"}>
+      {list.map((tool, i) => {
+        const on = p.tool === kind && chosen === i, name = penName(kind, tool);
+        return <button key={i} type="button" className="qb-annotate-pen" aria-pressed={on} aria-haspopup="dialog" aria-expanded={on ? menu?.kind === kind && menu.index === i : undefined} title={on ? `${name} · tap again for thickness and colour` : `${name}${i < 9 ? ` · ${i + 1}` : ""}`} aria-label={name} onClick={(e) => { const anchor = e.currentTarget; choose(i, anchor); if (e.detail > 0 && !on) anchor.blur(); }}>
+          <PenIcon kind={kind} colour={tool.colour}/>
+          {on && <span className="qb-annotate-chevron" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></span>}
+        </button>;
+      })}
+      <button type="button" className="qb-annotate-add" title={highlighter ? "Add a highlighter" : "Add a pen"} aria-label={highlighter ? "Add a highlighter" : "Add a pen"} disabled={list.length >= 24} onClick={(e) => add(e.currentTarget)}><Plus size={18}/></button>
+    </div>;
+  };
+  const across = place === "top" || place === "bottom";
+  return <div className={`qb-annotate-bar${place === "left" ? " is-left" : ""}${across ? ` is-horizontal is-${place}` : ""}${floating ? " is-floating" : ""}`} role="toolbar" aria-orientation={across ? "horizontal" : "vertical"} aria-label="Annotation tools (screen only)" data-drawing={drawing} onKeyDown={moveAlongRail} style={floating ? { left: `clamp(0px, ${floating.x}px, calc(100% - 64px))`, top: `clamp(0px, ${floating.y}px, calc(100% - 160px))` } : undefined}>
+    <svg width="0" height="0" className="qb-annotate-defs" aria-hidden="true"><defs><linearGradient id="qb-pen-shade" x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55"/><stop offset=".45" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".28"/></linearGradient>
+      <linearGradient id="qb-rail-rainbow" x1="0" y1="0" x2="0" y2="1">{["#ff2d2d", "#ff9a1a", "#ffd91a", "#2fc850", "#1aa0ff", "#a03be0"].map((c, i) => <stop key={c} offset={i / 5} stopColor={c}/>)}</linearGradient>
+      <linearGradient id="qb-rail-galaxy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2b1470"/><stop offset=".45" stopColor="#8e2ad0"/><stop offset=".7" stopColor="#2fc0d8"/><stop offset="1" stopColor="#1a3fa8"/></linearGradient></defs></svg>
+    {movable && <button type="button" className="qb-annotate-grip" title="Drag to move the pen tools · double-click to put them back" aria-label="Move the pen tools" onPointerDown={(e) => startDrag(e, movable.onPlace)} onDoubleClick={() => movable.onPlace("right")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); movable.onPlace(typeof place === "string" ? NEXT_EDGE[place] : "right"); } }}><GripHorizontal size={18}/></button>}
+    {pens("pen")}
+    {pens("highlighter")}
+    <div className="qb-annotate-group" role="group" aria-label={mathsTools ? "Tools and maths tools" : "Tools"}>
+      {tools.map(tool => <button key={tool.value} type="button" aria-pressed={p.tool === tool.value} className="qb-annotate-tool" title={`${tool.label} · ${tool.key}`} aria-label={tool.label} onClick={press(() => { setMenu(undefined); set({ tool: tool.value }); })}><tool.icon size={18}/></button>)}
+      <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
+      <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, axes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
+      {mathsTools && MATHS_TOOLS.map(tool => <button key={tool.value} type="button" aria-pressed={mathsTools.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools.onToggle(tool.value))}>{tool.icon}</button>)}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
-      <button className="qb-annotate-tool" disabled={!canUndo} title="Undo · Ctrl+Z" aria-label="Undo annotation" onClick={press(onUndo)}><Undo2 size={18}/></button>
-      <button className="qb-annotate-tool" disabled={!canRedo} title="Redo · Ctrl+Shift+Z" aria-label="Redo annotation" onClick={press(onRedo)}><Redo2 size={18}/></button>
-      <button className="qb-annotate-tool" disabled={!hasInk} title="Clear this view" aria-label="Clear this view" onClick={press(onClear)}><Trash2 size={18}/></button>
-      <button className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
-      <button className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
+      <button type="button" className="qb-annotate-tool" disabled={!canUndo} title="Undo · Ctrl+Z" aria-label="Undo annotation" onClick={press(onUndo)}><Undo2 size={18}/></button>
+      <button type="button" className="qb-annotate-tool" disabled={!canRedo} title="Redo · Ctrl+Shift+Z" aria-label="Redo annotation" onClick={press(onRedo)}><Redo2 size={18}/></button>
+      <button type="button" className="qb-annotate-tool" disabled={!hasInk} title="Clear this view" aria-label="Clear this view" onClick={press(onClear)}><Trash2 size={18}/></button>
+      <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
+      <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
     </div>
+    {shapes && <ShapeMenu anchor={shapes} onClose={() => setShapes(undefined)} onPick={(id, line) => { const view = viewMiddle(shapes); setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail: { id, ...view, ...line } })); }}/>}
+    {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
   </div>;
 }

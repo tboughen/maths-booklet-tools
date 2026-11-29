@@ -17,6 +17,8 @@ cards and squares inside, versions, parts, history, and staff feedback closed by
 | Feedback | open issues labelled `library-feedback` in `tboughen/mathsdock-bank` |
 | Page | `src/library/` |
 | Worker routes | `/library-data/*` and `/api/library/feedback` in `scripts/cloudflare/site-worker.mjs` (feedback in `library-feedback.mjs`), behind Cloudflare Access like `/bank/assets/*` |
+| Edits saved from the Booklet builder | `/api/library/edit` (`library-edits.mjs`), R2 `library/edits/` and `library/edits.json` |
+| Cover requests | `/api/library/cover` (`cover-requests.mjs`) and the Request cover view: see `COVER-REQUESTS.md` |
 
 The site never holds the files, so new booklets and new versions need no website release. The page
 reads the served list and the open feedback each visit.
@@ -58,16 +60,93 @@ Each entry in `resources` is one booklet:
     "files": [{ "role": "pupil", "format": "pdf", "path": "y9/A7/y9-a7-03-lesson-booklet-2026-11-18_pupil.pdf" }] }] }
 ```
 
-- `type`: `unit-booklet`, `lesson-booklet`, `revision-lesson` or `starter`. A unit booklet for one part
-  names it in `part`.
-- `version`: `Main` unless named (`Foundation`, `Higher`, `Extra challenge (9X)`). A new version is a new
-  entry with the same unit and lesson and its own `id`; its tab and pill appear by themselves.
+- `type`: `unit-booklet`, `lesson-booklet`, `revision-lesson` or `one-off` (below). A unit booklet for one
+  part names it in `part`.
+- `version`: `Main` unless named (`Foundation`, `Higher`, `Easier (9X)`). Every version other than Main is an
+  adaptation (below). A new one is a new entry with the same unit and lesson and its own `id`; its tab and
+  pill appear by themselves.
+- `adaptation` (optional): `{ "kind": "easier" | "harder" | "different", "from": "2026-11-25" }`, the kind a
+  teacher asked for and the date of the Main booklet it was built from.
 - `status`: `ready` once Tim has passed it, otherwise `waiting`.
-- `role`: `pupil` or `answers` (shown in pink); `format`: `pdf` or `docx`.
+- `role`: `pupil` or `answers` (shown in pink), `format`: `pdf` or `docx`; or `role` `source` with `format`
+  `json`, the lesson source the build wrote, which shows as **Edit** (see "Editing a booklet on the site").
 - Replacing a booklet: give the new files new names, move the old `files`, `updated` and `note` into
   the front of `history`, and set `status` to `waiting`. Never overwrite or delete an old file: staff
   can open every earlier version, and "Make current again" brings one back.
 - Never add pupil data (class lists, names, marks).
+
+## One-offs
+
+Tim chose this on 28 Nov 2026. Material that is not a unit lesson (mock revision, assessment follow-up
+sheets, silent starters, new non-lesson resources from lesson adaptations) is a `one-off` on its year's
+**One-offs** shelf (unit `ONEOFFS`, in the "Also for Year N" section). Cover lessons are not one-offs:
+they stay in the Cover library (`COVER-REQUESTS.md`).
+
+```json
+{ "id": "y11-p1-revision-one-off", "year": 11, "unit": "ONEOFFS", "type": "one-off", "title": "Paper 1 revision",
+  "class": "11X2", "used": "2026-11-30", "askedBy": "Ann Lee", "owner": "ann.lee@school.example",
+  "status": "waiting", "updated": "2026-11-28", "files": [{ "role": "pupil", "format": "pdf", "path": "y11/ONEOFFS/y11-p1-revision_pupil.pdf" }] }
+```
+
+- `used` (the day it is taught) is required unless `kept` is `true`. `class`, `askedBy` (a name) and `owner`
+  (the asker's lower-case sign-in email) are optional. No lesson code, part or version.
+- The shelf shows the coming ones first; each folds into **Past one-offs** 7 days after `used` (or `updated`
+  when there is no date). `kept: true` never folds (silent starters).
+- Files may sit in any folder of the year (`y11/ONEOFFS/`, or where they were first filed), so nothing moves.
+- **Delete**: the `owner` or a library editor. It goes on the same deleted list as cover lessons
+  (`library/cover-removed.json` in R2); the files stay in the private store.
+- **Keep as booklet** (editors): comments on the one-off's feedback thread (keyed by its id as `booklet`).
+  Queue it and the nightly run rebuilds it as a real booklet in the unit the comments name, with versions.
+- The status switch and comments work as for a unit booklet.
+
+## Silent starter runs
+
+Tim, 29 Nov 2026. Each run of up to six silent starters is ONE one-off entry on its year's One-offs shelf: page n of
+its PDF is starter n (say in `note` if the run starts later, for example "Page 1 is starter 4"). A new starter joins
+its run's PDF and the entry is updated; never add a separate entry for one starter.
+
+- `starter: true` marks a run. `classes` (optional) lists the classes it was made for, as capitals and digits
+  (`["9X1", "9X4"]`). `owner` is the teacher's lower-case school sign-in email; a run with no owner shows to everyone.
+- Files: `pupil` (and `answers` if any) are the print copies, two cards on each A4 sheet. `board` (and
+  `board-answers`) are the screen copies Present shows, one card a page:
+  `node scripts/library/starter-board.mjs <run>_pupil.pdf <run>_board.pdf`. They are never listed as downloads.
+- The page lists a teacher's own runs (and runs with no owner) under **My silent starters**. Other teachers' runs are
+  left out of the list (library editors see them folded away) until the head of department has been consulted about
+  sharing. This tidies the list; it is not privacy: the served list still holds every run for signed-in staff.
+- In Present, a starter run opens each class on its starter for the day: the starter it was on, or the next one on
+  a later day. **L** (or the Lesson button) goes to the booklet the class last had open in Present, where it
+  stopped; **S** on a booklet goes back to the class's starter (docs/tools/PRESENT-BOOKLETS.md).
+- **Save to my library** in the Starter tool sends the run to `/api/library/edit` with `kind: "starter"` and the
+  classes. The site keeps it under `library/edits/<sha256>/starter-run.json` and opens a `library-edit` issue titled
+  "Silent starter run: …" whose hidden `library-starter` marker names the owner and classes. To build it: render the
+  pupil (and answers) PDF from the saved run, make the board copy, add or update the run entry with `owner`,
+  `classes`, `starter: true` and status waiting, merge, publish, and close the issue.
+
+## Adaptations
+
+Tim, 28 Nov 2026 (mock-up https://claude.ai/artifact/Qh2r2AWPkQnwf3YWQyeZQ8, option A). A teacher asks for a
+different version of one lesson, or a whole unit, because it is too hard or too easy for a class or simply to
+teach it another way. Adaptations are the library's versions: tabs beside Main, each checked on its own, with
+feedback and history as usual.
+
+- **Asking:** "Adapt" on any made lesson row, or "Adapt whole unit" (scheme units only). The form asks what
+  kind (Easier, Harder, Different approach), for which class (optional), and what should change. It can add
+  the lesson to an adaptation the unit already has; on an adaptation's tab that is the default.
+  It also asks how many we dos (our turns) each stage has: 1 (usual), or 2 or 3 for more modelling
+  (rule N39, Tim 29 Nov 2026). The issue then says so and the marker carries `ourTurns`; the build gives
+  each worked section the reason in `ourTurnsReason`.
+- **Naming:** kind and class, as "Easier (9X)"; a different approach may use the teacher's own short name
+  ("Bar models first (9X)"). Names follow the version rule: up to 40 letters, digits and spaces.
+- **Sending:** `POST /api/library/adapt` (`scripts/cloudflare/adapt-requests.mjs`) opens an issue in the bank
+  repository, labelled `adapt-request` and assigned to Tim, with a hidden marker giving year, unit, lesson
+  (null for the whole unit), kind and name. GitHub emails Tim. Nothing builds by itself: Tim starts the build.
+  `GET /api/library/adapt?year=9&unit=A7` lists the unit's open requests under "Adaptations asked for".
+- **Building:** build from the current Main booklet with the booklet builder, keep the lesson structure,
+  change what the request says, and add it to the bank list under the request's `version` name with
+  `adaptation` set and `status` `waiting` (no teacher notes). Then close the issue with a comment.
+- **Showing:** on an adaptation's tab, lessons it leaves as they are show Main's booklet greyed ("Same as
+  Main"), so the whole unit reads in one list. Squares, rings and summaries count only its own lessons.
+- A brand-new resource that is not a version of a lesson belongs with the one-off materials, not here.
 
 ## Feedback
 
@@ -77,7 +156,24 @@ hidden marker naming the year, unit, version and lesson; comments carry the send
 a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Worker secret
 (`docs/release/STAFF-SIGN-IN.md`); without it the page says feedback isn't switched on yet.
 
-- **Queue for tonight** adds the label `queued`. **No change needed** comments and closes the issue.
+- **The status switch** (Tim, 25 Nov): every made lesson and every unit booklet has **Waiting ·
+  Feedback · Checked**, the lit part in the row's colour, with a line saying who set it. Colleagues who
+  are not editors see only the lit part. **Checked** turns that version green at once and closes its
+  open comments (on a queued lesson it asks first, then cancels the rebuild). The Worker keeps checks in
+  `library/checks.json` in R2 (`{ id: { updated, by, at } }`); the page shows a booklet ready when its
+  check names its current `updated` date, so a rebuilt booklet goes back to amber by itself. Publishing
+  never touches this file. **Feedback** lights at once and opens the comment box; **Cancel** (or
+  closing the box) before sending puts it back. A sent comment keeps it (and takes any check off). **Waiting** is the undo: it removes the check, or,
+  after asking, closes the comments. On screens under 600 px only the lit part keeps its word.
+- **Unit booklets** have their own row above their lessons, keyed by part name (`booklet`: "Part 1",
+  or "Unit booklet" for a unit in one booklet). Their comments are about the booklet's own pages (cover,
+  contents, topic introduction, Know it, Do it) and how the lessons are put together; issues carry the
+  label `booklet`. Comments on the unit's structure stay separate.
+- **Ask for this** on a lesson not made yet opens a thread on it; requests show under "Asked for" in
+  Feedback to act on.
+- **Delete** (anyone, on their own comments): the comment hides at once with Undo, and is deleted after
+  five seconds. A thread left with no comments closes.
+- **Queue for tonight** adds the label `queued`.
 - **Make current again** comments with the date of the earlier version and adds `queued`.
 - Unit comments: **Agree: plan the change** adds `agreed`; **Keep as it is** closes. Unit comments are
   never queued: they wait for Tim's decision in a planning thread.
@@ -87,11 +183,31 @@ a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Work
 
 ### The nightly run
 
-A scheduled Claude thread runs at about 2 AM UK time. For each open issue labelled `library-feedback`
-and `queued`, it rebuilds the lesson from the comments to the booklet standard (or, for "Make current
+Nothing runs on its own (Tim, 25 Nov 2026). At about 10 PM UK time Claude checks for open issues
+labelled `library-feedback` and `queued` and, only if there are some, asks Tim on a card. If he says
+run, for each one it rebuilds the lesson from the comments to the booklet standard (or, for "Make current
 again", copies the earlier files forward as the newest version), updates the bank list as above with
 `status: "waiting"`, publishes, comments what changed on the issue and closes it. It posts a summary in
 its thread and the project chat. Nothing is shared as ready until Tim checks it.
+
+## Editing a booklet on the site
+
+Tim, 28 Nov 2026 (plan https://claude.ai/artifact/99nTtHAKFEhdDexwLSeZMw). A booklet whose files include its
+lesson source shows **Edit** beside its downloads. Edit opens it in the Booklet builder (`/booklets?open=…`),
+where a colleague clicks a card on the page to change it and sees the build's own checks live. **Save to
+library** asks what they changed and sends the lesson source to `/api/library/edit` (`library-edits.mjs`):
+
+- The Worker keeps it in R2 at `library/edits/<sha256>/<resource id>.json` (never replaced), adds it to
+  `library/edits.json` (who, when, note, version, the issue) and opens an issue in the bank repository
+  labelled `library-edit`, assigned to Tim. The library list itself does not change.
+- To take an edit: download the saved source (`/library-data/edits/…`, or R2), build it with
+  `build-booklet.mjs` and its checks, add the files to the library as a new version of that resource
+  (`status: "waiting"`, note naming who edited it) with its `source` file, publish, comment and close the
+  issue. Close it without building to turn it down. Nothing is shared as ready until Tim checks it.
+
+Builds add the lesson source to each library entry as a file with `"role": "source", "format": "json"`
+(for example `y9/A7/y9-a7-03-lesson-booklet_source.json`). It is never offered as a download or put in a
+unit's zip; older entries without one simply have no Edit button.
 
 ## Adding or updating a booklet
 

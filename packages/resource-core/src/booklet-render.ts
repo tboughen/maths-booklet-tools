@@ -1,9 +1,9 @@
 import { typesetForPrint } from "./typeset";
 import { answerRule, at, card, countSpaces, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
-import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap } from "./text";
+import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import type { FontStyle } from "./metrics";
-import { LESSON_WORDS, lessonLabels, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Section } from "./booklet";
+import { LESSON_WORDS, checkInWords, coverTagLines, endLabel, lessonLabel, lessonLabels, tileLines, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Revision, type Section, NCETM_LINKS_PER_LESSON, type NcetmLink, ncetmTag, type Misconception } from "./booklet";
 
 /**
  * Lays out an A4 portrait booklet. Each lesson starts on a new page; a section's heading stays
@@ -46,6 +46,8 @@ export interface BookletIssue {
   page?: number;
   /** The issue is on the fold-over retrieval page. */
   retrieval?: boolean;
+  /** The issue is on the "Do it" revision page. */
+  revision?: boolean;
   message: string;
 }
 export interface BookletRenderOptions {
@@ -55,6 +57,8 @@ export interface BookletRenderOptions {
   /** For a lesson printed on its own from a one-lesson booklet: added to the printed lesson
    * and page numbers so they match the full booklet. */
   numbering?: { lessonOffset: number; pageOffset: number };
+  /** On-screen editors only: mark each lesson card and its items (data-card, data-item) so a click on the page finds them. Exports never set it. */
+  marks?: boolean;
 }
 export interface RenderedBooklet {
   /** One SVG per A4 page, 210 × 297 mm, user units in millimetres, in reading order. */
@@ -64,8 +68,24 @@ export interface RenderedBooklet {
   lessonPages: number[];
   /** The introduction's page, or null. */
   introPage: number | null;
-  /** The fold-over retrieval page (the last page), or null. */
+  /** The fold-over retrieval page, or null. */
   retrievalPage: number | null;
+  /** The "Do it" revision page (the last page), or null. */
+  revisionPage: number | null;
+  /** Where each lesson card is drawn, so an editor can find the card under a click. Never drawn itself. */
+  cards: CardSpot[];
+}
+
+/** A drawn card: its 1-based page, 0-based lesson, section and card, and its box on the page in millimetres. */
+export interface CardSpot {
+  page: number;
+  lesson: number;
+  section: number;
+  card: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 type W = { lesson: number; section?: number; question?: number | string; page?: number };
@@ -134,14 +154,32 @@ export function unitLabel(doc: Booklet["document"]): string {
 
 /** The start block's text width, shared with Word. */
 export const startTextX = () => BOOKEND.startPad + BOOKEND.tile + 5;
-export const startTextWidth = () => W - startTextX() - BOOKEND.startPad - plainWidth(BOOKEND.start, pt(14), "bold") - 6;
+export const startTextWidth = (lesson?: Pick<Lesson, "cover">) => W - startTextX() - BOOKEND.startPad - Math.max(plainWidth(BOOKEND.start, pt(14), "bold"), coverTagWidth(lesson)) - 6;
+/**
+ * A cover lesson's class, room and date at the start block's top right (Tim, 27 November 2026): "Class 10X2" in bold
+ * over "Room M4 · Fri 28 Nov". The lines never wrap or shrink: the title beside them wraps sooner instead, so long
+ * names never overflow (class and room are at most 20 characters each). Shared with Word.
+ */
+export const COVER_TAG = { size: pt(12), gap: 1, max: 60 } as const;
+/** The tag's lines, first in bold: two lines, or three ("Class", "Room", date) when the second is wider than COVER_TAG.max. */
+export function coverTag(lesson?: Pick<Lesson, "cover">): string[] {
+  if (!lesson?.cover) return [];
+  const [a, b] = coverTagLines(lesson.cover);
+  if (plainWidth(b, COVER_TAG.size) <= COVER_TAG.max) return [a, b];
+  const cut = b.lastIndexOf(" · ");
+  return [a, b.slice(0, cut), b.slice(cut + 3)];
+}
+export const coverTagHeight = (lines: string[]) => (lines.length ? lines.length * lh(COVER_TAG.size) + (lines.length - 1) * COVER_TAG.gap : 0);
+export function coverTagWidth(lesson?: Pick<Lesson, "cover">): number {
+  return Math.max(0, ...coverTag(lesson).map((t, i) => plainWidth(t, COVER_TAG.size, i ? "regular" : "bold")));
+}
 
 /** The start block's unit and title sizes, and its height, shared with Word. */
 export const START_SIZES = { unit: pt(11), title: pt(14), gap: 0.6 } as const;
 export function startBlockHeight(doc: Booklet["document"], lesson: Lesson): number {
   const unit = unitLabel(doc);
-  const textH = (unit ? wrap(unit, START_SIZES.unit, startTextWidth(), "bold").length * lh(START_SIZES.unit) + START_SIZES.gap : 0) + wrap(lesson.title, START_SIZES.title, startTextWidth(), "bold").length * lh(START_SIZES.title);
-  return Math.max(BOOKEND.startH, textH + 2 * BOOKEND.startPadY);
+  const textH = (unit ? wrap(unit, START_SIZES.unit, startTextWidth(lesson), "bold").length * lh(START_SIZES.unit) + START_SIZES.gap : 0) + wrap(lesson.title, START_SIZES.title, startTextWidth(lesson), "bold").length * lh(START_SIZES.title);
+  return Math.max(BOOKEND.startH, Math.max(textH, coverTagHeight(coverTag(lesson))) + 2 * BOOKEND.startPadY);
 }
 
 /**
@@ -195,17 +233,28 @@ function lessonHead(doc: Booklet["document"], lesson: Lesson, number: number, st
   const out: string[] = [];
   const tx = startTextX();
   const unit = unitLabel(doc);
-  const unitF = unit ? para(unit, startTextWidth(), st, { size: START_SIZES.unit, fill: "white", style: "bold", x: tx }) : { h: 0, svg: "" };
-  const title = para(lesson.title, startTextWidth(), st, { size: START_SIZES.title, fill: "white", style: "bold", x: tx });
+  const unitF = unit ? para(unit, startTextWidth(lesson), st, { size: START_SIZES.unit, fill: "white", style: "bold", x: tx }) : { h: 0, svg: "" };
+  const title = para(lesson.title, startTextWidth(lesson), st, { size: START_SIZES.title, fill: "white", style: "bold", x: tx });
   const textH = unitF.h + (unit ? START_SIZES.gap : 0) + title.h;
   const h = startBlockHeight(doc, lesson);
   out.push(rect(0, 0, W, h, `rx="2" fill="${st.navy}"`));
   const ty = (h - B.tile) / 2;
   out.push(rect(B.startPad, ty, B.tile, B.tile, `rx="1.6" fill="white"`));
-  out.push(textSvg([{ text: lessonWords(doc).badge, style: "bold" }], B.startPad + B.tile / 2, ty + 5.4, pt(10), st.navy, "middle"));
-  out.push(textSvg([{ text: String(number), style: "bold" }], B.startPad + B.tile / 2, ty + 14.6, pt(26), st.navy, "middle"));
+  const tl = tileLines(lessonWords(doc), number);
+  if (tl.small) {
+    // Unnumbered (lessonNumbered false): the name on two lines, e.g. "Cover" over "lesson".
+    if (tl.top) out.push(textSvg([{ text: tl.top, style: "bold" }], B.startPad + B.tile / 2, ty + 7.4, pt(11), st.navy, "middle"));
+    out.push(textSvg([{ text: tl.main, style: "bold" }], B.startPad + B.tile / 2, ty + (tl.top ? 12.6 : 10), pt(11), st.navy, "middle"));
+  } else {
+    out.push(textSvg([{ text: tl.top, style: "bold" }], B.startPad + B.tile / 2, ty + 5.4, pt(10), st.navy, "middle"));
+    out.push(textSvg([{ text: tl.main, style: "bold" }], B.startPad + B.tile / 2, ty + 14.6, pt(26), st.navy, "middle"));
+  }
   const y0 = (h - textH) / 2;
   out.push(at(unitF, 0, y0), at(title, 0, y0 + unitF.h + (unit ? START_SIZES.gap : 0)));
+  const tag = coverTag(lesson);
+  const C = COVER_TAG;
+  const top = (h - coverTagHeight(tag)) / 2;
+  tag.forEach((t, i) => out.push(textSvg([{ text: t, style: i ? "regular" : "bold" }], W - B.startPad, top + i * (lh(C.size) + C.gap) + lh(C.size) / 2 + C.size * 0.36, C.size, "white", "end")));
   // One title line (N2): the lesson's code and objective are not printed again under it.
   let y = h;
   if (lesson.keyIdea.trim()) {
@@ -245,6 +294,8 @@ export function sectionStages(lesson: Lesson): (string | null)[] {
   let cur: string | null = null;
   return lesson.sections.map((s) => {
     if (s.startBanner.trim()) cur = String(++count);
+    // N37: a long stage 2 has no STOP banner and runs straight into the Challenge, which still lights C.
+    if (count === total && count > 0 && cur !== BOOKEND.challenge && (s.kind === "challenge" || /^Challenge/i.test(s.title.trim()))) cur = BOOKEND.challenge;
     const here = cur;
     if (s.endBanner.trim() && count === total) cur = BOOKEND.challenge;
     return here;
@@ -258,9 +309,15 @@ export function cornerBadge(number: number, squares: string[], lit: string | nul
   const bx = right ? A4.marginX + W - B.badgeW : A4.marginX;
   const out = [
     rect(bx, B.top, B.badgeW, B.badgeH, `rx="1.6" fill="${st.navy}"`),
-    textSvg([{ text: words.badge, style: "bold" }], bx + B.badgeW / 2, B.top + 4.6, pt(10), "white", "middle"),
-    textSvg([{ text: String(number), style: "bold" }], bx + B.badgeW / 2, B.top + 12.2, pt(24), "white", "middle"),
   ];
+  const tl = tileLines(words, number);
+  if (tl.small) {
+    if (tl.top) out.push(textSvg([{ text: tl.top, style: "bold" }], bx + B.badgeW / 2, B.top + 6, pt(10), "white", "middle"));
+    out.push(textSvg([{ text: tl.main, style: "bold" }], bx + B.badgeW / 2, B.top + (tl.top ? 10.6 : 8.3), pt(10), "white", "middle"));
+  } else {
+    out.push(textSvg([{ text: tl.top, style: "bold" }], bx + B.badgeW / 2, B.top + 4.6, pt(10), "white", "middle"));
+    out.push(textSvg([{ text: tl.main, style: "bold" }], bx + B.badgeW / 2, B.top + 12.2, pt(24), "white", "middle"));
+  }
   const run = squares.length * B.square + Math.max(0, squares.length - 1) * B.squareGap;
   let x = right ? bx - B.badgeGap - run : bx + B.badgeW + B.badgeGap;
   const sy = B.top + (B.badgeH - B.square) / 2;
@@ -283,9 +340,10 @@ export function endBand(number: number, pageNo: number, st: HouseStyle, words: L
   const tile = (B.endH - B.endTile) / 2;
   return [
     rect(x0, y, W, B.endH, `rx="1.6" fill="${st.navy}"`),
-    rect(x0 + 3, y + tile, B.endTile, B.endTile, `rx="1" fill="white"`),
-    textSvg([{ text: String(number), style: "bold" }], x0 + 3 + B.endTile / 2, by, size, st.navy, "middle"),
-    textSvg([{ text: `${words.end} ${number}`, style: "bold" }], x0 + 3 + B.endTile + 3, by, size, "white"),
+    // An unnumbered lesson has no number to put in the tile, so the tile is left out.
+    words.numbered ? rect(x0 + 3, y + tile, B.endTile, B.endTile, `rx="1" fill="white"`) : "",
+    words.numbered ? textSvg([{ text: String(number), style: "bold" }], x0 + 3 + B.endTile / 2, by, size, st.navy, "middle") : "",
+    textSvg([{ text: endLabel(words, number), style: "bold" }], x0 + 3 + B.endTile + 3, by, size, "white"),
     textSvg([{ text: `Page ${pageNo}`, style: "bold" }], x0 + W / 2, by, size, "white", "middle"),
     textSvg([{ text: B.stop, style: "bold" }], x0 + W - 5, by, size, "white", "end"),
   ].join("");
@@ -350,6 +408,8 @@ function keyIdeaBox(keyIdea: string, st: HouseStyle, maths: boolean): Frag {
  * takes no room from the cards, otherwise straight after the block's last card.
  */
 export const CHECK_IN = { start: "Check in", end: "End of check in" } as const;
+/** The check-in's START banner label: its own title, else "Silent starter" on a cover lesson, else "Check in". */
+export const checkInTitle = (lesson: Lesson, sec: Section) => sec.title.trim() || checkInWords(lesson).start;
 export function checkInBlock(lesson: Lesson): { first: number; last: number; stageNext: boolean } | null {
   const secs = lesson.sections;
   if (!secs.length || secs[0].kind !== "check-in" || secs[0].startBanner.trim()) return null;
@@ -365,8 +425,8 @@ export function sectionBanners(lesson: Lesson): { start: string; end: string }[]
   const out = lesson.sections.map((s) => ({ start: s.startBanner.trim(), end: s.endBanner.trim() }));
   const block = checkInBlock(lesson);
   if (block) {
-    out[block.first].start = sectionTitle(lesson.sections[block.first]);
-    if (!out[block.last].end) out[block.last].end = CHECK_IN.end;
+    out[block.first].start = checkInTitle(lesson, lesson.sections[block.first]);
+    if (!out[block.last].end) out[block.last].end = checkInWords(lesson).end;
   }
   return out;
 }
@@ -377,18 +437,18 @@ export function checkInNote(lesson: Lesson): string | null {
   if (!block) return null;
   const sec = lesson.sections[block.first];
   const ins = sec.instruction.trim();
-  const used = 2 * BANNER.pad + plainWidth(sectionTitle(sec), S.body, "bold") + BANNER.noteGap + plainWidth(BANNER.start, S.body, "bold") + 6;
+  const used = 2 * BANNER.pad + plainWidth(checkInTitle(lesson, sec), S.body, "bold") + BANNER.noteGap + plainWidth(BANNER.start, S.body, "bold") + 6;
   return !ins || plainWidth(ins, A4.small) <= W - used ? ins : null;
 }
 
 /** "End of check in" STOP in the footer's place on a lesson's first page (N28): a stage banner with the page number centred. */
-export function checkInBand(pageNo: number, st: HouseStyle): string {
+export function checkInBand(pageNo: number, st: HouseStyle, end: string = CHECK_IN.end): string {
   const x0 = A4.marginX;
   const y = BOOKEND.endTop;
   const by = y + BANNER.h / 2 + S.body * 0.36;
   return [
     rect(x0, y, W, BANNER.h, `rx="1.4" fill="${st.navy}"`),
-    textSvg([{ text: CHECK_IN.end, style: "bold" }], x0 + BANNER.pad, by, S.body, "white"),
+    textSvg([{ text: end, style: "bold" }], x0 + BANNER.pad, by, S.body, "white"),
     textSvg([{ text: `Page ${pageNo}`, style: "bold" }], x0 + W / 2, y + BANNER.h / 2 + A4.pageNumber * 0.36, A4.pageNumber, "white", "middle"),
     textSvg([{ text: BANNER.end, style: "bold" }], x0 + W - BANNER.pad, by, S.body, "white", "end"),
   ].join("");
@@ -413,7 +473,196 @@ export function bannerFrag(label: string, end: boolean, st: HouseStyle, note = "
   };
 }
 
-function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths: boolean): Frag {
+/**
+ * The NCETM chip (Tim, 25 November 2026): a small pale-blue box at the right-hand end of a section's
+ * heading line, in the answers copy only, linking to an NCETM page or Checkpoints slide. It sits in
+ * space the heading line already leaves empty, so it never moves anything: pupil and answers pages
+ * keep the same layout. Word draws the same text (booklet-docx).
+ */
+/** Pale green with dark green text and a thick left bar, like the misconception boxes (Tim, 26 November 2026): unlike the navy house colour, black text, the pink-purple answers and the amber misconception boxes, so the chip stands out. */
+export const NCETM_CHIP = { size: 8 * 0.3528, padX: 1.4, h: 4.4, gap: 6, minLabel: 12, tag: "NCETM", arrow: "", ink: "#14532d", edge: "#16a34a", fill: "#dcfce7", bar: 0.9 } as const;
+
+/** The chip's label cut to fit `room` mm (the whole chip's width), or null when even a short label cannot fit. */
+export function ncetmChipLabel(label: string, room: number, tag: string = NCETM_CHIP.tag): string | null {
+  const c = NCETM_CHIP;
+  const fixed = c.bar + 2 * c.padX + plainWidth(tag + "  ", c.size, "bold") + plainWidth(c.arrow, c.size);
+  if (room - fixed < c.minLabel) return null;
+  return fitLine(label.trim(), c.size, room - fixed);
+}
+
+/** Width of a chip with this (already fitted) label. */
+export const ncetmChipWidth = (label: string, tag: string = NCETM_CHIP.tag) => NCETM_CHIP.bar + 2 * NCETM_CHIP.padX + plainWidth(tag + "  ", NCETM_CHIP.size, "bold") + plainWidth(label + NCETM_CHIP.arrow, NCETM_CHIP.size);
+
+/** Room left on a section's heading line, right of the title and an instruction printed beside it. */
+export function headingLineRoom(section: Section): number {
+  const tw = plainWidth(sectionTitle(section), A4.heading, "bold");
+  const ins = section.instruction.trim();
+  const used = ins && plainWidth(ins, A4.small) <= W - tw - 4 ? tw + 4 + plainWidth(ins, A4.small) : tw;
+  return W - used - NCETM_CHIP.gap;
+}
+
+function ncetmChip(link: NcetmLink, room: number): string | null {
+  const c = NCETM_CHIP;
+  const tag = ncetmTag(link);
+  const label = ncetmChipLabel(link.label, room, tag);
+  if (label === null) return null;
+  const w = ncetmChipWidth(label, tag);
+  const x = W - w,
+    y = (lh(A4.heading) - c.h) / 2;
+  const by = y + c.h / 2 + c.size * 0.36;
+  const url = esc(link.url);
+  return (
+    `<a href="${url}">` +
+    rect(x, y, w, c.h, `rx="0.9" fill="${c.fill}" stroke="${c.edge}" stroke-width="0.3"`) +
+    rect(x, y, c.bar, c.h, `rx="0.45" fill="${c.edge}"`) +
+    textSvg([{ text: tag + "  ", style: "bold" }, { text: label + c.arrow, style: "regular" }], x + c.bar + c.padX, by, c.size, c.ink) +
+    `</a>`
+  );
+}
+
+/**
+ * Common misconceptions (Tim, 25 November 2026): in the ANSWERS copy only, the footer of the page
+ * where a section starts carries an amber "Watch for" box left of the page number and an "Ask" box
+ * (the question to ask, then the source) to its right. The footer is empty in both copies, so no
+ * layout moves. Each box holds at most two lines at full size; text is never shrunk to fit. Word
+ * draws the same boxes in that page's own footer (booklet-docx).
+ */
+export const MISCONCEPTION = {
+  top: 284.3,
+  h: 8.7,
+  size: 8 * 0.3528,
+  pitch: 1.2,
+  padX: 1.8,
+  bar: 0.9,
+  /** Room kept clear each side of the page's centre for the page number. */
+  numberRoom: 12,
+  maxLines: 2,
+  label: "Watch for",
+  ask: "Ask:",
+  source: "Source:",
+  ink: "#1f2937",
+  warn: "#92400e",
+  edge: "#d97706",
+  fill: "#fff7e0",
+  muted: "#6b7280",
+  /** The Ask box is grey, as Present shows it (Tim, 29 Nov 2026): green NCETM, orange Watch for, grey Ask. */
+  askEdge: "#6b7280",
+  askFill: "#f3f4f6",
+} as const;
+/** The fill and edge of the Watch for box (0) or the Ask box (1). */
+export const misconceptionBoxColours = (k: number) => (k === 0 ? { fill: MISCONCEPTION.fill, edge: MISCONCEPTION.edge } : { fill: MISCONCEPTION.askFill, edge: MISCONCEPTION.askEdge });
+export type NoteWord = { text: string; tone: "warn" | "ink" | "muted"; bold: boolean; runs: Line };
+/** The two boxes' left edges (from the page's left margin) and their width. */
+export const misconceptionBoxes = () => {
+  const w = W / 2 - MISCONCEPTION.numberRoom;
+  return [{ x: 0, w }, { x: W / 2 + MISCONCEPTION.numberRoom, w }] as const;
+};
+export const misconceptionTextWidth = () => misconceptionBoxes()[0].w - 2 * MISCONCEPTION.padX - MISCONCEPTION.bar;
+const noteWidth = (w: NoteWord) => lineWidth(w.runs, MISCONCEPTION.size);
+
+function wrapNote(words: NoteWord[], width: number): NoteWord[][] {
+  const space = plainWidth(" ", MISCONCEPTION.size);
+  const lines: NoteWord[][] = [[]];
+  let used = 0;
+  for (const w of words) {
+    const line = lines[lines.length - 1];
+    const add = (line.length ? space : 0) + noteWidth(w);
+    if (line.length && used + add > width) {
+      lines.push([w]);
+      used = noteWidth(w);
+    } else {
+      line.push(w);
+      used += add;
+    }
+  }
+  return lines;
+}
+/** Words of one part of a note: the whole part is parsed first, so formatting that spans words (italic, bold, a spaced fraction) survives, then its runs are split at spaces, as wrap() does. */
+function split(src: string, tone: NoteWord["tone"], bold = false, maths = false): NoteWord[] {
+  const words: Line[] = [[]];
+  for (const r of parseRuns(src.trim(), bold ? "bold" : "regular", maths)) {
+    if (r.frac) {
+      words[words.length - 1].push(r);
+      continue;
+    }
+    r.text.split(/(\s+)/).forEach((piece, i) => {
+      if (i % 2 === 1) words.push([]);
+      else if (piece) words[words.length - 1].push({ ...r, text: piece });
+    });
+  }
+  return words.filter((w) => w.length).map((runs) => ({ text: runs.map((r) => r.text).join(""), tone, bold, runs }));
+}
+
+/** The two boxes' wrapped lines, or null when either needs more than two lines or holds a stacked fraction (too tall for the box: write it in words). */
+export function misconceptionLines(m: Misconception, maths = false): { left: NoteWord[][]; right: NoteWord[][] } | null {
+  const M = MISCONCEPTION;
+  const width = misconceptionTextWidth();
+  const leftWords = [...split(M.label, "warn", true), ...split(m.watch, "ink", false, maths)];
+  const rightWords = [...split(M.ask, "ink", true), ...split(m.ask, "ink", false, maths), ...split(M.source, "muted", true), ...split(m.source, "muted")];
+  if ([...leftWords, ...rightWords].some((w) => hasFraction(w.runs))) return null;
+  const left = wrapNote(leftWords, width);
+  const right = wrapNote(rightWords, width);
+  return left.length > M.maxLines || right.length > M.maxLines ? null : { left, right };
+}
+export const misconceptionToneColour = (tone: NoteWord["tone"]) => (tone === "warn" ? MISCONCEPTION.warn : tone === "muted" ? MISCONCEPTION.muted : MISCONCEPTION.ink);
+
+/** The note, if any, that prints in this page's footer, and the problems found placing notes on it. Answers copy only. */
+export function pageMisconception(lesson: Lesson, p: { last: boolean; checkInStop: boolean; blocks: readonly PlacedBlock[] }, view: "pupil" | "answers", maths = false): { note: { section: number; lines: NonNullable<ReturnType<typeof misconceptionLines>> } | null; problems: { section: number; message: string }[] } {
+  const problems: { section: number; message: string }[] = [];
+  let note: { section: number; lines: NonNullable<ReturnType<typeof misconceptionLines>> } | null = null;
+  if (view !== "answers") return { note, problems };
+  // A section starts on this page with its heading, or, for a check-in folded into its START banner, with that banner.
+  const folded = checkInBlock(lesson)?.first;
+  const starts = new Set<number>();
+  for (const b of p.blocks) if ((b.kind === "section" && !b.continued) || (b.kind === "banner" && !b.end && b.section === folded)) starts.add(b.section);
+  for (const section of starts) {
+    const b = { section };
+    const sec = lesson.sections[b.section];
+    if (!sec.misconception) continue;
+    const name = sectionTitle(sec);
+    if (p.last || p.checkInStop) {
+      problems.push({ section: b.section, message: `The misconception for "${name}" cannot print: this page's footer holds the ${p.last ? "end of lesson" : "check-in STOP"} band. Put it on a section that starts on another page.` });
+      continue;
+    }
+    if (note) {
+      problems.push({ section: b.section, message: `Two misconceptions would share one page footer ("${sectionTitle(lesson.sections[note.section])}" and "${name}"). Keep one a page.` });
+      continue;
+    }
+    const lines = misconceptionLines(sec.misconception, maths);
+    if (!lines) {
+      problems.push({ section: b.section, message: `The misconception for "${name}" needs more than two lines in a box, or has a stacked fraction. Shorten its watch, ask or source and write fractions in words; text is never shrunk.` });
+      continue;
+    }
+    note = { section: b.section, lines };
+  }
+  return { note, problems };
+}
+
+function misconceptionSvg(lines: { left: NoteWord[][]; right: NoteWord[][] }): string {
+  const M = MISCONCEPTION;
+  const pitch = M.size * M.pitch;
+  const space = plainWidth(" ", M.size);
+  const out: string[] = [];
+  misconceptionBoxes().forEach((b, k) => {
+    const x = A4.marginX + b.x;
+    const c = misconceptionBoxColours(k);
+    out.push(rect(x, M.top, b.w, M.h, `rx="1.2" fill="${c.fill}" stroke="${c.edge}" stroke-width="0.28"`));
+    out.push(rect(x, M.top, M.bar, M.h, `rx="0.45" fill="${c.edge}"`));
+    const box = k === 0 ? lines.left : lines.right;
+    const y0 = M.top + (M.h - box.length * pitch) / 2;
+    box.forEach((line, i) => {
+      let cx = x + M.bar + M.padX;
+      const by = y0 + i * pitch + (pitch - M.size) / 2 + M.size * 0.82;
+      for (const w of line) {
+        out.push(textSvg(w.runs, cx, by, M.size, misconceptionToneColour(w.tone)));
+        cx += noteWidth(w) + space;
+      }
+    });
+  });
+  return out.join("");
+}
+
+function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths: boolean, link?: { link: NcetmLink; onMissing: () => void }): Frag {
   const title = sectionTitle(section) + (continued ? " (continued)" : "");
   const tw = plainWidth(title, A4.heading, "bold");
   const out = [textSvg(titleRuns(title, maths), 0, base(A4.heading), A4.heading, st.navy)];
@@ -427,6 +676,11 @@ function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths
       out.push(at(f, 0, h));
       h += f.h;
     }
+  }
+  if (link && !continued) {
+    const chip = ncetmChip(link.link, headingLineRoom(section));
+    if (chip) out.push(chip);
+    else link.onMissing();
   }
   out.push(`<rect x="0" y="${n(h + 0.8)}" width="${n(W)}" height="0.5" fill="${st.navy}"/>`);
   return { h: h + 3.8, svg: out.join("") };
@@ -605,10 +859,10 @@ export function planNotes(lesson: Lesson, lessonNo: number, words: LessonWords =
   let y = A4.top;
   const fresh = () => {
     pages.push({ lesson: lessonNo, lines });
-    lines = [{ kind: "running", text: `Teaching notes · ${words.name} ${lessonNo} (continued)`, y: A4.top, size: A4.small, indent: 0, bullet: false }];
+    lines = [{ kind: "running", text: `Teaching notes · ${lessonLabel(words, lessonNo)} (continued)`, y: A4.top, size: A4.small, indent: 0, bullet: false }];
     y = A4.top + CONTINUED_HEAD;
   };
-  lines.push({ kind: "title", text: `Teaching notes · ${words.name} ${lessonNo}`, y, size: A4.lessonTitle, indent: 0, bullet: false });
+  lines.push({ kind: "title", text: `Teaching notes · ${lessonLabel(words, lessonNo)}`, y, size: A4.lessonTitle, indent: 0, bullet: false });
   y += lh(A4.lessonTitle);
   lines.push({ kind: "subtitle", text: lesson.title, y, size: A4.small, indent: 0, bullet: false });
   y += lh(A4.small) + NOTES.titleGap;
@@ -651,6 +905,22 @@ function page(body: string, label: string, opts: BookletRenderOptions) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${P.width}mm" height="${P.height}mm" viewBox="0 0 ${P.width} ${P.height}" font-family="Inter, sans-serif" role="img" aria-label="${esc(label)}">${style}<rect width="${P.width}" height="${P.height}" fill="white"/>${body}</svg>`;
 }
 
+/** The topic introduction's lesson list: the saved lines, or the booklet's own lessons (code and title). */
+export function introLessons(doc: Booklet["document"], intro: Intro): string[] {
+  if (intro.lessons.length) return intro.lessons;
+  return doc.lessons.map((l, i) => `${lessonLabel(lessonWords(doc), i + 1 + lessonShift(doc))}: ${[l.code, l.title].filter((t) => t.trim()).join(" ")}`);
+}
+
+/** The cover title: the topic title, and "Part 1 of 2" when the unit prints in parts (N33). */
+export function coverTitle(doc: Booklet["document"]): string {
+  // No-break spaces keep "Part 1 of 2" on one line when the title wraps.
+  return doc.part ? `${doc.title}: Part\u00a0${doc.part.n}\u00a0of\u00a0${doc.part.of}` : doc.title;
+}
+
+/** The cover's contents heading and the introduction page's title (N30: the topic pages). */
+export const CONTENTS_HEADING = "Inside this booklet";
+export const INTRO_TITLE = "Topic introduction";
+
 function cover(doc: Booklet["document"], contents: { label: string; title: string; page: number }[], st: HouseStyle, issues: BookletIssue[]): string {
   const x0 = A4.marginX;
   const out: string[] = [];
@@ -665,7 +935,7 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
     tx = x0 + tw + 5;
   }
   const groupW = doc.group.trim() ? plainWidth(doc.group, A4.small, "bold") + 6 : 0;
-  const title = para(doc.title, x0 + W - tx - (groupW ? groupW + 4 : 0), st, { size: A4.coverTitle, fill: st.navy, style: "bold" });
+  const title = para(coverTitle(doc), x0 + W - tx - (groupW ? groupW + 4 : 0), st, { size: A4.coverTitle, fill: st.navy, style: "bold" });
   const ty = title.h < 18 ? y + (18 - title.h) / 2 : y - 1;
   out.push(at(title, tx, ty));
   if (groupW) {
@@ -681,7 +951,7 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
     out.push(`<line x1="${n(x0 + 141)}" y1="${n(y + 0.8)}" x2="${n(x0 + W)}" y2="${n(y + 0.8)}" stroke="${st.ink}" stroke-width="0.3"/>`);
     y += 12;
   }
-  out.push(textSvg(parseRuns("Contents", "bold"), x0, y + base(A4.heading), A4.heading, st.navy));
+  out.push(textSvg(parseRuns(CONTENTS_HEADING, "bold"), x0, y + base(A4.heading), A4.heading, st.navy));
   y += lh(A4.heading) + 1;
   out.push(`<rect x="${x0}" y="${n(y)}" width="${n(W)}" height="0.5" fill="${st.navy}"/>`);
   y += 2.5;
@@ -715,7 +985,7 @@ function introPage(doc: Booklet["document"], intro: Intro, st: HouseStyle, issue
   const x0 = A4.marginX;
   const out: string[] = [];
   let y = A4.top;
-  out.push(textSvg(parseRuns("Unit introduction", "bold"), x0, y + base(A4.lessonTitle), A4.lessonTitle, st.navy));
+  out.push(textSvg(parseRuns(INTRO_TITLE, "bold"), x0, y + base(A4.lessonTitle), A4.lessonTitle, st.navy));
   y += lh(A4.lessonTitle);
   const sub = [doc.code, doc.title].filter((s) => s.trim()).join(" • ");
   if (sub) {
@@ -769,6 +1039,19 @@ function introPage(doc: Booklet["document"], intro: Intro, st: HouseStyle, issue
     }
     out.push(...rules, rect(x0, top, W, y - top, `fill="none" stroke="${st.rule}" stroke-width="0.35"`), `<line x1="${n(x0 + ww)}" y1="${n(top)}" x2="${n(x0 + ww)}" y2="${n(y)}" stroke="${st.rule}" stroke-width="0.35"/>`);
   }
+  const lessonLines = introLessons(doc, intro);
+  if (lessonLines.length) {
+    y += 7;
+    out.push(textSvg(parseRuns("Lessons in this topic", "bold"), x0, y + base(A4.heading), A4.heading, st.navy));
+    y += lh(A4.heading) + 1.5;
+    for (const [i, line] of lessonLines.entries()) {
+      const on = intro.highlight.includes(i);
+      const f = para(line, W - 4, st, { x: 2, style: on ? "bold" : "regular", fill: on ? st.navy : st.ink });
+      if (on) out.push(rect(x0, y, W, f.h + 1.2, `rx="1.2" fill="${st.tint}"`));
+      out.push(at(f, x0, y + 0.6));
+      y += f.h + 1.2;
+    }
+  }
   if (y > A4.bottom) issues.push({ lesson: 0, page: pageNo, message: `The unit introduction needs ${n(y - A4.bottom)} mm more height: shorten the lists or key words.` });
   return out.join("");
 }
@@ -791,12 +1074,14 @@ export const RETRIEVAL = {
 } as const;
 export const retrievalQuestionWidth = () => W - RETRIEVAL.strip - RETRIEVAL.gap - RETRIEVAL.num;
 export const retrievalAnswerWidth = () => RETRIEVAL.strip - RETRIEVAL.gap - 1;
+/** A block heading above a question (Know it, N30): one bold line and a little space. */
+export const retrievalHeadHeight = (it: { heading?: string }) => (it.heading?.trim() ? lh(S.body) + 1.6 : 0);
 /** Each row's height: the question, writing room and padding, or the answer if it is taller. */
 export function retrievalRowHeights(r: Retrieval, maths = false): number[] {
   return r.items.map((it) => {
     const q = wrap(it.question, S.body, retrievalQuestionWidth(), "regular", powersOnly(it.question, maths)).length * lh(S.body);
     const a = wrap(it.answer, S.body, retrievalAnswerWidth(), "regular", powersOnly(it.answer, maths)).length * lh(S.body);
-    return Math.max(q + RETRIEVAL.write, a + 2) + RETRIEVAL.pad * 2;
+    return Math.max(q + RETRIEVAL.write, a + 2) + RETRIEVAL.pad * 2 + retrievalHeadHeight(it);
   });
 }
 
@@ -822,8 +1107,10 @@ function retrievalPage(r: Retrieval, st: HouseStyle, issues: BookletIssue[], pag
   r.items.forEach((it, i) => {
     const h = heights[i];
     out.push(hline(x0, x0 + W, y, st, 0.35));
-    out.push(textSvg([{ text: String(i + 1), style: "bold" }], x0, y + R.pad + base(S.body), S.body, st.navy));
-    out.push(at(para(it.question, retrievalQuestionWidth(), st, { maths: powersOnly(it.question, maths) }), qx, y + R.pad));
+    const hh = retrievalHeadHeight(it);
+    if (hh) out.push(textSvg(titleRuns(it.heading, maths), x0, y + R.pad + base(S.body), S.body, st.navy).replace("<text ", '<text font-weight="700" '));
+    out.push(textSvg([{ text: String(i + 1), style: "bold" }], x0, y + hh + R.pad + base(S.body), S.body, st.navy));
+    out.push(at(para(it.question, retrievalQuestionWidth(), st, { maths: powersOnly(it.question, maths) }), qx, y + hh + R.pad));
     const lineY = y + h - R.pad - 1.2;
     out.push(answerRule(qx, foldX - R.gap, lineY, st.ink));
     const a = para(it.answer, retrievalAnswerWidth(), st, { maths: powersOnly(it.answer, maths) });
@@ -836,6 +1123,116 @@ function retrievalPage(r: Retrieval, st: HouseStyle, issues: BookletIssue[], pag
   out.push(`<line x1="${n(foldX)}" y1="${n(top - lh(S.body) - 2.5)}" x2="${n(foldX)}" y2="${n(y + 6)}" stroke="${st.ink}" stroke-width="0.4" stroke-dasharray="2.4 1.6"/>`);
   out.push(textSvg(parseRuns("Fold back along the dashed line", "italic"), foldX, y + 6 + base(A4.small) + 0.5, A4.small, st.muted, "middle"));
   if (y + 6 + lh(A4.small) > A4.bottom) issues.push({ lesson: 0, retrieval: true, page: pageNo, message: `The fold-over page needs ${n(y + 6 + lh(A4.small) - A4.bottom)} mm more height: use fewer or shorter questions.` });
+  return out.join("");
+}
+
+/**
+ * The "Do it" revision page (N30): the title, one line of instruction, the cards in two columns
+ * sharing the page's spare height, then the try-it answers small and upside down at the foot below
+ * a dashed line. Exactly one side: anything taller is an issue, never shrunk.
+ */
+export const REVISION = { rowGap: 3, answerGap: 3.5, answerSize: A4.small, pairGap: 5, oneColumn: 4 } as const;
+export interface RevisionLayout {
+  /** Top of the cards. */
+  top: number;
+  rows: { cards: number[]; wide: boolean; y: number; h: number }[];
+  /** Answer lines, each a list of label and answer with its x offset. */
+  answers: { label: string; answer: string; x: number }[][];
+  /** Top of the dashed line above the answers. */
+  answersTop: number;
+  /** Millimetres over one side (0 when it fits). */
+  over: number;
+}
+export const revisionHeadHeight = (r: Revision) => lh(A4.lessonTitle) + 1 + (r.instruction.trim() ? wrap(r.instruction, S.body, W).length * lh(S.body) : 0) + 4;
+export function revisionAnswerLines(r: Revision, maths: boolean): { label: string; answer: string; x: number }[][] {
+  const R = REVISION;
+  const lines: { label: string; answer: string; x: number }[][] = [];
+  let line: { label: string; answer: string; x: number }[] = [];
+  let x = 0;
+  for (const a of r.answers) {
+    const w = plainWidth(a.label, R.answerSize, "bold") + 1.6 + lineWidth(titleRuns(a.answer, maths), R.answerSize);
+    if (line.length && x + w > W) {
+      lines.push(line);
+      line = [];
+      x = 0;
+    }
+    line.push({ ...a, x });
+    x += w + R.pairGap;
+  }
+  if (line.length) lines.push(line);
+  return lines;
+}
+export function planRevision(r: Revision, measure: (card: number, w: number) => number, maths: boolean): RevisionLayout {
+  const R = REVISION;
+  const top = A4.top + revisionHeadHeight(r);
+  const answers = revisionAnswerLines(r, maths);
+  const answersH = answers.length ? R.answerGap + answers.length * lh(R.answerSize) : 0;
+  const roomFor = (n: number) => A4.bottom - answersH - top - R.rowGap * (n - 1);
+  // A few cards (up to REVISION.oneColumn) run one to a row across the page when they fit, so
+  // they share the side instead of leaving tall empty half-width cards (A4 in parts, 25 November 2026).
+  let rows: { cards: number[]; wide: boolean; natural: number }[] = [];
+  if (r.cards.length <= R.oneColumn) {
+    rows = r.cards.map((_, i) => ({ cards: [i], wide: true, natural: measure(i, BOOKLET_WIDTHS.full) }));
+    if (rows.reduce((k, row) => k + row.natural, 0) > roomFor(rows.length)) rows = [];
+  }
+  if (!rows.length)
+    for (let i = 0; i < r.cards.length; i += 2) {
+      const pair = i + 1 < r.cards.length ? [i, i + 1] : [i];
+      const wide = pair.length === 1;
+      const w = wide ? BOOKLET_WIDTHS.full : BOOKLET_WIDTHS.half;
+      rows.push({ cards: pair, wide, natural: Math.max(...pair.map((c) => measure(c, w))) });
+    }
+  const room = roomFor(rows.length);
+  const used = rows.reduce((k, row) => k + row.natural, 0);
+  const spare = Math.max(0, room - used) / rows.length;
+  let y = top;
+  const placed = rows.map((row) => {
+    const out = { cards: row.cards, wide: row.wide, y, h: row.natural + spare };
+    y += out.h + R.rowGap;
+    return out;
+  });
+  return { top, rows: placed, answers, answersTop: A4.bottom - answersH, over: Math.max(0, used - room) };
+}
+/** The try-it answers as an SVG group, upside down: rotated half a turn about their own centre. */
+export function revisionAnswersSvg(lines: { label: string; answer: string; x: number }[][], st: HouseStyle, maths: boolean, x0: number, y0: number): string {
+  const R = REVISION;
+  if (!lines.length) return "";
+  const h = lines.length * lh(R.answerSize);
+  const parts = lines.flatMap((line, li) =>
+    line.map((a) => {
+      const by = y0 + li * lh(R.answerSize) + base(R.answerSize);
+      const lw = plainWidth(a.label, R.answerSize, "bold") + 1.6;
+      return textSvg([{ text: a.label, style: "bold" }], x0 + a.x, by, R.answerSize, st.navy) + textSvg(titleRuns(a.answer, maths), x0 + a.x + lw, by, R.answerSize, st.ink);
+    }),
+  );
+  return `<g transform="rotate(180 ${n(x0 + W / 2)} ${n(y0 + h / 2)})">${parts.join("")}</g>`;
+}
+function revisionPage(r: Revision, ctx: BCtx, pageNo: number): string {
+  const st = ctx.st;
+  const maths = !!ctx.maths;
+  const x0 = A4.marginX;
+  const out: string[] = [];
+  let y = A4.top;
+  out.push(textSvg(titleRuns(r.title, maths), x0, y + base(A4.lessonTitle), A4.lessonTitle, st.navy).replace("<text ", '<text font-weight="700" '));
+  y += lh(A4.lessonTitle) + 1;
+  if (r.instruction.trim()) out.push(at(para(r.instruction, W, st), x0, y));
+  const quiet = { ...ctx, issues: [] };
+  const L = planRevision(r, (c, w) => card(r.cards[c], null, w, quiet, 0, 0).h, maths);
+  for (const row of L.rows) {
+    row.cards.forEach((ci, k) => {
+      const w = row.wide ? BOOKLET_WIDTHS.full : BOOKLET_WIDTHS.half;
+      ctx.where = { lesson: 0, page: pageNo };
+      const natural = card(r.cards[ci], null, w, quiet, 0, 0).h;
+      const slack = Math.max(0, row.h - natural);
+      const grown = growLastSpace(r.cards[ci], slack);
+      const f = grown ? card(grown, null, w, ctx, 0, GROW_MARGIN) : card(r.cards[ci], null, w, ctx, 0, slack);
+      out.push(at(f, x0 + k * (BOOKLET_WIDTHS.half + A4.columnGap), row.y));
+    });
+  }
+  if (L.answers.length) {
+    out.push(`<line x1="${n(x0)}" y1="${n(L.answersTop + 1.2)}" x2="${n(x0 + W)}" y2="${n(L.answersTop + 1.2)}" stroke="${st.navy}" stroke-width="0.35" stroke-dasharray="2.4 1.6"/>`);
+    out.push(revisionAnswersSvg(L.answers, st, maths, x0, L.answersTop + REVISION.answerGap));
+  }
   return out.join("");
 }
 
@@ -873,6 +1270,8 @@ export interface BookletPlan {
   introPage: number | null;
   /** The fold-over retrieval page after the last lesson, or null. */
   retrievalPage: number | null;
+  /** The "Do it" revision page, last, or null (N30). */
+  revisionPage: number | null;
   contents: { label: string; title: string; page: number }[];
 }
 /** The teaching notes' continued-page running header: a line of text, a hairline, then the notes. */
@@ -963,10 +1362,12 @@ export function planBooklet(saved: Booklet, options: Pick<BookletRenderOptions, 
     if (!p.continued) lessonPages.push(first + i);
   });
   const retrievalPageNo = doc.retrieval ? first + planned.length : null;
+  const revisionPageNo = doc.revision ? first + planned.length + (doc.retrieval ? 1 : 0) : null;
   const contents = [
-    ...(introPageNo ? [{ label: "", title: "Unit introduction", page: introPageNo }] : []),
-    ...doc.lessons.map((l, i) => ({ label: `${lessonWords(doc).name} ${i + 1 + lessonShift(doc)}`, title: l.title, page: lessonPages[i] })),
+    ...(introPageNo ? [{ label: "", title: INTRO_TITLE, page: introPageNo }] : []),
+    ...doc.lessons.map((l, i) => ({ label: lessonLabel(lessonWords(doc), i + 1 + lessonShift(doc) + (options.numbering?.lessonOffset ?? 0)), title: [l.code, l.title].filter((t) => t.trim()).join(" "), page: lessonPages[i] })),
     ...(doc.retrieval && retrievalPageNo ? [{ label: "", title: doc.retrieval.title, page: retrievalPageNo }] : []),
+    ...(doc.revision && revisionPageNo ? [{ label: "", title: doc.revision.title, page: revisionPageNo }] : []),
   ];
 
   // 3. Give each page's spare height to its working and drawing spaces.
@@ -990,7 +1391,7 @@ export function planBooklet(saved: Booklet, options: Pick<BookletRenderOptions, 
     const last = pi === planned.length - 1 || planned[pi + 1].lesson !== p.lesson;
     return { lesson: p.lesson, continued: p.continued, pageNo: first + pi, extra, blocks, last, checkInStop: !!p.checkInStop, squares: stageSquares(lesson), stage };
   });
-  return { pages, lessonPages, introPage: introPageNo, retrievalPage: retrievalPageNo, contents };
+  return { pages, lessonPages, introPage: introPageNo, retrievalPage: retrievalPageNo, revisionPage: revisionPageNo, contents };
 }
 
 export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}): RenderedBooklet {
@@ -998,7 +1399,7 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
   const doc = booklet.document;
   const st = styles[options.style ?? "mathsdock"];
   const view = options.view ?? "pupil";
-  const ctx: BCtx = { st, view, diagrams: 0, issues: [], where: { lesson: 0 }, maths: doc.notation === "maths" };
+  const ctx: BCtx = { st, view, diagrams: 0, issues: [], where: { lesson: 0 }, maths: doc.notation === "maths", marks: options.marks || undefined };
   const issues: BookletIssue[] = [];
   const contentTop = A4.top;
   const contHead = BADGE_HEAD;
@@ -1008,23 +1409,32 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
   const glyphs = (value: unknown, where: Omit<BookletIssue, "message">, place: string) => {
     for (const c of missingCharacters(value)) issues.push({ ...where, message: missingCharacterMessage(place, c) });
   };
-  glyphs({ title: doc.title, code: doc.code, group: doc.group, coverNote: doc.coverNote }, { lesson: 0, page: 1 }, "The cover");
+  glyphs({ title: coverTitle(doc), code: doc.code, group: doc.group, coverNote: doc.coverNote }, { lesson: 0, page: 1 }, "The cover");
   if (doc.intro) glyphs(doc.intro, { lesson: 0, page: 2 }, "The unit introduction");
   glyphs({ lessonName: doc.lessonName, lessonBadge: doc.lessonBadge }, { lesson: 0, page: 1 }, "The lesson name");
+  doc.lessons.forEach((l, li) => {
+    if (!l.cover) return;
+    glyphs({ className: l.cover.className, room: l.cover.room }, { lesson: li + 1 }, "The class and room");
+    if (coverTagWidth(l) > COVER_TAG.max) issues.push({ lesson: li + 1, message: "The class or room name is too long to print beside the title. Shorten it." });
+  });
   doc.lessons.forEach((l, li) => l.sections.forEach((sec, si) => spanIssues(sec).forEach((message) => issues.push({ lesson: li + 1, section: si + 1, message }))));
   const badgeWord = lessonWords(doc).badge;
-  if (plainWidth(badgeWord, pt(10), "bold") > BOOKEND.tile - 2)
+  const unnumbered = tileLines(lessonWords(doc), 1);
+  if (unnumbered.small && [unnumbered.top, unnumbered.main].some((w) => plainWidth(w, pt(11), "bold") > BOOKEND.badgeW - 2))
+    issues.push({ lesson: 0, page: 1, message: `"${lessonWords(doc).name}" is too wide for the lesson tile. Use two short words, such as "Cover lesson".` });
+  else if (lessonWords(doc).numbered && plainWidth(badgeWord, pt(10), "bold") > BOOKEND.tile - 2)
     issues.push({ lesson: 0, page: 1, message: `The badge word "${badgeWord}" is too wide for the lesson tile. Use a shorter word, such as "Revision".` });
   // The end band's words run from beside its tile to just short of the centred page number.
   {
     const size = pt(14);
     const room = W / 2 - plainWidth("Page 99", size, "bold") / 2 - 4 - (3 + BOOKEND.endTile + 3);
-    const endText = `${lessonWords(doc).end} ${doc.lessons.length + (options.numbering?.lessonOffset ?? 0) + lessonShift(doc)}`;
+    const endText = endLabel(lessonWords(doc), doc.lessons.length + (options.numbering?.lessonOffset ?? 0) + lessonShift(doc));
     if (plainWidth(endText, size, "bold") > room)
       issues.push({ lesson: 0, page: 1, message: `"${endText}" is too long for the end band and would run into the page number. Use a shorter name for each part.` });
   }
 
   const pages: string[] = [];
+  const spots: CardSpot[] = [];
   pages.push(page(cover(doc, plan.contents, st, issues), `${doc.title}, cover${view === "answers" ? ", answers" : ""}`, options));
   if (doc.intro) pages.push(page(introPage(doc, doc.intro, st, issues, 2) + footer(doc, 2, st), `${doc.title}, unit introduction`, options));
 
@@ -1055,7 +1465,10 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
         continue;
       }
       if (block.kind === "section") {
-        out.push(at(sectionHead(lesson.sections[block.section], st, block.continued, !!ctx.maths), A4.marginX, yy));
+        const sec = lesson.sections[block.section];
+        const link = view === "answers" && sec.ncetm ? { link: sec.ncetm, onMissing: () => issues.push({ lesson: p.lesson, section: block.section + 1, page: pageNo, message: `There is no room for the NCETM link beside the "${sectionTitle(sec)}" heading. Shorten the heading's instruction or put the link on another section.` }) } : undefined;
+        out.push(at(sectionHead(sec, st, block.continued, !!ctx.maths, link), A4.marginX, yy));
+        if (link && !block.continued) glyphs({ title: sec.ncetm!.label }, { lesson: p.lesson, section: block.section + 1, page: pageNo }, `Lesson ${p.lesson}, ${sectionTitle(sec)} NCETM link`);
         if (!block.continued) glyphs({ title: lesson.sections[block.section].title, instruction: lesson.sections[block.section].instruction }, { lesson: p.lesson, section: block.section + 1, page: pageNo }, `Lesson ${p.lesson}, ${sectionTitle(lesson.sections[block.section])} heading`);
         continue;
       }
@@ -1073,11 +1486,22 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
         const slack = Math.max(0, c.h - natural);
         const grown = growLastSpace(section.cards[c.index], slack);
         const f = grown ? card(grown, c.number, c.w, ctx, extra, GROW_MARGIN) : card(section.cards[c.index], c.number, c.w, ctx, extra, slack);
-        out.push(at(f, A4.marginX + c.x, yy + c.dy));
+        out.push(ctx.marks ? `<g data-card="${p.lesson - 1}.${block.section}.${c.index}">${at(f, A4.marginX + c.x, yy + c.dy)}</g>` : at(f, A4.marginX + c.x, yy + c.dy));
+        spots.push({ page: pages.length + 1, lesson: p.lesson - 1, section: block.section, card: c.index, x: A4.marginX + c.x, y: yy + c.dy, w: c.w, h: c.h });
       });
     }
-    pages.push(page(out.join("") + (p.last ? endBand(shownLesson, shownPage, st, lessonWords(doc)) : p.checkInStop ? checkInBand(shownPage, st) : footer(doc, shownPage, st)), `${doc.title}, lesson ${shownLesson}, page ${shownPage}${view === "answers" ? ", answers" : ""}`, options));
+    const mis = pageMisconception(lesson, p, view, !!ctx.maths);
+    for (const pr of mis.problems) issues.push({ lesson: p.lesson, section: pr.section + 1, page: pageNo, message: pr.message });
+    if (mis.note) glyphs({ title: lesson.sections[mis.note.section].misconception!.watch, instruction: lesson.sections[mis.note.section].misconception!.ask + " " + lesson.sections[mis.note.section].misconception!.source }, { lesson: p.lesson, section: mis.note.section + 1, page: pageNo }, `Lesson ${p.lesson}, ${sectionTitle(lesson.sections[mis.note.section])} misconception`);
+    const foot = p.last ? endBand(shownLesson, shownPage, st, lessonWords(doc)) : p.checkInStop ? checkInBand(shownPage, st, checkInWords(lesson).end) : footer(doc, shownPage, st) + (mis.note ? misconceptionSvg(mis.note.lines) : "");
+    pages.push(page(out.join("") + foot, `${doc.title}, lesson ${shownLesson}, page ${shownPage}${view === "answers" ? ", answers" : ""}`, options));
   }
+
+  if (view === "answers") doc.lessons.forEach((l, i) => {
+    const links = l.sections.filter((s) => s.ncetm).length;
+    const shown = i + 1 + (options.numbering?.lessonOffset ?? 0) + lessonShift(doc);
+    if (links > NCETM_LINKS_PER_LESSON) issues.push({ lesson: i + 1, message: `Lesson ${shown} has ${links} NCETM links. Keep it to ${NCETM_LINKS_PER_LESSON} or fewer, so each one earns its place.` });
+  });
 
   if (doc.retrieval && plan.retrievalPage) {
     const pageNo = plan.retrievalPage + (options.numbering?.pageOffset ?? 0);
@@ -1085,9 +1509,36 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
     pages.push(page(retrievalPage(doc.retrieval, st, issues, pageNo, doc.notation === "maths") + footer(doc, pageNo, st), `${doc.title}, ${doc.retrieval.title}`, options));
   }
 
+  if (doc.revision && plan.revisionPage) {
+    const pageNo = plan.revisionPage + (options.numbering?.pageOffset ?? 0);
+    const r = doc.revision;
+    glyphs({ title: r.title, instruction: r.instruction, answers: r.answers }, { lesson: 0, revision: true, page: pageNo }, "The revision page");
+    r.cards.forEach((c, ci) => {
+      glyphs(c, { lesson: 0, revision: true, page: pageNo }, `The revision page, card ${ci + 1}`);
+      if (c.stage) issues.push({ lesson: 0, revision: true, page: pageNo, message: "A revision card has a worksheet stage, which booklets do not print." });
+    });
+    const quiet = { ...ctx, issues: [] };
+    const L = planRevision(r, (c, w) => card(r.cards[c], null, w, quiet, 0, 0).h, !!ctx.maths);
+    if (L.over > 0) issues.push({ lesson: 0, revision: true, page: pageNo, message: `The revision page needs ${n(L.over)} mm more height: it must fit one side, so shorten a card or the answers; text is never shrunk.` });
+    if (r.answers.some((a) => /\{[^{}]+\/[^{}]+\}/.test(a.answer))) issues.push({ lesson: 0, revision: true, page: pageNo, message: "A revision answer has a stacked fraction, which the upside-down answers print as typed. Write it with a slash, such as h = A/5." });
+    const before = ctx.issues.length;
+    pages.push(page(revisionPage(r, ctx, pageNo) + footer(doc, pageNo, st), `${doc.title}, ${r.title}`, options));
+    for (const i of ctx.issues.slice(before)) (i as BookletIssue).revision = true;
+  }
+  // The four topic pages (N30): folded A3 needs a multiple of 4 sides, and each lesson opens on a right-hand (odd) page so its stage spreads open together.
+  if (!options.numbering) {
+    if (pages.length > doc.maxSides) issues.push({ lesson: 0, page: 1, message: `The booklet has ${pages.length} sides; the photocopier takes at most ${doc.maxSides}. Split the unit into parts at lesson breaks (topicPartBooklet), each part a full booklet with the four topic pages.` });
+    if (doc.part && doc.part.n > doc.part.of) issues.push({ lesson: 0, page: 1, message: `The cover says Part ${doc.part.n} of ${doc.part.of}: the part number is more than the number of parts.` });
+  }
+  if (doc.revision && !options.numbering) {
+    if (pages.length % 4) issues.push({ lesson: 0, revision: true, page: pages.length, message: `The booklet has ${pages.length} sides; folded A3 needs a multiple of 4. Use the four topic pages: cover, topic introduction, Know it (fold-over page) and Do it (revision page).` });
+    plan.lessonPages.forEach((pg, i) => {
+      if (pg % 2 === 0) issues.push({ lesson: i + 1, page: pg, message: `Lesson ${i + 1 + lessonShift(doc)} starts on page ${pg}, a left-hand page, so its stage spreads split across a page turn. Every lesson must start on an odd page.` });
+    });
+  }
   // Card-level issues carry the lesson, section and question they belong to.
-  for (const i of ctx.issues) issues.push({ lesson: i.lesson, section: i.section, question: i.question, page: i.page, message: i.message });
-  return { pages, issues: dedupe(issues), lessonPages: plan.lessonPages, introPage: plan.introPage, retrievalPage: plan.retrievalPage };
+  for (const i of ctx.issues) issues.push({ lesson: i.lesson, section: i.section, question: i.question, page: i.page, ...((i as BookletIssue).revision ? { revision: true } : {}), message: i.message });
+  return { pages, issues: dedupe(issues), lessonPages: plan.lessonPages, introPage: plan.introPage, retrievalPage: plan.retrievalPage, revisionPage: plan.revisionPage, cards: spots };
 }
 
 function dedupe(list: BookletIssue[]): BookletIssue[] {
@@ -1100,24 +1551,24 @@ function dedupe(list: BookletIssue[]): BookletIssue[] {
   });
 }
 
-/** Guide-style file name: [code]_[title]_Booklet_A4.pdf, with _Answers before _A4. */
+/** Guide-style file name: [code]_[title]_Booklet_A4.pdf, with _Answers before _A4 and _Part 1 of 2 after the title for a part (N33). */
 export function bookletFileName(booklet: Booklet, view: View = "pupil"): string {
   const d = booklet.document;
   const safe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim();
-  const parts = [d.code, d.title].map(safe).filter(Boolean);
+  const parts = [d.code, d.title, d.part ? `Part ${d.part.n} of ${d.part.of}` : ""].map(safe).filter(Boolean);
   return `${parts.join("_") || "Booklet"}_Booklet${view === "answers" ? "_Answers" : ""}_A4.pdf`;
 }
 
 /** Where an issue is, in teacher words. */
 export function issuePlace(i: BookletIssue): string {
-  return [i.retrieval ? "fold-over page" : i.lesson ? `lesson ${i.lesson}` : i.page === 1 ? "cover" : i.lesson === 0 ? "unit introduction" : "", i.section && `section ${i.section}`, i.question !== undefined && `question ${i.question}`, i.page && `page ${i.page}`].filter(Boolean).join(", ");
+  return [i.retrieval ? "fold-over page" : i.revision ? "revision page" : i.lesson ? `lesson ${i.lesson}` : i.page === 1 ? "cover" : i.lesson === 0 ? "unit introduction" : "", i.section && `section ${i.section}`, i.question !== undefined && `question ${i.question}`, i.page && `page ${i.page}`].filter(Boolean).join(", ");
 }
 
 /** The printed pages of one lesson (0-based index), with the full booklet's page numbers. */
 export function lessonPagesOf(booklet: Booklet, lesson: number, options: BookletRenderOptions = {}): { pages: string[]; issues: BookletIssue[] } {
   const r = renderBooklet(booklet, options);
   const start = r.lessonPages[lesson] - 1;
-  const end = lesson + 1 < r.lessonPages.length ? r.lessonPages[lesson + 1] - 1 : r.retrievalPage ? r.retrievalPage - 1 : r.pages.length;
+  const end = lesson + 1 < r.lessonPages.length ? r.lessonPages[lesson + 1] - 1 : r.retrievalPage ? r.retrievalPage - 1 : r.revisionPage ? r.revisionPage - 1 : r.pages.length;
   return { pages: r.pages.slice(start, end), issues: r.issues };
 }
 
@@ -1127,9 +1578,36 @@ export function singleLessonBooklet(booklet: Booklet, lesson: number): { booklet
   const full = renderBooklet(booklet);
   const doc = booklet.document;
   return {
-    booklet: { ...booklet, document: { ...doc, intro: null, retrieval: null, lessons: [doc.lessons[lesson]] } },
+    booklet: { ...booklet, document: { ...doc, intro: null, retrieval: null, revision: null, part: null, lessons: [doc.lessons[lesson]] } },
     numbering: { lessonOffset: lesson, pageOffset: full.lessonPages[lesson] - 2 },
   };
+}
+
+/**
+ * One lesson as a booklet of its own WITH the four topic pages (N30, Tim 25 November 2026): cover,
+ * topic introduction, the lesson, Know it, Do it: 12 sides for folded A3. Lesson and page numbers
+ * are the small booklet's own (pages 1 to 12); the lesson keeps its number in the unit.
+ */
+export function topicLessonBooklet(booklet: Booklet, lesson: number, o: { coverNote?: string } = {}): Booklet {
+  const doc = booklet.document;
+  // The topic introduction still lists every lesson of the topic, with this one highlighted.
+  const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight: [lesson] } : null;
+  return { ...booklet, document: { ...doc, intro, part: null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + lesson, lessons: [doc.lessons[lesson]] } };
+}
+
+/**
+ * Lessons from..to (0-based, inclusive) of a unit as one part of it, a full booklet with the four
+ * topic pages (N33, Tim 25 November 2026: the photocopiers take at most 64 sides). The cover reads
+ * "Part n of m" and lists only this part's lessons; the topic introduction lists the whole unit
+ * with this part's lessons highlighted. Under N33 Know it and Do it in an earlier part cover only
+ * that part's lessons, so pass them in o; left out, the unit's own pages are kept (the last part).
+ */
+export function topicPartBooklet(booklet: Booklet, from: number, to: number, part: { n: number; of: number }, o: { coverNote?: string; retrieval?: Booklet["document"]["retrieval"]; revision?: Booklet["document"]["revision"] } = {}): Booklet {
+  const doc = booklet.document;
+  if (from < 0 || to < from || to >= doc.lessons.length) throw new RangeError(`Lessons ${from} to ${to} are not in this ${doc.lessons.length}-lesson booklet.`);
+  const highlight = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight } : null;
+  return { ...booklet, document: { ...doc, intro, part, retrieval: o.retrieval === undefined ? doc.retrieval : o.retrieval, revision: o.revision === undefined ? doc.revision : o.revision, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + from, lessons: doc.lessons.slice(from, to + 1) } };
 }
 
 /**
