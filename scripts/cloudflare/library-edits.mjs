@@ -30,8 +30,30 @@ export async function readEdits(env) {
   return { edits, etag: object.etag };
 }
 
+/**
+ * A teacher's own silent starter run, saved from the Starter tool (Tim, 29 Nov 2026). It goes the same way as an
+ * edited booklet: kept, listed, and Tim is told; a build renders it, adds its board copy and puts it in the library
+ * as that teacher's run (owner = their sign-in) for the classes they named.
+ */
+export function checkStarter(body) {
+  const note = oneLine(body?.note, editLimits.note) || 'A new silent starter run.';
+  const text = typeof body?.source === 'string' ? body.source : '';
+  if (!text) return { error: 'The starter run was not sent. Try again.' };
+  if (new TextEncoder().encode(text).length > editLimits.bytes) return { error: 'This starter run is too large to save to the library.' };
+  let source;
+  try { source = JSON.parse(text); } catch { return { error: 'The starter run could not be read. Save the editable file and send it to Tim.' }; }
+  const doc = source?.document;
+  if (source?.tool !== 'resource' || doc?.kind !== 'starter-run' || !Array.isArray(doc.starters) || !doc.starters.length) return { error: 'This is not a starter run.' };
+  const classes = [...new Set(String(body?.classes ?? '').toUpperCase().split(/[\s,]+/).map(c => c.replace(/[^A-Z0-9]/g, '')).filter(Boolean))];
+  if (!classes.length || classes.length > 8 || classes.some(c => c.length > 12)) return { error: 'Name the classes this run is for, such as 9X1, 9X4.' };
+  const resource = String(body?.resource ?? '');
+  const title = oneLine(doc.title, editLimits.field) || 'Silent starters';
+  return { kind: 'starter', resource: resourceId.test(resource) ? resource : 'new-starter-run', version: 'Main', note, text, title, classes, failing: null };
+}
+
 /** The edit as stored, or a message saying what to fix. `text` is the lesson source exactly as sent. */
 export function checkEdit(body) {
+  if (body?.kind === 'starter') return checkStarter(body);
   const resource = String(body?.resource ?? '');
   if (!resourceId.test(resource)) return { error: 'Open the booklet from the Resource library before saving it there.' };
   const version = String(body?.version ?? 'Main');
@@ -62,6 +84,12 @@ function github(env, fetcher) {
 /** The issue body: a hidden marker for the build, then the edit in words for Tim's email. */
 export function editIssueBody(edit, email) {
   const meta = { resource: edit.resource, version: edit.version, key: edit.key, at: edit.at, from: encodeURIComponent(String(email).toLowerCase()) };
+  if (edit.kind === 'starter') return [
+    `<!-- library-starter ${JSON.stringify({ ...meta, classes: edit.classes })} -->`,
+    `**${nameOf(email)}** (${quiet(oneLine(email, 200))}) saved the silent starter run **${quiet(edit.title)}** to the library from the Starter tool, for ${edit.classes.join(', ')}.`,
+    '', `> ${quiet(edit.note)}`, '',
+    `Saved starter run: \`${edit.key}\` in the private store. Render its pupil and board PDFs (and answers if it has any), add it to the library as a starter run owned by ${quiet(String(email).toLowerCase())} for those classes, marked waiting (docs/content/RESOURCE-LIBRARY.md "Silent starter runs"), then close this issue. Close it without building to turn it down.`,
+  ].join('\n');
   return [
     `<!-- library-edit ${JSON.stringify(meta)} -->`,
     `**${nameOf(email)}** (${quiet(oneLine(email, 200))}) edited **${quiet(edit.title)}** (${edit.version}) on the site and saved it to the library.`,
@@ -75,8 +103,11 @@ async function saveEdit(env, claims, body, fetcher) {
   const parsed = checkEdit(body);
   if (parsed.error) return json(400, { error: parsed.error });
   const email = String(claims.email || '').toLowerCase();
-  const sha = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parsed.text)));
-  const key = `library/edits/${sha}/${parsed.resource}.json`;
+  // A starter run is that teacher's, for those classes: the same file saved by someone else, or for other classes, is
+  // a new save, not a retry.
+  const keyed = parsed.kind === 'starter' ? `${parsed.text}\n${email}\n${parsed.classes.join(',')}` : parsed.text;
+  const sha = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(keyed)));
+  const key = parsed.kind === 'starter' ? `library/edits/${sha}/starter-run.json` : `library/edits/${sha}/${parsed.resource}.json`;
   const at = new Date().toISOString();
   await env.BANK.put(key, parsed.text, { httpMetadata: { contentType: 'application/json' }, customMetadata: { by: nameOf(email), resource: parsed.resource, at } });
   // The list first: the edit is kept and listed before Tim is told, so a failed save never leaves an issue behind.
@@ -95,7 +126,7 @@ async function saveEdit(env, claims, body, fetcher) {
   try {
     listed = await update(edits => {
       // The same file saved again (a retry) is the same edit, with its issue.
-      edit = edits.find(e => e.key === key) ?? { resource: parsed.resource, version: parsed.version, title: parsed.title, note: parsed.note, key, by: nameOf(email), at, failing: parsed.failing, issue: null };
+      edit = edits.find(e => e.key === key) ?? { resource: parsed.resource, version: parsed.version, title: parsed.title, note: parsed.note, key, by: nameOf(email), at, failing: parsed.failing, issue: null, ...(parsed.kind ? { kind: parsed.kind, classes: parsed.classes, owner: email } : {}) };
       return edits.some(e => e.key === key) ? null : [...edits, edit];
     });
   } catch { return json(500, { error: 'The list of saved edits could not be read. Tell Tim.' }); }
@@ -103,7 +134,7 @@ async function saveEdit(env, claims, body, fetcher) {
   if (edit.issue === null && env.REPORT_GITHUB_TOKEN) {
     let issue = null;
     try {
-      issue = await github(env, fetcher)('POST', '/issues', { title: `Edited booklet: ${quiet(parsed.title)} (${parsed.version}), from ${nameOf(email)}`, body: editIssueBody(edit, email), labels: [label], assignees: [editAlertTo] });
+      issue = await github(env, fetcher)('POST', '/issues', { title: parsed.kind === 'starter' ? `Silent starter run: ${quiet(parsed.title)}, from ${nameOf(email)}` : `Edited booklet: ${quiet(parsed.title)} (${parsed.version}), from ${nameOf(email)}`, body: editIssueBody(edit, email), labels: [label], assignees: [editAlertTo] });
     } catch { issue = null; }
     if (Number.isInteger(issue?.number)) {
       edit = { ...edit, issue: issue.number };

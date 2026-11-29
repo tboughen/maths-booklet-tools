@@ -62,6 +62,21 @@ export function newerRecord(a: ClassRecord | undefined, b: ClassRecord | undefin
   return !a ? b : !b ? a : b.updated > a.updated ? b : a;
 }
 
+/** Every build this browser holds a record for, for this class, with when it was saved. */
+export function localBuilds(name: string): { build: string; updated: string }[] {
+  const out: { build: string; updated: string }[] = [];
+  try {
+    const prefix = `present-ink|${name}|`;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key?.startsWith(prefix)) continue;
+      const record = loadClass(name, key.slice(prefix.length));
+      if (record?.updated) out.push({ build: key.slice(prefix.length), updated: record.updated });
+    }
+  } catch { /* Storage blocked: the site's list still answers. */ }
+  return out;
+}
+
 /** The newest build this class has saved anything for, among the booklet's builds, here or on the site. */
 export function lastBuildFor(name: string, buildKeys: string[], site: { build: string; updated: string }[] = []) {
   let best: { key: string; updated: string } | undefined;

@@ -628,3 +628,59 @@ test("zoomed in, an overview map shows where you are on the page, and Display ha
   await expect(present.getByRole("group", { name: /^Overview map of page/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("present-display-zoom.png") });
 });
+
+test("a silent starter run shows its board copy, opens the class on its starter, and L and S move between it and the lesson", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const list = JSON.parse(fixture);
+  const file = (role: string, tag: string) => ({ role, format: "pdf", name: `y9-run-2-silent-starters_${role}.pdf`, bytes: 1000, href: `library-data/files/${tag.repeat(64)}/y9-run-2-silent-starters_${role}.pdf` });
+  list.resources.push({ id: "y9-run-2-silent-starters", year: 9, unit: "ONEOFFS", type: "one-off", title: "Run 2 silent starters", version: "Main", status: "waiting", updated: "2026-11-29", kept: true, starter: true, classes: ["9X"], history: [], files: [file("pupil", "c"), file("board", "d")] });
+  const asked: string[] = [];
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => { asked.push(route.request().url()); return route.fulfill({ contentType: "application/pdf", body: pdf("Page", 6) }); });
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+
+  // The class has the lesson open at page 2 first.
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const lesson = page.getByRole("region", { name: /^Present A7\.04/ });
+  await lesson.getByPlaceholder("For example 9X").fill("9X");
+  await lesson.getByRole("button", { name: "Teach" }).click();
+  await lesson.getByRole("button", { name: "Next" }).click();
+  await expect(lesson.getByText("Page 2 of 6", { exact: true })).toBeVisible();
+  await expect(lesson.getByRole("button", { name: /^Starter/ })).toHaveCount(0);
+  await page.waitForTimeout(600);
+
+  // Next lesson: the starter run first. It shows the board copy and downloads the print copy.
+  await page.goto("/library?year=9&present=y9-run-2-silent-starters");
+  const starter = page.getByRole("region", { name: /^Present Run 2 silent starters/ });
+  await starter.locator(".present-recent").getByRole("button", { name: "9X" }).click();
+  await expect(starter.getByText("Page 1 of 6", { exact: true })).toBeVisible();
+  expect(asked.some((u) => u.includes("_board.pdf"))).toBe(true);
+  expect(asked.some((u) => u.includes("silent-starters_pupil.pdf"))).toBe(false);
+  await expect(starter.getByRole("link", { name: "Pupil PDF" })).toHaveAttribute("href", /silent-starters_pupil\.pdf$/);
+  await page.screenshot({ path: test.info().outputPath("present-starter.png") });
+
+  // L goes to the lesson where the class stopped, in the same window and class; S comes back to the same starter.
+  await expect(starter.getByRole("button", { name: "Lesson: A7.04 Find the gradient of a straight line (negative)" })).toBeVisible();
+  await page.keyboard.press("l");
+  await expect(page).toHaveURL(/present=y9-a7-04-lesson-booklet/);
+  const back = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(back.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await expect(back.getByText("Page 2 of 6", { exact: true })).toBeVisible();
+  await page.keyboard.press("s");
+  await expect(page).toHaveURL(/present=y9-run-2-silent-starters/);
+  const again = page.getByRole("region", { name: /^Present Run 2/ });
+  await expect(again.getByText("Page 1 of 6", { exact: true })).toBeVisible();
+
+  // The run is rebuilt with a new starter (a new build): the class carries on from its place, with no "older build" prompt.
+  await again.getByRole("button", { name: "Next" }).click();
+  await again.getByRole("button", { name: "Next" }).click();
+  await expect(again.getByText("Page 3 of 6", { exact: true })).toBeVisible();
+  await page.waitForTimeout(600);
+  const run = list.resources.find((r: { id: string }) => r.id === "y9-run-2-silent-starters");
+  run.updated = "2026-11-30"; run.files = [file("pupil", "e"), file("board", "f")];
+  await page.reload();
+  const rebuilt = page.getByRole("region", { name: /^Present Run 2/ });
+  await rebuilt.locator(".present-recent").getByRole("button", { name: "9X" }).click();
+  await expect(rebuilt.getByText("Page 3 of 6", { exact: true })).toBeVisible();
+  await expect(rebuilt.locator(".present-warning")).toHaveCount(0);
+});

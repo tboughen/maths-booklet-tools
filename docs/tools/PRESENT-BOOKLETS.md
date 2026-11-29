@@ -142,6 +142,20 @@ Open questions answered with the recommended option unless Tim says otherwise: i
 sign-in (built: reuses the private R2 bucket), private to each teacher, teacher notes on by default,
 kept for the school year, spare working space later, older booklets work without rebuilds.
 
+## Silent starters and the lesson that follows
+
+Tim, 29 Nov 2026. A silent starter run (a library one-off with `starter: true`, docs/content/RESOURCE-LIBRARY.md)
+opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and feedback pins.
+
+- It shows the run's `board` copy, one card a page, when it has one; the Pupil PDF button still downloads the print
+  copy (two cards on each sheet).
+- For a class it opens on that class's starter: the page it was on, again on the same day, or the next page on a
+  later day (`starterPage` in `presentModel.ts`). Present already saves the page each class is on.
+- **Lesson** (key L) on a starter opens the booklet this class last had open in Present (by the class's saved
+  records here and on the site, `classNext`), at the page it was on. **Starter** (key S) on a booklet goes back.
+  Both stay in the same Present window, so the class, Display, pen and overlay carry over. L only works with the pen
+  down (it picks the line pen while drawing).
+
 ## Checks
 
 `npx playwright test --project=library` runs `e2e/present.spec.ts` with made-up three-side PDFs; unit tests are in

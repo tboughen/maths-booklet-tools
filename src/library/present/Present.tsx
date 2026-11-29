@@ -17,12 +17,12 @@ import { annotationReducer, hasInk, type AnnotationAction, type AnnotationState,
 import { overlayColour, overlayPreference, type Overlay } from "../../bank/overlays";
 import { OverlaySquares } from "../../bank/OverlaySquares";
 import type { Library, Resource } from "../model";
-import { classRecord, className, lastBuildFor, loadClass, loadClassSite, newerRecord, recentClasses, rememberClass, saveClass, saveClassSite, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
+import { classRecord, className, lastBuildFor, localBuilds, loadClass, loadClassSite, newerRecord, recentClasses, rememberClass, saveClass, saveClassSite, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
 const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag]);
 import { ALL_NOTES, askParts, hasNotes, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
-import { buildLabel, buildUrl, findBuild, fitScale, stepZoom, type PresentBuild, type ZoomFit } from "./presentModel";
+import { buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type PresentBuild, type ZoomFit } from "./presentModel";
 import "./present.css";
 
 type Size = { width: number; height: number };
@@ -288,8 +288,48 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
     const timer = window.setTimeout(save, 400);
     return () => window.clearTimeout(timer);
   }, [ink, stopped, cls, build?.key, settled, queueSite]);
+  // A silent starter run opens on the class's starter for today; a lesson reached from its starter opens where the
+  // class stopped. Both happen once, when the class's copies have settled.
+  const autoGo = useRef(""), autoDone = useRef("");
+  useEffect(() => {
+    if (!settled || !ready || !build) return;
+    const isStarter = !!build.resource.starter, done = `${cls}|${build.key}`;
+    if (autoDone.current === done || (!isStarter && autoGo.current !== build.key)) return;
+    autoDone.current = done; autoGo.current = "";
+    if (!isStarter) { const target = resume?.side ?? 1; goTo(Math.min(target, sizes.length)); if (target > 1) setResume(undefined); return; }
+    // A run rebuilt with a new starter is a new build: the class carries on from its place in the newest earlier build.
+    const place = async () => {
+      if (resume || !cls) return resume;
+      const earlier = [...localBuilds(cls), ...siteList].filter((b) => b.build !== build.key && b.build.startsWith(`${build.resource.id}@`)).sort((a, b) => b.updated.localeCompare(a.updated))[0];
+      if (!earlier) return undefined;
+      return (newerRecord(loadClass(cls, earlier.build), (await loadClassSite(cls, earlier.build)) ?? undefined))?.stopped;
+    };
+    void place().then((from) => {
+      if (autoDone.current !== done) return; // Another class or build since.
+      const target = Math.min(starterPage(from, sizes.length), sizes.length);
+      goTo(target); setResume(undefined);
+      // Each starter is that day's: the place moves on with the class, even past a flag set by hand.
+      setStopped({ side: target, at: new Date().toISOString(), flag: false });
+    });
+  }, [settled, ready, build, cls, resume, sizes.length, goTo, siteList]);
+  // The class's starter and its lesson (Tim, 29 Nov 2026): one press moves between them in the same window, keeping
+  // the class, Display, pen and overlay. Each is the newest one the class has used.
+  const next = useMemo(() => {
+    if (!cls || !build) return undefined;
+    const saved = [...localBuilds(cls), ...siteList];
+    return classNext(list, saved, build.resource.starter ? "lesson" : "starter");
+    // build.key: the list is read again after each switch, so the starter just used counts.
+  }, [cls, build, list, siteList]);
+  const goNext = useCallback(() => {
+    if (!next) return;
+    saveNow.current?.();
+    const target = findBuild(list, next.resource.id, next.at).build;
+    if (target) autoGo.current = target.key;
+    onPick(next.resource.id, target && !target.current ? next.at : undefined);
+  }, [next, list, onPick]);
+  const nextLabel = next ? (next.resource.starter ? `Starter: ${next.resource.title}` : `Lesson: ${next.resource.lesson ? `${next.resource.lesson} ` : ""}${next.resource.title}`) : "";
   const chooseClass = (text: string) => { const name = className(text); if (!name) return; setRecent(rememberClass(name)); setCls(name); setTyped(""); };
-  const newerBuild = useMemo(() => { if (!cls || !build) return undefined; const k = lastBuildFor(cls, builds.map((b) => b.key), siteList); return k && k !== build.key ? builds.find((b) => b.key === k) : undefined; }, [cls, build, builds, siteList]);
+  const newerBuild = useMemo(() => { if (!cls || !build || build.resource.starter) return undefined; const k = lastBuildFor(cls, builds.map((b) => b.key), siteList); return k && k !== build.key ? builds.find((b) => b.key === k) : undefined; }, [cls, build, builds, siteList]);
   const buildKeyRef = useRef(build?.key); buildKeyRef.current = build?.key;
   const onBuild = useCallback((key: string) => key.startsWith(`${buildKeyRef.current}|`), []);
   const clearSide = () => pen.clear([inkKey(side)]);
@@ -335,11 +375,12 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
       if (e.key === "0") { e.preventDefault(); changeZoom(1); return; }
       if (k === "n") { e.preventDefault(); const at = lastPoint.current?.side === side ? lastPoint.current : { side, x: (sizes[side - 1]?.width ?? 595) - 40, y: 60 }; addPin(at.side, at.x, at.y, true); return; }
       if (k === "t" && !now.current.annotating) { e.preventDefault(); setNotesShown(toggleAllNotes); return; }
+      if ((k === "l" || k === "s") && next && (k === "l") === !!build?.resource.starter) { e.preventDefault(); goNext(); return; }
       if (k === "a" && docs.answers) { e.preventDefault(); setAnswers((v) => !v); return; }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [display, leaveDisplay, handlePenKey, closePen, now, onBuild, goTo, side, sizes, changeZoom, docs.answers, addPin]);
+  }, [display, leaveDisplay, handlePenKey, closePen, now, onBuild, goTo, side, sizes, changeZoom, docs.answers, addPin, next, goNext, build?.resource.starter]);
 
   // Ctrl + wheel or a trackpad pinch zooms; an ordinary wheel scrolls the booklet.
   useEffect(() => {
@@ -352,7 +393,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
 
   if (!build) return <div className="present present-missing" role="alert"><p>This booklet is no longer in the library.</p><button type="button" className="qb-button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true" />Back to the library</button></div>;
   const title = build.resource.lesson ? `${build.resource.lesson} ${build.resource.title}` : build.resource.title;
-  const file = showAnswers ? build.answers! : build.pupil;
+  const file = showAnswers ? build.print.answers ?? build.answers! : build.print.pupil;
   const tint = overlayColour(overlay);
   const cursor = pen.cursor(scale);
   const sideHasInk = layerOf(ink, inkKey(side)).strokes.length > 0;
@@ -379,6 +420,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
         <label className="present-version">Version <select value={build.key} onChange={(e) => { const b = builds.find((x) => x.key === e.target.value); if (b) onPick(b.resource.id, b.current ? undefined : b.at); }}>
           {builds.map((b) => <option key={b.key} value={b.key}>{buildLabel(b)}</option>)}
         </select></label>
+        {next && <button type="button" className="qb-button present-next" onClick={goNext} title={build.resource.starter ? "Go to the lesson · L" : "Back to the starter · S"}>{build.resource.starter ? <ArrowRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}{nextLabel}</button>}
         {copySwitch}
         <a className="qb-button" href={buildUrl(file)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden="true" />{showAnswers ? "Answers PDF" : "Pupil PDF"}</a>
         <button type="button" className="qb-button qb-primary" disabled={!ready} onClick={enterDisplay}><Maximize2 size={16} aria-hidden="true" />Display</button>

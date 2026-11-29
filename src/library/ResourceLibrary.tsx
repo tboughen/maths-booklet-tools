@@ -3,7 +3,7 @@ import { BookOpen, CalendarPlus, MonitorPlay, Check, Clock, Copy, Download, Hand
 import { PageHeading } from "../site/PageHeading";
 import { pageHref, readPage } from "../site/routes";
 import {
-  adaptationPlan, applyChecks, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
+  adaptationPlan, applyChecks, starterRuns, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
   summary, threadKey, threadMap, typeNames, unitBooklets, unitLabel, unitOf, versionsOf, writeState,
   type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Resource, type Thread,
 } from "./model";
@@ -386,18 +386,32 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
  * that day, unless it is Kept. Keep as booklet asks for it to be rebuilt as a real booklet in a unit, with versions.
  */
 function OneOffDetail({ list, year, unit }: { list: Library; year: number; unit: LibraryUnit }) {
+  const del = useContext(DeleteContext);
   const { current, kept, past } = oneOffs(list, year);
+  const { mine, others } = starterRuns(list, year, del.me);
+  const isRun = (r: Resource) => !!r.starter;
   const card = (r: Resource) => <OneOffCard key={r.id} r={r} year={year} />;
   return (
     <>
       <h2>{unit.title}</h2>
-      <p className="library-hint">Year {year} · material for one class and one day: mock revision, follow-up sheets, silent starters. Each folds into Past one-offs 7 days after it is used, unless it is kept.</p>
-      {current.length ? <ul className="library-rows">{current.map(card)}</ul> : <p className="library-hint">Nothing for the coming days.</p>}
-      {kept.length > 0 && <><h3 className="library-oneoff-head">Kept</h3><ul className="library-rows">{kept.map(card)}</ul></>}
-      {past.length > 0 && (
+      {mine.length > 0 && <>
+        <h3 className="library-oneoff-head">My silent starters</h3>
+        <p className="library-hint">One file a run: page n is starter n. Present opens each class on its starter for today, and L goes on to the lesson.</p>
+        <ul className="library-rows">{mine.map(card)}</ul>
+      </>}
+      {del.canDelete && others.length > 0 && (
         <details className="library-oneoff-past">
-          <summary>Past one-offs ({past.length})</summary>
-          <ul className="library-rows">{past.map(card)}</ul>
+          <summary>Other teachers' silent starters ({others.length}), shown to library editors only</summary>
+          <ul className="library-rows">{others.map(card)}</ul>
+        </details>
+      )}
+      <p className="library-hint">Year {year} · material for one class and one day: mock revision, follow-up sheets. Each folds into Past one-offs 7 days after it is used, unless it is kept.</p>
+      {current.some((r) => !isRun(r)) ? <ul className="library-rows">{current.filter((r) => !isRun(r)).map(card)}</ul> : <p className="library-hint">Nothing for the coming days.</p>}
+      {kept.some((r) => !isRun(r)) && <><h3 className="library-oneoff-head">Kept</h3><ul className="library-rows">{kept.filter((r) => !isRun(r)).map(card)}</ul></>}
+      {past.some((r) => !isRun(r)) && (
+        <details className="library-oneoff-past">
+          <summary>Past one-offs ({past.filter((r) => !isRun(r)).length})</summary>
+          <ul className="library-rows">{past.filter((r) => !isRun(r)).map(card)}</ul>
         </details>
       )}
     </>
@@ -424,7 +438,7 @@ function OneOffCard({ r, year }: { r: Resource; year: number }) {
     catch (e) { setMessage((e as Error).message); }
     finally { setBusy(false); }
   }
-  const meta = [r.class && `Class ${r.class}`, r.used ? `used ${day(r.used)}` : null, r.askedBy && `asked for by ${r.askedBy}`, r.kept ? "kept" : `folds ${day(foldDay(r))}`].filter(Boolean).join(" · ");
+  const meta = [r.class && `Class ${r.class}`, r.classes?.length && `For ${r.classes.join(", ")}`, r.used ? `used ${day(r.used)}` : null, r.askedBy && `asked for by ${r.askedBy}`, r.kept ? "kept" : `folds ${day(foldDay(r))}`].filter(Boolean).join(" · ");
   const title = <><b>{r.title}</b> <span className="library-oneoff-meta">{meta}</span></>;
   return (
     <li className={`library-row is-${thread ? "feedback" : r.status}`}>
