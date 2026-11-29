@@ -1,10 +1,11 @@
-import { memo, useEffect, useId, useRef, useState } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
 import { addPoint, isStylusEraser, polylinePath, strokePath, touchesStroke, type AnnotationTool, type Stroke, type StrokeKind } from "./annotations";
 import { highlighterChisel, penOutline } from "./inkShape";
 import { SparkleInk } from "./sparkle";
 import { isSparkle } from "./sparkleColours";
 import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
+import { boxOf, NO_CHANGE, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, type Box, type Change, type Point } from "./inkSelect";
 
 export interface AnnotationSettings {
   tool: AnnotationTool;
@@ -49,15 +50,49 @@ const touchDrops = new Set<() => void>();
 type Draft =
   | { tool: "draw"; kind: StrokeKind; id: number; type: string; points: [number, number][]; start: [number, number]; ruled: boolean; predicted: [number, number][]; snapped?: "line" | "shape"; anchor: [number, number] }
   | { tool: "erase"; id: number; type: string; radius: number; erased: Set<string> }
-  | { tool: "laser"; id: number; type: string };
+  | { tool: "laser"; id: number; type: string }
+  | { tool: "marquee"; id: number; type: string; start: Point; end: Point; add: boolean }
+  | { tool: "change"; id: number; type: string; mode: "move" | "turn" | "size"; from: Point; change: Change };
+
+/** One layer at a time holds a selection: choosing ink on one page lets go of the others'. */
+const SELECT_EVENT = "qb-ink-select";
+const SELECT_PAD = 6, HANDLE_GAP = 26, HANDLE_HIT = 16, STROKE_HIT = 8;
+/** Where the selection's turn and resize handles are, in page units at this zoom. */
+function handlesOf(b: Box, scale: number) {
+  const pad = SELECT_PAD / scale;
+  return { pad, centre: [b.x + b.w / 2, b.y + b.h / 2] as Point, turn: [b.x + b.w / 2, b.y - pad - HANDLE_GAP / scale] as Point, size: [b.x + b.w + pad, b.y + b.h + pad] as Point, anchor: [b.x - pad, b.y - pad] as Point };
+}
+const near = (a: Point, b: Point, r: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= r;
 
 export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const sparkleId = `qb-sparkle-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [draft, setDraft] = useState<Draft>();
   const [trails, setTrails] = useState<{ id: number; points: [number, number, number][] }[]>([]);
-  const live = useRef({ strokes, scale, settings, onCommit, draft });
-  live.current = { strokes, scale, settings, onCommit, draft };
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
+  // Only ink still on the page stays chosen (undo or clear can take it away).
+  const selected = useMemo(() => { const ids = new Set(strokes.map(stroke => stroke.id)); const kept = [...chosen].filter(id => ids.has(id)); return kept.length === chosen.size ? chosen : new Set(kept); }, [chosen, strokes]);
+  const live = useRef({ strokes, scale, settings, onCommit, draft, selected });
+  live.current = { strokes, scale, settings, onCommit, draft, selected };
+  const selecting = active && settings.tool === "select";
+  useEffect(() => { if (!selecting) setChosen(c => c.size ? new Set() : c); }, [selecting]);
+  // Choosing ink here lets go of ink chosen on another page; Delete or Backspace removes what is chosen.
+  useEffect(() => {
+    if (!selecting) return;
+    const other = (event: Event) => { if ((event as CustomEvent<string>).detail !== sparkleId) setChosen(c => c.size ? new Set() : c); };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      if ((event.target as HTMLElement)?.closest?.("input,select,textarea,[contenteditable=true]")) return;
+      const { strokes: all, selected: ids, onCommit: commit } = live.current;
+      if (!ids.size) return;
+      event.preventDefault();
+      commit(all.filter(stroke => !ids.has(stroke.id)));
+      setChosen(new Set());
+    };
+    window.addEventListener(SELECT_EVENT, other);
+    window.addEventListener("keydown", key);
+    return () => { window.removeEventListener(SELECT_EVENT, other); window.removeEventListener("keydown", key); };
+  }, [selecting, sparkleId]);
 
   useEffect(() => {
     const el = svg.current;
@@ -65,6 +100,30 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     let current: Draft | undefined;
     let settle = 0, hold = 0;
     const set = (next: Draft | undefined) => { current = next; setDraft(next ? { ...next } as Draft : undefined); };
+    const choose = (ids: Set<string>) => { live.current.selected = ids; setChosen(ids); if (ids.size) window.dispatchEvent(new CustomEvent(SELECT_EVENT, { detail: sparkleId })); };
+    // Select: grab the turn or resize handle, or inside the chosen ink to move it; tap a stroke to choose it (Shift adds);
+    // or drag a box from empty page to choose every stroke it reaches.
+    const startSelect = (event: PointerEvent, point: Point) => {
+      const { strokes: all, scale: z, selected: ids } = live.current, scale = z || 1;
+      const b = boxOf(all.filter(stroke => ids.has(stroke.id)));
+      const change = (mode: "move" | "turn" | "size", centre: Point, anchor: Point) => set({ tool: "change", id: event.pointerId, type: event.pointerType, mode, from: point, change: { ...NO_CHANGE, centre, anchor } });
+      if (b) {
+        const h = handlesOf(b, scale), hit = HANDLE_HIT / scale;
+        if (near(point, h.turn, hit)) return change("turn", h.centre, h.anchor);
+        if (near(point, h.size, hit)) return change("size", h.centre, h.anchor);
+        if (point[0] >= b.x - h.pad && point[0] <= b.x + b.w + h.pad && point[1] >= b.y - h.pad && point[1] <= b.y + b.h + h.pad && !event.shiftKey) return change("move", h.centre, h.anchor);
+      }
+      const hit = strokeAt(all, point, STROKE_HIT / scale);
+      if (hit) {
+        const next = new Set(event.shiftKey ? ids : []);
+        if (event.shiftKey && next.has(hit.id)) next.delete(hit.id); else next.add(hit.id);
+        choose(next);
+        if (!next.has(hit.id)) return set({ tool: "marquee", id: event.pointerId, type: event.pointerType, start: point, end: point, add: true });
+        const nb = boxOf(all.filter(stroke => next.has(stroke.id)))!, h = handlesOf(nb, scale);
+        return change("move", h.centre, h.anchor);
+      }
+      set({ tool: "marquee", id: event.pointerId, type: event.pointerType, start: point, end: point, add: event.shiftKey });
+    };
     // A pen point inside the ruler or protractor is first pushed out to its edge.
     const toView = (clientX: number, clientY: number): [number, number] => {
       const rect = el.getBoundingClientRect(), s = live.current.scale || 1;
@@ -119,7 +178,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       try { el.setPointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
       memo = { edges: {} };
       const point = at(event, tool === "pen" || tool === "highlighter");
-      if (tool === "eraser") {
+      if (tool === "select") startSelect(event, point);
+      else if (tool === "eraser") {
         const draft: Draft = { tool: "erase", id: event.pointerId, type: event.pointerType, radius: ERASER_RADIUS, erased: new Set() };
         set(draft); eraseAt(draft, point);
       } else if (tool === "laser") {
@@ -144,6 +204,15 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const events = event.getCoalescedEvents?.() ?? [];
       const points = (events.length ? events : [event]).map(e => at(e));
       if (current.tool === "erase") { for (const p of points) eraseAt(current, p); return; }
+      if (current.tool === "marquee") { set({ ...current, end: points[points.length - 1] }); return; }
+      if (current.tool === "change") {
+        const end = points[points.length - 1], c = current.change;
+        const next: Change = current.mode === "move" ? { ...c, dx: end[0] - current.from[0], dy: end[1] - current.from[1] }
+          : current.mode === "turn" ? { ...c, angle: turnAngle(c.centre, current.from, end) }
+          : { ...c, factor: sizeFactor(c.anchor, current.from, end) };
+        set({ ...current, change: next });
+        return;
+      }
       if (current.tool === "laser") {
         const now = performance.now(), id = current.id;
         setTrails(t => t.map(trail => trail.id === id ? { ...trail, points: [...trail.points, ...points.map(p => [p[0], p[1], now] as [number, number, number])] } : trail));
@@ -174,6 +243,13 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const { strokes: existing, settings: s, onCommit: commit } = live.current;
       if (done.tool === "erase") { if (done.erased.size) commit(existing.filter(stroke => !done.erased.has(stroke.id))); return; }
       if (done.tool === "laser") return;
+      if (done.tool === "marquee") {
+        const scale = live.current.scale || 1, tap = Math.hypot(done.end[0] - done.start[0], done.end[1] - done.start[1]) * scale < 4;
+        const caught = tap ? [] : strokesIn(existing, done.start, done.end);
+        choose(new Set([...(done.add ? live.current.selected : []), ...caught]));
+        return;
+      }
+      if (done.tool === "change") { const next = transformStrokes(existing, live.current.selected, done.change); if (next !== existing) commit(next); return; }
       const highlighter = done.kind === "highlighter";
       // The pen's last position is kept even when it was too close to the previous point to be captured.
       const last = at(event, true), points = done.ruled ? done.points : [...done.points];
@@ -216,7 +292,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       el.removeEventListener(INK_ADD, added);
       setDraft(undefined);
     };
-  }, [active]);
+  }, [active, sparkleId]);
 
   // The laser trail fades out behind the pointer.
   useEffect(() => {
@@ -229,7 +305,9 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   }, [trails]);
 
   const erased = draft?.tool === "erase" ? draft.erased : undefined;
-  const visible = erased?.size ? strokes.filter(stroke => !erased.has(stroke.id)) : strokes;
+  const kept = erased?.size ? strokes.filter(stroke => !erased.has(stroke.id)) : strokes;
+  // Chosen ink follows a move, turn or resize live; it is committed as one undoable step when the pointer lifts.
+  const visible = draft?.tool === "change" ? transformStrokes(kept, selected, draft.change) : kept;
   if (!active && !visible.length && !trails.length) return null;
   const s = settings;
   const pending: Stroke | undefined = draft?.tool === "draw" ? { id: "pending", kind: draft.kind, colour: draft.kind === "highlighter" ? s.highlighterColour : s.penColour, size: draft.kind === "highlighter" ? s.highlighterSize : s.penSize, scale: scale || 1, points: draft.predicted.length ? [...draft.points, ...draft.predicted] : draft.points, ruled: draft.ruled } : undefined;
@@ -238,8 +316,27 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     <g className="qb-ink-highlighter">{visible.filter(stroke => stroke.kind === "highlighter").map(stroke => path(stroke, stroke.id))}{pending?.kind === "highlighter" && path(pending, "pending")}</g>
     <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen" && !isSparkle(stroke.colour)).map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && !isSparkle(pending.colour) && path(pending, "pending")}</g>
     <SparkleInk strokes={pending?.kind === "pen" && isSparkle(pending.colour) ? [...visible, pending] : visible} width={width} height={height} id={sparkleId}/>
+    {selecting && <Selection strokes={visible} selected={selected} draft={draft} scale={scale || 1}/>}
     <g className="qb-ink-laser">{trails.map(trail => <path key={trail.id} d={strokePath(trail.points.map(p => [p[0], p[1]]))} stroke="#ff2a2a" strokeWidth={5 / Math.max(scale, 0.01)} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}</g>
   </svg>;
+}
+
+/** The chosen ink's dashed box with its turn handle (top) and resize handle (corner), and the box being dragged. */
+function Selection({ strokes, selected, draft, scale }: { strokes: Stroke[]; selected: ReadonlySet<string>; draft?: Draft; scale: number }) {
+  const line = 1.5 / scale, b = selected.size ? boxOf(strokes.filter(stroke => selected.has(stroke.id))) : undefined;
+  const marquee = draft?.tool === "marquee" ? draft : undefined, h = b && handlesOf(b, scale), r = 8 / scale;
+  const turning = draft?.tool === "change" && draft.mode === "turn" ? turnLabel(draft.change.angle) : "";
+  return <g className="qb-ink-selection" fill="none" stroke="#1d6fd6" strokeWidth={line}>
+    {marquee && <rect x={Math.min(marquee.start[0], marquee.end[0])} y={Math.min(marquee.start[1], marquee.end[1])} width={Math.abs(marquee.end[0] - marquee.start[0])} height={Math.abs(marquee.end[1] - marquee.start[1])} strokeDasharray={`${4 / scale} ${3 / scale}`} fill="#1d6fd614"/>}
+    {b && h && <>
+      <rect x={b.x - h.pad} y={b.y - h.pad} width={b.w + 2 * h.pad} height={b.h + 2 * h.pad} strokeDasharray={`${5 / scale} ${4 / scale}`}/>
+      <line x1={h.turn[0]} y1={h.turn[1] + r} x2={h.turn[0]} y2={b.y - h.pad}/>
+      <circle cx={h.turn[0]} cy={h.turn[1]} r={r} fill="#fff" data-handle="turn"/>
+      <path d={`M${h.turn[0] - r * 0.45} ${h.turn[1] + r * 0.1}a${r * 0.5} ${r * 0.5} 0 1 1 ${r * 0.45} ${r * 0.45}`} strokeWidth={line * 0.9}/>
+      <rect x={h.size[0] - r * 0.8} y={h.size[1] - r * 0.8} width={r * 1.6} height={r * 1.6} fill="#fff" data-handle="size"/>
+      {turning && <text x={h.turn[0] + r * 1.6} y={h.turn[1] + r * 0.4} fill="#1d6fd6" stroke="#fff" strokeWidth={3 / scale} paintOrder="stroke" fontSize={13 / scale} fontFamily="Inter, system-ui, sans-serif">{turning}</text>}
+    </>}
+  </g>;
 }
 
 /**

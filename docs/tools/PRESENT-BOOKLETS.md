@@ -26,7 +26,10 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   glitter picture under the page through all their strokes, so going over the same place never stacks, with a faint
   twinkle that stays still under reduced motion. The rail starts with the eight pen colours, the two sparkle pens and four
   highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
-  colour where they overlap. Also eraser, laser, move, straight lines, shape snapping, level and upright within 5°,
+  colour where they overlap. Select (S, Tim 29 Nov 2026): tap a stroke or drag a box round some to choose them (Shift adds), then drag to move,
+  turn by the round handle (level and upright within 5°, with a "Turned 90° clockwise" readout) or resize from the
+  corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Also eraser, laser,
+  move, straight lines, shape snapping, level and upright within 5°,
   stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in
   `mathsToolsGeometry.ts`): a 15 cm ruler, a 180° protractor and compasses drawn at printed size with the page (so they
   grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°).

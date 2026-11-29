@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { Eraser, GripHorizontal, Hand, Palette, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
+import { Eraser, GripHorizontal, Hand, MousePointer2, Palette, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
 import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
@@ -9,6 +9,7 @@ import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecen
 const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
   { value: "eraser", label: "Eraser", key: "E", icon: Eraser },
   { value: "laser", label: "Laser pointer", key: "L", icon: Zap },
+  { value: "select", label: "Select, move, turn and resize ink", key: "S", icon: MousePointer2 },
   { value: "hand", label: "Move", key: "V", icon: Hand },
 ];
 

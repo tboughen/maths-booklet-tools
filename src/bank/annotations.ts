@@ -4,7 +4,7 @@ import { isSparkle, sparkleSwatch } from "./sparkleColours";
  * view (question, mark scheme and worked solution never share a layer). It is never saved, linked or exported.
  * Points are in view units (the view's size at scale 1), so ink stays on the page through zoom, pan and resize.
  */
-export type AnnotationTool = "hand" | "pen" | "highlighter" | "eraser" | "laser";
+export type AnnotationTool = "hand" | "pen" | "highlighter" | "eraser" | "laser" | "select";
 export type StrokeKind = "pen" | "highlighter";
 /**
  * `scale` is the zoom the stroke was drawn at, which fixes how fast the pen was moving on screen and so how wide the ink
@@ -215,7 +215,7 @@ const svgCursor = (body: string, x: number, y: number, fallback: string) =>
  * and a glowing laser dot. Cursors are capped at 32 px, the largest size every browser shows.
  */
 export function toolCursor(tool: AnnotationTool, colour: string, size: number, scale: number): string | undefined {
-  if (tool === "hand") return undefined;
+  if (tool === "hand" || tool === "select") return undefined;
   colour = isSparkle(colour) ? sparkleSwatch[colour] : colour;
   if (tool === "pen") {
     const r = Math.max(2.5, Math.min(11, size * scale / 2));

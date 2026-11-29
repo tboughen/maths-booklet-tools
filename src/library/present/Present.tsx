@@ -462,7 +462,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
               <dt>A</dt><dd>answers</dd>
               <dt>+ − 0</dt><dd>zoom (or Ctrl + wheel, pinch)</dd>
               <dt>P</dt><dd>pen</dd>
-              <dt>H E L V</dt><dd>highlighter, eraser, laser, move</dd>
+              <dt>H E L S V</dt><dd>highlighter, eraser, laser, select, move</dd>
               <dt>1–8</dt><dd>colour</dd>
               <dt>T</dt><dd>teacher notes</dd>
               <dt>N</dt><dd>quick feedback note</dd>
