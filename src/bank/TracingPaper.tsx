@@ -118,7 +118,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       let rubbed = false;
       const rub = (cx: number, cy: number) => {
         const now = live(), l = paperLocal(now, [cx - ox, cy - oy], scale);
-        const ink = now.ink.filter(s => !s.points.some(q => Math.hypot(q[0] - l[0], q[1] - l[1]) < 3 + s.size / 2));
+        // Ink a smaller sheet has hidden is never rubbed out unseen.
+        const ink = now.ink.filter(s => !s.points.some(q => onPaper(now.box, q) && Math.hypot(q[0] - l[0], q[1] - l[1]) < 3 + s.size / 2));
         if (ink.length !== now.ink.length) { rubbed = true; set({ ...now, ink }); }
       };
       rub(e.clientX, e.clientY);
@@ -190,13 +191,31 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
   };
   // Edges and corners resize the sheet; the grip sits mostly outside it, so the pen can still draw right up to the edge.
   const resize = (sx: number, sy: number) => (e: ReactPointerEvent) => {
+    if (e.button > 0) return;
+    // As on the sheet, once a stylus is in use a finger or palm never resizes it.
+    if (e.pointerType === "pen") stylus.current = true;
+    else if (e.pointerType === "touch" && stylus.current) return;
     e.stopPropagation(); e.preventDefault();
     const from = live(), scale = k(from.x, from.y), [ox, oy] = origin(), [l, t, r, b] = from.box;
+    // The tab never leaves the frame, so the paper can always be picked up again.
+    const tabIn = (box: typeof from.box) => {
+      const f = frame()?.getBoundingClientRect();
+      if (!f) return true;
+      const sides = paperSides({ ...from, box }), [tx, ty] = rot([(sides.l + sides.r) / 2, sides.t - 3], from.t).map(v => v * scale), x = from.x + tx, y = from.y + ty;
+      return x >= 8 && x <= f.width - 8 && y >= 8 && y <= f.height - 8;
+    };
     const grab = paperLocal(from, [e.clientX - ox, e.clientY - oy], scale), edge: P = [sx < 0 ? l : r, sy < 0 ? t : b];
     const pin = from.centre && paperLocal(from, from.centre, scale);
     follow(e, (x, y) => {
       const now = live(), q = paperLocal(now, [x - ox, y - oy], scale);
-      const next = resizePaperBox(now.box, sx, sy, [edge[0] + q[0] - grab[0], edge[1] + q[1] - grab[1]], pin);
+      let next = resizePaperBox(now.box, sx, sy, [edge[0] + q[0] - grab[0], edge[1] + q[1] - grab[1]], pin);
+      if (!tabIn(next)) {
+        // Go as far as the tab can stay in the frame.
+        let lo = 0, hi = 1;
+        const along = (f: number) => now.box.map((v, i) => v + (next[i] - v) * f) as typeof next;
+        for (let i = 0; i < 10; i++) { const m = (lo + hi) / 2; if (tabIn(along(m))) lo = m; else hi = m; }
+        next = along(lo);
+      }
       set({ ...now, box: next }); setReadout(`${Math.round(next[2] - next[0])} × ${Math.round(next[3] - next[1])} mm`);
     }, () => setReadout(""));
   };
@@ -205,7 +224,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     // In paper mm (as the ink); a grip reaches 1 mm in and 3 mm out, a corner 4 mm square past the corner.
     const span = (s: number, lo: number, hi: number, corner: boolean) => s < 0 ? [lo - 3, lo + 1] : s > 0 ? [hi - 1, hi + 3] : corner ? [lo, hi] : [lo + 1, hi - 1];
     const corner = sx !== 0 && sy !== 0, [x0, x1] = span(sx, bl, br, corner), [y0, y1] = span(sy, bt, bb, corner);
-    const name = `${sy < 0 ? "top" : sy > 0 ? "bottom" : ""}${sx && sy ? " " : ""}${sx < 0 ? "left" : sx > 0 ? "right" : ""}`;
+    // Named as it shows on screen: flipped over, the inked right edge is on the left.
+    const side = sx * paper.flip, name = `${sy < 0 ? "top" : sy > 0 ? "bottom" : ""}${sx && sy ? " " : ""}${side < 0 ? "left" : side > 0 ? "right" : ""}`;
     const label = `Resize the tracing paper from its ${name} ${corner ? "corner" : "edge"}`;
     return <rect key={name} className="qb-tool-grip qb-paper-resize" x={x0} y={y0} width={x1 - x0} height={y1 - y0} fill="transparent" role="button" aria-label={label}
       style={{ cursor: resizeCursor(Math.atan2(sy, sx * paper.flip) + paper.t) }} onPointerDown={resize(sx, sy)}><title>{label}</title></rect>;

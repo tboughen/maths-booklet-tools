@@ -559,6 +559,14 @@ test.describe("question viewer annotations", () => {
     const flip = (await page.getByRole("button", { name: "Flip the tracing paper over" }).boundingBox())!;
     expect(flip.y).toBeGreaterThan(smallest.y + smallest.height);
     expect(await strokes(page)).toBe(0);
+    // Dragged far past the top of the view, the top edge stops while the tab can still be reached.
+    const top = (await page.getByRole("button", { name: "Resize the tracing paper from its top edge" }).boundingBox())!;
+    await page.mouse.move(top.x + top.width / 2, top.y + top.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(top.x + top.width / 2, top.y - 2000, { steps: 8 });
+    await page.mouse.up();
+    const tab = (await page.getByRole("button", { name: "Move the tracing paper" }).boundingBox())!, view = (await page.locator(".qb-maths-tools").first().boundingBox())!;
+    expect(tab.y + tab.height / 2).toBeGreaterThan(view.y);
   });
 });
 
