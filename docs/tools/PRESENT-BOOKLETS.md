@@ -47,7 +47,10 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   (about the centre if set); copy what is underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when
   that was the last ink drawn. Tools are screen only. Fist erase works only on boards that report contact size to the browser; Tim's SMART
   board does not (tested with CueCurve, Nov 2026), so it is not promised.
-- Coloured overlays (Off, Yellow, Blue, Green, Lilac) sit in the foot bar and share the Question Bank's saved choice.
+- Coloured overlays sit in the foot bar as squares with no names (Off, then the teacher's colours, starting Yellow,
+  Blue, Green, Lilac), the same control as the Question Bank's (`OverlaySquares.tsx`). Tap the chosen colour again to
+  alter it (pale palette or More colours) or remove it; + adds one, up to 12 (Tim, 29 Nov 2026). The choice and the
+  list are kept on this computer (`qb-overlay`, `qb-overlays`) and shared with the Question Bank.
 - Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
 - **Display** goes full screen with only the pages, the rail and a dock (page number, Pupil | Answers, Annotate,
   Exit Display). Escape puts the pen down first, then leaves Display. The current page stays at the top.

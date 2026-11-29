@@ -75,12 +75,6 @@
 .present-resume .qb-button { justify-self: start; margin-top: 4px; }
 .present-flag { position: absolute; z-index: 2; top: -3px; left: 5px; width: 10px; height: 16px; background: var(--md-amber, #b86a00); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
 .present-side-count { font-size: 14px; white-space: nowrap; }
-/* Overlay: four colour squares and Off (a crossed white square), no words (Tim, 29 Nov). */
-.present-overlays { display: inline-flex; align-items: center; gap: 6px; }
-.present-overlays button { width: 30px; height: 30px; padding: 0; border: 1px solid #bac6d3; border-radius: 5px; cursor: pointer; }
-.present-overlays button.is-off { background-image: linear-gradient(to top right, transparent calc(50% - 1px), #94a3b8 calc(50% - 1px), #94a3b8 calc(50% + 1px), transparent calc(50% + 1px)); }
-.present-overlays button[aria-pressed=true] { border-color: var(--md-blue, #0f62fe); box-shadow: 0 0 0 2px var(--md-blue, #0f62fe); }
-.present-overlays button:focus-visible { outline: 2px solid var(--md-blue, #0f62fe); outline-offset: 3px; }
 .present-keys { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 8px 0 0; font-size: 13px; color: #536579; }
 .present-keys dt { font-weight: 700; color: #253e59; white-space: nowrap; }
 .present-keys dd { margin: 0; }

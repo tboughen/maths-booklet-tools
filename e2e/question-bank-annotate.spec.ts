@@ -87,6 +87,21 @@ test.describe("question viewer annotations", () => {
     await expect(page.locator(".qb-stage .qb-annotations[data-strokes='20']")).toHaveCount(0);
   });
 
+  test("the overlay is colour squares shared with Present, and the chosen one can be altered", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await open(page);
+    const squares = page.locator(".qb-overlay-inline").getByRole("radiogroup", { name: "Coloured overlay" });
+    await expect(squares.getByRole("radio")).toHaveCount(5);
+    await squares.getByRole("radio", { name: "Lilac overlay" }).click();
+    await expect(page.locator(".qb-stage .qb-coloured-overlay").first()).toHaveCSS("background-color", "rgb(244, 239, 251)");
+    await squares.getByRole("radio", { name: /^Lilac overlay/ }).click();
+    await page.getByRole("dialog", { name: "Lilac overlay settings" }).getByRole("button", { name: "Mint" }).click();
+    await expect(page.locator(".qb-stage .qb-coloured-overlay").first()).toHaveCSS("background-color", "rgb(231, 243, 216)");
+    await page.keyboard.press("Escape");
+    await page.locator(".qb-footer").screenshot({ path: test.info().outputPath("qb-overlay-squares.png") });
+    expect(await page.evaluate(() => [localStorage.getItem("qb-overlay"), localStorage.getItem("qb-overlays")])).toEqual(["#E7F3D8", JSON.stringify(["#FFF8CF", "#EDF7FB", "#EEF8ED", "#E7F3D8"])]);
+  });
+
   test("ink stays with its view: on the question and not the mark scheme, kept after Next and Previous", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");

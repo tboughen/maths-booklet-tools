@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LoaderCircle, RotateCcw } from "lucide-react";
 import { assetUrl, loadPdf, renderPage } from "./pdf";
 import type { BankView } from "./model";
-import { overlays, type Overlay } from "./overlays";
+import { overlayColour, type Overlay } from "./overlays";
 import { AnnotationLayer, type AnnotationSettings } from "./AnnotationLayer";
 import type { Stroke } from "./annotations";
 
@@ -56,6 +56,6 @@ function ResourcePdf({path, view, scale, retryKey, onReady, overlay = "off", lab
   return <div className="qb-pdf" style={{width: view.width * scale, minHeight: view.height * scale}} aria-busy={loading}>
     {loading && <div className="qb-view-status" role="status"><LoaderCircle className="spin" size={18}/> Preparing view…</div>}
     {error && <div className="qb-view-error" role="alert"><p>{error}</p><button className="qb-button" onClick={() => setLocalRetry(x => x + 1)}><RotateCcw size={16}/> Retry</button><a className="qb-button" href={assetUrl(path)} target="_blank" rel="noreferrer">Open PDF</a></div>}
-    <div className="qb-canvas-surface"><div ref={host} className="qb-canvas-host"/>{overlay !== "off" && <div className="qb-coloured-overlay" aria-hidden="true" style={{backgroundColor: overlays.find(option => option.value === overlay)?.colour}}/>}{annotation && !loading && !error && <AnnotationLayer {...annotation} width={view.width} height={view.height} scale={scale}/>}</div>
+    <div className="qb-canvas-surface"><div ref={host} className="qb-canvas-host"/>{overlayColour(overlay) && <div className="qb-coloured-overlay" aria-hidden="true" style={{backgroundColor: overlayColour(overlay)}}/>}{annotation && !loading && !error && <AnnotationLayer {...annotation} width={view.width} height={view.height} scale={scale}/>}</div>
   </div>;
 }

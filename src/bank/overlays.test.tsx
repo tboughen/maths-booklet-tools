@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { OverlayControls } from "./OverlayControls";
-import { overlayPreference, type Overlay } from "./overlays";
+import { overlayPreference, resetOverlayList, setOverlayList, type Overlay } from "./overlays";
 import { PdfView } from "./PdfView";
 import { renderPage } from "./pdf";
 
@@ -12,13 +12,15 @@ vi.mock("./pdf", () => ({
   assetUrl: (path: string) => path,
   loadPdf: vi.fn(),
 }));
-beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
+beforeEach(() => { localStorage.clear(); resetOverlayList(); vi.clearAllMocks(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it("defaults to Off, restores a valid choice, and handles invalid or blocked storage", () => {
   expect(overlayPreference()).toBe("off");
   localStorage.setItem("qb-overlay", "lilac");
-  expect(overlayPreference()).toBe("lilac");
+  expect(overlayPreference()).toBe("#F4EFFB");
+  localStorage.setItem("qb-overlay", "#fde7d3");
+  expect(overlayPreference()).toBe("#FDE7D3");
   localStorage.setItem("qb-overlay", "invalid");
   expect(overlayPreference()).toBe("off");
   vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => { throw new Error("blocked"); });
@@ -36,7 +38,7 @@ it("supports keyboard colour selection without firing question navigation, and E
   const summary = container.querySelector("summary")!;
   await user.click(summary);
   expect(container.querySelector("details")).toHaveAttribute("open");
-  const yellow = container.querySelector<HTMLLabelElement>('.qb-overlay-panel label[title="Yellow"]')!;
+  const yellow = container.querySelector<HTMLButtonElement>('.qb-overlay-panel [data-overlay="#FFF8CF"]')!;
   await user.click(yellow);
   expect(summary).toHaveAttribute("aria-label", "View options: overlay Yellow");
   await user.keyboard("{ArrowRight}");
@@ -60,4 +62,26 @@ it("changes the screen tint without rerendering or altering the exportable canva
   expect(renderPage).toHaveBeenCalledTimes(1);
   rerender(<PdfView path="question.pdf" view={view} scale={1} retryKey={0} overlay="off"/>);
   expect(container.querySelector(".qb-coloured-overlay")).toBeNull();
+});
+
+it("lets teachers alter, add and remove overlay colours, kept on this computer", async () => {
+  const user = userEvent.setup();
+  function Harness() {
+    const [value, setValue] = useState<Overlay>("#FFF8CF");
+    return <OverlayControls value={value} onChange={setValue} room="auto" onRoomChange={() => undefined}/>;
+  }
+  const { container } = render(<Harness/>);
+  const inline = container.querySelector(".qb-overlay-inline")!;
+  // Tapping the chosen colour again opens its settings; choosing Peach alters it and keeps it chosen.
+  await user.click(inline.querySelector<HTMLButtonElement>('[data-overlay="#FFF8CF"]')!);
+  await user.click(screen.getByRole("button", { name: "Peach" }));
+  expect(JSON.parse(localStorage.getItem("qb-overlays")!)).toEqual(["#FDE7D3", "#EDF7FB", "#EEF8ED", "#F4EFFB"]);
+  expect(container.querySelector('.qb-overlay-panel [data-overlay="#FDE7D3"]')).toHaveAttribute("aria-checked", "true");
+  await user.click(screen.getByRole("button", { name: "Remove this colour" }));
+  expect(JSON.parse(localStorage.getItem("qb-overlays")!)).toEqual(["#EDF7FB", "#EEF8ED", "#F4EFFB"]);
+  expect(inline.querySelector('[data-overlay="off"]')).toHaveAttribute("aria-checked", "true");
+  await user.click(inline.querySelector<HTMLButtonElement>('[aria-label="Add an overlay colour"]')!);
+  expect(JSON.parse(localStorage.getItem("qb-overlays")!)).toHaveLength(4);
+  setOverlayList([]);
+  expect(JSON.parse(localStorage.getItem("qb-overlays")!)).toHaveLength(4);
 });
