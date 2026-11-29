@@ -58,8 +58,8 @@ type Draft =
 
 /** One layer at a time holds a selection: choosing ink on one page lets go of the others'. */
 const SELECT_EVENT = "qb-ink-select";
-// Screen pixels at any zoom; the handles match the maths tools' handles in size (Tim, 29 Nov 2026).
-const SELECT_PAD = 6, HANDLE_GAP = 32, HANDLE_HIT = 20, STROKE_HIT = 8;
+// Screen pixels at any zoom.
+const SELECT_PAD = 6, HANDLE_GAP = 26, HANDLE_HIT = 16, STROKE_HIT = 8;
 /** Where the selection's turn and resize handles are, in page units at this zoom. */
 function handlesOf(b: Box, scale: number, page: { width: number; height: number }) {
   const pad = SELECT_PAD / scale, edge = (HANDLE_HIT + 2) / scale, inside = (x: number, y: number): Point => [Math.max(edge, Math.min(page.width - edge, x)), Math.max(edge, Math.min(page.height - edge, y))];
@@ -388,7 +388,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
 /** The chosen ink's dashed box with its turn handle (top) and resize handle (corner), and the box being dragged. */
 function Selection({ strokes, selected, draft, scale, page }: { strokes: Stroke[]; selected: ReadonlySet<string>; draft?: Draft; scale: number; page: { width: number; height: number } }) {
   const line = 1.5 / scale, b = selected.size ? boxOf(strokes.filter(stroke => selected.has(stroke.id))) : undefined;
-  const marquee = draft?.tool === "marquee" ? draft : undefined, h = b && handlesOf(b, scale, page), r = 11 / scale;
+  const marquee = draft?.tool === "marquee" ? draft : undefined, h = b && handlesOf(b, scale, page), r = 8 / scale;
   const turning = draft?.tool === "change" && draft.mode === "turn" ? turnLabel(draft.change.angle) : "";
   const shape = chosenShape(strokes, selected);
   return <g className="qb-ink-selection" fill="none" stroke="#1d6fd6" strokeWidth={line}>
