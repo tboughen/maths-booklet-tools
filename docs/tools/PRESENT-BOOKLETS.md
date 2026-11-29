@@ -58,6 +58,9 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   alter it (pale palette or More colours) or remove it; + adds one, up to 12 (Tim, 29 Nov 2026). The choice and the
   list are kept on this computer (`qb-overlay`, `qb-overlays`) and shared with the Question Bank.
 - Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
+  The same zoom controls (out, the zoom (tap to go back to fit), in, Fit width, Fit page) are in the foot bar and in
+  the Display dock (Tim, 29 Nov 2026). Zoomed in, the Question Bank's overview map shows the page in view with a box for
+  the part on screen; click or drag in it to move. Shown or hidden is shared with the Question Bank (`qb-overview`).
 - **Display** goes full screen with only the pages, the rail and a dock (page number, Pupil | Answers, Annotate,
   Exit Display). Escape puts the pen down first, then leaves Display. The current page stays at the top.
 - The right column's cards fold: Pages (a small picture of each page with its ink, drawn as it scrolls into view) and one small "Pen and keys" info card,
