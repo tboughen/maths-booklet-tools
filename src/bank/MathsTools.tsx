@@ -51,6 +51,12 @@ function TurnHandle({ at, u, label, onPointerDown }: { at: P; u: number; label: 
   </g>;
 }
 
+/** The compasses' swing handle: beyond the hinge, along the line to the shape's top, by 3.5 mm and a handle radius. */
+function swingAt(hinge: P, top: P, u: number): P {
+  const d = Math.hypot(top[0] - hinge[0], top[1] - hinge[1]) || 1, a = 3.5 + 5.5 * u;
+  return [hinge[0] + (top[0] - hinge[0]) / d * a, hinge[1] + (top[1] - hinge[1]) / d * a];
+}
+
 function Ruler(): ReactNode {
   const ticks: ReactNode[] = [];
   for (let mm = 0; mm <= RULER; mm++) {
@@ -199,7 +205,9 @@ export function MathsTools({ state, onChange, settings }: Props) {
     </g>);
   }
   if (comp) {
-    const scale = k(comp.x, comp.y), u = handleScale(scale), { p, hinge, top, r } = compassesShape(comp.r, comp.a);
+    const scale = k(comp.x, comp.y), u = handleScale(scale), { p, hinge, top: tip, r } = compassesShape(comp.r, comp.a);
+    // The swing handle sits a handle's width beyond the hinge (9 mm at a usual zoom), so it never covers the leg grips.
+    const top = swingAt(hinge, tip, u);
     const unit = (a: P, b: P): P => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
     const un = unit([0, 0], hinge), up = unit(p, hinge), side: P = [-un[1], un[0]], legLen = Math.hypot(...hinge) || 1;
     // Grab handles sit up each leg, just clear of the points (a handle's width plus 5 mm), at most halfway up the leg.
@@ -216,7 +224,7 @@ export function MathsTools({ state, onChange, settings }: Props) {
     }, () => setReadout(""));
     // Swinging by the top draws an arc with the chosen pen, onto the page under the needle.
     const swing = (e: ReactPointerEvent) => {
-      const c0 = live.current.compasses!, offset = Math.atan2(top[1], top[0]) - c0.a;
+      const c0 = live.current.compasses!, s0 = compassesShape(c0.r, c0.a), t0 = swingAt(s0.hinge, s0.top, handleScale(k(c0.x, c0.y))), offset = Math.atan2(t0[1], t0[0]) - c0.a;
       let last = c0.a, sweep = 0;
       const points: P[] = [[c0.r * Math.cos(c0.a), c0.r * Math.sin(c0.a)]];
       follow(e, (x, y) => {

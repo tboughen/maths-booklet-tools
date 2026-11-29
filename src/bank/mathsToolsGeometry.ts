@@ -57,6 +57,32 @@ export const paperLocal = (p: TracingPaper, [x, y]: P, k: number): P => { const 
 /** A paper point (mm) back in frame pixels. */
 export const paperWorld = (p: TracingPaper, [lx, ly]: P, k: number): P => { const [wx, wy] = rot([lx * p.flip, ly], p.t); return [p.x + wx * k, p.y + wy * k]; };
 export const onPaper = ([l, t, r, b]: PaperBox, [lx, ly]: P) => lx >= l && lx <= r && ly >= t && ly <= b;
+/**
+ * The parts of a line of paper points that lie on the sheet, cut exactly where it crosses an edge, so ink put down
+ * from a smaller sheet ends where the sheet's edge hid it.
+ */
+export function clipToBox(points: P[], box: PaperBox): P[][] {
+  const [l, t, r, b] = box, runs: P[][] = [];
+  if (points.length === 1) return onPaper(box, points[0]) ? [[points[0]]] : [];
+  let run: P[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], dx = points[i][0] - ax, dy = points[i][1] - ay;
+    // Liang–Barsky: the part of this segment inside the box, as t0..t1 along it.
+    let t0 = 0, t1 = 1, seen = true;
+    for (const [pp, q] of [[-dx, ax - l], [dx, r - ax], [-dy, ay - t], [dy, b - ay]]) {
+      if (pp === 0) { if (q < 0) seen = false; continue; }
+      const u = q / pp;
+      if (pp < 0) t0 = Math.max(t0, u); else t1 = Math.min(t1, u);
+    }
+    if (!seen || t0 > t1) { if (run.length) runs.push(run); run = []; continue; }
+    const from: P = [ax + dx * t0, ay + dy * t0], to: P = [ax + dx * t1, ay + dy * t1];
+    if (!run.length || t0 > 0) { if (run.length) runs.push(run); run = [from]; }
+    run.push(to);
+    if (t1 < 1) { runs.push(run); run = []; }
+  }
+  if (run.length) runs.push(run);
+  return runs;
+}
 /** A paper point (mm) kept on the paper: dragged past an edge, it slides along that edge. */
 export const keepOnPaper = ([l, t, r, b]: PaperBox, [lx, ly]: P): P => [Math.max(l, Math.min(r, lx)), Math.max(t, Math.min(b, ly))];
 /** How far the paper has turned since it was pinned (or since it came out), as a teacher says it. */

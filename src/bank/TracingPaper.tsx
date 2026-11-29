@@ -12,7 +12,7 @@ import type { AnnotationSettings } from "./AnnotationLayer";
 import { guideFor, type GuideMemo } from "./inkGuide";
 import { highlighterChisel } from "./inkShape";
 import { INK_ADD, type InkAddDetail } from "./inkGuide";
-import { flipPaperAbout, handleScale, keepOnPaper, onPaper, PAPER_SNAP, paperLocal, paperMiddle, paperSides, paperWorld, resizePaperBox, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
+import { clipToBox, flipPaperAbout, handleScale, keepOnPaper, onPaper, PAPER_SNAP, paperLocal, paperMiddle, paperSides, paperWorld, resizePaperBox, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
 
 interface Props {
@@ -189,23 +189,23 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
   const putDown = () => {
     const f = frame(), p = live(), scale = k(p.x, p.y), [ox, oy] = origin();
     if (!f) return;
-    const layers = [...f.querySelectorAll(".qb-annotations.qb-annotating")];
-    const nearest = ([x, y]: P) => {
-      let best: Element | undefined, gap = Infinity;
-      for (const layer of layers) { const r = layer.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)); if (d < gap) { gap = d; best = layer; } }
-      return best;
-    };
+    // Each part of a line goes to the page it lies over; parts over no page (a gap between panes) are left out.
+    const pages = [...f.querySelectorAll(".qb-annotations.qb-annotating")].map(layer => ({ layer, r: layer.getBoundingClientRect() }));
+    const pageAt = ([x, y]: P) => pages.find(({ r }) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)?.layer;
     const byLayer = new Map<Element, NonNullable<InkAddDetail["strokes"]>>();
-    for (const s of p.ink) {
-      const runs: P[][] = [[]];
-      for (const q of s.points) { if (onPaper(p.box, q)) runs[runs.length - 1].push(q); else if (runs[runs.length - 1].length) runs.push([]); }
-      for (const run of runs) {
-        if (!run.length) continue;
-        const points = run.map(q => { const [x, y] = paperWorld(p, q, scale); return [x + ox, y + oy] as P; }), layer = nearest(points[0]);
-        if (!layer) continue;
-        if (!byLayer.has(layer)) byLayer.set(layer, []);
-        byLayer.get(layer)!.push({ kind: s.kind, colour: s.colour, size: s.size * PT_PER_MM, points });
+    const add = (layer: Element | undefined, s: PaperStroke, points: P[]) => {
+      if (!layer || !points.length) return;
+      if (!byLayer.has(layer)) byLayer.set(layer, []);
+      byLayer.get(layer)!.push({ kind: s.kind, colour: s.colour, size: s.size * PT_PER_MM, points });
+    };
+    for (const s of p.ink) for (const run of clipToBox(s.points, p.box)) {
+      let part: P[] = [], on: Element | undefined;
+      for (const q of run) {
+        const [x, y] = paperWorld(p, q, scale), w: P = [x + ox, y + oy], layer = pageAt(w);
+        if (layer !== on) { add(on, s, part); part = []; on = layer; }
+        part.push(w);
       }
+      add(on, s, part);
     }
     if (!byLayer.size) { setReadout("There is no ink on the tracing paper to put down"); setTimeout(() => setReadout(""), 2000); return; }
     // One undo step on each page it lands on.

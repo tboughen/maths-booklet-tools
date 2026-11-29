@@ -593,6 +593,15 @@ test.describe("question viewer annotations", () => {
     expect(Math.abs(onPage.y + onPage.height / 2 - (before.y + before.height / 2))).toBeLessThan(4);
     await page.keyboard.press("Control+z");
     await expect.poll(() => strokes(page)).toBe(0);
+    // Flipped over, it goes down mirrored, where the paper now shows it.
+    await page.getByRole("button", { name: "Flip the tracing paper over" }).click();
+    const flipped = (await paperInk.boundingBox())!;
+    await page.getByRole("button", { name: "Put the ink onto the page" }).click();
+    await expect.poll(() => strokes(page)).toBe(1);
+    const down = (await ink(page).last().boundingBox())!;
+    expect(Math.abs(down.x + down.width / 2 - (flipped.x + flipped.width / 2))).toBeLessThan(4);
+    await page.keyboard.press("Control+z");
+    await expect.poll(() => strokes(page)).toBe(0);
     // Zoomed in, the tools grow with the page but their handles stay the same size on screen.
     const sizes = async () => Promise.all(["Turn the tracing paper", "Turn the ruler", "Clear the tracing paper"].map(async name => (await page.getByRole("button", { name }).boundingBox())!.width));
     const sheetBefore = (await sheet.boundingBox())!.width, handlesBefore = await sizes();

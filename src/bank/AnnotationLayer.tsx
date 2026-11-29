@@ -62,7 +62,7 @@ const SELECT_EVENT = "qb-ink-select";
 const SELECT_PAD = 6, HANDLE_GAP = 32, HANDLE_HIT = 20, STROKE_HIT = 8;
 /** Where the selection's turn and resize handles are, in page units at this zoom. */
 function handlesOf(b: Box, scale: number, page: { width: number; height: number }) {
-  const pad = SELECT_PAD / scale, edge = 10 / scale, inside = (x: number, y: number): Point => [Math.max(edge, Math.min(page.width - edge, x)), Math.max(edge, Math.min(page.height - edge, y))];
+  const pad = SELECT_PAD / scale, edge = (HANDLE_HIT + 2) / scale, inside = (x: number, y: number): Point => [Math.max(edge, Math.min(page.width - edge, x)), Math.max(edge, Math.min(page.height - edge, y))];
   // Handles stay on the page, so the press reaches this page and not its neighbour: near the top the turn handle
   // goes below the ink instead.
   const above = b.y - pad - HANDLE_GAP / scale, turnY = above >= edge ? above : b.y + b.h + pad + HANDLE_GAP / scale;
