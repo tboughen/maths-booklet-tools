@@ -90,7 +90,7 @@ test.describe("question viewer annotations", () => {
   test("the overlay is colour squares shared with Present, and the chosen one can be altered", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await open(page);
-    const squares = page.locator(".qb-overlay-inline").getByRole("radiogroup", { name: "Coloured overlay" });
+    const squares = page.locator(".qb-footer .qb-view-tools").getByRole("radiogroup", { name: "Coloured overlay" });
     await expect(squares.getByRole("radio")).toHaveCount(5);
     await squares.getByRole("radio", { name: "Lilac overlay" }).click();
     await expect(page.locator(".qb-stage .qb-coloured-overlay").first()).toHaveCSS("background-color", "rgb(244, 239, 251)");
@@ -324,6 +324,35 @@ test.describe("question viewer annotations", () => {
     await expect(bar.getByRole("button", { name: "Close annotation tools" })).toBeFocused();
     await page.keyboard.press("ArrowRight");
     await expect(page.locator(".qb-navigation strong")).toHaveText(before!);
+  });
+
+  test("the pen rail floats or docks at any side as in Present, and is remembered", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await open(page);
+    await page.keyboard.press("p");
+    const rail = page.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+    const grip = rail.getByRole("button", { name: "Move the pen tools" });
+    const drag = async (x: number, y: number) => { const g = (await grip.boundingBox())!; await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(x, y, { steps: 8 }); await page.mouse.up(); };
+    const frame = (await page.locator(".qb-stage-frame").boundingBox())!;
+    await drag(frame.x + frame.width / 2, frame.y + 200);
+    await expect(rail).toHaveClass(/is-floating/);
+    await page.screenshot({ path: test.info().outputPath("qb-rail-floating.png") });
+    await page.reload();
+    await expect.poll(() => page.locator(".qb-stage canvas").count()).toBeGreaterThan(0);
+    await page.keyboard.press("p");
+    await expect(rail).toHaveClass(/is-floating/);
+    await drag(frame.x + 4, frame.y + 300);
+    await expect(rail).toHaveClass(/is-left/);
+    expect(Math.abs((await rail.boundingBox())!.x - frame.x)).toBeLessThan(2);
+    await drag(frame.x + frame.width / 2, frame.y + 4);
+    await expect(rail).toHaveClass(/is-top/);
+    await expect(rail).toHaveAttribute("aria-orientation", "horizontal");
+    await drag(frame.x + frame.width / 2, frame.y + frame.height - 4);
+    await expect(rail).toHaveClass(/is-bottom/);
+    await page.screenshot({ path: test.info().outputPath("qb-rail-bottom.png") });
+    await grip.dblclick();
+    await expect(rail).not.toHaveClass(/is-left|is-floating|is-horizontal/);
+    expect(await page.evaluate(() => localStorage.getItem("qb-rail"))).toBe('"right"');
   });
 
   for (const [width, height] of [[1280, 800], [1600, 900], [1920, 1080]]) test(`Annotate stays at the right of the footer under the rail at ${width}px`, async ({ page }) => {

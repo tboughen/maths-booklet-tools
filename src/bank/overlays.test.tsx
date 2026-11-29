@@ -30,7 +30,7 @@ it("defaults to Off, restores a valid choice, and handles invalid or blocked sto
   expect(overlayPreference()).toBe("off");
 });
 
-it("supports keyboard colour selection without firing question navigation, and Escape closes the picker", async () => {
+it("chooses colours with the arrow keys without changing question", async () => {
   const user = userEvent.setup();
   const navigate = vi.fn();
   function Harness() {
@@ -38,19 +38,11 @@ it("supports keyboard colour selection without firing question navigation, and E
     return <div onKeyDown={navigate}><OverlayControls value={value} onChange={setValue} room="auto" onRoomChange={() => undefined}/></div>;
   }
   const { container } = render(<Harness/>);
-  const summary = container.querySelector("summary")!;
-  await user.click(summary);
-  expect(container.querySelector("details")).toHaveAttribute("open");
-  const yellow = container.querySelector<HTMLButtonElement>('.qb-overlay-panel [data-overlay="#FFF8CF"]')!;
-  await user.click(yellow);
-  expect(summary).toHaveAttribute("aria-label", "View options: overlay Yellow");
+  await user.click(container.querySelector<HTMLButtonElement>('[data-overlay="#FFF8CF"]')!);
+  expect(container.querySelector('[data-overlay="#FFF8CF"]')).toHaveAttribute("aria-checked", "true");
   await user.keyboard("{ArrowRight}");
-  expect(summary).toHaveAttribute("aria-label", "View options: overlay Blue");
+  expect(container.querySelector('[data-overlay="#EDF7FB"]')).toHaveAttribute("aria-checked", "true");
   expect(navigate).not.toHaveBeenCalled();
-  expect(container.querySelector("details")).toHaveAttribute("open");
-  await user.keyboard("{Escape}");
-  expect(container.querySelector("details")).not.toHaveAttribute("open");
-  expect(summary).toHaveFocus();
 });
 
 it("changes the screen tint without rerendering or altering the exportable canvas", async () => {
@@ -74,12 +66,12 @@ it("lets teachers alter, add and remove overlay colours, kept on this computer",
     return <OverlayControls value={value} onChange={setValue} room="auto" onRoomChange={() => undefined}/>;
   }
   const { container } = render(<Harness/>);
-  const inline = container.querySelector(".qb-overlay-inline")!;
+  const inline = container.querySelector(".qb-view-tools")!;
   // Tapping the chosen colour again opens its settings; choosing Peach alters it and keeps it chosen.
   await user.click(inline.querySelector<HTMLButtonElement>('[data-overlay="#FFF8CF"]')!);
   await user.click(screen.getByRole("button", { name: "Peach" }));
   expect(JSON.parse(localStorage.getItem("qb-overlays")!)).toEqual(["#FDE7D3", "#EDF7FB", "#EEF8ED", "#F4EFFB"]);
-  expect(container.querySelector('.qb-overlay-panel [data-overlay="#FDE7D3"]')).toHaveAttribute("aria-checked", "true");
+  expect(inline.querySelector('[data-overlay="#FDE7D3"]')).toHaveAttribute("aria-checked", "true");
   await user.click(screen.getByRole("button", { name: "Remove this colour" }));
   expect(JSON.parse(localStorage.getItem("qb-overlays")!)).toEqual(["#EDF7FB", "#EEF8ED", "#F4EFFB"]);
   expect(inline.querySelector('[data-overlay="off"]')).toHaveAttribute("aria-checked", "true");

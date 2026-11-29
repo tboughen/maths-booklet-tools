@@ -8,6 +8,7 @@ import { ZoomControls, ZoomOverview } from "./ZoomControls";
 import { STACK_GAP, usePane } from "./usePane";
 import { MarkSchemeIcon, QuestionBankIcon, WorkedSolutionIcon } from "../site/MathsDockIcons";
 import { AnnotationBar } from "./AnnotationBar";
+import { isRailPlace, type RailPlace } from "./railPlace";
 import { MathsTools } from "./MathsTools";
 import { usePen } from "./usePen";
 import { annotationReducer, hasInk, layerOf } from "./annotations";
@@ -74,6 +75,9 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   const [room,setRoom]=useState<RoomLayout>(roomPreference);
   const [overlay,setOverlay]=useState<Overlay>(overlayPreference);
   useEffect(()=>{try{localStorage.setItem("qb-overlay",overlay);}catch{/* Optional device preference. */}},[overlay]);
+  // The pen rail floats or docks at any side, as in Present; where it was left is remembered on this computer.
+  const [rail,setRail]=useState<RailPlace>(()=>{try{const v=JSON.parse(localStorage.getItem("qb-rail")??'"right"');return isRailPlace(v)?v:"right";}catch{return "right";}});
+  useEffect(()=>{try{localStorage.setItem("qb-rail",JSON.stringify(rail));}catch{/* A convenience only. */}},[rail]);
   const [display,setDisplay]=useState(false);
   // Screen-only annotations: in memory for this visit, one layer per view, never saved, linked or exported.
   const [ink,dispatchInk]=useReducer(annotationReducer,{});
@@ -226,6 +230,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
       if(e.key==="Escape"){if(penNow.current.annotating){closePen();return;}leaveDisplay();return;}
       if((e.target as HTMLElement)?.closest("input,select,textarea,dialog,[contenteditable=true]")||reviewOpen)return;
       if(handlePenKey(e,isVisibleKeyRef.current))return;
+      if((e.target as HTMLElement)?.closest(".qb-annotate-bar")&&e.key.startsWith("Arrow"))return;
       if(e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.startsWith("Arrow")){
         // Shift + arrows pan a zoomed view; plain arrows still change question (presentation clickers).
         e.preventDefault();panBy(e.key==="ArrowLeft"?-.15:e.key==="ArrowRight"?.15:0,e.key==="ArrowUp"?-.15:e.key==="ArrowDown"?.15:0);return;
@@ -357,7 +362,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
           {question?.scaleSensitive&&<p className="qb-scale-note">Scale drawing: print the PDF at Actual size / 100%.</p>}
           {displayNotes.length>0&&<div className="qb-display-notes" role="note" aria-label="Source notes">{displayNotes.map((note,i)=><p className="qb-erratum" key={i}>{note}</p>)}</div>}
           <div className="qb-stage-frame"><div className="qb-panes">{on.map(renderPane)}</div>
-          {question&&pen.annotating&&<AnnotationBar preferences={pen.prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(isVisibleKey)} canRedo={pen.canRedo(isVisibleKey)} hasInk={viewHasInk} anyInk={hasInk(ink)} onUndo={()=>pen.undo(isVisibleKey)} onRedo={()=>pen.redo(isVisibleKey)} onClear={()=>pen.clear(visibleKeys)} onClearAll={()=>pen.clear(Object.keys(ink))} onClose={pen.close} mathsTools={{on:t=>t==="loupe"?pen.mathsTools.loupe:!!pen.mathsTools[t],onToggle:pen.toggleMathsTool}}/>}
+          {question&&pen.annotating&&<AnnotationBar preferences={pen.prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(isVisibleKey)} canRedo={pen.canRedo(isVisibleKey)} hasInk={viewHasInk} anyInk={hasInk(ink)} onUndo={()=>pen.undo(isVisibleKey)} onRedo={()=>pen.redo(isVisibleKey)} onClear={()=>pen.clear(visibleKeys)} onClearAll={()=>pen.clear(Object.keys(ink))} onClose={pen.close} movable={{place:rail,onPlace:setRail}} mathsTools={{on:t=>t==="loupe"?pen.mathsTools.loupe:!!pen.mathsTools[t],onToggle:pen.toggleMathsTool}}/>}
           {question&&pen.annotating&&<MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={pen.settings}/>}
           {question&&display&&<div className="qb-display-dock">{annotateButton}<ZoomControls floating zoom={zoom} onStep={zoomStep} onFit={zoomFit}/></div>}
           </div>
