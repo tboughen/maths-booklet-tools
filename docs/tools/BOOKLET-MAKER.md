@@ -151,8 +151,12 @@ way: they stay in the column. The page finds the words through marks the rendere
 exports never ask, and the marked drawing is the same picture (`booklet-marks.test.ts`). `src/booklet/onPage.ts`
 reads and writes the words; `TypeOnPage.tsx` is the box.
 
-Still to come (mock-up https://claude.ai/artifact/R4CsCTzypw4MvqJ9yDEBSW): a small toolbar on the chosen
-question and a quieter fold-down column.
+The chosen question has a small toolbar just above its top right corner on the page: Move up, Move down,
+Copy, Edit (the card's first diagram, in its own tool), Question after (a new question, chosen and ready for
+its words) and Delete. They are the same moves as the column's buttons (`cardMoves` in BookletPage.tsx), each
+one undo step.
+
+Still to come (mock-up https://claude.ai/artifact/R4CsCTzypw4MvqJ9yDEBSW): a quieter fold-down column.
 
 ### Diagrams in their own tools (28 Nov 2026)
 

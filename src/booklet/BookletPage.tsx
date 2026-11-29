@@ -576,12 +576,69 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     { ok: true, text: "Saved answers print only in the answers PDF and Word file." },
   ];
 
-  /** A card's moves and fields: the same editor in the outline and on the page. */
-  const cardBody = (li: number, si: number, ci: number): ReactNode => {
+  /** The leaf's diagram in its own tool; Done puts the envelope back at the same place in the card. */
+  const openDiagram = (li: number, si: number, ci: number, path: number[], leaf: Leaf) => {
+    if (leaf.type !== "diagram") return undefined;
+    return () => {
+      let envelope: unknown;
+      try {
+        envelope = diagramEnvelope(leaf.diagram);
+      } catch (err) {
+        setMessage(`This diagram cannot open in its tool: ${err instanceof Error ? err.message : String(err)}`);
+        return;
+      }
+      diagramOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      setDiagramEdit({ kind: leaf.diagram.tool, envelope, lesson: li, section: si, card: ci, path });
+    };
+  };
+  /** The card's first diagram and where it sits, for the page toolbar's Edit button. */
+  const firstDiagram = (li: number, si: number, ci: number): { path: number[]; leaf: Leaf } | null => {
+    const items = d.lessons[li].sections[si].cards[ci].items;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (it.type === "diagram") return { path: [i], leaf: it };
+      if (it.type === "part") {
+        const j = it.items.findIndex((x) => x.type === "diagram");
+        if (j >= 0) return { path: [i, j], leaf: it.items[j] };
+      }
+    }
+    return null;
+  };
+  /** The small toolbar over the chosen question on the page (edit view). Screen only: exports never hold it. */
+  const pageToolbar = (c: CardSpot) => {
+    const m = cardMoves(c.lesson, c.section, c.card);
+    const diagram = firstDiagram(c.lesson, c.section, c.card);
+    const open = diagram ? openDiagram(c.lesson, c.section, c.card, diagram.path, diagram.leaf) : undefined;
+    const label = diagram?.leaf.type === "diagram" ? FAMILIES[diagram.leaf.diagram.tool].label : "";
+    return (
+      <div className="bk-card-tools" role="toolbar" aria-label={`${selectedName(c)} tools`} style={{ right: `${100 - ((c.x + c.w) / A4.page.width) * 100}%`, top: `${(c.y / A4.page.height) * 100}%` }}>
+        <button type="button" aria-label="Move up" title="Move up" disabled={!m.canUp} onClick={m.up}>
+          <ArrowUp size={15} aria-hidden="true" />
+        </button>
+        <button type="button" aria-label="Move down" title="Move down" disabled={!m.canDown} onClick={m.down}>
+          <ArrowDown size={15} aria-hidden="true" />
+        </button>
+        <button type="button" disabled={!m.canCopy} onClick={m.copy}>
+          <Copy size={14} aria-hidden="true" /> Copy
+        </button>
+        {open && (
+          <button type="button" disabled={blocked} onClick={open} title={`Edit the ${label} in its tool`}>
+            Edit {label}
+          </button>
+        )}
+        <button type="button" disabled={!m.canAdd} onClick={m.addAfter}>
+          <Plus size={14} aria-hidden="true" /> Question after
+        </button>
+        <button type="button" disabled={!m.canRemove} onClick={m.remove}>
+          <Trash2 size={14} aria-hidden="true" /> Delete
+        </button>
+      </div>
+    );
+  };
+  /** A card's moves (up, down, copy, delete, a new question after it): the same in the column and the page toolbar. */
+  const cardMoves = (li: number, si: number, ci: number) => {
     const lesson = d.lessons[li];
     const section = lesson.sections[si];
-    const card = section.cards[ci];
-    const setLesson = (f: (l: Lesson) => void) => patch((x) => f(x.lessons[li]));
     /** A move or delete; the card being edited on the page keeps its editor as it moves. */
     const move = (next: Booklet, to: Spot | null) => {
       if (blocked || next === b || !commit(next)) return;
@@ -589,6 +646,30 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
       // Another card's place in these sections may have shifted: put its editor away rather than show the wrong card.
       else if (selected && selected.lesson === li && (selected.section === si || selected.section === to?.section)) setSelected(null);
     };
+    const lastHere = ci === section.cards.length - 1;
+    return {
+      canUp: !blocked && !(ci === 0 && si === 0),
+      canDown: !blocked && !(lastHere && si === lesson.sections.length - 1),
+      canCopy: !blocked && section.cards.length < 16,
+      canRemove: !blocked && section.cards.length > 1,
+      canAdd: !blocked && section.cards.length < 16,
+      up: () => move(ci === 0 ? edit.moveCardAcross(b, li, si, ci, -1) : edit.moveCardIn(b, li, si, ci, ci - 1), ci === 0 ? { lesson: li, section: si - 1, card: lesson.sections[si - 1]?.cards.length ?? 0 } : { lesson: li, section: si, card: ci - 1 }),
+      down: () => move(lastHere ? edit.moveCardAcross(b, li, si, ci, 1) : edit.moveCardIn(b, li, si, ci, ci + 1), lastHere ? { lesson: li, section: si + 1, card: 0 } : { lesson: li, section: si, card: ci + 1 }),
+      copy: () => apply((x) => edit.duplicateCard(x, li, si, ci)),
+      remove: () => move(edit.removeCard(b, li, si, ci), null),
+      // The editor goes to the new question, ready for its words.
+      addAfter: () => {
+        if (!blocked && commit(edit.insertCardAfter(b, li, si, ci, edit.newCard()))) setSelected({ lesson: li, section: si, card: ci + 1 });
+      },
+    };
+  };
+  /** A card's moves and fields: the same editor in the outline and on the page. */
+  const cardBody = (li: number, si: number, ci: number): ReactNode => {
+    const lesson = d.lessons[li];
+    const section = lesson.sections[si];
+    const card = section.cards[ci];
+    const setLesson = (f: (l: Lesson) => void) => patch((x) => f(x.lessons[li]));
+    const moves = cardMoves(li, si, ci);
     const setItem = (path: number[], next: Item | Leaf) =>
       setLesson((l) => {
         const items = l.sections[si].cards[ci].items;
@@ -609,39 +690,25 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
         </button>
       </div>
     );
-    /** The leaf's diagram in its own tool; Done puts the envelope back at the same place in the card. */
-    const editDiagram = (path: number[], leaf: Leaf) => {
-      if (leaf.type !== "diagram") return undefined;
-      return () => {
-        let envelope: unknown;
-        try {
-          envelope = diagramEnvelope(leaf.diagram);
-        } catch (err) {
-          setMessage(`This diagram cannot open in its tool: ${err instanceof Error ? err.message : String(err)}`);
-          return;
-        }
-        diagramOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        setDiagramEdit({ kind: leaf.diagram.tool, envelope, lesson: li, section: si, card: ci, path });
-      };
-    };
+    const editDiagram = (path: number[], leaf: Leaf) => openDiagram(li, si, ci, path, leaf);
     return (
       <>
                     <div className="ws-card-moves" role="group" aria-label={`Card ${card.title}`}>
-                      <button className="icon-button" aria-label={`Move ${card.title} up`} disabled={blocked || (ci === 0 && si === 0)} onClick={() => move(ci === 0 ? edit.moveCardAcross(b, li, si, ci, -1) : edit.moveCardIn(b, li, si, ci, ci - 1), ci === 0 ? { lesson: li, section: si - 1, card: lesson.sections[si - 1]?.cards.length ?? 0 } : { lesson: li, section: si, card: ci - 1 })}>
+                      <button className="icon-button" aria-label={`Move ${card.title} up`} disabled={!moves.canUp} onClick={moves.up}>
                         <ArrowUp size={15} aria-hidden="true" />
                       </button>
                       <button
                         className="icon-button"
                         aria-label={`Move ${card.title} down`}
-                        disabled={blocked || (ci === section.cards.length - 1 && si === lesson.sections.length - 1)}
-                        onClick={() => move(ci === section.cards.length - 1 ? edit.moveCardAcross(b, li, si, ci, 1) : edit.moveCardIn(b, li, si, ci, ci + 1), ci === section.cards.length - 1 ? { lesson: li, section: si + 1, card: 0 } : { lesson: li, section: si, card: ci + 1 })}
+                        disabled={!moves.canDown}
+                        onClick={moves.down}
                       >
                         <ArrowDown size={15} aria-hidden="true" />
                       </button>
-                      <button className="icon-button" aria-label={`Duplicate ${card.title}`} disabled={blocked || section.cards.length >= 16} onClick={() => apply((x) => edit.duplicateCard(x, li, si, ci))}>
+                      <button className="icon-button" aria-label={`Duplicate ${card.title}`} disabled={!moves.canCopy} onClick={moves.copy}>
                         <Copy size={15} aria-hidden="true" />
                       </button>
-                      <button className="icon-button" aria-label={`Delete ${card.title}`} disabled={blocked || section.cards.length < 2} onClick={() => move(edit.removeCard(b, li, si, ci), null)}>
+                      <button className="icon-button" aria-label={`Delete ${card.title}`} disabled={!moves.canRemove} onClick={moves.remove}>
                         <Trash2 size={15} aria-hidden="true" />
                       </button>
                     </div>
@@ -747,11 +814,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                       </label>
                       <button
                         className="tool-button bk-small"
-                        disabled={blocked || section.cards.length >= 16}
-                        onClick={() => {
-                          // The editor goes to the new question, ready for its words.
-                          if (commit(edit.insertCardAfter(b, li, si, ci, edit.newCard()))) setSelected({ lesson: li, section: si, card: ci + 1 });
-                        }}
+                        disabled={!moves.canAdd}
+                        onClick={moves.addAfter}
                       >
                         <Plus size={15} aria-hidden="true" /> Add a question after this
                       </button>
@@ -1202,6 +1266,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                   )}
                   <div className="bk-art-wrap" style={{ width: light ? undefined : printSize.width(A4.page.width) }} onClick={(e) => typeAt(e, i + 1)}>
                     <div className="ws-art" dangerouslySetInnerHTML={{ __html: svg.replace('font-family="Inter, sans-serif"', 'font-family="MathsDock Worksheet, Inter, sans-serif"') }} />
+                    {light && pageView !== "all" && editing && (spotsByPage.get(i + 1) ?? []).filter((c) => sameSpot(editing, c)).map((c) => <div key="tools">{pageToolbar(c)}</div>)}
                     {typing && typing.page === i + 1 && <TypeOnPage field={typing.field} box={typing.box} fontPx={typing.fontPx} onCommit={typeIn} onCancel={() => setTyping(null)} />}
                     {/* Click a card to edit it here. These are page controls only: the SVG, PDF and Word files never hold them. */}
                     {(spotsByPage.get(i + 1) ?? []).map((c) => {

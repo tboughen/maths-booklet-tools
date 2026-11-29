@@ -435,6 +435,14 @@ test("Edit opens a library lesson in the Booklet builder, and Save to library se
   await expect(onPage).toHaveCount(0);
   const title = page.getByRole("region", { name: /^Edit / }).getByRole("textbox", { name: "Card title" });
   await expect(title).toHaveValue("Gradients from coordinates");
+  // The chosen question's toolbar on the page: a new question after it opens ready for words, and Undo takes it back.
+  const tools = page.getByRole("toolbar", { name: /tools$/ });
+  await expect(tools.getByRole("button", { name: "Move up" })).toBeVisible();
+  const before = await pages.locator(".bk-spot").count();
+  await tools.getByRole("button", { name: "Question after" }).click();
+  await expect(page.getByRole("region", { name: /^Edit / }).getByRole("textbox", { name: "Card title" })).toHaveValue("New question");
+  await page.getByRole("button", { name: "Undo" }).first().click();
+  await expect(pages.locator(".bk-spot")).toHaveCount(before);
   await page.getByRole("button", { name: "Save to library" }).click();
   const box = page.getByRole("form", { name: "Save to library" });
   await box.getByRole("button", { name: "Save to library" }).click();

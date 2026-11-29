@@ -110,3 +110,10 @@
 .bk-type-box { background: #fff; border: 2px solid #2b6cd9; border-radius: 4px; padding: 3px 5px; box-shadow: 0 4px 16px rgb(23 60 101 / 25%); font-family: "MathsDock Worksheet", Inter, system-ui, sans-serif; line-height: 1.35; color: #262720; outline: none; white-space: pre-wrap; overflow-wrap: anywhere; }
 .bk-type-box:focus-visible { box-shadow: 0 0 0 3px rgb(43 108 217 / 35%), 0 4px 16px rgb(23 60 101 / 25%); }
 .bk-type-hint { justify-self: start; background: #1d2733; color: #fff; font-size: 12px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+
+/* The chosen question's toolbar, just above its top right corner (edit view). Never in exports. */
+.bk-card-tools { position: absolute; z-index: 5; transform: translateY(calc(-100% - 4px)); display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: #1d2733; box-shadow: 0 4px 12px rgb(0 0 0 / 20%); white-space: nowrap; }
+.bk-card-tools button { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 5px; padding: 4px 8px; background: none; color: #fff; font: 500 12px/1.2 var(--md-font, Inter, system-ui, sans-serif); cursor: pointer; }
+.bk-card-tools button:hover:not(:disabled) { background: #3a4a5c; }
+.bk-card-tools button:disabled { opacity: 0.4; cursor: default; }
+.bk-card-tools button:focus-visible { outline: 2px solid #9cc3f5; outline-offset: 1px; }
