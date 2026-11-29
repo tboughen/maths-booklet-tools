@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { readState, writeState, type Library, type LibraryFile, type Resource } from "../model";
-import { buildLabel, canPresent, findBuild, fitScale, stepZoom } from "./presentModel";
+import { downloads, readState, starterRuns, writeState, type Library, type LibraryFile, type Resource } from "../model";
+import { buildLabel, canPresent, classNext, findBuild, fitScale, starterPage, stepZoom } from "./presentModel";
 
 const file = (role: LibraryFile["role"], format: LibraryFile["format"] = "pdf", tag = "a"): LibraryFile => ({ role, format, name: `x_${role}.${format}`, bytes: 1, href: `library-data/files/${tag.repeat(64)}/x_${role}.${format}` });
 const res = (over: Partial<Resource>): Resource => ({ id: "r", year: 9, unit: "A7", version: "Main", title: "Gradient", type: "lesson-booklet", status: "ready", updated: "2026-11-25", files: [file("pupil"), file("answers"), file("pupil", "docx")], history: [], ...over });
@@ -64,5 +64,38 @@ describe("Present address and zoom", () => {
     expect(stepZoom(1.1, -1)).toBe(1);
     expect(stepZoom(4, 1)).toBe(4);
     expect(stepZoom(0.5, -1)).toBe(0.5);
+  });
+});
+
+describe("Silent starters in Present", () => {
+  const run = res({ id: "y9-run-2-silent-starters", unit: "ONEOFFS", type: "one-off", title: "Run 2 silent starters", starter: true, files: [file("pupil", "pdf", "c"), file("board", "pdf", "d"), file("answers", "pdf", "e"), file("board-answers", "pdf", "f")] });
+  const plain = res({ id: "y10-run-1-silent-starters", unit: "ONEOFFS", type: "one-off", title: "Run 1 silent starters", starter: true, owner: "someone@school.example", files: [file("pupil", "pdf", "g")] });
+  const lesson = res({ id: "a4", lesson: "A7.04" });
+  const l = list([run, plain, lesson]);
+
+  it("shows a run's board copies on screen and keeps the print copies for download", () => {
+    const b = findBuild(l, run.id).build!;
+    expect([b.pupil.role, b.answers?.role, b.print.pupil.role, b.print.answers?.role]).toEqual(["board", "board-answers", "pupil", "answers"]);
+    expect(findBuild(l, plain.id).build!.pupil.role).toBe("pupil");
+    expect(findBuild(l, "a4").build!.answers?.role).toBe("answers");
+    expect(downloads(run.files).map((f) => f.role)).toEqual(["pupil", "answers"]);
+  });
+  it("moves a class on one starter each later day, and keeps it on the same starter today", () => {
+    const today = new Date(2026, 10, 30, 9);
+    expect(starterPage(undefined, 6, today)).toBe(1);
+    expect(starterPage({ side: 3, at: new Date(2026, 10, 30, 8).toISOString() }, 6, today)).toBe(3);
+    expect(starterPage({ side: 3, at: new Date(2026, 10, 27, 9).toISOString() }, 6, today)).toBe(4);
+    expect(starterPage({ side: 6, at: new Date(2026, 10, 27, 9).toISOString() }, 6, today)).toBe(6);
+  });
+  it("finds the class's newest lesson from its starter, and its newest starter from a lesson", () => {
+    const saved = [{ build: `a4@2026-11-25.x`, updated: "2026-11-27T09:00:00Z" }, { build: `${run.id}@2026-11-25.y`, updated: "2026-11-30T08:50:00Z" }, { build: "gone@2026-01-01", updated: "2026-12-01T00:00:00Z" }];
+    expect(classNext(l, saved, "lesson")).toEqual({ resource: lesson, at: "2026-11-25.x" });
+    expect(classNext(l, saved, "starter")?.resource.id).toBe(run.id);
+    expect(classNext(l, [], "lesson")).toBeUndefined();
+  });
+  it("lists a teacher's own runs, and runs with no owner, as theirs", () => {
+    expect(starterRuns(l, 9, "Me@School.example").mine.map((r) => r.id)).toEqual([run.id]);
+    expect(starterRuns(l, 9, "someone@school.example").mine.map((r) => r.id)).toEqual([plain.id, run.id]);
+    expect(starterRuns(l, 9, "").others.map((r) => r.id)).toEqual([plain.id]);
   });
 });

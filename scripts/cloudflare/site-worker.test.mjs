@@ -605,6 +605,27 @@ test('an edit is still kept when issues are not switched on, and a damaged list 
   assert.equal(damaged.BANK.stored.get('library/edits.json').text, 'not json');
 });
 
+test('a teacher saves their own silent starter run from the Starter tool: kept, listed, and Tim is told whose it is and for which classes', async () => {
+  const run = JSON.stringify({ tool: 'resource', schemaVersion: 1, document: { kind: 'starter-run', title: 'Run 3', starters: [{ cards: [] }] } });
+  const ask = { kind: 'starter', classes: '9x1, 9-X4 9x1', note: 'For my two groups', source: run };
+  for (const [change, message] of [[{ classes: ' ' }, 'Name the classes'], [{ source: lessonSource }, 'not a starter run'], [{ source: '' }, 'not sent']]) {
+    const { response, data, BANK } = await edit('POST', { ...ask, ...change });
+    assert.equal(response.status, 400, message);
+    assert.match(data.error, new RegExp(message));
+    assert.equal(BANK.stored.size, 0);
+  }
+  const { response, data, sent, BANK } = await edit('POST', ask);
+  assert.equal(response.status, 201);
+  assert.match(data.edit.key, /^library\/edits\/[a-f0-9]{64}\/starter-run\.json$/);
+  assert.deepEqual(data.edit.classes, ['9X1', '9X4']);
+  assert.equal(data.edit.kind, 'starter');
+  assert.equal(BANK.stored.get(data.edit.key).text, run);
+  const issue = sent[0][2];
+  assert.match(issue.title, /^Silent starter run: Run 3, from Sam Jones$/);
+  assert.match(issue.body, /<!-- library-starter .*"classes":\["9X1","9X4"\]/);
+  assert.match(issue.body, /owned by sam\.jones@\u200bschool\.example/);
+});
+
 // Adaptation requests.
 async function adapt(method, body, { env = { ...env0, REPORT_GITHUB_TOKEN: 'secret' }, issues = [], signed = true, query = '' } = {}) {
   const sent = [];

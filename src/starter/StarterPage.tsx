@@ -13,6 +13,7 @@ import { withBeside } from "../worksheet/edit";
 import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, moveStarter, readLogo, removeStarter, setTemplate } from "./edit";
 import { StarterBoard } from "./StarterBoard";
 import { downloadEditable, downloadStarterPdf, downloadStarterWord, editableName } from "./export";
+import { saveStarterToLibrary } from "./library";
 import "../site/settings-kit.css";
 import "../worksheet/worksheet.css";
 import "./starter.css";
@@ -84,6 +85,7 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
   }, [board]);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ run: StarterRun; title: string } | null>(null);
+  const [toLibrary, setToLibrary] = useState<{ classes: string; note: string } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const logo = useRef<HTMLInputElement>(null);
   const printSize = usePrintSize();
@@ -231,6 +233,7 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                 { label: `Download PDF, starter ${n} only`, action: () => downloadStarterPdf(run, "pupil", n), disabled: blocked || mine.length > 0, success: `PDF download of starter ${n} started.` },
                 { label: "Download answers PDF", action: () => downloadStarterPdf(run, "answers"), disabled: blocked || issues.length > 0, success: "Answers PDF download started. Keep it away from pupils." },
                 { label: "Save editable file", action: () => downloadEditable(run), disabled: blocked, success: `Saved ${editableName(run)}.`, separator: true },
+                { label: "Save to my library…", action: () => setToLibrary({ classes: "", note: "" }), disabled: blocked || issues.length > 0, success: "" },
                 { label: "Open starter run file", action: () => file.current?.click(), disabled: blocked, success: "", picker: true },
               ]}
             />
@@ -289,6 +292,35 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                   Cancel
                 </button>
               </div>
+            )}
+            {toLibrary && (
+              <form
+                className="ws-confirm st-library-form"
+                aria-label="Save to my library"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const { classes, note } = toLibrary;
+                  setBusy(true);
+                  setMessage("");
+                  saveStarterToLibrary(run, classes, note)
+                    .then((done) => { setToLibrary(null); setMessage(done); }, (err: unknown) => setMessage(err instanceof Error ? err.message : String(err)))
+                    .finally(() => setBusy(false));
+                }}
+              >
+                <p>Save this run to your silent starters in the Resource library. It is listed as yours, for the classes you name.</p>
+                <label>
+                  Classes <input value={toLibrary.classes} maxLength={80} placeholder="For example 9X1, 9X4" onChange={(e) => setToLibrary({ ...toLibrary, classes: e.target.value })} />
+                </label>
+                <label>
+                  Note (optional) <input value={toLibrary.note} maxLength={500} onChange={(e) => setToLibrary({ ...toLibrary, note: e.target.value })} />
+                </label>
+                <button className="tool-button" type="submit" disabled={busy || !toLibrary.classes.trim()}>
+                  Save
+                </button>
+                <button className="tool-button" type="button" onClick={() => setToLibrary(null)}>
+                  Cancel
+                </button>
+              </form>
             )}
             {recovery !== null && (
               <div className="ws-confirm" role="alertdialog" aria-label="Recover saved starter data">

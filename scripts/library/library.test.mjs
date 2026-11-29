@@ -113,3 +113,32 @@ test('a booklet may carry its lesson source (JSON) so staff can edit it on the s
   list.resources[0].files.push({ role: 'pupil', format: 'json', path: 'y9/A7/y9-a7-03-lesson-booklet_source.json' });
   assert.match(checkLibrary(list, root).join(), /role pupil and format json/);
 });
+
+test('a silent starter run may carry board copies (one card a page) and the classes it is for; nothing else may', () => {
+  const { root, list } = sample();
+  list.years[0].sections.push({ name: 'Also for Year 9', units: [{ code: 'ONEOFFS', title: 'One-offs' }] });
+  const run = { id: 'y9-run-2-silent-starters', year: 9, unit: 'ONEOFFS', type: 'one-off', title: 'Run 2 silent starters', kept: true, starter: true, classes: ['9X1'], status: 'waiting', updated: '2026-11-29',
+    files: [{ role: 'pupil', format: 'pdf', path: 'y9/A7/y9-a7-03-lesson-booklet_pupil.pdf' }, { role: 'board', format: 'pdf', path: 'y9/A7/y9-a7-03-lesson-booklet_answers.pdf' }] };
+  list.resources.push(run);
+  assert.deepEqual(checkLibrary(list, root), []);
+  list.resources[1] = { ...run, classes: ['9 x'] };
+  assert.match(checkLibrary(list, root).join(' '), /classes belong to a starter run/);
+  list.resources[1] = { ...run, starter: undefined, classes: undefined };
+  assert.match(checkLibrary(list, root).join(' '), /only a starter run has board copies/);
+  list.resources[1] = run;
+  list.resources[0] = { ...list.resources[0], starter: true };
+  assert.match(checkLibrary(list, root).join(' '), /only a one-off sits on the ONEOFFS shelf or has/);
+});
+
+test('a starter run board copy keeps the top card of each A4 sheet', async () => {
+  const { PDFDocument } = await import('pdf-lib');
+  const { starterBoard } = await import('./starter-board.mjs');
+  const doc = await PDFDocument.create();
+  doc.addPage([595.28, 841.89]); doc.addPage([595.28, 841.89]);
+  const board = await PDFDocument.load(await starterBoard(await doc.save()));
+  assert.equal(board.getPageCount(), 2);
+  const box = board.getPage(0).getMediaBox();
+  assert.deepEqual([Math.round(box.y), Math.round(box.width), Math.round(box.height)], [421, 595, 421]);
+  const landscape = await PDFDocument.create(); landscape.addPage([841.89, 595.28]);
+  await assert.rejects(starterBoard(await landscape.save()), /landscape already/);
+});
