@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Eraser, GripHorizontal, Hand, Palette, Plus, Redo2, Slash, Trash2, Undo2, X, Zap } from "lucide-react";
+import { isSparkle } from "./sparkleColours";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
 
 const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
@@ -65,7 +66,8 @@ function moveAlongRail(event: KeyboardEvent<HTMLDivElement>) {
 const press = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) => { action(); if (event.detail > 0) event.currentTarget.blur(); };
 
 /** Close-up pens, as OneNote shows them: the end of the barrel, a silver collar and a large coloured nib. */
-function PenIcon({ kind, colour }: { kind: StrokeKind; colour: string }) {
+function PenIcon({ kind, colour: chosen }: { kind: StrokeKind; colour: string }) {
+  const colour = isSparkle(chosen) ? `url(#qb-rail-${chosen})` : chosen;
   const shade = "url(#qb-pen-shade)", line = "#2b3240";
   if (kind === "highlighter") return <svg viewBox="0 0 26 44" aria-hidden="true">
     <path d="M1.5 1h23v13h-23z" fill={colour}/><path d="M1.5 1h23v13h-23z" fill={shade}/>
@@ -125,11 +127,11 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
     onClose();
   };
   const width = (highlighter ? SIZES[tool.size].highlighter : SIZES[tool.size].pen) * 3.78;
-  const swatch = (colour: string) => <button key={colour} type="button" className="qb-pen-swatch" aria-pressed={tool.colour === colour} title={colourName(colour)} aria-label={colourName(colour)} style={{ backgroundColor: colour }} onClick={() => setColour(colour)}/>;
+  const swatch = (colour: string) => <button key={colour} type="button" className={`qb-pen-swatch${isSparkle(colour) ? ` is-${colour}` : ""}`} aria-pressed={tool.colour === colour} title={colourName(colour)} aria-label={colourName(colour)} style={isSparkle(colour) ? undefined : { backgroundColor: colour }} onClick={() => setColour(colour)}/>;
   return <div ref={box} className="qb-pen-menu" role="dialog" aria-label={`${penName(menu.kind, tool)} settings`} style={at ? { left: at.left, top: at.top } : { visibility: "hidden" }}>
     <svg className="qb-pen-preview" viewBox="0 0 220 50" aria-hidden="true">{highlighter
       ? <path d="M14 26H206" stroke={tool.colour} strokeOpacity=".7" strokeWidth={Math.min(46, width)} fill="none"/>
-      : <path d="M14 34C50 8 90 40 130 20S190 14 206 26" stroke={tool.colour} strokeWidth={Math.max(1, width * 1.3)} fill="none" strokeLinecap="round"/>}</svg>
+      : <path d="M14 34C50 8 90 40 130 20S190 14 206 26" stroke={isSparkle(tool.colour) ? `url(#qb-rail-${tool.colour})` : tool.colour} strokeWidth={Math.max(1, width * (isSparkle(tool.colour) ? 2 : 1.3))} fill="none" strokeLinecap="round"/>}</svg>
     <p className="qb-pen-label">Thickness</p>
     <div className="qb-pen-thickness" role="group" aria-label="Thickness">
       <button type="button" aria-label="Thinner" disabled={tool.size === 0} onClick={() => update({ size: tool.size - 1 })}>−</button>
@@ -140,7 +142,7 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
     <p className="qb-pen-label">Colours</p>
     <div className="qb-pen-swatches" role="group" aria-label="Colours">{(highlighter ? HIGHLIGHTER_PALETTE : PEN_PALETTE).map(swatch)}</div>
     <button type="button" className="qb-pen-row" onClick={() => picker.current?.click()}><Palette size={18} aria-hidden="true"/>More colours…</button>
-    <input ref={picker} type="color" hidden value={tool.colour} onChange={(e) => setColour(e.target.value.toLowerCase())}/>
+    <input ref={picker} type="color" hidden value={isSparkle(tool.colour) ? "#7b3fc4" : tool.colour} onChange={(e) => setColour(e.target.value.toLowerCase())}/>
     <button type="button" className="qb-pen-row" disabled={list.length < 2} onClick={remove}><Trash2 size={18} aria-hidden="true"/>Delete {highlighter ? "highlighter" : "pen"}</button>
   </div>;
 }
@@ -188,7 +190,9 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     </div>;
   };
   return <div className={`qb-annotate-bar${place === "left" ? " is-left" : ""}${floating ? " is-floating" : ""}`} role="toolbar" aria-orientation="vertical" aria-label="Annotation tools (screen only)" data-drawing={drawing} onKeyDown={moveAlongRail} style={floating ? { left: `clamp(0px, ${floating.x}px, calc(100% - 64px))`, top: `clamp(0px, ${floating.y}px, calc(100% - 160px))` } : undefined}>
-    <svg width="0" height="0" className="qb-annotate-defs" aria-hidden="true"><defs><linearGradient id="qb-pen-shade" x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55"/><stop offset=".45" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".28"/></linearGradient></defs></svg>
+    <svg width="0" height="0" className="qb-annotate-defs" aria-hidden="true"><defs><linearGradient id="qb-pen-shade" x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55"/><stop offset=".45" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".28"/></linearGradient>
+      <linearGradient id="qb-rail-rainbow" x1="0" y1="0" x2="0" y2="1">{["#ff2d2d", "#ff9a1a", "#ffd91a", "#2fc850", "#1aa0ff", "#a03be0"].map((c, i) => <stop key={c} offset={i / 5} stopColor={c}/>)}</linearGradient>
+      <linearGradient id="qb-rail-galaxy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#2b1470"/><stop offset=".45" stopColor="#8e2ad0"/><stop offset=".7" stopColor="#2fc0d8"/><stop offset="1" stopColor="#1a3fa8"/></linearGradient></defs></svg>
     {movable && <button type="button" className="qb-annotate-grip" title="Drag to move the pen tools · double-click to put them back" aria-label="Move the pen tools" onPointerDown={(e) => startDrag(e, movable.onPlace)} onDoubleClick={() => movable.onPlace("right")} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); movable.onPlace(place === "left" ? "right" : "left"); } }}><GripHorizontal size={18}/></button>}
     {pens("pen")}
     {pens("highlighter")}

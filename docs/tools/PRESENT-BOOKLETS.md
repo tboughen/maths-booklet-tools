@@ -22,7 +22,9 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   OneNote (Tim, 28 Nov 2026): each is its own coloured icon on the rail that remembers its own colour and one of six
   sizes in printed millimetres (pens 0.3 to 3 mm, highlighters 3 to 15 mm); the chosen one drops down with an
   outline, and tapping it again opens its pop-up (preview, thickness, recent colours, palette, More colours, Delete);
-  + adds a copy of the chosen one; number keys pick a pen. The rail starts with the eight pen colours and four
+  + adds a copy of the chosen one; number keys pick a pen. Rainbow and Galaxy sparkle pens (`sparkle.tsx`) reveal one
+  glitter picture under the page through all their strokes, so going over the same place never stacks, with a faint
+  twinkle that stays still under reduced motion. The rail starts with the eight pen colours, the two sparkle pens and four
   highlighters, and is remembered on the computer (`qb-pens`). Highlighters are an upright chisel band, one even
   colour where they overlap. Also eraser, laser, move, straight lines, shape snapping, level and upright within 5°,
   stylus-end erase, and undo and redo across sides. Fist erase works only on boards that report contact size to the browser; Tim's SMART

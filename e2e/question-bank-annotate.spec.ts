@@ -189,8 +189,11 @@ test.describe("question viewer annotations", () => {
     await page.keyboard.press("p");
     const bar = page.locator(".qb-annotate-bar");
     const pens = bar.getByRole("group", { name: "Pens" }), highlighters = bar.getByRole("group", { name: "Highlighters" });
-    await expect(pens.getByRole("button", { name: / pen, / })).toHaveCount(8);
+    await expect(pens.getByRole("button", { name: / pen, / })).toHaveCount(10);
     await expect(highlighters.getByRole("button", { name: / highlighter, / })).toHaveCount(4);
+    // The two sparkle pens close the pens group, drawn through one shared glitter picture.
+    await expect(pens.getByRole("button", { name: /^Rainbow sparkle pen/ })).toHaveCount(1);
+    await expect(pens.getByRole("button", { name: /^Galaxy sparkle pen/ })).toHaveCount(1);
     await page.keyboard.press("7");
     const purple = pens.getByRole("button", { name: /^Purple pen/ });
     await expect(purple).toHaveAttribute("aria-pressed", "true");
@@ -236,7 +239,24 @@ test.describe("question viewer annotations", () => {
     await pens.getByRole("button", { name: /^Gold pen/ }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete pen" }).click();
     await expect(pens.getByRole("button", { name: /^Gold pen/ })).toHaveCount(0);
-    await expect(pens.getByRole("button", { name: / pen, / })).toHaveCount(8);
+    await expect(pens.getByRole("button", { name: / pen, / })).toHaveCount(10);
+  });
+
+  test("sparkle pens draw through one glitter picture per pen, and going over the same place adds no second layer", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const pens = page.locator(".qb-annotate-bar").getByRole("group", { name: "Pens" });
+    await pens.getByRole("button", { name: /^Rainbow sparkle pen/ }).click();
+    await draw(page, [100, 300], [400, 320]);
+    await draw(page, [100, 320], [400, 300]);
+    await pens.getByRole("button", { name: /^Galaxy sparkle pen/ }).click();
+    await draw(page, [100, 400], [400, 420]);
+    expect(await strokes(page)).toBe(3);
+    const layer = page.locator(".qb-stage .qb-annotations").first();
+    await expect(layer.locator("[data-sparkle=rainbow] mask path")).toHaveCount(2);
+    await expect(layer.locator("[data-sparkle=rainbow] > g[mask]")).toHaveCount(1);
+    await expect(layer.locator("[data-sparkle=galaxy] mask path")).toHaveCount(1);
+    await expect(layer.locator(".qb-ink-pen path")).toHaveCount(0);
   });
 
   test("the tools sit on a rail right of the page above Annotate; arrow keys move along it, and a tapped button doesn't keep focus", async ({ page }) => {

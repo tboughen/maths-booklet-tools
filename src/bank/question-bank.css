@@ -467,6 +467,8 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-pen-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
 .qb-pen-swatch { aspect-ratio: 1; padding: 0; border: 1px solid #0003; border-radius: 5px; cursor: pointer; }
 .qb-pen-swatch[aria-pressed=true] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #1d6fd6; }
+.qb-pen-swatch.is-rainbow { background: linear-gradient(135deg, #ff2d2d, #ff9a1a, #ffd91a, #2fc850, #1aa0ff, #a03be0); }
+.qb-pen-swatch.is-galaxy { background: radial-gradient(circle at 30% 35%, #fff 0 1px, transparent 2px), radial-gradient(circle at 70% 65%, #fff 0 1px, transparent 2px), linear-gradient(135deg, #2b1470, #8e2ad0, #2fc0d8, #1a3fa8); }
 .qb-pen-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border: 0; border-top: 1px solid #dce4ec; border-radius: 6px; background: transparent; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
 .qb-pen-row:hover:not(:disabled) { background: #edf4ff; }
 .qb-pen-row:disabled { opacity: .4; cursor: default; }
