@@ -88,8 +88,19 @@ function segmentDistance(p: [number, number], a: [number, number], b: [number, n
 
 /** Whether an eraser circle at `point` with `radius` (view units) touches the stroke. */
 export function touchesStroke(stroke: Stroke, point: [number, number], radius: number): boolean {
-  const reach = radius + stroke.size / 2;
   const pts = stroke.points;
+  // The highlighter's upright chisel nib is as tall as its size but a quarter as wide: test against that box.
+  if (stroke.kind === "highlighter") {
+    const h = stroke.size / 2 + radius, w = stroke.size * 0.12 + radius;
+    const inBox = (c: [number, number]) => Math.abs(point[0] - c[0]) <= w && Math.abs(point[1] - c[1]) <= h;
+    if (pts.length === 1) return inBox(pts[0]);
+    for (let i = 1; i < pts.length; i++) {
+      const [a, b] = [pts[i - 1], pts[i]], steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(1, w)));
+      for (let k = 0; k <= steps; k++) if (inBox([a[0] + (b[0] - a[0]) * k / steps, a[1] + (b[1] - a[1]) * k / steps])) return true;
+    }
+    return false;
+  }
+  const reach = radius + stroke.size / 2;
   if (pts.length === 1) return Math.hypot(point[0] - pts[0][0], point[1] - pts[0][1]) <= reach;
   for (let i = 1; i < pts.length; i++) if (segmentDistance(point, pts[i - 1], pts[i]) <= reach) return true;
   return false;

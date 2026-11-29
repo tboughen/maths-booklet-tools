@@ -69,6 +69,15 @@ describe("screen-only annotations", () => {
     expect(readAnnotationPreferences()).toEqual(defaultAnnotationPreferences);
     localStorage.removeItem("qb-pens");
   });
+  it("erases a highlighter only where its upright chisel band is", () => {
+    const upright: Stroke = { id: "h", kind: "highlighter", colour: "#fffc00", size: 40, scale: 1, points: [[100, 0], [100, 100]] };
+    expect(touchesStroke(upright, [100, 50], 2)).toBe(true);
+    expect(touchesStroke(upright, [106, 50], 2)).toBe(true);
+    expect(touchesStroke(upright, [118, 50], 2)).toBe(false);
+    const across: Stroke = { ...upright, points: [[0, 100], [100, 100]] };
+    expect(touchesStroke(across, [50, 118], 2)).toBe(true);
+    expect(touchesStroke(across, [50, 125], 2)).toBe(false);
+  });
   it("gives sizes in printed millimetres, names pens by colour and size, and keeps six recent colours", () => {
     expect(sizeWidth("pen", 5)).toBeCloseTo(3 * 72 / 25.4);
     expect(sizeWidth("highlighter", 0)).toBeCloseTo(3 * 72 / 25.4);

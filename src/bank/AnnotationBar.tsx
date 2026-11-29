@@ -119,7 +119,8 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
   const remove = () => {
     if (list.length < 2) return;
     const next = list.filter((_, i) => i !== menu.index);
-    const chosen = Math.max(0, Math.min(highlighter ? p.highlighter : p.pen, next.length - 1));
+    const was = highlighter ? p.highlighter : p.pen;
+    const chosen = Math.max(0, Math.min(was > menu.index ? was - 1 : was, next.length - 1));
     onChange(highlighter ? { ...p, highlighters: next, highlighter: chosen } : { ...p, pens: next, pen: chosen });
     onClose();
   };
@@ -152,8 +153,10 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
  */
 export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, movable }: Props) {
   const [menu, setMenu] = useState<Menu>();
-  // Picking up another tool (by key or button) closes the pop-up.
-  useEffect(() => { if (menu && menu.kind !== p.tool) setMenu(undefined); }, [menu, p.tool]);
+  const chosenIndex = (kind: StrokeKind) => kind === "highlighter" ? p.highlighter : p.pen;
+  // Picking up another tool or pen (by key or button) closes the pop-up, so it never edits a pen that isn't chosen.
+  const menuChosen = menu?.kind === "highlighter" ? p.highlighter : p.pen;
+  useEffect(() => { if (menu && (menu.kind !== p.tool || menu.index !== menuChosen)) setMenu(undefined); }, [menu, p.tool, menuChosen]);
   const set = (patch: Partial<AnnotationPreferences>) => onChange({ ...(patch.tool ? withTool(p, patch.tool) : p), ...patch });
   const drawing = p.tool === "pen" || p.tool === "highlighter";
   const place = movable?.place;
@@ -200,6 +203,6 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
       <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
     </div>
-    {menu && menu.kind === p.tool && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
+    {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
   </div>;
 }
