@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { OverlayControls } from "./OverlayControls";
 import { overlayPreference, resetOverlayList, setOverlayList, type Overlay } from "./overlays";
@@ -19,7 +19,10 @@ it("defaults to Off, restores a valid choice, and handles invalid or blocked sto
   expect(overlayPreference()).toBe("off");
   localStorage.setItem("qb-overlay", "lilac");
   expect(overlayPreference()).toBe("#F4EFFB");
+  // A colour not in the teacher's list is not offered, so it reads as Off.
   localStorage.setItem("qb-overlay", "#fde7d3");
+  expect(overlayPreference()).toBe("off");
+  setOverlayList(["#FDE7D3"]);
   expect(overlayPreference()).toBe("#FDE7D3");
   localStorage.setItem("qb-overlay", "invalid");
   expect(overlayPreference()).toBe("off");
@@ -84,4 +87,16 @@ it("lets teachers alter, add and remove overlay colours, kept on this computer",
   expect(JSON.parse(localStorage.getItem("qb-overlays")!)).toHaveLength(4);
   setOverlayList([]);
   expect(JSON.parse(localStorage.getItem("qb-overlays")!)).toHaveLength(4);
+});
+
+it("turns the overlay off when its colour is taken out of the list elsewhere", async () => {
+  const seen: Overlay[] = [];
+  function Harness() {
+    const [value, setValue] = useState<Overlay>("#FFF8CF");
+    seen.push(value);
+    return <OverlayControls value={value} onChange={setValue} room="auto" onRoomChange={() => undefined}/>;
+  }
+  render(<Harness/>);
+  act(() => setOverlayList(["#EDF7FB"]));
+  await waitFor(() => expect(seen[seen.length - 1]).toBe("off"));
 });

@@ -13,11 +13,11 @@ const NAMES: Record<string, string> = { "#FFF8CF": "Yellow", "#EDF7FB": "Blue", 
 const OLD_NAMES: Record<string, string> = { yellow: "#FFF8CF", blue: "#EDF7FB", green: "#EEF8ED", lilac: "#F4EFFB" };
 const HEX = /^#[0-9A-F]{6}$/;
 export const normalColour = (value: unknown): string | undefined => typeof value === "string" ? (OLD_NAMES[value] ?? (HEX.test(value.toUpperCase()) ? value.toUpperCase() : undefined)) : undefined;
-export const overlayName = (o: Overlay) => o === "off" ? "Off" : NAMES[o] ?? "Custom colour";
+export const overlayName = (o: Overlay) => o === "off" ? "Off" : NAMES[o] ?? `Colour ${o}`;
 export const overlayColour = (o: Overlay | undefined): string | undefined => !o || o === "off" ? undefined : normalColour(o);
 
 export function overlayPreference(): Overlay {
-  try { return normalColour(localStorage.getItem("qb-overlay")) ?? "off"; } catch { return "off"; }
+  try { const o = normalColour(localStorage.getItem("qb-overlay")); return o && snapshot().includes(o) ? o : "off"; } catch { return "off"; }
 }
 
 function readList(): string[] {

@@ -15,14 +15,17 @@ export function OverlaySquares({ value, onChange, size = 28 }: { value: Overlay;
   const colours = useOverlayList();
   const [editing, setEditing] = useState<{ index: number; anchor: HTMLElement }>();
   const options: Overlay[] = ["off", ...colours];
+  // A colour taken out of the list elsewhere (another page, or storage) is no longer offered, so the overlay goes off.
+  useEffect(() => { if (value !== "off" && !colours.includes(value)) onChange("off"); }, [value, colours, onChange]);
   const pick = (o: Overlay, anchor: HTMLElement) => {
     if (o !== "off" && o === value) { setEditing(e => e ? undefined : { index: colours.indexOf(o), anchor }); return; }
     setEditing(undefined); onChange(o);
   };
   const keys = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
+    if (!step || (event.target as HTMLElement).getAttribute("role") !== "radio") return;
+    // Arrow keys choose a colour and nothing else: Present's page keys must not see them.
+    event.preventDefault(); event.stopPropagation();
     const at = Math.max(0, options.indexOf(value)), next = options[(at + step + options.length) % options.length];
     onChange(next);
     event.currentTarget.querySelector<HTMLButtonElement>(`[data-overlay="${next}"]`)?.focus();
@@ -33,7 +36,7 @@ export function OverlaySquares({ value, onChange, size = 28 }: { value: Overlay;
     setOverlayList([...colours, colour]); onChange(colour); setEditing({ index: colours.length, anchor });
   };
   return <div className="qb-overlay-squares" role="radiogroup" aria-label="Coloured overlay" onKeyDown={keys} style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-    {options.map(o => <button key={o} type="button" role="radio" data-overlay={o} aria-checked={value === o} tabIndex={value === o || (o === "off" && !options.includes(value)) ? 0 : -1}
+    {options.map((o, i) => <button key={i} type="button" role="radio" data-overlay={o} aria-checked={value === o} tabIndex={value === o || (o === "off" && !options.includes(value)) ? 0 : -1}
       aria-label={o === "off" ? "No overlay" : `${overlayName(o)} overlay${value === o ? ", tap again to change or remove" : ""}`} title={o === "off" ? "No overlay" : overlayName(o)}
       style={{ ...square(o === "off" ? "#FFFFFF" : o, value === o, size), ...(o === "off" ? { backgroundImage: OFF_LINE } : {}) }} onClick={(e) => pick(o, e.currentTarget)}/>)}
     {colours.length < 12 && <button type="button" aria-label="Add an overlay colour" title="Add an overlay colour" onClick={(e) => add(e.currentTarget)} style={{ ...square("#FFFFFF", false, size), display: "grid", placeItems: "center", borderStyle: "dashed", color: "#536579" }}><Plus size={14} aria-hidden="true"/></button>}
