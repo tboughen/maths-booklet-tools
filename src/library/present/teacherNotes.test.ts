@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { A4, MISCONCEPTION } from "../../../packages/resource-core/src/booklet-render";
-import { BAND, bandText } from "./teacherNotes";
+import { A4, MISCONCEPTION, misconceptionBoxes } from "../../../packages/resource-core/src/booklet-render";
+import { ALL_NOTES, BAND, NO_NOTES, askParts, bandText, noteBoxes, toggleAllNotes } from "./teacherNotes";
 
 const MM = 72 / 25.4;
 const page = { width: 595.28, height: 841.89 };
@@ -19,5 +19,27 @@ describe("Present teacher notes", () => {
   });
   it("finds nothing on a footer without a misconception", () => {
     expect(bandText([at("Page 4", 105, 290.5), at("STOP", 20, 288)], page)).toEqual({});
+  });
+});
+
+describe("teacher note ticks", () => {
+  it("T turns every kind off if any shows, else all on", () => {
+    expect(toggleAllNotes({ ncetm: false, watch: true, ask: false })).toEqual(NO_NOTES);
+    expect(toggleAllNotes(NO_NOTES)).toEqual(ALL_NOTES);
+  });
+  it("splits an Ask note's question from its source", () => {
+    expect(askParts("How far up for 1 right? Source: Examiner report June 2018 3H Q12")).toEqual({ question: "How far up for 1 right?", source: "Examiner report June 2018 3H Q12" });
+    expect(askParts("Which way is the line going?")).toEqual({ question: "Which way is the line going?", source: undefined });
+  });
+  it("puts the Watch for and Ask boxes either side of the page number, as printed", () => {
+    const { watch, ask } = noteBoxes(), mm = 72 / 25.4;
+    expect(watch.x / mm).toBeCloseTo(12);
+    expect((ask.x + ask.w) / mm).toBeCloseTo(198);
+    expect(watch.y / mm).toBeCloseTo(MISCONCEPTION.top);
+    expect(watch.h / mm).toBeCloseTo(MISCONCEPTION.h);
+    const [left, right] = misconceptionBoxes();
+    expect(watch.x / mm).toBeCloseTo(A4.marginX + left.x);
+    expect(ask.x / mm).toBeCloseTo(A4.marginX + right.x);
+    expect(watch.w / mm).toBeCloseTo(left.w);
   });
 });

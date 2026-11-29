@@ -1,8 +1,9 @@
 /**
  * Teacher notes in Present (docs/tools/PRESENT-BOOKLETS.md): the NCETM chips and the Watch for / Ask boxes are printed
  * only in a booklet's answers copy. Present reads where they are from the answers PDF itself (its links, and the text
- * in the misconception band of the footer) and, on the pupil copy, shows those parts of the answers page on screen
- * only. Nothing is redrawn, so they look exactly as printed, and the pupil PDF and every download stay unchanged.
+ * in the misconception band of the footer) and, on the pupil copy, draws them on screen only where they print, in the
+ * side panel's colours (green NCETM, orange Watch for, grey Ask; Tim, 29 Nov 2026), so older booklets printed in other
+ * colours match too. The pupil PDF and every download stay unchanged.
  */
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
@@ -12,6 +13,24 @@ const MM = 72 / 25.4;
  * in packages/resource-core/src/booklet-render.ts (teacherNotes.test.ts checks they still agree), with a little room.
  */
 export const BAND = { top: 284.3 - 0.3, bottom: 284.3 + 8.7 + 0.3, left: 12 - 0.3, right: 210 - 12 + 0.3 } as const;
+
+/**
+ * The printed Watch for (left) and Ask (right) boxes in PDF points, either side of the page number: `misconceptionBoxes`
+ * in booklet-render.ts (12 mm margin, 12 mm kept clear each side of the centre, 284.3 mm down, 8.7 mm high).
+ */
+export const noteBoxes = () => {
+  const w = (210 - 24) / 2 - 12;
+  return { watch: { x: 12 * MM, y: 284.3 * MM, w: w * MM, h: 8.7 * MM }, ask: { x: (105 + 12) * MM, y: 284.3 * MM, w: w * MM, h: 8.7 * MM } };
+};
+
+/** Which kinds of teacher note show on the pupil copy; each has its own tick in the side panel. */
+export type NoteKinds = { ncetm: boolean; watch: boolean; ask: boolean };
+export const ALL_NOTES: NoteKinds = { ncetm: true, watch: true, ask: true };
+export const NO_NOTES: NoteKinds = { ncetm: false, watch: false, ask: false };
+/** T turns every kind off if any is showing, otherwise all back on. */
+export const toggleAllNotes = (kinds: NoteKinds): NoteKinds => (kinds.ncetm || kinds.watch || kinds.ask ? NO_NOTES : ALL_NOTES);
+/** An Ask note's question and, after "Source:", where it comes from. */
+export const askParts = (ask: string) => { const m = /^(.*?)\s*Source:\s*(.*)$/i.exec(ask); return m ? { question: m[1], source: m[2] } : { question: ask, source: undefined }; };
 
 /** A rectangle in PDF points from the page's top-left corner. */
 export type Box = { x: number; y: number; w: number; h: number };
