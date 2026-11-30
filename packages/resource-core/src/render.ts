@@ -226,7 +226,7 @@ export function answerNeed(l: Extract<Leaf, { type: "answerLine" }>, maths: bool
   if (l.blanks) return answerFrame(widthOf, l.prefix, l.blanks, l.suffix).width;
   const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
   const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
-  return pre + post + Math.max(ANSWER_LINE_MIN, l.answer ? widthOf(l.answer) + 2 : 0);
+  return pre + post + Math.max(ANSWER_LINE_MIN, l.answer ? widthOf(l.answer) * (l.given ? 1 : ANSWER_SCALE) + 2 : 0);
 }
 /** Inset of model working inside a working space (answers copy). */
 export const SPACE_WORKING = { x: 2, top: 1.5 } as const;
@@ -278,7 +278,7 @@ function answerRow(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, ct
   const slot = one?.blanks
     ? Math.min(w, answerNeed(one, maths))
     : one
-    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) : 0, w)
+    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w)
     : (w - (lines.length - 1) * ANSWER_SLOT_GAP) / lines.length;
   const out: string[] = [];
   lines.forEach((l, i) => {
@@ -521,7 +521,7 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number): Frag
       const textW = w - S.partIndent;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
-      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits(textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0), only.answer, S.body, !!ctx.maths)) {
+      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits((textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0)) / (only.given ? 1 : ANSWER_SCALE), only.answer, S.body, !!ctx.maths)) {
         // A short answer goes on the question's last line, which grows to a full answer row.
         const lift = S.answerRow - lineBox(S.body);
         const head = para(it.text, textW, ctx, { x: S.partIndent });

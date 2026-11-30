@@ -405,7 +405,8 @@ export function emboldenAnswerText(svg: string): string {
   };
   const sized = (tag: string) => tag.match(/\bfont-size="([\d.]+)(?:px)?"/)?.[1];
   // Text-only groups: <g fill=red font-size=..> <text>..</text>... </g>
-  svg = svg.replace(/<g\b[^>]*>(?:\s*<text\b[^>]*>[\s\S]*?<\/text>)+\s*<\/g>/g, (group) => {
+  // A text's content is plain characters and tspans only, so the match is linear and stops at any other element.
+  svg = svg.replace(/<g\b[^>]*>(?:\s*<text\b[^>]*>(?:[^<]|<\/?tspan\b[^>]*>)*<\/text>)+\s*<\/g>/g, (group) => {
     const open = group.match(/^<g\b[^>]*>/)![0];
     return fill.test(open) ? add(open, sized(open)) + group.slice(open.length) : group;
   });

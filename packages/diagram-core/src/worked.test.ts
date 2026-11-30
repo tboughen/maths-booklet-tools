@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DIAGRAM_KINDS, FAMILIES, drawDiagram, svgSizeMm } from "./registry";
 import { WORKED_MARGIN_MM, WORKED_TEXT_MAX } from "../../envelope-core/src/worked";
-import { ANSWER_COLOUR } from "../../envelope-core/src/answer-state";
+import { WORKED_PINK } from "../../envelope-core/src/worked";
 
 const corpus = join(__dirname, "../../envelope-core/fixtures/corpus");
 // The bar-model default is two 10 mm sections, too narrow for the 40 mm note; BM08 is 135 mm wide.
@@ -34,7 +34,7 @@ describe("worked-solution notes on every answers copy (U116)", () => {
       expect(f.svg(noted, "pupil")).toBe(f.svg(plain, "pupil"));
       const answer = f.svg(noted, "answer");
       expect(answer).toContain(`<g data-layer="worked"`);
-      expect(answer).toContain(`fill="${ANSWER_COLOUR}"`);
+      expect(answer).toContain(`fill="${WORKED_PINK}"`);
       expect(answer).toContain(">Multiply both by 3</text>");
       expect(svgSizeMm(answer)).toEqual(svgSizeMm(f.svg(plain, "answer")));
       expect(drawDiagram(kind, noted, "pupil").svg).not.toContain("data-layer=\"worked\"");

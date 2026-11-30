@@ -17,4 +17,12 @@ describe("answer style", () => {
       `<text stroke="${ANSWER_INK}" stroke-width="1" stroke-linejoin="round" fill="${ANSWER_INK}" font-size="40">5</text><text fill="#000" font-size="4">a</text><g fill="${ANSWER_INK}" font-size="10" stroke="${ANSWER_INK}" stroke-width="0.25" stroke-linejoin="round"><text>1</text></g><text stroke="#000" fill="${ANSWER_INK}" font-size="4">b</text>`,
     );
   });
+  it("leaves a group holding shapes alone and stays fast on large groups", () => {
+    const mixed = `<g fill="${ANSWER_INK}" font-size="10"><text>1</text><circle r="2"/><text>2</text></g>`;
+    expect(emboldenAnswerText(mixed)).toBe(mixed);
+    const big = `<g fill="${ANSWER_INK}" font-size="10">${"<text>1</text>".repeat(200)}<line/></g>`;
+    const t = performance.now();
+    expect(emboldenAnswerText(big)).toBe(big);
+    expect(performance.now() - t).toBeLessThan(200);
+  });
 });
