@@ -29,10 +29,10 @@ export const PAPER_MIN: P = [80, 40], PAPER_MAX: P = [420, 297];
 /**
  * The tools are drawn at printed size, so they grow and shrink with the page; their buttons and handles do not (Tim,
  * 29 Nov 2026). Handles are drawn in "handle mm" and shown at `UI_PX` screen pixels each at any zoom: a turn handle is
- * about 26 px across: small at 100% (Tim, 29 Nov 2026), still big enough for a finger. `k` is pixels per printed mm; this is the scale that turns
+ * about 36 px across, halfway between the first size at 100% and the smaller one (Tim, 30 Nov 2026). `k` is pixels per printed mm; this is the scale that turns
  * handle mm into printed mm.
  */
-export const UI_PX = 2.4;
+export const UI_PX = 3.1;
 export const handleScale = (k: number) => UI_PX / k;
 export const newTracingPaper = (): TracingPaper => ({ x: NaN, y: NaN, t: 0, flip: 1, box: [-PAPER_W / 2, -PAPER_H / 2, PAPER_W / 2, PAPER_H / 2], tPin: 0, ink: [] });
 /** The sheet's edges as drawn the right way up (unflipped), for the tab, buttons and turn handle. */
