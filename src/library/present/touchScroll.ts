@@ -10,6 +10,58 @@ import type { ClaimedPointerEvent } from "../../bank/AnnotationLayer";
 
 /** A touch within this long of the stylus is taken for the hand holding it. */
 const PALM_MS = 1500;
+/** Momentum: the flick speed is read over the last 100 ms of movement, and the glide loses speed with this time
+ *  constant (close to the browser's own touch scrolling), stopping below the minimum speed. */
+const FLICK_MS = 100, GLIDE_TAU_MS = 325, GLIDE_MIN = 0.02;
+
+/**
+ * Momentum ("inertial") scrolling for the scrolls Present does itself: after a flick the booklet keeps gliding and
+ * slows to a stop, as one-finger browser scrolling does. A new touch, stylus or wheel on the booklet stops it.
+ */
+export function makeGlide(el: HTMLElement) {
+  let samples: { t: number; dx: number; dy: number }[] = [], frame = 0, zoom = 1;
+  const stop = () => { if (frame) cancelAnimationFrame(frame); frame = 0; };
+  return {
+    stop,
+    /** A scroll step the fingers just made, in page pixels. */
+    track(t: number, dx: number, dy: number) {
+      samples.push({ t, dx, dy });
+      samples = samples.filter(s => t - s.t <= FLICK_MS);
+    },
+    /** The fingers changed the zoom by this ratio during the gesture. */
+    zoomed(ratio: number) { zoom *= ratio; },
+    /** Forget the movement so far. */
+    reset() { samples = []; zoom = 1; },
+    /** The fingers lifted at time t: glide if they were still moving. */
+    release(t: number) {
+      const recent = samples.filter(s => t - s.t <= FLICK_MS), pinched = Math.abs(Math.log(zoom)) > 0.1;
+      samples = []; zoom = 1;
+      // A pinch never glides: only a scroll does (fingers moving one at a time nudge the zoom up and back on the way).
+      if (pinched || recent.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const span = Math.max(16, t - recent[0].t);
+      let vx = recent.reduce((a, s) => a + s.dx, 0) / span, vy = recent.reduce((a, s) => a + s.dy, 0) / span;
+      if (Math.hypot(vx, vy) < 0.3) return;
+      stop();
+      let prev: number | undefined, carry = [0, 0];
+      const step = (now: number) => {
+        const dt = prev === undefined ? 16 : Math.min(50, Math.max(0, now - prev)); prev = now;
+        // Whole pixels only, carrying the rest, so a slow end to the glide still moves.
+        carry = [carry[0] + vx * dt, carry[1] + vy * dt];
+        const dx = Math.trunc(carry[0]), dy = Math.trunc(carry[1]);
+        carry = [carry[0] - dx, carry[1] - dy];
+        if (dx || dy) el.scrollBy(dx, dy);
+        const decay = Math.exp(-dt / GLIDE_TAU_MS);
+        vx *= decay; vy *= decay;
+        // Stop when slow, or when the booklet has reached its edge in the way it is going.
+        const atEdgeY = vy < 0 ? el.scrollTop <= 0 : el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
+        const atEdgeX = vx < 0 ? el.scrollLeft <= 0 : el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+        const stuck = (Math.abs(vy) < GLIDE_MIN || atEdgeY) && (Math.abs(vx) < GLIDE_MIN || atEdgeX);
+        frame = Math.hypot(vx, vy) > GLIDE_MIN && !stuck ? requestAnimationFrame(step) : 0;
+      };
+      frame = requestAnimationFrame(step);
+    },
+  };
+}
 
 export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boolean, zoomBy: (ratio: number) => void) {
   // With the pen closed one finger scrolls natively; two fingers are taken here, so they pinch to zoom as well as
@@ -18,33 +70,67 @@ export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boo
     const el = stage.current;
     if (!el || active) return;
     let last: { x: number; y: number; d: number } | undefined;
+    const glide = makeGlide(el);
+    // Touches are followed on the element each one landed on: the booklet redraws its pages as it scrolls and zooms,
+    // and a touch whose page was replaced keeps sending its moves to the old, detached element, never to the stage.
+    const ids = new Set<number>(), targets = new Set<EventTarget>();
     const two = (e: TouchEvent) => {
-      // Only fingers on the booklet: a finger resting on the header or controls is not half of a pinch.
-      if (e.targetTouches.length < 2) return undefined;
-      const [a, b] = [e.targetTouches[0], e.targetTouches[1]];
+      const on = [...e.touches].filter(t => ids.has(t.identifier));
+      if (on.length < 2) return undefined;
+      const [a, b] = on;
       return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
     };
-    const start = (e: TouchEvent) => { last = two(e); };
     const move = (e: TouchEvent) => {
+      // A move reaches every target its touches landed on; handle it once.
+      if (e.currentTarget !== e.target) return;
       const next = two(e);
-      if (!next) { last = undefined; return; }
+      if (!next) { last = undefined; glide.reset(); return; }
       // Once a one-finger scroll is under way the browser keeps panning and these moves cannot be cancelled; scrolling
       // or zooming here as well would move the booklet twice, so the gesture stays the browser's until the fingers lift.
-      if (!e.cancelable) { last = undefined; return; }
+      if (!e.cancelable) { last = undefined; glide.reset(); return; }
       e.preventDefault();
       if (last) {
         el.scrollBy(last.x - next.x, last.y - next.y);
-        if (last.d > 20 && next.d > 20) zoomBy(next.d / last.d);
+        glide.track(e.timeStamp, last.x - next.x, last.y - next.y);
+        // Zoom only once the fingers have spread or closed by 2%, so a two-finger scroll never nudges the zoom.
+        if (last.d > 20 && next.d > 20 && Math.abs(next.d / last.d - 1) < 0.02) { last = { ...next, d: last.d }; return; }
+        if (last.d > 20 && next.d > 20) { zoomBy(next.d / last.d); glide.zoomed(next.d / last.d); }
       }
       last = next;
     };
-    const end = (e: TouchEvent) => { last = two(e); };
+    const unfollow = () => {
+      for (const t of targets) {
+        t.removeEventListener("touchmove", move as EventListener);
+        t.removeEventListener("touchend", end as EventListener); t.removeEventListener("touchcancel", end as EventListener);
+      }
+      targets.clear(); ids.clear();
+    };
+    const end = (e: TouchEvent) => {
+      if (e.currentTarget !== e.target) return;
+      for (const t of e.changedTouches) ids.delete(t.identifier);
+      last = two(e);
+      // The last finger lifting glides on if the fingers were still moving (they rarely lift at the same moment).
+      if (!ids.size) { if (e.type === "touchend") glide.release(e.timeStamp); else glide.reset(); unfollow(); }
+    };
+    const start = (e: TouchEvent) => {
+      if (!ids.size) { glide.stop(); glide.reset(); }
+      for (const t of e.changedTouches) {
+        ids.add(t.identifier);
+        if (t.target && !targets.has(t.target)) {
+          targets.add(t.target);
+          t.target.addEventListener("touchmove", move as EventListener, { passive: false });
+          t.target.addEventListener("touchend", end as EventListener); t.target.addEventListener("touchcancel", end as EventListener);
+        }
+      }
+      last = two(e);
+    };
+    const wheel = () => glide.stop();
     el.addEventListener("touchstart", start, { passive: true });
-    el.addEventListener("touchmove", move, { passive: false });
-    el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+    el.addEventListener("wheel", wheel, { passive: true });
     return () => {
-      el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move);
-      el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end);
+      glide.stop(); unfollow();
+      el.removeEventListener("touchstart", start);
+      el.removeEventListener("wheel", wheel);
     };
   }, [stage, active, zoomBy]);
 
@@ -53,6 +139,7 @@ export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boo
     if (!el || !active) return;
     const touches = new Map<number, { x: number; y: number; claimed: boolean; palm: boolean }>();
     let stylusAt = -Infinity, stylusDown = 0, last: { x: number; y: number; d: number; n: number } | undefined;
+    const glide = makeGlide(el);
     const now = () => {
       const free = [...touches.values()].filter(t => !t.palm);
       // One finger scrolls only when the page did not take it for ink.
@@ -62,6 +149,7 @@ export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boo
     };
     // Bubbling: the ink layer has already said whether it took the touch.
     const down = (e: PointerEvent) => {
+      glide.stop(); glide.reset();
       if (e.pointerType === "pen") { stylusDown++; stylusAt = e.timeStamp; last = undefined; return; }
       if (e.pointerType !== "touch") return;
       const palm = stylusDown > 0 || e.timeStamp - stylusAt < PALM_MS;
@@ -77,19 +165,29 @@ export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boo
       const next = now();
       if (next && last && next.n === last.n) {
         el.scrollBy(last.x - next.x, last.y - next.y);
-        if (next.n > 1 && last.d > 20 && next.d > 20) zoomBy(next.d / last.d);
+        glide.track(e.timeStamp, last.x - next.x, last.y - next.y);
         e.preventDefault();
+        if (next.n > 1 && last.d > 20 && next.d > 20 && Math.abs(next.d / last.d - 1) < 0.02) { last = { ...next, d: last.d }; return; }
+        if (next.n > 1 && last.d > 20 && next.d > 20) { zoomBy(next.d / last.d); glide.zoomed(next.d / last.d); }
       }
       last = next;
     };
     const up = (e: PointerEvent) => {
       if (e.pointerType === "pen") { stylusDown = Math.max(0, stylusDown - 1); stylusAt = e.timeStamp; return; }
-      if (touches.delete(e.pointerId)) last = now();
+      if (!touches.delete(e.pointerId)) return;
+      last = now();
+      // The last finger lifting glides on if the scroll was still moving; a palm or the stylus touching down meanwhile
+      // has already stopped it, and only scroll steps are tracked, so ink never glides.
+      if (!touches.size) { if (e.type === "pointerup") glide.release(e.timeStamp); else glide.reset(); }
     };
+    const wheel = () => glide.stop();
     el.addEventListener("pointerdown", down);
     window.addEventListener("pointermove", move, { passive: false });
     window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+    el.addEventListener("wheel", wheel, { passive: true });
     return () => {
+      glide.stop();
+      el.removeEventListener("wheel", wheel);
       el.removeEventListener("pointerdown", down);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up);

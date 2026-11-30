@@ -146,6 +146,11 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 - Touch (Tim, 30 Nov 2026, laptop touch screen; `touchScroll.ts`): with the pen closed a finger scrolls the booklet
   as usual and two fingers pinch to zoom. While the pen draws, one finger draws, and two fingers scroll and pinch to zoom, as in OneNote; once a
   stylus is in use one finger scrolls too, except a touch that lands while the stylus is down or within 1.5 s of it (a resting palm).
+  Momentum (Tim, 30 Nov): every scroll Present does itself glides on after a flick and slows to a stop (time constant 325 ms,
+  read from the last 100 ms of movement), as the browser's one-finger scroll does; fingers held still, a pinch, or reduced motion do
+  not glide, and a new touch, stylus or wheel stops it. Touches are followed on the element they landed on, because the booklet
+  redraws its pages while it scrolls and a replaced page's touches never reach the stage again; a finger outside the booklet is
+  never half of a pinch, and a pinch never takes over a one-finger scroll the browser has already started.
 
 Open questions answered with the recommended option unless Tim says otherwise: ink saved on the site behind staff
 sign-in (built: reuses the private R2 bucket), private to each teacher, teacher notes on by default,
