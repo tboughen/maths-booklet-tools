@@ -687,7 +687,7 @@ test("a silent starter run shows its board copy, opens the class on its starter,
 
 test.describe("Present on a touch screen", () => {
   test.use({ hasTouch: true });
-  test("one finger scrolls with the pen closed; with the pen up, two fingers scroll and one finger draws", async ({ page, context }) => {
+  test("one finger scrolls with the pen closed; with the pen up, two fingers scroll, one finger draws and the eraser shows under it", async ({ page, context }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
     const present = page.getByRole("region", { name: /^Present A7\.04/ });
@@ -715,5 +715,13 @@ test.describe("Present on a touch screen", () => {
     // One finger still draws.
     expect(await swipe(1)).toBeLessThan(5);
     await expect(layer).toHaveAttribute("data-strokes", "1");
+    // A finger shows no pointer, so the eraser is drawn under it while it rubs out, and goes when it lifts.
+    await page.keyboard.press("e");
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y - 150 }] });
+    for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 150 + i * 20 }] });
+    await expect(layer.locator(".qb-eraser-mark")).toHaveCount(1);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(layer.locator(".qb-eraser-mark")).toHaveCount(0);
+    await expect(layer).toHaveAttribute("data-strokes", "0");
   });
 });

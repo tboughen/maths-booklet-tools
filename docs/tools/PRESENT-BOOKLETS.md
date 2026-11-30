@@ -135,6 +135,8 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   Along the top or bottom it is one horizontal bar of the same tools; pen pop-ups open below or above it, and with
   the bar at the bottom the Display dock moves to the top. Double-click the grip to put it back on the right; Enter on
   the grip moves it round the edges (right, bottom, left, top).
+- A finger or stylus shows no pointer while it touches, so the eraser is drawn under it while it rubs out (Tim,
+  30 Nov 2026; `EraserMark` in `AnnotationLayer.tsx`); a mouse keeps its eraser pointer.
 - Pens and highlighters drag to a new place in their row (Tim, 30 Nov 2026; `movePen`); Alt + arrows move the
   focused one a place. The chosen one stays chosen, a drag never picks a pen up, and the order is kept with the pens.
 - One pen setup everywhere (Tim, 30 Nov 2026): the pens and highlighters, where the rail was left and the shapes'
