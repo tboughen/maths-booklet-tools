@@ -1,12 +1,13 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CalendarPlus, MonitorPlay, Check, Clock, Copy, Download, Hand, History, Moon, LayoutGrid, Map as MapIcon, MessageSquare, PencilLine, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { BookOpen, CalendarPlus, MonitorPlay, Check, Clock, Copy, Download, Hand, History, Moon, LayoutGrid, RotateCcw, Map as MapIcon, MessageSquare, PencilLine, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { PageHeading } from "../site/PageHeading";
 import { pageHref, readPage } from "../site/routes";
 import {
   adaptationPlan, applyChecks, starterRuns, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
   summary, threadKey, threadMap, typeNames, unitBooklets, unitLabel, unitOf, versionsOf, writeState,
-  type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Resource, type Thread,
+  type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Rebuilt, type Resource, type Thread,
 } from "./model";
+import { announceRebuilt } from "../site/rebuiltCount";
 import "./library.css";
 import CoverRequest from "./CoverRequest";
 import { isCoverWork, loadCoverRemoved, removeCoverLesson } from "./cover";
@@ -26,8 +27,11 @@ const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : is
 const shortVersion = (v: string) => /\(([^)]+)\)/.exec(v)?.[1] ?? v.split(/\s+/).map((w) => w[0]).join("").toUpperCase().slice(0, 3);
 const stateNames: Record<LessonState, string> = { none: "Not made yet", waiting: "Waiting for check", feedback: "Feedback to act on", ready: "Ready" };
 
-type FeedbackTools = { threads: Map<string, Thread>; all: Thread[]; canAct: boolean; off?: string; act: (a: FeedbackAction) => Promise<string> };
-const FeedbackContext = createContext<FeedbackTools>({ threads: new Map(), all: [], canAct: false, off: "Loading feedback…", act: async () => "" });
+type FeedbackTools = { threads: Map<string, Thread>; all: Thread[]; rebuilt: Map<string, Rebuilt>; canAct: boolean; off?: string; act: (a: FeedbackAction) => Promise<string> };
+const FeedbackContext = createContext<FeedbackTools>({ threads: new Map(), all: [], rebuilt: new Map(), canAct: false, off: "Loading feedback…", act: async () => "" });
+const rebuiltKey = (x: Rebuilt) => threadKey(x.year, x.unit, x.version, x.lesson, x.booklet);
+/** The notices still to show: that version not checked, not replaced and no new comments since. */
+const stillRebuilt = (fb: Pick<FeedbackTools, "rebuilt" | "threads">, list: Library) => [...fb.rebuilt.values()].filter((x) => !fb.threads.has(rebuiltKey(x)) && list.resources.some((r) => r.id === x.id && r.updated === x.updated && !r.checked));
 /** Deleting a one-off (its owner or a library editor): it leaves the list, its files stay in the private store. */
 type DeleteTools = { canDelete: boolean; me: string; remove: (id: string) => Promise<void> };
 const DeleteContext = createContext<DeleteTools>({ canDelete: false, me: "", remove: async () => undefined });
@@ -105,8 +109,11 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const removeCover = useCallback(async (id: string) => { const ids = await removeCoverLesson(id); setRemoved((old) => ({ ...old, ids: new Set([...ids, id]) })); }, []);
   const deleting = useMemo<DeleteTools>(() => ({ canDelete: removed.canDelete, me: removed.me, remove: removeCover }), [removed.canDelete, removed.me, removeCover]);
   const tools = useMemo<FeedbackTools>(() => ("off" in feedback
-    ? { threads: new Map(), all: [], canAct: false, off: feedback.off, act }
-    : { threads: threadMap(feedback.threads), all: feedback.threads, canAct: feedback.canAct, act }), [feedback, act]);
+    ? { threads: new Map(), all: [], rebuilt: new Map(), canAct: false, off: feedback.off, act }
+    : { threads: threadMap(feedback.threads), all: feedback.threads, rebuilt: new Map(feedback.rebuilt.map((x) => [rebuiltKey(x), x])), canAct: feedback.canAct, act }), [feedback, act]);
+  // The top bar's teal count follows what this page holds, including a check or comment made here.
+  const forYou = useMemo(() => (list ? stillRebuilt(tools, list) : []), [tools, list]);
+  useEffect(() => { if (list && !tools.off) announceRebuilt(forYou.length); }, [forYou, list, tools.off]);
 
   function setState(next: Partial<LibraryState>, push = false) {
     const value = { ...state, ...next };
@@ -140,7 +147,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           </label>
           {!tools.off && (
             <button type="button" className="library-inbox" aria-expanded={drawer} onClick={() => setDrawer(true)}>
-              <MessageSquare size={16} aria-hidden="true" />Feedback to act on<b>{tools.all.length}</b>
+              <MessageSquare size={16} aria-hidden="true" />Feedback to act on<b>{tools.all.length}</b>{forYou.length > 0 && <b className="is-teal" aria-label={`, ${forYou.length} for you to look at`}>{forYou.length}</b>}
             </button>
           )}
           <div className="library-views" role="group" aria-label="View">
@@ -592,6 +599,10 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt }: { t: Tar
   const fb = useContext(FeedbackContext);
   const s = useStatus(t, r, thread);
   const label = t.lesson ?? t.booklet ?? r.title;
+  // Shown only to those who commented, until the version is checked, commented on again or replaced.
+  const found = fb.rebuilt.get(threadKey(t.year, t.unit, t.version, t.lesson, t.booklet));
+  const rebuilt = found && !thread && !r.checked && found.updated === r.updated ? found : undefined;
+  const [changed, setChanged] = useState(false);
   return (
     <>
       <div className="library-row-main">
@@ -603,6 +614,21 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt }: { t: Tar
         <StatusSwitch status={s.status} queued={!!thread?.queued} canAct={fb.canAct} busy={s.busy} label={label} onPick={s.pick} />
         <CommentCount thread={thread} open={s.open} setOpen={s.setOpen} />
       </div>
+      {rebuilt && (
+        <div className="library-rebuilt">
+          <span className="library-rebuilt-chip"><RotateCcw size={13} aria-hidden="true" />Rebuilt from your feedback</span>
+          <span className="library-row-state">{day(rebuilt.updated)} · ready for you to look at</span>
+          <button type="button" className="library-link is-teal" aria-expanded={changed} onClick={() => setChanged(!changed)}>What changed</button>
+          {changed && (
+            <div className="library-rebuilt-changed">
+              {rebuilt.note && <p>{rebuilt.note}</p>}
+              {rebuilt.mine.length > 0 && <span className="library-who">Your comment{rebuilt.mine.length === 1 ? "" : "s"}, {day(rebuilt.mine[0].when)}</span>}
+              {rebuilt.mine.map((c, i) => <q key={i}>{c.text}</q>)}
+              <p className="library-hint">{fb.canAct ? "Tap Checked if it is right now, or Feedback to ask for more." : "Add a comment if it needs more changes. The earlier version is in History."}</p>
+            </div>
+          )}
+        </div>
+      )}
       <FileLinks files={r.files} resource={r} present={r.id} />
       {history && <HistoryList resource={r} year={t.year} unit={t.unit} version={t.version} />}
       {s.confirm}
@@ -739,7 +765,9 @@ function Drawer({ list, close, open }: { list: Library; close: () => void; open:
   const made = (t: Thread) => t.kind === "booklet" || list.resources.some((r) => r.year === t.year && r.unit === t.unit && r.version === t.version && r.lesson === t.lesson);
   const lessons = fb.all.filter((t) => t.kind !== "unit" && made(t)), asks = fb.all.filter((t) => t.kind === "lesson" && !made(t)), units = fb.all.filter((t) => t.kind === "unit");
   const queued = lessons.filter((t) => t.queued).length;
-  const title = (t: Thread) => {
+  // The same rule as the row's chip: not checked at this version and no new comments since.
+  const forYou = stillRebuilt(fb, list);
+  const title = (t: Pick<Thread, "year" | "unit" | "version" | "lesson" | "booklet">) => {
     const u = unitOf(list, t.year, t.unit);
     const name = t.lesson ? u?.lessons?.find((l) => l.code === t.lesson)?.title ?? list.resources.find((r) => r.year === t.year && r.unit === t.unit && r.lesson === t.lesson)?.title ?? "" : u?.title ?? "";
     if (t.booklet) return `Y${t.year} · ${t.unit} unit booklet${t.booklet === "Unit booklet" ? "" : ` · ${t.booklet}`}${t.version === "Main" ? "" : ` · ${t.version}`}`;
@@ -770,6 +798,17 @@ function Drawer({ list, close, open }: { list: Library; close: () => void; open:
     <div className="library-drawer-shade" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
       <div className="library-drawer" role="dialog" aria-modal="true" aria-label="Feedback to act on">
         <div className="library-drawer-head"><h2>Feedback to act on · {fb.all.length}</h2><button type="button" className="library-chip" onClick={close} autoFocus><X size={15} aria-hidden="true" />Close</button></div>
+        {forYou.length > 0 && <>
+          <h3 className="is-teal">For you to look at · {forYou.length}</h3>
+          <p className="library-hint">Rebuilt from your comments and waiting for a look.</p>
+          <ul className="library-items">{forYou.map((x) => (
+            <li key={x.number} className="library-item is-teal">
+              <span className="library-where">{title(x)}</span>
+              <span className="library-what">Rebuilt from your feedback · {day(x.updated)}</span>
+              <span className="library-actions"><button type="button" className="teal" onClick={() => open(x.year, x.unit, x.version)}>Open {x.lesson ? "lesson" : "unit"}</button></span>
+            </li>
+          ))}</ul>
+        </>}
         <p className="library-hint">Open comments across the whole library, newest first. Anyone signed in can read them.</p>
         <h3>Lessons · {lessons.length}</h3>
         {lessons.length ? <ul className="library-items">{lessons.map(item)}</ul> : <p className="library-hint">No lesson feedback is open.</p>}

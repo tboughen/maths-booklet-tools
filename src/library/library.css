@@ -267,3 +267,15 @@
 .library-adapt .library-hint { margin: 0; }
 .library-asked { margin-top: 10px; padding: 8px 10px; border-radius: var(--md-radius); background: var(--md-page); font-size: var(--md-text-sm); }
 .library-asked ul { margin: 4px 0 0; padding-left: 18px; }
+
+/* Rebuilt from your feedback (Tim, 30 Nov): teal, so it never reads as one of the four status colours. */
+.library-rebuilt { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.library-rebuilt-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--md-radius-pill); background: var(--lib-teal); color: #fff; font-size: var(--md-text-xs); font-weight: 700; white-space: nowrap; }
+.library-link.is-teal { color: var(--lib-teal); font-size: var(--md-text-xs); }
+.library-rebuilt-changed { flex-basis: 100%; display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--lib-teal); border-radius: var(--md-radius); background: var(--lib-teal-soft); font-size: var(--md-text-sm); }
+.library-rebuilt-changed p { margin: 0; }
+.library-rebuilt-changed q { font-style: italic; }
+.library-inbox b.is-teal { background: var(--lib-teal); }
+.library-drawer h3.is-teal { color: var(--lib-teal); }
+.library-item.is-teal { border-left-color: var(--lib-teal); background: var(--lib-teal-soft); }
+.library-actions button.teal { border-color: var(--lib-teal); color: var(--lib-teal); }
