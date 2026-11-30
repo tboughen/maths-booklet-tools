@@ -19,15 +19,19 @@ export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boo
     if (!el || active) return;
     let last: { x: number; y: number; d: number } | undefined;
     const two = (e: TouchEvent) => {
-      if (e.touches.length < 2) return undefined;
-      const [a, b] = [e.touches[0], e.touches[1]];
+      // Only fingers on the booklet: a finger resting on the header or controls is not half of a pinch.
+      if (e.targetTouches.length < 2) return undefined;
+      const [a, b] = [e.targetTouches[0], e.targetTouches[1]];
       return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
     };
     const start = (e: TouchEvent) => { last = two(e); };
     const move = (e: TouchEvent) => {
       const next = two(e);
       if (!next) { last = undefined; return; }
-      if (e.cancelable) e.preventDefault();
+      // Once a one-finger scroll is under way the browser keeps panning and these moves cannot be cancelled; scrolling
+      // or zooming here as well would move the booklet twice, so the gesture stays the browser's until the fingers lift.
+      if (!e.cancelable) { last = undefined; return; }
+      e.preventDefault();
       if (last) {
         el.scrollBy(last.x - next.x, last.y - next.y);
         if (last.d > 20 && next.d > 20) zoomBy(next.d / last.d);
