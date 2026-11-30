@@ -256,6 +256,46 @@ test.describe("question viewer annotations", () => {
     await expect(bar.getByRole("button", { name: "Straight lines" })).toHaveAttribute("aria-pressed", "false");
   });
 
+  test("pens drag to a new place in the rail (and Alt + arrows move one), the chosen pen stays chosen, and the order is remembered", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.locator(".qb-annotate-bar"), pens = bar.getByRole("group", { name: "Pens" });
+    const order = () => pens.locator(".qb-annotate-pen").evaluateAll(b => b.map(x => x.getAttribute("aria-label")!.split(" pen")[0]));
+    const before = await order();
+    expect(before.slice(0, 3)).toEqual(["Black", "Grey", "Red"]);
+    await pens.getByRole("button", { name: /^Grey pen/ }).click();
+    // Drag Black onto Red's place: it moves there, nothing is picked up and no pop-up opens.
+    const [black, red] = [(await pens.locator(".qb-annotate-pen").nth(0).boundingBox())!, (await pens.locator(".qb-annotate-pen").nth(2).boundingBox())!];
+    await page.mouse.move(black.x + black.width / 2, black.y + black.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(red.x + red.width / 2, red.y + red.height / 2, { steps: 10 });
+    await page.mouse.up();
+    expect((await order()).slice(0, 3)).toEqual(["Grey", "Red", "Black"]);
+    await expect(pens.getByRole("button", { name: /^Grey pen/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("dialog", { name: /settings$/ })).toHaveCount(0);
+    // A drag that comes back to its own place moves nothing and still never picks the pen up.
+    const redNow = (await pens.getByRole("button", { name: /^Red pen/ }).boundingBox())!;
+    await page.mouse.move(redNow.x + redNow.width / 2, redNow.y + redNow.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(redNow.x + redNow.width / 2 + 14, redNow.y + redNow.height / 2, { steps: 4 });
+    await page.mouse.move(redNow.x + redNow.width / 2, redNow.y + redNow.height / 2, { steps: 4 });
+    await page.mouse.up();
+    await expect(pens.getByRole("button", { name: /^Grey pen/ })).toHaveAttribute("aria-pressed", "true");
+    // The next tap picks a pen as usual.
+    await pens.getByRole("button", { name: /^Red pen/ }).click();
+    await expect(pens.getByRole("button", { name: /^Red pen/ })).toHaveAttribute("aria-pressed", "true");
+    await pens.getByRole("button", { name: /^Grey pen/ }).click();
+    // Alt + Down moves the focused pen one place later.
+    await pens.getByRole("button", { name: /^Grey pen/ }).focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    expect((await order()).slice(0, 3)).toEqual(["Red", "Grey", "Black"]);
+    await expect(pens.getByRole("button", { name: /^Grey pen/ })).toBeFocused();
+    // Remembered with the pens.
+    await open(page);
+    await page.keyboard.press("p");
+    expect((await order()).slice(0, 3)).toEqual(["Red", "Grey", "Black"]);
+  });
+
   test("+ adds a copy of the chosen pen with its pop-up open; colours, recent colours and delete; the pens are remembered", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");
@@ -690,6 +730,26 @@ test.describe("question viewer annotations", () => {
 
 test.describe("question viewer annotations on touch boards", () => {
   test.use({ viewport: { width: 1920, height: 1080 }, hasTouch: true });
+
+  test("a finger holds a pen for a moment to drag it; a quick swipe does not move it", async ({ page, context }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const pens = page.locator(".qb-annotate-bar").getByRole("group", { name: "Pens" });
+    const order = () => pens.locator(".qb-annotate-pen").evaluateAll(b => b.map(x => x.getAttribute("aria-label")!.split(" pen")[0]));
+    const cdp = await context.newCDPSession(page);
+    const [a, c] = [(await pens.locator(".qb-annotate-pen").nth(0).boundingBox())!, (await pens.locator(".qb-annotate-pen").nth(2).boundingBox())!];
+    const drag = async (holdMs: number) => {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: a.x + a.width / 2, y: a.y + a.height / 2 }] });
+      await page.waitForTimeout(holdMs);
+      for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: a.x + a.width / 2 + (c.x - a.x) * i / 8, y: a.y + a.height / 2 + (c.y - a.y) * i / 8 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(100);
+    };
+    await drag(0);
+    expect((await order()).slice(0, 3)).toEqual(["Black", "Grey", "Red"]);
+    await drag(500);
+    expect((await order()).slice(0, 3)).toEqual(["Grey", "Red", "Black"]);
+  });
 
   test("fingers draw, a large contact never erases, and two fingers still pinch to zoom", async ({ page, context }) => {
     await open(page);

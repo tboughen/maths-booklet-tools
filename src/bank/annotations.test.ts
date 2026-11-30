@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPoint, annotationReducer, hasInk, isStylusEraser, layerOf, readAnnotationPreferences, saveAnnotationPreferences, localPensUpdated, pensFrom, samePens, defaultAnnotationPreferences, withTool, sizeWidth, penName, withRecent, strokePath, toolCursor, touchesStroke, type AnnotationState, type Stroke } from "./annotations";
+import { addPoint, movePen, annotationReducer, hasInk, isStylusEraser, layerOf, readAnnotationPreferences, saveAnnotationPreferences, localPensUpdated, pensFrom, samePens, defaultAnnotationPreferences, withTool, sizeWidth, penName, withRecent, strokePath, toolCursor, touchesStroke, type AnnotationState, type Stroke } from "./annotations";
 
 const stroke = (id: string, points: [number, number][], size = 2): Stroke => ({ id, kind: "pen", colour: "#000", size, scale: 1, points });
 
@@ -92,6 +92,18 @@ describe("screen-only annotations", () => {
     expect(pensFrom({ rail: "middle", shapeLine: { colour: "#ffffff", size: 2 } }, base)).toMatchObject({ rail: "bottom", shapeLine: defaultAnnotationPreferences.shapeLine });
     expect(samePens(base, { ...base, rail: "left" })).toBe(false);
     for (const key of ["present-rail", "qb-rail", "qb-shape-pen", "qb-pens"]) localStorage.removeItem(key);
+  });
+  it("moves a pen to another place in its row and keeps the chosen one chosen", () => {
+    const p = { ...defaultAnnotationPreferences, pen: 2 }, names = (q: typeof p) => q.pens.map(t => t.colour);
+    const moved = movePen(p, "pen", 0, 3);
+    expect(names(moved).slice(0, 4)).toEqual([p.pens[1], p.pens[2], p.pens[3], p.pens[0]].map(t => t.colour));
+    expect(moved.pens[moved.pen]).toEqual(p.pens[2]);
+    expect(movePen(p, "pen", 2, 0).pen).toBe(0);
+    expect(movePen(p, "pen", 4, 1).pen).toBe(3);
+    expect(movePen(p, "pen", 0, 99)).toBe(p);
+    const h = movePen({ ...p, highlighter: 1 }, "highlighter", 1, 0);
+    expect(h.highlighter).toBe(0);
+    expect(h.highlighters[0]).toEqual(p.highlighters[1]);
   });
   it("keeps sparkle pens only as pens, never as highlighters", () => {
     localStorage.setItem("qb-pens", JSON.stringify({ pens: [{ colour: "rainbow", size: 2 }, { colour: "toString", size: 2 }], highlighters: [{ colour: "galaxy", size: 2 }], recentHighlighters: ["rainbow", "#00f900"] }));

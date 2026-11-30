@@ -5,7 +5,7 @@ import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
 import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, shapeTakers, type ShapeDrop } from "./inkShapes";
 export type { RailPlace } from "./railPlace";
-import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
+import { colourName, HIGHLIGHTER_PALETTE, movePen, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
 
 const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
   { value: "eraser", label: "Eraser", key: "E", icon: Eraser },
@@ -109,6 +109,9 @@ function moveAlongRail(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 /** A button pressed with a pen, finger or mouse doesn't keep focus, so arrow keys and a clicker still step questions. */
+/** How long a finger holds a pen before dragging it, so a swipe still scrolls the rail. */
+const PEN_HOLD_MS = 350;
+
 const press = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) => { action(); if (event.detail > 0) event.currentTarget.blur(); };
 
 /** The maths tools, as line art in the house style: navy line, a second colour only where it helps. */
@@ -269,6 +272,59 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
  */
 export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, mathsTools, movable }: Props) {
   const [menu, setMenu] = useState<Menu>();
+  // Pens and highlighters drag to a new place in their row; a drag never also picks the pen up. A finger must hold
+  // still for a moment first, so a swipe still scrolls a crowded rail.
+  const latest = useRef(p); latest.current = p;
+  const dragged = useRef(false), stopDrag = useRef<() => void>(undefined);
+  useEffect(() => () => stopDrag.current?.(), []);
+  const dragPen = (e: ReactPointerEvent<HTMLButtonElement>, kind: StrokeKind, index: number) => {
+    if (e.button > 0) return;
+    stopDrag.current?.();
+    const group = e.currentTarget.parentElement, start = { x: e.clientX, y: e.clientY }, id = e.pointerId, touch = e.pointerType === "touch";
+    let at = index, armed = !touch;
+    dragged.current = false;
+    const hold = touch ? window.setTimeout(() => { armed = true; group?.setAttribute("data-reordering", "true"); }, PEN_HOLD_MS) : 0;
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id || !group) return;
+      const far = Math.hypot(ev.clientX - start.x, ev.clientY - start.y) >= 8;
+      if (!armed) { if (far) stop(); return; }
+      if (!dragged.current && !far) return;
+      if (!dragged.current) { dragged.current = true; setMenu(undefined); group.dataset.reordering = "true"; }
+      let best = at, distance = Infinity;
+      group.querySelectorAll<HTMLElement>(".qb-annotate-pen").forEach((button, i) => {
+        const r = button.getBoundingClientRect(), d = Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2));
+        if (d < distance) { distance = d; best = i; }
+      });
+      // The pens as just moved, not as last drawn, so a quick drag past several pens moves the right one.
+      if (best !== at) { const next = movePen(latest.current, kind, at, best); latest.current = next; onChange(next); at = best; }
+    };
+    // A held finger stops the rail scrolling while it drags.
+    const still = (ev: TouchEvent) => { if (armed && ev.cancelable) ev.preventDefault(); };
+    const stop = () => {
+      clearTimeout(hold);
+      window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end);
+      window.removeEventListener("touchmove", still);
+      if (group) delete group.dataset.reordering;
+      stopDrag.current = undefined;
+    };
+    // The click that follows a drag (if any) comes straight after the pointer lifts; after that, clicks pick pens again.
+    const end = (ev: PointerEvent) => { if (ev.pointerId !== id) return; stop(); window.setTimeout(() => { dragged.current = false; }, 0); };
+    window.addEventListener("pointermove", move); window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+    if (touch) window.addEventListener("touchmove", still, { passive: false });
+    stopDrag.current = stop;
+  };
+  // Alt + arrows move the focused pen one place along its row, for a keyboard.
+  const nudgePen = (e: KeyboardEvent<HTMLButtonElement>, kind: StrokeKind, index: number) => {
+    const step = e.altKey && !e.ctrlKey && !e.metaKey ? { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key] : undefined;
+    if (step === undefined) return;
+    e.preventDefault(); e.stopPropagation();
+    const length = kind === "highlighter" ? p.highlighters.length : p.pens.length, to = index + step;
+    if (to < 0 || to >= length) return;
+    setMenu(undefined);
+    onChange(movePen(p, kind, index, to));
+    const group = e.currentTarget.parentElement;
+    requestAnimationFrame(() => group?.querySelectorAll<HTMLElement>(".qb-annotate-pen")[to]?.focus());
+  };
   const [shapes, setShapes] = useState<HTMLElement>();
   const chosenIndex = (kind: StrokeKind) => kind === "highlighter" ? p.highlighter : p.pen;
   // Picking up another tool or pen (by key or button) closes the pop-up, so it never edits a pen that isn't chosen.
@@ -281,7 +337,8 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
   const place = movable?.place;
   const floating = typeof place === "object" ? place : undefined;
   // Each pen and highlighter is its own coloured icon, so no words are needed. Tap one to pick it up; tap the
-  // chosen one again for its thickness and colour. + adds a copy of the chosen one.
+  // chosen one again for its thickness and colour; drag one to put it somewhere else in its row. + adds a copy of the
+  // chosen one.
   const pens = (kind: StrokeKind) => {
     const highlighter = kind === "highlighter", list = highlighter ? p.highlighters : p.pens, chosen = highlighter ? p.highlighter : p.pen;
     const choose = (index: number, anchor: HTMLElement) => {
@@ -298,7 +355,9 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     return <div className="qb-annotate-group qb-annotate-pens" role="group" aria-label={highlighter ? "Highlighters" : "Pens"}>
       {list.map((tool, i) => {
         const on = p.tool === kind && chosen === i, name = penName(kind, tool);
-        return <button key={i} type="button" className="qb-annotate-pen" aria-pressed={on} aria-haspopup="dialog" aria-expanded={on ? menu?.kind === kind && menu.index === i : undefined} title={on ? `${name} · tap again for thickness and colour` : `${name}${i < 9 ? ` · ${i + 1}` : ""}`} aria-label={name} onClick={(e) => { const anchor = e.currentTarget; choose(i, anchor); if (e.detail > 0 && !on) anchor.blur(); }}>
+        return <button key={i} type="button" className="qb-annotate-pen" aria-pressed={on} aria-haspopup="dialog" aria-expanded={on ? menu?.kind === kind && menu.index === i : undefined} title={on ? `${name} · tap again for thickness and colour · drag to move` : `${name}${i < 9 ? ` · ${i + 1}` : ""} · drag to move`} aria-label={name} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
+          onPointerDown={(e) => dragPen(e, kind, i)} onKeyDown={(e) => nudgePen(e, kind, i)}
+          onClick={(e) => { if (dragged.current) { dragged.current = false; return; } const anchor = e.currentTarget; choose(i, anchor); if (e.detail > 0 && !on) anchor.blur(); }}>
           <PenIcon kind={kind} colour={tool.colour}/>
           {on && <span className="qb-annotate-chevron" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></span>}
         </button>;

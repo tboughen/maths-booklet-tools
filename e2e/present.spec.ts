@@ -687,7 +687,7 @@ test("a silent starter run shows its board copy, opens the class on its starter,
 
 test.describe("Present on a touch screen", () => {
   test.use({ hasTouch: true });
-  test("one finger scrolls with the pen closed; with the pen up, two fingers scroll and one finger draws", async ({ page, context }) => {
+  test("one finger scrolls and two pinch with the pen closed; with the pen up, two fingers scroll and pinch, one finger draws and the eraser shows under it", async ({ page, context }) => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
     const present = page.getByRole("region", { name: /^Present A7\.04/ });
@@ -707,7 +707,27 @@ test.describe("Present on a touch screen", () => {
       return stage.evaluate(e => e.scrollTop);
     };
     expect(await swipe(1)).toBeGreaterThan(200);
+    // Two fingers pinch to zoom, with the pen closed and with it up.
+    const zoom = () => stage.getAttribute("data-scale").then(Number);
+    const pinch = async (outward: boolean) => {
+      const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, gap = (i: number) => outward ? 40 + i * 8 : 120 - i * 8;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x - gap(0), y: c.y, id: 0 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x - gap(0), y: c.y, id: 0 }, { x: c.x + gap(0), y: c.y, id: 1 }] });
+      for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: c.x - gap(i), y: c.y, id: 0 }, { x: c.x + gap(i), y: c.y, id: 1 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(300);
+    };
+    const fit = await zoom();
+    await pinch(true);
+    const wide = await zoom();
+    expect(wide).toBeGreaterThan(fit * 1.5);
+    await pinch(false);
+    expect(await zoom()).toBeLessThan(wide * 0.7);
     await present.getByRole("button", { name: "Annotate" }).click();
+    const before = await zoom();
+    await pinch(true);
+    expect(await zoom()).toBeGreaterThan(before * 1.5);
+    await pinch(false);
     const layer = present.locator(".present-side").first().locator("svg.qb-annotations");
     // Two fingers scroll the booklet and leave no ink.
     expect(await swipe(2)).toBeGreaterThan(200);
@@ -715,5 +735,14 @@ test.describe("Present on a touch screen", () => {
     // One finger still draws.
     expect(await swipe(1)).toBeLessThan(5);
     await expect(layer).toHaveAttribute("data-strokes", "1");
+    // A finger shows no pointer, so the eraser is drawn under it while it rubs out, and goes when it lifts.
+    await page.keyboard.press("e");
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y - 150 }] });
+    for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 150 + i * 20 }] });
+    await expect(layer.locator(".qb-eraser-mark")).toHaveCount(1);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(layer.locator(".qb-eraser-mark")).toHaveCount(0);
+    await expect(layer).toHaveAttribute("data-strokes", "0");
   });
 });
+

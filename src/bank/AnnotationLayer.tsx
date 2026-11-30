@@ -50,7 +50,7 @@ const touchDrops = new Set<() => void>();
 
 type Draft =
   | { tool: "draw"; kind: StrokeKind; id: number; type: string; points: [number, number][]; start: [number, number]; ruled: boolean; predicted: [number, number][]; snapped?: "line" | "shape"; anchor: [number, number] }
-  | { tool: "erase"; id: number; type: string; radius: number; erased: Set<string> }
+  | { tool: "erase"; id: number; type: string; radius: number; erased: Set<string>; at?: Point }
   | { tool: "laser"; id: number; type: string }
   | { tool: "marquee"; id: number; type: string; start: Point; end: Point; add: boolean }
   | { tool: "change"; id: number; type: string; mode: "move" | "turn" | "size"; from: Point; change: Change }
@@ -235,7 +235,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const point = at(event, tool === "pen" || tool === "highlighter");
       if (tool === "select") startSelect(event, point);
       else if (tool === "eraser") {
-        const draft: Draft = { tool: "erase", id: event.pointerId, type: event.pointerType, radius: ERASER_RADIUS, erased: new Set() };
+        const draft: Draft = { tool: "erase", id: event.pointerId, type: event.pointerType, radius: ERASER_RADIUS, erased: new Set(), at: point };
         set(draft); eraseAt(draft, point);
       } else if (tool === "laser") {
         set({ tool: "laser", id: event.pointerId, type: event.pointerType });
@@ -258,7 +258,12 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       if (!current || event.pointerId !== current.id) return;
       const events = event.getCoalescedEvents?.() ?? [];
       const points = (events.length ? events : [event]).map(e => at(e));
-      if (current.tool === "erase") { for (const p of points) eraseAt(current, p); return; }
+      if (current.tool === "erase") {
+        for (const p of points) eraseAt(current, p);
+        // A finger or stylus shows no pointer while it touches, so the eraser is drawn under it (Tim, 30 Nov 2026).
+        if (current.type !== "mouse") { current.at = points[points.length - 1]; set(current); }
+        return;
+      }
       if (current.tool === "marquee") { set({ ...current, end: points[points.length - 1] }); return; }
       if (current.tool === "corner") {
         const end = points[points.length - 1], shape = chosenShape(live.current.strokes, live.current.selected);
@@ -381,8 +386,24 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen" && !isSparkle(stroke.colour)).map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && !isSparkle(pending.colour) && path(pending, "pending")}</g>
     <SparkleInk strokes={pending?.kind === "pen" && isSparkle(pending.colour) ? [...visible, pending] : visible} width={width} height={height} id={sparkleId}/>
     {selecting && <Selection strokes={visible} selected={selected} draft={draft} scale={scale || 1} page={{ width, height }}/>}
+    {draft?.tool === "erase" && draft.at && draft.type !== "mouse" && <EraserMark at={draft.at} scale={scale || 1}/>}
     <g className="qb-ink-laser">{trails.map(trail => <path key={trail.id} d={strokePath(trail.points.map(p => [p[0], p[1]]))} stroke="#ff2a2a" strokeWidth={5 / Math.max(scale, 0.01)} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}</g>
   </svg>;
+}
+
+/**
+ * The eraser drawn where a finger or stylus is rubbing out, at the size of the eraser pointer a mouse shows: its dotted
+ * target marks the point that rubs out. Screen only, like all ink tools.
+ */
+function EraserMark({ at, scale }: { at: Point; scale: number }) {
+  return <g className="qb-eraser-mark" transform={`translate(${at[0]} ${at[1]}) scale(${1 / scale}) translate(-6.5 -6.5)`} pointerEvents="none" data-eraser="true">
+    <g transform="translate(-3.7 -3.86) rotate(35 20 20)">
+      <rect x="11" y="14" width="18" height="11" rx="1.5" fill="#f4b3cb"/><rect x="11.6" y="20.6" width="16.8" height="3.8" rx="1" fill="#de86a9"/>
+      <rect x="11" y="14" width="18" height="11" rx="1.5" fill="none" stroke="#33415c" strokeWidth="1.3"/>
+    </g>
+    <g stroke="#33415c" strokeWidth="1" strokeDasharray="1.5 1.5"><line x1="1" y1="6.5" x2="12" y2="6.5"/><line x1="6.5" y1="1" x2="6.5" y2="12"/></g>
+    <circle cx="6.5" cy="6.5" r="1.6" fill="#33415c"/>
+  </g>;
 }
 
 /** The chosen ink's dashed box with its turn handle (top) and resize handle (corner), and the box being dragged. */
