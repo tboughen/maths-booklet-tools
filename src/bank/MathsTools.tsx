@@ -10,6 +10,7 @@ import { PT_PER_MM } from "./annotations";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { TracingPaperTool } from "./TracingPaper";
 import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
+import { isSparkle, sparkleSwatch } from "./sparkleColours";
 import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, handleScale, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
 
 interface Props {
@@ -45,6 +46,8 @@ function follow(e: ReactPointerEvent, move: (x: number, y: number) => void, end?
 function TurnHandle({ at, u, label, onPointerDown }: { at: P; u: number; label: string; onPointerDown: (e: ReactPointerEvent) => void }) {
   return <g className="qb-tool-grip" transform={`translate(${at[0]} ${at[1]}) scale(${u})`} role="button" aria-label={label} onPointerDown={onPointerDown}>
     <title>{label}</title>
+    {/* A little more to grab than is drawn. */}
+    <circle r={7.5} fill="transparent"/>
     <circle r={5.5} fill="#1e6fe8" fillOpacity={0.9} stroke="#fff" strokeWidth={0.8}/>
     <path d="M0 -2.7A2.7 2.7 0 1 1 -2.7 .6" stroke="#fff" strokeWidth={0.75} fill="none" strokeLinecap="round"/>
     <path d="M-4.1 .3L-1.3 .3L-2.7 -1.9Z" fill="#fff"/>
@@ -210,14 +213,20 @@ export function MathsTools({ state, onChange, settings }: Props) {
     const top = swingAt(hinge, tip, u);
     const unit = (a: P, b: P): P => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
     const un = unit([0, 0], hinge), up = unit(p, hinge), side: P = [-un[1], un[0]], legLen = Math.hypot(...hinge) || 1;
-    // Grab handles sit up each leg, just clear of the points (a handle's width plus 5 mm), at most halfway up the leg.
-    const along = Math.min(Math.hypot(...hinge) / 2, 5 + 4 * u), nh: P = [un[0] * along, un[1] * along], ph: P = [p[0] + up[0] * along, p[1] + up[1] * along];
-    const colour = pen.colour.startsWith("#") ? pen.colour : "#7b3fc4";
+    // The radius grip sits up the pencil leg, clear of the nib (a handle's width plus 8 mm), at most halfway up the leg.
+    const along = Math.min(Math.hypot(...hinge) / 2, 8 + 4 * u), ph: P = [p[0] + up[0] * along, p[1] + up[1] * along];
+    // The move grip sits 40% of the way up the needle leg: clear of the needle, below the hinge.
+    const grip: P = [un[0] * legLen * 0.4, un[1] * legLen * 0.4];
+    const colour = isSparkle(pen.colour) ? sparkleSwatch[pen.colour] : pen.colour;
+    // The pencil end is a nib in the pen's colour, as wide at its point as the pen draws (Tim, 30 Nov 2026).
+    const nibW = Math.max(0.3, pen.width / PT_PER_MM), side2: P = [-up[1], up[0]];
+    const at = (d: number, w: number): P => [p[0] + up[0] * d + side2[0] * w, p[1] + up[1] * d + side2[1] * w];
+    const tipAt = Math.max(2.2, nibW * 1.6), nibPath = (d: number, w: number) => `M${at(d, -w).join(" ")}L${at(d, w).join(" ")}L${at(0, nibW / 2).join(" ")}L${at(0, -nibW / 2).join(" ")}Z`;
     const moveNeedle = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.compasses! }; follow(e, (x, y) => change({ ...live.current, compasses: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
     // The pencil leg sets the radius: a whole number of millimetres, shown as it changes.
     const setRadius = (e: ReactPointerEvent) => follow(e, (x, y) => {
       // The handle sits up the pencil leg from the point, measured from the leg as it is now.
-      const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), now = compassesShape(c.r, c.a), d = unit(now.p, now.hinge), a = Math.min(Math.hypot(...now.hinge) / 2, 5 + 4 * handleScale(s)), off = [d[0] * a, d[1] * a];
+      const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), now = compassesShape(c.r, c.a), d = unit(now.p, now.hinge), a = Math.min(Math.hypot(...now.hinge) / 2, 8 + 4 * handleScale(s)), off = [d[0] * a, d[1] * a];
       const q: P = [(x - ox - c.x) / s - off[0], (y - oy - c.y) / s - off[1]];
       const radius = Math.max(COMP_MIN, Math.min(COMP_MAX, Math.round(Math.hypot(...q))));
       change({ ...live.current, compasses: { ...c, r: radius, a: Math.atan2(q[1], q[0]) } }); setReadout(`Radius ${(radius / 10).toFixed(1)} cm`);
@@ -252,10 +261,18 @@ export function MathsTools({ state, onChange, settings }: Props) {
         <line x1={hinge[0]} y1={hinge[1]} x2={top[0]} y2={top[1]} stroke="#5f6b7b" strokeWidth={2}/>
         <circle cx={hinge[0]} cy={hinge[1]} r={2.4} fill="#5f6b7b"/>
         <path d={`M0 0L${un[0] * 5 + side[0] * 0.7} ${un[1] * 5 + side[1] * 0.7}L${un[0] * 5 - side[0] * 0.7} ${un[1] * 5 - side[1] * 0.7}Z`} fill="#2b2f36"/>
-        <circle cx={p[0]} cy={p[1]} r={1.1} fill={colour}/>
+        <path d={nibPath(7, 1.2)} fill="#e7c48f" stroke="#a9875a" strokeWidth={0.15} strokeLinejoin="round"/>
+        <path d={nibPath(tipAt, 1.2 * (1 - tipAt / 7) + nibW / 2 * (tipAt / 7))} fill={colour} stroke={colour === "#ffffff" ? "#9aa6b6" : "none"} strokeWidth={0.15}/>
+        <circle cx={p[0]} cy={p[1]} r={nibW / 2} fill={colour}/>
       </g>
       {/* Grab handles sit up each leg, just clear of the points, so a finger never hides the needle or the pencil. */}
-      <circle className="qb-tool-grip" cx={nh[0]} cy={nh[1]} r={4 * u} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4 * u} onPointerDown={moveNeedle} role="button" aria-label="Move the compasses"/>
+      {/* Moved by the same 6-dot grip as the tracing paper and the pen rail, in line with the needle leg (Tim, 30 Nov 2026). */}
+      <g className="qb-tool-grip" transform={`translate(${grip[0]} ${grip[1]}) rotate(${deg(Math.atan2(un[1], un[0]))}) scale(${u})`} onPointerDown={moveNeedle} role="button" aria-label="Move the compasses">
+        <title>Move the compasses</title>
+        <rect x={-13} y={-5.25} width={26} height={10.5} fill="transparent"/>
+        <rect x={-11} y={-3.25} width={22} height={6.5} rx={2} fill="#fff" stroke="#9fb0c6" strokeWidth={0.3}/>
+        {[-4, 0, 4].flatMap(dx => [-1, 1].map(dy => <circle key={`${dx}${dy}`} cx={dx} cy={dy} r={0.55} fill="#6c808c"/>))}
+      </g>
       <circle className="qb-tool-grip" cx={ph[0]} cy={ph[1]} r={4 * u} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4 * u} strokeDasharray={`${u} ${0.8 * u}`} onPointerDown={setRadius} role="button" aria-label={`Set the radius, now ${(r / 10).toFixed(1)} cm`}/>
       <TurnHandle at={top} u={u} label="Swing the compasses to draw an arc" onPointerDown={swing}/>
     </g>);

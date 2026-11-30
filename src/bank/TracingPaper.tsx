@@ -166,6 +166,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     <g key={icon} className="qb-tool-grip qb-paper-button" transform={`translate(${mid + x * u} ${sides.b + 8.5 * u}) rotate(${-deg(paper.t)}) scale(${u})`} role="button" aria-label={label} aria-pressed={pressed}
       onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); act(); }}>
       <title>{label}</title>
+      <circle r={6.9} fill="transparent"/>
       <circle r={5.8} fill={pressed ? "#1e6fe8" : "#fff"} stroke="#1e6fe8" strokeWidth={0.5}/>
       <path d={ICONS[icon]} transform="scale(1.3)" stroke={pressed ? "#fff" : "#1e6fe8"} strokeWidth={0.45} fill="none" strokeLinecap="round" strokeLinejoin="round"/>
     </g>;
@@ -282,6 +283,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       </g>
       <g className={centre ? undefined : "qb-tool-grip"} opacity={centre ? 0.45 : 1} onPointerDown={slide} role="button" aria-label={centre ? "Tracing paper pinned by its centre of rotation" : "Move the tracing paper"}>
         <g transform={`translate(${mid} ${sides.t}) scale(${u})`}>
+          <rect x={-13} y={-8.5} width={26} height={8.5} fill="transparent"/>
           <rect x={-11} y={-6.5} width={22} height={6.5} rx={2} fill="#fff" stroke="#9fb0c6" strokeWidth={0.3}/>
           {[-4, 0, 4].flatMap(dx => [-4.6, -2.6].map(dy => <circle key={`${dx}${dy}`} cx={dx} cy={dy} r={0.55} fill="#6c808c"/>))}
         </g>
