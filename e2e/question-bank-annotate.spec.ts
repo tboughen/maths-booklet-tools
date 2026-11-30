@@ -487,7 +487,6 @@ test.describe("question viewer annotations", () => {
     await page.getByRole("button", { name: "Add a centre of rotation" }).click();
     await page.mouse.click(s.x + 60, s.y + 60);
     await expect(page.getByRole("button", { name: "Centre of rotation", exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Tracing paper pinned by its centre of rotation" })).toBeVisible();
     const handle = (await page.getByRole("button", { name: "Turn the tracing paper" }).boundingBox())!;
     const centre = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
     const [cx, cy] = [centre.x + centre.width / 2, centre.y + centre.height / 2], [hx, hy] = [handle.x + handle.width / 2, handle.y + handle.height / 2];
@@ -511,6 +510,16 @@ test.describe("question viewer annotations", () => {
     const edgeB = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
     expect(edgeB.y - edgeA.y).toBeGreaterThan(40);
     expect(Math.abs(edgeB.x - edgeA.x)).toBeLessThan(3);
+    // Turned and pinned, the tab still slides the paper, and the centre of rotation goes with it.
+    const tab = (await page.getByRole("button", { name: "Move the tracing paper" }).boundingBox())!, [tx, ty] = [tab.x + tab.width / 2, tab.y + tab.height / 2];
+    const sheetBefore = (await sheet.boundingBox())!;
+    await page.mouse.move(tx, ty);
+    await page.mouse.down();
+    await page.mouse.move(tx + 60, ty + 30, { steps: 5 });
+    await page.mouse.up();
+    const sheetMoved = (await sheet.boundingBox())!, centreMoved = (await page.getByRole("button", { name: "Centre of rotation", exact: true }).boundingBox())!;
+    expect(Math.abs(sheetMoved.x - sheetBefore.x - 60) + Math.abs(sheetMoved.y - sheetBefore.y - 30)).toBeLessThan(2);
+    expect(Math.abs(centreMoved.x - edgeB.x - 60) + Math.abs(centreMoved.y - edgeB.y - 30)).toBeLessThan(2);
     await page.getByRole("button", { name: "Flip the tracing paper over" }).click();
     await expect(page.getByRole("button", { name: "Flip the tracing paper over" })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("button", { name: "Clear the tracing paper" }).click();

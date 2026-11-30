@@ -3,7 +3,7 @@
  * that starts on it lands on the paper and moves, turns and flips with it. Drag an edge or corner to resize it (Tim,
  * 29 Nov 2026): the opposite edges stay still and so does the ink. Put its ink onto the page under it, where it lies
  * now, turned and flipped as the paper is (Tim, 29 Nov 2026); the paper keeps its own copy. Slide it by its tab; turn it with the blue arrow (quarter turns
- * snap); add a centre of rotation on the paper to pin it and turn it about that point; flip it over; copy what is
+ * snap); add a centre of rotation on the paper to turn it about that point (the tab still slides it, the centre going with it); flip it over; copy what is
  * underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when that was the last ink drawn. Screen only.
  */
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -140,16 +140,17 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     }, () => { setDrawing(undefined); remember(); const now = live(); set({ ...now, ink: [...now.ink, stroke] }); });
   };
 
-  // Slide by the tab; a centre of rotation pins the paper, as a pencil point through real tracing paper would.
+  // Slide by the tab. A centre of rotation goes with the paper, staying on the same spot of it (Tim, 30 Nov 2026: the
+  // tab must always move the paper, turned and pinned or not); drag the centre itself to put it somewhere else.
   const slide = (e: ReactPointerEvent) => {
-    if (live().centre) return;
     const start = [e.clientX, e.clientY], from = live(), sides = paperSides(from);
     follow(e, (x, y) => {
       // The tab never leaves the frame, so the paper can always be picked up again.
       const box = frame()?.getBoundingClientRect(), scale = k(from.x, from.y), [tx, ty] = rot([(sides.l + sides.r) / 2, sides.t - 3.25 * handleScale(scale)], from.t).map(v => v * scale);
       let nx = from.x + x - start[0], ny = from.y + y - start[1];
       if (box) { nx = Math.max(8 - tx, Math.min(box.width - 8 - tx, nx)); ny = Math.max(8 - ty, Math.min(box.height - 8 - ty, ny)); }
-      set({ ...live(), x: nx, y: ny });
+      const now = live(), dx = nx - now.x, dy = ny - now.y;
+      set({ ...now, x: nx, y: ny, centre: now.centre && [now.centre[0] + dx, now.centre[1] + dy] });
     });
   };
   // Turn about the centre of rotation, or the middle; quarter turns snap.
@@ -281,7 +282,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
         {/* Small corner marks show the sheet can be resized. */}
         <path d={`M${bl} ${bt + 4 * u}V${bt}H${bl + 4 * u}M${br - 4 * u} ${bt}H${br}V${bt + 4 * u}M${br} ${bb - 4 * u}V${bb}H${br - 4 * u}M${bl + 4 * u} ${bb}H${bl}V${bb - 4 * u}`} fill="none" stroke="#6c808c" strokeWidth={0.6 * u} strokeLinecap="round" pointerEvents="none"/>
       </g>
-      <g className={centre ? undefined : "qb-tool-grip"} opacity={centre ? 0.45 : 1} onPointerDown={slide} role="button" aria-label={centre ? "Tracing paper pinned by its centre of rotation" : "Move the tracing paper"}>
+      <g className="qb-tool-grip" onPointerDown={slide} role="button" aria-label="Move the tracing paper">
         <g transform={`translate(${mid} ${sides.t}) scale(${u})`}>
           <rect x={-13} y={-8.5} width={26} height={8.5} fill="transparent"/>
           <rect x={-11} y={-6.5} width={22} height={6.5} rx={2} fill="#fff" stroke="#9fb0c6" strokeWidth={0.3}/>
