@@ -27,8 +27,9 @@ export function useRebuiltCount(ask: boolean) {
     if (ask && (!last || Date.now() - last.at > FRESH_MS)) {
       fetch(`${siteBase()}api/library/feedback`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((body) => { if (body && Array.isArray(body.rebuilt)) announceRebuilt(body.rebuilt.length); })
-        .catch(() => { /* No count when feedback is off or the site runs without the Worker. */ });
+        .then((body) => announceRebuilt(body && Array.isArray(body.rebuilt) ? body.rebuilt.length : 0))
+        // No count when feedback is off or the site runs without the Worker; ask again in five minutes.
+        .catch(() => announceRebuilt(0));
     }
     return () => window.removeEventListener(REBUILT_EVENT, hear);
   }, [ask]);

@@ -191,7 +191,7 @@ again", copies the earlier files forward as the newest version), updates the ban
 its thread and the project chat. Nothing is shared as ready until Tim checks it.
 
 The closing comment says what changed in a sentence staff can read and ends with a hidden marker naming
-the version it published, then the footer:
+the version it published, then the footer (not for "Make current again", which rebuilds nothing):
 
 ```
 Rebuilt from these comments: a and b only, a new Challenge A(d). The earlier version is in History.

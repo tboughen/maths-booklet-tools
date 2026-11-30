@@ -147,7 +147,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           </label>
           {!tools.off && (
             <button type="button" className="library-inbox" aria-expanded={drawer} onClick={() => setDrawer(true)}>
-              <MessageSquare size={16} aria-hidden="true" />Feedback to act on<b>{tools.all.length}</b>{forYou.length > 0 && <b className="is-teal" aria-label={`, ${forYou.length} for you to look at`}>{forYou.length}</b>}
+              <MessageSquare size={16} aria-hidden="true" />Feedback to act on<b>{tools.all.length}</b>{forYou.length > 0 && <b className="is-teal">{forYou.length}<span className="sr-only"> for you to look at</span></b>}
             </button>
           )}
           <div className="library-views" role="group" aria-label="View">

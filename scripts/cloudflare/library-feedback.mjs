@@ -99,10 +99,18 @@ const resourceFor = (list, key) => list?.resources?.find(r => r.year === key.yea
  */
 export async function listRebuilt(env, fetcher, email, threads, checks, list) {
   if (!email || !list) return [];
+  return pickRebuilt(await closedThreads(env, fetcher), email, threads, checks, list);
+}
+// Started alongside the open threads, so a page load waits for one GitHub round trip, not two.
+async function closedThreads(env, fetcher) {
   const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(first:50,states:CLOSED,labels:["${label}"],orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number body closedAt comments(first:${feedbackLimits.comments}){nodes{body createdAt}}}}}}`;
   const data = await github(env, fetcher).call('POST', 'https://api.github.com/graphql', { query, variables: feedbackRepo });
   const nodes = data?.data?.repository?.issues?.nodes;
   if (!Array.isArray(nodes)) throw new Error('GitHub gave no issues');
+  return nodes;
+}
+function pickRebuilt(nodes, email, threads, checks, list) {
+  if (!email || !list) return [];
   const me = String(email).toLowerCase(), seen = [], out = [];
   for (const issue of nodes) {
     let key;
@@ -164,9 +172,10 @@ export async function libraryFeedback(request, env, claims, fetcher = fetch) {
   const email = claims.email;
   if (request.method === 'GET') {
     try {
-      const [threads, { checks }, list] = await Promise.all([listThreads(env, fetcher, email), readChecks(env).catch(() => ({ checks: {} })), readList(env).catch(() => null)]);
       // The notice is extra: if it cannot be worked out, the threads still load.
-      const rebuilt = await listRebuilt(env, fetcher, email, threads, checks, list).catch(() => []);
+      const [threads, { checks }, list, closed] = await Promise.all([listThreads(env, fetcher, email), readChecks(env).catch(() => ({ checks: {} })), readList(env).catch(() => null), closedThreads(env, fetcher).catch(() => [])]);
+      let rebuilt;
+      try { rebuilt = pickRebuilt(closed, email, threads, checks, list); } catch { rebuilt = []; }
       return json(200, { threads, checks, rebuilt, canAct: canAct(env, email), me: displayName(email) });
     }
     catch { return json(502, { error: 'Feedback could not be loaded. Try again in a minute.' }); }
