@@ -71,7 +71,7 @@ export function exact(s: string): Q {
   return f ? q(BigInt(n + f), 10n ** BigInt(f.length)) : q(BigInt(n), 1n);
 }
 /** The house answer colour, as on graphs, ratio tables, trees and worksheet answer lines. */
-export const BAR_ANSWER_COLOUR = "#b0125b";
+export const BAR_ANSWER_COLOUR = "#cc0000";
 /** Labels an answers copy shows only because they were saved hidden: drawn in the answer colour. */
 export const REVEALED_LABELS = new WeakSet<Label>();
 /** A label's artwork, recoloured when it is a revealed saved answer. */

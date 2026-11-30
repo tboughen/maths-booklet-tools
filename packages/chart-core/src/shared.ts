@@ -139,7 +139,7 @@ export const pictogramKeyHidden = (d: { kind: string; pictogram?: PictogramSetti
 export const singleSetNote = (name: string) =>
   `A ${name.toLowerCase()} draws only the first data set. The other data sets are kept for dual and composite bar charts.`;
 /** The house answer colour, as on graphs, ratio tables, trees and worksheet answer lines. */
-export const CHART_ANSWER_COLOUR = "#b0125b";
+export const CHART_ANSWER_COLOUR = "#cc0000";
 
 const NUMBER = /^-?\d{1,9}(\.\d{1,4})?$/;
 export function readNumber(text: string): number | null {

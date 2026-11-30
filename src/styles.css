@@ -162,11 +162,11 @@ h1 { margin: 0; font: 650 31px/1.1 Georgia, "Times New Roman", serif; letter-spa
 .object-names .object-name { cursor: grab; fill: #202224; }
 .object-names .object-name rect.object-name-hit { fill: transparent; }
 .point-labels text { fill: #202224; }
-.point-labels .point-label--answer text { fill: #b0125b; }
+.point-labels .point-label--answer text { fill: #cc0000; }
 /* A white outline under names and labels, so lines stop just short of the letters. */
 .graph-canvas .object-names .object-name .text-halo text,
 .graph-canvas .point-labels text.text-halo { fill: #fff; stroke: #fff; stroke-width: 3.6px; stroke-linejoin: round; }
-.object-names .object-name--answer { fill: #b0125b; }
+.object-names .object-name--answer { fill: #cc0000; }
 .object-names .object-name.selected text { fill: var(--blue); }
 .graph-axes { stroke: #25282a; stroke-width: 3.175; fill: none; }
 #editor-axis-arrow path { fill: #25282a; }
@@ -178,16 +178,16 @@ h1 { margin: 0; font: 650 31px/1.1 Georgia, "Times New Roman", serif; letter-spa
 .graph-straight { stroke: #222426; stroke-width: 3; stroke-linecap: round; fill: none; pointer-events: none; }
 .graph-straight--selected { stroke: var(--blue); stroke-width: 4; }
 .graph-vector-arrow { fill: #222426; stroke: none; pointer-events: none; }
-.graph-vector-arrow--answer { fill: #b0125b; }
+.graph-vector-arrow--answer { fill: #cc0000; }
 .graph-vector-arrow--selected { fill: var(--blue); }
 .graph-point { stroke: #222426; stroke-width: 3; stroke-linecap: round; fill: none; pointer-events: none; }
 .graph-point--selected { stroke: var(--blue); stroke-width: 4; }
 /* Answer-only objects: printed on the answers copy only, so the editor shows them in the answer colour. */
-.graph-straight--answer, .graph-point--answer { stroke: #b0125b; }
+.graph-straight--answer, .graph-point--answer { stroke: #cc0000; }
 .graph-polygon { stroke: #222426; stroke-width: 3; stroke-linejoin: round; fill: none; pointer-events: none; }
 .graph-polygon--shaded { fill: #d4d4d4; }
-.graph-polygon--answer { stroke: #b0125b; }
-.graph-polygon--answer.graph-polygon--shaded { fill: #b0125b; fill-opacity: .18; }
+.graph-polygon--answer { stroke: #cc0000; }
+.graph-polygon--answer.graph-polygon--shaded { fill: #cc0000; fill-opacity: .18; }
 .graph-polygon--selected { stroke: var(--blue); stroke-width: 4; }
 .gradient-triangle path { stroke: #222426; stroke-width: 2; fill: none; pointer-events: none; }
 /* Bold lines (U111): the axes and plotted lines are 1.5 times as heavy; the grid keeps its weight. */
@@ -195,14 +195,14 @@ h1 { margin: 0; font: 650 31px/1.1 Georgia, "Times New Roman", serif; letter-spa
 .graph-canvas--bold .graph-straight, .graph-canvas--bold .graph-point, .graph-canvas--bold .graph-polygon { stroke-width: 4.5; }
 .graph-canvas--bold .graph-straight--selected, .graph-canvas--bold .graph-point--selected, .graph-canvas--bold .graph-polygon--selected { stroke-width: 6; }
 .graph-canvas--bold .gradient-triangle path { stroke-width: 3; }
-.gradient-triangle--answer path { stroke: #b0125b; }
+.gradient-triangle--answer path { stroke: #cc0000; }
 .graph-canvas .gradient-triangle text.text-halo { fill: #fff; stroke: #fff; stroke-width: 3.6px; stroke-linejoin: round; }
 .gradient-triangle .point-label text { fill: #202224; }
-.gradient-triangle .point-label--answer text { fill: #b0125b; }
+.gradient-triangle .point-label--answer text { fill: #cc0000; }
 .graph-canvas .gradient-triangle .point-label text.text-halo { fill: #fff; }
 /* Inequality regions (U73): grey shading under the grid; hidden answers in a pale answer colour. */
 .graph-region { fill: #d4d4d4; stroke: none; pointer-events: none; }
-.graph-region--answer { fill: #b0125b; fill-opacity: 0.22; }
+.graph-region--answer { fill: #cc0000; fill-opacity: 0.22; }
 .graph-region--selected { fill: #c9daf8; }
 .segment-preview { stroke: var(--blue); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 7 6; }
 .selection-handles circle { fill: #fff; stroke: var(--blue); stroke-width: 3; cursor: grab; }

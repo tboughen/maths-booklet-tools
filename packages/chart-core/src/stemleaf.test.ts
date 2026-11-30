@@ -5,7 +5,7 @@ import { STEMLEAF_DEFAULTS, stemLeaves, type StemleafSettings } from "./shared";
 import { examples } from "./examples";
 import * as io from "./interchange";
 
-const PINK = "#b0125b";
+const PINK = "#cc0000";
 function stems(change: (s: StemleafSettings) => void = () => {}): Envelope {
   const e = create();
   e.document.kind = "stemleaf";

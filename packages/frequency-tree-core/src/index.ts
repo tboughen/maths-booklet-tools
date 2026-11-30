@@ -211,7 +211,7 @@ export function forView(e: Envelope, view: "pupil" | "answer", mark = false): En
 /** Labels a teacher copy shows only because they were saved hidden: drawn in the answer colour. */
 const REVEALED = new WeakSet<Label>();
 /** The house answer colour, as on ratio tables, graphs and worksheet answer lines. */
-export const TREE_ANSWER_COLOUR = "#b0125b";
+export const TREE_ANSWER_COLOUR = "#cc0000";
 export function allLabels(d: TreeDocument): Label[] {
   return [d.total, ...d.nodes.flatMap((b) => [b.category, b.count]), ...d.questions.map((q) => q.answer)];
 }

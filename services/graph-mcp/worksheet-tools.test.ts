@@ -281,8 +281,8 @@ describe("booklet tool", () => {
     expect(pupilWord.start).toBe(1);
     expect(pupilWord.xml).toContain("<w:titlePg/>");
     expect(Object.keys(pupilWord.files).filter((f) => f.endsWith(".odttf"))).toHaveLength(4);
-    expect(pupilWord.xml).not.toContain("B0125B");
-    expect(answersWord.xml).toContain("B0125B");
+    expect(pupilWord.xml).not.toContain("CC0000");
+    expect(answersWord.xml).toContain("CC0000");
 
     expect(reply.lessons.map((l) => l.firstPage)).toEqual(full.lessonPages);
     for (const [i, lesson] of reply.lessons.entries()) {

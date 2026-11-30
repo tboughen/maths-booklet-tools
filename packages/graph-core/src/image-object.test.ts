@@ -45,7 +45,7 @@ describe("graph images and vectors", () => {
     });
     expect(e.document.objects[0]).toMatchObject({ arrow: "middle" });
     expect((renderDiagramSvg(documentFromEnvelope(e), "pupil").match(/class="vector-arrow"/g) ?? []).length).toBe(1);
-    expect(renderDiagramSvg(documentFromEnvelope(e), "answer")).toMatch(/class="vector-arrow"[^>]*fill="#b0125b"/);
+    expect(renderDiagramSvg(documentFromEnvelope(e), "answer")).toMatch(/class="vector-arrow"[^>]*fill="#cc0000"/);
     expect(() => createGraph({ objects: [{ kind: "line", start: { x: 0, y: 0 }, end: { x: 1, y: 1 }, arrow: "end" }] })).toThrow(/only a segment/);
     const bad = structuredClone(e);
     (bad.document.objects[0] as { display: string }).display = "line";
@@ -92,7 +92,7 @@ describe("real-life and travel graphs", () => {
     expect((pupil.match(/class="graph-curve"/g) ?? []).length).toBe(1);
     expect((answer.match(/class="graph-curve"/g) ?? []).length).toBe(2);
     expect(pupil).not.toContain("graph-reading");
-    expect(answer).toMatch(/class="graph-reading"[^]*?fill="#b0125b"/);
+    expect(answer).toMatch(/class="graph-reading"[^]*?fill="#cc0000"/);
     expect(pupil).toMatch(/d="M [\d.]+ [\d.]+ L /);
   });
   it("draws smooth curves through every point and reading legs that end on the axes", async () => {

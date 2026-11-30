@@ -104,7 +104,7 @@ describe("sample space diagrams (P-3)", () => {
     expect(() => s.setCell(blank, "r1", "c1", { ring: true })).toThrow(/blank cell cannot be circled/);
     const filled = s.setCell(blank, "r1", "c1", { text: "2", ring: "hidden" });
     expect(s.renderSvg(filled)).not.toContain("<ellipse");
-    expect(s.renderSvg(s.forView(filled, "answer", true))).toMatch(/<ellipse[^>]*stroke="#b0125b"/);
+    expect(s.renderSvg(s.forView(filled, "answer", true))).toMatch(/<ellipse[^>]*stroke="#cc0000"/);
     expect(s.setCell(filled, "r1", "c1", { text: "" }).document.rows[0].cells[0].ring).toBeUndefined();
     expect(s.numberOf("1/-2")).toBeNull();
     expect(s.setCell(blank, "r1", "c1", { text: "1 / 36" }).document.rows[0].cells[0].text).toBe("1/36");

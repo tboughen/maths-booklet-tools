@@ -70,7 +70,7 @@ it("creates a compound shape with a hidden answer, revises it and prints verifie
   const svg = await (await fetch(r.downloads.svg.url)).text();
   expect(svg).toContain("<svg");
   // The saved answer never reaches the pupil copy.
-  expect(svg).not.toContain("#b0125b");
+  expect(svg).not.toContain("#cc0000");
 
   const answer = await call(client, "create_diagram", { kind: "area", envelope: r.envelope, outputView: "answer" });
   expect(answer.outputView).toBe("answer");

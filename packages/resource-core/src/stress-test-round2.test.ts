@@ -12,7 +12,7 @@ import { renderResource, validate, type Resource } from "./index";
 import { writeWorksheetDocx, type DocxOptions } from "./docx";
 import { packAnswerLines } from "./text";
 
-const ANSWER = "#b0125b";
+const ANSWER = "#cc0000";
 const font = (seed: number) => Uint8Array.from({ length: 64 }, (_, i) => (i * 7 + seed) % 256);
 const wordOptions = (view: "pupil" | "answers"): DocxOptions => ({
   view,

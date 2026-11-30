@@ -125,7 +125,7 @@ describe("silent starter layout", () => {
     const choice = run.document.starters[0].cards[0].items[1];
     if (choice.type !== "choice") throw Error("fixture changed");
     choice.answer = 3;
-    const answer = "#b0125b";
+    const answer = "#cc0000";
     expect(renderStarterRun(validateStarterRun(run)).cards[0]).not.toContain(answer);
     expect(renderStarterRun(validateStarterRun(run), { view: "answers" }).cards[0]).toContain(answer);
   });

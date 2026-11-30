@@ -67,7 +67,7 @@ it("creates a tree with a hidden answer line, completes only on request and prin
   verifyPrintBytes(png, r.printRaster.width, r.printRaster.height);
   const svg = await (await fetch(r.downloads.svg.url)).text();
   expect(svg).toContain("<svg");
-  expect(svg).not.toContain("#b0125b");
+  expect(svg).not.toContain("#cc0000");
 
   const done = await call(client, "revise_diagram", {
     kind: "factor-tree",
@@ -79,7 +79,7 @@ it("creates a tree with a hidden answer line, completes only on request and prin
   expect(d.product).toEqual({ text: "2^2 × 3 × 5", show: "hidden" });
   expect(done.warnings).toContain("7 × 10 is 70, not 60.");
   const answers = await call(client, "revise_diagram", { kind: "factor-tree", envelope: done.envelope, baseHash: done.contentHash, operations: [], outputView: "answer" });
-  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#b0125b");
+  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#cc0000");
 
   const stale = await client.callTool({ name: "revise_diagram", arguments: { kind: "factor-tree", envelope: r.envelope, baseHash: "0".repeat(64), operations: [{ op: "add_tree" }] } });
   expect(stale.isError).toBe(true);

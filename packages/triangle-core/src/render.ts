@@ -20,7 +20,7 @@ import { heightFoot } from "./geometry";
 
 export const FONT = (11 * 25.4) / 72;
 /** Saved answers revealed on an answers copy print in the house answer colour. */
-export const TRIANGLE_ANSWER_COLOUR = "#b0125b";
+export const TRIANGLE_ANSWER_COLOUR = "#cc0000";
 export const escapeXml = (s: string) =>
   s
     .replaceAll("&", "&amp;")

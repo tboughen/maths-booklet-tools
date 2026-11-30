@@ -232,8 +232,26 @@ export const n = (v: number) => String(Math.round(v * 100) / 100);
 
 export const hasFraction = (line: Line) => line.some((r) => r.frac);
 
-/** One SVG text element; runs become tspans. A line holding stacked fractions is drawn in pieces. */
+/**
+ * Saved answers on an answers copy (Tim, 30 November 2026, option A): red, 8% larger than the text
+ * around them and bolder. The weight is a thin outline in the same red (2.5% of the size), so maths
+ * letters keep STIX Two serif italic and every font thickens alike in the SVG, PNG and PDF.
+ */
+export const ANSWER_INK = "#cc0000";
+export const ANSWER_SCALE = 1.08;
+export const ANSWER_EMBOLDEN = 0.025;
+const answerStroke = (fill: string, size: number) =>
+  fill.toLowerCase() === ANSWER_INK ? ` stroke="${ANSWER_INK}" stroke-width="${n(size * ANSWER_EMBOLDEN)}" stroke-linejoin="round"` : "";
+
+/**
+ * One SVG text element; runs become tspans. A line holding stacked fractions is drawn in pieces.
+ * Text in the answer colour is drawn in the answer style (ANSWER_SCALE larger, emboldened).
+ */
 export function textSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end" = "start") {
+  return plainTextSvg(line, x, y, fill.toLowerCase() === ANSWER_INK ? size * ANSWER_SCALE : size, fill, anchor);
+}
+
+function plainTextSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end" = "start"): string {
   if (hasFraction(line)) return fractionLineSvg(line, x, y, size, fill, anchor);
   // A raised power is a smaller tspan moved up by dy; the next run moves back down to the baseline.
   let raised = false;
@@ -248,7 +266,7 @@ export function textSvg(line: Line, x: number, y: number, size: number, fill: st
       return attr ? `<tspan${attr}>${esc(r.text)}</tspan>` : esc(r.text);
     })
     .join("");
-  return `<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" fill="${fill}"${anchor === "start" ? "" : ` text-anchor="${anchor}"`} xml:space="preserve">${spans}</text>`;
+  return `<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" fill="${fill}"${answerStroke(fill, size)}${anchor === "start" ? "" : ` text-anchor="${anchor}"`} xml:space="preserve">${spans}</text>`;
 }
 
 /** A line with stacked fractions: plain pieces as text, each fraction as two centred parts and a bar. */
@@ -259,7 +277,7 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
   let pending: Line = [];
   const flush = () => {
     if (!pending.length) return;
-    out.push(textSvg(pending, at, y, size, fill));
+    out.push(plainTextSvg(pending, at, y, size, fill));
     at += lineWidth(pending, size);
     pending = [];
   };
@@ -282,7 +300,7 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
         return attr ? `<tspan${attr}>${esc(c)}</tspan>` : esc(c);
       })
       .join("");
-    return `<text x="${n(cx)}" y="${n(baseline)}" font-size="${n(fs)}" fill="${fill}" text-anchor="middle"${bold ? ' font-weight="600"' : ""} xml:space="preserve">${spans}</text>`;
+    return `<text x="${n(cx)}" y="${n(baseline)}" font-size="${n(fs)}" fill="${fill}"${answerStroke(fill, fs)} text-anchor="middle"${bold ? ' font-weight="600"' : ""} xml:space="preserve">${spans}</text>`;
   };
   for (const r of line) {
     if (!r.frac) {
@@ -297,7 +315,7 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
     const half = Math.max(fracPartWidth(r.frac.num, size, bold), fracPartWidth(r.frac.den, size, bold)) / 2 + 0.4;
     // A bold fraction ("**Gradient = {1/2}**") has bold parts and a heavier bar, to match its words.
     out.push(
-      `<g data-fraction="stacked">${part(r.frac.num, cx, axis - 0.55, bold)}<line x1="${n(cx - half)}" y1="${n(axis)}" x2="${n(cx + half)}" y2="${n(axis)}" stroke="${fill}" stroke-width="${bold ? 0.45 : 0.3}"/>${part(r.frac.den, cx, axis + 0.55 + fs * 0.728, bold)}</g>`,
+      `<g data-fraction="stacked">${part(r.frac.num, cx, axis - 0.55, bold)}<line x1="${n(cx - half)}" y1="${n(axis)}" x2="${n(cx + half)}" y2="${n(axis)}" stroke="${fill}" stroke-width="${bold || fill.toLowerCase() === ANSWER_INK ? 0.45 : 0.3}"/>${part(r.frac.den, cx, axis + 0.55 + fs * 0.728, bold)}</g>`,
     );
     at += w;
   }
@@ -371,3 +389,25 @@ export function packAnswerLines<T>(lines: T[], width: number, need: (line: T) =>
  */
 export const stubFits = (room: number, answer: string, size: number, maths: boolean) =>
   room >= 30 && (!maths || !answer || plainWidth(answer, size) + 2 <= room);
+
+/**
+ * A diagram's answers-copy SVG in the answer style's weight: each text element (or text-only group)
+ * filled in the answer colour gains the same thin red outline as textSvg gives answers. Sizes are
+ * left alone so the diagram's own layout is unchanged.
+ */
+export function emboldenAnswerText(svg: string): string {
+  const fill = new RegExp(`\\bfill="${ANSWER_INK}"`, "i");
+  // A text that sets stroke="none" (most diagrams do) takes the outline in its place; any other stroke is kept.
+  const add = (tag: string, size: string | undefined) => {
+    if (!size || /\bstroke="(?!none")/.test(tag)) return tag;
+    const outline = `stroke="${ANSWER_INK}" stroke-width="${n(Number(size) * ANSWER_EMBOLDEN)}" stroke-linejoin="round"`;
+    return /\bstroke="none"/.test(tag) ? tag.replace(/\bstroke="none"/, outline) : tag.replace(/\s*\/?>$/, (end) => ` ${outline}${end}`);
+  };
+  const sized = (tag: string) => tag.match(/\bfont-size="([\d.]+)(?:px)?"/)?.[1];
+  // Text-only groups: <g fill=red font-size=..> <text>..</text>... </g>
+  svg = svg.replace(/<g\b[^>]*>(?:\s*<text\b[^>]*>[\s\S]*?<\/text>)+\s*<\/g>/g, (group) => {
+    const open = group.match(/^<g\b[^>]*>/)![0];
+    return fill.test(open) ? add(open, sized(open)) + group.slice(open.length) : group;
+  });
+  return svg.replace(/<text\b[^>]*>/g, (tag) => (fill.test(tag) ? add(tag, sized(tag)) : tag));
+}

@@ -44,7 +44,7 @@ describe("a table whose shaded first row holds blanks and hidden answers", () =>
     expect(pupil.issues).toEqual([]);
     // The 3 in the x row prints only on the answers copy, in the answer colour.
     expect(pupil.pages[0]).not.toMatch(/>3<\/t/);
-    expect(answers.pages[0]).toMatch(/fill="#b0125b"[^>]*>3</);
+    expect(answers.pages[0]).toMatch(/fill="#cc0000"[^>]*>3</);
     // The pupil copy differs from the answers copy only by that answer.
     expect(pupil.pages[0].length).toBeLessThan(answers.pages[0].length);
   });

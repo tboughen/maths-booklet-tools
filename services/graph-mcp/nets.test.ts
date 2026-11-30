@@ -62,9 +62,9 @@ it("draws a cube net at true size, marks the opposite face only on request and k
 
   const marked = await call(client, "revise_diagram", { kind: "nets", envelope: r.envelope, baseHash: r.contentHash, operations: [{ op: "mark_opposite", netId: "n1", faceId: "f1" }] });
   expect(marked.envelope.document.nets[0].faces[5].mark).toEqual({ kind: "dot", show: "hidden" });
-  expect(await (await fetch(marked.downloads.svg.url)).text()).not.toContain("#b0125b");
+  expect(await (await fetch(marked.downloads.svg.url)).text()).not.toContain("#cc0000");
   const answers = await call(client, "revise_diagram", { kind: "nets", envelope: marked.envelope, baseHash: marked.contentHash, operations: [], outputView: "answer" });
-  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#b0125b");
+  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#cc0000");
 
   const notNet = await call(client, "create_diagram", { kind: "nets", spec: { nets: [{ squares: [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [3, 1]], caption: "C" }] } });
   expect(notNet.warnings.join(" ")).toContain("Net C does not fold into a cube");
