@@ -44,7 +44,7 @@
 
 /* The four lesson states, on rings, squares and rows. */
 .resource-library { --lib-none: #cdd6e1; --lib-waiting: #c27400; --lib-feedback: #7a3fd1; --lib-ready: #1d8a4e; --lib-violet: #6a2fc4; --lib-violet-soft: #f1eafd; --lib-amber-soft: #fff4e0; --lib-teal: #0b6e75; --lib-teal-soft: #e3f4f3; }
-.library-ring { width: 56px; height: 56px; }
+.library-ring { width: 56px; height: 56px; overflow: visible; }
 .library-ring circle { fill: none; stroke-width: 7; }
 .library-ring text { font-size: 12px; font-weight: 700; fill: var(--md-ink); }
 .library-ring text.is-long { font-size: 10px; }

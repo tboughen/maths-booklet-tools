@@ -40,6 +40,10 @@ test("a year shows rings in teaching order and a unit shows its parts, versions,
   await expect(a7).toContainText("1 feedback");
   await expect(a7.locator(".library-pills")).toHaveText("Foundation");
   await expect(a7.locator("circle.is-feedback")).toHaveCount(1);
+  // A unit in two pieces: a navy tick at 12 o'clock where the first starts, and one where the second starts.
+  const ticks = a7.locator(".library-ring-tick");
+  await expect(ticks).toHaveCount(2);
+  expect(await ticks.first().evaluate((l) => ["x1", "x2", "y2"].map((k) => Number(l.getAttribute(k))))).toEqual([28, 28, 0.5]);
   await expect(units.getByRole("heading", { name: "Also for Year 9" })).toBeVisible();
   await a7.click();
   await expect(page).toHaveURL(/\/library\?year=9&unit=A7$/);
