@@ -34,7 +34,7 @@ describe("gradient triangles (U76)", () => {
     expect(pupilLabels).toContain(">………</text>");
     expect(pupilLabels).not.toMatch(/>[36]</);
     expect(pupil).not.toContain("gradient-labels-answer");
-    expect(answer).toMatch(/gradient-labels-answer[^>]*fill="#b0125b"[\s\S]*>6<\/text>/);
+    expect(answer).toMatch(/gradient-labels-answer[^>]*fill="#cc0000"[\s\S]*>6<\/text>/);
   });
 
   it("draws no labels unless asked and leaves files without a triangle unchanged", async () => {

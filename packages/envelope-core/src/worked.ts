@@ -14,7 +14,8 @@
  */
 import { z } from "zod";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
-import { ANSWER_COLOUR } from "./answer-state";
+/** Worked notes keep the dark-pink guidance colour (rulebook), apart from the red answer colour. */
+export const WORKED_PINK = "#b0125b";
 
 export const WORKED_MAX = 12;
 export const WORKED_TEXT_MAX = 160;
@@ -247,8 +248,8 @@ export function withWorked(svg: string, notes: readonly WorkedNote[], options: {
   const root = !grown ? f.tag : options.inPlace ? f.tag.replace(/^<svg\b/, '<svg overflow="visible"') : grownRoot(f.tag, page, vb);
   const drawn =
     `<g data-layer="worked" font-family="STIX Two Text,STIX Two Math,serif" font-size="${n(FONT_MM * sy)}">` +
-    (leaders.length ? `<g fill="none" stroke="${ANSWER_COLOUR}" stroke-width="${n(0.35 * sx)}" stroke-linecap="round">${leaders.join("")}</g>` : "") +
-    `<g fill="${ANSWER_COLOUR}">${texts.join("")}</g></g>`;
+    (leaders.length ? `<g fill="none" stroke="${WORKED_PINK}" stroke-width="${n(0.35 * sx)}" stroke-linecap="round">${leaders.join("")}</g>` : "") +
+    `<g fill="${WORKED_PINK}">${texts.join("")}</g></g>`;
   const close = svg.lastIndexOf("</svg>");
   const start = svg.indexOf(f.tag);
   return `${svg.slice(0, start)}${root}${svg.slice(start + f.tag.length, close)}${drawn}${svg.slice(close)}`;

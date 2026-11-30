@@ -320,7 +320,7 @@ reviewed extension or tool.
   `xTitle`, `yAxis`) merge field by field with the current settings (axes and each kind's settings too); a given
   `points`, `classes` or `rows` array replaces them all.
 - `outputView` is `pupil` by default; `answer` draws hidden values in the artwork only, in the house
-  answer colour (pink, `#b0125b`), as worksheet answers copies do. The
+  answer colour (red, `#cc0000`), as worksheet answers copies do. The
   returned JSON, hash and editor link always keep the saved pupil document, which can contain
   hidden answers.
 - Responses carry the preview, outlined SVG, verified 600 ppi PNG, JSON, physical size, print

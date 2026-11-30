@@ -22,7 +22,7 @@ export const MAX_OUTCOMES = 10;
 export const MAX_HEADING = 12;
 export const MAX_TITLE = 24;
 export const MAX_CELL = 16;
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 export const OPERATIONS = ["sum", "product", "difference", "pair"] as const;
 export type Operation = (typeof OPERATIONS)[number];
 /** The corner sign printed for each arithmetic fill. */

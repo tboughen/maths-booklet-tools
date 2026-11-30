@@ -26,7 +26,7 @@ export const RENDERER_VERSION = "two-way-table-1" as const;
 
 export const MAX_CATEGORIES = 5;
 export const MAX_HEADING = 24;
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 
 /** "omit" (Leave out, 22 Nov 2026) keeps the value but prints nothing in either copy. */
 const show = z.enum(["show", "hidden", "omit"]);

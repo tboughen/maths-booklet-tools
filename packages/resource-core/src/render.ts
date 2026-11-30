@@ -3,7 +3,7 @@ import { drawDiagram, svgSizeMm } from "../../diagram-core/src/registry";
 import { answerLeaks } from "../../diagram-core/src/answer-leaks";
 import { diagramEnvelope, LAYOUTS, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource, type Side } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
-import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
+import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import { measuredWidths, type FontStyle } from "./metrics";
 import { ratioBottomBaselineMm } from "../../ratio-table-core/src/svg";
 
@@ -93,7 +93,8 @@ function noteInline(source: string, ctx: AnyCtx) {
 function para(source: string, width: number, ctx: AnyCtx, opts: { size?: number; fill?: string; base?: FontStyle; x?: number } = {}): Frag {
   noteInline(source, ctx);
   const size = opts.size ?? S.body;
-  const lines = wrap(source, size, width, opts.base, ctx.maths);
+  // Answer-coloured text prints ANSWER_SCALE larger, so it wraps to a narrower measure to fit.
+  const lines = wrap(source, size, opts.fill?.toLowerCase() === ANSWER_INK ? width / ANSWER_SCALE : width, opts.base, ctx.maths);
   const lh = lineBox(size);
   // W12: with maths notation on, fraction markup that did not parse is reported even when the text
   // has no stacked fraction: an unmatched brace, or braces round a slash that is not a fraction.
@@ -195,6 +196,7 @@ function diagram(d: Diagram, w: number, ctx: AnyCtx): Frag {
   try {
     const envelope = diagramEnvelope(d);
     drawn = drawDiagram(d.tool, envelope, ctx.view === "answers" ? "answer" : "pupil");
+    if (ctx.view === "answers") drawn = { ...drawn, svg: emboldenAnswerText(drawn.svg) };
     // W90: a pupil copy never shows a saved answer.
     if (ctx.view !== "answers") for (const leak of answerLeaks(d.tool, envelope, drawn.svg)) issue(ctx, leak.message);
   } catch (error) {
@@ -224,7 +226,7 @@ export function answerNeed(l: Extract<Leaf, { type: "answerLine" }>, maths: bool
   if (l.blanks) return answerFrame(widthOf, l.prefix, l.blanks, l.suffix).width;
   const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
   const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
-  return pre + post + Math.max(ANSWER_LINE_MIN, l.answer ? widthOf(l.answer) + 2 : 0);
+  return pre + post + Math.max(ANSWER_LINE_MIN, l.answer ? widthOf(l.answer) * (l.given ? 1 : ANSWER_SCALE) + 2 : 0);
 }
 /** Inset of model working inside a working space (answers copy). */
 export const SPACE_WORKING = { x: 2, top: 1.5 } as const;
@@ -276,7 +278,7 @@ function answerRow(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, ct
   const slot = one?.blanks
     ? Math.min(w, answerNeed(one, maths))
     : one
-    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) : 0, w)
+    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w)
     : (w - (lines.length - 1) * ANSWER_SLOT_GAP) / lines.length;
   const out: string[] = [];
   lines.forEach((l, i) => {
@@ -293,7 +295,7 @@ function answerRow(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, ct
       x2 = x0 + slot - post;
     if (x2 - x1 < ANSWER_LINE_MIN) issue(ctx, "An answer line is shorter than 18 mm.");
     // The saved answer is written on the line in the answers copy; it must not run past it.
-    const answerW = l.answer ? widthOf(l.answer) : 0;
+    const answerW = l.answer ? widthOf(l.answer) * (l.given ? 1 : ANSWER_SCALE) : 0;
     if (l.answer && answerW + 2 > x2 - x1 + 0.01)
       issue(ctx, `A saved answer is ${n(answerW + 2 - (x2 - x1))} mm wider than its answer line, so it would run past the line in the answers copy. Shorten it or give it a longer line.`);
     out.push(answerRule(x1, x2, base + 0.8, ctx.st.ink));
@@ -519,7 +521,7 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number): Frag
       const textW = w - S.partIndent;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
-      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits(textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0), only.answer, S.body, !!ctx.maths)) {
+      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits((textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0)) / (only.given ? 1 : ANSWER_SCALE), only.answer, S.body, !!ctx.maths)) {
         // A short answer goes on the question's last line, which grows to a full answer row.
         const lift = S.answerRow - lineBox(S.body);
         const head = para(it.text, textW, ctx, { x: S.partIndent });

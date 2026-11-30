@@ -23,7 +23,7 @@ export const MAX_DEPTH = 8;
 export const MAX_NODES = 31;
 export const MAX_DIGITS = 7;
 export const MAX_PRODUCT = 48;
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 
 /** "omit" (Leave out, 22 Nov 2026) keeps the value but prints nothing in either copy. */
 const show = z.enum(["show", "hidden", "omit"]);

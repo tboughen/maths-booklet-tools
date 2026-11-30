@@ -10,7 +10,7 @@ function pie(values: [string, "show" | "hidden"][], categories = values.map((_, 
   e.document.series = [{ name: "f", fill: "white", values: values.map(([value, show]) => ({ value, show })) }];
   return e;
 }
-const PINK = "#b0125b";
+const PINK = "#cc0000";
 
 describe("pie charts", () => {
   it("draws exact sectors clockwise from the upward radius in category order", () => {

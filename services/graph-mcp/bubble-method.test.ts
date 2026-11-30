@@ -66,9 +66,9 @@ it("creates bubble method working with hidden lines, never solves it, and prints
   const png = new Uint8Array(await (await fetch(r.downloads.png.url)).arrayBuffer());
   verifyPrintBytes(png, r.printRaster.width, r.printRaster.height);
   const pupil = await (await fetch(r.downloads.svg.url)).text();
-  expect(pupil).not.toContain("#b0125b");
+  expect(pupil).not.toContain("#cc0000");
   const answers = await call(client, "revise_diagram", { kind: "bubble-method", envelope: r.envelope, baseHash: r.contentHash, operations: [], outputView: "answer" });
-  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#b0125b");
+  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#cc0000");
 
   const wrong = await call(client, "revise_diagram", {
     kind: "bubble-method",

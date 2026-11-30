@@ -28,7 +28,7 @@ export const MAX_STEPS = 8;
 export const MAX_SIDE = 40;
 export const MAX_OP = 12;
 export const MAX_TERMS = 10;
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 /**
  * Bubble looks. "plain" (the default, never saved): black oval bubbles. "house" (25 Nov 2026, for
  * booklet pages in the house style): navy rounded bubbles with navy operations, as on the booklet

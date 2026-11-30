@@ -5,7 +5,7 @@ import { drawDiagram } from "../../diagram-core/src/registry";
 import { answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, BESIDE_GAP, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, partLabel, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View } from "./render";
 import { diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
 import { SIZE, styles, type HouseStyle } from "./style";
-import { fracPieces, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
+import { fracPieces, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
 
 /**
  * Word (.docx) output for the A3 worksheet, built from the same source and the same layout as the
@@ -127,9 +127,13 @@ function rPr(o: RunStyle): string {
   if (o.bold || o.maths) p.push(`<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}" w:eastAsia="${font}"/>`);
   if (o.italic || o.maths) p.push("<w:i/><w:iCs/>");
   if (o.color) p.push(`<w:color w:val="${hex(o.color)}"/>`);
+  // A saved answer (answer colour) prints bold and ANSWER_SCALE larger, as on the PDF pages.
+  const answer = o.color?.toLowerCase() === ANSWER_INK;
+  if (answer) p.push("<w:b/><w:bCs/>");
   if (o.sup) p.push(`<w:vertAlign w:val="superscript"/>`);
   if (o.spacingMm) p.push(`<w:spacing w:val="${Math.round(o.spacingMm * 56.693)}"/>`);
-  const size = o.maths ? (o.sizeMm ?? S.body) * MATHS_SCALE : o.sizeMm;
+  const base = answer ? (o.sizeMm ?? S.body) * ANSWER_SCALE : o.sizeMm;
+  const size = o.maths ? (base ?? S.body) * MATHS_SCALE : base;
   if (size !== undefined) p.push(`<w:sz w:val="${hp(size)}"/><w:szCs w:val="${hp(size)}"/>`);
   // Only answers on an answer line are underlined, so the underline is Edexcel's dotted line.
   if (o.underline) p.push(`<w:u w:val="dotted" w:color="${hex(o.color ?? "#000000")}"/>`);
@@ -313,6 +317,7 @@ export function picture(d: Diagram, w: number, indent: number, ctx: WordCtx): st
   let drawn: ReturnType<typeof drawDiagram>;
   try {
     drawn = drawDiagram(d.tool, diagramEnvelope(d), ctx.view === "answers" ? "answer" : "pupil");
+    if (ctx.view === "answers") drawn = { ...drawn, svg: emboldenAnswerText(drawn.svg) };
   } catch (error) {
     ctx.issues.push({ ...ctx.where, message: `A diagram could not be drawn: ${error instanceof Error ? error.message : "unknown problem"}` });
     return gap(END_MM, indent);
@@ -372,7 +377,7 @@ function answerCells(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, 
   const slot = one?.blanks
     ? Math.min(w, answerNeed(one, maths))
     : one
-    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) : 0, w)
+    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w)
     : (w - (lines.length - 1) * ANSWER_SLOT_GAP) / lines.length;
   lines.forEach((l, i) => {
     if (i) {
@@ -683,7 +688,7 @@ export function items(list: Item[], w: number, indent: number, ctx: WordCtx, ext
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
       const head = { left: indent + S.partIndent, hanging: S.partIndent };
-      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits(textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0), only.answer, S.body, !!ctx.maths)) {
+      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits((textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0)) / (only.given ? 1 : ANSWER_SCALE), only.answer, S.body, !!ctx.maths)) {
         // A short answer goes on the question's last line, which grows to a full answer row.
         const lift = S.answerRow - lineBox(S.body);
         const post = only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0;

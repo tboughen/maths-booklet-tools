@@ -21,7 +21,7 @@ const ANSWER_LINE_WIDTH = 60;
  */
 export const FACTOR_LINE_WIDTH = 130;
 /** Saved answers print in the answers copy only, in the house answer colour. */
-export const RATIO_ANSWER_COLOUR = "#b0125b";
+export const RATIO_ANSWER_COLOUR = "#cc0000";
 const INK = "#202020";
 export type RatioView = "pupil" | "answer";
 const hasLine = (c: RatioCell) =>

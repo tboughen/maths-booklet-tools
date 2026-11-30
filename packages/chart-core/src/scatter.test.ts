@@ -5,7 +5,7 @@ import { SCATTER_DEFAULTS, n, type ScatterSettings } from "./shared";
 import { examples } from "./examples";
 import * as io from "./interchange";
 
-const PINK = "#b0125b";
+const PINK = "#cc0000";
 function scatter(change: (s: ScatterSettings) => void = () => {}): Envelope {
   const e = create();
   e.document.kind = "scatter";
@@ -122,7 +122,7 @@ describe("scatter graphs", () => {
     });
     expect(renderSvg(hiddenLine)).not.toContain("stroke-dasharray");
     expect(layout(hiddenLine).notes.join(" ")).toMatch(/Reading 1 is hidden while the line of best fit is hidden/);
-    expect(renderSvg(forView(hiddenLine, "answer", true))).toMatch(/stroke="#b0125b" stroke-width="0.3" stroke-dasharray/);
+    expect(renderSvg(forView(hiddenLine, "answer", true))).toMatch(/stroke="#cc0000" stroke-width="0.3" stroke-dasharray/);
     // A long horizontal title wraps and widens the drawing instead of being cut off.
     const long = scatter((s) => {
       s.xAxis.mm = 40;

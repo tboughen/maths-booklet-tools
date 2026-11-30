@@ -34,7 +34,7 @@ export const MAX_POINTS = 8;
 export const MAX_LABELS = 24;
 export const MAX_TEXT = 24;
 export const MAX_SQUARES = 30;
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 /** 11 pt, the house body size. */
 export const FONT = (11 * 25.4) / 72;
 const FAMILY = "STIX Two Text,STIX Two Math,serif";

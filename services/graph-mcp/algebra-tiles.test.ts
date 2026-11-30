@@ -69,9 +69,9 @@ it("creates tiles with a blank answer, collects only on request and prints verif
   });
   expect(done.envelope.document.answer).toEqual({ text: "a²b + 3ab²", show: "hidden" });
   const pupil = await (await fetch(done.downloads.svg.url)).text();
-  expect(pupil).not.toContain("#b0125b");
+  expect(pupil).not.toContain("#cc0000");
   const answers = await call(client, "revise_diagram", { kind: "algebra-tiles", envelope: done.envelope, baseHash: done.contentHash, operations: [], outputView: "answer" });
-  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#b0125b");
+  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#cc0000");
 
   const wrong = await call(client, "revise_diagram", {
     kind: "algebra-tiles",

@@ -444,7 +444,7 @@ function numberSvg(s: string, x: number, y: number): string { if (s.includes(" "
     const sign = negative ? `<text x="${x - w / 2 - .3}" y="${y + .85}" text-anchor="end">−</text>` : "";
     return `${sign}<g font-size="${PART}"><text x="${x}" y="${y - 1.3}" text-anchor="middle">${n}</text><path d="M${x - w / 2} ${y - .2}h${w}"/><text x="${x}" y="${y + 3.8}" text-anchor="middle">${b}</text></g>`; }
 /** Saved answers revealed on an answers copy print in the house answer colour. */
-export const NUMBER_LINE_ANSWER_COLOUR = "#b0125b";
+export const NUMBER_LINE_ANSWER_COLOUR = "#cc0000";
 /** What an answers copy reveals: answer-line tick values, a hidden solution and a hidden saved answer. Hidden tick labels stay hidden. */
 export function revealedAnswers(e: Envelope) {
     const t = e.document.teaching;

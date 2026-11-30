@@ -77,7 +77,7 @@ const FIXED_PADDING = { right: 75, top: 70 };
 const EXPORT_CONTENT_MARGIN = 18;
 const POINT_MARK_HALF_SIZE = 14;
 /** The answers copy's colour for hidden answers, shared with ratio tables. */
-export const GRAPH_ANSWER_COLOUR = "#b0125b";
+export const GRAPH_ANSWER_COLOUR = "#cc0000";
 /** Region shading: light grey on the pupil copy, so grid lines and B/W print stay clear. */
 export const REGION_SHADE = "#d4d4d4";
 const REGION_ANSWER_OPACITY = 0.22;

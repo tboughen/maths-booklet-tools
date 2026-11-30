@@ -9,7 +9,7 @@ import { create as createBar } from "../../bar-model-core/src/versioned-intercha
 import * as bar from "../../bar-model-core/src/versioned";
 import { tidySvgRoot } from "../../envelope-core/src/svg-root";
 
-const ANSWER = "#b0125b";
+const ANSWER = "#cc0000";
 
 describe("number line answers copy", () => {
   const e = line.create({

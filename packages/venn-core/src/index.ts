@@ -144,7 +144,7 @@ export function forView(e: Envelope, view: "pupil" | "answer", mark = false): En
 /** Regions and labels an answer view shows only because they were saved hidden or as answer lines. */
 const REVEALED = new WeakSet<object>();
 /** The house answer colour, as on graphs, ratio tables, trees and worksheet answer lines. */
-export const VENN_ANSWER_COLOUR = "#b0125b";
+export const VENN_ANSWER_COLOUR = "#cc0000";
 const inkAnswer = (svg: string, item: object) =>
   REVEALED.has(item) ? svg.replace(/(fill|stroke)="black"/g, `$1="${VENN_ANSWER_COLOUR}"`) : svg;
 export function relationship(e: Envelope) {

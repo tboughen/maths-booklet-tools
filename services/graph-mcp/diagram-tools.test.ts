@@ -197,8 +197,8 @@ describe("generic connector tools", () => {
     // M83: revising the answers copy repeats outputView.
     expect((answer as unknown as { next: string[] }).next.join(" ")).toContain('outputView "answer" again');
     const svg = async (o: Out) => (await fetch(o.downloads.svg.url)).text();
-    expect(await svg(pupil)).not.toContain("#b0125b");
-    expect(await svg(answer)).toContain("#b0125b");
+    expect(await svg(pupil)).not.toContain("#cc0000");
+    expect(await svg(answer)).toContain("#cc0000");
   }, 30000);
   it("has no per-family tools any more", async () => {
     const client = await start();

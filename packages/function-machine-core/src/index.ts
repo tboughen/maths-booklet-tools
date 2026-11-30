@@ -25,7 +25,7 @@ export const RENDERER_VERSION = "function-machine-1" as const;
 export const MAX_MACHINES = 3;
 export const MAX_STEPS = 5;
 export const MAX_TEXT = 16;
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 
 /** "omit" (Leave out, 22 Nov 2026) keeps the value but prints nothing in either copy, not even a blank. */
 const show = z.enum(["show", "hidden", "omit"]);

@@ -87,18 +87,19 @@ describe("saved worksheets from before the diagram registry", () => {
   // retaken 15 Nov 2026 when flowing text began keeping a short last word, a range or a short
   // equation on one line with no-break spaces (Tim's A7 marking); with those spaces read as
   // ordinary spaces the comparativeBarCharts pages hash exactly as before.
-  // All retaken 20 Nov 2026 when answer lines became Edexcel dotted lines (Tim).
+  // All retaken 20 Nov 2026 when answer lines became Edexcel dotted lines (Tim). Answers copies
+  // retaken 30 Nov 2026 when answers became red, bolder and 8% larger (Tim, option A).
   const before: Record<string, [string, string]> = {
     // Retaken 16 Nov 2026: worksheet tables keep their natural width (cells at least 14 mm, every
     // cell centred) instead of stretching across the card (Tim); only the data tables changed.
     "comparativeBarCharts:pupil": ["b87879e72d4fb1ca", "7de24ce30ed4de82"],
     // Answers copy only: since R24 (14 November 2026) bars drawn only because their value was saved
     // hidden print with an answer-colour outline. Only those stroke colours changed.
-    "comparativeBarCharts:answers": ["8c62df021891279f", "f4e0a8f2da47cb8b"],
+    "comparativeBarCharts:answers": ["33af28c8d3753179", "b8f98015c89bd660"],
     "treeDiagrams:pupil": ["0ff1192fdf90a116", "feefce17fe888e53"],
     // Answers copy only: since 14 November 2026 a probability tree's revealed answers print in the
     // answer colour, as answer lines, ratio tables and graphs already did. The pupil copy is unchanged.
-    "treeDiagrams:answers": ["478b718982819437", "dc7735161e0d241e"],
+    "treeDiagrams:answers": ["245714830e4ea113", "368c584a38a68112"],
   };
   it.each(Object.keys(before))("%s still opens and prints byte-identically", (key) => {
     const [name, view] = key.split(":") as ["comparativeBarCharts" | "treeDiagrams", "pupil" | "answers"];

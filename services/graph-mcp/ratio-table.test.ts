@@ -361,8 +361,8 @@ describe("ratio tools on the shared real MCP service", () => {
     }
     expect(copies.pupil.description).not.toContain("37");
     expect(copies.answer.description).toContain("37");
-    expect(copies.pupil.svg).not.toContain("#b0125b");
-    expect(copies.answer.svg).toContain("#b0125b");
+    expect(copies.pupil.svg).not.toContain("#cc0000");
+    expect(copies.answer.svg).toContain("#cc0000");
     expect(copies.pupil.name).toContain('filename="maths-ratio-table.svg"');
     expect(copies.answer.name).toContain('filename="maths-ratio-table-answers.svg"');
   }, 15000);

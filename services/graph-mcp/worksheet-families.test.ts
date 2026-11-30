@@ -95,7 +95,7 @@ describe("worksheet diagrams from every family", () => {
       const rendered = renderResource(resource, { view });
       const problems = rendered.issues.map((i) => i.message).filter((m) => !/mm wide; the card has|too full|needs .* mm/.test(m));
       expect(problems, `${example} ${view}`).toEqual([]);
-      expect(rendered.pages[0].includes("#b0125b"), `${example} ${view}`).toBe(view === "answers");
+      expect(rendered.pages[0].includes("#cc0000"), `${example} ${view}`).toBe(view === "answers");
       const pdf = await worksheetPdf(rendered.pages, `${example} test`, roots);
       expect((await PDFDocument.load(pdf)).getPageCount()).toBe(2);
     }
