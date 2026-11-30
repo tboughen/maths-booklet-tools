@@ -353,6 +353,8 @@ test("the One-offs shelf shows class, day used and who asked, folds past ones aw
   const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const pdf = (id: string, role: string) => ({ role, format: "pdf", name: `${id}_${role}.pdf`, bytes: 1, href: `library-data/files/${id}_${role}.pdf` });
   const oneOff = (id: string, title: string, used: string, owner?: string) => ({ id, year: 11, unit: "ONEOFFS", version: "Main", type: "one-off", title, class: "11X2", used, askedBy: "Ann Lee", owner, status: "waiting", updated: day(-2), files: [pdf(id, "pupil"), pdf(id, "answers")], history: [] });
+  // Only this test's own dated one-offs, so the fixture's real ones never age into Past as the calendar moves on.
+  data.resources = data.resources.filter((r: { unit?: string; kept?: boolean }) => r.unit !== "ONEOFFS" || r.kept);
   data.resources.push(oneOff("y11-p1-revision", "Paper 1 revision", day(2), "ann.lee@school.example"), oneOff("y11-old-revision", "Old revision sheet", day(-10)));
   let removed: string[] = [];
   const sent: Sent[] = [];
