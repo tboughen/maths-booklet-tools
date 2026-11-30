@@ -12,7 +12,7 @@ import type { ClaimedPointerEvent } from "../../bank/AnnotationLayer";
 const PALM_MS = 1500;
 /** Momentum: the flick speed is read over the last 100 ms of movement, and the glide loses speed with this time
  *  constant (close to the browser's own touch scrolling), stopping below the minimum speed. */
-const FLICK_MS = 100, GLIDE_TAU_MS = 325, GLIDE_MIN = 0.02;
+const FLICK_MS = 80, GLIDE_TAU_MS = 325, GLIDE_MIN = 0.02;
 
 /**
  * Momentum ("inertial") scrolling for the scrolls Present does itself: after a flick the booklet keeps gliding and
@@ -45,9 +45,11 @@ export function makeGlide(el: HTMLElement) {
       // Speed over the steps of the last 150 ms of movement: the distance after the first step over the time since it.
       const recent = kept.filter(s => lastAt - s.t <= 150), span = lastAt - recent[0].t;
       if (span < 8) return;
+      // Measured up to the lift, so a pause before lifting (when no moves arrive) slows the glide down.
+      const elapsed = t - recent[0].t;
       const after = recent.filter(s => s.t > recent[0].t);
-      let vx = after.reduce((a, s) => a + s.dx, 0) / span, vy = after.reduce((a, s) => a + s.dy, 0) / span;
-      if (Math.hypot(vx, vy) < 0.3) return;
+      let vx = after.reduce((a, s) => a + s.dx, 0) / elapsed, vy = after.reduce((a, s) => a + s.dy, 0) / elapsed;
+      if (Math.hypot(vx, vy) < 0.15) return;
       stop();
       let prev: number | undefined, carry = [0, 0], expect = [el.scrollLeft, el.scrollTop];
       const step = (now: number) => {
