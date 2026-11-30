@@ -217,19 +217,26 @@ export function applyChecks(list: Library, checks: Checks): Library {
   return { ...list, resources: list.resources.map((r) => { const c = checks[r.id]; return c && c.updated === r.updated && r.status === "waiting" ? { ...r, status: "ready", checked: c } : r; }) };
 }
 
+/** A booklet the nightly run rebuilt from this person's comments, not yet checked: the run's note and their own comments. */
+export type Rebuilt = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; id: string; updated: string; closed: string; note: string; mine: { when: string; text: string }[] };
 /** Feedback from the Worker. `off` when the Worker has no GitHub token yet. */
-export type Feedback = { threads: Thread[]; checks: Checks; canAct: boolean; me: string } | { off: string };
+export type Feedback = { threads: Thread[]; checks: Checks; rebuilt: Rebuilt[]; canAct: boolean; me: string } | { off: string };
 export async function loadFeedback(fetcher: typeof fetch = fetch): Promise<Feedback> {
   const response = await fetcher(`${siteBase()}api/library/feedback`, { cache: "no-store" });
   const body = await response.json().catch(() => ({}));
   if (!response.ok || !Array.isArray(body.threads)) return { off: body.error ?? "Feedback could not be loaded." };
-  return { threads: body.threads, checks: body.checks && typeof body.checks === "object" ? body.checks : {}, canAct: body.canAct === true, me: String(body.me ?? "") };
+  const rebuilt = Array.isArray(body.rebuilt) ? body.rebuilt : [];
+  return { threads: body.threads, checks: body.checks && typeof body.checks === "object" ? body.checks : {}, rebuilt, canAct: body.canAct === true, me: String(body.me ?? "") };
 }
 export type FeedbackAction = { action: "comment" | "delete" | "queue" | "unqueue" | "no-change" | "restore" | "agree" | "keep" | "check" | "uncheck"; year: number; unit: string; version: string; lesson?: string | null; booklet?: string | null; text?: string; updated?: string; id?: string; close?: boolean; cancelQueued?: boolean; comment?: number };
 
 /** What an action does to the feedback the page holds, so the page can show it before the Worker answers. */
 export function predictFeedback(old: Feedback, a: FeedbackAction): Feedback {
   if ("off" in old) return old;
+  // Checking a rebuilt booklet, or commenting on it again, ends its notice.
+  if ((a.action === "check" || a.action === "comment") && old.rebuilt.some((x) => same(x, a))) {
+    return predictFeedback({ ...old, rebuilt: old.rebuilt.filter((x) => !same(x, a)) }, a);
+  }
   if (a.action === "check" && a.id && a.updated) return { ...old, checks: { ...old.checks, [a.id]: { updated: a.updated, by: old.me, at: new Date().toISOString() } }, threads: a.close ? old.threads.filter((t) => !same(t, a) || (t.queued && !a.cancelQueued)) : old.threads };
   if (a.action === "delete") return { ...old, threads: old.threads.flatMap((t) => { if (!same(t, a)) return [t]; const comments = t.comments.filter((c) => c.id !== a.comment); return comments.length || t.queued || t.agreed ? [{ ...t, comments }] : []; }) };
   if (a.action === "uncheck" && a.id) { const checks = { ...old.checks }; delete checks[a.id]; return { ...old, checks }; }
@@ -245,7 +252,7 @@ export function predictFeedback(old: Feedback, a: FeedbackAction): Feedback {
   };
   return { ...old, threads: found ? old.threads.map((t) => (t === found ? next : t)) : [next, ...old.threads] };
 }
-const same = (t: Thread, a: FeedbackAction) => t.year === a.year && t.unit === a.unit && t.version === a.version && t.lesson === (a.lesson ?? null) && (t.booklet ?? null) === (a.booklet ?? null);
+const same = (t: Pick<Thread, "year" | "unit" | "version" | "lesson" | "booklet">, a: FeedbackAction) => t.year === a.year && t.unit === a.unit && t.version === a.version && t.lesson === (a.lesson ?? null) && (t.booklet ?? null) === (a.booklet ?? null);
 export async function sendFeedback(action: FeedbackAction, fetcher: typeof fetch = fetch) {
   const response = await fetcher(`${siteBase()}api/library/feedback`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) });
   const body = await response.json().catch(() => ({}));

@@ -190,6 +190,28 @@ again", copies the earlier files forward as the newest version), updates the ban
 `status: "waiting"`, publishes, comments what changed on the issue and closes it. It posts a summary in
 its thread and the project chat. Nothing is shared as ready until Tim checks it.
 
+The closing comment says what changed in a sentence staff can read and ends with a hidden marker naming
+the version it published, then the footer (not for "Make current again", which rebuilds nothing):
+
+```
+Rebuilt from these comments: a and b only, a new Challenge A(d). The earlier version is in History.
+
+<!-- library-rebuilt {"updated":"2026-11-29"} -->
+```
+
+### Rebuilt from your feedback
+
+Tim, 30 Nov 2026 (mock-up https://claude.ai/artifact/E6FDgkyMizviVkf31WFfCo). Everyone who commented on a
+rebuilt lesson or unit booklet is told, with no email. The feedback GET also returns `rebuilt`: closed
+threads whose last closing comment (one with no sender marker) carries `library-rebuilt`, where the
+viewer wrote a comment, the version it names is still the current one, nobody has checked that version
+and no newer thread is open. Only the most recently changed closed thread on a booklet counts. The commenter
+sees a teal "Rebuilt from your feedback" chip on the row (What changed shows the run's note and their own
+comments), a "For you to look at" group at the top of the drawer and a teal count on the top bar's
+Resource library link (other pages ask at most every five minutes a tab). Everyone else sees the row
+amber, waiting, as before. It ends when the version is checked, when anyone comments on it again (that
+starts a new round) or when a newer version is published. Staff text can never hold a marker.
+
 ## Editing a booklet on the site
 
 Tim, 28 Nov 2026 (plan https://claude.ai/artifact/99nTtHAKFEhdDexwLSeZMw). A booklet whose files include its

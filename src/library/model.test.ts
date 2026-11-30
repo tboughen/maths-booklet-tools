@@ -75,7 +75,7 @@ describe("Resource library list", () => {
   it("treats feedback that is off or broken as off", async () => {
     await expect(loadFeedback(async () => Response.json({ error: "Feedback isn't switched on yet." }, { status: 503 }))).resolves.toEqual({ off: "Feedback isn't switched on yet." });
     await expect(loadFeedback(async () => new Response("<html>"))).resolves.toEqual({ off: "Feedback could not be loaded." });
-    await expect(loadFeedback(async () => Response.json({ threads: [], canAct: true, me: "Tim" }))).resolves.toEqual({ threads: [], checks: {}, canAct: true, me: "Tim" });
+    await expect(loadFeedback(async () => Response.json({ threads: [], canAct: true, me: "Tim" }))).resolves.toEqual({ threads: [], checks: {}, rebuilt: [], canAct: true, me: "Tim" });
   });
   it("shows a checked booklet green only at the version that was checked", () => {
     const base = { schema: "mathsdock-library-served/2", published: "", years: [], resources: [{ id: "a", year: 9, unit: "A7", lesson: "A7.01", version: "Main", title: "", type: "lesson-booklet", status: "waiting", updated: "2026-11-25", files: [], history: [] }] } as unknown as Library;
@@ -85,7 +85,7 @@ describe("Resource library list", () => {
     expect(applyChecks(base, {})).toBe(base);
   });
   it("predicts what an action does before the Worker answers", () => {
-    const old = { threads: [], checks: {}, canAct: true, me: "Tim Boughen" } as Feedback;
+    const old = { threads: [], checks: {}, rebuilt: [], canAct: true, me: "Tim Boughen" } as Feedback;
     const key = { year: 9, unit: "A7", version: "Main", lesson: "A7.01" };
     const commented = predictFeedback(old, { action: "comment", ...key, text: " Q3 typo " }) as Extract<Feedback, { threads: unknown }>;
     expect(commented.threads[0]).toMatchObject({ lesson: "A7.01", kind: "lesson", comments: [{ who: "Tim Boughen", text: "Q3 typo" }] });
@@ -103,5 +103,17 @@ describe("Resource library list", () => {
     const booklet = predictFeedback(old, { action: "comment", year: 9, unit: "A7", version: "Main", lesson: null, booklet: "Part 1", text: "Contents page wrong" }) as Extract<Feedback, { threads: unknown }>;
     expect(booklet.threads[0]).toMatchObject({ kind: "booklet", booklet: "Part 1", lesson: null });
     expect(threadMap(booklet.threads).has("9|A7|Main||Part 1")).toBe(true);
+  });
+  it("ends a rebuilt notice when the booklet is checked or commented on again", () => {
+    const key = { year: 9, unit: "A7", version: "Main", lesson: "A7.01" };
+    const rebuilt = { number: 5, ...key, id: "a", updated: "2026-11-25", closed: "", note: "Rebuilt.", mine: [] };
+    const other = { ...rebuilt, number: 6, lesson: "A7.02", id: "b" };
+    const old = { threads: [], checks: {}, rebuilt: [rebuilt, other], canAct: true, me: "Tim Boughen" } as Feedback;
+    const left = (f: Feedback) => (f as Extract<Feedback, { rebuilt: unknown }>).rebuilt.map((x) => x.id);
+    expect(left(predictFeedback(old, { action: "check", ...key, id: "a", updated: "2026-11-25" }))).toEqual(["b"]);
+    const again = predictFeedback(old, { action: "comment", ...key, text: "Still Q3" }) as Extract<Feedback, { threads: unknown }>;
+    expect(left(again)).toEqual(["b"]);
+    expect(again.threads[0].comments[0].text).toBe("Still Q3");
+    expect(left(predictFeedback(old, { action: "queue", ...key }))).toEqual(["a", "b"]);
   });
 });

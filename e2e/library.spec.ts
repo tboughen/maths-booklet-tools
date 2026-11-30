@@ -8,7 +8,7 @@ import { test, expect, type Page } from "./release-fixtures";
 const fixture = readFileSync(new URL("./fixtures/library.json", import.meta.url), "utf8");
 type Sent = Record<string, unknown>;
 const thread = (over: Sent) => ({ number: 7, year: 9, unit: "A7", version: "Main", lesson: "A7.04", kind: "lesson", queued: false, agreed: false, opened: "2026-11-25T09:00:00Z", comments: [{ who: "Sam Jones", when: "2026-11-25T09:00:00Z", text: "Question 12 needs a whole-number example first." }], ...over });
-async function open(page: Page, address = "/library", { threads = [thread({})] as Sent[], canAct = true, feedback = true, list = fixture } = {}) {
+async function open(page: Page, address = "/library", { threads = [thread({})] as Sent[], canAct = true, feedback = true, list = fixture, rebuilt = [] as Sent[] } = {}) {
   const sent: Sent[] = [], checks: Record<string, Sent> = {};
   await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: list }));
   await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7" }));
@@ -21,7 +21,7 @@ async function open(page: Page, address = "/library", { threads = [thread({})] a
       if (body.action === "uncheck") delete checks[body.id];
       return route.fulfill({ contentType: "application/json", body: '{"ok":true}' });
     }
-    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads, checks, canAct, me: "Tim Boughen" }) });
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads, checks, rebuilt, canAct, me: "Tim Boughen" }) });
   });
   await page.goto(address);
   return { main: page.getByRole("main"), sent };
@@ -127,6 +127,29 @@ test("an editor sets the status switch to Checked and the lesson turns green at 
   await status.getByRole("button", { name: "Waiting" }).click();
   await expect(a700).toHaveClass(/is-waiting/);
   await expect.poll(() => sent.map((s) => s.action)).toEqual(["check", "uncheck"]);
+});
+
+test("a lesson rebuilt from your feedback shows a teal chip, a drawer group and a top-bar count until it is checked", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const rebuilt = [{ number: 37, year: 9, unit: "A7", version: "Main", lesson: "A7.00", id: "y9-a7-00-lesson-booklet", updated: "2026-11-22", closed: "2026-11-22T22:41:00Z", note: "Rebuilt from these comments: a and b only.", mine: [{ when: "2026-11-20T09:00:00Z", text: "Use a and b only." }] }];
+  const { main } = await open(page, "/library?year=9&unit=A7", { threads: [], rebuilt });
+  const a700 = main.getByRole("complementary", { name: "Unit resources" }).locator(".library-rows > li").filter({ hasText: "A7.00" });
+  await expect(a700).toContainText("Rebuilt from your feedback");
+  await expect(a700).toHaveClass(/is-waiting/);
+  await a700.getByRole("button", { name: "What changed" }).click();
+  await expect(a700).toContainText("Rebuilt from these comments: a and b only.");
+  await expect(a700).toContainText("Use a and b only.");
+  const nav = page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: /Resource library/ });
+  await expect(nav).toContainText("1");
+  await main.getByRole("button", { name: /Feedback to act on/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Feedback to act on" });
+  await expect(drawer.getByRole("heading", { name: "For you to look at · 1" })).toBeVisible();
+  await drawer.getByRole("button", { name: "Close" }).click();
+  // Others see the row as normal; here Checked ends the notice at once, and the count goes.
+  await a700.getByRole("group", { name: "Status of A7.00" }).getByRole("button", { name: "Checked" }).click();
+  await expect(a700).toHaveClass(/is-ready/);
+  await expect(a700).not.toContainText("Rebuilt from your feedback");
+  await expect(nav.locator(".site-rebuilt-count")).toHaveCount(0);
 });
 
 test("anyone deletes their own comment with Undo, asks for a lesson not made yet, and a unit booklet has its own switch", async ({ page }) => {
