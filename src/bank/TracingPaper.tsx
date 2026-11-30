@@ -143,14 +143,19 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
   // Slide by the tab. A centre of rotation goes with the paper, staying on the same spot of it (Tim, 30 Nov 2026: the
   // tab must always move the paper, turned and pinned or not); drag the centre itself to put it somewhere else.
   const slide = (e: ReactPointerEvent) => {
+    if (e.button > 0) return;
+    // As on the sheet, once a stylus is in use a finger or palm never slides it.
+    if (e.pointerType === "pen") stylus.current = true;
+    else if (e.pointerType === "touch" && stylus.current) return;
     const start = [e.clientX, e.clientY], from = live(), sides = paperSides(from);
     follow(e, (x, y) => {
       // The tab never leaves the frame, so the paper can always be picked up again.
       const box = frame()?.getBoundingClientRect(), scale = k(from.x, from.y), [tx, ty] = rot([(sides.l + sides.r) / 2, sides.t - 3.25 * handleScale(scale)], from.t).map(v => v * scale);
       let nx = from.x + x - start[0], ny = from.y + y - start[1];
       if (box) { nx = Math.max(8 - tx, Math.min(box.width - 8 - tx, nx)); ny = Math.max(8 - ty, Math.min(box.height - 8 - ty, ny)); }
-      const now = live(), dx = nx - now.x, dy = ny - now.y;
-      set({ ...now, x: nx, y: ny, centre: now.centre && [now.centre[0] + dx, now.centre[1] + dy] });
+      // The centre keeps its spot on the paper, even where the paper slides onto a page shown at another zoom.
+      const now = live(), next = { ...now, x: nx, y: ny };
+      set({ ...next, centre: now.centre && paperWorld(next, paperLocal(now, now.centre, k(now.x, now.y)), k(nx, ny)) });
     });
   };
   // Turn about the centre of rotation, or the middle; quarter turns snap.
