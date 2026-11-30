@@ -229,7 +229,9 @@ export function MathsTools({ state, onChange, settings }: Props) {
     const wb = Math.max(1, nibW / 2 + 0.1), tipAt = Math.max(2.2, nibW * 1.6), tipW = nibW / 2 + (wb - nibW / 2) * tipAt / 7;
     const nibPath = (d: number, w: number) => `M${at(d, -w).join(" ")}L${at(d, w).join(" ")}L${at(0, nibW / 2).join(" ")}L${at(0, -nibW / 2).join(" ")}Z`;
     const nibSides = `M${at(7, -wb).join(" ")}L${at(0, -nibW / 2).join(" ")}M${at(7, wb).join(" ")}L${at(0, nibW / 2).join(" ")}`;
-    const flipCompasses = () => { const c = live.current.compasses!; change({ ...live.current, compasses: { ...c, flip: c.flip === -1 ? 1 : -1 } }); };
+    // Flipped left to right about the needle, as if seen in a mirror stood upright beside it (Tim, 30 Nov 2026): the
+    // pencil goes to the other side of the needle at the same height and the hinge stays on top.
+    const flipCompasses = () => { const c = live.current.compasses!; change({ ...live.current, compasses: { ...c, a: Math.PI - c.a, flip: c.flip === -1 ? 1 : -1 } }); };
     // Beside the swing handle, on the side away from the pencil, clear of both legs.
     const axis = unit(hinge, tip), across: P = [axis[1], -axis[0]], toPencil = (p[0] - hinge[0]) * across[0] + (p[1] - hinge[1]) * across[1] > 0 ? -1 : 1;
     const flipAt: P = [top[0] + across[0] * toPencil * 14 * u, top[1] + across[1] * toPencil * 14 * u];
