@@ -18,16 +18,15 @@ export const guideFor = (el: Element): InkGuide | undefined => { const frame = e
 export const INK_ADD = "qb-ink-add";
 
 /**
- * The tracing paper's undo and redo, so the rail's Undo and Redo buttons (not only Ctrl+Z) reach ink on the paper
- * (Tim, 30 Nov 2026). `wantsUndo` is true when the paper changed after the pages last did; `wantsRedo` when the paper
- * was undone after the pages last changed.
+ * The tracing paper's undo and redo, so the rail's Undo and Redo buttons and Ctrl+Z reach ink on the paper (Tim,
+ * 30 Nov 2026). The paper keeps its own steps; the pen that owns it keeps them in one order with the pages' changes.
  */
 export interface PaperHistory { canUndo: () => boolean; canRedo: () => boolean; undo: () => void; redo: () => void }
 /** The undo order's name for the tracing paper, beside the page views' keys. */
 export const PAPER_KEY = "\u0000tracing-paper";
 /**
- * The tracing paper's undo steps (`current`, while it is open) and the pen's undo order (`changed`): false when the
- * paper makes a change, true when a new paper opens or the paper closes and its old steps are gone.
+ * One pen's link to its tracing paper: the paper's steps (`current`, while it is open) and `changed`, told false when
+ * the paper makes a change and true when a new paper opens or the paper closes and its old steps are gone.
  */
-export const paperHistory: { current?: PaperHistory; changed?: (gone: boolean) => void } = {};
+export interface PaperUndo { current?: PaperHistory; changed: (gone: boolean) => void }
 export interface InkAddDetail { points?: [number, number][]; strokes?: { kind: "pen" | "highlighter"; colour: string; size: number; points: [number, number][] }[] }

@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
-import { PAPER_KEY, paperHistory } from "./inkGuide";
+import { PAPER_KEY, type PaperUndo } from "./inkGuide";
 import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { loadPensSite, savePensSite } from "./penSync";
 import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type SavedPens, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
@@ -69,17 +69,16 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const commit = useCallback((key: string, strokes: Stroke[]) => { undoKeys.current.push(key); redoKeys.current = []; dispatch({ type: "set", key, strokes }); }, [dispatch]);
   // The tracing paper keeps its own steps but joins this order, so Undo takes the latest change of the page or paper.
   const [, repaint] = useReducer((n: number) => n + 1, 0);
-  useEffect(() => {
-    const changed = (gone: boolean) => {
+  // Each pen has its own link, handed to its maths tools, so a second page keeping its pen never takes the paper's steps.
+  const [paperUndo] = useState<PaperUndo>(() => ({
+    changed: gone => {
       if (gone) { undoKeys.current = undoKeys.current.filter(k => k !== PAPER_KEY); redoKeys.current = redoKeys.current.filter(k => k !== PAPER_KEY); }
       else { undoKeys.current.push(PAPER_KEY); redoKeys.current = []; }
       repaint();
-    };
-    paperHistory.changed = changed;
-    return () => { if (paperHistory.changed === changed) paperHistory.changed = undefined; };
-  }, []);
+    },
+  }));
   const can = (key: string, type: "undo" | "redo", visible?: (key: string) => boolean, state = inkRef.current) => {
-    if (key === PAPER_KEY) { const paper = paperHistory.current; return !!paper && (type === "undo" ? paper.canUndo() : paper.canRedo()); }
+    if (key === PAPER_KEY) { const paper = paperUndo.current; return !!paper && (type === "undo" ? paper.canUndo() : paper.canRedo()); }
     return (!visible || visible(key)) && (type === "undo" ? layerOf(state, key).past : layerOf(state, key).future).length > 0;
   };
   const step = useCallback((from: React.MutableRefObject<string[]>, to: React.MutableRefObject<string[]>, type: "undo" | "redo", visible?: (key: string) => boolean) => {
@@ -88,9 +87,10 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
       const key = keys[i];
       if (!can(key, type, visible)) continue;
       keys.splice(i, 1); to.current.push(key);
-      if (key === PAPER_KEY) { paperHistory.current![type](); repaint(); } else dispatch({ type, key });
+      if (key === PAPER_KEY) { paperUndo.current![type](); repaint(); } else dispatch({ type, key });
       return;
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `can` reads refs and the stable paper link only
   }, [dispatch]);
   const undo = useCallback((visible?: (key: string) => boolean) => step(undoKeys, redoKeys, "undo", visible), [step]);
   const redo = useCallback((visible?: (key: string) => boolean) => step(redoKeys, undoKeys, "redo", visible), [step]);
@@ -98,8 +98,8 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const canRedo = (visible: (key: string) => boolean) => redoKeys.current.some(key => can(key, "redo", visible, ink));
   /** Clears each of these views that has ink: one undoable step in each. */
   const clear = useCallback((keys: Iterable<string>) => { for (const key of keys) if (layerOf(inkRef.current, key).strokes.length) commit(key, []); }, [commit]);
-  /** Forgets undo history, when a whole new set of ink is loaded. */
-  const resetHistory = useCallback(() => { undoKeys.current = []; redoKeys.current = []; }, []);
+  /** Forgets the pages' undo history, when a whole new set of ink is loaded: the tracing paper's ink stays, and so do its steps. */
+  const resetHistory = useCallback(() => { undoKeys.current = undoKeys.current.filter(k => k === PAPER_KEY); redoKeys.current = redoKeys.current.filter(k => k === PAPER_KEY); }, []);
 
   const settings = useMemo<AnnotationSettings>(() => {
     const pen = currentPen(prefs, "pen"), highlighter = currentPen(prefs, "highlighter");
@@ -133,5 +133,5 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     return true;
   }, [undo, redo, close, chooseTool]);
 
-  return { annotating, now, prefs, setPrefs, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, drawing: annotating && prefs.tool !== "hand" };
+  return { annotating, now, prefs, setPrefs, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, paperUndo, drawing: annotating && prefs.tool !== "hand" };
 }

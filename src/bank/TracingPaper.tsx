@@ -11,7 +11,7 @@ import { isStylusEraser, polylinePath, PT_PER_MM, sizeWidth, strokePath, toolCur
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { guideFor, type GuideMemo } from "./inkGuide";
 import { highlighterChisel } from "./inkShape";
-import { INK_ADD, paperHistory, type InkAddDetail, type PaperHistory } from "./inkGuide";
+import { INK_ADD, type InkAddDetail, type PaperHistory, type PaperUndo } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 import { shapeById, shapeTakers, type ShapeDrop } from "./inkShapes";
 import { clipToBox, flipPaperAbout, handleScale, keepOnPaper, onPaper, PAPER_SNAP, paperLocal, paperMiddle, paperSides, paperWorld, resizePaperBox, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperBox, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
@@ -35,6 +35,8 @@ interface Props {
   follow: (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => void;
   /** A turn handle at `at` (paper mm), `u` handle mm to the paper mm. */
   turnHandle: (at: P, u: number, label: string, onPointerDown: (e: ReactPointerEvent) => void) => ReactNode;
+  /** The pen's undo order, which the paper's changes join. */
+  undo?: PaperUndo;
 }
 
 const TOOL_ICONS = {
@@ -80,11 +82,11 @@ interface History { past: PaperStep[]; future: PaperStep[] }
  * Remembers the paper as it was before a change: one undo step (at most 30 kept); a new change ends any redo. The
  * pen's undo order across the page and the paper hears of it, so Undo always takes the latest change of either.
  */
-function record(h: History, before: PaperStep) {
+function record(h: History, before: PaperStep, undo?: PaperUndo) {
   h.past.push(before);
   if (h.past.length > 30) h.past.shift();
   h.future = [];
-  paperHistory.changed?.(false);
+  undo?.changed(false);
 }
 
 /** The resize pointer for an edge or corner whose outward direction on screen is `a` radians (0 rightwards). */
@@ -103,12 +105,12 @@ function PaperInk({ stroke }: { stroke: PaperStroke }) {
     : <path d={(stroke.ruled ? polylinePath : strokePath)(stroke.points)} fill="none" stroke={colour} strokeWidth={stroke.size} strokeLinecap="round" strokeLinejoin="round"/>;
 }
 
-export function TracingPaperTool({ paper, live, set, k, origin, frame, settings, setReadout, follow, turnHandle }: Props) {
+export function TracingPaperTool({ paper, live, set, k, origin, frame, settings, setReadout, follow, turnHandle, undo }: Props) {
   const clip = useId().replace(/:/g, "");
   const [drawing, setDrawing] = useState<PaperStroke>();
   // The paper's own undo and redo steps: what its ink and copy were before each change (and after each undo).
   const history = useRef<History>({ past: [], future: [] });
-  const remember = (p: PaperStep = live()) => record(history.current, { ink: p.ink, copy: p.copy });
+  const remember = (p: PaperStep = live()) => record(history.current, { ink: p.ink, copy: p.copy }, undo);
   const stylus = useRef(false), shift = useRef(false);
 
   // The rail's Undo and Redo, and Ctrl+Z and Ctrl+Y, reach the paper through the pen's single undo order.
@@ -121,16 +123,15 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       undo: () => step(h.past, h.future),
       redo: () => step(h.future, h.past),
     };
-    paperHistory.current = mine;
-    paperHistory.changed?.(true);
+    if (undo) { undo.current = mine; undo.changed(true); }
     // Shift held makes a straight line, as on the page.
     const keys = (e: KeyboardEvent) => { shift.current = e.shiftKey; };
     window.addEventListener("keydown", keys); window.addEventListener("keyup", keys);
     return () => {
-      if (paperHistory.current === mine) { paperHistory.current = undefined; paperHistory.changed?.(true); }
+      if (undo?.current === mine) { undo.current = undefined; undo.changed(true); }
       window.removeEventListener("keydown", keys); window.removeEventListener("keyup", keys);
     };
-  }, [live, set]);
+  }, [live, set, undo]);
   // Its own effect: the one above keeps the paper's undo steps and must not restart on every redraw.
   useEffect(() => {
     // A shape picked from the rail while the middle of the view is on the paper lands on the paper, upright on screen
@@ -142,13 +143,13 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       const strokes = shape.parts().map((part): PaperStroke => ({ kind: "pen", colour: part.faint ? "#a3adb8" : line, size: sizeWidth("pen", part.faint ? 0 : size ?? 2) / PT_PER_MM, ruled: true,
         points: part.points.map(([mx, my]) => paperLocal(p, [cx + mx * scale, cy + my * scale], scale)) }));
       // One undo step on the paper, as for a line drawn on it.
-      record(history.current, p);
+      record(history.current, p, undo);
       set({ ...p, ink: [...p.ink, ...strokes] });
       return true;
     };
     shapeTakers.add(dropShape);
     return () => { shapeTakers.delete(dropShape); };
-  }, [k, live, origin, set, settings.penColour]);
+  }, [k, live, origin, set, settings.penColour, undo]);
 
   const kp = k(paper.x, paper.y);
   // Ink on the paper is steered by the ruler and protractor too; one memo a stroke keeps it on one edge.
