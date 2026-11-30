@@ -148,7 +148,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   stylus is in use one finger scrolls too, except a touch that lands while the stylus is down or within 1.5 s of it (a resting palm).
   Momentum (Tim, 30 Nov): every scroll Present does itself glides on after a flick and slows to a stop (time constant 325 ms,
   read from the last 100 ms of movement), as the browser's one-finger scroll does; fingers held still, a pinch, or reduced motion do
-  not glide, and a new touch, stylus or wheel stops it. Touches are followed on the element they landed on, because the booklet
+  not glide, and a new touch, stylus or wheel stops it, as does anything else moving the booklet (a page jump, zoom or the scroll bar). Touches are followed on the element they landed on, because the booklet
   redraws its pages while it scrolls and a replaced page's touches never reach the stage again; a finger outside the booklet is
   never half of a pinch, and a pinch never takes over a one-finger scroll the browser has already started.
 

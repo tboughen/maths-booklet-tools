@@ -16,7 +16,8 @@ const FLICK_MS = 100, GLIDE_TAU_MS = 325, GLIDE_MIN = 0.02;
 
 /**
  * Momentum ("inertial") scrolling for the scrolls Present does itself: after a flick the booklet keeps gliding and
- * slows to a stop, as one-finger browser scrolling does. A new touch, stylus or wheel on the booklet stops it.
+ * slows to a stop, as one-finger browser scrolling does. A new touch, stylus or wheel on the booklet stops it, and so does
+ * anything else moving the booklet meanwhile (a page jump, a zoom, the scroll bar).
  */
 export function makeGlide(el: HTMLElement) {
   let samples: { t: number; dx: number; dy: number }[] = [], frame = 0, zoom = 1;
@@ -26,7 +27,8 @@ export function makeGlide(el: HTMLElement) {
     /** A scroll step the fingers just made, in page pixels. */
     track(t: number, dx: number, dy: number) {
       samples.push({ t, dx, dy });
-      samples = samples.filter(s => t - s.t <= FLICK_MS);
+      // Keep the last few steps however far apart they came (a busy page delivers touches slowly).
+      if (samples.length > 6) samples = samples.slice(-6);
     },
     /** The fingers changed the zoom by this ratio during the gesture. */
     zoomed(ratio: number) { zoom *= ratio; },
@@ -34,22 +36,30 @@ export function makeGlide(el: HTMLElement) {
     reset() { samples = []; zoom = 1; },
     /** The fingers lifted at time t: glide if they were still moving. */
     release(t: number) {
-      const recent = samples.filter(s => t - s.t <= FLICK_MS), pinched = Math.abs(Math.log(zoom)) > 0.1;
+      const kept = samples, pinched = Math.abs(Math.log(zoom)) > 0.1;
       samples = []; zoom = 1;
       // A pinch never glides: only a scroll does (fingers moving one at a time nudge the zoom up and back on the way).
-      if (pinched || recent.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const span = Math.max(16, t - recent[0].t);
-      let vx = recent.reduce((a, s) => a + s.dx, 0) / span, vy = recent.reduce((a, s) => a + s.dy, 0) / span;
+      // Fingers held still before lifting do not glide either.
+      const lastAt = kept.length ? kept[kept.length - 1].t : -Infinity;
+      if (pinched || t - lastAt > FLICK_MS || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      // Speed over the steps of the last 150 ms of movement: the distance after the first step over the time since it.
+      const recent = kept.filter(s => lastAt - s.t <= 150), span = lastAt - recent[0].t;
+      if (span < 8) return;
+      const after = recent.filter(s => s.t > recent[0].t);
+      let vx = after.reduce((a, s) => a + s.dx, 0) / span, vy = after.reduce((a, s) => a + s.dy, 0) / span;
       if (Math.hypot(vx, vy) < 0.3) return;
       stop();
-      let prev: number | undefined, carry = [0, 0];
+      let prev: number | undefined, carry = [0, 0], expect = [el.scrollLeft, el.scrollTop];
       const step = (now: number) => {
+        // Something else moved the booklet (a page jump, a zoom, the scroll bar): it wins.
+        if (Math.abs(el.scrollLeft - expect[0]) > 2 || Math.abs(el.scrollTop - expect[1]) > 2) { frame = 0; return; }
         const dt = prev === undefined ? 16 : Math.min(50, Math.max(0, now - prev)); prev = now;
         // Whole pixels only, carrying the rest, so a slow end to the glide still moves.
         carry = [carry[0] + vx * dt, carry[1] + vy * dt];
         const dx = Math.trunc(carry[0]), dy = Math.trunc(carry[1]);
         carry = [carry[0] - dx, carry[1] - dy];
         if (dx || dy) el.scrollBy(dx, dy);
+        expect = [el.scrollLeft, el.scrollTop];
         const decay = Math.exp(-dt / GLIDE_TAU_MS);
         vx *= decay; vy *= decay;
         // Stop when slow, or when the booklet has reached its edge in the way it is going.
@@ -84,7 +94,8 @@ export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boo
       // A move reaches every target its touches landed on; handle it once.
       if (e.currentTarget !== e.target) return;
       const next = two(e);
-      if (!next) { last = undefined; glide.reset(); return; }
+      // One finger left still moving: no scroll here, but the flick so far is kept for the glide when it lifts.
+      if (!next) { last = undefined; return; }
       // Once a one-finger scroll is under way the browser keeps panning and these moves cannot be cancelled; scrolling
       // or zooming here as well would move the booklet twice, so the gesture stays the browser's until the fingers lift.
       if (!e.cancelable) { last = undefined; glide.reset(); return; }
