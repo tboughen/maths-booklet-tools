@@ -8,7 +8,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { PT_PER_MM } from "./annotations";
 import type { AnnotationSettings } from "./AnnotationLayer";
-import { TracingPaperTool } from "./TracingPaper";
+import { RoundToolButton, TracingPaperTool } from "./TracingPaper";
 import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
 import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, handleScale, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
@@ -208,7 +208,7 @@ export function MathsTools({ state, onChange, settings }: Props) {
     </g>);
   }
   if (comp) {
-    const scale = k(comp.x, comp.y), u = handleScale(scale), { p, hinge, top: tip, r } = compassesShape(comp.r, comp.a);
+    const scale = k(comp.x, comp.y), u = handleScale(scale), { p, hinge, top: tip, r } = compassesShape(comp.r, comp.a, comp.flip);
     // The swing handle sits a handle's width beyond the hinge (9 mm at a usual zoom), so it never covers the leg grips.
     const top = swingAt(hinge, tip, u);
     const unit = (a: P, b: P): P => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
@@ -223,21 +223,28 @@ export function MathsTools({ state, onChange, settings }: Props) {
     // The pencil end is a nib in the pen's colour, as wide at its point as the pen draws (Tim, 30 Nov 2026).
     const nibW = Math.max(0.3, pen.width / PT_PER_MM), side2: P = [-up[1], up[0]];
     const at = (d: number, w: number): P => [p[0] + up[0] * d + side2[0] * w, p[1] + up[1] * d + side2[1] * w];
-    // A wooden cone 7 mm long, always wider at its base than at its point, with the coloured lead at the point.
-    const wb = Math.max(1.2, nibW / 2 + 0.4), tipAt = Math.max(2.2, nibW * 1.6), tipW = nibW / 2 + (wb - nibW / 2) * tipAt / 7;
+    // A white cone 7 mm long, like the pens on the rail, exactly as wide as the leg where it meets it (Tim, 30 Nov
+    // 2026), with the coloured lead at the point. The leg thickens a little for the two thickest pens, so the cone is
+    // always wider at its base than at its point and nothing sticks out.
+    const wb = Math.max(1, nibW / 2 + 0.1), tipAt = Math.max(2.2, nibW * 1.6), tipW = nibW / 2 + (wb - nibW / 2) * tipAt / 7;
     const nibPath = (d: number, w: number) => `M${at(d, -w).join(" ")}L${at(d, w).join(" ")}L${at(0, nibW / 2).join(" ")}L${at(0, -nibW / 2).join(" ")}Z`;
+    const nibSides = `M${at(7, -wb).join(" ")}L${at(0, -nibW / 2).join(" ")}M${at(7, wb).join(" ")}L${at(0, nibW / 2).join(" ")}`;
+    const flipCompasses = () => { const c = live.current.compasses!; change({ ...live.current, compasses: { ...c, flip: c.flip === -1 ? 1 : -1 } }); };
+    // Beside the swing handle, on the side away from the pencil, clear of both legs.
+    const axis = unit(hinge, tip), across: P = [axis[1], -axis[0]], toPencil = (p[0] - hinge[0]) * across[0] + (p[1] - hinge[1]) * across[1] > 0 ? -1 : 1;
+    const flipAt: P = [top[0] + across[0] * toPencil * 14 * u, top[1] + across[1] * toPencil * 14 * u];
     const moveNeedle = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.compasses! }; follow(e, (x, y) => change({ ...live.current, compasses: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
     // The pencil leg sets the radius: a whole number of millimetres, shown as it changes.
     const setRadius = (e: ReactPointerEvent) => follow(e, (x, y) => {
       // The handle sits up the pencil leg from the point, measured from the leg as it is now.
-      const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), now = compassesShape(c.r, c.a), d = unit(now.p, now.hinge), a = Math.min(Math.hypot(...now.hinge) / 2, 8 + 4 * handleScale(s)), off = [d[0] * a, d[1] * a];
+      const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), now = compassesShape(c.r, c.a, c.flip), d = unit(now.p, now.hinge), a = Math.min(Math.hypot(...now.hinge) / 2, 8 + 4 * handleScale(s)), off = [d[0] * a, d[1] * a];
       const q: P = [(x - ox - c.x) / s - off[0], (y - oy - c.y) / s - off[1]];
       const radius = Math.max(COMP_MIN, Math.min(COMP_MAX, Math.round(Math.hypot(...q))));
       change({ ...live.current, compasses: { ...c, r: radius, a: Math.atan2(q[1], q[0]) } }); setReadout(`Radius ${(radius / 10).toFixed(1)} cm`);
     }, () => setReadout(""));
     // Swinging by the top draws an arc with the chosen pen, onto the page under the needle.
     const swing = (e: ReactPointerEvent) => {
-      const c0 = live.current.compasses!, s0 = compassesShape(c0.r, c0.a), t0 = swingAt(s0.hinge, s0.top, handleScale(k(c0.x, c0.y))), offset = Math.atan2(t0[1], t0[0]) - c0.a;
+      const c0 = live.current.compasses!, s0 = compassesShape(c0.r, c0.a, c0.flip), t0 = swingAt(s0.hinge, s0.top, handleScale(k(c0.x, c0.y))), offset = Math.atan2(t0[1], t0[0]) - c0.a;
       let last = c0.a, sweep = 0;
       const points: P[] = [[c0.r * Math.cos(c0.a), c0.r * Math.sin(c0.a)]];
       follow(e, (x, y) => {
@@ -261,12 +268,13 @@ export function MathsTools({ state, onChange, settings }: Props) {
       {arc && <path d={"M" + arc.map(q => `${q[0]} ${q[1]}`).join("L")} fill="none" stroke={colour} strokeWidth={pen.width / PT_PER_MM} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"/>}
       <g pointerEvents="none" strokeLinecap="round">
         <line x1={hinge[0] * 4.5 / legLen} y1={hinge[1] * 4.5 / legLen} x2={hinge[0]} y2={hinge[1]} stroke="#7f8b9b" strokeWidth={2}/>
-        <line x1={at(7, 0)[0]} y1={at(7, 0)[1]} x2={hinge[0]} y2={hinge[1]} stroke="#9aa6b6" strokeWidth={2}/>
+        <line x1={at(7, 0)[0]} y1={at(7, 0)[1]} x2={hinge[0]} y2={hinge[1]} stroke="#9aa6b6" strokeWidth={2 * wb} strokeLinecap="butt"/>
         <line x1={hinge[0]} y1={hinge[1]} x2={top[0]} y2={top[1]} stroke="#5f6b7b" strokeWidth={2}/>
         <circle cx={hinge[0]} cy={hinge[1]} r={2.4} fill="#5f6b7b"/>
         <path d={`M0 0L${un[0] * 5 + side[0] * 0.7} ${un[1] * 5 + side[1] * 0.7}L${un[0] * 5 - side[0] * 0.7} ${un[1] * 5 - side[1] * 0.7}Z`} fill="#2b2f36"/>
-        <path d={nibPath(7, wb)} fill="#e7c48f" stroke="#a9875a" strokeWidth={0.15} strokeLinejoin="round"/>
-        <path d={nibPath(tipAt, tipW)} fill={colour} stroke={colour === "#ffffff" ? "#9aa6b6" : "none"} strokeWidth={0.15}/>
+        <path d={nibPath(7, wb)} fill="#fff"/>
+        <path d={nibPath(tipAt, tipW)} fill={colour}/>
+        <path d={nibSides} fill="none" stroke="#9aa6b6" strokeWidth={0.2}/>
         <circle cx={p[0]} cy={p[1]} r={nibW / 2} fill={colour}/>
       </g>
       {/* Grab handles sit up each leg, just clear of the points, so a finger never hides the needle or the pencil. */}
@@ -279,6 +287,7 @@ export function MathsTools({ state, onChange, settings }: Props) {
       </g>
       <circle className="qb-tool-grip" cx={ph[0]} cy={ph[1]} r={4 * u} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4 * u} strokeDasharray={`${u} ${0.8 * u}`} onPointerDown={setRadius} role="button" aria-label={`Set the radius, now ${(r / 10).toFixed(1)} cm`}/>
       <TurnHandle at={top} u={u} label="Swing the compasses to draw an arc" onPointerDown={swing}/>
+      <RoundToolButton transform={`translate(${flipAt[0]} ${flipAt[1]}) scale(${u})`} icon="flip" label="Flip the compasses over" pressed={comp.flip === -1} onPress={flipCompasses}/>
     </g>);
   }
 

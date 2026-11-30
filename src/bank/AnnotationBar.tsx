@@ -3,7 +3,7 @@ import { Eraser, GripHorizontal, Hand, MousePointer2, Palette, Shapes, Plus, Red
 import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
-import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, type ShapeDrop } from "./inkShapes";
+import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, shapeTakers, type ShapeDrop } from "./inkShapes";
 export type { RailPlace } from "./railPlace";
 import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
 
@@ -327,7 +327,13 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
       <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
     </div>
-    {shapes && <ShapeMenu anchor={shapes} line={p.shapeLine} onLine={(shapeLine) => onChange({ ...p, shapeLine })} onClose={() => setShapes(undefined)} onPick={(id) => { const line = p.shapeLine; const view = viewMiddle(shapes); setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail: { id, ...view, ...line } })); }}/>}
+    {shapes && <ShapeMenu anchor={shapes} line={p.shapeLine} onLine={(shapeLine) => onChange({ ...p, shapeLine })} onClose={() => setShapes(undefined)} onPick={(id) => {
+      const line = p.shapeLine, detail: ShapeDrop = { id, ...viewMiddle(shapes), ...line };
+      setShapes(undefined);
+      // On the tracing paper the pen stays chosen, to carry on drawing there; on a page Select is chosen to place it.
+      if ([...shapeTakers].some(take => take(detail))) return;
+      set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail }));
+    }}/>}
     {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
   </div>;
 }
