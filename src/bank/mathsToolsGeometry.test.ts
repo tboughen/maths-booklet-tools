@@ -39,6 +39,15 @@ describe("maths tools geometry", () => {
     expect(compassesShape(500, 0).r).toBe(180);
     expect(compassesShape(0, 0).r).toBe(2);
   });
+
+  it("flips the compasses left to right about the needle, the hinge staying on top", () => {
+    const a = rad(-20), s = compassesShape(50, a), m = compassesShape(50, Math.PI - a, -1);
+    for (const k of ["p", "hinge", "top"] as const) {
+      expect(m[k][0]).toBeCloseTo(-s[k][0]);
+      expect(m[k][1]).toBeCloseTo(s[k][1]);
+    }
+    expect(m.hinge[1]).toBeLessThan(0);
+  });
 });
 
 describe("tracing paper geometry", () => {
