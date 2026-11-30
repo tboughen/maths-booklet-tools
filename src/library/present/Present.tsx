@@ -9,7 +9,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, Maximize2, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
 import { AnnotationBar } from "../../bank/AnnotationBar";
-import { isRailPlace, type RailPlace } from "../../bank/railPlace";
+import type { RailPlace } from "../../bank/railPlace";
 import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationLayer";
 import { MathsTools } from "../../bank/MathsTools";
 import { usePen } from "../../bank/usePen";
@@ -23,6 +23,7 @@ import { classRecord, className, lastBuildFor, localBuilds, loadClass, loadClass
 const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag]);
 import { ALL_NOTES, askParts, hasNotes, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
 import { buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type PresentBuild, type ZoomFit } from "./presentModel";
+import { useTouchScroll } from "./touchScroll";
 import "./present.css";
 
 type Size = { width: number; height: number };
@@ -68,9 +69,8 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   const [ink, dispatchInk] = useReducer(inkReducer, {});
   const pen = usePen(ink, dispatchInk);
   const { annotating, prefs, resetHistory, handleKey: handlePenKey, close: closePen } = pen;
-  // The pen rail can be moved; where it was left is remembered on this computer.
-  const [rail, setRail] = useState<RailPlace>(() => { try { const v = JSON.parse(localStorage.getItem("present-rail") ?? '"right"'); return isRailPlace(v) ? v : "right"; } catch { return "right"; } });
-  useEffect(() => { try { localStorage.setItem("present-rail", JSON.stringify(rail)); } catch { /* A convenience only. */ } }, [rail]);
+  // The pen rail can be moved; where it was left is kept with the pens, so it is the same everywhere the pen appears.
+  const { setPrefs } = pen, rail = pen.prefs.rail, setRail = useCallback((place: RailPlace) => setPrefs((p) => ({ ...p, rail: place })), [setPrefs]);
   const [side, setSide] = useState(1);
   // The class being taught: its ink and place are saved for each exact build. No class means nothing is saved.
   const [cls, setCls] = useState<string>();
@@ -390,6 +390,9 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
     el.addEventListener("wheel", wheel, { passive: false });
     return () => el.removeEventListener("wheel", wheel);
   }, [changeZoom]);
+  // While the pen draws, two fingers scroll and pinch (one finger too once a stylus is in use).
+  const pinch = useCallback((ratio: number) => changeZoom((z) => Math.min(4, Math.max(0.5, z * ratio))), [changeZoom]);
+  useTouchScroll(stage, drawing, pinch);
 
   if (!build) return <div className="present present-missing" role="alert"><p>This booklet is no longer in the library.</p><button type="button" className="qb-button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true" />Back to the library</button></div>;
   const title = build.resource.lesson ? `${build.resource.lesson} ${build.resource.title}` : build.resource.title;

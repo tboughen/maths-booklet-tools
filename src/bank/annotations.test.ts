@@ -78,6 +78,21 @@ describe("screen-only annotations", () => {
     expect(samePens(site, { ...site, tool: "laser", straight: true })).toBe(true);
     expect(samePens(site, { ...site, pen: 0, pens: [{ colour: "#e8343a", size: 3 }] })).toBe(false);
   });
+  it("keeps the rail's place and the shapes' line with the pens, so the pen is set up the same everywhere", () => {
+    // The old separate places are read once: Present's rail first, then the Question Bank's, and the shapes' line.
+    localStorage.setItem("present-rail", JSON.stringify({ x: 40, y: 90 }));
+    localStorage.setItem("qb-rail", JSON.stringify("left"));
+    localStorage.setItem("qb-shape-pen", JSON.stringify({ colour: "#e8343a", size: 4 }));
+    expect(readAnnotationPreferences()).toMatchObject({ rail: { x: 40, y: 90 }, shapeLine: { colour: "#e8343a", size: 4 } });
+    saveAnnotationPreferences({ ...defaultAnnotationPreferences, rail: "top", shapeLine: { colour: "#1e6fe8", size: 1 } }, "2026-11-30T10:00:00.000Z");
+    expect(readAnnotationPreferences()).toMatchObject({ rail: "top", shapeLine: { colour: "#1e6fe8", size: 1 } });
+    // A site copy saved before these were kept leaves this device's as they are; a spoilt one is ignored.
+    const base = { ...defaultAnnotationPreferences, rail: "bottom" as const };
+    expect(pensFrom({ pens: [{ colour: "#e8343a", size: 2 }] }, base).rail).toBe("bottom");
+    expect(pensFrom({ rail: "middle", shapeLine: { colour: "#ffffff", size: 2 } }, base)).toMatchObject({ rail: "bottom", shapeLine: defaultAnnotationPreferences.shapeLine });
+    expect(samePens(base, { ...base, rail: "left" })).toBe(false);
+    for (const key of ["present-rail", "qb-rail", "qb-shape-pen", "qb-pens"]) localStorage.removeItem(key);
+  });
   it("keeps sparkle pens only as pens, never as highlighters", () => {
     localStorage.setItem("qb-pens", JSON.stringify({ pens: [{ colour: "rainbow", size: 2 }, { colour: "toString", size: 2 }], highlighters: [{ colour: "galaxy", size: 2 }], recentHighlighters: ["rainbow", "#00f900"] }));
     const p = readAnnotationPreferences();

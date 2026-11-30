@@ -34,7 +34,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   (regular pentagon to decagon, irregular pentagon and hexagon, each button showing its number of sides; circle, ellipse); maths (coordinate axes with 1 cm
   ticks, a coordinate grid, first-quadrant axes, a ratio table drawn as the Diagram Builder draws it (two 15 mm columns, a 10 mm heading band and three 10 mm rows, inside rules only), and grids for expanding a single or double
   bracket drawn as the Diagram Builder draws them: 15 mm cells, inside lines only, × in the corner). Each drops at
-  printed size in the middle of the view in the line chosen at the top of the Shapes menu (thickness from the pen's six, colour from the pen palette; black and Medium 0.8 mm unless changed, remembered on this device as `qb-shape-pen`), already chosen with Select, and moves,
+  printed size in the middle of the view in the line chosen at the top of the Shapes menu (thickness from the pen's six, colour from the pen palette; black and Medium 0.8 mm unless changed, kept with the pens), already chosen with Select, and moves,
   turns and resizes as one. A chosen shape with corners shows a yellow dot on each movable corner: dragging one moves
   that corner and the shape keeps its kind (a parallelogram stays a parallelogram, a rectangle keeps its right angles,
   an isosceles triangle stays isosceles; a right-angled triangle's sharp corners slide along their sides). The corners
@@ -134,9 +134,14 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   `railPlace.ts`; Tim, 29 Nov 2026).
   Along the top or bottom it is one horizontal bar of the same tools; pen pop-ups open below or above it, and with
   the bar at the bottom the Display dock moves to the top. Double-click the grip to put it back on the right; Enter on
-  the grip moves it round the edges (right, bottom, left, top). Where it was left is remembered on this computer
-  (`present-rail`).
-- The Question Bank's rail stays fixed until Tim asks for the same there.
+  the grip moves it round the edges (right, bottom, left, top).
+- One pen setup everywhere (Tim, 30 Nov 2026): the pens and highlighters, where the rail was left and the shapes'
+  line are kept together (`SavedPens`: `rail`, `shapeLine`) on this device (`qb-pens`) and on the site behind staff
+  sign-in (`/api/pens`, `scripts/cloudflare/pen-settings.mjs`), so Present and the Question Bank open the pen the
+  same way on any computer. The older separate keys (`present-rail`, `qb-rail`, `qb-shape-pen`) are read once.
+- Touch (Tim, 30 Nov 2026, laptop touch screen; `touchScroll.ts`): with the pen closed a finger scrolls the booklet
+  as usual. While the pen draws, one finger draws, and two fingers scroll and pinch to zoom, as in OneNote; once a
+  stylus is in use one finger scrolls too, but never while the stylus is down.
 
 Open questions answered with the recommended option unless Tim says otherwise: ink saved on the site behind staff
 sign-in (built: reuses the private R2 bucket), private to each teacher, teacher notes on by default,

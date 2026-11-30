@@ -1,4 +1,5 @@
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
+import { isRailPlace, type RailPlace } from "./railPlace";
 /**
  * Screen-only teacher annotations for the question viewer. Ink lives in memory for the session, one layer per
  * view (question, mark scheme and worked solution never share a layer). It is never saved, linked or exported.
@@ -147,7 +148,21 @@ export const isStylusEraser = (event: { pointerType: string; buttons: number; bu
  * The rail's pens and highlighters, each with its own colour and size, which one of each is chosen, and the colours
  * used lately. The tool and straight lines are not remembered, so every visit starts on the pen with straight lines off.
  */
+/** A shape's line: a pen colour (not white or a sparkle pen) and one of the six thicknesses. */
+export interface ShapeLine { colour: string; size: number }
+/** The pen palette less white and the sparkle pens, which would not show as a shape's line. */
+export const SHAPE_COLOURS: string[] = PEN_PALETTE.filter(c => !isSparkle(c) && c !== "#ffffff");
+export const DEFAULT_SHAPE_LINE: ShapeLine = { colour: "#1b1b1b", size: 2 };
+const shapeLineFrom = (v: unknown, base: ShapeLine): ShapeLine => {
+  const l = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return typeof l.colour === "string" && SHAPE_COLOURS.includes(l.colour) && Number.isInteger(l.size) && (l.size as number) >= 0 && (l.size as number) < SIZES.length ? { colour: l.colour, size: l.size as number } : base;
+};
+
 export interface AnnotationPreferences {
+  /** Where the pen rail sits, the same in every place the pen appears (Tim, 30 Nov 2026). */
+  rail: RailPlace;
+  /** The line new shapes are drawn with, chosen in the Shapes menu. */
+  shapeLine: ShapeLine;
   tool: AnnotationTool;
   pens: PenTool[];
   highlighters: PenTool[];
@@ -158,7 +173,7 @@ export interface AnnotationPreferences {
   straight: boolean;
 }
 
-export const defaultAnnotationPreferences: AnnotationPreferences = { tool: "pen", pens: DEFAULT_PENS, highlighters: DEFAULT_HIGHLIGHTERS, pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [], straight: false };
+export const defaultAnnotationPreferences: AnnotationPreferences = { rail: "right", shapeLine: DEFAULT_SHAPE_LINE, tool: "pen", pens: DEFAULT_PENS, highlighters: DEFAULT_HIGHLIGHTERS, pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [], straight: false };
 
 /** Picks a tool. Straight lines are a one-off, so they turn off whenever the tool changes. */
 export const withTool = (p: AnnotationPreferences, tool: AnnotationTool): AnnotationPreferences => tool === p.tool ? p : { ...p, tool, straight: false };
@@ -179,16 +194,18 @@ const index = (value: unknown, length: number) => Number.isInteger(value) && (va
  * The pens as saved: on this device (`qb-pens`) and, behind staff sign-in, on the site (/api/pens), so they follow the
  * teacher between computers; the copy changed most recently wins. The ink itself is never saved with them.
  */
-export interface SavedPens { schema: 1; updated: string; pens: PenTool[]; highlighters: PenTool[]; pen: number; highlighter: number; recentPens: string[]; recentHighlighters: string[] }
+export interface SavedPens { schema: 1; updated: string; pens: PenTool[]; highlighters: PenTool[]; pen: number; highlighter: number; recentPens: string[]; recentHighlighters: string[]; rail?: RailPlace; shapeLine?: ShapeLine }
 
 /** Saved pens, checked: anything unknown falls back to the defaults. */
 export function pensFrom(value: unknown, base: AnnotationPreferences = defaultAnnotationPreferences): AnnotationPreferences {
   const saved = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const pens = tools(saved.pens, DEFAULT_PENS), highlighters = tools(saved.highlighters, DEFAULT_HIGHLIGHTERS).filter(t => t.colour.startsWith("#"));
   if (!highlighters.length) highlighters.push(...DEFAULT_HIGHLIGHTERS);
-  return { ...base, pens, highlighters, pen: index(saved.pen, pens.length), highlighter: index(saved.highlighter, highlighters.length), recentPens: colours(saved.recentPens), recentHighlighters: colours(saved.recentHighlighters).filter(c => c.startsWith("#")) };
+  return { ...base, pens, highlighters, pen: index(saved.pen, pens.length), highlighter: index(saved.highlighter, highlighters.length), recentPens: colours(saved.recentPens), recentHighlighters: colours(saved.recentHighlighters).filter(c => c.startsWith("#")),
+    // A copy saved before the rail and shape line were kept leaves this device's as they are.
+    rail: isRailPlace(saved.rail) ? saved.rail : base.rail, shapeLine: shapeLineFrom(saved.shapeLine, base.shapeLine) };
 }
-export const savedPens = ({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters }: AnnotationPreferences, updated: string): SavedPens => ({ schema: 1, updated, pens, highlighters, pen, highlighter, recentPens, recentHighlighters });
+export const savedPens = ({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine }: AnnotationPreferences, updated: string): SavedPens => ({ schema: 1, updated, pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine });
 /** True when two sets of preferences have the same pens (the tool chosen and straight lines are not saved). */
 export const samePens = (a: AnnotationPreferences, b: AnnotationPreferences) => JSON.stringify(savedPens(a, "")) === JSON.stringify(savedPens(b, ""));
 
@@ -196,7 +213,10 @@ function readLocal(): Record<string, unknown> {
   try { const v = JSON.parse(localStorage.getItem("qb-pens") || "{}"); return v && typeof v === "object" ? v : {}; } catch { return {}; }
 }
 export function readAnnotationPreferences(): AnnotationPreferences {
-  return pensFrom(readLocal());
+  const local = readLocal();
+  // The rail and shape line were once kept apart, Present's rail and the Question Bank's separately; the first found is used.
+  const legacy = (key: string) => { try { return JSON.parse(localStorage.getItem(key) ?? "null") as unknown; } catch { return null; } };
+  return pensFrom({ rail: legacy("present-rail") ?? legacy("qb-rail") ?? undefined, shapeLine: legacy("qb-shape-pen") ?? undefined, ...local });
 }
 /** When the pens on this device were last changed ("" when never). */
 export const localPensUpdated = () => { const u = readLocal().updated; return typeof u === "string" ? u : ""; };
