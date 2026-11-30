@@ -3,15 +3,17 @@
  * that starts on it lands on the paper and moves, turns and flips with it. Drag an edge or corner to resize it (Tim,
  * 29 Nov 2026): the opposite edges stay still and so does the ink. Put its ink onto the page under it, where it lies
  * now, turned and flipped as the paper is (Tim, 29 Nov 2026); the paper keeps its own copy. Slide it by its tab; turn it with the blue arrow (quarter turns
- * snap); add a centre of rotation on the paper to pin it and turn it about that point; flip it over; copy what is
+ * snap); add a centre of rotation on the paper to turn it about that point (the tab still slides it, the centre going with it); flip it over; copy what is
  * underneath in graphite; clear it. Ctrl+Z undoes the paper's last change when that was the last ink drawn. Screen only.
  */
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { PT_PER_MM, strokePath, toolCursor } from "./annotations";
+import { isStylusEraser, polylinePath, PT_PER_MM, sizeWidth, strokePath, toolCursor } from "./annotations";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { guideFor, type GuideMemo } from "./inkGuide";
 import { highlighterChisel } from "./inkShape";
 import { INK_ADD, type InkAddDetail } from "./inkGuide";
+import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
+import { shapeById, shapeTakers, type ShapeDrop } from "./inkShapes";
 import { clipToBox, flipPaperAbout, handleScale, keepOnPaper, onPaper, PAPER_SNAP, paperLocal, paperMiddle, paperSides, paperWorld, resizePaperBox, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
 
@@ -33,13 +35,24 @@ interface Props {
   turnHandle: (at: P, u: number, label: string, onPointerDown: (e: ReactPointerEvent) => void) => ReactNode;
 }
 
-const ICONS = {
+const TOOL_ICONS = {
   centre: "M0 -3.4v2M0 1.4v2M-3.4 0h2M1.4 0h2M-.7 0a.7 .7 0 1 0 1.4 0a.7 .7 0 1 0 -1.4 0",
   flip: "M-.6 -2.8v5.6M-1.6 2.2l-2.2-2.2 2.2-2.2zM1.6 -2.2l2.2 2.2-2.2 2.2z",
   copy: "M-2.6 -1.4h3.6v4.2h-3.6zM-1 -1.4v-1.4h3.6v4.2h-1.6",
   down: "M0 -3.2v4.2M-1.9 -.9l1.9 1.9 1.9-1.9M-3 3h6",
   clear: "M-2.4 -1.8h4.8M-.9 -1.8v-.9h1.8v.9M-1.8 -1.8l.4 4.4h2.8l.4-4.4",
 };
+
+/** A round blue tool button, 5.8 handle mm across with a little more to press; filled blue while `pressed`. */
+export function RoundToolButton({ transform, icon, label, pressed, onPress }: { transform: string; icon: keyof typeof TOOL_ICONS; label: string; pressed: boolean; onPress: () => void }) {
+  return <g className="qb-tool-grip qb-paper-button" transform={transform} role="button" aria-label={label} aria-pressed={pressed}
+    onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onPress(); }}>
+    <title>{label}</title>
+    <circle r={6.2} fill="transparent"/>
+    <circle r={5.8} fill={pressed ? "#1e6fe8" : "#fff"} stroke="#1e6fe8" strokeWidth={0.5}/>
+    <path d={TOOL_ICONS[icon]} transform="scale(1.3)" stroke={pressed ? "#fff" : "#1e6fe8"} strokeWidth={0.45} fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+  </g>;
+}
 
 /** The resize pointer for an edge or corner whose outward direction on screen is `a` radians (0 rightwards). */
 function resizeCursor(a: number) {
@@ -49,11 +62,12 @@ function resizeCursor(a: number) {
 
 /** One paper stroke: pens as a round-ended line, highlighters as the upright chisel band, sparkle pens in their swatch. */
 function PaperInk({ stroke }: { stroke: PaperStroke }) {
-  if (stroke.kind === "highlighter") return <path d={highlighterChisel(stroke.points, stroke.size)} fill={stroke.colour} opacity={0.5}/>;
+  if (stroke.kind === "highlighter") return <path d={highlighterChisel(stroke.points, stroke.size, stroke.ruled)} fill={stroke.colour} opacity={0.5}/>;
   const colour = isSparkle(stroke.colour) ? sparkleSwatch[stroke.colour] : stroke.colour;
+  // Straight lines and shapes keep their corners; freehand ink is smoothed as on the page.
   return stroke.points.length === 1
     ? <circle cx={stroke.points[0][0]} cy={stroke.points[0][1]} r={stroke.size / 2} fill={colour}/>
-    : <path d={strokePath(stroke.points)} fill="none" stroke={colour} strokeWidth={stroke.size} strokeLinecap="round" strokeLinejoin="round"/>;
+    : <path d={(stroke.ruled ? polylinePath : strokePath)(stroke.points)} fill="none" stroke={colour} strokeWidth={stroke.size} strokeLinecap="round" strokeLinejoin="round"/>;
 }
 
 export function TracingPaperTool({ paper, live, set, k, origin, frame, settings, setReadout, follow, turnHandle }: Props) {
@@ -64,7 +78,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
   const changedAt = useRef(0), pageChangedAt = useRef(0);
   const remember = () => { const p = live(); past.current.push({ ink: p.ink, copy: p.copy }); if (past.current.length > 30) past.current.shift(); changedAt.current = performance.now(); };
   const forget = (since: number) => { past.current.pop(); changedAt.current = since; };
-  const stylus = useRef(false);
+  const stylus = useRef(false), shift = useRef(false);
 
   // Page ink changing (drawn, rubbed out or undone) makes Ctrl+Z belong to the page again.
   useEffect(() => {
@@ -82,8 +96,32 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       set({ ...live(), ink: before.ink, copy: before.copy });
     };
     window.addEventListener("keydown", undo, true);
-    return () => { observer.disconnect(); window.removeEventListener("keydown", undo, true); };
+    // Shift held makes a straight line, as on the page.
+    const keys = (e: KeyboardEvent) => { shift.current = e.shiftKey; };
+    window.addEventListener("keydown", keys); window.addEventListener("keyup", keys);
+    return () => {
+      observer.disconnect(); window.removeEventListener("keydown", undo, true);
+      window.removeEventListener("keydown", keys); window.removeEventListener("keyup", keys);
+    };
   }, [frame, live, set]);
+  // Its own effect: the one above must not restart on every redraw, or the page-ink observer can miss a change.
+  useEffect(() => {
+    // A shape picked from the rail while the middle of the view is on the paper lands on the paper, upright on screen
+    // and at printed size in the middle of the sheet, instead of on the page under it.
+    const dropShape = ({ id, x, y, colour, size }: ShapeDrop) => {
+      const shape = shapeById(id), p = live(), scale = k(p.x, p.y), [ox, oy] = origin();
+      if (!shape || !onPaper(p.box, paperLocal(p, [x - ox, y - oy], scale))) return false;
+      const [cx, cy] = paperWorld(p, paperMiddle(p), scale), line = colour ?? (isSparkle(settings.penColour) ? "#1b1b1b" : settings.penColour);
+      const strokes = shape.parts().map((part): PaperStroke => ({ kind: "pen", colour: part.faint ? "#a3adb8" : line, size: sizeWidth("pen", part.faint ? 0 : size ?? 2) / PT_PER_MM, ruled: true,
+        points: part.points.map(([mx, my]) => paperLocal(p, [cx + mx * scale, cy + my * scale], scale)) }));
+      // One undo step on the paper, as for a line drawn on it.
+      past.current.push({ ink: p.ink, copy: p.copy }); if (past.current.length > 30) past.current.shift(); changedAt.current = performance.now();
+      set({ ...p, ink: [...p.ink, ...strokes] });
+      return true;
+    };
+    shapeTakers.add(dropShape);
+    return () => { shapeTakers.delete(dropShape); };
+  }, [k, live, origin, set, settings.penColour]);
 
   const kp = k(paper.x, paper.y);
   // Ink on the paper is steered by the ruler and protractor too; one memo a stroke keeps it on one edge.
@@ -104,7 +142,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
 
   const drawingTool = settings.tool === "pen" || settings.tool === "highlighter" || settings.tool === "eraser";
   const onSheet = (e: ReactPointerEvent) => {
-    if (e.button > 0) return;
+    // Only a mouse's other buttons are ignored: a stylus's eraser end goes down as button 5.
+    if (e.pointerType === "mouse" && e.button > 0) return;
     const p = live(), scale = k(p.x, p.y), [ox, oy] = origin();
     if (p.pinning) {
       e.stopPropagation(); e.preventDefault();
@@ -116,7 +155,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     // As on the page, once a stylus is in use a finger or palm on the paper never draws.
     if (e.pointerType === "pen") stylus.current = true;
     else if (e.pointerType === "touch" && stylus.current) return;
-    if (settings.tool === "eraser") {
+    // The stylus's eraser end rubs out on the paper too, whatever tool is chosen.
+    if (settings.tool === "eraser" || isStylusEraser(e)) {
       const since = changedAt.current;
       remember();
       let rubbed = false;
@@ -132,24 +172,50 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     }
     const highlighter = settings.tool === "highlighter";
     memo.current = { edges: {} };
-    const stroke: PaperStroke = { kind: highlighter ? "highlighter" : "pen", colour: highlighter ? settings.highlighterColour : settings.penColour, size: (highlighter ? settings.highlighterSize : settings.penSize) / PT_PER_MM, points: [paperLocal(p, at(e.clientX, e.clientY), scale)] };
+    // As on the page: straight lines (the rail's ruler button or Shift) follow the pen from where it went down, level
+    // or upright on screen when nearly so; draw and hold snaps a rough line straight or a rough shape to a maths shape.
+    // Snapping is judged in frame pixels, as the pen moved on screen, then laid on the paper.
+    const start = at(e.clientX, e.clientY), screen: P[] = [start];
+    const local = (q: P) => paperLocal(live(), q, scale);
+    const stroke: PaperStroke = { kind: highlighter ? "highlighter" : "pen", colour: highlighter ? settings.highlighterColour : settings.penColour, size: (highlighter ? settings.highlighterSize : settings.penSize) / PT_PER_MM, points: [local(start)] };
+    let snapped: "line" | "shape" | undefined, anchor = start, hold = 0;
+    const straight = (end: P) => { stroke.points = [local(start), local(snapLevel(start, end))]; stroke.ruled = true; setDrawing({ ...stroke }); };
+    const snapNow = () => {
+      // A line already ruled straight (the straight button or Shift) never turns into a shape, as on the page.
+      if (snapped || stroke.ruled) return;
+      const shape = recogniseShape(screen, 1);
+      if (shape) { snapped = "shape"; stroke.points = shape.points.map(local); stroke.ruled = true; setDrawing({ ...stroke }); return; }
+      if (isRoughlyStraight(screen, 1)) { snapped = "line"; straight(screen[screen.length - 1]); }
+    };
+    const holdStill = () => { clearTimeout(hold); hold = window.setTimeout(snapNow, HOLD_MS); };
+    holdStill();
     setDrawing(stroke);
     follow(e, (cx, cy) => {
-      const q = paperLocal(live(), at(cx, cy), scale), last = stroke.points[stroke.points.length - 1];
-      if (Math.hypot(q[0] - last[0], q[1] - last[1]) > 0.35) { stroke.points = [...stroke.points, q]; setDrawing({ ...stroke }); }
-    }, () => { setDrawing(undefined); remember(); const now = live(); set({ ...now, ink: [...now.ink, stroke] }); });
+      const end = at(cx, cy);
+      if (snapped === "shape") return;
+      if (snapped === "line" || settings.straight || shift.current) { straight(end); return; }
+      if (Math.hypot(end[0] - anchor[0], end[1] - anchor[1]) > HOLD_PX) { anchor = end; holdStill(); }
+      const last = screen[screen.length - 1];
+      if (Math.hypot(end[0] - last[0], end[1] - last[1]) > 0.35 * scale) { screen.push(end); stroke.points = [...stroke.points, local(end)]; delete stroke.ruled; setDrawing({ ...stroke }); }
+    }, () => { clearTimeout(hold); setDrawing(undefined); remember(); const now = live(); set({ ...now, ink: [...now.ink, stroke] }); });
   };
 
-  // Slide by the tab; a centre of rotation pins the paper, as a pencil point through real tracing paper would.
+  // Slide by the tab. A centre of rotation goes with the paper, staying on the same spot of it (Tim, 30 Nov 2026: the
+  // tab must always move the paper, turned and pinned or not); drag the centre itself to put it somewhere else.
   const slide = (e: ReactPointerEvent) => {
-    if (live().centre) return;
+    if (e.button > 0) return;
+    // As on the sheet, once a stylus is in use a finger or palm never slides it.
+    if (e.pointerType === "pen") stylus.current = true;
+    else if (e.pointerType === "touch" && stylus.current) return;
     const start = [e.clientX, e.clientY], from = live(), sides = paperSides(from);
     follow(e, (x, y) => {
       // The tab never leaves the frame, so the paper can always be picked up again.
       const box = frame()?.getBoundingClientRect(), scale = k(from.x, from.y), [tx, ty] = rot([(sides.l + sides.r) / 2, sides.t - 3.25 * handleScale(scale)], from.t).map(v => v * scale);
       let nx = from.x + x - start[0], ny = from.y + y - start[1];
       if (box) { nx = Math.max(8 - tx, Math.min(box.width - 8 - tx, nx)); ny = Math.max(8 - ty, Math.min(box.height - 8 - ty, ny)); }
-      set({ ...live(), x: nx, y: ny });
+      // The centre keeps its spot on the paper, even where the paper slides onto a page shown at another zoom.
+      const now = live(), next = { ...now, x: nx, y: ny };
+      set({ ...next, centre: now.centre && paperWorld(next, paperLocal(now, now.centre, k(now.x, now.y)), k(nx, ny)) });
     });
   };
   // Turn about the centre of rotation, or the middle; quarter turns snap.
@@ -162,14 +228,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       set({ ...live(), x: next.x, y: next.y, t: next.t }); setReadout(turnedText(next));
     }, () => setReadout(""));
   };
-  const button = (x: number, icon: keyof typeof ICONS, label: string, pressed: boolean, act: () => void) =>
-    <g key={icon} className="qb-tool-grip qb-paper-button" transform={`translate(${mid + x * u} ${sides.b + 9.5 * u}) rotate(${-deg(paper.t)}) scale(${u})`} role="button" aria-label={label} aria-pressed={pressed}
-      onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); act(); }}>
-      <title>{label}</title>
-      <circle r={6.2} fill="transparent"/>
-      <circle r={5.8} fill={pressed ? "#1e6fe8" : "#fff"} stroke="#1e6fe8" strokeWidth={0.5}/>
-      <path d={ICONS[icon]} transform="scale(1.3)" stroke={pressed ? "#fff" : "#1e6fe8"} strokeWidth={0.45} fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-    </g>;
+  const button = (x: number, icon: keyof typeof TOOL_ICONS, label: string, pressed: boolean, act: () => void) =>
+    <RoundToolButton key={icon} transform={`translate(${mid + x * u} ${sides.b + 9.5 * u}) rotate(${-deg(paper.t)}) scale(${u})`} icon={icon} label={label} pressed={pressed} onPress={act}/>;
   const toggleCentre = () => {
     const p = live();
     if (p.centre) { set({ ...p, centre: undefined, pinning: false }); setReadout(""); }
@@ -281,7 +341,7 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
         {/* Small corner marks show the sheet can be resized. */}
         <path d={`M${bl} ${bt + 4 * u}V${bt}H${bl + 4 * u}M${br - 4 * u} ${bt}H${br}V${bt + 4 * u}M${br} ${bb - 4 * u}V${bb}H${br - 4 * u}M${bl + 4 * u} ${bb}H${bl}V${bb - 4 * u}`} fill="none" stroke="#6c808c" strokeWidth={0.6 * u} strokeLinecap="round" pointerEvents="none"/>
       </g>
-      <g className={centre ? undefined : "qb-tool-grip"} opacity={centre ? 0.45 : 1} onPointerDown={slide} role="button" aria-label={centre ? "Tracing paper pinned by its centre of rotation" : "Move the tracing paper"}>
+      <g className="qb-tool-grip" onPointerDown={slide} role="button" aria-label="Move the tracing paper">
         <g transform={`translate(${mid} ${sides.t}) scale(${u})`}>
           <rect x={-13} y={-8.5} width={26} height={8.5} fill="transparent"/>
           <rect x={-11} y={-6.5} width={22} height={6.5} rx={2} fill="#fff" stroke="#9fb0c6" strokeWidth={0.3}/>
