@@ -4,8 +4,9 @@
  * pointer and the pen's keyboard shortcuts. Each page keeps its own ink store and its own Escape and arrow keys;
  * everything a teacher touches on the pen behaves the same in both places.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
+import { PAPER_KEY, paperHistory } from "./inkGuide";
 import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { loadPensSite, savePensSite } from "./penSync";
 import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type SavedPens, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
@@ -66,17 +67,35 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const undoKeys = useRef<string[]>([]), redoKeys = useRef<string[]>([]);
   const inkRef = useRef(ink); inkRef.current = ink;
   const commit = useCallback((key: string, strokes: Stroke[]) => { undoKeys.current.push(key); redoKeys.current = []; dispatch({ type: "set", key, strokes }); }, [dispatch]);
+  // The tracing paper keeps its own steps but joins this order, so Undo takes the latest change of the page or paper.
+  const [, repaint] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    const changed = (gone: boolean) => {
+      if (gone) { undoKeys.current = undoKeys.current.filter(k => k !== PAPER_KEY); redoKeys.current = redoKeys.current.filter(k => k !== PAPER_KEY); }
+      else { undoKeys.current.push(PAPER_KEY); redoKeys.current = []; }
+      repaint();
+    };
+    paperHistory.changed = changed;
+    return () => { if (paperHistory.changed === changed) paperHistory.changed = undefined; };
+  }, []);
+  const can = (key: string, type: "undo" | "redo", visible?: (key: string) => boolean, state = inkRef.current) => {
+    if (key === PAPER_KEY) { const paper = paperHistory.current; return !!paper && (type === "undo" ? paper.canUndo() : paper.canRedo()); }
+    return (!visible || visible(key)) && (type === "undo" ? layerOf(state, key).past : layerOf(state, key).future).length > 0;
+  };
   const step = useCallback((from: React.MutableRefObject<string[]>, to: React.MutableRefObject<string[]>, type: "undo" | "redo", visible?: (key: string) => boolean) => {
     const keys = from.current;
     for (let i = keys.length - 1; i >= 0; i--) {
-      const key = keys[i], layer = layerOf(inkRef.current, key);
-      if ((!visible || visible(key)) && (type === "undo" ? layer.past : layer.future).length) { keys.splice(i, 1); to.current.push(key); dispatch({ type, key }); return; }
+      const key = keys[i];
+      if (!can(key, type, visible)) continue;
+      keys.splice(i, 1); to.current.push(key);
+      if (key === PAPER_KEY) { paperHistory.current![type](); repaint(); } else dispatch({ type, key });
+      return;
     }
   }, [dispatch]);
   const undo = useCallback((visible?: (key: string) => boolean) => step(undoKeys, redoKeys, "undo", visible), [step]);
   const redo = useCallback((visible?: (key: string) => boolean) => step(redoKeys, undoKeys, "redo", visible), [step]);
-  const canUndo = (visible: (key: string) => boolean) => undoKeys.current.some(key => visible(key) && layerOf(ink, key).past.length > 0);
-  const canRedo = (visible: (key: string) => boolean) => redoKeys.current.some(key => visible(key) && layerOf(ink, key).future.length > 0);
+  const canUndo = (visible: (key: string) => boolean) => undoKeys.current.some(key => can(key, "undo", visible, ink));
+  const canRedo = (visible: (key: string) => boolean) => redoKeys.current.some(key => can(key, "redo", visible, ink));
   /** Clears each of these views that has ink: one undoable step in each. */
   const clear = useCallback((keys: Iterable<string>) => { for (const key of keys) if (layerOf(inkRef.current, key).strokes.length) commit(key, []); }, [commit]);
   /** Forgets undo history, when a whole new set of ink is loaded. */

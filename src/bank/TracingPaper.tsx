@@ -61,24 +61,30 @@ export function RoundToolButton({ transform, icon, label, pressed, onPress }: { 
  * own width included. Ink a smaller sheet has hidden is never rubbed out unseen, so the touch must be on the sheet.
  */
 function rubsOut(stroke: PaperStroke, q: P, r: number, box: PaperBox): boolean {
-  const pts = stroke.points, reach = r + stroke.size / 2;
-  const near = (c: P) => Math.hypot(c[0] - q[0], c[1] - q[1]) <= reach && onPaper(box, c);
-  if (pts.length === 1) return near(pts[0]);
-  for (let i = 1; i < pts.length; i++) {
-    const a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
-    const t = len2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / len2)) : 0;
-    if (near([a[0] + dx * t, a[1] + dy * t])) return true;
+  const reach = r + stroke.size / 2, near = (c: P) => Math.hypot(c[0] - q[0], c[1] - q[1]) <= reach;
+  // Only the parts of the line on the sheet count, so a line leaving the sheet is still caught where it shows.
+  for (const pts of clipToBox(stroke.points, box)) {
+    if (pts.length === 1 && near(pts[0])) return true;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / len2)) : 0;
+      if (near([a[0] + dx * t, a[1] + dy * t])) return true;
+    }
   }
   return false;
 }
 
-interface History { past: { ink: PaperStroke[]; copy?: PaperCopy }[]; future: { ink: PaperStroke[]; copy?: PaperCopy }[]; changedAt: number; undoneAt: number; pageChangedAt: number }
-/** Remembers the paper as it is before a change: one undo step (at most 30 kept); a new change ends any redo. */
-function record(h: History, p: TracingPaper) {
-  h.past.push({ ink: p.ink, copy: p.copy });
+type PaperStep = { ink: PaperStroke[]; copy?: PaperCopy };
+interface History { past: PaperStep[]; future: PaperStep[] }
+/**
+ * Remembers the paper as it was before a change: one undo step (at most 30 kept); a new change ends any redo. The
+ * pen's undo order across the page and the paper hears of it, so Undo always takes the latest change of either.
+ */
+function record(h: History, before: PaperStep) {
+  h.past.push(before);
   if (h.past.length > 30) h.past.shift();
   h.future = [];
-  h.changedAt = performance.now();
+  paperHistory.changed?.(false);
 }
 
 /** The resize pointer for an edge or corner whose outward direction on screen is `a` radians (0 rightwards). */
@@ -100,50 +106,32 @@ function PaperInk({ stroke }: { stroke: PaperStroke }) {
 export function TracingPaperTool({ paper, live, set, k, origin, frame, settings, setReadout, follow, turnHandle }: Props) {
   const clip = useId().replace(/:/g, "");
   const [drawing, setDrawing] = useState<PaperStroke>();
-  // The paper's own undo and redo: what its ink and copy were before each change (and after each undo), when the
-  // paper last changed and when it was last undone, and when the pages last changed.
-  const history = useRef<History>({ past: [], future: [], changedAt: 0, undoneAt: 0, pageChangedAt: 0 });
-  const remember = () => record(history.current, live());
-  const forget = (since: number) => { history.current.past.pop(); history.current.changedAt = since; };
+  // The paper's own undo and redo steps: what its ink and copy were before each change (and after each undo).
+  const history = useRef<History>({ past: [], future: [] });
+  const remember = (p: PaperStep = live()) => record(history.current, { ink: p.ink, copy: p.copy });
   const stylus = useRef(false), shift = useRef(false);
 
-  // Page ink changing (drawn, rubbed out or undone) makes Ctrl+Z belong to the page again.
+  // The rail's Undo and Redo, and Ctrl+Z and Ctrl+Y, reach the paper through the pen's single undo order.
   useEffect(() => {
-    const f = frame();
-    if (!f) return;
     const h = history.current;
-    const observer = new MutationObserver(() => { h.pageChangedAt = performance.now(); });
-    observer.observe(f, { subtree: true, attributes: true, attributeFilter: ["data-strokes"] });
-    const step = (from: History["past"], to: History["past"]) => { const p = live(), back = from.pop()!; to.push({ ink: p.ink, copy: p.copy }); set({ ...p, ink: back.ink, copy: back.copy }); };
+    const step = (from: PaperStep[], to: PaperStep[]) => { const p = live(), back = from.pop(); if (!back) return; to.push({ ink: p.ink, copy: p.copy }); set({ ...p, ink: back.ink, copy: back.copy }); };
     const mine: PaperHistory = {
-      wantsUndo: () => h.past.length > 0 && h.changedAt > h.pageChangedAt,
-      wantsRedo: () => h.future.length > 0 && h.undoneAt > h.pageChangedAt,
-      undo: () => { step(h.past, h.future); h.undoneAt = performance.now(); },
-      redo: () => { step(h.future, h.past); h.changedAt = performance.now(); },
+      canUndo: () => h.past.length > 0,
+      canRedo: () => h.future.length > 0,
+      undo: () => step(h.past, h.future),
+      redo: () => step(h.future, h.past),
     };
     paperHistory.current = mine;
-    // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) go to the paper when its change is the latest, as the rail's buttons do.
-    const undo = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-      const key = e.key.toLowerCase(), redo = (key === "z" && e.shiftKey) || (key === "y" && !e.shiftKey);
-      if (!redo && (key !== "z" || e.shiftKey)) return;
-      // Typing keeps its own undo.
-      if (e.target instanceof Element && e.target.closest("input, select, textarea, [contenteditable]")) return;
-      if (redo ? !mine.wantsRedo() : !mine.wantsUndo()) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      if (redo) mine.redo(); else mine.undo();
-    };
-    window.addEventListener("keydown", undo, true);
+    paperHistory.changed?.(true);
     // Shift held makes a straight line, as on the page.
     const keys = (e: KeyboardEvent) => { shift.current = e.shiftKey; };
     window.addEventListener("keydown", keys); window.addEventListener("keyup", keys);
     return () => {
-      if (paperHistory.current === mine) paperHistory.current = undefined;
-      observer.disconnect(); window.removeEventListener("keydown", undo, true);
+      if (paperHistory.current === mine) { paperHistory.current = undefined; paperHistory.changed?.(true); }
       window.removeEventListener("keydown", keys); window.removeEventListener("keyup", keys);
     };
-  }, [frame, live, set]);
-  // Its own effect: the one above must not restart on every redraw, or the page-ink observer can miss a change.
+  }, [live, set]);
+  // Its own effect: the one above keeps the paper's undo steps and must not restart on every redraw.
   useEffect(() => {
     // A shape picked from the rail while the middle of the view is on the paper lands on the paper, upright on screen
     // and at printed size in the middle of the sheet, instead of on the page under it.
@@ -196,9 +184,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     else if (e.pointerType === "touch" && stylus.current) return;
     // The stylus's eraser end rubs out on the paper too, whatever tool is chosen.
     if (settings.tool === "eraser" || isStylusEraser(e)) {
-      // A stroke that rubs nothing out leaves the undo and redo as they were.
-      const since = history.current.changedAt, future = history.current.future;
-      remember();
+      // A stroke that rubs nothing out leaves the undo and redo as they were: the step is only kept once a line goes.
+      const before = live();
       let rubbed = false, last: P | undefined;
       // The rubber sweeps the whole way from where it was to where it is, and takes any line it passes over anywhere
       // along it, not only near the points it was drawn through (Tim, 30 Nov 2026: it seemed to miss straight lines,
@@ -209,10 +196,12 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
         const steps = Math.max(1, Math.ceil(Math.hypot(l[0] - from[0], l[1] - from[1]))), path: P[] = [];
         for (let i = 0; i <= steps; i++) path.push([from[0] + (l[0] - from[0]) * i / steps, from[1] + (l[1] - from[1]) * i / steps]);
         const ink = now.ink.filter(s => !path.some(q => rubsOut(s, q, 3, now.box)));
-        if (ink.length !== now.ink.length) { rubbed = true; set({ ...now, ink }); }
+        if (ink.length === now.ink.length) return;
+        if (!rubbed) remember(before);
+        rubbed = true; set({ ...now, ink });
       };
       rub(e.clientX, e.clientY);
-      follow(e, rub, () => { if (!rubbed) { forget(since); history.current.future = future; } });
+      follow(e, rub, () => {});
       return;
     }
     const highlighter = settings.tool === "highlighter";

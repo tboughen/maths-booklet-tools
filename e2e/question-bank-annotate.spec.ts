@@ -656,6 +656,23 @@ test.describe("question viewer annotations", () => {
     await line([30, 200], [200, 220]);
     await expect(page.locator(".qb-tracing-paper [data-sparkle=rainbow] mask path")).toHaveCount(1);
     expect(await strokes(page)).toBe(0);
+    // Page and paper share one undo order: undoing the page's newer line leaves the paper's older one next in line,
+    // and redo brings them back in the same order.
+    const below = s.height + 60;
+    await page.mouse.move(s.x + 30, s.y + below); await page.mouse.down();
+    await page.mouse.move(s.x + 200, s.y + below + 10, { steps: 6 }); await page.mouse.up();
+    await expect.poll(() => strokes(page)).toBe(1);
+    const sparkle = page.locator(".qb-tracing-paper [data-sparkle=rainbow] mask path");
+    await undo.click();
+    await expect.poll(() => strokes(page)).toBe(0);
+    await expect(sparkle).toHaveCount(1);
+    await undo.click();
+    await expect(sparkle).toHaveCount(0);
+    await redo.click();
+    await expect(sparkle).toHaveCount(1);
+    expect(await strokes(page)).toBe(0);
+    await redo.click();
+    await expect.poll(() => strokes(page)).toBe(1);
   });
 
   test("compasses flip left to right about the needle, the hinge staying on top", async ({ page }) => {

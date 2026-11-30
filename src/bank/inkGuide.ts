@@ -22,6 +22,12 @@ export const INK_ADD = "qb-ink-add";
  * (Tim, 30 Nov 2026). `wantsUndo` is true when the paper changed after the pages last did; `wantsRedo` when the paper
  * was undone after the pages last changed.
  */
-export interface PaperHistory { wantsUndo: () => boolean; wantsRedo: () => boolean; undo: () => void; redo: () => void }
-export const paperHistory: { current?: PaperHistory } = {};
+export interface PaperHistory { canUndo: () => boolean; canRedo: () => boolean; undo: () => void; redo: () => void }
+/** The undo order's name for the tracing paper, beside the page views' keys. */
+export const PAPER_KEY = "\u0000tracing-paper";
+/**
+ * The tracing paper's undo steps (`current`, while it is open) and the pen's undo order (`changed`): false when the
+ * paper makes a change, true when a new paper opens or the paper closes and its old steps are gone.
+ */
+export const paperHistory: { current?: PaperHistory; changed?: (gone: boolean) => void } = {};
 export interface InkAddDetail { points?: [number, number][]; strokes?: { kind: "pen" | "highlighter"; colour: string; size: number; points: [number, number][] }[] }
