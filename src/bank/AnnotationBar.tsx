@@ -380,6 +380,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       {mathsTools && MATHS_TOOLS.map(tool => <button key={tool.value} type="button" aria-pressed={mathsTools.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools.onToggle(tool.value))}>{tool.icon}</button>)}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
+      {/* The tracing paper's ink is undone and redone here too, when its change is the latest. */}
       <button type="button" className="qb-annotate-tool" disabled={!canUndo} title="Undo · Ctrl+Z" aria-label="Undo annotation" onClick={press(onUndo)}><Undo2 size={18}/></button>
       <button type="button" className="qb-annotate-tool" disabled={!canRedo} title="Redo · Ctrl+Shift+Z" aria-label="Redo annotation" onClick={press(onRedo)}><Redo2 size={18}/></button>
       <button type="button" className="qb-annotate-tool" disabled={!hasInk} title="Clear this view" aria-label="Clear this view" onClick={press(onClear)}><Trash2 size={18}/></button>

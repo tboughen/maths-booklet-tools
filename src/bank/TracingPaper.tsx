@@ -11,11 +11,13 @@ import { isStylusEraser, polylinePath, PT_PER_MM, sizeWidth, strokePath, toolCur
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { guideFor, type GuideMemo } from "./inkGuide";
 import { highlighterChisel } from "./inkShape";
-import { INK_ADD, type InkAddDetail } from "./inkGuide";
+import { INK_ADD, type InkAddDetail, type PaperHistory, type PaperUndo } from "./inkGuide";
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 import { shapeById, shapeTakers, type ShapeDrop } from "./inkShapes";
-import { clipToBox, flipPaperAbout, handleScale, keepOnPaper, onPaper, PAPER_SNAP, paperLocal, paperMiddle, paperSides, paperWorld, resizePaperBox, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
+import { clipToBox, flipPaperAbout, handleScale, keepOnPaper, onPaper, PAPER_SNAP, paperLocal, paperMiddle, paperSides, paperWorld, resizePaperBox, snapQuarter, turnedText, turnPaperAbout, deg, rot, type P, type PaperBox, type PaperCopy, type PaperStroke, type TracingPaper } from "./mathsToolsGeometry";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
+import { SparkleInk } from "./sparkle";
+import type { Stroke } from "./annotations";
 
 interface Props {
   paper: TracingPaper;
@@ -33,6 +35,8 @@ interface Props {
   follow: (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => void;
   /** A turn handle at `at` (paper mm), `u` handle mm to the paper mm. */
   turnHandle: (at: P, u: number, label: string, onPointerDown: (e: ReactPointerEvent) => void) => ReactNode;
+  /** The pen's undo order, which the paper's changes join. */
+  undo?: PaperUndo;
 }
 
 const TOOL_ICONS = {
@@ -54,6 +58,37 @@ export function RoundToolButton({ transform, icon, label, pressed, onPress }: { 
   </g>;
 }
 
+/**
+ * Whether a rubber `r` mm across centred at `q` (paper mm) touches a line on the paper: anywhere along it, the line's
+ * own width included. Ink a smaller sheet has hidden is never rubbed out unseen, so the touch must be on the sheet.
+ */
+function rubsOut(stroke: PaperStroke, q: P, r: number, box: PaperBox): boolean {
+  const reach = r + stroke.size / 2, near = (c: P) => Math.hypot(c[0] - q[0], c[1] - q[1]) <= reach;
+  // Only the parts of the line on the sheet count, so a line leaving the sheet is still caught where it shows.
+  for (const pts of clipToBox(stroke.points, box)) {
+    if (pts.length === 1 && near(pts[0])) return true;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], dx = b[0] - a[0], dy = b[1] - a[1], len2 = dx * dx + dy * dy;
+      const t = len2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / len2)) : 0;
+      if (near([a[0] + dx * t, a[1] + dy * t])) return true;
+    }
+  }
+  return false;
+}
+
+type PaperStep = { ink: PaperStroke[]; copy?: PaperCopy };
+interface History { past: PaperStep[]; future: PaperStep[] }
+/**
+ * Remembers the paper as it was before a change: one undo step (at most 30 kept); a new change ends any redo. The
+ * pen's undo order across the page and the paper hears of it, so Undo always takes the latest change of either.
+ */
+function record(h: History, before: PaperStep, undo?: PaperUndo) {
+  h.past.push(before);
+  if (h.past.length > 30) h.past.shift();
+  h.future = [];
+  undo?.changed(false);
+}
+
 /** The resize pointer for an edge or corner whose outward direction on screen is `a` radians (0 rightwards). */
 function resizeCursor(a: number) {
   const d = ((Math.round(deg(a) / 45) % 4) + 4) % 4;
@@ -70,41 +105,34 @@ function PaperInk({ stroke }: { stroke: PaperStroke }) {
     : <path d={(stroke.ruled ? polylinePath : strokePath)(stroke.points)} fill="none" stroke={colour} strokeWidth={stroke.size} strokeLinecap="round" strokeLinejoin="round"/>;
 }
 
-export function TracingPaperTool({ paper, live, set, k, origin, frame, settings, setReadout, follow, turnHandle }: Props) {
+export function TracingPaperTool({ paper, live, set, k, origin, frame, settings, setReadout, follow, turnHandle, undo }: Props) {
   const clip = useId().replace(/:/g, "");
   const [drawing, setDrawing] = useState<PaperStroke>();
-  // The paper's own undo: what its ink and copy were before each change, and when the paper last changed.
-  const past = useRef<{ ink: PaperStroke[]; copy?: PaperCopy }[]>([]);
-  const changedAt = useRef(0), pageChangedAt = useRef(0);
-  const remember = () => { const p = live(); past.current.push({ ink: p.ink, copy: p.copy }); if (past.current.length > 30) past.current.shift(); changedAt.current = performance.now(); };
-  const forget = (since: number) => { past.current.pop(); changedAt.current = since; };
+  // The paper's own undo and redo steps: what its ink and copy were before each change (and after each undo).
+  const history = useRef<History>({ past: [], future: [] });
+  const remember = (p: PaperStep = live()) => record(history.current, { ink: p.ink, copy: p.copy }, undo);
   const stylus = useRef(false), shift = useRef(false);
 
-  // Page ink changing (drawn, rubbed out or undone) makes Ctrl+Z belong to the page again.
+  // The rail's Undo and Redo, and Ctrl+Z and Ctrl+Y, reach the paper through the pen's single undo order.
   useEffect(() => {
-    const f = frame();
-    if (!f) return;
-    const observer = new MutationObserver(() => { pageChangedAt.current = performance.now(); });
-    observer.observe(f, { subtree: true, attributes: true, attributeFilter: ["data-strokes"] });
-    const undo = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z") return;
-      // Typing keeps its own undo.
-      if (e.target instanceof Element && e.target.closest("input, select, textarea, [contenteditable]")) return;
-      if (!past.current.length || changedAt.current <= pageChangedAt.current) return;
-      e.preventDefault(); e.stopImmediatePropagation();
-      const before = past.current.pop()!;
-      set({ ...live(), ink: before.ink, copy: before.copy });
+    const h = history.current;
+    const step = (from: PaperStep[], to: PaperStep[]) => { const p = live(), back = from.pop(); if (!back) return; to.push({ ink: p.ink, copy: p.copy }); set({ ...p, ink: back.ink, copy: back.copy }); };
+    const mine: PaperHistory = {
+      canUndo: () => h.past.length > 0,
+      canRedo: () => h.future.length > 0,
+      undo: () => step(h.past, h.future),
+      redo: () => step(h.future, h.past),
     };
-    window.addEventListener("keydown", undo, true);
+    if (undo) { undo.current = mine; undo.changed(true); }
     // Shift held makes a straight line, as on the page.
     const keys = (e: KeyboardEvent) => { shift.current = e.shiftKey; };
     window.addEventListener("keydown", keys); window.addEventListener("keyup", keys);
     return () => {
-      observer.disconnect(); window.removeEventListener("keydown", undo, true);
+      if (undo?.current === mine) { undo.current = undefined; undo.changed(true); }
       window.removeEventListener("keydown", keys); window.removeEventListener("keyup", keys);
     };
-  }, [frame, live, set]);
-  // Its own effect: the one above must not restart on every redraw, or the page-ink observer can miss a change.
+  }, [live, set, undo]);
+  // Its own effect: the one above keeps the paper's undo steps and must not restart on every redraw.
   useEffect(() => {
     // A shape picked from the rail while the middle of the view is on the paper lands on the paper, upright on screen
     // and at printed size in the middle of the sheet, instead of on the page under it.
@@ -115,13 +143,13 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       const strokes = shape.parts().map((part): PaperStroke => ({ kind: "pen", colour: part.faint ? "#a3adb8" : line, size: sizeWidth("pen", part.faint ? 0 : size ?? 2) / PT_PER_MM, ruled: true,
         points: part.points.map(([mx, my]) => paperLocal(p, [cx + mx * scale, cy + my * scale], scale)) }));
       // One undo step on the paper, as for a line drawn on it.
-      past.current.push({ ink: p.ink, copy: p.copy }); if (past.current.length > 30) past.current.shift(); changedAt.current = performance.now();
+      record(history.current, p, undo);
       set({ ...p, ink: [...p.ink, ...strokes] });
       return true;
     };
     shapeTakers.add(dropShape);
     return () => { shapeTakers.delete(dropShape); };
-  }, [k, live, origin, set, settings.penColour]);
+  }, [k, live, origin, set, settings.penColour, undo]);
 
   const kp = k(paper.x, paper.y);
   // Ink on the paper is steered by the ruler and protractor too; one memo a stroke keeps it on one edge.
@@ -157,17 +185,24 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     else if (e.pointerType === "touch" && stylus.current) return;
     // The stylus's eraser end rubs out on the paper too, whatever tool is chosen.
     if (settings.tool === "eraser" || isStylusEraser(e)) {
-      const since = changedAt.current;
-      remember();
-      let rubbed = false;
+      // A stroke that rubs nothing out leaves the undo and redo as they were: the step is only kept once a line goes.
+      const before = live();
+      let rubbed = false, last: P | undefined;
+      // The rubber sweeps the whole way from where it was to where it is, and takes any line it passes over anywhere
+      // along it, not only near the points it was drawn through (Tim, 30 Nov 2026: it seemed to miss straight lines,
+      // shapes and quick strokes).
       const rub = (cx: number, cy: number) => {
-        const now = live(), l = paperLocal(now, [cx - ox, cy - oy], scale);
-        // Ink a smaller sheet has hidden is never rubbed out unseen.
-        const ink = now.ink.filter(s => !s.points.some(q => onPaper(now.box, q) && Math.hypot(q[0] - l[0], q[1] - l[1]) < 3 + s.size / 2));
-        if (ink.length !== now.ink.length) { rubbed = true; set({ ...now, ink }); }
+        const now = live(), l = paperLocal(now, [cx - ox, cy - oy], scale), from = last ?? l;
+        last = l;
+        const steps = Math.max(1, Math.ceil(Math.hypot(l[0] - from[0], l[1] - from[1]))), path: P[] = [];
+        for (let i = 0; i <= steps; i++) path.push([from[0] + (l[0] - from[0]) * i / steps, from[1] + (l[1] - from[1]) * i / steps]);
+        const ink = now.ink.filter(s => !path.some(q => rubsOut(s, q, 3, now.box)));
+        if (ink.length === now.ink.length) return;
+        if (!rubbed) remember(before);
+        rubbed = true; set({ ...now, ink });
       };
       rub(e.clientX, e.clientY);
-      follow(e, rub, () => { if (!rubbed) forget(since); });
+      follow(e, rub, () => {});
       return;
     }
     const highlighter = settings.tool === "highlighter";
@@ -335,7 +370,13 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
           {paper.copy && <g transform={`scale(${paper.copy.flip} 1) rotate(${-deg(paper.copy.t)})`} opacity={0.85}>
             <image href={paper.copy.src} x={paper.copy.at[0]} y={paper.copy.at[1]} width={paper.copy.w} height={paper.copy.h} preserveAspectRatio="none"/>
           </g>}
-          {ink.map((stroke, i) => <PaperInk key={i} stroke={stroke}/>)}
+          {ink.map((stroke, i) => isSparkle(stroke.colour) ? null : <PaperInk key={i} stroke={stroke}/>)}
+          {/* Sparkle pens show their glitter on the paper as on a page (Tim, 30 Nov 2026), drawn in page units. */}
+          {ink.some(stroke => isSparkle(stroke.colour)) && <g transform={`translate(${bl} ${bt}) scale(${1 / PT_PER_MM})`}>
+            <SparkleInk id={`${clip}-sparkle`} width={(br - bl) * PT_PER_MM} height={(bb - bt) * PT_PER_MM}
+              strokes={ink.map((stroke, i): Stroke => ({ id: `p${i}`, kind: "pen", colour: stroke.colour, size: stroke.size * PT_PER_MM, scale: kp / PT_PER_MM, ruled: stroke.ruled,
+                points: (stroke.points.length === 1 ? [stroke.points[0], stroke.points[0]] : stroke.points).map(([x, y]) => [(x - bl) * PT_PER_MM, (y - bt) * PT_PER_MM] as [number, number]) }))}/>
+          </g>}
         </g>
         {grips}
         {/* Small corner marks show the sheet can be resized. */}

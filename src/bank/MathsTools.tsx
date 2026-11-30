@@ -9,6 +9,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent 
 import { PT_PER_MM } from "./annotations";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { RoundToolButton, TracingPaperTool } from "./TracingPaper";
+import type { PaperUndo } from "./inkGuide";
 import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
 import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, handleScale, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
@@ -18,6 +19,8 @@ interface Props {
   onChange: (next: MathsToolsState) => void;
   /** The pen's tool, colours and widths (view units): compasses arcs and ink on the tracing paper use them. */
   settings: AnnotationSettings;
+  /** The pen's undo order, which ink on the tracing paper joins. */
+  paperUndo?: PaperUndo;
 }
 
 /** The scale (screen pixels per view unit) of the page under a point: each stage says its own in data-scale. */
@@ -86,7 +89,7 @@ function Protractor(): ReactNode {
   </g>;
 }
 
-export function MathsTools({ state, onChange, settings }: Props) {
+export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
   const pen = { colour: settings.penColour, width: settings.penSize };
   const svg = useRef<SVGSVGElement>(null);
   const scene = `qb-maths-tools-${useId().replace(/:/g, "")}`;
@@ -155,7 +158,7 @@ export function MathsTools({ state, onChange, settings }: Props) {
   const ruler = placed(state.ruler), prot = placed(state.protractor), comp = placed(state.compasses), trace = placed(state.trace);
   const parts: ReactNode[] = [];
   // The tracing paper lies under the other tools, so the ruler can rest on it.
-  if (trace) parts.push(<TracingPaperTool key="trace" paper={trace} live={liveTrace} set={setTrace} k={k} origin={origin} frame={frame} settings={settings} setReadout={setReadout} follow={follow}
+  if (trace) parts.push(<TracingPaperTool key="trace" paper={trace} live={liveTrace} set={setTrace} k={k} origin={origin} frame={frame} settings={settings} setReadout={setReadout} follow={follow} undo={paperUndo}
     turnHandle={(at, u, label, onPointerDown) => <TurnHandle at={at} u={u} label={label} onPointerDown={onPointerDown}/>}/>);
   if (prot) {
     const scale = k(prot.x, prot.y), r = PROT_R, u = handleScale(scale);
