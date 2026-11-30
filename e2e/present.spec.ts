@@ -318,6 +318,17 @@ test("a pinned comment and a quick note from Display go to the lesson's library 
   expect(sent[0].text).toMatch(/^From Present \(Main · 22 Nov 2026\):\nPage 1 \(40% across, 20% down\): Q3 too hard straight after Q2$/);
   await expect(side1.locator(".present-pin")).toHaveCount(0);
 
+  // With the pen up, Pin a comment still pins: the tap goes to the pin, not the ink.
+  await present.getByRole("button", { name: "Annotate" }).click();
+  await card.getByRole("button", { name: "Pin a comment" }).click();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.3);
+  await expect(side1.locator(".present-pin")).toHaveCount(1);
+  await expect(side1.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await card.getByPlaceholder("What should change here?").fill("Pinned with the pen up");
+  await card.getByRole("button", { name: "Send 1 comment" }).click();
+  await expect(card.getByRole("status")).toHaveText("Sent 1 comment to the library feedback.");
+  await present.getByRole("button", { name: "Annotate" }).click();
+
   // In Display, N drops a quick note and nothing is asked until Display ends.
   await present.getByRole("button", { name: "Display" }).click();
   await page.keyboard.press("n");
@@ -328,7 +339,7 @@ test("a pinned comment and a quick note from Display go to the lesson's library 
   await expect(ask).toContainText("Send 1 note as feedback?");
   await ask.getByRole("button", { name: "Send" }).click();
   await expect(ask).toHaveCount(0);
-  expect(sent[1].text).toMatch(/Page 1 .*flagged during a lesson, no words added$/);
+  expect(sent[2].text).toMatch(/Page 1 .*flagged during a lesson, no words added$/);
 });
 
 test("the pen rail moves by its grip, docks at an edge, is remembered and double-click puts it back", async ({ page }) => {

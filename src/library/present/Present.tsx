@@ -435,8 +435,9 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
             {docs.error ? <div className="qb-view-error" role="alert"><p>{docs.error}</p><button type="button" className="qb-button" onClick={() => setRetry((n) => n + 1)}><RotateCcw size={16} aria-hidden="true" />Try again</button><a className="qb-button" href={buildUrl(build.pupil)} target="_blank" rel="noreferrer">Open PDF</a></div>
               : !ready ? <p className="qb-view-status" role="status"><LoaderCircle className="spin" size={18} aria-hidden="true" /> Opening the booklet…</p>
               : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} answers={showAnswers} show={!showAnswers && !mismatch && docs.answers ? notesShown : undefined}
-                  strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
-                  pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode && !annotating} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
+                  // Pinning a comment wins over the pen: with the pen up, the tap still drops the pin (Tim, 30 Nov).
+                  strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating && !pinMode} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
+                  pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           </div>
