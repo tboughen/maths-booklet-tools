@@ -574,6 +574,22 @@ test.describe("question viewer annotations", () => {
     await expect(paperInk).toHaveCount(3);
   });
 
+  test("compasses flip over, the hinge going to the other side of the legs", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Compasses", exact: true }).click();
+    const swing = page.getByRole("button", { name: "Swing the compasses to draw an arc" }), flip = page.getByRole("button", { name: "Flip the compasses over" });
+    const before = (await swing.boundingBox())!;
+    await flip.click();
+    await expect(flip).toHaveAttribute("aria-pressed", "true");
+    const after = (await swing.boundingBox())!;
+    // The hinge was above the line from the needle to the pencil; now it is below.
+    expect(after.y).toBeGreaterThan(before.y + 40);
+    await flip.click();
+    await expect(flip).toHaveAttribute("aria-pressed", "false");
+  });
+
   test("tracing paper resizes from its edges and corners, its ink staying put and the pen still drawing", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");

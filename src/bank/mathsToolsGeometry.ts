@@ -5,7 +5,8 @@ export interface MathsToolsState {
   /** `c` is the point it turns about, in mm from its middle along and across it (the middle when absent). */
   ruler?: { x: number; y: number; t: number; c?: P };
   protractor?: { x: number; y: number; t: number };
-  compasses?: { x: number; y: number; r: number; a: number };
+  /** `flip` -1: turned over, the hinge on the other side of the legs (Tim, 30 Nov 2026). */
+  compasses?: { x: number; y: number; r: number; a: number; flip?: 1 | -1 };
   trace?: TracingPaper;
   loupe: boolean;
 }
@@ -139,11 +140,12 @@ export const snapAngle = (t: number) => { const d = ((deg(t) % 360) + 360) % 360
 export const angleText = (t: number) => `${Math.round(((deg(t) % 360) + 360) % 360)}°`;
 
 /** Where the compasses' parts are, in mm from the needle: pencil point, hinge, and the swing handle above it. */
-export function compassesShape(r: number, a: number) {
+export function compassesShape(r: number, a: number, flip: 1 | -1 = 1) {
   r = Math.max(COMP_MIN, Math.min(COMP_MAX, r));
   const p: P = [r * Math.cos(a), r * Math.sin(a)], L = r / 2 + 16, mid: P = [p[0] / 2, p[1] / 2];
-  // The hinge stays on the same side of the legs as they swing, so the handles never jump to the mirror side.
-  const perp: P = [Math.sin(a), -Math.cos(a)];
+  // The hinge stays on the same side of the legs as they swing, so the handles never jump to the mirror side; flipped
+  // over, it is on the other side.
+  const perp: P = [flip * Math.sin(a), -flip * Math.cos(a)];
   const h = Math.sqrt(Math.max(9, L * L - (r / 2) ** 2));
   const hinge: P = [mid[0] + perp[0] * h, mid[1] + perp[1] * h], top: P = [hinge[0] + perp[0] * 9, hinge[1] + perp[1] * 9];
   return { p, hinge, top, r };

@@ -35,13 +35,24 @@ interface Props {
   turnHandle: (at: P, u: number, label: string, onPointerDown: (e: ReactPointerEvent) => void) => ReactNode;
 }
 
-const ICONS = {
+const TOOL_ICONS = {
   centre: "M0 -3.4v2M0 1.4v2M-3.4 0h2M1.4 0h2M-.7 0a.7 .7 0 1 0 1.4 0a.7 .7 0 1 0 -1.4 0",
   flip: "M-.6 -2.8v5.6M-1.6 2.2l-2.2-2.2 2.2-2.2zM1.6 -2.2l2.2 2.2-2.2 2.2z",
   copy: "M-2.6 -1.4h3.6v4.2h-3.6zM-1 -1.4v-1.4h3.6v4.2h-1.6",
   down: "M0 -3.2v4.2M-1.9 -.9l1.9 1.9 1.9-1.9M-3 3h6",
   clear: "M-2.4 -1.8h4.8M-.9 -1.8v-.9h1.8v.9M-1.8 -1.8l.4 4.4h2.8l.4-4.4",
 };
+
+/** A round blue tool button, 5.8 handle mm across with a little more to press; filled blue while `pressed`. */
+export function RoundToolButton({ transform, icon, label, pressed, onPress }: { transform: string; icon: keyof typeof TOOL_ICONS; label: string; pressed: boolean; onPress: () => void }) {
+  return <g className="qb-tool-grip qb-paper-button" transform={transform} role="button" aria-label={label} aria-pressed={pressed}
+    onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); onPress(); }}>
+    <title>{label}</title>
+    <circle r={6.2} fill="transparent"/>
+    <circle r={5.8} fill={pressed ? "#1e6fe8" : "#fff"} stroke="#1e6fe8" strokeWidth={0.5}/>
+    <path d={TOOL_ICONS[icon]} transform="scale(1.3)" stroke={pressed ? "#fff" : "#1e6fe8"} strokeWidth={0.45} fill="none" strokeLinecap="round" strokeLinejoin="round"/>
+  </g>;
+}
 
 /** The resize pointer for an edge or corner whose outward direction on screen is `a` radians (0 rightwards). */
 function resizeCursor(a: number) {
@@ -215,14 +226,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
       set({ ...live(), x: next.x, y: next.y, t: next.t }); setReadout(turnedText(next));
     }, () => setReadout(""));
   };
-  const button = (x: number, icon: keyof typeof ICONS, label: string, pressed: boolean, act: () => void) =>
-    <g key={icon} className="qb-tool-grip qb-paper-button" transform={`translate(${mid + x * u} ${sides.b + 9.5 * u}) rotate(${-deg(paper.t)}) scale(${u})`} role="button" aria-label={label} aria-pressed={pressed}
-      onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); act(); }}>
-      <title>{label}</title>
-      <circle r={6.2} fill="transparent"/>
-      <circle r={5.8} fill={pressed ? "#1e6fe8" : "#fff"} stroke="#1e6fe8" strokeWidth={0.5}/>
-      <path d={ICONS[icon]} transform="scale(1.3)" stroke={pressed ? "#fff" : "#1e6fe8"} strokeWidth={0.45} fill="none" strokeLinecap="round" strokeLinejoin="round"/>
-    </g>;
+  const button = (x: number, icon: keyof typeof TOOL_ICONS, label: string, pressed: boolean, act: () => void) =>
+    <RoundToolButton key={icon} transform={`translate(${mid + x * u} ${sides.b + 9.5 * u}) rotate(${-deg(paper.t)}) scale(${u})`} icon={icon} label={label} pressed={pressed} onPress={act}/>;
   const toggleCentre = () => {
     const p = live();
     if (p.centre) { set({ ...p, centre: undefined, pinning: false }); setReadout(""); }
