@@ -256,6 +256,34 @@ test.describe("question viewer annotations", () => {
     await expect(bar.getByRole("button", { name: "Straight lines" })).toHaveAttribute("aria-pressed", "false");
   });
 
+  test("pens drag to a new place in the rail (and Alt + arrows move one), the chosen pen stays chosen, and the order is remembered", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.locator(".qb-annotate-bar"), pens = bar.getByRole("group", { name: "Pens" });
+    const order = () => pens.locator(".qb-annotate-pen").evaluateAll(b => b.map(x => x.getAttribute("aria-label")!.split(" pen")[0]));
+    const before = await order();
+    expect(before.slice(0, 3)).toEqual(["Black", "Grey", "Red"]);
+    await pens.getByRole("button", { name: /^Grey pen/ }).click();
+    // Drag Black onto Red's place: it moves there, nothing is picked up and no pop-up opens.
+    const [black, red] = [(await pens.locator(".qb-annotate-pen").nth(0).boundingBox())!, (await pens.locator(".qb-annotate-pen").nth(2).boundingBox())!];
+    await page.mouse.move(black.x + black.width / 2, black.y + black.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(red.x + red.width / 2, red.y + red.height / 2, { steps: 10 });
+    await page.mouse.up();
+    expect((await order()).slice(0, 3)).toEqual(["Grey", "Red", "Black"]);
+    await expect(pens.getByRole("button", { name: /^Grey pen/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("dialog", { name: /settings$/ })).toHaveCount(0);
+    // Alt + Down moves the focused pen one place later.
+    await pens.getByRole("button", { name: /^Grey pen/ }).focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    expect((await order()).slice(0, 3)).toEqual(["Red", "Grey", "Black"]);
+    await expect(pens.getByRole("button", { name: /^Grey pen/ })).toBeFocused();
+    // Remembered with the pens.
+    await open(page);
+    await page.keyboard.press("p");
+    expect((await order()).slice(0, 3)).toEqual(["Red", "Grey", "Black"]);
+  });
+
   test("+ adds a copy of the chosen pen with its pop-up open; colours, recent colours and delete; the pens are remembered", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");

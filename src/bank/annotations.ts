@@ -175,6 +175,20 @@ export interface AnnotationPreferences {
 
 export const defaultAnnotationPreferences: AnnotationPreferences = { rail: "right", shapeLine: DEFAULT_SHAPE_LINE, tool: "pen", pens: DEFAULT_PENS, highlighters: DEFAULT_HIGHLIGHTERS, pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [], straight: false };
 
+/**
+ * Moves one pen (or highlighter) to another place in its row (Tim, 30 Nov 2026: drag to reorder). The chosen one stays
+ * chosen wherever it ends up.
+ */
+export function movePen(p: AnnotationPreferences, kind: StrokeKind, from: number, to: number): AnnotationPreferences {
+  const highlighter = kind === "highlighter", list = highlighter ? p.highlighters : p.pens;
+  if (from === to || from < 0 || from >= list.length || to < 0 || to >= list.length) return p;
+  const next = [...list], [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  const was = highlighter ? p.highlighter : p.pen;
+  const chosen = was === from ? to : was > from && was <= to ? was - 1 : was < from && was >= to ? was + 1 : was;
+  return highlighter ? { ...p, highlighters: next, highlighter: chosen } : { ...p, pens: next, pen: chosen };
+}
+
 /** Picks a tool. Straight lines are a one-off, so they turn off whenever the tool changes. */
 export const withTool = (p: AnnotationPreferences, tool: AnnotationTool): AnnotationPreferences => tool === p.tool ? p : { ...p, tool, straight: false };
 
