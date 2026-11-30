@@ -684,3 +684,36 @@ test("a silent starter run shows its board copy, opens the class on its starter,
   await expect(rebuilt.getByText("Page 3 of 6", { exact: true })).toBeVisible();
   await expect(rebuilt.locator(".present-warning")).toHaveCount(0);
 });
+
+test.describe("Present on a touch screen", () => {
+  test.use({ hasTouch: true });
+  test("one finger scrolls with the pen closed; with the pen up, two fingers scroll and one finger draws", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+    const present = page.getByRole("region", { name: /^Present A7\.04/ });
+    const stage = present.locator(".present-stage");
+    await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+    const cdp = await context.newCDPSession(page);
+    const box = (await stage.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height * 0.7;
+    const swipe = async (fingers: number) => {
+      await stage.evaluate(e => { e.scrollTop = 0; });
+      const at = (dy: number) => Array.from({ length: fingers }, (_, i) => ({ x: x + i * 80, y: y - dy, id: i }));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0).slice(0, 1) });
+      if (fingers > 1) await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+      for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i * 30) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(300);
+      return stage.evaluate(e => e.scrollTop);
+    };
+    expect(await swipe(1)).toBeGreaterThan(200);
+    await present.getByRole("button", { name: "Annotate" }).click();
+    const layer = present.locator(".present-side").first().locator("svg.qb-annotations");
+    // Two fingers scroll the booklet and leave no ink.
+    expect(await swipe(2)).toBeGreaterThan(200);
+    await expect(layer).toHaveAttribute("data-strokes", "0");
+    // One finger still draws.
+    expect(await swipe(1)).toBeLessThan(5);
+    await expect(layer).toHaveAttribute("data-strokes", "1");
+  });
+});

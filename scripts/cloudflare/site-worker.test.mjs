@@ -789,6 +789,17 @@ test('pens are saved per teacher under a hashed name, and follow them', async ()
   assert.equal(new TextEncoder().encode(BANK.store.get(key).body).length < 1000, true);
 });
 
+test('pens keep the rail\'s place and the shapes\' line, so the pen is set up the same everywhere', async () => {
+  const env = { ...env0, BANK: inkBucket() };
+  for (const rail of ['left', { x: 120.5, y: 64 }]) {
+    const kept = { ...savedPens, rail, shapeLine: { colour: '#e8343a', size: 3 } };
+    assert.equal((await pens('PUT', { body: { pens: kept }, env })).response.status, 200);
+    assert.deepEqual((await pens('GET', { env })).data, { pens: kept });
+  }
+  for (const bad of [{ rail: 'middle' }, { rail: { x: 'a', y: 1 } }, { rail: { x: 1, y: 2, z: 3 } }, { shapeLine: { colour: 'rainbow', size: 2 } }, { shapeLine: { colour: '#1b1b1b', size: 6 } }])
+    assert.equal((await pens('PUT', { body: { pens: { ...savedPens, ...bad } }, env })).response.status, 400, JSON.stringify(bad));
+});
+
 test('pens refuse what they should', async () => {
   const env = { ...env0, BANK: inkBucket() };
   assert.equal((await pens('GET', { env, signed: false })).response.status, 403);

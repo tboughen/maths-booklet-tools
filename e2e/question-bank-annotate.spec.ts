@@ -349,10 +349,12 @@ test.describe("question viewer annotations", () => {
     await expect(rail).toHaveAttribute("aria-orientation", "horizontal");
     await drag(frame.x + frame.width / 2, frame.y + frame.height - 4);
     await expect(rail).toHaveClass(/is-bottom/);
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("qb-pens") ?? "{}").rail)).toBe("bottom");
     await page.screenshot({ path: test.info().outputPath("qb-rail-bottom.png") });
     await grip.dblclick();
     await expect(rail).not.toHaveClass(/is-left|is-floating|is-horizontal/);
-    expect(await page.evaluate(() => localStorage.getItem("qb-rail"))).toBe('"right"');
+    // The rail's place is kept with the pens, so Present and the Question Bank share it.
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("qb-pens") ?? "{}").rail)).toBe("right");
   });
 
   for (const [width, height] of [[1280, 800], [1600, 900], [1920, 1080]]) test(`Annotate stays at the right of the footer under the rail at ${width}px`, async ({ page }) => {

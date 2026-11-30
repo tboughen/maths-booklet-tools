@@ -5,7 +5,7 @@ import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
 import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, type ShapeDrop } from "./inkShapes";
 export type { RailPlace } from "./railPlace";
-import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type StrokeKind } from "./annotations";
+import { colourName, HIGHLIGHTER_PALETTE, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
 
 const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
   { value: "eraser", label: "Eraser", key: "E", icon: Eraser },
@@ -170,24 +170,11 @@ function popupPlace(anchor: HTMLElement, el: HTMLElement): { left: number; top: 
  * pictures. Choosing one drops it at printed size in the middle of the view, chosen with Select so it can be moved,
  * turned and resized at once. Styled with the pen pop-up's classes, so it adds nothing to the site's first load.
  */
-/** The shapes' line, chosen before a shape goes down: black, medium (3 of the 6 thicknesses) unless changed here. */
-const SHAPE_PEN_KEY = "qb-shape-pen";
-const DEFAULT_SHAPE_PEN = { colour: "#1b1b1b", size: 2 };
-/** The pen palette less white and the sparkle pens, which would not show as a shape's line. */
-const SHAPE_COLOURS: string[] = PEN_PALETTE.filter(c => !isSparkle(c) && c !== "#ffffff");
-function readShapePen(): { colour: string; size: number } {
-  try {
-    const v = JSON.parse(localStorage.getItem(SHAPE_PEN_KEY) ?? "null") as { colour?: unknown; size?: unknown } | null;
-    if (v && typeof v.colour === "string" && SHAPE_COLOURS.includes(v.colour) && Number.isInteger(v.size) && (v.size as number) >= 0 && (v.size as number) < SIZES.length) return { colour: v.colour, size: v.size as number };
-  } catch { /* A blocked or spoilt store gives the default. */ }
-  return DEFAULT_SHAPE_PEN;
-}
-
-function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (id: string, line: { colour: string; size: number }) => void; onClose: () => void }) {
+/** The shapes' line is chosen before a shape goes down and kept with the pens: black, Medium (3 of 6) unless changed. */
+function ShapeMenu({ anchor, line, onLine, onPick, onClose }: { anchor: HTMLElement; line: ShapeLine; onLine: (line: ShapeLine) => void; onPick: (id: string) => void; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number }>();
-  const [line, setLine] = useState(readShapePen);
-  const choose = (next: { colour: string; size: number }) => { setLine(next); try { localStorage.setItem(SHAPE_PEN_KEY, JSON.stringify(next)); } catch { /* Kept for this menu only. */ } };
+  const choose = onLine;
   useLayoutEffect(() => { if (box.current) setAt(popupPlace(anchor, box.current)); }, [anchor]);
   useEffect(() => {
     const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !anchor.contains(t)) onClose(); };
@@ -208,7 +195,7 @@ function ShapeMenu({ anchor, onPick, onClose }: { anchor: HTMLElement; onPick: (
     {groups.map(g => <div key={g} style={{ display: "contents" }}>
       <p className="qb-pen-label">{g}</p>
       <div role="group" aria-label={g} style={{ display: "grid", gridTemplateColumns: "repeat(6, 38px)", gap: 4 }}>
-        {SHAPES.filter(shape => shape.group === g).map(shape => { const icon = shapeIcon(shape), name = shape.sides ? `${shape.label}, ${shape.sides} sides` : shape.label; return <button key={shape.id} type="button" title={name} aria-label={name} onClick={() => onPick(shape.id, line)} style={{ width: 38, height: 38, padding: 2, border: "1px solid #cad4df", borderRadius: 6, background: "#fff", color: "#1d3557", cursor: "pointer" }}>
+        {SHAPES.filter(shape => shape.group === g).map(shape => { const icon = shapeIcon(shape), name = shape.sides ? `${shape.label}, ${shape.sides} sides` : shape.label; return <button key={shape.id} type="button" title={name} aria-label={name} onClick={() => onPick(shape.id)} style={{ width: 38, height: 38, padding: 2, border: "1px solid #cad4df", borderRadius: 6, background: "#fff", color: "#1d3557", cursor: "pointer" }}>
           <svg viewBox="0 0 32 32" width="32" height="32" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{icon.faint && <path d={icon.faint} stroke="#a3adb8" strokeWidth=".7"/>}<path d={icon.d} stroke="currentColor" strokeWidth="1.5"/>
             {shape.sides && <text x="16" y="16" dy=".36em" textAnchor="middle" fontSize="11" fontWeight="600" fill="currentColor" stroke="none" fontFamily="Inter, sans-serif">{shape.sides}</text>}</svg>
         </button>; })}
@@ -340,7 +327,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
       <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
     </div>
-    {shapes && <ShapeMenu anchor={shapes} onClose={() => setShapes(undefined)} onPick={(id, line) => { const view = viewMiddle(shapes); setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail: { id, ...view, ...line } })); }}/>}
+    {shapes && <ShapeMenu anchor={shapes} line={p.shapeLine} onLine={(shapeLine) => onChange({ ...p, shapeLine })} onClose={() => setShapes(undefined)} onPick={(id) => { const line = p.shapeLine; const view = viewMiddle(shapes); setShapes(undefined); set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail: { id, ...view, ...line } })); }}/>}
     {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
   </div>;
 }
