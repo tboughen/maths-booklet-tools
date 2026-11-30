@@ -614,18 +614,26 @@ test.describe("question viewer annotations", () => {
     await expect(paperInk).toHaveCount(3);
   });
 
-  test("compasses flip over, the hinge going to the other side of the legs", async ({ page }) => {
+  test("compasses flip left to right about the needle, the hinge staying on top", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");
     const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
     await bar.getByRole("button", { name: "Compasses", exact: true }).click();
     const swing = page.getByRole("button", { name: "Swing the compasses to draw an arc" }), flip = page.getByRole("button", { name: "Flip the compasses over" });
-    const before = (await swing.boundingBox())!;
+    const mid = (b: { x: number; y: number; width: number; height: number }) => [b.x + b.width / 2, b.y + b.height / 2];
+    const radius = page.getByRole("button", { name: /Set the radius/ }), move = page.getByRole("button", { name: "Move the compasses" });
+    const [sx, sy] = mid((await swing.boundingBox())!), [rx, ry] = mid((await radius.boundingBox())!), [mx, my] = mid((await move.boundingBox())!);
     await flip.click();
     await expect(flip).toHaveAttribute("aria-pressed", "true");
-    const after = (await swing.boundingBox())!;
-    // The hinge was above the line from the needle to the pencil; now it is below.
-    expect(after.y).toBeGreaterThan(before.y + 40);
+    const [sx2, sy2] = mid((await swing.boundingBox())!), [rx2, ry2] = mid((await radius.boundingBox())!), [mx2, my2] = mid((await move.boundingBox())!);
+    // A mirror image left to right about the needle: every part keeps its height and the needle stays put, so each
+    // part's distance either side of the needle swaps sign. The needle leg's grip shows where the needle is.
+    const needleX = (mx + mx2) / 2;
+    for (const [a, b, ay, by] of [[sx, sx2, sy, sy2], [rx, rx2, ry, ry2]]) {
+      expect(Math.abs(ay - by)).toBeLessThan(2);
+      expect(Math.abs((a - needleX) + (b - needleX))).toBeLessThan(3);
+    }
+    expect(Math.abs(my - my2)).toBeLessThan(2);
     await flip.click();
     await expect(flip).toHaveAttribute("aria-pressed", "false");
   });

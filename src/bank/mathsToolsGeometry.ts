@@ -5,7 +5,7 @@ export interface MathsToolsState {
   /** `c` is the point it turns about, in mm from its middle along and across it (the middle when absent). */
   ruler?: { x: number; y: number; t: number; c?: P };
   protractor?: { x: number; y: number; t: number };
-  /** `flip` -1: turned over, the hinge on the other side of the legs (Tim, 30 Nov 2026). */
+  /** `flip` -1: mirrored left to right (the flip button also mirrors `a`), so the hinge stays on top (Tim, 30 Nov 2026). */
   compasses?: { x: number; y: number; r: number; a: number; flip?: 1 | -1 };
   trace?: TracingPaper;
   loupe: boolean;
