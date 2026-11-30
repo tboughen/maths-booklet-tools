@@ -109,6 +109,9 @@ function moveAlongRail(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 /** A button pressed with a pen, finger or mouse doesn't keep focus, so arrow keys and a clicker still step questions. */
+/** How long a finger holds a pen before dragging it, so a swipe still scrolls the rail. */
+const PEN_HOLD_MS = 350;
+
 const press = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) => { action(); if (event.detail > 0) event.currentTarget.blur(); };
 
 /** The maths tools, as line art in the house style: navy line, a second colour only where it helps. */
@@ -269,31 +272,46 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
  */
 export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, mathsTools, movable }: Props) {
   const [menu, setMenu] = useState<Menu>();
-  // Pens and highlighters drag to a new place in their row; a drag never also picks the pen up.
+  // Pens and highlighters drag to a new place in their row; a drag never also picks the pen up. A finger must hold
+  // still for a moment first, so a swipe still scrolls a crowded rail.
   const latest = useRef(p); latest.current = p;
-  const dragged = useRef(false);
+  const dragged = useRef(false), stopDrag = useRef<() => void>(undefined);
+  useEffect(() => () => stopDrag.current?.(), []);
   const dragPen = (e: ReactPointerEvent<HTMLButtonElement>, kind: StrokeKind, index: number) => {
     if (e.button > 0) return;
-    const group = e.currentTarget.parentElement, start = { x: e.clientX, y: e.clientY }, id = e.pointerId;
-    let at = index;
+    stopDrag.current?.();
+    const group = e.currentTarget.parentElement, start = { x: e.clientX, y: e.clientY }, id = e.pointerId, touch = e.pointerType === "touch";
+    let at = index, armed = !touch;
     dragged.current = false;
+    const hold = touch ? window.setTimeout(() => { armed = true; group?.setAttribute("data-reordering", "true"); }, PEN_HOLD_MS) : 0;
     const move = (ev: PointerEvent) => {
       if (ev.pointerId !== id || !group) return;
-      if (!dragged.current && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 8) return;
+      const far = Math.hypot(ev.clientX - start.x, ev.clientY - start.y) >= 8;
+      if (!armed) { if (far) stop(); return; }
+      if (!dragged.current && !far) return;
       if (!dragged.current) { dragged.current = true; setMenu(undefined); group.dataset.reordering = "true"; }
       let best = at, distance = Infinity;
       group.querySelectorAll<HTMLElement>(".qb-annotate-pen").forEach((button, i) => {
         const r = button.getBoundingClientRect(), d = Math.hypot(ev.clientX - (r.left + r.width / 2), ev.clientY - (r.top + r.height / 2));
         if (d < distance) { distance = d; best = i; }
       });
-      if (best !== at) { onChange(movePen(latest.current, kind, at, best)); at = best; }
+      // The pens as just moved, not as last drawn, so a quick drag past several pens moves the right one.
+      if (best !== at) { const next = movePen(latest.current, kind, at, best); latest.current = next; onChange(next); at = best; }
     };
-    const end = (ev: PointerEvent) => {
-      if (ev.pointerId !== id) return;
+    // A held finger stops the rail scrolling while it drags.
+    const still = (ev: TouchEvent) => { if (armed && ev.cancelable) ev.preventDefault(); };
+    const stop = () => {
+      clearTimeout(hold);
       window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", end); window.removeEventListener("pointercancel", end);
+      window.removeEventListener("touchmove", still);
       if (group) delete group.dataset.reordering;
+      stopDrag.current = undefined;
     };
+    // The click that follows a drag (if any) comes straight after the pointer lifts; after that, clicks pick pens again.
+    const end = (ev: PointerEvent) => { if (ev.pointerId !== id) return; stop(); window.setTimeout(() => { dragged.current = false; }, 0); };
     window.addEventListener("pointermove", move); window.addEventListener("pointerup", end); window.addEventListener("pointercancel", end);
+    if (touch) window.addEventListener("touchmove", still, { passive: false });
+    stopDrag.current = stop;
   };
   // Alt + arrows move the focused pen one place along its row, for a keyboard.
   const nudgePen = (e: KeyboardEvent<HTMLButtonElement>, kind: StrokeKind, index: number) => {
@@ -337,7 +355,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     return <div className="qb-annotate-group qb-annotate-pens" role="group" aria-label={highlighter ? "Highlighters" : "Pens"}>
       {list.map((tool, i) => {
         const on = p.tool === kind && chosen === i, name = penName(kind, tool);
-        return <button key={i} type="button" className="qb-annotate-pen" aria-pressed={on} aria-haspopup="dialog" aria-expanded={on ? menu?.kind === kind && menu.index === i : undefined} title={on ? `${name} · tap again for thickness and colour · drag to move` : `${name}${i < 9 ? ` · ${i + 1}` : ""} · drag to move`} aria-label={name} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" style={{ touchAction: "none" }}
+        return <button key={i} type="button" className="qb-annotate-pen" aria-pressed={on} aria-haspopup="dialog" aria-expanded={on ? menu?.kind === kind && menu.index === i : undefined} title={on ? `${name} · tap again for thickness and colour · drag to move` : `${name}${i < 9 ? ` · ${i + 1}` : ""} · drag to move`} aria-label={name} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
           onPointerDown={(e) => dragPen(e, kind, i)} onKeyDown={(e) => nudgePen(e, kind, i)}
           onClick={(e) => { if (dragged.current) { dragged.current = false; return; } const anchor = e.currentTarget; choose(i, anchor); if (e.detail > 0 && !on) anchor.blur(); }}>
           <PenIcon kind={kind} colour={tool.colour}/>

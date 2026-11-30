@@ -1,8 +1,8 @@
 /**
- * Touch scrolling while the pen is up in Present (Tim, 30 Nov 2026, on a laptop touch screen). With the pen closed the
- * browser scrolls the booklet itself; while the pen draws, the page takes every touch for ink, so here two fingers
- * scroll the booklet and pinch to zoom, as in OneNote, and once a stylus is in use (when fingers no longer draw) one
- * finger scrolls too. A touch that lands while the stylus is down or was just used is a palm resting on the screen, and
+ * Touch scrolling and pinch zoom in Present (Tim, 30 Nov 2026, on a laptop touch screen). With the pen closed the
+ * browser scrolls the booklet under one finger and two fingers pinch to zoom. While the pen draws, the page takes every
+ * touch for ink, so two fingers scroll the booklet and pinch to zoom, as in OneNote, and once a stylus is in use (when
+ * fingers no longer draw) one finger scrolls too. A touch that lands while the stylus is down or was just used is a palm resting on the screen, and
  * never scrolls the booklet under the pen.
  */
 import { useEffect, type RefObject } from "react";
@@ -12,6 +12,38 @@ import type { ClaimedPointerEvent } from "../../bank/AnnotationLayer";
 const PALM_MS = 1500;
 
 export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boolean, zoomBy: (ratio: number) => void) {
+  // With the pen closed one finger scrolls natively; two fingers are taken here, so they pinch to zoom as well as
+  // scroll (the page allows only panning, so the browser would never zoom the booklet itself).
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || active) return;
+    let last: { x: number; y: number; d: number } | undefined;
+    const two = (e: TouchEvent) => {
+      if (e.touches.length < 2) return undefined;
+      const [a, b] = [e.touches[0], e.touches[1]];
+      return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
+    };
+    const start = (e: TouchEvent) => { last = two(e); };
+    const move = (e: TouchEvent) => {
+      const next = two(e);
+      if (!next) { last = undefined; return; }
+      if (e.cancelable) e.preventDefault();
+      if (last) {
+        el.scrollBy(last.x - next.x, last.y - next.y);
+        if (last.d > 20 && next.d > 20) zoomBy(next.d / last.d);
+      }
+      last = next;
+    };
+    const end = (e: TouchEvent) => { last = two(e); };
+    el.addEventListener("touchstart", start, { passive: true });
+    el.addEventListener("touchmove", move, { passive: false });
+    el.addEventListener("touchend", end); el.addEventListener("touchcancel", end);
+    return () => {
+      el.removeEventListener("touchstart", start); el.removeEventListener("touchmove", move);
+      el.removeEventListener("touchend", end); el.removeEventListener("touchcancel", end);
+    };
+  }, [stage, active, zoomBy]);
+
   useEffect(() => {
     const el = stage.current;
     if (!el || !active) return;

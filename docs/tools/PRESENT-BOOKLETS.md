@@ -137,14 +137,14 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   the grip moves it round the edges (right, bottom, left, top).
 - A finger or stylus shows no pointer while it touches, so the eraser is drawn under it while it rubs out (Tim,
   30 Nov 2026; `EraserMark` in `AnnotationLayer.tsx`); a mouse keeps its eraser pointer.
-- Pens and highlighters drag to a new place in their row (Tim, 30 Nov 2026; `movePen`); Alt + arrows move the
-  focused one a place. The chosen one stays chosen, a drag never picks a pen up, and the order is kept with the pens.
+- Pens and highlighters drag to a new place in their row (Tim, 30 Nov 2026; `movePen`); a finger holds one for a
+  moment first, so a swipe still scrolls a crowded rail; Alt + arrows move the focused one a place. The chosen one stays chosen, a drag never picks a pen up, and the order is kept with the pens.
 - One pen setup everywhere (Tim, 30 Nov 2026): the pens and highlighters, where the rail was left and the shapes'
   line are kept together (`SavedPens`: `rail`, `shapeLine`) on this device (`qb-pens`) and on the site behind staff
   sign-in (`/api/pens`, `scripts/cloudflare/pen-settings.mjs`), so Present and the Question Bank open the pen the
   same way on any computer. The older separate keys (`present-rail`, `qb-rail`, `qb-shape-pen`) are read once.
 - Touch (Tim, 30 Nov 2026, laptop touch screen; `touchScroll.ts`): with the pen closed a finger scrolls the booklet
-  as usual. While the pen draws, one finger draws, and two fingers scroll and pinch to zoom, as in OneNote; once a
+  as usual and two fingers pinch to zoom. While the pen draws, one finger draws, and two fingers scroll and pinch to zoom, as in OneNote; once a
   stylus is in use one finger scrolls too, except a touch that lands while the stylus is down or within 1.5 s of it (a resting palm).
 
 Open questions answered with the recommended option unless Tim says otherwise: ink saved on the site behind staff
