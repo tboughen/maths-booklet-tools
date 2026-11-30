@@ -142,7 +142,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
 
   const drawingTool = settings.tool === "pen" || settings.tool === "highlighter" || settings.tool === "eraser";
   const onSheet = (e: ReactPointerEvent) => {
-    if (e.button > 0) return;
+    // Only a mouse's other buttons are ignored: a stylus's eraser end goes down as button 5.
+    if (e.pointerType === "mouse" && e.button > 0) return;
     const p = live(), scale = k(p.x, p.y), [ox, oy] = origin();
     if (p.pinning) {
       e.stopPropagation(); e.preventDefault();
@@ -180,7 +181,8 @@ export function TracingPaperTool({ paper, live, set, k, origin, frame, settings,
     let snapped: "line" | "shape" | undefined, anchor = start, hold = 0;
     const straight = (end: P) => { stroke.points = [local(start), local(snapLevel(start, end))]; stroke.ruled = true; setDrawing({ ...stroke }); };
     const snapNow = () => {
-      if (snapped) return;
+      // A line already ruled straight (the straight button or Shift) never turns into a shape, as on the page.
+      if (snapped || stroke.ruled) return;
       const shape = recogniseShape(screen, 1);
       if (shape) { snapped = "shape"; stroke.points = shape.points.map(local); stroke.ruled = true; setDrawing({ ...stroke }); return; }
       if (isRoughlyStraight(screen, 1)) { snapped = "line"; straight(screen[screen.length - 1]); }
