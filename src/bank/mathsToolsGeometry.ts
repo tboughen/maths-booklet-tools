@@ -12,7 +12,8 @@ export interface MathsToolsState {
 export type MathsTool = "ruler" | "protractor" | "compasses" | "trace";
 
 /** Ink on the tracing paper, in mm on the paper (its middle is 0, 0), so it moves, turns and flips with it. */
-export interface PaperStroke { kind: "pen" | "highlighter"; colour: string; size: number; points: P[] }
+/** `ruled`: a straight line or shape, drawn with sharp corners rather than smoothed. */
+export interface PaperStroke { kind: "pen" | "highlighter"; colour: string; size: number; points: P[]; ruled?: boolean }
 /** What was under the paper when copied: a picture placed in mm about the paper's middle at that moment. */
 export interface PaperCopy { src: string; at: P; w: number; h: number; t: number; flip: 1 | -1 }
 /** The sheet's left, top, right and bottom edges in mm on the paper (as its ink), so resizing never moves the ink. */

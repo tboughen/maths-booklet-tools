@@ -14,6 +14,8 @@ export const SHAPE_EVENT = "qb-ink-shape";
 /** The shape, and the middle of the rail's view in client pixels. */
 /** A shape to drop at a client point, with its line's colour and thickness (one of the pen's six sizes). */
 export interface ShapeDrop { id: string; x: number; y: number; colour?: string; size?: number }
+/** Tools that may take a picked shape before the pages do (the tracing paper); one returns true when it took it. */
+export const shapeTakers = new Set<(drop: ShapeDrop) => boolean>();
 
 export type MmPoint = [number, number];
 export interface ShapePart { points: MmPoint[]; faint?: boolean }

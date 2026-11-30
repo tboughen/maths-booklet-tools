@@ -527,6 +527,53 @@ test.describe("question viewer annotations", () => {
     expect(errors).toEqual([]);
   });
 
+  test("tracing paper takes straight lines, draw and hold snapping and shapes from the rail", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Tracing paper", exact: true }).click();
+    const sheet = page.locator(".qb-paper-sheet"), paperInk = page.locator(".qb-tracing-paper g[clip-path] path");
+    const s = (await sheet.boundingBox())!;
+    const trace = async (points: [number, number][], holdMs = 0) => {
+      await page.mouse.move(s.x + points[0][0], s.y + points[0][1]);
+      await page.mouse.down();
+      for (const [x, y] of points.slice(1)) await page.mouse.move(s.x + x, s.y + y);
+      if (holdMs) await page.waitForTimeout(holdMs);
+      await page.mouse.up();
+    };
+    const lastD = async () => (await paperInk.last().getAttribute("d")) ?? "";
+    // Shift held: a straight line from where the pen went down, level when nearly level.
+    await page.keyboard.down("Shift");
+    await trace([[30, 40], [80, 52], [140, 30], [200, 43]]);
+    await page.keyboard.up("Shift");
+    await expect(paperInk).toHaveCount(1);
+    let n = (await lastD()).match(/-?\d+(\.\d+)?/g)!.map(Number);
+    expect(n).toHaveLength(4);
+    expect(n[1]).toBe(n[3]);
+    // Draw and hold: a rough line held still at its end snaps straight.
+    await trace([[30, 120], [90, 150], [150, 177], [210, 211]], 700);
+    await expect(paperInk).toHaveCount(2);
+    n = (await lastD()).match(/-?\d+(\.\d+)?/g)!.map(Number);
+    expect(n).toHaveLength(4);
+    // Without holding it stays freehand ink.
+    await trace([[30, 230], [60, 240], [90, 228], [120, 245], [150, 232]]);
+    await expect(paperInk).toHaveCount(3);
+    expect(await lastD()).toMatch(/[QC]/);
+    expect(await strokes(page)).toBe(0);
+    // A shape from the rail lands on the paper when the middle of the view is on it, not on the page.
+    const view = (await page.locator(".qb-maths-tools").first().boundingBox())!;
+    const [mx, my] = [view.x + view.width / 2, view.y + view.height / 2];
+    expect(mx > s.x && mx < s.x + s.width && my > s.y && my < s.y + s.height).toBe(true);
+    await bar.getByRole("button", { name: "Shapes" }).click();
+    await page.getByRole("dialog", { name: "Shapes" }).getByRole("button", { name: "Hexagon, 6 sides" }).first().click();
+    await expect(paperInk).toHaveCount(4);
+    expect((await lastD()).match(/L/g)).toHaveLength(6);
+    expect(await strokes(page)).toBe(0);
+    // Ctrl+Z takes the shape off the paper again.
+    await page.keyboard.press("Control+z");
+    await expect(paperInk).toHaveCount(3);
+  });
+
   test("tracing paper resizes from its edges and corners, its ink staying put and the pen still drawing", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");
