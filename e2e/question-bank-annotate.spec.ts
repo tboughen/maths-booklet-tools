@@ -609,7 +609,7 @@ test.describe("question viewer annotations", () => {
     await expect.poll(async () => (await sheet.boundingBox())!.width).toBeGreaterThan(sheetBefore * 1.1);
     const handlesAfter = await sizes();
     handlesAfter.forEach((w, i) => expect(Math.abs(w - handlesBefore[i])).toBeLessThan(1.5));
-    expect(handlesBefore[0]).toBeGreaterThan(40);
+    expect(handlesBefore[0]).toBeGreaterThan(36);
     expect(handlesBefore[0]).toBeLessThan(52);
   });
 });
