@@ -696,7 +696,10 @@ test.describe("Present on a touch screen", () => {
     const cdp = await context.newCDPSession(page);
     const box = (await stage.boundingBox())!;
     const x = box.x + box.width / 2, y = box.y + box.height * 0.7;
+    // A flick glides on (momentum), so each swipe waits for the booklet to come to rest.
+    const rest = () => expect.poll(async () => { const a = await stage.evaluate(e => e.scrollTop); await page.waitForTimeout(100); return a === await stage.evaluate(e => e.scrollTop); }).toBe(true);
     const swipe = async (fingers: number) => {
+      await rest();
       await stage.evaluate(e => { e.scrollTop = 0; });
       const at = (dy: number) => Array.from({ length: fingers }, (_, i) => ({ x: x + i * 80, y: y - dy, id: i }));
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0).slice(0, 1) });
@@ -704,6 +707,7 @@ test.describe("Present on a touch screen", () => {
       for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i * 30) });
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await page.waitForTimeout(300);
+      await rest();
       return stage.evaluate(e => e.scrollTop);
     };
     expect(await swipe(1)).toBeGreaterThan(200);
@@ -743,6 +747,47 @@ test.describe("Present on a touch screen", () => {
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(layer.locator(".qb-eraser-mark")).toHaveCount(0);
     await expect(layer).toHaveAttribute("data-strokes", "0");
+  });
+
+  test("a two-finger flick keeps the booklet gliding, a held stop does not, and a touch stops the glide", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+    const present = page.getByRole("region", { name: /^Present A7\.04/ });
+    const stage = present.locator(".present-stage");
+    await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+    const cdp = await context.newCDPSession(page);
+    const box = (await stage.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height * 0.7;
+    const top = () => stage.evaluate(e => e.scrollTop);
+    const at = (dy: number) => [0, 1].map(i => ({ x: x + i * 80, y: y - dy, id: i }));
+    const flick = async (holdMs: number) => {
+      await stage.evaluate(e => { e.scrollTop = 0; });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+      for (let i = 1; i <= 6; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i * 25) }); await page.waitForTimeout(16); }
+      if (holdMs) await page.waitForTimeout(holdMs);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      return top();
+    };
+    await present.getByRole("button", { name: "Annotate" }).click();
+    const lifted = await flick(0);
+    await page.waitForTimeout(150);
+    const gliding = await top();
+    expect(gliding).toBeGreaterThan(lifted + 20);
+    // A finger touching down stops the glide where it is.
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 5 }] });
+    const caught = await top();
+    await page.waitForTimeout(300);
+    expect(Math.abs((await top()) - caught)).toBeLessThan(2);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    // Fingers held still before lifting do not glide.
+    const held = await flick(250);
+    await page.waitForTimeout(400);
+    expect(Math.abs((await top()) - held)).toBeLessThan(2);
+    // With the pen closed, a two-finger flick glides too.
+    await present.getByRole("button", { name: "Annotate" }).click();
+    const closed = await flick(0);
+    await page.waitForTimeout(150);
+    expect(await top()).toBeGreaterThan(closed + 20);
   });
 });
 
