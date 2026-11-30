@@ -141,7 +141,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   same way on any computer. The older separate keys (`present-rail`, `qb-rail`, `qb-shape-pen`) are read once.
 - Touch (Tim, 30 Nov 2026, laptop touch screen; `touchScroll.ts`): with the pen closed a finger scrolls the booklet
   as usual. While the pen draws, one finger draws, and two fingers scroll and pinch to zoom, as in OneNote; once a
-  stylus is in use one finger scrolls too, but never while the stylus is down.
+  stylus is in use one finger scrolls too, except a touch that lands while the stylus is down or within 1.5 s of it (a resting palm).
 
 Open questions answered with the recommended option unless Tim says otherwise: ink saved on the site behind staff
 sign-in (built: reuses the private R2 bucket), private to each teacher, teacher notes on by default,
