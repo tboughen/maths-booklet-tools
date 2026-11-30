@@ -4,6 +4,7 @@ import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
 import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, shapeTakers, type ShapeDrop } from "./inkShapes";
+import { paperHistory } from "./inkGuide";
 export type { RailPlace } from "./railPlace";
 import { colourName, HIGHLIGHTER_PALETTE, movePen, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
 
@@ -380,8 +381,9 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       {mathsTools && MATHS_TOOLS.map(tool => <button key={tool.value} type="button" aria-pressed={mathsTools.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools.onToggle(tool.value))}>{tool.icon}</button>)}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
-      <button type="button" className="qb-annotate-tool" disabled={!canUndo} title="Undo · Ctrl+Z" aria-label="Undo annotation" onClick={press(onUndo)}><Undo2 size={18}/></button>
-      <button type="button" className="qb-annotate-tool" disabled={!canRedo} title="Redo · Ctrl+Shift+Z" aria-label="Redo annotation" onClick={press(onRedo)}><Redo2 size={18}/></button>
+      {/* The tracing paper's ink is undone and redone here too, when its change is the latest. */}
+      <button type="button" className="qb-annotate-tool" disabled={!canUndo && !paperHistory.current?.wantsUndo()} title="Undo · Ctrl+Z" aria-label="Undo annotation" onClick={press(() => { const paper = paperHistory.current; if (paper?.wantsUndo()) paper.undo(); else onUndo(); })}><Undo2 size={18}/></button>
+      <button type="button" className="qb-annotate-tool" disabled={!canRedo && !paperHistory.current?.wantsRedo()} title="Redo · Ctrl+Shift+Z" aria-label="Redo annotation" onClick={press(() => { const paper = paperHistory.current; if (paper?.wantsRedo()) paper.redo(); else onRedo(); })}><Redo2 size={18}/></button>
       <button type="button" className="qb-annotate-tool" disabled={!hasInk} title="Clear this view" aria-label="Clear this view" onClick={press(onClear)}><Trash2 size={18}/></button>
       <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
       <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>

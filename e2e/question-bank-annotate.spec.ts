@@ -614,6 +614,50 @@ test.describe("question viewer annotations", () => {
     await expect(paperInk).toHaveCount(3);
   });
 
+  test("tracing paper: the rail's undo and redo reach its ink, sparkle pens glitter on it and the rubber takes whole lines", async ({ page }) => {
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Tracing paper", exact: true }).click();
+    const sheet = page.locator(".qb-paper-sheet"), paperInk = page.locator(".qb-tracing-paper g[clip-path] > path");
+    const s = (await sheet.boundingBox())!;
+    const line = async (from: [number, number], to: [number, number], steps = 6) => {
+      await page.mouse.move(s.x + from[0], s.y + from[1]);
+      await page.mouse.down();
+      await page.mouse.move(s.x + to[0], s.y + to[1], { steps });
+      await page.mouse.up();
+    };
+    const undo = bar.getByRole("button", { name: "Undo annotation" }), redo = bar.getByRole("button", { name: "Redo annotation" });
+    await line([30, 40], [200, 60]);
+    await expect(paperInk).toHaveCount(1);
+    // Nothing on the page to undo, but the button still undoes the paper's line, and Redo brings it back.
+    await undo.click();
+    await expect(paperInk).toHaveCount(0);
+    await redo.click();
+    await expect(paperInk).toHaveCount(1);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(paperInk).toHaveCount(1);
+    await page.keyboard.press("Control+z");
+    await expect(paperInk).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+z");
+    await expect(paperInk).toHaveCount(1);
+    expect(await strokes(page)).toBe(0);
+    // A straight line has only its two ends, yet the rubber takes it from its middle, even in one quick sweep across.
+    await page.keyboard.down("Shift");
+    await line([30, 120], [220, 120]);
+    await page.keyboard.up("Shift");
+    await expect(paperInk).toHaveCount(2);
+    await page.keyboard.press("e");
+    await line([125, 100], [125, 140], 1);
+    await expect(paperInk).toHaveCount(1);
+    // Sparkle pens glitter on the paper through the same mask as on a page.
+    await page.keyboard.press("p");
+    await page.locator(".qb-annotate-bar").getByRole("group", { name: "Pens" }).getByRole("button", { name: /^Rainbow sparkle pen/ }).click();
+    await line([30, 200], [200, 220]);
+    await expect(page.locator(".qb-tracing-paper [data-sparkle=rainbow] mask path")).toHaveCount(1);
+    expect(await strokes(page)).toBe(0);
+  });
+
   test("compasses flip left to right about the needle, the hinge staying on top", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");

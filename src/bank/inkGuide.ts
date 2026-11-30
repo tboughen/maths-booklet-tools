@@ -16,4 +16,12 @@ export const guideFor = (el: Element): InkGuide | undefined => { const frame = e
  * the tracing paper's ink put onto the page (`strokes`, each in its own pen, `size` in view units), as one undo step.
  */
 export const INK_ADD = "qb-ink-add";
+
+/**
+ * The tracing paper's undo and redo, so the rail's Undo and Redo buttons (not only Ctrl+Z) reach ink on the paper
+ * (Tim, 30 Nov 2026). `wantsUndo` is true when the paper changed after the pages last did; `wantsRedo` when the paper
+ * was undone after the pages last changed.
+ */
+export interface PaperHistory { wantsUndo: () => boolean; wantsRedo: () => boolean; undo: () => void; redo: () => void }
+export const paperHistory: { current?: PaperHistory } = {};
 export interface InkAddDetail { points?: [number, number][]; strokes?: { kind: "pen" | "highlighter"; colour: string; size: number; points: [number, number][] }[] }
