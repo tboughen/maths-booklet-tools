@@ -7,7 +7,7 @@ import { siteBase } from "../site/routes";
 // question was shown too early.
 
 export interface Readiness { code: string; year: number; term: number; text: string; /** The part it comes from, when the parts differ. */ part?: string }
-interface TagFile { kind: "question-scheme-tags"; objectives: Record<string, { year: number; term: number; text: string }>; parts: Record<string, { readyAfter?: string }> }
+export interface TagFile { kind: "question-scheme-tags"; objectives: Record<string, { year: number; term: number; text: string }>; parts: Record<string, { on?: string[]; readyAfter?: string }> }
 
 export const TERMS: Record<number, string> = { 1: "autumn", 2: "spring", 3: "summer" };
 

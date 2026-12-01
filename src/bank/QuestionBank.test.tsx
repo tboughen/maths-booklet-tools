@@ -1,6 +1,6 @@
 // The bank shows a link's invalid view as its notice once the catalogue has loaded (A94), keeps the
 // reconciled-paper warning beside it, and does not repeat the report on later route changes.
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BankIndex } from "./catalogueLoader";
 import { PAPER_STORAGE_KEY } from "./paper-storage";
@@ -11,6 +11,8 @@ vi.mock("./catalogueLoader", () => ({
   createDetailLoader: () => ({load: () => new Promise(() => undefined)}),
 }));
 vi.mock("./PdfView", () => ({PdfView: () => null}));
+vi.mock("./readiness", async original => ({...await original<typeof import("./readiness")>(), loadQuestionTags: async () => ({kind: "question-scheme-tags", objectives: {"A7.03": {year: 9, term: 1, text: "Find the gradient of a line"}}, parts: {"q1#1": {on: ["A7.03"], readyAfter: "A7.03"}}})}));
+vi.mock("../worksheet/ai/scheme", () => ({loadSchoolScheme: async () => ({units: [{code: "A7", title: "Straight line graphs"}]})}));
 vi.mock("./pdf", () => ({assetUrl: (p: string) => p, downloadBlob: vi.fn(), preloadQuestion: vi.fn(), questionImage: vi.fn(), stackImage: vi.fn()}));
 
 import QuestionBank from "./QuestionBank";
@@ -77,11 +79,32 @@ describe("question bank: a link's invalid view", () => {
   });
 });
 
+describe("question bank: scheme codes", () => {
+  it("opens a scheme unit from a link once the question tags load", async () => {
+    mocks.index = index();
+    await loaded("?code=A7");
+    expect(await screen.findByRole("heading", {level: 1, name: "Straight line graphs"})).toBeInTheDocument();
+    expect(location.search).toBe("?code=A7");
+  });
+
+  it("finds a typed objective code and suggests its unit first", async () => {
+    mocks.index = index();
+    await loaded("");
+    const box = screen.getByRole("combobox", {name: "Scheme code, Sparx code, topic or paper"});
+    await act(async () => fireEvent.change(box, {target: {value: "a7"}}));
+    await waitFor(() => expect(within(screen.getByRole("listbox", {name: "Suggestions"})).getAllByRole("option").map(o => o.querySelector("b")?.textContent)).toEqual(["A7 Straight line graphs", "A7.03 Find the gradient of a line"]));
+    await act(async () => fireEvent.change(box, {target: {value: "A7.03"}}));
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Find"})));
+    expect(location.search).toBe("?code=A7.03");
+    expect(screen.getByRole("heading", {level: 1, name: "Find the gradient of a line"})).toBeInTheDocument();
+  });
+});
+
 describe("question bank: clearing the search", () => {
   it("shows every question when the search box is emptied and Enter is pressed", async () => {
     mocks.index = {...index(), pilotCodes: ["U1"]};
     await loaded("?code=U1&tier=F");
-    const box = screen.getByRole("combobox", {name: "Sparx code, topic or paper"});
+    const box = screen.getByRole("combobox", {name: "Scheme code, Sparx code, topic or paper"});
     fireEvent.change(box, {target: {value: "  "}});
     await act(async () => fireEvent.submit(box.closest("form")!));
     expect(location.search, "no topic is chosen; other filters stay").toBe("?tier=F");

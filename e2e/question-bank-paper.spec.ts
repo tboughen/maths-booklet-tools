@@ -5,7 +5,7 @@ test.describe("question bank: open a paper", () => {
   test("typing a paper into the search box opens it in paper order, and a topic search leaves it", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/question-bank?code=U151");
-    const search = page.getByRole("combobox", { name: "Sparx code, topic or paper" });
+    const search = page.getByRole("combobox", { name: "Scheme code, Sparx code, topic or paper" });
     // Typed straight away, while the catalogue may still be loading: the text must survive the load.
     await search.fill("jun 18 1");
     const list = page.getByRole("listbox", { name: "Suggestions" });
@@ -36,7 +36,7 @@ test.describe("question bank: open a paper", () => {
   test("Browse all papers lists every paper", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/question-bank");
-    await page.getByRole("combobox", { name: "Sparx code, topic or paper" }).focus();
+    await page.getByRole("combobox", { name: "Scheme code, Sparx code, topic or paper" }).focus();
     await page.getByRole("button", { name: /Browse all \d+ papers/ }).click();
     const all = page.getByRole("group", { name: "All papers" });
     await expect(all.getByRole("button")).toHaveCount(153); // 150 GCSE papers + 3 KS2 2026 tests
@@ -44,7 +44,7 @@ test.describe("question bank: open a paper", () => {
     await expect(all.getByRole("button").first()).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(all).toHaveCount(0);
-    await expect(page.getByRole("combobox", { name: "Sparx code, topic or paper" })).toBeFocused();
+    await expect(page.getByRole("combobox", { name: "Scheme code, Sparx code, topic or paper" })).toBeFocused();
     await page.getByRole("button", { name: /Browse all \d+ papers/ }).click();
     await all.getByRole("button", { name: "Mock Set 6 3F" }).click();
     await expect(page.locator(".qb-topic h1")).toHaveText("Mock Set 6 3F");
@@ -90,6 +90,6 @@ test.describe("question bank: open a paper", () => {
   test("an old topic code in a link shows its new code in the search box", async ({ page }) => {
     await page.goto("/question-bank?code=U449");
     await expect(page.locator(".qb-topic .qb-code, .qb-topic").first()).toContainText("U499");
-    await expect(page.getByRole("combobox", { name: "Sparx code, topic or paper" })).toHaveValue("U499");
+    await expect(page.getByRole("combobox", { name: "Scheme code, Sparx code, topic or paper" })).toHaveValue("U499");
   });
 });
