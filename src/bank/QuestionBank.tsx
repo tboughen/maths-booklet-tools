@@ -203,7 +203,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   const {partMode,views,viewIndex,view,two,visibleViews,zoom,panBy,zoomStep,zoomFit}=panes[role];
   // Ink on any pane that is on screen.
   const visibleKeys=on.flatMap(shown=>panes[shown].visibleKeys);
-  const suggestions=viewer?(search.trim()?rankSuggestions(viewer.topics,search):viewer.topics.filter(t=>viewer.pilotCodes.includes(t.code))).slice(0,30):[];
+  const suggestions=viewer?(search.trim()?rankSuggestions(viewer.topics,mightBeSchemeCode(search)?normalizeSchemeCode(search):search):viewer.topics.filter(t=>viewer.pilotCodes.includes(t.code))).slice(0,30):[];
   const reason=viewer?emptyReason(viewer,route):null;
   const previous=!!listed&&(questionIndex>0||viewIndex>0);
   const next=!!listed&&(questionIndex<results.length-1||viewIndex+visibleViews.length<views.length);

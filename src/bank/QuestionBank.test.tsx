@@ -107,6 +107,7 @@ describe("question bank: scheme codes", () => {
     await act(async () => fireEvent.change(box, {target: {value: "a7"}}));
     await waitFor(() => expect(within(screen.getByRole("listbox", {name: "Suggestions"})).getAllByRole("option").map(o => o.querySelector("b")?.textContent)).toEqual(["A7 Straight line graphs", "A7.03 Find the gradient of a line"]));
     await act(async () => fireEvent.change(box, {target: {value: "a7.3"}}));
+    await waitFor(() => expect(within(screen.getByRole("listbox", {name: "Suggestions"})).getAllByRole("option").map(o => o.querySelector("b")?.textContent)).toEqual(["A7.03 Find the gradient of a line"]));
     await act(async () => fireEvent.click(screen.getByRole("button", {name: "Find"})));
     expect(location.search).toBe("?code=A7.03");
     expect(screen.getByRole("heading", {level: 1, name: "Find the gradient of a line"})).toBeInTheDocument();
