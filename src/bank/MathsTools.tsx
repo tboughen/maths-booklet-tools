@@ -101,8 +101,13 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
   // a few times a second and when the drag ends (Tim, 1 Dec 2026: on a school laptop every move redrew the whole
   // question bank, so the compasses' parts lagged behind each other). A change from outside (the rail) is taken at once.
   const [own, setOwn] = useState(state), [given, setGiven] = useState(state);
-  const sent = useRef(state), dragging = useRef(false), pending = useRef<ReturnType<typeof setTimeout>>(undefined);
-  if (state !== given) { setGiven(state); if (state !== sent.current) setOwn(state); }
+  const sent = useRef(state), dragging = useRef(0), pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // A tool put out or away from the rail while another is held: the page's copy may be a moment behind, so tools on both
+  // keep the places held here; tools put out or away, and the magnifier, come from the page.
+  if (state !== given) {
+    setGiven(state);
+    if (state !== sent.current) setOwn(pending.current ? { ...state, ...Object.fromEntries((["ruler", "protractor", "compasses", "trace"] as const).filter(t => state[t] && own[t]).map(t => [t, own[t]])) } : state);
+  }
   const live = useRef(own); live.current = own;
   const onChangeRef = useRef(onChange); onChangeRef.current = onChange;
   const [flush] = useState(() => () => { clearTimeout(pending.current); pending.current = undefined; if (sent.current !== live.current) { sent.current = live.current; onChangeRef.current(live.current); } });
@@ -112,8 +117,8 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
     else pending.current ??= setTimeout(flush, 250);
   };
   const follow = (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => {
-    dragging.current = true;
-    followPointer(e, move, () => { dragging.current = false; flush(); end?.(); });
+    dragging.current++;
+    followPointer(e, move, () => { dragging.current = Math.max(0, dragging.current - 1); if (!dragging.current) flush(); end?.(); });
   };
   useEffect(() => flush, [flush]);
   const [frame] = useState(() => () => svg.current?.parentElement as HTMLElement | undefined);
