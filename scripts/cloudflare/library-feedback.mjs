@@ -22,7 +22,8 @@ const fromMarker = /^<!-- library-from: ([^\n]*?) -->\n?/;
 // The nightly run's closing comment names the version it published: <!-- library-rebuilt {"updated":"YYYY-MM-DD"} -->.
 const rebuiltMarker = /<!-- library-rebuilt (\{[^\n]*?\}) -->/;
 const requestMarker = /<!-- library-request (\{[^\n]*?\}) -->/g;
-export const requestLimits = { lessons: 20, days: 120 };
+// Ten lessons keep a request within the free Workers plan's 50 subrequests (one list call, two calls a lesson).
+export const requestLimits = { lessons: 10, days: 120 };
 const teacherCode = /^[A-Z]{2,4}$/;
 const classText = /^[A-Z0-9][A-Z0-9 /-]{0,11}$/;
 const lessonCode = /^[A-Z]{1,3}\d+(\.\d+[a-z]?)?$/;
@@ -76,7 +77,7 @@ function github(env, fetcher) {
 }
 
 /** Every open thread, newest first, with its comments in order. One GraphQL call. */
-export async function listThreads(env, fetcher, email = '') {
+export async function listThreads(env, fetcher, email = '', { withBody = false } = {}) {
   const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(first:${feedbackLimits.threads},states:OPEN,labels:["${label}"],orderBy:{field:CREATED_AT,direction:DESC}){nodes{number body createdAt labels(first:10){nodes{name}} comments(first:${feedbackLimits.comments}){nodes{databaseId body createdAt}}}}}}`;
   const data = await github(env, fetcher).call('POST', 'https://api.github.com/graphql', { query, variables: feedbackRepo });
   const nodes = data?.data?.repository?.issues?.nodes;
@@ -92,8 +93,11 @@ export async function listThreads(env, fetcher, email = '') {
       return { id: c.databaseId, who: from ? displayName(fromEmail(c.body)) : 'Claude (nightly run)', when: c.createdAt, text: (c.body ?? '').replace(fromMarker, '').trim(), mine: !!email && fromEmail(c.body) === String(email).toLowerCase() };
     });
     const thread = { number: issue.number, ...key, kind: key.lesson ? 'lesson' : key.booklet ? 'booklet' : 'unit', queued: labels.has('queued'), agreed: labels.has('agreed'), opened: issue.createdAt, comments };
+    // The body and labels stay inside the Worker: a request appends to them without another read.
+    if (withBody) Object.assign(thread, { body: issue.body ?? '', labels: [...labels] });
     if (labels.has('new-lesson') && key.lesson) {
       const requests = readRequests(issue.body);
+      if (withBody) thread.rawRequests = requests;
       Object.assign(thread, { newLesson: true, requests: requests.map(r => ({ by: r.by, ...(r.class ? { class: r.class } : {}), ...(r.needed ? { needed: r.needed } : {}), when: r.when, mine: !!email && r.from === sender(email) })) });
     }
     threads.push(thread);
@@ -128,10 +132,10 @@ async function requestLessons(body, env, email, gh, fetcher) {
   if (!teacherCode.test(by)) return json(400, { error: 'Give the teacher code: two to four letters, such as AMA.' });
   if (cls && !classText.test(cls)) return json(400, { error: 'Give the class as letters and digits, such as 7X2.' });
   const today = new Date(), last = new Date(today.getTime() + requestLimits.days * 864e5);
-  if (needed && (!dateText.test(needed) || needed < isoDay(new Date(today.getTime() - 864e5)) || needed > isoDay(last))) return json(400, { error: 'Pick a date from today on.' });
+  if (needed && (!dateText.test(needed) || isoDay(new Date(`${needed}T00:00:00Z`)) !== needed || needed < isoDay(new Date(today.getTime() - 864e5)) || needed > isoDay(last))) return json(400, { error: 'Pick a date from today on.' });
   const text = clean(body?.text ?? '');
   if (text.length > feedbackLimits.text) return json(400, { error: `Keep the note under ${feedbackLimits.text} characters.` });
-  const [list, threads] = await Promise.all([readList(env), listThreads(env, fetcher, email)]);
+  const [list, threads] = await Promise.all([readList(env), listThreads(env, fetcher, email, { withBody: true })]);
   const planned = lessonsOf(list, base);
   if (!knownUnit(list, base)) return json(400, { error: `${unit} is not in the library.` });
   const unknown = lessons.filter(l => !planned.some(p => p.code === l));
@@ -147,12 +151,17 @@ async function requestLessons(body, env, email, gh, fetcher) {
   for (const lesson of lessons.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
     const key = { ...base, lesson };
     try {
-      let n = threads.findLast(t => sameKey(t, key))?.number;
+      const thread = threads.findLast(t => sameKey(t, key));
+      // The same person asking again for the same teacher (a retry) changes nothing.
+      if (thread?.rawRequests?.some(r => r.from === request.from && r.by === by)) { done.push(lesson); continue; }
+      let n = thread?.number;
       if (n) {
-        // An earlier thread (an "Ask for this" or an earlier request) gains this request in its body.
-        const issue = await gh.call('GET', `/issues/${n}`);
-        await gh.call('PATCH', `/issues/${n}`, { body: `${String(issue?.body ?? '').trimEnd()}\n${line}` });
-        await gh.call('POST', `/issues/${n}/labels`, { labels: ['new-lesson', 'queued'] });
+        // An earlier thread (an "Ask for this" or an earlier request) gains this request: the note first, then
+        // the marker and labels in one write, so a label never lands without the note that explains it.
+        await gh.call('POST', `/issues/${n}/comments`, { body: `${from}${words}.${text ? `\n\n${text}` : ''}` });
+        await gh.call('PATCH', `/issues/${n}`, { body: `${thread.body.trimEnd()}\n${line}`, labels: [...new Set([...thread.labels, 'new-lesson', 'queued'])] });
+        done.push(lesson);
+        continue;
       } else {
         const issue = await gh.call('POST', '/issues', {
           title: `New lesson request: Year ${year} ${lesson} (${by})`,
@@ -327,7 +336,10 @@ export async function libraryFeedback(request, env, claims, fetcher = fetch) {
     // Oldest first if two were ever opened at once, as the page shows.
     let thread = threads.findLast(t => sameKey(t, key));
     if (!thread && action !== 'comment' && action !== 'restore') return json(404, { error: 'That thread is closed or gone. Reload the page.' });
-    if (ownRequest && !canAct(env, email) && !(thread.newLesson && thread.requests?.length && thread.requests.every(r => r.mine))) return json(403, { error: 'Only the library editors can do that.' });
+    // Only a thread that is all theirs: every request and every comment, so nobody else's ask closes with it.
+    if (ownRequest && !canAct(env, email) && !(thread.newLesson && thread.requests?.length && thread.requests.every(r => r.mine) && thread.comments.every(c => c.mine))) return json(403, { error: 'Only the library editors can do that.' });
+    // A lesson not made yet is built only from a request, never queued as a change to a booklet that does not exist.
+    if (action === 'queue' && key.lesson && !thread.newLesson && !resourceFor(list, key)) return json(409, { error: 'This lesson is not made yet: use Request instead.' });
     if (!thread) {
       const v = key.version === 'Main' ? '' : ` (${key.version})`;
       const where = key.lesson ? `${key.lesson}${v}` : key.booklet ? `${key.unit}${v} unit booklet, ${key.booklet}` : `${key.unit}${key.version === 'Main' ? '' : ` (${key.version})`} unit structure`;

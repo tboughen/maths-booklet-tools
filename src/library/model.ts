@@ -171,7 +171,7 @@ export type LessonRequestForm = { year: number; unit: string; lessons: string[];
 export async function sendLessonRequest(form: LessonRequestForm, fetcher: typeof fetch = fetch): Promise<string[]> {
   const response = await fetcher(`${siteBase()}api/library/feedback`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "request", version: "Main", ...form }) });
   const body = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(body.error ?? "The request could not be sent.");
+  if (!response.ok) throw Object.assign(new Error(body.error ?? "The request could not be sent."), { done: Array.isArray(body.done) ? body.done : [] });
   return Array.isArray(body.done) ? body.done : form.lessons;
 }
 /** "Requested by AMA · for 7X2 · needed by Thu 3 Dec": every teacher who asked, the first one's class and date. */

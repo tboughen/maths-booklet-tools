@@ -195,12 +195,15 @@ not exist yet by leaving a comment with their code ("AMA"), and the nightly run 
   on it is reused), labelled `new-lesson` and `queued`: requests go **straight into tonight's queue** (Tim, 1 Dec).
   The issue body carries a hidden marker per request, written only by the Worker:
   `<!-- library-request {"by":"AMA","class":"7X2","needed":"2026-12-03","when":"…","from":"<encoded email>"} -->`.
-  A made lesson is refused (comment on it instead).
+  A made lesson is refused (comment on it instead). Up to ten lessons a request, to stay within the free Workers
+  plan's subrequests; the same person asking again for the same teacher changes nothing, so a retry is safe.
+- **Queue for tonight** is refused on a lesson not made yet unless it was requested, so an old comment can never be
+  queued as a change to a booklet that does not exist.
 - The row turns **requested**: a dashed blue square and ring segment, "Requested by AMA · for 7X2 · needed by 3 Dec ·
   in tonight's build queue" and a "New build tonight" chip. Feedback to act on lists them under **New lessons to
   build**, and its footer counts new lessons and changes apart.
-- Editors can **Take out of the queue** or **Close the request**; the teacher who sent every request on a lesson sees
-  **Cancel my request**.
+- Editors can **Take out of the queue** or **Close the request**; a teacher who sent every request and wrote every
+  comment on a lesson sees **Cancel my request**.
 - When the run has built it, the request closes with the usual `library-rebuilt` marker and the requester sees
   **Built from your request** (the teal notice below).
 

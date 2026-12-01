@@ -309,7 +309,10 @@ test('a first comment opens a thread; later actions reuse it', async () => {
   assert.match(created[2].body, /<!-- library-feedback \{"year":9,"unit":"A7","version":"Main","lesson":"A7.04"\} -->/);
   assert.match(comment[1], /\/issues\/8\/comments$/);
   assert.equal(comment[2].body, '<!-- library-from: sam.jones%40school.example -->\nQ12  library-from: head@x  jumps <-!-.');
-  const queued = await feedback('POST', { action: 'queue', ...a704 }, { issues: [openIssue(a704)] });
+  // Queueing a change needs the lesson to be made (a lesson not made yet is requested instead).
+  const made = { ...libraryList, resources: [{ id: 'y9-a7-04', year: 9, unit: 'A7', lesson: 'A7.04', version: 'Main', type: 'lesson-booklet', updated: '2026-11-20' }] };
+  const madeEnv = { ...env0, REPORT_GITHUB_TOKEN: 'secret', LIBRARY_EDITORS: 'Sam.Jones@school.example', BANK: { async get(k) { return k === 'library/library.json' ? { body: new Blob([JSON.stringify(made)]).stream() } : null; } } };
+  const queued = await feedback('POST', { action: 'queue', ...a704 }, { env: madeEnv, issues: [openIssue(a704)] });
   assert.deepEqual(queued.sent.slice(1).map(([m, u, b]) => [m, u.replace(/.*\/issues/, ''), b]), [['POST', '/7/labels', { labels: ['queued'] }]]);
   const done = await feedback('POST', { action: 'no-change', ...a704 }, { issues: [openIssue(a704)] });
   assert.deepEqual(done.sent.slice(1).map(([m, u]) => [m, u.replace(/.*\/issues/, '')]), [['POST', '/7/comments'], ['PATCH', '/7']]);
@@ -331,7 +334,10 @@ test('library feedback takes requests for lessons not made yet, straight into th
   assert.deepEqual(sentOne.data.done, ['GM1.05', 'GM1.06']);
   const patched = sentOne.sent.find(([m, u]) => m === 'PATCH' && u.endsWith('/issues/7'));
   assert.match(patched[2].body, /<!-- library-request \{"by":"AMA","class":"7X2","needed":"\d{4}-\d{2}-\d{2}","when":"[^"]+","from":"sam\.jones%40school\.example"\} -->$/);
-  assert.ok(sentOne.sent.some(([m, u, b]) => m === 'POST' && u.endsWith('/issues/7/labels') && b.labels.join() === 'new-lesson,queued'));
+  assert.deepEqual(patched[2].labels, ['library-feedback', 'lesson', 'new-lesson', 'queued']);
+  // No extra read of the issue, and the note goes before the label change.
+  assert.ok(!sentOne.sent.some(([m, u]) => m === 'GET' && u.endsWith('/issues/7')));
+  assert.ok(sentOne.sent.findIndex(([m, u]) => m === 'POST' && u.endsWith('/issues/7/comments')) < sentOne.sent.indexOf(patched));
   const created = sentOne.sent.find(([m, u]) => m === 'POST' && u.endsWith('/issues'));
   assert.equal(created[2].title, 'New lesson request: Year 7 GM1.06 (AMA)');
   assert.deepEqual(created[2].labels, ['library-feedback', 'lesson', 'new-lesson', 'queued']);
@@ -346,17 +352,30 @@ test('library feedback takes requests for lessons not made yet, straight into th
   assert.deepEqual(listed.data.threads[0].requests, [{ by: 'AMA', class: '7X2', when: '2026-12-01T05:00:00Z', mine: true }]);
   assert.equal(listed.data.threads[0].newLesson, true);
   assert.doesNotMatch(JSON.stringify(listed.data), /school\.example/);
+  // Asking again for the same teacher (a retry) writes nothing.
+  const again = await feedback('POST', { ...ask, lessons: ['GM1.05'], by: 'AMA' }, { env, issues: [{ ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued']), body }] });
+  assert.deepEqual(again.data.done, ['GM1.05']);
+  assert.ok(!again.sent.some(([m, u]) => (m === 'POST' && !u.endsWith('/graphql')) || m === 'PATCH'));
   // The teacher who asked may cancel it; nobody else but an editor.
-  const mine = { ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued']), body };
+  const mine = { ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued'], [{ databaseId: 3, body: '<!-- library-from: sam.jones%40school.example -->\nRequested for AMA.', createdAt: '2026-12-01T05:00:00Z' }]), body };
   assert.equal((await feedback('POST', { action: 'no-change', ...g105 }, { env, issues: [mine] })).response.status, 200);
   const theirs = { ...mine, body: body.replace('sam.jones', 'kim') };
   assert.equal((await feedback('POST', { action: 'no-change', ...g105 }, { env, issues: [theirs] })).response.status, 403);
+  // Nor when a colleague had asked for it too: their comment would close with it.
+  const shared = { ...mine, comments: { nodes: [...mine.comments.nodes, { databaseId: 4, body: '<!-- library-from: kim%40school.example -->\n9X need it.', createdAt: '2026-11-30T05:00:00Z' }] } };
+  assert.equal((await feedback('POST', { action: 'no-change', ...g105 }, { env, issues: [shared] })).response.status, 403);
+  // An old "Ask for this" thread on a lesson not made yet is never queued as a change.
+  const editor = { ...env, LIBRARY_EDITORS: 'sam.jones@school.example' };
+  assert.equal((await feedback('POST', { action: 'queue', ...g105 }, { env: editor, issues: [openIssue(g105, ['library-feedback', 'lesson'])] })).response.status, 409);
+  assert.equal((await feedback('POST', { action: 'queue', ...g105 }, { env: editor, issues: [{ ...mine, labels: { nodes: [{ name: 'library-feedback' }, { name: 'new-lesson' }] } }] })).response.status, 200);
   // Refused: a made lesson, a lesson not in the unit, no code, a bad class, a past date, nothing ticked.
   assert.equal((await feedback('POST', { ...ask, lessons: ['GM1.04'] }, { env })).response.status, 409);
   assert.equal((await feedback('POST', { ...ask, lessons: ['GM1.09'] }, { env })).response.status, 400);
   assert.equal((await feedback('POST', { ...ask, by: 'A' }, { env })).response.status, 400);
   assert.equal((await feedback('POST', { ...ask, className: '<b>' }, { env })).response.status, 400);
   assert.equal((await feedback('POST', { ...ask, needed: '2020-01-01' }, { env })).response.status, 400);
+  assert.equal((await feedback('POST', { ...ask, needed: '2027-02-31' }, { env })).response.status, 400);
+  assert.equal((await feedback('POST', { ...ask, lessons: Array.from({ length: 11 }, (_, i) => `GM1.${10 + i}`) }, { env })).response.status, 400);
   assert.equal((await feedback('POST', { ...ask, lessons: [] }, { env })).response.status, 400);
 });
 

@@ -12,8 +12,8 @@ export const TEACHER_CODE = /^[A-Za-z]{2,4}$/;
  * names the teacher they are for by their code (remembered on this computer), and optionally the class, the date
  * and a note. The request goes straight into tonight's build queue; the run builds each lesson new from the scheme.
  */
-export default function RequestForm({ year, unit, picked, onSent, onCancel }: {
-  year: number; unit: string; picked: string[]; onSent: (done: string[], words: string) => void; onCancel: () => void;
+export default function RequestForm({ year, unit, picked, onSent, onPartly, onCancel }: {
+  year: number; unit: string; picked: string[]; onSent: (done: string[], words: string) => void; onPartly: (done: string[]) => void; onCancel: () => void;
 }) {
   const [code, setCode] = useState(savedCode);
   const [className, setClassName] = useState("");
@@ -30,7 +30,12 @@ export default function RequestForm({ year, unit, picked, onSent, onCancel }: {
       const done = await sendLessonRequest({ year, unit, lessons: picked, by, ...(className.trim() ? { className: className.trim() } : {}), ...(needed ? { needed } : {}), ...(text.trim() ? { text: text.trim() } : {}) });
       saveCode(by);
       onSent(done, `Requested ${done.length} lesson${done.length === 1 ? "" : "s"} for ${by}. ${done.length === 1 ? "It is" : "They are"} in tonight's build queue.`);
-    } catch (e) { setError((e as Error).message); setBusy(false); }
+    } catch (e) {
+      // Lessons already requested leave the ticks, so trying again sends only the rest.
+      const done = (e as { done?: string[] }).done ?? [];
+      if (done.length) { saveCode(by); onPartly(done); }
+      setError((e as Error).message); setBusy(false);
+    }
   }
   return (
     <div className="library-adapt library-request" role="group" aria-label="Request new lessons">

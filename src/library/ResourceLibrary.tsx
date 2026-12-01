@@ -246,8 +246,8 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
                 const rows = lessonPlan(list, year.year, u.code, "Main", fb.threads);
                 const empty = !resourcesFor(list, year.year, u.code).length;
                 const versions = versionsOf(list, year.year, u.code).slice(1);
-                const lessonFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "lesson" && !t.newLesson).length;
                 const asked = countState(rows, "requested");
+                const lessonFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "lesson").length - asked;
                 const unitFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "unit").length;
                 const now = year.now === u.code;
                 return (
@@ -351,7 +351,8 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
   }
   const scheme = isSchemeUnit(unit.code);
   const open = scheme && version === "Main" && !fb.off ? requestable(rows).map((r) => r.code) : [];
-  const toggle = (code: string) => setPicking((p) => (p?.includes(code) ? p.filter((c) => c !== code) : [...(p ?? []), code].sort((a, b) => a.localeCompare(b, "en", { numeric: true }))));
+  // Up to ten at a time, as the Worker takes (docs/content/RESOURCE-LIBRARY.md).
+  const toggle = (code: string) => setPicking((p) => (p?.includes(code) ? p.filter((c) => c !== code) : (p?.length ?? 0) >= 10 ? p : [...(p ?? []), code].sort((a, b) => a.localeCompare(b, "en", { numeric: true }))));
   const showUnitBox = scheme && !fb.off && (unitBox ?? !!unitThread);
   return (
     <>
@@ -388,10 +389,11 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
         <div className="library-request-bar">
           <Plus size={16} aria-hidden="true" />
           <span><b>{open.length} lesson{open.length === 1 ? "" : "s"} not made yet.</b> {picking ? "Tick the ones a class needs." : "A teacher can ask for them to be built."}</span>
-          {picking ? <span className="library-hint">{picking.length} ticked</span> : <button type="button" className="library-chip is-blue" onClick={() => setPicking([])}>Request lessons</button>}
+          {picking ? <span className="library-hint">{picking.length} ticked{picking.length >= 10 ? " (up to 10 at a time)" : ""}</span> : <button type="button" className="library-chip is-blue" onClick={() => setPicking([])}>Request lessons</button>}
         </div>
       )}
-      {picking && <RequestForm year={year} unit={unit.code} picked={picking} onCancel={() => setPicking(null)} onSent={(_, words) => { setPicking(null); setMessage(words); fb.reload(); }} />}
+      {picking && <RequestForm year={year} unit={unit.code} picked={picking.filter((c) => open.includes(c))} onCancel={() => setPicking(null)}
+        onSent={(_, words) => { setPicking(null); setMessage(words); fb.reload(); }} onPartly={(done) => { setPicking((p) => p?.filter((c) => !done.includes(c)) ?? null); fb.reload(); }} />}
       {(ranges ?? [{ name: "", start: 0, end: rows.length - 1, from: "", to: "" }]).map((p) => {
         const booklet = booklets.find((b) => (p.name ? b.part === p.name : !b.part)) ?? (ranges ? undefined : booklets[0]);
         if (!booklet) return null;
@@ -672,12 +674,12 @@ function PlainRow({ row, t, history, setHistory, onAdapt, pick }: { row: LessonR
         <span className="library-row-text">
           <span className="library-row-title">{row.code && <b>{row.code}</b>} {row.title}</span>
           {r && <span className="library-row-state">{stateNames[r.status]} · {day(r.updated)} <button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button><AdaptLink onAdapt={onAdapt} /></span>}
-          {!r && asked?.newLesson && <span className="library-row-state is-requested">{requestWords(asked, day)} · {asked.queued ? "in tonight's build queue" : "waiting to be queued"}</span>}
+          {!r && asked?.newLesson && <span className="library-row-state is-requested">{asked.queued && <span className="library-request-chip"><Moon size={13} aria-hidden="true" />New build tonight</span>}{requestWords(asked, day)} · {asked.queued ? "in tonight's build queue" : "waiting to be queued"}</span>}
           {!r && asked && !asked.newLesson && <span className="library-row-state"><Hand size={13} aria-hidden="true" />Asked for by {asked.comments[0]?.who ?? "a colleague"}</span>}
           {!r && !asked && pick && !pick.picking && <span className="library-row-state">Not made yet</span>}
         </span>
-        {!r && asked?.newLesson && asked.queued && <span className="library-request-chip"><Moon size={13} aria-hidden="true" />New build tonight</span>}
-        {canAsk && (asked ? <CommentCount thread={asked} open={!!shown} setOpen={setOpen} /> : pick && !pick.picking ? <button type="button" className="library-chip is-blue" onClick={pick.toggle}><Plus size={14} aria-hidden="true" />Request</button> : null)}
+        {canAsk && pick && !pick.picking && <button type="button" className="library-chip is-blue" onClick={pick.toggle}><Plus size={14} aria-hidden="true" />Request</button>}
+        {canAsk && asked && <CommentCount thread={asked} open={!!shown} setOpen={setOpen} />}
       </div>
       {r && <FileLinks files={r.files} resource={r} present={r.id} />}
       {r && history && <HistoryList resource={r} year={t.year} unit={t.unit} version={t.version} />}
@@ -769,10 +771,10 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
       <div className="library-actions">
         <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => run("comment", ask && !thread ? "Asked. It shows in Feedback to act on." : "Comment added.")}>Send</button>
         {onClose && <button type="button" disabled={busy} onClick={onClose}>{thread ? "Close" : "Cancel"}</button>}
-        {fb.canAct && thread && !forUnit && !thread.queued && <button type="button" className="violet-fill" disabled={busy} onClick={() => run("queue", "Queued for tonight's run.")}><Moon size={14} aria-hidden="true" />Queue for tonight</button>}
+        {fb.canAct && thread && !forUnit && !thread.queued && !(ask && !thread.newLesson) && <button type="button" className="violet-fill" disabled={busy} onClick={() => run("queue", "Queued for tonight's run.")}><Moon size={14} aria-hidden="true" />Queue for tonight</button>}
         {fb.canAct && thread && !forUnit && thread.queued && <button type="button" disabled={busy} onClick={() => run("unqueue", "Taken out of the queue.")}>Take out of the queue</button>}
         {fb.canAct && thread && ask && <button type="button" disabled={busy} onClick={() => run("no-change", "Closed.")}>Close the request</button>}
-        {!fb.canAct && thread?.newLesson && !!thread.requests?.length && thread.requests.every((r) => r.mine) && <button type="button" disabled={busy} onClick={() => run("no-change", "Your request is cancelled.")}>Cancel my request</button>}
+        {!fb.canAct && thread?.newLesson && !!thread.requests?.length && thread.requests.every((r) => r.mine) && thread.comments.every((c) => c.mine) && <button type="button" disabled={busy} onClick={() => run("no-change", "Your request is cancelled.")}>Cancel my request</button>}
         {fb.canAct && thread && forUnit && !thread.agreed && <button type="button" disabled={busy} onClick={() => run("agree", "Agreed. Plan the change in a thread with Claude.")}>Agree: plan the change</button>}
         {fb.canAct && thread && forUnit && <button type="button" disabled={busy} onClick={() => run("keep", "Closed: the unit stays as it is.")}>Keep as it is</button>}
       </div>
@@ -817,7 +819,7 @@ function Drawer({ list, close, open }: { list: Library; close: () => void; open:
         {t.agreed && <span className="library-toast">Agreed: to plan</span>}
         <span className="library-actions">
           <button type="button" onClick={() => open(t.year, t.unit, t.version)}>Open {t.kind === "lesson" ? "lesson" : "unit"}</button>
-          {fb.canAct && t.kind !== "unit" && !t.queued && <button type="button" className="violet-fill" onClick={() => queue(t).catch((e: Error) => setMessage(e.message))}>Queue for tonight</button>}
+          {fb.canAct && t.kind !== "unit" && !t.queued && (made(t) || t.newLesson) && <button type="button" className="violet-fill" onClick={() => queue(t).catch((e: Error) => setMessage(e.message))}>Queue for tonight</button>}
           {fb.canAct && t.kind === "lesson" && !made(t) && t.queued && <button type="button" onClick={() => fb.act({ action: "unqueue", year: t.year, unit: t.unit, version: t.version, lesson: t.lesson }).catch((e: Error) => setMessage(e.message))}>Take out of the queue</button>}
         </span>
       </li>
