@@ -44,10 +44,18 @@ export function adaptName(kind: AdaptKind, className: string, own = ""): string 
 export const kindOf = (name: string, recorded?: AdaptKind): AdaptKind => recorded ?? (/^easier/i.test(name) ? "easier" : /^harder/i.test(name) ? "harder" : "different");
 
 export type AdaptRequestBody = { year: number; unit: string; lesson: string | null; kind: AdaptKind; name: string; text: string; audience?: AdaptAudience; format: LessonFormat; ourTurns?: 2 | 3 };
-export type AdaptAsked = { number: number; when: string; lesson: string | null; kind: AdaptKind; name: string; who: string; mine: boolean };
+export type AdaptAsked = { number: number; when: string; year: number; unit: string; lesson: string | null; kind: AdaptKind; name: string; who: string; mine: boolean };
 
 export async function loadAdaptRequests(year: number, unit: string, fetcher: typeof fetch = fetch): Promise<AdaptAsked[]> {
   const response = await fetcher(`${siteBase()}api/library/adapt?year=${year}&unit=${encodeURIComponent(unit)}`, { cache: "no-store" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "The requests could not be loaded.");
+  return data.requests ?? [];
+}
+
+/** Every open series request in the library, for the Queue (Tim, 1 Dec 2026). */
+export async function loadAllAdaptRequests(fetcher: typeof fetch = fetch): Promise<AdaptAsked[]> {
+  const response = await fetcher(`${siteBase()}api/library/adapt`, { cache: "no-store" });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || "The requests could not be loaded.");
   return data.requests ?? [];

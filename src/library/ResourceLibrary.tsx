@@ -1,5 +1,5 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CalendarPlus, Plus, MonitorPlay, Check, Clock, Copy, Download, Hand, History, Moon, LayoutGrid, RotateCcw, Map as MapIcon, MessageSquare, PencilLine, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { BookOpen, CalendarPlus, Plus, MonitorPlay, Check, Clock, Copy, Download, Hand, History, ListOrdered, Moon, LayoutGrid, RotateCcw, Map as MapIcon, MessageSquare, PencilLine, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { PageHeading } from "../site/PageHeading";
 import { pageHref, readPage } from "../site/routes";
 import {
@@ -14,7 +14,7 @@ import CoverRequest from "./CoverRequest";
 import { isCoverWork, loadCoverRemoved, removeCoverLesson } from "./cover";
 import AdaptForm from "./AdaptForm";
 import RequestForm from "./RequestForm";
-import { loadAdaptRequests, type AdaptAsked, type AdaptKind } from "./adapt";
+import { adaptKinds, loadAdaptRequests, loadAllAdaptRequests, type AdaptAsked, type AdaptKind } from "./adapt";
 import { buildAt, canPresent } from "./present/presentModel";
 
 // Present (docs/tools/PRESENT-BOOKLETS.md) loads only when a teacher opens it, with pdf.js.
@@ -23,6 +23,11 @@ const Present = lazy(() => import("./present/Present"));
 const PresentContext = createContext<(id: string, at?: string) => void>(() => undefined);
 
 const YEAR_KEY = "mathsdock.libraryYear";
+// The Queue (Tim, 1 Dec 2026): when this person last opened it, so the dot shows what has come in since.
+const SEEN_KEY = "mathsdock.queueSeen";
+const SERIES_SENT = "mathsdock:series-sent";
+const savedSeen = () => { try { return localStorage.getItem(SEEN_KEY) ?? ""; } catch { return ""; } };
+const saveSeen = (iso: string) => { try { localStorage.setItem(SEEN_KEY, iso); } catch { /* Only a convenience. */ } };
 const savedYear = () => { try { return Number(localStorage.getItem(YEAR_KEY)) || 7; } catch { return 7; } };
 const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 /** M, F, or what is in brackets: "Extra challenge (9X)" is 9X. */
@@ -117,7 +122,21 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   // The top bar's teal count follows what this page holds, including a check or comment made here.
   const forYou = useMemo(() => (list ? stillRebuilt(tools, list) : []), [tools, list]);
   // Requested lessons (Tim, 1 Dec 2026): the signed-in person's requests still to build, and those now built.
-  const mine = useMemo(() => myRequests(tools, forYou), [tools, forYou]);
+  const [series, setSeries] = useState<AdaptAsked[]>([]);
+  const [seen, setSeen] = useState(savedSeen);
+  const [drawerSeen, setDrawerSeen] = useState("");
+  const loadSeries = useCallback(() => { loadAllAdaptRequests().then(setSeries, () => { /* The series list is only a help. */ }); }, []);
+  useEffect(() => { if (!tools.off) loadSeries(); }, [tools.off, loadSeries]);
+  // A series asked for in a unit's Adapt form shows on the Queue and My requests at once.
+  useEffect(() => { window.addEventListener(SERIES_SENT, loadSeries); return () => window.removeEventListener(SERIES_SENT, loadSeries); }, [loadSeries]);
+  const mine = useMemo(() => myRequests(tools, forYou, series), [tools, forYou, series]);
+  const groups = useMemo(() => (list ? queueGroups(list, tools, series) : null), [list, tools, series]);
+  const fresh = !!groups && tools.canAct && queueItems(groups).some((x) => isNew(x, seen));
+  function openQueue() {
+    setDrawerSeen(seen);
+    const now = new Date().toISOString();
+    saveSeen(now); setSeen(now); setDrawer(true); loadSeries();
+  }
   useEffect(() => { if (list && !tools.off) announceRebuilt(forYou.length); }, [forYou, list, tools.off]);
 
   function setState(next: Partial<LibraryState>, push = false) {
@@ -150,14 +169,22 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
             <input ref={box} type="search" value={state.q} placeholder="Search a code, title or topic: A7.03, gradient, pie charts…" onChange={(e) => setState({ q: e.target.value })} />
             {!state.q && <kbd aria-hidden="true">/</kbd>}
           </label>
-          {!tools.off && (
-            <button type="button" className="library-inbox" aria-expanded={drawer} onClick={() => setDrawer(true)}>
-              <MessageSquare size={16} aria-hidden="true" />Feedback to act on<b>{tools.all.length}</b>{forYou.length > 0 && <b className="is-teal">{forYou.length}<span className="sr-only"> for you to look at</span></b>}
+          {!tools.off && groups && (
+            <button type="button" className={`library-inbox library-queue${tools.canAct ? "" : " is-quiet"}`} aria-expanded={drawer} onClick={openQueue}>
+              <ListOrdered size={16} aria-hidden="true" />Queue
+              {tools.canAct ? <>
+                {groups.asks.length > 0 && <b className="is-blue">{groups.asks.length} new lesson{groups.asks.length === 1 ? "" : "s"}</b>}
+                {groups.changes.length > 0 && <b>{groups.changes.length} change{groups.changes.length === 1 ? "" : "s"}</b>}
+                {groups.series.length > 0 && <b className="is-slate">{groups.series.length} series</b>}
+                {queueItems(groups).length === 0 && <b className="is-grey">0</b>}
+              </> : <b className="is-grey">{queueItems(groups).length}</b>}
+              {groups.forYou.length > 0 && <b className="is-teal">{groups.forYou.length}<span className="sr-only"> rebuilt for you to look at</span></b>}
+              {fresh && <span className="library-dot"><span className="sr-only">, new since you last looked</span></span>}
             </button>
           )}
-          {!tools.off && mine.waiting.length + mine.built.length > 0 && (
+          {!tools.off && mine.waiting.length + mine.built.length + mine.series.length > 0 && (
             <button type="button" className="library-inbox is-blue" aria-expanded={asked} onClick={() => setAsked(true)}>
-              <Plus size={16} aria-hidden="true" />Requested lessons{mine.built.length > 0 ? <b className="is-teal">{mine.built.length}<span className="sr-only"> built</span></b> : <b>{mine.waiting.length}</b>}
+              <Plus size={16} aria-hidden="true" />My requests{mine.built.length > 0 ? <b className="is-teal">{mine.built.length} built</b> : <b>{mine.waiting.length + mine.series.length} waiting</b>}
             </button>
           )}
           <div className="library-views" role="group" aria-label="View">
@@ -172,7 +199,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           : state.view === "map" ? <LibraryMap list={list} open={openUnit} />
           : state.view === "cover" ? <CoverRequest list={list} covers={covers} removed={removed.ids} canDelete={removed.canDelete} remove={removeCover} />
           : <Shelves list={list} state={state} setState={setState} />}
-        {drawer && list && <Drawer list={list} close={() => setDrawer(false)} open={openUnit} />}
+        {drawer && list && groups && <Drawer list={list} groups={groups} seen={drawerSeen} close={() => setDrawer(false)} open={openUnit} />}
         {asked && list && <RequestedDrawer list={list} mine={mine} close={() => setAsked(false)} open={openUnit} />}
         {active && list && state.present && <Suspense fallback={<p className="library-message" role="status">Opening Present…</p>}>
           <Present list={list} id={state.present} at={state.at} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPick={(id, at) => setState({ present: id, at })} />
@@ -332,7 +359,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
   const kinds = Object.fromEntries(others.map((v) => [v, resourcesFor(list, year, unit.code).find((r) => r.version === v && r.adaptation)?.adaptation?.kind as AdaptKind | undefined]));
   const form = (lesson: string | null, title: string) => (
     <AdaptForm key={lesson ?? "unit"} year={year} unit={unit.code} lesson={lesson} title={title} existing={others} current={version} kinds={kinds}
-      onCancel={() => setAdapt(null)} onSent={(a, words) => { setRequests((old) => [...old, a]); setAdapt(null); setMessage(words); }} />
+      onCancel={() => setAdapt(null)} onSent={(a, words) => { setRequests((old) => [...old, a]); setAdapt(null); setMessage(words); window.dispatchEvent(new Event(SERIES_SENT)); }} />
   );
   async function copyLink() {
     const link = new URL(pageHref("library") + writeState({ year, unit: unit.code, version, view: "shelves", q: "" }), location.origin).href;
@@ -801,17 +828,45 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
   );
 }
 
-/** The lessons this person asked for: still to build (open requests of theirs), and built (waiting for their look). */
-function myRequests(fb: FeedbackTools, forYou: Rebuilt[]) {
-  return { waiting: fb.all.filter((t) => t.newLesson && t.requests?.some((r) => r.mine)), built: forYou.filter((x) => x.built) };
+/** What this person asked for: lessons still to build, lessons built (waiting for their look) and series still to build. */
+function myRequests(fb: FeedbackTools, forYou: Rebuilt[], series: AdaptAsked[]) {
+  return { waiting: fb.all.filter((t) => t.newLesson && t.requests?.some((r) => r.mine)), built: forYou.filter((x) => x.built), series: series.filter((a) => a.mine) };
 }
 const lessonName = (list: Library, t: { year: number; unit: string; lesson: string | null }) => `Y${t.year} · ${t.lesson ?? t.unit} ${(t.lesson && (unitOf(list, t.year, t.unit)?.lessons?.find((l) => l.code === t.lesson)?.title ?? list.resources.find((r) => r.year === t.year && r.unit === t.unit && r.lesson === t.lesson)?.title)) || ""}`;
+const seriesName = (a: AdaptAsked) => `Y${a.year} · ${a.lesson ?? a.unit} · ${a.name}`;
+const seriesWords = (a: AdaptAsked) => `${adaptKinds[a.kind]} series${a.lesson ? "" : " of the whole unit"} · asked by ${a.who}, ${day(a.when)}`;
+
+/**
+ * The Queue (Tim, 1 Dec 2026): everything waiting to be built or changed, in the groups the 10 PM card uses. It
+ * replaced "Feedback to act on". A lesson is made when the library holds it; a request for one not made is a new build.
+ */
+const isMade = (list: Library, t: Thread) => t.kind === "booklet" || list.resources.some((r) => r.year === t.year && r.unit === t.unit && r.version === t.version && r.lesson === t.lesson);
+type QueueGroups = { asks: Thread[]; changes: Thread[]; units: Thread[]; series: AdaptAsked[]; forYou: Rebuilt[] };
+function queueGroups(list: Library, fb: FeedbackTools, series: AdaptAsked[]): QueueGroups {
+  return {
+    asks: fb.all.filter((t) => t.kind === "lesson" && !isMade(list, t)),
+    changes: fb.all.filter((t) => t.kind !== "unit" && isMade(list, t)),
+    units: fb.all.filter((t) => t.kind === "unit"),
+    series,
+    // Built from a request shows under My requests; rebuilt from feedback stays here.
+    forYou: stillRebuilt(fb, list).filter((x) => !x.built),
+  };
+}
+const queueItems = (g: QueueGroups): (Thread | AdaptAsked)[] => [...g.asks, ...g.changes, ...g.units, ...g.series];
+/** Came in since the Queue was last opened: a series asked for, or a thread's newest word from someone else. */
+function isNew(x: Thread | AdaptAsked, seen: string) {
+  if (!seen) return true;
+  if (!("comments" in x)) return !x.mine && x.when > seen;
+  const theirs = x.comments.filter((c) => !c.mine).map((c) => c.when);
+  const asked = (x.requests ?? []).filter((r) => !r.mine).map((r) => r.when);
+  return [...theirs, ...asked].some((when) => when > seen);
+}
 
 function RequestedDrawer({ list, mine, close, open }: { list: Library; mine: ReturnType<typeof myRequests>; close: () => void; open: (year: number, unit: string, version?: string) => void }) {
   return (
     <div className="library-drawer-shade" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="library-drawer" role="dialog" aria-modal="true" aria-label="Requested lessons">
-        <div className="library-drawer-head"><h2>Requested lessons</h2><button type="button" className="library-chip" onClick={close} autoFocus><X size={15} aria-hidden="true" />Close</button></div>
+      <div className="library-drawer" role="dialog" aria-modal="true" aria-label="My requests">
+        <div className="library-drawer-head"><h2>My requests</h2><button type="button" className="library-chip" onClick={close} autoFocus><X size={15} aria-hidden="true" />Close</button></div>
         <h3 className="is-teal">Built · {mine.built.length}</h3>
         {mine.built.length ? <ul className="library-items">{mine.built.map((x) => (
           <li key={x.number} className="library-item is-teal">
@@ -820,7 +875,7 @@ function RequestedDrawer({ list, mine, close, open }: { list: Library; mine: Ret
             <span className="library-actions"><button type="button" className="teal" onClick={() => open(x.year, x.unit, x.version)}>Open lesson</button></span>
           </li>
         ))}</ul> : <p className="library-hint">Nothing built yet.</p>}
-        <h3 className="is-blue">Waiting to be built · {mine.waiting.length}</h3>
+        <h3 className="is-blue">Lessons waiting to be built · {mine.waiting.length}</h3>
         {mine.waiting.length ? <ul className="library-items">{mine.waiting.map((t) => (
           <li key={t.number} className="library-item is-blue">
             <span className="library-where">{lessonName(list, t)}</span>
@@ -829,21 +884,31 @@ function RequestedDrawer({ list, mine, close, open }: { list: Library; mine: Ret
             <span className="library-actions"><button type="button" onClick={() => open(t.year, t.unit, t.version)}>Open unit</button></span>
           </li>
         ))}</ul> : <p className="library-hint">Nothing waiting.</p>}
+        {mine.series.length > 0 && <>
+          <h3 className="is-slate">Series waiting to be built · {mine.series.length}</h3>
+          <ul className="library-items">{mine.series.map((a) => (
+            <li key={a.number} className="library-item is-slate">
+              <span className="library-where">{seriesName(a)}</span>
+              <span className="library-what">{seriesWords(a)}</span>
+              <span className="library-toast">In tonight's queue</span>
+              <span className="library-actions"><button type="button" onClick={() => open(a.year, a.unit)}>Open unit</button></span>
+            </li>
+          ))}</ul>
+        </>}
       </div>
     </div>
   );
 }
 
-function Drawer({ list, close, open }: { list: Library; close: () => void; open: (year: number, unit: string, version?: string) => void }) {
+function Drawer({ list, groups, seen, close, open }: { list: Library; groups: QueueGroups; seen: string; close: () => void; open: (year: number, unit: string, version?: string) => void }) {
   const fb = useContext(FeedbackContext);
   const [message, setMessage] = useState("");
-  const made = (t: Thread) => t.kind === "booklet" || list.resources.some((r) => r.year === t.year && r.unit === t.unit && r.version === t.version && r.lesson === t.lesson);
-  const lessons = fb.all.filter((t) => t.kind !== "unit" && made(t)), units = fb.all.filter((t) => t.kind === "unit");
-  // Requested lessons (Tim, 1 Dec 2026) and older "Ask for this" threads: both are lessons not made yet.
-  const asks = fb.all.filter((t) => t.kind === "lesson" && !made(t));
-  const queued = lessons.filter((t) => t.queued).length, building = asks.filter((t) => t.queued).length;
-  // The same rule as the row's chip: not checked at this version and no new comments since.
-  const forYou = stillRebuilt(fb, list);
+  const { asks, changes, units, series, forYou } = groups;
+  const made = (t: Thread) => isMade(list, t);
+  const queued = changes.filter((t) => t.queued).length, building = asks.filter((t) => t.queued).length;
+  const total = queueItems(groups).length;
+  // "New" marks only for whoever acts on the queue, against when they last opened it.
+  const newTag = (x: Thread | AdaptAsked) => fb.canAct && isNew(x, seen) && <span className="library-new">New</span>;
   const title = (t: Pick<Thread, "year" | "unit" | "version" | "lesson" | "booklet">) => {
     const u = unitOf(list, t.year, t.unit);
     const name = t.lesson ? u?.lessons?.find((l) => l.code === t.lesson)?.title ?? list.resources.find((r) => r.year === t.year && r.unit === t.unit && r.lesson === t.lesson)?.title ?? "" : u?.title ?? "";
@@ -853,14 +918,14 @@ function Drawer({ list, close, open }: { list: Library; close: () => void; open:
   const queue = (t: Thread) => fb.act({ action: "queue", year: t.year, unit: t.unit, version: t.version, lesson: t.lesson, booklet: t.booklet ?? null });
   async function queueAll() {
     setMessage("Queueing…");
-    try { for (const t of lessons.filter((x) => !x.queued)) await queue(t); setMessage("All lesson feedback is queued for tonight."); }
+    try { for (const t of changes.filter((x) => !x.queued)) await queue(t); setMessage("All changes are queued for tonight."); }
     catch (e) { setMessage((e as Error).message); }
   }
   const item = (t: Thread) => {
     const last = t.comments.at(-1);
     return (
       <li key={t.number} className={`library-item${made(t) ? "" : " is-blue"}`}>
-        <span className="library-where">{title(t)}</span>
+        <span className="library-where">{title(t)}{newTag(t)}</span>
         {t.newLesson && <span className="library-what is-requested">{requestWords(t, day)}</span>}
         {last && !(t.newLesson && t.comments.length === 1) && <span className="library-what">{last.who}, {day(last.when)}: {last.text}</span>}
         {t.queued && <span className="library-toast">{t.newLesson || !made(t) ? "In tonight's build queue" : "Queued for tonight"}</span>}
@@ -875,30 +940,39 @@ function Drawer({ list, close, open }: { list: Library; close: () => void; open:
   };
   return (
     <div className="library-drawer-shade" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="library-drawer" role="dialog" aria-modal="true" aria-label="Feedback to act on">
-        <div className="library-drawer-head"><h2>Feedback to act on · {fb.all.length}</h2><button type="button" className="library-chip" onClick={close} autoFocus><X size={15} aria-hidden="true" />Close</button></div>
+      <div className="library-drawer" role="dialog" aria-modal="true" aria-label="Queue">
+        <div className="library-drawer-head"><h2>Queue · {total}</h2><button type="button" className="library-chip" onClick={close} autoFocus><X size={15} aria-hidden="true" />Close</button></div>
+        <p className="library-hint">Everything waiting to be built or changed, in the same groups as the 10 PM card. Anyone signed in can read it.</p>
         {forYou.length > 0 && <>
           <h3 className="is-teal">For you to look at · {forYou.length}</h3>
-          <p className="library-hint">Built or rebuilt from what you asked, and waiting for a look.</p>
+          <p className="library-hint">Rebuilt from what you asked, and waiting for a look.</p>
           <ul className="library-items">{forYou.map((x) => (
             <li key={x.number} className="library-item is-teal">
               <span className="library-where">{title(x)}</span>
-              <span className="library-what">{x.built ? "Built from your request" : "Rebuilt from your feedback"} · {day(x.updated)}</span>
+              <span className="library-what">Rebuilt from your feedback · {day(x.updated)}</span>
               <span className="library-actions"><button type="button" className="teal" onClick={() => open(x.year, x.unit, x.version)}>Open {x.lesson ? "lesson" : "unit"}</button></span>
             </li>
           ))}</ul>
         </>}
-        <p className="library-hint">Open comments across the whole library, newest first. Anyone signed in can read them.</p>
-        <h3>Lessons · {lessons.length}</h3>
-        {lessons.length ? <ul className="library-items">{lessons.map(item)}</ul> : <p className="library-hint">No lesson feedback is open.</p>}
-        {fb.canAct && lessons.some((t) => !t.queued) && <div className="library-actions"><button type="button" className="violet-fill" onClick={queueAll}>Queue all lesson feedback for tonight</button></div>}
         <h3 className="is-blue">New lessons to build · {asks.length}</h3>
         <p className="library-hint">Lessons not made yet that colleagues have asked for. Requests go straight into tonight's queue.</p>
         {asks.length ? <ul className="library-items">{asks.map(item)}</ul> : <p className="library-hint">Nobody has asked for a new lesson.</p>}
+        <h3 className="is-violet">Changes to made lessons · {changes.length}</h3>
+        {changes.length ? <ul className="library-items">{changes.map(item)}</ul> : <p className="library-hint">No lesson feedback is open.</p>}
+        {fb.canAct && changes.some((t) => !t.queued) && <div className="library-actions"><button type="button" className="violet-fill" onClick={queueAll}>Queue all changes for tonight</button></div>}
+        <h3 className="is-slate">New series · {series.length}</h3>
+        {series.length ? <ul className="library-items">{series.map((a) => (
+          <li key={a.number} className="library-item is-slate">
+            <span className="library-where">{seriesName(a)}{newTag(a)}</span>
+            <span className="library-what">{seriesWords(a)}</span>
+            <span className="library-toast">In tonight's queue</span>
+            <span className="library-actions"><button type="button" onClick={() => open(a.year, a.unit)}>Open unit</button></span>
+          </li>
+        ))}</ul> : <p className="library-hint">Nobody has asked for a series.</p>}
         <h3>Unit structure · {units.length}</h3>
         <p className="library-hint">Questions about objectives, order and where units sit. These wait for a decision.</p>
         {units.length ? <ul className="library-items">{units.map(item)}</ul> : <p className="library-hint">No unit comments are open.</p>}
-        <p className="library-hint">Tonight's queue: {building} new lesson{building === 1 ? "" : "s"} and {queued} change{queued === 1 ? "" : "s"}. At 10 PM Claude asks Tim whether to run it; the run publishes each lesson as a new version waiting for a check. Earlier versions are kept.</p>
+        <p className="library-hint">Tonight's queue: {building} new lesson{building === 1 ? "" : "s"}, {queued} change{queued === 1 ? "" : "s"} and {series.length} series. At 10 PM Claude asks Tim whether to run it; the run publishes each lesson as a new version waiting for a check. Earlier versions are kept.</p>
         {message && <p className="library-status" role="status">{message}</p>}
       </div>
     </div>

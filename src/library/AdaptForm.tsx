@@ -32,7 +32,7 @@ export default function AdaptForm({ year, unit, lesson, title, existing, current
     setBusy(true); setError("");
     try {
       const { number } = await sendAdaptRequest({ year, unit, lesson, kind: sentKind, name, text: text.trim(), format: "lesson-8", ...(target ? {} : { audience }), ...(ourTurns > 1 ? { ourTurns: ourTurns as 2 | 3 } : {}) });
-      onSent({ number: number ?? 0, when: new Date().toISOString(), lesson, kind: sentKind, name, who: "You", mine: true }, `In tonight's queue. ${lesson ?? `The whole of ${unit}`} arrives under “${name}” as waiting.`);
+      onSent({ number: number ?? 0, when: new Date().toISOString(), year, unit, lesson, kind: sentKind, name, who: "You", mine: true }, `In tonight's queue. ${lesson ?? `The whole of ${unit}`} arrives under “${name}” as waiting.`);
     } catch (e) { setError((e as Error).message); setBusy(false); }
   }
   return (
