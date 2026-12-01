@@ -101,7 +101,7 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
   // a few times a second and when the drag ends (Tim, 1 Dec 2026: on a school laptop every move redrew the whole
   // question bank, so the compasses' parts lagged behind each other). A change from outside (the rail) is taken at once.
   const [own, setOwn] = useState(state), [given, setGiven] = useState(state);
-  const sent = useRef(state), dragging = useRef(0), pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const sent = useRef(state), dragging = useRef(new Set<number>()), pending = useRef<ReturnType<typeof setTimeout>>(undefined);
   // A tool put out or away from the rail while another is held: the page's copy may be a moment behind, so tools on both
   // keep the places held here; tools put out or away, and the magnifier, come from the page.
   if (state !== given) {
@@ -113,12 +113,14 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
   const [flush] = useState(() => () => { clearTimeout(pending.current); pending.current = undefined; if (sent.current !== live.current) { sent.current = live.current; onChangeRef.current(live.current); } });
   const change = (next: MathsToolsState) => {
     live.current = next; setOwn(next);
-    if (!dragging.current) flush();
+    if (!dragging.current.size) flush();
     else pending.current ??= setTimeout(flush, 250);
   };
   const follow = (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => {
-    dragging.current++;
-    followPointer(e, move, () => { dragging.current = Math.max(0, dragging.current - 1); if (!dragging.current) flush(); end?.(); });
+    // Held drags by pointer, so a drag whose release never came is replaced by that pointer's next drag.
+    const id = e.pointerId;
+    dragging.current.add(id);
+    followPointer(e, move, () => { dragging.current.delete(id); if (!dragging.current.size) flush(); end?.(); });
   };
   useEffect(() => flush, [flush]);
   const [frame] = useState(() => () => svg.current?.parentElement as HTMLElement | undefined);
