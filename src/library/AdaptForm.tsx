@@ -24,6 +24,8 @@ export default function AdaptForm({ year, unit, lesson, title, existing, current
   const group = audience === "class" ? className : "";
   const name = target || adaptName(kind, group, own);
   const needsClass = !target && audience === "class" && !className.trim();
+  // A new series may not reuse Main or a series the unit already has: that one is chosen under "Add to" instead.
+  const clash = !target && [...existing, "Main"].find((v) => v.toLowerCase() === name.toLowerCase());
   const sentKind = target ? kindOf(target, kinds[target]) : kind;
   const id = `adapt-${lesson ?? unit}`;
   async function send() {
@@ -55,10 +57,10 @@ export default function AdaptForm({ year, unit, lesson, title, existing, current
             <label><input type="radio" name={`${id}-who`} checked={audience === "class"} onChange={() => setAudience("class")} />One class</label>
           </fieldset>
           <div className="library-adapt-row">
-            {audience === "class" && <label><span>Which class?</span><input type="text" value={className} maxLength={ADAPT_CLASS_MAX} placeholder="9X" onChange={(e) => setClassName(e.target.value)} /></label>}
+            {audience === "class" && <label><span>Which class?</span><input type="text" required aria-required="true" value={className} maxLength={ADAPT_CLASS_MAX} placeholder="9X" onChange={(e) => setClassName(e.target.value)} /></label>}
             <label><span>Name <small>(optional)</small></span><input type="text" value={own} maxLength={ADAPT_NAME_MAX} placeholder={kind === "easier" ? "Foundation" : kind === "harder" ? "Extra challenge" : "Bar models first"} onChange={(e) => setOwn(e.target.value)} /></label>
           </div>
-          <p className="library-hint">It will sit beside Main as “{name}”.</p>
+          <p className="library-hint">{clash ? `“${clash}” is already a series of this unit: choose it under Add to, or give a different name.` : needsClass ? "Enter the class to send." : `It will sit beside Main as “${name}”.`}</p>
           <fieldset>
             <legend>Format</legend>
             {lessonFormats.map((f) => <label key={f.id} className={f.available ? undefined : "is-off"}><input type="radio" name={`${id}-format`} checked={f.id === "lesson-8"} disabled={!f.available} readOnly />{f.name} · {f.sides} sides <small>({f.note}{f.available ? "" : ", not yet"})</small></label>)}
@@ -74,7 +76,7 @@ export default function AdaptForm({ year, unit, lesson, title, existing, current
         {([1, 2, 3] as const).map((n) => <label key={n}><input type="radio" name={`${id}-turns`} checked={ourTurns === n} onChange={() => setOurTurns(n)} />{n === 1 ? "1 (usual)" : `${n}: more modelling`}</label>)}
       </fieldset>
       <div className="library-actions">
-        <button type="button" className="primary" disabled={busy || !text.trim() || needsClass} onClick={() => void send()}>{busy ? "Sending…" : "Send request"}</button>
+        <button type="button" className="primary" disabled={busy || !text.trim() || needsClass || !!clash} onClick={() => void send()}>{busy ? "Sending…" : "Send request"}</button>
         <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>
       </div>
       <p className="library-hint">It goes into tonight's queue and arrives here as waiting.</p>

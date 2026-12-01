@@ -679,7 +679,7 @@ test('an adaptation request needs sign-in, a scheme unit, a lesson of it, a kind
   assert.equal((await adapt('POST', adaptAsk, { env: env0 })).response.status, 503);
   for (const [change, message] of [[{ year: 6 }, 'year'], [{ unit: 'STARTERS' }, 'scheme unit'], [{ lesson: 'A4.03' }, 'lesson'], [{ kind: 'bespoke' }, 'easier'], [{ kind: 'constructor' }, 'easier'],
     [{ name: 'Main' }, 'short name'], [{ name: 'Easier · 9X' }, 'short name'], [{ name: 'x'.repeat(41) }, 'short name'], [{ text: ' ' }, 'change'], [{ text: 'x'.repeat(2001) }, '2000'], [{ ourTurns: 4 }, 'we dos'], [{ ourTurns: 'two' }, 'we dos'],
-    [{ audience: 'department' }, 'one class'], [{ format: 'top-trumps' }, 'format'], [{ format: 'long-12' }, '8-side'], [{ format: 'short-6' }, '8-side']]) {
+    [{ audience: 'department' }, 'one class'], [{ audience: ['class'] }, 'one class'], [{ format: ['lesson-8'] }, 'format'], [{ name: 'main' }, 'short name'], [{ audience: 'class', name: 'Harder' }, 'which class'], [{ format: 'top-trumps' }, 'format'], [{ format: 'long-12' }, '8-side'], [{ format: 'short-6' }, '8-side']]) {
     const { response, data, sent } = await adapt('POST', { ...adaptAsk, ...change });
     assert.equal(response.status, 400, JSON.stringify(change));
     assert.match(data.error, new RegExp(message), JSON.stringify(change));
@@ -720,7 +720,7 @@ test('a series is for everyone or one class and names its format', async () => {
   const meta = JSON.parse(/<!-- adapt-request (\{.*?\}) -->/.exec(body)[1]);
   assert.deepEqual([meta.audience, meta.format], ['class', 'lesson-8']);
   assert.match(body, /for one class/);
-  assert.match((await adapt('POST', { ...adaptAsk, audience: 'everyone' })).sent[0][2].body, /for everyone teaching the unit/);
+  assert.match((await adapt('POST', { ...adaptAsk, audience: 'everyone', name: 'Foundation' })).sent[0][2].body, /for everyone teaching the unit/);
 });
 
 test('an adaptation can ask for more modelling: 2 or 3 we dos a stage (N39)', async () => {

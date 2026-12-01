@@ -35,12 +35,14 @@ export function adaptRequest(body) {
   if (lesson !== null && (!lessonCode.test(String(lesson)) || !String(lesson).startsWith(`${unit}.`))) return { error: 'Choose a lesson of this unit.' };
   if (!Object.hasOwn(adaptKinds, String(body?.kind))) return { error: 'Choose easier, harder or a different approach.' };
   const name = String(body?.name ?? '').replace(/\s+/g, ' ').trim();
-  if (name === 'Main' || !versionName.test(name)) return { error: 'Give the series a short name, up to 40 letters, digits and spaces.' };
+  if (/^main$/i.test(name) || !versionName.test(name)) return { error: 'Give the series a short name, up to 40 letters, digits and spaces.' };
   // Absent when a lesson joins a series the unit already has: that series keeps whoever it was for.
   const audience = body?.audience ?? null;
-  if (audience !== null && !Object.hasOwn(adaptAudiences, String(audience))) return { error: 'Choose everyone teaching the unit or one class.' };
+  if (audience !== null && (typeof audience !== 'string' || !Object.hasOwn(adaptAudiences, audience))) return { error: 'Choose everyone teaching the unit or one class.' };
+  // A series for one class carries the class in its name, as "Easier (9X)".
+  if (audience === 'class' && !/\([^()]+\)$/.test(name)) return { error: 'Say which class the series is for.' };
   const format = body?.format ?? 'lesson-8';
-  if (!Object.hasOwn(adaptFormats, String(format))) return { error: 'Choose a lesson format.' };
+  if (typeof format !== 'string' || !Object.hasOwn(adaptFormats, format)) return { error: 'Choose a lesson format.' };
   if (!adaptFormats[format].open) return { error: 'Only the 8-side lesson booklet can be asked for at the moment.' };
   const text = clean(body?.text);
   if (!text) return { error: 'Say what should change.' };
@@ -91,7 +93,7 @@ export async function listRequests(env, fetcher, email, year, unit) {
 }
 
 export async function adaptRequests(request, env, claims, fetcher = fetch) {
-  if (!env.REPORT_GITHUB_TOKEN) return json(503, { error: 'Adaptation requests are not switched on yet.' });
+  if (!env.REPORT_GITHUB_TOKEN) return json(503, { error: 'Requests for a series are not switched on yet.' });
   const email = String(claims.email || '').toLowerCase();
   if (request.method === 'GET') {
     const params = new URL(request.url).searchParams;
