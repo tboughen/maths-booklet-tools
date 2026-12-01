@@ -767,12 +767,15 @@ test('an adaptation request alerts Tim through an assigned issue and lists only 
   const meta = JSON.parse(/<!-- adapt-request (\{.*?\}) -->/.exec(issue.body)[1]);
   const mine = { number: 52, created_at: '2026-11-28T09:00:00Z', body: issue.body };
   const other = { number: 53, created_at: '2026-11-28T10:00:00Z', body: issue.body.replace('"unit":"A7"', '"unit":"A4"') };
-  const listed = await adapt('GET', undefined, { issues: [mine, other], query: '?year=9&unit=A7' });
+  // GitHub sends them newest first (direction=desc); the list comes back oldest first.
+  const listed = await adapt('GET', undefined, { issues: [other, mine], query: '?year=9&unit=A7' });
   assert.deepEqual(listed.data.requests, [{ number: 52, when: mine.created_at, year: 9, unit: 'A7', lesson: 'A7.03', kind: 'easier', name: 'Easier (9X)', who: 'Sam Jones', mine: true }]);
   // With no unit the Queue gets every open request, and a bad unit in a marker is left out.
   const broken = { number: 54, created_at: '2026-11-28T11:00:00Z', body: issue.body.replace('"unit":"A7"', '"unit":"../x"') };
-  const everything = await adapt('GET', undefined, { issues: [mine, other, broken], query: '' });
+  const everything = await adapt('GET', undefined, { issues: [broken, other, mine], query: '' });
   assert.deepEqual(everything.data.requests.map((x) => [x.number, x.unit]), [[52, 'A7'], [53, 'A4']]);
+  const arrayUnit = { number: 55, created_at: '2026-11-28T12:00:00Z', body: issue.body.replace('"unit":"A7"', '"unit":["A7"]') };
+  assert.deepEqual((await adapt('GET', undefined, { issues: [arrayUnit], query: '' })).data.requests, []);
   assert.equal((await adapt('GET', undefined, { query: '?year=9' })).response.status, 400);
   assert.equal(meta.from, 'sam.jones%40school.example');
   assert.deepEqual([meta.audience, meta.format], [undefined, 'lesson-8']);

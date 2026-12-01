@@ -25,6 +25,7 @@ const PresentContext = createContext<(id: string, at?: string) => void>(() => un
 const YEAR_KEY = "mathsdock.libraryYear";
 // The Queue (Tim, 1 Dec 2026): when this person last opened it, so the dot shows what has come in since.
 const SEEN_KEY = "mathsdock.queueSeen";
+const SERIES_SENT = "mathsdock:series-sent";
 const savedSeen = () => { try { return localStorage.getItem(SEEN_KEY) ?? ""; } catch { return ""; } };
 const saveSeen = (iso: string) => { try { localStorage.setItem(SEEN_KEY, iso); } catch { /* Only a convenience. */ } };
 const savedYear = () => { try { return Number(localStorage.getItem(YEAR_KEY)) || 7; } catch { return 7; } };
@@ -126,6 +127,8 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const [drawerSeen, setDrawerSeen] = useState("");
   const loadSeries = useCallback(() => { loadAllAdaptRequests().then(setSeries, () => { /* The series list is only a help. */ }); }, []);
   useEffect(() => { if (!tools.off) loadSeries(); }, [tools.off, loadSeries]);
+  // A series asked for in a unit's Adapt form shows on the Queue and My requests at once.
+  useEffect(() => { window.addEventListener(SERIES_SENT, loadSeries); return () => window.removeEventListener(SERIES_SENT, loadSeries); }, [loadSeries]);
   const mine = useMemo(() => myRequests(tools, forYou, series), [tools, forYou, series]);
   const groups = useMemo(() => (list ? queueGroups(list, tools, series) : null), [list, tools, series]);
   const fresh = !!groups && tools.canAct && queueItems(groups).some((x) => isNew(x, seen));
@@ -356,7 +359,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
   const kinds = Object.fromEntries(others.map((v) => [v, resourcesFor(list, year, unit.code).find((r) => r.version === v && r.adaptation)?.adaptation?.kind as AdaptKind | undefined]));
   const form = (lesson: string | null, title: string) => (
     <AdaptForm key={lesson ?? "unit"} year={year} unit={unit.code} lesson={lesson} title={title} existing={others} current={version} kinds={kinds}
-      onCancel={() => setAdapt(null)} onSent={(a, words) => { setRequests((old) => [...old, a]); setAdapt(null); setMessage(words); }} />
+      onCancel={() => setAdapt(null)} onSent={(a, words) => { setRequests((old) => [...old, a]); setAdapt(null); setMessage(words); window.dispatchEvent(new Event(SERIES_SENT)); }} />
   );
   async function copyLink() {
     const link = new URL(pageHref("library") + writeState({ year, unit: unit.code, version, view: "shelves", q: "" }), location.origin).href;

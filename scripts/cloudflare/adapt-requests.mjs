@@ -6,7 +6,7 @@
 // a tab beside Main), waiting for a check, and the build closes the issue.
 // Needs REPORT_GITHUB_TOKEN (issues read and write).
 export const adaptRepo = { owner: 'tboughen', name: 'mathsdock-bank' };
-export const adaptLimits = { text: 2000, list: 50 };
+export const adaptLimits = { text: 2000, list: 100 };
 export const adaptAlertTo = 'tboughen';
 export const adaptKinds = { easier: 'Easier', harder: 'Harder', different: 'Different approach' };
 export const adaptAudiences = { everyone: 'everyone teaching the unit', class: 'one class' };
@@ -78,13 +78,14 @@ export function issueBody(request, email, when) {
 
 /** Open requests for one unit, or for the whole library when no unit is given (the Queue), oldest first. */
 export async function listRequests(env, fetcher, email, year, unit) {
-  const issues = await github(env, fetcher)('GET', `/issues?labels=${label}&state=open&sort=created&direction=asc&per_page=${adaptLimits.list}`);
+  // Newest first, so a cap drops the oldest, never what just came in; then oldest first again for the page.
+  const issues = [...(await github(env, fetcher)('GET', `/issues?labels=${label}&state=open&sort=created&direction=desc&per_page=${adaptLimits.list}`) ?? [])].reverse();
   const me = encodeURIComponent(String(email || '').toLowerCase());
-  return (issues ?? []).flatMap(issue => {
+  return issues.flatMap(issue => {
     let meta;
     try { meta = JSON.parse(marker.exec(issue.body ?? '')?.[1] ?? 'null'); } catch { meta = null; }
     if (!meta || (unit !== null && (meta.year !== year || meta.unit !== unit))) return [];
-    if (![7, 8, 9, 10, 11].includes(meta.year) || !unitCode.test(String(meta.unit))) return [];
+    if (![7, 8, 9, 10, 11].includes(meta.year) || typeof meta.unit !== 'string' || !unitCode.test(meta.unit)) return [];
     let who = 'A colleague';
     try { who = nameOf(decodeURIComponent(meta.from)); } catch { /* keep the default */ }
     const lesson = typeof meta.lesson === 'string' && lessonCode.test(meta.lesson) ? meta.lesson : null;
