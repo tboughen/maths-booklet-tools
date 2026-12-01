@@ -484,7 +484,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-button[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
 /* The maths tools lie over the stages (placed by script), screen only; only their parts take the pointer. */
-.qb-maths-tools { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; overflow: hidden; pointer-events: none; touch-action: none; user-select: none; }
+.qb-maths-tools { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; overflow: hidden; pointer-events: none; touch-action: none; user-select: none; will-change: transform; }
 .qb-maths-tool .qb-tool-grip { pointer-events: auto; cursor: grab; }
 .qb-maths-tool .qb-tool-grip:active { cursor: grabbing; }
 .qb-maths-readout { position: absolute; z-index: 8; padding: 4px 9px; border: 1px solid #cad4df; border-radius: 6px; background: #fff; color: #253e59; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
