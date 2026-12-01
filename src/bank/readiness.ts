@@ -7,7 +7,7 @@ import { siteBase } from "../site/routes";
 // question was shown too early.
 
 export interface Readiness { code: string; year: number; term: number; text: string; /** The part it comes from, when the parts differ. */ part?: string }
-interface TagFile { kind: "question-scheme-tags"; objectives: Record<string, { year: number; term: number; text: string }>; parts: Record<string, { readyAfter?: string }> }
+export interface TagFile { kind: "question-scheme-tags"; objectives: Record<string, { year: number; term: number; text: string }>; parts: Record<string, { on?: string[]; readyAfter?: string }> }
 
 export const TERMS: Record<number, string> = { 1: "autumn", 2: "spring", 3: "summer" };
 
@@ -38,7 +38,10 @@ export function loadQuestionTags(): Promise<TagFile | null> {
   tags ??= (async () => {
     const raw = await get(SCHEMES_PATH);
     const path = raw ? parseSchemeIndex(raw).questionTags : undefined;
-    return path ? parseTagFile(await get(path)) : null;
+    const file = path ? parseTagFile(await get(path)) : null;
+    // A missing file (or a sign-in page in its place) is not remembered, so a later search asks again.
+    if (!file) tags = undefined;
+    return file;
   })().catch(() => { tags = undefined; return null; });
   return tags;
 }
