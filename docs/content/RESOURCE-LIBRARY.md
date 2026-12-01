@@ -73,6 +73,20 @@ Each entry in `resources` is one booklet:
 - Replacing a booklet: give the new files new names, move the old `files`, `updated` and `note` into
   the front of `history`, and set `status` to `waiting`. Never overwrite or delete an old file: staff
   can open every earlier version, and "Make current again" brings one back.
+- `number` (lesson version, Tim 1 December 2026): the `v3` printed small and grey at the right of the side-1
+  start block (never the footer), so a printed copy can be matched to its row. Once a booklet is numbered every
+  copy has one: the current copy the highest, each `history` entry its own, none repeated (oldest is v1). A
+  replacement takes the next number; "Make current again" brings an old copy back as a new number (v2 returns as
+  v4), so nothing is ever renumbered. The row shows `v3`, History numbers each copy, and the rebuilt notice says
+  "v3 is ready". An adaptation counts its own versions. A one-off has none. The build sets the
+  printed mark (`lesson.version`) on lesson booklets only; a unit booklet's lessons print no mark, since their
+  numbers would not match the unit booklet's row. Word keeps the lesson version in `cp:version` only for a
+  one-lesson file.
+- `builder` (optional, on the resource and on each `history` entry): `{ "standard": "0.4.8", "tools": "2245c14" }`,
+  the booklet standard and tools commit that built that copy. It stays in this source list, BUILD.txt and the
+  Word/PDF file details (Word `cp:version` "v3 · Builder 0.4.8 (tools 2245c14)", PDF Subject and Keywords);
+  publishing drops it from the served list and nothing on paper or the page shows it. To list what was built with
+  what, read it from here.
 - Never add pupil data (class lists, names, marks).
 
 ## One-offs

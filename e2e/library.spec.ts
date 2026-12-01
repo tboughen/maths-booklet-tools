@@ -56,8 +56,11 @@ test("a year shows rings in teaching order and a unit shows its parts, versions,
   const a704 = detail.locator(".library-rows > li").filter({ hasText: "A7.04" });
   await expect(a704).toHaveClass(/is-feedback/);
   await expect(a704.getByRole("group", { name: "Feedback on A7.04" })).toContainText("Sam Jones");
+  // The lesson version printed on the paper (v2) is on the row and numbers each copy in History.
+  await expect(a704.locator(".library-vtag")).toHaveText("v2");
   await a704.getByRole("button", { name: "1 earlier version" }).click();
   await expect(a704.locator(".library-history")).toContainText("First booklet version");
+  await expect(a704.locator(".library-history .library-vnum")).toHaveText(["v2", "v1"]);
   await expect(detail.locator(".library-part-label")).toHaveText(["Part 1", "Part 2"]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("library-shelves.png") });
@@ -132,9 +135,15 @@ test("an editor sets the status switch to Checked and the lesson turns green at 
 test("a lesson rebuilt from your feedback shows a teal chip, a drawer group and a top-bar count until it is checked", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const rebuilt = [{ number: 37, year: 9, unit: "A7", version: "Main", lesson: "A7.00", id: "y9-a7-00-lesson-booklet", updated: "2026-11-22", closed: "2026-11-22T22:41:00Z", note: "Rebuilt from these comments: a and b only.", mine: [{ when: "2026-11-20T09:00:00Z", text: "Use a and b only." }] }];
-  const { main } = await open(page, "/library?year=9&unit=A7", { threads: [], rebuilt });
+  // A numbered booklet names the new version: "v3 is ready".
+  const numbered = JSON.parse(fixture);
+  const r700 = numbered.resources.find((r: { id: string }) => r.id === "y9-a7-00-lesson-booklet");
+  r700.number = r700.history.length + 1;
+  r700.history.forEach((h: { number?: number }, i: number) => { h.number = r700.history.length - i; });
+  const { main } = await open(page, "/library?year=9&unit=A7", { threads: [], rebuilt, list: JSON.stringify(numbered) });
   const a700 = main.getByRole("complementary", { name: "Unit resources" }).locator(".library-rows > li").filter({ hasText: "A7.00" });
   await expect(a700).toContainText("Rebuilt from your feedback");
+  await expect(a700.locator(".library-rebuilt")).toContainText(`v${r700.number} is ready`);
   await expect(a700).toHaveClass(/is-waiting/);
   await a700.getByRole("button", { name: "What changed" }).click();
   await expect(a700).toContainText("Rebuilt from these comments: a and b only.");

@@ -305,3 +305,6 @@
 .library-inbox.is-blue { border-color: var(--lib-requested); background: var(--lib-requested-soft); color: var(--lib-requested); }
 .library-inbox.is-blue b { background: var(--lib-requested); }
 .library-inbox.is-blue b.is-teal { background: var(--lib-teal); }
+/* Lesson version (Tim, 1 December 2026): the "v3" printed on the paper, so a printed copy can be matched here. */
+.library-vtag { margin-right: 6px; padding: 0 7px; border: 1.5px solid var(--md-line); border-radius: var(--md-radius-pill); background: var(--md-paper); color: var(--md-ink); font-size: var(--md-text-2xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.library-vnum { margin-right: 8px; font-variant-numeric: tabular-nums; }

@@ -74,10 +74,29 @@ export function checkLibrary(list, root) {
       if (!isDate(old.updated)) problems.push(`${at}: each earlier version needs an updated date.`);
       checkFiles(`${at}, version of ${old.updated}`, r, old.files, root, problems);
     }
+    checkNumbers(at, r, problems);
   }
   const versions = new Set(list.resources.map(r => `${r.year}/${r.unit}/${r.version ?? 'Main'}/${r.type === 'unit-booklet' ? `unit/${r.part ?? ''}` : r.lesson ?? r.id}`));
   if (versions.size !== list.resources.length) problems.push('Two resources are the same booklet of the same unit, version and lesson (one lesson has one booklet).');
   return problems;
+}
+
+/**
+ * Lesson version numbers (Tim, 1 December 2026): "number" is the printed v1, v2, v3. Every copy of a numbered
+ * resource has one; the current copy's is the highest and none repeats, so a printed copy always finds its row.
+ * "builder" ({ standard, tools }) records what built a copy; it stays in the source list and is never served.
+ */
+function checkNumbers(at, r, problems) {
+  const copies = [r, ...(Array.isArray(r.history) ? r.history : [])];
+  for (const c of copies) {
+    if (c.builder !== undefined && !(c.builder && /^\d+\.\d+\.\d+$/.test(c.builder.standard ?? '') && /^[0-9a-f]{7,40}$/.test(c.builder.tools ?? ''))) problems.push(`${at}: builder must be { "standard": "0.4.8", "tools": "<commit>" }.`);
+  }
+  if (copies.every(c => c.number === undefined)) return;
+  if (r.type === 'one-off') { problems.push(`${at}: a one-off has no version number.`); return; }
+  if (copies.some(c => !Number.isInteger(c.number) || c.number < 1 || c.number > 999)) { problems.push(`${at}: every copy needs a version number from 1 (v1), the current one and each earlier one.`); return; }
+  const numbers = copies.map(c => c.number);
+  if (new Set(numbers).size !== numbers.length) problems.push(`${at}: version number v${numbers.find((n, i) => numbers.indexOf(n) !== i)} is used twice.`);
+  if (copies.slice(1).some(old => old.number >= r.number)) problems.push(`${at}: the current copy, v${r.number}, must have the highest version number.`);
 }
 
 /** A one-off: its shelf, a used date (unless kept), and no lesson, part or version. */
@@ -128,6 +147,8 @@ export function servedLibrary(list, root, published = new Date().toISOString()) 
     uploads.set(key, { key, path, bytes: data.length, sha256, md5: createHash('md5').update(data).digest('hex'), contentType: formats[f.format] });
     return { role: f.role, format: f.format, name, bytes: data.length, href: key.replace(/^library\//, 'library-data/') };
   });
-  const resources = list.resources.map(r => ({ ...r, version: r.version ?? 'Main', files: serve(r.files), history: (r.history ?? []).map(old => ({ ...old, files: serve(old.files) })) }));
+  // The builder stays in the bank's source list (Tim asks Claude for lists); staff never see it.
+  const unbuilt = ({ builder, ...copy }) => copy;
+  const resources = list.resources.map(r => ({ ...unbuilt(r), version: r.version ?? 'Main', files: serve(r.files), history: (r.history ?? []).map(old => ({ ...unbuilt(old), files: serve(old.files) })) }));
   return { list: { schema: servedSchema, published, years: list.years, resources }, uploads: [...uploads.values()] };
 }

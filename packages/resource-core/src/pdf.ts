@@ -90,6 +90,8 @@ export function writeWorksheetPdf(
   pages: string[],
   title: string,
   fonts: PdfFonts,
+  /** File details only (File › Properties), never printed: e.g. Subject "A7.05 · v3", Keywords "Builder 0.4.8 (tools 2245c14)". */
+  details: { subject?: string; keywords?: string } = {},
 ): Promise<Uint8Array> {
   const doc = new PDFDocument({
     autoFirstPage: false,
@@ -97,7 +99,7 @@ export function writeWorksheetPdf(
     // No standard font: the browser build has none, and every glyph uses the embedded fonts.
     font: null,
     pdfVersion: "1.7",
-    info: { Title: title, Creator: "MathsDock", Producer: "MathsDock", CreationDate: new Date(0) },
+    info: { Title: title, Creator: "MathsDock", Producer: "MathsDock", CreationDate: new Date(0), ...(details.subject ? { Subject: details.subject } : {}), ...(details.keywords ? { Keywords: details.keywords } : {}) },
   });
   const names: Record<PdfFontKey, string> = {
     inter: "Inter",
