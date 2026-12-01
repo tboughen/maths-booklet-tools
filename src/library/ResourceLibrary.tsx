@@ -437,7 +437,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
         return (
           <div key={p.name || "whole"} className="library-part">
             <div className="library-part-head"><span>{p.name ? `${p.name} · ${p.from} to ${p.to}` : "Unit booklet"}</span><Squares rows={rows.slice(p.start, p.end + 1)} /></div>
-            <BookletLine booklet={booklet} year={year} unit={unit.code} version={version} heading={p.name ?? unit.title} />
+            <BookletLine booklet={booklet} year={year} unit={unit.code} version={version} heading={p.name || unit.title} />
           </div>
         );
       })}
@@ -808,7 +808,7 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
       </div>}
       <label className="library-say">
         <span className="sr-only">Add a comment</span>
-        <textarea rows={2} value={text} maxLength={2000} autoFocus={!thread} placeholder={forUnit ? "Suggest a change to how this unit is put together…" : booklet ? "What should change on these pages?" : ask ? "Which class needs it, and by when?" : "Add a comment: what to change, and where (page, question)…"} onChange={(e) => setText(e.target.value)} />
+        <textarea rows={2} value={text} maxLength={2000 - withPages(pages, "").length} autoFocus={!thread} placeholder={forUnit ? "Suggest a change to how this unit is put together…" : booklet ? "What should change on these pages?" : ask ? "Which class needs it, and by when?" : "Add a comment: what to change, and where (page, question)…"} onChange={(e) => setText(e.target.value)} />
       </label>
       <div className="library-actions">
         <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => run("comment", ask && !thread ? "Asked. It shows in Feedback to act on." : "Comment added.")}>Send</button>
