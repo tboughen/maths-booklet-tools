@@ -79,6 +79,29 @@ test('versions, parts and history are checked, and earlier versions are served t
     assert.match(problems, new RegExp(words.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')), words);
 });
 
+test('version numbers: every copy numbered, the current highest, none repeated; the builder is kept but never served', () => {
+  const { root, list } = sample();
+  const r = list.resources[0];
+  const files = r.files;
+  Object.assign(r, { number: 3, builder: { standard: '0.4.8', tools: '2245c14' }, history: [{ updated: '2026-11-21', number: 2, files, builder: { standard: '0.4.8', tools: 'abcdef1' } }, { updated: '2026-11-20', number: 1, files }] });
+  assert.deepEqual(checkLibrary(list, root), []);
+  const served = servedLibrary(list, root).list.resources[0];
+  assert.equal(served.number, 3);
+  assert.deepEqual(served.history.map(h => h.number), [2, 1]);
+  assert.equal(JSON.stringify(served).includes('builder'), false);
+  r.history[1].number = 2;
+  assert.match(checkLibrary(list, root).join(), /v2 is used twice/);
+  r.history[1].number = 4;
+  assert.match(checkLibrary(list, root).join(), /must have the highest version number/);
+  delete r.history[1].number;
+  assert.match(checkLibrary(list, root).join(), /every copy needs a version number/);
+  r.history[1].number = 1.5;
+  assert.match(checkLibrary(list, root).join(), /every copy needs a version number/);
+  r.history[1].number = 1;
+  r.builder = { standard: 'new', tools: 'main' };
+  assert.match(checkLibrary(list, root).join(), /builder must be/);
+});
+
 test('a one-off sits on the One-offs shelf with a used date, its files anywhere in its year', () => {
   const { root, list } = sample();
   list.years[0].sections.push({ name: 'Also for Year 9', units: [{ code: 'ONEOFFS', title: 'One-offs' }] });

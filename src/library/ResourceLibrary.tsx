@@ -6,6 +6,7 @@ import {
   adaptationPlan, applyChecks, starterRuns, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
   summary, threadKey, threadMap, typeNames, unitBooklets, unitLabel, unitOf, versionsOf, writeState,
   type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Rebuilt, type Resource, type Thread,
+  versionTag,
 } from "./model";
 import { announceRebuilt } from "../site/rebuiltCount";
 import "./library.css";
@@ -609,7 +610,7 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt }: { t: Tar
         <i className={`library-sq is-${s.status}`} aria-hidden="true" />
         <span className="library-row-text">
           <span className="library-row-title">{title}</span>
-          <span className={`library-row-state is-${s.status}`}>{s.who}{setHistory && <>{" · "}<button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button></>}<AdaptLink onAdapt={onAdapt} /></span>
+          <span className={`library-row-state is-${s.status}`}>{versionTag(r) && <span className="library-vtag">{versionTag(r)}</span>}{s.who}{setHistory && <>{" · "}<button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button></>}<AdaptLink onAdapt={onAdapt} /></span>
         </span>
         <StatusSwitch status={s.status} queued={!!thread?.queued} canAct={fb.canAct} busy={s.busy} label={label} onPick={s.pick} />
         <CommentCount thread={thread} open={s.open} setOpen={s.setOpen} />
@@ -617,7 +618,7 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt }: { t: Tar
       {rebuilt && (
         <div className="library-rebuilt">
           <span className="library-rebuilt-chip"><RotateCcw size={13} aria-hidden="true" />Rebuilt from your feedback</span>
-          <span className="library-row-state">{day(rebuilt.updated)} · ready for you to look at</span>
+          <span className="library-row-state">{versionTag(r) ? `${versionTag(r)} is ready` : `${day(rebuilt.updated)} · ready for you to look at`}</span>
           <button type="button" className="library-link is-teal" aria-expanded={changed} onClick={() => setChanged(!changed)}>What changed</button>
           {changed && (
             <div className="library-rebuilt-changed">
@@ -651,7 +652,7 @@ function PlainRow({ row, t, history, setHistory, onAdapt }: { row: LessonRow; t:
         <i className={`library-sq is-${row.state}`} aria-hidden="true" />
         <span className="library-row-text">
           <span className="library-row-title">{row.code && <b>{row.code}</b>} {row.title}</span>
-          {r && <span className="library-row-state">{stateNames[r.status]} · {day(r.updated)} <button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button><AdaptLink onAdapt={onAdapt} /></span>}
+          {r && <span className="library-row-state">{versionTag(r) && <span className="library-vtag">{versionTag(r)}</span>}{stateNames[r.status]} · {day(r.updated)} <button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button><AdaptLink onAdapt={onAdapt} /></span>}
           {!r && row.thread && <span className="library-row-state"><Hand size={13} aria-hidden="true" />Asked for by {row.thread.comments[0]?.who ?? "a colleague"}</span>}
         </span>
         {canAsk && (row.thread ? <CommentCount thread={row.thread} open={!!shown} setOpen={setOpen} /> : <button type="button" className="library-chip" aria-expanded={!!shown} onClick={() => setOpen(!shown)}><Hand size={14} aria-hidden="true" />Ask for this</button>)}
@@ -686,10 +687,10 @@ function HistoryList({ resource: r, year, unit, version }: { resource: Resource;
   }
   return (
     <div className="library-history">
-      <div className="library-history-row"><span><b>{day(r.updated)}</b> <span className="library-current">Current</span>{r.note && <small>{r.note}</small>}</span></div>
+      <div className="library-history-row"><span>{versionTag(r) && <b className="library-vnum">{versionTag(r)}</b>}<b>{day(r.updated)}</b> <span className="library-current">Current</span>{r.note && <small>{r.note}</small>}</span></div>
       {r.history.map((old) => (
         <div key={old.updated + (old.files[0]?.href ?? "")} className="library-history-row">
-          <span><b>{day(old.updated)}</b>{old.note && <small>{old.note}</small>}</span>
+          <span>{versionTag(old) && <b className="library-vnum">{versionTag(old)}</b>}<b>{day(old.updated)}</b>{old.note && <small>{old.note}</small>}</span>
           <FileLinks files={old.files} present={r.id} at={buildAt(old.updated, old.files)} />
           {fb.canAct && r.lesson && <button type="button" className="library-chip" onClick={() => restore(old.updated)}>Make current again</button>}
         </div>
