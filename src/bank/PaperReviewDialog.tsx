@@ -8,7 +8,7 @@ import { formatCount } from "./format";
 import { addedNote, servedParts, type ServedParts } from "./cuts";
 
 type LoadDetails = <Q extends BankListQuestion>(questions:Q[])=>Promise<(Q&BankQuestion)[]>;
-interface Props { loadDetails:LoadDetails;showPerformance?:boolean;onShowPerformance?:(show:boolean)=>void;catalogue?:BankCatalogue<BankListQuestion>;tier?:Tier;open:boolean;active:boolean;entries:PaperEntry[];version:string;excluded:number;partsOnly?:boolean;onPartsOnly?:(value:boolean)=>void;onClose:()=>void;onRemove:(key:string)=>void;onMove:(key:string,direction:number)=>void;onRestore:()=>void }
+interface Props { /** A note shown at the top of the review, such as one about a From / Up to range. */ note?:string;loadDetails:LoadDetails;showPerformance?:boolean;onShowPerformance?:(show:boolean)=>void;catalogue?:BankCatalogue<BankListQuestion>;tier?:Tier;open:boolean;active:boolean;entries:PaperEntry[];version:string;excluded:number;partsOnly?:boolean;onPartsOnly?:(value:boolean)=>void;onClose:()=>void;onRemove:(key:string)=>void;onMove:(key:string,direction:number)=>void;onRestore:()=>void }
 function QuestionPreview({entry,loadDetails}:{entry:PaperEntry;loadDetails:LoadDetails}) {
   const [open,setOpen]=useState(false),[scheme,setScheme]=useState(false),[q,setQuestion]=useState<BankQuestion>(),[failed,setFailed]=useState("");
   // The views come from the question's paper file, fetched the first time the preview opens.
@@ -16,7 +16,7 @@ function QuestionPreview({entry,loadDetails}:{entry:PaperEntry;loadDetails:LoadD
   return <details className="qb-paper-preview" onToggle={e=>setOpen(e.currentTarget.open)}><summary>View complete question</summary>{open&&!q&&<p role={failed?"alert":"status"}>{failed||"Loading question…"}</p>}{open&&q&&<><div>{q.questionViews.map(v=><figure key={v.id}><img loading="lazy" src={assetUrl(v.preview)} width={v.width} height={v.height} alt={`${q.source} — Question — ${v.label}`}/><figcaption>{v.label}</figcaption></figure>)}</div><details onToggle={e=>setScheme(e.currentTarget.open)}><summary>View mark scheme</summary>{scheme&&<>{q.schemeSourceNote&&<p className="qb-erratum">{q.schemeSourceNote}</p>}{q.schemeViews.map(v=><figure key={v.id}><img loading="lazy" src={assetUrl(v.preview)} width={v.width} height={v.height} alt={`${q.source} — Mark scheme — ${v.label}`}/><figcaption>{v.label}</figcaption></figure>)}</>}</details></>}</details>;
 }
 
-export function PaperReviewDialog({loadDetails,open,active,entries,version,excluded,partsOnly=false,onPartsOnly,onClose,onRemove,onMove,onRestore,showPerformance,onShowPerformance,catalogue,tier}:Props) {
+export function PaperReviewDialog({note,loadDetails,open,active,entries,version,excluded,partsOnly=false,onPartsOnly,onClose,onRemove,onMove,onRestore,showPerformance,onShowPerformance,catalogue,tier}:Props) {
   const dialog=useRef<HTMLDialogElement>(null), abort=useRef<AbortController|undefined>(undefined),generation=useRef(0);
   const [preset,setPreset]=useState<"compact"|"writing">("compact"),[progress,setProgress]=useState<ExportProgress>(),[result,setResult]=useState<ExportResult>(),[error,setError]=useState("");
   const [busy,setBusy]=useState(false);
@@ -51,6 +51,7 @@ export function PaperReviewDialog({loadDetails,open,active,entries,version,exclu
   }
   return <dialog ref={dialog} className="qb-dialog qb-paper-dialog" aria-labelledby="qb-paper-title" onCancel={e=>{e.preventDefault();onClose();}}>
     <div className="qb-dialog-heading"><h2 id="qb-paper-title">Review your paper</h2><button className="qb-button" aria-label="Close paper review" onClick={onClose}>Close</button></div>
+    {note&&<p className="qb-review-note" role="note">{note}</p>}
     <p><strong>{formatCount(entries.length)} {partsOnly?"":"complete "}{entries.length===1?"question":"questions"} · {formatCount(entries.reduce((n,e)=>n+marksOf(e),0))} marks</strong><br/>Both PDFs follow this order. {partsOnly?"Questions cut into parts print only their matching parts, with the stem and any earlier part they need; mark schemes print whole.":"Complete questions include parts mapped to other topics."}</p>
     {partsOnly&&served===null&&<p className="qb-export-error" role="alert">The parts of these questions could not be loaded, so the marks above are for whole questions. Preparing the PDFs tries again.</p>}
     {onPartsOnly&&<fieldset className="qb-parts-choice" disabled={busy}><legend>Questions</legend><label><input type="radio" name="paper-parts" checked={!partsOnly} onChange={()=>onPartsOnly(false)}/> Whole questions</label><label><input type="radio" name="paper-parts" checked={partsOnly} onChange={()=>onPartsOnly(true)}/> Only the matching parts</label></fieldset>}

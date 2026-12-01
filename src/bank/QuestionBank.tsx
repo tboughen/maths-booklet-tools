@@ -96,6 +96,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   },[draft]);
   const draftRef=useRef(draft);draftRef.current=draft;
   const [reviewOpen,setReviewOpen]=useState(false);
+  const [reviewNote,setReviewNote]=useState("");
   const [imageBusy,setImageBusy]=useState(false);
   const [wholeImage,setWholeImage]=useState(false);
   // With a topic open, a question cut into parts shows only its matching parts unless the teacher asks for the whole question.
@@ -293,7 +294,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
     const changed=(["tier","calculator","collection","crossover","revision"] as const).some(k=>next[k]!==route[k]);
     if(changed)go(next);
     setNotice(`${paperName(bankPapers(catalogue).find(p=>p.id===id)!)} added to your paper.${changed?" Filters were cleared so the whole paper shows.":""}`);}
-  function startExport(){if(!hasDraftIntent(draft))dispatchDraft({type:"add",questions:results});if(windowed)setNotice(`Exports print whole questions, so parts outside ${windowLabel.replace(/^U/,"u").replace(/^F/,"f")} are included. Remove any question you do not want in the review.`);setReviewOpen(true);}
+  function startExport(){const adding=!hasDraftIntent(draft);if(adding)dispatchDraft({type:"add",questions:results});setReviewNote(adding&&windowed?`Exports print whole questions, so parts outside ${windowLabel.replace(/^U/,"u").replace(/^F/,"f")} are included. Remove any question you do not want.`:"");setReviewOpen(true);}
   async function imageExport(copy:boolean){if(!question||!view)return;setImageBusy(true);try{const pending=role==="worked-solution"&&solutionPlan?workedImageBlob(question,wholeImage?workedPlan(question,undefined):solutionPlan,{marks:workedMarks,upTo:wholeImage?undefined:upTo},`${question.source} · Worked solution${!wholeImage&&partMode&&served?` · ${served.title}`:""}${!wholeImage&&stepMode?` · step ${stepsShown} of ${shownSteps.length}`:""}${workedMarks?"":" · pupil copy"}`):partMode&&!wholeImage?stackImage(view.items,`${question.source} · ${view.label}`):questionImage(question,role,view.items[0].view,wholeImage);if(copy&&navigator.clipboard?.write&&typeof ClipboardItem!=="undefined"){try{await navigator.clipboard.write([new ClipboardItem({"image/png":pending})]);setNotice("Image copied. Paste it into Word or PowerPoint.");return;}catch{/* Download fallback. */}}downloadBlob(await pending,`${question.id}-${role}-${wholeImage?"whole":partMode&&served?`part-${served.parts.join("-")}`:viewIndex+1}.png`);setNotice(copy?"Clipboard access was unavailable. The image was downloaded instead.":"Image downloaded with its source reference.");}catch(error){setNotice(error instanceof Error?error.message:"The image could not be exported.");}finally{setImageBusy(false);}}
   const countText=`${formatCount(results.length)} ${results.length===1?"question":"questions"}`;
   const rangeText=view?`${many?`${paneName(role)} · `:""}View ${viewIndex+1}${two?`–${viewIndex+2}`:""} of ${views.length}`:"";
@@ -336,7 +337,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   };
 
   // The Paper builder shows it as a panel with a picture of each question; the Question bank as a bar.
-  const yourPaper=(panel=false)=><PaperSummary draft={draft} entries={entries} revisionHidden={revisionDropped} onIncludeRevision={()=>go({...route,revision:"include"})} onUntick={code=>dispatchDraft({type:"code",code,checked:false})} onClear={()=>dispatchDraft({type:"clear"})} onReview={()=>setReviewOpen(true)} panel={panel?{loadDetails:loadViews,removed,onRemove:key=>dispatchDraft({type:"exclude",key}),onRestore:()=>dispatchDraft({type:"restore"})}:undefined}/>;
+  const yourPaper=(panel=false)=><PaperSummary draft={draft} entries={entries} revisionHidden={revisionDropped} onIncludeRevision={()=>go({...route,revision:"include"})} onUntick={code=>dispatchDraft({type:"code",code,checked:false})} onClear={()=>dispatchDraft({type:"clear"})} onReview={()=>{setReviewNote("");setReviewOpen(true);}} panel={panel?{loadDetails:loadViews,removed,onRemove:key=>dispatchDraft({type:"exclude",key}),onRestore:()=>dispatchDraft({type:"restore"})}:undefined}/>;
   return <div ref={app} className={`qb-app${topicsMode?" qb-topics-mode":""}${display?" qb-display":""}`}>
     <main className="qb-main" id={active ? "main-content" : undefined} tabIndex={-1}>
       {!topicsMode&&<><div className="qb-toolbar">
@@ -397,7 +398,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
       {!display&&!topicsMode&&hasDraftIntent(draft)&&yourPaper()}
     </main>
     <ReportDialog details={report} onClose={()=>setReport(undefined)} onSent={()=>{setReport(undefined);setNotice("Thank you. Your report has been sent.");}}/>
-    <PaperReviewDialog loadDetails={loadDetails} open={reviewOpen} active={active} entries={entries} version={catalogue?.version||""} showPerformance={showPerformance} onShowPerformance={setShowPerformance} catalogue={catalogue} tier={route.tier} excluded={draft.excluded.length} partsOnly={!!draft.partsOnly} onPartsOnly={value=>dispatchDraft({type:"partsOnly",value})} onClose={()=>setReviewOpen(false)} onRemove={key=>dispatchDraft({type:"exclude",key})} onMove={(key,direction)=>dispatchDraft({type:"move",key,direction,visible:entries.map(e=>e.key)})} onRestore={()=>dispatchDraft({type:"restore"})}/>
+    <PaperReviewDialog note={reviewNote} loadDetails={loadDetails} open={reviewOpen} active={active} entries={entries} version={catalogue?.version||""} showPerformance={showPerformance} onShowPerformance={setShowPerformance} catalogue={catalogue} tier={route.tier} excluded={draft.excluded.length} partsOnly={!!draft.partsOnly} onPartsOnly={value=>dispatchDraft({type:"partsOnly",value})} onClose={()=>setReviewOpen(false)} onRemove={key=>dispatchDraft({type:"exclude",key})} onMove={(key,direction)=>dispatchDraft({type:"move",key,direction,visible:entries.map(e=>e.key)})} onRestore={()=>dispatchDraft({type:"restore"})}/>
 
   </div>;
 }
