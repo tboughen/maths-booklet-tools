@@ -180,12 +180,56 @@ test("anyone deletes their own comment with Undo, asks for a lesson not made yet
   await page.screenshot({ path: test.info().outputPath("library-switch.png") });
   await main.getByRole("navigation", { name: "Years" }).getByRole("button", { name: /^Year 9/ }).click();
   await main.getByRole("region", { name: "Year 9 units" }).getByRole("button", { name: /^NP14/ }).click();
+  // Lessons not made yet are requested with a teacher code (Tim, 1 Dec 2026), never by a bare comment.
+  await expect(detail.locator(".library-request-bar")).toContainText("8 lessons not made yet.");
   const none = detail.locator(".library-rows > li").filter({ hasText: "NP14.01" });
-  await none.getByRole("button", { name: "Ask for this" }).click();
-  await none.getByRole("textbox", { name: "Add a comment" }).fill("9X need it by Friday.");
-  await none.getByRole("button", { name: "Send" }).click();
-  await expect(none.getByRole("status")).toHaveText("Asked. It shows in Feedback to act on.");
-  expect(sent.at(-1)).toMatchObject({ action: "comment", lesson: "NP14.01", text: "9X need it by Friday." });
+  await none.getByRole("button", { name: "Request", exact: true }).click();
+  const form = detail.getByRole("group", { name: "Request new lessons" });
+  await expect(none.getByRole("checkbox", { name: "Request NP14.01" })).toBeChecked();
+  await detail.getByRole("checkbox", { name: "Request NP14.02" }).check();
+  await expect(form.getByRole("button", { name: "Request 2 lessons" })).toBeDisabled();
+  await form.getByRole("textbox", { name: /Teacher code/ }).fill("ama");
+  await form.getByRole("textbox", { name: /Class/ }).fill("9X1");
+  await page.screenshot({ path: test.info().outputPath("library-request.png") });
+  await form.getByRole("button", { name: "Request 2 lessons" }).click();
+  await expect(detail.getByRole("status")).toHaveText("Requested 2 lessons for AMA. They are in tonight's build queue.");
+  expect(sent.at(-1)).toMatchObject({ action: "request", year: 9, unit: "NP14", version: "Main", lessons: ["NP14.01", "NP14.02"], by: "AMA", className: "9X1" });
+  expect(await page.evaluate(() => localStorage.getItem("mathsdock.teacherCode"))).toBe("AMA");
+});
+
+test("a requested lesson shows who asked, sits in tonight's build queue and has its own drawer group", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const asked = thread({ number: 9, unit: "NP14", lesson: "NP14.01", queued: true, newLesson: true, requests: [{ by: "AMA", class: "9X1", needed: "2026-12-03", when: "2026-12-01T05:00:00Z", mine: true }], comments: [{ who: "Tim Boughen", when: "2026-12-01T05:00:00Z", text: "Requested for AMA · class 9X1 · needed by 2026-12-03.", mine: true }] });
+  const built = { number: 11, year: 9, unit: "A7", version: "Main", lesson: "A7.00", id: "y9-a7-00-lesson-booklet", updated: "2026-11-22", closed: "2026-11-30T22:40:00Z", built: true, note: "Built new from the scheme.", mine: [{ when: "2026-11-29T09:00:00Z", text: "Requested for AMA." }] };
+  const { main, sent } = await open(page, "/library?year=9&unit=NP14", { threads: [asked], canAct: false, rebuilt: [built] });
+  // Requested lessons sits by Feedback to act on: what this teacher asked for, built and still to build.
+  await expect(main.getByRole("button", { name: /^Requested lessons/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("library-requested-button.png"), clip: { x: 0, y: 0, width: 1920, height: 220 } });
+  await main.getByRole("button", { name: /^Requested lessons/ }).click();
+  const mineBox = page.getByRole("dialog", { name: "Requested lessons" });
+  await expect(mineBox.getByRole("heading", { name: "Built · 1", exact: true })).toBeVisible();
+  await expect(mineBox).toContainText("Y9 · A7.00");
+  await expect(mineBox.getByRole("heading", { name: "Waiting to be built · 1" })).toBeVisible();
+  await expect(mineBox).toContainText("Requested by AMA · for 9X1 · needed by 3 Dec");
+  await page.screenshot({ path: test.info().outputPath("library-my-requests.png") });
+  await mineBox.getByRole("button", { name: "Close" }).click();
+  const detail = main.getByRole("complementary", { name: "Unit resources" });
+  const row = detail.locator(".library-rows > li").filter({ hasText: "NP14.01" });
+  await expect(row).toHaveClass(/is-requested/);
+  await expect(row).toContainText("Requested by AMA · for 9X1 · needed by 3 Dec · in tonight's build queue");
+  await expect(row).toContainText("New build tonight");
+  await expect(detail.locator(".library-request-bar")).toContainText("7 lessons not made yet.");
+  await page.screenshot({ path: test.info().outputPath("library-requested.png") });
+  await main.getByRole("button", { name: /Feedback to act on/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Feedback to act on" });
+  await expect(drawer.getByRole("heading", { name: "New lessons to build · 1" })).toBeVisible();
+  await expect(drawer).toContainText("In tonight's build queue");
+  await expect(drawer).toContainText("Tonight's queue: 1 new lesson and 0 changes.");
+  await page.screenshot({ path: test.info().outputPath("library-requested-drawer.png") });
+  await drawer.getByRole("button", { name: "Close" }).click();
+  await row.getByRole("button", { name: "1 comment" }).click();
+  await row.getByRole("button", { name: "Cancel my request" }).click();
+  await expect.poll(() => sent.at(-1)).toMatchObject({ action: "no-change", lesson: "NP14.01" });
 });
 
 test("colleagues who are not editors can comment but not queue, and feedback that is off says so", async ({ page }) => {
