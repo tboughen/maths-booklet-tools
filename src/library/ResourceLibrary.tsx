@@ -304,7 +304,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
   const unitThread = fb.threads.get(threadKey(year, unit.code, version, null));
   const [message, setMessage] = useState("");
   const [unitBox, setUnitBox] = useState<boolean | null>(null);
-  // Adaptations (Tim, 28 Nov): which lesson's form is open (null is the whole unit), and the open requests.
+  // Series (Tim, 28 Nov and 1 Dec): which lesson's form is open (null is the whole unit), and the open requests.
   const [adapt, setAdapt] = useState<{ lesson: string | null } | null>(null);
   const [requests, setRequests] = useState<AdaptAsked[]>([]);
   useEffect(() => { setMessage(""); setAdapt(null); }, [version]);
@@ -353,13 +353,13 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
       <p className="library-hint">Year {year} · {rows.length} {scheme ? "lessons" : "booklets"} · {summary(rows)}</p>
       {versions.length > 1 && (
         <>
-          <div className="library-tabs" role="group" aria-label="Adaptations">
+          <div className="library-tabs" role="group" aria-label="Series">
             {versions.map((v) => {
               const flagged = lessonPlan(list, year, unit.code, v, fb.threads).some((r) => r.state === "feedback");
               return <button key={v} type="button" aria-pressed={v === version} onClick={() => setVersion(v)}>{v}{flagged && <i className="library-dot" aria-label="has feedback" />}</button>;
             })}
           </div>
-          <p className="library-hint">{version === "Main" ? "Each adaptation sits beside Main and is checked on its own." : "Each adaptation sits beside Main and is checked on its own. Lessons it leaves as they are show Main, greyed."}</p>
+          <p className="library-hint">{version === "Main" ? "Each series sits beside Main and is checked on its own." : "Each series sits beside Main and is checked on its own. Lessons it leaves as they are show Main, greyed."}</p>
         </>
       )}
       <div className="library-actions">
@@ -373,7 +373,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
       {adapt?.lesson === null && form(null, unit.title)}
       {requests.length > 0 && (
         <div className="library-asked">
-          <p className="library-adapt-label">Adaptations asked for</p>
+          <p className="library-adapt-label">Series asked for</p>
           <ul>{requests.map((a) => <li key={`${a.number}-${a.name}-${a.lesson}`}><b>{a.name}</b> · {a.lesson ?? "whole unit"} · {a.mine ? "you" : a.who}, {day(a.when)}</li>)}</ul>
         </div>
       )}
@@ -388,7 +388,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
           </div>
         );
       })}
-      {!items.length && <p className="library-hint">Nothing made yet for this {version === "Main" ? "unit" : "adaptation"}. Its lessons are listed below.</p>}
+      {!items.length && <p className="library-hint">Nothing made yet for this {version === "Main" ? "unit" : "series"}. Its lessons are listed below.</p>}
       <ul className="library-rows">
         {rows.map((row, i) => {
           const canAdapt = scheme && !!row.code && !!(row.resource || row.main);
@@ -580,7 +580,7 @@ function LessonLine({ row, year, unit, version, part, onAdapt, adapting }: { row
 
 const AdaptLink = ({ onAdapt }: { onAdapt?: () => void }) => (onAdapt ? <>{" · "}<button type="button" className="library-link" onClick={onAdapt}><SlidersHorizontal size={13} aria-hidden="true" />Adapt</button></> : null);
 
-/** A lesson an adaptation leaves as it is: Main's booklet, greyed, so the whole unit reads in one list. */
+/** A lesson a series leaves as it is: Main's booklet, greyed, so the whole unit reads in one list. */
 function MainRow({ row, main, onAdapt }: { row: LessonRow; main: Resource; onAdapt?: () => void }) {
   return (
     <>

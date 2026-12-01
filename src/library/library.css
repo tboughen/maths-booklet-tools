@@ -251,7 +251,7 @@
 .library-oneoff-past { margin-top: 1rem; }
 .library-oneoff-past > summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 
-/* Adaptations (Tim, 28 Nov): Main's lesson, greyed, where an adaptation leaves it as it is; the request form. */
+/* Series (Tim, 28 Nov and 1 Dec): Main's lesson, greyed, where a series leaves it as it is; the request form. */
 .library-rows > li.library-row.is-main { color: var(--md-ink-3); background: var(--md-page); }
 .library-row.is-main .library-row-title b { color: inherit; }
 .library-row.is-main .library-file { opacity: .75; }
@@ -279,6 +279,9 @@
 .library-drawer h3.is-teal { color: var(--lib-teal); }
 .library-item.is-teal { border-left-color: var(--lib-teal); background: var(--lib-teal-soft); }
 .library-actions button.teal { border-color: var(--lib-teal); color: var(--lib-teal); }
+/* Formats not yet open (Tim, 1 Dec): shown greyed and cannot be chosen. */
+.library-adapt fieldset label.is-off { color: var(--md-ink-3); cursor: not-allowed; }
+.library-adapt fieldset label.is-off input { opacity: 0.5; }
 /* Lesson version (Tim, 1 December 2026): the "v3" printed on the paper, so a printed copy can be matched here. */
 .library-vtag { margin-right: 6px; padding: 0 7px; border: 1.5px solid var(--md-line); border-radius: var(--md-radius-pill); background: var(--md-paper); color: var(--md-ink); font-size: var(--md-text-2xs); font-weight: 700; font-variant-numeric: tabular-nums; }
 .library-vnum { margin-right: 8px; font-variant-numeric: tabular-nums; }

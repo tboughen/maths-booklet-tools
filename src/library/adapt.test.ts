@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { adaptName, kindOf, versionName } from "./adapt";
+import { adaptName, kindOf, lessonFormats, versionName } from "./adapt";
 import { adaptationPlan, type Library, type Resource } from "./model";
 
 const res = (over: Partial<Resource>): Resource => ({ id: "r", year: 9, unit: "A7", version: "Main", title: "Gradient", type: "lesson-booklet", status: "ready", updated: "2026-11-22", files: [], history: [], ...over });
@@ -9,7 +9,12 @@ const list: Library = {
   resources: [res({ id: "a", lesson: "A7.01" }), res({ id: "b", lesson: "A7.02", status: "waiting" }), res({ id: "c", lesson: "A7.02", version: "Easier (9X)", status: "waiting", adaptation: { kind: "easier" } })],
 };
 
-describe("adaptations", () => {
+describe("series", () => {
+  it("offer the four formats in Tim's order, only the 8-side booklet open", () => {
+    expect(lessonFormats.map((f) => [f.sides, f.available])).toEqual([[8, true], [12, false], [10, false], [6, false]]);
+    expect(lessonFormats.filter((f) => f.sides === 10 || f.sides === 6).every((f) => /full unit booklets only/i.test(f.note))).toBe(true);
+  });
+
   it("are named by kind and class, always as a name the library accepts", () => {
     expect(adaptName("easier", "9X")).toBe("Easier (9X)");
     expect(adaptName("harder", "")).toBe("Harder");
@@ -17,6 +22,8 @@ describe("adaptations", () => {
     expect(adaptName("different", "", "  ")).toBe("Different approach");
     expect(adaptName("different", "-9X", "-x")).toBe("x (9X)");
     expect(adaptName("different", "", "Main")).toBe("Different approach");
+    expect(adaptName("easier", "", "Foundation")).toBe("Foundation");
+    expect(adaptName("harder", "9X", "Extra challenge")).toBe("Extra challenge (9X)");
     for (const n of [adaptName("easier", "<!-- 9X -->"), adaptName("different", "x".repeat(40), "y".repeat(40))]) expect(versionName.test(n)).toBe(true);
     expect([kindOf("Easier (9X)"), kindOf("Harder"), kindOf("Foundation"), kindOf("Foundation", "easier")]).toEqual(["easier", "harder", "different", "easier"]);
   });
