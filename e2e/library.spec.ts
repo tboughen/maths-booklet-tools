@@ -8,7 +8,7 @@ import { test, expect, type Page } from "./release-fixtures";
 const fixture = readFileSync(new URL("./fixtures/library.json", import.meta.url), "utf8");
 type Sent = Record<string, unknown>;
 const thread = (over: Sent) => ({ number: 7, year: 9, unit: "A7", version: "Main", lesson: "A7.04", kind: "lesson", queued: false, agreed: false, opened: "2026-11-25T09:00:00Z", comments: [{ who: "Sam Jones", when: "2026-11-25T09:00:00Z", text: "Question 12 needs a whole-number example first." }], ...over });
-async function open(page: Page, address = "/library", { threads = [thread({})] as Sent[], canAct = true, feedback = true, list = fixture, rebuilt = [] as Sent[] } = {}) {
+async function open(page: Page, address = "/library", { threads = [thread({})] as Sent[], canAct = true, feedback = true, list = fixture, rebuilt = [] as Sent[], series = [] as Sent[] } = {}) {
   const sent: Sent[] = [], checks: Record<string, Sent> = {};
   await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: list }));
   await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: "%PDF-1.7" }));
@@ -23,6 +23,8 @@ async function open(page: Page, address = "/library", { threads = [thread({})] a
     }
     return route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads, checks, rebuilt, canAct, me: "Tim Boughen" }) });
   });
+  // Every open series request, for the Queue; a unit's own list (with ?year=) is routed by the tests that need it.
+  await page.route("**/api/library/adapt", (route) => (route.request().method() === "GET" ? route.fulfill({ contentType: "application/json", body: JSON.stringify({ requests: series }) }) : route.fallback()));
   await page.goto(address);
   return { main: page.getByRole("main"), sent };
 }
@@ -102,8 +104,8 @@ test("staff comment on a lesson and the editor queues it, closes it or brings ba
   await detail.getByRole("button", { name: "Feedback on this unit" }).click();
   const unitBox = detail.getByRole("group", { name: "Feedback on this unit" });
   await expect(unitBox).toContainText("Unit comments never go in the nightly queue");
-  await main.getByRole("button", { name: /Feedback to act on/ }).click();
-  const drawer = page.getByRole("dialog", { name: "Feedback to act on" });
+  await main.getByRole("button", { name: /^Queue(?! for| all)/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Queue" });
   await expect(drawer).toContainText("Y9 · A7.04");
   await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
@@ -150,8 +152,8 @@ test("a lesson rebuilt from your feedback shows a teal chip, a drawer group and 
   await expect(a700).toContainText("Use a and b only.");
   const nav = page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: /Resource library/ });
   await expect(nav).toContainText("1");
-  await main.getByRole("button", { name: /Feedback to act on/ }).click();
-  const drawer = page.getByRole("dialog", { name: "Feedback to act on" });
+  await main.getByRole("button", { name: /^Queue(?! for| all)/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Queue" });
   await expect(drawer.getByRole("heading", { name: "For you to look at · 1" })).toBeVisible();
   await drawer.getByRole("button", { name: "Close" }).click();
   // Others see the row as normal; here Checked ends the notice at once, and the count goes.
@@ -201,15 +203,20 @@ test("a requested lesson shows who asked, sits in tonight's build queue and has 
   await page.setViewportSize({ width: 1920, height: 1080 });
   const asked = thread({ number: 9, unit: "NP14", lesson: "NP14.01", queued: true, newLesson: true, requests: [{ by: "AMA", class: "9X1", needed: "2026-12-03", when: "2026-12-01T05:00:00Z", mine: true }], comments: [{ who: "Tim Boughen", when: "2026-12-01T05:00:00Z", text: "Requested for AMA · class 9X1 · needed by 2026-12-03.", mine: true }] });
   const built = { number: 11, year: 9, unit: "A7", version: "Main", lesson: "A7.00", id: "y9-a7-00-lesson-booklet", updated: "2026-11-22", closed: "2026-11-30T22:40:00Z", built: true, note: "Built new from the scheme.", mine: [{ when: "2026-11-29T09:00:00Z", text: "Requested for AMA." }] };
-  const { main, sent } = await open(page, "/library?year=9&unit=NP14", { threads: [asked], canAct: false, rebuilt: [built] });
-  // Requested lessons sits by Feedback to act on: what this teacher asked for, built and still to build.
-  await expect(main.getByRole("button", { name: /^Requested lessons/ })).toBeVisible();
+  const easier = { number: 50, when: "2026-11-30T09:00:00Z", year: 9, unit: "A7", lesson: null, kind: "easier", name: "Easier (9X)", who: "Tim Boughen", mine: true };
+  const { main, sent } = await open(page, "/library?year=9&unit=NP14", { threads: [asked], canAct: false, rebuilt: [built], series: [easier] });
+  // My requests sits by the Queue: what this teacher asked for, built and still to build. Colleagues see one quiet total.
+  await expect(main.getByRole("button", { name: /^My requests/ })).toContainText("1 built");
+  await expect(main.getByRole("button", { name: /^Queue(?! for| all)/ })).toHaveClass(/is-quiet/);
+  await expect(main.getByRole("button", { name: /^Queue(?! for| all)/ }).locator(".library-dot")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("library-requested-button.png"), clip: { x: 0, y: 0, width: 1920, height: 220 } });
-  await main.getByRole("button", { name: /^Requested lessons/ }).click();
-  const mineBox = page.getByRole("dialog", { name: "Requested lessons" });
+  await main.getByRole("button", { name: /^My requests/ }).click();
+  const mineBox = page.getByRole("dialog", { name: "My requests" });
   await expect(mineBox.getByRole("heading", { name: "Built · 1", exact: true })).toBeVisible();
   await expect(mineBox).toContainText("Y9 · A7.00");
-  await expect(mineBox.getByRole("heading", { name: "Waiting to be built · 1" })).toBeVisible();
+  await expect(mineBox.getByRole("heading", { name: "Lessons waiting to be built · 1" })).toBeVisible();
+  await expect(mineBox.getByRole("heading", { name: "Series waiting to be built · 1" })).toBeVisible();
+  await expect(mineBox).toContainText("Y9 · A7 · Easier (9X)");
   await expect(mineBox).toContainText("Requested by AMA · for 9X1 · needed by 3 Dec");
   await page.screenshot({ path: test.info().outputPath("library-my-requests.png") });
   await mineBox.getByRole("button", { name: "Close" }).click();
@@ -220,16 +227,44 @@ test("a requested lesson shows who asked, sits in tonight's build queue and has 
   await expect(row).toContainText("New build tonight");
   await expect(detail.locator(".library-request-bar")).toContainText("7 lessons not made yet.");
   await page.screenshot({ path: test.info().outputPath("library-requested.png") });
-  await main.getByRole("button", { name: /Feedback to act on/ }).click();
-  const drawer = page.getByRole("dialog", { name: "Feedback to act on" });
+  await main.getByRole("button", { name: /^Queue(?! for| all)/ }).click();
+  const drawer = page.getByRole("dialog", { name: "Queue" });
   await expect(drawer.getByRole("heading", { name: "New lessons to build · 1" })).toBeVisible();
   await expect(drawer).toContainText("In tonight's build queue");
-  await expect(drawer).toContainText("Tonight's queue: 1 new lesson and 0 changes.");
+  await expect(drawer.getByRole("heading", { name: "New series · 1" })).toBeVisible();
+  await expect(drawer).toContainText("Tonight's queue: 1 new lesson, 0 changes and 1 series.");
+  await expect(drawer.locator(".library-new")).toHaveCount(0);
   await page.screenshot({ path: test.info().outputPath("library-requested-drawer.png") });
   await drawer.getByRole("button", { name: "Close" }).click();
   await row.getByRole("button", { name: "1 comment" }).click();
   await row.getByRole("button", { name: "Cancel my request" }).click();
   await expect.poll(() => sent.at(-1)).toMatchObject({ action: "no-change", lesson: "NP14.01" });
+});
+
+test("the Queue shows new lessons, changes and series in colour, with a dot for what came in since it was last opened", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("mathsdock.queueSeen", "2026-11-28T00:00:00Z"); } });
+  const asked = thread({ number: 9, unit: "NP14", lesson: "NP14.01", queued: true, newLesson: true, requests: [{ by: "AMA", when: "2026-12-01T05:00:00Z", mine: false }], comments: [{ who: "Sam Jones", when: "2026-12-01T05:00:00Z", text: "Requested for AMA." }] });
+  const old = thread({});
+  const easier = { number: 50, when: "2026-11-27T09:00:00Z", year: 9, unit: "A7", lesson: null, kind: "easier", name: "Easier (9X)", who: "Sam Jones", mine: false };
+  const { main } = await open(page, "/library?year=9&unit=A7", { threads: [asked, old], series: [easier] });
+  const button = main.getByRole("button", { name: /^Queue(?! for| all)/ });
+  await expect(button.locator("b")).toHaveText(["1 new lesson", "1 change", "1 series"]);
+  await expect(button.locator(".library-dot")).toHaveCount(1);
+  await page.screenshot({ path: test.info().outputPath("library-queue-button.png"), clip: { x: 0, y: 0, width: 1920, height: 220 } });
+  await button.click();
+  const drawer = page.getByRole("dialog", { name: "Queue" });
+  await expect(drawer.getByRole("heading", { name: "Queue · 3" })).toBeVisible();
+  await expect(drawer.locator(".library-new")).toHaveCount(1);
+  await expect(drawer.locator(".library-item").filter({ hasText: "NP14.01" }).locator(".library-new")).toHaveText("New");
+  await expect(drawer.getByRole("heading", { name: "Changes to made lessons · 1" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("library-queue.png") });
+  await drawer.getByRole("button", { name: "Close" }).click();
+  // Opening it clears the dot, and it stays clear after a reload.
+  await expect(button.locator(".library-dot")).toHaveCount(0);
+  await page.reload();
+  await expect(main.getByRole("button", { name: /^Queue(?! for| all)/ }).locator("b").first()).toHaveText("1 new lesson");
+  await expect(main.getByRole("button", { name: /^Queue(?! for| all)/ }).locator(".library-dot")).toHaveCount(0);
 });
 
 test("colleagues who are not editors can comment but not queue, and feedback that is off says so", async ({ page }) => {
@@ -243,7 +278,7 @@ test("colleagues who are not editors can comment but not queue, and feedback tha
   await page.unroute("**/library-data/**");
   const off = await open(page, "/library?year=9&unit=A7", { feedback: false });
   await expect(off.main.getByRole("complementary", { name: "Unit resources" })).toContainText("Feedback isn't switched on yet.");
-  await expect(off.main.getByRole("button", { name: /Feedback to act on/ })).toHaveCount(0);
+  await expect(off.main.getByRole("button", { name: /^Queue(?! for| all)/ })).toHaveCount(0);
 });
 
 test("search finds booklets across years and opens their unit", async ({ page }) => {

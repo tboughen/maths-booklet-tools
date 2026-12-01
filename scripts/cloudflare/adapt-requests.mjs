@@ -76,19 +76,20 @@ export function issueBody(request, email, when) {
   ].join('\n');
 }
 
-/** Open requests for one unit, oldest first, so the page can show what is being asked for. */
+/** Open requests for one unit, or for the whole library when no unit is given (the Queue), oldest first. */
 export async function listRequests(env, fetcher, email, year, unit) {
   const issues = await github(env, fetcher)('GET', `/issues?labels=${label}&state=open&sort=created&direction=asc&per_page=${adaptLimits.list}`);
   const me = encodeURIComponent(String(email || '').toLowerCase());
   return (issues ?? []).flatMap(issue => {
     let meta;
     try { meta = JSON.parse(marker.exec(issue.body ?? '')?.[1] ?? 'null'); } catch { meta = null; }
-    if (!meta || meta.year !== year || meta.unit !== unit) return [];
+    if (!meta || (unit !== null && (meta.year !== year || meta.unit !== unit))) return [];
+    if (![7, 8, 9, 10, 11].includes(meta.year) || !unitCode.test(String(meta.unit))) return [];
     let who = 'A colleague';
     try { who = nameOf(decodeURIComponent(meta.from)); } catch { /* keep the default */ }
     const lesson = typeof meta.lesson === 'string' && lessonCode.test(meta.lesson) ? meta.lesson : null;
     if (!Object.hasOwn(adaptKinds, String(meta.kind)) || !versionName.test(meta.name ?? '')) return [];
-    return [{ number: issue.number, when: issue.created_at, lesson, kind: meta.kind, name: meta.name, who, mine: meta.from === me }];
+    return [{ number: issue.number, when: issue.created_at, year: meta.year, unit: meta.unit, lesson, kind: meta.kind, name: meta.name, who, mine: meta.from === me }];
   });
 }
 
@@ -97,8 +98,10 @@ export async function adaptRequests(request, env, claims, fetcher = fetch) {
   const email = String(claims.email || '').toLowerCase();
   if (request.method === 'GET') {
     const params = new URL(request.url).searchParams;
-    const year = Number(params.get('year')), unit = params.get('unit') ?? '';
-    if (![7, 8, 9, 10, 11].includes(year) || !unitCode.test(unit)) return json(400, { error: 'Choose a unit.' });
+    // No year or unit: every open request, for the Queue (Tim, 1 Dec 2026).
+    const all = !params.has('year') && !params.has('unit');
+    const year = Number(params.get('year')), unit = all ? null : params.get('unit') ?? '';
+    if (!all && (![7, 8, 9, 10, 11].includes(year) || !unitCode.test(unit))) return json(400, { error: 'Choose a unit.' });
     try { return json(200, { requests: await listRequests(env, fetcher, email, year, unit) }); }
     catch { return json(502, { error: 'The requests could not be loaded. Try again in a minute.' }); }
   }
