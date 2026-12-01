@@ -148,6 +148,11 @@ export const lessonSchema = z
     sections: z.array(sectionSchema).min(1).max(20),
     /** A cover lesson's class, room and date; absent for every other lesson (lessonCoverSchema). */
     cover: lessonCoverSchema.optional(),
+    /**
+     * The lesson's version in the Resource library (1 for v1), set by the build so a printed copy can be matched to
+     * the library (Tim, 1 December 2026). Printed small and quiet at the start block's right ("v3"); absent prints nothing.
+     */
+    version: z.number().int().min(1).max(999).optional(),
     /** Teacher-facing plan: purpose, misconceptions, how support fades. Never printed. */
     teacherNotes: z.string().max(6000).default(""),
   })

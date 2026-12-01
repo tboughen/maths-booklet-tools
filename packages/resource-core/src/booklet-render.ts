@@ -174,6 +174,14 @@ export function coverTagWidth(lesson?: Pick<Lesson, "cover">): number {
   return Math.max(0, ...coverTag(lesson).map((t, i) => plainWidth(t, COVER_TAG.size, i ? "regular" : "bold")));
 }
 
+/**
+ * The lesson version at the start block's right (Tim, 1 December 2026): small grey-blue on the navy, so a teacher can
+ * match a printed copy to the library without it catching pupils' eyes. It sits in the room the title already leaves
+ * there, so nothing moves; a cover lesson's class and room keep that corner and print no version. Shared with Word.
+ */
+export const VERSION_MARK = { size: pt(8), colour: "#9fb0cf" } as const;
+export const versionMark = (lesson: Pick<Lesson, "version" | "cover">) => (lesson.version && !lesson.cover ? `v${lesson.version}` : "");
+
 /** The start block's unit and title sizes, and its height, shared with Word. */
 export const START_SIZES = { unit: pt(11), title: pt(14), gap: 0.6 } as const;
 export function startBlockHeight(doc: Booklet["document"], lesson: Lesson): number {
@@ -255,6 +263,8 @@ function lessonHead(doc: Booklet["document"], lesson: Lesson, number: number, st
   const C = COVER_TAG;
   const top = (h - coverTagHeight(tag)) / 2;
   tag.forEach((t, i) => out.push(textSvg([{ text: t, style: i ? "regular" : "bold" }], W - B.startPad, top + i * (lh(C.size) + C.gap) + lh(C.size) / 2 + C.size * 0.36, C.size, "white", "end")));
+  const mark = versionMark(lesson);
+  if (mark) out.push(textSvg([{ text: mark, style: "regular" }], W - B.startPad, h / 2 + VERSION_MARK.size * 0.36, VERSION_MARK.size, VERSION_MARK.colour, "end"));
   // One title line (N2): the lesson's code and objective are not printed again under it.
   let y = h;
   if (lesson.keyIdea.trim()) {
