@@ -39,7 +39,7 @@ export function BankSearch({catalogue, value, onChange, topics, input, onTopic, 
   const head = (label: string) => <li role="presentation" className="qb-suggest-head">{label}</li>;
   return <form onSubmit={submit} className="qb-search-form" onKeyDown={keys} onBlur={e => {if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();}}>
     <label className="qb-search"><Search size={18}/><input ref={input} role="combobox" aria-label="Scheme code, Sparx code, topic or paper" aria-expanded={open && !browse && options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={open && options[active] ? options[active].id : undefined}
-      value={value} placeholder="Scheme code, Sparx code, topic or paper" autoComplete="off" onFocus={() => setOpen(true)}
+      value={value} placeholder="A7, Sparx code, topic or paper" autoComplete="off" onFocus={() => setOpen(true)}
       onChange={e => {onChange(e.target.value); setOpen(true); setBrowse(false); setActive(-1);}}/></label>
     <button className="qb-button qb-primary" type="submit">Find</button>
     {open && !browse && <div className="qb-suggest">

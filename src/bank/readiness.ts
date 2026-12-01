@@ -38,7 +38,10 @@ export function loadQuestionTags(): Promise<TagFile | null> {
   tags ??= (async () => {
     const raw = await get(SCHEMES_PATH);
     const path = raw ? parseSchemeIndex(raw).questionTags : undefined;
-    return path ? parseTagFile(await get(path)) : null;
+    const file = path ? parseTagFile(await get(path)) : null;
+    // A missing file (or a sign-in page in its place) is not remembered, so a later search asks again.
+    if (!file) tags = undefined;
+    return file;
   })().catch(() => { tags = undefined; return null; });
   return tags;
 }

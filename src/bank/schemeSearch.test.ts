@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterQuestions, matchingParts, emptyRoute, type BankCatalogue, type BankListQuestion } from "./model";
-import { mightBeSchemeCode, rankSuggestions, withSchemeCodes } from "./schemeSearch";
+import { mightBeSchemeCode, normalizeSchemeCode, rankSuggestions, withSchemeCodes } from "./schemeSearch";
 
 const part = (label: string, codes: string[]) => ({label, marks: 1, codes, sourceCodes: codes, mappingStatus: "", notes: []});
 const question = (id: string, parts: ReturnType<typeof part>[], extra: Partial<BankListQuestion> = {}): BankListQuestion => ({
@@ -45,6 +45,7 @@ describe("search by scheme code", () => {
   it("puts a typed scheme code's unit and objectives first", () => {
     expect(rankSuggestions(searched.topics, "a7").map(t => t.code)).toEqual(["A7", "A7.01", "A7.03"]);
     expect(rankSuggestions(searched.topics, "gradient").map(t => t.code)).toEqual(["U315", "A7.03"]);
+    expect(["a7.3", "A7.03", "np 17", "GM13.12"].map(normalizeSchemeCode)).toEqual(["A7.03", "A7.03", "NP17", "GM13.12"]);
     expect([mightBeSchemeCode("A7"), mightBeSchemeCode("np 17"), mightBeSchemeCode("U315"), mightBeSchemeCode("angles")]).toEqual([true, true, false, false]);
   });
 });

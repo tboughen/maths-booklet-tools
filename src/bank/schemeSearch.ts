@@ -11,10 +11,12 @@ export const SCHEME_CODE = /^(?:NP|A|GM|SP)\d{1,2}(?:\.\d{1,2})?$/;
 /** Typed text that may be a scheme code, so the tags are worth fetching. */
 export const mightBeSchemeCode = (text: string) => /^(?:NP|A|GM|SP)\d/i.test(text.replace(/\s/g, ""));
 export const SCHEME_STRAND = "School scheme";
+/** A typed scheme code as the scheme writes it: "a7.3" gives "A7.03". */
+export const normalizeSchemeCode = (text: string) => text.replace(/\s/g, "").toUpperCase().replace(/^((?:NP|A|GM|SP)\d{1,2})\.(\d)$/, "$1.0$2");
 
 /** A unit's code from an objective code ("A7.03" gives "A7"); tags with a Higher-only part end "+H". */
 const objectiveOf = (code: string) => code.replace(/\+H$/, "");
-const unitOf = (objective: string) => objective.slice(0, objective.indexOf("."));
+const unitOf = (objective: string) => objective.includes(".") ? objective.slice(0, objective.indexOf(".")) : objective;
 
 /**
  * The catalogue with scheme unit and objective codes added to each tagged part and its question, and a topic for each

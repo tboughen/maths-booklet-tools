@@ -5,10 +5,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BankIndex } from "./catalogueLoader";
 import { PAPER_STORAGE_KEY } from "./paper-storage";
 
-const mocks = vi.hoisted(() => ({index: undefined as unknown, loaded: false}));
+const mocks = vi.hoisted(() => ({index: undefined as unknown, loaded: false, detail: undefined as Record<string, unknown> | undefined}));
 vi.mock("./catalogueLoader", () => ({
   fetchCatalogueIndex: () => Promise.resolve(mocks.index).then(index => { mocks.loaded = true; return index; }),
-  createDetailLoader: () => ({load: () => new Promise(() => undefined)}),
+  createDetailLoader: () => ({load: (questions: Record<string, unknown>[]) => mocks.detail ? Promise.resolve(questions.map(q => ({...q, ...mocks.detail}))) : new Promise(() => undefined)}),
 }));
 vi.mock("./PdfView", () => ({PdfView: () => null}));
 vi.mock("./readiness", async original => ({...await original<typeof import("./readiness")>(), loadQuestionTags: async () => ({kind: "question-scheme-tags", objectives: {"A7.03": {year: 9, term: 1, text: "Find the gradient of a line"}}, parts: {"q1#1": {on: ["A7.03"], readyAfter: "A7.03"}}})}));
@@ -39,7 +39,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 });
-afterEach(() => { localStorage.clear(); mocks.loaded = false; });
+afterEach(() => { localStorage.clear(); mocks.loaded = false; mocks.detail = undefined; });
 
 describe("question bank: a link's invalid view", () => {
   it("reports a badly written view after the catalogue loads and writes back the corrected address", async () => {
@@ -87,13 +87,26 @@ describe("question bank: scheme codes", () => {
     expect(location.search).toBe("?code=A7");
   });
 
+  it("matches a question's parts by scheme code even when its details loaded before the tags", async () => {
+    mocks.index = index();
+    const view = {id: "question-1", label: "Question 1", page: 1, width: 500, height: 100, description: "", repeatedContext: "", sourcePages: [1], preview: "q.png"};
+    mocks.detail = {questionViews: [view], schemeViews: [{...view, id: "scheme-1"}], questionPdf: "q.pdf", printPdf: "p.pdf", schemePdf: "s.pdf", printPages: [{width: 500, height: 100}]};
+    await loaded("?code=U1&question=q1");
+    await screen.findByText(/Matched parts: 1/);
+    const box = screen.getByRole("combobox", {name: "Scheme code, Sparx code, topic or paper"});
+    await act(async () => fireEvent.change(box, {target: {value: "A7"}}));
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Find"})));
+    expect(await screen.findByRole("heading", {level: 1, name: "Straight line graphs"})).toBeInTheDocument();
+    expect(await screen.findByText(/Matched parts: 1 · 2 of 2 marks/)).toBeInTheDocument();
+  });
+
   it("finds a typed objective code and suggests its unit first", async () => {
     mocks.index = index();
     await loaded("");
     const box = screen.getByRole("combobox", {name: "Scheme code, Sparx code, topic or paper"});
     await act(async () => fireEvent.change(box, {target: {value: "a7"}}));
     await waitFor(() => expect(within(screen.getByRole("listbox", {name: "Suggestions"})).getAllByRole("option").map(o => o.querySelector("b")?.textContent)).toEqual(["A7 Straight line graphs", "A7.03 Find the gradient of a line"]));
-    await act(async () => fireEvent.change(box, {target: {value: "A7.03"}}));
+    await act(async () => fireEvent.change(box, {target: {value: "a7.3"}}));
     await act(async () => fireEvent.click(screen.getByRole("button", {name: "Find"})));
     expect(location.search).toBe("?code=A7.03");
     expect(screen.getByRole("heading", {level: 1, name: "Find the gradient of a line"})).toBeInTheDocument();
