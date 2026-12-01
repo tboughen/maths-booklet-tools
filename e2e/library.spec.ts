@@ -191,7 +191,19 @@ test("anyone deletes their own comment with Undo, asks for a lesson not made yet
 test("a requested lesson shows who asked, sits in tonight's build queue and has its own drawer group", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const asked = thread({ number: 9, unit: "NP14", lesson: "NP14.01", queued: true, newLesson: true, requests: [{ by: "AMA", class: "9X1", needed: "2026-12-03", when: "2026-12-01T05:00:00Z", mine: true }], comments: [{ who: "Tim Boughen", when: "2026-12-01T05:00:00Z", text: "Requested for AMA · class 9X1 · needed by 2026-12-03.", mine: true }] });
-  const { main, sent } = await open(page, "/library?year=9&unit=NP14", { threads: [asked], canAct: false });
+  const built = { number: 11, year: 9, unit: "A7", version: "Main", lesson: "A7.00", id: "y9-a7-00-lesson-booklet", updated: "2026-11-22", closed: "2026-11-30T22:40:00Z", built: true, note: "Built new from the scheme.", mine: [{ when: "2026-11-29T09:00:00Z", text: "Requested for AMA." }] };
+  const { main, sent } = await open(page, "/library?year=9&unit=NP14", { threads: [asked], canAct: false, rebuilt: [built] });
+  // Requested lessons sits by Feedback to act on: what this teacher asked for, built and still to build.
+  await expect(main.getByRole("button", { name: /^Requested lessons/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("library-requested-button.png"), clip: { x: 0, y: 0, width: 1920, height: 220 } });
+  await main.getByRole("button", { name: /^Requested lessons/ }).click();
+  const mineBox = page.getByRole("dialog", { name: "Requested lessons" });
+  await expect(mineBox.getByRole("heading", { name: "Built · 1", exact: true })).toBeVisible();
+  await expect(mineBox).toContainText("Y9 · A7.00");
+  await expect(mineBox.getByRole("heading", { name: "Waiting to be built · 1" })).toBeVisible();
+  await expect(mineBox).toContainText("Requested by AMA · for 9X1 · needed by 3 Dec");
+  await page.screenshot({ path: test.info().outputPath("library-my-requests.png") });
+  await mineBox.getByRole("button", { name: "Close" }).click();
   const detail = main.getByRole("complementary", { name: "Unit resources" });
   const row = detail.locator(".library-rows > li").filter({ hasText: "NP14.01" });
   await expect(row).toHaveClass(/is-requested/);

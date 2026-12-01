@@ -49,6 +49,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState<Feedback>({ off: "Loading feedback…" });
   const [drawer, setDrawer] = useState(false);
+  const [asked, setAsked] = useState(false);
   const [removed, setRemoved] = useState<{ ids: Set<string>; canDelete: boolean; me: string }>({ ids: new Set(), canDelete: false, me: "" });
   const [state, setStateValue] = useState<LibraryState>(() => readState(location.search, savedYear()));
   const box = useRef<HTMLInputElement>(null);
@@ -71,7 +72,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   useEffect(() => {
     if (!active) return;
     function key(event: KeyboardEvent) {
-      if (event.key === "Escape") { setDrawer(false); return; }
+      if (event.key === "Escape") { setDrawer(false); setAsked(false); return; }
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
       if (document.querySelector(".present")) return; // Present has its own keys.
       if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return;
@@ -114,6 +115,8 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
     : { threads: threadMap(feedback.threads), all: feedback.threads, rebuilt: new Map(feedback.rebuilt.map((x) => [rebuiltKey(x), x])), canAct: feedback.canAct, act, reload: () => reload() }), [feedback, act, reload]);
   // The top bar's teal count follows what this page holds, including a check or comment made here.
   const forYou = useMemo(() => (list ? stillRebuilt(tools, list) : []), [tools, list]);
+  // Requested lessons (Tim, 1 Dec 2026): the signed-in person's requests still to build, and those now built.
+  const mine = useMemo(() => myRequests(tools, forYou), [tools, forYou]);
   useEffect(() => { if (list && !tools.off) announceRebuilt(forYou.length); }, [forYou, list, tools.off]);
 
   function setState(next: Partial<LibraryState>, push = false) {
@@ -124,7 +127,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
     if (push) history.pushState({}, "", address); else history.replaceState({}, "", address);
     window.dispatchEvent(new Event("maths-tools:route"));
   }
-  const openUnit = (year: number, unit: string, version?: string) => { setDrawer(false); setState({ year, unit, version, view: "shelves", q: "" }, true); };
+  const openUnit = (year: number, unit: string, version?: string) => { setDrawer(false); setAsked(false); setState({ year, unit, version, view: "shelves", q: "" }, true); };
   const found = useMemo(() => (list ? searchLibrary(list, state.q) : []), [list, state.q]);
   // Opening Present adds one history entry, so closing it (or Back) returns to the same library page.
   const present = (id: string, at?: string) => { pushedPresent.current = true; setState({ present: id, at }, true); };
@@ -151,6 +154,11 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
               <MessageSquare size={16} aria-hidden="true" />Feedback to act on<b>{tools.all.length}</b>{forYou.length > 0 && <b className="is-teal">{forYou.length}<span className="sr-only"> for you to look at</span></b>}
             </button>
           )}
+          {!tools.off && mine.waiting.length + mine.built.length > 0 && (
+            <button type="button" className="library-inbox is-blue" aria-expanded={asked} onClick={() => setAsked(true)}>
+              <Plus size={16} aria-hidden="true" />Requested lessons{mine.built.length > 0 ? <b className="is-teal">{mine.built.length}<span className="sr-only"> built</span></b> : <b>{mine.waiting.length}</b>}
+            </button>
+          )}
           <div className="library-views" role="group" aria-label="View">
             <button type="button" aria-pressed={state.view === "shelves"} onClick={() => setState({ view: "shelves", q: "" })}><LayoutGrid size={16} aria-hidden="true" />Shelves</button>
             <button type="button" aria-pressed={state.view === "map"} onClick={() => setState({ view: "map", q: "" })}><MapIcon size={16} aria-hidden="true" />Map</button>
@@ -164,6 +172,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           : state.view === "cover" ? <CoverRequest list={list} covers={covers} removed={removed.ids} canDelete={removed.canDelete} remove={removeCover} />
           : <Shelves list={list} state={state} setState={setState} />}
         {drawer && list && <Drawer list={list} close={() => setDrawer(false)} open={openUnit} />}
+        {asked && list && <RequestedDrawer list={list} mine={mine} close={() => setAsked(false)} open={openUnit} />}
         {active && list && state.present && <Suspense fallback={<p className="library-message" role="status">Opening Present…</p>}>
           <Present list={list} id={state.present} at={state.at} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPick={(id, at) => setState({ present: id, at })} />
         </Suspense>}
@@ -782,6 +791,39 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
       {thread?.queued && !thread.newLesson && <p className="library-toast">Queued for tonight's run. At 10 PM Claude asks Tim whether to run it; if he says yes, it is rebuilt from these comments, comes back here amber, waiting for a check, and the comments are closed.</p>}
       {forUnit && <p className="library-hint">{thread?.agreed ? "Agreed: waiting to be planned. " : ""}Unit comments never go in the nightly queue: they wait for a decision.</p>}
       {message && <p className="library-status" role="status">{message}</p>}
+    </div>
+  );
+}
+
+/** The lessons this person asked for: still to build (open requests of theirs), and built (waiting for their look). */
+function myRequests(fb: FeedbackTools, forYou: Rebuilt[]) {
+  return { waiting: fb.all.filter((t) => t.newLesson && t.requests?.some((r) => r.mine)), built: forYou.filter((x) => x.built) };
+}
+const lessonName = (list: Library, t: { year: number; unit: string; lesson: string | null }) => `Y${t.year} · ${t.lesson ?? t.unit} ${(t.lesson && (unitOf(list, t.year, t.unit)?.lessons?.find((l) => l.code === t.lesson)?.title ?? list.resources.find((r) => r.year === t.year && r.unit === t.unit && r.lesson === t.lesson)?.title)) || ""}`;
+
+function RequestedDrawer({ list, mine, close, open }: { list: Library; mine: ReturnType<typeof myRequests>; close: () => void; open: (year: number, unit: string, version?: string) => void }) {
+  return (
+    <div className="library-drawer-shade" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
+      <div className="library-drawer" role="dialog" aria-modal="true" aria-label="Requested lessons">
+        <div className="library-drawer-head"><h2>Requested lessons</h2><button type="button" className="library-chip" onClick={close} autoFocus><X size={15} aria-hidden="true" />Close</button></div>
+        <h3 className="is-teal">Built · {mine.built.length}</h3>
+        {mine.built.length ? <ul className="library-items">{mine.built.map((x) => (
+          <li key={x.number} className="library-item is-teal">
+            <span className="library-where">{lessonName(list, x)}</span>
+            <span className="library-what">Built from your request · {day(x.updated)}</span>
+            <span className="library-actions"><button type="button" className="teal" onClick={() => open(x.year, x.unit, x.version)}>Open lesson</button></span>
+          </li>
+        ))}</ul> : <p className="library-hint">Nothing built yet.</p>}
+        <h3 className="is-blue">Waiting to be built · {mine.waiting.length}</h3>
+        {mine.waiting.length ? <ul className="library-items">{mine.waiting.map((t) => (
+          <li key={t.number} className="library-item is-blue">
+            <span className="library-where">{lessonName(list, t)}</span>
+            <span className="library-what is-requested">{requestWords(t, day)}</span>
+            {t.queued && <span className="library-toast">In tonight's build queue</span>}
+            <span className="library-actions"><button type="button" onClick={() => open(t.year, t.unit, t.version)}>Open unit</button></span>
+          </li>
+        ))}</ul> : <p className="library-hint">Nothing waiting.</p>}
+      </div>
     </div>
   );
 }

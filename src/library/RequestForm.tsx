@@ -41,16 +41,15 @@ export default function RequestForm({ year, unit, picked, onSent, onPartly, onCa
     <div className="library-adapt library-request" role="group" aria-label="Request new lessons">
       <p className="library-adapt-label">Request new lessons · Year {year} · {n ? picked.join(", ") : "tick the lessons below"}</p>
       <div className="library-adapt-row">
-        <label><span>Teacher code (who it's for)</span><input type="text" className="library-code" value={code} maxLength={4} autoFocus={!code} placeholder="AMA" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z]/g, ""))} /></label>
+        <label><span>Teacher code</span><input type="text" className="library-code" value={code} maxLength={4} autoFocus={!code} placeholder="AMA" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z]/g, ""))} /></label>
         <label><span>Class <small>(optional)</small></span><input type="text" value={className} maxLength={12} placeholder="7X2" onChange={(e) => setClassName(e.target.value)} /></label>
         <label><span>Needed by <small>(optional)</small></span><input type="date" value={needed} min={today()} onChange={(e) => setNeeded(e.target.value)} /></label>
       </div>
-      <p className="library-hint">Two to four letters. It is remembered on this computer.</p>
       <label className="library-say">
         <span>Anything it must include <small>(optional)</small></span>
         <textarea rows={2} value={text} maxLength={2000} placeholder="Leave blank to build from the scheme objective." onChange={(e) => setText(e.target.value)} />
       </label>
-      <p className="library-request-note">Built new from the scheme objective, to the booklet standard. {n === 1 ? "It goes" : "They go"} straight into <b>tonight's build queue</b>; at 10 PM Tim is asked whether to run it. Each lesson comes back here amber, waiting for a check.</p>
+      <p className="library-request-note">{n === 1 ? "It goes" : "They go"} straight into <b>tonight's build queue</b>. How many are built each night depends on capacity, so some may wait a night or two.</p>
       <div className="library-actions">
         <button type="button" className="primary" disabled={busy || !ready} onClick={() => void send()}>{busy ? "Sending…" : n ? `Request ${n} lesson${n === 1 ? "" : "s"}` : "Request lessons"}</button>
         <button type="button" disabled={busy} onClick={onCancel}>Cancel</button>

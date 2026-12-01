@@ -206,6 +206,10 @@ not exist yet by leaving a comment with their code ("AMA"), and the nightly run 
   comment on a lesson sees **Cancel my request**.
 - When the run has built it, the request closes with the usual `library-rebuilt` marker and the requester sees
   **Built from your request** (the teal notice below).
+- **Requested lessons** (Tim, 1 Dec) appears beside Feedback to act on whenever the signed-in person has requests:
+  its count is the lessons built from their requests and not yet checked (teal), or else the ones still waiting. It
+  opens a list of both, **Built** and **Waiting to be built**. The form's note is kept short on purpose: it says the
+  lessons go straight into tonight's build queue and that how many are built each night depends on capacity.
 
 ### The nightly run
 

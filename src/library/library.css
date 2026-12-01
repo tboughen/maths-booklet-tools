@@ -302,3 +302,6 @@
 .library-drawer h3.is-blue { color: var(--lib-requested); }
 .library-item.is-blue { border-left-color: var(--lib-requested); }
 .library-asked-count { color: var(--lib-requested); font-weight: 700; }
+.library-inbox.is-blue { border-color: var(--lib-requested); background: var(--lib-requested-soft); color: var(--lib-requested); }
+.library-inbox.is-blue b { background: var(--lib-requested); }
+.library-inbox.is-blue b.is-teal { background: var(--lib-teal); }
