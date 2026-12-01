@@ -10,6 +10,10 @@
 // and assembly) is checked and commented on like a lesson, keyed by its part name ("booklet"). Anyone
 // may delete a comment they wrote; a thread left with no comments closes. The Worker needs REPORT_GITHUB_TOKEN (issues read and write)
 // and LIBRARY_EDITORS (comma-separated emails, a secret) for anyone to act; comments need neither.
+// A lesson not made yet can be requested (Tim, 1 Dec 2026): anyone signed in names the teacher it is for by
+// their code (AMA), and optionally a class, a date and a note. Each requested lesson's thread gets the labels
+// new-lesson and queued (straight into tonight's queue) and a hidden library-request marker in its body, so
+// the nightly run builds it new from the scheme objective, never as a change to a booklet.
 export const feedbackRepo = { owner: 'tboughen', name: 'mathsdock-bank' };
 export const feedbackLimits = { text: 2000, threads: 100, comments: 100 };
 const label = 'library-feedback';
@@ -17,6 +21,10 @@ const marker = /<!-- library-feedback (\{[^\n]*?\}) -->/;
 const fromMarker = /^<!-- library-from: ([^\n]*?) -->\n?/;
 // The nightly run's closing comment names the version it published: <!-- library-rebuilt {"updated":"YYYY-MM-DD"} -->.
 const rebuiltMarker = /<!-- library-rebuilt (\{[^\n]*?\}) -->/;
+const requestMarker = /<!-- library-request (\{[^\n]*?\}) -->/g;
+export const requestLimits = { lessons: 20, days: 120 };
+const teacherCode = /^[A-Z]{2,4}$/;
+const classText = /^[A-Z0-9][A-Z0-9 /-]{0,11}$/;
 const lessonCode = /^[A-Z]{1,3}\d+(\.\d+[a-z]?)?$/;
 const versionName = /^[A-Za-z0-9][A-Za-z0-9 ()+&,'-]{0,39}$/;
 const unitCode = /^[A-Z0-9]{1,12}$/;
@@ -83,9 +91,82 @@ export async function listThreads(env, fetcher, email = '') {
       const from = fromMarker.exec(c.body ?? '');
       return { id: c.databaseId, who: from ? displayName(fromEmail(c.body)) : 'Claude (nightly run)', when: c.createdAt, text: (c.body ?? '').replace(fromMarker, '').trim(), mine: !!email && fromEmail(c.body) === String(email).toLowerCase() };
     });
-    threads.push({ number: issue.number, ...key, kind: key.lesson ? 'lesson' : key.booklet ? 'booklet' : 'unit', queued: labels.has('queued'), agreed: labels.has('agreed'), opened: issue.createdAt, comments });
+    const thread = { number: issue.number, ...key, kind: key.lesson ? 'lesson' : key.booklet ? 'booklet' : 'unit', queued: labels.has('queued'), agreed: labels.has('agreed'), opened: issue.createdAt, comments };
+    if (labels.has('new-lesson') && key.lesson) {
+      const requests = readRequests(issue.body);
+      Object.assign(thread, { newLesson: true, requests: requests.map(r => ({ by: r.by, ...(r.class ? { class: r.class } : {}), ...(r.needed ? { needed: r.needed } : {}), when: r.when, mine: !!email && r.from === sender(email) })) });
+    }
+    threads.push(thread);
   }
   return threads;
+}
+
+/** The requests in an issue body, oldest first. Only the Worker writes the body, so its markers are sound. */
+function readRequests(body) {
+  const out = [];
+  for (const m of String(body ?? '').matchAll(requestMarker)) {
+    let r;
+    try { r = JSON.parse(m[1]); } catch { continue; }
+    if (teacherCode.test(r?.by ?? '')) out.push(r);
+  }
+  return out;
+}
+const lessonsOf = (list, key) => list?.years?.find(y => y.year === key.year)?.sections?.flatMap(s => s.units ?? []).find(u => u.code === key.unit)?.lessons ?? [];
+const isoDay = d => d.toISOString().slice(0, 10);
+
+/**
+ * Asks for lessons not made yet (anyone signed in). Each lesson gets its own thread, as "Ask for this" made: an
+ * earlier thread on the lesson is reused. The request goes straight into tonight's queue (Tim, 1 Dec 2026).
+ */
+async function requestLessons(body, env, email, gh, fetcher) {
+  const year = Number(body?.year), unit = body?.unit, by = String(body?.by ?? '').trim().toUpperCase();
+  const cls = String(body?.className ?? '').trim().toUpperCase().replace(/\s+/g, ' '), needed = String(body?.needed ?? '').trim();
+  const lessons = Array.isArray(body?.lessons) ? [...new Set(body.lessons)] : [];
+  const base = feedbackKey({ year, unit, version: 'Main', lesson: null });
+  if (!base) return json(400, { error: 'The request must name a year and unit.' });
+  if (!lessons.length || lessons.length > requestLimits.lessons || !lessons.every(l => typeof l === 'string' && lessonCode.test(l))) return json(400, { error: 'Tick the lessons to request.' });
+  if (!teacherCode.test(by)) return json(400, { error: 'Give the teacher code: two to four letters, such as AMA.' });
+  if (cls && !classText.test(cls)) return json(400, { error: 'Give the class as letters and digits, such as 7X2.' });
+  const today = new Date(), last = new Date(today.getTime() + requestLimits.days * 864e5);
+  if (needed && (!dateText.test(needed) || needed < isoDay(new Date(today.getTime() - 864e5)) || needed > isoDay(last))) return json(400, { error: 'Pick a date from today on.' });
+  const text = clean(body?.text ?? '');
+  if (text.length > feedbackLimits.text) return json(400, { error: `Keep the note under ${feedbackLimits.text} characters.` });
+  const [list, threads] = await Promise.all([readList(env), listThreads(env, fetcher, email)]);
+  const planned = lessonsOf(list, base);
+  if (!knownUnit(list, base)) return json(400, { error: `${unit} is not in the library.` });
+  const unknown = lessons.filter(l => !planned.some(p => p.code === l));
+  if (unknown.length) return json(400, { error: `${unknown.join(', ')} is not a lesson of ${unit}.` });
+  const made = lessons.filter(l => list.resources?.some(r => r.year === year && r.unit === unit && (r.version ?? 'Main') === 'Main' && r.lesson === l && r.type !== 'unit-booklet'));
+  if (made.length) return json(409, { error: `${made.join(', ')} ${made.length === 1 ? 'is' : 'are'} already made. Comment on ${made.length === 1 ? 'it' : 'them'} instead.` });
+  const request = { by, ...(cls ? { class: cls } : {}), ...(needed ? { needed } : {}), when: today.toISOString(), from: sender(email) };
+  const line = `<!-- library-request ${JSON.stringify(request)} -->`;
+  const neededDay = needed && new Date(`${needed}T12:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const words = [`Requested for ${by}`, cls && `class ${cls}`, needed && `needed by ${neededDay} (${needed})`].filter(Boolean).join(' · ');
+  const from = `<!-- library-from: ${sender(email)} -->\n`;
+  const done = [], failed = [];
+  for (const lesson of lessons.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))) {
+    const key = { ...base, lesson };
+    try {
+      let n = threads.findLast(t => sameKey(t, key))?.number;
+      if (n) {
+        // An earlier thread (an "Ask for this" or an earlier request) gains this request in its body.
+        const issue = await gh.call('GET', `/issues/${n}`);
+        await gh.call('PATCH', `/issues/${n}`, { body: `${String(issue?.body ?? '').trimEnd()}\n${line}` });
+        await gh.call('POST', `/issues/${n}/labels`, { labels: ['new-lesson', 'queued'] });
+      } else {
+        const issue = await gh.call('POST', '/issues', {
+          title: `New lesson request: Year ${year} ${lesson} (${by})`,
+          body: `New lesson request: build Year ${year} ${lesson} new from the scheme objective. No booklet exists yet, so this is a new build, not a change.\n\n${words}.\n\n<!-- library-feedback ${JSON.stringify(key)} -->\n${line}`,
+          labels: [label, 'lesson', 'new-lesson', 'queued'],
+        });
+        n = issue.number;
+      }
+      await gh.call('POST', `/issues/${n}/comments`, { body: `${from}${words}.${text ? `\n\n${text}` : ''}` });
+      done.push(lesson);
+    } catch { failed.push(lesson); }
+  }
+  if (failed.length) return json(502, { error: `${failed.join(', ')} could not be requested. Try again in a minute.`, done });
+  return json(200, { ok: true, done });
 }
 
 // The run's note as staff read it: no hidden markers, no GitHub footer.
@@ -103,7 +184,7 @@ export async function listRebuilt(env, fetcher, email, threads, checks, list) {
 }
 // Started alongside the open threads, so a page load waits for one GitHub round trip, not two.
 async function closedThreads(env, fetcher) {
-  const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(first:50,states:CLOSED,labels:["${label}"],orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number body closedAt comments(first:${feedbackLimits.comments}){nodes{body createdAt}}}}}}`;
+  const query = `query($owner:String!,$name:String!){repository(owner:$owner,name:$name){issues(first:50,states:CLOSED,labels:["${label}"],orderBy:{field:UPDATED_AT,direction:DESC}){nodes{number body closedAt labels(first:10){nodes{name}} comments(first:${feedbackLimits.comments}){nodes{body createdAt}}}}}}`;
   const data = await github(env, fetcher).call('POST', 'https://api.github.com/graphql', { query, variables: feedbackRepo });
   const nodes = data?.data?.repository?.issues?.nodes;
   if (!Array.isArray(nodes)) throw new Error('GitHub gave no issues');
@@ -128,7 +209,8 @@ function pickRebuilt(nodes, email, threads, checks, list) {
     const resource = resourceFor(list, key);
     if (!dateText.test(updated ?? '') || !mine.length || !resource || resource.updated !== updated) continue;
     if (checks?.[resource.id]?.updated === updated || threads.some(t => sameKey(t, key))) continue;
-    out.push({ number: issue.number, ...key, id: resource.id, updated, closed: issue.closedAt, note: runNote(closing.body), mine: mine.map(c => ({ when: c.createdAt, text: (c.body ?? '').replace(fromMarker, '').trim() })) });
+    const built = (issue.labels?.nodes ?? []).some(l => l.name === 'new-lesson');
+    out.push({ number: issue.number, ...key, id: resource.id, updated, closed: issue.closedAt, ...(built ? { built: true } : {}), note: runNote(closing.body), mine: mine.map(c => ({ when: c.createdAt, text: (c.body ?? '').replace(fromMarker, '').trim() })) });
   }
   return out;
 }
@@ -185,11 +267,18 @@ export async function libraryFeedback(request, env, claims, fetcher = fetch) {
   if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return json(415, { error: 'The request could not be read.' });
   let body;
   try { body = await request.json(); } catch { return json(400, { error: 'The request could not be read.' }); }
-  const key = feedbackKey(body), action = body?.action;
+  const action = body?.action;
+  if (action === 'request') {
+    try { return await requestLessons(body, env, email, github(env, fetcher), fetcher); }
+    catch { return json(502, { error: 'That could not be saved. Try again in a minute.' }); }
+  }
+  const key = feedbackKey(body);
   if (!key) return json(400, { error: 'The request must name a year, unit and version.' });
   const isCheck = action === 'check' || action === 'uncheck';
   if (action !== 'comment' && action !== 'delete' && !(key.lesson ? lessonActions : key.booklet ? bookletActions : unitActions).has(action)) return json(400, { error: 'That action is not known.' });
-  if (action !== 'comment' && action !== 'delete' && !canAct(env, email)) return json(403, { error: 'Only the library editors can do that.' });
+  // The teacher who asked for a lesson may cancel the request ("Cancel my request"); the rest is for editors.
+  const ownRequest = action === 'no-change' && !!key.lesson;
+  if (action !== 'comment' && action !== 'delete' && !ownRequest && !canAct(env, email)) return json(403, { error: 'Only the library editors can do that.' });
   if (action === 'delete' && !Number.isSafeInteger(body.comment)) return json(400, { error: 'Name the comment to delete.' });
   const text = action === 'comment' ? clean(body.text ?? '') : '';
   if (action === 'comment' && !text) return json(400, { error: 'Write a comment before sending.' });
@@ -238,6 +327,7 @@ export async function libraryFeedback(request, env, claims, fetcher = fetch) {
     // Oldest first if two were ever opened at once, as the page shows.
     let thread = threads.findLast(t => sameKey(t, key));
     if (!thread && action !== 'comment' && action !== 'restore') return json(404, { error: 'That thread is closed or gone. Reload the page.' });
+    if (ownRequest && !canAct(env, email) && !(thread.newLesson && thread.requests?.length && thread.requests.every(r => r.mine))) return json(403, { error: 'Only the library editors can do that.' });
     if (!thread) {
       const v = key.version === 'Main' ? '' : ` (${key.version})`;
       const where = key.lesson ? `${key.lesson}${v}` : key.booklet ? `${key.unit}${v} unit booklet, ${key.booklet}` : `${key.unit}${key.version === 'Main' ? '' : ` (${key.version})`} unit structure`;
@@ -251,7 +341,7 @@ export async function libraryFeedback(request, env, claims, fetcher = fetch) {
     const n = thread.number;
     const note = {
       comment: text,
-      'no-change': 'No change needed.',
+      'no-change': thread?.newLesson ? 'Request closed: not building this lesson.' : 'No change needed.',
       keep: 'Keep the unit as it is.',
       agree: 'Agreed: plan the change.',
       restore: `Make the version of ${body.updated} current again (it comes back as the newest version, waiting for a check).`,

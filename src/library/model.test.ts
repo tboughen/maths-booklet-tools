@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChecks, foldDay, lessonPlan, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
+import { applyChecks, foldDay, lessonPlan, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
 
 const file = (role: "pupil" | "answers", format: "pdf" | "docx" = "pdf") => ({ role, format, name: `x_${role}.${format}`, bytes: 1, href: `library-data/files/${"a".repeat(64)}/x_${role}.${format}` });
 const res = (over: Partial<Resource>): Resource => ({ id: "r", year: 9, unit: "A7", version: "Main", title: "Gradient", type: "lesson-booklet", status: "ready", updated: "2026-11-22", files: [file("pupil")], history: [], ...over });
@@ -115,5 +115,18 @@ describe("Resource library list", () => {
     expect(left(again)).toEqual(["b"]);
     expect(again.threads[0].comments[0].text).toBe("Still Q3");
     expect(left(predictFeedback(old, { action: "queue", ...key }))).toEqual(["a", "b"]);
+  });
+});
+
+describe("New lesson requests", () => {
+  it("show a requested lesson as requested, not feedback, and offer only lessons nobody has asked for", () => {
+    const asked = thread({ lesson: "A7.02", newLesson: true, queued: true, requests: [{ by: "AMA", class: "9X1", needed: "2026-12-03", when: "2026-12-01T05:00:00Z" }, { by: "JBR", when: "2026-12-01T06:00:00Z" }] });
+    const older = thread({ lesson: "A7.04" });
+    const rows = lessonPlan(list, 9, "A7", "Main", threadMap([asked, older]));
+    expect(rows.map((r) => [r.code, r.state])).toEqual([["A7.00", "waiting"], ["A7.01", "none"], ["A7.02", "requested"], ["A7.03", "ready"], ["A7.04", "feedback"]]);
+    // An older "Ask for this" thread can still be requested properly; a made lesson never can.
+    expect(requestable(rows).map((r) => r.code)).toEqual(["A7.01", "A7.04"]);
+    expect(requestWords(asked, (d) => d)).toBe("Requested by AMA, JBR · for 9X1 · needed by 2026-12-03");
+    expect(summary(rows)).toBe("1 of 5 ready · 1 waiting");
   });
 });

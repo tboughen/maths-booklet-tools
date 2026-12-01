@@ -320,6 +320,46 @@ test('a first comment opens a thread; later actions reuse it', async () => {
   assert.deepEqual(agree.sent.slice(1).map(([, u, b]) => [u.replace(/.*\/issues/, ''), b.labels ?? b.body.split('\n')[1]]), [['/7/comments', 'Agreed: plan the change.'], ['/7/labels', ['agreed']]]);
 });
 
+test('library feedback takes requests for lessons not made yet, straight into the queue', async () => {
+  const planned = { ...libraryList, years: [{ year: 7, sections: [{ name: 'Autumn term', units: [{ code: 'GM1', title: 'Measuring space', lessons: ['GM1.04', 'GM1.05', 'GM1.06'].map(code => ({ code, title: code })) }] }] }], resources: [{ id: 'y7-gm1-04', year: 7, unit: 'GM1', lesson: 'GM1.04', version: 'Main', type: 'lesson-booklet', updated: '2026-11-29' }] };
+  const env = { ...env0, REPORT_GITHUB_TOKEN: 'secret', LIBRARY_EDITORS: '', BANK: { async get(k) { return k === 'library/library.json' ? { body: new Blob([JSON.stringify(planned)]).stream() } : null; } } };
+  const ask = { action: 'request', year: 7, unit: 'GM1', lessons: ['GM1.06', 'GM1.05'], by: 'ama', className: '7x2', needed: new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10), text: 'Use <!-- protractors --> a lot.' };
+  const g105 = { year: 7, unit: 'GM1', version: 'Main', lesson: 'GM1.05' };
+  // GM1.05 already has an "Ask for this" thread (number 7): it is reused. GM1.06 gets a new issue.
+  const sentOne = await feedback('POST', ask, { env, issues: [openIssue(g105, ['library-feedback', 'lesson'])] });
+  assert.equal(sentOne.response.status, 200);
+  assert.deepEqual(sentOne.data.done, ['GM1.05', 'GM1.06']);
+  const patched = sentOne.sent.find(([m, u]) => m === 'PATCH' && u.endsWith('/issues/7'));
+  assert.match(patched[2].body, /<!-- library-request \{"by":"AMA","class":"7X2","needed":"\d{4}-\d{2}-\d{2}","when":"[^"]+","from":"sam\.jones%40school\.example"\} -->$/);
+  assert.ok(sentOne.sent.some(([m, u, b]) => m === 'POST' && u.endsWith('/issues/7/labels') && b.labels.join() === 'new-lesson,queued'));
+  const created = sentOne.sent.find(([m, u]) => m === 'POST' && u.endsWith('/issues'));
+  assert.equal(created[2].title, 'New lesson request: Year 7 GM1.06 (AMA)');
+  assert.deepEqual(created[2].labels, ['library-feedback', 'lesson', 'new-lesson', 'queued']);
+  assert.match(created[2].body, /new build, not a change/);
+  assert.match(created[2].body, /<!-- library-feedback \{"year":7,"unit":"GM1","version":"Main","lesson":"GM1.06"\} -->/);
+  const notes = sentOne.sent.filter(([m, u]) => m === 'POST' && u.endsWith('/comments')).map(([, , b]) => b.body);
+  assert.equal(notes.length, 2);
+  assert.match(notes[0], /^<!-- library-from: sam\.jones%40school\.example -->\nRequested for AMA · class 7X2 · needed by \w{3} \d{1,2} \w{3} \(\d{4}-\d{2}-\d{2}\)\.\n\nUse {2}protractors {2}a lot\.$/);
+  // Listed back with the teacher's code and class, and the sender's own request marked mine; the email never leaves the Worker.
+  const body = `About it.\n\n<!-- library-feedback ${JSON.stringify(g105)} -->\n<!-- library-request {"by":"AMA","class":"7X2","when":"2026-12-01T05:00:00Z","from":"sam.jones%40school.example"} -->`;
+  const listed = await feedback('GET', undefined, { env, issues: [{ ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued']), body }] });
+  assert.deepEqual(listed.data.threads[0].requests, [{ by: 'AMA', class: '7X2', when: '2026-12-01T05:00:00Z', mine: true }]);
+  assert.equal(listed.data.threads[0].newLesson, true);
+  assert.doesNotMatch(JSON.stringify(listed.data), /school\.example/);
+  // The teacher who asked may cancel it; nobody else but an editor.
+  const mine = { ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued']), body };
+  assert.equal((await feedback('POST', { action: 'no-change', ...g105 }, { env, issues: [mine] })).response.status, 200);
+  const theirs = { ...mine, body: body.replace('sam.jones', 'kim') };
+  assert.equal((await feedback('POST', { action: 'no-change', ...g105 }, { env, issues: [theirs] })).response.status, 403);
+  // Refused: a made lesson, a lesson not in the unit, no code, a bad class, a past date, nothing ticked.
+  assert.equal((await feedback('POST', { ...ask, lessons: ['GM1.04'] }, { env })).response.status, 409);
+  assert.equal((await feedback('POST', { ...ask, lessons: ['GM1.09'] }, { env })).response.status, 400);
+  assert.equal((await feedback('POST', { ...ask, by: 'A' }, { env })).response.status, 400);
+  assert.equal((await feedback('POST', { ...ask, className: '<b>' }, { env })).response.status, 400);
+  assert.equal((await feedback('POST', { ...ask, needed: '2020-01-01' }, { env })).response.status, 400);
+  assert.equal((await feedback('POST', { ...ask, lessons: [] }, { env })).response.status, 400);
+});
+
 test('library feedback refuses what it should', async () => {
   assert.equal((await feedback('GET', undefined, { signed: false })).response.status, 403);
   assert.equal((await feedback('GET', undefined, { env: { ...env0, BANK: libraryBucket } })).response.status, 503);

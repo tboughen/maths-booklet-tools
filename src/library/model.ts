@@ -37,7 +37,9 @@ export type Library = { schema: "mathsdock-library-served/2"; published: string;
  * person wrote, which they may delete.
  */
 export type Comment = { id?: number; who: string; when: string; text: string; mine?: boolean };
-export type Thread = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; kind: "lesson" | "unit" | "booklet"; queued: boolean; agreed: boolean; opened: string; comments: Comment[] };
+/** A request for a lesson not made yet (Tim, 1 Dec 2026): the teacher's code, and the class and date if given. */
+export type LessonRequest = { by: string; class?: string; needed?: string; when: string; mine?: boolean };
+export type Thread = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; kind: "lesson" | "unit" | "booklet"; queued: boolean; agreed: boolean; opened: string; comments: Comment[]; newLesson?: boolean; requests?: LessonRequest[] };
 export const threadKey = (year: number, unit: string, version: string, lesson: string | null, booklet?: string | null) => `${year}|${unit}|${version}|${lesson ?? ""}|${booklet ?? ""}`;
 export const threadMap = (threads: Thread[]) => new Map(threads.map((t) => [threadKey(t.year, t.unit, t.version, t.lesson, t.booklet), t]));
 /** The name a unit booklet's feedback and checks go by. */
@@ -126,7 +128,8 @@ export function versionsOf(list: Library, year: number, unit: string): string[] 
   return ["Main", ...new Set(resourcesFor(list, year, unit).map((r) => r.version).filter((v) => v !== "Main"))];
 }
 
-export type LessonState = "none" | "waiting" | "ready" | "feedback";
+/** `requested`: not made yet, and a teacher has asked for it to be built (a new-lesson request). */
+export type LessonState = "none" | "requested" | "waiting" | "ready" | "feedback";
 /** `main` is the Main lesson shown, greyed, where an adaptation leaves a lesson as it is. */
 export type LessonRow = { code: string; title: string; resource?: Resource; state: LessonState; thread?: Thread; main?: Resource };
 /**
@@ -146,7 +149,7 @@ export function lessonPlan(list: Library, year: number, code: string, version: s
   const ordered = [...rows.entries()].sort(([a, x], [b, y]) => (x.code && y.code ? byLesson(a, b) : x.code ? -1 : y.code ? 1 : byLesson(x.title, y.title))).map(([, row]) => row);
   for (const row of ordered) {
     const thread = row.code ? threads.get(threadKey(year, code, version, row.code)) : undefined;
-    if (thread) Object.assign(row, { thread, state: "feedback" });
+    if (thread) Object.assign(row, { thread, state: !row.resource && thread.newLesson ? "requested" : "feedback" });
   }
   return ordered;
 }
@@ -161,6 +164,24 @@ export function adaptationPlan(list: Library, year: number, code: string, versio
   // A lesson someone has asked for or commented on in this adaptation keeps its own row, so the thread stays open to read.
   return rows.map((r) => (!r.resource && !r.thread && r.code && main.get(r.code) ? { ...r, main: main.get(r.code) } : r));
 }
+/** Main's lessons not made yet that nobody has requested: the ones the Request lessons form offers. */
+export const requestable = (rows: LessonRow[]) => rows.filter((r) => r.code && !r.resource && !r.main && !r.thread?.newLesson);
+/** The request the Worker takes: lessons of one unit, the teacher's code, and the class, date and note if given. */
+export type LessonRequestForm = { year: number; unit: string; lessons: string[]; by: string; className?: string; needed?: string; text?: string };
+export async function sendLessonRequest(form: LessonRequestForm, fetcher: typeof fetch = fetch): Promise<string[]> {
+  const response = await fetcher(`${siteBase()}api/library/feedback`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "request", version: "Main", ...form }) });
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.error ?? "The request could not be sent.");
+  return Array.isArray(body.done) ? body.done : form.lessons;
+}
+/** "Requested by AMA · for 7X2 · needed by Thu 3 Dec": every teacher who asked, the first one's class and date. */
+export function requestWords(t: Thread, day: (iso: string) => string) {
+  const rs = t.requests ?? [];
+  const first = rs[0];
+  if (!first) return "Requested";
+  return [`Requested by ${[...new Set(rs.map((r) => r.by))].join(", ")}`, first.class && `for ${first.class}`, first.needed && `needed by ${day(first.needed)}`].filter(Boolean).join(" · ");
+}
+
 /** Where each part starts and ends among the rows, or null for a unit in one booklet. */
 export function partRanges(unit: LibraryUnit | undefined, rows: LessonRow[]) {
   if (!unit?.parts?.length) return null;
@@ -170,7 +191,7 @@ export const unitBooklets = (list: Library, year: number, unit: string, version:
 export const countState = (rows: LessonRow[], state: LessonState) => rows.filter((r) => r.state === state).length;
 /** "5 of 13 ready · 2 waiting", or "Nothing yet". */
 export function summary(rows: LessonRow[]) {
-  if (rows.every((r) => r.state === "none")) return "Nothing yet";
+  if (rows.every((r) => r.state === "none" || r.state === "requested")) return "Nothing yet";
   const ready = rows.filter((r) => r.resource?.status === "ready").length, waiting = rows.filter((r) => r.resource?.status === "waiting").length;
   return [`${ready} of ${rows.length} ready`, waiting ? `${waiting} waiting` : ""].filter(Boolean).join(" · ");
 }
@@ -218,7 +239,7 @@ export function applyChecks(list: Library, checks: Checks): Library {
 }
 
 /** A booklet the nightly run rebuilt from this person's comments, not yet checked: the run's note and their own comments. */
-export type Rebuilt = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; id: string; updated: string; closed: string; note: string; mine: { when: string; text: string }[] };
+export type Rebuilt = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; id: string; updated: string; closed: string; built?: boolean; note: string; mine: { when: string; text: string }[] };
 /** Feedback from the Worker. `off` when the Worker has no GitHub token yet. */
 export type Feedback = { threads: Thread[]; checks: Checks; rebuilt: Rebuilt[]; canAct: boolean; me: string } | { off: string };
 export async function loadFeedback(fetcher: typeof fetch = fetch): Promise<Feedback> {
