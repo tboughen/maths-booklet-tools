@@ -741,7 +741,8 @@ test('an adaptation request needs sign-in, a scheme unit, a lesson of it, a kind
   assert.equal((await adapt('POST', adaptAsk, { signed: false })).response.status, 403);
   assert.equal((await adapt('POST', adaptAsk, { env: env0 })).response.status, 503);
   for (const [change, message] of [[{ year: 6 }, 'year'], [{ unit: 'STARTERS' }, 'scheme unit'], [{ lesson: 'A4.03' }, 'lesson'], [{ kind: 'bespoke' }, 'easier'], [{ kind: 'constructor' }, 'easier'],
-    [{ name: 'Main' }, 'short name'], [{ name: 'Easier · 9X' }, 'short name'], [{ name: 'x'.repeat(41) }, 'short name'], [{ text: ' ' }, 'change'], [{ text: 'x'.repeat(2001) }, '2000'], [{ ourTurns: 4 }, 'we dos'], [{ ourTurns: 'two' }, 'we dos']]) {
+    [{ name: 'Main' }, 'short name'], [{ name: 'Easier · 9X' }, 'short name'], [{ name: 'x'.repeat(41) }, 'short name'], [{ text: ' ' }, 'change'], [{ text: 'x'.repeat(2001) }, '2000'], [{ ourTurns: 4 }, 'we dos'], [{ ourTurns: 'two' }, 'we dos'],
+    [{ audience: 'department' }, 'one class'], [{ audience: ['class'] }, 'one class'], [{ format: ['lesson-8'] }, 'format'], [{ name: 'main' }, 'short name'], [{ audience: 'class', name: 'Harder' }, 'which class'], [{ format: 'top-trumps' }, 'format'], [{ format: 'long-12' }, '8-side'], [{ format: 'short-6' }, '8-side']]) {
     const { response, data, sent } = await adapt('POST', { ...adaptAsk, ...change });
     assert.equal(response.status, 400, JSON.stringify(change));
     assert.match(data.error, new RegExp(message), JSON.stringify(change));
@@ -756,21 +757,33 @@ test('an adaptation request alerts Tim through an assigned issue and lists only 
   assert.deepEqual(data, { number: 52 });
   const [, url, issue] = sent[0];
   assert.match(url, /repos\/tboughen\/mathsdock-bank\/issues$/);
-  assert.deepEqual(issue.labels, ['adapt-request']);
+  assert.deepEqual(issue.labels, ['adapt-request', 'queued']);
   assert.deepEqual(issue.assignees, ['tboughen']);
   assert.equal(issue.title, 'Adapt A7.03 (Year 9): Easier (9X), from Sam Jones');
   assert.equal(issue.body.match(/<!-- adapt-request/g).length, 1);
   assert.equal(issue.body.match(/-->/g).length, 1);
-  assert.match(issue.body, /version "Easier \(9X\)", waiting for a check/);
+  assert.match(issue.body, /series "Easier \(9X\)" \(the version field\), waiting for a check/);
+  assert.match(issue.body, /\*\*Easier\*\*, to sit beside Main as "Easier \(9X\)"\. Format: Lesson booklet, 8 sides\./);
   const meta = JSON.parse(/<!-- adapt-request (\{.*?\}) -->/.exec(issue.body)[1]);
   const mine = { number: 52, created_at: '2026-11-28T09:00:00Z', body: issue.body };
   const other = { number: 53, created_at: '2026-11-28T10:00:00Z', body: issue.body.replace('"unit":"A7"', '"unit":"A4"') };
   const listed = await adapt('GET', undefined, { issues: [mine, other], query: '?year=9&unit=A7' });
   assert.deepEqual(listed.data.requests, [{ number: 52, when: mine.created_at, lesson: 'A7.03', kind: 'easier', name: 'Easier (9X)', who: 'Sam Jones', mine: true }]);
   assert.equal(meta.from, 'sam.jones%40school.example');
+  assert.deepEqual([meta.audience, meta.format], [undefined, 'lesson-8']);
   assert.equal((await adapt('GET', undefined, { query: '?year=9&unit=../x' })).response.status, 400);
   assert.equal(meta.ourTurns, undefined);
   assert.doesNotMatch(issue.body, /More modelling/);
+});
+
+test('a series is for everyone or one class and names its format', async () => {
+  const { response, sent } = await adapt('POST', { ...adaptAsk, audience: 'class', format: 'lesson-8' });
+  assert.equal(response.status, 201);
+  const body = sent[0][2].body;
+  const meta = JSON.parse(/<!-- adapt-request (\{.*?\}) -->/.exec(body)[1]);
+  assert.deepEqual([meta.audience, meta.format], ['class', 'lesson-8']);
+  assert.match(body, /for one class/);
+  assert.match((await adapt('POST', { ...adaptAsk, audience: 'everyone', name: 'Foundation' })).sent[0][2].body, /for everyone teaching the unit/);
 });
 
 test('an adaptation can ask for more modelling: 2 or 3 we dos a stage (N39)', async () => {
