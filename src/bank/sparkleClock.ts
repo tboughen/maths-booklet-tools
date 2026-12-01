@@ -40,7 +40,10 @@ function run(now: number) {
 const down = (e: PointerEvent) => { pressed.add(e.pointerId); lastPointer = performance.now(); };
 const up = (e: PointerEvent) => { pressed.delete(e.pointerId); };
 // A button released outside the window never sends its pointerup; the next move with no button down ends it.
-const move = (e: PointerEvent) => { if (!pressed.size) return; lastPointer = performance.now(); if (!e.buttons) pressed.delete(e.pointerId); };
+const move = (e: PointerEvent) => {
+  // A press cleared after 5 s held still is held again as soon as it moves.
+  if (e.buttons) { pressed.add(e.pointerId); lastPointer = performance.now(); } else if (pressed.size) pressed.delete(e.pointerId);
+};
 const clear = () => pressed.clear();
 
 // Presses are followed from the start, so the first sparkle stroke on a page (whose ink mounts mid-stroke) is held too.
