@@ -62,8 +62,8 @@ Each entry in `resources` is one booklet:
 
 - `type`: `unit-booklet`, `lesson-booklet`, `revision-lesson` or `one-off` (below). A unit booklet for one
   part names it in `part`.
-- `version`: `Main` unless named (`Foundation`, `Higher`, `Easier (9X)`). Every version other than Main is an
-  adaptation (below). A new one is a new entry with the same unit and lesson and its own `id`; its tab and
+- `version`: `Main` unless named (`Foundation`, `Higher`, `Easier (9X)`). Every version other than Main is a
+  series (below). A new one is a new entry with the same unit and lesson and its own `id`; its tab and
   pill appear by themselves.
 - `adaptation` (optional): `{ "kind": "easier" | "harder" | "different", "from": "2026-11-25" }`, the kind a
   teacher asked for and the date of the Main booklet it was built from.
@@ -122,29 +122,39 @@ its run's PDF and the entry is updated; never add a separate entry for one start
   pupil (and answers) PDF from the saved run, make the board copy, add or update the run entry with `owner`,
   `classes`, `starter: true` and status waiting, merge, publish, and close the issue.
 
-## Adaptations
+## Series (adaptations)
 
-Tim, 28 Nov 2026 (mock-up https://claude.ai/artifact/Qh2r2AWPkQnwf3YWQyeZQ8, option A). A teacher asks for a
-different version of one lesson, or a whole unit, because it is too hard or too easy for a class or simply to
-teach it another way. Adaptations are the library's versions: tabs beside Main, each checked on its own, with
-feedback and history as usual.
+Tim, 28 Nov 2026 (mock-up https://claude.ai/artifact/Qh2r2AWPkQnwf3YWQyeZQ8, option A), renamed and widened 1 Dec
+2026 (plan https://claude.ai/artifact/9RsAF7iFXga2YdCTdaQwx2). A **series** is a parallel set of lessons for the same
+objectives: Main, Foundation, Easier (9X). On screen "version" means only the rebuild number (v1, v2, v3); a series is
+stored in the list's `version` field, so each series has its own rebuilds and history. A teacher asks for one with the
+**Adapt** button, because a lesson is too hard or too easy for a class, or to teach it another way. Series are tabs
+beside Main, each checked on its own, with feedback and history as usual.
 
-- **Asking:** "Adapt" on any made lesson row, or "Adapt whole unit" (scheme units only). The form asks what
-  kind (Easier, Harder, Different approach), for which class (optional), and what should change. It can add
-  the lesson to an adaptation the unit already has; on an adaptation's tab that is the default.
+- **Asking:** "Adapt" on any made lesson row, or "Adapt whole unit" (scheme units only). The form asks why (Easier,
+  Harder, Different approach), who it is for (everyone teaching the unit, or one class, which then needs the class),
+  an optional name ("Foundation"), the format, and what should change. It can add the lesson to a series the unit
+  already has; on a series' tab that is the default.
   It also asks how many we dos (our turns) each stage has: 1 (usual), or 2 or 3 for more modelling
   (rule N39, Tim 29 Nov 2026). The issue then says so and the marker carries `ourTurns`; the build gives
   each worked section the reason in `ourTurnsReason`.
-- **Naming:** kind and class, as "Easier (9X)"; a different approach may use the teacher's own short name
-  ("Bar models first (9X)"). Names follow the version rule: up to 40 letters, digits and spaces.
+- **Formats** (Tim, 1 Dec 2026), in this order: Lesson booklet, 8 sides (the standard); Long lesson, 12 sides (3 sheets
+  of A3); Long lesson, 10 sides; Short lesson, 6 sides. 10 and 6 sides suit only full unit booklets: on their own they
+  print with blank A3 sides that are still paid for. Only the 8-side booklet can be chosen until Tim and the head of
+  department agree the page layouts for the others; they show greyed. No sample is built just to show a format: the
+  first real request in each becomes its sample.
+- **Naming:** the teacher's name, or the kind, with the class in brackets for one class: "Foundation",
+  "Easier (9X)", "Bar models first (9X)". Names follow the version rule: up to 40 letters, digits and spaces.
 - **Sending:** `POST /api/library/adapt` (`scripts/cloudflare/adapt-requests.mjs`) opens an issue in the bank
-  repository, labelled `adapt-request` and assigned to Tim, with a hidden marker giving year, unit, lesson
-  (null for the whole unit), kind and name. GitHub emails Tim. Nothing builds by itself: Tim starts the build.
-  `GET /api/library/adapt?year=9&unit=A7` lists the unit's open requests under "Adaptations asked for".
+  repository, labelled `adapt-request` and `queued` and assigned to Tim, with a hidden marker giving year, unit, lesson
+  (null for the whole unit), kind, name, `audience` (`everyone` or `class`) and `format` (`lesson-8`; the Worker
+  refuses the formats not open yet). GitHub emails Tim. It is in tonight's queue at once; Tim triages the queue on the
+  10 PM card and can take off `queued` to hold one. `GET /api/library/adapt?year=9&unit=A7` lists the unit's open
+  requests under "Series asked for".
 - **Building:** build from the current Main booklet with the booklet builder, keep the lesson structure,
-  change what the request says, and add it to the bank list under the request's `version` name with
+  change what the request says, and add it to the bank list under the request's name as its `version`, with
   `adaptation` set and `status` `waiting` (no teacher notes). Then close the issue with a comment.
-- **Showing:** on an adaptation's tab, lessons it leaves as they are show Main's booklet greyed ("Same as
+- **Showing:** on a series' tab, lessons it leaves as they are show Main's booklet greyed ("Same as
   Main"), so the whole unit reads in one list. Squares, rings and summaries count only its own lessons.
 - A brand-new resource that is not a version of a lesson belongs with the one-off materials, not here.
 
@@ -184,7 +194,8 @@ a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Work
 ### The nightly run
 
 Nothing runs on its own (Tim, 25 Nov 2026). At about 10 PM UK time Claude checks for open issues
-labelled `library-feedback` and `queued` and, only if there are some, asks Tim on a card. If he says
+labelled `library-feedback` and `queued`, and series requests labelled `adapt-request` and `queued`, and, only
+if there are some, asks Tim on a card, listing new series separately. If he says
 run, for each one it rebuilds the lesson from the comments to the booklet standard (or, for "Make current
 again", copies the earlier files forward as the newest version), updates the bank list as above with
 `status: "waiting"`, publishes, comments what changed on the issue and closes it. It posts a summary in

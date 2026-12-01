@@ -279,3 +279,5 @@
 .library-drawer h3.is-teal { color: var(--lib-teal); }
 .library-item.is-teal { border-left-color: var(--lib-teal); background: var(--lib-teal-soft); }
 .library-actions button.teal { border-color: var(--lib-teal); color: var(--lib-teal); }
+/* Formats not yet open (Tim, 1 Dec): shown greyed and cannot be chosen. */
+.library-adapt fieldset label.is-off { opacity: 0.5; cursor: not-allowed; }

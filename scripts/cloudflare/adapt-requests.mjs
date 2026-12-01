@@ -1,14 +1,20 @@
-// Adaptation requests (docs/content/RESOURCE-LIBRARY.md, Tim 28 Nov 2026). A teacher asks, from a lesson row or a
-// whole unit in the Resource library, for an easier, harder or differently taught version for their class. The
-// Worker keeps each request as an issue in the private bank repository, labelled adapt-request and assigned to Tim,
-// so GitHub emails him about every one. Nothing builds by itself: Tim starts the build. The built booklet joins the
-// library as the named adaptation (a version beside Main), waiting for a check, and the build closes the issue.
+// Series requests (docs/content/RESOURCE-LIBRARY.md, Tim 28 Nov and 1 Dec 2026). A teacher presses Adapt on a lesson
+// row or a whole unit in the Resource library and asks for an easier, harder or differently taught series, for
+// everyone teaching the unit or for one class. The Worker keeps each request as an issue in the private bank
+// repository, labelled adapt-request and queued and assigned to Tim: it goes straight into tonight's queue, which Tim
+// triages on the 10 PM card. The built booklet joins the library as the named series (stored as the `version` field,
+// a tab beside Main), waiting for a check, and the build closes the issue.
 // Needs REPORT_GITHUB_TOKEN (issues read and write).
 export const adaptRepo = { owner: 'tboughen', name: 'mathsdock-bank' };
 export const adaptLimits = { text: 2000, list: 50 };
 export const adaptAlertTo = 'tboughen';
 export const adaptKinds = { easier: 'Easier', harder: 'Harder', different: 'Different approach' };
+export const adaptAudiences = { everyone: 'everyone teaching the unit', class: 'one class' };
+// Lesson formats (Tim, 1 Dec 2026). Only the 8-side booklet can be asked for until the other page layouts are agreed.
+export const adaptFormats = { 'lesson-8': { name: 'Lesson booklet, 8 sides', open: true }, 'long-12': { name: 'Long lesson, 12 sides', open: false }, 'long-10': { name: 'Long lesson, 10 sides', open: false }, 'short-6': { name: 'Short lesson, 6 sides', open: false } };
 const label = 'adapt-request';
+// Straight into tonight's queue (Tim, 1 Dec 2026); the 10 PM card still asks him before anything is built.
+const queued = 'queued';
 const marker = /<!-- adapt-request (\{[^\n]*?\}) -->/;
 // The same rules as library versions (scripts/library/library.mjs) and feedback keys (library-feedback.mjs).
 const versionName = /^[A-Za-z0-9][A-Za-z0-9 ()+&,'-]{0,39}$/;
@@ -29,14 +35,20 @@ export function adaptRequest(body) {
   if (lesson !== null && (!lessonCode.test(String(lesson)) || !String(lesson).startsWith(`${unit}.`))) return { error: 'Choose a lesson of this unit.' };
   if (!Object.hasOwn(adaptKinds, String(body?.kind))) return { error: 'Choose easier, harder or a different approach.' };
   const name = String(body?.name ?? '').replace(/\s+/g, ' ').trim();
-  if (name === 'Main' || !versionName.test(name)) return { error: 'Give the adaptation a short name, up to 40 letters, digits and spaces.' };
+  if (name === 'Main' || !versionName.test(name)) return { error: 'Give the series a short name, up to 40 letters, digits and spaces.' };
+  // Absent when a lesson joins a series the unit already has: that series keeps whoever it was for.
+  const audience = body?.audience ?? null;
+  if (audience !== null && !Object.hasOwn(adaptAudiences, String(audience))) return { error: 'Choose everyone teaching the unit or one class.' };
+  const format = body?.format ?? 'lesson-8';
+  if (!Object.hasOwn(adaptFormats, String(format))) return { error: 'Choose a lesson format.' };
+  if (!adaptFormats[format].open) return { error: 'Only the 8-side lesson booklet can be asked for at the moment.' };
   const text = clean(body?.text);
   if (!text) return { error: 'Say what should change.' };
   if (text.length > adaptLimits.text) return { error: `Keep it under ${adaptLimits.text} characters.` };
   // More modelling (rule N39, Tim 29 Nov 2026): 2 or 3 our turns (we dos) a stage instead of the usual 1.
   const ourTurns = body?.ourTurns === undefined || body?.ourTurns === null ? 1 : Number(body.ourTurns);
   if (![1, 2, 3].includes(ourTurns)) return { error: 'Choose 1, 2 or 3 we dos a stage.' };
-  return { year, unit, lesson, kind: body.kind, name, text, ...(ourTurns > 1 ? { ourTurns } : {}) };
+  return { year, unit, lesson, kind: body.kind, name, text, format, ...(audience ? { audience } : {}), ...(ourTurns > 1 ? { ourTurns } : {}) };
 }
 
 function github(env, fetcher) {
@@ -51,14 +63,14 @@ function github(env, fetcher) {
 
 /** The issue body: a hidden marker the build reads, then the request in words for Tim's email. */
 export function issueBody(request, email, when) {
-  const meta = { year: request.year, unit: request.unit, lesson: request.lesson, kind: request.kind, name: request.name, ...(request.ourTurns ? { ourTurns: request.ourTurns } : {}), from: encodeURIComponent(String(email).toLowerCase()), at: when };
+  const meta = { year: request.year, unit: request.unit, lesson: request.lesson, kind: request.kind, name: request.name, ...(request.audience ? { audience: request.audience } : {}), format: request.format, ...(request.ourTurns ? { ourTurns: request.ourTurns } : {}), from: encodeURIComponent(String(email).toLowerCase()), at: when };
   const what = request.lesson ? `lesson ${request.lesson}` : `the whole of unit ${request.unit}`;
   return [
     `<!-- adapt-request ${JSON.stringify(meta)} -->`,
-    `**${nameOf(email)}** (${String(email).replace(/[\r\n`]+/g, ' ').slice(0, 200)}) asked for an adaptation of ${what}, Year ${request.year}: **${adaptKinds[request.kind]}**, to sit beside Main as "${request.name}".`,
+    `**${nameOf(email)}** (${String(email).replace(/[\r\n`]+/g, ' ').slice(0, 200)}) asked for a series of ${what}, Year ${request.year}: **${adaptKinds[request.kind]}**${request.audience ? `, for ${adaptAudiences[request.audience]}` : ''}, to sit beside Main as "${request.name}". Format: ${adaptFormats[request.format].name}.`,
     '', '> ' + request.text.split('\n').join('\n> '),
     ...(request.ourTurns ? ['', `More modelling: ${request.ourTurns} our turns (we dos) in each stage instead of 1. Give each worked section the reason in ourTurnsReason (rule N39).`] : []),
-    '', `Build it from Main, keep the lesson structure, and add it to the Resource library as version "${request.name}", waiting for a check. Close this issue to say no.`,
+    '', `Build it from Main, keep the lesson structure, and add it to the Resource library as series "${request.name}" (the version field), waiting for a check. It is in tonight's queue; take off the queued label to hold it, or close this issue to say no.`,
   ].join('\n');
 }
 
@@ -98,7 +110,7 @@ export async function adaptRequests(request, env, claims, fetcher = fetch) {
   const when = new Date().toISOString();
   let issue;
   try {
-    issue = await github(env, fetcher)('POST', '/issues', { title: `Adapt ${parsed.lesson ?? `unit ${parsed.unit}`} (Year ${parsed.year}): ${parsed.name}, from ${nameOf(email)}`, body: issueBody(parsed, email, when), labels: [label], assignees: [adaptAlertTo] });
+    issue = await github(env, fetcher)('POST', '/issues', { title: `Adapt ${parsed.lesson ?? `unit ${parsed.unit}`} (Year ${parsed.year}): ${parsed.name}, from ${nameOf(email)}`, body: issueBody(parsed, email, when), labels: [label, queued], assignees: [adaptAlertTo] });
   } catch { return json(502, { error: 'The request could not be sent. Try again, or tell Tim.' }); }
   return json(201, { number: Number.isInteger(issue?.number) ? issue.number : null });
 }
