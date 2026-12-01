@@ -177,6 +177,18 @@ test("anyone deletes their own comment with Undo, asks for a lesson not made yet
   expect(sent[0]).toMatchObject({ lesson: "A7.04", comment: 5 });
   const booklet = detail.locator(".library-row.is-booklet").first();
   await expect(booklet.getByRole("group", { name: /^Status of / })).toBeVisible();
+  // A whole booklet's comment can name the wrapper pages it is about (Tim, 1 Dec 2026).
+  await expect(booklet).toContainText("Whole booklet");
+  await booklet.getByRole("group", { name: /^Status of / }).getByRole("button", { name: "Feedback" }).click();
+  const pages = booklet.getByRole("group", { name: /Which pages/ });
+  await pages.getByRole("button", { name: "Do it" }).click();
+  await pages.getByRole("button", { name: "Contents" }).click();
+  await expect(pages.getByRole("button", { name: "Contents" })).toHaveAttribute("aria-pressed", "true");
+  await booklet.getByRole("textbox").fill("Add start pages.");
+  await page.screenshot({ path: test.info().outputPath("library-whole-booklet.png") });
+  await booklet.getByRole("button", { name: "Send", exact: true }).click();
+  await expect.poll(() => sent.at(-1)?.action).toBe("comment");
+  expect(sent.at(-1)).toMatchObject({ lesson: null, text: "Pages: Contents, Do it\nAdd start pages." });
   await page.screenshot({ path: test.info().outputPath("library-switch.png") });
   await main.getByRole("navigation", { name: "Years" }).getByRole("button", { name: /^Year 9/ }).click();
   await main.getByRole("region", { name: "Year 9 units" }).getByRole("button", { name: /^NP14/ }).click();

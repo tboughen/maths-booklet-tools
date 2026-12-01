@@ -45,6 +45,11 @@ export const threadKey = (year: number, unit: string, version: string, lesson: s
 export const threadMap = (threads: Thread[]) => new Map(threads.map((t) => [threadKey(t.year, t.unit, t.version, t.lesson, t.booklet), t]));
 /** The name a unit booklet's feedback and checks go by. */
 export const bookletName = (r: Resource) => r.part ?? "Unit booklet";
+/** The pages of a whole booklet a comment can name, in the order they print. */
+export const BOOKLET_PAGES = ["Cover", "Contents", "Topic introduction", "Know it", "Do it", "Whole booklet"];
+/** A comment that names pages starts with them on its own line: "Pages: Contents, Do it". */
+export const withPages = (pages: string[], text: string) => pages.length ? `Pages: ${pages.join(", ")}\n${text}` : text;
+
 
 export const typeNames: Record<ResourceType, string> = {
   "unit-booklet": "Unit booklet",

@@ -189,10 +189,15 @@ a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Work
   never touches this file. **Feedback** lights at once and opens the comment box; **Cancel** (or
   closing the box) before sending puts it back. A sent comment keeps it (and takes any check off). **Waiting** is the undo: it removes the check, or,
   after asking, closes the comments. On screens under 600 px only the lit part keeps its word.
-- **Unit booklets** have their own row above their lessons, keyed by part name (`booklet`: "Part 1",
-  or "Unit booklet" for a unit in one booklet). Their comments are about the booklet's own pages (cover,
-  contents, topic introduction, Know it, Do it) and how the lessons are put together; issues carry the
-  label `booklet`. Comments on the unit's structure stay separate.
+- **Whole booklets** (unit booklets) have their own row above their lessons, titled "Whole booklet" and
+  the piece's code (A7a) or the unit's title, keyed by part name (`booklet`: "A7a", or "Unit booklet" for
+  a unit in one booklet). Their comments are about the booklet's own pages (cover, contents, topic
+  introduction, Know it, Do it) and how the lessons fit together; issues carry the label `booklet`.
+  Optional page chips (Cover, Contents, Topic introduction, Know it, Do it, Whole booklet; Tim, 1 Dec
+  2026, mock-up https://claude.ai/artifact/E4CLHxKKjdsNrvFUYifzWV) start the comment with a line such as
+  `Pages: Contents, Do it`, so the nightly run knows which page source to change. Comments on one
+  lesson's pages belong on that lesson's row; Present pins on a whole booklet still go to its row.
+  Comments on the unit's structure stay separate.
 - A lesson not made yet is asked for with **Request** (see "New lesson requests" below), never by a bare
   comment. Older "Ask for this" threads still show, under "New lessons to build".
 - **Delete** (anyone, on their own comments): the comment hides at once with Undo, and is deleted after
