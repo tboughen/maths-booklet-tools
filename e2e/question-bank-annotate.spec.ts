@@ -335,6 +335,24 @@ test.describe("question viewer annotations", () => {
     await expect(layer.locator(".qb-ink-pen path")).toHaveCount(0);
   });
 
+  test("sparkle glitter keeps moving with reduced motion on, and paints only the tiles under the ink", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await open(page);
+    await page.keyboard.press("p");
+    await page.locator(".qb-annotate-bar").getByRole("group", { name: "Pens" }).getByRole("button", { name: /^Rainbow sparkle pen/ }).click();
+    await draw(page, [100, 300], [400, 320]);
+    const layer = page.locator(".qb-stage .qb-annotations").first();
+    const gradient = layer.locator("linearGradient[id$=-rainbow]");
+    const first = await gradient.getAttribute("gradientTransform");
+    await expect.poll(() => gradient.getAttribute("gradientTransform")).not.toBe(first);
+    await expect.poll(() => layer.locator("[data-twinkle]").first().getAttribute("opacity")).not.toBe(await layer.locator("[data-twinkle]").first().getAttribute("opacity"));
+    // The glitter covers the stroke's tiles, not the page and the space around it.
+    const pageWidth = await layer.evaluate(svg => (svg as SVGSVGElement).viewBox.baseVal.width);
+    const mask = Number(await layer.locator("[data-sparkle=rainbow] mask").getAttribute("width"));
+    expect(mask).toBeGreaterThan(0);
+    expect(mask).toBeLessThan(pageWidth);
+  });
+
   test("the tools sit on a rail right of the page above Annotate; arrow keys move along it, and a tapped button doesn't keep focus", async ({ page }) => {
     await open(page);
     await page.keyboard.press("p");

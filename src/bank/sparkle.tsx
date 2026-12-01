@@ -1,13 +1,15 @@
 /**
  * Rainbow and Galaxy sparkle pens (Tim, 28 Nov 2026: "kids love them", for special occasions). Each reveals one
  * glitter picture lying under the whole page: every stroke of that pen on a page shares one mask, so going over the
- * same place again shows the same glitter, never a second layer. A faint field of sparkles twinkles on top, still
- * when the computer asks for reduced motion. Screen only, like all annotations.
+ * same place again shows the same glitter, never a second layer. A faint field of sparkles twinkles on top. The
+ * movement runs on one shared, gentle clock (`sparkleClock.ts`), whatever the computer's reduced-motion setting, and
+ * only paints where there is sparkle ink on a page that is on screen. Screen only, like all annotations.
  */
-import { memo, useMemo } from "react";
+import { memo, useEffect, useMemo, useRef } from "react";
 import { penOutline } from "./inkShape";
 import { polylinePath, type Stroke } from "./annotations";
 import { SPARKLES, sparkleWidth, type Sparkle } from "./sparkleColours";
+import { onSparkleTick, sparkleTime } from "./sparkleClock";
 
 let seed = 7;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -46,22 +48,61 @@ function glitter() {
   return textures as { grain: string; nebula: string };
 }
 const RAINBOW = ["#ff2d2d", "#ff9a1a", "#ffd91a", "#2fc850", "#1aa0ff", "#3b3fd8", "#a03be0", "#ff2d8a", "#ff2d2d"];
-const still = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-/** Four-pointed sparkles spread across the page, in three sets that twinkle out of step. */
-const Field = memo(function Field({ x: left, y: top, width, height, calm }: { x: number; y: number; width: number; height: number; calm: boolean }) {
-  const sets = useMemo(() => {
-    let s = 11; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const count = Math.min(1500, Math.round(width * height * 0.00058));
-    return [0, 1, 2].map(() => Array.from({ length: count }, () => {
-      const cx = left + r() * width, cy = top + r() * height, k = 0.85 + r() * 1;
-      return `M${cx} ${cy - k}L${cx + k * 0.2} ${cy - k * 0.2}L${cx + k} ${cy}L${cx + k * 0.2} ${cy + k * 0.2}L${cx} ${cy + k}L${cx - k * 0.2} ${cy + k * 0.2}L${cx - k} ${cy}L${cx - k * 0.2} ${cy - k * 0.2}Z`;
-    }).join(""));
-  }, [left, top, width, height]);
-  return <>{sets.map((d, k) => <g key={k} opacity={calm ? 0.45 : 0.2}>
-    {!calm && <animate attributeName="opacity" values=".1;.7;.1" dur={`${3.2 + k * 0.7}s`} begin={`${k * 1.1}s`} repeatCount="indefinite"/>}
-    <path d={d} fill="#fff"/>
-  </g>)}</>;
+/** Where the moving pictures are after `ms` of movement: the rainbow drifts 255 by 128 every 9 s, the galaxy 128 by 64 every 30 s. */
+const rainbowAt = (ms: number) => { const f = (ms / 9000) % 1; return `translate(${(255 * f).toFixed(2)} ${(128 * f).toFixed(2)})`; };
+const galaxyAt = (ms: number) => { const f = (ms / 30000) % 1; return `translate(${(128 * f).toFixed(2)} ${(64 * f).toFixed(2)})`; };
+/** Each of the three sparkle sets fades .1 → .7 → .1, out of step with the others. */
+const twinkleAt = (ms: number, k: number) => {
+  const dur = 3200 + k * 700, f = ((((ms - k * 1100) % dur) + dur) % dur) / dur;
+  return (0.1 + 1.2 * (f < 0.5 ? f : 1 - f)).toFixed(3);
+};
+
+/** Glitter is painted in square tiles: only the tiles under sparkle ink, so a few strokes never repaint the whole page. */
+const TILE = 96;
+type Box = { x: number; y: number; width: number; height: number };
+/** The tiles covering a pen's strokes, with room for the ink's width. */
+function inkBox(strokes: Stroke[]): Box | undefined {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of strokes) {
+    const pad = sparkleWidth(s.size) + 2;
+    for (const [x, y] of s.points) { x0 = Math.min(x0, x - pad); y0 = Math.min(y0, y - pad); x1 = Math.max(x1, x + pad); y1 = Math.max(y1, y + pad); }
+  }
+  if (!(x1 > x0)) return undefined;
+  const x = Math.floor(x0 / TILE) * TILE, y = Math.floor(y0 / TILE) * TILE;
+  return { x, y, width: Math.ceil(x1 / TILE) * TILE - x, height: Math.ceil(y1 / TILE) * TILE - y };
+}
+
+/** One tile's four-pointed sparkles for one set: always the same for the same tile, so they never move as ink is added. */
+const tileCache = new Map<string, string>();
+function tileSparkles(i: number, j: number, k: number): string {
+  const key = `${i},${j},${k}`;
+  let d = tileCache.get(key);
+  if (d !== undefined) return d;
+  let s = (Math.imul(i, 73856093) ^ Math.imul(j, 19349663) ^ Math.imul(k + 1, 83492791)) >>> 0;
+  s = s % 2147483646 + 1;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  // About the old density of 0.00058 sparkles a square point: 5.35 a tile.
+  const count = 5 + (r() < 0.35 ? 1 : 0);
+  d = "";
+  for (let n = 0; n < count; n++) {
+    const cx = +((i + r()) * TILE).toFixed(1), cy = +((j + r()) * TILE).toFixed(1), q = +(0.85 + r()).toFixed(2), m = +(q * 0.2).toFixed(2);
+    d += `M${cx} ${cy - q}L${cx + m} ${cy - m}L${cx + q} ${cy}L${cx + m} ${cy + m}L${cx} ${cy + q}L${cx - m} ${cy + m}L${cx - q} ${cy}L${cx - m} ${cy - m}Z`;
+  }
+  if (tileCache.size > 20000) tileCache.clear();
+  tileCache.set(key, d);
+  return d;
+}
+
+/** Four-pointed sparkles over the ink's tiles, in three sets that twinkle out of step; the shared clock sets their opacity. */
+const Field = memo(function Field({ x, y, width, height }: Box) {
+  const sets = useMemo(() => [0, 1, 2].map(k => {
+    let d = "";
+    for (let i = x / TILE; i < (x + width) / TILE; i++) for (let j = y / TILE; j < (y + height) / TILE; j++) d += tileSparkles(i, j, k);
+    return d;
+  }), [x, y, width, height]);
+  const ms = sparkleTime();
+  return <>{sets.map((d, k) => <g key={k} data-twinkle={k} opacity={twinkleAt(ms, k)}><path d={d} fill="#fff"/></g>)}</>;
 });
 
 /** One stroke's shape in its pen's mask; finished strokes are memoised, so only the stroke being drawn is reshaped. */
@@ -71,34 +112,55 @@ const MaskPath = memo(function MaskPath({ stroke: s }: { stroke: Stroke }) {
     : <path d={penOutline(s.points, sparkleWidth(s.size), s.scale)} fill="#fff" stroke="#fff" strokeWidth={0.5}/>;
 });
 
-/** The sparkle ink on one page: for each sparkle pen used, its glitter picture shown through all its strokes. */
-export function SparkleInk({ strokes, width, height, id }: { strokes: Stroke[]; width: number; height: number; id: string }) {
+/**
+ * The sparkle ink on one page: for each sparkle pen used, its glitter picture shown through all its strokes. The
+ * glitter only moves while the page is on screen; `width` and `height` are the page's, kept for the callers.
+ */
+export function SparkleInk({ strokes, id }: { strokes: Stroke[]; width: number; height: number; id: string }) {
+  const root = useRef<SVGGElement>(null), rainbow = useRef<SVGLinearGradientElement>(null), galaxy = useRef<SVGPatternElement>(null);
   const used = (Object.keys(SPARKLES) as Sparkle[]).filter(kind => strokes.some(s => s.colour === kind));
-  if (!used.length) return null;
-  const { grain, nebula } = glitter(), calm = still();
-  // Ink can run off the page into the white space around it, so the glitter reaches well past the page edges.
-  const pad = Math.max(width, height) / 2, box = { x: -pad, y: -pad, width: width + 2 * pad, height: height + 2 * pad };
-  return <g className="qb-ink-sparkle">
+  const any = used.length > 0;
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    let stop: (() => void) | undefined;
+    const tick = (ms: number) => {
+      rainbow.current?.setAttribute("gradientTransform", rainbowAt(ms));
+      galaxy.current?.setAttribute("patternTransform", galaxyAt(ms));
+      el.querySelectorAll("[data-twinkle]").forEach(g => g.setAttribute("opacity", twinkleAt(ms, Number(g.getAttribute("data-twinkle")))));
+    };
+    const run = (on: boolean) => { if (on && !stop) stop = onSparkleTick(tick); else if (!on && stop) { stop(); stop = undefined; } };
+    // Pages scrolled out of sight, and paper put away, cost nothing.
+    if (typeof IntersectionObserver !== "function") { run(true); return () => run(false); }
+    const seen = new IntersectionObserver(entries => run(entries.some(e => e.isIntersecting)));
+    seen.observe(el);
+    return () => { seen.disconnect(); run(false); };
+  }, [any]);
+  if (!any) return null;
+  const { grain, nebula } = glitter(), ms = sparkleTime();
+  return <g ref={root} className="qb-ink-sparkle">
     <defs>
       <pattern id={`${id}-grain`} patternUnits="userSpaceOnUse" width={45} height={45}>{grain && <image href={grain} width={45} height={45} preserveAspectRatio="none"/>}</pattern>
-      <linearGradient id={`${id}-rainbow`} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={255} y2={128} spreadMethod="repeat">
+      <linearGradient ref={rainbow} id={`${id}-rainbow`} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={255} y2={128} spreadMethod="repeat" gradientTransform={rainbowAt(ms)}>
         {RAINBOW.map((c, i) => <stop key={i} offset={i / (RAINBOW.length - 1)} stopColor={c}/>)}
-        {!calm && <animateTransform attributeName="gradientTransform" type="translate" from="0 0" to="255 128" dur="9s" repeatCount="indefinite"/>}
       </linearGradient>
-      <pattern id={`${id}-galaxy`} patternUnits="userSpaceOnUse" width={128} height={128}>
+      <pattern ref={galaxy} id={`${id}-galaxy`} patternUnits="userSpaceOnUse" width={128} height={128} patternTransform={galaxyAt(ms)}>
         <rect width={128} height={128} fill="#4a2fd0"/>{nebula && <image href={nebula} width={128} height={128} preserveAspectRatio="none"/>}
-        {!calm && <animateTransform attributeName="patternTransform" type="translate" from="0 0" to="128 64" dur="30s" repeatCount="indefinite"/>}
       </pattern>
     </defs>
-    {used.map(kind => <g key={kind} data-sparkle={kind}>
-      <mask id={`${id}-${kind}-mask`} maskUnits="userSpaceOnUse" {...box}>
-        {strokes.filter(s => s.colour === kind).map(s => <MaskPath key={s.id} stroke={s}/>)}
-      </mask>
-      <g mask={`url(#${id}-${kind}-mask)`}>
-        <rect {...box} fill={`url(#${id}-${kind})`}/>
-        <rect {...box} fill={`url(#${id}-grain)`}/>
-        <Field {...box} calm={calm}/>
-      </g>
-    </g>)}
+    {used.map(kind => {
+      const mine = strokes.filter(s => s.colour === kind), box = inkBox(mine);
+      if (!box) return null;
+      return <g key={kind} data-sparkle={kind}>
+        <mask id={`${id}-${kind}-mask`} maskUnits="userSpaceOnUse" {...box}>
+          {mine.map(s => <MaskPath key={s.id} stroke={s}/>)}
+        </mask>
+        <g mask={`url(#${id}-${kind}-mask)`}>
+          <rect {...box} fill={`url(#${id}-${kind})`}/>
+          <rect {...box} fill={`url(#${id}-grain)`}/>
+          <Field {...box}/>
+        </g>
+      </g>;
+    })}
   </g>;
 }
