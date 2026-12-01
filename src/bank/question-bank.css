@@ -493,3 +493,9 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-maths-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px solid #1e6fe8; border-radius: 50%; }
 .qb-annotate-maths svg { display: block; }
 @media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe { display: none !important; } }
+/* Filters: From and Up to scheme codes (SchemeWindowFields.tsx). */
+.qb-filters input[type="text"] { min-height: 36px; border: 1px solid #aebdcc; border-radius: 3px; color: #253e59; background: #fff; padding: 5px 8px; font-size: 14px; }
+.qb-filters input[type="text"]:focus-visible { outline: 3px solid #0f62fe; outline-offset: 2px; }
+.qb-filters input[aria-invalid="true"] { border-color: #b3261e; }
+.qb-field-error { color: #b3261e; font-size: 13px; }
+.qb-window-note { display: block; }

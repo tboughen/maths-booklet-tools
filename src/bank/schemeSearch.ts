@@ -1,18 +1,14 @@
 import { questionIdentity, type BankCatalogue, type BankListQuestion, type BankTopic } from "./model";
 import type { TagFile } from "./readiness";
+import { mightBeSchemeCode, SCHEME_CODE } from "./schemeCodes";
 
 // Searching the Question bank by school scheme unit ("A7") or objective ("A7.03"). Each exam question part is tagged
 // with the objectives it practises (`on` in bank schemes/question-tags.json). Those codes are added to the parts and
 // questions the viewer searches, beside their Sparx codes, so a scheme code opens like any topic. The Paper builder and
 // the catalogue itself are left on Sparx codes.
 
-/** A school scheme unit or objective code as a teacher types it: NP1, A7, GM13, SP3.04. */
-export const SCHEME_CODE = /^(?:NP|A|GM|SP)\d{1,2}(?:\.\d{1,2})?$/;
-/** Typed text that may be a scheme code, so the tags are worth fetching. */
-export const mightBeSchemeCode = (text: string) => /^(?:NP|A|GM|SP)\d/i.test(text.replace(/\s/g, ""));
+export { mightBeSchemeCode, normalizeSchemeCode, SCHEME_CODE } from "./schemeCodes";
 export const SCHEME_STRAND = "School scheme";
-/** A typed scheme code as the scheme writes it: "a7.3" gives "A7.03". */
-export const normalizeSchemeCode = (text: string) => text.replace(/\s/g, "").toUpperCase().replace(/^((?:NP|A|GM|SP)\d{1,2})\.(\d)$/, "$1.0$2");
 
 /** A unit's code from an objective code ("A7.03" gives "A7"); tags with a Higher-only part end "+H". */
 const objectiveOf = (code: string) => code.replace(/\+H$/, "");
@@ -70,4 +66,49 @@ export function rankSuggestions(topics: BankTopic[], text: string): BankTopic[] 
   const exact = (t: BankTopic) => t.code.toLowerCase() === code;
   const inUnit = (t: BankTopic) => t.strand === SCHEME_STRAND && t.code.toLowerCase().startsWith(`${code}.`);
   return [...matches.filter(exact), ...matches.filter(t => !exact(t) && inUnit(t)), ...matches.filter(t => !exact(t) && !inUnit(t))];
+}
+
+/** A From / Up to window over the class teaching order (2026/27 sequence, the order of the tag file's objectives). */
+export interface SchemeWindow { from?: string; upTo?: string }
+export interface WindowBounds { from?: number; upTo?: number; errors: { from?: string; upTo?: string } }
+
+/** Where a window starts and ends in the teaching order: a unit's From is its first objective and its Up to its last. */
+export function windowBounds(tags: TagFile, window: SchemeWindow): WindowBounds {
+  const order = Object.keys(tags.objectives);
+  const find = (code: string, end: "first" | "last") => {
+    if (tags.objectives[code]) return order.indexOf(code);
+    const inUnit = order.flatMap((c, i) => unitOf(c) === code ? [i] : []);
+    return inUnit.length ? end === "first" ? inUnit[0] : inUnit[inUnit.length - 1] : -1;
+  };
+  const bounds: WindowBounds = { errors: {} };
+  if (window.from) { const i = find(window.from, "first"); if (i < 0) bounds.errors.from = `${window.from} is not in the scheme.`; else bounds.from = i; }
+  if (window.upTo) { const i = find(window.upTo, "last"); if (i < 0) bounds.errors.upTo = `${window.upTo} is not in the scheme.`; else bounds.upTo = i; }
+  if (bounds.from !== undefined && bounds.upTo !== undefined && bounds.from > bounds.upTo) { bounds.errors.from = `${window.from} comes after ${window.upTo} in the teaching order.`; delete bounds.from; delete bounds.upTo; }
+  return bounds;
+}
+
+/**
+ * Only the question parts inside the window: every objective the part needs is taught by Up to (its readyAfter), and it
+ * practises something from From on. A question keeps just those parts, so it opens with only its parts in range; a
+ * question with none is left out. An untagged part is never in a window.
+ */
+export function withinWindow<Q extends BankListQuestion, C extends BankCatalogue<Q>>(catalogue: C, tags: TagFile, bounds: WindowBounds): C {
+  if (bounds.from === undefined && bounds.upTo === undefined) return catalogue;
+  const rank = new Map(Object.keys(tags.objectives).map((code, i) => [code, i]));
+  const inside = new Set<string>();
+  for (const [key, part] of Object.entries(tags.parts)) {
+    const hash = key.indexOf("#");
+    if (hash < 0) continue;
+    const ready = part.readyAfter === undefined ? undefined : rank.get(objectiveOf(part.readyAfter));
+    const practised = (part.on ?? []).map(code => rank.get(objectiveOf(code)) ?? -1);
+    if (bounds.upTo !== undefined && (ready === undefined || ready > bounds.upTo)) continue;
+    if (bounds.from !== undefined && !practised.some(i => i >= bounds.from!)) continue;
+    for (const label of key.slice(hash + 1).split("+")) inside.add(`${key.slice(0, hash)}#${label}`);
+  }
+  const questions = catalogue.questions.flatMap(q => {
+    const parts = q.parts.filter(p => inside.has(`${q.id}#${p.label}`));
+    if (!parts.length) return [];
+    return parts.length === q.parts.length ? [q] : [{...q, parts, codes: [...new Set(parts.flatMap(p => p.codes))]}];
+  });
+  return {...catalogue, questions};
 }

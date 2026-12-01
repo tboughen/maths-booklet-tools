@@ -11,7 +11,7 @@ vi.mock("./catalogueLoader", () => ({
   createDetailLoader: () => ({load: (questions: Record<string, unknown>[]) => mocks.detail ? Promise.resolve(questions.map(q => ({...q, ...mocks.detail}))) : new Promise(() => undefined)}),
 }));
 vi.mock("./PdfView", () => ({PdfView: () => null}));
-vi.mock("./readiness", async original => ({...await original<typeof import("./readiness")>(), loadQuestionTags: async () => ({kind: "question-scheme-tags", objectives: {"A7.03": {year: 9, term: 1, text: "Find the gradient of a line"}}, parts: {"q1#1": {on: ["A7.03"], readyAfter: "A7.03"}}})}));
+vi.mock("./readiness", async original => ({...await original<typeof import("./readiness")>(), loadQuestionTags: async () => ({kind: "question-scheme-tags", objectives: {"NP1.01": {year: 7, term: 1, text: "Understand the term multiple"}, "A7.03": {year: 9, term: 1, text: "Find the gradient of a line"}}, parts: {"q1#1": {on: ["A7.03"], readyAfter: "A7.03"}}})}));
 vi.mock("../worksheet/ai/scheme", () => ({loadSchoolScheme: async () => ({units: [{code: "A7", title: "Straight line graphs"}]})}));
 vi.mock("./pdf", () => ({assetUrl: (p: string) => p, downloadBlob: vi.fn(), preloadQuestion: vi.fn(), questionImage: vi.fn(), stackImage: vi.fn()}));
 
@@ -111,6 +111,33 @@ describe("question bank: scheme codes", () => {
     await act(async () => fireEvent.click(screen.getByRole("button", {name: "Find"})));
     expect(location.search).toBe("?code=A7.03");
     expect(screen.getByRole("heading", {level: 1, name: "Find the gradient of a line"})).toBeInTheDocument();
+  });
+});
+
+describe("question bank: From and Up to", () => {
+  it("opens a link with Up to, says how many questions are in range, and clears it from the empty state", async () => {
+    mocks.index = index();
+    await loaded("?upto=A7.03");
+    expect(await screen.findByText("Up to A7.03: 1 question in range")).toBeInTheDocument();
+    await act(async () => { history.pushState({}, "", "/question-bank?upto=NP1.01"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(await screen.findByRole("heading", {name: "No questions in this range"})).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Clear From and Up to"})));
+    expect(location.search).toBe("");
+  });
+
+  it("keeps a mistyped code in the box with a specific error, and applies a valid one", async () => {
+    mocks.index = index();
+    await loaded("");
+    const box = screen.getByLabelText("Up to");
+    await act(async () => { fireEvent.focus(box); fireEvent.change(box, {target: {value: "lesson 3"}}); fireEvent.blur(box); });
+    expect(screen.getByRole("alert")).toHaveTextContent("Type a scheme unit or objective, such as A7.03.");
+    expect((box as HTMLInputElement).value).toBe("lesson 3");
+    await act(async () => { fireEvent.change(box, {target: {value: "a7.99"}}); fireEvent.keyDown(box, {key: "Enter"}); });
+    expect(location.search).toBe("?upto=A7.99");
+    expect(await screen.findByText("A7.99 is not in the scheme.")).toBeInTheDocument();
+    await act(async () => { fireEvent.change(box, {target: {value: "a7.3"}}); fireEvent.blur(box); });
+    expect(location.search).toBe("?upto=A7.03");
+    expect(await screen.findByText("Up to A7.03: 1 question in range")).toBeInTheDocument();
   });
 });
 

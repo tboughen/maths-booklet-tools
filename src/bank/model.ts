@@ -2,6 +2,7 @@ import { compareAccessibility, type QuestionPerformance } from "./performance";
 import type { PartPerformanceData } from "./partPerformance";
 import { bankAssetPath, validateWorkedSolution, type WorkedSolution } from "../../workedSolution";
 import { paperDetailPath, type DetailKey } from "../../bankCatalogueSplit";
+import { normalizeSchemeCode, SCHEME_CODE } from "./schemeCodes";
 
 export type Tier = "all" | "F" | "H";
 export type CalculatorFilter = "all" | "yes" | "no";
@@ -153,6 +154,9 @@ export interface BankRoute {
   view: number;
   /** Set only when the address asked for a view that does not exist; the route then opens the first view. */
   viewError?: string;
+  /** School scheme window (schemeSearch.ts): only question parts that need nothing after `upTo`, and practise something from `from` on. */
+  from?: string;
+  upTo?: string;
 }
 
 export const emptyRoute: BankRoute = {bankView: "questions", code: "", tier: "all", calculator: "all", collection: "all", crossover: "all", revision: "hide", question: "", view: 0};
@@ -167,6 +171,7 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
   if (paper) return {...emptyRoute, bankView: "questions", paper, question: p.get("question") || "", ...readView(p.get("view"), viewCount(catalogue, p.get("question") || ""))};
   return {
     bankView: p.get("bankView") === "topics" ? "topics" : "questions",
+    ...schemeWindow(p.get("from"), p.get("upto")),
     code: catalogue?.aliases[raw] || raw,
     tier: p.get("tier") === "F" || p.get("tier") === "H" ? p.get("tier") as Tier : "all",
     calculator: p.get("calc") === "yes" || p.get("calc") === "no" ? p.get("calc") as CalculatorFilter : "all",
@@ -177,6 +182,15 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
     question: p.get("question") || "",
     ...readView(p.get("view"), viewCount(catalogue, p.get("question") || "")),
   };
+}
+
+/** The scheme window in an address, kept only when written like a scheme code ("a7.3" becomes "A7.03"). */
+function schemeWindow(from: string | null, upTo: string | null): Pick<BankRoute, "from" | "upTo"> {
+  const read = (text: string | null) => { const code = normalizeSchemeCode(text ?? ""); return SCHEME_CODE.test(code) ? code : undefined; };
+  const window: Pick<BankRoute, "from" | "upTo"> = {}, f = read(from), u = read(upTo);
+  if (f) window.from = f;
+  if (u) window.upTo = u;
+  return window;
 }
 
 /** Most views a question link may name; matches the cap old links were clamped to. */
@@ -219,6 +233,8 @@ export function routeQuery(route: BankRoute): string {
   if (route.collection !== "all") p.set("collection", route.collection);
   if (route.crossover === "only") p.set("crossover", "only");
   if (route.revision === "include") p.set("revision", "include");
+  if (route.from) p.set("from", route.from);
+  if (route.upTo) p.set("upto", route.upTo);
   if (route.question) p.set("question", route.question);
   if (route.view > 0) p.set("view", String(route.view + 1));
   const query = p.toString();
