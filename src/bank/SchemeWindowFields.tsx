@@ -32,8 +32,8 @@ function WindowBox({id, list, label, hint, value, error, onCommit, onFocus}: {
   };
   const keys = (event: KeyboardEvent) => { if (event.key === "Enter") { event.preventDefault(); commit(); } };
   const message = typed || (text === (value ?? "") ? error : "");
-  return <label htmlFor={id}>{label} <input id={id} list={list} type="text" inputMode="text" autoComplete="off" spellCheck={false} placeholder={hint} value={text}
+  return <div className="qb-window-field"><label htmlFor={id}>{label}</label><input id={id} list={list} type="text" inputMode="text" autoComplete="off" spellCheck={false} placeholder={hint} value={text}
     aria-invalid={message ? true : undefined} aria-describedby={message ? `${id}-error` : undefined}
     onFocus={onFocus} onChange={e => setText(e.target.value)} onBlur={commit} onKeyDown={keys}/>
-    {message && <span id={`${id}-error`} className="qb-field-error" role="alert">{message}</span>}</label>;
+    {message && <span id={`${id}-error`} className="qb-field-error">{message}</span>}</div>;
 }

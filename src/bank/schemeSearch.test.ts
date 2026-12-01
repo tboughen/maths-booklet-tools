@@ -63,6 +63,10 @@ describe("From and Up to", () => {
     expect(window("A7.03").questions.map(q => q.id)).toEqual(["q1"]);
     expect(window("A8", "A8").questions.map(q => [q.id, q.parts.map(p => p.label)])).toEqual([["q1", ["1b"]]]);
   });
+  it("places a part whose practised codes are all retired by its readyAfter", () => {
+    const retired = {...tags, parts: {...tags.parts, "q2#2": {on: ["GM7.06"], readyAfter: "A7.03"}}};
+    expect(withinWindow(searched, retired, windowBounds(retired, {from: "A7.03"})).questions.map(q => q.id)).toEqual(["q1", "q2"]);
+  });
   it("names a code that is not in the scheme, or a From after Up to, and then does not filter", () => {
     expect(windowBounds(tags, {upTo: "A7.99"}).errors).toEqual({upTo: "A7.99 is not in the scheme."});
     const backwards = windowBounds(tags, {from: "A8.02", upTo: "A7.01"});

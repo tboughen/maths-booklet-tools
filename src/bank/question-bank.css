@@ -499,3 +499,4 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-filters input[aria-invalid="true"] { border-color: #b3261e; }
 .qb-field-error { color: #b3261e; font-size: 13px; }
 .qb-window-note { display: block; }
+.qb-window-field { display: grid; gap: 6px; font-size: 14px; }

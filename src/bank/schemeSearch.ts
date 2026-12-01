@@ -100,7 +100,10 @@ export function withinWindow<Q extends BankListQuestion, C extends BankCatalogue
     const hash = key.indexOf("#");
     if (hash < 0) continue;
     const ready = part.readyAfter === undefined ? undefined : rank.get(objectiveOf(part.readyAfter));
-    const practised = (part.on ?? []).map(code => rank.get(objectiveOf(code)) ?? -1);
+    // A "+H" code (needs the objective's Higher-only part) sits at its objective in the order. A part whose practised
+    // codes are all retired from the scheme is placed by its readyAfter, which is always a current objective.
+    const known = (part.on ?? []).flatMap(code => { const i = rank.get(objectiveOf(code)); return i === undefined ? [] : [i]; });
+    const practised = known.length ? known : ready === undefined ? [] : [ready];
     if (bounds.upTo !== undefined && (ready === undefined || ready > bounds.upTo)) continue;
     if (bounds.from !== undefined && !practised.some(i => i >= bounds.from!)) continue;
     for (const label of key.slice(hash + 1).split("+")) inside.add(`${key.slice(0, hash)}#${label}`);

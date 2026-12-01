@@ -130,11 +130,13 @@ describe("question bank: From and Up to", () => {
     await loaded("");
     const box = screen.getByLabelText("Up to");
     await act(async () => { fireEvent.focus(box); fireEvent.change(box, {target: {value: "lesson 3"}}); fireEvent.blur(box); });
-    expect(screen.getByRole("alert")).toHaveTextContent("Type a scheme unit or objective, such as A7.03.");
+    expect(box).toHaveAccessibleDescription("Type a scheme unit or objective, such as A7.03.");
+    expect(box).toHaveAccessibleName("Up to");
     expect((box as HTMLInputElement).value).toBe("lesson 3");
     await act(async () => { fireEvent.change(box, {target: {value: "a7.99"}}); fireEvent.keyDown(box, {key: "Enter"}); });
     expect(location.search).toBe("?upto=A7.99");
-    expect(await screen.findByText("A7.99 is not in the scheme.")).toBeInTheDocument();
+    await waitFor(() => expect(box).toHaveAccessibleDescription("A7.99 is not in the scheme."));
+    expect(screen.getByText("Filters: A7.99 is not in the scheme.")).toBeInTheDocument();
     await act(async () => { fireEvent.change(box, {target: {value: "a7.3"}}); fireEvent.blur(box); });
     expect(location.search).toBe("?upto=A7.03");
     expect(await screen.findByText("Up to A7.03: 1 question in range")).toBeInTheDocument();
