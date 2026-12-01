@@ -22,7 +22,7 @@ const fromMarker = /^<!-- library-from: ([^\n]*?) -->\n?/;
 // The nightly run's closing comment names the version it published: <!-- library-rebuilt {"updated":"YYYY-MM-DD"} -->.
 const rebuiltMarker = /<!-- library-rebuilt (\{[^\n]*?\}) -->/;
 const requestMarker = /<!-- library-request (\{[^\n]*?\}) -->/g;
-// Ten lessons keep a request within the free Workers plan's 50 subrequests (one list call, two calls a lesson).
+// Ten lessons keep a request within the free Workers plan's 50 subrequests (one list call, at most three a lesson).
 export const requestLimits = { lessons: 10, days: 120 };
 const teacherCode = /^[A-Z]{2,4}$/;
 const classText = /^[A-Z0-9][A-Z0-9 /-]{0,11}$/;
@@ -153,13 +153,19 @@ async function requestLessons(body, env, email, gh, fetcher) {
     try {
       const thread = threads.findLast(t => sameKey(t, key));
       // The same person asking again for the same teacher (a retry) changes nothing.
-      if (thread?.rawRequests?.some(r => r.from === request.from && r.by === by)) { done.push(lesson); continue; }
+      if (thread?.rawRequests?.some(r => r.from === request.from && r.by === by)) {
+        // If the first try saved the request but not its note, the note goes on now.
+        if (!thread.comments.some(c => c.mine)) await gh.call('POST', `/issues/${thread.number}/comments`, { body: `${from}${words}.${text ? `\n\n${text}` : ''}` });
+        done.push(lesson); continue;
+      }
       let n = thread?.number;
       if (n) {
         // An earlier thread (an "Ask for this" or an earlier request) gains this request: the note first, then
         // the marker and labels in one write, so a label never lands without the note that explains it.
         await gh.call('POST', `/issues/${n}/comments`, { body: `${from}${words}.${text ? `\n\n${text}` : ''}` });
-        await gh.call('PATCH', `/issues/${n}`, { body: `${thread.body.trimEnd()}\n${line}`, labels: [...new Set([...thread.labels, 'new-lesson', 'queued'])] });
+        await gh.call('PATCH', `/issues/${n}`, { body: `${thread.body.trimEnd()}\n${line}` });
+        // Labels are added, never replaced, so an editor's change in the meantime stands.
+        await gh.call('POST', `/issues/${n}/labels`, { labels: ['new-lesson', 'queued'] });
         done.push(lesson);
         continue;
       } else {

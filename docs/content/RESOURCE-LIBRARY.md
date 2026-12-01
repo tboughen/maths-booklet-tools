@@ -199,7 +199,7 @@ not exist yet by leaving a comment with their code ("AMA"), and the nightly run 
   plan's subrequests; the same person asking again for the same teacher changes nothing, so a retry is safe.
 - **Queue for tonight** is refused on a lesson not made yet unless it was requested, so an old comment can never be
   queued as a change to a booklet that does not exist.
-- The row turns **requested**: a dashed blue square and ring segment, "Requested by AMA · for 7X2 · needed by 3 Dec ·
+- The row turns **requested**: a dashed blue square, a pale blue ring segment, "Requested by AMA · for 7X2 · needed by 3 Dec ·
   in tonight's build queue" and a "New build tonight" chip. Feedback to act on lists them under **New lessons to
   build**, and its footer counts new lessons and changes apart.
 - Editors can **Take out of the queue** or **Close the request**; a teacher who sent every request and wrote every

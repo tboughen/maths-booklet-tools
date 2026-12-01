@@ -334,7 +334,7 @@ test('library feedback takes requests for lessons not made yet, straight into th
   assert.deepEqual(sentOne.data.done, ['GM1.05', 'GM1.06']);
   const patched = sentOne.sent.find(([m, u]) => m === 'PATCH' && u.endsWith('/issues/7'));
   assert.match(patched[2].body, /<!-- library-request \{"by":"AMA","class":"7X2","needed":"\d{4}-\d{2}-\d{2}","when":"[^"]+","from":"sam\.jones%40school\.example"\} -->$/);
-  assert.deepEqual(patched[2].labels, ['library-feedback', 'lesson', 'new-lesson', 'queued']);
+  assert.ok(sentOne.sent.some(([m, u, b]) => m === 'POST' && u.endsWith('/issues/7/labels') && b.labels.join() === 'new-lesson,queued'));
   // No extra read of the issue, and the note goes before the label change.
   assert.ok(!sentOne.sent.some(([m, u]) => m === 'GET' && u.endsWith('/issues/7')));
   assert.ok(sentOne.sent.findIndex(([m, u]) => m === 'POST' && u.endsWith('/issues/7/comments')) < sentOne.sent.indexOf(patched));
@@ -353,9 +353,13 @@ test('library feedback takes requests for lessons not made yet, straight into th
   assert.equal(listed.data.threads[0].newLesson, true);
   assert.doesNotMatch(JSON.stringify(listed.data), /school\.example/);
   // Asking again for the same teacher (a retry) writes nothing.
-  const again = await feedback('POST', { ...ask, lessons: ['GM1.05'], by: 'AMA' }, { env, issues: [{ ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued']), body }] });
+  const noted = [{ databaseId: 3, body: '<!-- library-from: sam.jones%40school.example -->\nRequested for AMA.', createdAt: '2026-12-01T05:00:00Z' }];
+  const again = await feedback('POST', { ...ask, lessons: ['GM1.05'], by: 'AMA' }, { env, issues: [{ ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued'], noted), body }] });
   assert.deepEqual(again.data.done, ['GM1.05']);
   assert.ok(!again.sent.some(([m, u]) => (m === 'POST' && !u.endsWith('/graphql')) || m === 'PATCH'));
+  // A first try that saved the request but lost its note: the retry posts only the note.
+  const lost = await feedback('POST', { ...ask, lessons: ['GM1.05'], by: 'AMA' }, { env, issues: [{ ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued']), body }] });
+  assert.deepEqual(lost.sent.filter(([m, u]) => m !== 'GET' && !u.endsWith('/graphql')).map(([m, u]) => [m, u.replace(/.*\/issues/, '')]), [['POST', '/7/comments']]);
   // The teacher who asked may cancel it; nobody else but an editor.
   const mine = { ...openIssue(g105, ['library-feedback', 'lesson', 'new-lesson', 'queued'], [{ databaseId: 3, body: '<!-- library-from: sam.jones%40school.example -->\nRequested for AMA.', createdAt: '2026-12-01T05:00:00Z' }]), body };
   assert.equal((await feedback('POST', { action: 'no-change', ...g105 }, { env, issues: [mine] })).response.status, 200);
