@@ -78,7 +78,10 @@ Each entry in `resources` is one booklet:
   copy has one: the current copy the highest, each `history` entry its own, none repeated (oldest is v1). A
   replacement takes the next number; "Make current again" brings an old copy back as a new number (v2 returns as
   v4), so nothing is ever renumbered. The row shows `v3`, History numbers each copy, and the rebuilt notice says
-  "v3 is ready". An adaptation counts its own versions. A one-off has none.
+  "v3 is ready". An adaptation counts its own versions. A one-off has none. The build sets the
+  printed mark (`lesson.version`) on lesson booklets only; a unit booklet's lessons print no mark, since their
+  numbers would not match the unit booklet's row. Word keeps the lesson version in `cp:version` only for a
+  one-lesson file.
 - `builder` (optional, on the resource and on each `history` entry): `{ "standard": "0.4.8", "tools": "2245c14" }`,
   the booklet standard and tools commit that built that copy. It stays in this source list, BUILD.txt and the
   Word/PDF file details (Word `cp:version` "v3 · Builder 0.4.8 (tools 2245c14)", PDF Subject and Keywords);

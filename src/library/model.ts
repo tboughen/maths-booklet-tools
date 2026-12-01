@@ -209,10 +209,10 @@ export function writeState(state: LibraryState): string {
   return `?${p}`;
 }
 
-/** An editor's ✓ Checked on one version of a booklet: it stays only while that version is current. */
 /** "v3", or "" before a booklet is numbered. */
 export const versionTag = (copy: { number?: number }) => (copy.number ? `v${copy.number}` : "");
 
+/** An editor's ✓ Checked on one version of a booklet: it stays only while that version is current. */
 export type Check = { updated: string; by: string; at: string };
 export type Checks = Record<string, Check>;
 /** The list as the page shows it: a waiting booklet checked at its current version is ready. */

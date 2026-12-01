@@ -96,7 +96,7 @@ function checkNumbers(at, r, problems) {
   if (copies.some(c => !Number.isInteger(c.number) || c.number < 1 || c.number > 999)) { problems.push(`${at}: every copy needs a version number from 1 (v1), the current one and each earlier one.`); return; }
   const numbers = copies.map(c => c.number);
   if (new Set(numbers).size !== numbers.length) problems.push(`${at}: version number v${numbers.find((n, i) => numbers.indexOf(n) !== i)} is used twice.`);
-  if (r.history?.some(old => old.number >= r.number)) problems.push(`${at}: the current copy, v${r.number}, must have the highest version number.`);
+  if (copies.slice(1).some(old => old.number >= r.number)) problems.push(`${at}: the current copy, v${r.number}, must have the highest version number.`);
 }
 
 /** A one-off: its shelf, a used date (unless kept), and no lesson, part or version. */
