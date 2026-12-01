@@ -34,7 +34,7 @@ function scaleAt(frame: HTMLElement, x: number, y: number): number {
 }
 
 /** Follows one pointer from a pointerdown on a tool part until it lifts, even if the part is redrawn meanwhile. */
-function follow(e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) {
+function followPointer(e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) {
   e.stopPropagation(); e.preventDefault();
   const id = e.pointerId;
   // Captured, so a drag ends even when the pointer lifts outside the window.
@@ -97,8 +97,25 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
   const [readout, setReadout] = useState("");
   const [arc, setArc] = useState<P[]>();
   const [loupe, setLoupe] = useState<P>();
-  const live = useRef(state); live.current = state;
-  const change = (next: MathsToolsState) => { live.current = next; onChange(next); };
+  // The tools keep their own copy of where they are. While a tool is dragged only the tools redraw, and the page is told
+  // a few times a second and when the drag ends (Tim, 1 Dec 2026: on a school laptop every move redrew the whole
+  // question bank, so the compasses' parts lagged behind each other). A change from outside (the rail) is taken at once.
+  const [own, setOwn] = useState(state), [given, setGiven] = useState(state);
+  const sent = useRef(state), dragging = useRef(false), pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+  if (state !== given) { setGiven(state); if (state !== sent.current) setOwn(state); }
+  const live = useRef(own); live.current = own;
+  const onChangeRef = useRef(onChange); onChangeRef.current = onChange;
+  const [flush] = useState(() => () => { clearTimeout(pending.current); pending.current = undefined; if (sent.current !== live.current) { sent.current = live.current; onChangeRef.current(live.current); } });
+  const change = (next: MathsToolsState) => {
+    live.current = next; setOwn(next);
+    if (!dragging.current) flush();
+    else pending.current ??= setTimeout(flush, 250);
+  };
+  const follow = (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => {
+    dragging.current = true;
+    followPointer(e, move, () => { dragging.current = false; flush(); end?.(); });
+  };
+  useEffect(() => flush, [flush]);
   const [frame] = useState(() => () => svg.current?.parentElement as HTMLElement | undefined);
   const origin = (): P => { const r = svg.current?.getBoundingClientRect(); return r ? [r.left, r.top] : [0, 0]; };
   /** Pixels per printed mm at a point in the frame. */
@@ -138,7 +155,7 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
 
   // The magnifier follows the pointer while it is near the ruler or protractor.
   useEffect(() => {
-    if (!state.loupe || (!state.ruler && !state.protractor)) { setLoupe(undefined); return; }
+    if (!own.loupe || (!own.ruler && !own.protractor)) { setLoupe(undefined); return; }
     const move = (e: PointerEvent) => {
       const [ox, oy] = origin(), x = e.clientX - ox, y = e.clientY - oy, s = live.current;
       const near = ([["ruler", s.ruler], ["protractor", s.protractor]] as const).some(([name, tool]) => {
@@ -151,11 +168,11 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
     };
     window.addEventListener("pointermove", move);
     return () => window.removeEventListener("pointermove", move);
-  }, [frame, state.loupe, state.ruler, state.protractor]);
+  }, [frame, own.loupe, own.ruler, own.protractor]);
 
   // A tool just put out has no place until the first layout puts it near the middle.
   const placed = <T extends { x: number }>(tool?: T) => tool && !Number.isNaN(tool.x) ? tool : undefined;
-  const ruler = placed(state.ruler), prot = placed(state.protractor), comp = placed(state.compasses), trace = placed(state.trace);
+  const ruler = placed(own.ruler), prot = placed(own.protractor), comp = placed(own.compasses), trace = placed(own.trace);
   const parts: ReactNode[] = [];
   // The tracing paper lies under the other tools, so the ruler can rest on it.
   if (trace) parts.push(<TracingPaperTool key="trace" paper={trace} live={liveTrace} set={setTrace} k={k} origin={origin} frame={frame} settings={settings} setReadout={setReadout} follow={follow} undo={paperUndo}
