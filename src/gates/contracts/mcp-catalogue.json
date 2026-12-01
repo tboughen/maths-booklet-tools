@@ -1729,6 +1729,11 @@
                         ],
                         "additionalProperties": false
                       },
+                      "version": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999
+                      },
                       "teacherNotes": {
                         "default": "",
                         "type": "string",
