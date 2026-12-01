@@ -1,6 +1,6 @@
 import { typesetForPrint } from "./typeset";
 import { card as measureCard, growLastSpace } from "./render";
-import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, bookletCode, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, ncetmChipLabel, MISCONCEPTION, misconceptionBoxColours, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
+import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, bookletCode, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, VERSION_MARK, versionMark, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, ncetmChipLabel, MISCONCEPTION, misconceptionBoxColours, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
 import { LESSON_WORDS, ncetmTag, checkInWords, endLabel, lessonShift, tileLines, lessonWords, sectionTitle, type Booklet, type LessonWords, type Intro, type Lesson, type Retrieval, type Revision, type Section } from "./booklet";
 import {
   CARD_RULE,
@@ -161,7 +161,7 @@ function lessonHead(doc: Booklet["document"], lesson: Lesson, number: number, ct
   const tagLines = coverTag(lesson);
   const tag = tagLines.length
     ? tagLines.map((t, i) => para(run(t, { bold: !i, color: "#ffffff", sizeMm: COVER_TAG.size }), { align: "right", line: lh(COVER_TAG.size), right: B.startPad })).join(gap(COVER_TAG.gap))
-    : para("", { align: "right", line: lh(pt(14)), right: B.startPad });
+    : para(versionMark(lesson) ? run(versionMark(lesson), { color: VERSION_MARK.colour, sizeMm: VERSION_MARK.size }) : "", { align: "right", line: lh(pt(14)), right: B.startPad });
   const out = [
     table(
       [B.startPad, B.tile, 5, tw_ + WORD_WRAP_SLACK_MM, tagW - WORD_WRAP_SLACK_MM],
@@ -808,10 +808,12 @@ export async function writeBookletDocx(saved: Booklet, options: BookletDocxOptio
   const issues = [...rendered.issues];
   for (const i of ctx.issues) if (!issues.some((j) => j.message === i.message && j.lesson === i.lesson && j.section === i.section && j.question === i.question)) issues.push(i);
   const lessonNo = numbering && lessonWords(doc).numbered ? ` lesson ${numbering.lessonOffset + 1 + lessonShift(doc)}` : "";
+  // File details (Tim, 1 December 2026): the lesson version and what built it ("v3 · Builder 0.4.8 (tools 2245c14)"); never printed.
+  const lessonVersion = doc.lessons.length === 1 ? versionMark(doc.lessons[0]) : "";
   const bytes = await writePackage({
     body: body + LAST_PARAGRAPH + sect,
     ctx,
-    options,
+    options: { ...options, version: [lessonVersion, options.version].filter(Boolean).join(" · ") || undefined },
     title: `${doc.title}${lessonNo}${view === "answers" ? " (answers)" : ""}`,
     subject: [bookletCode(doc), doc.group].filter(Boolean).join(" "),
     keywords: ["MathsDock booklet", bookletCode(doc), doc.group, view === "answers" ? "answers" : "pupil"].filter(Boolean).join("; "),

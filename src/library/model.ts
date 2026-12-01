@@ -12,10 +12,11 @@ export type ResourceType = "unit-booklet" | "lesson-booklet" | "revision-lesson"
  * `board` and `board-answers` are a silent starter run's screen copies (one card a page), shown in Present, never listed.
  */
 export type LibraryFile = { role: "pupil" | "answers" | "source" | "board" | "board-answers"; format: "pdf" | "docx" | "json"; name: string; bytes: number; href: string };
-export type Earlier = { updated: string; note?: string; files: LibraryFile[] };
+/** number: the printed lesson version (v1, v2…), on every copy once a booklet is numbered (Tim, 1 December 2026). */
+export type Earlier = { updated: string; note?: string; files: LibraryFile[]; number?: number };
 export type Resource = {
   id: string; year: number; unit: string; lesson?: string; version: string; part?: string; note?: string;
-  title: string; type: ResourceType; status: "ready" | "waiting"; updated: string; files: LibraryFile[]; history: Earlier[];
+  title: string; type: ResourceType; status: "ready" | "waiting"; updated: string; files: LibraryFile[]; history: Earlier[]; number?: number;
   /** One-offs only: the class, the day it is used, who asked for it, their sign-in email (they may delete it) and Kept (never folds away). */
   class?: string; used?: string; askedBy?: string; owner?: string; kept?: boolean;
   /** A silent starter run (one-offs only): page n is a starter, and the classes it was made for. */
@@ -209,6 +210,9 @@ export function writeState(state: LibraryState): string {
 }
 
 /** An editor's ✓ Checked on one version of a booklet: it stays only while that version is current. */
+/** "v3", or "" before a booklet is numbered. */
+export const versionTag = (copy: { number?: number }) => (copy.number ? `v${copy.number}` : "");
+
 export type Check = { updated: string; by: string; at: string };
 export type Checks = Record<string, Check>;
 /** The list as the page shows it: a waiting booklet checked at its current version is ready. */
