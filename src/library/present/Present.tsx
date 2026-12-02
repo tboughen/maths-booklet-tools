@@ -338,7 +338,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
 
   const { settings, drawing, now } = pen;
 
-  const enterDisplay = () => { setDisplay(true); void root.current?.requestFullscreen?.().catch(() => undefined); (document.activeElement as HTMLElement | null)?.blur(); };
+  const enterDisplay = () => { setDisplay(true); if (!annotating) pen.toggle(); void root.current?.requestFullscreen?.().catch(() => undefined); (document.activeElement as HTMLElement | null)?.blur(); };
   const pinsRef = useRef(pins); pinsRef.current = pins;
   const leaveDisplay = useCallback(() => { setDisplay(false); if (pinsRef.current.some((p) => p.quick)) setAskSend(true); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); }, []);
   const addPin = useCallback((side: number, x: number, y: number, quick: boolean) => { const pin = { id: ++pinCount.current, side, x, y, text: "", quick }; setPins((old) => [...old, pin]); return pin; }, []);

@@ -62,7 +62,8 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   the Display dock (Tim, 29 Nov 2026). Zoomed in, the Question Bank's overview map shows the page in view with a box for
   the part on screen; click or drag in it to move. Shown or hidden is shared with the Question Bank (`qb-overview`).
 - **Display** goes full screen with only the pages, the rail and a dock (page number, Pupil | Answers, Annotate,
-  Exit Display). Escape puts the pen down first, then leaves Display. The current page stays at the top.
+  Exit Display). Display opens with the pen tools out, ready to write (Tim, 2 Dec 2026). Escape puts the pen down
+  first, then leaves Display. The current page stays at the top.
 - The right column's cards fold: Pages (a small picture of each page with its ink, drawn as it scrolls into view) and one small "Pen and keys" info card,
   the default pattern for help (Tim, 29 Nov 2026). Under 1,100 px wide the column hides.
 - Ink never reaches a download or link.
