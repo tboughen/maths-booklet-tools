@@ -30,7 +30,9 @@ export type Part = { name: string; from: string; to: string };
 export type LibraryUnit = { code: string; title: string; lessons?: { code: string; title: string }[]; parts?: Part[] };
 export type LibrarySection = { name: string; estimate?: boolean; units: LibraryUnit[] };
 export type LibraryYear = { year: number; now?: string; sections: LibrarySection[] };
-export type Library = { schema: "mathsdock-library-served/2"; published: string; years: LibraryYear[]; resources: Resource[] };
+/** School terms as [first, last] day ranges (Tim, 2 Dec 2026), from the private bank list; see notices.ts. */
+export type Terms = { open: [string, string][]; closed: [string, string][] };
+export type Library = { schema: "mathsdock-library-served/2"; published: string; years: LibraryYear[]; resources: Resource[]; terms?: Terms };
 
 /**
  * An open feedback thread (scripts/cloudflare/library-feedback.mjs). A lesson of null is the whole unit,
@@ -243,7 +245,7 @@ export function applyChecks(list: Library, checks: Checks): Library {
 }
 
 /** A booklet the nightly run rebuilt from this person's comments, not yet checked: the run's note and their own comments. */
-export type Rebuilt = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; id: string; updated: string; closed: string; built?: boolean; note: string; mine: { when: string; text: string }[] };
+export type Rebuilt = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; id: string; updated: string; closed: string; built?: boolean; checked?: boolean; note: string; mine: { when: string; text: string }[] };
 /** Feedback from the Worker. `off` when the Worker has no GitHub token yet. */
 export type Feedback = { threads: Thread[]; checks: Checks; rebuilt: Rebuilt[]; canAct: boolean; me: string } | { off: string };
 export async function loadFeedback(fetcher: typeof fetch = fetch): Promise<Feedback> {
