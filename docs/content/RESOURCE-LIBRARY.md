@@ -248,6 +248,14 @@ again", copies the earlier files forward as the newest version), updates the ban
 `status: "waiting"`, publishes, comments what changed on the issue and closes it. It posts a summary in
 its thread and the project chat. Nothing is shared as ready until Tim checks it.
 
+**Last step: unit booklets** (Tim, 2 Dec 2026, after the 1 Dec run built GM2.01 to GM2.07 but not the GM2a unit
+booklet). Once the bank change is merged, the run checks every unit that had a lesson built or rebuilt with
+`node a3-worksheets/tools/unit-plan.mjs status <unit>/unit-plan.json` (project files; it reads `library.json` from
+the latest bank `origin/main`, never a local working tree). For each part it reports UNIT BOOKLET DUE, the run
+builds that part straight away with `build-unit.mjs` (booklet standard N41; a part does not wait for later
+parts), adds it as a `unit-booklet` entry with its `part` and `status: "waiting"`, merges and publishes again.
+The summary names every unit booklet built, or why none was due.
+
 The closing comment says what changed in a sentence staff can read and ends with a hidden marker naming
 the version it published, then the footer (not for "Make current again", which rebuilds nothing):
 
