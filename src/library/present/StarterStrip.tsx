@@ -63,8 +63,9 @@ export function StarterStrip({ numbers, page, goTo, answers, canAnswer, setAnswe
       if (!dragged && !ignore(e)) setRunning((r) => (left === 0 ? r : !r));
     }
     const move = (e: PointerEvent) => { if (down && e.buttons) dragged = true; };
-    window.addEventListener("keydown", press); window.addEventListener("keyup", release); window.addEventListener("pointermove", move);
-    return () => { window.removeEventListener("keydown", press); window.removeEventListener("keyup", release); window.removeEventListener("pointermove", move); };
+    const lost = () => { down = false; };
+    window.addEventListener("keydown", press); window.addEventListener("keyup", release); window.addEventListener("pointermove", move); window.addEventListener("blur", lost);
+    return () => { window.removeEventListener("keydown", press); window.removeEventListener("keyup", release); window.removeEventListener("pointermove", move); window.removeEventListener("blur", lost); };
   }, [left]);
   const setMinutes = (m: number) => { const s = Math.min(30, Math.max(1, m)) * MINUTE; setLength(s); setLeft(s); setRunning(false); };
   const number = numbers[page - 1] ?? page;

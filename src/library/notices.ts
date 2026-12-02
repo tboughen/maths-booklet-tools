@@ -75,7 +75,7 @@ export function noticeState(key: string, marks: NoticeMarks, now: Date, terms?: 
   return "opened";
 }
 
-export type Notice = { key: string; when: string; words: string; year?: number; unit?: string; version?: string; title: string; idea?: number };
+export type Notice = { key: string; when: string; words: string; year?: number; unit?: string; version?: string; /** The one-off it is about, so a starter run's notice opens the Silent starters shelf. */ booklet?: string | null; title: string; idea?: number };
 
 /**
  * Everything for this person, newest first: lessons built or rebuilt for them (while the library still holds that
@@ -84,14 +84,14 @@ export type Notice = { key: string; when: string; words: string; year?: number; 
 export function forYou(rebuilt: Rebuilt[], threads: Thread[], ideas: Idea[], name: (t: Named) => string): Notice[] {
   const out: Notice[] = [];
   for (const x of rebuilt) {
-    out.push({ key: `rebuilt:${x.number}:${x.updated}`, when: x.closed || x.updated, year: x.year, unit: x.unit, version: x.version, title: name(x), words: `${x.built ? "Built from your request" : "Rebuilt from your feedback"} · ${day(x.updated)}` });
+    out.push({ key: `rebuilt:${x.number}:${x.updated}`, when: x.closed || x.updated, year: x.year, unit: x.unit, version: x.version, booklet: x.booklet, title: name(x), words: `${x.built ? "Built from your request" : "Rebuilt from your feedback"} · ${day(x.updated)}` });
   }
   for (const t of threads) {
     const first = t.comments.find((c) => c.mine)?.when ?? (t.requests ?? []).find((r) => r.mine)?.when;
     if (!first) continue;
     const reply = t.comments.filter((c) => !c.mine && c.when > first).at(-1);
     if (!reply) continue;
-    out.push({ key: `reply:${t.number}:${reply.when}`, when: reply.when, year: t.year, unit: t.unit, version: t.version, title: name(t), words: `${reply.who} replied: “${reply.text}”` });
+    out.push({ key: `reply:${t.number}:${reply.when}`, when: reply.when, year: t.year, unit: t.unit, version: t.version, booklet: t.booklet, title: name(t), words: `${reply.who} replied: “${reply.text}”` });
   }
   for (const i of ideas.filter((x) => x.mine)) {
     if (i.answer) out.push({ key: `idea-answer:${i.number}`, when: i.answer.when, idea: i.number, title: i.text.split("\n")[0], words: `${i.answer.who}: “${i.answer.text}”` });

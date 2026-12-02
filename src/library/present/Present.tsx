@@ -295,6 +295,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // A silent starter run opens on the class's starter for today; a lesson reached from its starter opens where the
   // class stopped. Both happen once, when the class's copies have settled.
   const [printError, setPrintError] = useState("");
+  useEffect(() => setPrintError(""), [side]);
   const autoGo = useRef(""), autoDone = useRef(""), pageUsed = useRef(false), pageUsedFn = useRef(onPageUsed);
   useEffect(() => { pageUsedFn.current = onPageUsed; });
   useEffect(() => {
@@ -464,7 +465,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
         {starterBoard && <StarterStrip numbers={starterNumbers(build.resource).slice(0, sizes.length)} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
           annotating={annotating} toggleAnnotate={pen.toggle} lesson={next ? { label: "Lesson", go: goNext } : undefined} exit={leaveDisplay}
           print={() => {
-            const tab = window.open("", "_blank"); // Inside the click, so a pop-up blocker lets it through.
+            // A new tab would take the screen out of full screen and end Display, so in full screen the file downloads.
+            const tab = document.fullscreenElement ? null : window.open("", "_blank"); // Inside the click, for the pop-up blocker.
             setPrintError("");
             void import("../starterPrint").then(({ openPrintFile, printOne }) => openPrintFile(tab, buildUrl(build.print.pupil), (b) => printOne(b, side - 1), `${build.print.pupil.name.replace(/_pupil\.pdf$/, "")}_starter.pdf`))
               .catch((e: Error) => { tab?.close(); setPrintError(e.message || "The print file could not be made. Try again."); });

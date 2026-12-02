@@ -172,7 +172,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   function openNotice(n: Notice) {
     setMarks(markOpened(marks, n.key, new Date()));
     if (n.idea) { setFocusIdea(null); window.setTimeout(() => setFocusIdea(n.idea ?? null)); }
-    else if (n.year && n.unit) openUnit(n.year, n.unit, n.version);
+    else if (n.year && n.unit) openUnit(n.year, n.unit, n.version, n.booklet);
   }
   useEffect(() => { if (list && !tools.off) announceRebuilt(forYou.length); }, [forYou, list, tools.off]);
 
