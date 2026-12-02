@@ -45,9 +45,11 @@ export function ZoomOverview({ stage, active, redrawKey }: { stage: RefObject<HT
     if (!el) return;
     const overflowing = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
     setNeeded(overflowing);
-    if (!overflowing || !map || !frame) return;
+    if (!overflowing) return;
+    // The scale is known before the map is first drawn, so a click in that first frame never scrolls to the top.
     const r = Math.min(OVERVIEW_SIZE / el.scrollWidth, OVERVIEW_SIZE / el.scrollHeight);
     ratio.current = r;
+    if (!map || !frame) return;
     frame.style.left = `${el.scrollLeft * r}px`; frame.style.top = `${el.scrollTop * r}px`;
     frame.style.width = `${el.clientWidth * r}px`; frame.style.height = `${el.clientHeight * r}px`;
     if (!full) return;
