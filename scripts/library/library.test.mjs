@@ -165,3 +165,15 @@ test('a starter run board copy keeps the top card of each A4 sheet', async () =>
   const landscape = await PDFDocument.create(); landscape.addPage([841.89, 595.28]);
   await assert.rejects(starterBoard(await landscape.save()), /landscape already/);
 });
+
+test('optional school term dates are checked and served for counting school days', () => {
+  const { root, list } = sample();
+  assert.equal('terms' in servedLibrary(list, root).list, false);
+  list.terms = { open: [['2026-09-08', '2026-12-18']], closed: [['2026-10-23', '2026-10-30']] };
+  assert.deepEqual(checkLibrary(list, root), []);
+  assert.deepEqual(servedLibrary(list, root).list.terms, list.terms);
+  delete list.terms.closed;
+  assert.deepEqual(servedLibrary(list, root).list.terms, { open: [['2026-09-08', '2026-12-18']], closed: [] });
+  for (const terms of [{ open: [] }, { open: [['2026-12-18', '2026-09-08']] }, { open: [['8 Sep', '2026-12-18']] }, { open: [['2026-09-08', '2026-12-18']], closed: 'x' }, []])
+    assert.match(checkLibrary({ ...list, terms }, root).join(), /"terms" needs/);
+});

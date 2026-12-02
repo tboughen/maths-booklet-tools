@@ -30,7 +30,9 @@ export type Part = { name: string; from: string; to: string };
 export type LibraryUnit = { code: string; title: string; lessons?: { code: string; title: string }[]; parts?: Part[] };
 export type LibrarySection = { name: string; estimate?: boolean; units: LibraryUnit[] };
 export type LibraryYear = { year: number; now?: string; sections: LibrarySection[] };
-export type Library = { schema: "mathsdock-library-served/2"; published: string; years: LibraryYear[]; resources: Resource[] };
+/** School terms as [first, last] day ranges (Tim, 2 Dec 2026), from the private bank list; see notices.ts. */
+export type Terms = { open: [string, string][]; closed: [string, string][] };
+export type Library = { schema: "mathsdock-library-served/2"; published: string; years: LibraryYear[]; resources: Resource[]; terms?: Terms };
 
 /**
  * An open feedback thread (scripts/cloudflare/library-feedback.mjs). A lesson of null is the whole unit,
@@ -243,7 +245,7 @@ export function applyChecks(list: Library, checks: Checks): Library {
 }
 
 /** A booklet the nightly run rebuilt from this person's comments, not yet checked: the run's note and their own comments. */
-export type Rebuilt = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; id: string; updated: string; closed: string; built?: boolean; note: string; mine: { when: string; text: string }[] };
+export type Rebuilt = { number: number; year: number; unit: string; version: string; lesson: string | null; booklet?: string | null; id: string; updated: string; closed: string; built?: boolean; checked?: boolean; note: string; mine: { when: string; text: string }[] };
 /** Feedback from the Worker. `off` when the Worker has no GitHub token yet. */
 export type Feedback = { threads: Thread[]; checks: Checks; rebuilt: Rebuilt[]; canAct: boolean; me: string } | { off: string };
 export async function loadFeedback(fetcher: typeof fetch = fetch): Promise<Feedback> {
@@ -258,10 +260,10 @@ export type FeedbackAction = { action: "comment" | "delete" | "queue" | "unqueue
 /** What an action does to the feedback the page holds, so the page can show it before the Worker answers. */
 export function predictFeedback(old: Feedback, a: FeedbackAction): Feedback {
   if ("off" in old) return old;
-  // Checking a rebuilt booklet, or commenting on it again, ends its notice.
-  if ((a.action === "check" || a.action === "comment") && old.rebuilt.some((x) => same(x, a))) {
-    return predictFeedback({ ...old, rebuilt: old.rebuilt.filter((x) => !same(x, a)) }, a);
-  }
+  // Commenting on a rebuilt booklet again ends its notice; checking it marks it checked, so the Noticeboard keeps it
+  // until its teacher has seen it (as the Worker does).
+  if (a.action === "comment" && old.rebuilt.some((x) => same(x, a))) return predictFeedback({ ...old, rebuilt: old.rebuilt.filter((x) => !same(x, a)) }, a);
+  if (a.action === "check" && old.rebuilt.some((x) => same(x, a) && !x.checked)) return predictFeedback({ ...old, rebuilt: old.rebuilt.map((x) => (same(x, a) ? { ...x, checked: true } : x)) }, a);
   if (a.action === "check" && a.id && a.updated) return { ...old, checks: { ...old.checks, [a.id]: { updated: a.updated, by: old.me, at: new Date().toISOString() } }, threads: a.close ? old.threads.filter((t) => !same(t, a) || (t.queued && !a.cancelQueued)) : old.threads };
   if (a.action === "delete") return { ...old, threads: old.threads.flatMap((t) => { if (!same(t, a)) return [t]; const comments = t.comments.filter((c) => c.id !== a.comment); return comments.length || t.queued || t.agreed ? [{ ...t, comments }] : []; }) };
   if (a.action === "uncheck" && a.id) { const checks = { ...old.checks }; delete checks[a.id]; return { ...old, checks }; }

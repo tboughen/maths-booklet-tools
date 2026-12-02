@@ -27,7 +27,7 @@ export function useRebuiltCount(ask: boolean) {
     if (ask && (!last || Date.now() - last.at > FRESH_MS)) {
       fetch(`${siteBase()}api/library/feedback`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
-        .then((body) => announceRebuilt(body && Array.isArray(body.rebuilt) ? body.rebuilt.length : 0))
+        .then((body) => announceRebuilt(body && Array.isArray(body.rebuilt) ? body.rebuilt.filter((x: { checked?: boolean }) => !x.checked).length : 0))
         // No count when feedback is off or the site runs without the Worker; ask again in five minutes.
         .catch(() => announceRebuilt(0));
     }
