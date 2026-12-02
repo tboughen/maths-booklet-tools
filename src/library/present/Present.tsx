@@ -34,7 +34,7 @@ type InkAction = AnnotationAction | { type: "replace"; state: AnnotationState };
 const inkReducer = (state: AnnotationState, action: InkAction) => (action.type === "replace" ? action.state : annotationReducer(state, action));
 /** Sends one comment on this booklet to the library feedback queue; `off` says why feedback is unavailable. */
 export type PresentFeedback = { off?: string; send: (resource: Resource, text: string) => Promise<string> };
-type Props = { list: Library; id: string; at?: string; /** A starter run opened at one starter's page (the numbers on its library row). */ page?: number; onClose: () => void; onPick: (id: string, at?: string) => void; feedback?: PresentFeedback };
+type Props = { list: Library; id: string; at?: string; /** A starter run opened at one starter's page (the numbers on its library row). */ page?: number; /** Called once the starter page has been opened, so the address stops forcing it. */ onPageUsed?: () => void; onClose: () => void; onPick: (id: string, at?: string) => void; feedback?: PresentFeedback };
 /** A comment pinned to a spot on a side (PDF points from the top left). Quick notes come from N during a lesson. */
 type Pin = { id: number; side: number; x: number; y: number; text: string; quick: boolean };
 
@@ -57,7 +57,7 @@ function useBuildDocs(build?: PresentBuild, retry = 0) {
   return docs;
 }
 
-export default function Present({ list, id, at, page, onClose, onPick, feedback }: Props) {
+export default function Present({ list, id, at, page, onPageUsed, onClose, onPick, feedback }: Props) {
   const { builds, build } = useMemo(() => findBuild(list, id, at), [list, id, at]);
   const [retry, setRetry] = useState(0);
   const docs = useBuildDocs(build, retry);
@@ -294,7 +294,9 @@ export default function Present({ list, id, at, page, onClose, onPick, feedback 
   }, [ink, stopped, cls, build?.key, settled, queueSite]);
   // A silent starter run opens on the class's starter for today; a lesson reached from its starter opens where the
   // class stopped. Both happen once, when the class's copies have settled.
-  const autoGo = useRef(""), autoDone = useRef("");
+  const [printError, setPrintError] = useState("");
+  const autoGo = useRef(""), autoDone = useRef(""), pageUsed = useRef(false), pageUsedFn = useRef(onPageUsed);
+  useEffect(() => { pageUsedFn.current = onPageUsed; });
   useEffect(() => {
     if (!settled || !ready || !build) return;
     const isStarter = !!build.resource.starter, done = `${cls}|${build.key}`;
@@ -309,9 +311,12 @@ export default function Present({ list, id, at, page, onClose, onPick, feedback 
       return (newerRecord(loadClass(cls, earlier.build), (await loadClassSite(cls, earlier.build)) ?? undefined))?.stopped;
     };
     // A starter picked by its number on the library row opens there, and becomes the class's starter for today.
-    void (page ? Promise.resolve(undefined) : place()).then((from) => {
+    // It applies once only: another class picked afterwards keeps its own starter for today.
+    const picked = pageUsed.current ? undefined : page;
+    if (picked) { pageUsed.current = true; pageUsedFn.current?.(); }
+    void (picked ? Promise.resolve(undefined) : place()).then((from) => {
       if (autoDone.current !== done) return; // Another class or build since.
-      const target = Math.min(page ?? starterPage(from, sizes.length), sizes.length);
+      const target = Math.max(1, Math.min(picked ?? starterPage(from, sizes.length), sizes.length));
       goTo(target); setResume(undefined);
       // Each starter is that day's: the place moves on with the class, even past a flag set by hand.
       setStopped({ side: target, at: new Date().toISOString(), flag: false });
@@ -458,7 +463,12 @@ export default function Present({ list, id, at, page, onClose, onPick, feedback 
         </div>
         {starterBoard && <StarterStrip numbers={starterNumbers(build.resource).slice(0, sizes.length)} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
           annotating={annotating} toggleAnnotate={pen.toggle} lesson={next ? { label: "Lesson", go: goNext } : undefined} exit={leaveDisplay}
-          print={() => void import("../starterPrint").then(({ openPrintFile, printOne }) => openPrintFile(buildUrl(build.print.pupil), (b) => printOne(b, side - 1), `${build.print.pupil.name.replace(/_pupil\.pdf$/, "")}_starter.pdf`)).catch(() => undefined)} />}
+          print={() => {
+            const tab = window.open("", "_blank"); // Inside the click, so a pop-up blocker lets it through.
+            setPrintError("");
+            void import("../starterPrint").then(({ openPrintFile, printOne }) => openPrintFile(tab, buildUrl(build.print.pupil), (b) => printOne(b, side - 1), `${build.print.pupil.name.replace(/_pupil\.pdf$/, "")}_starter.pdf`))
+              .catch((e: Error) => { tab?.close(); setPrintError(e.message || "The print file could not be made. Try again."); });
+          }} printError={printError} />}
         {!display && askSend && pins.some((p) => p.quick) && <div className="present-ask-send" role="status">
           <span>Send {pins.length} note{pins.length === 1 ? "" : "s"} as feedback?</span>
           <button type="button" className="qb-button qb-primary" disabled={sending || !!feedback?.off || !feedback} onClick={() => void sendPins()}>Send</button>

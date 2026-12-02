@@ -736,6 +736,10 @@ test("Display shows a starter run as the starter board: card fitted to the scree
   await expect(strip.getByRole("button", { name: "Pause" })).toBeVisible();
   await strip.getByRole("button", { name: "Starter 6" }).click();
   await expect(strip.getByText("Starter 6 of 6")).toBeVisible();
+  // A clicked strip button keeps no focus, so Space pauses the timer rather than pressing that button again.
+  await page.keyboard.press(" ");
+  await expect(strip.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(strip.getByText("Starter 6 of 6")).toBeVisible();
   // Folding the strip leaves a slim tab, and the choice is kept.
   await strip.getByRole("button", { name: "Fold the strip away" }).click();
   await expect(strip.getByText("Starter 6 of 6")).toHaveCount(0);

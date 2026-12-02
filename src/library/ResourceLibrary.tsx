@@ -184,10 +184,15 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
     if (push) history.pushState({}, "", address); else history.replaceState({}, "", address);
     window.dispatchEvent(new Event("maths-tools:route"));
   }
-  const openUnit = (year: number, unit: string, version?: string) => { setDrawer(false); setState({ year, unit, version, view: "shelves", q: "" }, true); };
+  // A starter run's notices and threads still name the one-offs unit: they open the Silent starters shelf.
+  const openUnit = (year: number, unit: string, version?: string, booklet?: string | null) => {
+    const starter = booklet && list?.resources.some((r) => r.id === booklet && r.starter);
+    setDrawer(false); setState({ year, unit: starter ? STARTER_SHELF : unit, version: starter ? undefined : version, view: "shelves", q: "" }, true);
+  };
   const found = useMemo(() => (list ? searchLibrary(list, state.q) : []), [list, state.q]);
   // Opening Present adds one history entry, so closing it (or Back) returns to the same library page.
   const present = (id: string, at?: string, page?: number) => { pushedPresent.current = true; setState({ present: id, at, page }, true); };
+  const clearPage = () => setState({ page: undefined });
   const closePresent = () => { if (pushedPresent.current) { pushedPresent.current = false; history.back(); } else setState({ present: undefined, at: undefined, page: undefined }); };
 
   return (
@@ -228,7 +233,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           : state.view === "cover" ? <CoverRequest list={list} covers={covers} removed={removed.ids} canDelete={removed.canDelete} remove={removeCover} />
           : <Shelves list={list} state={state} setState={setState} />}
         {active && list && state.present && <Suspense fallback={<p className="library-message" role="status">Opening Present…</p>}>
-          <Present list={list} id={state.present} at={state.at} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
+          <Present list={list} id={state.present} at={state.at} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPageUsed={clearPage} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
         </Suspense>}
       </main>
       </DeleteContext.Provider>
@@ -369,7 +374,7 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
       </section>
       <aside className="library-detail" aria-label="Unit resources">
         {shelf === STARTER_SHELF ? <StarterShelfDetail key={`${year.year}/starters`} list={list} year={year.year} open={(y, u) => setState({ year: y, unit: u, version: undefined }, true)} />
-          : shelf === OTHER_SHELF ? <OtherDetail key={`${year.year}/other`} list={list} year={year.year} setVersion={(v) => setState({ version: v })} version={state.version} />
+          : shelf === OTHER_SHELF ? <OtherDetail key={`${year.year}/other`} list={list} year={year.year} setVersion={(v) => setState({ version: v })} version={state.version} openStarters={allRuns.length ? () => setState({ unit: STARTER_SHELF, version: undefined }, true) : undefined} />
           : unit ? <UnitDetail key={`${year.year}/${unit.code}`} list={list} year={year.year} unit={unit} version={state.version} setVersion={(v) => setState({ version: v })} />
           : <p className="library-hint">Choose a unit to see its booklets, answers and feedback here.</p>}
       </aside>
@@ -518,7 +523,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
  * formats settle: one-offs for one class and one day (mock revision, follow-up sheets), then the Review unit's
  * revision lessons, boosters and cover lessons. Cover is still reached mainly through the Cover button.
  */
-function OtherDetail({ list, year, version, setVersion }: { list: Library; year: number; version?: string; setVersion: (v: string) => void }) {
+function OtherDetail({ list, year, version, setVersion, openStarters }: { list: Library; year: number; version?: string; setVersion: (v: string) => void; openStarters?: () => void }) {
   const { current, kept, past } = oneOffs(list, year);
   const plain = (rs: Resource[]) => rs.filter((r) => !r.starter);
   const card = (r: Resource) => <OneOffCard key={r.id} r={r} year={year} />;
@@ -528,6 +533,8 @@ function OtherDetail({ list, year, version, setVersion }: { list: Library; year:
     <>
       <h2>Other</h2>
       <p className="library-hint">Year {year} · revision, boosters, mock revision and material for one class and one day. Cover lessons are also in Cover, at the top of the page.</p>
+      {/* Notices and older links for a starter run still name the one-offs shelf, which now opens here. */}
+      {openStarters && <p className="library-hint">Silent starter runs have their own shelf: <button type="button" className="library-link" onClick={openStarters}>Silent starters</button></p>}
       {nothing && <p className="library-hint">Nothing here yet.</p>}
       {plain(current).length > 0 && <ul className="library-rows">{plain(current).map(card)}</ul>}
       {plain(kept).length > 0 && <><h3 className="library-oneoff-head">Kept</h3><ul className="library-rows">{plain(kept).map(card)}</ul></>}
@@ -591,11 +598,12 @@ function StarterRunRow({ r, list, open }: { r: Resource; list: Library; open: (y
   async function print(which: "one" | "all", index = 0) {
     if (!pupil) return;
     setMessage("");
+    const tab = window.open("", "_blank"); // Inside the click, before anything loads, so a pop-up blocker lets it through.
     try {
       const { openPrintFile, printAll, printOne } = await import("./starterPrint");
       const stem = pupil.name.replace(/_pupil\.pdf$/, "");
-      await openPrintFile(fileHref(pupil), (bytes) => (which === "one" ? printOne(bytes, index) : printAll(bytes)), which === "one" ? `${stem}_starter-${numbers[index]}.pdf` : `${stem}_all.pdf`);
-    } catch (e) { setMessage((e as Error).message); }
+      await openPrintFile(tab, fileHref(pupil), (bytes) => (which === "one" ? printOne(bytes, index) : printAll(bytes)), which === "one" ? `${stem}_starter-${numbers[index]}.pdf` : `${stem}_all.pdf`);
+    } catch (e) { tab?.close(); setMessage((e as Error).message); }
   }
   const meta = [starterSpan(r), r.classes?.length && `for ${r.classes.join(", ")}`, r.askedBy && `by ${r.askedBy}`].filter(Boolean).join(" · ");
   const title = <><b>{name}</b> <span className="library-oneoff-meta">{meta}</span></>;

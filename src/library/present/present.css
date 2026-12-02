@@ -130,3 +130,4 @@
 .present-strip-mini .present-strip-timer { font-size: .85rem; margin: 0; }
 .present-strip-mini-place { font-weight: 700; font-size: 1.1rem; }
 @media print { .present-strip { display: none !important; } }
+.present-strip-error { margin: 0; padding: 6px 8px; border-radius: 6px; background: #fff; color: #9b1c1c; font-size: 0.8rem; line-height: 1.3; }

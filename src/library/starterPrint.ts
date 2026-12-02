@@ -71,10 +71,11 @@ export async function printAll(bytes: ArrayBuffer | Uint8Array): Promise<Uint8Ar
   return out.save();
 }
 
-/** Fetches the run's PDF, makes the print file and opens it in a new tab to print. */
-export async function openPrintFile(url: string, make: (bytes: ArrayBuffer) => Promise<Uint8Array>, name: string) {
-  // The tab opens at once, inside the click, so a pop-up blocker lets it through; the file arrives a moment later.
-  const tab = window.open("", "_blank");
+/**
+ * Fetches the run's PDF, makes the print file and shows it in `tab`, which the caller opens inside the click (before
+ * loading this module) so a pop-up blocker lets it through; the file arrives a moment later. With no tab it downloads.
+ */
+export async function openPrintFile(tab: Window | null, url: string, make: (bytes: ArrayBuffer) => Promise<Uint8Array>, name: string) {
   try {
     const response = await fetch(url);
     if (!response.ok) throw new Error("The run's file could not be loaded. Check your connection and try again.");

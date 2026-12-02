@@ -180,5 +180,6 @@ describe("Silent starters and Other shelves (Tim, 2 Dec 2026)", () => {
     expect(state.page).toBe(3);
     expect(writeState(state)).toContain("page=3");
     expect(readState("?year=9&page=3").page).toBeUndefined();
+    for (const bad of ["2.5", "-1", "0", "x"]) expect(readState(`?year=9&present=r2&page=${bad}`).page).toBeUndefined();
   });
 });

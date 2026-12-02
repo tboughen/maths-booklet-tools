@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Eye, Minus, Pause, Pencil, Play, Plus, Printer, RotateCcw, X } from "lucide-react";
 
 /**
@@ -12,6 +12,8 @@ import { ArrowRight, ChevronLeft, ChevronRight, Eye, Minus, Pause, Pencil, Play,
 const MINUTE = 60;
 const FOLD_KEY = "present-starter-strip";
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+/** A click on the strip leaves focus where it was, so Space next starts the timer rather than pressing that button again. */
+const keepFocus = (e: MouseEvent) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); };
 const readFolded = () => { try { return localStorage.getItem(FOLD_KEY) === "folded"; } catch { return false; } };
 
 type Props = {
@@ -26,10 +28,12 @@ type Props = {
   toggleAnnotate: () => void;
   lesson?: { label: string; go: () => void };
   print?: () => void;
+  /** Why the last print file could not be made, shown under the tools. */
+  printError?: string;
   exit: () => void;
 };
 
-export function StarterStrip({ numbers, page, goTo, answers, canAnswer, setAnswers, annotating, toggleAnnotate, lesson, print, exit }: Props) {
+export function StarterStrip({ numbers, page, goTo, answers, canAnswer, setAnswers, annotating, toggleAnnotate, lesson, print, printError, exit }: Props) {
   const [folded, setFolded] = useState(readFolded);
   const [length, setLength] = useState(5 * MINUTE);
   const [left, setLeft] = useState(5 * MINUTE);
@@ -43,29 +47,38 @@ export function StarterStrip({ numbers, page, goTo, answers, canAnswer, setAnswe
   useEffect(() => { if (left === 0) setRunning(false); }, [left]);
   // A new starter always opens with its answers hidden, so pupils never see the next one's answers.
   useEffect(() => { setAnswers(false); }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Space starts or pauses the timer when it is let go. Held Space with a drag pans the page while annotating, so a
+  // press that dragged leaves the timer alone, and key repeat never toggles it again.
   useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if (e.key !== " " || e.ctrlKey || e.metaKey || e.altKey) return;
-      if ((e.target as HTMLElement).closest("button, input, select, textarea, [contenteditable='true']")) return;
+    let down = false, dragged = false;
+    const ignore = (e: KeyboardEvent) => e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || !!(e.target as HTMLElement).closest?.("button, input, select, textarea, summary, [contenteditable='true']");
+    function press(e: KeyboardEvent) {
+      if (ignore(e)) return;
       e.preventDefault();
-      setRunning((r) => (left === 0 ? r : !r));
+      if (!e.repeat) { down = true; dragged = false; }
     }
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    function release(e: KeyboardEvent) {
+      if (e.key !== " " || !down) return;
+      down = false;
+      if (!dragged && !ignore(e)) setRunning((r) => (left === 0 ? r : !r));
+    }
+    const move = (e: PointerEvent) => { if (down && e.buttons) dragged = true; };
+    window.addEventListener("keydown", press); window.addEventListener("keyup", release); window.addEventListener("pointermove", move);
+    return () => { window.removeEventListener("keydown", press); window.removeEventListener("keyup", release); window.removeEventListener("pointermove", move); };
   }, [left]);
   const setMinutes = (m: number) => { const s = Math.min(30, Math.max(1, m)) * MINUTE; setLength(s); setLeft(s); setRunning(false); };
   const number = numbers[page - 1] ?? page;
   const timer = <span className="present-strip-timer" data-done={left === 0 || undefined} aria-live="off">{clock(left)}</span>;
 
   if (folded) return (
-    <aside className="present-strip is-folded" aria-label="Starter controls">
+    <aside className="present-strip is-folded" aria-label="Starter controls" onMouseDown={keepFocus}>
       <button type="button" title="Show the starter strip" aria-label="Show the starter strip" onClick={() => setFolded(false)}><ChevronLeft size={18} aria-hidden="true" /></button>
       <button type="button" className="present-strip-mini" aria-label={running ? "Pause the timer" : "Start the timer"} title="Start or pause · Space" onClick={() => setRunning((r) => !r)} disabled={left === 0}>{timer}</button>
       <span className="present-strip-mini-place">{number}</span>
     </aside>
   );
   return (
-    <aside className="present-strip" aria-label="Starter controls">
+    <aside className="present-strip" aria-label="Starter controls" onMouseDown={keepFocus}>
       <div className="present-strip-row present-strip-top">
         <button type="button" title="Fold the strip away" aria-label="Fold the strip away" onClick={() => setFolded(true)}><ChevronRight size={18} aria-hidden="true" /></button>
         <button type="button" onClick={exit} title="Leave Display · Esc"><X size={18} aria-hidden="true" />Exit</button>
@@ -96,6 +109,7 @@ export function StarterStrip({ numbers, page, goTo, answers, canAnswer, setAnswe
         {print && <button type="button" title="Print this starter, twice on A4" onClick={print}><Printer size={16} aria-hidden="true" />Print</button>}
         <button type="button" className="present-strip-answers" aria-pressed={answers} disabled={!canAnswer} title={canAnswer ? "Show answers · A" : "This run has no answers copy"} onClick={() => setAnswers(!answers)}><Eye size={16} aria-hidden="true" />{answers ? "Hide answers" : "Show answers"}</button>
       </div>
+      {printError && <p className="present-strip-error" role="alert">{printError}</p>}
     </aside>
   );
 }

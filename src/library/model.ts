@@ -155,6 +155,8 @@ export function findLesson(list: Library, code: string, upTo: number) {
   for (const y of [...list.years].sort((a, b) => a.year - b.year)) {
     if (y.year > upTo && found) break;
     for (const s of y.sections) for (const u of s.units) { const l = u.lessons?.find((x) => x.code === code); if (l) found = { year: y.year, unit: u.code, title: l.title }; }
+    // Planned only after the run's year: the nearest later year, not the last.
+    if (y.year > upTo && found) break;
   }
   return found;
 }
@@ -281,12 +283,14 @@ export function searchLibrary(list: Library, query: string): Resource[] {
 
 export type View = "shelves" | "map" | "cover";
 /** `present` (a resource id, with `at` for an earlier build) opens that booklet in Present over the page; `page` opens a starter run at one starter's page. */
+/** A starter's page from the address: a whole number from 1, or nothing. */
+const wholePage = (v: string | null | "") => { const n = Number(v); return v && Number.isInteger(n) && n >= 1 ? n : undefined; };
 export type LibraryState = { year: number; unit?: string; version?: string; view: View; q: string; present?: string; at?: string; page?: number };
 /** The page's state from its address: `?year=9&unit=A7&version=Foundation`, `?view=map`, `?q=gradient`. */
 export function readState(search: string, fallbackYear = 7): LibraryState {
   const p = new URLSearchParams(search);
   const year = Number(p.get("year"));
-  return { year: [7, 8, 9, 10, 11].includes(year) ? year : fallbackYear, unit: p.get("unit") || undefined, version: p.get("version") || undefined, view: p.get("view") === "map" ? "map" : p.get("view") === "cover" ? "cover" : "shelves", q: p.get("q") ?? "", present: p.get("present") || undefined, at: (p.get("present") && p.get("at")) || undefined, page: (p.get("present") && Number(p.get("page"))) || undefined };
+  return { year: [7, 8, 9, 10, 11].includes(year) ? year : fallbackYear, unit: p.get("unit") || undefined, version: p.get("version") || undefined, view: p.get("view") === "map" ? "map" : p.get("view") === "cover" ? "cover" : "shelves", q: p.get("q") ?? "", present: p.get("present") || undefined, at: (p.get("present") && p.get("at")) || undefined, page: wholePage(p.get("present") && p.get("page")) };
 }
 export function writeState(state: LibraryState): string {
   const p = new URLSearchParams();
