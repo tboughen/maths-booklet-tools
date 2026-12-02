@@ -72,6 +72,8 @@ test.describe("question viewer zoom and pan", () => {
     await expect(level(page)).toHaveText("200%");
     const map = page.locator(".qb-overview-map");
     await expect(map).toBeVisible();
+    // Wait until the map is drawn at its own size (a fresh canvas is 300 by 150 until then).
+    await expect.poll(() => map.locator("canvas").evaluate(c => (c as HTMLCanvasElement).style.height !== "")).toBe(true);
     const before = await scroll(page);
     const m = (await map.boundingBox())!;
     await page.mouse.click(m.x + m.width / 2, m.y + m.height - 4);
