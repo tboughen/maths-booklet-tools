@@ -170,6 +170,15 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   records here and on the site, `classNext`), at the page it was on. **Starter** (key S) on a booklet goes back.
   Both stay in the same Present window, so the class, Display, pen and overlay carry over. L only works with the pen
   down (it picks the line pen while drawing).
+- A number on the run's library row opens Present at that starter's page (`?present=<id>&page=<n>`), and that starter
+  becomes the class's starter for today.
+- **Starter board (Tim, 2 Dec 2026).** In Display a starter run shows the Starter tool's board look: the card fitted
+  to the screen height (Fit page), and a navy strip on the right (`StarterStrip.tsx`) with the timer (space starts and
+  pauses), the starter numbers, Starter n of 6, Annotate, Lesson, Print (this starter twice on A4) and Show answers. The
+  Display dock is not shown, so nothing sits over the card. The A5 card is narrower than 16:9, so on a 1920 × 1080
+  screen it is about 1490 × 1050 pixels with or without the strip. The strip folds to a slim tab with the timer
+  (kept on this device as `present-starter-strip`). The pen rail keeps its saved place, and ink is saved per class and
+  per starter as on booklet pages.
 
 ## Checks
 

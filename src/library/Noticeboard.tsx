@@ -17,7 +17,7 @@ type Props = {
   list: Library; threads: Thread[]; series: AdaptAsked[]; canAct: boolean; act: (a: FeedbackAction) => Promise<string>;
   notices: ShownNotice[]; seen: string; ideas: Ideas | null; ideasError: string; reloadIdeas: () => void;
   openNotice: (n: Notice) => void; dismissNotice: (n: Notice) => void; focusIdea: number | null;
-  open: (year: number, unit: string, version?: string) => void; close: () => void;
+  open: (year: number, unit: string, version?: string, booklet?: string | null) => void; close: () => void;
 };
 
 export default function Noticeboard(p: Props) {
@@ -37,7 +37,7 @@ export default function Noticeboard(p: Props) {
   const lastWord = (t: Thread) => { const c = t.comments.at(-1); return c ? `${c.who}: ${c.text}` : ""; };
   const threadItem = (t: Thread, colour: string, words: string) => (
     <li key={t.number} className={`notice-item ${colour}`}>
-      <span className="notice-line"><button type="button" className="notice-link" onClick={() => open(t.year, t.unit, t.version)}>{itemName(list, t)}</button>{newTag(t)}</span>
+      <span className="notice-line"><button type="button" className="notice-link" onClick={() => open(t.year, t.unit, t.version, t.booklet)}>{itemName(list, t)}</button>{newTag(t)}</span>
       {words && <span className="notice-words" title={words}>{words}</span>}
       {canAct && t.kind !== "unit" && <span className="notice-actions">
         {!t.queued && (made(t) || t.newLesson) && <button type="button" className={colour === "is-blue" ? "blue" : "violet"} onClick={() => queue(t).catch((e: Error) => setMessage(e.message))}>Add to queue</button>}
@@ -103,7 +103,7 @@ export default function Noticeboard(p: Props) {
               const words = [r?.class && `For ${r.class}`, r?.needed && `by ${day(r.needed)}`, t.queued ? "queued" : "waiting to be queued"].filter(Boolean).join(" · ");
               return (
                 <li key={t.number} className="notice-item is-blue">
-                  <button type="button" className="notice-link" onClick={() => open(t.year, t.unit, t.version)}>{itemName(list, t)}</button>
+                  <button type="button" className="notice-link" onClick={() => open(t.year, t.unit, t.version, t.booklet)}>{itemName(list, t)}</button>
                   <span className="notice-words is-blue">{words}</span>
                 </li>
               );

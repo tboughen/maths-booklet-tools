@@ -124,8 +124,8 @@ they stay in the Cover library (`COVER-REQUESTS.md`).
 
 ## Silent starter runs
 
-Tim, 29 Nov 2026. Each run of up to six silent starters is ONE one-off entry on its year's One-offs shelf: page n of
-its PDF is starter n (say in `note` if the run starts later, for example "Page 1 is starter 4"). A new starter joins
+Tim, 29 Nov 2026. Each run of up to six silent starters is ONE one-off entry (unit `ONEOFFS`), shown on its year's
+Silent starters shelf: page n of its PDF is starter n (list `starters` if the run starts later, for example `[4, 5, 6]`). A new starter joins
 its run's PDF and the entry is updated; never add a separate entry for one starter.
 
 - `starter: true` marks a run. `classes` (optional) lists the classes it was made for, as capitals and digits
@@ -133,9 +133,26 @@ its run's PDF and the entry is updated; never add a separate entry for one start
 - Files: `pupil` (and `answers` if any) are the print copies, two cards on each A4 sheet. `board` (and
   `board-answers`) are the screen copies Present shows, one card a page:
   `node scripts/library/starter-board.mjs <run>_pupil.pdf <run>_board.pdf`. They are never listed as downloads.
-- The page lists a teacher's own runs (and runs with no owner) under **My silent starters**. Other teachers' runs are
-  left out of the list (library editors see them folded away) until the head of department has been consulted about
-  sharing. This tidies the list; it is not privacy: the served list still holds every run for signed-in staff.
+- **Shelves (Tim, 1 and 2 Dec 2026).** Each year's first shelf is **Silent starters** (`unit=STARTERS` in the address)
+  and its last is **Other** (`unit=OTHER`). Both are made on the page: the list keeps its `ONEOFFS` and `REVIEW` units
+  and no file moves. Other holds the Review unit and every one-off that is not a starter run; an old address with
+  `unit=ONEOFFS` or `unit=REVIEW` opens Other. Cover is still reached mainly through the Cover button.
+- Every teacher sees every run (Tim's card, 1 Dec 2026). Which starter each class is on stays private to its teacher.
+- Runs are listed newest first by `updated` (the day a starter was last added), named by `topic`, and laid out like
+  lesson rows: status switch and feedback, **Present**, a number for each starter (it opens Present at that starter's
+  page), **Print one** (that starter twice on A4), **Print all N** (two different starters a sheet, no repeats: print
+  with Collate off and cut once), Answers, and the lesson pills. A run not added to for 21 days folds into **Older runs**.
+  The print files are made in the browser from the run's pupil PDF (`src/library/starterPrint.ts`), at true size, with
+  the cut line at 148.5 mm and a cut mark at each side edge.
+- Tags (Tim, 2 Dec 2026), checked by `scripts/library/library.mjs`:
+  - `topic`: the run's name on the shelf, such as "Straight lines and factorising" (up to 80 characters). Without it
+    the run goes by its year and day.
+  - `starters`: the starter on each page of the PDF, in order, such as `[4, 5, 6]`; 1 to 6 when left out. Use it
+    instead of a note when a run starts later.
+  - `slots`: the run's 4 to 6 question slots in order, each `{ "name": "Read the y-intercept", "codes": ["A7.05"] }`
+    (`extension: true` for an extension slot). `codes` may only name lessons the list plans (scheme V3.1), never an
+    invented code; leave `codes` out when no lesson fits and the page shows the slot as "no lesson yet". Each lesson
+    becomes a pill (code and the slot's name) that opens its unit; search finds runs by topic, slot names and codes.
 - In Present, a starter run opens each class on its starter for the day: the starter it was on, or the next one on
   a later day. **L** (or the Lesson button) goes to the booklet the class last had open in Present, where it
   stopped; **S** on a booklet goes back to the class's starter (docs/tools/PRESENT-BOOKLETS.md).

@@ -16,12 +16,14 @@ import { usePen } from "../../bank/usePen";
 import { annotationReducer, hasInk, type AnnotationAction, type AnnotationState, layerOf, type Stroke } from "../../bank/annotations";
 import { overlayColour, overlayPreference, type Overlay } from "../../bank/overlays";
 import { OverlaySquares } from "../../bank/OverlaySquares";
-import type { Library, Resource } from "../model";
+import { starterNumbers, type Library, type Resource } from "../model";
 import { classRecord, className, lastBuildFor, localBuilds, loadClass, loadClassSite, newerRecord, recentClasses, rememberClass, saveClass, saveClassSite, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
 const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag]);
 import { ALL_NOTES, askParts, hasNotes, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
+import { StarterStrip } from "./StarterStrip";
+
 import { buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
 import "./present.css";
@@ -32,7 +34,7 @@ type InkAction = AnnotationAction | { type: "replace"; state: AnnotationState };
 const inkReducer = (state: AnnotationState, action: InkAction) => (action.type === "replace" ? action.state : annotationReducer(state, action));
 /** Sends one comment on this booklet to the library feedback queue; `off` says why feedback is unavailable. */
 export type PresentFeedback = { off?: string; send: (resource: Resource, text: string) => Promise<string> };
-type Props = { list: Library; id: string; at?: string; onClose: () => void; onPick: (id: string, at?: string) => void; feedback?: PresentFeedback };
+type Props = { list: Library; id: string; at?: string; /** A starter run opened at one starter's page (the numbers on its library row). */ page?: number; /** Called once the starter page has been opened, so the address stops forcing it. */ onPageUsed?: () => void; onClose: () => void; onPick: (id: string, at?: string) => void; feedback?: PresentFeedback };
 /** A comment pinned to a spot on a side (PDF points from the top left). Quick notes come from N during a lesson. */
 type Pin = { id: number; side: number; x: number; y: number; text: string; quick: boolean };
 
@@ -55,7 +57,7 @@ function useBuildDocs(build?: PresentBuild, retry = 0) {
   return docs;
 }
 
-export default function Present({ list, id, at, onClose, onPick, feedback }: Props) {
+export default function Present({ list, id, at, page, onPageUsed, onClose, onPick, feedback }: Props) {
   const { builds, build } = useMemo(() => findBuild(list, id, at), [list, id, at]);
   const [retry, setRetry] = useState(0);
   const docs = useBuildDocs(build, retry);
@@ -113,7 +115,9 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
     return () => { live = false; };
   }, [docs.answers, docs.key, build?.key]);
   const mismatch = ready && !!docs.answers && docs.answers.numPages !== docs.pupil!.numPages;
-  const scale = sizes.length ? fitScale(fit, sizes[0], stageSize) * zoom : 1;
+  // A starter run in Display is the starter board: one card fitted to the screen, beside the starter strip.
+  const starterBoard = display && !!build?.resource.starter;
+  const scale = sizes.length ? fitScale(starterBoard ? "side" : fit, sizes[0], stageSize) * zoom : 1;
   const inkKey = (n: number) => `${build?.key}|${n}`;
 
   useLayoutEffect(() => {
@@ -290,7 +294,10 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
   }, [ink, stopped, cls, build?.key, settled, queueSite]);
   // A silent starter run opens on the class's starter for today; a lesson reached from its starter opens where the
   // class stopped. Both happen once, when the class's copies have settled.
-  const autoGo = useRef(""), autoDone = useRef("");
+  const [printError, setPrintError] = useState("");
+  useEffect(() => setPrintError(""), [side]);
+  const autoGo = useRef(""), autoDone = useRef(""), pageUsed = useRef(false), pageUsedFn = useRef(onPageUsed);
+  useEffect(() => { pageUsedFn.current = onPageUsed; });
   useEffect(() => {
     if (!settled || !ready || !build) return;
     const isStarter = !!build.resource.starter, done = `${cls}|${build.key}`;
@@ -304,14 +311,18 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
       if (!earlier) return undefined;
       return (newerRecord(loadClass(cls, earlier.build), (await loadClassSite(cls, earlier.build)) ?? undefined))?.stopped;
     };
-    void place().then((from) => {
+    // A starter picked by its number on the library row opens there, and becomes the class's starter for today.
+    // It applies once only: another class picked afterwards keeps its own starter for today.
+    const picked = pageUsed.current ? undefined : page;
+    if (picked) { pageUsed.current = true; pageUsedFn.current?.(); }
+    void (picked ? Promise.resolve(undefined) : place()).then((from) => {
       if (autoDone.current !== done) return; // Another class or build since.
-      const target = Math.min(starterPage(from, sizes.length), sizes.length);
+      const target = Math.max(1, Math.min(picked ?? starterPage(from, sizes.length), sizes.length));
       goTo(target); setResume(undefined);
       // Each starter is that day's: the place moves on with the class, even past a flag set by hand.
       setStopped({ side: target, at: new Date().toISOString(), flag: false });
     });
-  }, [settled, ready, build, cls, resume, sizes.length, goTo, siteList]);
+  }, [settled, ready, build, cls, resume, sizes.length, goTo, siteList, page]);
   // The class's starter and its lesson (Tim, 29 Nov 2026): one press moves between them in the same window, keeping
   // the class, Display, pen and overlay. Each is the newest one the class has used.
   const next = useMemo(() => {
@@ -415,7 +426,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
     <button type="button" className="qb-button" aria-pressed={fit === "side" && zoom === 1} onClick={() => changeFit("side")}>Fit page</button>
   </div>;
   return (
-    <div ref={root} className={`present${display ? " is-display" : ""}`} role="region" aria-label={`Present ${title}`}>
+    <div ref={root} className={`present${display ? " is-display" : ""}${starterBoard ? " is-starter-board" : ""}`} role="region" aria-label={`Present ${title}`}>
       {!display && <header className="present-top">
         <button type="button" className="qb-button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true" />Library</button>
         <h1 className="present-title">{title}</h1>
@@ -443,7 +454,7 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} />}
-          {display && <div className="qb-display-dock present-dock">
+          {display && !starterBoard && <div className="qb-display-dock present-dock">
             <span className="present-side-count">Page {side} of {sizes.length}</span>
             {build.answers && copySwitch}
             {zoomControls}
@@ -451,6 +462,15 @@ export default function Present({ list, id, at, onClose, onPick, feedback }: Pro
             <button type="button" className="qb-button" onClick={leaveDisplay}><X size={16} aria-hidden="true" />Exit Display <kbd>Esc</kbd></button>
           </div>}
         </div>
+        {starterBoard && <StarterStrip numbers={starterNumbers(build.resource).slice(0, sizes.length)} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
+          annotating={annotating} toggleAnnotate={pen.toggle} lesson={next ? { label: "Lesson", go: goNext } : undefined} exit={leaveDisplay}
+          print={() => {
+            // A new tab would take the screen out of full screen and end Display, so in full screen the file downloads.
+            const tab = document.fullscreenElement ? null : window.open("", "_blank"); // Inside the click, for the pop-up blocker.
+            setPrintError("");
+            void import("../starterPrint").then(({ openPrintFile, printOne }) => openPrintFile(tab, buildUrl(build.print.pupil), (b) => printOne(b, side - 1), `${build.print.pupil.name.replace(/_pupil\.pdf$/, "")}_starter.pdf`))
+              .catch((e: Error) => { tab?.close(); setPrintError(e.message || "The print file could not be made. Try again."); });
+          }} printError={printError} />}
         {!display && askSend && pins.some((p) => p.quick) && <div className="present-ask-send" role="status">
           <span>Send {pins.length} note{pins.length === 1 ? "" : "s"} as feedback?</span>
           <button type="button" className="qb-button qb-primary" disabled={sending || !!feedback?.off || !feedback} onClick={() => void sendPins()}>Send</button>

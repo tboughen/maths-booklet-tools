@@ -359,3 +359,26 @@
 .notice-tags button[aria-pressed="true"] { border-color: var(--lib-navy); background: var(--lib-navy); color: #fff; }
 .notice-more { display: grid; gap: 4px; font-size: var(--md-text-sm); color: var(--md-ink-2); overflow-wrap: anywhere; }
 .notice-more p { margin: 0; white-space: pre-line; }
+
+/* Silent starters and Other (Tim, 2 Dec 2026): the shelves either side of the units, and starter runs laid out like lessons. */
+.library-extra-shelf .library-unit-code { font-size: var(--md-text-base); }
+.library-starter-files { align-items: center; }
+.library-starter-numbers { display: inline-flex; gap: 4px; }
+.library-starter-number { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--md-radius); background: var(--md-blue-soft); color: #1d518c; font-size: var(--md-text-sm); font-weight: 700; text-decoration: none; font-variant-numeric: tabular-nums; }
+.library-starter-number:hover { background: var(--md-navy); color: #fff; }
+.library-starter-number:focus-visible { outline: 3px solid var(--md-blue); outline-offset: 2px; }
+.library-starter-number.is-missing { background: transparent; border: 1.5px dashed var(--md-line); color: var(--md-ink-3); }
+.library-starter-files button.library-file { gap: 5px; border: 0; font: inherit; font-size: var(--md-text-sm); font-weight: 600; cursor: pointer; }
+.library-print-menu { position: relative; }
+.library-print-menu > summary { gap: 5px; cursor: pointer; list-style: none; }
+.library-print-menu > summary::-webkit-details-marker { display: none; }
+.library-print-list { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; min-width: 170px; padding: 4px; border: 1px solid var(--md-line); border-radius: var(--md-radius); background: var(--md-paper); box-shadow: 0 6px 18px rgba(16, 37, 66, .14); }
+.library-print-list button { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--md-ink); font: inherit; font-size: var(--md-text-sm); font-weight: 600; text-align: left; cursor: pointer; }
+.library-print-list button small { color: var(--md-ink-3); font-weight: 400; }
+.library-print-list button:hover, .library-print-list button:focus-visible { background: var(--md-blue-soft); }
+.library-lesson-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.library-lesson-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: #e8eefb; color: #1f4fa8; font: inherit; font-size: var(--md-text-sm); cursor: pointer; }
+button.library-lesson-pill:hover { text-decoration: underline; }
+.library-lesson-pill b { font-variant-numeric: tabular-nums; }
+.library-lesson-pill.is-untagged { background: #fdecec; color: #b42318; cursor: default; }
+.library-other-review { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--md-line); }

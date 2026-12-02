@@ -9,17 +9,17 @@ const fixture = readFileSync(new URL("./fixtures/library.json", import.meta.url)
  * A plain A4 PDF of `sides` pages, each with one line of text, with a correct cross-reference table. The answers copy's
  * side 1 also has an NCETM-style link at the top right and a Watch for / Ask band in the footer, as booklets print them.
  */
-function pdf(label: string, sides = 3) {
+function pdf(label: string, sides = 3, size: [number, number] = [595, 842]) {
   const answers = label === "Answers";
   const objects: string[] = ["", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
   const kids: number[] = [];
   for (let i = 0; i < sides; i++) {
     const notes = answers && i === 0;
-    const text = `BT /F1 28 Tf 72 760 Td (${label} side ${i + 1}) Tj ET` + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
+    const text = `BT /F1 28 Tf 72 ${size[1] - 82} Td (${label} side ${i + 1}) Tj ET` + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
     const page = objects.length + 1, content = page + 1;
     kids.push(page);
     const annots = notes ? ` /Annots [${content + 1} 0 R]` : "";
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots} >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${size[0]} ${size[1]}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots} >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
     if (notes) objects.push("<< /Type /Annot /Subtype /Link /Rect [450 780 560 795] /Border [0 0 0] /A << /S /URI /URI (https://www.ncetm.org.uk/test-gradient) >> >>");
 
   }
@@ -702,6 +702,53 @@ test("a silent starter run shows its board copy, opens the class on its starter,
   await rebuilt.locator(".present-recent").getByRole("button", { name: "9X" }).click();
   await expect(rebuilt.getByText("Page 3 of 6", { exact: true })).toBeVisible();
   await expect(rebuilt.locator(".present-warning")).toHaveCount(0);
+});
+
+test("Display shows a starter run as the starter board: card fitted to the screen, the navy strip, no dock, and the strip folds away", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const list = JSON.parse(fixture);
+  const file = (role: string, tag: string) => ({ role, format: "pdf", name: `y9-run-3-silent-starters_${role}.pdf`, bytes: 1000, href: `library-data/files/${tag.repeat(64)}/y9-run-3-silent-starters_${role}.pdf` });
+  list.resources.push({ id: "y9-run-3-silent-starters", year: 9, unit: "ONEOFFS", type: "one-off", title: "Run 3 silent starters", topic: "Straight lines", starters: [4, 5, 6], version: "Main", status: "waiting", updated: "2026-11-30", kept: true, starter: true, history: [], files: [file("pupil", "c"), file("board", "d")] });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  // A5 landscape board pages, one card a page, as the real board copies.
+  await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: pdf("Starter", 3, [595, 420]) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  // Opened from the library row's number 5: page 2 of the file.
+  await page.goto("/library?year=9&present=y9-run-3-silent-starters&page=2");
+  const present = page.getByRole("region", { name: /^Present Run 3 silent starters/ });
+  await present.getByPlaceholder("For example 9X").fill("9X");
+  await present.getByRole("button", { name: "Teach" }).click();
+  await expect(present.getByText("Page 2 of 3", { exact: true })).toBeVisible();
+  await present.getByRole("button", { name: "Display" }).click();
+  const strip = present.getByRole("complementary", { name: "Starter controls" });
+  await expect(strip).toBeVisible();
+  await expect(present.locator(".present-dock")).toHaveCount(0);
+  await expect(strip.getByText("Starter 5 of 6")).toBeVisible();
+  await expect(strip.getByRole("button", { name: "Starter 5" })).toHaveAttribute("aria-pressed", "true");
+  // The card fills the height: within a few per cent of the screen, and the strip beside it, not over it.
+  const side = present.locator(".present-side").nth(1);
+  const card = (await side.boundingBox())!, bar = (await strip.boundingBox())!;
+  expect(card.height).toBeGreaterThan(1080 * 0.9);
+  expect(card.x + card.width).toBeLessThanOrEqual(bar.x + 1);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board.png") });
+  // The timer runs on space; the numbers change starter.
+  await page.keyboard.press(" ");
+  await expect(strip.getByRole("button", { name: "Pause" })).toBeVisible();
+  await strip.getByRole("button", { name: "Starter 6" }).click();
+  await expect(strip.getByText("Starter 6 of 6")).toBeVisible();
+  // A clicked strip button keeps no focus, so Space pauses the timer rather than pressing that button again.
+  await page.keyboard.press(" ");
+  await expect(strip.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await expect(strip.getByText("Starter 6 of 6")).toBeVisible();
+  // Folding the strip leaves a slim tab, and the choice is kept.
+  await strip.getByRole("button", { name: "Fold the strip away" }).click();
+  await expect(strip.getByText("Starter 6 of 6")).toHaveCount(0);
+  expect((await strip.boundingBox())!.width).toBeLessThan(70);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board-folded.png") });
+  await strip.getByRole("button", { name: "Show the starter strip" }).click();
+  await expect(strip.getByText("Starter 6 of 6")).toBeVisible();
+  await strip.getByRole("button", { name: /^Exit/ }).click();
+  await expect(strip).toHaveCount(0);
 });
 
 test.describe("Present on a touch screen", () => {

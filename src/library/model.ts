@@ -19,14 +19,20 @@ export type Resource = {
   title: string; type: ResourceType; status: "ready" | "waiting"; updated: string; files: LibraryFile[]; history: Earlier[]; number?: number;
   /** One-offs only: the class, the day it is used, who asked for it, their sign-in email (they may delete it) and Kept (never folds away). */
   class?: string; used?: string; askedBy?: string; owner?: string; kept?: boolean;
-  /** A silent starter run (one-offs only): page n is a starter, and the classes it was made for. */
-  starter?: boolean; classes?: string[];
+  /**
+   * A silent starter run (one-offs only) and the classes it was made for. `topic` names the run on the shelf, `starters`
+   * says which starter each page is (page 1 is starter 4 in a run that starts at 4; 1 to 6 when left out) and `slots`
+   * gives each question slot's type and the scheme lessons it draws on (Tim, 2 Dec 2026).
+   */
+  starter?: boolean; classes?: string[]; topic?: string; starters?: number[]; slots?: StarterSlot[];
   /** What an adaptation (a version beside Main) was made for, when a teacher asked for it. */
   adaptation?: { kind: "easier" | "harder" | "different"; from?: string };
   /** Set when an editor ticked ✓ Checked on this version on the page (not in the published list). */
   checked?: Check;
 };
 export type Part = { name: string; from: string; to: string };
+/** A question slot of a starter run: its question type, the V3.1 lessons it draws on, and whether it is an extension question. */
+export type StarterSlot = { name: string; codes?: string[]; extension?: boolean };
 export type LibraryUnit = { code: string; title: string; lessons?: { code: string; title: string }[]; parts?: Part[] };
 export type LibrarySection = { name: string; estimate?: boolean; units: LibraryUnit[] };
 export type LibraryYear = { year: number; now?: string; sections: LibrarySection[] };
@@ -105,19 +111,77 @@ export function foldDay(r: Resource) {
   d.setDate(d.getDate() + ONE_OFF_DAYS);
   return isoDay(d);
 }
-/** A year's one-offs: current (newest use first), kept (never fold) and past (folded away). Deleted ones are left out. */
 /**
- * A year's silent starter runs (Tim, 29 Nov 2026): teachers make their own for their own classes, and sharing waits
- * for the head of department, so a teacher's list holds their own runs (and older runs that name no owner).
- * `others` is for library editors only.
+ * The shelves round the units (Tim, 2 Dec 2026): Silent starters is each year's first shelf and Other its last. Other
+ * holds the Review unit and every one-off that is not a starter run (mock revision, follow-up sheets) until formats
+ * settle. Both are made on the page; the list keeps its REVIEW and ONEOFFS units, so no file moves.
  */
-export function starterRuns(list: Library, year: number, me: string) {
-  const runs = list.resources.filter((r) => r.year === year && r.type === "one-off" && r.starter).sort((a, b) => byLesson(a.title, b.title));
-  const who = me.trim().toLowerCase();
-  const isMine = (r: Resource) => !r.owner || (!!who && r.owner.toLowerCase() === who);
-  return { mine: runs.filter(isMine), others: runs.filter((r) => !isMine(r)) };
+export const STARTER_SHELF = "STARTERS";
+export const OTHER_SHELF = "OTHER";
+export const REVIEW_UNIT = "REVIEW";
+export const OTHER_UNITS = [REVIEW_UNIT, ONE_OFF_SHELF];
+/** The units a year shows in teaching order: every scheme unit, without the Review and One-offs units Other holds. */
+export const teachingSections = (year: LibraryYear) => year.sections.map((s) => ({ ...s, units: s.units.filter((u) => !OTHER_UNITS.includes(u.code)) })).filter((s) => s.units.length);
+/** An address made before 2 Dec (unit=ONEOFFS or REVIEW) opens Other. */
+export const shelfFor = (unit?: string) => (unit && OTHER_UNITS.includes(unit) ? OTHER_SHELF : unit);
+export const OLDER_RUN_DAYS = 21;
+/**
+ * A year's silent starter runs, newest first (by the day a starter was last added), for every teacher: runs are shared
+ * with all maths staff and only each class's place is private (Tim, 1 Dec 2026). A run not added to for three weeks
+ * moves to Older runs, where it can still be opened and found by search.
+ */
+export function starterShelf(list: Library, year: number, today = new Date()) {
+  const runs = list.resources.filter((r) => r.year === year && r.type === "one-off" && r.starter).sort((a, b) => b.updated.localeCompare(a.updated) || runName(a).localeCompare(runName(b)));
+  const cut = new Date(today); cut.setDate(cut.getDate() - OLDER_RUN_DAYS);
+  const older = (r: Resource) => r.updated.slice(0, 10) <= isoDay(cut);
+  return { current: runs.filter((r) => !older(r)), older: runs.filter(older) };
 }
+/** A run is named by its maths, not "Run 3" (Tim, 1 Dec 2026); a run with no topic yet goes by its year and day. */
+export function runName(r: Resource) {
+  if (r.topic?.trim()) return r.topic.trim();
+  const d = new Date(`${r.updated.slice(0, 10)}T12:00:00`);
+  return `Year ${r.year} starters, ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
+}
+/** The starter number on each page of a run's PDF. */
+export const starterNumbers = (r: Resource) => (r.starters?.length ? r.starters : [1, 2, 3, 4, 5, 6]);
+/** "starters 1 to 6", "starters 4 to 6", "starter 2". */
+export function starterSpan(r: Resource) {
+  const n = starterNumbers(r);
+  return n.length === 1 ? `starter ${n[0]}` : n.every((x, i) => i === 0 || x === n[i - 1] + 1) ? `starters ${n[0]} to ${n[n.length - 1]}` : `starters ${n.join(", ")}`;
+}
+/** Where a planned lesson lives: the latest year up to the run's own that plans it (A12 is in Years 9 and 10). */
+export function findLesson(list: Library, code: string, upTo: number) {
+  let found: { year: number; unit: string; title: string } | undefined;
+  for (const y of [...list.years].sort((a, b) => a.year - b.year)) {
+    if (y.year > upTo && found) break;
+    for (const s of y.sections) for (const u of s.units) { const l = u.lessons?.find((x) => x.code === code); if (l) found = { year: y.year, unit: u.code, title: l.title }; }
+    // Planned only after the run's year: the nearest later year, not the last.
+    if (y.year > upTo && found) break;
+  }
+  return found;
+}
+/**
+ * The lesson pills under a run (Tim, 2 Dec 2026, choice A): each scheme lesson its questions draw on, once, with the
+ * question type as its short name, in slot order. A slot with no lesson yet is a red pill of its own; nothing is guessed.
+ */
+export type LessonPill = { code?: string; name: string; year?: number; unit?: string; title?: string };
+export function lessonPills(list: Library, r: Resource): LessonPill[] {
+  const pills: LessonPill[] = [], seen = new Set<string>();
+  for (const slot of r.slots ?? []) {
+    if (!slot.codes?.length) { pills.push({ name: slot.name }); continue; }
+    for (const code of slot.codes) {
+      if (seen.has(code)) continue;
+      seen.add(code);
+      const where = findLesson(list, code, r.year);
+      pills.push({ code, name: slot.name, year: where?.year, unit: where?.unit, title: where?.title });
+    }
+  }
+  return pills;
+}
+/** Every resource the Other shelf holds for a year. */
+export const otherResources = (list: Library, year: number) => list.resources.filter((r) => r.year === year && OTHER_UNITS.includes(r.unit) && !r.starter);
 
+/** A year's one-offs: current (newest use first), kept (never fold) and past (folded away). Deleted ones are left out. */
 export function oneOffs(list: Library, year: number, today = new Date()) {
   const all = list.resources.filter((r) => r.year === year && r.type === "one-off");
   const when = (r: Resource) => r.used ?? r.updated;
@@ -211,19 +275,22 @@ export function searchLibrary(list: Library, query: string): Resource[] {
   if (!words.length) return [];
   return list.resources.filter((r) => {
     const unit = unitOf(list, r.year, r.unit);
-    const text = normal(`${r.lesson ?? ""} ${r.unit} ${unit?.title ?? ""} ${r.title} ${typeNames[r.type]} ${r.class ?? ""} ${r.askedBy ?? ""} ${r.version} ${r.part ?? ""} year ${r.year} y${r.year} ${r.status === "waiting" ? "waiting" : "ready"}`);
+    const starter = r.starter ? `silent starter ${r.topic ?? ""} ${(r.slots ?? []).map((x) => `${x.name} ${(x.codes ?? []).join(" ")}`).join(" ")}` : "";
+    const text = normal(`${r.lesson ?? ""} ${r.unit} ${unit?.title ?? ""} ${r.title} ${starter} ${typeNames[r.type]} ${r.class ?? ""} ${r.askedBy ?? ""} ${r.version} ${r.part ?? ""} year ${r.year} y${r.year} ${r.status === "waiting" ? "waiting" : "ready"}`);
     return words.every((w) => text.includes(w));
   }).sort((a, b) => a.year - b.year || byLesson(a.lesson ?? a.unit, b.lesson ?? b.unit) || byLesson(a.type, b.type) || byLesson(a.version, b.version));
 }
 
 export type View = "shelves" | "map" | "cover";
-/** `present` (a resource id, with `at` for an earlier build) opens that booklet in Present over the page. */
-export type LibraryState = { year: number; unit?: string; version?: string; view: View; q: string; present?: string; at?: string };
+/** `present` (a resource id, with `at` for an earlier build) opens that booklet in Present over the page; `page` opens a starter run at one starter's page. */
+/** A starter's page from the address: a whole number from 1, or nothing. */
+const wholePage = (v: string | null | "") => { const n = Number(v); return v && Number.isInteger(n) && n >= 1 ? n : undefined; };
+export type LibraryState = { year: number; unit?: string; version?: string; view: View; q: string; present?: string; at?: string; page?: number };
 /** The page's state from its address: `?year=9&unit=A7&version=Foundation`, `?view=map`, `?q=gradient`. */
 export function readState(search: string, fallbackYear = 7): LibraryState {
   const p = new URLSearchParams(search);
   const year = Number(p.get("year"));
-  return { year: [7, 8, 9, 10, 11].includes(year) ? year : fallbackYear, unit: p.get("unit") || undefined, version: p.get("version") || undefined, view: p.get("view") === "map" ? "map" : p.get("view") === "cover" ? "cover" : "shelves", q: p.get("q") ?? "", present: p.get("present") || undefined, at: (p.get("present") && p.get("at")) || undefined };
+  return { year: [7, 8, 9, 10, 11].includes(year) ? year : fallbackYear, unit: p.get("unit") || undefined, version: p.get("version") || undefined, view: p.get("view") === "map" ? "map" : p.get("view") === "cover" ? "cover" : "shelves", q: p.get("q") ?? "", present: p.get("present") || undefined, at: (p.get("present") && p.get("at")) || undefined, page: wholePage(p.get("present") && p.get("page")) };
 }
 export function writeState(state: LibraryState): string {
   const p = new URLSearchParams();
@@ -234,6 +301,7 @@ export function writeState(state: LibraryState): string {
   if (state.q) p.set("q", state.q);
   if (state.present) p.set("present", state.present);
   if (state.present && state.at) p.set("at", state.at);
+  if (state.present && state.page) p.set("page", String(state.page));
   return `?${p}`;
 }
 
