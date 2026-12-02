@@ -124,8 +124,13 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("present.png") });
 
-  // Display keeps only the sides and a small dock; Escape leaves it.
+  // Display keeps only the sides and a small dock, and opens with the pen tools out; Escape leaves it.
+  const annotate = present.getByRole("button", { name: "Annotate" }).first();
+  if ((await annotate.getAttribute("aria-pressed")) === "true") await annotate.click();
+  await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toHaveCount(0);
   await present.getByRole("button", { name: "Display" }).click();
+  await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toBeVisible();
+  await expect(present.locator(".present-dock").getByRole("button", { name: "Annotate" })).toHaveAttribute("aria-pressed", "true");
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeHidden();
   await expect(present.getByRole("button", { name: /Exit Display/ })).toBeVisible();
   await expect(present.locator(".present-dock")).toContainText("Page 2 of 3");
@@ -333,6 +338,9 @@ test("a pinned comment and a quick note from Display go to the lesson's library 
   await present.getByRole("button", { name: "Display" }).click();
   await page.keyboard.press("n");
   await expect(side1.locator(".present-pin.is-quick")).toHaveCount(1);
+  await expect(present.locator(".present-ask-send")).toHaveCount(0);
+  // Display opens with the pen out: the first Escape puts it down, the second leaves Display.
+  await page.keyboard.press("Escape");
   await expect(present.locator(".present-ask-send")).toHaveCount(0);
   await page.keyboard.press("Escape");
   const ask = present.locator(".present-ask-send");
