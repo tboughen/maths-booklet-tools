@@ -39,9 +39,9 @@ export default function Noticeboard(p: Props) {
     <li key={t.number} className={`notice-item ${colour}`}>
       <span className="notice-line"><button type="button" className="notice-link" onClick={() => open(t.year, t.unit, t.version)}>{itemName(list, t)}</button>{newTag(t)}</span>
       {words && <span className="notice-words" title={words}>{words}</span>}
-      {canAct && t.kind !== "unit" && (made(t) || t.newLesson) && <span className="notice-actions">
-        {!t.queued && <button type="button" className={colour === "is-blue" ? "blue" : "violet"} onClick={() => queue(t).catch((e: Error) => setMessage(e.message))}>Add to queue</button>}
-        {t.queued && !made(t) && <button type="button" onClick={() => act({ action: "unqueue", year: t.year, unit: t.unit, version: t.version, lesson: t.lesson }).catch((e: Error) => setMessage(e.message))}>Take out of the queue</button>}
+      {canAct && t.kind !== "unit" && <span className="notice-actions">
+        {!t.queued && (made(t) || t.newLesson) && <button type="button" className={colour === "is-blue" ? "blue" : "violet"} onClick={() => queue(t).catch((e: Error) => setMessage(e.message))}>Add to queue</button>}
+        {t.queued && t.kind === "lesson" && !made(t) && <button type="button" onClick={() => act({ action: "unqueue", year: t.year, unit: t.unit, version: t.version, lesson: t.lesson }).catch((e: Error) => setMessage(e.message))}>Take out of the queue</button>}
       </span>}
     </li>
   );
@@ -193,8 +193,8 @@ function IdeaItem({ idea: i, canAnswer, fresh, focus, busy, run }: { idea: Idea;
       </div>}
       {!answer && <span className="notice-actions">
         <button type="button" aria-pressed={i.metooMine} disabled={busy || i.mine || i.metooMine} aria-label={`Me too, ${i.metoo} so far`} onClick={() => run({ action: "metoo", number: i.number }, "Added your Me too.")}>Me too{i.metoo ? ` · ${i.metoo}` : ""}</button>
-        <button type="button" aria-expanded={mode === "reply"} onClick={() => { setMode(mode === "reply" ? "" : "reply"); setExpanded(true); }}>Reply{i.replies.length ? ` · ${i.replies.length}` : ""}</button>
-        {canAnswer && <button type="button" aria-expanded={mode === "answer"} onClick={() => setMode(mode === "answer" ? "" : "answer")}>Answer</button>}
+        <button type="button" aria-expanded={mode === "reply"} onClick={() => { setMode(mode === "reply" ? "" : "reply"); setText(""); setExpanded(true); }}>Reply{i.replies.length ? ` · ${i.replies.length}` : ""}</button>
+        {canAnswer && <button type="button" aria-expanded={mode === "answer"} onClick={() => { setMode(mode === "answer" ? "" : "answer"); setText(""); }}>Answer</button>}
       </span>}
       {mode === "reply" && <div className="notice-suggest-form">
         <label className="sr-only" htmlFor={`idea-reply-${i.number}`}>Your reply</label>

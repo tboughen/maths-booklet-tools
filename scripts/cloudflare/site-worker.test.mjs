@@ -961,7 +961,7 @@ test('ideas list names, Me too counts and answers, never addresses, and drop ans
   assert.equal(a.metooMine, true);
   assert.equal(a.replies.length, 1);
   assert.equal(a.replies[0].text, 'Yes, especially Year 7.');
-  assert.equal(a.answer.status, 'done');
+  assert.equal(a.answer, undefined); // an answer comment on an open idea does not count
   assert.equal(b.answer.status, 'planned');
   assert.equal(b.answer.text, 'After Christmas.');
   assert.equal(b.mine, false);
@@ -988,11 +988,21 @@ test('Me too is once a person, replies go on the idea, and only editors answer, 
   assert.equal((await idea('POST', { action: 'answer', number: 71, status: 'maybe' }, { issue: openIdea, email: 'tim.b@school.example' })).response.status, 400);
   const answer = await idea('POST', { action: 'answer', number: 71, status: 'not-now' }, { issue: openIdea, email: 'tim.b@school.example' });
   assert.equal(answer.response.status, 200);
-  const [comment, close] = answer.sent.slice(-2);
+  const [close, comment] = answer.sent.slice(-2);
   assert.match(comment[2].body, /^<!-- library-idea-answer \{"status":"not-now","by":"tim\.b@school\.example"\} -->\nNot now$/);
   assert.deepEqual([close[0], close[2]], ['PATCH', { state: 'closed', state_reason: 'not_planned' }]);
   assert.equal((await idea('POST', { action: 'nope', number: 71 }, { issue: openIdea })).response.status, 400);
   assert.equal((await idea('PUT', {})).response.status, 405);
   const form = await serveLibraryIdeas(new Request('https://mathsdock.co.uk/api/library/ideas', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'Cf-Access-Jwt-Assertion': await token() }, body: '{}' }), { ...env0, REPORT_GITHUB_TOKEN: 's' }, { fetcher: certs });
   assert.equal(form.status, 415);
+});
+
+test('Me too is never added to your own idea, and an answer counts only on a closed idea', async () => {
+  const own = { ...openIdea, body: ideaBody({ tag: 'layout', from: encodeURIComponent('sam.jones@school.example') }, 'Mine') };
+  const { response, sent } = await idea('POST', { action: 'metoo', number: 71 }, { issue: own });
+  assert.equal(response.status, 200);
+  assert.equal(sent.filter(s => s[0] === 'POST').length, 0);
+  const half = { number: 9, body: ideaBody({ tag: 'other', from: 'a' }, 'Half answered'), createdAt: new Date().toISOString(), closedAt: null, comments: { nodes: [{ body: '<!-- library-idea-answer {"status":"done","by":"t@x"} -->\nDone', createdAt: new Date().toISOString() }] } };
+  const listed = await idea('GET', undefined, { graph: { data: { repository: { open: { nodes: [half] }, answered: { nodes: [] } } } } });
+  assert.equal(listed.data.ideas[0].answer, undefined);
 });

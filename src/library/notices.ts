@@ -63,10 +63,10 @@ export function saveMarks(marks: NoticeMarks) {
 /** Opening keeps the first time it was opened, so looking again does not restart the 7 days. */
 export const markOpened = (marks: NoticeMarks, key: string, now: Date): NoticeMarks => (marks[key] ? marks : { ...marks, [key]: { at: now.toISOString() } });
 export const dismiss = (marks: NoticeMarks, key: string, now: Date): NoticeMarks => ({ ...marks, [key]: { at: marks[key]?.at ?? now.toISOString(), gone: true } });
-/** Marks for items long gone are forgotten. */
-export function pruneMarks(marks: NoticeMarks, now: Date): NoticeMarks {
+/** Marks for items long gone are forgotten; a mark for an item still listed is kept, however old. */
+export function pruneMarks(marks: NoticeMarks, now: Date, listed: Set<string>): NoticeMarks {
   const keep = now.getTime() - KEEP_MARKS_DAYS * 86_400_000;
-  return Object.fromEntries(Object.entries(marks).filter(([, m]) => Date.parse(m.at) >= keep));
+  return Object.fromEntries(Object.entries(marks).filter(([key, m]) => listed.has(key) || Date.parse(m.at) >= keep));
 }
 export function noticeState(key: string, marks: NoticeMarks, now: Date, terms?: Terms): "new" | "opened" | "gone" {
   const m = marks[key];

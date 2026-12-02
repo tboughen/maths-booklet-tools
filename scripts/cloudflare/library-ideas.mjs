@@ -56,6 +56,8 @@ export function readIdea(issue, email, now = Date.now()) {
     }
     if (from) replies.push({ who: displayName(from), when: c.createdAt, text: body.replace(fromMarker, '').trim(), mine: !!email && from === String(email).toLowerCase() });
   }
+  // An answer counts only once the idea is closed.
+  if (!issue.closedAt) answer = null;
   if (issue.closedAt && !answer) return null;
   if (answer && now - Date.parse(answer.when) > ideaLimits.answeredDays * 86400000) return null;
   return { number: issue.number, tag: meta.tag, text, who, when: issue.createdAt, mine: !!email && meta.from === me, metoo: metoo.size, metooMine: !!email && metoo.has(String(email).toLowerCase()), replies, ...(answer ? { answer } : {}) };
@@ -101,6 +103,9 @@ export async function libraryIdeas(request, env, claims, fetcher = fetch) {
     const issue = await gh('GET', `/issues/${number}`).catch(e => { if (/ 404$/.test(e.message)) return null; throw e; });
     if (!issue || issue.state !== 'open' || !(issue.labels ?? []).some(l => (l?.name ?? l) === label) || !marker.test(issue.body ?? '')) return json(404, { error: 'That idea is not open any more.' });
     if (action === 'metoo') {
+      let owner = null;
+      try { owner = JSON.parse(marker.exec(issue.body)[1])?.from; } catch { /* no owner */ }
+      if (owner === sender(email)) return json(200, { ok: true }); // Not on your own idea.
       const comments = await gh('GET', `/issues/${number}/comments?per_page=${ideaLimits.comments}`);
       const already = (comments ?? []).some(c => metooMarker.test(c.body ?? '') && fromEmail(c.body) === email);
       if (!already) await gh('POST', `/issues/${number}/comments`, { body: `${from}\n<!-- library-metoo -->\nMe too.` });
@@ -118,8 +123,9 @@ export async function libraryIdeas(request, env, claims, fetcher = fetch) {
       if (!Object.hasOwn(ideaAnswers, String(body.status))) return json(400, { error: 'Choose Planned, Not now or Done.' });
       const text = clean(body.text ?? '');
       if (text.length > ideaLimits.text) return json(400, { error: `Keep it under ${ideaLimits.text} characters.` });
-      await gh('POST', `/issues/${number}/comments`, { body: `<!-- library-idea-answer ${JSON.stringify({ status: body.status, by: email })} -->\n${text || ideaAnswers[body.status]}` });
+      // Closed first, so a failure part way never leaves an open idea that looks answered.
       await gh('PATCH', `/issues/${number}`, { state: 'closed', state_reason: body.status === 'not-now' ? 'not_planned' : 'completed' });
+      await gh('POST', `/issues/${number}/comments`, { body: `<!-- library-idea-answer ${JSON.stringify({ status: body.status, by: email })} -->\n${text || ideaAnswers[body.status]}` });
       return json(200, { ok: true });
     }
     return json(400, { error: 'That action is not known.' });

@@ -40,7 +40,7 @@ type FeedbackTools = { threads: Map<string, Thread>; all: Thread[]; rebuilt: Map
 const FeedbackContext = createContext<FeedbackTools>({ threads: new Map(), all: [], rebuilt: new Map(), canAct: false, off: "Loading feedback…", act: async () => "", reload: () => undefined });
 const rebuiltKey = (x: Rebuilt) => threadKey(x.year, x.unit, x.version, x.lesson, x.booklet);
 /** The notices still to show: that version not checked, not replaced and no new comments since. */
-const stillRebuilt = (fb: Pick<FeedbackTools, "rebuilt" | "threads">, list: Library) => [...fb.rebuilt.values()].filter((x) => !fb.threads.has(rebuiltKey(x)) && list.resources.some((r) => r.id === x.id && r.updated === x.updated && !r.checked));
+const stillRebuilt = (fb: Pick<FeedbackTools, "rebuilt" | "threads">, list: Library) => [...fb.rebuilt.values()].filter((x) => !x.checked && !fb.threads.has(rebuiltKey(x)) && list.resources.some((r) => r.id === x.id && r.updated === x.updated && !r.checked));
 /** Deleting a one-off (its owner or a library editor): it leaves the list, its files stay in the private store. */
 type DeleteTools = { canDelete: boolean; me: string; remove: (id: string) => Promise<void> };
 const DeleteContext = createContext<DeleteTools>({ canDelete: false, me: "", remove: async () => undefined });
@@ -60,6 +60,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const [removed, setRemoved] = useState<{ ids: Set<string>; canDelete: boolean; me: string }>({ ids: new Set(), canDelete: false, me: "" });
   const [state, setStateValue] = useState<LibraryState>(() => readState(location.search, savedYear()));
   const box = useRef<HTMLInputElement>(null);
+  const boardButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -79,7 +80,12 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   useEffect(() => {
     if (!active) return;
     function key(event: KeyboardEvent) {
-      if (event.key === "Escape") { setDrawer(false); return; }
+      if (event.key === "Escape") {
+        // A half-written idea or reply is not thrown away by Escape.
+        if ((event.target as HTMLElement).closest?.(".notice-board textarea")) return;
+        if (document.querySelector(".notice-board")) boardButton.current?.focus();
+        setDrawer(false); return;
+      }
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
       if (document.querySelector(".present")) return; // Present has its own keys.
       if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return;
@@ -134,7 +140,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const loadAllIdeas = useCallback(() => { loadIdeas().then((i) => { setIdeas(i); setIdeasError(""); }, (e: Error) => setIdeasError(e.message)); }, []);
   useEffect(() => { if (!tools.off) loadAllIdeas(); }, [tools.off, loadAllIdeas]);
   // The Noticeboard (Tim, 2 Dec 2026): For you items stay until opened, then drop off 7 school days later (notices.ts).
-  const [marks, setMarksValue] = useState<NoticeMarks>(() => pruneMarks(loadMarks(), new Date()));
+  const [marks, setMarksValue] = useState<NoticeMarks>(loadMarks);
   const setMarks = (next: NoticeMarks) => { setMarksValue(next); saveMarks(next); };
   const [focusIdea, setFocusIdea] = useState<number | null>(null);
   const notices = useMemo<ShownNotice[]>(() => {
@@ -146,6 +152,12 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
       .map((n) => ({ ...n, state: noticeState(n.key, marks, now, list.terms) }))
       .filter((n): n is ShownNotice => n.state !== "gone");
   }, [list, tools, ideas, marks]);
+  // Once everything has loaded, forget marks for items no longer listed (kept 120 days, notices.ts).
+  const allKeys = useMemo(() => (list && ideas && !tools.off ? forYouNotices([...tools.rebuilt.values()], tools.all, ideas.ideas, () => "").map((n) => n.key) : null), [list, ideas, tools]);
+  useEffect(() => {
+    if (!allKeys) return;
+    setMarksValue((old) => { const next = pruneMarks(old, new Date(), new Set(allKeys)); if (Object.keys(next).length !== Object.keys(old).length) saveMarks(next); return next; });
+  }, [allKeys]);
   const groups = useMemo(() => (list ? boardGroups(list, tools.all, series) : null), [list, tools.all, series]);
   const waiting = myWaiting(tools.all, series);
   const fresh = notices.filter((n) => n.state === "new").length
@@ -159,7 +171,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   }
   function openNotice(n: Notice) {
     setMarks(markOpened(marks, n.key, new Date()));
-    if (n.idea) setFocusIdea(n.idea);
+    if (n.idea) { setFocusIdea(null); window.setTimeout(() => setFocusIdea(n.idea ?? null)); }
     else if (n.year && n.unit) openUnit(n.year, n.unit, n.version);
   }
   useEffect(() => { if (list && !tools.off) announceRebuilt(forYou.length); }, [forYou, list, tools.off]);
@@ -195,7 +207,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
             {!state.q && <kbd aria-hidden="true">/</kbd>}
           </label>
           {!tools.off && groups && (
-            <button type="button" className="library-noticeboard" aria-expanded={drawer} onClick={openBoard}>
+            <button ref={boardButton} type="button" className="library-noticeboard" aria-expanded={drawer} onClick={openBoard}>
               <MessageSquare size={16} aria-hidden="true" />Noticeboard
               {fresh > 0 && <><b>{fresh}</b><span className="library-dot is-new"><span className="sr-only"> new since you last looked</span></span></>}
               {fresh === 0 && waiting.lessons.length + waiting.series.length > 0 && <b>{waiting.lessons.length + waiting.series.length}<span className="sr-only"> of your requests waiting</span></b>}
@@ -207,7 +219,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           </div>
         </div>
         {drawer && list && groups && <Noticeboard list={list} threads={tools.all} series={series} canAct={tools.canAct} act={act} notices={notices} seen={drawerSeen} ideas={ideas} ideasError={ideasError} reloadIdeas={loadAllIdeas}
-          openNotice={openNotice} dismissNotice={(n) => setMarks(dismiss(marks, n.key, new Date()))} focusIdea={focusIdea} open={openUnit} close={() => setDrawer(false)} />}
+          openNotice={openNotice} dismissNotice={(n) => setMarks(dismiss(marks, n.key, new Date()))} focusIdea={focusIdea} open={openUnit} close={() => { setDrawer(false); boardButton.current?.focus(); }} />}
         <Key />
         {error ? <p className="library-message" role="alert">{error}</p>
           : !list ? <p className="library-message" role="status">Loading the library…</p>
@@ -671,7 +683,7 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt }: { t: Tar
   const label = t.lesson ?? t.booklet ?? r.title;
   // Shown only to those who commented, until the version is checked, commented on again or replaced.
   const found = fb.rebuilt.get(threadKey(t.year, t.unit, t.version, t.lesson, t.booklet));
-  const rebuilt = found && !thread && !r.checked && found.updated === r.updated ? found : undefined;
+  const rebuilt = found && !found.checked && !thread && !r.checked && found.updated === r.updated ? found : undefined;
   const [changed, setChanged] = useState(false);
   return (
     <>

@@ -260,10 +260,10 @@ export type FeedbackAction = { action: "comment" | "delete" | "queue" | "unqueue
 /** What an action does to the feedback the page holds, so the page can show it before the Worker answers. */
 export function predictFeedback(old: Feedback, a: FeedbackAction): Feedback {
   if ("off" in old) return old;
-  // Checking a rebuilt booklet, or commenting on it again, ends its notice.
-  if ((a.action === "check" || a.action === "comment") && old.rebuilt.some((x) => same(x, a))) {
-    return predictFeedback({ ...old, rebuilt: old.rebuilt.filter((x) => !same(x, a)) }, a);
-  }
+  // Commenting on a rebuilt booklet again ends its notice; checking it marks it checked, so the Noticeboard keeps it
+  // until its teacher has seen it (as the Worker does).
+  if (a.action === "comment" && old.rebuilt.some((x) => same(x, a))) return predictFeedback({ ...old, rebuilt: old.rebuilt.filter((x) => !same(x, a)) }, a);
+  if (a.action === "check" && old.rebuilt.some((x) => same(x, a) && !x.checked)) return predictFeedback({ ...old, rebuilt: old.rebuilt.map((x) => (same(x, a) ? { ...x, checked: true } : x)) }, a);
   if (a.action === "check" && a.id && a.updated) return { ...old, checks: { ...old.checks, [a.id]: { updated: a.updated, by: old.me, at: new Date().toISOString() } }, threads: a.close ? old.threads.filter((t) => !same(t, a) || (t.queued && !a.cancelQueued)) : old.threads };
   if (a.action === "delete") return { ...old, threads: old.threads.flatMap((t) => { if (!same(t, a)) return [t]; const comments = t.comments.filter((c) => c.id !== a.comment); return comments.length || t.queued || t.agreed ? [{ ...t, comments }] : []; }) };
   if (a.action === "uncheck" && a.id) { const checks = { ...old.checks }; delete checks[a.id]; return { ...old, checks }; }

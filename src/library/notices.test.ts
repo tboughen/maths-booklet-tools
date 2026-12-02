@@ -45,7 +45,8 @@ describe("For you", () => {
     expect(noticeState("a", marks, at("2026-12-11"), terms)).toBe("gone");
     marks = dismiss(marks, "b", now);
     expect(noticeState("b", marks, now, terms)).toBe("gone");
-    expect(Object.keys(pruneMarks(marks, at("2027-06-01")))).toEqual([]);
+    expect(Object.keys(pruneMarks(marks, at("2027-06-01"), new Set()))).toEqual([]);
+    expect(Object.keys(pruneMarks(marks, at("2027-06-01"), new Set(["a"])))).toEqual(["a"]);
   });
 
   const thread = (over: Partial<Thread>): Thread => ({ number: 7, year: 9, unit: "A7", version: "Main", lesson: "A7.04", kind: "lesson", queued: false, agreed: false, opened: "", comments: [], ...over });
