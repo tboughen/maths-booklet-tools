@@ -56,6 +56,8 @@ export function checkLibrary(list, root) {
     if (!ranges(list.terms?.open) || !list.terms.open.length || !ranges(list.terms?.closed ?? [])) problems.push('"terms" needs "open" (and optional "closed") lists of ["YYYY-MM-DD", "YYYY-MM-DD"] ranges.');
   }
   for (const year of list.years) if (year.now !== undefined && !units.has(`${year.year}/${year.now}`)) problems.push(`Year ${year.year}: the unit taught now, ${year.now}, is not listed.`);
+  // Every planned lesson code in the scheme: a starter slot may only name one of these (never an invented code).
+  const planned = new Set([...units.values()].flatMap(u => (Array.isArray(u.lessons) ? u.lessons : []).map(l => l?.code)));
   const ids = new Set();
   for (const r of list.resources ?? []) {
     const at = `Resource ${r.id ?? '(no id)'}`;
@@ -71,8 +73,8 @@ export function checkLibrary(list, root) {
     if (r.version !== undefined && !versionName.test(r.version)) problems.push(`${at}: version ${r.version} must be a short name such as Foundation.`);
     if (r.part !== undefined && !(units.get(`${r.year}/${r.unit}`)?.parts ?? []).some(p => p.name === r.part)) problems.push(`${at}: part ${r.part} is not a part of ${r.unit}.`);
     if (r.note !== undefined && typeof r.note !== 'string') problems.push(`${at}: the note must be a sentence.`);
-    if (r.type === 'one-off') checkOneOff(at, r, problems);
-    else if (r.unit === oneOffShelf || ['class', 'used', 'askedBy', 'owner', 'kept', 'starter', 'classes'].some(k => r[k] !== undefined)) problems.push(`${at}: only a one-off sits on the ${oneOffShelf} shelf or has a class, used date, askedBy, owner, kept, starter or classes.`);
+    if (r.type === 'one-off') checkOneOff(at, r, problems, planned);
+    else if (r.unit === oneOffShelf || ['class', 'used', 'askedBy', 'owner', 'kept', 'starter', 'classes', 'topic', 'starters', 'slots'].some(k => r[k] !== undefined)) problems.push(`${at}: only a one-off sits on the ${oneOffShelf} shelf or has a class, used date, askedBy, owner, kept, starter, classes, topic, starters or slots.`);
     checkFiles(at, r, r.files, root, problems);
     if (r.history !== undefined && !Array.isArray(r.history)) problems.push(`${at}: history must be a list.`);
     for (const old of Array.isArray(r.history) ? r.history : []) {
@@ -105,7 +107,7 @@ function checkNumbers(at, r, problems) {
 }
 
 /** A one-off: its shelf, a used date (unless kept), and no lesson, part or version. */
-function checkOneOff(at, r, problems) {
+function checkOneOff(at, r, problems, planned = new Set()) {
   if (r.unit !== oneOffShelf) problems.push(`${at}: a one-off sits on the ${oneOffShelf} shelf.`);
   if (r.lesson !== undefined || r.part !== undefined || (r.version ?? 'Main') !== 'Main') problems.push(`${at}: a one-off has no lesson code, part or version.`);
   if (r.kept !== undefined && r.kept !== true) problems.push(`${at}: kept is true or left out.`);
@@ -115,6 +117,26 @@ function checkOneOff(at, r, problems) {
   if (r.owner !== undefined && !emailText.test(r.owner)) problems.push(`${at}: owner must be the lower-case school email of the person who asked.`);
   if (r.starter !== undefined && r.starter !== true) problems.push(`${at}: starter is true or left out.`);
   if (r.classes !== undefined && (!r.starter || !Array.isArray(r.classes) || !r.classes.length || r.classes.some(c => !/^[A-Z0-9]{1,12}$/.test(c)))) problems.push(`${at}: classes belong to a starter run and are short names such as 9X1 (capitals and digits).`);
+  checkStarterRun(at, r, problems, planned);
+}
+
+/**
+ * A starter run's name and tags (Tim, 2 Dec 2026): "topic" names it on the shelf, "starters" says which starter each
+ * page of its PDF is (in order, 1 to 6), and "slots" gives each question slot's type and the planned lessons it draws on.
+ */
+function checkStarterRun(at, r, problems, planned) {
+  if (['topic', 'starters', 'slots'].some(k => r[k] !== undefined) && r.starter !== true) { problems.push(`${at}: only a starter run has a topic, starters or slots.`); return; }
+  if (r.topic !== undefined && !(typeof r.topic === 'string' && r.topic.trim() && r.topic.length <= 80)) problems.push(`${at}: topic must be a short name for the run, such as "Straight lines and factorising".`);
+  if (r.starters !== undefined && !(Array.isArray(r.starters) && r.starters.length && r.starters.every((n, i) => Number.isInteger(n) && n >= 1 && n <= 6 && (i === 0 || n > r.starters[i - 1])))) problems.push(`${at}: starters lists the starter on each page in order, from 1 to 6, such as [4, 5, 6].`);
+  if (r.slots === undefined) return;
+  if (!Array.isArray(r.slots) || r.slots.length < 4 || r.slots.length > 6) { problems.push(`${at}: slots lists the run's 4 to 6 question slots.`); return; }
+  r.slots.forEach((slot, i) => {
+    const where = `${at}, slot ${i + 1}`;
+    if (!(typeof slot?.name === 'string' && slot.name.trim() && slot.name.length <= 40)) problems.push(`${where}: needs the question type as its name (up to 40 characters).`);
+    if (slot?.extension !== undefined && typeof slot.extension !== 'boolean') problems.push(`${where}: extension is true, false or left out.`);
+    if (slot?.codes !== undefined && !(Array.isArray(slot.codes) && slot.codes.length <= 3 && slot.codes.every(c => lessonCode.test(c ?? '')))) { problems.push(`${where}: codes lists up to three lesson codes such as A7.03.`); return; }
+    for (const code of slot?.codes ?? []) if (!planned.has(code)) problems.push(`${where}: ${code} is not a planned lesson in the scheme; use only codes the list plans.`);
+  });
 }
 
 function checkFiles(at, r, files, root, problems) {

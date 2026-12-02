@@ -42,7 +42,7 @@ test("a year shows rings in teaching order and a unit shows its parts, versions,
   await main.getByRole("navigation", { name: "Years" }).getByRole("button", { name: /^Year 9/ }).click();
   const units = main.getByRole("region", { name: "Year 9 units" });
   await expect(units.getByRole("heading", { name: "Autumn term (estimate)" })).toBeVisible();
-  await expect(units.locator(".library-unit-code").first()).toHaveText("NP13");
+  await expect(units.locator(".library-unit-code").nth(1)).toHaveText("NP13");
   await expect(units.getByRole("button", { name: /^NP14/ })).toHaveClass(/is-empty/);
   const a7 = units.getByRole("button", { name: /^Now A7/ });
   await expect(a7).toContainText("1 feedback");
@@ -52,7 +52,7 @@ test("a year shows rings in teaching order and a unit shows its parts, versions,
   const ticks = a7.locator(".library-ring-tick");
   await expect(ticks).toHaveCount(2);
   expect(await ticks.first().evaluate((l) => ["x1", "x2", "y2"].map((k) => Number(l.getAttribute(k))))).toEqual([28, 28, 0.5]);
-  await expect(units.getByRole("heading", { name: "Also for Year 9" })).toBeVisible();
+  await expect(units.getByRole("heading", { name: "Other", exact: true })).toBeVisible();
   await a7.click();
   await expect(page).toHaveURL(/\/library\?year=9&unit=A7$/);
   const detail = main.getByRole("complementary", { name: "Unit resources" });
@@ -538,7 +538,7 @@ test("the Cover button sits top right in its own colour, apart from Shelves and 
   await expect(main.locator(".cover-form")).toBeVisible();
 });
 
-test("the One-offs shelf shows class, day used and who asked, folds past ones away, and the asker deletes theirs", async ({ page }) => {
+test("Other (once One-offs) shows class, day used and who asked, folds past ones away, and the asker deletes theirs", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const data = JSON.parse(fixture);
   const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
@@ -555,12 +555,12 @@ test("the One-offs shelf shows class, day used and who asked, folds past ones aw
   });
   const { main, sent: feedback } = await open(page, "/library?year=11&unit=ONEOFFS", { list: JSON.stringify(data), threads: [], canAct: true });
   const panel = main.getByRole("complementary", { name: "Unit resources" });
-  await expect(panel.getByRole("heading", { name: "One-offs" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Other" })).toBeVisible();
   const card = panel.locator("li", { hasText: "Paper 1 revision" });
   await expect(card).toContainText("Class 11X2");
   await expect(card).toContainText("asked for by Ann Lee");
   await expect(card.getByRole("link", { name: "Pupil PDF" })).toBeVisible();
-  // Silent starters are kept: they never fold.
+  // A kept one-off never folds.
   await expect(panel.getByRole("heading", { name: "Kept" })).toBeVisible();
   // Ten days ago is folded away.
   const past = panel.locator("details", { hasText: "Past one-offs (1)" });
@@ -575,6 +575,57 @@ test("the One-offs shelf shows class, day used and who asked, folds past ones aw
   await card.getByRole("button", { name: "Yes, delete it" }).click();
   await expect(panel.getByText("Paper 1 revision")).toHaveCount(0);
   expect(sent).toEqual([{ action: "remove", id: "y11-p1-revision" }]);
+});
+
+test("Silent starters is each year's first shelf, shared with everyone, laid out like lessons; Other sits at the bottom", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const data = JSON.parse(fixture);
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const pdf = (id: string, role: string) => ({ role, format: "pdf", name: `${id}_${role}.pdf`, bytes: 1, href: `library-data/files/${id}_${role}.pdf` });
+  const run = (id: string, topic: string, updated: string, over = {}) => ({ id, year: 9, unit: "ONEOFFS", version: "Main", type: "one-off", title: "Run silent starters", topic, kept: true, starter: true, owner: "someone.else@school.example", status: "waiting", updated, files: [pdf(id, "pupil"), pdf(id, "board")], history: [], ...over });
+  data.resources = data.resources.filter((r: { starter?: boolean; year: number }) => !(r.year === 9 && r.unit === "ONEOFFS"));
+  data.resources.push(
+    run("y9-run-2", "Fractions, factorising and probability", day(-8), { slots: [{ name: "Multiply fractions" }, { name: "Gradient up", codes: ["A7.03"] }, { name: "Factorise", codes: ["A8.06"] }, { name: "Read the y-intercept", codes: ["A7.05"] }] }),
+    run("y9-run-3", "Straight lines and factorising", day(-1), { starters: [1, 2, 3] }),
+    run("y9-run-1", "Fractions, perimeter and expanding", day(-30), { starters: [4, 5, 6] }),
+  );
+  await page.route("**/api/library/cover*", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ removed: [], canDelete: false, me: "me@school.example" }) }));
+  const { main } = await open(page, "/library?year=9", { list: JSON.stringify(data), threads: [], canAct: false });
+  const units = main.getByRole("region", { name: "Year 9 units" });
+  // Silent starters first, Other last; Review and One-offs are no longer shelves of their own.
+  const shelves = units.locator(".library-unit");
+  await expect(shelves.first()).toContainText("Silent starters");
+  await expect(shelves.last()).toContainText("Other");
+  await expect(units.getByRole("button", { name: /One-offs/ })).toHaveCount(0);
+  await expect(units.getByRole("button", { name: /Review and booster/ })).toHaveCount(0);
+  await shelves.first().click();
+  await expect(page).toHaveURL(/unit=STARTERS/);
+  const panel = main.getByRole("complementary", { name: "Unit resources" });
+  await expect(panel.getByRole("heading", { name: "Silent starters" })).toBeVisible();
+  // Another teacher's runs show to everyone, newest first, named by their maths; the old one folds into Older runs.
+  const rows = panel.locator(".library-rows").first().locator("> li");
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText("Straight lines and factorising");
+  await expect(rows.nth(1)).toContainText("Fractions, factorising and probability");
+  await expect(panel.getByText("Older runs (1)")).toBeVisible();
+  // A number per starter: the ones in the file open in Present at their page.
+  const second = rows.nth(1);
+  await expect(second.getByRole("link", { name: "Open starter 4" })).toHaveAttribute("href", /present=y9-run-2&page=4$/);
+  const third = rows.nth(0);
+  await expect(third.getByRole("link", { name: "Open starter 4" })).toHaveCount(0);
+  await expect(third.getByText("4", { exact: true })).toHaveAttribute("title", "Starter 4 is not in the library");
+  await expect(second.getByText("Print one")).toBeVisible();
+  await expect(second.getByRole("button", { name: "Print all 6" })).toBeVisible();
+  await expect(second.getByRole("link", { name: "Pupil PDF" })).toHaveCount(0);
+  // Lesson pills: a slot with no lesson is named in red; a lesson pill opens its unit.
+  await expect(second.getByText("Multiply fractions: no lesson yet")).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("library-starters-shelf.png") });
+  await second.getByRole("button", { name: "A7.05 Read the y-intercept" }).click();
+  await expect(page).toHaveURL(/unit=A7(&|$)/);
+  // Other holds the Review unit's lessons; an old One-offs address opens it.
+  await page.goto("/library?year=9&unit=ONEOFFS");
+  await expect(panel.getByRole("heading", { name: "Other" })).toBeVisible();
+  await expect(panel).toContainText("Year 9 review");
 });
 
 test("Edit opens a library lesson in the Booklet builder, and Save to library sends the edit with a note", async ({ page }) => {

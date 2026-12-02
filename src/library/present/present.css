@@ -105,3 +105,28 @@
 .present-frame:has(> .qb-annotate-bar) .present-dock { right: calc(var(--qb-rail-width) + 16px); }
 @media (max-width: 1100px) { .present-column { display: none; } }
 @media print { .present { display: none !important; } }
+
+/* The starter board in Display (Tim, 2 Dec 2026): the card fitted to the screen, the navy strip of the Starter tool's board
+   on the right, folding to a slim tab. No dock sits over the card. */
+.present.is-starter-board .qb-stage.present-stage { padding-top: 1.5vh; background: #fff; }
+.present-strip { flex: 0 0 clamp(170px, 14vw, 260px); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 12px; background: #173c65; color: #fff; overflow-y: auto; }
+.present-strip button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 8px; background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.present-strip button:disabled { opacity: .4; cursor: default; }
+.present-strip button:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+.present-strip button[aria-pressed="true"] { background: #fff; color: #173c65; }
+.present-strip-row { display: flex; gap: 8px; align-items: center; }
+.present-strip-top { align-self: stretch; justify-content: space-between; }
+.present-strip-timer { font-size: clamp(2.5rem, 4.5vw, 4.5rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 4px; }
+.present-strip-timer[data-done] { color: #ff8a8a; }
+.present-strip-minutes { min-width: 4em; text-align: center; }
+.present-strip-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.present-strip-numbers button { min-width: 40px; min-height: 40px; padding: 0; font-variant-numeric: tabular-nums; }
+.present-strip-place { margin-top: auto; display: grid; justify-items: center; gap: 8px; font-size: 1.1rem; font-weight: 600; text-align: center; }
+.present-strip-tools { display: grid; gap: 8px; align-self: stretch; }
+.present-strip-tools button { width: 100%; }
+.present-strip .present-strip-answers[aria-pressed="true"] { background: #b0125b; border-color: #b0125b; color: #fff; }
+.present-strip.is-folded { flex-basis: 52px; padding: 10px 4px; gap: 10px; }
+.present-strip.is-folded button { min-width: 44px; padding: 4px; }
+.present-strip-mini .present-strip-timer { font-size: .85rem; margin: 0; }
+.present-strip-mini-place { font-weight: 700; font-size: 1.1rem; }
+@media print { .present-strip { display: none !important; } }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChecks, BOOKLET_PAGES, withPages, foldDay, lessonPlan, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
+import { applyChecks, BOOKLET_PAGES, withPages, foldDay, lessonPills, lessonPlan, otherResources, runName, shelfFor, starterShelf, starterSpan, teachingSections, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
 
 const file = (role: "pupil" | "answers", format: "pdf" | "docx" = "pdf") => ({ role, format, name: `x_${role}.${format}`, bytes: 1, href: `library-data/files/${"a".repeat(64)}/x_${role}.${format}` });
 const res = (over: Partial<Resource>): Resource => ({ id: "r", year: 9, unit: "A7", version: "Main", title: "Gradient", type: "lesson-booklet", status: "ready", updated: "2026-11-22", files: [file("pupil")], history: [], ...over });
@@ -137,5 +137,48 @@ describe("whole-booklet page names", () => {
     expect(BOOKLET_PAGES[0]).toBe("Cover");
     expect(withPages(["Contents", "Do it"], "Add start pages.")).toBe("Pages: Contents, Do it\nAdd start pages.");
     expect(withPages([], "Add start pages.")).toBe("Add start pages.");
+  });
+});
+
+describe("Silent starters and Other shelves (Tim, 2 Dec 2026)", () => {
+  const run = (over: Partial<Resource>) => res({ unit: "ONEOFFS", type: "one-off", starter: true, kept: true, ...over });
+  const runs = [
+    run({ id: "r1", title: "Run 1 silent starters 4 to 6", updated: "2026-11-01", starters: [4, 5, 6] }),
+    run({ id: "r2", title: "Run 2", topic: "Fractions, factorising and probability", updated: "2026-11-23", slots: [{ name: "Multiply fractions" }, { name: "Gradient up", codes: ["A7.03"] }, { name: "Gradient down", codes: ["A7.03", "A7.04"] }, { name: "Made up", codes: ["A7.99"] }] }),
+    run({ id: "r3", title: "Run 3", topic: "Straight lines", updated: "2026-11-30" }),
+  ];
+  const l: Library = { ...list, resources: [...list.resources, ...runs, res({ id: "rev", unit: "REVIEW", type: "revision-lesson", title: "Revision" })], years: [{ ...list.years[0], sections: [...list.years[0].sections, { name: "Review", units: [{ code: "REVIEW", title: "Review and booster" }] }] }] };
+
+  it("lists runs newest first and folds a run not added to for three weeks into Older runs", () => {
+    const shelf = starterShelf(l, 9, new Date("2026-12-02T12:00:00"));
+    expect(shelf.current.map((r) => r.id)).toEqual(["r3", "r2"]);
+    expect(shelf.older.map((r) => r.id)).toEqual(["r1"]);
+  });
+  it("names a run by its maths, or its year and day when it has no topic", () => {
+    expect(runName(runs[1])).toBe("Fractions, factorising and probability");
+    expect(runName(runs[0])).toBe("Year 9 starters, 1 Nov");
+    expect(starterSpan(runs[0])).toBe("starters 4 to 6");
+    expect(starterSpan(runs[2])).toBe("starters 1 to 6");
+  });
+  it("gives each lesson a pill once, and an untagged or unknown lesson no unit to open", () => {
+    const pills = lessonPills(l, runs[1]);
+    expect(pills.map((p) => [p.code, p.name, p.unit])).toEqual([[undefined, "Multiply fractions", undefined], ["A7.03", "Gradient up", "A7"], ["A7.04", "Gradient down", "A7"], ["A7.99", "Made up", undefined]]);
+  });
+  it("takes Review and One-offs out of the teaching order and into Other, starter runs aside", () => {
+    expect(teachingSections(l.years[0]).flatMap((s) => s.units.map((u) => u.code))).toEqual(["A7", "SP7"]);
+    expect(otherResources(l, 9).map((r) => r.id).sort()).toEqual(["f", "g", "h", "i", "j", "rev"]);
+    expect(shelfFor("ONEOFFS")).toBe("OTHER");
+    expect(shelfFor("REVIEW")).toBe("OTHER");
+    expect(shelfFor("A7")).toBe("A7");
+  });
+  it("finds a run by its topic, question types and lesson codes", () => {
+    expect(searchLibrary(l, "factorising probability").map((r) => r.id)).toEqual(["r2"]);
+    expect(searchLibrary(l, "a7.04 silent").map((r) => r.id)).toEqual(["r2"]);
+  });
+  it("keeps the starter picked by its number in the address", () => {
+    const state = readState("?year=9&present=r2&page=3");
+    expect(state.page).toBe(3);
+    expect(writeState(state)).toContain("page=3");
+    expect(readState("?year=9&page=3").page).toBeUndefined();
   });
 });

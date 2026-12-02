@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { downloads, readState, starterRuns, writeState, type Library, type LibraryFile, type Resource } from "../model";
+import { downloads, readState, starterShelf, writeState, type Library, type LibraryFile, type Resource } from "../model";
 import { buildLabel, canPresent, classNext, findBuild, fitScale, starterPage, stepZoom } from "./presentModel";
 
 const file = (role: LibraryFile["role"], format: LibraryFile["format"] = "pdf", tag = "a"): LibraryFile => ({ role, format, name: `x_${role}.${format}`, bytes: 1, href: `library-data/files/${tag.repeat(64)}/x_${role}.${format}` });
@@ -93,9 +93,7 @@ describe("Silent starters in Present", () => {
     expect(classNext(l, saved, "starter")?.resource.id).toBe(run.id);
     expect(classNext(l, [], "lesson")).toBeUndefined();
   });
-  it("lists a teacher's own runs, and runs with no owner, as theirs", () => {
-    expect(starterRuns(l, 9, "Me@School.example").mine.map((r) => r.id)).toEqual([run.id]);
-    expect(starterRuns(l, 9, "someone@school.example").mine.map((r) => r.id)).toEqual([plain.id, run.id]);
-    expect(starterRuns(l, 9, "").others.map((r) => r.id)).toEqual([plain.id]);
+  it("shows every teacher's runs to everyone (Tim, 1 Dec 2026)", () => {
+    expect(starterShelf(l, 9, new Date(2026, 10, 30)).current.map((r) => r.id).sort()).toEqual([plain.id, run.id].sort());
   });
 });
