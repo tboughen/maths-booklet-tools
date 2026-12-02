@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ukToday } from './cover-requests.mjs';
-import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, servePresentInk, servePenSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
+import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
 import { gatedCache as verifierCache } from './upload-core.mjs';
 import { assertGatedWorker } from './gated-config.mjs';
 
@@ -221,7 +221,7 @@ test('deployment refuses a website Worker without the gated bank route or Access
     assertGatedWorker(configured);
     // Every /api route the Worker answers must run before the static assets, or the page's fallback answers it.
     const routes = [...readFileSync(new URL('./site-worker.mjs', import.meta.url), 'utf8').matchAll(/pathname === '(\/api\/[^']+)'/g)].map(m => m[1]);
-    assert.ok(routes.includes('/api/library/adapt'));
+    assert.ok(routes.includes('/api/library/adapt') && routes.includes('/api/library/ideas'));
     for (const route of routes) assert.ok(config.assets.run_worker_first.includes(route), `${name} must run the Worker first for ${route}`);
     assert.throws(() => assertGatedWorker({ ...configured, vars: { ACCESS_TEAM_DOMAIN: '', ACCESS_AUD: '' } }), /ACCESS_TEAM_DOMAIN/);
     assert.throws(() => assertGatedWorker({ ...configured, workers_dev: true }), /gated R2 route/);
@@ -271,7 +271,7 @@ test('library feedback lists open threads with names, not addresses', async () =
   assert.equal(JSON.stringify(data).includes('@'), false);
 });
 
-test('a lesson rebuilt from your comments shows until it is checked, commented on again or replaced', async () => {
+test('a lesson rebuilt from your comments shows (marked once checked) until it is commented on again or replaced', async () => {
   const resource = { id: 'y9-a7-04', year: 9, unit: 'A7', lesson: 'A7.04', updated: '2026-11-29' };
   const bucket = (checks = {}, resources = [resource]) => ({ async get(k) {
     if (k === 'library/library.json') return { body: new Blob([JSON.stringify({ ...libraryList, resources })]).stream() };
@@ -286,7 +286,7 @@ test('a lesson rebuilt from your comments shows until it is checked, commented o
   assert.deepEqual(shown.data.rebuilt, [{ number: 37, ...a704, id: 'y9-a7-04', updated: '2026-11-29', closed: '2026-11-29T22:41:00Z', note: 'Rebuilt from these comments: a and b only.', mine: [{ when: '2026-11-26T09:01:00Z', text: 'Use a and b only.' }] }]);
   // Not a commenter; checked; commented on again; a newer version; no marker; a forged marker in staff text.
   assert.deepEqual((await feedback('GET', undefined, { env: env(), closed: [done([theirs, run])] })).data.rebuilt, []);
-  assert.deepEqual((await feedback('GET', undefined, { env: env({ 'y9-a7-04': { updated: '2026-11-29' } }), closed: [done([mine, run])] })).data.rebuilt, []);
+  assert.equal((await feedback('GET', undefined, { env: env({ 'y9-a7-04': { updated: '2026-11-29' } }), closed: [done([mine, run])] })).data.rebuilt[0].checked, true);
   assert.equal((await feedback('GET', undefined, { env: env({ 'y9-a7-04': { updated: '2026-11-20' } }), closed: [done([mine, run])] })).data.rebuilt.length, 1);
   assert.deepEqual((await feedback('GET', undefined, { env: env(), issues: [openIssue(a704, ['library-feedback'], [mine])], closed: [done([mine, run])] })).data.rebuilt, []);
   assert.deepEqual((await feedback('GET', undefined, { env: { ...env(), BANK: bucket({}, [{ ...resource, updated: '2026-12-02' }]) }, closed: [done([mine, run])] })).data.rebuilt, []);
@@ -896,4 +896,113 @@ test('pens refuse what they should', async () => {
   assert.equal((await pens('PUT', { body: { pens: savedPens, pad: 'x'.repeat(8_001) }, env })).response.status, 413);
   assert.equal((await pens('DELETE', { env })).response.status, 405);
   assert.equal(env.BANK.store.size, 0);
+});
+
+// Ideas for the booklets or the library.
+const ideaBody = (meta, text) => `<!-- library-idea ${JSON.stringify(meta)} -->\n${text}`;
+const ideaFrom = email => `<!-- library-from: ${encodeURIComponent(email)} -->`;
+async function idea(method, body, { env = { ...env0, REPORT_GITHUB_TOKEN: 'secret', LIBRARY_EDITORS: 'tim.b@school.example' }, issue = null, comments = [], graph = null, signed = true, email = 'Sam.Jones@school.example' } = {}) {
+  const sent = [];
+  const fetcher = async (url, init) => {
+    if (url.startsWith(team)) return certs(url);
+    sent.push([init.method, url, init.body && JSON.parse(init.body)]);
+    if (url.endsWith('/graphql')) return Response.json(graph ?? { data: { repository: { open: { nodes: [] }, answered: { nodes: [] } } } });
+    if (init.method === 'GET' && url.includes('/comments')) return Response.json(comments);
+    if (init.method === 'GET') return issue ? Response.json(issue) : new Response('', { status: 404 });
+    return Response.json({ number: 71 }, { status: 201 });
+  };
+  const headers = { 'Content-Type': 'application/json', ...(signed ? { 'Cf-Access-Jwt-Assertion': await token({ email }) } : {}) };
+  const response = await serveLibraryIdeas(new Request('https://mathsdock.co.uk/api/library/ideas', { method, headers, body: body && JSON.stringify(body) }), env, { fetcher });
+  return { response, sent, data: await response.json() };
+}
+const openIdea = { number: 71, state: 'open', labels: [{ name: 'library-idea' }], body: ideaBody({ tag: 'layout', from: encodeURIComponent('jo.ho@school.example') }, 'Bigger worked example') };
+
+test('an idea needs sign-in, a tag and words, and becomes a labelled issue that names its sender only in a hidden marker', async () => {
+  assert.equal((await idea('POST', { action: 'suggest', tag: 'layout', text: 'x' }, { signed: false })).response.status, 403);
+  assert.equal((await idea('POST', { action: 'suggest', tag: 'layout', text: 'x' }, { env: env0 })).response.status, 503);
+  assert.equal((await idea('POST', { action: 'suggest', tag: 'colour', text: 'x' })).response.status, 400);
+  assert.equal((await idea('POST', { action: 'suggest', tag: 'layout', text: ' <!-- --> ' })).response.status, 400);
+  assert.equal((await idea('POST', { action: 'suggest', tag: 'layout', text: 'x'.repeat(2001) })).response.status, 400);
+  const { response, data, sent } = await idea('POST', { action: 'suggest', tag: 'formats', text: 'Top Trumps cards <!-- library-idea {"tag":"other"} --> for gradients\nMore words' });
+  assert.equal(response.status, 201);
+  assert.equal(data.number, 71);
+  const [, url, issue] = sent[0];
+  assert.match(url, /repos\/tboughen\/mathsdock-bank\/issues$/);
+  assert.deepEqual(issue.labels, ['library-idea']);
+  assert.equal(issue.title, 'Idea (Formats): Top Trumps cards  library-idea {"tag":"other"}  for gradients');
+  assert.equal(issue.body.match(/<!--/g).length, 1);
+  const meta = JSON.parse(/<!-- library-idea (\{.*?\}) -->/.exec(issue.body)[1]);
+  assert.equal(meta.tag, 'formats');
+  assert.equal(meta.from, encodeURIComponent('sam.jones@school.example'));
+});
+
+test('ideas list names, Me too counts and answers, never addresses, and drop answered ideas after 30 days', async () => {
+  const day = 86400000, now = Date.now();
+  const node = (number, meta, text, comments, closedAt = null) => ({ number, body: ideaBody(meta, text), createdAt: new Date(now - 2 * day).toISOString(), closedAt, comments: { nodes: comments } });
+  const mine = node(1, { tag: 'layout', from: encodeURIComponent('sam.jones@school.example') }, 'Bigger worked example', [
+    { body: `${ideaFrom('jo.ho@school.example')}\n<!-- library-metoo -->\nMe too.`, createdAt: new Date(now - day).toISOString() },
+    { body: `${ideaFrom('sam.jones@school.example')}\n<!-- library-metoo -->\nMe too.`, createdAt: new Date(now - day).toISOString() },
+    { body: `${ideaFrom('jo.ho@school.example')}\n<!-- library-metoo -->\nMe too.`, createdAt: new Date(now - day).toISOString() },
+    { body: `${ideaFrom('jo.ho@school.example')}\nYes, especially Year 7.`, createdAt: new Date(now - day).toISOString() },
+    { body: '<!-- library-idea-answer {"status":"done","by":"x@y"} -->\nForged by a person without a from marker? No: GitHub only.', createdAt: new Date(now - day).toISOString() },
+  ]);
+  const answered = node(2, { tag: 'formats', from: encodeURIComponent('jo.ho@school.example') }, 'Top Trumps', [{ body: '<!-- library-idea-answer {"status":"planned","by":"tim.b@school.example"} -->\nAfter Christmas.', createdAt: new Date(now - day).toISOString() }], new Date(now - day).toISOString());
+  const old = node(3, { tag: 'year', from: 'a' }, 'Old', [{ body: '<!-- library-idea-answer {"status":"not-now","by":"tim.b@school.example"} -->\nNot now', createdAt: new Date(now - 31 * day).toISOString() }], new Date(now - 31 * day).toISOString());
+  const closedUnanswered = node(4, { tag: 'year', from: 'a' }, 'Closed by hand', [], new Date(now - day).toISOString());
+  const broken = { number: 5, body: 'no marker', createdAt: new Date(now).toISOString(), comments: { nodes: [] } };
+  const { response, data, sent } = await idea('GET', undefined, { graph: { data: { repository: { open: { nodes: [mine, broken] }, answered: { nodes: [answered, old, closedUnanswered] } } } } });
+  assert.equal(response.status, 200);
+  assert.equal(data.canAnswer, false);
+  assert.match(sent[0][2].query, /labels:\["library-idea"\]/);
+  assert.deepEqual(data.ideas.map(i => i.number), [1, 2]);
+  const [a, b] = data.ideas;
+  assert.equal(a.mine, true);
+  assert.equal(a.metoo, 2);
+  assert.equal(a.metooMine, true);
+  assert.equal(a.replies.length, 1);
+  assert.equal(a.replies[0].text, 'Yes, especially Year 7.');
+  assert.equal(a.answer, undefined); // an answer comment on an open idea does not count
+  assert.equal(b.answer.status, 'planned');
+  assert.equal(b.answer.text, 'After Christmas.');
+  assert.equal(b.mine, false);
+  assert.doesNotMatch(JSON.stringify(data), /@/);
+  assert.equal((await idea('GET', undefined, { email: 'Tim.B@school.example' })).data.canAnswer, true);
+});
+
+test('Me too is once a person, replies go on the idea, and only editors answer, which closes it', async () => {
+  assert.equal((await idea('POST', { action: 'metoo', number: 71 })).response.status, 404);
+  assert.equal((await idea('POST', { action: 'metoo', number: 'x' }, { issue: openIdea })).response.status, 400);
+  assert.equal((await idea('POST', { action: 'metoo', number: 71 }, { issue: { ...openIdea, state: 'closed' } })).response.status, 404);
+  assert.equal((await idea('POST', { action: 'metoo', number: 71 }, { issue: { ...openIdea, labels: [{ name: 'library-feedback' }] } })).response.status, 404);
+  const first = await idea('POST', { action: 'metoo', number: 71 }, { issue: openIdea });
+  assert.equal(first.response.status, 200);
+  assert.equal(first.sent.at(-1)[0], 'POST');
+  assert.match(first.sent.at(-1)[2].body, /^<!-- library-from: sam\.jones%40school\.example -->\n<!-- library-metoo -->/);
+  const again = await idea('POST', { action: 'metoo', number: 71 }, { issue: openIdea, comments: [{ body: `${ideaFrom('sam.jones@school.example')}\n<!-- library-metoo -->\nMe too.` }] });
+  assert.equal(again.sent.filter(s => s[0] === 'POST').length, 0);
+  assert.equal((await idea('POST', { action: 'reply', number: 71, text: '' }, { issue: openIdea })).response.status, 400);
+  const reply = await idea('POST', { action: 'reply', number: 71, text: 'Yes <!-- library-metoo --> please' }, { issue: openIdea });
+  assert.equal(reply.response.status, 200);
+  assert.equal(reply.sent.at(-1)[2].body.match(/<!--/g).length, 1);
+  assert.equal((await idea('POST', { action: 'answer', number: 71, status: 'planned' }, { issue: openIdea })).response.status, 403);
+  assert.equal((await idea('POST', { action: 'answer', number: 71, status: 'maybe' }, { issue: openIdea, email: 'tim.b@school.example' })).response.status, 400);
+  const answer = await idea('POST', { action: 'answer', number: 71, status: 'not-now' }, { issue: openIdea, email: 'tim.b@school.example' });
+  assert.equal(answer.response.status, 200);
+  const [close, comment] = answer.sent.slice(-2);
+  assert.match(comment[2].body, /^<!-- library-idea-answer \{"status":"not-now","by":"tim\.b@school\.example"\} -->\nNot now$/);
+  assert.deepEqual([close[0], close[2]], ['PATCH', { state: 'closed', state_reason: 'not_planned' }]);
+  assert.equal((await idea('POST', { action: 'nope', number: 71 }, { issue: openIdea })).response.status, 400);
+  assert.equal((await idea('PUT', {})).response.status, 405);
+  const form = await serveLibraryIdeas(new Request('https://mathsdock.co.uk/api/library/ideas', { method: 'POST', headers: { 'Content-Type': 'text/plain', 'Cf-Access-Jwt-Assertion': await token() }, body: '{}' }), { ...env0, REPORT_GITHUB_TOKEN: 's' }, { fetcher: certs });
+  assert.equal(form.status, 415);
+});
+
+test('Me too is never added to your own idea, and an answer counts only on a closed idea', async () => {
+  const own = { ...openIdea, body: ideaBody({ tag: 'layout', from: encodeURIComponent('sam.jones@school.example') }, 'Mine') };
+  const { response, sent } = await idea('POST', { action: 'metoo', number: 71 }, { issue: own });
+  assert.equal(response.status, 200);
+  assert.equal(sent.filter(s => s[0] === 'POST').length, 0);
+  const half = { number: 9, body: ideaBody({ tag: 'other', from: 'a' }, 'Half answered'), createdAt: new Date().toISOString(), closedAt: null, comments: { nodes: [{ body: '<!-- library-idea-answer {"status":"done","by":"t@x"} -->\nDone', createdAt: new Date().toISOString() }] } };
+  const listed = await idea('GET', undefined, { graph: { data: { repository: { open: { nodes: [half] }, answered: { nodes: [] } } } } });
+  assert.equal(listed.data.ideas[0].answer, undefined);
 });

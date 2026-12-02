@@ -104,13 +104,14 @@ describe("Resource library list", () => {
     expect(booklet.threads[0]).toMatchObject({ kind: "booklet", booklet: "Part 1", lesson: null });
     expect(threadMap(booklet.threads).has("9|A7|Main||Part 1")).toBe(true);
   });
-  it("ends a rebuilt notice when the booklet is checked or commented on again", () => {
+  it("marks a rebuilt notice checked when the booklet is checked, and ends it when commented on again", () => {
     const key = { year: 9, unit: "A7", version: "Main", lesson: "A7.01" };
     const rebuilt = { number: 5, ...key, id: "a", updated: "2026-11-25", closed: "", note: "Rebuilt.", mine: [] };
     const other = { ...rebuilt, number: 6, lesson: "A7.02", id: "b" };
     const old = { threads: [], checks: {}, rebuilt: [rebuilt, other], canAct: true, me: "Tim Boughen" } as Feedback;
     const left = (f: Feedback) => (f as Extract<Feedback, { rebuilt: unknown }>).rebuilt.map((x) => x.id);
-    expect(left(predictFeedback(old, { action: "check", ...key, id: "a", updated: "2026-11-25" }))).toEqual(["b"]);
+    const checked = predictFeedback(old, { action: "check", ...key, id: "a", updated: "2026-11-25" }) as Extract<Feedback, { rebuilt: unknown }>;
+    expect(checked.rebuilt.map((x) => [x.id, !!x.checked])).toEqual([["a", true], ["b", false]]);
     const again = predictFeedback(old, { action: "comment", ...key, text: "Still Q3" }) as Extract<Feedback, { threads: unknown }>;
     expect(left(again)).toEqual(["b"]);
     expect(again.threads[0].comments[0].text).toBe("Still Q3");

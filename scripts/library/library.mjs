@@ -50,6 +50,11 @@ export function checkLibrary(list, root) {
       }
     }
   }
+  // School term dates (Tim, 2 Dec 2026), kept in the private bank so Noticeboard items count school days, not weekdays.
+  if (list.terms !== undefined) {
+    const day = /^\d{4}-\d{2}-\d{2}$/, ranges = v => Array.isArray(v) && v.every(r => Array.isArray(r) && r.length === 2 && r.every(d => day.test(d ?? '')) && r[0] <= r[1]);
+    if (!ranges(list.terms?.open) || !list.terms.open.length || !ranges(list.terms?.closed ?? [])) problems.push('"terms" needs "open" (and optional "closed") lists of ["YYYY-MM-DD", "YYYY-MM-DD"] ranges.');
+  }
   for (const year of list.years) if (year.now !== undefined && !units.has(`${year.year}/${year.now}`)) problems.push(`Year ${year.year}: the unit taught now, ${year.now}, is not listed.`);
   const ids = new Set();
   for (const r of list.resources ?? []) {
@@ -150,5 +155,5 @@ export function servedLibrary(list, root, published = new Date().toISOString()) 
   // The builder stays in the bank's source list (Tim asks Claude for lists); staff never see it.
   const unbuilt = ({ builder, ...copy }) => copy;
   const resources = list.resources.map(r => ({ ...unbuilt(r), version: r.version ?? 'Main', files: serve(r.files), history: (r.history ?? []).map(old => ({ ...unbuilt(old), files: serve(old.files) })) }));
-  return { list: { schema: servedSchema, published, years: list.years, resources }, uploads: [...uploads.values()] };
+  return { list: { schema: servedSchema, published, years: list.years, resources, ...(list.terms ? { terms: { open: list.terms.open, closed: list.terms.closed ?? [] } } : {}) }, uploads: [...uploads.values()] };
 }

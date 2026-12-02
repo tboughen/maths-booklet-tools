@@ -223,9 +223,12 @@ function pickRebuilt(nodes, email, threads, checks, list) {
     const mine = comments.filter(c => fromMarker.test(c.body ?? '') && fromEmail(c.body) === me);
     const resource = resourceFor(list, key);
     if (!dateText.test(updated ?? '') || !mine.length || !resource || resource.updated !== updated) continue;
-    if (checks?.[resource.id]?.updated === updated || threads.some(t => sameKey(t, key))) continue;
+    if (threads.some(t => sameKey(t, key))) continue;
+    // A checked one still shows on the Noticeboard until its teacher has seen it (Tim, 2 Dec 2026), marked checked so
+    // the row chip and the top bar's count leave it out.
+    const checked = checks?.[resource.id]?.updated === updated;
     const built = (issue.labels?.nodes ?? []).some(l => l.name === 'new-lesson');
-    out.push({ number: issue.number, ...key, id: resource.id, updated, closed: issue.closedAt, ...(built ? { built: true } : {}), note: runNote(closing.body), mine: mine.map(c => ({ when: c.createdAt, text: (c.body ?? '').replace(fromMarker, '').trim() })) });
+    out.push({ number: issue.number, ...key, id: resource.id, updated, closed: issue.closedAt, ...(built ? { built: true } : {}), ...(checked ? { checked: true } : {}), note: runNote(closing.body), mine: mine.map(c => ({ when: c.createdAt, text: (c.body ?? '').replace(fromMarker, '').trim() })) });
   }
   return out;
 }
