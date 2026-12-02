@@ -3,7 +3,7 @@ import { BookOpen, CalendarPlus, Plus, MonitorPlay, Check, Clock, Copy, Download
 import { PageHeading } from "../site/PageHeading";
 import { pageHref, readPage } from "../site/routes";
 import {
-  adaptationPlan, applyChecks, requestable, requestWords, starterRuns, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
+  adaptationPlan, applyChecks, BOOKLET_PAGES, withPages, requestable, requestWords, starterRuns, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
   summary, threadKey, threadMap, typeNames, unitBooklets, unitLabel, unitOf, versionsOf, writeState,
   type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Rebuilt, type Resource, type Thread,
   versionTag,
@@ -463,7 +463,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
         return (
           <div key={p.name || "whole"} className="library-part">
             <div className="library-part-head"><span>{p.name ? `${p.name} · ${p.from} to ${p.to}` : "Unit booklet"}</span><Squares rows={rows.slice(p.start, p.end + 1)} /></div>
-            <BookletLine booklet={booklet} year={year} unit={unit.code} version={version} heading={p.name ? "" : unit.title} />
+            <BookletLine booklet={booklet} year={year} unit={unit.code} version={version} heading={p.name || unit.title} />
           </div>
         );
       })}
@@ -759,7 +759,7 @@ function BookletLine({ booklet, year, unit, version, heading }: { booklet: Resou
   if (fb.off) return <FileLinks files={booklet.files} resource={booklet} present={booklet.id} />;
   return (
     <div className={`library-row is-booklet is-${thread ? "feedback" : booklet.status}`}>
-      <MadeRow t={{ year, unit, version, lesson: null, booklet: name }} r={booklet} thread={thread} title={<><BookOpen size={15} aria-hidden="true" /> <b>Unit booklet</b> {heading}</>} />
+      <MadeRow t={{ year, unit, version, lesson: null, booklet: name }} r={booklet} thread={thread} title={<><BookOpen size={15} aria-hidden="true" /> <b>Whole booklet</b> {heading}</>} />
     </div>
   );
 }
@@ -793,6 +793,8 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
   const { year, unit, version, lesson } = target;
   const booklet = target.booklet ?? null;
   const [text, setText] = useState("");
+  // Whole-booklet comments may name the pages they are about (Tim, 1 Dec 2026); sent as a first line.
+  const [pages, setPages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   // A deleted comment hides at once and is only sent after a few seconds, so Undo is instant.
@@ -803,7 +805,7 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
   useEffect(() => () => { for (const [id, t] of timers.current) { window.clearTimeout(t); pending.current.get(id)?.(); } }, []);
   async function run(action: FeedbackAction["action"], done: string) {
     setBusy(true); setMessage("");
-    try { await fb.act({ action, year, unit, version, lesson, booklet, text: action === "comment" ? text : undefined }); if (action === "comment") { setText(""); onSent?.(); } setMessage(done); }
+    try { await fb.act({ action, year, unit, version, lesson, booklet, text: action === "comment" ? withPages(pages, text) : undefined }); if (action === "comment") { setText(""); setPages([]); onSent?.(); } setMessage(done); }
     catch (e) { setMessage((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -818,18 +820,21 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
   }
   function undo(id: number) { window.clearTimeout(timers.current.get(id)); timers.current.delete(id); pending.current.delete(id); setGone((g) => g.filter((x) => x !== id)); }
   const forUnit = lesson === null && !booklet;
-  const name = forUnit ? "this unit" : booklet ? `the unit booklet${booklet === "Unit booklet" ? "" : ` (${booklet})`}` : lesson;
+  const name = forUnit ? "this unit" : booklet ? `the whole booklet${booklet === "Unit booklet" ? "" : ` ${booklet}`}` : lesson;
   return (
     <div className={`library-thread${forUnit ? " is-unit" : ""}`} role="group" aria-label={forUnit ? "Feedback on this unit" : booklet ? `Feedback on ${name}` : `Feedback on ${lesson}`}>
       {forUnit && <p className="library-thread-label">Unit structure: objectives, lesson order, combining or splitting lessons, where the unit sits</p>}
-      {booklet && <p className="library-thread-label">The unit booklet's own pages: cover, contents, topic introduction, Know it, Do it, and how the lessons are put together</p>}
+      {booklet && <p className="library-thread-label">The whole booklet: cover, contents, topic introduction, Know it, Do it, and how the lessons fit together. Comments about one lesson's pages go on that lesson's row.</p>}
       {thread?.comments.length ? thread.comments.map((c, i) => c.id !== undefined && gone.includes(c.id)
         ? <div key={c.id} className="library-comment is-gone"><span className="library-who">Comment deleted · <button type="button" className="library-link" onClick={() => undo(c.id!)}>Undo</button></span></div>
         : <div key={c.id ?? i} className="library-comment"><span className="library-who"><b>{c.who}</b> · {day(c.when)}{c.mine && c.id !== undefined && <button type="button" className="library-link library-delete" onClick={() => remove(c.id!)} aria-label={`Delete your comment from ${day(c.when)}`}><Trash2 size={12} aria-hidden="true" />Delete</button>}</span><p>{c.text}</p></div>
       ) : <p className="library-hint">{ask ? "Ask for this lesson to be made: say which class needs it, and by when." : `No comments on ${name} yet. Anyone signed in can read them.`}</p>}
+      {booklet && <div className="library-pages" role="group" aria-label="Which pages is this about? (optional)">
+        {BOOKLET_PAGES.map((p) => <button key={p} type="button" className={`library-chip${pages.includes(p) ? " is-on" : ""}`} aria-pressed={pages.includes(p)} onClick={() => setPages((old) => old.includes(p) ? old.filter((x) => x !== p) : BOOKLET_PAGES.filter((x) => x === p || old.includes(x)))}>{p}</button>)}
+      </div>}
       <label className="library-say">
         <span className="sr-only">Add a comment</span>
-        <textarea rows={2} value={text} maxLength={2000} autoFocus={!thread} placeholder={forUnit ? "Suggest a change to how this unit is put together…" : ask ? "Which class needs it, and by when?" : "Add a comment: what to change, and where (page, question)…"} onChange={(e) => setText(e.target.value)} />
+        <textarea rows={2} value={text} maxLength={2000 - withPages(pages, "").length} autoFocus={!thread} placeholder={forUnit ? "Suggest a change to how this unit is put together…" : booklet ? "What should change on these pages?" : ask ? "Which class needs it, and by when?" : "Add a comment: what to change, and where (page, question)…"} onChange={(e) => setText(e.target.value)} />
       </label>
       <div className="library-actions">
         <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => run("comment", ask && !thread ? "Asked. It shows in Feedback to act on." : "Comment added.")}>Send</button>

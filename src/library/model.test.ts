@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChecks, foldDay, lessonPlan, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
+import { applyChecks, BOOKLET_PAGES, withPages, foldDay, lessonPlan, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
 
 const file = (role: "pupil" | "answers", format: "pdf" | "docx" = "pdf") => ({ role, format, name: `x_${role}.${format}`, bytes: 1, href: `library-data/files/${"a".repeat(64)}/x_${role}.${format}` });
 const res = (over: Partial<Resource>): Resource => ({ id: "r", year: 9, unit: "A7", version: "Main", title: "Gradient", type: "lesson-booklet", status: "ready", updated: "2026-11-22", files: [file("pupil")], history: [], ...over });
@@ -129,5 +129,13 @@ describe("New lesson requests", () => {
     expect(requestable(rows).map((r) => r.code)).toEqual(["A7.01", "A7.04"]);
     expect(requestWords(asked, (d) => d)).toBe("Requested by AMA, JBR · for 9X1 · needed by 2026-12-03");
     expect(summary(rows)).toBe("1 of 5 ready · 1 waiting");
+  });
+});
+
+describe("whole-booklet page names", () => {
+  it("puts the chosen pages on a first line, in print order, and leaves other comments alone", () => {
+    expect(BOOKLET_PAGES[0]).toBe("Cover");
+    expect(withPages(["Contents", "Do it"], "Add start pages.")).toBe("Pages: Contents, Do it\nAdd start pages.");
+    expect(withPages([], "Add start pages.")).toBe("Add start pages.");
   });
 });

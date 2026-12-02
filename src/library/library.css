@@ -281,6 +281,9 @@
 .library-request-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 12px; border: 1px dashed var(--lib-requested); border-radius: var(--md-radius-card); background: var(--lib-requested-soft); color: var(--md-ink); font-size: var(--md-text-sm); }
 .library-request-bar > svg { color: var(--lib-requested); flex: none; }
 .library-request-bar > span:first-of-type { flex: 1 1 14em; }
+.library-pages { display: flex; flex-wrap: wrap; gap: 6px; }
+.library-pages .library-chip { min-height: 30px; font-weight: 500; }
+.library-pages .library-chip.is-on { background: var(--lib-violet); color: var(--md-paper); font-weight: 600; }
 .library-chip.is-blue { border-color: var(--lib-requested); color: var(--lib-requested); }
 .library-request { border-color: var(--lib-requested); border-width: 2px; }
 .library-request .library-code { width: 6em; text-transform: uppercase; letter-spacing: .08em; }

@@ -113,7 +113,7 @@ export type Named = { year: number; unit: string; version: string; lesson: strin
 export function itemName(list: Library, t: Named) {
   const u = unitOf(list, t.year, t.unit);
   const series = t.version === "Main" ? "" : ` · ${t.version}`;
-  if (t.booklet) return `Y${t.year} ${t.unit} unit booklet${t.booklet === "Unit booklet" ? "" : ` · ${t.booklet}`}${series}`;
+  if (t.booklet) return `Y${t.year} ${t.unit} whole booklet${t.booklet === "Unit booklet" ? "" : ` · ${t.booklet}`}${series}`;
   const title = t.lesson ? u?.lessons?.find((l) => l.code === t.lesson)?.title ?? list.resources.find((r) => r.year === t.year && r.unit === t.unit && r.lesson === t.lesson)?.title ?? "" : u?.title ?? "";
   return `Y${t.year} ${t.lesson ?? t.unit} ${title}`.trim() + series;
 }
