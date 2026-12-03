@@ -97,3 +97,22 @@ describe("Silent starters in Present", () => {
     expect(starterShelf(l, 9, new Date(2026, 10, 30)).current.map((r) => r.id).sort()).toEqual([plain.id, run.id].sort());
   });
 });
+
+describe("unit booklet parts on the Display ribbon", () => {
+  it("groups the pages by their Lesson badge, with Start and End around them", async () => {
+    const { bookletSections } = await import("./presentModel");
+    const tops = ["A7b Straight", "Topic introduction", ...Array.from({ length: 16 }, (_, i) => `Lesson ${i < 8 ? 7 : 10}`), "Know it", "Do it: A7b revision"];
+    expect(bookletSections(tops)).toEqual([
+      { label: "Start", title: "Start of the booklet", from: 1, pages: 2 },
+      { label: "L7", title: "Lesson 7", from: 3, pages: 8 },
+      { label: "L10", title: "Lesson 10", from: 11, pages: 8 },
+      { label: "End", title: "End of the booklet", from: 19, pages: 2 },
+    ]);
+  });
+  it("lists plain pages when the badges do not make sense", async () => {
+    const { bookletSections } = await import("./presentModel");
+    expect(bookletSections(["Cover", "Lesson 1", "Lesson 1"])).toBeNull();
+    expect(bookletSections(["Lesson 1", "Notes", "Lesson 2", "Lesson 2", "Notes"])).toBeNull();
+    expect(bookletSections(["Lesson 1", "Lesson 2", "Lesson 1"])).toBeNull();
+  });
+});
