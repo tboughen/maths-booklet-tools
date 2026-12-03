@@ -724,6 +724,10 @@ test("Display shows a starter run as the starter board: card fitted to the scree
   await expect(strip).toBeVisible();
   await expect(present.locator(".present-dock")).toHaveCount(0);
   await expect(strip.getByText("Starter 5 of 6")).toBeVisible();
+  // One starter at a time, no scrolling; the timer row is − start reset + with no minutes label.
+  await expect(present.locator(".present-side:visible")).toHaveCount(1);
+  await expect(strip.getByText(/\d+ min$/)).toHaveCount(0);
+  await expect(strip.locator(".present-strip-clock button")).toHaveCount(4);
   await expect(strip.getByRole("button", { name: "Starter 5" })).toHaveAttribute("aria-pressed", "true");
   // The card fills the height: within a few per cent of the screen, and the strip beside it, not over it.
   const side = present.locator(".present-side").nth(1);
@@ -736,6 +740,8 @@ test("Display shows a starter run as the starter board: card fitted to the scree
   await expect(strip.getByRole("button", { name: "Pause" })).toBeVisible();
   await strip.getByRole("button", { name: "Starter 6" }).click();
   await expect(strip.getByText("Starter 6 of 6")).toBeVisible();
+  await expect(present.locator('.present-side[data-side="3"]')).toBeVisible();
+  await expect(present.locator(".present-side:visible")).toHaveCount(1);
   // A clicked strip button keeps no focus, so Space pauses the timer rather than pressing that button again.
   await page.keyboard.press(" ");
   await expect(strip.getByRole("button", { name: "Start", exact: true })).toBeVisible();

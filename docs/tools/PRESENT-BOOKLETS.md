@@ -179,6 +179,8 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   screen it is about 1490 × 1050 pixels with or without the strip. The strip folds to a slim tab with the timer
   (kept on this device as `present-starter-strip`). The pen rail keeps its saved place, and ink is saved per class and
   per starter as on booklet pages.
+  Tim, 3 Dec 2026: the board shows one starter at a time and never scrolls (the numbers, arrows and keys change
+  starter), and the timer row is − Start/Pause Reset + with no minutes label (the clock shows the length).
 
 ## Checks
 
