@@ -133,6 +133,8 @@ export function bookletSections(tops: string[]): BookletSection[] | null {
     else out.push({ label, title: n === null ? (label === "Start" ? "Start of the booklet" : "End of the booklet") : `Lesson ${n}`, from: i + 1, pages: 1 });
   });
   const lessons = out.filter((s) => s.label.startsWith("L"));
+  const end = out.findIndex((s) => s.label === "End");
+  if (end >= 0 && out.slice(end).some((s) => s.label.startsWith("L"))) return null;
   // A page with no badge between lessons, or the same lesson twice, means the guess is wrong: list pages instead.
   if (lessons.length < 2 || new Set(lessons.map((s) => s.label)).size !== lessons.length || out.filter((s) => s.label === "End").length > 1 || out.filter((s) => s.label === "Start").length > 1) return null;
   return out;

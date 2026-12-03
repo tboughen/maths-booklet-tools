@@ -61,7 +61,8 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
   }, [running, watch]);
   useEffect(() => { if (!watch && left === 0) setRunning(false); }, [left, watch]);
   // A new starter always opens with its answers hidden, so pupils never see the next one's answers.
-  useEffect(() => { if (kind === "starter") setAnswers(false); }, [page]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Also when the ribbon turns from a lesson to its starter, since the ribbon stays mounted across the switch.
+  useEffect(() => { if (kind === "starter") setAnswers(false); }, [page, kind]); // eslint-disable-line react-hooks/exhaustive-deps
   // The tray and the clock settings close on a click anywhere else.
   useEffect(() => {
     if (!tray && !setting) return;
@@ -74,7 +75,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
   // press that dragged leaves the clock alone, and key repeat never toggles it again.
   useEffect(() => {
     let down = false, dragged = false;
-    const ignore = (e: KeyboardEvent) => e.key !== " " || e.ctrlKey || e.metaKey || e.altKey || !!(e.target as HTMLElement).closest?.("button, input, select, textarea, summary, [contenteditable='true']");
+    const ignore = (e: KeyboardEvent) => e.key !== " " || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || !!(e.target as HTMLElement).closest?.("button, input, select, textarea, summary, [contenteditable='true']");
     function press(e: KeyboardEvent) {
       if (ignore(e)) return;
       e.preventDefault();
@@ -117,7 +118,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
             const here = page >= s.from && page < s.from + s.pages;
             return <div key={s.from} className="present-ribbon-lesson">
               <button type="button" aria-pressed={here} title={s.title} onClick={() => goTo(s.from)}>{s.label}</button>
-              {here && s.pages > 2 && <div className="present-ribbon-sides" role="group" aria-label={`${s.title}: sides`}>
+              {here && s.pages > 1 && <div className="present-ribbon-sides" role="group" aria-label={`${s.title}: sides`}>
                 {Array.from({ length: s.pages }, (_, i) => <button key={i} type="button" aria-pressed={s.from + i === page} aria-label={`${s.title}, side ${i + 1}`} onClick={() => goTo(s.from + i)}>{i + 1}</button>)}
               </div>}
             </div>;

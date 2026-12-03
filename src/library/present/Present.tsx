@@ -119,18 +119,18 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const [sections, setSections] = useState<{ key: string; list: BookletSection[] | null }>({ key: "", list: null });
   useEffect(() => {
     const doc = docs.pupil, key = docs.key;
-    if (!ready || !doc || build?.resource.type !== "unit-booklet" || sections.key === key) return;
+    if (!display || !ready || !doc || build?.resource.type !== "unit-booklet" || sections.key === key) return;
     let gone = false;
     void (async () => {
       const tops: string[] = [];
-      for (let n = 1; n <= doc.numPages; n++) {
+      for (let n = 1; n <= doc.numPages && !gone; n++) {
         const items = (await (await doc.getPage(n)).getTextContent()).items.map((i) => ("str" in i ? i.str.trim() : "")).filter(Boolean);
         tops.push(items.slice(0, 2).join(" "));
       }
       if (!gone) setSections({ key, list: bookletSections(tops) });
     })().catch(() => { if (!gone) setSections({ key, list: null }); });
     return () => { gone = true; };
-  }, [ready, docs.pupil, docs.key, build?.resource.type, sections.key]);
+  }, [display, ready, docs.pupil, docs.key, build?.resource.type, sections.key]);
   // A starter run in Display is the starter board: one card fitted to the screen, beside the starter strip.
   const starterBoard = display && !!build?.resource.starter;
   const oneSide = useRef(false);

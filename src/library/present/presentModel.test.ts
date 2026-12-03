@@ -114,5 +114,6 @@ describe("unit booklet parts on the Display ribbon", () => {
     expect(bookletSections(["Cover", "Lesson 1", "Lesson 1"])).toBeNull();
     expect(bookletSections(["Lesson 1", "Notes", "Lesson 2", "Lesson 2", "Notes"])).toBeNull();
     expect(bookletSections(["Lesson 1", "Lesson 2", "Lesson 1"])).toBeNull();
+    expect(bookletSections(["Lesson 1", "Lesson 1", "Diagram", "Lesson 2", "Lesson 2"])).toBeNull();
   });
 });
