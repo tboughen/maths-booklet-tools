@@ -178,6 +178,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       let nearest: Element = el, best = Infinity;
       for (const layer of document.querySelectorAll(".qb-annotations.qb-annotating")) {
         const r = layer.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - cx, 0, cx - r.right), Math.max(r.top - cy, 0, cy - r.bottom));
+        if (!r.width && !r.height) continue; // A hidden page (Present's starter board shows one at a time) takes nothing.
         if (d < best) { best = d; nearest = layer; }
       }
       if (nearest !== el) return;
@@ -333,6 +334,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       let nearest: Element | undefined, best = Infinity;
       for (const layer of stage.querySelectorAll(".qb-annotations.qb-annotating")) {
         const r = layer.getBoundingClientRect();
+        if (!r.width && !r.height) continue; // A hidden page takes no margin strokes.
         const d = Math.hypot(Math.max(r.left - event.clientX, 0, event.clientX - r.right), Math.max(r.top - event.clientY, 0, event.clientY - r.bottom));
         if (d < best) { best = d; nearest = layer; }
       }

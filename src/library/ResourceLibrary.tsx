@@ -305,7 +305,7 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
   const other = otherResources(list, year.year);
   const sections = teachingSections(year);
   const pick = (code: string) => setState({ unit: code === shelf ? undefined : code, version: undefined }, true);
-  // The two shelves made on the page (Tim, 2 Dec 2026): Silent starters first, Other last. Each ring is its resources.
+  // The two shelves made on the page (Tim, 2 Dec 2026): Silent starters above the first term, Other last. Each ring is its resources.
   const extraShelf = (code: string, title: string, label: string, items: Resource[], meta: string) => {
     const rows = items.map((r) => madeRow(r, fb.threads));
     const waiting = items.filter((r) => r.status === "waiting").length, feedback = rows.filter((r) => r.state === "feedback").length;
@@ -331,12 +331,14 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
       {/* Clicking the open unit again, or empty space among the units, closes it (Tim, 26 Nov). */}
       <section className="library-units" aria-label={`Year ${year.year} units`} onClick={(e) => { if (shelf && !(e.target as HTMLElement).closest("button, a, input") && !window.getSelection()?.toString()) setState({ unit: undefined, version: undefined }, true); }}>
         <h2>Year {year.year}</h2>
-        <p className="library-hint">Silent starters first, then the units in teaching order. {year.sections.some((s) => s.estimate) ? "The term headings are estimates from where classes are now." : "This year group follows its own list of units."}</p>
-        {sections.map((section, si) => (
+        {/* Silent starters sit on their own between the year and its first term, with no heading (Tim, 3 Dec 2026). */}
+        <div className="library-section library-starter-section">
+          <div className="library-unit-grid">{extraShelf(STARTER_SHELF, "Silent starters", "SS", allRuns, `${allRuns.length} run${allRuns.length === 1 ? "" : "s"}`)}</div>
+        </div>
+        {sections.map((section) => (
           <div key={section.name} className="library-section">
             <h3>{section.name}{section.estimate && <em> (estimate)</em>}</h3>
             <div className="library-unit-grid">
-              {si === 0 && extraShelf(STARTER_SHELF, "Silent starters", "SS", allRuns, `${allRuns.length} run${allRuns.length === 1 ? "" : "s"}`)}
               {section.units.map((u) => {
                 const rows = lessonPlan(list, year.year, u.code, "Main", fb.threads);
                 const empty = !resourcesFor(list, year.year, u.code).length;
@@ -366,7 +368,6 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
             </div>
           </div>
         ))}
-        {!sections.length && <div className="library-unit-grid">{extraShelf(STARTER_SHELF, "Silent starters", "SS", allRuns, `${allRuns.length} runs`)}</div>}
         <div className="library-section">
           <h3>Other</h3>
           <div className="library-unit-grid">{extraShelf(OTHER_SHELF, "Other", "OTH", other, "revision, boosters and one-offs")}</div>

@@ -118,7 +118,6 @@
 .present-strip-top { align-self: stretch; justify-content: space-between; }
 .present-strip-timer { font-size: clamp(2.5rem, 4.5vw, 4.5rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 4px; }
 .present-strip-timer[data-done] { color: #ff8a8a; }
-.present-strip-minutes { min-width: 4em; text-align: center; }
 .present-strip-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .present-strip-numbers button { min-width: 40px; min-height: 40px; padding: 0; font-variant-numeric: tabular-nums; }
 .present-strip-place { margin-top: auto; display: grid; justify-items: center; gap: 8px; font-size: 1.1rem; font-weight: 600; text-align: center; }
@@ -131,3 +130,6 @@
 .present-strip-mini-place { font-weight: 700; font-size: 1.1rem; }
 @media print { .present-strip { display: none !important; } }
 .present-strip-error { margin: 0; padding: 6px 8px; border-radius: 6px; background: #fff; color: #9b1c1c; font-size: 0.8rem; line-height: 1.3; }
+/* − start reset + on one row: four buttons fit the narrowest strip (146 px inside). */
+.present-strip-clock { gap: 4px; align-self: stretch; justify-content: center; }
+.present-strip-clock button { flex: 1 1 0; min-width: 32px; max-width: 52px; padding: 6px 0; }

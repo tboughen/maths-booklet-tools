@@ -133,7 +133,7 @@ its run's PDF and the entry is updated; never add a separate entry for one start
 - Files: `pupil` (and `answers` if any) are the print copies, two cards on each A4 sheet. `board` (and
   `board-answers`) are the screen copies Present shows, one card a page:
   `node scripts/library/starter-board.mjs <run>_pupil.pdf <run>_board.pdf`. They are never listed as downloads.
-- **Shelves (Tim, 1 and 2 Dec 2026).** Each year's first shelf is **Silent starters** (`unit=STARTERS` in the address)
+- **Shelves (Tim, 1 to 3 Dec 2026).** Each year opens with **Silent starters** (`unit=STARTERS` in the address), in a section of its own above the first term with no heading,
   and its last is **Other** (`unit=OTHER`). Both are made on the page: the list keeps its `ONEOFFS` and `REVIEW` units
   and no file moves. Other holds the Review unit and every one-off that is not a starter run; an old address with
   `unit=ONEOFFS` or `unit=REVIEW` opens Other. Cover is still reached mainly through the Cover button.

@@ -85,14 +85,12 @@ export function StarterStrip({ numbers, page, goTo, answers, canAnswer, setAnswe
         <button type="button" onClick={exit} title="Leave Display · Esc"><X size={18} aria-hidden="true" />Exit</button>
       </div>
       {timer}
-      <div className="present-strip-row">
+      {/* One row: a minute less, start or pause, reset, a minute more (Tim, 3 Dec 2026); the clock shows the length. */}
+      <div className="present-strip-row present-strip-clock">
+        <button type="button" aria-label="One minute less" title="One minute less" disabled={length <= MINUTE} onClick={() => setMinutes(length / MINUTE - 1)}><Minus size={16} aria-hidden="true" /></button>
         <button type="button" aria-label={running ? "Pause" : "Start"} title="Start or pause · Space" disabled={left === 0} onClick={() => setRunning((r) => !r)}>{running ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}</button>
         <button type="button" aria-label="Reset the timer" title="Reset" onClick={() => { setLeft(length); setRunning(false); }}><RotateCcw size={18} aria-hidden="true" /></button>
-      </div>
-      <div className="present-strip-row">
-        <button type="button" aria-label="One minute less" onClick={() => setMinutes(length / MINUTE - 1)}><Minus size={16} aria-hidden="true" /></button>
-        <span className="present-strip-minutes">{length / MINUTE} min</span>
-        <button type="button" aria-label="One minute more" onClick={() => setMinutes(length / MINUTE + 1)}><Plus size={16} aria-hidden="true" /></button>
+        <button type="button" aria-label="One minute more" title="One minute more" disabled={length >= 30 * MINUTE} onClick={() => setMinutes(length / MINUTE + 1)}><Plus size={16} aria-hidden="true" /></button>
       </div>
       <div className="present-strip-numbers" role="group" aria-label="Starters">
         {numbers.map((n, i) => <button key={n} type="button" aria-pressed={i + 1 === page} aria-label={`Starter ${n}`} onClick={() => goTo(i + 1)}>{n}</button>)}

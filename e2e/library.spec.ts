@@ -596,6 +596,9 @@ test("Silent starters is each year's first shelf, shared with everyone, laid out
   const shelves = units.locator(".library-unit");
   await expect(shelves.first()).toContainText("Silent starters");
   await expect(shelves.last()).toContainText("Other");
+  // Silent starters sit above the first term heading, in a section of their own with no heading.
+  await expect(units.locator(".library-section").first().locator("h3")).toHaveCount(0);
+  await expect(units.locator(".library-section").first()).toContainText("Silent starters");
   await expect(units.getByRole("button", { name: /One-offs/ })).toHaveCount(0);
   await expect(units.getByRole("button", { name: /Review and booster/ })).toHaveCount(0);
   await shelves.first().click();
