@@ -109,27 +109,47 @@
 /* The starter board in Display (Tim, 2 Dec 2026): the card fitted to the screen, the navy strip of the Starter tool's board
    on the right, folding to a slim tab. No dock sits over the card. */
 .present.is-starter-board .qb-stage.present-stage { padding-top: 1.5vh; background: #fff; }
-.present-strip { flex: 0 0 clamp(170px, 14vw, 260px); display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 14px 12px; background: #173c65; color: #fff; overflow-y: auto; }
-.present-strip button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .45); border-radius: 8px; background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
-.present-strip button:disabled { opacity: .4; cursor: default; }
-.present-strip button:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
-.present-strip button[aria-pressed="true"] { background: #fff; color: #173c65; }
-.present-strip-row { display: flex; gap: 8px; align-items: center; }
-.present-strip-top { align-self: stretch; justify-content: space-between; }
-.present-strip-timer { font-size: clamp(2.5rem, 4.5vw, 4.5rem); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; margin-top: 4px; }
-.present-strip-timer[data-done] { color: #ff8a8a; }
-.present-strip-numbers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.present-strip-numbers button { min-width: 40px; min-height: 40px; padding: 0; font-variant-numeric: tabular-nums; }
-.present-strip-place { margin-top: auto; display: grid; justify-items: center; gap: 8px; font-size: 1.1rem; font-weight: 600; text-align: center; }
-.present-strip-tools { display: grid; gap: 8px; align-self: stretch; }
-.present-strip-tools button { width: 100%; }
-.present-strip .present-strip-answers[aria-pressed="true"] { background: #b0125b; border-color: #b0125b; color: #fff; }
-.present-strip.is-folded { flex-basis: 52px; padding: 10px 4px; gap: 10px; }
-.present-strip.is-folded button { min-width: 44px; padding: 4px; }
-.present-strip-mini .present-strip-timer { font-size: .85rem; margin: 0; }
-.present-strip-mini-place { font-weight: 700; font-size: 1.1rem; }
-@media print { .present-strip { display: none !important; } }
-.present-strip-error { margin: 0; padding: 6px 8px; border-radius: 6px; background: #fff; color: #9b1c1c; font-size: 0.8rem; line-height: 1.3; }
-/* − start reset + on one row: four buttons fit the narrowest strip (146 px inside). */
-.present-strip-clock { gap: 4px; align-self: stretch; justify-content: center; }
-.present-strip-clock button { flex: 1 1 0; min-width: 32px; max-width: 52px; padding: 6px 0; }
+
+/* The Display ribbon (Tim, 3 Dec 2026, the calm version): navy down the right in Display for starters and booklets.
+   Pupils see the clock and the place; the teacher's controls are borderless icons at 60% until the mouse is over them. */
+.present-ribbon { position: relative; flex: 0 0 clamp(150px, 12vw, 230px); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 10px 12px; background: #173c65; color: #fff; }
+.present-ribbon button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; opacity: .6; transition: opacity .15s, background-color .15s, transform .08s; }
+.present-ribbon button:hover:not(:disabled) { opacity: 1; background: rgba(255, 255, 255, .14); }
+.present-ribbon button:active:not(:disabled) { transform: scale(.94); background: #fff; color: #173c65; }
+.present-ribbon button[aria-pressed="true"], .present-ribbon button[aria-pressed="true"]:hover:not(:disabled) { opacity: 1; background: #fff; color: #173c65; }
+.present-ribbon button:disabled { opacity: .2; cursor: default; }
+.present-ribbon button:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; opacity: 1; }
+.present-ribbon .present-ribbon-clock { opacity: 1; font-size: clamp(2.4rem, 4vw, 4.2rem); font-weight: 800; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; padding: 4px 8px; }
+.present-ribbon .present-ribbon-clock[aria-expanded="true"] { outline: 1px dashed rgba(255, 255, 255, .6); }
+.present-ribbon :is(.present-ribbon-clock, .present-ribbon-mini)[data-watch] { color: #9fe3b5; }
+.present-ribbon :is(.present-ribbon-clock, .present-ribbon-mini)[data-done] { color: #ff8a8a; }
+.present-ribbon-set { display: grid; gap: 6px; justify-items: center; align-self: stretch; }
+.present-ribbon-seg { display: flex; gap: 2px; }
+.present-ribbon-seg button { min-height: 36px; font-size: .85rem; padding: 2px 8px; }
+.present-ribbon-row { display: flex; gap: 2px; justify-content: center; }
+.present-ribbon-row button { min-width: 36px; padding: 0; }
+.present-ribbon-numbers { display: flex; flex-direction: column; gap: 4px; align-items: center; overflow-y: auto; min-height: 0; }
+.present-ribbon-numbers.is-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+.present-ribbon-numbers button { min-width: 48px; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.present-ribbon-numbers.is-grid button { min-width: 0; font-size: 1rem; }
+.present-ribbon-lessons { display: flex; flex-direction: column; gap: 3px; align-self: stretch; overflow-y: auto; min-height: 0; }
+.present-ribbon-lesson > button { width: 100%; min-height: 36px; font-size: 1.05rem; }
+.present-ribbon-sides { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 4px 0 6px; }
+.present-ribbon-sides button { min-width: 0; min-height: 30px; padding: 0; font-size: .9rem; }
+.present-ribbon-hint { font-size: .85rem; opacity: .7; }
+.present-ribbon-foot { margin-top: auto; display: flex; justify-content: center; gap: 2px; align-self: stretch; }
+.present-ribbon-foot button { flex: 1 1 0; min-width: 0; max-width: 52px; padding: 0; }
+.present-ribbon button.present-ribbon-eye[aria-pressed="true"] { background: #b0125b; color: #fff; }
+/* The tray opens upward inside the ribbon, so it never covers the pen rail beside it. */
+.present-ribbon-tray { position: absolute; left: 6px; right: 6px; bottom: 64px; z-index: 30; display: grid; gap: 6px; padding: 12px; border-radius: 10px; background: #fff; color: #14202e; box-shadow: 0 6px 28px rgba(24, 50, 78, .3); }
+.present-ribbon .present-ribbon-tray button { opacity: 1; color: #14202e; border: 1px solid #cbd3dc; justify-content: flex-start; min-height: 40px; min-width: 0; font-size: .85rem; }
+.present-ribbon .present-ribbon-tray button:hover { background: #eef3f8; }
+.present-ribbon .present-ribbon-tray button[aria-pressed="true"] { background: #173c65; color: #fff; border-color: #173c65; }
+.present-ribbon-tray .present-zoom { display: flex; flex-wrap: wrap; gap: 4px; }
+.present-ribbon-tray .present-zoom .qb-button { flex: 1 1 auto; min-height: 36px; justify-content: center; }
+.present-ribbon-tray kbd { margin-left: auto; font-size: .75rem; opacity: .7; }
+.present-ribbon-error { margin: 0; padding: 6px 8px; border-radius: 6px; background: #fff; color: #9b1c1c; font-size: .8rem; line-height: 1.3; }
+.present-ribbon.is-folded { flex-basis: 56px; padding: 10px 4px; gap: 12px; }
+.present-ribbon .present-ribbon-mini { opacity: 1; font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums; padding: 2px; }
+.present-ribbon-place { font-weight: 800; font-size: 1.4rem; }
+@media print { .present-ribbon { display: none !important; } }

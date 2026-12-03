@@ -172,6 +172,14 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   down (it picks the line pen while drawing).
 - A number on the run's library row opens Present at that starter's page (`?present=<id>&page=<n>`), and that starter
   becomes the class's starter for today.
+- **Display ribbon (Tim, 3 Dec 2026, the calm version).** Display shows a navy ribbon down the right for every booklet
+  and starter run (`DisplayRibbon.tsx`); the old white dock at the bottom is gone. Pupils see a large clock and the place:
+  starter numbers 1 to 6 down the ribbon, page numbers for a lesson booklet, or for a unit booklet its parts (Start, each
+  lesson read from the "Lesson N" badge at the top of its pages, End) with the current lesson's sides open underneath.
+  The teacher's controls are borderless icons at 60% until the mouse is over them: Show answers (eye), Annotate, Lesson
+  or Starter, and ⋯, which opens a small tray (Print for a starter; zoom and Fit for a booklet; Fold; Exit Display).
+  Tap the clock to set it: Timer (the default every time, − and + a minute) or Stopwatch (counts up). Space starts and
+  pauses it on release. Folded, the ribbon is a slim tab with the clock, the place and Show answers.
 - **Starter board (Tim, 2 Dec 2026).** In Display a starter run shows the Starter tool's board look: the card fitted
   to the screen height (Fit page), and a navy strip on the right (`StarterStrip.tsx`) with the timer (space starts and
   pauses), the starter numbers, Starter n of 6, Annotate, Lesson, Print (this starter twice on A4) and Show answers. The

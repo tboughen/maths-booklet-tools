@@ -22,9 +22,9 @@ import { classRecord, className, lastBuildFor, localBuilds, loadClass, loadClass
 /** What a save would change: the ink and the side, not the time the place was last seen. */
 const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag]);
 import { ALL_NOTES, askParts, hasNotes, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
-import { StarterStrip } from "./StarterStrip";
+import { DisplayRibbon } from "./DisplayRibbon";
 
-import { buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type PresentBuild, type ZoomFit } from "./presentModel";
+import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
 import "./present.css";
 
@@ -115,6 +115,22 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     return () => { live = false; };
   }, [docs.answers, docs.key, build?.key]);
   const mismatch = ready && !!docs.answers && docs.answers.numPages !== docs.pupil!.numPages;
+  // A unit booklet's lessons for the Display ribbon, read from the "Lesson N" badge at the top of each page.
+  const [sections, setSections] = useState<{ key: string; list: BookletSection[] | null }>({ key: "", list: null });
+  useEffect(() => {
+    const doc = docs.pupil, key = docs.key;
+    if (!display || !ready || !doc || build?.resource.type !== "unit-booklet" || sections.key === key) return;
+    let gone = false;
+    void (async () => {
+      const tops: string[] = [];
+      for (let n = 1; n <= doc.numPages && !gone; n++) {
+        const items = (await (await doc.getPage(n)).getTextContent()).items.map((i) => ("str" in i ? i.str.trim() : "")).filter(Boolean);
+        tops.push(items.slice(0, 2).join(" "));
+      }
+      if (!gone) setSections({ key, list: bookletSections(tops) });
+    })().catch(() => { if (!gone) setSections({ key, list: null }); });
+    return () => { gone = true; };
+  }, [display, ready, docs.pupil, docs.key, build?.resource.type, sections.key]);
   // A starter run in Display is the starter board: one card fitted to the screen, beside the starter strip.
   const starterBoard = display && !!build?.resource.starter;
   const oneSide = useRef(false);
@@ -429,7 +445,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     <button type="button" className="qb-button" aria-pressed={fit === "side" && zoom === 1} onClick={() => changeFit("side")}>Fit page</button>
   </div>;
   return (
-    <div ref={root} className={`present${display ? " is-display" : ""}${starterBoard ? " is-starter-board" : ""}`} role="region" aria-label={`Present ${title}`}>
+    <div ref={root} className={`present${display ? " is-display has-ribbon" : ""}${starterBoard ? " is-starter-board" : ""}`} role="region" aria-label={`Present ${title}`}>
       {!display && <header className="present-top">
         <button type="button" className="qb-button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true" />Library</button>
         <h1 className="present-title">{title}</h1>
@@ -457,17 +473,12 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} />}
-          {display && !starterBoard && <div className="qb-display-dock present-dock">
-            <span className="present-side-count">Page {side} of {sizes.length}</span>
-            {build.answers && copySwitch}
-            {zoomControls}
-            {annotateButton}
-            <button type="button" className="qb-button" onClick={leaveDisplay}><X size={16} aria-hidden="true" />Exit Display <kbd>Esc</kbd></button>
-          </div>}
         </div>
-        {starterBoard && <StarterStrip numbers={starterNumbers(build.resource).slice(0, sizes.length)} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
-          annotating={annotating} toggleAnnotate={pen.toggle} lesson={next ? { label: "Lesson", go: goNext } : undefined} exit={leaveDisplay}
-          print={() => {
+        {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
+          sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
+          annotating={annotating} toggleAnnotate={pen.toggle} exit={leaveDisplay} zoom={starterBoard ? undefined : zoomControls}
+          next={next ? (build.resource.starter ? { label: "Go to the lesson", title: `${nextLabel} · L`, go: goNext } : { label: "Back to the starter", title: `${nextLabel} · S`, go: goNext }) : undefined}
+          print={!starterBoard ? undefined : () => {
             // A new tab would take the screen out of full screen and end Display, so in full screen the file downloads.
             const tab = document.fullscreenElement ? null : window.open("", "_blank"); // Inside the click, for the pop-up blocker.
             setPrintError("");
