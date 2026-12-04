@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Eye, LogOut, Minus, MoreHorizontal, Pause, Pencil, Play, Plus, Printer, RotateCcw } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Eye, LogOut, Minus, MoreHorizontal, Pause, Pencil, Play, Plus, Printer, RotateCcw, X } from "lucide-react";
 import type { BookletSection } from "./presentModel";
 
 /**
@@ -58,6 +58,8 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
   const trayBox = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
   const self = useRef<HTMLElement>(null);
+  // A print error stays until it is closed or the next print.
+  const [closedError, setClosedError] = useState("");
   useEffect(() => { try { localStorage.setItem(FOLD_KEY, folded ? "folded" : "open"); } catch { /* Only a convenience. */ } }, [folded]);
   useEffect(() => {
     if (!running) return;
@@ -76,9 +78,15 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
       const t = e.target as Node;
       if (trayBox.current?.contains(t) || moreButton.current?.contains(t)) return;
       setTray(false);
-      if (!self.current?.contains(t)) e.stopPropagation();
+      if (self.current?.contains(t)) return;
+      // On the page, the closing tap does nothing else: no ink, no link opened, no pin dropped.
+      e.stopPropagation();
+      const swallow = (c: Event) => { c.stopPropagation(); c.preventDefault(); };
+      window.addEventListener("click", swallow, { capture: true, once: true });
+      window.setTimeout(() => window.removeEventListener("click", swallow, true), 700);
     };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); setTray(false); } };
+    // Esc closes the tray, unless the overlay colour menu is open: Esc closes that first.
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !(e.target as HTMLElement).closest?.(".qb-pen-menu") && !trayBox.current?.querySelector(".qb-pen-menu")) { e.preventDefault(); e.stopImmediatePropagation(); setTray(false); } };
     window.addEventListener("pointerdown", away, true); window.addEventListener("keydown", key, true);
     return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", key, true); };
   }, [tray]);
@@ -137,7 +145,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
     <aside ref={self} className={`present-ribbon${folded ? " is-folded" : ""}`} aria-label="Display controls" onMouseDown={keepFocus}>
       {!folded && <div className="present-ribbon-panel">
         <button type="button" className="present-ribbon-mode" aria-label={`${name}. Switch to the ${watch ? "timer" : "stopwatch"}`} title={`Switch to the ${watch ? "timer" : "stopwatch"}`} onClick={switchClock}>{name}</button>
-        <button type="button" className="present-ribbon-clock" data-watch={watch || undefined} data-done={done || undefined} aria-label={`${name} ${shown}. ${done ? "Reset" : running ? "Pause" : "Start"}`} title="Start or pause · Space" onClick={tapClock}>{shown}</button>
+        <button type="button" className="present-ribbon-clock" data-long={shown.length > 5 || undefined} data-watch={watch || undefined} data-done={done || undefined} aria-label={`${name} ${shown}. ${done ? "Reset" : running ? "Pause" : "Start"}`} title="Start or pause · Space" onClick={tapClock}>{shown}</button>
         <div className="present-ribbon-row" role="group" aria-label="Clock">
           {!watch && <button type="button" aria-label="One minute less" title="One minute less" disabled={length <= MINUTE} onClick={() => setMinutes(length / MINUTE - 1)}><Minus size={16} aria-hidden="true" /></button>}
           <button type="button" aria-label={running ? "Pause" : "Start"} title="Start or pause · Space" disabled={done} onClick={() => setRunning((r) => !r)}>{running ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}</button>
@@ -147,7 +155,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
         {list}
         {!starter && <span className="present-ribbon-hint">Page {page} of {pages}</span>}
       </div>}
-      {printError && <p className="present-ribbon-error" role="alert">{printError}</p>}
+      {printError && printError !== closedError && <p className="present-ribbon-error" role="alert">{printError}<button type="button" aria-label="Close" title="Close" onClick={() => setClosedError(printError)}><X size={14} aria-hidden="true" /></button></p>}
       <div className="present-ribbon-spine">
         <button type="button" aria-label={folded ? "Show the ribbon" : "Fold the ribbon"} title={folded ? "Show the ribbon" : "Fold the ribbon"} onClick={() => { setTray(false); setFolded((f) => !f); }}>{folded ? <ChevronLeft size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}</button>
         <button type="button" aria-label="Exit Display" title="Exit Display · Esc" onClick={exit}><LogOut size={18} aria-hidden="true" /></button>
@@ -158,7 +166,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
         <span className="present-ribbon-gap" />
         <button type="button" aria-pressed={annotating} aria-label="Annotate" title="Annotate · P" onClick={toggleAnnotate}><Pencil size={20} aria-hidden="true" /></button>
         {next && <button type="button" aria-label={next.label} title={next.title} onClick={next.go}><ArrowRight size={20} aria-hidden="true" /></button>}
-        <button ref={moreButton} type="button" aria-label="More" aria-expanded={tray} aria-pressed={tray} title="More" onClick={() => setTray((v) => !v)}><MoreHorizontal size={20} aria-hidden="true" /></button>
+        <button ref={moreButton} type="button" aria-label="More" aria-expanded={tray} title="More" onClick={() => setTray((v) => !v)}><MoreHorizontal size={20} aria-hidden="true" /></button>
         <button type="button" className="present-ribbon-eye" aria-pressed={answers} disabled={!canAnswer} aria-label={answers ? "Hide answers" : "Show answers"} title={canAnswer ? `${answers ? "Hide" : "Show"} answers · A` : "No answers copy"} onClick={() => setAnswers(!answers)}><Eye size={22} aria-hidden="true" /></button>
       </div>
       {tray && <div ref={trayBox} className="present-ribbon-tray" role="group" aria-label="More">

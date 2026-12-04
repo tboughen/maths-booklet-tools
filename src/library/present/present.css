@@ -118,7 +118,7 @@
 .present-ribbon button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; opacity: .6; transition: opacity .15s, background-color .15s, transform .08s; }
 .present-ribbon button:hover:not(:disabled) { opacity: 1; background: rgba(255, 255, 255, .14); }
 .present-ribbon button:active:not(:disabled) { transform: scale(.94); background: #fff; color: #173c65; }
-.present-ribbon button[aria-pressed="true"], .present-ribbon button[aria-pressed="true"]:hover:not(:disabled) { opacity: 1; background: #fff; color: #173c65; }
+.present-ribbon button:is([aria-pressed="true"], [aria-expanded="true"]), .present-ribbon button:is([aria-pressed="true"], [aria-expanded="true"]):hover:not(:disabled) { opacity: 1; background: #fff; color: #173c65; }
 .present-ribbon button:disabled { opacity: .2; cursor: default; }
 .present-ribbon button:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; opacity: 1; }
 .present-ribbon-panel { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 6px 12px; overflow: hidden; min-height: 0; }
@@ -152,7 +152,9 @@
 .present-ribbon .present-ribbon-tray :is(.qb-overlay-squares > button, .qb-pen-swatch) { min-height: 0; padding: 0; justify-content: center; }
 .present-ribbon-tray .present-zoom { display: flex; flex-wrap: wrap; gap: 4px; }
 .present-ribbon-tray .present-zoom .qb-button { flex: 1 1 auto; min-height: 36px; justify-content: center; }
-.present-ribbon-error { position: absolute; right: calc(100% + 8px); top: 12px; z-index: 30; width: 240px; margin: 0; padding: 8px 10px; border-radius: 6px; background: #fff; color: #9b1c1c; font-size: .8rem; line-height: 1.3; box-shadow: 0 4px 16px rgba(24, 50, 78, .25); }
+.present-ribbon-error { position: absolute; right: calc(100% + 8px); bottom: 12px; z-index: 30; width: 240px; display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px 6px 8px 10px; border-radius: 6px; background: #fff; color: #9b1c1c; font-size: .8rem; line-height: 1.3; box-shadow: 0 4px 16px rgba(24, 50, 78, .25); }
+.present-ribbon .present-ribbon-clock[data-long] { font-size: clamp(1.5rem, 2.1vw, 2.6rem); }
+.present-ribbon .present-ribbon-error button { flex: none; min-width: 28px; min-height: 28px; padding: 0; margin-left: auto; color: #9b1c1c; opacity: .8; }
 .present-ribbon .present-ribbon-mini { opacity: 1; min-width: 0; font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums; padding: 2px; }
 .present-ribbon-place { font-weight: 800; font-size: 1.4rem; }
 @media print { .present-ribbon { display: none !important; } }
