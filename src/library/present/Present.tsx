@@ -477,6 +477,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
         {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
           sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
           annotating={annotating} toggleAnnotate={pen.toggle} exit={leaveDisplay} zoom={starterBoard ? undefined : zoomControls}
+          overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />}
           next={next ? (build.resource.starter ? { label: "Go to the lesson", title: `${nextLabel} · L`, go: goNext } : { label: "Back to the starter", title: `${nextLabel} · S`, go: goNext }) : undefined}
           print={!starterBoard ? undefined : () => {
             // A new tab would take the screen out of full screen and end Display, so in full screen the file downloads.

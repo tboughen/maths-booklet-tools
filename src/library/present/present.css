@@ -112,44 +112,49 @@
 
 /* The Display ribbon (Tim, 3 Dec 2026, the calm version): navy down the right in Display for starters and booklets.
    Pupils see the clock and the place; the teacher's controls are borderless icons at 60% until the mouse is over them. */
-.present-ribbon { position: relative; flex: 0 0 clamp(150px, 12vw, 230px); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 10px 12px; background: #173c65; color: #fff; }
+/* One width whatever the clock does (Tim, 4 Dec 2026); the right-hand column is the folded ribbon, so its buttons never move. */
+.present-ribbon { --spine: 56px; position: relative; flex: 0 0 auto; width: clamp(184px, 13vw, 250px); display: grid; grid-template-columns: minmax(0, 1fr) var(--spine); background: #173c65; color: #fff; }
+.present-ribbon.is-folded { width: var(--spine); grid-template-columns: var(--spine); }
 .present-ribbon button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 4px 8px; border: 0; border-radius: 8px; background: transparent; color: #fff; font: inherit; font-weight: 600; cursor: pointer; opacity: .6; transition: opacity .15s, background-color .15s, transform .08s; }
 .present-ribbon button:hover:not(:disabled) { opacity: 1; background: rgba(255, 255, 255, .14); }
 .present-ribbon button:active:not(:disabled) { transform: scale(.94); background: #fff; color: #173c65; }
-.present-ribbon button[aria-pressed="true"], .present-ribbon button[aria-pressed="true"]:hover:not(:disabled) { opacity: 1; background: #fff; color: #173c65; }
+.present-ribbon button:is([aria-pressed="true"], [aria-expanded="true"]), .present-ribbon button:is([aria-pressed="true"], [aria-expanded="true"]):hover:not(:disabled) { opacity: 1; background: #fff; color: #173c65; }
 .present-ribbon button:disabled { opacity: .2; cursor: default; }
 .present-ribbon button:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; opacity: 1; }
-.present-ribbon .present-ribbon-clock { opacity: 1; font-size: clamp(2.4rem, 4vw, 4.2rem); font-weight: 800; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; padding: 4px 8px; }
-.present-ribbon .present-ribbon-clock[aria-expanded="true"] { outline: 1px dashed rgba(255, 255, 255, .6); }
+.present-ribbon-panel { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 6px 12px; overflow: hidden; min-height: 0; }
+.present-ribbon-spine { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; border-left: 1px solid rgba(255, 255, 255, .12); min-height: 0; }
+.present-ribbon.is-folded .present-ribbon-spine { border-left: 0; }
+.present-ribbon-gap { flex: 1; }
+.present-ribbon .present-ribbon-mode { min-height: 28px; padding: 0 10px; font-size: .85rem; }
+.present-ribbon .present-ribbon-clock { opacity: 1; width: 100%; font-size: clamp(2rem, 2.9vw, 3.6rem); font-weight: 800; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; padding: 4px; }
 .present-ribbon :is(.present-ribbon-clock, .present-ribbon-mini)[data-watch] { color: #9fe3b5; }
 .present-ribbon :is(.present-ribbon-clock, .present-ribbon-mini)[data-done] { color: #ff8a8a; }
-.present-ribbon-set { display: grid; gap: 6px; justify-items: center; align-self: stretch; }
-.present-ribbon-seg { display: flex; gap: 2px; }
-.present-ribbon-seg button { min-height: 36px; font-size: .85rem; padding: 2px 8px; }
-.present-ribbon-row { display: flex; gap: 2px; justify-content: center; }
-.present-ribbon-row button { min-width: 36px; padding: 0; }
+/* The clock's own controls stay faint until the mouse is over the ribbon, so pupils see the time, not the buttons. */
+.present-ribbon-row { display: flex; gap: 2px; justify-content: center; opacity: .45; transition: opacity .15s; }
+.present-ribbon-panel:hover .present-ribbon-row, .present-ribbon-row:focus-within { opacity: 1; }
+.present-ribbon-row button { min-width: 36px; min-height: 36px; padding: 0; }
 .present-ribbon-numbers { display: flex; flex-direction: column; gap: 4px; align-items: center; overflow-y: auto; min-height: 0; }
-.present-ribbon-numbers.is-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
+.present-ribbon-numbers.is-grid { display: grid; grid-template-columns: repeat(3, 1fr); }
 .present-ribbon-numbers button { min-width: 48px; font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .present-ribbon-numbers.is-grid button { min-width: 0; font-size: 1rem; }
 .present-ribbon-lessons { display: flex; flex-direction: column; gap: 3px; align-self: stretch; overflow-y: auto; min-height: 0; }
 .present-ribbon-lesson > button { width: 100%; min-height: 36px; font-size: 1.05rem; }
 .present-ribbon-sides { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 4px 0 6px; }
 .present-ribbon-sides button { min-width: 0; min-height: 30px; padding: 0; font-size: .9rem; }
-.present-ribbon-hint { font-size: .85rem; opacity: .7; }
-.present-ribbon-foot { margin-top: auto; display: flex; justify-content: center; gap: 2px; align-self: stretch; }
-.present-ribbon-foot button { flex: 1 1 0; min-width: 0; max-width: 52px; padding: 0; }
+.present-ribbon-hint { margin-top: auto; font-size: .85rem; opacity: .7; }
 .present-ribbon button.present-ribbon-eye[aria-pressed="true"] { background: #b0125b; color: #fff; }
-/* The tray opens upward inside the ribbon, so it never covers the pen rail beside it. */
-.present-ribbon-tray { position: absolute; left: 6px; right: 6px; bottom: 64px; z-index: 30; display: grid; gap: 6px; padding: 12px; border-radius: 10px; background: #fff; color: #14202e; box-shadow: 0 6px 28px rgba(24, 50, 78, .3); }
+/* The tray opens beside the ribbon, over the page, so it never widens the ribbon. */
+.present-ribbon-tray { position: absolute; right: calc(100% + 8px); bottom: 12px; z-index: 30; width: 270px; display: grid; gap: 8px; padding: 12px; border-radius: 10px; background: #fff; color: #14202e; box-shadow: 0 6px 28px rgba(24, 50, 78, .3); }
 .present-ribbon .present-ribbon-tray button { opacity: 1; color: #14202e; border: 1px solid #cbd3dc; justify-content: flex-start; min-height: 40px; min-width: 0; font-size: .85rem; }
 .present-ribbon .present-ribbon-tray button:hover { background: #eef3f8; }
 .present-ribbon .present-ribbon-tray button[aria-pressed="true"] { background: #173c65; color: #fff; border-color: #173c65; }
+.present-ribbon .present-ribbon-tray .qb-overlay-squares { flex-wrap: wrap; }
+.present-ribbon .present-ribbon-tray :is(.qb-overlay-squares > button, .qb-pen-swatch) { min-height: 0; padding: 0; justify-content: center; }
 .present-ribbon-tray .present-zoom { display: flex; flex-wrap: wrap; gap: 4px; }
 .present-ribbon-tray .present-zoom .qb-button { flex: 1 1 auto; min-height: 36px; justify-content: center; }
-.present-ribbon-tray kbd { margin-left: auto; font-size: .75rem; opacity: .7; }
-.present-ribbon-error { margin: 0; padding: 6px 8px; border-radius: 6px; background: #fff; color: #9b1c1c; font-size: .8rem; line-height: 1.3; }
-.present-ribbon.is-folded { flex-basis: 56px; padding: 10px 4px; gap: 12px; }
-.present-ribbon .present-ribbon-mini { opacity: 1; font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums; padding: 2px; }
+.present-ribbon-error { position: absolute; right: calc(100% + 8px); bottom: 12px; z-index: 30; width: 240px; display: flex; align-items: flex-start; gap: 6px; margin: 0; padding: 8px 6px 8px 10px; border-radius: 6px; background: #fff; color: #9b1c1c; font-size: .8rem; line-height: 1.3; box-shadow: 0 4px 16px rgba(24, 50, 78, .25); }
+.present-ribbon .present-ribbon-clock[data-long] { font-size: clamp(1.5rem, 2.1vw, 2.6rem); }
+.present-ribbon .present-ribbon-error button { flex: none; min-width: 28px; min-height: 28px; padding: 0; margin-left: auto; color: #9b1c1c; opacity: .8; }
+.present-ribbon .present-ribbon-mini { opacity: 1; min-width: 0; font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums; padding: 2px; }
 .present-ribbon-place { font-weight: 800; font-size: 1.4rem; }
 @media print { .present-ribbon { display: none !important; } }
