@@ -124,7 +124,7 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("present.png") });
 
-  // Display keeps only the sides and the navy ribbon, and opens with the pen tools out; the tray's Exit leaves it.
+  // Display keeps only the sides and the navy ribbon, and opens with the pen tools out; the ribbon's Exit leaves it.
   const annotate = present.getByRole("button", { name: "Annotate" }).first();
   if ((await annotate.getAttribute("aria-pressed")) === "true") await annotate.click();
   await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toHaveCount(0);
@@ -137,8 +137,7 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(ribbon).toContainText("Page 2 of 3");
   await expect(ribbon.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: test.info().outputPath("present-display.png") });
-  await ribbon.getByRole("button", { name: "More", exact: true }).click();
-  await ribbon.getByRole("button", { name: /Exit Display/ }).click();
+  await ribbon.getByRole("button", { name: "Exit Display" }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
 
   // Back to the library, as the browser's Back does; Forward opens Present again and Back closes it.
@@ -732,7 +731,6 @@ test("Display shows a starter run as the starter board: card fitted to the scree
   await expect(present.locator(".present-side:visible")).toHaveCount(1);
   await expect(strip.getByRole("button", { name: "Starter 5" })).toHaveAttribute("aria-pressed", "true");
   await expect(strip.getByRole("button", { name: /^Timer 5:00/ })).toBeVisible();
-  await expect(strip.getByRole("button", { name: "Start", exact: true })).toHaveCount(0);
   const n4 = (await strip.getByRole("button", { name: "Starter 4" }).boundingBox())!, n5 = (await strip.getByRole("button", { name: "Starter 5" }).boundingBox())!;
   expect(n5.y).toBeGreaterThan(n4.y);
   // The card fills the height: within a few per cent of the screen, and the ribbon beside it, not over it.
@@ -741,38 +739,60 @@ test("Display shows a starter run as the starter board: card fitted to the scree
   expect(card.height).toBeGreaterThan(1080 * 0.9);
   expect(card.x + card.width).toBeLessThanOrEqual(bar.x + 1);
   await page.screenshot({ path: test.info().outputPath("present-starter-board.png") });
-  // Tapping the clock sets it: Timer or Stopwatch, − start reset +; the stopwatch has no − and +.
-  await strip.getByRole("button", { name: /^Timer 5:00/ }).click();
-  await expect(strip.getByRole("button", { name: "One minute more" })).toBeVisible();
+  // The clock is set in place (option C, Tim 4 Dec 2026): − start reset + under it, the word above switches to the
+  // stopwatch, which has no − and +. The ribbon keeps its width throughout, and its right-hand buttons stay put.
+  const width = bar.width;
+  const eye = (await strip.getByRole("button", { name: "Show answers" }).boundingBox())!;
   await strip.getByRole("button", { name: "One minute more" }).click();
   await expect(strip.getByRole("button", { name: /^Timer 6:00/ })).toBeVisible();
-  await strip.getByRole("button", { name: "Stopwatch" }).click();
+  for (let i = 0; i < 6; i++) await strip.getByRole("button", { name: "One minute more" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 12:00/ })).toBeVisible();
+  expect((await strip.boundingBox())!.width).toBeCloseTo(width, 0);
+  await strip.getByRole("button", { name: /^Timer\. Switch to the stopwatch/ }).click();
   await expect(strip.getByRole("button", { name: /^Stopwatch 0:00/ })).toBeVisible();
   await expect(strip.getByRole("button", { name: "One minute more" })).toHaveCount(0);
+  expect((await strip.boundingBox())!.width).toBeCloseTo(width, 0);
   await page.screenshot({ path: test.info().outputPath("present-starter-board-setting.png") });
-  await strip.getByRole("button", { name: "Timer", exact: true }).click();
-  // The clock runs on space; the numbers change starter.
+  await strip.getByRole("button", { name: /^Stopwatch\. Switch to the timer/ }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 12:00/ })).toBeVisible();
+  // The clock runs on space, or a tap on the clock; the numbers change starter.
   await page.keyboard.press(" ");
-  await expect(strip.getByRole("button", { name: "Pause" })).toBeVisible();
+  await expect(strip.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   await strip.getByRole("button", { name: "Starter 6" }).click();
   await expect(present.locator('.present-side[data-side="3"]')).toBeVisible();
   await expect(present.locator(".present-side:visible")).toHaveCount(1);
   // A clicked ribbon button keeps no focus, so Space pauses the clock rather than pressing that button again.
   await page.keyboard.press(" ");
   await expect(strip.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await strip.getByRole("button", { name: /^Timer \d+:\d+\. Start/ }).click();
+  await expect(strip.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await strip.getByRole("button", { name: /^Timer \d+:\d+\. Pause/ }).click();
   await expect(strip.getByRole("button", { name: "Starter 6" })).toHaveAttribute("aria-pressed", "true");
-  // ⋯ opens the tray: print, fold and exit. Folding leaves a slim tab with the clock, the starter and Show answers.
+  // ⋯ opens the tray beside the ribbon: the overlays and print. A click anywhere else closes it.
   await strip.getByRole("button", { name: "More", exact: true }).click();
-  await expect(strip.getByRole("button", { name: /Print, twice on A4/ })).toBeVisible();
+  const tray = strip.getByRole("group", { name: "More" });
+  await expect(tray.getByRole("button", { name: /Print, twice on A4/ })).toBeVisible();
+  await expect(tray.getByRole("radiogroup", { name: "Coloured overlay" })).toBeVisible();
+  expect((await strip.boundingBox())!.width).toBeCloseTo(width, 0);
   await page.screenshot({ path: test.info().outputPath("present-starter-board-tray.png") });
-  await strip.getByRole("button", { name: /Fold the ribbon/ }).click();
+  await strip.getByRole("button", { name: "Starter 5" }).click();
+  await expect(tray).toHaveCount(0);
+  await strip.getByRole("button", { name: "More", exact: true }).click();
+  const inked = await present.locator(".present-side:visible svg.qb-annotations").getAttribute("data-strokes");
+  await page.mouse.click(card.x + card.width / 2, card.y + 40);
+  await expect(tray).toHaveCount(0);
+  // The click that closed the tray leaves no ink on the page.
+  await expect(present.locator(".present-side:visible svg.qb-annotations")).toHaveAttribute("data-strokes", inked ?? "0");
+  // Folding leaves the right-hand column with the clock and the starter; Show answers stays where it was.
+  await strip.getByRole("button", { name: "Fold the ribbon" }).click();
   expect((await strip.boundingBox())!.width).toBeLessThan(70);
-  await expect(strip.getByLabel("Starter 6")).toHaveText("6");
-  await expect(strip.getByRole("button", { name: /answers/ })).toBeVisible();
+  await expect(strip.getByLabel("Starter 5")).toHaveText("5");
+  const folded = (await strip.getByRole("button", { name: "Show answers" }).boundingBox())!;
+  expect(Math.abs(folded.x - eye.x)).toBeLessThan(2);
+  expect(Math.abs(folded.y - eye.y)).toBeLessThan(2);
   await page.screenshot({ path: test.info().outputPath("present-starter-board-folded.png") });
   await strip.getByRole("button", { name: "Show the ribbon" }).click();
-  await strip.getByRole("button", { name: "More", exact: true }).click();
-  await strip.getByRole("button", { name: /Exit Display/ }).click();
+  await strip.getByRole("button", { name: "Exit Display" }).click();
   await expect(strip).toHaveCount(0);
 });
 

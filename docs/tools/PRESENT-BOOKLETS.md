@@ -180,6 +180,13 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   or Starter, and ⋯, which opens a small tray (Print for a starter; zoom and Fit for a booklet; Fold; Exit Display).
   Tap the clock to set it: Timer (the default every time, − and + a minute) or Stopwatch (counts up). Space starts and
   pauses it on release. Folded, the ribbon is a slim tab with the clock, the place and Show answers.
+- **Ribbon tweaks (Tim, 4 Dec 2026).** The ribbon keeps one width whatever the clock does. Its right-hand column is
+  the folded ribbon, so its buttons never move: Fold and Exit at the top; Annotate, Lesson or Starter, ⋯ and Show
+  answers at the foot. The clock is set in place (option C from the mock-up): the Timer or Stopwatch word above it
+  switches the two, tapping the clock starts or pauses it, and a faint − start reset + row under it brightens under the
+  mouse. ⋯ opens a tray beside the ribbon with the coloured overlays, zoom and fit, and Print; a click anywhere else
+  closes it, and a click on the page that closes it leaves no ink. Option A (a clock card beside the ribbon with quick
+  times) is the fallback if C proves too busy.
 - **Starter board (Tim, 2 Dec 2026).** In Display a starter run shows the Starter tool's board look: the card fitted
   to the screen height (Fit page), and a navy strip on the right (`StarterStrip.tsx`) with the timer (space starts and
   pauses), the starter numbers, Starter n of 6, Annotate, Lesson, Print (this starter twice on A4) and Show answers. The
