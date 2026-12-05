@@ -3,7 +3,7 @@ import { answerRule, at, card, countSpaces, GROW_MARGIN, growLastSpace, fraction
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
 import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import type { FontStyle } from "./metrics";
-import { LESSON_WORDS, checkInWords, coverTagLines, endLabel, lessonLabel, lessonLabels, tileLines, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Revision, type Section, NCETM_LINKS_PER_LESSON, type NcetmLink, ncetmTag, type Misconception } from "./booklet";
+import { LESSON_WORDS, checkInWords, coverTagLines, endLabel, lessonLabel, lessonLabels, tileLines, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Revision, type Section, NCETM_LINKS_PER_LESSON, headingChip, type Misconception } from "./booklet";
 
 /**
  * Lays out an A4 portrait booklet. Each lesson starts on a new page; a section's heading stays
@@ -491,6 +491,9 @@ export function bannerFrag(label: string, end: boolean, st: HouseStyle, note = "
  */
 /** Pale green with dark green text and a thick left bar, like the misconception boxes (Tim, 26 November 2026): unlike the navy house colour, black text, the pink-purple answers and the amber misconception boxes, so the chip stands out. */
 export const NCETM_CHIP = { size: 8 * 0.3528, padX: 1.4, h: 4.4, gap: 6, minLabel: 12, tag: "NCETM", arrow: "", ink: "#14532d", edge: "#16a34a", fill: "#dcfce7", bar: 0.9 } as const;
+/** A live tool's chip: the NCETM chip's shape in the live tool blue (Tim, 5 December 2026; purple is feedback). */
+export const LIVE_CHIP = { ink: "#0b3d6e", edge: "#0a72c9", fill: "#dbeafe" } as const;
+export const chipColours = (live: boolean) => (live ? LIVE_CHIP : NCETM_CHIP);
 
 /** The chip's label cut to fit `room` mm (the whole chip's width), or null when even a short label cannot fit. */
 export function ncetmChipLabel(label: string, room: number, tag: string = NCETM_CHIP.tag): string | null {
@@ -511,9 +514,9 @@ export function headingLineRoom(section: Section): number {
   return W - used - NCETM_CHIP.gap;
 }
 
-function ncetmChip(link: NcetmLink, room: number): string | null {
-  const c = NCETM_CHIP;
-  const tag = ncetmTag(link);
+function ncetmChip(link: { label: string; url: string; tag: string; live: boolean }, room: number): string | null {
+  const c = { ...NCETM_CHIP, ...chipColours(link.live) };
+  const tag = link.tag;
   const label = ncetmChipLabel(link.label, room, tag);
   if (label === null) return null;
   const w = ncetmChipWidth(label, tag);
@@ -672,7 +675,7 @@ function misconceptionSvg(lines: { left: NoteWord[][]; right: NoteWord[][] }): s
   return out.join("");
 }
 
-function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths: boolean, link?: { link: NcetmLink; onMissing: () => void }): Frag {
+function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths: boolean, link?: { link: NonNullable<ReturnType<typeof headingChip>>; onMissing: () => void }): Frag {
   const title = sectionTitle(section) + (continued ? " (continued)" : "");
   const tw = plainWidth(title, A4.heading, "bold");
   const out = [textSvg(titleRuns(title, maths), 0, base(A4.heading), A4.heading, st.navy)];
@@ -1481,9 +1484,12 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
       }
       if (block.kind === "section") {
         const sec = lesson.sections[block.section];
-        const link = view === "answers" && sec.ncetm ? { link: sec.ncetm, onMissing: () => issues.push({ lesson: p.lesson, section: block.section + 1, page: pageNo, message: `There is no room for the NCETM link beside the "${sectionTitle(sec)}" heading. Shorten the heading's instruction or put the link on another section.` }) } : undefined;
+        const chip = view === "answers" ? headingChip(sec) : undefined;
+        const kind = chip?.live ? "live tool" : "NCETM link";
+        const link = chip ? { link: chip, onMissing: () => issues.push({ lesson: p.lesson, section: block.section + 1, page: pageNo, message: `There is no room for the ${kind} beside the "${sectionTitle(sec)}" heading. Shorten the heading's instruction or put the link on another section.` }) } : undefined;
+        if (view === "answers" && sec.ncetm && sec.liveTool && !block.continued) issues.push({ lesson: p.lesson, section: block.section + 1, page: pageNo, message: `The "${sectionTitle(sec)}" heading has both an NCETM link and a live tool, and only the NCETM chip prints. Put the live tool on another section.` });
         out.push(at(sectionHead(sec, st, block.continued, !!ctx.maths, link), A4.marginX, yy));
-        if (link && !block.continued) glyphs({ title: sec.ncetm!.label }, { lesson: p.lesson, section: block.section + 1, page: pageNo }, `Lesson ${p.lesson}, ${sectionTitle(sec)} NCETM link`);
+        if (link && !block.continued) glyphs({ title: chip!.label }, { lesson: p.lesson, section: block.section + 1, page: pageNo }, `Lesson ${p.lesson}, ${sectionTitle(sec)} ${kind}`);
         if (!block.continued) glyphs({ title: lesson.sections[block.section].title, instruction: lesson.sections[block.section].instruction }, { lesson: p.lesson, section: block.section + 1, page: pageNo }, `Lesson ${p.lesson}, ${sectionTitle(lesson.sections[block.section])} heading`);
         continue;
       }

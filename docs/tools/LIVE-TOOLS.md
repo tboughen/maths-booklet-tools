@@ -1,8 +1,8 @@
 # Live tools
 
 Live tools are for working in front of a class, not for printing: a net that folds up off the board, a
-straight-line graph that grows from its table. The page is `/live-tools` (`src/live/`). A lesson will open
-the same tool set up for its question, over the booklet in Present (to follow).
+straight-line graph that grows from its table. The page is `/live-tools` (`src/live/`). A lesson opens the
+same tool set up for its question, over the booklet in Present.
 
 ## Rules every live tool follows (Tim, 5 Dec 2026)
 
@@ -43,3 +43,18 @@ the same tool set up for its question, over the booklet in Present (to follow).
   back to y = 2x + 1 from −2 to 3, with a y-axis that fits the table (at most 26 squares).
 - The query key is `live`, never `tool`: `?tool=` is the old diagram-tool link form and is upgraded to
   `/tools/<id>`.
+
+## From a lesson
+
+- A booklet section may carry `liveTool: { label, url }` (`packages/resource-core/src/booklet.ts`), a
+  `https://mathsdock.co.uk/live-tools?…` address. It prints as a blue "Live tool" chip where the NCETM chip goes, in the
+  answers copy only (PDF and Word); the pupil copy never shows it. A heading has one chip: if a section has both, the
+  NCETM chip prints and the build reports an issue.
+- Present reads the chip from the answers PDF like the NCETM chips. On the pupil copy it is drawn in blue and always
+  marked on the question, in Display too (not tied to the NCETM tick). Tapping it opens the tool full screen over the
+  pages; the pen rail and Display ribbon stay. `Full tool` shows the tool's settings; `Back to lesson` or Escape (with
+  the pen down) returns to the same place.
+- The pen draws over the tool. That ink is kept with the class's ink for the build under its own key (`live-…`,
+  `liveInkSide` in `src/library/present/teacherNotes.ts`) and saved to the site like page ink
+  (`scripts/cloudflare/present-ink.mjs` accepts those keys). It is in screen pixels, so it lines up on the same screen.
+- With the pen out, the tool's buttons, net letters and table stay above the ink so they still work.

@@ -68,6 +68,11 @@
   padding: 4px 6px;
 }
 .live-picker {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -198,7 +203,7 @@
 .live-graph-svg {
   width: 100%;
   height: 100%;
-  max-height: 62vh;
+  max-height: 100%;
 }
 .live-graph-table {
   border-collapse: collapse;
@@ -238,4 +243,12 @@
   position: static;
   transform: none;
   box-shadow: none;
+}
+.live-layout.is-board-only {
+  grid-template-columns: minmax(0, 1fr);
+}
+.live-picker button {
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  font-size: 1.2rem;
+  min-width: 2.6em;
 }

@@ -854,6 +854,13 @@ test('Present ink refuses what it should', async () => {
   assert.equal(env.BANK.store.size, 0);
 });
 
+test('Present ink keeps the ink drawn on a live tool', async () => {
+  const env = { ...env0, BANK: inkBucket() };
+  const build = 'y7-gm2-07-lesson-booklet@2026-12-05';
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 'live-1a2b': inkRecord.sides[3] } } }, env })).response.status, 200);
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 'live-x/y': [] } } }, env })).response.status, 400);
+});
+
 // Each teacher's pens (pen-settings.mjs).
 const savedPens = { schema: 1, updated: '2026-11-29T05:40:00.000Z', pens: [{ colour: '#1b1b1b', size: 3 }, { colour: 'rainbow', size: 2 }], highlighters: [{ colour: '#fffc00', size: 2 }], pen: 1, highlighter: 0, recentPens: ['#e8343a'], recentHighlighters: [] };
 async function pens(method, { body, email = 'Teacher@School.example', signed = true, env, type = 'application/json' } = {}) {

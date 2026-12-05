@@ -158,3 +158,17 @@
 .present-ribbon .present-ribbon-mini { opacity: 1; min-width: 0; font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums; padding: 2px; }
 .present-ribbon-place { font-weight: 800; font-size: 1.4rem; }
 @media print { .present-ribbon { display: none !important; } }
+/* Live tools (docs/tools/LIVE-TOOLS.md): bright blue #0a72c9, never purple (purple is feedback). */
+.present-page-chip.is-live { border-color: #0a72c9; background: #dbeafe; color: #0b3d6e; font-weight: 700; }
+.present-link-spot.is-live { border: 0; padding: 0; background: transparent; cursor: pointer; }
+.present-link-spot.is-live:hover { background: #0a72c926; box-shadow: inset 0 0 0 1px #0a72c9; }
+.present-link-badge.is-live { border: 0; padding: 0; background: #0a72c9; font-size: 10px; cursor: pointer; }
+.present-note-link.is-live { border: 0; background: none; padding: 0; font: inherit; color: #0a72c9; cursor: pointer; text-align: left; }
+.present-live { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #fff; }
+.present-live-bar { display: flex; gap: 8px; padding: 8px 12px; }
+.present-live-area { position: relative; flex: 1; min-height: 0; display: flex; }
+.present-live-area > .live-layout { flex: 1; min-height: 0; padding: 0 12px 12px; }
+.present-live-ink { position: absolute; inset: 0; z-index: 5; }
+/* With the pen out (Display opens with it out) the tool's own buttons, net letters and table stay above the ink. */
+.present-live .live-controls, .present-live .live-picker { z-index: 6; }
+.present-live .live-graph-table { position: relative; z-index: 6; }
