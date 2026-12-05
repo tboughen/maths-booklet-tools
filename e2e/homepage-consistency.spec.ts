@@ -40,12 +40,31 @@ test("a hub's menu opens from its arrow, closes with Escape and lists favourites
   await expect(menu).toBeHidden();
   await expect(more).toBeFocused();
   await expect(page.getByRole("region", { name: "Diagram builder", exact: true }).locator(".home-favourite")).toHaveText(["Venn diagrams", "Ratio tables"]);
+  // Escape closed only the menu: the search kept what was typed.
+  await page.getByRole("searchbox", { name: "Search MathsDock", exact: true }).fill("venn");
+  await more.click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("searchbox", { name: "Search MathsDock", exact: true })).toHaveValue("venn");
+  // Leaving a menu with the keyboard closes it.
+  await more.click();
+  await page.locator("#site-menu-booklet-tools").getByRole("link").last().focus();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(page.locator("#site-menu-booklet-tools")).toBeHidden();
   // Only one menu is open at a time; clicking elsewhere closes it.
   await nav(page).getByRole("button", { name: "More in Live tools", exact: true }).click();
   await nav(page).getByRole("button", { name: "More in Question bank", exact: true }).click();
   await expect(page.locator(".site-menu.is-open")).toHaveCount(1);
   await page.mouse.click(683, 640);
   await expect(page.locator(".site-menu.is-open")).toHaveCount(0);
+  // More favourites than fit are one click away, on Home and in the menu.
+  await page.evaluate(() => localStorage.setItem("mathsdock.favouriteTools", JSON.stringify(["venn", "ratio-table", "graph", "bar-model", "triangle", "cuboids", "nets", "angles"])));
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Diagram builder", exact: true }).locator(".home-favourite:visible")).toHaveCount(4);
+  await expect(page.getByRole("link", { name: "All 8 favourites", exact: true })).toHaveAttribute("href", "/tools");
+  await more.click();
+  await expect(page.locator("#site-menu-booklet-tools").getByRole("link", { name: "All 8 favourites", exact: true })).toBeVisible();
+  await more.click();
   await nav(page).getByRole("button", { name: "More in Live tools", exact: true }).click();
   await page.locator("#site-menu-live-tools").getByRole("link", { name: /^Straight-line graphs/ }).click();
   await expect(page).toHaveURL(/\/live-tools\?live=graph/);

@@ -62,6 +62,7 @@ body { background: #f2f5f8; }
 .site-menu-note { margin: 2px 8px 6px; font-size: var(--md-text-xs); color: var(--md-ink-2); }
 .site-hub.is-live .site-menu a .md-icon { color: #0a72c9; --md-icon-accent: #0a72c9; }
 .site-hub:last-child .site-menu { left: auto; right: 0; }
+.site-menu a.site-menu-more { padding: 6px 8px; color: var(--md-blue); font-size: var(--md-text-sm); font-weight: 600; }
 /* Lessons rebuilt from your feedback: orange, the Noticeboard colour for yours (teal is kept for Cover). */
 .site-rebuilt-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 2px; padding: 0 5px; border-radius: 999px; background: #c2410c; color: #fff; font-size: 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .site-menu-toggle { display: none; }

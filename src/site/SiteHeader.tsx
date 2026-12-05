@@ -31,16 +31,18 @@ export function SiteHeader({ page, section }: { page: PageId; section: SectionId
     function dismiss(event: PointerEvent) {
       if (!header.current?.contains(event.target as Node)) { setOpen(false); setMenu(null); }
     }
+    // Escape closes the menu first, and only the menu: the page under it does not also hear it.
     function key(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
+      event.stopImmediatePropagation();
       if (menu) {
         header.current?.querySelector<HTMLButtonElement>(`[aria-controls="site-menu-${menu}"]`)?.focus();
         setMenu(null);
       } else { setOpen(false); button.current?.focus(); }
     }
     window.addEventListener("pointerdown", dismiss);
-    window.addEventListener("keydown", key);
-    return () => { window.removeEventListener("pointerdown", dismiss); window.removeEventListener("keydown", key); };
+    window.addEventListener("keydown", key, true);
+    return () => { window.removeEventListener("pointerdown", dismiss); window.removeEventListener("keydown", key, true); };
   }, [open, menu]);
   const current = (id: SectionId) => (section === id ? "page" : undefined);
   return <header ref={header} className="site-navigation" onClick={event => {
@@ -53,7 +55,10 @@ export function SiteHeader({ page, section }: { page: PageId; section: SectionId
         {siteHubs.map(({ id, groups }) => {
           const s = siteSection(id);
           const isOpen = menu === id;
-          return <div key={id} className={`site-hub${id === "live-tools" ? " is-live" : ""}`}>
+          return <div key={id} className={`site-hub${id === "live-tools" ? " is-live" : ""}`} onBlur={(event) => {
+            // A menu closes when the keyboard leaves its hub, so it never covers what has focus.
+            if (isOpen && !event.currentTarget.contains(event.relatedTarget as Node | null)) setMenu(null);
+          }}>
             <span className="site-hub-row">
               <a className="site-hub-link" href={s.href} aria-current={section === id ? "page" : hub === id ? "true" : undefined}><s.icon size={16} aria-hidden="true" />{s.name}{id === "library" && rebuilt > 0 && <span className="site-rebuilt-count" title={`${rebuilt} rebuilt from your feedback`}>{rebuilt}<span className="sr-only"> rebuilt from your feedback</span></span>}</a>
               <button type="button" className="site-hub-more" aria-expanded={isOpen} aria-controls={`site-menu-${id}`} aria-label={`More in ${s.name}`} onClick={() => setMenu(isOpen ? null : id)}><ChevronDown size={14} aria-hidden="true" /></button>
@@ -71,6 +76,7 @@ export function SiteHeader({ page, section }: { page: PageId; section: SectionId
                 <p className="site-menu-heading">Your favourites</p>
                 {favourites.length ? favourites.slice(0, 6).map((tool) => <MenuLink key={tool.id} href={pageHref(tool.id)} current={current(tool.id)} icon={tool.icon as Icon} name={tool.name} />)
                   : <p className="site-menu-note">Star a diagram tool to keep it here.</p>}
+                {favourites.length > 6 && <a className="site-menu-more" href={pageHref("booklet-tools")}>All {favourites.length} favourites</a>}
               </div>}
               {id === "live-tools" && <div className="site-menu-group">
                 <p className="site-menu-heading">Open on the board</p>

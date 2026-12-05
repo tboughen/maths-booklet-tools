@@ -81,6 +81,7 @@ test("shared code/manual selection survives navigation, excludes once, restores 
   await expect(page.getByRole("button",{name:"Review paper (0)",exact:true})).toBeDisabled();
   await page.goBack();
   await expect(await navLink(page,"Paper builder")).toHaveAttribute("aria-current","page");
+  // Close the menu that showed the Paper builder link, so it does not cover the page.
   await mainSections(page).getByRole("button",{name:"More in Question bank",exact:true}).click();
   await page.getByRole("region",{name:"Build a paper by topic",exact:true}).getByRole("combobox",{name:"Paper type",exact:true}).selectOption("all");
   await summary.getByRole("button",{name:"Review paper",exact:true}).click();

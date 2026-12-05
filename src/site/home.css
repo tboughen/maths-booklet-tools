@@ -27,11 +27,11 @@
 
 /* Every card is one link. */
 .home-card { border: 1px solid var(--md-line); border-radius: var(--md-radius-card); background: var(--md-paper); color: var(--md-ink); text-decoration: none; transition: border-color .12s, box-shadow .12s; }
-:is(.home-card, .home-results a):hover { border-color: var(--md-line-strong); box-shadow: 0 4px 14px #14263d14; }
+:is(.home-card:not(.home-hub), .home-results a):hover { border-color: var(--md-line-strong); box-shadow: 0 4px 14px #14263d14; }
 :is(.home-card, .home-results a):focus-visible { outline: 2px solid var(--md-blue); outline-offset: 2px; }
 
 .home-carry { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.home-carry-card { display: grid; gap: 2px; align-content: start; padding: 12px; }
+.home-carry-card { position: relative; display: grid; gap: 2px; align-content: start; padding: 12px; }
 .home-kind { display: flex; align-items: center; gap: 6px; font-size: var(--md-text-xs); font-weight: 500; color: var(--md-ink-3); }
 .home-carry-card b { font-size: var(--md-text-md); font-weight: 600; }
 .home-meta { font-size: var(--md-text-xs); color: var(--md-ink-3); }
@@ -85,20 +85,26 @@
   .home-favourites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-favourite:nth-child(n + 5) { display: none; }
   .home-hub .home-picture { aspect-ratio: 2 / 1; padding: 4px; }
-  /* On a laptop a Carry on card is one link without its button, so the row fits under the hubs. */
-  .home-carry-card .home-action { display: none; }
+  /* On a laptop a Carry on card is one link whose action is read out but not drawn, so the row fits under the hubs. */
+  .home-carry-card .home-action { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 }
 @media (max-width: 1199px) {
   .home-hubs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-favourites { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .home-favourite:nth-child(n + 5) { display: grid; }
-  .home-carry-card .home-action { display: inline-flex; }
+  .home-carry-card .home-action { position: static; width: auto; height: auto; margin: 6px 0 0; padding: 0 10px; overflow: visible; clip: auto; border: 1px solid var(--md-line-strong); }
 }
 @media (max-width: 767px) {
   .site-home { gap: 20px; padding: 20px 12px 28px; }
   .home-hubs { grid-template-columns: 1fr; }
-  .home-carry { grid-template-columns: 1fr; }
+  .home-carry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .home-action, .home-sub, .home-live, .home-hub-open { min-height: 44px; }
 }
+@media (max-width: 479px) {
+  .home-carry { grid-template-columns: 1fr; }
+}
+.home-fav-more { display: inline-flex; align-items: center; gap: 6px; justify-self: start; font-size: var(--md-text-sm); font-weight: 600; color: var(--md-blue); }
+.site-app .home-fav-more { color: var(--md-blue); }
+@media (min-width: 1500px) { .home-fav-more[data-wide="false"] { display: none; } }
 @media (prefers-reduced-motion: reduce) { .home-card { transition: none; } }
 @media (forced-colors: active) { .home-tool-icon { border: 1px solid; } }

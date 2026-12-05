@@ -146,7 +146,10 @@ export default function Home() {
                         </a>
                       ))}
                     </div>
-                  ) : (
+                  ) : null}
+                  {/* Home shows six favourites, four on a laptop; the rest are a click away. */}
+                  {favourites.length > 4 && <a className="home-fav-more" data-wide={favourites.length > 6} href={pageHref("booklet-tools")}>All {favourites.length} favourites <ArrowRight size={14} aria-hidden="true" /></a>}
+                  {!favourites.length && (
                     <p className="home-empty">No favourites yet. Press the star on any tool in the Diagram builder to keep it here.</p>
                   )}
                 </div>
