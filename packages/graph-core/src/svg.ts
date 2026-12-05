@@ -691,13 +691,8 @@ export function pointLabelPlacement(
   fontSize = AXIS_LABEL_FONT_SIZE,
   gap = POINT_LABEL_GAP,
 ): { x: number; baseline: number; anchor: "start" | "middle" | "end" } {
-  const at = coordinateToSvg(label.at, layout);
-  // A movement step drawn off its axis (axisLift) carries its label with it.
+  const p = coordinateToSvg(label.at, layout);
   const side = label.side ?? defaultLabelSide(document, label.at, line);
-  // Only a label on the lifted side follows the step; one on the far side stays clear of the axis.
-  const lift = axisLift(document, line, layout);
-  const follows = lift && ((lift[1] < 0 && side.startsWith("above")) || (lift[1] > 0 && side.startsWith("below")) || (lift[0] > 0 && side.endsWith("right")) || (lift[0] < 0 && side.endsWith("left")));
-  const p = lift && follows ? { x: at.x + lift[0], y: at.y + lift[1] } : at;
   const left = side.endsWith("left"),
     right = side.endsWith("right");
   const above = side.startsWith("above"),
@@ -1042,25 +1037,22 @@ export function gradientTriangleMarkup(document: DiagramDocumentV1, object: Stra
     : { legs, labels: labels(GRADIENT_BLANK, GRADIENT_BLANK), answerLabels: "" };
 }
 
-/** How far a dashed movement step on an axis is drawn off it (booklets: Tim, 5 December 2026). */
-export const AXIS_LIFT_CENTIMETRES = 0.15;
+/** How much wider than the axis the cut under a dashed step on it is, so no axis ink shows in its gaps. */
+export const AXIS_BREAK_WIDTH_FACTOR = 2.2;
 
 /**
- * The SVG offset for a dashed segment that lies along an axis, or null. A step on the x-axis lifts up
- * (down when the plot has no room above the axis); a step on the y-axis moves right (left likewise).
+ * Whether a dashed movement step lies along an axis (Tim, 5 December 2026). Booklets print in black and
+ * white, so such a step would vanish into the axis: the axis is broken (cut away in white) under it and
+ * the step is drawn in its true place, from perfect point to perfect point. Lines, solid segments and
+ * vectors are left alone.
  */
-export function axisLift(
+export function onAxisStep(
   document: DiagramDocumentV1,
   object: { start: Coordinate; end: Coordinate; display?: string; strokeStyle?: string; arrow?: string },
-  layout: Pick<SvgLayout, "bounds" | "square">,
-): [number, number] | null {
-  // Only a plain dashed movement step: lines, solid segments and vectors (their heads sit on the true ends) stay put.
-  if (object.display !== "segment" || object.strokeStyle !== "dashed" || object.arrow) return null;
+): boolean {
+  if (object.display !== "segment" || object.strokeStyle !== "dashed" || object.arrow) return false;
   const o = axisOrigin(document);
-  const d = layout.square * AXIS_LIFT_CENTIMETRES; // one square is 1 cm in every layout
-  if (object.start.y === o.y && object.end.y === o.y && object.start.x !== object.end.x) return [0, layout.bounds.yMax > o.y ? -d : d];
-  if (object.start.x === o.x && object.end.x === o.x && object.start.y !== object.end.y) return [layout.bounds.xMax > o.x ? d : -d, 0];
-  return null;
+  return (object.start.y === o.y && object.end.y === o.y && object.start.x !== object.end.x) || (object.start.x === o.x && object.end.x === o.x && object.start.y !== object.end.y);
 }
 
 function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: GraphView = "pupil"): { fills: string; lines: string; marks: string } {
@@ -1076,10 +1068,14 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
   const answerStraight: string[] = [];
   const answerPoints: string[] = [];
   const answerLabels: string[] = [];
+  // Axis breaks go under every plotted line, so the white cut never covers another line where it crosses.
+  const breaks: string[] = [];
+  const answerBreaks: string[] = [];
   for (const object of document.objects) {
     const [straightOut, pointsOut, labelsOut] = object.answerOnly
       ? [answerStraight, answerPoints, answerLabels]
       : [straight, points, labels];
+    const breaksOut = object.answerOnly ? answerBreaks : breaks;
     if (object.kind === "region") {
       if (!object.boundaries) continue;
       for (const b of regionBoundaries(regionHalfPlanes(object), layout.bounds)) {
@@ -1152,21 +1148,14 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
         object.strokeStyle === "dashed"
           ? ` stroke-dasharray="${n(UNITS_PER_CM * STRAIGHT_DASH_LENGTH_CENTIMETRES)} ${n(UNITS_PER_CM * STRAIGHT_DASH_GAP_CENTIMETRES)}"`
           : "";
-      const lift = axisLift(document, object, layout);
-      if (lift) {
-        // A dashed movement step lying on an axis would vanish into it in print (booklets are black and
-        // white): it is drawn just off the axis, with short ticks at its ends, like a measurement line.
-        const [dx, dy] = lift;
-        const tick = (p: { x: number; y: number }) => `<line x1="${n(p.x)}" y1="${n(p.y)}" x2="${n(p.x + dx * 1.6)}" y2="${n(p.y + dy * 1.6)}"/>`;
-        straightOut.push(
-          `<line class="graph-axis-lift" x1="${n(start.x + dx)}" y1="${n(start.y + dy)}" x2="${n(end.x + dx)}" y2="${n(end.y + dy)}"${dash}/>`,
-          tick(start),
-          tick(end),
+      if (onAxisStep(document, object))
+        // The axis is cut away in white under the step, so its dashes show (an axis break).
+        breaksOut.push(
+          `<line class="graph-axis-break" x1="${n(start.x)}" y1="${n(start.y)}" x2="${n(end.x)}" y2="${n(end.y)}" stroke="#ffffff" stroke-width="${n(AXIS_STROKE_WIDTH * AXIS_BREAK_WIDTH_FACTOR)}" stroke-linecap="butt"/>`,
         );
-      } else
-        straightOut.push(
-          `<line x1="${n(start.x)}" y1="${n(start.y)}" x2="${n(end.x)}" y2="${n(end.y)}"${dash}/>`,
-        );
+      straightOut.push(
+        `<line x1="${n(start.x)}" y1="${n(start.y)}" x2="${n(end.x)}" y2="${n(end.y)}"${dash}/>`,
+      );
       const arrowEnds = vectorArrowEnds(object, layout.bounds);
       if (arrowEnds) straightOut.push(vectorArrowMarkup(document, object, arrowEnds, layout));
     }
@@ -1188,10 +1177,10 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
   const pupilLabels = pointLabelsMarkup(document, layout, straightObjects(false));
   const answerPointLabels = pointLabelsMarkup(document, layout, straightObjects(true));
   const lines = `
-    <g stroke="#202224" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${shapes.join("")}${straight.join("")}</g>${
+    <g stroke="#202224" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${breaks.join("")}${shapes.join("")}${straight.join("")}</g>${
       answerStraight.length || answerShapes.length
         ? `
-    <g class="graph-answers" stroke="${GRAPH_ANSWER_COLOUR}" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${answerShapes.join("")}${answerStraight.join("")}</g>`
+    <g class="graph-answers" stroke="${GRAPH_ANSWER_COLOUR}" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${answerBreaks.join("")}${answerShapes.join("")}${answerStraight.join("")}</g>`
         : ""
     }`;
   const marks = `

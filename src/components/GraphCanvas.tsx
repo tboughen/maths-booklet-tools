@@ -14,7 +14,7 @@ import {
   pointLabelPlacement,
 } from "../export/svg";
 import { polygonVisible } from "../../packages/graph-core/src/polygon";
-import { axisLift, headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
+import { onAxisStep, headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
 import { arrowheadPath } from "../../packages/graph-core/src/arrow";
 import { axesCrossing, circleVisible, readingLegs, smoothCurvePath } from "../../packages/graph-core/src/curve";
 import { functionNameAnchor, functionPathData, functionRuns } from "../../packages/graph-core/src/function";
@@ -966,17 +966,16 @@ export function GraphCanvas({
                 const end = coordinateToSvg(visible[1], layout);
                 const selected = object.id === visibleDocument.selectedObjectId;
                 const className = `graph-straight${object.answerOnly ? " graph-straight--answer" : ""}${selected ? " graph-straight--selected" : ""}`;
-                // A dashed movement step on an axis is drawn just off it, with end ticks, as in the exports.
-                const [dx, dy] = axisLift(visibleDocument, object, layout) ?? [0, 0];
-                const lifted = dx !== 0 || dy !== 0;
+                // A dashed movement step on an axis breaks the axis under it, as in the exports.
+                const broken = onAxisStep(visibleDocument, object);
                 const plain = (
                   <line
                     key={object.id}
                     className={className}
-                    x1={start.x + dx}
-                    y1={start.y + dy}
-                    x2={end.x + dx}
-                    y2={end.y + dy}
+                    x1={start.x}
+                    y1={start.y}
+                    x2={end.x}
+                    y2={end.y}
                     strokeDasharray={
                       object.strokeStyle === "dashed"
                         ? STRAIGHT_DASH_ARRAY
@@ -984,12 +983,16 @@ export function GraphCanvas({
                     }
                   />
                 );
-                const line = lifted ? (
+                const line = broken ? (
                   <g key={object.id}>
+                    <line
+                      className="graph-axis-break"
+                      x1={start.x}
+                      y1={start.y}
+                      x2={end.x}
+                      y2={end.y}
+                    />
                     {plain}
-                    {[start, end].map((p, i) => (
-                      <line key={i} className={className} x1={p.x} y1={p.y} x2={p.x + dx * 1.6} y2={p.y + dy * 1.6} />
-                    ))}
                   </g>
                 ) : (
                   plain
