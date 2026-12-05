@@ -536,13 +536,13 @@ export function measureArms(e: Envelope, vertices?: Record<string, Point>): { id
       if (l < 1e-6 || lu < 1e-6) continue;
       // The side must lie along the line through v and p.
       const off = (q: Point) => Math.abs((q.x - v.x) * u.y - (q.y - v.y) * u.x) / lu;
-      if (off(a) > 0.05 || off(b) > 0.05) continue;
+      if (off(a) > 0.3 || off(b) > 0.3) continue;
       const t = (q: Point) => ((q.x - v.x) * u.x + (q.y - v.y) * u.y) / lu;
       spans.push([t(a), t(b)].sort((x, y) => x - y) as [number, number]);
     }
     // Join the sides end to end from v towards p.
     let end = 0;
-    for (const [ta, tb] of spans.sort((x, y) => x[0] - y[0])) if (ta <= end + 0.05 && tb > end) end = tb;
+    for (const [ta, tb] of spans.sort((x, y) => x[0] - y[0])) if (ta <= end + 0.3 && tb > end) end = tb;
     return end > 0.05 ? end : 0;
   };
   // Triangles are accurate by default, so only an unknown angle the diagram shows is measured:

@@ -1233,7 +1233,7 @@ export function warnings(e: Envelope, view: View = "pupil") {
  * the arm's point (pupils join the points of a bearing themselves). A bearing's north line is its
  * own, or the longest north object at its first point.
  */
-export function measureArms(d: ConstructionDocument): { id: string; what: string; arms: [number, number]; soft?: boolean }[] {
+export function measureArms(d: ConstructionDocument): { id: string; what: string; arms: [number, number]; ownNorth?: boolean }[] {
   if (d.notAccurate) return [];
   const mm = (p: Vec): Vec => ({ x: p.x * 10, y: p.y * 10 });
   const lines: [Vec, Vec][] = [];
@@ -1277,7 +1277,7 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
       ),
     );
   const named = (ref: string) => pointById(d, ref)?.label.text.trim() || ref;
-  const out: { id: string; what: string; arms: [number, number]; soft?: boolean }[] = [];
+  const out: { id: string; what: string; arms: [number, number]; ownNorth?: boolean }[] = [];
   // A size printed beside the angle ("64°", "070°") is given, not measured.
   const sized = (l: { text: string; show: string }) => l.show === "show" && /\d/.test(l.text);
   for (const o of d.objects) {
@@ -1285,17 +1285,15 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
     if (o.type === "angle" && o.style !== "right" && !sized(o.label)) {
       const v = mm(requirePoint(d, o.at));
       const arm = (ref: string) => (objectById(d, ref)?.type === "north" ? northAt(o.at) : reachTo(v, mm(requirePoint(d, ref))));
-      // A letter beside the angle ("x") is often found by calculation, so it is soft; an empty or hidden label is measured.
-      out.push({ id: o.id, what: `The angle at ${named(o.at)}`, arms: [arm(o.from), arm(o.to)], soft: o.label.show === "show" && !!o.label.text.trim() });
+      out.push({ id: o.id, what: `The angle at ${named(o.at)}`, arms: [arm(o.from), arm(o.to)] });
     }
     if (o.type === "bearing" && !sized(o.label)) {
       const a = requirePoint(d, o.from),
         b = requirePoint(d, o.to);
       const north = northAt(o.from);
-      // A bearing's own north line is drawn 15 to 24 mm long, under Exam level's 30 mm, and has no length setting:
-      // soft until it does, so a bearing in exam style does not fail a booklet.
-      const own = o.northLine && north === northAt(o.from) && !d.objects.some((x) => x.role === "given" && x.type === "north" && x.at === o.from && x.length * 10 >= north);
-      out.push({ id: o.id, what: `The bearing of ${named(o.to)} from ${named(o.from)}`, arms: [north, reachTo(mm(a), mm(b))], soft: own || undefined });
+      // ownNorth: the north arm is the bearing's own north line, drawn 15 to 24 mm long with no length setting.
+      const own = o.northLine && ownNorth(o) >= north;
+      out.push({ id: o.id, what: `The bearing of ${named(o.to)} from ${named(o.from)}`, arms: [north, reachTo(mm(a), mm(b))], ownNorth: own || undefined });
     }
   }
   return out.map((t) => ({ ...t, arms: t.arms.map((v) => Math.round(v * 10) / 10) as [number, number] }));
@@ -1303,12 +1301,13 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
 
 /** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure (rule N43). */
 export const measureNotes = (e: Envelope): string[] =>
-  measureArms(e.document).flatMap(({ id, what, arms }) => {
+  measureArms(e.document).flatMap(({ id, what, arms, ownNorth }) => {
     const note = armNote(what, arms),
       o = objectById(e.document, id);
     // A bearing's own north line is drawn 15 to 24 mm long; a north line object sets its own length.
-    const shortNorth = o?.type === "bearing" && o.northLine && arms[0] < ARM_LIMITS_MM.supported.shorter && arms[0] <= arms[1];
-    return !note ? [] : shortNorth ? `${note} Draw a north line object at ${pointById(e.document, o.from)?.label.text.trim() || o.from} (3 cm or longer) instead of the bearing's own north line.` : note;
+    const shortNorth = ownNorth && o?.type === "bearing" && arms[0] < ARM_LIMITS_MM.supported.shorter && arms[0] <= arms[1];
+    const at = o?.type === "bearing" ? pointById(e.document, o.from)?.label.text.trim() || o.from : "";
+    return !note ? [] : shortNorth ? `${note} Draw a north line object at ${at} instead of the bearing's own north line: 5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level.` : note;
   });
 
 /** Hatching for a region: diagonal lines at 2.5 mm spacing, kept only where every rule holds. */

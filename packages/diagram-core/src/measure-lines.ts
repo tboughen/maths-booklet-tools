@@ -8,13 +8,15 @@ import * as angles from "../../angle-core/src/index";
 import * as chart from "../../chart-core/src/index";
 import * as construction from "../../construction-core/src/index";
 import * as triangle from "../../triangle-core/src/index";
-import { armsMeet, armRule, MEASURE_LEVEL_NAMES, PIE_RADIUS_MIN_MM, type MeasureLevel } from "../../envelope-core/src/measure-lines";
+import { ARM_LIMITS_MM, armsMeet, armRule, MEASURE_LEVEL_NAMES, PIE_RADIUS_MIN_MM, type MeasureLevel } from "../../envelope-core/src/measure-lines";
 
 /**
  * soft: the diagram may well not be measured (a triangle, accurate by default, whose unknown angle is
- * often calculated; a pie chart pupils may only read), so a booklet warns rather than fails.
+ * often calculated; a pie chart pupils may only read), so a booklet warns rather than fails. softFirstArm: only
+ * the first arm is soft (a bearing's own north line, 15 to 24 mm with no length setting): a booklet warns when
+ * that arm alone is too short, and fails when the other arm is.
  */
-export type MeasureTarget = ({ arms: [number, number] } | { radiusMm: number }) & { what: string; soft?: boolean };
+export type MeasureTarget = ({ arms: [number, number]; softFirstArm?: boolean } | { radiusMm: number }) & { what: string; soft?: boolean };
 
 /** Every angle pupils could measure in a diagram, as its family draws it at true size. */
 export function measureTargets(kind: string, envelope: unknown): MeasureTarget[] {
@@ -30,7 +32,7 @@ export function measureTargets(kind: string, envelope: unknown): MeasureTarget[]
     return triangle.measureArms(e).map(({ id, arms }) => ({ what: `the angle at ${triangle.nameOf(e, e.document.angles.find((a) => a.id === id)!.vertex)}`, arms, soft: true }));
   }
   if (kind === "construction")
-    return construction.measureArms((envelope as construction.Envelope).document).map(({ what, arms, soft }) => ({ what: what.charAt(0).toLowerCase() + what.slice(1), arms, soft }));
+    return construction.measureArms((envelope as construction.Envelope).document).map(({ what, arms, ownNorth }) => ({ what: what.charAt(0).toLowerCase() + what.slice(1), arms, softFirstArm: ownNorth }));
   if (kind === "charts") {
     const d = (envelope as chart.Envelope).document;
     const pie = chart.pieOf(d);
@@ -40,6 +42,13 @@ export function measureTargets(kind: string, envelope: unknown): MeasureTarget[]
     return [{ what: "the pie chart", radiusMm: pie.radiusMm, soft: !drawn }];
   }
   return [];
+}
+
+/** Whether a booklet only warns about this target at this level (see MeasureTarget). */
+export function measureSoft(t: MeasureTarget, level: MeasureLevel): boolean {
+  if (t.soft) return true;
+  // Soft when the other arm is long enough to be the longer arm at this level, so only the first arm fails.
+  return "arms" in t && !!t.softFirstArm && armsMeet([t.arms[1], ARM_LIMITS_MM[level].shorter], level);
 }
 
 /** Why a target is too short for a level, or null when it is long enough. */

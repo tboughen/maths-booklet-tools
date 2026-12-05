@@ -13,7 +13,7 @@
 import type { Booklet } from "./booklet";
 import { bookletGaps, issuePlace, lessonPagesOf, renderBooklet } from "./booklet-render";
 import { diagramEnvelope } from "./schema";
-import { measureProblem, measureTargets } from "../../diagram-core/src/measure-lines";
+import { measureProblem, measureSoft, measureTargets } from "../../diagram-core/src/measure-lines";
 import { levelForYear, MEASURE_LEVEL_NAMES, MEASURE_LEVELS, type MeasureLevel } from "../../envelope-core/src/measure-lines";
 
 type J = any;
@@ -302,7 +302,7 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
   // (Y7 Supported, Y8-9 Standard, Y10-11 Exam);
   // the Challenge is always allowed Exam level, the hardest. Unknown year: Exam level, with a warning to give it.
   {
-    const asked = String((source as J).measureLevel ?? "").toLowerCase(),
+    const asked = String((source as J).measureLevel ?? "").trim().toLowerCase(),
       yearOf = (v: unknown) => Number((String(v ?? "").trim().match(/^(?:Y|Year\s*)?(\d+)$/i) ?? [])[1]) || undefined,
       year = yearOf((source as J).year) ?? yearOf((String((source as J).code ?? "").match(/^Y\d+/i) ?? [])[0]);
     const given: MeasureLevel | undefined = (MEASURE_LEVELS as readonly string[]).includes(asked) ? (asked as MeasureLevel) : levelForYear(year);
@@ -332,11 +332,13 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
             if (!problem) continue;
             const message = `${problem.charAt(0).toUpperCase()}${problem.slice(1)} Lengthen the lines, or mark the diagram "not accurately drawn" if pupils do not measure it.`;
             // A soft target may not be measured at all (a triangle whose angle is calculated, a pie chart only read): warn.
-            (t.soft ? warn : fail)("N43", placeOf(si, ci), message);
+            (measureSoft(t, level) ? warn : fail)("N43", placeOf(si, ci), message);
           }
         }
       });
     });
+    if (asked && !(MEASURE_LEVELS as readonly string[]).includes(asked))
+      warn("N43", "lesson", `source.measureLevel "${String((source as J).measureLevel)}" is not supported, standard or exam, so it was ignored.`);
     if (unknownLevel) warn("N43", "lesson", `Pupils measure angles in this lesson, but the source gives no year or measureLevel, so the lines were checked at ${MEASURE_LEVEL_NAMES.exam} level only. Give source.year as 7 or "Y7" (or source.measureLevel: supported, standard or exam).`);
   }
 
