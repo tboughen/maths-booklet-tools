@@ -954,6 +954,26 @@ test('an idea needs sign-in, a tag and words, and becomes a labelled issue that 
   assert.equal(meta.from, encodeURIComponent('sam.jones@school.example'));
 });
 
+test('an idea about How MathsDock works names its step on one line, in the marker and the title, and lists it back', async () => {
+  const { response, sent } = await idea('POST', { action: 'suggest', tag: 'process', step: 'Cover ›\n Script checks <!-- only -->', text: 'Add a reviewer for Year 11' });
+  assert.equal(response.status, 201);
+  const issue = sent[0][2];
+  assert.equal(issue.title, 'Idea (Cover › Script checks only): Add a reviewer for Year 11');
+  const meta = JSON.parse(/<!-- library-idea (\{.*?\}) -->/.exec(issue.body)[1]);
+  assert.deepEqual([meta.tag, meta.step], ['process', 'Cover › Script checks only']);
+  assert.equal(issue.body.match(/<!--/g).length, 1);
+  // Only How MathsDock works ideas keep a step.
+  const other = await idea('POST', { action: 'suggest', tag: 'layout', step: 'Cover › Script checks', text: 'x' });
+  assert.equal(JSON.parse(/<!-- library-idea (\{.*?\}) -->/.exec(other.sent[0][2].body)[1]).step, undefined);
+  const odd = await idea('POST', { action: 'suggest', tag: 'process', step: { a: 1 }, text: 'x' });
+  assert.equal(JSON.parse(/<!-- library-idea (\{.*?\}) -->/.exec(odd.sent[0][2].body)[1]).step, undefined);
+  const long = await idea('POST', { action: 'suggest', tag: 'process', step: 'y'.repeat(200), text: 'x' });
+  assert.equal(JSON.parse(/<!-- library-idea (\{.*?\}) -->/.exec(long.sent[0][2].body)[1]).step.length, 80);
+  const node = { number: 8, body: ideaBody({ tag: 'process', step: 'A new lesson › Two reviewers', from: 'a' }, 'Faster'), createdAt: new Date().toISOString(), closedAt: null, comments: { nodes: [] } };
+  const listed = await idea('GET', undefined, { graph: { data: { repository: { open: { nodes: [node] }, answered: { nodes: [] } } } } });
+  assert.deepEqual([listed.data.ideas[0].tag, listed.data.ideas[0].step], ['process', 'A new lesson › Two reviewers']);
+});
+
 test('ideas list names, Me too counts and answers, never addresses, and drop answered ideas after 30 days', async () => {
   const day = 86400000, now = Date.now();
   const node = (number, meta, text, comments, closedAt = null) => ({ number, body: ideaBody(meta, text), createdAt: new Date(now - 2 * day).toISOString(), closedAt, comments: { nodes: comments } });

@@ -4,6 +4,7 @@ import { hubOf, liveToolLinks, pageHref, sectionName, siteHubs, siteSection, typ
 import { useFavouriteToolList } from "./favouriteTools";
 import { useRebuiltCount } from "./rebuiltCount";
 import type { Icon } from "./homeSearch";
+import { SettingsIcon } from "./MathsDockIcons";
 
 /** A page in a hub's menu. Its name is the link's name; the line under it describes it. */
 function MenuLink({ href, name, note, icon: PageIcon, current, className }: { href: string; name: string; note?: string; icon: Icon; current?: "page"; className?: string }) {
@@ -50,7 +51,7 @@ export function SiteHeader({ page, section }: { page: PageId; section: SectionId
   }}>
     <div className="site-navigation-row">
       <a className="site-brand" href={pageHref("home")} aria-label="Maths Dock home"><img className="site-brand-logo" src={`${import.meta.env.BASE_URL}brand/mathsdock-logo-inverse.svg?v=2189ff58a13f`} width="1501" height="326" alt="Maths Dock" /></a>
-      <button ref={button} type="button" className="site-menu-toggle" aria-expanded={open} aria-controls="site-sections" onClick={() => setOpen(!open)}>{open ? <X size={18} /> : <Menu size={18} />}<span>{page === "home" ? "Sections" : booklet ? "Diagram builder" : sectionName(section)}</span><ChevronDown size={14} /></button>
+      <button ref={button} type="button" className="site-menu-toggle" aria-expanded={open} aria-controls="site-sections" onClick={() => setOpen(!open)}>{open ? <X size={18} /> : <Menu size={18} />}<span>{page === "home" || page === "settings" ? "Sections" : booklet ? "Diagram builder" : sectionName(section)}</span><ChevronDown size={14} /></button>
       <nav id="site-sections" aria-label="Main sections" className={`site-sections${open ? " is-open" : ""}`}>
         {siteHubs.map(({ id, groups }) => {
           const s = siteSection(id);
@@ -85,7 +86,11 @@ export function SiteHeader({ page, section }: { page: PageId; section: SectionId
             </div>
           </div>;
         })}
+        {/* On a phone Settings is the menu's last item: the bar has no room beside the Menu button. */}
+        <a className="site-sections-settings" href={pageHref("settings")} aria-current={page === "settings" ? "page" : undefined}><SettingsIcon size={16} aria-hidden="true" />Settings</a>
       </nav>
+      {/* After the pages in the reading order; its label hides where the bar is short of room (site.css), never its name. */}
+      <a className="site-settings" href={pageHref("settings")} aria-current={page === "settings" ? "page" : undefined} title="Settings"><SettingsIcon size={16} aria-hidden="true" /><span className="site-settings-label">Settings</span></a>
     </div>
   </header>;
 }

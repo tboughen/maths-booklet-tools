@@ -24,6 +24,7 @@ import {
   StarterPage,
   BookletPage,
   LibraryPage,
+  SettingsPage,
   LiveToolsPage,
   DiagramBuilderPage,
   HomePage,
@@ -284,6 +285,13 @@ export default function SiteApp() {
         <div className="site-page" hidden={page !== "library"}>
           <LazyPage onReady={pageReady}>
             <LibraryPage active={page === "library"} />
+          </LazyPage>
+        </div>
+      )}
+      {visited.includes("settings") && (
+        <div className="site-page" hidden={page !== "settings"}>
+          <LazyPage onReady={pageReady}>
+            <SettingsPage active={page === "settings"} />
           </LazyPage>
         </div>
       )}
