@@ -36,7 +36,8 @@ import "./question-bank.css";
 import { pageHref, readPage } from "../site/routes";
 import { formatCount } from "./format";
 // The term and unit picker (and its styles) loads the first time someone opens it.
-const SchemeUnitPicker = lazy(() => import("./SchemeUnitPicker").then(m => ({default: m.SchemeUnitPicker})));
+// If its code cannot download (for example after a site update), the page says so instead of going blank.
+const SchemeUnitPicker = lazy<(props: Parameters<typeof import("./SchemeUnitPicker").SchemeUnitPicker>[0]) => ReactNode>(() => import("./SchemeUnitPicker").then(m => ({default: m.SchemeUnitPicker})).catch(() => ({default: ({open}: {open: boolean}) => open ? <p className="qb-units-unavailable" role="alert">The term and unit picker could not load. Reload the page to try again.</p> : null})));
 
 type WebContext = {registerTool: (tool: {name:string;description:string;inputSchema:object;annotations:{readOnlyHint:boolean};execute:(input:unknown)=>unknown},options:{signal:AbortSignal})=>void|Promise<void>};
 /** The bank page's path and query for a route. */
@@ -149,6 +150,8 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   const wantScheme=schemeAsked||windowOn||mightBeSchemeCode(search)||mightBeSchemeCode(route.code);
   useEffect(()=>{if(!wantScheme||scheme!==undefined)return;let live=true;void Promise.all([loadQuestionTags(),loadSchoolScheme()]).then(([tags,school])=>{if(live)setScheme(tags?{tags,titles:Object.fromEntries((school?.units??[]).map(u=>[u.code,u.title]))}:null);});return()=>{live=false;};},[wantScheme,scheme]);
   useEffect(()=>{setScheme(previous=>previous===null?undefined:previous);},[reload,route.code]);
+  // The picker never stays open on a hidden page (a modal would block every page) or on a paper.
+  useEffect(()=>{if(!active||route.paper)setPickerOpen(false);},[active,route.paper]);
   // A picker asked for while the tags were loading opens when they arrive; if they fail it closes and says so.
   useEffect(()=>{if(scheme===null&&pickerOpen){setPickerOpen(false);setPickerFailed(true);}else if(scheme)setPickerFailed(false);},[scheme,pickerOpen]);
   const schemePending=(windowOn||mightBeSchemeCode(route.code))&&scheme===undefined;
@@ -405,7 +408,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
       {!display&&!topicsMode&&hasDraftIntent(draft)&&yourPaper()}
     </main>
     <ReportDialog details={report} onClose={()=>setReport(undefined)} onSent={()=>{setReport(undefined);setNotice("Thank you. Your report has been sent.");}}/>
-    {pickerUsed&&<Suspense fallback={null}><SchemeUnitPicker open={pickerOpen&&!!scheme} units={units} chosen={route.units??[]} anyTaught={!!route.anyTaught} count={countUnits} onClose={()=>setPickerOpen(false)} onApply={(next,any)=>{setPickerOpen(false);go({...route,units:next.length?next:undefined,anyTaught:next.length&&any?true:undefined,question:"",view:0});}}/></Suspense>}
+    {pickerUsed&&<Suspense fallback={null}><SchemeUnitPicker open={pickerOpen&&!!scheme&&active&&!route.paper} units={units} chosen={route.units??[]} anyTaught={!!route.anyTaught} count={countUnits} onClose={()=>setPickerOpen(false)} onApply={(next,any)=>{setPickerOpen(false);go({...route,units:next.length?next:undefined,anyTaught:next.length&&any?true:undefined,question:"",view:0});}}/></Suspense>}
     <PaperReviewDialog note={reviewNote} loadDetails={loadDetails} open={reviewOpen} active={active} entries={entries} version={catalogue?.version||""} showPerformance={showPerformance} onShowPerformance={setShowPerformance} catalogue={catalogue} tier={route.tier} excluded={draft.excluded.length} partsOnly={!!draft.partsOnly} onPartsOnly={value=>dispatchDraft({type:"partsOnly",value})} onClose={()=>setReviewOpen(false)} onRemove={key=>dispatchDraft({type:"exclude",key})} onMove={(key,direction)=>dispatchDraft({type:"move",key,direction,visible:entries.map(e=>e.key)})} onRestore={()=>dispatchDraft({type:"restore"})}/>
 
   </div>;

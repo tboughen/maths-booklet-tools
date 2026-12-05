@@ -1,6 +1,4 @@
 /* Choose terms and units (SchemeUnitPicker.tsx), loaded only when the picker first opens. */
-.qb-units-filter { display: grid; gap: 6px; font-size: 14px; }
-.qb-units-filter > span { color: #4a6078; font-size: 13px; }
 .qb-units-dialog { width: min(1180px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 0; border: 1px solid #b5c4d3; border-radius: 6px; color: #17213a; }
 .qb-units-dialog::backdrop { background: #10223a66; }
 .qb-units-dialog form { display: grid; gap: 12px; padding: 0 18px 18px; }

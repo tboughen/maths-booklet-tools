@@ -494,4 +494,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-maths svg { display: block; }
 @media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe { display: none !important; } }
 /* Filters: terms and units; the picker's own styles load with it (scheme-unit-picker.css). */
+.qb-units-filter { display: grid; gap: 6px; font-size: 14px; }
+.qb-units-filter > span { color: #4a6078; font-size: 13px; }
+.qb-units-unavailable { position: fixed; inset: auto 16px 16px; z-index: 20; margin: 0 auto; max-width: 480px; padding: 10px 14px; border-left: 4px solid #b26a00; background: #fff6e5; color: #4a3200; }
 .qb-window-note { display: block; }
