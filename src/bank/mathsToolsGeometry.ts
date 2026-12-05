@@ -131,7 +131,12 @@ export function turnRulerAbout(r: { x: number; y: number; t: number; c?: P }, t:
   const c = r.c ?? [0, 0], was = rot(c, r.t), now = rot(c, t);
   return { ...r, t, x: r.x + (was[0] - now[0]) * k, y: r.y + (was[1] - now[1]) * k };
 }
-export const PROT_R = 60, PROT_BASE = 7;
+/**
+ * The protractor at the real size of the school's 10 cm protractor (Tim, 5 Dec 2026): 50 mm from the centre to the
+ * outside of the arc (0 to 180 is 100 mm along the base line), on a 4.6 mm base strip, so it matches a pupil's
+ * protractor on a page printed at 100%.
+ */
+export const PROT_R = 50, PROT_BASE = 4.6;
 export const COMP_MIN = 2, COMP_MAX = 180;
 export const deg = (r: number) => r * 180 / Math.PI, rad = (d: number) => d * Math.PI / 180;
 export const rot = ([x, y]: P, t: number): P => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
@@ -167,7 +172,7 @@ export function pushOutRuler([x, y]: P, edge?: number): PushedOut | undefined {
   return choose([[y - top, [x, top]], [bottom - y, [x, bottom]], [x - left, [left, y]], [right - x, [right, y]]], edge);
 }
 export function pushOutProtractor([x, y]: P, edge?: number): PushedOut | undefined {
-  const R = PROT_R + 4, d = Math.hypot(x, y);
+  const R = PROT_R, d = Math.hypot(x, y);
   if (!((y <= 0 && d < R) || (y > 0 && y < PROT_BASE && Math.abs(x) < R))) return undefined;
   // Edges: 0 the base, 1 the arc (or the ends of the base strip, beside the arc).
   const around: P = y <= 0 ? (d ? [x * R / d, y * R / d] : [0, -R]) : [Math.sign(x || 1) * R, y];

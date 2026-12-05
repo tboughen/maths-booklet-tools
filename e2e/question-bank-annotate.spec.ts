@@ -437,6 +437,9 @@ test.describe("question viewer annotations", () => {
     const ruler = page.locator('[aria-label="Move the ruler"]');
     const r = (await ruler.boundingBox())!;
     expect(Math.abs(r.width - 162 * scale * 72 / 25.4)).toBeLessThan(3);
+    // The protractor is the real school one's size: 100 mm from 0 to 180 along its base, as on a page printed at 100%.
+    const protractor = (await page.locator('[aria-label="Move the protractor"]').boundingBox())!;
+    expect(Math.abs(protractor.width / (scale * 72 / 25.4) - 100)).toBeLessThan(2);
     // A line drawn from above the ruler into it stops at its top edge.
     await page.mouse.move(r.x + 40, r.y - 8);
     await page.mouse.down();
