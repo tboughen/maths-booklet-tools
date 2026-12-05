@@ -1,4 +1,4 @@
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from "pdfjs-dist";
+import { getDocument, GlobalWorkerOptions, PDFWorker, type PDFDocumentProxy } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import type { BankQuestion, BankView, ViewRole } from "./model";
 import { resolveBankAssetUrl } from "./assetUrl";
@@ -6,6 +6,11 @@ import { questionResource } from "./resources";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 const documents = new Map<string, Promise<PDFDocumentProxy>>();
+/** One pdf.js worker thread for every bank and library PDF. Without it each document starts its own
+ * worker (1.2 MB of script to parse, and its own memory) and, as documents stay cached, never stops:
+ * nine questions in the Question Bank meant 18 worker threads on a school laptop. */
+let worker: PDFWorker | undefined;
+const sharedWorker = () => (worker && !worker.destroyed ? worker : (worker = new PDFWorker()));
 export const assetUrl = (path: string) => resolveBankAssetUrl(path, import.meta.env.BASE_URL, import.meta.env.VITE_BANK_ASSET_ORIGIN);
 
 export function loadPdf(path: string, retry = false): Promise<PDFDocumentProxy> {
@@ -18,7 +23,7 @@ export function loadPdfUrl(url: string, retry = false): Promise<PDFDocumentProxy
   let pending = documents.get(url);
   if (!pending) {
     pending = getDocument({
-      url,
+      url, worker: sharedWorker(),
       cMapUrl: assetUrl("bank/pdfjs/cmaps/"), cMapPacked: true,
       standardFontDataUrl: assetUrl("bank/pdfjs/standard_fonts/"),
       wasmUrl: assetUrl("bank/pdfjs/wasm/"),
