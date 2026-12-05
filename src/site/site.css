@@ -46,7 +46,7 @@ body { background: #f2f5f8; }
 /* Lessons rebuilt from your feedback: orange, the Noticeboard colour for yours (teal is kept for Cover). */
 .site-rebuilt-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 2px; padding: 0 5px; border-radius: 999px; background: #c2410c; color: #fff; font-size: 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .site-menu-toggle { display: none; }
-/* Settings sits at the right end of the bar, after the pages (docs/tools/SETTINGS-PAGE.md). Below 1,440 px wide the
+/* Settings sits at the right end of the bar, after the pages (docs/tools/SETTINGS-PAGE.md). Below 1,600 px wide the
    pages and Settings with their names do not fit one row, so Settings shows its icon only there; its name stays for
    screen readers and as a tooltip. */
 .site-settings { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; min-height: var(--md-bar-height); padding: 0 10px; border-block: 2px solid transparent; color: var(--md-bar-ink-2); font-size: var(--md-text-sm); font-weight: 500; text-decoration: none; white-space: nowrap; flex: 0 0 auto; }
@@ -177,10 +177,10 @@ body { background: #f2f5f8; }
   .site-app:has(> .site-page:not([hidden]) .qb-topics-mode) { height: 100dvh; min-height: 0; }
   .qb-app.qb-topics-mode { height: 100%; overflow: hidden; }
 }
-/* One row of the eight links with their icons, and the Settings icon, needs about 1,370 px. Narrower than that they drop their icons,
+/* One row of the nine links with their icons, and the Settings icon, needs about 1,480 px. Narrower than that they drop their icons,
    and closer together they still fit one row on an upright 1,080 px monitor; below that they fold onto a
    second line beside the logo. */
-@media (min-width: 621px) and (max-width: 1390px) {
+@media (min-width: 621px) and (max-width: 1480px) {
   .site-brand { align-self: flex-start; min-height: var(--md-bar-height); }
   .site-sections { flex-wrap: wrap; min-width: 0; }
   .site-sections a { padding-inline: 8px; }
@@ -188,12 +188,12 @@ body { background: #f2f5f8; }
   .site-settings { align-self: flex-start; padding-inline: 8px; }
 }
 /* An upright 1,080 px monitor keeps one row with Settings: a little less padding at the ends and between links. */
-@media (min-width: 621px) and (max-width: 1150px) {
+@media (min-width: 621px) and (max-width: 1260px) {
   .site-navigation-row { padding-inline: 8px; }
   .site-sections a { padding-inline: 4px; }
   .site-settings { padding-inline: 4px; }
 }
-@media (max-width: 1439px) {
+@media (max-width: 1599px) {
   .site-settings-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media (pointer: coarse) {
@@ -253,3 +253,9 @@ body { background: #f2f5f8; }
 .qb-browse { padding: 8px 12px; }
 .qb-browse-row { display: grid; grid-template-columns: 130px repeat(6, minmax(0, 1fr)); gap: 4px; align-items: center; font-size: 13px; padding: 2px 0; }
 .qb-browse-row .qb-button { min-height: 30px; padding: 2px 6px; justify-content: center; }
+/* Between phone and tablet the links fold onto two lines; tighter still, so Settings never adds a third. */
+@media (min-width: 621px) and (max-width: 780px) {
+  .site-navigation-row { padding-inline: 6px; }
+  .site-sections a { padding-inline: 2px; }
+  .site-settings { padding-inline: 2px; }
+}

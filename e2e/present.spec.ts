@@ -7,20 +7,22 @@ const fixture = readFileSync(new URL("./fixtures/library.json", import.meta.url)
 
 /**
  * A plain A4 PDF of `sides` pages, each with one line of text, with a correct cross-reference table. The answers copy's
- * side 1 also has an NCETM-style link at the top right and a Watch for / Ask band in the footer, as booklets print them.
+ * side 1 also has an NCETM-style link at the top right and a Watch for / Ask band in the footer, as booklets print them;
+ * side 3 has a live tool chip in the same place.
  */
 function pdf(label: string, sides = 3, size: [number, number] = [595, 842]) {
   const answers = label === "Answers";
   const objects: string[] = ["", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
   const kids: number[] = [];
   for (let i = 0; i < sides; i++) {
-    const notes = answers && i === 0;
-    const text = `BT /F1 28 Tf 72 ${size[1] - 82} Td (${label} side ${i + 1}) Tj ET` + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
+    const notes = answers && i === 0, live = answers && i === 2;
+    const text = `BT /F1 28 Tf 72 ${size[1] - 82} Td (${label} side ${i + 1}) Tj ET` + (live ? " 0.86 0.92 0.99 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (Live tool y = 2x + 1) Tj ET" : "") + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
     const page = objects.length + 1, content = page + 1;
     kids.push(page);
-    const annots = notes ? ` /Annots [${content + 1} 0 R]` : "";
+    const annots = notes || live ? ` /Annots [${content + 1} 0 R]` : "";
     objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${size[0]} ${size[1]}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots} >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
     if (notes) objects.push("<< /Type /Annot /Subtype /Link /Rect [450 780 560 795] /Border [0 0 0] /A << /S /URI /URI (https://www.ncetm.org.uk/test-gradient) >> >>");
+    if (live) objects.push("<< /Type /Annot /Subtype /Link /Rect [450 780 560 795] /Border [0 0 0] /A << /S /URI /URI (https://mathsdock.co.uk/live-tools?live=graph&m=2&c=1&from=-2&to=3) >> >>");
 
   }
   objects[0] = "<< /Type /Catalog /Pages 2 0 R >>";
@@ -934,6 +936,36 @@ test.describe("Present on a touch screen", () => {
   });
 });
 
+
+test("a live tool chip opens the tool over the lesson, in Display too, and Back to lesson returns", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  const side3 = present.locator('.present-side[data-side="3"]');
+  await side3.scrollIntoViewIfNeeded();
+  // Blue, and shown even with the NCETM links ticked off.
+  await expect(side3.locator(".present-page-chip.is-live")).toHaveText("Live tool y = 2x + 1");
+  await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
+  const live = present.getByRole("dialog", { name: "Live tool" });
+  await expect(live.locator(".live-graph-table td")).toHaveCount(12);
+  await expect(live.getByRole("slider")).toHaveCount(0);
+  await live.getByRole("button", { name: "Full tool" }).click();
+  await expect(live.getByRole("slider")).toHaveCount(2);
+  await live.getByRole("button", { name: "Back to lesson" }).click();
+  await expect(live).toHaveCount(0);
+  // Display keeps the badge on the question; Escape with the pen down leaves the tool first.
+  await present.getByRole("button", { name: "Display" }).click();
+  await side3.scrollIntoViewIfNeeded();
+  await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
+  await expect(live).toBeVisible();
+  await expect(present.locator(".qb-annotate-bar")).toBeVisible();
+  // The tool's own buttons work with the pen out.
+  await live.getByRole("button", { name: "Next value" }).click();
+  await expect(live.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(live).toHaveCount(0);
+});
 
 test("a launch button beside a skill's first question opens its I do / We do / You do board, never more than two halves", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });

@@ -21,7 +21,8 @@ import { classRecord, className, lastBuildFor, localBuilds, loadClass, loadClass
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
 const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag]);
-import { ALL_NOTES, askParts, hasNotes, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
+import { ALL_NOTES, askParts, hasNotes, isLiveTool, liveInkSide, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
+import { LiveOverlay } from "./LiveOverlay";
 import { DisplayRibbon } from "./DisplayRibbon";
 
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
@@ -192,7 +193,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const oneSide = useRef(false);
   useLayoutEffect(() => { oneSide.current = starterBoard; }, [starterBoard]);
   const scale = sizes.length ? fitScale(starterBoard ? "side" : fit, sizes[0], stageSize) * zoom : 1;
-  const inkKey = (n: number) => `${build?.key}|${n}`;
+  const inkKey = (n: number | string) => `${build?.key}|${n}`;
+  // A live tool open over the lesson (docs/tools/LIVE-TOOLS.md). Its ink is kept with the class's ink for this build.
+  const [liveUrl, setLiveUrl] = useState<string | null>(null);
+  const liveRef = useRef(liveUrl);
+  liveRef.current = liveUrl;
+  // Another booklet or version closes the tool: it belonged to the lesson that was open.
+  useEffect(() => setLiveUrl(null), [build?.key]);
 
   useLayoutEffect(() => {
     const el = stage.current;
@@ -430,7 +437,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // While a launch board is open, Clear clears the cards on the board, never the hidden side behind it.
   const [launchShowing, setLaunchShowing] = useState<string[]>([]);
   const launchOpenRef = useRef(launchOpen); launchOpenRef.current = launchOpen;
-  const shownKeys = launchOpen !== null ? launchShowing : [inkKey(side)];
+  // A live tool's ink, a launch board's cards, or the side in view.
+  const shownKeys = liveUrl ? [inkKey(liveInkSide(liveUrl))] : launchOpen !== null ? launchShowing : [inkKey(side)];
   const clearSide = () => pen.clear(shownKeys);
   const buildInk = useMemo(() => Object.fromEntries(Object.entries(ink).filter(([k]) => k.startsWith(`${build?.key}|`))), [ink, build?.key]);
   // Clear all clears every side and every launch card of this build.
@@ -464,7 +472,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       // Arrow and page keys stay with the tick box, so turning a page never pulls focus out of the panel.
       if (target.closest("input[type=checkbox]") && /^(Arrow|Page)/.test(e.key)) return;
       const k = e.key.toLowerCase();
-      if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (display) leaveDisplay(); return; }
+      if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (liveRef.current) { setLiveUrl(null); return; } if (display) leaveDisplay(); return; }
+      // The booklet's own keys wait while a live tool is open over it.
+      if (liveRef.current && !e.ctrlKey && !e.metaKey && !/^[pP]$/.test(e.key)) return;
       if (handlePenKey(e, onBuild)) return;
       // The launch board takes its own keys; the booklet behind it stays where it is.
       if (launchOpenRef.current !== null) return;
@@ -539,7 +549,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} off={starterBoard && i + 1 !== Math.min(Math.max(side, 1), sizes.length)} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} answers={showAnswers} show={!showAnswers && !mismatch && docs.answers ? notesShown : undefined}
                   // Pinning a comment wins over the pen: with the pen up, the tap still drops the pin (Tim, 30 Nov).
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating && !pinMode} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
-                  launches={starterBoard ? undefined : launches?.spots.filter((l) => l.side === i + 1 && l.sides === sizes.length)} onLaunch={setLaunchOpen}
+                  launches={starterBoard ? undefined : launches?.spots.filter((l) => l.side === i + 1 && l.sides === sizes.length)} onLaunch={setLaunchOpen} onLive={setLiveUrl}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
           {ready && launches && launchOpen !== null && launches.source.launches[launchOpen] && <LaunchBoard source={launches.source} launch={launches.source.launches[launchOpen]} index={launchOpen}
@@ -547,6 +557,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             inkKey={(card) => `${build.key}|L${launchOpen + 1}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
             active={annotating} settings={settings} tint={tint} cursor={cursor} onClose={() => { setLaunchOpen(null); setLaunchShowing([]); }} onShowing={setLaunchShowing} />}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
+          {liveUrl && <LiveOverlay key={liveUrl} url={liveUrl} strokes={layerOf(ink, inkKey(liveInkSide(liveUrl))).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(liveInkSide(liveUrl)), s)} onClose={() => setLiveUrl(null)} />}
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} />}
@@ -608,7 +619,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             {!ready ? <p className="present-hint">Looking for notes…</p> : !docs.answers ? <p className="present-hint">This booklet has no answers copy, so it has no teacher notes.</p>
               : !hasNotes(notes[side]) ? <p className="present-hint">None on page {side}.</p>
               : <>
-                {notes[side].links.map((l, i) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{i === 0 ? tick("ncetm") : <span className="present-note-tick" aria-hidden="true" />}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
+                {notes[side].links.filter((l) => isLiveTool(l.url)).map((l) => <div key={l.url + l.box.x + l.box.y} className="present-note-row"><span className="present-note-tick" aria-hidden="true" /><button type="button" className="present-note-link is-live" onClick={() => setLiveUrl(l.url)}><span>{l.label ?? "Live tool"}</span> ▶</button></div>)}
+                {notes[side].links.filter((l) => !isLiveTool(l.url)).map((l, i) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{i === 0 ? tick("ncetm") : <span className="present-note-tick" aria-hidden="true" />}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
                 {notes[side].watch && <div className="present-note-row">{tick("watch")}<p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p></div>}
                 {notes[side].ask && <div className="present-note-row">{tick("ask")}<p className="present-note-ask"><b>Ask</b> {notes[side].ask}</p></div>}
               </>}
@@ -708,7 +720,7 @@ function thumbSlot(job: () => Promise<unknown>): Promise<unknown> {
     .then(job).finally(() => { thumbBusy--; thumbWaiting.shift()?.(); });
 }
 
-function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint, off, launches, onLaunch }: { /** The launches whose question prints on this side, each opened by a small button in the margin beside it. */ launches?: LaunchSpot[]; onLaunch?: (launch: number) => void; pdf: PDFDocumentProxy; n: number; /** Not shown: the starter board shows one starter at a time. */ off?: boolean; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
+function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint, off, launches, onLaunch, onLive }: { /** Opens a live tool over the lesson. */ onLive: (url: string) => void; /** The launches whose question prints on this side, each opened by a small button in the margin beside it. */ launches?: LaunchSpot[]; onLaunch?: (launch: number) => void; pdf: PDFDocumentProxy; n: number; /** Not shown: the starter board shows one starter at a time. */ off?: boolean; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(n <= 2);
   const [error, setError] = useState(false);
@@ -760,7 +772,11 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
         {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on page ${n}`} />)}
         {/* The NCETM chips open their page as in the side panel. With the pen up the whole chip is the link; while
             drawing, a small arrow at its end stays clickable so ink can still go over the chip. */}
-        {!pinMode && (answers || show?.ncetm) && notes?.links.map((l) => !active
+        {/* A live tool's chip is always marked on the question, in Display too (Tim, 5 Dec 2026), and opens over the lesson. */}
+        {!pinMode && (answers || show) && notes?.links.filter((l) => isLiveTool(l.url)).map((l) => !active
+          ? <button key={l.url + l.box.x + l.box.y} type="button" className="present-link-spot is-live" title={l.label ?? "Live tool"} aria-label={`Open ${l.label ?? "the live tool"}`} style={{ left: l.box.x * scale, top: l.box.y * scale, width: l.box.w * scale, height: l.box.h * scale }} onClick={() => onLive(l.url)} />
+          : <button key={l.url + l.box.x + l.box.y} type="button" className="present-link-badge is-live" title={l.label ?? "Live tool"} aria-label={`Open ${l.label ?? "the live tool"}`} style={{ left: Math.min(l.box.x + l.box.w, size.width - 6) * scale, top: (l.box.y + l.box.h / 2) * scale }} onClick={() => onLive(l.url)}>▶</button>)}
+        {!pinMode && (answers || show?.ncetm) && notes?.links.filter((l) => !isLiveTool(l.url)).map((l) => !active
           ? <a key={l.url + l.box.x + l.box.y} className="present-link-spot" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: l.box.x * scale, top: l.box.y * scale, width: l.box.w * scale, height: l.box.h * scale }} />
           : <a key={l.url + l.box.x + l.box.y} className="present-link-badge" href={l.url} target="_blank" rel="noreferrer" title={l.label ?? l.url} aria-label={l.label ? `Open ${l.label}` : "Open the NCETM link"} style={{ left: Math.min(l.box.x + l.box.w, size.width - 6) * scale, top: (l.box.y + l.box.h / 2) * scale }}>↗</a>)}
       </div>
@@ -806,7 +822,8 @@ function NotesOnPage({ notes, show, scale }: { notes: SideNotes; show: NoteKinds
     }
   }, [notes, show, scale, fontsReady]);
   return <div ref={page} className="present-notes-page" aria-hidden="true">
-    {show.ncetm && notes.links.map((l) => { const [tag, ...rest] = (l.label ?? "NCETM").split(" "); return <span key={l.url + l.box.x + l.box.y} className="present-page-chip" style={at(l.box)}><b>{tag}</b> {rest.join(" ")}</span>; })}
+    {notes.links.filter((l) => isLiveTool(l.url)).map((l) => <span key={l.url + l.box.x + l.box.y} className="present-page-chip is-live" style={at(l.box)}>{l.label ?? "Live tool"}</span>)}
+    {show.ncetm && notes.links.filter((l) => !isLiveTool(l.url)).map((l) => { const [tag, ...rest] = (l.label ?? "NCETM").split(" "); return <span key={l.url + l.box.x + l.box.y} className="present-page-chip" style={at(l.box)}><b>{tag}</b> {rest.join(" ")}</span>; })}
     {show.watch && notes.watch && <span className="present-page-watch" style={at(boxes.watch)}><span className="present-page-words"><b>Watch for</b> {notes.watch}</span></span>}
     {show.ask && ask && <span className="present-page-ask" style={at(boxes.ask)}><span className="present-page-words"><b>Ask:</b> {ask.question}{ask.source && <> <b className="present-page-source">Source:</b> <span className="present-page-source">{ask.source}</span></>}</span></span>}
   </div>;

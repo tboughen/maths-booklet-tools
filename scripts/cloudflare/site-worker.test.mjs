@@ -857,6 +857,13 @@ test('Present ink refuses what it should', async () => {
   assert.equal(env.BANK.store.size, 0);
 });
 
+test('Present ink keeps the ink drawn on a live tool', async () => {
+  const env = { ...env0, BANK: inkBucket() };
+  const build = 'y7-gm2-07-lesson-booklet@2026-12-05';
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 'live-1a2b': inkRecord.sides[3] } } }, env })).response.status, 200);
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 'live-x/y': [] } } }, env })).response.status, 400);
+});
+
 test('Present ink keeps a launch card\'s ink with the sides', async () => {
   const env = { ...env0, BANK: inkBucket() };
   const build = 'y9-a7-03-lesson-booklet@2026-12-05';

@@ -115,6 +115,8 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   from a tick box too.
 - Chips are clickable on both copies, and the click area lies exactly over the chip. While the pen is out the chip
   takes ink, and a small green arrow at its end opens the link. An unticked NCETM chip leaves no link on the page.
+- A link to a live tool (`/live-tools`) is a blue "Live tool" chip instead: always drawn, in Display too, and it opens
+  the tool over the lesson rather than in a new tab (see [Live tools](LIVE-TOOLS.md#from-a-lesson)).
 - On screen Present says pages, not sides, to match the page numbers printed in each footer (Tim, 29 Nov 2026).
 - Booklets without notes (older builds) simply show none; no rebuild is needed.
 

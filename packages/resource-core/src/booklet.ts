@@ -69,6 +69,32 @@ export const ncetmSchema = z
 export const ncetmTag = (link: { kind?: "explain" | "diagnose" | "extend" }) => (link.kind ? `NCETM ${link.kind[0].toUpperCase()}${link.kind.slice(1)}` : "NCETM");
 export type NcetmLink = z.infer<typeof ncetmSchema>;
 
+/** A link to a MathsDock live tool set up for this section's questions (docs/tools/LIVE-TOOLS.md; Tim, 5 December 2026). */
+export const liveToolSchema = z
+  .object({
+    /** A few words naming what the tool shows, e.g. "Fold nets A to D". */
+    label: text(60),
+    url: z
+      .string()
+      .max(2000)
+      .refine((u) => {
+        try {
+          const url = new URL(u);
+          return url.protocol === "https:" && url.hostname === "mathsdock.co.uk" && url.pathname === "/live-tools" && url.href === u;
+        } catch {
+          return false;
+        }
+      }, "Use an https://mathsdock.co.uk/live-tools address, written in full."),
+  })
+  .strict();
+export type LiveToolLink = z.infer<typeof liveToolSchema>;
+/** The chip at the end of a section's heading line in the answers copy: its NCETM link or, failing that, its live tool. */
+export function headingChip(section: { ncetm?: NcetmLink; liveTool?: LiveToolLink }): { label: string; url: string; tag: string; live: boolean } | undefined {
+  if (section.ncetm) return { label: section.ncetm.label, url: section.ncetm.url, tag: ncetmTag(section.ncetm), live: false };
+  if (section.liveTool) return { label: section.liveTool.label, url: section.liveTool.url, tag: "Live tool", live: true };
+  return undefined;
+}
+
 /** A common misconception for teachers (Tim, 25 November 2026): what to watch for, one question to ask, and where the evidence comes from. Paraphrased, never copied. */
 export const misconceptionSchema = z
   .object({
@@ -101,6 +127,8 @@ export const sectionSchema = z
     numbering: z.enum(NUMBERING).default("continue"),
     /** An optional NCETM link for teachers (Tim, 25 November 2026): a small clickable chip at the right-hand end of the heading line, printed in the ANSWERS copy only (PDF and Word), never in the pupil copy. Used on a stage's first section or the Challenge, one to three a lesson. */
     ncetm: ncetmSchema.optional(),
+    /** An optional link to a live tool set up for this section (Tim, 5 December 2026): a blue chip in the same place as the NCETM chip, answers copy only (PDF and Word). Present opens it over the lesson. A section has one chip: its NCETM link wins if it has both. */
+    liveTool: liveToolSchema.optional(),
     /** An optional common misconception (Tim, 25 November 2026): a "Watch for" box and an "Ask" box either side of the page number, in the footer of the page where the section starts, printed in the ANSWERS copy only (PDF and Word). Used on a stage's first section, one a stage. */
     misconception: misconceptionSchema.optional(),
     cards: z.array(cardSchema).min(1).max(16),

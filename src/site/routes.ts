@@ -47,6 +47,7 @@ export type LinkPageId =
   | "starters"
   | "booklets"
   | "library"
+  | "live-tools"
   | "settings";
 /** Every page the site can show, including the not-found page. */
 export type PageId = LinkPageId | "not-found";
@@ -62,6 +63,7 @@ const sitePaths: Partial<Record<LinkPageId, string>> = {
   starters: "starters",
   booklets: "booklets",
   library: "library",
+  "live-tools": "live-tools",
   settings: "settings",
 };
 
@@ -91,7 +93,7 @@ export function readPage(where: LocationLike = location): PageId {
   const rest = path.slice(base.length, -1);
   if (rest === "" || rest === "index.html") return "home";
   if (rest === "tools") return "booklet-tools";
-  if (rest === "question-bank" || rest === "assessment-follow-up" || rest === "worksheets" || rest === "starters" || rest === "booklets" || rest === "library" || rest === "settings") return rest;
+  if (rest === "question-bank" || rest === "assessment-follow-up" || rest === "worksheets" || rest === "starters" || rest === "booklets" || rest === "library" || rest === "live-tools" || rest === "settings") return rest;
   if (movedPaths[rest]) return movedPaths[rest];
   const tool = /^tools\/([a-z-]+)$/.exec(rest)?.[1];
   return tool && isTool(tool) ? tool : "not-found";

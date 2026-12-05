@@ -35,7 +35,7 @@ test("Suggest an improvement shares an idea naming its step", async ({ page }) =
 test("the app bar never scrolls sideways or grows a row for Settings, and Settings comes after the pages for the keyboard", async ({ page }) => {
   test.setTimeout(90000);
   const bar = page.locator(".site-navigation-row");
-  for (const width of [1920, 1440, 1400, 1391, 1390, 1341, 1280, 1080, 768]) {
+  for (const width of [1920, 1600, 1599, 1481, 1480, 1440, 1400, 1280, 1261, 1260, 1150, 1080, 768, 700]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/tools");
     await expect(bar.getByRole("link", { name: "Settings" })).toBeVisible();
