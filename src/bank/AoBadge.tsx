@@ -1,15 +1,11 @@
 import type { BankListQuestion } from "./model";
-import { AO_NAMES, AO_TARGETS, AOS, questionAoText, type AoMix } from "./assessmentObjective";
-
-const partName = (label: string) => label.replace(/^\d+/, "") || label;
+import { AO_TARGETS, AOS, aoDetail, questionAoText, type AoMix } from "./assessmentObjective";
 
 /** The question's assessment objectives from Pearson, e.g. "AO1 and AO3"; nothing when none is given. */
 export function AoBadge({question}: {question: Pick<BankListQuestion, "aos" | "parts">}) {
   const parts = question.aos;
   if (!parts?.length) return null;
-  const several = question.parts.length > 1;
-  const detail = parts.map(p => `${several ? `(${partName(p.label)}) ` : ""}AO${p.ao}: ${AO_NAMES[p.ao]}${p.borrowed ? " (from the other tier's paper)" : ""}`).join("\n");
-  return <span className="qb-grade qb-ao" title={`Assessment objective, from Pearson.\n${detail}`}>{questionAoText(parts)}</span>;
+  return <span className="qb-grade qb-ao" title={aoDetail(question)}>{questionAoText(parts)}</span>;
 }
 
 const percent = (part: number, whole: number) => whole ? Math.round(100 * part / whole) : 0;
