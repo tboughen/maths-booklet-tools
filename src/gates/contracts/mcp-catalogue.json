@@ -1678,6 +1678,10 @@
                                     "type": "boolean",
                                     "const": true
                                   },
+                                  "example": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
                                   "tall": {
                                     "type": "integer",
                                     "minimum": 2,
@@ -3730,6 +3734,10 @@
                                     "type": "boolean",
                                     "const": true
                                   },
+                                  "example": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
                                   "tall": {
                                     "type": "integer",
                                     "minimum": 2,
@@ -5034,6 +5042,10 @@
                                     "const": true
                                   },
                                   "newStep": {
+                                    "type": "boolean",
+                                    "const": true
+                                  },
+                                  "example": {
                                     "type": "boolean",
                                     "const": true
                                   },

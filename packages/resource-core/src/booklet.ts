@@ -355,7 +355,7 @@ export function lessonLabels(lesson: Pick<Lesson, "sections">): QuestionLabel[][
     if (UNNUMBERED.has(s.kind)) return s.cards.map(() => null);
     if (s.numbering === "letters") return s.cards.map(() => questionLetter(letter++));
     if (s.numbering === "restart") number = 0;
-    return s.cards.map(() => ++number);
+    return s.cards.map((c) => ((c as { example?: true }).example ? null : ++number));
   });
 }
 

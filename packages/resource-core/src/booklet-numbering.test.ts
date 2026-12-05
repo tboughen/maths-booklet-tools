@@ -169,3 +169,13 @@ describe("teaching notes as a file of their own (Tim, 17 Nov 2026)", () => {
     await expect(writeLessonNotesDocx(booklet([section("practice", 1)]), 0, docxOptions)).rejects.toThrow(/no teaching notes/);
   });
 });
+
+describe("teaching cards among the questions (card.example)", () => {
+  it("prints the card unnumbered and keeps one run of numbers for the questions round it", () => {
+    const practice = section("practice", 3);
+    (practice.cards[1] as Record<string, unknown>).example = true;
+    const b = booklet([section("worked", 2), practice, section("diagnostic", 2)]);
+    expect(lessonLabels(b.document.lessons[0])).toEqual([[null, null], [1, null, 2], [3, 4]]);
+  });
+});
+

@@ -73,6 +73,11 @@ function labels(lesson: J): Label[] {
     if (s.kind !== "check-in" && !(s.kind === "practice" && /^From /i.test(s.title ?? ""))) opening = false;
     if (lesson.cover && !opening && s.numbering === "restart") num = 0;
     s.cards.forEach((c: J, ci: number) => {
+      if (c.example) {
+        // A teaching card among the questions (card.example): printed unnumbered, read like a worked example.
+        out.push({ si, ci, label: "Example", kind: "we" });
+        return;
+      }
       if (s.kind === "worked" && (ci === 0 || !s.cards[0]?.newStep)) {
         out.push({ si, ci, label: ci === 0 ? "Worked example" : "Our turn", kind: ci === 0 ? "we" : "ot" });
         return;
