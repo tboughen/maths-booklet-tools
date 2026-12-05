@@ -893,3 +893,19 @@ test.describe("question viewer annotations on touch boards", () => {
     expect(drawn.y - box.y).toBeGreaterThan(300);
   });
 });
+
+test.describe("PDF reader", () => {
+  test("a PDF reader that fails to start is replaced on Retry, so the question still shows without a reload", async ({ page }) => {
+    let block = true;
+    // The worker script itself, not the dev server's "?url" module that only names it.
+    await page.route((url) => /pdf\.worker\.min[^/]*\.mjs$/.test(url.pathname) && !url.searchParams.has("url"), (route) => (block ? route.abort() : route.fallback()));
+    await page.goto(address);
+    const alert = page.locator(".qb-stage .qb-view-error").first();
+    await expect(alert).toBeVisible();
+    block = false;
+    await alert.getByRole("button", { name: "Retry" }).click();
+    await expect.poll(() => page.locator(".qb-stage canvas").evaluateAll(nodes => nodes.length > 0 && nodes.every(n => (n as HTMLCanvasElement).width > 0))).toBe(true);
+    // Still one reader thread for every PDF on the page.
+    expect(page.workers().length).toBe(1);
+  });
+});
