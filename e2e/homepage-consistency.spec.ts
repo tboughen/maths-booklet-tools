@@ -54,7 +54,8 @@ test("every destination fits desktop and mobile; menus support keyboard navigati
     await page.goto("/");
     if (width <= 620) await page.getByRole("button", { name: "Sections", exact: true }).click();
     await expect(nav(page)).toBeVisible();
-    await expect(nav(page).getByRole("link")).toHaveText(names);
+    // On a phone the menu ends with Settings, which sits at the right of the bar on wider screens.
+    await expect(nav(page).getByRole("link")).toHaveText(width <= 620 ? [...names, "Settings"] : names);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     const clipped = await nav(page).getByRole("link").evaluateAll(links => links.filter(link => {
       const rect = link.getBoundingClientRect();

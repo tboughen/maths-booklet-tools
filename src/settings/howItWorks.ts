@@ -4,7 +4,7 @@
  * pointed at with Suggest an improvement, which shares an idea tagged "How MathsDock works" naming the step.
  *
  * Keep this in step with docs/content/RESOURCE-LIBRARY.md, docs/content/COVER-REQUESTS.md and the booklet
- * builder skill: src/settings/howItWorks.test.ts checks the facts that change most often.
+ * builder skill: src/settings/howItWorks.test.tsx checks the facts that change most often.
  */
 export type StepKind = "step" | "tim" | "check";
 export type Step = { id: string; title: string; text: string; kind: StepKind };
@@ -17,14 +17,14 @@ export const lanes: Lane[] = [
     colour: "Blue in the Noticeboard",
     summary: "A lesson that is not made yet, built from its scheme of work objective.",
     steps: [
-      { id: "request", kind: "step", title: "Request", text: "In the Resource library, tick lessons not made yet and press Request. Give your code, class and date." },
+      { id: "request", kind: "step", title: "Request", text: "In the Resource library, tick lessons not made yet and press Request. Give your teacher code; the class and date are optional." },
       { id: "queue", kind: "step", title: "Tonight's queue", text: "The request goes straight into tonight's queue. You see it under My requests in the Noticeboard." },
       { id: "card", kind: "tim", title: "10 PM check", text: "At about 10 PM Tim is asked whether to run tonight. Nothing builds on its own." },
       { id: "plan", kind: "step", title: "Plan the lesson", text: "Built with the latest tools. A plan of stages and questions is read by a reviewer and a blind solver first." },
       { id: "scripts", kind: "check", title: "Script checks", text: "Take seconds. Exact rules must pass: eight sides, no empty gaps, dotted answer lines, stacked fractions and more." },
       { id: "reviewers", kind: "check", title: "Two reviewers", text: "A blind solver works every question as a pupil would. One reviewer checks the standard, a struggling reader and how each page looks. Up to three rounds." },
       { id: "waiting", kind: "step", title: "Library: Waiting", text: "The lesson appears amber in the Resource library and in your Noticeboard Inbox." },
-      { id: "checked", kind: "tim", title: "Checked", text: "Once Tim checks it, the lesson turns green for everyone." },
+      { id: "checked", kind: "tim", title: "Checked", text: "Once Tim, or an editor he names, checks it, the lesson turns green for everyone." },
     ],
     detail: "Booklet builder skill on the latest main; build-booklet.mjs runs booklet-checks.mjs; packs from make-booklet-packs.py, collected by booklet-round.py. When a unit's lessons are all made, unit-plan.mjs reports UNIT BOOKLET DUE and build-unit.mjs builds the unit booklet the same night. After each unit, script-ledger.py turns the reviewers' repeated finds into new script checks.",
   },
@@ -37,7 +37,7 @@ export const lanes: Lane[] = [
       { id: "feedback", kind: "step", title: "Feedback", text: "Anyone signed in comments on a lesson or a whole booklet in the Resource library." },
       { id: "queue", kind: "step", title: "Add to queue", text: "An editor (Tim, or a colleague he names) adds the comments to tonight's queue." },
       { id: "card", kind: "tim", title: "10 PM check", text: "Changes are listed apart from new lessons on Tim's 10 PM check." },
-      { id: "rebuild", kind: "check", title: "Rebuild with the same checks", text: "Rebuilt from the comments, then script checks and both reviewers, as for a new lesson." },
+      { id: "rebuild", kind: "check", title: "Rebuild and check", text: "Rebuilt from the comments to the booklet standard. The script checks must pass." },
       { id: "version", kind: "step", title: "New version, Waiting", text: "The new version replaces the old one. The earlier version stays in History." },
       { id: "told", kind: "step", title: "Rebuilt from your feedback", text: "Everyone who commented sees an orange chip on the row and an item in their Inbox." },
     ],
@@ -54,6 +54,7 @@ export const lanes: Lane[] = [
       { id: "build", kind: "step", title: "Check and build", text: "Tim is emailed and the build starts at once. There is no 10 PM check." },
       { id: "scripts", kind: "check", title: "Script checks only", text: "The same script checks must pass. No reviewers, to save time and usage." },
       { id: "library", kind: "step", title: "Cover library", text: "Usually within 15 minutes. One lesson, PDF only, marked Cover lesson on every page." },
+      { id: "checked", kind: "tim", title: "Tim checks", text: "It waits for Tim's check like any booklet. He can stop a build by closing its request." },
     ],
     detail: "Issues labelled cover-request; the Worker starts the saved cloud task \"Build a cover lesson\". Tim closing the issue stops the build.",
   },
@@ -65,7 +66,7 @@ export const lanes: Lane[] = [
     steps: [
       { id: "suggest", kind: "step", title: "Suggest an idea", text: "From the Noticeboard's Ideas column, or from any step on this page." },
       { id: "metoo", kind: "step", title: "Me too and replies", text: "Colleagues add their support or a reply." },
-      { id: "answer", kind: "tim", title: "Tim answers", text: "Planned, Not now or Done. Ideas are never built automatically." },
+      { id: "answer", kind: "tim", title: "Tim answers", text: "Tim, or an editor he names, answers Planned, Not now or Done. Ideas are never built automatically." },
     ],
     detail: "Issues labelled library-idea. The nightly run never reads them.",
   },
@@ -76,10 +77,10 @@ export const comparison: { label: string; values: Record<Lane["id"], string> }[]
   { label: "Who starts it", values: { lesson: "Any teacher", change: "Any teacher comments; an editor queues it", cover: "Any teacher", idea: "Any teacher" } },
   { label: "When it runs", values: { lesson: "Tonight, after Tim's yes at 10 PM", change: "Tonight, after Tim's yes at 10 PM", cover: "Straight away", idea: "Never on its own" } },
   { label: "Script checks", values: { lesson: "Yes", change: "Yes", cover: "Yes", idea: "No" } },
-  { label: "Blind solver and reviewer", values: { lesson: "Yes, up to three rounds", change: "Yes", cover: "No", idea: "No" } },
-  { label: "Lands in", values: { lesson: "Resource library, Waiting", change: "Resource library, new version Waiting", cover: "Cover library", idea: "Noticeboard, Ideas" } },
+  { label: "Blind solver and reviewer", values: { lesson: "Yes, up to three rounds", change: "Rebuilt to the booklet standard", cover: "No", idea: "No" } },
+  { label: "Lands in", values: { lesson: "Resource library, Waiting", change: "Resource library, new version Waiting", cover: "Cover library, Waiting", idea: "Noticeboard, Ideas" } },
   { label: "Files", values: { lesson: "Pupil and answers, PDF and Word", change: "Pupil and answers, PDF and Word", cover: "PDF only", idea: "None" } },
-  { label: "Typical wait", values: { lesson: "Next morning", change: "Next morning", cover: "About 15 minutes", idea: "Until Tim answers" } },
+  { label: "Typical wait", values: { lesson: "Usually the next morning, as capacity allows", change: "Usually the next morning", cover: "About 15 minutes", idea: "Until Tim answers" } },
 ];
 
 /** The words an idea about one step is filed under, such as "Cover › Script checks only". */

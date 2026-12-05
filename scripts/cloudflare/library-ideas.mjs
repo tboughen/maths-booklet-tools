@@ -96,7 +96,7 @@ export async function libraryIdeas(request, env, claims, fetcher = fetch) {
       if (!text) return json(400, { error: 'Write your idea first.' });
       if (text.length > ideaLimits.text) return json(400, { error: `Keep it under ${ideaLimits.text} characters.` });
       // The step an idea about How MathsDock works points at, such as "Cover › Script checks only"; one line.
-      const step = body.tag === 'process' ? clean(body.step).replace(/\s+/g, ' ').slice(0, ideaLimits.step) : '';
+      const step = body.tag === 'process' && typeof body.step === 'string' ? clean(body.step.slice(0, ideaLimits.step * 4)).replace(/\s+/g, ' ').slice(0, ideaLimits.step).trim() : '';
       const meta = { tag: body.tag, ...(step ? { step } : {}), from: sender(email), when: new Date().toISOString() };
       const issue = await gh('POST', '/issues', { title: `Idea (${step || ideaTags[body.tag]}): ${titleOf(text)}`, body: `<!-- library-idea ${JSON.stringify(meta)} -->\n${text}`, labels: [label] });
       return json(201, { number: Number.isInteger(issue?.number) ? issue.number : null });

@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { PageHeading } from "../site/PageHeading";
+import { readPage } from "../site/routes";
 import { HowItWorks } from "./HowItWorks";
 import { readSettingsSection, settingsSections, type SettingsSection } from "./sections";
 import "./settings.css";
@@ -12,11 +13,13 @@ import "./settings.css";
 export default function SettingsPage({ active }: { active: boolean }) {
   const [section, setSection] = useState<SettingsSection>(() => readSettingsSection());
   useEffect(() => {
-    const back = () => setSection(readSettingsSection());
+    // The page stays mounted while hidden: only an address on this page changes the section.
+    const back = () => { if (readPage() === "settings") setSection(readSettingsSection()); };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   }, []);
   function open(next: SettingsSection) {
+    if (next === section) return;
     setSection(next);
     const url = new URL(location.href);
     url.searchParams.set("section", next);

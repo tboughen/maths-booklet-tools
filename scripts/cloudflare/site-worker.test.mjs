@@ -947,6 +947,8 @@ test('an idea about How MathsDock works names its step on one line, in the marke
   // Only How MathsDock works ideas keep a step.
   const other = await idea('POST', { action: 'suggest', tag: 'layout', step: 'Cover › Script checks', text: 'x' });
   assert.equal(JSON.parse(/<!-- library-idea (\{.*?\}) -->/.exec(other.sent[0][2].body)[1]).step, undefined);
+  const odd = await idea('POST', { action: 'suggest', tag: 'process', step: { a: 1 }, text: 'x' });
+  assert.equal(JSON.parse(/<!-- library-idea (\{.*?\}) -->/.exec(odd.sent[0][2].body)[1]).step, undefined);
   const long = await idea('POST', { action: 'suggest', tag: 'process', step: 'y'.repeat(200), text: 'x' });
   assert.equal(JSON.parse(/<!-- library-idea (\{.*?\}) -->/.exec(long.sent[0][2].body)[1]).step.length, 80);
   const node = { number: 8, body: ideaBody({ tag: 'process', step: 'A new lesson › Two reviewers', from: 'a' }, 'Faster'), createdAt: new Date().toISOString(), closedAt: null, comments: { nodes: [] } };

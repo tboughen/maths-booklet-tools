@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { IDEA_STEP_MAX } from "../library/ideas";
+import { IDEA_STEP_MAX, ideaTags, pickableIdeaTags } from "../library/ideas";
 import { HowItWorks } from "./HowItWorks";
 import { comparison, lanes, stepName } from "./howItWorks";
 import { readSettingsSection } from "./sections";
@@ -35,6 +35,12 @@ describe("How MathsDock works", () => {
     expect(library).toMatch(/`LIBRARY_EDITORS`[^.]*can queue/);
   });
 
+  it("offers How MathsDock works only through Suggest an improvement, never in the Noticeboard's tag picker", () => {
+    expect(ideaTags.process).toBe("How MathsDock works");
+    expect(pickableIdeaTags).not.toContain("process");
+    expect([...pickableIdeaTags, "process"].sort()).toEqual(Object.keys(ideaTags).sort());
+  });
+
   it("opens a section from the address, the first by default", () => {
     expect(readSettingsSection("?section=how-it-works")).toBe("how-it-works");
     expect(readSettingsSection("?section=nonsense")).toBe("how-it-works");
@@ -61,6 +67,18 @@ describe("Suggest an improvement", () => {
     expect(url).toMatch(/api\/library\/ideas$/);
     expect(JSON.parse(String(init.body))).toEqual({ action: "suggest", tag: "process", step: "Cover › Script checks only", text: "Add one reviewer for Year 11 cover" });
     expect(screen.queryByLabelText(/Your idea about/)).toBeNull();
+  });
+
+  it("never sends words typed for one step under another, and Cancel returns focus to the step's button", async () => {
+    render(<HowItWorks />);
+    const first = screen.getByRole("button", { name: "Suggest an improvement to Request" });
+    fireEvent.click(first);
+    fireEvent.change(screen.getByLabelText(/Your idea about/), { target: { value: "Half typed" } });
+    fireEvent.click(screen.getByRole("button", { name: "Suggest an improvement to Tonight's queue" }));
+    expect((screen.getByLabelText(/Your idea about/) as HTMLTextAreaElement).value).toBe("");
+    const queue = screen.getByRole("button", { name: "Suggest an improvement to Tonight's queue" });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(document.activeElement).toBe(queue));
   });
 
   it("keeps the words and shows the reason when the idea cannot be shared", async () => {

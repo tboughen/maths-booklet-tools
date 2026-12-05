@@ -32,6 +32,39 @@ test("Suggest an improvement shares an idea naming its step", async ({ page }) =
   expect(sent).toEqual({ action: "suggest", tag: "process", step: "A new lesson › Two reviewers", text: "Show me what the reviewers found" });
 });
 
+test("the app bar never scrolls sideways or grows a row for Settings, and Settings comes after the pages for the keyboard", async ({ page }) => {
+  test.setTimeout(90000);
+  const bar = page.locator(".site-navigation-row");
+  for (const width of [1920, 1440, 1400, 1391, 1390, 1341, 1280, 1080, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/tools");
+    await expect(bar.getByRole("link", { name: "Settings" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} px`).toBeLessThanOrEqual(0);
+    // With Settings hidden, the bar must be just as tall: Settings never adds a row.
+    const withSettings = (await bar.boundingBox())!.height;
+    await page.addStyleTag({ content: ".site-settings { display: none !important; }" });
+    expect(withSettings, `${width} px`).toBe((await bar.boundingBox())!.height);
+  }
+  // (Assessment follow-up's long name already wraps the bar at 360 px, with or without Settings.)
+  for (const path of ["/tools", "/library", "/"]) {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto(path);
+    expect((await bar.boundingBox())!.height, path).toBeLessThanOrEqual(48);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), path).toBeLessThanOrEqual(0);
+  }
+  // On a phone Settings is the menu's last item.
+  await page.getByRole("button", { name: /Sections|Diagram builder|Resource library|Assessment/ }).click();
+  await page.getByRole("navigation", { name: "Main sections" }).getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/tools");
+  await expect(bar.getByRole("link", { name: "Settings" })).toBeVisible();
+  // The last link a keyboard reaches in the bar is Settings, after every page.
+  const order = await page.locator(".site-navigation-row a:visible").evaluateAll((links) => links.map((a) => a.textContent?.trim()));
+  expect(order.at(-1)).toBe("Settings");
+  expect(order).toContain("Resource library");
+});
+
 for (const width of [1080, 390]) {
   test(`Settings fits a ${width} px window without scrolling sideways`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

@@ -11,7 +11,7 @@ import { Lightbulb, X } from "lucide-react";
 import { pageHref } from "../site/routes";
 import { requestWords, type FeedbackAction, type Library, type Thread } from "./model";
 import { adaptKinds, type AdaptAsked } from "./adapt";
-import { IDEA_TEXT_MAX, ideaAnswers, ideaTags, ideaTitle, sendIdea, type Idea, type IdeaAction, type IdeaAnswer, type IdeaTag, type Ideas } from "./ideas";
+import { IDEA_TEXT_MAX, ideaAnswers, ideaTags, pickableIdeaTags, ideaTitle, sendIdea, type Idea, type IdeaAction, type IdeaAnswer, type IdeaTag, type Ideas } from "./ideas";
 import { boardGroups, boardItems, day, isMade, isNew, isNewIdea, itemName, myWaiting, seriesName, tonightWords, type Notice, type ShownNotice } from "./notices";
 
 type Props = {
@@ -149,7 +149,7 @@ function IdeasColumn({ ideas, error, reload, seen, focus }: { ideas: Ideas | nul
       {!suggesting ? <button type="button" className="notice-suggest" onClick={() => { setSuggesting(true); setMessage(""); }}><Lightbulb size={16} aria-hidden="true" />Suggest an idea</button> : (
         <div className="notice-suggest-form">
           <div className="notice-tags" role="group" aria-label="What is it about?">
-            {(Object.keys(ideaTags) as IdeaTag[]).map((t) => <button key={t} type="button" aria-pressed={tag === t} onClick={() => setTag(t)}>{ideaTags[t]}</button>)}
+            {pickableIdeaTags.map((t) => <button key={t} type="button" aria-pressed={tag === t} onClick={() => setTag(t)}>{ideaTags[t]}</button>)}
           </div>
           <label className="sr-only" htmlFor="notice-idea-text">Your idea</label>
           <textarea id="notice-idea-text" rows={3} maxLength={IDEA_TEXT_MAX} value={text} placeholder="Your idea for the booklets or the library" onChange={(e) => setText(e.target.value)} autoFocus />

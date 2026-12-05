@@ -59,8 +59,11 @@ with a white underline. Up to 1,200 px wide the links lose their icons (seven na
 need about 1,185 px, and an upright monitor is 1,080 px wide), below about 1,010 px they fold
 onto a second line, and on a phone they sit behind the Menu button. A page added to the bar needs
 this width checked again: `editor-frame.spec.ts` fails if a 1,080 px window scrolls sideways.
-**Settings** sits at the right end of the bar, after the pages, with its icon and name; on a phone it sits beside
-the Menu button ([SETTINGS-PAGE.md](SETTINGS-PAGE.md)).
+**Settings** sits at the right end of the bar, after the pages and last in the keyboard order ([SETTINGS-PAGE.md](SETTINGS-PAGE.md)).
+It shows its name from 1,440 px wide; narrower, it is the one item on the bar shown as its icon alone (its name stays as
+the tooltip and for screen readers), because the pages need the room. The page links drop their icons up to 1,390 px
+and fold onto a second line below about 1,070 px. On a phone Settings is the last item in the Menu. `e2e/settings.spec.ts`
+fails if Settings makes the bar scroll sideways or adds a row at the widths it checks.
 
 ## Moving between tools (in the site)
 

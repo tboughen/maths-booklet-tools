@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { IDEA_TEXT_MAX, sendIdea } from "../library/ideas";
 import { comparison, lanes, stepName, type Lane, type Step } from "./howItWorks";
@@ -33,13 +33,16 @@ function LaneView({ lane }: { lane: Lane }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  // The Suggest an improvement button that opened the box, so focus can go back to it when the box closes.
+  const opener = useRef<HTMLButtonElement | null>(null);
+  function close() { setStep(null); setText(""); requestAnimationFrame(() => opener.current?.focus()); }
   async function share() {
     if (!step || !text.trim()) return;
     setBusy(true); setMessage("");
     try {
       await sendIdea({ action: "suggest", tag: "process", step: stepName(lane, step), text });
       setMessage(`Thank you. Your idea about ${step.title} is in the Noticeboard's Ideas column.`);
-      setStep(null); setText("");
+      close();
     } catch (e) { setMessage((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -54,7 +57,13 @@ function LaneView({ lane }: { lane: Lane }) {
             <b>{s.title}</b>
             {kindWords[s.kind] && <span className="how-kind">{kindWords[s.kind]}</span>}
             <span>{s.text}</span>
-            <button type="button" className="how-suggest" aria-expanded={step?.id === s.id} aria-controls={formId} onClick={() => { setStep(step?.id === s.id ? null : s); setMessage(""); }}>
+            <button type="button" className="how-suggest" aria-expanded={step?.id === s.id} aria-controls={step?.id === s.id ? formId : undefined} onClick={(e) => {
+              opener.current = e.currentTarget;
+              // Words typed for one step are never sent under another.
+              setText("");
+              setStep(step?.id === s.id ? null : s);
+              setMessage("");
+            }}>
               Suggest an improvement<span className="sr-only"> to {s.title}</span>
             </button>
           </li>
@@ -66,7 +75,7 @@ function LaneView({ lane }: { lane: Lane }) {
           <textarea id={`${formId}-text`} rows={3} maxLength={IDEA_TEXT_MAX} value={text} onChange={(e) => setText(e.target.value)} placeholder="What would make this step better?" autoFocus />
           <span className="how-idea-actions">
             <button type="button" className="how-share" disabled={busy || !text.trim()} onClick={share}>Share idea</button>
-            <button type="button" onClick={() => { setStep(null); setText(""); }}>Cancel</button>
+            <button type="button" onClick={close}>Cancel</button>
           </span>
         </div>
       )}

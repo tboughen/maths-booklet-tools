@@ -8,6 +8,9 @@ import { siteBase } from "../site/routes";
 export type IdeaTag = "layout" | "year" | "formats" | "process" | "other";
 export type IdeaAnswer = "planned" | "not-now" | "done";
 export const ideaTags: Record<IdeaTag, string> = { layout: "Booklet layout", year: "A year group", formats: "Formats", process: "How MathsDock works", other: "Something else" };
+/** The tags offered when suggesting an idea in the Noticeboard. How MathsDock works comes only from Suggest an improvement
+ * on the Settings page, which names the step. */
+export const pickableIdeaTags: IdeaTag[] = ["layout", "year", "formats", "other"];
 /** The longest step name an idea about How MathsDock works keeps (the Worker cuts it). */
 export const IDEA_STEP_MAX = 80;
 export const ideaAnswers: Record<IdeaAnswer, string> = { planned: "Planned", "not-now": "Not now", done: "Done" };
