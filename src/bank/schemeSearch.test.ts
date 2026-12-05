@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterQuestions, matchingParts, emptyRoute, readRoute, routeQuery, type BankCatalogue, type BankListQuestion } from "./model";
-import { mightBeSchemeCode, normalizeSchemeCode, rankSuggestions, windowBounds, withinWindow, withSchemeCodes } from "./schemeSearch";
+import { mightBeSchemeCode, normalizeSchemeCode, rankSuggestions, schemeUnits, unitSummary, withinUnits, withSchemeCodes } from "./schemeSearch";
 
 const part = (label: string, codes: string[]) => ({label, marks: 1, codes, sourceCodes: codes, mappingStatus: "", notes: []});
 const question = (id: string, parts: ReturnType<typeof part>[], extra: Partial<BankListQuestion> = {}): BankListQuestion => ({
@@ -50,34 +50,38 @@ describe("search by scheme code", () => {
   });
 });
 
-describe("From and Up to", () => {
+describe("terms and units", () => {
   const searched = withSchemeCodes(catalogue, tags);
-  const window = (from?: string, upTo?: string) => withinWindow(searched, tags, windowBounds(tags, {from, upTo}));
-  it("keeps only the parts ready by Up to, so a question shows just those parts", () => {
-    const upTo = window(undefined, "A7.03");
-    expect(upTo.questions.map(q => [q.id, q.parts.map(p => p.label)])).toEqual([["q1", ["1a"]], ["q2", ["2"]], ["q3", ["3"]]]);
-    expect(upTo.questions[0].codes).toEqual(["U315", "A7.03", "A7"]);
-    expect(filterQuestions(window(undefined, "A7.01"), {...emptyRoute, code: "A7"}).map(q => q.id)).toEqual(["q2"]);
-    // A unit as Up to runs to its last objective; as From, from its first.
-    expect(window(undefined, "A8").questions[0].parts.map(p => p.label)).toEqual(["1a", "1b"]);
-    expect(window("A7.03").questions.map(q => q.id)).toEqual(["q1"]);
-    expect(window("A8", "A8").questions.map(q => [q.id, q.parts.map(p => p.label)])).toEqual([["q1", ["1b"]]]);
+  const units = schemeUnits(tags, {A7: "Straight line graphs"});
+  const pick = (codes: string[], any = false) => withinUnits(searched, tags, units, new Set(codes), any);
+  it("lists the units in teaching order with their year, term and last objective", () => {
+    expect(units).toEqual([{code: "A7", title: "Straight line graphs", year: 9, term: 1, last: 1}, {code: "A8", title: "Unit A8", year: 9, term: 1, last: 2}]);
   });
-  it("places a part whose practised codes are all retired by its readyAfter", () => {
-    const retired = {...tags, parts: {...tags.parts, "q2#2": {on: ["GM7.06"], readyAfter: "A7.03"}}};
-    expect(withinWindow(searched, retired, windowBounds(retired, {from: "A7.03"})).questions.map(q => q.id)).toEqual(["q1", "q2"]);
+  it("keeps only parts on the chosen units that need nothing taught later, so a question shows just those parts", () => {
+    expect(pick(["A7"]).questions.map(q => [q.id, q.parts.map(p => p.label)])).toEqual([["q1", ["1a"]], ["q2", ["2"]], ["q3", ["3"]]]);
+    expect(pick(["A8"]).questions.map(q => [q.id, q.parts.map(p => p.label)])).toEqual([["q1", ["1b"]]]);
+    expect(pick(["A7"]).questions[0].codes).toEqual(["U315", "A7.03", "A7"]);
+    expect(pick([])).toBe(searched);
   });
-  it("names a code that is not in the scheme, or a From after Up to, and then does not filter", () => {
-    expect(windowBounds(tags, {upTo: "A7.99"}).errors).toEqual({upTo: "A7.99 is not in the scheme."});
-    const backwards = windowBounds(tags, {from: "A8.02", upTo: "A7.01"});
-    expect(backwards.errors).toEqual({from: "A8.02 comes after A7.01 in the teaching order."});
-    expect(withinWindow(searched, tags, backwards)).toBe(searched);
+  it("leaves out a part needing a later unit unless every part is asked for", () => {
+    const later = {...tags, parts: {...tags.parts, "q2#2": {on: ["A7.01"], readyAfter: "A8.02"}}};
+    expect(withinUnits(searched, later, units, new Set(["A7"])).questions.map(q => q.id)).toEqual(["q1", "q3"]);
+    expect(withinUnits(searched, later, units, new Set(["A7"]), true).questions.map(q => q.id)).toEqual(["q1", "q2", "q3"]);
   });
-  it("keeps the window in the address, written as the scheme writes it", () => {
-    const route = readRoute("?code=A7&from=a5.1&upto=A7.03&tier=F");
-    expect([route.from, route.upTo]).toEqual(["A5.01", "A7.03"]);
-    expect(routeQuery(route)).toBe("?code=A7&tier=F&from=A5.01&upto=A7.03");
-    expect(readRoute("?upto=nonsense").upTo).toBeUndefined();
-    expect(readRoute("?paper=1MA1_NOV_2023_2H&upto=A7.03").upTo).toBeUndefined();
+  it("places a part whose practised codes are all retired by its readyAfter's unit", () => {
+    const retired = {...tags, parts: {...tags.parts, "q2#2": {on: ["GM7.06"], readyAfter: "A8.02"}}};
+    expect(withinUnits(searched, retired, units, new Set(["A8"])).questions.map(q => q.id)).toEqual(["q1", "q2"]);
+  });
+  it("sums up the choice by year and term", () => {
+    expect(unitSummary(units, new Set(["A7", "A8"]))).toBe("Y9 all · 2 units");
+    expect(unitSummary(units, new Set(["A8"]))).toBe("Y9 autumn (part) · 1 unit");
+    expect(unitSummary(units, new Set())).toBe("");
+  });
+  it("keeps the units in the address", () => {
+    const route = readRoute("?code=A7&units=np10,GM3,GM3,A7.03,nonsense&taught=any&tier=F");
+    expect([route.units, route.anyTaught]).toEqual([["NP10", "GM3"], true]);
+    expect(routeQuery(route)).toBe("?code=A7&tier=F&units=NP10%2CGM3&taught=any");
+    expect(readRoute("?taught=any").anyTaught).toBeUndefined();
+    expect(readRoute("?paper=1MA1_NOV_2023_2H&units=A7").units).toBeUndefined();
   });
 });

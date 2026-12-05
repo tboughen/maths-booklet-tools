@@ -68,44 +68,61 @@ export function rankSuggestions(topics: BankTopic[], text: string): BankTopic[] 
   return [...matches.filter(exact), ...matches.filter(t => !exact(t) && inUnit(t)), ...matches.filter(t => !exact(t) && !inUnit(t))];
 }
 
-/** A From / Up to window over the class teaching order (2026/27 sequence, the order of the tag file's objectives). */
-export interface SchemeWindow { from?: string; upTo?: string }
-export interface WindowBounds { from?: number; upTo?: number; errors: { from?: string; upTo?: string } }
+/** A scheme unit as the term picker shows it: its year and term come from its first objective (Year 11 is one block). */
+export interface SchemeUnit { code: string; title: string; year: number; term: number; /** Its last objective's place in the teaching order. */ last: number }
 
-/** Where a window starts and ends in the teaching order: a unit's From is its first objective and its Up to its last. */
-export function windowBounds(tags: TagFile, window: SchemeWindow): WindowBounds {
-  const order = Object.keys(tags.objectives);
-  const find = (code: string, end: "first" | "last") => {
-    if (tags.objectives[code]) return order.indexOf(code);
-    const inUnit = order.flatMap((c, i) => unitOf(c) === code ? [i] : []);
-    return inUnit.length ? end === "first" ? inUnit[0] : inUnit[inUnit.length - 1] : -1;
-  };
-  const bounds: WindowBounds = { errors: {} };
-  if (window.from) { const i = find(window.from, "first"); if (i < 0) bounds.errors.from = `${window.from} is not in the scheme.`; else bounds.from = i; }
-  if (window.upTo) { const i = find(window.upTo, "last"); if (i < 0) bounds.errors.upTo = `${window.upTo} is not in the scheme.`; else bounds.upTo = i; }
-  if (bounds.from !== undefined && bounds.upTo !== undefined && bounds.from > bounds.upTo) { bounds.errors.from = `${window.from} comes after ${window.upTo} in the teaching order.`; delete bounds.from; delete bounds.upTo; }
-  return bounds;
+/** Every unit in the tag file's objectives table, in the 2026/27 teaching order. */
+export function schemeUnits(tags: TagFile, unitTitles: Record<string, string> = {}): SchemeUnit[] {
+  const units: SchemeUnit[] = [];
+  Object.entries(tags.objectives).forEach(([code, objective], i) => {
+    const unit = unitOf(code), known = units.find(u => u.code === unit);
+    if (known) known.last = i;
+    else units.push({code: unit, title: unitTitles[unit] || `Unit ${unit}`, year: objective.year, term: objective.year >= 11 ? 1 : objective.term, last: i});
+  });
+  return units;
+}
+
+export const TERM_NAMES: Record<number, string> = {1: "Autumn", 2: "Spring", 3: "Summer"};
+
+/** One line for the chosen units: "Y8 all · Y9 autumn, spring (part) · 16 units". */
+export function unitSummary(units: SchemeUnit[], chosen: ReadonlySet<string>): string {
+  const picked = units.filter(u => chosen.has(u.code));
+  if (!picked.length) return "";
+  const years = [...new Set(units.map(u => u.year))].flatMap(year => {
+    const inYear = units.filter(u => u.year === year), mine = inYear.filter(u => chosen.has(u.code));
+    if (!mine.length) return [];
+    if (mine.length === inYear.length) return [`Y${year} all`];
+    if (year >= 11) return [`Y${year} (part)`];
+    const terms = [...new Set(inYear.map(u => u.term))].flatMap(term => {
+      const all = inYear.filter(u => u.term === term), on = all.filter(u => chosen.has(u.code)).length;
+      return on ? [`${TERM_NAMES[term].toLowerCase()}${on < all.length ? " (part)" : ""}`] : [];
+    });
+    return [`Y${year} ${terms.join(", ")}`];
+  });
+  return `${years.join(" · ")} · ${picked.length} unit${picked.length === 1 ? "" : "s"}`;
 }
 
 /**
- * Only the question parts inside the window: every objective the part needs is taught by Up to (its readyAfter), and it
- * practises something from From on. A question keeps just those parts, so it opens with only its parts in range; a
- * question with none is left out. An untagged part is never in a window.
+ * Only the question parts on the chosen units: a part practises one of them (`on`; a part whose practised codes are all
+ * retired from the scheme counts by its readyAfter's unit). Unless `anyTaught`, a part must also need nothing taught
+ * after the last chosen unit (its readyAfter). A question keeps just those parts, so it opens with only them; a
+ * question with none is left out.
  */
-export function withinWindow<Q extends BankListQuestion, C extends BankCatalogue<Q>>(catalogue: C, tags: TagFile, bounds: WindowBounds): C {
-  if (bounds.from === undefined && bounds.upTo === undefined) return catalogue;
+export function withinUnits<Q extends BankListQuestion, C extends BankCatalogue<Q>>(catalogue: C, tags: TagFile, units: SchemeUnit[], chosen: ReadonlySet<string>, anyTaught = false): C {
+  const picked = units.filter(u => chosen.has(u.code));
+  if (!picked.length) return catalogue;
   const rank = new Map(Object.keys(tags.objectives).map((code, i) => [code, i]));
+  const limit = Math.max(...picked.map(u => u.last));
   const inside = new Set<string>();
   for (const [key, part] of Object.entries(tags.parts)) {
     const hash = key.indexOf("#");
-    if (hash < 0) continue;
-    const ready = part.readyAfter === undefined ? undefined : rank.get(objectiveOf(part.readyAfter));
-    // A "+H" code (needs the objective's Higher-only part) sits at its objective in the order. A part whose practised
-    // codes are all retired from the scheme is placed by its readyAfter, which is always a current objective.
-    const known = (part.on ?? []).flatMap(code => { const i = rank.get(objectiveOf(code)); return i === undefined ? [] : [i]; });
-    const practised = known.length ? known : ready === undefined ? [] : [ready];
-    if (bounds.upTo !== undefined && (ready === undefined || ready > bounds.upTo)) continue;
-    if (bounds.from !== undefined && !practised.some(i => i >= bounds.from!)) continue;
+    if (hash < 0 || !part.readyAfter) continue;
+    // A "+H" code (needs the objective's Higher-only part) sits at its objective in the order.
+    const ready = rank.get(objectiveOf(part.readyAfter));
+    const known = (part.on ?? []).map(objectiveOf).filter(code => rank.has(code));
+    const practised = (known.length ? known : [objectiveOf(part.readyAfter)]).map(unitOf);
+    if (!practised.some(unit => chosen.has(unit))) continue;
+    if (!anyTaught && (ready === undefined || ready > limit)) continue;
     for (const label of key.slice(hash + 1).split("+")) inside.add(`${key.slice(0, hash)}#${label}`);
   }
   const questions = catalogue.questions.flatMap(q => {

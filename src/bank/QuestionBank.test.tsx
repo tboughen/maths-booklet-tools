@@ -114,32 +114,35 @@ describe("question bank: scheme codes", () => {
   });
 });
 
-describe("question bank: From and Up to", () => {
-  it("opens a link with Up to, says how many questions are in range, and clears it from the empty state", async () => {
+describe("question bank: terms and units", () => {
+  it("opens a link with chosen units, says how many questions are in range, and clears it from the empty state", async () => {
     mocks.index = index();
-    await loaded("?upto=A7.03");
-    expect(await screen.findByText("Up to A7.03: 1 question in range")).toBeInTheDocument();
-    await act(async () => { history.pushState({}, "", "/question-bank?upto=NP1.01"); window.dispatchEvent(new PopStateEvent("popstate")); });
-    expect(await screen.findByRole("heading", {name: "No questions in this range"})).toBeInTheDocument();
-    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Clear From and Up to"})));
+    await loaded("?units=A7");
+    expect(await screen.findByText("Y9 all · 1 unit: 1 question in range")).toBeInTheDocument();
+    await act(async () => { history.pushState({}, "", "/question-bank?units=NP1"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(await screen.findByRole("heading", {name: "No questions on these units"})).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Clear terms and units"})));
     expect(location.search).toBe("");
   });
 
-  it("keeps a mistyped code in the box with a specific error, and applies a valid one", async () => {
+  it("says when a linked unit is not in the scheme", async () => {
+    mocks.index = index();
+    await loaded("?units=A7,GM99");
+    expect(await screen.findByText("Filters: GM99 is not in the scheme, so left out.")).toBeInTheDocument();
+  });
+
+  it("chooses a term by its tick, counts live, and puts the choice in the address", async () => {
     mocks.index = index();
     await loaded("");
-    const box = screen.getByLabelText("Up to");
-    await act(async () => { fireEvent.focus(box); fireEvent.change(box, {target: {value: "lesson 3"}}); fireEvent.blur(box); });
-    expect(box).toHaveAccessibleDescription("Type a scheme unit or objective, such as A7.03.");
-    expect(box).toHaveAccessibleName("Up to");
-    expect((box as HTMLInputElement).value).toBe("lesson 3");
-    await act(async () => { fireEvent.change(box, {target: {value: "a7.99"}}); fireEvent.keyDown(box, {key: "Enter"}); });
-    expect(location.search).toBe("?upto=A7.99");
-    await waitFor(() => expect(box).toHaveAccessibleDescription("A7.99 is not in the scheme."));
-    expect(screen.getByText("Filters: A7.99 is not in the scheme.")).toBeInTheDocument();
-    await act(async () => { fireEvent.change(box, {target: {value: "a7.3"}}); fireEvent.blur(box); });
-    expect(location.search).toBe("?upto=A7.03");
-    expect(await screen.findByText("Up to A7.03: 1 question in range")).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Choose terms and units"})));
+    const dialog = await screen.findByRole("dialog", {name: "Choose terms and units"});
+    await act(async () => fireEvent.click(within(dialog).getByRole("checkbox", {name: "Year 9 autumn"})));
+    expect(within(dialog).getByRole("button", {name: /A7/})).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByText("1")).toHaveClass("qb-units-count");
+    await act(async () => fireEvent.click(within(dialog).getByRole("checkbox", {name: "Only what's been taught"})));
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", {name: "Show questions"})));
+    expect(location.search).toBe("?units=A7&taught=any");
+    expect(await screen.findByText("Y9 all · 1 unit (all parts): 1 question in range")).toBeInTheDocument();
   });
 });
 
