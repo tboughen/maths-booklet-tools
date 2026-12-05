@@ -177,5 +177,14 @@ describe("teaching cards among the questions (card.example)", () => {
     const b = booklet([section("worked", 2), practice, section("diagnostic", 2)]);
     expect(lessonLabels(b.document.lessons[0])).toEqual([[null, null], [1, null, 2], [3, 4]]);
   });
+  it("skips the card in a letters section and beside a New step too", () => {
+    const letters = section("check-in", 3, { numbering: "letters" });
+    (letters.cards[1] as Record<string, unknown>).example = true;
+    const step = section("worked", 3);
+    (step.cards[0] as Record<string, unknown>).newStep = true;
+    (step.cards[1] as Record<string, unknown>).example = true;
+    const b = booklet([letters, step, section("practice", 1)]);
+    expect(lessonLabels(b.document.lessons[0])).toEqual([["A", null, "B"], [null, null, 1], [2]]);
+  });
 });
 

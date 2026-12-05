@@ -373,7 +373,7 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
 
   // M1: stored working uses the printed labels, in order, with the same answers.
   const want = L.filter((l) => l.kind === "q").map((l) => l.label + (l.part ? " " + l.part : ""));
-  const stored = (source.working ?? []).filter((w: J) => !/^Our turn|^Worked/i.test(String(w.q))).map((w: J) => String(w.q) + (w.part ? " " + w.part : ""));
+  const stored = (source.working ?? []).filter((w: J) => !/^Our turn|^Worked|^Example/i.test(String(w.q))).map((w: J) => String(w.q) + (w.part ? " " + w.part : ""));
   const missing = want.filter((x) => !stored.includes(x)),
     extra = stored.filter((x: string) => !want.includes(x));
   if (missing.length) fail("M1", "stored working", `No stored working for printed ${missing.join(", ")}.`);
@@ -439,7 +439,7 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
       .filter(([k]) => k)
       .sort((a, b) => b[1] - a[1])[0]?.[0];
     const turns = s.cards
-      .map((c: J, ci: number) => ({ ci, sh: shape(c), named: /\bsays\b|’s (table|line|graph)/i.test(cardText(c)), same: prefix(c) === common }))
+      .map((c: J, ci: number) => ({ ci, sh: !c.example && shape(c), named: /\bsays\b|’s (table|line|graph)/i.test(cardText(c)), same: prefix(c) === common }))
       .filter((x: J) => x.sh && !x.named && x.same);
     if (turns.length < 2) return;
     turnGroups.push({ si, title: s.title, labels: turns.map((t: J) => L.find((l) => l.si === si && l.ci === t.ci)?.label) });

@@ -14,7 +14,7 @@ import {
   pointLabelPlacement,
 } from "../export/svg";
 import { polygonVisible } from "../../packages/graph-core/src/polygon";
-import { headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
+import { axisLift, headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
 import { arrowheadPath } from "../../packages/graph-core/src/arrow";
 import { axesCrossing, circleVisible, readingLegs, smoothCurvePath } from "../../packages/graph-core/src/curve";
 import { functionNameAnchor, functionPathData, functionRuns } from "../../packages/graph-core/src/function";
@@ -965,20 +965,34 @@ export function GraphCanvas({
                 const start = coordinateToSvg(visible[0], layout);
                 const end = coordinateToSvg(visible[1], layout);
                 const selected = object.id === visibleDocument.selectedObjectId;
-                const line = (
+                const className = `graph-straight${object.answerOnly ? " graph-straight--answer" : ""}${selected ? " graph-straight--selected" : ""}`;
+                // A dashed movement step on an axis is drawn just off it, with end ticks, as in the exports.
+                const [dx, dy] = axisLift(visibleDocument, object, layout) ?? [0, 0];
+                const lifted = dx !== 0 || dy !== 0;
+                const plain = (
                   <line
                     key={object.id}
-                    className={`graph-straight${object.answerOnly ? " graph-straight--answer" : ""}${selected ? " graph-straight--selected" : ""}`}
-                    x1={start.x}
-                    y1={start.y}
-                    x2={end.x}
-                    y2={end.y}
+                    className={className}
+                    x1={start.x + dx}
+                    y1={start.y + dy}
+                    x2={end.x + dx}
+                    y2={end.y + dy}
                     strokeDasharray={
                       object.strokeStyle === "dashed"
                         ? STRAIGHT_DASH_ARRAY
                         : undefined
                     }
                   />
+                );
+                const line = lifted ? (
+                  <g key={object.id}>
+                    {plain}
+                    {[start, end].map((p, i) => (
+                      <line key={i} className={className} x1={p.x} y1={p.y} x2={p.x + dx * 1.6} y2={p.y + dy * 1.6} />
+                    ))}
+                  </g>
+                ) : (
+                  plain
                 );
                 const arrowEnds = vectorArrowEnds(object, layout.bounds);
                 if (!arrowEnds) return line;

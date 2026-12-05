@@ -274,8 +274,6 @@ export const cardSchema = z
     wide: z.literal(true).optional(),
     /** Booklets (N38, Tim 29 November 2026): this worked example teaches a New step inside a long stage 2: a navy header strip with the steps icon and "New step", and a navy border. Only on a worked section's first card. */
     newStep: z.literal(true).optional(),
-    /** Booklets (trial, OneNote worked examples): a short teaching card inside a question section; printed unnumbered. */
-    example: z.literal(true).optional(),
     /**
      * Booklets, two-column sections: the card stands tall in one column beside the next 2 to 6
      * cards, which stack in the other column (a tall diagram beside several short questions).

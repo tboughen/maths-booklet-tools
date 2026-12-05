@@ -693,9 +693,11 @@ export function pointLabelPlacement(
 ): { x: number; baseline: number; anchor: "start" | "middle" | "end" } {
   const at = coordinateToSvg(label.at, layout);
   // A movement step drawn off its axis (axisLift) carries its label with it.
-  const lift = line.display === "segment" && line.strokeStyle === "dashed" ? axisLift(document, line, layout) : null;
-  const p = lift ? { x: at.x + lift[0], y: at.y + lift[1] } : at;
   const side = label.side ?? defaultLabelSide(document, label.at, line);
+  // Only a label on the lifted side follows the step; one on the far side stays clear of the axis.
+  const lift = axisLift(document, line, layout);
+  const follows = lift && ((lift[1] < 0 && side.startsWith("above")) || (lift[1] > 0 && side.startsWith("below")) || (lift[0] > 0 && side.endsWith("right")) || (lift[0] < 0 && side.endsWith("left")));
+  const p = lift && follows ? { x: at.x + lift[0], y: at.y + lift[1] } : at;
   const left = side.endsWith("left"),
     right = side.endsWith("right");
   const above = side.startsWith("above"),
@@ -1047,9 +1049,15 @@ export const AXIS_LIFT_CENTIMETRES = 0.15;
  * The SVG offset for a dashed segment that lies along an axis, or null. A step on the x-axis lifts up
  * (down when the plot has no room above the axis); a step on the y-axis moves right (left likewise).
  */
-export function axisLift(document: DiagramDocumentV1, object: { start: Coordinate; end: Coordinate }, layout: SvgLayout): [number, number] | null {
+export function axisLift(
+  document: DiagramDocumentV1,
+  object: { start: Coordinate; end: Coordinate; display?: string; strokeStyle?: string; arrow?: string },
+  layout: Pick<SvgLayout, "bounds" | "square">,
+): [number, number] | null {
+  // Only a plain dashed movement step: lines, solid segments and vectors (their heads sit on the true ends) stay put.
+  if (object.display !== "segment" || object.strokeStyle !== "dashed" || object.arrow) return null;
   const o = axisOrigin(document);
-  const d = UNITS_PER_CM * AXIS_LIFT_CENTIMETRES;
+  const d = layout.square * AXIS_LIFT_CENTIMETRES; // one square is 1 cm in every layout
   if (object.start.y === o.y && object.end.y === o.y && object.start.x !== object.end.x) return [0, layout.bounds.yMax > o.y ? -d : d];
   if (object.start.x === o.x && object.end.x === o.x && object.start.y !== object.end.y) return [layout.bounds.xMax > o.x ? d : -d, 0];
   return null;
@@ -1144,7 +1152,7 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
         object.strokeStyle === "dashed"
           ? ` stroke-dasharray="${n(UNITS_PER_CM * STRAIGHT_DASH_LENGTH_CENTIMETRES)} ${n(UNITS_PER_CM * STRAIGHT_DASH_GAP_CENTIMETRES)}"`
           : "";
-      const lift = object.display === "segment" && object.strokeStyle === "dashed" ? axisLift(document, object, layout) : null;
+      const lift = axisLift(document, object, layout);
       if (lift) {
         // A dashed movement step lying on an axis would vanish into it in print (booklets are black and
         // white): it is drawn just off the axis, with short ticks at its ends, like a measurement line.
