@@ -515,3 +515,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-units-filter > span { color: #4a6078; font-size: 13px; }
 .qb-units-unavailable { position: fixed; inset: auto 16px 16px; z-index: 20; margin: 0 auto; max-width: 480px; padding: 10px 14px; border-left: 4px solid #b26a00; background: #fff6e5; color: #4a3200; }
 .qb-window-note { display: block; }
+.qb-chips, .qb-result .qb-chips { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 0; }
+.qb-ao { background: #eee8f6; color: #46306b; }
+.qb-ao-mix { margin: 0 0 8px; }
+@media print { .qb-ao-mix { display: none; } }
