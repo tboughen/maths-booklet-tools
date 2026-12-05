@@ -985,10 +985,12 @@ function reach(segments: Segment[], vertex: P, deg: number): number {
 export function measureArms(d: AngleDocument): { id: string; name: string; arms: [number, number] }[] {
   if (d.notToScale) return [];
   const g = geometry(d),
-    // A given size is not measured; an unknown shows as a mark, a letter, an answer line or a hidden answer.
-    unknown = new Set(d.angles.filter((a) => a.label.state !== "value" && (a.mark !== "none" || a.label.state !== "blank")).map((a) => a.id));
+    printed = (a: Angle) => a.mark !== "none" || a.label.state !== "blank";
+  // A given size or a right-angle square is not measured; an unknown shows as a mark, a letter, an answer line or a hidden answer.
+  const unknown = new Set(d.angles.filter((a) => printed(a) && a.label.state !== "value" && a.mark !== "right").map((a) => a.id)),
+    any = d.angles.some(printed);
   return g.slots
-    .filter((s) => (d.angles.length ? unknown.has(s.id) : true))
+    .filter((s) => (any ? unknown.has(s.id) : true))
     .map((s) => ({ id: s.id, name: s.name, arms: [tenth(reach(g.segments, s.vertex, s.start)), tenth(reach(g.segments, s.vertex, s.start + s.sweep))] as [number, number] }));
 }
 

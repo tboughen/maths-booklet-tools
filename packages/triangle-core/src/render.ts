@@ -16,7 +16,6 @@ import {
   validate,
   type Envelope,
   type Point,
-  type TriangleDocument,
 } from "./model";
 import { heightFoot } from "./geometry";
 
@@ -519,17 +518,16 @@ export function accessibleLabel(e: Envelope, showAnswers = false): string {
 }
 /**
  * For an accurately drawn diagram (notToScale false), every angle pupils could measure with its two
- * arm lengths in printed mm: the unknown angles it shows (a mark, letter, answer line or hidden
- * answer), or every angle when it prints none (a question such as "Measure angle B").
+ * arm lengths in printed mm: the unknown angles it shows (a mark, letter, answer line or hidden answer).
  */
 export function measureArms(e: Envelope): { id: string; arms: [number, number] }[] {
   const d = e.document;
   if (d.notToScale) return [];
   const at = layout(e).vertices,
     drawn = (a: string, b: string) => d.edges.some((x) => x.draw && ((x.from === a && x.to === b) || (x.from === b && x.to === a)));
-  const printed = (a: TriangleDocument["angles"][number]) => a.mark !== "none" || a.label.state !== "blank";
-  const unknown = d.angles.filter((a) => a.label.state !== "value" && printed(a)),
-    targets = d.angles.some(printed) ? unknown : d.angles;
+  // Triangles are accurate by default, so only an unknown angle the diagram shows is measured:
+  // never a given size, a right-angle square or an unmarked corner.
+  const targets = d.angles.filter((a) => a.label.state !== "value" && a.mark !== "right" && (a.mark !== "none" || a.label.state !== "blank"));
   return targets
     .filter((a) => drawn(a.vertex, a.from) && drawn(a.vertex, a.to))
     .map((a) => {

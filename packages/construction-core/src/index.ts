@@ -1243,7 +1243,8 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
         b = mm(requirePoint(d, o.to)),
         u = unit(sub(b, a));
       lines.push([sub(a, mul(u, o.extend[0] * 10)), add(b, mul(u, o.extend[1] * 10))]);
-    }
+    } else if (o.role === "given" && o.type === "polygon")
+      o.points.forEach((p, k) => lines.push([mm(requirePoint(d, p)), mm(requirePoint(d, o.points[(k + 1) % o.points.length]))]));
   // How far the given segments run from v through the point p, and at least to p.
   const reachTo = (v: Vec, p: Vec) => {
     const u = unit(sub(p, v));
@@ -1265,14 +1266,16 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
   const northAt = (at: string) => Math.max(0, ...d.objects.filter((o) => o.type === "north" && o.at === at).map((o) => (o as { length: number }).length * 10));
   const named = (ref: string) => pointById(d, ref)?.label.text.trim() || ref;
   const out: { id: string; what: string; arms: [number, number] }[] = [];
+  // A size printed beside the angle ("64°", "070°") is given, not measured.
+  const sized = (l: { text: string; show: string }) => l.show === "show" && /\d/.test(l.text);
   for (const o of d.objects) {
     if (o.role !== "given") continue;
-    if (o.type === "angle") {
+    if (o.type === "angle" && o.style !== "right" && !sized(o.label)) {
       const v = mm(requirePoint(d, o.at));
       const arm = (ref: string) => (objectById(d, ref)?.type === "north" ? northAt(o.at) : reachTo(v, mm(requirePoint(d, ref))));
       out.push({ id: o.id, what: `The angle at ${named(o.at)}`, arms: [arm(o.from), arm(o.to)] });
     }
-    if (o.type === "bearing") {
+    if (o.type === "bearing" && !sized(o.label)) {
       const a = requirePoint(d, o.from),
         b = requirePoint(d, o.to),
         bearing = bearingOf(a, b);
@@ -1286,7 +1289,13 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
 }
 
 /** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure (rule N43). */
-export const measureNotes = (e: Envelope): string[] => measureArms(e.document).flatMap(({ what, arms }) => armNote(what, arms) ?? []);
+export const measureNotes = (e: Envelope): string[] =>
+  measureArms(e.document).flatMap(({ id, what, arms }) => {
+    const note = armNote(what, arms),
+      o = objectById(e.document, id);
+    // A bearing's own north line is drawn 15 to 24 mm long; a north line object sets its own length.
+    return !note ? [] : o?.type === "bearing" && o.northLine ? `${note} Draw a north line object at ${o.from} (3 cm or longer) instead of the bearing's own north line.` : note;
+  });
 
 /** Hatching for a region: diagonal lines at 2.5 mm spacing, kept only where every rule holds. */
 function hatch(d: ConstructionDocument, o: Of<"region">, Wmm: number, Hmm: number, paths: Path[]) {

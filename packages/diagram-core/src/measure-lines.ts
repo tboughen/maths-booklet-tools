@@ -2,7 +2,7 @@
  * The angles pupils measure with a protractor in a diagram of any family, with their line lengths
  * (booklet standard rule N43). Only accurately drawn diagrams have any: angle figures, triangles
  * and construction drawings (angles and bearings) with "not accurately drawn" off, and pie charts
- * whose sector angles are not printed.
+ * whose sector angles are not printed or that have a sector for pupils to draw.
  */
 import * as angles from "../../angle-core/src/index";
 import * as chart from "../../chart-core/src/index";
@@ -30,7 +30,8 @@ export function measureTargets(kind: string, envelope: unknown): MeasureTarget[]
   if (kind === "charts") {
     const d = (envelope as chart.Envelope).document;
     const pie = chart.pieOf(d);
-    return d.kind === "pie" && pie.labels !== "name-angle" ? [{ what: "the pie chart", radiusMm: pie.radiusMm }] : [];
+    const drawn = d.series[0]?.values.some((v) => v.show === "hidden");
+    return d.kind === "pie" && (pie.labels !== "name-angle" || drawn) ? [{ what: "the pie chart", radiusMm: pie.radiusMm }] : [];
   }
   return [];
 }

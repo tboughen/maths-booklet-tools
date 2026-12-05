@@ -26,3 +26,14 @@ describe("bearing line lengths for measuring (rule N43)", () => {
     expect(measureArms(validate(e).document)).toEqual([]);
   });
 });
+
+describe("bearings and angles pupils do not measure (rule N43)", () => {
+  it("skips a printed bearing and points to a north line object for a short own north line", () => {
+    const own = bearings(7);
+    expect(warnings(own)).toContainEqual(expect.stringMatching(/Draw a north line object at A \(3 cm or longer\)/));
+    const printed = structuredClone(own);
+    const b = printed.document.objects[0] as { label: { text: string } };
+    b.label.text = "045°";
+    expect(measureArms(validate(printed).document)).toEqual([]);
+  });
+});

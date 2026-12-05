@@ -145,3 +145,11 @@ describe("pie chart radius for measuring (rule N43)", () => {
     expect(pieLayout(e).notes.filter((n) => /N43/.test(n))).toEqual([]);
   });
 });
+
+describe("pie chart sectors pupils draw (rule N43)", () => {
+  it("checks a pie with printed angles when a sector is hidden for pupils to draw", () => {
+    const e = pie([["11", "show"], ["17", "hidden"], ["8", "show"]]);
+    e.document.pie = { radiusMm: 40, labels: "name-angle" };
+    expect(pieLayout(e).notes).toContainEqual(expect.stringMatching(/N43/));
+  });
+});

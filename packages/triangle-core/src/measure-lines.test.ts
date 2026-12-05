@@ -25,3 +25,12 @@ describe("triangle line lengths for measuring (rule N43)", () => {
     expect(measureArms(validate(sketch))).toEqual([]);
   });
 });
+
+describe("triangle angles pupils do not measure (rule N43)", () => {
+  it("skips right-angle squares and unmarked corners", () => {
+    const e = structuredClone(create("right"));
+    e.document.widthCm = 6;
+    e.document.notToScale = false;
+    expect(measureArms(validate(e))).toEqual([]);
+  });
+});
