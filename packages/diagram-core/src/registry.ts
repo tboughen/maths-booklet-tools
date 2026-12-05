@@ -44,6 +44,8 @@ import * as bm from "../../bubble-method-core/src/index";
 import * as bmIo from "../../bubble-method-core/src/interchange";
 import * as po from "../../probability-objects-core/src/index";
 import * as poIo from "../../probability-objects-core/src/interchange";
+import * as money from "../../money-core/src/index";
+import * as moneyIo from "../../money-core/src/interchange";
 import * as nets from "../../net-core/src/index";
 import * as netsIo from "../../net-core/src/interchange";
 import * as at from "../../algebra-tile-core/src/index";
@@ -82,6 +84,7 @@ export const DIAGRAM_KINDS = [
   "function-machine",
   "bubble-method",
   "probability-objects",
+  "money",
   "nets",
   "written-method",
   "algebra-tiles",
@@ -490,6 +493,25 @@ export const FAMILIES: Record<DiagramKind, DiagramFamily> = {
     revise: (input) => poIo.revise(input),
     hash: po.hash,
     svg: (e, view) => po.renderSvg(po.forView(e, view, true)),
+  }),
+  money: family<money.Envelope>({
+    kind: "money",
+    label: "coins and notes diagram",
+    summary: "UK coins at true size (value side or heads) and notes £5-£50 in a plain design, in rows with labels blank or hidden for pupils, a coin space to draw in and a typed total line.",
+    route: "/tools/money",
+    answerView: true,
+    envelopeSchema: money.envelopeSchema,
+    createSchema: moneyIo.createSchema,
+    revisionSchema: moneyIo.revisionSchema,
+    validate: (raw, view) => {
+      const e = money.validate(raw);
+      check(money.exportIssue(money.forView(e, view)));
+      return e;
+    },
+    create: (input) => moneyIo.create(input),
+    revise: (input) => moneyIo.revise(input),
+    hash: money.hash,
+    svg: (e, view) => money.renderSvg(money.forView(e, view, true)),
   }),
   nets: family<nets.Envelope>({
     kind: "nets",
