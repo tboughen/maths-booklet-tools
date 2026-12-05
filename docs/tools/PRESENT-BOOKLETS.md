@@ -57,7 +57,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   Blue, Green, Lilac), the same control as the Question Bank's (`OverlaySquares.tsx`). Tap the chosen colour again to
   alter it (pale palette or More colours) or remove it; + adds one, up to 12 (Tim, 29 Nov 2026). The choice and the
   list are kept on this computer (`qb-overlay`, `qb-overlays`) and shared with the Question Bank.
-- Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
+- Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom, a fit, folding or opening the Display ribbon and resizing the window all keep the same spot of the same side under the middle of the screen (Tim, 5 Dec 2026).
   The same zoom controls (out, the zoom (tap to go back to fit), in, Fit width, Fit page) are in the foot bar and in
   the Display dock (Tim, 29 Nov 2026). Zoomed in, the Question Bank's overview map shows the page in view with a box for
   the part on screen; click or drag in it to move. Shown or hidden is shared with the Question Bank (`qb-overview`).

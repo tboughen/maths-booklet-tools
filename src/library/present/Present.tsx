@@ -57,6 +57,18 @@ function useBuildDocs(build?: PresentBuild, retry = 0) {
   return docs;
 }
 
+/** The side under the middle of the stage, and how far down it the middle is as a fraction of its height. */
+function middleSide(el: HTMLElement): { side: number; at: number } | null {
+  const s = el.getBoundingClientRect(), middle = s.top + el.clientHeight / 2;
+  let best: { side: number; at: number } | null = null, distance = Infinity;
+  el.querySelectorAll<HTMLElement>("[data-side]").forEach((page) => {
+    const r = page.getBoundingClientRect();
+    const d = middle < r.top ? r.top - middle : middle > r.bottom ? middle - r.bottom : 0;
+    if (d < distance) { distance = d; best = { side: Number(page.dataset.side), at: r.height ? (middle - r.top) / r.height : 0 }; }
+  });
+  return best;
+}
+
 export default function Present({ list, id, at, page, onPageUsed, onClose, onPick, feedback }: Props) {
   const { builds, build } = useMemo(() => findBuild(list, id, at), [list, id, at]);
   const [retry, setRetry] = useState(0);
@@ -146,19 +158,18 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     return () => observer.disconnect();
   }, []);
 
+  // The place in view: the side under the middle of the stage and how far down that side the middle is, as a fraction
+  // of its height. Kept on every scroll, so anything that resizes the pages (a zoom, a fit, folding or opening the
+  // Display ribbon, a window resize) puts the same spot back under the middle (Tim, 5 Dec 2026: no jumping about).
+  const anchor = useRef<{ side: number; at: number } | null>(null);
   // The side under the middle of the stage is the current side.
   const onScroll = useCallback(() => {
     const el = stage.current;
     // The starter board shows one starter at a time (Tim, 3 Dec 2026): the numbers and arrows choose it, never a scroll.
     if (!el || oneSide.current) return;
-    const middle = el.getBoundingClientRect().top + el.clientHeight / 2;
-    let best = 1, distance = Infinity;
-    el.querySelectorAll<HTMLElement>("[data-side]").forEach((page) => {
-      const r = page.getBoundingClientRect();
-      const d = middle < r.top ? r.top - middle : middle > r.bottom ? middle - r.bottom : 0;
-      if (d < distance) { distance = d; best = Number(page.dataset.side); }
-    });
-    setSide(best);
+    const found = middleSide(el);
+    anchor.current = found;
+    setSide(found?.side ?? 1);
   }, []);
   // A side asked for before the booklet has opened is shown as soon as it has.
   const pendingSide = useRef<number | null>(null);
@@ -169,21 +180,23 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     stage.current.scrollTo({ top: page.offsetTop - 16, behavior: "auto" });
     setSide(n);
   }, []);
-  // A zoom keeps the same place in the booklet in view.
-  const place = useRef<number | null>(null);
-  const rememberPlace = () => { const el = stage.current; if (el && el.scrollHeight) place.current = (el.scrollTop + el.clientHeight / 2) / el.scrollHeight; };
+  // A zoom, a fit or a resized stage keeps the same place in the booklet in view.
+  const rememberPlace = useCallback(() => { const el = stage.current; if (el && !oneSide.current) anchor.current = middleSide(el) ?? anchor.current; }, []);
   useLayoutEffect(() => {
-    const el = stage.current;
-    if (!el || place.current === null) return;
-    el.scrollTop = place.current * el.scrollHeight - el.clientHeight / 2;
-    place.current = null;
-  }, [scale]);
+    const el = stage.current, a = anchor.current;
+    if (!el || !a || oneSide.current) return;
+    const page = el.querySelector<HTMLElement>(`[data-side="${a.side}"]`);
+    if (!page) return;
+    const s = el.getBoundingClientRect(), r = page.getBoundingClientRect();
+    const target = el.scrollTop + r.top - s.top + a.at * r.height - el.clientHeight / 2;
+    if (Math.abs(target - el.scrollTop) >= 1) el.scrollTop = target;
+  }, [scale, stageSize.height]);
   // Going in or out of Display resizes the stage: the current side comes back to the top once the new size settles.
   const sideRef = useRef(side); sideRef.current = side;
   const settle = useRef(0);
   useLayoutEffect(() => { settle.current = performance.now() + 400; }, [display]);
   useLayoutEffect(() => { if (pendingSide.current) goTo(pendingSide.current); else if (performance.now() < settle.current) goTo(sideRef.current); }, [display, scale, ready, goTo]);
-  const changeZoom = useCallback((next: number | ((z: number) => number)) => { rememberPlace(); setZoom(next); }, []);
+  const changeZoom = useCallback((next: number | ((z: number) => number)) => { rememberPlace(); setZoom(next); }, [rememberPlace]);
   const changeFit = (next: ZoomFit) => { rememberPlace(); setFit(next); setZoom(1); };
 
   // Ink: undo and redo walk back through the sides in the order they were drawn on.
