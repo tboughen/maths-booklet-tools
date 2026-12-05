@@ -27,6 +27,7 @@ export const TOOL_STORAGE: Record<DiagramKind, string> = {
   "function-machine": "maths-booklet-tools:function-machine:v1",
   "bubble-method": "maths-booklet-tools:bubble-method:v1",
   "probability-objects": "maths-booklet-tools:probability-objects:v1",
+  money: "maths-booklet-tools:money:v1",
   nets: "maths-booklet-tools:nets:v1",
   "written-method": "maths-booklet-tools:written-method:v1",
   "algebra-tiles": "maths-booklet-tools:algebra-tiles:v1",

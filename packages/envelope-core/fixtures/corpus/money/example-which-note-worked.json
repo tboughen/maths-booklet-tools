@@ -1,0 +1,30 @@
+{
+ "kind": "money",
+ "schemaVersion": 1,
+ "rendererVersion": "money-1",
+ "document": {
+  "items": [
+   {
+    "id": "m1",
+    "type": "note",
+    "note": "£10",
+    "label": {
+     "text": "£10",
+     "show": "show"
+    }
+   },
+   {
+    "id": "m2",
+    "type": "note",
+    "note": "£20",
+    "label": {
+     "text": "£20",
+     "show": "show"
+    }
+   }
+  ],
+  "print": "grey",
+  "notes": "actual",
+  "letters": true
+ }
+}

@@ -179,6 +179,17 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     objects: "1 to 4 objects side by side: spinners {type:\"spinner\", labels, angles?, fills?, shape?, pointer?}, dice {type:\"dice\", view?, faces?, marks?} and bags {type:\"bag\", groups:[{label, fill, count}], perRow? (1-10 counters in each row; automatic if left out)}.",
     lines,
   },
+  money: {
+    example,
+    worked,
+    items: "1 to 12 coins {type:\"coin\", coin, face?, label?}, notes {type:\"note\", note, label?} and spaces {type:\"space\", sizeMm?, answer?}, left to right; label left out prints nothing.",
+    print: "grey (default): black-and-white tones for printing; colour: for the board.",
+    notes: "actual (default) or small (60%, printed Not actual size). Coins are always true size.",
+    letters: "true (default) prints A, B, C under the items.",
+    perRow: "1 to 8 items in each row; left out, a row fills 180 mm.",
+    total: "{word?, value?}: a line under the items; the value is typed, never added up.",
+    lines,
+  },
   "bubble-method": {
     example,
     worked,

@@ -1,0 +1,69 @@
+{
+ "kind": "money",
+ "schemaVersion": 1,
+ "rendererVersion": "money-1",
+ "document": {
+  "items": [
+   {
+    "id": "m1",
+    "type": "coin",
+    "coin": "£1",
+    "face": "heads",
+    "label": {
+     "text": "£1",
+     "show": "show"
+    }
+   },
+   {
+    "id": "m2",
+    "type": "coin",
+    "coin": "20p",
+    "face": "value",
+    "label": {
+     "text": "20p",
+     "show": "show"
+    }
+   },
+   {
+    "id": "m3",
+    "type": "coin",
+    "coin": "2p",
+    "face": "heads",
+    "label": {
+     "text": "2p",
+     "show": "show"
+    }
+   },
+   {
+    "id": "m4",
+    "type": "coin",
+    "coin": "50p",
+    "face": "heads",
+    "label": {
+     "text": "50p",
+     "show": "show"
+    }
+   },
+   {
+    "id": "m5",
+    "type": "coin",
+    "coin": "5p",
+    "face": "value",
+    "label": {
+     "text": "5p",
+     "show": "show"
+    }
+   }
+  ],
+  "print": "grey",
+  "notes": "actual",
+  "letters": true,
+  "total": {
+   "word": "Total",
+   "value": {
+    "text": "£1.77",
+    "show": "show"
+   }
+  }
+ }
+}

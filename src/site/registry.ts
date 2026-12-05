@@ -6,7 +6,7 @@ import algebraPreview from "../assets/tool-previews/expanding-factorising.svg";
 import trianglePreview from "../assets/tool-previews/triangles.svg";
 import vennPreview from "../assets/tool-previews/venn.svg";
 import numberLinePreview from "../assets/tool-previews/number-lines.svg";
-import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon } from "./MathsDockIcons";
+import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, MoneyIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon } from "./MathsDockIcons";
 import cuboidPreview from "../assets/tool-previews/cuboids.svg";
 import graphPreview from "../assets/tool-previews/graph-tool.svg";
 import ratioPreview from "../assets/tool-previews/ratio-tables.svg";
@@ -23,6 +23,7 @@ import functionMachinePreview from "../assets/tool-previews/function-machines.sv
 import bubbleMethodPreview from "../assets/tool-previews/bubble-method.svg?no-inline";
 import netsPreview from "../assets/tool-previews/nets.svg?no-inline";
 import probabilityObjectsPreview from "../assets/tool-previews/spinners-dice-bags.svg?no-inline";
+import moneyPreview from "../assets/tool-previews/coins-and-notes.svg?no-inline";
 import algebraTilesPreview from "../assets/tool-previews/algebra-tiles.svg?no-inline";
 import sampleSpacePreview from "../assets/tool-previews/sample-space-diagrams.svg";
 import valueGraphPreview from "../assets/tool-previews/table-of-values-and-graphs.svg";
@@ -60,6 +61,7 @@ export const bookletTools = [
   { id: "algebra-tiles", name: "Algebra tiles", description: "Draw algebra tiles for collecting like terms, including a²b and ab² blocks and negative tiles, with the answer left blank or hidden.", icon: AlgebraTilesIcon, component: toolPage(() => import("../algebra-tiles/AlgebraTilesPage")), preview: { src: algebraTilesPreview, alt: "Algebra tiles for 2a²b + ab² − a²b + 2ab²: a by a by b blocks and a by b by b blocks, one negative, above an answer line." } },
   { id: "sample-space", name: "Sample space diagrams", description: "Make sample space diagrams for two dice, spinners and coins, with outcomes left blank, hidden or circled.", icon: SampleSpaceIcon, component: toolPage(() => import("../sample-space/SampleSpacePage")), preview: { src: sampleSpacePreview, alt: "Sample space diagram for the totals of two dice, with four totals given and the rest left for pupils." } },
   { id: "probability-objects", name: "Spinners, dice and bags", description: "Draw spinners with equal or unequal sectors, dice and bags of counters, with labels left blank or hidden for pupils.", icon: ProbabilityObjectsIcon, component: toolPage(() => import("../probability-objects/ProbabilityObjectsPage")), preview: { src: probabilityObjectsPreview, alt: "An ordinary dice showing 3 beside a fair 8-sided spinner numbered 1 to 8 on its stick." } },
+  { id: "money", name: "Coins and notes", description: "Draw UK coins at actual size and notes, value side or heads, with labels and totals left blank or hidden for pupils.", icon: MoneyIcon, component: toolPage(() => import("../money/MoneyPage")), preview: { src: moneyPreview, alt: "A 20p, 50p, £1 and £2 coin at actual size, value side up, each with a space to write its value." } },
 ] as const;
 
 /** Site pages outside the booklet tools, loaded the same way. */
