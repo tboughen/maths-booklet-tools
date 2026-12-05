@@ -1,7 +1,7 @@
 import { typesetForPrint } from "./typeset";
 import { card as measureCard, growLastSpace } from "./render";
-import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, bookletCode, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, VERSION_MARK, versionMark, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, ncetmChipLabel, MISCONCEPTION, misconceptionBoxColours, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
-import { LESSON_WORDS, ncetmTag, checkInWords, endLabel, lessonShift, tileLines, lessonWords, sectionTitle, type Booklet, type LessonWords, type Intro, type Lesson, type Retrieval, type Revision, type Section } from "./booklet";
+import { A4, BANNER, BOOKEND, BOOKLET_WIDTHS, CONTENTS_HEADING, coverTitle, bookletCode, INTRO_TITLE, introLessons, planRevision, REVISION, retrievalHeadHeight, revisionAnswersSvg, placeRow, CONTINUED_HEAD, RETRIEVAL, retrievalAnswerWidth, retrievalQuestionWidth, retrievalRowHeights, DID_YOU_KNOW, didYouKnowBox, didYouKnowMaths, powersOnly, didYouKnowIcon, CONTINUED_RULE, fitLine, KEY_IDEA, keyIdeaLabelWidth, keyIdeaLines, keyIdeas, keyIdeaTextWidth, planBooklet, planNotes, renderBooklet, renderLessonNotes, STAGE_UNLIT, START_SIZES, startBlockHeight, VERSION_MARK, versionMark, startTextWidth, startTextX, unitLabel, type BookletIssue, type NotesPage, type PlannedLessonPage, sectionBanners, checkInBlock, checkInNote, CHECK_IN, COVER_TAG, coverTag, headingLineRoom, NCETM_CHIP, chipColours, ncetmChipLabel, MISCONCEPTION, misconceptionBoxColours, misconceptionBoxes, misconceptionToneColour, pageMisconception, type NoteWord } from "./booklet-render";
+import { LESSON_WORDS, headingChip, checkInWords, endLabel, lessonShift, tileLines, lessonWords, sectionTitle, type Booklet, type LessonWords, type Intro, type Lesson, type Retrieval, type Revision, type Section } from "./booklet";
 import {
   CARD_RULE,
   cardCell,
@@ -231,13 +231,13 @@ function cornerBadge(number: number, squares: string[], lit: string | null, page
 }
 
 /** A section's heading, its instruction (on the same line when it fits) and the navy rule under it. An answers copy may carry the section's NCETM chip at the line's right-hand end, as the PDF does. */
-function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths: boolean, chip?: { label: string; rid: string; tag: string }): { xml: string; h: number } {
+function sectionHead(section: Section, st: HouseStyle, continued: boolean, maths: boolean, chip?: { label: string; rid: string; tag: string; live: boolean }): { xml: string; h: number } {
   const title = sectionTitle(section) + (continued ? " (continued)" : "");
   const titleW = plainWidth(title, A4.heading, "bold");
   const ins = continued ? "" : section.instruction.trim();
   const inline = !!ins && plainWidth(ins, A4.small) <= W - titleW - 4;
   const head = titleWordRuns(title, { bold: true, color: st.navy, sizeMm: A4.heading }, maths);
-  const c = NCETM_CHIP;
+  const c = { ...NCETM_CHIP, ...chipColours(!!chip?.live) };
   const look = { color: c.ink, sizeMm: c.size, shade: c.fill, border: c.edge };
   const chipXml = chip && !continued ? tab() + `<w:hyperlink r:id="${chip.rid}" w:history="1">${run(" " + chip.tag + "  ", { ...look, bold: true })}${run(chip.label + c.arrow + " ", look)}</w:hyperlink>` : "";
   const tabs = [...(inline ? [{ pos: titleW + 4 }] : []), ...(chipXml ? [{ pos: W, align: "right" as const }] : [])];
@@ -303,12 +303,13 @@ function lessonPage(doc: Booklet["document"], p: PlannedLessonPage, ctx: Ctx, le
       continue;
     }
     if (block.kind === "section") {
-      const label = ctx.view === "answers" && section.ncetm && !block.continued ? ncetmChipLabel(section.ncetm.label, headingLineRoom(section), ncetmTag(section.ncetm)) : null;
-      let chip: { label: string; rid: string; tag: string } | undefined;
-      if (label !== null && section.ncetm) {
+      const found = ctx.view === "answers" && !block.continued ? headingChip(section) : undefined;
+      const label = found ? ncetmChipLabel(found.label, headingLineRoom(section), found.tag) : null;
+      let chip: { label: string; rid: string; tag: string; live: boolean } | undefined;
+      if (label !== null && found) {
         const rid = `rIdLink${ctx.rels.length + 1}`;
-        ctx.rels.push({ id: rid, target: section.ncetm.url, type: "hyperlink" });
-        chip = { label, rid, tag: ncetmTag(section.ncetm) };
+        ctx.rels.push({ id: rid, target: found.url, type: "hyperlink" });
+        chip = { label, rid, tag: found.tag, live: found.live };
       }
       const head = sectionHead(section, st, block.continued, !!ctx.maths, chip);
       out.push(head.xml);

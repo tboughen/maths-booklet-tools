@@ -76,3 +76,14 @@ export async function sideNotes(answers: PDFDocumentProxy, n: number): Promise<S
 }
 
 export const hasNotes = (notes?: SideNotes) => !!notes && (notes.links.length > 0 || !!notes.watch);
+
+/** A link to a live tool (docs/tools/LIVE-TOOLS.md) opens over the lesson instead of in a new tab. */
+export function isLiveTool(url: string) {
+  try { return /\/live-tools\/?$/.test(new URL(url).pathname); } catch { return false; }
+}
+/** The ink key for a live tool, short and the same for the same link: kept with the class's ink for this build. */
+export function liveInkSide(url: string) {
+  let h = 5381;
+  for (const c of url) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0;
+  return `live-${h.toString(36)}`;
+}

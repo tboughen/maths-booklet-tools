@@ -73,6 +73,7 @@ const suites: Suite[] = [
   { name: "bubble-method", server: "dev", testMatch: "bubble-method.spec.ts" },
   { name: "probability-objects", server: "dev", testMatch: "probability-objects.spec.ts" },
   { name: "nets", server: "dev", testMatch: "nets.spec.ts" },
+  { name: "live-tools", server: "dev", testMatch: "live-tools.spec.ts" },
   { name: "algebra-tiles", server: "dev", testMatch: "algebra-tiles.spec.ts" },
   { name: "sample-space", server: "dev", testMatch: "sample-space.spec.ts" },
   { name: "worksheet", server: "dev", testMatch: "worksheet.spec.ts", timeout: 60000 },

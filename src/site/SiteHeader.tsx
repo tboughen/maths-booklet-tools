@@ -9,7 +9,7 @@ export function SiteHeader({ page, section }: { page: PageId; section: SectionId
   const button = useRef<HTMLButtonElement>(null);
   // The library page loads feedback itself and announces the count.
   const rebuilt = useRebuiltCount(page !== "library");
-  const booklet = page !== "question-bank" && page !== "home" && page !== "assessment-follow-up" && page !== "worksheets" && page !== "starters" && page !== "booklets" && page !== "library" && page !== "not-found";
+  const booklet = page !== "question-bank" && page !== "home" && page !== "assessment-follow-up" && page !== "worksheets" && page !== "starters" && page !== "booklets" && page !== "library" && page !== "live-tools" && page !== "not-found";
   useEffect(() => {
     if (!open) return;
     function dismiss(event: PointerEvent) {
