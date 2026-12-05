@@ -17,3 +17,11 @@ export function verifyPartPerformance(value: unknown): PartPerformanceData {
   if (!data || typeof data.version !== "string" || typeof data.questions !== "object" || !data.grades) throw new Error("Part success rates are not in the expected format.");
   return data;
 }
+
+/** Fetches the part rates; undefined when the file cannot load, so pages work without them. */
+export async function loadPartPerformance(url: string, signal?: AbortSignal): Promise<PartPerformanceData | undefined> {
+  try {
+    const response = await fetch(url, { signal });
+    return response.ok ? verifyPartPerformance(await response.json()) : undefined;
+  } catch { return undefined; }
+}

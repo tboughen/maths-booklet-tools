@@ -47,6 +47,7 @@ Per-tool records:
 - [Silent starter tool](tools/SILENT-STARTER-TOOL.md): runs of six silent starters, A5 cards printed two per A4, and the board view.
 - [Worked solutions: the standard](content/WORKED-SOLUTIONS.md) and [their files and registration](content/WORKED-SOLUTION-REGISTRATION.md).
 - [Automatic question accessibility](content/ACCESSIBILITY-TESTING.md).
+- [Typical grade](content/TYPICAL-GRADE.md): the cohort-free difficulty of each question part, and how to use it when choosing questions.
 - [Past-paper examples in Graph tool and Ratio tables](content/TOOL-SOURCE-EXAMPLES.md).
 - [Mock set 1](mock-set-01/README.md).
 
