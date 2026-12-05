@@ -74,7 +74,7 @@ test("typical grade shows on each question and filters the list", async ({ page 
   const results = page.locator(".qb-results .qb-result");
   const filtered = await results.count();
   expect(filtered).toBeGreaterThan(0);
-  await expect(page.locator(".qb-results .qb-grade")).toHaveCount(filtered);
+  await expect(page.locator(".qb-results .qb-grade:not(.qb-ao)")).toHaveCount(filtered);
   // Clearing the grade range brings back the unmeasured and out-of-range questions.
   await page.locator("details.qb-filters summary").click();
   await page.getByRole("group", { name: "Typical grade" }).getByLabel("From").selectOption("0");
@@ -87,4 +87,26 @@ test("typical grade shows on each question and filters the list", async ({ page 
   const mix = page.getByRole("img", { name: /^Marks by typical grade: grade 1: \d+/ });
   await expect(mix).toBeVisible();
   await expect(mix).toHaveAccessibleName(/not measured: \d+\.$/);
+});
+
+test("assessment objectives show on each exam question and filter the list", async ({ page }) => {
+  await page.goto("/question-bank?code=U851&ao=1&question=1MA1_NOV_2018_2F_Q4");
+  await page.locator("details.qb-filters summary").click();
+  await expect(page.getByLabel("Assessment objective")).toHaveValue("1");
+  await page.locator("details.qb-filters summary").click();
+  await page.getByRole("button", { name: /\d+ questions?$/ }).first().click();
+  const results = page.locator(".qb-results .qb-result");
+  const filtered = await results.count();
+  expect(filtered).toBeGreaterThan(0);
+  await expect(page.locator(".qb-results .qb-ao")).toHaveCount(filtered);
+  await expect(page.locator(".qb-results .qb-ao").first()).toContainText("AO1");
+  await page.locator("details.qb-filters summary").click();
+  await page.getByLabel("Assessment objective").selectOption("0");
+  await expect(page).not.toHaveURL(/ao=/);
+  await expect.poll(() => results.count()).toBeGreaterThan(filtered);
+  // The paper review totals the marks on each AO against Edexcel's target.
+  await page.getByRole("button", { name: "Add all matching questions" }).click();
+  await page.getByRole("button", { name: /^Review paper/ }).first().click();
+  await expect(page.locator(".qb-ao-mix")).toContainText(/AO1 \d+ marks? \(\d+%\), AO2 \d+ marks? \(\d+%\), AO3 \d+ marks? \(\d+%\)/);
+  await expect(page.locator(".qb-ao-mix")).toContainText("Edexcel's target:");
 });
