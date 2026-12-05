@@ -5,13 +5,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BankIndex } from "./catalogueLoader";
 import { PAPER_STORAGE_KEY } from "./paper-storage";
 
-const mocks = vi.hoisted(() => ({index: undefined as unknown, loaded: false, detail: undefined as Record<string, unknown> | undefined}));
+const mocks = vi.hoisted(() => ({index: undefined as unknown, loaded: false, detail: undefined as Record<string, unknown> | undefined, tagsFail: false}));
 vi.mock("./catalogueLoader", () => ({
   fetchCatalogueIndex: () => Promise.resolve(mocks.index).then(index => { mocks.loaded = true; return index; }),
   createDetailLoader: () => ({load: (questions: Record<string, unknown>[]) => mocks.detail ? Promise.resolve(questions.map(q => ({...q, ...mocks.detail}))) : new Promise(() => undefined)}),
 }));
 vi.mock("./PdfView", () => ({PdfView: () => null}));
-vi.mock("./readiness", async original => ({...await original<typeof import("./readiness")>(), loadQuestionTags: async () => ({kind: "question-scheme-tags", objectives: {"NP1.01": {year: 7, term: 1, text: "Understand the term multiple"}, "A7.03": {year: 9, term: 1, text: "Find the gradient of a line"}}, parts: {"q1#1": {on: ["A7.03"], readyAfter: "A7.03"}}})}));
+vi.mock("./readiness", async original => ({...await original<typeof import("./readiness")>(), loadQuestionTags: async () => mocks.tagsFail ? null : ({kind: "question-scheme-tags", objectives: {"NP1.01": {year: 7, term: 1, text: "Understand the term multiple"}, "A7.03": {year: 9, term: 1, text: "Find the gradient of a line"}}, parts: {"q1#1": {on: ["A7.03"], readyAfter: "A7.03"}}})}));
 vi.mock("../worksheet/ai/scheme", () => ({loadSchoolScheme: async () => ({units: [{code: "A7", title: "Straight line graphs"}]})}));
 vi.mock("./pdf", () => ({assetUrl: (p: string) => p, downloadBlob: vi.fn(), preloadQuestion: vi.fn(), questionImage: vi.fn(), stackImage: vi.fn()}));
 
@@ -39,7 +39,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 });
-afterEach(() => { localStorage.clear(); mocks.loaded = false; mocks.detail = undefined; });
+afterEach(() => { localStorage.clear(); mocks.loaded = false; mocks.detail = undefined; mocks.tagsFail = false; });
 
 describe("question bank: a link's invalid view", () => {
   it("reports a badly written view after the catalogue loads and writes back the corrected address", async () => {
@@ -129,6 +129,18 @@ describe("question bank: terms and units", () => {
     mocks.index = index();
     await loaded("?units=A7,GM99");
     expect(await screen.findByText("Filters: GM99 is not in the scheme, so left out.")).toBeInTheDocument();
+  });
+
+  it("says so when the scheme cannot load, and asks again on the next click", async () => {
+    mocks.index = index();
+    mocks.tagsFail = true;
+    await loaded("");
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Choose terms and units"})));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The scheme could not load.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    mocks.tagsFail = false;
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Choose terms and units"})));
+    expect(await screen.findByRole("dialog", {name: "Choose terms and units"})).toBeInTheDocument();
   });
 
   it("chooses a term by its tick, counts live, and puts the choice in the address", async () => {

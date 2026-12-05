@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import "./scheme-unit-picker.css";
 import { formatCount } from "./format";
 import { TERM_NAMES, unitSummary, type SchemeUnit } from "./schemeSearch";
 
@@ -27,7 +28,7 @@ export function SchemeUnitPicker({open, units, chosen, anyTaught, count, onApply
     <form method="dialog" onSubmit={e => { e.preventDefault(); onApply(units.filter(u => on.has(u.code)).map(u => u.code), any); }}>
       <div className="qb-units-bar">
         <h2 id="qb-units-title">Choose terms and units</h2>
-        <span><span className="qb-units-count" aria-live="polite">{formatCount(total)}</span> question{total === 1 ? "" : "s"}</span>
+        <span aria-live="polite"><span className="qb-units-count">{formatCount(total)}</span> question{total === 1 ? "" : "s"}</span>
         <span className="qb-units-summary">{unitSummary(units, on) || "Nothing chosen yet. Tick a term to start."}</span>
         <label><input type="checkbox" checked={!any} onChange={e => setAny(!e.target.checked)}/> Only what's been taught</label>
         <div className="qb-units-actions">
@@ -40,7 +41,7 @@ export function SchemeUnitPicker({open, units, chosen, anyTaught, count, onApply
         {terms.map(({term, units: termUnits}) => {
           const codes = termUnits.map(u => u.code), n = codes.filter(code => on.has(code)).length, name = year >= 11 ? `Year ${year}` : TERM_NAMES[term], id = `qb-term-${year}-${term}`;
           return <section key={term} role="group" aria-label={year >= 11 ? `Year ${year}` : `Year ${year} ${name.toLowerCase()}`} className={`qb-units-term${n ? " active" : ""}`}>
-            <div className="qb-units-term-head"><label htmlFor={id}><input id={id} type="checkbox" checked={n === codes.length} ref={el => { if (el) el.indeterminate = n > 0 && n < codes.length; }} onChange={() => toggle(codes, n < codes.length)} aria-label={`Year ${year} ${year >= 11 ? "" : name.toLowerCase()}`.trim()}/>{name}</label><span>{n} of {codes.length} unit{codes.length === 1 ? "" : "s"}</span></div>
+            <div className="qb-units-term-head"><label htmlFor={id}><input id={id} type="checkbox" checked={n === codes.length} ref={el => { if (el) el.indeterminate = n > 0 && n < codes.length; }} onChange={() => toggle(codes, n < codes.length)} aria-label={year >= 11 ? `All Year ${year} units` : `Year ${year} ${name.toLowerCase()}`}/>{name}</label><span>{n} of {codes.length} unit{codes.length === 1 ? "" : "s"}</span></div>
             <div className="qb-units-list">{termUnits.map(u => <button key={u.code} type="button" className="qb-unit" aria-pressed={on.has(u.code)} title={u.title} onClick={() => toggle([u.code], !on.has(u.code))}><i aria-hidden="true">{on.has(u.code) ? "✓" : ""}</i><b>{u.code}</b><span>{u.title}</span></button>)}</div>
           </section>;
         })}

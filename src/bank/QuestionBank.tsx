@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, BookOpen, Check, Copy, Download, FileDown, List, Maximize2, MoreHorizontal, Pencil, Plus, SlidersHorizontal, X } from "lucide-react";
 import { flushSync } from "react-dom";
 import { PdfView } from "./PdfView";
@@ -30,12 +30,13 @@ import { createDetailLoader, fetchCatalogueIndex, type BankIndex, type DetailLoa
 import { withPerformance } from "./performance";
 import { loadQuestionTags, type TagFile } from "./readiness";
 import { mightBeSchemeCode, normalizeSchemeCode, rankSuggestions, SCHEME_CODE, schemeUnits, unitSummary, withinUnits, withSchemeCodes } from "./schemeSearch";
-import { SchemeUnitPicker } from "./SchemeUnitPicker";
 import { loadSchoolScheme } from "../worksheet/ai/scheme";
 import { PerformanceBadge } from "./PerformanceBadge";
 import "./question-bank.css";
 import { pageHref, readPage } from "../site/routes";
 import { formatCount } from "./format";
+// The term and unit picker (and its styles) loads the first time someone opens it.
+const SchemeUnitPicker = lazy(() => import("./SchemeUnitPicker").then(m => ({default: m.SchemeUnitPicker})));
 
 type WebContext = {registerTool: (tool: {name:string;description:string;inputSchema:object;annotations:{readOnlyHint:boolean};execute:(input:unknown)=>unknown},options:{signal:AbortSignal})=>void|Promise<void>};
 /** The bank page's path and query for a route. */
@@ -143,11 +144,13 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   // they are fetched only when the search or the address looks like a scheme code.
   const [scheme,setScheme]=useState<{tags:TagFile;titles:Record<string,string>}|null>();
   const [schemeAsked,setSchemeAsked]=useState(false);
-  const [pickerOpen,setPickerOpen]=useState(false);
+  const [pickerOpen,setPickerOpen]=useState(false),[pickerUsed,setPickerUsed]=useState(false),[pickerFailed,setPickerFailed]=useState(false);
   const windowOn=!route.paper&&!!route.units?.length;
   const wantScheme=schemeAsked||windowOn||mightBeSchemeCode(search)||mightBeSchemeCode(route.code);
   useEffect(()=>{if(!wantScheme||scheme!==undefined)return;let live=true;void Promise.all([loadQuestionTags(),loadSchoolScheme()]).then(([tags,school])=>{if(live)setScheme(tags?{tags,titles:Object.fromEntries((school?.units??[]).map(u=>[u.code,u.title]))}:null);});return()=>{live=false;};},[wantScheme,scheme]);
   useEffect(()=>{setScheme(previous=>previous===null?undefined:previous);},[reload,route.code]);
+  // A picker asked for while the tags were loading opens when they arrive; if they fail it closes and says so.
+  useEffect(()=>{if(scheme===null&&pickerOpen){setPickerOpen(false);setPickerFailed(true);}else if(scheme)setPickerFailed(false);},[scheme,pickerOpen]);
   const schemePending=(windowOn||mightBeSchemeCode(route.code))&&scheme===undefined;
   // The viewer's catalogue: the catalogue with scheme codes added. The Paper builder stays on Sparx codes.
   const schemed=useMemo(()=>catalogue&&scheme?withSchemeCodes(catalogue,scheme.tags,scheme.titles):catalogue,[catalogue,scheme]);
@@ -352,7 +355,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
         <div className="qb-toolbar-actions">
           <div className="qb-performance-toggle-wrap"><label className="qb-performance-toggle"><input type="checkbox" aria-describedby="qb-performance-hint" checked={showPerformance} onChange={e=>setShowPerformance(e.target.checked)}/> Show national average score</label><small id="qb-performance-hint">Pearson exam results where they exist; mock samples and estimates are labelled</small></div>
           <button className="qb-button" aria-expanded={listOpen} onClick={()=>setListOpen(!listOpen)}><List size={18}/>{countText}</button>
-          {!route.paper&&<details className="qb-filters"><summary><SlidersHorizontal size={16}/> Filters{route.tier!=="all"||route.calculator!=="all"||route.collection!=="all"||route.crossover!=="all"||route.revision!=="hide"||windowOn?" · active":""}</summary><div><label>Tier <select value={route.tier} onChange={e=>go({...route,tier:e.target.value as BankRoute["tier"],question:"",view:0})}><option value="all">Both tiers</option><option value="F">Foundation</option><option value="H">Higher</option></select></label><label>Calculator <select value={route.calculator} onChange={e=>go({...route,calculator:e.target.value as BankRoute["calculator"],question:"",view:0})}><option value="all">Either</option><option value="yes">Calculator</option><option value="no">Non-calculator</option></select></label><label>Collection <select value={route.collection} onChange={e=>go({...route,collection:e.target.value as BankRoute["collection"],question:"",view:0})}><option value="all">All sources</option><option value="past">Past papers</option><option value="mock">Mock papers</option><option value="ks2">KS2 tests</option></select></label><label>Crossover <select value={route.crossover} onChange={e=>go({...route,crossover:e.target.value as BankRoute["crossover"],question:"",view:0})}><option value="all">All questions</option><option value="only">On both tiers only</option></select></label><label>Year 11 revision papers <select value={route.revision} onChange={e=>go({...route,revision:e.target.value as BankRoute["revision"],question:"",view:0})}><option value="hide">Hidden</option><option value="include">Included</option></select></label><div className="qb-units-filter">Terms and units<button type="button" className="qb-button" onClick={()=>{setSchemeAsked(true);setPickerOpen(true);}}>{windowOn?"Change terms and units":"Choose terms and units"}</button>{windowOn&&windowLabel&&<span>{windowLabel}</span>}</div><button className="qb-text-button" onClick={()=>go({...route,tier:"all",calculator:"all",collection:"all",crossover:"all",revision:"hide",units:undefined,anyTaught:undefined,question:"",view:0})}>Clear filters</button></div></details>}
+          {!route.paper&&<details className="qb-filters"><summary><SlidersHorizontal size={16}/> Filters{route.tier!=="all"||route.calculator!=="all"||route.collection!=="all"||route.crossover!=="all"||route.revision!=="hide"||windowOn?" · active":""}</summary><div><label>Tier <select value={route.tier} onChange={e=>go({...route,tier:e.target.value as BankRoute["tier"],question:"",view:0})}><option value="all">Both tiers</option><option value="F">Foundation</option><option value="H">Higher</option></select></label><label>Calculator <select value={route.calculator} onChange={e=>go({...route,calculator:e.target.value as BankRoute["calculator"],question:"",view:0})}><option value="all">Either</option><option value="yes">Calculator</option><option value="no">Non-calculator</option></select></label><label>Collection <select value={route.collection} onChange={e=>go({...route,collection:e.target.value as BankRoute["collection"],question:"",view:0})}><option value="all">All sources</option><option value="past">Past papers</option><option value="mock">Mock papers</option><option value="ks2">KS2 tests</option></select></label><label>Crossover <select value={route.crossover} onChange={e=>go({...route,crossover:e.target.value as BankRoute["crossover"],question:"",view:0})}><option value="all">All questions</option><option value="only">On both tiers only</option></select></label><label>Year 11 revision papers <select value={route.revision} onChange={e=>go({...route,revision:e.target.value as BankRoute["revision"],question:"",view:0})}><option value="hide">Hidden</option><option value="include">Included</option></select></label><div className="qb-units-filter">Terms and units<button type="button" className="qb-button" onClick={()=>{setSchemeAsked(true);setPickerUsed(true);setPickerOpen(true);if(scheme===null)setScheme(undefined);}} aria-busy={pickerOpen&&scheme===undefined}>{pickerOpen&&scheme===undefined?"Loading terms and units…":windowOn?"Change terms and units":"Choose terms and units"}</button>{pickerFailed&&!pickerOpen&&<span role="alert">The scheme could not load. Check you are still signed in, then try again.</span>}{windowOn&&windowLabel&&<span>{windowLabel}</span>}</div><button className="qb-text-button" onClick={()=>go({...route,tier:"all",calculator:"all",collection:"all",crossover:"all",revision:"hide",units:undefined,anyTaught:undefined,question:"",view:0})}>Clear filters</button></div></details>}
           <button className="qb-button" disabled={hasDraftIntent(draft)?!entries.length:!results.length} onClick={startExport}><FileDown size={18}/>{hasDraftIntent(draft)?`Review paper (${formatCount(entries.length)})`:route.paper?"Export this paper":"Export matching questions"}</button>
           <button className="qb-button qb-primary" disabled={!question} onClick={()=>{setDisplay(true);(document.activeElement as HTMLElement)?.blur();}}><Maximize2 size={18}/> Display</button>
         </div>
@@ -402,7 +405,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
       {!display&&!topicsMode&&hasDraftIntent(draft)&&yourPaper()}
     </main>
     <ReportDialog details={report} onClose={()=>setReport(undefined)} onSent={()=>{setReport(undefined);setNotice("Thank you. Your report has been sent.");}}/>
-    <SchemeUnitPicker open={pickerOpen&&!!scheme} units={units} chosen={route.units??[]} anyTaught={!!route.anyTaught} count={countUnits} onClose={()=>setPickerOpen(false)} onApply={(next,any)=>{setPickerOpen(false);go({...route,units:next.length?next:undefined,anyTaught:next.length&&any?true:undefined,question:"",view:0});}}/>
+    {pickerUsed&&<Suspense fallback={null}><SchemeUnitPicker open={pickerOpen&&!!scheme} units={units} chosen={route.units??[]} anyTaught={!!route.anyTaught} count={countUnits} onClose={()=>setPickerOpen(false)} onApply={(next,any)=>{setPickerOpen(false);go({...route,units:next.length?next:undefined,anyTaught:next.length&&any?true:undefined,question:"",view:0});}}/></Suspense>}
     <PaperReviewDialog note={reviewNote} loadDetails={loadDetails} open={reviewOpen} active={active} entries={entries} version={catalogue?.version||""} showPerformance={showPerformance} onShowPerformance={setShowPerformance} catalogue={catalogue} tier={route.tier} excluded={draft.excluded.length} partsOnly={!!draft.partsOnly} onPartsOnly={value=>dispatchDraft({type:"partsOnly",value})} onClose={()=>setReviewOpen(false)} onRemove={key=>dispatchDraft({type:"exclude",key})} onMove={(key,direction)=>dispatchDraft({type:"move",key,direction,visible:entries.map(e=>e.key)})} onRestore={()=>dispatchDraft({type:"restore"})}/>
 
   </div>;

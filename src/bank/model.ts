@@ -187,7 +187,7 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
 
 /** The chosen scheme units in an address ("NP10,GM3"), kept only when written like unit codes, without repeats. */
 function schemeUnitsOf(units: string | null, taught: string | null): Pick<BankRoute, "units" | "anyTaught"> {
-  const codes = [...new Set((units ?? "").split(",").map(code => code.trim().toUpperCase()).filter(code => SCHEME_UNIT.test(code)))];
+  const codes = [...new Set((units ?? "").split(",").map(code => code.trim().toUpperCase().replace(/^([A-Z]+)0+(?=\d)/, "$1")).filter(code => SCHEME_UNIT.test(code)))];
   return codes.length ? {units: codes, ...(taught === "any" ? {anyTaught: true} : {})} : {};
 }
 

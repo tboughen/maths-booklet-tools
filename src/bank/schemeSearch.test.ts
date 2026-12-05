@@ -72,13 +72,18 @@ describe("terms and units", () => {
     const retired = {...tags, parts: {...tags.parts, "q2#2": {on: ["GM7.06"], readyAfter: "A8.02"}}};
     expect(withinUnits(searched, retired, units, new Set(["A8"])).questions.map(q => q.id)).toEqual(["q1", "q2"]);
   });
+  it("shows a part with no readyAfter only when every part is asked for", () => {
+    const unready = {...tags, parts: {...tags.parts, "q2#2": {on: ["A7.01"]}}};
+    expect(withinUnits(searched, unready, units, new Set(["A7"])).questions.map(q => q.id)).toEqual(["q1", "q3"]);
+    expect(withinUnits(searched, unready, units, new Set(["A7"]), true).questions.map(q => q.id)).toEqual(["q1", "q2", "q3"]);
+  });
   it("sums up the choice by year and term", () => {
     expect(unitSummary(units, new Set(["A7", "A8"]))).toBe("Y9 all · 2 units");
     expect(unitSummary(units, new Set(["A8"]))).toBe("Y9 autumn (part) · 1 unit");
     expect(unitSummary(units, new Set())).toBe("");
   });
   it("keeps the units in the address", () => {
-    const route = readRoute("?code=A7&units=np10,GM3,GM3,A7.03,nonsense&taught=any&tier=F");
+    const route = readRoute("?code=A7&units=np10,GM03,GM3,A7.03,nonsense&taught=any&tier=F");
     expect([route.units, route.anyTaught]).toEqual([["NP10", "GM3"], true]);
     expect(routeQuery(route)).toBe("?code=A7&tier=F&units=NP10,GM3&taught=any");
     expect(readRoute("?taught=any").anyTaught).toBeUndefined();

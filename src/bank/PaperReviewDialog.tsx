@@ -8,7 +8,7 @@ import { formatCount } from "./format";
 import { addedNote, servedParts, type ServedParts } from "./cuts";
 
 type LoadDetails = <Q extends BankListQuestion>(questions:Q[])=>Promise<(Q&BankQuestion)[]>;
-interface Props { /** A note shown at the top of the review, such as one about a From / Up to range. */ note?:string;loadDetails:LoadDetails;showPerformance?:boolean;onShowPerformance?:(show:boolean)=>void;catalogue?:BankCatalogue<BankListQuestion>;tier?:Tier;open:boolean;active:boolean;entries:PaperEntry[];version:string;excluded:number;partsOnly?:boolean;onPartsOnly?:(value:boolean)=>void;onClose:()=>void;onRemove:(key:string)=>void;onMove:(key:string,direction:number)=>void;onRestore:()=>void }
+interface Props { /** A note shown at the top of the review, such as one about chosen terms and units. */ note?:string;loadDetails:LoadDetails;showPerformance?:boolean;onShowPerformance?:(show:boolean)=>void;catalogue?:BankCatalogue<BankListQuestion>;tier?:Tier;open:boolean;active:boolean;entries:PaperEntry[];version:string;excluded:number;partsOnly?:boolean;onPartsOnly?:(value:boolean)=>void;onClose:()=>void;onRemove:(key:string)=>void;onMove:(key:string,direction:number)=>void;onRestore:()=>void }
 function QuestionPreview({entry,loadDetails}:{entry:PaperEntry;loadDetails:LoadDetails}) {
   const [open,setOpen]=useState(false),[scheme,setScheme]=useState(false),[q,setQuestion]=useState<BankQuestion>(),[failed,setFailed]=useState("");
   // The views come from the question's paper file, fetched the first time the preview opens.

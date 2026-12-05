@@ -116,11 +116,11 @@ export function withinUnits<Q extends BankListQuestion, C extends BankCatalogue<
   const inside = new Set<string>();
   for (const [key, part] of Object.entries(tags.parts)) {
     const hash = key.indexOf("#");
-    if (hash < 0 || !part.readyAfter) continue;
+    if (hash < 0) continue;
     // A "+H" code (needs the objective's Higher-only part) sits at its objective in the order.
-    const ready = rank.get(objectiveOf(part.readyAfter));
+    const ready = part.readyAfter ? rank.get(objectiveOf(part.readyAfter)) : undefined;
     const known = (part.on ?? []).map(objectiveOf).filter(code => rank.has(code));
-    const practised = (known.length ? known : [objectiveOf(part.readyAfter)]).map(unitOf);
+    const practised = (known.length ? known : part.readyAfter ? [objectiveOf(part.readyAfter)] : []).map(unitOf);
     if (!practised.some(unit => chosen.has(unit))) continue;
     if (!anyTaught && (ready === undefined || ready > limit)) continue;
     for (const label of key.slice(hash + 1).split("+")) inside.add(`${key.slice(0, hash)}#${label}`);
