@@ -57,7 +57,8 @@ export function readLaunchSource(input: unknown): LaunchSource | null {
 }
 
 /** Where a launch's question prints: the side of the lesson's own PDF (1-based) and the card's box in millimetres. */
-export type LaunchSpot = { launch: number; side: number; x: number; y: number; w: number; h: number; /** The question's printed number, e.g. "Q1". */ label: string };
+export type LaunchSpot = { launch: number; side: number; x: number; y: number; w: number; h: number; /** The question's printed number, e.g. "Q1". */ label: string;
+  /** How many sides the lesson has: a PDF with another count (a unit booklet, say) is not the lesson's own, so its sides don't match. */ sides: number };
 
 /**
  * Where each launch's question is on the lesson's sides, from the same plan that drew the PDF. A lesson PDF holds
@@ -71,7 +72,8 @@ export function launchSpots(source: LaunchSource, options: Pick<BookletRenderOpt
     const spot = rendered.cards.find((c) => c.lesson === l.lesson && c.section === l.section && c.card === l.card);
     const first = rendered.lessonPages[l.lesson];
     const number = lessonLabels(source.booklet.document.lessons[l.lesson])[l.section]?.[l.card];
-    if (spot && first) spots.push({ launch: i, side: spot.page - first + 1, x: spot.x, y: spot.y, w: spot.w, h: spot.h, label: number == null ? "the question" : `Q${number}` });
+    const sides = (rendered.lessonPages[l.lesson + 1] ?? rendered.retrievalPage ?? rendered.revisionPage ?? rendered.pages.length + 1) - first;
+    if (spot && first) spots.push({ launch: i, side: spot.page - first + 1, x: spot.x, y: spot.y, w: spot.w, h: spot.h, label: number == null ? "the question" : `Q${number}`, sides });
   });
   return spots;
 }

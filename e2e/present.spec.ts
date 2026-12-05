@@ -919,7 +919,7 @@ test("a launch button beside a skill's first question opens its I do / We do / Y
   await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
   await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
     ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
-    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", 8) }));
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
   await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
   await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   const open = page.getByRole("button", { name: `I do, We do, You do for ${spot.label}` });
@@ -967,6 +967,16 @@ test("a launch button beside a skill's first question opens its I do / We do / Y
   await board.getByRole("button", { name: "You do" }).click();
   await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight");
   await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "1");
+  // Up and down step the You do too, never the booklet behind the board.
+  await page.keyboard.press("ArrowUp");
+  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 2 of 3");
+  await page.keyboard.press("ArrowDown");
+  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 3 of 3");
+  // The pen bar's Clear clears the cards on the board.
+  await page.keyboard.press("p");
+  await page.getByRole("button", { name: "Clear this view" }).click();
+  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await page.keyboard.press("Escape");
   await board.getByRole("button", { name: /Back to/ }).click();
   await expect(board).toBeHidden();
 });

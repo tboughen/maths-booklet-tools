@@ -31,6 +31,15 @@ import type { LaunchSource, LaunchSpot } from "../../../packages/resource-core/s
 import "./present.css";
 
 type Size = { width: number; height: number };
+/** Launch button size in millimetres. */
+const LAUNCH_BUTTON = 8.5;
+/**
+ * Where a launch button goes across the side, in millimetres: in the left margin beside a left-column or full-width
+ * question, and in the right margin beside a right-column one, so it never sits on the other column's working space.
+ */
+const launchButtonX = (l: { x: number; w: number }, pageWidth: number) =>
+  l.x > pageWidth / 3 ? Math.min(l.x + l.w + 0.5, pageWidth - LAUNCH_BUTTON - 0.5) : Math.max(0.5, l.x - LAUNCH_BUTTON - 1);
+
 /** PDF points in a millimetre: the sides are drawn in points, launches are placed in millimetres. */
 const MM_PT = 72 / 25.4;
 type InkAction = AnnotationAction | { type: "replace"; state: AnnotationState };
@@ -402,9 +411,14 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const newerBuild = useMemo(() => { if (!cls || !build || build.resource.starter) return undefined; const k = lastBuildFor(cls, builds.map((b) => b.key), siteList); return k && k !== build.key ? builds.find((b) => b.key === k) : undefined; }, [cls, build, builds, siteList]);
   const buildKeyRef = useRef(build?.key); buildKeyRef.current = build?.key;
   const onBuild = useCallback((key: string) => key.startsWith(`${buildKeyRef.current}|`), []);
-  const clearSide = () => pen.clear([inkKey(side)]);
-  const clearAll = () => pen.clear(sizes.map((_, n) => inkKey(n + 1)));
+  // While a launch board is open, Clear clears the cards on the board, never the hidden side behind it.
+  const [launchShowing, setLaunchShowing] = useState<string[]>([]);
+  const launchOpenRef = useRef(launchOpen); launchOpenRef.current = launchOpen;
+  const shownKeys = launchOpen !== null ? launchShowing : [inkKey(side)];
+  const clearSide = () => pen.clear(shownKeys);
   const buildInk = useMemo(() => Object.fromEntries(Object.entries(ink).filter(([k]) => k.startsWith(`${build?.key}|`))), [ink, build?.key]);
+  // Clear all clears every side and every launch card of this build.
+  const clearAll = () => pen.clear([...new Set([...sizes.map((_, n) => inkKey(n + 1)), ...Object.keys(buildInk)])]);
 
   const { settings, drawing, now } = pen;
 
@@ -436,6 +450,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       const k = e.key.toLowerCase();
       if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (display) leaveDisplay(); return; }
       if (handlePenKey(e, onBuild)) return;
+      // The launch board takes its own keys; the booklet behind it stays where it is.
+      if (launchOpenRef.current !== null) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (target.closest(".qb-annotate-bar") && e.key.startsWith("Arrow")) return;
       if (e.key === "ArrowRight" || e.key === "PageDown" || (e.key === "ArrowDown" && !e.shiftKey && !target.closest("button"))) { e.preventDefault(); goTo(Math.min(sizes.length, side + 1)); return; }
@@ -469,7 +485,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const file = showAnswers ? build.print.answers ?? build.answers! : build.print.pupil;
   const tint = overlayColour(overlay);
   const cursor = pen.cursor(scale);
-  const sideHasInk = layerOf(ink, inkKey(side)).strokes.length > 0;
+  const sideHasInk = shownKeys.some((k) => layerOf(ink, k).strokes.length > 0);
   const annotateButton = <button type="button" className="qb-button qb-annotate-toggle" aria-pressed={annotating} title="Annotate on screen · P" onClick={pen.toggle}><Pencil size={16} aria-hidden="true" />Annotate</button>;
   const copySwitch = <div className="qb-segment present-copy" role="group" aria-label="Copy">
     <button type="button" className="qb-button" aria-pressed={!showAnswers} onClick={() => setAnswers(false)}>Pupil</button>
@@ -507,13 +523,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} off={starterBoard && i + 1 !== Math.min(Math.max(side, 1), sizes.length)} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} answers={showAnswers} show={!showAnswers && !mismatch && docs.answers ? notesShown : undefined}
                   // Pinning a comment wins over the pen: with the pen up, the tap still drops the pin (Tim, 30 Nov).
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating && !pinMode} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
-                  launches={starterBoard ? undefined : launches?.spots.filter((l) => l.side === i + 1)} onLaunch={setLaunchOpen}
+                  launches={starterBoard ? undefined : launches?.spots.filter((l) => l.side === i + 1 && l.sides === sizes.length)} onLaunch={setLaunchOpen}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
           {ready && launches && launchOpen !== null && launches.source.launches[launchOpen] && <LaunchBoard source={launches.source} launch={launches.source.launches[launchOpen]} index={launchOpen}
             label={launches.spots.find((l) => l.launch === launchOpen)?.label ?? "the booklet"} picture={launches.picture}
             inkKey={(card) => `${build.key}|L${launchOpen + 1}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
-            active={annotating} settings={settings} tint={tint} cursor={cursor} onClose={() => setLaunchOpen(null)} />}
+            active={annotating} settings={settings} tint={tint} cursor={cursor} onClose={() => setLaunchOpen(null)} onShowing={setLaunchShowing} />}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
@@ -719,10 +735,10 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
         {show && hasNotes(notes) && <NotesOnPage notes={notes!} show={show} scale={scale} />}
         {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
         <AnnotationLayer strokes={strokes} width={size.width} height={size.height} scale={scale} active={active} settings={settings} onCommit={onCommit} />
-        {/* Launches (Tim, 5 Dec 2026): a small button in the left margin beside the first question of each skill opens
+        {/* Launches (Tim, 5 Dec 2026): a small button in the margin beside the first question of each skill opens
             its I do / We do / You do board. Screen only; it sits in the margin, so nothing on the page moves. */}
         {!pinMode && launches?.map((l) => <button key={l.launch} type="button" className="present-launch-open" onClick={() => onLaunch?.(l.launch)}
-          title={`I do, We do, You do for ${l.label}`} aria-label={`I do, We do, You do for ${l.label}`} style={{ left: Math.max(1, l.x - 10) * MM_PT * scale, top: (l.y + 1) * MM_PT * scale, width: 8.5 * MM_PT * scale, height: 8.5 * MM_PT * scale }}>
+          title={`I do, We do, You do for ${l.label}`} aria-label={`I do, We do, You do for ${l.label}`} style={{ left: launchButtonX(l, size.width / MM_PT) * MM_PT * scale, top: (l.y + 1) * MM_PT * scale, width: LAUNCH_BUTTON * MM_PT * scale, height: LAUNCH_BUTTON * MM_PT * scale }}>
           <Play size={Math.max(10, 4.5 * MM_PT * scale)} aria-hidden="true" /></button>)}
         {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on page ${n}`} />)}
         {/* The NCETM chips open their page as in the side panel. With the pen up the whole chip is the link; while

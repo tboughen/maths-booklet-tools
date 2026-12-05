@@ -850,6 +850,7 @@ test('Present ink refuses what it should', async () => {
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { x: [] } } }, env })).response.status, 400);
   // Launch cards are L1i, L1w, L1y1 to L1y10; other names are refused.
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { L1q: [] } } }, env })).response.status, 400);
+  for (const bad of ['L0i', 'L1y0', 'L1y11', 'L100w']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 1: [{ id: 'a', kind: 'eraser', points: [] }] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, pad: 'x'.repeat(1_500_001) } }, env })).response.status, 413);
   assert.equal((await ink('DELETE', { env })).response.status, 405);

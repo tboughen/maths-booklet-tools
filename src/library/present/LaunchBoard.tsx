@@ -30,9 +30,11 @@ type Props = {
   active: boolean; settings: AnnotationSettings; tint?: string; onClose: () => void;
   /** The pen's pointer, as on the sides. */
   cursor?: string;
+  /** The ink keys of the cards on the board now, so the pen bar's Clear clears what the teacher sees. */
+  onShowing?: (keys: string[]) => void;
 };
 
-export function LaunchBoard({ launch, label, picture, inkKey, strokes, onCommit, active, settings, tint, onClose, cursor }: Props) {
+export function LaunchBoard({ launch, label, picture, inkKey, strokes, onCommit, active, settings, tint, onClose, cursor, onShowing }: Props) {
   const board = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1200, height: 700 });
   useLayoutEffect(() => {
@@ -51,10 +53,10 @@ export function LaunchBoard({ launch, label, picture, inkKey, strokes, onCommit,
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select")) return;
-      // The arrows step the You do questions here, never the booklet's sides behind the board.
-      if (e.key === "ArrowRight" || e.key === "ArrowLeft" || e.key === "PageDown" || e.key === "PageUp") {
+      // The arrow and page keys step the You do questions here, never the booklet's sides behind the board.
+      if (/^(Arrow(Right|Left|Up|Down)|Page(Up|Down))$/.test(e.key)) {
         e.preventDefault(); e.stopPropagation();
-        const step = e.key === "ArrowRight" || e.key === "PageDown" ? 1 : -1;
+        const step = e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "PageDown" ? 1 : -1;
         setYou((n) => (n === 0 ? n : Math.min(total, Math.max(1, n + step))));
         return;
       }
@@ -72,6 +74,8 @@ export function LaunchBoard({ launch, label, picture, inkKey, strokes, onCommit,
   const half = { width: (size.width - 3 * GAP) / 2, height: size.height - 2 * GAP };
   const card = (p: Panel) => (p === "i" ? launch.iDo : p === "w" ? launch.weDo : launch.youDo[you - 1]);
   const cardKey = (p: Panel) => (p === "y" ? youKey : p);
+  const showingKeys = visible.map((p) => inkKey(cardKey(p))).join("\n");
+  useEffect(() => { onShowing?.(showingKeys.split("\n")); }, [showingKeys, onShowing]);
 
   return (
     <div className="present-launch-board" style={{ cursor }} role="dialog" aria-label={`I do, We do, You do for question ${label}`}>

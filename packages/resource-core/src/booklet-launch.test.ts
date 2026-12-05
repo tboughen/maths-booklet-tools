@@ -30,6 +30,7 @@ describe("launches", () => {
     const card = rendered.cards.find((c) => c.lesson === 0 && c.section === SECTION && c.card === 0)!;
     expect(spot).toMatchObject({ launch: 0, x: card.x, y: card.y, w: card.w, h: card.h, side: card.page - rendered.lessonPages[0] + 1 });
     expect(spot.label).toMatch(/^Q\d+$/);
+    expect(spot.sides).toBe((rendered.lessonPages[1] ?? rendered.retrievalPage ?? rendered.revisionPage ?? rendered.pages.length + 1) - rendered.lessonPages[0]);
   });
 
   it("draws each card as the booklet does, unnumbered, with answers only in the answers copy, and never changes the booklet", () => {
