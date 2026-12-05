@@ -30,6 +30,8 @@ export const StarterBuilderIcon = icon(<><rect x="5" y="2" width="14" height="20
 export const ResourceLibraryIcon = icon(<><path d="M3 21h18" /><rect x="4" y="5" width="4" height="14" rx="1" /><rect x="9" y="3" width="4" height="16" rx="1" /><path className="md-icon-part" d="m15 7.2 3.3-1.1 3.4 12.2-3.3.9z" /></>);
 /** Booklet builder */
 export const BookletBuilderIcon = icon(<><rect x="8" y="3" width="12" height="15" rx="2" /><path d="M4 7v12a2 2 0 0 0 2 2h10" /><path className="md-icon-part" d="M11.5 8h5M11.5 11.5h3" /></>);
+/** Settings: three sliders, their knobs in the accent colour. */
+export const SettingsIcon = icon(<><path d="M3 6h18M3 12h18M3 18h18" /><circle className="md-icon-part md-icon-wash" cx="8" cy="6" r="2.2" /><circle className="md-icon-part md-icon-wash" cx="16" cy="12" r="2.2" /><circle className="md-icon-part md-icon-wash" cx="10" cy="18" r="2.2" /></>);
 
 // The diagram tools
 /** Bar modelling */

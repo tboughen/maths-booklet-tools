@@ -71,6 +71,8 @@ export const WorksheetPage = lazyPage(() => import("../worksheet/WorksheetPage")
 export const StarterPage = lazyPage(() => import("../starter/StarterPage"));
 export const BookletPage = lazyPage(() => import("../booklet/BookletPage"));
 export const LibraryPage = lazyPage(() => import("../library/ResourceLibrary"));
+/** Settings: each teacher's own settings and How MathsDock works (docs/tools/SETTINGS-PAGE.md). Not in the main list. */
+export const SettingsPage = lazyPage(() => import("../settings/SettingsPage"));
 export const LiveToolsPage = lazyPage(() => import("../live/LiveToolsPage"));
 /** Home is a page like the rest: its code loads when it is the page opened, not with every tool. */
 export const HomePage = lazyPage(() => import("./Home"));
@@ -115,6 +117,7 @@ export function pageName(id: PageId): string {
   if (id === "library") return "Resource library";
   if (id === "live-tools") return "Live tools";
   if (id === "booklets") return "Booklet builder";
+  if (id === "settings") return "Settings";
   if (id === "not-found") return "Page not found";
   return bookletTools.find(tool => tool.id === id)!.name;
 }
@@ -127,6 +130,7 @@ export function preloadPage(id: PageId) {
   if (id === "starters") return StarterPage.preload();
   if (id === "booklets") return BookletPage.preload();
   if (id === "library") return LibraryPage.preload();
+  if (id === "settings") return SettingsPage.preload();
   if (id === "live-tools") return LiveToolsPage.preload();
   if (id === "booklet-tools") return DiagramBuilderPage.preload();
   return bookletTools.find((tool) => tool.id === id)?.component.preload();
