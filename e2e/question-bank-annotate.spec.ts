@@ -899,16 +899,18 @@ test.describe("PDF reader", () => {
     let block = true;
     // The worker script itself, not the dev server's "?url" module that only names it.
     await page.route((url) => /pdf\.worker\.min[^/]*\.mjs$/.test(url.pathname) && !url.searchParams.has("url"), (route) => (block ? route.abort() : route.fallback()));
+    // The script is let through only at the moment Retry is pressed, so a redraw from a layout or zoom
+    // change before then fails again and keeps the alert: the question can only come back through Retry.
+    await page.exposeFunction("unblockPdfReader", () => { block = false; });
+    await page.addInitScript(() => document.addEventListener("click", (event) => {
+      if ((event.target as Element | null)?.closest?.(".qb-view-error button")) void (window as unknown as { unblockPdfReader: () => Promise<void> }).unblockPdfReader();
+    }, true));
     await page.goto(address);
     const alert = page.locator(".qb-stage .qb-view-error").first();
     await expect(alert).toBeVisible();
-    // Let the viewer settle while the reader is still blocked: a redraw from a layout or zoom change now
-    // fails again and keeps the alert, so the question can only come back through Retry.
-    await page.waitForTimeout(1500);
-    await expect(alert).toBeVisible();
-    block = false;
     await alert.getByRole("button", { name: "Retry" }).click();
     await expect.poll(() => page.locator(".qb-stage canvas").evaluateAll(nodes => nodes.length > 0 && nodes.every(n => (n as HTMLCanvasElement).width > 0))).toBe(true);
+    expect(block).toBe(false);
     // Still one reader thread for every PDF on the page.
     expect(page.workers().length).toBe(1);
   });
