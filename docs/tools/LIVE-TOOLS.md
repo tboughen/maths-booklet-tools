@@ -1,7 +1,8 @@
 # Live tools
 
 Live tools are for working in front of a class, not for printing: a net that folds up off the board, a
-straight-line graph that grows from its table. The page is `/live-tools` (`src/live/`). A lesson opens the
+straight-line graph that grows from its table. The page is `/live-tools` (`src/live/`). It is not a home card or a top-bar link: the home cards and the bar
+stay as they are (Tim), and a ninth link made the bar overflow at 1366 × 768. Lessons open it, or type the address. A lesson opens the
 same tool set up for its question, over the booklet in Present.
 
 ## Rules every live tool follows (Tim, 5 Dec 2026)

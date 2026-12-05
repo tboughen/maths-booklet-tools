@@ -1,0 +1,49 @@
+{
+ "kind": "money",
+ "schemaVersion": 1,
+ "rendererVersion": "money-1",
+ "document": {
+  "items": [
+   {
+    "id": "m1",
+    "type": "note",
+    "note": "£5",
+    "label": {
+     "text": "£5",
+     "show": "show"
+    }
+   },
+   {
+    "id": "m2",
+    "type": "note",
+    "note": "£10",
+    "label": {
+     "text": "£10",
+     "show": "show"
+    }
+   },
+   {
+    "id": "m3",
+    "type": "note",
+    "note": "£20",
+    "label": {
+     "text": "£20",
+     "show": "show"
+    }
+   },
+   {
+    "id": "m4",
+    "type": "note",
+    "note": "£50",
+    "label": {
+     "text": "£50",
+     "show": "show"
+    }
+   }
+  ],
+  "print": "grey",
+  "notes": "small",
+  "letters": true,
+  "perRow": 2
+ }
+}

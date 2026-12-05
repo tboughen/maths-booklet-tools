@@ -25,6 +25,7 @@ import { wmConfig } from "./guides/written-method";
 import { fmConfig } from "./guides/function-machine";
 import { bmConfig } from "./guides/bubble-method";
 import { poConfig } from "./guides/probability-objects";
+import { moneyConfig } from "./guides/money";
 import { netsConfig } from "./guides/nets";
 import { atConfig } from "./guides/algebra-tiles";
 import { ssConfig } from "./guides/sample-space";
@@ -227,6 +228,7 @@ export const GUIDES: Record<DiagramKind, FamilyGuide> = {
   "function-machine": fromConfig(fmConfig),
   "bubble-method": fromConfig(bmConfig),
   "probability-objects": fromConfig(poConfig),
+  money: fromConfig(moneyConfig),
   nets: fromConfig(netsConfig),
   "algebra-tiles": fromConfig(atConfig),
   "sample-space": fromConfig(ssConfig),
@@ -379,6 +381,7 @@ export const FAMILY_TOPICS: Record<DiagramKind, string[]> = {
   "function-machine": ["function machines", "number machines", "inputs and outputs", "inverse operations", "forming expressions"],
   "bubble-method": ["bubble method", "balancing", "solving linear equations", "solving inequalities", "changing the subject"],
   "probability-objects": ["spinners", "dice", "bags of counters", "probability of a single event", "equally likely outcomes", "expected outcomes"],
+  money: ["recognising coins and notes", "true-size coins", "heads and tails", "counting money", "totals and change", "making amounts", "pounds and pence"],
   "algebra-tiles": ["algebra tiles", "collecting like terms", "simplifying expressions", "like and unlike terms (a²b and ab²)", "zero pairs", "writing expressions from tiles"],
   "two-way-table": ["two-way tables", "probability from tables", "missing totals"],
   triangle: ["Pythagoras' theorem", "right-angled trigonometry (SOHCAHTOA)", "sine and cosine rules", "area of a triangle (½ab sin C)", "angles in triangles"],

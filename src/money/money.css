@@ -1,0 +1,23 @@
+.money-editor .pt-hit {
+  border-radius: 4px;
+}
+.money-editor .money-item-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.money-editor .money-item-hit.money-note-hit {
+  border-radius: 4px;
+}
+.money-editor .money-item-hit:hover,
+.money-editor .money-item-hit[aria-pressed="true"] {
+  outline: 2px solid var(--focus-ring, #2563eb);
+  outline-offset: 1px;
+}
+.money-editor .money-item-hit:focus-visible {
+  outline: 3px solid var(--focus-ring, #2563eb);
+  outline-offset: 2px;
+}

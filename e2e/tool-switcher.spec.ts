@@ -157,7 +157,7 @@ test("a click in the Diagram builder's search box drops the same finder down, an
   await listSearch(page).click();
   await expect(listFinder(page)).toBeVisible();
   // Every tool, in a column for each strand, in the scheme's order, with the favourites line above.
-  await expect(listFinder(page).locator(".tool-switcher-groups").getByRole("link")).toHaveCount(27);
+  await expect(listFinder(page).locator(".tool-switcher-groups").getByRole("link")).toHaveCount(28);
   await expect(listFinder(page).getByRole("heading", { level: 2 })).toHaveText(["Number and proportion", "Algebra", "Geometry and measure", "Statistics and probability"]);
   await expect(listFinder(page).locator(".tool-switcher-favourites")).toBeVisible();
   // It hangs from the search box, inside the window, and has no search box of its own.
@@ -184,7 +184,7 @@ test("a click in the Diagram builder's search box drops the same finder down, an
 
 test("the finder on the Diagram builder works with the keyboard alone and closes without losing the search", async ({ page }) => {
   await page.goto("/tools");
-  await expect(page.locator(".overview-tool-card")).toHaveCount(27);
+  await expect(page.locator(".overview-tool-card")).toHaveCount(28);
   // The / key goes to the search box, and that opens the finder. (The page listens for the key a moment after it is drawn.)
   await expect(async () => {
     await page.keyboard.press("/");
@@ -237,7 +237,7 @@ test("the finder on the Diagram builder works with the keyboard alone and closes
   await listSearch(page).click();
   await page.getByRole("button", { name: "Clear search" }).click();
   await expect(listSearch(page)).toBeFocused();
-  await expect(page.locator(".overview-tool-card")).toHaveCount(27);
+  await expect(page.locator(".overview-tool-card")).toHaveCount(28);
   await page.keyboard.press("ArrowDown");
   await expect(page.locator(":focus")).toHaveText("Bar modelling");
   await page.keyboard.press("Escape");

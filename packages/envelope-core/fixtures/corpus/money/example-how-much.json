@@ -1,0 +1,59 @@
+{
+ "kind": "money",
+ "schemaVersion": 1,
+ "rendererVersion": "money-1",
+ "document": {
+  "items": [
+   {
+    "id": "m1",
+    "type": "coin",
+    "coin": "10p",
+    "face": "value",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   },
+   {
+    "id": "m2",
+    "type": "coin",
+    "coin": "5p",
+    "face": "value",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   },
+   {
+    "id": "m3",
+    "type": "coin",
+    "coin": "2p",
+    "face": "value",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   },
+   {
+    "id": "m4",
+    "type": "coin",
+    "coin": "1p",
+    "face": "value",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   }
+  ],
+  "print": "grey",
+  "notes": "actual",
+  "letters": true,
+  "total": {
+   "word": "Total",
+   "value": {
+    "text": "18p",
+    "show": "hidden"
+   }
+  }
+ }
+}

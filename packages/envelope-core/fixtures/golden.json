@@ -1367,6 +1367,108 @@
   "pupilSvg": "19e2b7176666ebf8d8f7a2b4fe99e7e25ff9ca0fd821d0aab1a6728b40d8695c",
   "answerSvg": "19e2b7176666ebf8d8f7a2b4fe99e7e25ff9ca0fd821d0aab1a6728b40d8695c"
  },
+ "money/default": {
+  "schemaVersion": 1,
+  "contentHash": "b29998f55d1b87086d29105e7d8af3864c2a40d4e436b322e9a402a00e19cbe8",
+  "pupilSvg": "50883435e57da100983cec57cd17ee0808db51fa5cb02050d0b8d4b2d5493f73",
+  "answerSvg": "50883435e57da100983cec57cd17ee0808db51fa5cb02050d0b8d4b2d5493f73"
+ },
+ "money/example-all-notes-small-worked": {
+  "schemaVersion": 1,
+  "contentHash": "5e5e4434d0fef3dea67f59e011b0944d360c1861043fc07ba6a8d5a912d54504",
+  "pupilSvg": "f79720c4b591d18c709d74afbe6a7055f39bfc0cb9b404cc9808ab0fbab31fc1",
+  "answerSvg": "f79720c4b591d18c709d74afbe6a7055f39bfc0cb9b404cc9808ab0fbab31fc1"
+ },
+ "money/example-all-notes-small": {
+  "schemaVersion": 1,
+  "contentHash": "5e5e4434d0fef3dea67f59e011b0944d360c1861043fc07ba6a8d5a912d54504",
+  "pupilSvg": "f79720c4b591d18c709d74afbe6a7055f39bfc0cb9b404cc9808ab0fbab31fc1",
+  "answerSvg": "f79720c4b591d18c709d74afbe6a7055f39bfc0cb9b404cc9808ab0fbab31fc1"
+ },
+ "money/example-heads-or-tails-worked": {
+  "schemaVersion": 1,
+  "contentHash": "cd0cadca8cd1a265c3d0b74bc996a68cead6bd4e53af65a6a51d2e9d7fb35324",
+  "pupilSvg": "50f4f459f5ca8938ebdbe7cddb9bb08b97109f2b23741d4593c786eeb2b3a004",
+  "answerSvg": "50f4f459f5ca8938ebdbe7cddb9bb08b97109f2b23741d4593c786eeb2b3a004"
+ },
+ "money/example-heads-or-tails": {
+  "schemaVersion": 1,
+  "contentHash": "cd0cadca8cd1a265c3d0b74bc996a68cead6bd4e53af65a6a51d2e9d7fb35324",
+  "pupilSvg": "50f4f459f5ca8938ebdbe7cddb9bb08b97109f2b23741d4593c786eeb2b3a004",
+  "answerSvg": "50f4f459f5ca8938ebdbe7cddb9bb08b97109f2b23741d4593c786eeb2b3a004"
+ },
+ "money/example-how-much-worked": {
+  "schemaVersion": 1,
+  "contentHash": "2c96fde3ab45b9b6c28c3ece9d9ac00ada870ff58a53ad0aab17f97d7f3528de",
+  "pupilSvg": "9389567469ebf8092760cca0726284f962923dfc447329b6cf2cf89381ca65cc",
+  "answerSvg": "9389567469ebf8092760cca0726284f962923dfc447329b6cf2cf89381ca65cc"
+ },
+ "money/example-how-much": {
+  "schemaVersion": 1,
+  "contentHash": "92d6989fa614adcf9caa7b6fa4e05dec017107553abcfbd5dba18928d4fba682",
+  "pupilSvg": "db56d187d1da5a0d362d2d53481bf8ee4e1c0b5e26df1216068f9eee437a6823",
+  "answerSvg": "52b9f703988fc62ca55cd73068b657ba71a5ae794d532e474557cf2ab3a86a76"
+ },
+ "money/example-make-an-amount-worked": {
+  "schemaVersion": 1,
+  "contentHash": "c53cb19f958c59c6695b56a04043bd7d8630552cff8a3795fb1c22a624c0625f",
+  "pupilSvg": "60cc5da4f3495d43d7dc97c0acb3c8a9e84cc7578313e1a5badb1c65767b7397",
+  "answerSvg": "60cc5da4f3495d43d7dc97c0acb3c8a9e84cc7578313e1a5badb1c65767b7397"
+ },
+ "money/example-make-an-amount": {
+  "schemaVersion": 1,
+  "contentHash": "7f905651257bf6f3982ea2e02ce854d8311fe3502d4d0b3870d2cf3aaf7dd7eb",
+  "pupilSvg": "4ffd6c325abf40de92f22b1ed9442511fd93066c00b70d076737c4227c9069dd",
+  "answerSvg": "7381f01a617c4b53a76f9aade721230eca74ea4f9f9a0afa3623ef2eb2c02c03"
+ },
+ "money/example-mixed-purse-worked": {
+  "schemaVersion": 1,
+  "contentHash": "2f28608d86c6f6be2a72883e48085f53943153a59c0a560a06333129aca974ba",
+  "pupilSvg": "3ee1f740963e080d3bd2b23a82ba19facd41cd2007883ef9ae747014d605129b",
+  "answerSvg": "3ee1f740963e080d3bd2b23a82ba19facd41cd2007883ef9ae747014d605129b"
+ },
+ "money/example-mixed-purse": {
+  "schemaVersion": 1,
+  "contentHash": "0550c4fc41d520db7676c6154b5e488364cf24fbc13dfdfe773ccaf051a5ffca",
+  "pupilSvg": "5da04641c3892b69e93c3dcef7f5103f26c00baa52136247bc541f0e8d3fdd6b",
+  "answerSvg": "c7ac1a8cab2a3e4ff1f8d48e9b7f8f3060ff7a8d0ce0541fce16588ba115b851"
+ },
+ "money/example-name-the-coins-worked": {
+  "schemaVersion": 1,
+  "contentHash": "bc30ba273068305068af5cd3d86fd82dac8d57d719732d29299ec04d6d7126d4",
+  "pupilSvg": "1fb66572128fb4e8b410296982dc3109a79a85c483c0eea031f189dc18218f25",
+  "answerSvg": "1fb66572128fb4e8b410296982dc3109a79a85c483c0eea031f189dc18218f25"
+ },
+ "money/example-name-the-coins": {
+  "schemaVersion": 1,
+  "contentHash": "0353206b934a9725d8c4acce12c04a3e8e378e1f2cfdfa84f3a602057fd93a45",
+  "pupilSvg": "50883435e57da100983cec57cd17ee0808db51fa5cb02050d0b8d4b2d5493f73",
+  "answerSvg": "e247f94a626148f50d3c73d6b3f76a64fd3a32a859afb9c446ba70edeb149622"
+ },
+ "money/example-silver-and-gold-worked": {
+  "schemaVersion": 1,
+  "contentHash": "f7f4836cb333e8773cd6c91e1c9cdcb7cd6a00ed9465b387a0ebeb49db9aa0ce",
+  "pupilSvg": "e25671aa10920ff8d62956a961fd4da5ae29451435fb1fc2e363d222b7dac9f9",
+  "answerSvg": "e25671aa10920ff8d62956a961fd4da5ae29451435fb1fc2e363d222b7dac9f9"
+ },
+ "money/example-silver-and-gold": {
+  "schemaVersion": 1,
+  "contentHash": "63be49abc442bd9f047a8815a8db80eb987acb7a3a169b95a31155480b1bac9e",
+  "pupilSvg": "ba2235f94c2e559f6c1f41907f23d9f3053d13bef351cc0e60beadf637a8f824",
+  "answerSvg": "303e0af86cb0f1bf2b8b54a4e619e7d1177fae1816704172006b722c9ac04e1c"
+ },
+ "money/example-which-note-worked": {
+  "schemaVersion": 1,
+  "contentHash": "47f55f256017840068cd7f00a2ebb8845a819cd4837d403e94bc92ca37792b76",
+  "pupilSvg": "aac4ff4037a001e7d1535615ea48d6fa773f6ac0a0fff714127bcf2e11cd48b5",
+  "answerSvg": "aac4ff4037a001e7d1535615ea48d6fa773f6ac0a0fff714127bcf2e11cd48b5"
+ },
+ "money/example-which-note": {
+  "schemaVersion": 1,
+  "contentHash": "f3be3ace681e9e7c76a42a64c36ada3c62f65f5e50c2914efda5623d7d8d932b",
+  "pupilSvg": "c4054654e8b4d91d418497fc27f794614575dd27b7e1f88741c0356e697f20d1",
+  "answerSvg": "9ad4a12ea28b4cb7e409c5d289478843f0c7d04eaad16d1e26b5c2a9b22806fe"
+ },
  "nets/default": {
   "schemaVersion": 1,
   "contentHash": "b8d5b725a30210f0722955a1a337968ce189fcc5862d4814dd3044593b5406f2",

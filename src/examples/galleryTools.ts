@@ -31,6 +31,7 @@ export const galleryTools = {
   netsGallery: "nets",
   writtenMethodGallery: "written-method",
   probabilityObjectsGallery: "probability-objects",
+  moneyGallery: "money",
   bubbleMethodGallery: "bubble-method",
   algebraTilesGallery: "algebra-tiles",
 } satisfies Record<string, ToolId>;
