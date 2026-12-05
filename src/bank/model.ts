@@ -234,7 +234,7 @@ export function routeQuery(route: BankRoute): string {
   if (route.units?.length) { p.set("units", route.units.join(",")); if (route.anyTaught) p.set("taught", "any"); }
   if (route.question) p.set("question", route.question);
   if (route.view > 0) p.set("view", String(route.view + 1));
-  const query = p.toString();
+  const query = p.toString().replace(/%2C/g, ","); // commas read better in a shared link and are safe in a query
   return query ? `?${query}` : "";
 }
 

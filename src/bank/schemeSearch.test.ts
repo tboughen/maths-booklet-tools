@@ -80,7 +80,7 @@ describe("terms and units", () => {
   it("keeps the units in the address", () => {
     const route = readRoute("?code=A7&units=np10,GM3,GM3,A7.03,nonsense&taught=any&tier=F");
     expect([route.units, route.anyTaught]).toEqual([["NP10", "GM3"], true]);
-    expect(routeQuery(route)).toBe("?code=A7&tier=F&units=NP10%2CGM3&taught=any");
+    expect(routeQuery(route)).toBe("?code=A7&tier=F&units=NP10,GM3&taught=any");
     expect(readRoute("?taught=any").anyTaught).toBeUndefined();
     expect(readRoute("?paper=1MA1_NOV_2023_2H&units=A7").units).toBeUndefined();
   });
