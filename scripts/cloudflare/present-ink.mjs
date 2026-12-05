@@ -20,7 +20,8 @@ const objectKey = (folder, cls, build) => `${inkPrefix}${folder}/${cls}/${encode
 export function soundRecord(record) {
   if (!record || record.schema !== 1 || typeof record.updated !== 'string' || !record.sides || typeof record.sides !== 'object' || Array.isArray(record.sides)) return false;
   for (const [side, strokes] of Object.entries(record.sides)) {
-    if (!/^\d{1,3}$/.test(side) || !Array.isArray(strokes)) return false;
+    // A side number, or a launch card's (L1i, L1w, L1y1 to L1y10: docs/tools/PRESENT-BOOKLETS.md "Launches").
+    if (!/^(\d{1,3}|L\d{1,2}(i|w|y\d{1,2}))$/.test(side) || !Array.isArray(strokes)) return false;
     for (const s of strokes) if (!s || typeof s.id !== 'string' || !Array.isArray(s.points) || (s.kind !== 'pen' && s.kind !== 'highlighter')) return false;
   }
   const st = record.stopped;

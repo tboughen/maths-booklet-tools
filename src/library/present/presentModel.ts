@@ -11,6 +11,8 @@ export type PresentBuild = {
   pupil: LibraryFile; answers?: LibraryFile;
   /** The files to download and print, as delivered. */
   print: { pupil: LibraryFile; answers?: LibraryFile };
+  /** The lesson's source file, which holds its launches (docs/tools/PRESENT-BOOKLETS.md "Launches"), when it has one. */
+  source?: LibraryFile;
 };
 
 const pdf = (files: LibraryFile[], role: LibraryFile["role"]) => files.find((f) => f.role === role && f.format === "pdf");
@@ -21,7 +23,8 @@ function filesOf(files: LibraryFile[]) {
   const pupil = pdf(files, "pupil");
   if (!pupil) return undefined;
   const answers = pdf(files, "answers"), board = pdf(files, "board");
-  return { pupil: board ?? pupil, answers: board ? pdf(files, "board-answers") ?? answers : answers, print: { pupil, answers } };
+  const source = files.find((f) => f.role === "source" && f.format === "json");
+  return { pupil: board ?? pupil, answers: board ? pdf(files, "board-answers") ?? answers : answers, print: { pupil, answers }, source };
 }
 
 /** The same booklet in every version: the same lesson, or the same unit booklet part. */

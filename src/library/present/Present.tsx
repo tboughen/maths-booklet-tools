@@ -6,7 +6,7 @@
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, Maximize2, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, Maximize2, Minus, Pencil, Play, Plus, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
 import { AnnotationBar } from "../../bank/AnnotationBar";
 import type { RailPlace } from "../../bank/railPlace";
@@ -26,9 +26,13 @@ import { DisplayRibbon } from "./DisplayRibbon";
 
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
+import { LaunchBoard, type LaunchPicture } from "./LaunchBoard";
+import type { LaunchSource, LaunchSpot } from "../../../packages/resource-core/src/booklet-launch";
 import "./present.css";
 
 type Size = { width: number; height: number };
+/** PDF points in a millimetre: the sides are drawn in points, launches are placed in millimetres. */
+const MM_PT = 72 / 25.4;
 type InkAction = AnnotationAction | { type: "replace"; state: AnnotationState };
 /** The Question Bank's ink history, plus loading a class's saved ink in one go. */
 const inkReducer = (state: AnnotationState, action: InkAction) => (action.type === "replace" ? action.state : annotationReducer(state, action));
@@ -57,10 +61,46 @@ function useBuildDocs(build?: PresentBuild, retry = 0) {
   return docs;
 }
 
+/**
+ * The lesson's launches (docs/tools/PRESENT-BOOKLETS.md "Launches"), read from its source file: where each launch's
+ * question prints and a drawer for its cards. The booklet renderer loads only when a booklet has launches.
+ */
+type Launches = { key: string; source: LaunchSource; spots: LaunchSpot[]; picture: LaunchPicture };
+function useLaunches(build?: PresentBuild) {
+  const [found, setFound] = useState<Launches | null>(null);
+  const key = build?.key, href = build?.source ? buildUrl(build.source) : undefined;
+  useEffect(() => {
+    setFound(null);
+    if (!key || !href) return;
+    let live = true;
+    void (async () => {
+      const response = await fetch(href, { cache: "force-cache" });
+      if (!response.ok) return;
+      const raw = (await response.json()) as { launches?: unknown };
+      if (!Array.isArray(raw?.launches) || !raw.launches.length) return;
+      const core = await import("../../../packages/resource-core/src/booklet-launch");
+      const source = core.readLaunchSource(raw);
+      if (!source?.launches.length || !live) return;
+      const cache = new Map<string, ReturnType<LaunchPicture>>();
+      const picture: LaunchPicture = (launch, card, view) => {
+        const id = `${source.launches.indexOf(launch)}|${core.launchCards(launch).indexOf(card)}|${view}`;
+        if (!cache.has(id)) cache.set(id, core.launchCardPicture(source, launch, card, view));
+        return cache.get(id) ?? null;
+      };
+      setFound({ key, source, spots: core.launchSpots(source), picture });
+    })().catch(() => undefined);
+    return () => { live = false; };
+  }, [key, href]);
+  return found?.key === key ? found : null;
+}
+
 export default function Present({ list, id, at, page, onPageUsed, onClose, onPick, feedback }: Props) {
   const { builds, build } = useMemo(() => findBuild(list, id, at), [list, id, at]);
   const [retry, setRetry] = useState(0);
   const docs = useBuildDocs(build, retry);
+  const launches = useLaunches(build);
+  const [launchOpen, setLaunchOpen] = useState<number | null>(null);
+  useEffect(() => setLaunchOpen(null), [build?.key]);
   const [answers, setAnswers] = useState(false);
   const [fit, setFit] = useState<ZoomFit>("width");
   const [zoom, setZoom] = useState(1);
@@ -467,8 +507,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} off={starterBoard && i + 1 !== Math.min(Math.max(side, 1), sizes.length)} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} answers={showAnswers} show={!showAnswers && !mismatch && docs.answers ? notesShown : undefined}
                   // Pinning a comment wins over the pen: with the pen up, the tap still drops the pin (Tim, 30 Nov).
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating && !pinMode} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
+                  launches={starterBoard ? undefined : launches?.spots.filter((l) => l.side === i + 1)} onLaunch={setLaunchOpen}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
+          {ready && launches && launchOpen !== null && launches.source.launches[launchOpen] && <LaunchBoard source={launches.source} launch={launches.source.launches[launchOpen]} index={launchOpen}
+            label={launches.spots.find((l) => l.launch === launchOpen)?.label ?? "the booklet"} picture={launches.picture}
+            inkKey={(card) => `${build.key}|L${launchOpen + 1}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
+            active={annotating} settings={settings} tint={tint} cursor={cursor} onClose={() => setLaunchOpen(null)} />}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
@@ -631,7 +676,7 @@ function thumbSlot(job: () => Promise<unknown>): Promise<unknown> {
     .then(job).finally(() => { thumbBusy--; thumbWaiting.shift()?.(); });
 }
 
-function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint, off }: { pdf: PDFDocumentProxy; n: number; /** Not shown: the starter board shows one starter at a time. */ off?: boolean; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
+function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint, off, launches, onLaunch }: { /** The launches whose question prints on this side, each opened by a small button in the margin beside it. */ launches?: LaunchSpot[]; onLaunch?: (launch: number) => void; pdf: PDFDocumentProxy; n: number; /** Not shown: the starter board shows one starter at a time. */ off?: boolean; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(n <= 2);
   const [error, setError] = useState(false);
@@ -674,6 +719,11 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
         {show && hasNotes(notes) && <NotesOnPage notes={notes!} show={show} scale={scale} />}
         {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
         <AnnotationLayer strokes={strokes} width={size.width} height={size.height} scale={scale} active={active} settings={settings} onCommit={onCommit} />
+        {/* Launches (Tim, 5 Dec 2026): a small button in the left margin beside the first question of each skill opens
+            its I do / We do / You do board. Screen only; it sits in the margin, so nothing on the page moves. */}
+        {!pinMode && launches?.map((l) => <button key={l.launch} type="button" className="present-launch-open" onClick={() => onLaunch?.(l.launch)}
+          title={`I do, We do, You do for ${l.label}`} aria-label={`I do, We do, You do for ${l.label}`} style={{ left: Math.max(1, l.x - 10) * MM_PT * scale, top: (l.y + 1) * MM_PT * scale, width: 8.5 * MM_PT * scale, height: 8.5 * MM_PT * scale }}>
+          <Play size={Math.max(10, 4.5 * MM_PT * scale)} aria-hidden="true" /></button>)}
         {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on page ${n}`} />)}
         {/* The NCETM chips open their page as in the side panel. With the pen up the whole chip is the link; while
             drawing, a small arrow at its end stays clickable so ink can still go over the chip. */}

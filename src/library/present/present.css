@@ -158,3 +158,23 @@
 .present-ribbon .present-ribbon-mini { opacity: 1; min-width: 0; font-size: .9rem; font-weight: 800; font-variant-numeric: tabular-nums; padding: 2px; }
 .present-ribbon-place { font-weight: 800; font-size: 1.4rem; }
 @media print { .present-ribbon { display: none !important; } }
+/* Launches (Tim, 5 Dec 2026): a small navy button in the margin beside the first question of each skill, and the
+   board it opens over the booklet, never more than two halves. */
+.present-launch-open { position: absolute; z-index: 6; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #173c65; color: #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(24, 50, 78, .35); }
+.present-launch-open:hover, .present-launch-open:focus-visible { background: #0f2a48; outline: 3px solid #8fb4de; outline-offset: 1px; }
+.present-launch-board { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; background: #eef1f5; }
+.present-launch-top, .present-launch-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.present-launch-top { padding: 8px 16px; background: #fff; border-bottom: 1px solid #d5dde7; }
+.present-launch-gap { flex: 1 1 auto; }
+.present-launch-skill { padding: 4px 12px; border-radius: 12px; background: #173c65; color: #fff; font-weight: 700; font-size: .9rem; }
+.present-launch-halves { flex: 1 1 auto; min-height: 0; display: grid; gap: 16px; padding: 16px; }
+.present-launch-half { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(24, 50, 78, .15); }
+.present-launch-head { min-height: 52px; padding: 6px 10px; border-bottom: 1px solid #e3e8ee; }
+.present-launch-badge { padding: 4px 12px; border-radius: 4px; background: #173c65; color: #fff; font-weight: 700; }
+.present-launch-badge.is-w { background: #2f6f62; }
+.present-launch-badge.is-y { background: #8a4300; }
+.present-launch-instruction { font-weight: 600; color: #14202e; }
+.present-launch-card { position: relative; flex: none; }
+.present-launch-picture { position: absolute; }
+.present-launch-picture svg { display: block; }
+@media print { .present-launch-open, .present-launch-board { display: none !important; } }
