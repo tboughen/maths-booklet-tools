@@ -89,3 +89,11 @@ export function aoMix(entries: readonly { question: Pick<BankListQuestion, "aos"
   }
   return { marks, unknown: Math.max(0, total - given), total, tier: tiers.size === 1 ? [...tiers][0] : undefined };
 }
+
+const partName = (label: string) => label.replace(/^\d+/, "") || label;
+
+/** Each part's AO in words, for a tooltip. */
+export function aoDetail(question: Pick<BankListQuestion, "aos" | "parts">): string {
+  const several = question.parts.length > 1;
+  return `Assessment objective, from Pearson.\n${(question.aos ?? []).map(p => `${several ? `(${partName(p.label)}) ` : ""}AO${p.ao}: ${AO_NAMES[p.ao]}${p.borrowed ? " (from the other tier's paper)" : ""}`).join("\n")}`;
+}
