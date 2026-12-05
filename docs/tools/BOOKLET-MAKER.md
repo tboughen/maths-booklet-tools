@@ -190,9 +190,23 @@ File > Open also takes a lesson source as booklet builds write it (`source.json`
 `booklet`, beside `working`, `sides`, `lessonNumber` and the plan). The page keeps those fields, saves
 them back with **Save lesson source file**, and runs the build's own lesson checks live on the lesson in
 focus: layout (P1), empty space (N21), sides (B2), cycles (B9), cover lessons (B11), check in (B7),
-multiple choice (B14), wording (L14, N14) and the script checks (M1, N13, L13, P9, B12, T10, N18, P10, M9).
+multiple choice (B14), wording (L14, N14) and the script checks (M1, N13, L13, P9, B12, T10, N18, P10, M9, N43).
 They live in `packages/resource-core/src/booklet-checks.ts`, the one copy for the site and the build
 script; change checks there, not in a copy beside the build.
+
+**N43, lines long enough to measure** (Tim, 5 December 2026). In an accurately drawn angle figure,
+triangle, construction (angles and bearings) or pie chart whose angles are not printed, pupils must be
+able to measure every angle with a protractor (radius about 50 mm) without extending the lines. Levels,
+in `packages/envelope-core/src/measure-lines.ts`: Supported (Year 7) both arms at least 55 mm; Standard
+(Years 8 and 9) the longer arm 55 mm and the shorter 40 mm; Exam (Years 10 and 11, true exam style)
+50 mm and 30 mm. Pie charts pupils measure or draw have a radius of at least 50 mm at every level. The
+lesson's level is `source.measureLevel`, else `source.year` (7 or "Y7"), else a source code starting
+"Y7"; a Challenge section is always checked at Exam level; with none of these, the lesson is checked at
+Exam level and warned. Angle figures and constructions fail the build; triangles (accurate by default,
+their unknown angles often calculated) and pie charts pupils may only read are warnings; a pie chart with
+a sector for pupils to draw fails. Edexcel's own lengths (45 to
+95 mm, mostly 60 mm; bearings' north lines 23 to 46 mm) were measured from the bank on 5 December 2026.
+The angle, triangle and construction tools show the same limits as notes while editing; the chart tool notes a pie chart under 50 mm only when it has a sector for pupils to draw, as the 40 mm default is fine for pie charts pupils only read (Tim, 5 December 2026).
 
 ## Tests
 

@@ -59,3 +59,32 @@ test("the parts keep their zoom and place beside the mark scheme, and stepping b
   await expect(paneSwitch(page, "Mark scheme")).toHaveAttribute("aria-pressed", "true");
   await expect(pane(page, "Mark scheme")).toBeVisible();
 });
+
+test("typical grade shows on each question and filters the list", async ({ page }) => {
+  // November 2018 2F Q4 (cube root of 64): grade 4 students 51% before November's 4 points are added back.
+  await page.goto("/question-bank?code=U851&grade=4-7&question=1MA1_NOV_2018_2F_Q4");
+  const box = page.locator(".qb-grade-box");
+  await expect(box).toContainText("Typical grade 4");
+  await expect(box).toContainText("November, adjusted for the resit cohort");
+  await page.locator("details.qb-filters summary").click();
+  await expect(page.getByRole("group", { name: "Typical grade" }).getByLabel("From")).toHaveValue("4");
+  await expect(page.getByRole("group", { name: "Typical grade" }).getByLabel("to")).toHaveValue("7");
+  await page.locator("details.qb-filters summary").click();
+  await page.getByRole("button", { name: /\d+ questions?$/ }).first().click();
+  const results = page.locator(".qb-results .qb-result");
+  const filtered = await results.count();
+  expect(filtered).toBeGreaterThan(0);
+  await expect(page.locator(".qb-results .qb-grade")).toHaveCount(filtered);
+  // Clearing the grade range brings back the unmeasured and out-of-range questions.
+  await page.locator("details.qb-filters summary").click();
+  await page.getByRole("group", { name: "Typical grade" }).getByLabel("From").selectOption("0");
+  await page.getByRole("group", { name: "Typical grade" }).getByLabel("to").selectOption("0");
+  await expect(page).not.toHaveURL(/grade=/);
+  await expect.poll(() => results.count()).toBeGreaterThan(filtered);
+  // The paper review shows how its marks spread over typical grades.
+  await page.getByRole("button", { name: "Add all matching questions" }).click();
+  await page.getByRole("button", { name: /^Review paper/ }).first().click();
+  const mix = page.getByRole("img", { name: /^Marks by typical grade: grade 1: \d+/ });
+  await expect(mix).toBeVisible();
+  await expect(mix).toHaveAccessibleName(/not measured: \d+\.$/);
+});

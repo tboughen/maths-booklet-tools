@@ -12,6 +12,9 @@
  */
 import type { Booklet } from "./booklet";
 import { bookletGaps, issuePlace, lessonPagesOf, renderBooklet } from "./booklet-render";
+import { diagramEnvelope } from "./schema";
+import { measureProblem, measureSoft, measureTargets } from "../../diagram-core/src/measure-lines";
+import { levelForYear, MEASURE_LEVEL_NAMES, MEASURE_LEVELS, type MeasureLevel } from "../../envelope-core/src/measure-lines";
 
 type J = any;
 
@@ -293,6 +296,51 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
       if (m) for (const n of m[1].match(/\d+/g) ?? []) if (+n >= lessonNumber) fail("N13", placeOf(si, Math.max(0, k - 1)), `"${txt}" names lesson ${n}, which is not before this lesson (${lessonNumber}).`);
     }),
   );
+
+  // N43 (Tim, 5 December 2026): lines pupils measure with a protractor are long enough that they never extend them.
+  // The lesson's level comes from source.measureLevel, else source.year (7 or "Y7"), else a "Y7..." source.code
+  // (Y7 Supported, Y8-9 Standard, Y10-11 Exam);
+  // the Challenge is always allowed Exam level, the hardest. Unknown year: Exam level, with a warning to give it.
+  {
+    const asked = String((source as J).measureLevel ?? "").trim().toLowerCase(),
+      yearOf = (v: unknown) => Number((String(v ?? "").trim().match(/^(?:Y|Year\s*)?(\d+)$/i) ?? [])[1]) || undefined,
+      year = yearOf((source as J).year) ?? yearOf((String((source as J).code ?? "").match(/^Y\d+/i) ?? [])[0]);
+    const given: MeasureLevel | undefined = (MEASURE_LEVELS as readonly string[]).includes(asked) ? (asked as MeasureLevel) : levelForYear(year);
+    let unknownLevel = false;
+    const diagrams = (items: J[] | undefined, out: J[] = []): J[] => {
+      for (const i of items ?? []) {
+        if (i.type === "diagram" && i.diagram?.tool) out.push(i.diagram);
+        if (i.items) diagrams(i.items, out);
+      }
+      return out;
+    };
+    lesson.sections.forEach((s: J, si: number) => {
+      const challenge = s.kind === "challenge" || /Challenge/i.test(s.title ?? "");
+      (s.cards ?? []).forEach((c: J, ci: number) => {
+        for (const d of diagrams(c.items)) {
+          let targets;
+          try {
+            targets = measureTargets(d.tool, diagramEnvelope(d));
+          } catch {
+            continue; // An invalid diagram is reported by the build itself.
+          }
+          if (!targets.length) continue;
+          if (!given && !challenge) unknownLevel = true;
+          const level: MeasureLevel = challenge || !given ? "exam" : given;
+          for (const t of targets) {
+            const problem = measureProblem(t, level);
+            if (!problem) continue;
+            const message = `${problem.charAt(0).toUpperCase()}${problem.slice(1)} Lengthen the lines, or mark the diagram "not accurately drawn" if pupils do not measure it.`;
+            // A soft target may not be measured at all (a triangle whose angle is calculated, a pie chart only read): warn.
+            (measureSoft(t, level) ? warn : fail)("N43", placeOf(si, ci), message);
+          }
+        }
+      });
+    });
+    if (asked && !(MEASURE_LEVELS as readonly string[]).includes(asked))
+      warn("N43", "lesson", `source.measureLevel "${String((source as J).measureLevel)}" is not supported, standard or exam, so it was ignored.`);
+    if (unknownLevel) warn("N43", "lesson", `Pupils measure angles in this lesson, but the source gives no year or measureLevel, so the lines were checked at ${MEASURE_LEVEL_NAMES.exam} level only. Give source.year as 7 or "Y7" (or source.measureLevel: supported, standard or exam).`);
+  }
 
   // N35 (Tim, 28 November 2026): every stage has one "spot the mistake" or "explain why" card, from the lesson's
   // misconception list. A stage runs from a START banner to the next one; the Challenge is not a stage. Cover lessons are exempt.
