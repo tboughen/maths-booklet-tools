@@ -14,7 +14,7 @@ import {
   pointLabelPlacement,
 } from "../export/svg";
 import { polygonVisible } from "../../packages/graph-core/src/polygon";
-import { onAxisStep, headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
+import { axisBreakEnds, onAxisStep, headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
 import { arrowheadPath } from "../../packages/graph-core/src/arrow";
 import { axesCrossing, circleVisible, readingLegs, smoothCurvePath } from "../../packages/graph-core/src/curve";
 import { functionNameAnchor, functionPathData, functionRuns } from "../../packages/graph-core/src/function";
@@ -918,6 +918,15 @@ export function GraphCanvas({
             )}
           </g>
           <g clipPath="url(#editor-line-clip)">
+            {/* Axis breaks first, under every plotted line, as in the exports. */}
+            {visibleDocument.objects
+              .filter((object): object is StraightObject => object.kind === "straight" && onAxisStep(visibleDocument, object))
+              .map((object) => {
+                const visible = visibleStraightPoints(object, layout.bounds);
+                if (!visible) return null;
+                const [a, b] = axisBreakEnds(visibleDocument, object, coordinateToSvg(visible[0], layout), coordinateToSvg(visible[1], layout), 1.6);
+                return <line key={`break-${object.id}`} className="graph-axis-break" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+              })}
             {visibleDocument.objects.flatMap((object) =>
               object.kind === "region" && object.boundaries
                 ? regionBoundaries(regionHalfPlanes(object), layout.bounds).map((b, i) => {
@@ -966,8 +975,6 @@ export function GraphCanvas({
                 const end = coordinateToSvg(visible[1], layout);
                 const selected = object.id === visibleDocument.selectedObjectId;
                 const className = `graph-straight${object.answerOnly ? " graph-straight--answer" : ""}${selected ? " graph-straight--selected" : ""}`;
-                // A dashed movement step on an axis breaks the axis under it, as in the exports.
-                const broken = onAxisStep(visibleDocument, object);
                 const plain = (
                   <line
                     key={object.id}
@@ -983,20 +990,7 @@ export function GraphCanvas({
                     }
                   />
                 );
-                const line = broken ? (
-                  <g key={object.id}>
-                    <line
-                      className="graph-axis-break"
-                      x1={start.x}
-                      y1={start.y}
-                      x2={end.x}
-                      y2={end.y}
-                    />
-                    {plain}
-                  </g>
-                ) : (
-                  plain
-                );
+                const line = plain;
                 const arrowEnds = vectorArrowEnds(object, layout.bounds);
                 if (!arrowEnds) return line;
                 const scale = document.lines === "bold" ? 1.5 : 1;

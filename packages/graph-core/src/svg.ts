@@ -1038,7 +1038,7 @@ export function gradientTriangleMarkup(document: DiagramDocumentV1, object: Stra
 }
 
 /** How much wider than the axis the cut under a dashed step on it is, so no axis ink shows in its gaps. */
-export const AXIS_BREAK_WIDTH_FACTOR = 2.2;
+export const AXIS_BREAK_WIDTH_FACTOR = 1.2;
 
 /**
  * Whether a dashed movement step lies along an axis (Tim, 5 December 2026). Booklets print in black and
@@ -1055,6 +1055,25 @@ export function onAxisStep(
   return (object.start.y === o.y && object.end.y === o.y && object.start.x !== object.end.x) || (object.start.x === o.x && object.end.x === o.x && object.start.y !== object.end.y);
 }
 
+/** The ends of an axis break in SVG units: an end that sits on the other axis moves in by `inset`. */
+export function axisBreakEnds(
+  document: DiagramDocumentV1,
+  object: { start: Coordinate; end: Coordinate },
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  inset: number,
+): [{ x: number; y: number }, { x: number; y: number }] {
+  const o = axisOrigin(document);
+  const horizontal = object.start.y === object.end.y;
+  const len = Math.hypot(end.x - start.x, end.y - start.y) || 1;
+  const ux = (end.x - start.x) / len,
+    uy = (end.y - start.y) / len;
+  const onOther = (c: Coordinate) => (horizontal ? c.x === o.x : c.y === o.y);
+  const a = onOther(object.start) ? { x: start.x + ux * inset, y: start.y + uy * inset } : start;
+  const b = onOther(object.end) ? { x: end.x - ux * inset, y: end.y - uy * inset } : end;
+  return [a, b];
+}
+
 function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: GraphView = "pupil"): { fills: string; lines: string; marks: string } {
   // Shape fills sit under the grid and axes so they show through; outlines go before the lines, as in the editor.
   const fills: string[] = [];
@@ -1068,14 +1087,13 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
   const answerStraight: string[] = [];
   const answerPoints: string[] = [];
   const answerLabels: string[] = [];
-  // Axis breaks go under every plotted line, so the white cut never covers another line where it crosses.
+  // Axis breaks go under every plotted line, pupil and answer layers alike, so the white cut never covers another
+  // line where it crosses. Answer-only steps reach here only in the answers view (documentForView drops them).
   const breaks: string[] = [];
-  const answerBreaks: string[] = [];
   for (const object of document.objects) {
     const [straightOut, pointsOut, labelsOut] = object.answerOnly
       ? [answerStraight, answerPoints, answerLabels]
       : [straight, points, labels];
-    const breaksOut = object.answerOnly ? answerBreaks : breaks;
     if (object.kind === "region") {
       if (!object.boundaries) continue;
       for (const b of regionBoundaries(regionHalfPlanes(object), layout.bounds)) {
@@ -1148,11 +1166,14 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
         object.strokeStyle === "dashed"
           ? ` stroke-dasharray="${n(UNITS_PER_CM * STRAIGHT_DASH_LENGTH_CENTIMETRES)} ${n(UNITS_PER_CM * STRAIGHT_DASH_GAP_CENTIMETRES)}"`
           : "";
-      if (onAxisStep(document, object))
-        // The axis is cut away in white under the step, so its dashes show (an axis break).
-        breaksOut.push(
-          `<line class="graph-axis-break" x1="${n(start.x)}" y1="${n(start.y)}" x2="${n(end.x)}" y2="${n(end.y)}" stroke="#ffffff" stroke-width="${n(AXIS_STROKE_WIDTH * AXIS_BREAK_WIDTH_FACTOR)}" stroke-linecap="butt"/>`,
+      if (onAxisStep(document, object)) {
+        // The axis is cut away in white under the step, so its dashes show (an axis break). An end on the
+        // other axis stops half an axis width short, so the other axis keeps its full stroke.
+        const [a, b] = axisBreakEnds(document, object, start, end, AXIS_STROKE_WIDTH / 2);
+        breaks.push(
+          `<line class="graph-axis-break" x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(b.x)}" y2="${n(b.y)}" stroke="#ffffff" stroke-width="${n(AXIS_STROKE_WIDTH * AXIS_BREAK_WIDTH_FACTOR)}" stroke-linecap="butt"/>`,
         );
+      }
       straightOut.push(
         `<line x1="${n(start.x)}" y1="${n(start.y)}" x2="${n(end.x)}" y2="${n(end.y)}"${dash}/>`,
       );
@@ -1180,7 +1201,7 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
     <g stroke="#202224" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${breaks.join("")}${shapes.join("")}${straight.join("")}</g>${
       answerStraight.length || answerShapes.length
         ? `
-    <g class="graph-answers" stroke="${GRAPH_ANSWER_COLOUR}" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${answerBreaks.join("")}${answerShapes.join("")}${answerStraight.join("")}</g>`
+    <g class="graph-answers" stroke="${GRAPH_ANSWER_COLOUR}" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${answerShapes.join("")}${answerStraight.join("")}</g>`
         : ""
     }`;
   const marks = `

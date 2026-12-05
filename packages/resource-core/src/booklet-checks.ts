@@ -645,7 +645,8 @@ export function lessonChecks(source: LessonSource, li: number, options: { pupilT
     });
   if (!kinds["check-in"]) fail("B7", "lesson", "The lesson has no check in section.");
   // B14: multiple choice in the lesson, as its own section or (Tim, 5 December 2026) as an A to D card among the your turns.
-  const lettersCard = lesson.sections.some((s) => s.cards.some((c) => /"type":"choice","mode":"letters"/.test(JSON.stringify(c.items))));
+  const letters = (items: J[] = []): boolean => items.some((i) => (i.type === "choice" && i.mode === "letters") || letters(i.items));
+  const lettersCard = lesson.sections.some((s: J) => s.cards.some((c: J) => letters(c.items)));
   if ((kinds.diagnostic ?? 0) < 1 && !lettersCard) fail("B14", "lesson", "The lesson has no multiple choice questions (a diagnostic section or an A to D card).");
   const text = options.pupilText ?? svgPlainText(pages.pupil);
   if (/\bacross\b/i.test(text)) fail("L14", "lesson", 'The pupil copy says "across"; the school says "right".');
