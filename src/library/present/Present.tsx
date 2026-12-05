@@ -545,7 +545,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
           {ready && launches && launchOpen !== null && launches.source.launches[launchOpen] && <LaunchBoard source={launches.source} launch={launches.source.launches[launchOpen]} index={launchOpen}
             label={launches.spots.find((l) => l.launch === launchOpen)?.label ?? "the booklet"} picture={launches.picture}
             inkKey={(card) => `${build.key}|L${launchOpen + 1}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
-            active={annotating} settings={settings} tint={tint} cursor={cursor} onClose={() => setLaunchOpen(null)} onShowing={setLaunchShowing} />}
+            active={annotating} settings={settings} tint={tint} cursor={cursor} onClose={() => { setLaunchOpen(null); setLaunchShowing([]); }} onShowing={setLaunchShowing} />}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
