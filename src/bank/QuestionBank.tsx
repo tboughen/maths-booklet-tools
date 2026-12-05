@@ -393,7 +393,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
               {on.includes("scheme")&&question?.schemeSourceNote&&<p className="qb-erratum">{question.schemeSourceNote}</p>}
             </div>
             {question&&<div className="qb-source-actions">
-              {partRates&&<TypicalGradeBadge question={viewer?.questions.find(q=>q.id===question.id)??question} variant="box"/>}{partRates&&<AoBadge question={viewer?.questions.find(q=>q.id===question.id)??question}/>}{showPerformance&&<PerformanceBadge question={question} catalogue={catalogue} tier={route.tier} variant="box"/>}
+              {partRates&&<TypicalGradeBadge question={viewer?.questions.find(q=>q.id===question.id)??question} variant="box"/>}{showPerformance&&<PerformanceBadge question={question} catalogue={catalogue} tier={route.tier} variant="box"/>}
               <button className="qb-text-button" onClick={()=>selectQuestion(question.id,!isSelected(question.id))}>{isSelected(question.id)?<Check size={16}/>:<Plus size={16}/>} {isSelected(question.id)?"Selected":"Select question"}</button>
               {answerControls}
               <details className="qb-more"><summary aria-label="Question options" title="Question options"><MoreHorizontal size={20}/></summary><div className="qb-more-menu">
