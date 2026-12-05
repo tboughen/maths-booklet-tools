@@ -353,6 +353,7 @@
 .notice-actions button.navy-fill { border-color: var(--lib-navy); background: var(--lib-navy); color: #fff; }
 .notice-suggest { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border: 1px dashed var(--lib-navy); border-radius: var(--md-radius); background: var(--lib-navy-soft); color: var(--lib-navy); font: inherit; font-size: var(--md-text-sm); font-weight: 700; cursor: pointer; }
 .notice-suggest-form { display: grid; gap: 8px; }
+.notice-how { justify-self: start; color: var(--lib-navy); font-size: var(--md-text-xs); font-weight: 600; }
 .notice-suggest-form textarea { box-sizing: border-box; width: 100%; padding: 8px 10px; border: 1px solid #a9b7c9; border-radius: var(--md-radius); font: inherit; font-size: var(--md-text-sm); resize: vertical; }
 .notice-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .notice-tags button { min-height: 34px; padding: 0 12px; border: 1px solid #a9b7c9; border-radius: var(--md-radius-pill); background: var(--md-paper); color: var(--lib-navy); font: inherit; font-size: var(--md-text-xs); font-weight: 600; cursor: pointer; }

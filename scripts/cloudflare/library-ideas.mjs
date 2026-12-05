@@ -1,13 +1,14 @@
 // Ideas (docs/content/RESOURCE-LIBRARY.md, Tim 2 Dec 2026): anyone signed in may suggest an idea for the booklets
-// or the library as a whole, tagged Booklet layout, A year group, Formats or Something else. Each idea is an issue in
-// the private bank repository with the label library-idea and a hidden marker naming its tag and sender. Colleagues
+// or the library as a whole, tagged Booklet layout, A year group, Formats, How MathsDock works or Something else.
+// An idea about How MathsDock works may name the step it is about (Suggest an improvement on the Settings page's
+// How it works section). Each idea is an issue in the private bank repository with the label library-idea and a hidden marker naming its tag and sender. Colleagues
 // add "Me too" (a hidden marker comment, one per person) or a reply. Ideas never go into the nightly build queue: an
 // editor answers with Planned, Not now or Done (and optional words), which closes the idea; answered ideas stay
 // listed for 30 days. The Worker needs REPORT_GITHUB_TOKEN, and LIBRARY_EDITORS for answers.
 import { canAct, displayName, feedbackRepo } from './library-feedback.mjs';
 
-export const ideaLimits = { text: 2000, list: 50, comments: 100, answeredDays: 30 };
-export const ideaTags = { layout: 'Booklet layout', year: 'A year group', formats: 'Formats', other: 'Something else' };
+export const ideaLimits = { text: 2000, step: 80, list: 50, comments: 100, answeredDays: 30 };
+export const ideaTags = { layout: 'Booklet layout', year: 'A year group', formats: 'Formats', process: 'How MathsDock works', other: 'Something else' };
 export const ideaAnswers = { planned: 'Planned', 'not-now': 'Not now', done: 'Done' };
 const label = 'library-idea';
 const marker = /<!-- library-idea (\{[^\n]*?\}) -->/;
@@ -60,7 +61,8 @@ export function readIdea(issue, email, now = Date.now()) {
   if (!issue.closedAt) answer = null;
   if (issue.closedAt && !answer) return null;
   if (answer && now - Date.parse(answer.when) > ideaLimits.answeredDays * 86400000) return null;
-  return { number: issue.number, tag: meta.tag, text, who, when: issue.createdAt, mine: !!email && meta.from === me, metoo: metoo.size, metooMine: !!email && metoo.has(String(email).toLowerCase()), replies, ...(answer ? { answer } : {}) };
+  const step = meta.tag === 'process' && typeof meta.step === 'string' && meta.step ? { step: meta.step.slice(0, ideaLimits.step) } : {};
+  return { number: issue.number, tag: meta.tag, ...step, text, who, when: issue.createdAt, mine: !!email && meta.from === me, metoo: metoo.size, metooMine: !!email && metoo.has(String(email).toLowerCase()), replies, ...(answer ? { answer } : {}) };
 }
 
 export async function listIdeas(env, fetcher, email) {
@@ -93,8 +95,10 @@ export async function libraryIdeas(request, env, claims, fetcher = fetch) {
       if (!Object.hasOwn(ideaTags, String(body.tag))) return json(400, { error: 'Choose what the idea is about.' });
       if (!text) return json(400, { error: 'Write your idea first.' });
       if (text.length > ideaLimits.text) return json(400, { error: `Keep it under ${ideaLimits.text} characters.` });
-      const meta = { tag: body.tag, from: sender(email), when: new Date().toISOString() };
-      const issue = await gh('POST', '/issues', { title: `Idea (${ideaTags[body.tag]}): ${titleOf(text)}`, body: `<!-- library-idea ${JSON.stringify(meta)} -->\n${text}`, labels: [label] });
+      // The step an idea about How MathsDock works points at, such as "Cover › Script checks only"; one line.
+      const step = body.tag === 'process' ? clean(body.step).replace(/\s+/g, ' ').slice(0, ideaLimits.step) : '';
+      const meta = { tag: body.tag, ...(step ? { step } : {}), from: sender(email), when: new Date().toISOString() };
+      const issue = await gh('POST', '/issues', { title: `Idea (${step || ideaTags[body.tag]}): ${titleOf(text)}`, body: `<!-- library-idea ${JSON.stringify(meta)} -->\n${text}`, labels: [label] });
       return json(201, { number: Number.isInteger(issue?.number) ? issue.number : null });
     }
     const number = Number(body?.number);

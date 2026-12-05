@@ -297,7 +297,7 @@ built or cancelled; answered ideas stay 30 days under **Earlier ideas**.
 
 Tim, 2 Dec 2026: feedback on the booklets or the library as a whole, across years and formats, apart from any one
 booklet. Anyone signed in presses **Suggest an idea**, picks **Booklet layout**, **A year group**, **Formats** or
-**Something else**, and writes it. `POST /api/library/ideas` (`scripts/cloudflare/library-ideas.mjs`) opens an issue in
+**Something else**, and writes it. A fifth tag, **How MathsDock works** (`process`), comes from **Suggest an improvement** on the Settings page's How it works section ([SETTINGS-PAGE.md](../tools/SETTINGS-PAGE.md)): the idea also names its step, such as "Cover › Script checks only", kept as `step` in the marker, shown in the Noticeboard and in the issue title. `POST /api/library/ideas` (`scripts/cloudflare/library-ideas.mjs`) opens an issue in
 the bank labelled `library-idea`, with a hidden marker `<!-- library-idea {"tag","from","when"} -->` naming its tag
 and sender. Colleagues add **Me too** (one hidden-marker comment a person) or a **Reply**. Editors (`LIBRARY_EDITORS`)
 answer **Planned**, **Not now** or **Done**, with optional words; the answer is a comment with

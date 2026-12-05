@@ -59,6 +59,8 @@ with a white underline. Up to 1,200 px wide the links lose their icons (seven na
 need about 1,185 px, and an upright monitor is 1,080 px wide), below about 1,010 px they fold
 onto a second line, and on a phone they sit behind the Menu button. A page added to the bar needs
 this width checked again: `editor-frame.spec.ts` fails if a 1,080 px window scrolls sideways.
+**Settings** sits at the right end of the bar, after the pages, with its icon and name; on a phone it sits beside
+the Menu button ([SETTINGS-PAGE.md](SETTINGS-PAGE.md)).
 
 ## Moving between tools (in the site)
 

@@ -8,6 +8,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Lightbulb, X } from "lucide-react";
+import { pageHref } from "../site/routes";
 import { requestWords, type FeedbackAction, type Library, type Thread } from "./model";
 import { adaptKinds, type AdaptAsked } from "./adapt";
 import { IDEA_TEXT_MAX, ideaAnswers, ideaTags, ideaTitle, sendIdea, type Idea, type IdeaAction, type IdeaAnswer, type IdeaTag, type Ideas } from "./ideas";
@@ -158,6 +159,7 @@ function IdeasColumn({ ideas, error, reload, seen, focus }: { ideas: Ideas | nul
           </span>
         </div>
       )}
+      <a className="notice-how" href={`${pageHref("settings")}?section=how-it-works`}>See how MathsDock works</a>
       {message && <p className="library-status" role="status">{message}</p>}
       {error ? <p className="notice-empty">{error}</p>
         : !ideas ? <p className="notice-empty">Loading ideas…</p>
@@ -185,7 +187,7 @@ function IdeaItem({ idea: i, canAnswer, fresh, focus, busy, run }: { idea: Idea;
   return (
     <li ref={box} className={`notice-item is-navy${answer ? " is-opened" : ""}`}>
       <span className="notice-line"><button type="button" className="notice-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{title}</button>{fresh && <span className="library-new">New</span>}</span>
-      <span className="notice-words">{ideaTags[i.tag]} · {i.who} · {day(i.when)}</span>
+      <span className="notice-words">{i.step ? `How it works: ${i.step}` : ideaTags[i.tag]} · {i.who} · {day(i.when)}</span>
       {answer && <span className="notice-words is-answer" title={answer.text}><b>{ideaAnswers[answer.status]}</b>{answer.text && answer.text !== ideaAnswers[answer.status] ? ` · ${answer.who}: “${answer.text}”` : ` · ${answer.who}`}</span>}
       {expanded && <div className="notice-more">
         {rest && <p>{rest}</p>}
