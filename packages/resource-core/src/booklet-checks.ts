@@ -302,10 +302,10 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
   // (Y7 Supported, Y8-9 Standard, Y10-11 Exam);
   // the Challenge is always allowed Exam level, the hardest. Unknown year: Exam level, with a warning to give it.
   {
-    const asked = (source as J).measureLevel,
-      yearOf = (v: unknown) => Number((String(v ?? "").match(/^Y?(\d+)$/i) ?? [])[1]) || undefined,
+    const asked = String((source as J).measureLevel ?? "").toLowerCase(),
+      yearOf = (v: unknown) => Number((String(v ?? "").trim().match(/^(?:Y|Year\s*)?(\d+)$/i) ?? [])[1]) || undefined,
       year = yearOf((source as J).year) ?? yearOf((String((source as J).code ?? "").match(/^Y\d+/i) ?? [])[0]);
-    const given: MeasureLevel | undefined = MEASURE_LEVELS.includes(asked) ? asked : levelForYear(year);
+    const given: MeasureLevel | undefined = (MEASURE_LEVELS as readonly string[]).includes(asked) ? (asked as MeasureLevel) : levelForYear(year);
     let unknownLevel = false;
     const diagrams = (items: J[] | undefined, out: J[] = []): J[] => {
       for (const i of items ?? []) {
@@ -337,7 +337,7 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
         }
       });
     });
-    if (unknownLevel) warn("N43", "lesson", `Pupils measure angles in this lesson, but the source gives no year or measureLevel, so the lines were checked at ${MEASURE_LEVEL_NAMES.exam} level only. Give source.year (or source.measureLevel).`);
+    if (unknownLevel) warn("N43", "lesson", `Pupils measure angles in this lesson, but the source gives no year or measureLevel, so the lines were checked at ${MEASURE_LEVEL_NAMES.exam} level only. Give source.year as 7 or "Y7" (or source.measureLevel: supported, standard or exam).`);
   }
 
   // N35 (Tim, 28 November 2026): every stage has one "spot the mistake" or "explain why" card, from the lesson's

@@ -30,7 +30,7 @@ export function measureTargets(kind: string, envelope: unknown): MeasureTarget[]
     return triangle.measureArms(e).map(({ id, arms }) => ({ what: `the angle at ${triangle.nameOf(e, e.document.angles.find((a) => a.id === id)!.vertex)}`, arms, soft: true }));
   }
   if (kind === "construction")
-    return construction.measureArms((envelope as construction.Envelope).document).map(({ what, arms }) => ({ what: what.charAt(0).toLowerCase() + what.slice(1), arms }));
+    return construction.measureArms((envelope as construction.Envelope).document).map(({ what, arms, soft }) => ({ what: what.charAt(0).toLowerCase() + what.slice(1), arms, soft }));
   if (kind === "charts") {
     const d = (envelope as chart.Envelope).document;
     const pie = chart.pieOf(d);

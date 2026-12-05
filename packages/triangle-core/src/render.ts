@@ -524,17 +524,37 @@ export function measureArms(e: Envelope, vertices?: Record<string, Point>): { id
   const d = e.document;
   if (d.notToScale) return [];
   const at = vertices ?? layout(e).vertices,
-    drawn = (a: string, b: string) => d.edges.some((x) => x.draw && ((x.from === a && x.to === b) || (x.from === b && x.to === a)));
+    edges = d.edges.filter((x) => x.draw).map((x) => [at[x.from], at[x.to]] as const);
+  // How far the drawn sides run from v through p (a side split by a point, or carried on past it, counts whole); 0 when none does.
+  const reach = (v: Point, p: Point) => {
+    const u = sub(p, v),
+      lu = Math.hypot(u.x, u.y);
+    const spans: [number, number][] = [];
+    for (const [a, b] of edges) {
+      const ab = sub(b, a),
+        l = Math.hypot(ab.x, ab.y);
+      if (l < 1e-6 || lu < 1e-6) continue;
+      // The side must lie along the line through v and p.
+      const off = (q: Point) => Math.abs((q.x - v.x) * u.y - (q.y - v.y) * u.x) / lu;
+      if (off(a) > 0.05 || off(b) > 0.05) continue;
+      const t = (q: Point) => ((q.x - v.x) * u.x + (q.y - v.y) * u.y) / lu;
+      spans.push([t(a), t(b)].sort((x, y) => x - y) as [number, number]);
+    }
+    // Join the sides end to end from v towards p.
+    let end = 0;
+    for (const [ta, tb] of spans.sort((x, y) => x[0] - y[0])) if (ta <= end + 0.05 && tb > end) end = tb;
+    return end > 0.05 ? end : 0;
+  };
   // Triangles are accurate by default, so only an unknown angle the diagram shows is measured:
   // never a given size, a right-angle square or an unmarked corner.
   const targets = d.angles.filter((a) => a.label.state !== "value" && a.mark !== "right" && (a.mark !== "none" || a.label.state !== "blank"));
   return targets
-    .filter((a) => drawn(a.vertex, a.from) && drawn(a.vertex, a.to))
     .map((a) => {
       const v = at[a.vertex],
-        dist = (id: string) => Math.round(Math.hypot(at[id].x - v.x, at[id].y - v.y) * 10) / 10;
-      return { id: a.id, arms: [dist(a.from), dist(a.to)] as [number, number] };
-    });
+        arm = (id: string) => Math.round(reach(v, at[id]) * 10) / 10;
+      return { id: a.id, arms: [arm(a.from), arm(a.to)] as [number, number] };
+    })
+    .filter((a) => a.arms[0] > 0 && a.arms[1] > 0);
 }
 /**
  * Notes for accurately drawn angles whose sides are too short to measure without extending them (rule N43).

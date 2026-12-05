@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { create, label, measureArms, measureNotes, validate } from "./index";
+import { create, label, layout, measureArms, measureNotes, validate } from "./index";
+import { sourceExamples } from "./examples";
 
 const accurate = (widthCm: number) => {
   const e = structuredClone(create("scalene"));
@@ -32,5 +33,24 @@ describe("triangle angles pupils do not measure (rule N43)", () => {
     e.document.widthCm = 6;
     e.document.notToScale = false;
     expect(measureArms(validate(e))).toEqual([]);
+  });
+});
+
+describe("triangle sides split by a point (rule N43)", () => {
+  it("measures a side drawn as two pieces as one line", () => {
+    const ex = sourceExamples.find((x) => x.sourceId === "1MA1_NOV_2021_3H_Q23")!;
+    const e = structuredClone(ex.build());
+    e.document.notToScale = false;
+    for (const a of e.document.angles) if (a.label.state === "symbol") a.label = label("", "blank");
+    for (const a of e.document.angles) a.mark = "none";
+    const atB = e.document.angles.find((a) => a.vertex === "B" && [a.from, a.to].includes("C"))!;
+    atB.label = label("y", "symbol");
+    atB.mark = "arc";
+    const v = validate(e),
+      at = layout(v).vertices,
+      bc = Math.hypot(at.C.x - at.B.x, at.C.y - at.B.y);
+    // BC itself is not drawn: BD and DC are, and together they are the arm.
+    const arms = measureArms(v).find((x) => x.id === atB.id)!.arms;
+    expect(Math.max(...arms)).toBeCloseTo(bc, 0);
   });
 });
