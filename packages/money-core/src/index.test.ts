@@ -76,6 +76,38 @@ describe("money core", () => {
     }
   });
 
+  it("centres a total line wider than the items, never cutting it off", () => {
+    const e = m.setDocument(one("5p"), { total: { word: "Total", value: m.value() } });
+    const g = m.layout(e);
+    expect(g.width).toBeGreaterThan(g.inner + 2);
+    const word = /<text x="([-\d.]+)"[^>]*>Total<\/text>/.exec(m.renderSvg(e))!;
+    expect(Number(word[1])).toBeGreaterThanOrEqual(0);
+    // The coin moves to the middle with it.
+    expect(g.placed[0].x + g.placed[0].w / 2).toBeCloseTo(g.width / 2, 6);
+    const total = g.hits.find((h) => h.slot === "total")!;
+    expect(total.x).toBeGreaterThanOrEqual(0);
+    expect(total.x + total.width).toBeLessThanOrEqual(g.width + 1e-6);
+  });
+
+  it("gives a left-out label no click target in a row with no labels, so nothing hangs over the total", () => {
+    const e = examples.find((x) => x.id === "how-much")!.make(false);
+    const g = m.layout(e);
+    expect(g.hits.filter((h) => h.slot === "label")).toEqual([]);
+    for (const h of g.hits) expect(h.y + h.height).toBeLessThanOrEqual(g.height + 1e-6);
+  });
+
+  it("wraps rows on the room labels take, so a chosen row never runs past the page", () => {
+    const items = Array.from({ length: 8 }, (_, k) => ({ ...m.newCoin(`m${k + 1}`, "1p"), label: m.value("one penny ab") }));
+    const e = m.validate({ kind: "money", schemaVersion: 1, rendererVersion: m.RENDERER_VERSION, document: m.documentOf(items) });
+    expect(m.layout(e).inner).toBeLessThanOrEqual(m.ROW_MM);
+    expect(m.warnings(e)).toEqual([]);
+  });
+
+  it("refuses to add after an item that does not exist", () => {
+    expect(() => m.addItem(m.create(), m.newCoin("m1"), "m9")).toThrow(/no item m9/);
+    expect(m.addItem(m.create(), m.newCoin("m1", "£2"), "m1").document.items[1]).toMatchObject({ coin: "£2" });
+  });
+
   it("uses grey tones in print and colour on request", () => {
     const e = examples.find((x) => x.id === "silver-and-gold")!.make(false);
     expect(m.renderSvg(e)).toContain("money-gold");
@@ -100,5 +132,12 @@ describe("money connector adapter", () => {
     expect(r.document.items.filter((i) => i.type === "coin").every((i) => i.type === "coin" && i.face === "heads")).toBe(true);
     expect(r.document.total?.value).toEqual({ text: "", show: "show" });
     await expect(io.revise({ envelope: e, baseHash: "0".repeat(64), operations: [] })).rejects.toThrow(/stale_hash/);
+  });
+
+  it("keeps the saved total answer when a revision renames the line", async () => {
+    const e = io.create({ spec: { example: "how-much" } });
+    const r = await io.revise({ envelope: e, baseHash: await m.hash(e), operations: [{ op: "set_settings", settings: { total: { word: "Altogether" } } }] });
+    expect(r.document.total).toEqual({ word: "Altogether", value: e.document.total!.value });
+    expect(io.create({ spec: { example: "how-much", total: { word: "Altogether" } } }).document.total?.value).toEqual(e.document.total!.value);
   });
 });

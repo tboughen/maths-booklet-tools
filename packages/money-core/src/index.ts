@@ -249,8 +249,9 @@ export function addItem(e: Envelope, next: Item, after?: string): Envelope {
   const n = clone(e),
     d = n.document;
   if (d.items.length >= MAX_ITEMS) throw Error(`Use at most ${MAX_ITEMS} coins, notes and spaces.`);
+  if (after !== undefined) itemOf(d, after);
   const at = after === undefined ? d.items.length : d.items.findIndex((i) => i.id === after) + 1;
-  d.items.splice(at <= 0 ? d.items.length : at, 0, { ...structuredClone(next), id: freshItemId(d) });
+  d.items.splice(at, 0, { ...structuredClone(next), id: freshItemId(d) });
   return validate(n);
 }
 export function removeItem(e: Envelope, itemId: string): Envelope {
@@ -500,12 +501,17 @@ const ROW_GAP = 6;
 export type Hit = { itemId: string | null; slot: Slot | "item"; x: number; y: number; width: number; height: number };
 export type Placed = { item: Item; index: number; x: number; y: number; w: number; h: number; labelY: number; letterY: number };
 
+/** The room a label takes: an answer takes the room of its text on both copies. */
+const labelWidth = (v: Value) => Math.max(BLANK_MM, v.text ? textWidth(v.text) + 2 : 0);
+/** The width an item takes in its row: the item, or its label when that is wider. A left-out label takes no room. */
+const cellWidth = (i: Item, d: MoneyDocument) => Math.max(itemSize(i, d).w, i.type === "space" || i.label.show === "omit" ? 0 : labelWidth(i.label));
+const totalWidth = (d: MoneyDocument) => (d.total ? textWidth(d.total.word) + 3 + labelWidth(d.total.value) * 2 : 0);
 function rows(d: MoneyDocument): Item[][] {
   const out: Item[][] = [];
   let row: Item[] = [],
     w = 0;
   for (const i of d.items) {
-    const s = itemSize(i, d).w;
+    const s = cellWidth(i, d);
     const full = d.perRow ? row.length >= d.perRow : row.length > 0 && w + GAP + s > ROW_MM;
     if (full) {
       out.push(row);
@@ -518,33 +524,35 @@ function rows(d: MoneyDocument): Item[][] {
   if (row.length) out.push(row);
   return out;
 }
-/** The room a label takes: an answer takes the room of its text on both copies. */
-const labelWidth = (v: Value) => Math.max(BLANK_MM, v.text ? textWidth(v.text) + 2 : 0);
+
 export function layout(e: Envelope) {
   const d = e.document,
     placed: Placed[] = [],
     hits: Hit[] = [],
     issues: string[] = [];
   const grouped = rows(d);
-  const rowWidths = grouped.map((row) => row.reduce((a, i, k) => a + Math.max(itemSize(i, d).w, i.type === "space" ? 0 : labelWidth(i.label)) + (k ? GAP : 0), 0));
+  const rowWidths = grouped.map((row) => row.reduce((a, i, k) => a + cellWidth(i, d) + (k ? GAP : 0), 0));
   const inner = Math.max(...rowWidths);
+  // Everything is centred on the widest part: a row of items, or the total line when it is wider.
+  const content = Math.max(inner, totalWidth(d));
   let y = MARGIN,
     index = 0;
   grouped.forEach((row, r) => {
     const tall = Math.max(...row.map((i) => itemSize(i, d).h));
     const labelled = row.some((i) => i.type !== "space" && i.label.show !== "omit");
-    let x = MARGIN + (inner - rowWidths[r]) / 2;
+    let x = MARGIN + (content - rowWidths[r]) / 2;
     for (const i of row) {
       const s = itemSize(i, d),
-        cell = Math.max(s.w, i.type === "space" ? 0 : labelWidth(i.label)),
+        cell = cellWidth(i, d),
         ix = x + (cell - s.w) / 2,
         iy = y + (tall - s.h) / 2,
         letterY = y + tall + LETTER_ROW * 0.8,
         labelY = y + tall + (d.letters ? LETTER_ROW : 0) + LABEL_ROW * 0.75;
       placed.push({ item: i, index: index++, x: ix, y: iy, w: s.w, h: s.h, labelY, letterY });
       hits.push({ itemId: i.id, slot: "item", x: ix, y: iy, width: s.w, height: s.h });
-      if (i.type !== "space") hits.push({ itemId: i.id, slot: "label", x: x + cell / 2 - labelWidth(i.label) / 2, y: labelY - LABEL_ROW * 0.7, width: labelWidth(i.label), height: LABEL_ROW });
-      else hits.push({ itemId: i.id, slot: "label", x: ix, y: iy, width: s.w, height: s.h });
+      // A left-out label in a row with no label row has nowhere to be clicked: the item's own box changes it.
+      if (i.type === "space") hits.push({ itemId: i.id, slot: "label", x: ix, y: iy, width: s.w, height: s.h });
+      else if (labelled || i.label.show !== "omit") hits.push({ itemId: i.id, slot: "label", x: x + cell / 2 - labelWidth(i.label) / 2, y: labelY - LABEL_ROW * 0.7, width: labelWidth(i.label), height: LABEL_ROW });
       x += cell + GAP;
     }
     y += tall + (d.letters ? LETTER_ROW : 0) + (labelled ? LABEL_ROW : 0) + (r < grouped.length - 1 ? ROW_GAP : 0);
@@ -558,14 +566,14 @@ export function layout(e: Envelope) {
   if (d.total) {
     y += 4;
     totalY = y + FONT;
-    const w = textWidth(d.total.word) + 3 + labelWidth(d.total.value) * 2;
-    hits.push({ itemId: null, slot: "total", x: MARGIN + inner / 2 - w / 2, y, width: w, height: FONT * 1.6 });
+    const w = totalWidth(d);
+    hits.push({ itemId: null, slot: "total", x: MARGIN + content / 2 - w / 2, y, width: w, height: FONT * 1.6 });
     y += FONT * 1.6;
   }
-  const width = Math.max(inner, d.total ? textWidth(d.total.word) + 3 + labelWidth(d.total.value) * 2 : 0) + MARGIN * 2,
+  const width = content + MARGIN * 2,
     height = y + MARGIN;
   if (inner > 270) issues.push(`The money is ${Math.round(inner)} mm wide, over the 270 mm print width. Put fewer items in each row.`);
-  return { width, height, inner, placed, hits, issues, notNoteY, totalY };
+  return { width, height, inner, content, placed, hits, issues, notNoteY, totalY };
 }
 export const exportIssue = (e: Envelope) => layout(e).issues[0] ?? null;
 /** Teacher notes that never print. */
@@ -599,12 +607,12 @@ export function renderSvg(e: Envelope): string {
       out.push(t ? text(t, cx, p.labelY, FONT, ink(i.label)) : dotted(cx, p.labelY));
     }
   }
-  if (g.notNoteY !== null) out.push(text("Not actual size", MARGIN + g.inner / 2, g.notNoteY, FONT * 0.85, "black"));
+  if (g.notNoteY !== null) out.push(text("Not actual size", MARGIN + g.content / 2, g.notNoteY, FONT * 0.85, "black"));
   if (d.total && g.totalY !== null) {
     const v = d.total.value,
       ww = textWidth(d.total.word),
       lw = labelWidth(v) * 2,
-      left = MARGIN + g.inner / 2 - (ww + 3 + lw) / 2,
+      left = MARGIN + g.content / 2 - (ww + 3 + lw) / 2,
       t = printed(v);
     out.push(`<text x="${num(left)}" y="${num(g.totalY)}" font-family="${FAMILY}" font-size="${num(FONT)}" fill="black">${escText(d.total.word)}</text>`);
     if (v.show !== "omit") out.push(t ? text(t, left + ww + 3 + lw / 2, g.totalY, FONT, ink(v)) : dotted(left + ww + 3 + lw / 2, g.totalY + 0.6, lw));

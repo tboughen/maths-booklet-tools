@@ -91,7 +91,11 @@ export function buildItem(itemId: string, input: z.infer<typeof itemInput>): cor
   if (input.type === "note") return { ...core.newNote(itemId, input.note), label: toValue(input.label) };
   return { ...core.newSpace(itemId), ...(input.sizeMm !== undefined ? { sizeMm: input.sizeMm } : {}), answer: toValue(input.answer, "show") };
 }
-const buildTotal = (t: z.infer<typeof totalInput>) => ({ word: t.word ?? "Total", value: toValue(t.value, "show") });
+/** A total line from its input, keeping the word and answer already saved when the input leaves them out. */
+const buildTotal = (t: z.infer<typeof totalInput>, was?: core.MoneyDocument["total"]) => ({
+  word: t.word ?? was?.word ?? "Total",
+  value: t.value === undefined && was ? was.value : toValue(t.value, "show"),
+});
 function settings(e: core.Envelope, s: z.infer<typeof settingsInput>): core.Envelope {
   const n = structuredClone(e),
     d = n.document;
@@ -101,7 +105,7 @@ function settings(e: core.Envelope, s: z.infer<typeof settingsInput>): core.Enve
   if (s.perRow === null) delete d.perRow;
   else if (s.perRow !== undefined) d.perRow = s.perRow;
   if (s.total === null) delete d.total;
-  else if (s.total) d.total = buildTotal(s.total);
+  else if (s.total) d.total = buildTotal(s.total, d.total);
   if (s.lines === "bold") d.lines = "bold";
   else if (s.lines === "normal") delete d.lines;
   return core.validate(n);

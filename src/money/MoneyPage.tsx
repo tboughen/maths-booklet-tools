@@ -289,7 +289,8 @@ export default function MoneyPage({ active = true }: { active?: boolean }) {
       for (const i of n.document.items) {
         if ((i.type === "space") !== spaces) continue;
         const l = slotOf(i);
-        l.show = v === "hidden" && !l.text ? "show" : v;
+        // A blank has no answer to hide: it keeps its state (a printed blank, or left out).
+        l.show = v === "hidden" && !l.text ? l.show : v;
       }
       return n;
     }, `${visibilityStep(v, spaces ? "all spaces" : "all labels")}`);

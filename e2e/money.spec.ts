@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { canonical, create, type Envelope } from "../packages/money-core/src";
+import { examples } from "../packages/money-core/src/examples";
 
 const key = "maths-booklet-tools:money:v1";
 
@@ -71,4 +72,10 @@ test("draws the artwork in millimetres, one unit to a millimetre, so coins keep 
   const svg = await art(page).evaluate((s) => ({ width: s.getAttribute("width"), viewBox: s.getAttribute("viewBox") }));
   expect(svg.width).toMatch(/mm$/);
   expect(Number.parseFloat(svg.width!)).toBeCloseTo(Number(svg.viewBox!.split(" ")[2]), 3);
+});
+
+test("hiding a whole group never turns a left-out blank into a printed blank", async ({ page }) => {
+  await boot(page, examples.find((x) => x.id === "how-much")!.make(false));
+  await page.getByRole("group", { name: "Coin and note labels" }).getByRole("button", { name: "Pupil space" }).click();
+  expect((await saved(page)).document.items.map((i: { label: { show: string } }) => i.label.show)).toEqual(["omit", "omit", "omit", "omit"]);
 });
