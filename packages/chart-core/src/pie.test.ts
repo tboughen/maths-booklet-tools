@@ -18,7 +18,7 @@ describe("pie charts", () => {
     expect(g.issues).toEqual([]);
     expect(g.sectors.map((s) => [s.start, s.end])).toEqual([[0, 110], [110, 280], [280, 360]]);
     expect(g.edges.map((x) => x.angle)).toEqual([0, 110, 280]);
-    expect(g.notes.filter((n) => !/N43/.test(n))).toEqual([]);
+    expect(g.notes).toEqual([]);
   });
 
   it("a fully hidden pie prints only the circle and starting radius; the answers copy draws the rest in pink", () => {
@@ -135,10 +135,13 @@ describe("pie chart review fixes", () => {
 });
 
 describe("pie chart radius for measuring (rule N43)", () => {
-  it("notes a radius under 50 mm unless the sector angles are printed", () => {
+  it("keeps the 40 mm default quiet for a pie pupils only read", () => {
     const e = pie([["11", "show"], ["17", "show"], ["8", "show"]]);
     e.document.pie = { radiusMm: 40, labels: "name" };
-    expect(pieLayout(e).notes).toContainEqual(expect.stringMatching(/radius is 40 mm.*at least 50 mm/));
+    expect(pieLayout(e).notes.filter((n) => /N43/.test(n))).toEqual([]);
+    const drawn = pie([["11", "show"], ["17", "hidden"], ["8", "show"]]);
+    drawn.document.pie = { radiusMm: 40, labels: "name" };
+    expect(pieLayout(drawn).notes).toContainEqual(expect.stringMatching(/radius is 40 mm.*at least 50 mm/));
     e.document.pie = { radiusMm: 40, labels: "name-angle" };
     expect(pieLayout(e).notes.filter((n) => /N43/.test(n))).toEqual([]);
     e.document.pie = { radiusMm: 50, labels: "none" };

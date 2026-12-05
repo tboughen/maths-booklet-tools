@@ -84,10 +84,10 @@ export function pieLayout(e: Envelope) {
     notes: string[] = [];
   if (d.series.length > 1)
     notes.push(singleSetNote("Pie chart"));
-  // Rule N43: a pie chart pupils measure or draw needs a radius the protractor's scale reaches. Printed angles or
-  // percentages are not measured, but a hidden sector is drawn.
-  const drawn = s.values.some((v) => v.show === "hidden"),
-    small = drawn || settings.labels === "name" || settings.labels === "none" ? pieNote(r) : null;
+  // Rule N43: a pie chart pupils measure or draw needs a radius the protractor's scale reaches.
+  // The 40 mm default is fine for pie charts pupils only read (Tim, 5 Dec 06:58), so the editor notes only a sector
+  // pupils draw; the booklet check warns about one pupils may measure.
+  const small = s.values.some((v) => v.show === "hidden") ? pieNote(r) : null;
   if (small) notes.push(small);
   const values = s.values.map((c, ci) => {
     const where = d.categories[ci] || `Category ${ci + 1}`;
