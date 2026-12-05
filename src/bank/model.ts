@@ -4,6 +4,7 @@ import { gradeInRange, type PartTypicalGrade } from "./typicalGrade";
 import { hasAo, readAo, type Ao, type PartAo } from "./assessmentObjective";
 import { bankAssetPath, validateWorkedSolution, type WorkedSolution } from "../../workedSolution";
 import { paperDetailPath, type DetailKey } from "../../bankCatalogueSplit";
+import { SCHEME_UNIT } from "./schemeCodes";
 
 export type Tier = "all" | "F" | "H";
 export type CalculatorFilter = "all" | "yes" | "no";
@@ -164,6 +165,10 @@ export interface BankRoute {
   view: number;
   /** Set only when the address asked for a view that does not exist; the route then opens the first view. */
   viewError?: string;
+  /** School scheme units chosen by term (schemeSearch.ts withinUnits): only question parts that practise one of them. */
+  units?: string[];
+  /** With units chosen, also show parts that need something taught after the last chosen unit (address `taught=any`). */
+  anyTaught?: boolean;
 }
 
 export const emptyRoute: BankRoute = {bankView: "questions", code: "", tier: "all", calculator: "all", collection: "all", crossover: "all", revision: "hide", gradeMin: 0, gradeMax: 0, ao: 0, question: "", view: 0};
@@ -178,6 +183,7 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
   if (paper) return {...emptyRoute, bankView: "questions", paper, question: p.get("question") || "", ...readView(p.get("view"), viewCount(catalogue, p.get("question") || ""))};
   return {
     bankView: p.get("bankView") === "topics" ? "topics" : "questions",
+    ...schemeUnitsOf(p.get("units"), p.get("taught")),
     code: catalogue?.aliases[raw] || raw,
     tier: p.get("tier") === "F" || p.get("tier") === "H" ? p.get("tier") as Tier : "all",
     calculator: p.get("calc") === "yes" || p.get("calc") === "no" ? p.get("calc") as CalculatorFilter : "all",
@@ -190,6 +196,12 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
     question: p.get("question") || "",
     ...readView(p.get("view"), viewCount(catalogue, p.get("question") || "")),
   };
+}
+
+/** The chosen scheme units in an address ("NP10,GM3"), kept only when written like unit codes, without repeats. */
+function schemeUnitsOf(units: string | null, taught: string | null): Pick<BankRoute, "units" | "anyTaught"> {
+  const codes = [...new Set((units ?? "").split(",").map(code => code.trim().toUpperCase().replace(/^([A-Z]+)0+(?=\d)/, "$1")).filter(code => SCHEME_UNIT.test(code)))];
+  return codes.length ? {units: codes, ...(taught === "any" ? {anyTaught: true} : {})} : {};
 }
 
 /** Reads `grade=4-7` (or `5`, `4-`, `-6`); anything else, or an empty range, is no grade filter. */
@@ -244,11 +256,12 @@ export function routeQuery(route: BankRoute): string {
   if (route.collection !== "all") p.set("collection", route.collection);
   if (route.crossover === "only") p.set("crossover", "only");
   if (route.revision === "include") p.set("revision", "include");
+  if (route.units?.length) { p.set("units", route.units.join(",")); if (route.anyTaught) p.set("taught", "any"); }
   if (gradeQuery(route)) p.set("grade", gradeQuery(route));
   if (route.ao) p.set("ao", String(route.ao));
   if (route.question) p.set("question", route.question);
   if (route.view > 0) p.set("view", String(route.view + 1));
-  const query = p.toString();
+  const query = p.toString().replace(/%2C/g, ","); // commas read better in a shared link and are safe in a query
   return query ? `?${query}` : "";
 }
 
