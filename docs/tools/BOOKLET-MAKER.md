@@ -206,7 +206,7 @@ Exam level and warned. Angle figures and constructions fail the build; triangles
 their unknown angles often calculated) and pie charts pupils may only read are warnings; a pie chart with
 a sector for pupils to draw fails. Edexcel's own lengths (45 to
 95 mm, mostly 60 mm; bearings' north lines 23 to 46 mm) were measured from the bank on 5 December 2026.
-The angle, triangle, construction and chart tools show the same limits as notes while editing.
+The angle, triangle and construction tools show the same limits as notes while editing; the chart tool notes a pie chart under 50 mm only when it has a sector for pupils to draw, as the 40 mm default is fine for pie charts pupils only read (Tim, 5 December 2026).
 
 ## Tests
 
