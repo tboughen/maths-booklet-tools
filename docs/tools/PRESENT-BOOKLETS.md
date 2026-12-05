@@ -57,7 +57,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   Blue, Green, Lilac), the same control as the Question Bank's (`OverlaySquares.tsx`). Tap the chosen colour again to
   alter it (pale palette or More colours) or remove it; + adds one, up to 12 (Tim, 29 Nov 2026). The choice and the
   list are kept on this computer (`qb-overlay`, `qb-overlays`) and shared with the Question Bank.
-- Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
+- Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom, a fit, folding or opening the Display ribbon and resizing the window all keep the same spot of the same side under the middle of the screen (Tim, 5 Dec 2026).
   The same zoom controls (out, the zoom (tap to go back to fit), in, Fit width, Fit page) are in the foot bar and in
   the Display dock (Tim, 29 Nov 2026). Zoomed in, the Question Bank's overview map shows the page in view with a box for
   the part on screen; click or drag in it to move. Shown or hidden is shared with the Question Bank (`qb-overview`).
@@ -196,6 +196,26 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   per starter as on booklet pages.
   Tim, 3 Dec 2026: the board shows one starter at a time and never scrolls (the numbers, arrows and keys change
   starter), and the timer row is − Start/Pause Reset + with no minutes label (the clock shows the length).
+
+## I do, We do, You do launches
+
+A lesson's source file (the library file with role `source`, the lesson's `x.json`) may carry a
+top-level `launches` list beside `booklet`. Each launch names the first question of a skill
+(`lesson`, `section`, `card`) and holds an `iDo` card, a `weDo` card and 1 to 10 `youDo` cards, all
+normal booklet cards with hidden answers. The printed booklet never reads `launches`, so PDFs and
+Word files are unchanged (`packages/resource-core/src/booklet-launch.ts`).
+
+- Present fetches the source file, puts a navy "I do" pill on the top edge (right end) of each
+  launch question (from `renderBooklet`'s card places, so no extra build map) and hides it in print.
+  Pills show only when the PDF has as many sides as the lesson. While the board is open it takes the arrow
+  keys, and the pen bar's Clear clears the cards on the board; Clear all clears sides and launch cards.
+- The board (`src/library/present/LaunchBoard.tsx`) covers the page with never more than two halves:
+  I do | We do, then after You do the left half keeps I do (tabs switch to We do) and the right half
+  shows You do n of 10 with arrows and Show answer. A half can fill the board; the card keeps its
+  scale so ink never moves. Escape puts the pen away, then closes the board.
+- Each card is drawn by rendering a one-card booklet with the `natural` option (no stretching into
+  spare space) and cropping to the card.
+- Ink is class ink under keys `<build>|L<n>i`, `L<n>w`, `L<n>y1..y10`; the ink Worker accepts them.
 
 ## Checks
 

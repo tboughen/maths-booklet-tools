@@ -652,6 +652,38 @@ test("zoomed in, an overview map shows where you are on the page, and Display ha
   await page.screenshot({ path: test.info().outputPath("present-display-zoom.png") });
 });
 
+test("folding or opening the Display ribbon, or zooming, keeps the same spot of the same side in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+  await present.getByRole("button", { name: "Display" }).click();
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  const stage = present.locator(".present-stage");
+  // The side under the middle of the stage, and how far down it the middle is.
+  const spot = () => stage.evaluate((el) => {
+    const s = el.getBoundingClientRect(), middle = s.top + el.clientHeight / 2;
+    for (const p of el.querySelectorAll<HTMLElement>("[data-side]")) { const r = p.getBoundingClientRect(); if (middle >= r.top && middle <= r.bottom) return { side: p.dataset.side, at: (middle - r.top) / r.height }; }
+    return { side: "gap", at: 0 };
+  });
+  await page.waitForTimeout(600); // Past the settle after going into Display.
+  await stage.evaluate((el) => { const p = el.querySelector<HTMLElement>('[data-side="2"]')!; el.scrollTop = p.offsetTop + p.offsetHeight * 0.4 - el.clientHeight / 2; });
+  await expect.poll(async () => (await spot()).side).toBe("2");
+  const start = await spot();
+  const width = await stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth);
+  const same = async () => { const now = await spot(); expect(now.side).toBe(start.side); expect(Math.abs(now.at - start.at)).toBeLessThan(0.02); };
+  await ribbon.getByRole("button", { name: "Fold the ribbon" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).not.toBe(width);
+  await same();
+  await ribbon.getByRole("button", { name: "Show the ribbon" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).toBe(width);
+  await same();
+  await ribbon.getByRole("button", { name: "More", exact: true }).click();
+  await ribbon.getByRole("group", { name: "Zoom" }).getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).toBeGreaterThan(width);
+  await same();
+});
+
 test("a silent starter run shows its board copy, opens the class on its starter, and L and S move between it and the lesson", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const list = JSON.parse(fixture);
@@ -902,3 +934,88 @@ test.describe("Present on a touch screen", () => {
   });
 });
 
+
+test("a launch button beside a skill's first question opens its I do / We do / You do board, never more than two halves", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { a7Booklet } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const lesson = a7Booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const booklet = { ...a7Booklet, document: { ...a7Booklet.document, lessons: [lesson] } };
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, skill: "Whole-number gradients", instruction: "Find the gradient of the line.", iDo: base, weDo: base, youDo: [base, base, base] }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const list = JSON.parse(fixture);
+  const a704 = list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet");
+  a704.files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const open = page.getByRole("button", { name: `I do, We do, You do for ${spot.label}` });
+  await expect(open).toHaveCount(1);
+  // A navy "I do" pill on the top edge of the question, on the side where it prints.
+  await expect(page.locator(`.present-side[data-side="${spot.side}"] .present-launch-open`)).toHaveCount(1);
+  await expect(open).toHaveText("I do");
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const board = page.getByRole("dialog", { name: `I do, We do, You do for question ${spot.label}` });
+  await expect(board).toBeVisible();
+  await expect(board.locator(".present-launch-half")).toHaveCount(2);
+  await expect(board.locator(".present-launch-badge")).toHaveText(["I do", "We do"]);
+  await expect(board.locator(".present-launch-picture > svg")).toHaveCount(2);
+  // You do: the left half keeps the I do (nothing moves), with tabs to the We do; the right half is the You do.
+  await board.getByRole("button", { name: "You do" }).click();
+  await expect(board.locator(".present-launch-half")).toHaveCount(2);
+  await expect(board.getByRole("group", { name: "I do or We do" }).getByRole("button", { name: "I do" })).toHaveAttribute("aria-pressed", "true");
+  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 1 of 3");
+  await board.getByRole("button", { name: "Next You do" }).click();
+  await page.keyboard.press("ArrowRight");
+  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 3 of 3");
+  await expect(board.getByRole("button", { name: "Next You do" })).toBeDisabled();
+  const before = await board.locator(".is-y .present-launch-picture").innerHTML();
+  await board.locator(".is-y").getByRole("button", { name: "Show answer" }).click();
+  await expect(board.locator(".is-y").getByRole("button", { name: "Hide answer" })).toBeVisible();
+  expect(await board.locator(".is-y .present-launch-picture").innerHTML()).not.toBe(before);
+  // Ink on the You do stays when the board fills and comes back.
+  await page.keyboard.press("p");
+  await drawOn(page, board.locator(".is-y .present-launch-card"));
+  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "1");
+  const box = (await board.locator(".is-y .present-launch-picture").boundingBox())!;
+  await board.locator(".is-y").getByRole("button", { name: "Fill the board" }).click();
+  await expect(board.locator(".present-launch-half")).toHaveCount(1);
+  const filled = (await board.locator(".is-y .present-launch-picture").boundingBox())!;
+  expect(Math.abs(filled.width - box.width)).toBeLessThan(1);
+  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await board.locator(".is-y").getByRole("button", { name: "Back to two halves" }).click();
+  await board.getByRole("group", { name: "I do or We do" }).getByRole("button", { name: "We do" }).click();
+  await expect(board.locator(".present-launch-half").first()).toHaveClass(/is-w/);
+  // Escape puts the pen away first, then goes back to the booklet.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(board).toBeHidden();
+  await open.click();
+  await board.getByRole("button", { name: "You do" }).click();
+  await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight");
+  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "1");
+  // Up and down step the You do too, never the booklet behind the board.
+  await page.keyboard.press("ArrowUp");
+  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 2 of 3");
+  await page.keyboard.press("ArrowDown");
+  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 3 of 3");
+  // The pen bar's Clear clears the cards on the board.
+  await page.keyboard.press("p");
+  await page.getByRole("button", { name: "Clear this view" }).click();
+  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await page.keyboard.press("Escape");
+  await board.getByRole("button", { name: /Back to/ }).click();
+  await expect(board).toBeHidden();
+});
+
+test("a booklet without launches shows no launch buttons", async ({ page }) => {
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  await expect(page.locator(".present-side").first()).toBeVisible();
+  await expect(page.locator(".present-launch-open")).toHaveCount(0);
+});

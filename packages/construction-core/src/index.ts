@@ -2,6 +2,7 @@ import { aboutShape } from "../../envelope-core/src/about";
 import { z } from "zod";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 import { defineEnvelope } from "../../envelope-core/src/index";
+import { ARM_LIMITS_MM, armNote } from "../../envelope-core/src/measure-lines";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
 export const RENDERER_VERSION = "construction-1" as const;
@@ -1164,6 +1165,7 @@ function draw(e: Envelope, reserve?: Box) {
     if ("label" in o && o.label.show === "show" && !o.label.text.trim() && o.type === "text") notes.push(`Text ${o.id} is empty.`);
   const overlapping = textBoxes.some((a, i) => textBoxes.slice(i + 1).some((b) => a.x1 < b.x2 - 0.2 && b.x1 < a.x2 - 0.2 && a.y1 < b.y2 - 0.2 && b.y1 < a.y2 - 0.2));
   if (overlapping) notes.push("Two labels overlap. Move a point, set a label position (labelAt) or shorten a label.");
+  notes.push(...measureNotes(e));
 
   // 5. Caption below the drawing, in a box as on exam papers.
   let captionBox: Box | null = null;
@@ -1222,6 +1224,91 @@ export function warnings(e: Envelope, view: View = "pupil") {
   const g = layout(e, view);
   return [...g.issues, ...g.notes];
 }
+
+/* ---------- Line lengths for measuring (rule N43) ---------- */
+
+/**
+ * For an accurate drawing, each given angle or bearing pupils measure with a protractor, with its two
+ * arm lengths in mm: how far the printed lines run from the vertex towards each arm, and at least to
+ * the arm's point (pupils join the points of a bearing themselves). A bearing's north line is its
+ * own, or the longest north object at its first point.
+ */
+export function measureArms(d: ConstructionDocument): { id: string; what: string; arms: [number, number]; ownNorth?: boolean }[] {
+  if (d.notAccurate) return [];
+  const mm = (p: Vec): Vec => ({ x: p.x * 10, y: p.y * 10 });
+  const lines: [Vec, Vec][] = [];
+  for (const o of d.objects)
+    if (o.role === "given" && o.type === "segment") {
+      const a = mm(requirePoint(d, o.from)),
+        b = mm(requirePoint(d, o.to)),
+        u = unit(sub(b, a));
+      lines.push([sub(a, mul(u, o.extend[0] * 10)), add(b, mul(u, o.extend[1] * 10))]);
+    } else if (o.role === "given" && o.type === "polygon")
+      o.points.forEach((p, k) => lines.push([mm(requirePoint(d, p)), mm(requirePoint(d, o.points[(k + 1) % o.points.length]))]));
+  // How far the given segments run from v through the point p, and at least to p.
+  const reachTo = (v: Vec, p: Vec) => {
+    const u = unit(sub(p, v));
+    let best = dist(v, p);
+    for (const [a, b] of lines) {
+      const ab = sub(b, a),
+        l = Math.hypot(ab.x, ab.y);
+      if (l < 1e-6) continue;
+      const t = ((v.x - a.x) * ab.x + (v.y - a.y) * ab.y) / (l * l);
+      if (t < -1e-6 || t > 1 + 1e-6 || dist(add(a, mul(ab, t)), v) > 0.05) continue;
+      for (const end of [a, b]) {
+        const w = sub(end, v),
+          d2 = Math.hypot(w.x, w.y);
+        if (d2 > 0.05 && Math.abs((w.x * u.x + w.y * u.y) / d2 - 1) < 4e-5) best = Math.max(best, d2);
+      }
+    }
+    return best;
+  };
+  // The bearing's own north line as layout() draws it: 15 to 24 mm, longer for small bearings.
+  const ownNorth = (o: { from: string; to: string }) => {
+    const bearing = bearingOf(requirePoint(d, o.from), requirePoint(d, o.to));
+    return Math.max(15, 2 * Math.min(12, Math.max(6, 4 / Math.sin(rad(Math.min(Math.max(bearing, 30), 120) / 2)))));
+  };
+  // The longest printed north line at a point: north objects and bearings' own north lines.
+  const northAt = (at: string) =>
+    Math.max(
+      0,
+      ...d.objects.flatMap((o) =>
+        o.role !== "given" ? [] : o.type === "north" && o.at === at ? [o.length * 10] : o.type === "bearing" && o.northLine && o.from === at ? [ownNorth(o)] : [],
+      ),
+    );
+  const named = (ref: string) => pointById(d, ref)?.label.text.trim() || ref;
+  const out: { id: string; what: string; arms: [number, number]; ownNorth?: boolean }[] = [];
+  // A size printed beside the angle ("64°", "070°") is given, not measured.
+  const sized = (l: { text: string; show: string }) => l.show === "show" && /\d/.test(l.text);
+  for (const o of d.objects) {
+    if (o.role !== "given") continue;
+    if (o.type === "angle" && o.style !== "right" && !sized(o.label)) {
+      const v = mm(requirePoint(d, o.at));
+      const arm = (ref: string) => (objectById(d, ref)?.type === "north" ? northAt(o.at) : reachTo(v, mm(requirePoint(d, ref))));
+      out.push({ id: o.id, what: `The angle at ${named(o.at)}`, arms: [arm(o.from), arm(o.to)] });
+    }
+    if (o.type === "bearing" && !sized(o.label)) {
+      const a = requirePoint(d, o.from),
+        b = requirePoint(d, o.to);
+      const north = northAt(o.from);
+      // ownNorth: the north arm is the bearing's own north line, drawn 15 to 24 mm long with no length setting.
+      const own = o.northLine && ownNorth(o) >= north;
+      out.push({ id: o.id, what: `The bearing of ${named(o.to)} from ${named(o.from)}`, arms: [north, reachTo(mm(a), mm(b))], ownNorth: own || undefined });
+    }
+  }
+  return out.map((t) => ({ ...t, arms: t.arms.map((v) => Math.round(v * 10) / 10) as [number, number] }));
+}
+
+/** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure (rule N43). */
+export const measureNotes = (e: Envelope): string[] =>
+  measureArms(e.document).flatMap(({ id, what, arms, ownNorth }) => {
+    const note = armNote(what, arms),
+      o = objectById(e.document, id);
+    // A bearing's own north line is drawn 15 to 24 mm long; a north line object sets its own length.
+    const shortNorth = ownNorth && o?.type === "bearing" && arms[0] < ARM_LIMITS_MM.supported.shorter && arms[0] <= arms[1];
+    const at = o?.type === "bearing" ? pointById(e.document, o.from)?.label.text.trim() || o.from : "";
+    return !note ? [] : shortNorth ? `${note} Draw a north line object at ${at} instead of the bearing's own north line: 5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level.` : note;
+  });
 
 /** Hatching for a region: diagonal lines at 2.5 mm spacing, kept only where every rule holds. */
 function hatch(d: ConstructionDocument, o: Of<"region">, Wmm: number, Hmm: number, paths: Path[]) {

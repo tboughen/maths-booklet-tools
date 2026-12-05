@@ -52,7 +52,7 @@ const viewOf = (source: NewSource) => ("outputView" in source ? source.outputVie
 
 export function warningsOf(source: NewSource): string[] {
   switch (source.kind) {
-    case "triangle": return triangle.warnings(source.envelope);
+    case "triangle": return [...triangle.warnings(source.envelope), ...triangle.measureNotes(source.envelope)];
     case "probability-tree": return tree.warnings(source.envelope);
     case "frequency-tree": return ftree.warnings(source.envelope);
     case "construction": return construction.warnings(source.envelope);

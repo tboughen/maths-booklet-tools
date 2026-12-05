@@ -6,7 +6,7 @@
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, Maximize2, Minus, Pencil, Plus, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, Maximize2, Minus, Pencil, Play, Plus, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
 import { AnnotationBar } from "../../bank/AnnotationBar";
 import type { RailPlace } from "../../bank/railPlace";
@@ -26,9 +26,16 @@ import { DisplayRibbon } from "./DisplayRibbon";
 
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
+import { LaunchBoard, type LaunchPicture } from "./LaunchBoard";
+import type { LaunchSource, LaunchSpot } from "../../../packages/resource-core/src/booklet-launch";
 import "./present.css";
 
 type Size = { width: number; height: number };
+/** The launch pill's height, and its gap in from the right of the question's box, in millimetres. */
+const LAUNCH_PILL = 7, LAUNCH_INSET = 2.8;
+
+/** PDF points in a millimetre: the sides are drawn in points, launches are placed in millimetres. */
+const MM_PT = 72 / 25.4;
 type InkAction = AnnotationAction | { type: "replace"; state: AnnotationState };
 /** The Question Bank's ink history, plus loading a class's saved ink in one go. */
 const inkReducer = (state: AnnotationState, action: InkAction) => (action.type === "replace" ? action.state : annotationReducer(state, action));
@@ -57,10 +64,59 @@ function useBuildDocs(build?: PresentBuild, retry = 0) {
   return docs;
 }
 
+/**
+ * The lesson's launches (docs/tools/PRESENT-BOOKLETS.md "Launches"), read from its source file: where each launch's
+ * question prints and a drawer for its cards. The booklet renderer loads only when a booklet has launches.
+ */
+type Launches = { key: string; source: LaunchSource; spots: LaunchSpot[]; picture: LaunchPicture };
+function useLaunches(build?: PresentBuild) {
+  const [found, setFound] = useState<Launches | null>(null);
+  const key = build?.key, href = build?.source ? buildUrl(build.source) : undefined;
+  useEffect(() => {
+    setFound(null);
+    if (!key || !href) return;
+    let live = true;
+    void (async () => {
+      const response = await fetch(href, { cache: "force-cache" });
+      if (!response.ok) return;
+      const raw = (await response.json()) as { launches?: unknown };
+      if (!Array.isArray(raw?.launches) || !raw.launches.length) return;
+      const core = await import("../../../packages/resource-core/src/booklet-launch");
+      const source = core.readLaunchSource(raw);
+      if (!source?.launches.length || !live) return;
+      const cache = new Map<string, ReturnType<LaunchPicture>>();
+      const picture: LaunchPicture = (launch, card, view) => {
+        const id = `${source.launches.indexOf(launch)}|${core.launchCards(launch).indexOf(card)}|${view}`;
+        if (!cache.has(id)) cache.set(id, core.launchCardPicture(source, launch, card, view));
+        return cache.get(id) ?? null;
+      };
+      setFound({ key, source, spots: core.launchSpots(source), picture });
+    })().catch(() => undefined);
+    return () => { live = false; };
+  }, [key, href]);
+  return found?.key === key ? found : null;
+}
+
+type Anchor = { side: number; at: number; across: number };
+/** The side under the middle of the stage, and where the middle is on it as fractions of its height and width. */
+function middleSide(el: HTMLElement): Anchor | null {
+  const s = el.getBoundingClientRect(), middle = s.top + el.clientHeight / 2, centre = s.left + el.clientWidth / 2;
+  let best: Anchor | null = null, distance = Infinity;
+  el.querySelectorAll<HTMLElement>("[data-side]").forEach((page) => {
+    const r = page.getBoundingClientRect();
+    const d = middle < r.top ? r.top - middle : middle > r.bottom ? middle - r.bottom : 0;
+    if (d < distance) { distance = d; best = { side: Number(page.dataset.side), at: r.height ? (middle - r.top) / r.height : 0, across: r.width ? (centre - r.left) / r.width : 0.5 }; }
+  });
+  return best;
+}
+
 export default function Present({ list, id, at, page, onPageUsed, onClose, onPick, feedback }: Props) {
   const { builds, build } = useMemo(() => findBuild(list, id, at), [list, id, at]);
   const [retry, setRetry] = useState(0);
   const docs = useBuildDocs(build, retry);
+  const launches = useLaunches(build);
+  const [launchOpen, setLaunchOpen] = useState<number | null>(null);
+  useEffect(() => setLaunchOpen(null), [build?.key]);
   const [answers, setAnswers] = useState(false);
   const [fit, setFit] = useState<ZoomFit>("width");
   const [zoom, setZoom] = useState(1);
@@ -146,19 +202,21 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     return () => observer.disconnect();
   }, []);
 
+  // The place in view: the side under the middle of the stage and how far down that side the middle is, as a fraction
+  // of its height. Kept on every scroll, so anything that resizes the pages (a zoom, a fit, folding or opening the
+  // Display ribbon, a window resize) puts the same spot back under the middle (Tim, 5 Dec 2026: no jumping about).
+  const anchor = useRef<Anchor | null>(null);
+  // Where the last restore put the stage: its own scroll event must not move the place (a clamp at the top would).
+  const restored = useRef<{ top: number; left: number } | null>(null);
   // The side under the middle of the stage is the current side.
   const onScroll = useCallback(() => {
     const el = stage.current;
     // The starter board shows one starter at a time (Tim, 3 Dec 2026): the numbers and arrows choose it, never a scroll.
     if (!el || oneSide.current) return;
-    const middle = el.getBoundingClientRect().top + el.clientHeight / 2;
-    let best = 1, distance = Infinity;
-    el.querySelectorAll<HTMLElement>("[data-side]").forEach((page) => {
-      const r = page.getBoundingClientRect();
-      const d = middle < r.top ? r.top - middle : middle > r.bottom ? middle - r.bottom : 0;
-      if (d < distance) { distance = d; best = Number(page.dataset.side); }
-    });
-    setSide(best);
+    const found = middleSide(el), r = restored.current;
+    restored.current = null;
+    if (!r || Math.abs(el.scrollTop - r.top) >= 1 || Math.abs(el.scrollLeft - r.left) >= 1) anchor.current = found;
+    setSide(found?.side ?? 1);
   }, []);
   // A side asked for before the booklet has opened is shown as soon as it has.
   const pendingSide = useRef<number | null>(null);
@@ -167,23 +225,30 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     if (!page || !stage.current) { pendingSide.current = n; return; }
     pendingSide.current = null;
     stage.current.scrollTo({ top: page.offsetTop - 16, behavior: "auto" });
+    restored.current = null;
+    anchor.current = middleSide(stage.current) ?? anchor.current;
     setSide(n);
   }, []);
-  // A zoom keeps the same place in the booklet in view.
-  const place = useRef<number | null>(null);
-  const rememberPlace = () => { const el = stage.current; if (el && el.scrollHeight) place.current = (el.scrollTop + el.clientHeight / 2) / el.scrollHeight; };
+  // A zoom, a fit or a resized stage keeps the same place in the booklet in view.
+  const rememberPlace = useCallback(() => { const el = stage.current; if (el && !oneSide.current) anchor.current = middleSide(el) ?? anchor.current; }, []);
   useLayoutEffect(() => {
-    const el = stage.current;
-    if (!el || place.current === null) return;
-    el.scrollTop = place.current * el.scrollHeight - el.clientHeight / 2;
-    place.current = null;
-  }, [scale]);
+    const el = stage.current, a = anchor.current;
+    if (!el || !a || oneSide.current) return;
+    const page = el.querySelector<HTMLElement>(`[data-side="${a.side}"]`);
+    if (!page) return;
+    const s = el.getBoundingClientRect(), r = page.getBoundingClientRect();
+    const top = el.scrollTop + r.top - s.top + a.at * r.height - el.clientHeight / 2;
+    const left = el.scrollLeft + r.left - s.left + a.across * r.width - el.clientWidth / 2;
+    if (Math.abs(top - el.scrollTop) < 1 && Math.abs(left - el.scrollLeft) < 1) return;
+    el.scrollTop = top; el.scrollLeft = left;
+    restored.current = { top: el.scrollTop, left: el.scrollLeft };
+  }, [scale, stageSize.height]);
   // Going in or out of Display resizes the stage: the current side comes back to the top once the new size settles.
   const sideRef = useRef(side); sideRef.current = side;
   const settle = useRef(0);
   useLayoutEffect(() => { settle.current = performance.now() + 400; }, [display]);
   useLayoutEffect(() => { if (pendingSide.current) goTo(pendingSide.current); else if (performance.now() < settle.current) goTo(sideRef.current); }, [display, scale, ready, goTo]);
-  const changeZoom = useCallback((next: number | ((z: number) => number)) => { rememberPlace(); setZoom(next); }, []);
+  const changeZoom = useCallback((next: number | ((z: number) => number)) => { rememberPlace(); setZoom(next); }, [rememberPlace]);
   const changeFit = (next: ZoomFit) => { rememberPlace(); setFit(next); setZoom(1); };
 
   // Ink: undo and redo walk back through the sides in the order they were drawn on.
@@ -362,9 +427,14 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const newerBuild = useMemo(() => { if (!cls || !build || build.resource.starter) return undefined; const k = lastBuildFor(cls, builds.map((b) => b.key), siteList); return k && k !== build.key ? builds.find((b) => b.key === k) : undefined; }, [cls, build, builds, siteList]);
   const buildKeyRef = useRef(build?.key); buildKeyRef.current = build?.key;
   const onBuild = useCallback((key: string) => key.startsWith(`${buildKeyRef.current}|`), []);
-  const clearSide = () => pen.clear([inkKey(side)]);
-  const clearAll = () => pen.clear(sizes.map((_, n) => inkKey(n + 1)));
+  // While a launch board is open, Clear clears the cards on the board, never the hidden side behind it.
+  const [launchShowing, setLaunchShowing] = useState<string[]>([]);
+  const launchOpenRef = useRef(launchOpen); launchOpenRef.current = launchOpen;
+  const shownKeys = launchOpen !== null ? launchShowing : [inkKey(side)];
+  const clearSide = () => pen.clear(shownKeys);
   const buildInk = useMemo(() => Object.fromEntries(Object.entries(ink).filter(([k]) => k.startsWith(`${build?.key}|`))), [ink, build?.key]);
+  // Clear all clears every side and every launch card of this build.
+  const clearAll = () => pen.clear([...new Set([...sizes.map((_, n) => inkKey(n + 1)), ...Object.keys(buildInk)])]);
 
   const { settings, drawing, now } = pen;
 
@@ -396,6 +466,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       const k = e.key.toLowerCase();
       if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (display) leaveDisplay(); return; }
       if (handlePenKey(e, onBuild)) return;
+      // The launch board takes its own keys; the booklet behind it stays where it is.
+      if (launchOpenRef.current !== null) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (target.closest(".qb-annotate-bar") && e.key.startsWith("Arrow")) return;
       if (e.key === "ArrowRight" || e.key === "PageDown" || (e.key === "ArrowDown" && !e.shiftKey && !target.closest("button"))) { e.preventDefault(); goTo(Math.min(sizes.length, side + 1)); return; }
@@ -429,7 +501,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const file = showAnswers ? build.print.answers ?? build.answers! : build.print.pupil;
   const tint = overlayColour(overlay);
   const cursor = pen.cursor(scale);
-  const sideHasInk = layerOf(ink, inkKey(side)).strokes.length > 0;
+  const sideHasInk = shownKeys.some((k) => layerOf(ink, k).strokes.length > 0);
   const annotateButton = <button type="button" className="qb-button qb-annotate-toggle" aria-pressed={annotating} title="Annotate on screen · P" onClick={pen.toggle}><Pencil size={16} aria-hidden="true" />Annotate</button>;
   const copySwitch = <div className="qb-segment present-copy" role="group" aria-label="Copy">
     <button type="button" className="qb-button" aria-pressed={!showAnswers} onClick={() => setAnswers(false)}>Pupil</button>
@@ -467,8 +539,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} off={starterBoard && i + 1 !== Math.min(Math.max(side, 1), sizes.length)} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} answers={showAnswers} show={!showAnswers && !mismatch && docs.answers ? notesShown : undefined}
                   // Pinning a comment wins over the pen: with the pen up, the tap still drops the pin (Tim, 30 Nov).
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating && !pinMode} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
+                  launches={starterBoard ? undefined : launches?.spots.filter((l) => l.side === i + 1 && l.sides === sizes.length)} onLaunch={setLaunchOpen}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
+          {ready && launches && launchOpen !== null && launches.source.launches[launchOpen] && <LaunchBoard source={launches.source} launch={launches.source.launches[launchOpen]} index={launchOpen}
+            label={launches.spots.find((l) => l.launch === launchOpen)?.label ?? "the booklet"} picture={launches.picture}
+            inkKey={(card) => `${build.key}|L${launchOpen + 1}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
+            active={annotating} settings={settings} tint={tint} cursor={cursor} onClose={() => { setLaunchOpen(null); setLaunchShowing([]); }} onShowing={setLaunchShowing} />}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
@@ -631,7 +708,7 @@ function thumbSlot(job: () => Promise<unknown>): Promise<unknown> {
     .then(job).finally(() => { thumbBusy--; thumbWaiting.shift()?.(); });
 }
 
-function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint, off }: { pdf: PDFDocumentProxy; n: number; /** Not shown: the starter board shows one starter at a time. */ off?: boolean; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
+function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint, off, launches, onLaunch }: { /** The launches whose question prints on this side, each opened by a small button in the margin beside it. */ launches?: LaunchSpot[]; onLaunch?: (launch: number) => void; pdf: PDFDocumentProxy; n: number; /** Not shown: the starter board shows one starter at a time. */ off?: boolean; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(n <= 2);
   const [error, setError] = useState(false);
@@ -674,6 +751,12 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
         {show && hasNotes(notes) && <NotesOnPage notes={notes!} show={show} scale={scale} />}
         {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
         <AnnotationLayer strokes={strokes} width={size.width} height={size.height} scale={scale} active={active} settings={settings} onCommit={onCommit} />
+        {/* Launches (Tim, 5 Dec 2026): a navy "I do" pill on the top edge of the first question of each skill opens its
+            I do / We do / You do board. Screen only; it covers only the box's border, so nothing on the page moves. */}
+        {!pinMode && launches?.map((l) => <button key={l.launch} type="button" className="present-launch-open" onClick={() => onLaunch?.(l.launch)}
+          title={`I do, We do, You do for ${l.label}`} aria-label={`I do, We do, You do for ${l.label}`}
+          style={{ right: (size.width - (l.x + l.w - LAUNCH_INSET) * MM_PT) * scale, top: l.y * MM_PT * scale, height: LAUNCH_PILL * MM_PT * scale, fontSize: LAUNCH_PILL * 0.63 * MM_PT * scale }}>
+          <Play size={LAUNCH_PILL * 0.5 * MM_PT * scale} fill="currentColor" aria-hidden="true" />I do</button>)}
         {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on page ${n}`} />)}
         {/* The NCETM chips open their page as in the side panel. With the pen up the whole chip is the link; while
             drawing, a small arrow at its end stays clickable so ink can still go over the chip. */}
