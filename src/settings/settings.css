@@ -1,6 +1,6 @@
 /* Settings and How MathsDock works (docs/tools/SETTINGS-PAGE.md). Lane colours are the Noticeboard's: blue new
    lessons, purple changes, teal Cover only, navy ideas; orange marks a step Tim decides, green an automatic check. */
-.settings-page { --set-blue: #0f4fc4; --set-blue-soft: #eef4ff; --set-purple: #6a2fc4; --set-purple-soft: #f1eafd; --set-teal: #0b6e75; --set-teal-soft: #e3f4f3; --set-navy: #173c65; --set-navy-soft: #f4f7fb; --set-tim: #c2410c; --set-check: #1d8a4e;
+.settings-page { --set-blue: #0f4fc4; --set-blue-soft: #eef4ff; --set-purple: #6a2fc4; --set-purple-soft: #f1eafd; --set-teal: #0b6e75; --set-teal-soft: #e3f4f3; --set-navy: #173c65; --set-navy-soft: #f4f7fb; --set-tim: #c2410c; --set-check: #17723f;
   max-width: 1440px; margin: 0 auto; padding: 20px 24px 40px; color: var(--md-ink); font-family: var(--md-font); }
 .settings-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 24px; align-items: start; }
 .settings-nav { display: grid; gap: 2px; }
