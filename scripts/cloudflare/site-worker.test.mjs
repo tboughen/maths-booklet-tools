@@ -848,6 +848,9 @@ test('Present ink refuses what it should', async () => {
   assert.equal((await ink('PUT', { body: '{', env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, schema: 2 } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { x: [] } } }, env })).response.status, 400);
+  // Launch cards are L1i, L1w, L1y1 to L1y10; other names are refused.
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { L1q: [] } } }, env })).response.status, 400);
+  for (const bad of ['L0i', 'L1y0', 'L1y11', 'L100w']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 1: [{ id: 'a', kind: 'eraser', points: [] }] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, pad: 'x'.repeat(1_500_001) } }, env })).response.status, 413);
   assert.equal((await ink('DELETE', { env })).response.status, 405);
@@ -859,6 +862,14 @@ test('Present ink keeps the ink drawn on a live tool', async () => {
   const build = 'y7-gm2-07-lesson-booklet@2026-12-05';
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 'live-1a2b': inkRecord.sides[3] } } }, env })).response.status, 200);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 'live-x/y': [] } } }, env })).response.status, 400);
+});
+
+test('Present ink keeps a launch card\'s ink with the sides', async () => {
+  const env = { ...env0, BANK: inkBucket() };
+  const build = 'y9-a7-03-lesson-booklet@2026-12-05';
+  const sides = { 2: inkRecord.sides[3], L1i: inkRecord.sides[3], L1w: inkRecord.sides[3], L3y10: inkRecord.sides[3] };
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides } }, env })).response.status, 200);
+  assert.deepEqual(Object.keys(JSON.parse([...env.BANK.store.values()][0].body).sides).sort(), ['2', 'L1i', 'L1w', 'L3y10']);
 });
 
 // Each teacher's pens (pen-settings.mjs).

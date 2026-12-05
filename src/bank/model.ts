@@ -1,5 +1,7 @@
 import { compareAccessibility, type QuestionPerformance } from "./performance";
 import type { PartPerformanceData } from "./partPerformance";
+import { gradeInRange, type PartTypicalGrade } from "./typicalGrade";
+import { hasAo, readAo, type Ao, type PartAo } from "./assessmentObjective";
 import { bankAssetPath, validateWorkedSolution, type WorkedSolution } from "../../workedSolution";
 import { paperDetailPath, type DetailKey } from "../../bankCatalogueSplit";
 
@@ -62,6 +64,10 @@ export type BankListPart = Pick<BankPart, "label" | "marks" | "codes">;
 
 export interface BankListQuestion {
   performance?: QuestionPerformance;
+  /** In memory only: each measured part's typical grade (typicalGrade.ts), once performance-parts.json has loaded. */
+  typicalGrades?: PartTypicalGrade[];
+  /** In memory only: each part's assessment objective from Pearson (assessmentObjective.ts). */
+  aos?: PartAo[];
   id: string;
   source: string;
   set: string;
@@ -146,6 +152,11 @@ export interface BankRoute {
   collection: CollectionFilter;
   crossover: CrossoverFilter;
   revision: RevisionFilter;
+  /** Typical grade range, 0 for no limit at that end (`grade=4-7`, `grade=5`, `grade=4-`, `grade=-6`). */
+  gradeMin: number;
+  gradeMax: number;
+  /** Assessment objective, 0 or absent for any (`ao=2`). */
+  ao?: 0 | Ao;
   /** One paper (`paperId`, e.g. 1MA1_NOV_2023_2H) shown whole in paper order; set only when chosen. */
   paper?: string;
   question: string;
@@ -155,7 +166,7 @@ export interface BankRoute {
   viewError?: string;
 }
 
-export const emptyRoute: BankRoute = {bankView: "questions", code: "", tier: "all", calculator: "all", collection: "all", crossover: "all", revision: "hide", question: "", view: 0};
+export const emptyRoute: BankRoute = {bankView: "questions", code: "", tier: "all", calculator: "all", collection: "all", crossover: "all", revision: "hide", gradeMin: 0, gradeMax: 0, ao: 0, question: "", view: 0};
 export const normalizeCode = (code: string) => code.replace(/\s/g, "").toUpperCase();
 
 export function readRoute(search: string, catalogue?: BankCatalogue<BankListQuestion>): BankRoute {
@@ -172,12 +183,26 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
     calculator: p.get("calc") === "yes" || p.get("calc") === "no" ? p.get("calc") as CalculatorFilter : "all",
     collection: ["past", "mock", "ks2"].includes(p.get("collection") || "") ? p.get("collection") as CollectionFilter : "all",
     crossover: p.get("crossover") === "only" ? "only" : "all",
+    ...readGrade(p.get("grade")),
+    ao: readAo(p.get("ao")),
     // A link to a question kept for the Year 11 revision programme opens it, so its papers are included.
     revision: p.get("revision") === "include" || Boolean(p.get("question") && catalogue?.questions.find(q => q.id === p.get("question"))?.revisionUse) ? "include" : "hide",
     question: p.get("question") || "",
     ...readView(p.get("view"), viewCount(catalogue, p.get("question") || "")),
   };
 }
+
+/** Reads `grade=4-7` (or `5`, `4-`, `-6`); anything else, or an empty range, is no grade filter. */
+export function readGrade(raw: string | null): Pick<BankRoute, "gradeMin" | "gradeMax"> {
+  const m = /^\s*(\d?)\s*(?:(-)\s*(\d?))?\s*$/.exec(raw || "");
+  if (!m || !(m[1] || m[3])) return {gradeMin: 0, gradeMax: 0};
+  const min = Number(m[1] || 0), max = m[2] ? Number(m[3] || 0) : min;
+  if ((min && (min < 1 || min > 9)) || (max && (max < 1 || max > 9)) || (min && max && min > max)) return {gradeMin: 0, gradeMax: 0};
+  return {gradeMin: min, gradeMax: max};
+}
+
+export const gradeQuery = (route: Pick<BankRoute, "gradeMin" | "gradeMax">): string =>
+  !route.gradeMin && !route.gradeMax ? "" : route.gradeMin === route.gradeMax ? String(route.gradeMin) : `${route.gradeMin || ""}-${route.gradeMax || ""}`;
 
 /** Most views a question link may name; matches the cap old links were clamped to. */
 const MAX_VIEWS = 100;
@@ -219,6 +244,8 @@ export function routeQuery(route: BankRoute): string {
   if (route.collection !== "all") p.set("collection", route.collection);
   if (route.crossover === "only") p.set("crossover", "only");
   if (route.revision === "include") p.set("revision", "include");
+  if (gradeQuery(route)) p.set("grade", gradeQuery(route));
+  if (route.ao) p.set("ao", String(route.ao));
   if (route.question) p.set("question", route.question);
   if (route.view > 0) p.set("view", String(route.view + 1));
   const query = p.toString();
@@ -231,7 +258,7 @@ export function topicQuestions<Q extends BankListQuestion>(catalogue: BankCatalo
 
 export function filterQuestions<Q extends BankListQuestion>(catalogue: BankCatalogue<Q>, route: BankRoute): Q[] {
   if (route.paper) return paperQuestions(catalogue, route.paper);
-  const questions = topicQuestions(catalogue, route.code).filter(q => questionEligible(q, route));
+  const questions = topicQuestions(catalogue, route.code).filter(q => questionEligible(q, route) && inGradeRange(q, route.gradeMin, route.gradeMax, route.code) && hasAo(q, route.ao, route.code));
   // Filter first: retain the matching tier and mapping, including old direct links.
   return (route.code ? distinctQuestions(questions, route.question) : questions).sort(compareAccessibility);
 }
@@ -246,8 +273,20 @@ export const levelLabel = (q: Pick<BankListQuestion, "collection" | "tier">): st
 
 export const questionIdentity = (q: BankListQuestion): string => q.equivalentId ? [q.id, q.equivalentId].sort().join("|") : q.id;
 
-export function questionEligible(q: BankListQuestion, filters: Pick<BankRoute, "tier" | "calculator" | "collection" | "crossover" | "revision">): boolean {
+/**
+ * Whether a measured part's typical grade lies in the range; a question with no measured part never does.
+ * With `code`, only the parts on that topic count, so a topic search shows the part it matched.
+ */
+export function inGradeRange(q: Pick<BankListQuestion, "typicalGrades" | "parts">, min = 0, max = 0, code = ""): boolean {
+  if (!min && !max) return true;
+  const labels = code ? new Set(q.parts.filter(p => p.codes.includes(code)).map(p => p.label)) : undefined;
+  return Boolean(q.typicalGrades?.some(({label, typical}) => (!labels || labels.has(label)) && gradeInRange(typical, min, max)));
+}
+
+export function questionEligible(q: BankListQuestion, filters: Pick<BankRoute, "tier" | "calculator" | "collection" | "crossover" | "revision"> & Partial<Pick<BankRoute, "gradeMin" | "gradeMax" | "ao">>): boolean {
   return (filters.crossover === "all" || Boolean(q.equivalentId)) &&
+    inGradeRange(q, filters.gradeMin, filters.gradeMax) &&
+    hasAo(q, filters.ao) &&
     (filters.revision === "include" || !q.revisionUse) &&
     (filters.tier === "all" || q.tier === filters.tier) &&
     (filters.calculator === "all" || q.calculator === (filters.calculator === "yes")) &&
@@ -289,7 +328,7 @@ export function emptyReason(catalogue: BankCatalogue<BankListQuestion>, route: B
   if (route.code && !topic) return "unknown";
   if (filterQuestions(catalogue, route).length) return null;
   // Only Year 11 revision programme questions match: say so, since clearing the other filters cannot help.
-  if (route.revision === "hide" && filterQuestions(catalogue, {...route, tier: "all", calculator: "all", collection: "all", crossover: "all", revision: "include"}).length && !filterQuestions(catalogue, {...route, tier: "all", calculator: "all", collection: "all", crossover: "all"}).length) return "revision";
+  if (route.revision === "hide" && filterQuestions(catalogue, {...route, tier: "all", calculator: "all", collection: "all", crossover: "all", gradeMin: 0, gradeMax: 0, ao: 0, revision: "include"}).length && !filterQuestions(catalogue, {...route, tier: "all", calculator: "all", collection: "all", crossover: "all", gradeMin: 0, gradeMax: 0, ao: 0}).length) return "revision";
   if (topicQuestions(catalogue, route.code).length) return "filtered";
   return topic?.bankCount === 0 ? "no-bank-match" : "not-in-pilot";
 }

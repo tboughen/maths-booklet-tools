@@ -73,19 +73,38 @@ function Ruler(): ReactNode {
   return <g pointerEvents="none">{ticks}</g>;
 }
 
+/**
+ * The protractor's face, drawn like the school's own (Tim, 5 Dec 2026, from his photo): a ring of 1° notches joined
+ * to an inner ring, with the 5° notches running a little past it; two 0 to 180 scales, outer and inner, every number
+ * turned square to its notch and none crossed by a line; a thin arc between the scales with a cross every 10° and a
+ * notch every 5°; a line every 10° towards the centre; a small centre semicircle with a crosshair; and the base line,
+ * broken for the 0s and 180s at its ends. All navy on the blue tint; no maker's names.
+ */
 function Protractor(): ReactNode {
-  const r = PROT_R, marks: ReactNode[] = [];
-  for (let d = 0; d <= 180; d++) {
-    const t = rad(d), len = d % 10 === 0 ? 6 : d % 5 === 0 ? 4 : 2.2, c = Math.cos(t), s = -Math.sin(t);
-    marks.push(<line key={d} x1={(r + 4) * c} y1={(r + 4) * s} x2={(r + 4 - len) * c} y2={(r + 4 - len) * s} stroke="#1f3556" strokeWidth={d % 10 ? 0.13 : 0.2}/>);
-    if (d % 10 === 0) {
-      marks.push(<text key={`o${d}`} x={(r - 5.5) * c} y={(r - 5.5) * s + 1} fontSize={2.7} textAnchor="middle" fill="#1f3556">{180 - d}</text>);
-      marks.push(<text key={`i${d}`} x={(r - 11) * c} y={(r - 11) * s + 1} fontSize={2.3} textAnchor="middle" fill="#c0392b">{d}</text>);
-    }
+  const R = PROT_R, ring = R * 0.924, arc = R * 0.81, c = R * 0.1, ink = "#1f3556", marks: ReactNode[] = [];
+  const at = (r: number, d: number): P => [r * Math.cos(rad(d)), -r * Math.sin(rad(d))];
+  const line = (key: string, a: P, b: P, w: number) => marks.push(<line key={key} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke={ink} strokeWidth={w}/>);
+  const num = (key: string, r: number, d: number, n: number, size: number, weight = 500) => {
+    const [x, y] = at(r, d);
+    marks.push(<text key={key} x={x} y={y} fontSize={size} fontWeight={weight} textAnchor="middle" dominantBaseline="central" fill={ink} transform={`rotate(${90 - d} ${x} ${y})`}>{n}</text>);
+  };
+  for (let d = 0; d <= 180; d++) line(`t${d}`, at(R, d), at(d % 5 ? ring : ring - 1.3, d), d % 5 ? 0.12 : 0.18);
+  for (let d = 0; d <= 180; d += 10) {
+    // The arc has a gap for the large 90, so neither it nor its cross runs through the number.
+    if (d % 180 && d !== 90) line(`x${d}`, at(arc - 0.9, d), at(arc + 0.9, d), 0.2);
+    if (d < 180) line(`f${d}`, at(arc, d + 5), at(arc - 1.2, d + 5), 0.18);
+    if (d === 90) num("o90", R * 0.822, d, 90, 4.6, 600);
+    else { num(`o${d}`, R * 0.862, d, 180 - d, 3.3); num(`i${d}`, R * 0.745, d, d, 3.1); }
+    if (d % 180) line(`r${d}`, at(R * 0.69, d), at(R * 0.115, d), 0.15);
   }
+  const [gx, gy] = at(arc, 95), [hx, hy] = at(arc, 85);
   return <g pointerEvents="none">{marks}
-    <line x1={-r - 4} y1={0} x2={r + 4} y2={0} stroke="#1f3556" strokeWidth={0.25}/>
-    <line x1={0} y1={-4} x2={0} y2={4} stroke="#1f3556" strokeWidth={0.25}/>
+    <path d={`M${-ring} 0A${ring} ${ring} 0 0 1 ${ring} 0`} fill="none" stroke={ink} strokeWidth={0.16}/>
+    <path d={`M${-arc} 0A${arc} ${arc} 0 0 1 ${gx} ${gy}M${hx} ${hy}A${arc} ${arc} 0 0 1 ${arc} 0`} fill="none" stroke={ink} strokeWidth={0.18}/>
+    <path d={`M${-c} 0A${c} ${c} 0 0 1 ${c} 0`} fill="none" stroke={ink} strokeWidth={0.2}/>
+    {[1, -1].map(k => <g key={k}><line x1={k * R * 0.905} y1={0} x2={k * R} y2={0} stroke={ink} strokeWidth={0.24}/><line x1={k * R * 0.795} y1={0} x2={k * R * 0.825} y2={0} stroke={ink} strokeWidth={0.24}/></g>)}
+    <line x1={-R * 0.7} y1={0} x2={R * 0.7} y2={0} stroke={ink} strokeWidth={0.24}/>
+    <line x1={0} y1={-c - 1.2} x2={0} y2={PROT_BASE - 1} stroke={ink} strokeWidth={0.18}/>
   </g>;
 }
 
@@ -168,7 +187,7 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
       const near = ([["ruler", s.ruler], ["protractor", s.protractor]] as const).some(([name, tool]) => {
         if (!tool) return false;
         const scale = kRef.current(tool.x, tool.y), [lx, ly] = rot([(x - tool.x) / scale, (y - tool.y) / scale], -tool.t);
-        return name === "ruler" ? Math.abs(lx) < RULER / 2 + 18 && ly > RULER_TOP - 12 && ly < RULER_TOP + RULER_H + 12 : Math.hypot(lx, ly) < PROT_R + 16 && ly < PROT_BASE + 12;
+        return name === "ruler" ? Math.abs(lx) < RULER / 2 + 18 && ly > RULER_TOP - 12 && ly < RULER_TOP + RULER_H + 12 : Math.hypot(lx, ly) < PROT_R + 12 && ly < PROT_BASE + 12;
       });
       const f = frame()?.getBoundingClientRect();
       setLoupe(near && f && e.clientX >= f.left && e.clientX <= f.right && e.clientY >= f.top && e.clientY <= f.bottom ? [x, y] : undefined);
@@ -189,9 +208,9 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
     const move = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.protractor! }; follow(e, (x, y) => change({ ...live.current, protractor: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
     const turn = (e: ReactPointerEvent) => follow(e, (x, y) => { const [ox, oy] = origin(), p = live.current.protractor!; const t = snapAngle(Math.atan2(y - oy - p.y, x - ox - p.x) + Math.PI / 2); change({ ...live.current, protractor: { ...p, t } }); setReadout(`Protractor at ${angleText(t)}`); }, () => setReadout(""));
     parts.push(<g key="protractor" className="qb-maths-tool" transform={`translate(${prot.x} ${prot.y}) rotate(${deg(prot.t)}) scale(${scale})`}>
-      <path className="qb-tool-grip" d={`M${-r - 4} 0A${r + 4} ${r + 4} 0 0 1 ${r + 4} 0L${r + 4} ${PROT_BASE}L${-r - 4} ${PROT_BASE}Z`} fill="rgba(214,232,255,.55)" stroke="#3c5f8f" strokeWidth={0.3} onPointerDown={move} aria-label="Move the protractor"/>
+      <path className="qb-tool-grip" d={`M${-r} 0A${r} ${r} 0 0 1 ${r} 0L${r} ${PROT_BASE}L${-r} ${PROT_BASE}Z`} fill="rgba(214,232,255,.55)" stroke="#3c5f8f" strokeWidth={0.3} onPointerDown={move} aria-label="Move the protractor"/>
       <Protractor/>
-      <TurnHandle at={[0, -r - 4 - 8 * u]} u={u} label="Turn the protractor" onPointerDown={turn}/>
+      <TurnHandle at={[0, -r - 8 * u]} u={u} label="Turn the protractor" onPointerDown={turn}/>
     </g>);
   }
   if (ruler) {

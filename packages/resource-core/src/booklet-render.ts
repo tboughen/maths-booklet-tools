@@ -59,6 +59,8 @@ export interface BookletRenderOptions {
   numbering?: { lessonOffset: number; pageOffset: number };
   /** On-screen editors only: mark each lesson card and its items (data-card, data-item) so a click on the page finds them. Exports never set it. */
   marks?: boolean;
+  /** Present's launch cards only (booklet-launch.ts): keep every working space at its natural height instead of sharing out the page's spare height. Printed booklets never set it. */
+  natural?: boolean;
 }
 export interface RenderedBooklet {
   /** One SVG per A4 page, 210 × 297 mm, user units in millimetres, in reading order. */
@@ -1296,7 +1298,7 @@ export interface BookletPlan {
 export const CONTINUED_HEAD = 9;
 export const CONTINUED_RULE = 5.6;
 
-export function planBooklet(saved: Booklet, options: Pick<BookletRenderOptions, "numbering" | "view" | "style"> = {}): BookletPlan {
+export function planBooklet(saved: Booklet, options: Pick<BookletRenderOptions, "numbering" | "view" | "style" | "natural"> = {}): BookletPlan {
   const booklet = typesetForPrint(saved);
   const doc = booklet.document;
   const st = styles[options.style ?? "mathsdock"];
@@ -1392,7 +1394,7 @@ export function planBooklet(saved: Booklet, options: Pick<BookletRenderOptions, 
   const pages = planned.map((p, pi): PlannedLessonPage => {
     const growth = p.blocks.reduce((k, b) => k + (b.block.kind === "row" ? b.block.row.spaces : 0), 0);
     const spare = A4.bottom - p.end;
-    const extra = growth && spare > 0 ? Math.min(A4.maxExtra, spare / growth) : 0;
+    const extra = growth && spare > 0 && !options.natural ? Math.min(A4.maxExtra, spare / growth) : 0;
     let shift = 0;
     const blocks = p.blocks.map(({ block, y }): PlacedBlock => {
       const yy = y + shift;
