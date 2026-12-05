@@ -108,6 +108,13 @@ export const misconceptionSchema = z
   .strict();
 export type Misconception = z.infer<typeof misconceptionSchema>;
 
+/**
+ * A lesson card. example (Tim, 5 December 2026, from his OneNote worked examples): a short teaching card among
+ * the questions, such as "Any triangle on the line works" beside a your turn. It is printed with no number or
+ * letter, and the run of question labels carries on round it. Booklet lessons only.
+ */
+export const lessonCardSchema = cardSchema.extend({ example: z.literal(true).optional() }).strict();
+
 export const sectionSchema = z
   .object({
     kind: z.enum(SECTION_KINDS),
@@ -131,7 +138,7 @@ export const sectionSchema = z
     liveTool: liveToolSchema.optional(),
     /** An optional common misconception (Tim, 25 November 2026): a "Watch for" box and an "Ask" box either side of the page number, in the footer of the page where the section starts, printed in the ANSWERS copy only (PDF and Word). Used on a stage's first section, one a stage. */
     misconception: misconceptionSchema.optional(),
-    cards: z.array(cardSchema).min(1).max(16),
+    cards: z.array(lessonCardSchema).min(1).max(16),
   })
   .strict();
 
@@ -379,11 +386,11 @@ export function lessonLabels(lesson: Pick<Lesson, "sections">): QuestionLabel[][
     letter = 0;
   return lesson.sections.map((s) => {
     // N38: a New step's worked example is unnumbered; the helped question beside it is numbered in the run.
-    if (s.kind === "worked" && s.cards[0]?.newStep) return s.cards.map((_, i) => (i === 0 ? null : ++number));
+    if (s.kind === "worked" && s.cards[0]?.newStep) return s.cards.map((c, i) => (i === 0 || c.example ? null : ++number));
     if (UNNUMBERED.has(s.kind)) return s.cards.map(() => null);
-    if (s.numbering === "letters") return s.cards.map(() => questionLetter(letter++));
+    if (s.numbering === "letters") return s.cards.map((c) => (c.example ? null : questionLetter(letter++)));
     if (s.numbering === "restart") number = 0;
-    return s.cards.map(() => ++number);
+    return s.cards.map((c) => (c.example ? null : ++number));
   });
 }
 

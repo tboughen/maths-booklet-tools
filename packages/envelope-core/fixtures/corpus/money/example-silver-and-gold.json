@@ -1,0 +1,52 @@
+{
+ "kind": "money",
+ "schemaVersion": 1,
+ "rendererVersion": "money-1",
+ "document": {
+  "items": [
+   {
+    "id": "m1",
+    "type": "coin",
+    "coin": "20p",
+    "face": "value",
+    "label": {
+     "text": "20p",
+     "show": "hidden"
+    }
+   },
+   {
+    "id": "m2",
+    "type": "coin",
+    "coin": "50p",
+    "face": "value",
+    "label": {
+     "text": "50p",
+     "show": "hidden"
+    }
+   },
+   {
+    "id": "m3",
+    "type": "coin",
+    "coin": "£1",
+    "face": "value",
+    "label": {
+     "text": "£1",
+     "show": "hidden"
+    }
+   },
+   {
+    "id": "m4",
+    "type": "coin",
+    "coin": "£2",
+    "face": "value",
+    "label": {
+     "text": "£2",
+     "show": "hidden"
+    }
+   }
+  ],
+  "print": "grey",
+  "notes": "actual",
+  "letters": true
+ }
+}

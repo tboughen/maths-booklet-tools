@@ -73,6 +73,11 @@ function labels(lesson: J): Label[] {
     if (s.kind !== "check-in" && !(s.kind === "practice" && /^From /i.test(s.title ?? ""))) opening = false;
     if (lesson.cover && !opening && s.numbering === "restart") num = 0;
     s.cards.forEach((c: J, ci: number) => {
+      if (c.example || s.kind === "notes") {
+        // A teaching card among the questions (card.example) or a notes card: printed unnumbered, read like a worked example.
+        out.push({ si, ci, label: "Example", kind: "we" });
+        return;
+      }
       if (s.kind === "worked" && (ci === 0 || !s.cards[0]?.newStep)) {
         out.push({ si, ci, label: ci === 0 ? "Worked example" : "Our turn", kind: ci === 0 ? "we" : "ot" });
         return;
@@ -368,7 +373,7 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
 
   // M1: stored working uses the printed labels, in order, with the same answers.
   const want = L.filter((l) => l.kind === "q").map((l) => l.label + (l.part ? " " + l.part : ""));
-  const stored = (source.working ?? []).filter((w: J) => !/^Our turn|^Worked/i.test(String(w.q))).map((w: J) => String(w.q) + (w.part ? " " + w.part : ""));
+  const stored = (source.working ?? []).filter((w: J) => !/^Our turn|^Worked|^Example/i.test(String(w.q))).map((w: J) => String(w.q) + (w.part ? " " + w.part : ""));
   const missing = want.filter((x) => !stored.includes(x)),
     extra = stored.filter((x: string) => !want.includes(x));
   if (missing.length) fail("M1", "stored working", `No stored working for printed ${missing.join(", ")}.`);
@@ -434,7 +439,7 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
       .filter(([k]) => k)
       .sort((a, b) => b[1] - a[1])[0]?.[0];
     const turns = s.cards
-      .map((c: J, ci: number) => ({ ci, sh: shape(c), named: /\bsays\b|’s (table|line|graph)/i.test(cardText(c)), same: prefix(c) === common }))
+      .map((c: J, ci: number) => ({ ci, sh: !c.example && shape(c), named: /\bsays\b|’s (table|line|graph)/i.test(cardText(c)), same: prefix(c) === common }))
       .filter((x: J) => x.sh && !x.named && x.same);
     if (turns.length < 2) return;
     turnGroups.push({ si, title: s.title, labels: turns.map((t: J) => L.find((l) => l.si === si && l.ci === t.ci)?.label) });
@@ -639,7 +644,10 @@ export function lessonChecks(source: LessonSource, li: number, options: { pupilT
       if (s.kind === "check-in" && s.numbering === "letters") fail("B11", `section ${si + 1}`, 'A cover lesson numbers its Silent starter 1 to 8: use numbering "restart", not letters.');
     });
   if (!kinds["check-in"]) fail("B7", "lesson", "The lesson has no check in section.");
-  if ((kinds.diagnostic ?? 0) < 1) fail("B14", "lesson", "The lesson has no mini whiteboard (diagnostic) section.");
+  // B14: multiple choice in the lesson, as its own section or (Tim, 5 December 2026) as an A to D card among the your turns.
+  const letters = (items: J[] = []): boolean => items.some((i) => (i.type === "choice" && i.mode === "letters") || letters(i.items));
+  const lettersCard = lesson.sections.some((s: J) => s.cards.some((c: J) => letters(c.items)));
+  if ((kinds.diagnostic ?? 0) < 1 && !lettersCard) fail("B14", "lesson", "The lesson has no multiple choice questions (a diagnostic section or an A to D card).");
   const text = options.pupilText ?? svgPlainText(pages.pupil);
   if (/\bacross\b/i.test(text)) fail("L14", "lesson", 'The pupil copy says "across"; the school says "right".');
   if (/mini[\s-]*whiteboard/i.test(text)) fail("N14", "lesson", 'The pupil copy says "mini whiteboard"; the heading is "Multiple choice questions" (N14).');

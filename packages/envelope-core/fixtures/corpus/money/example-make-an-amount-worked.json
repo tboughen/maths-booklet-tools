@@ -1,0 +1,31 @@
+{
+ "kind": "money",
+ "schemaVersion": 1,
+ "rendererVersion": "money-1",
+ "document": {
+  "items": [
+   {
+    "id": "m1",
+    "type": "coin",
+    "coin": "10p",
+    "face": "value",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   },
+   {
+    "id": "m2",
+    "type": "space",
+    "sizeMm": 24,
+    "answer": {
+     "text": "5p",
+     "show": "show"
+    }
+   }
+  ],
+  "print": "grey",
+  "notes": "actual",
+  "letters": false
+ }
+}
