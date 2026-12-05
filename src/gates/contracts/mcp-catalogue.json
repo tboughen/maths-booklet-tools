@@ -1710,6 +1710,10 @@
                                       "left",
                                       "right"
                                     ]
+                                  },
+                                  "example": {
+                                    "type": "boolean",
+                                    "const": true
                                   }
                                 },
                                 "required": [
