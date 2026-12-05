@@ -652,6 +652,38 @@ test("zoomed in, an overview map shows where you are on the page, and Display ha
   await page.screenshot({ path: test.info().outputPath("present-display-zoom.png") });
 });
 
+test("folding or opening the Display ribbon, or zooming, keeps the same spot of the same side in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+  await present.getByRole("button", { name: "Display" }).click();
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  const stage = present.locator(".present-stage");
+  // The side under the middle of the stage, and how far down it the middle is.
+  const spot = () => stage.evaluate((el) => {
+    const s = el.getBoundingClientRect(), middle = s.top + el.clientHeight / 2;
+    for (const p of el.querySelectorAll<HTMLElement>("[data-side]")) { const r = p.getBoundingClientRect(); if (middle >= r.top && middle <= r.bottom) return { side: p.dataset.side, at: (middle - r.top) / r.height }; }
+    return { side: "gap", at: 0 };
+  });
+  await page.waitForTimeout(600); // Past the settle after going into Display.
+  await stage.evaluate((el) => { const p = el.querySelector<HTMLElement>('[data-side="2"]')!; el.scrollTop = p.offsetTop + p.offsetHeight * 0.4 - el.clientHeight / 2; });
+  await expect.poll(async () => (await spot()).side).toBe("2");
+  const start = await spot();
+  const width = await stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth);
+  const same = async () => { const now = await spot(); expect(now.side).toBe(start.side); expect(Math.abs(now.at - start.at)).toBeLessThan(0.02); };
+  await ribbon.getByRole("button", { name: "Fold the ribbon" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).not.toBe(width);
+  await same();
+  await ribbon.getByRole("button", { name: "Show the ribbon" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).toBe(width);
+  await same();
+  await ribbon.getByRole("button", { name: "More", exact: true }).click();
+  await ribbon.getByRole("group", { name: "Zoom" }).getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).toBeGreaterThan(width);
+  await same();
+});
+
 test("a silent starter run shows its board copy, opens the class on its starter, and L and S move between it and the lesson", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const list = JSON.parse(fixture);

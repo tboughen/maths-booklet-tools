@@ -21,9 +21,9 @@ describe("maths tools geometry", () => {
   });
 
   it("pushes a point inside the protractor out to the arc or the base", () => {
-    const [x, y] = pushOutProtractor([0, -PROT_R])!.point;
+    const [x, y] = pushOutProtractor([0, 4 - PROT_R])!.point;
     expect(x).toBeCloseTo(0);
-    expect(y).toBeCloseTo(-(PROT_R + 4));
+    expect(y).toBeCloseTo(-PROT_R);
     expect(pushOutProtractor([5, PROT_BASE - 1])?.point).toEqual([5, PROT_BASE]);
     expect(pushOutProtractor([0, -PROT_R - 10])).toBeUndefined();
   });
