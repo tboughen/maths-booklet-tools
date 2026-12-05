@@ -93,7 +93,7 @@ export function gradeLabel(typical: Pick<TypicalGrade, "grade" | "edge" | "tier"
 export interface PartTypicalGrade { label: string; marks: number; typical: TypicalGrade }
 
 /** The question's Pearson record for a part label; a one-part question's record has the key "". */
-function recordFor(data: PartPerformanceData, q: Pick<BankListQuestion, "paperId" | "number" | "parts">, label: string, marks: number): PartRecord | undefined {
+export function recordFor(data: PartPerformanceData, q: Pick<BankListQuestion, "paperId" | "number" | "parts">, label: string, marks: number): PartRecord | undefined {
   const records = data.questions[`${q.paperId}/${q.number}`];
   if (!records) return undefined;
   const key = partKey(label);
