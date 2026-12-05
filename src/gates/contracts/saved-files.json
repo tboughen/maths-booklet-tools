@@ -12973,6 +12973,355 @@
     ],
     "additionalProperties": false
   },
+  "money": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "const": "money"
+      },
+      "schemaVersion": {
+        "type": "number",
+        "const": 1
+      },
+      "rendererVersion": {
+        "type": "string",
+        "const": "money-1"
+      },
+      "document": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,23}$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "coin"
+                    },
+                    "coin": {
+                      "type": "string",
+                      "enum": [
+                        "1p",
+                        "2p",
+                        "5p",
+                        "10p",
+                        "20p",
+                        "50p",
+                        "£1",
+                        "£2"
+                      ]
+                    },
+                    "face": {
+                      "type": "string",
+                      "enum": [
+                        "value",
+                        "heads"
+                      ]
+                    },
+                    "label": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "maxLength": 12
+                        },
+                        "show": {
+                          "type": "string",
+                          "enum": [
+                            "show",
+                            "hidden",
+                            "omit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "show"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "coin",
+                    "face",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,23}$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "note"
+                    },
+                    "note": {
+                      "type": "string",
+                      "enum": [
+                        "£5",
+                        "£10",
+                        "£20",
+                        "£50"
+                      ]
+                    },
+                    "label": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "maxLength": 12
+                        },
+                        "show": {
+                          "type": "string",
+                          "enum": [
+                            "show",
+                            "hidden",
+                            "omit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "show"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "note",
+                    "label"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,23}$"
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "space"
+                    },
+                    "sizeMm": {
+                      "type": "number",
+                      "minimum": 16,
+                      "maximum": 32
+                    },
+                    "answer": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": "string",
+                          "maxLength": 12
+                        },
+                        "show": {
+                          "type": "string",
+                          "enum": [
+                            "show",
+                            "hidden",
+                            "omit"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "show"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "type",
+                    "sizeMm",
+                    "answer"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "print": {
+            "type": "string",
+            "enum": [
+              "grey",
+              "colour"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "enum": [
+              "actual",
+              "small"
+            ]
+          },
+          "letters": {
+            "type": "boolean"
+          },
+          "perRow": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          "total": {
+            "type": "object",
+            "properties": {
+              "word": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              },
+              "value": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 12
+                  },
+                  "show": {
+                    "type": "string",
+                    "enum": [
+                      "show",
+                      "hidden",
+                      "omit"
+                    ]
+                  }
+                },
+                "required": [
+                  "text",
+                  "show"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "word",
+              "value"
+            ],
+            "additionalProperties": false
+          },
+          "lines": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "bold"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "print",
+          "notes",
+          "letters"
+        ],
+        "additionalProperties": false
+      },
+      "title": {
+        "description": "The teacher's name for this diagram. Saved in the editable file; never printed.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "note": {
+        "description": "A free note about this diagram (source, class, intent). Saved in the editable file; never printed.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
+      },
+      "worked": {
+        "description": "Worked-solution notes printed in dark pink on the answers copy only. Positions are mm from the artwork's top-left corner; a note may sit in a margin up to 70 mm beyond any edge.",
+        "minItems": 1,
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "description": "Dark-pink guidance for the worked copy, such as \"Multiply both by 3\". Wraps to widthMm."
+            },
+            "x": {
+              "type": "number",
+              "minimum": -70,
+              "maximum": 500,
+              "description": "Left edge of the note, in mm from the artwork's left edge (negative: in the margin to its left)."
+            },
+            "y": {
+              "type": "number",
+              "minimum": -70,
+              "maximum": 500,
+              "description": "Top of the note, in mm from the artwork's top edge (negative: in the margin above it)."
+            },
+            "widthMm": {
+              "description": "Wrapping width in mm (default 60).",
+              "type": "number",
+              "minimum": 10,
+              "maximum": 200
+            },
+            "leader": {
+              "description": "Only when the note cannot sit right beside its maths: one straight line from the note to this point.",
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 500,
+                  "description": "Leader end, mm from the left edge."
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 500,
+                  "description": "Leader end, mm from the top edge."
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "text",
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "kind",
+      "schemaVersion",
+      "rendererVersion",
+      "document"
+    ],
+    "additionalProperties": false
+  },
   "nets": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",

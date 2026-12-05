@@ -2391,6 +2391,75 @@
   "tool": "probability-objects"
  },
  {
+  "id": "money-plain-all-coins",
+  "title": "All eight coins",
+  "description": "1p to £2 at actual size, value side up, each value printed underneath.",
+  "tool": "money",
+  "plain": true
+ },
+ {
+  "id": "money-plain-all-coins-heads",
+  "title": "All eight coins, heads up",
+  "description": "The same eight coins heads up, for sorting by size, shape and colour.",
+  "tool": "money",
+  "plain": true
+ },
+ {
+  "id": "money-plain-one-note",
+  "title": "A £5 note",
+  "description": "One £5 note at actual size.",
+  "tool": "money",
+  "plain": true
+ },
+ {
+  "id": "money-name-the-coins",
+  "title": "Name the coins",
+  "description": "1p, 2p, 5p and 10p at actual size, value side up. Pupils write each value; the answers copy shows them.",
+  "tool": "money"
+ },
+ {
+  "id": "money-silver-and-gold",
+  "title": "20p, 50p, £1 and £2",
+  "description": "The seven-sided 20p and 50p, the twelve-sided £1 and the £2 with its gold ring. Pupils write each value.",
+  "tool": "money"
+ },
+ {
+  "id": "money-how-much",
+  "title": "How much money?",
+  "description": "Four coins and a total line. Pupils add up the coins; the total is the teacher's hidden answer.",
+  "tool": "money"
+ },
+ {
+  "id": "money-make-an-amount",
+  "title": "Make 15p",
+  "description": "A 10p and a space to draw the coin that makes 15p. The answers copy writes 5p in the space.",
+  "tool": "money"
+ },
+ {
+  "id": "money-heads-or-tails",
+  "title": "Heads and tails",
+  "description": "The same coin heads up and value side up. Heads shows no value, so pupils use size, shape and colour.",
+  "tool": "money"
+ },
+ {
+  "id": "money-mixed-purse",
+  "title": "A purse of mixed coins",
+  "description": "Five coins, some heads up. Pupils name each coin and find the total; values and total are hidden answers.",
+  "tool": "money"
+ },
+ {
+  "id": "money-which-note",
+  "title": "Which note?",
+  "description": "A £10 and a £20 note in our own plain design at actual size. Pupils write each value.",
+  "tool": "money"
+ },
+ {
+  "id": "money-all-notes-small",
+  "title": "All four notes, smaller",
+  "description": "£5, £10, £20 and £50 at 60% of actual size, marked Not actual size, values printed.",
+  "tool": "money"
+ },
+ {
   "id": "bm-plain-one-step",
   "title": "One-step equation",
   "description": "x + 5 = 12, with one empty step.",

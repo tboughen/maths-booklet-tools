@@ -89,6 +89,8 @@ import { plainShapes as plainFrequencyTrees } from "../../packages/frequency-tre
 import { plainShapes as plainTwoWay } from "../../packages/two-way-table-core/src/examples";
 import { plainShapes as plainSampleSpaces } from "../../packages/sample-space-core/src/examples";
 import { plainShapes as plainProbabilityObjects } from "../../packages/probability-objects-core/src/examples";
+import { examples as moneyExamples, plainSets as plainMoney } from "../../packages/money-core/src/examples";
+import { renderSvg as moneySvg } from "../../packages/money-core/src";
 import { plainShapes as plainAreas } from "../../packages/area-core/src/examples";
 import { plainShapes as plainAngles } from "../../packages/angle-core/src/examples";
 import { plainShapes as plainTriangles } from "../../packages/triangle-core/src/examples";
@@ -497,6 +499,15 @@ const probabilityObjectsGalleryExam = probabilityObjects.map((example) => ({
   worked: true,
 }));
 export const probabilityObjectsGallery = withPlain("po", plainProbabilityObjects, probabilityObjectsGalleryExam);
+const moneyGalleryExam = moneyExamples.map((example) => ({
+  id: `money-${example.id}`,
+  title: example.title,
+  description: example.note,
+  make: example.make,
+  render: moneySvg,
+  worked: true,
+}));
+export const moneyGallery = withPlain("money", plainMoney, moneyGalleryExam);
 const bubbleMethodGalleryExam = bubbleMethods.map((example) => ({
   id: `bm-${example.id}`,
   title: example.title,
