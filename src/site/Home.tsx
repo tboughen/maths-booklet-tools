@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from "react";
 import { ArrowRight, Search } from "lucide-react";
-import { bookletTools, pageHref, siteSection, siteSections } from "./registry";
+import { bookletTools, liveToolLinks, pageHref, siteHubs, siteSection } from "./registry";
 import { useFavouriteToolList } from "./favouriteTools";
 import { searchHome, type Icon } from "./homeSearch";
 import { useRecentWork, whenText, type RecentWork } from "./recentWork";
@@ -21,10 +21,16 @@ const pick = (id: "worksheets" | "starters" | "booklets" | "paper-builder") => {
   return { href: s.href, icon: s.icon as Icon, kind: s.name as string };
 };
 
+/** Small pictures of the two live tools, drawn in the live-tool blue. */
+const livePictures: Record<(typeof liveToolLinks)[number]["id"], ReactElement> = {
+  nets: <svg viewBox="0 0 64 44" aria-hidden="true"><g fill="#fff" stroke="#0a72c9" strokeWidth="1.2"><rect x="26" y="4" width="10" height="10" /><rect x="16" y="14" width="10" height="10" /><rect x="26" y="14" width="10" height="10" /><rect x="36" y="14" width="10" height="10" /><rect x="26" y="24" width="10" height="10" /></g><path d="M26 34h10l-3 6H23z" fill="#0a72c9" opacity=".35" /></svg>,
+  graph: <svg viewBox="0 0 64 44" aria-hidden="true"><path d="M8 4v36M4 36h56" stroke="#14263d" strokeWidth=".8" /><path d="M8 34 56 8" stroke="#0a72c9" strokeWidth="1.8" /><path d="M20 39h36" stroke="#0a72c9" strokeWidth=".8" /><circle cx="40" cy="39" r="2.6" fill="#0a72c9" /></svg>,
+};
+
 /**
- * Home, the start page (docs/tools/APP-HOUSE-STYLE.md): one search box, the work to carry on
- * with, the eight pages as a row called Tools, and the teacher's favourite diagram tools as much
- * smaller picture cards. Card size carries meaning: a bigger card lets you do more.
+ * Home, the start page (docs/tools/APP-HOUSE-STYLE.md): one search box, then four hubs for the pages
+ * used most (Question bank, Resource library, Diagram builder and Live tools), each holding the
+ * pages that belong with it, then the work to carry on with.
  */
 export default function Home() {
   const [query, setQuery] = useState("");
@@ -109,6 +115,58 @@ export default function Home() {
         </div>
       </div>
 
+      <div className="home-hubs">
+        {siteHubs.map(({ id, groups }) => {
+          const s = siteSection(id);
+          return (
+            <section key={id} className={`home-card home-hub${id === "live-tools" ? " is-live" : ""}`} aria-labelledby={`home-hub-${id}`}>
+              <div className="home-hub-head">
+                <span className="home-tool-icon"><s.icon size={28} aria-hidden="true" /></span>
+                <div><h2 id={`home-hub-${id}`}>{s.name}</h2><p>{s.short}</p></div>
+              </div>
+              <a className="home-hub-open" href={s.href}>Open {s.name.toLowerCase()} <ArrowRight size={16} aria-hidden="true" /></a>
+              {groups.map((group) => (
+                <div key={group.heading} className="home-hub-group">
+                  <h3>{group.heading}</h3>
+                  {group.items.map((item) => {
+                    const p = siteSection(item);
+                    return <a key={item} className="home-sub" href={p.href}><p.icon size={18} aria-hidden="true" /><span><b>{p.name}</b><small>{p.short}</small></span></a>;
+                  })}
+                </div>
+              ))}
+              {id === "booklet-tools" && (
+                <div className="home-hub-group">
+                  <h3>Your favourites</h3>
+                  {favourites.length ? (
+                    <div className="home-favourites">
+                      {favourites.slice(0, 6).map((tool) => (
+                        <a key={tool.id} className="home-favourite" href={pageHref(tool.id)}>
+                          <span className="home-picture"><img src={tool.preview.src} alt="" /></span>
+                          <b><tool.icon size={14} aria-hidden="true" />{tool.name}</b>
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+                  {/* Home shows six favourites, four on a laptop; the rest are a click away. */}
+                  {favourites.length > 4 && <a className="home-fav-more" data-wide={favourites.length > 6} href={pageHref("booklet-tools")}>All {favourites.length} favourites <ArrowRight size={14} aria-hidden="true" /></a>}
+                  {!favourites.length && (
+                    <p className="home-empty">No favourites yet. Press the star on any tool in the Diagram builder to keep it here.</p>
+                  )}
+                </div>
+              )}
+              {id === "live-tools" && (
+                <div className="home-hub-group">
+                  <h3>Open on the board</h3>
+                  {liveToolLinks.map((tool) => (
+                    <a key={tool.id} className="home-live" href={tool.href}>{livePictures[tool.id]}<span><b>{tool.name}</b><small>{tool.short}</small></span></a>
+                  ))}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </div>
+
       {recent.length > 0 && (
         <section className="home-section" aria-labelledby="home-carry-on">
           <h2 id="home-carry-on">Carry on <small>saved on this device</small></h2>
@@ -124,35 +182,6 @@ export default function Home() {
           </div>
         </section>
       )}
-
-      <section className="home-section" aria-labelledby="home-tools">
-        <h2 id="home-tools">Tools</h2>
-        <div className="home-tools">
-          {siteSections.map((s) => (
-            <a key={s.id} className="home-card home-tool" href={s.href}>
-              <span className="home-tool-icon"><s.icon size={40} aria-hidden="true" /></span>
-              <h3>{s.name}</h3>
-              <p>{s.description}</p>
-            </a>
-          ))}
-        </div>
-      </section>
-
-      <section className="home-section" aria-labelledby="home-favourites">
-        <h2 id="home-favourites">Favourites <small>star a diagram tool to keep it here</small></h2>
-        {favourites.length ? (
-          <div className="home-favourites">
-            {favourites.map((tool) => (
-              <a key={tool.id} className="home-card home-favourite" href={pageHref(tool.id)}>
-                <span className="home-picture"><img src={tool.preview.src} alt="" /></span>
-                <b><tool.icon size={14} aria-hidden="true" />{tool.name}</b>
-              </a>
-            ))}
-          </div>
-        ) : (
-          <p className="home-empty">No favourites yet. Open the <a href={pageHref("booklet-tools")}>Diagram builder</a> and press the star on any tool you use often.</p>
-        )}
-      </section>
     </main>
   );
 }
