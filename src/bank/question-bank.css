@@ -510,3 +510,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-maths-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px solid #1e6fe8; border-radius: 50%; }
 .qb-annotate-maths svg { display: block; }
 @media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe { display: none !important; } }
+.qb-chips, .qb-result .qb-chips { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 0; }
+.qb-ao { background: #eee8f6; color: #46306b; }
+.qb-ao-mix { margin: 0 0 8px; }
+@media print { .qb-ao-mix { display: none; } }
