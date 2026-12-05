@@ -40,9 +40,28 @@ body { background: #f2f5f8; }
 .site-brand { flex: 0 0 auto; }
 .site-brand-logo { display: block; width: auto; height: 28px; }
 .site-sections { display: flex; align-items: stretch; }
-.site-sections a { display: inline-flex; align-items: center; gap: 6px; min-height: var(--md-bar-height); padding: 0 10px; border-block: 2px solid transparent; color: var(--md-bar-ink-2); font-size: var(--md-text-sm); font-weight: 500; text-decoration: none; white-space: nowrap; }
-.site-sections a:hover { color: var(--md-bar-ink); background: #ffffff14; }
-.site-sections a[aria-current] { color: var(--md-bar-ink); font-weight: 600; border-bottom-color: var(--md-bar-ink); }
+/* The four hubs (docs/tools/APP-HOUSE-STYLE.md): the name opens the page, the arrow beside it opens its menu. */
+.site-hub { position: relative; display: flex; }
+.site-hub-row { display: flex; align-items: stretch; }
+.site-hub-link { display: inline-flex; align-items: center; gap: 6px; min-height: var(--md-bar-height); padding: 0 4px 0 10px; border-block: 2px solid transparent; color: var(--md-bar-ink-2); font-size: var(--md-text-sm); font-weight: 500; text-decoration: none; white-space: nowrap; }
+.site-hub-more { display: inline-grid; place-items: center; width: 26px; margin-right: 4px; padding: 0; border: 0; border-block: 2px solid transparent; background: none; color: var(--md-bar-ink-2); cursor: pointer; }
+.site-hub-more svg { transition: transform .12s; }
+.site-hub-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+:is(.site-hub-link, .site-hub-more):hover, .site-hub-more[aria-expanded="true"] { color: var(--md-bar-ink); background: #ffffff14; }
+.site-hub-link[aria-current] { color: var(--md-bar-ink); font-weight: 600; border-bottom-color: var(--md-bar-ink); }
+.site-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 41; display: none; width: 300px; padding: 6px; border: 1px solid var(--md-line); border-radius: var(--md-radius-card); background: var(--md-paper); color: var(--md-ink); box-shadow: var(--md-shadow-pop); --md-icon-accent: var(--md-blue); }
+.site-menu.is-open { display: grid; gap: 2px; }
+.site-menu a { display: flex; align-items: flex-start; gap: 10px; padding: 8px; border-radius: var(--md-radius); color: var(--md-ink); text-decoration: none; }
+.site-menu a .md-icon { flex: none; margin-top: 1px; color: var(--md-navy); }
+.site-menu a:hover, .site-menu a[aria-current] { background: var(--md-blue-soft); }
+.site-menu a span { display: grid; gap: 1px; min-width: 0; }
+.site-menu b { font-size: var(--md-text-md); font-weight: 600; }
+.site-menu small { font-size: var(--md-text-xs); color: var(--md-ink-3); }
+.site-menu-group { display: grid; gap: 2px; padding-top: 4px; border-top: 1px solid var(--md-line); margin-top: 4px; }
+.site-menu-heading { margin: 4px 8px 2px; font-size: var(--md-text-xs); font-weight: 600; color: var(--md-ink-3); }
+.site-menu-note { margin: 2px 8px 6px; font-size: var(--md-text-xs); color: var(--md-ink-2); }
+.site-hub.is-live .site-menu a .md-icon { color: #0a72c9; --md-icon-accent: #0a72c9; }
+.site-hub:last-child .site-menu { left: auto; right: 0; }
 /* Lessons rebuilt from your feedback: orange, the Noticeboard colour for yours (teal is kept for Cover). */
 .site-rebuilt-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 2px; padding: 0 5px; border-radius: 999px; background: #c2410c; color: #fff; font-size: 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .site-menu-toggle { display: none; }
@@ -131,7 +150,16 @@ body { background: #f2f5f8; }
   .site-brand { min-height: var(--md-bar-height); }
   .site-menu-toggle { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-height: 36px; padding: 0 8px; border: 1px solid #ffffff66; border-radius: 4px; background: transparent; color: var(--md-bar-ink); font: 500 var(--md-text-sm)/1 var(--md-font); }
   .site-sections { display: none; width: 100%; }
-  .site-sections.is-open { display: flex; flex-wrap: wrap; padding-bottom: 6px; }
+  .site-sections.is-open { display: grid; gap: 2px; padding-bottom: 8px; }
+  /* On a phone every hub lists its pages underneath, so there is nothing to open. */
+  .site-hub { display: grid; }
+  .site-hub-more, .site-menu .site-menu-main { display: none; }
+  .site-menu, .site-menu.is-open { position: static; display: grid; width: auto; padding: 0 0 4px 20px; border: 0; background: none; box-shadow: none; color: var(--md-bar-ink); --md-icon-accent: var(--md-bar-accent); }
+  .site-menu a { padding: 6px 8px; color: var(--md-bar-ink-2); }
+  .site-menu a .md-icon, .site-hub.is-live .site-menu a .md-icon { color: currentColor; }
+  .site-menu a:hover, .site-menu a[aria-current] { background: #ffffff14; color: var(--md-bar-ink); }
+  .site-menu small, .site-menu-heading, .site-menu-note { color: var(--md-bar-ink-2); }
+  .site-menu-group { border-top: 0; margin-top: 0; padding-top: 0; }
   .site-overview { padding: 24px 12px; }
   .site-overview-tools { padding-top: 12px; }
   .site-footer-inner { grid-template-columns: 1fr; gap: 16px; padding: 20px 12px 24px; }
@@ -168,17 +196,16 @@ body { background: #f2f5f8; }
   .site-app:has(> .site-page:not([hidden]) .qb-topics-mode) { height: 100dvh; min-height: 0; }
   .qb-app.qb-topics-mode { height: 100%; overflow: hidden; }
 }
-/* One row of the eight links with their icons needs about 1,320 px. Narrower than that they drop their icons,
-   and closer together they still fit one row on an upright 1,080 px monitor; below that they fold onto a
-   second line beside the logo. */
-@media (min-width: 621px) and (max-width: 1340px) {
-  .site-brand { align-self: flex-start; min-height: var(--md-bar-height); }
-  .site-sections { flex-wrap: wrap; min-width: 0; }
-  .site-sections a { padding-inline: 8px; }
-  .site-sections a .md-icon { display: none; }
+/* The four hubs with their icons need about 830 px beside the logo; narrower than that the icons go, and
+   below about 760 px the hubs take a second row under the logo. */
+@media (min-width: 621px) and (max-width: 900px) {
+  .site-hub-link .md-icon { display: none; }
+  .site-hub-link { padding-left: 8px; }
 }
-@media (min-width: 621px) and (max-width: 1150px) {
-  .site-sections a { padding-inline: 5px; }
+@media (min-width: 621px) and (max-width: 759px) {
+  .site-navigation-row { flex-wrap: wrap; }
+  .site-brand { min-height: var(--md-bar-height); }
+  .site-sections { flex: 1 1 100%; }
 }
 @media print {
   .site-navigation, .site-skip, .qb-page-search { display: none; }

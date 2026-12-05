@@ -310,6 +310,16 @@ the page opened, like every other page, so a tool's first load does not carry it
   as a link to that code in the Question bank; Home cannot tell whether the code has questions. `/` moves to the box, Down moves into what it found, Enter
   opens the first, Escape clears. It does not search exam questions: the bank's catalogue is too
   large to load on Home.
+- **Four hubs** (Tim, 5 Dec 2026), one column each, as tall as the tallest: Question bank, Resource
+  library, Diagram builder and Live tools, the pages used most. Each has a large icon, its name, one
+  line on what it does and a navy "Open …" button, then the pages that belong with it
+  (`siteHubs` in `registry.ts`): Paper builder and Assessment follow-up under the Question bank;
+  Booklet, Worksheet and Starter builder under the Resource library as "Make your own", because
+  what they make ends up there; the teacher's starred diagram tools as small picture cards under the
+  Diagram builder (stars are added in the Diagram builder and the tool switcher); and the live tools
+  under Live tools, which uses the live-tool blue `#0a72c9`, never purple. Four to a row from
+  1,200 px wide, two below that, one on a phone. A 1,366 x 768 laptop shows the search and all four
+  hubs without scrolling; there a Carry on card is one link without its button.
 - **Carry on.** The last three places where the teacher changed something on this device, newest
   first, each saying when. A place is recorded when a change is made, never for only opening a
   page, and the row is left out until there is one. `recentWork.ts` keeps a place and a time,
@@ -319,13 +329,14 @@ the page opened, like every other page, so a tool's first load does not carry it
   what the row said before. The Question bank records the paper being built when the teacher
   changes its codes or questions, not when a newer catalogue reconciles it, and drops it when
   the paper is cleared.
-- **Tools.** One card for each of the seven pages: a large icon, the name and what it does. Seven
-  to a row from 1,400 px wide, then four (four and three), three, two and one, in rows of equal
-  height.
-- **Favourites.** The teacher's starred diagram tools as small picture cards. Stars are added in
-  the Diagram builder and the tool switcher.
 
-Card size carries meaning: a bigger card lets you do more, so a Tools card is much larger than a
+The top bar (`SiteHeader.tsx`) shows the same four hubs. A hub's name goes straight to its page and
+the arrow beside it opens a menu of the pages that belong with it; one menu is open at a time, and
+Escape or a click elsewhere closes it. The hub of the page being shown is underlined. A new page
+joins a hub, so the bar never grows past four names (it overflowed at 1,366 px with nine). On a
+phone, Sections lists every hub with its pages underneath.
+
+Card size carries meaning: a bigger card lets you do more, so a hub is much larger than a
 favourite. Small words that sit straight on the page colour use `--md-ink-2`, because
 `--md-ink-3` is too pale there.
 

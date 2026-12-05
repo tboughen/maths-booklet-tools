@@ -6,7 +6,7 @@ import algebraPreview from "../assets/tool-previews/expanding-factorising.svg";
 import trianglePreview from "../assets/tool-previews/triangles.svg";
 import vennPreview from "../assets/tool-previews/venn.svg";
 import numberLinePreview from "../assets/tool-previews/number-lines.svg";
-import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon } from "./MathsDockIcons";
+import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon, LiveToolsIcon } from "./MathsDockIcons";
 import cuboidPreview from "../assets/tool-previews/cuboids.svg";
 import graphPreview from "../assets/tool-previews/graph-tool.svg";
 import ratioPreview from "../assets/tool-previews/ratio-tables.svg";
@@ -82,24 +82,50 @@ void _toolsHavePaths;
 // Each tool's page comes from toolPage(), which loads the tool switcher with it; a plain lazyPage() fails to compile here.
 const _toolsHaveSwitcher: readonly { component: { withToolSwitcher: true } }[] = bookletTools;
 void _toolsHaveSwitcher;
-/** Home and the main navigation describe the same teacher destinations. */
+/** Every teacher destination, for search and the page-not-found list. Home and the top bar group them
+ * into four hubs (`siteHubs`). `short` is the line shown under a page's name inside a hub or menu. */
 export const siteSections = [
-  { id: "question-bank", name: "Question bank", href: pageHref("question-bank"), icon: QuestionBankIcon, description: "Find reviewed exam questions by topic, display them in class and export question papers with mark schemes." },
-  { id: "paper-builder", name: "Paper builder", href: `${pageHref("question-bank")}?bankView=topics`, icon: PaperBuilderIcon, description: "Tick Sparx codes, review your questions and download a paper with its mark scheme." },
-  { id: "assessment-follow-up", name: "Assessment follow-up", href: pageHref("assessment-follow-up"), icon: AssessmentIcon, description: "Turn question-level assessment results into personalised practice for each pupil." },
-  { id: "booklet-tools", name: "Diagram builder", href: pageHref("booklet-tools"), icon: DiagramBuilderIcon, description: "Create graphs, ratio tables and diagrams for your teaching resources." },
-  { id: "worksheets", name: "Worksheet builder", href: pageHref("worksheets"), icon: WorksheetBuilderIcon, description: "Make a two-sided A3 worksheet from a scheme of work objective with AI, edit it, and download the pupil and answers PDFs." },
-  { id: "starters", name: "Starter builder", href: pageHref("starters"), icon: StarterBuilderIcon, description: "Make a run of six silent starters whose questions keep their type while the numbers change, and print two A5 copies on each A4 sheet." },
-  { id: "booklets", name: "Booklet builder", href: pageHref("booklets"), icon: BookletBuilderIcon, description: "Make an A4 unit booklet from a scheme of work unit with AI: a check-in, worked examples, practice and diagnostics for every lesson." },
-  { id: "library", name: "Resource library", href: pageHref("library"), icon: ResourceLibraryIcon, description: "Find every booklet, A3 worksheet, starter and skill sheet we have made, by year and unit, and send a colleague the link." },
+  { id: "question-bank", name: "Question bank", href: pageHref("question-bank"), icon: QuestionBankIcon, short: "Exam questions by topic, code or paper", description: "Find reviewed exam questions by topic, display them in class and export question papers with mark schemes." },
+  { id: "paper-builder", name: "Paper builder", href: `${pageHref("question-bank")}?bankView=topics`, icon: PaperBuilderIcon, short: "Build a paper with its mark scheme", description: "Tick Sparx codes, review your questions and download a paper with its mark scheme." },
+  { id: "assessment-follow-up", name: "Assessment follow-up", href: pageHref("assessment-follow-up"), icon: AssessmentIcon, short: "Practice from assessment results", description: "Turn question-level assessment results into personalised practice for each pupil." },
+  { id: "booklet-tools", name: "Diagram builder", href: pageHref("booklet-tools"), icon: DiagramBuilderIcon, short: `${bookletTools.length} diagram tools for your resources`, description: "Create graphs, ratio tables and diagrams for your teaching resources." },
+  { id: "worksheets", name: "Worksheet builder", href: pageHref("worksheets"), icon: WorksheetBuilderIcon, short: "Two-sided A3 worksheet", description: "Make a two-sided A3 worksheet from a scheme of work objective with AI, edit it, and download the pupil and answers PDFs." },
+  { id: "starters", name: "Starter builder", href: pageHref("starters"), icon: StarterBuilderIcon, short: "Run of six silent starters", description: "Make a run of six silent starters whose questions keep their type while the numbers change, and print two A5 copies on each A4 sheet." },
+  { id: "booklets", name: "Booklet builder", href: pageHref("booklets"), icon: BookletBuilderIcon, short: "Unit or lesson booklet", description: "Make an A4 unit booklet from a scheme of work unit with AI: a check-in, worked examples, practice and diagnostics for every lesson." },
+  { id: "library", name: "Resource library", href: pageHref("library"), icon: ResourceLibraryIcon, short: "Every lesson by year and unit", description: "Find every booklet, A3 worksheet, starter and skill sheet we have made, by year and unit, and send a colleague the link." },
+  { id: "live-tools", name: "Live tools", href: pageHref("live-tools"), icon: LiveToolsIcon, short: "Model maths live in front of the class", description: "Fold nets and build straight-line graphs in front of the class, opened from a lesson or on their own." },
 ] as const;
+type SiteSectionId = (typeof siteSections)[number]["id"];
+/** The live tools, as the Live tools page names them (src/live/liveLinks.ts LIVE_TOOLS; a test keeps them equal).
+ * Written out here so Home and the top bar do not load the tools' code. */
+export const liveToolLinks = [
+  { id: "nets", name: "Folding nets", href: `${pageHref("live-tools")}?live=nets`, short: "Fold a net and see if it makes the solid" },
+  { id: "graph", name: "Straight-line graphs", href: `${pageHref("live-tools")}?live=graph`, short: "y = mx + c with sliders and a table" },
+] as const;
+/**
+ * The four hubs of Home and the top bar (Tim, 5 Dec 2026): the pages used most, each holding the quieter
+ * pages that belong with it. Paper builder and Assessment follow-up sit with the Question bank; the three
+ * builders sit with the Resource library as "Make your own", because what they make ends up there. The
+ * Diagram builder hub holds the teacher's favourite tools, and Live tools holds its tools.
+ */
+export const siteHubs: readonly { id: SiteSectionId; groups: readonly { heading: string; items: readonly SiteSectionId[] }[] }[] = [
+  { id: "question-bank", groups: [{ heading: "Also here", items: ["paper-builder", "assessment-follow-up"] }] },
+  { id: "library", groups: [{ heading: "Make your own", items: ["booklets", "worksheets", "starters"] }] },
+  { id: "booklet-tools", groups: [] },
+  { id: "live-tools", groups: [] },
+];
+/** Which hub a section belongs to: a diagram tool belongs to the Diagram builder. */
+export function hubOf(section: SectionId): SiteSectionId | null {
+  for (const hub of siteHubs) if (hub.id === section || hub.groups.some((g) => g.items.includes(section as SiteSectionId))) return hub.id;
+  return bookletTools.some((tool) => tool.id === section) ? "booklet-tools" : null;
+}
 export type SectionId = PageId | "paper-builder";
 export function readSection(where: { pathname: string; search: string } = location): SectionId {
   const page = readPage(where);
   return page === "question-bank" && new URLSearchParams(where.search).get("bankView") === "topics" ? "paper-builder" : page;
 }
 /** One of the site pages, by id. */
-export const siteSection = (id: (typeof siteSections)[number]["id"]) => siteSections.find((s) => s.id === id)!;
+export const siteSection = (id: SiteSectionId) => siteSections.find((s) => s.id === id)!;
 export function sectionName(section: SectionId): string {
   return section === "paper-builder" ? "Paper builder" : pageName(section);
 }

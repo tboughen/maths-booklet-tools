@@ -1,35 +1,84 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { pageHref, sectionName, siteSections, type PageId, type SectionId } from "./registry";
+import { hubOf, liveToolLinks, pageHref, sectionName, siteHubs, siteSection, type PageId, type SectionId } from "./registry";
+import { useFavouriteToolList } from "./favouriteTools";
 import { useRebuiltCount } from "./rebuiltCount";
+import type { Icon } from "./homeSearch";
 
+/** A page in a hub's menu. Its name is the link's name; the line under it describes it. */
+function MenuLink({ href, name, note, icon: PageIcon, current, className }: { href: string; name: string; note?: string; icon: Icon; current?: "page"; className?: string }) {
+  const noteId = useId();
+  return <a className={className} href={href} aria-current={current} aria-label={name} aria-describedby={note ? noteId : undefined}><PageIcon size={18} aria-hidden="true" /><span><b>{name}</b>{note && <small id={noteId}>{note}</small>}</span></a>;
+}
+
+/**
+ * The top bar: the four hubs (docs/tools/APP-HOUSE-STYLE.md). Each hub's name goes straight to its page,
+ * and the arrow beside it opens a menu of the pages that belong with it. On a phone the Sections button
+ * lists every hub with its pages underneath.
+ */
 export function SiteHeader({ page, section }: { page: PageId; section: SectionId }) {
   const [open, setOpen] = useState(false);
+  const [menu, setMenu] = useState<string | null>(null);
   const header = useRef<HTMLElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const favourites = useFavouriteToolList();
   // The library page loads feedback itself and announces the count.
   const rebuilt = useRebuiltCount(page !== "library");
-  const booklet = page !== "question-bank" && page !== "home" && page !== "assessment-follow-up" && page !== "worksheets" && page !== "starters" && page !== "booklets" && page !== "library" && page !== "live-tools" && page !== "not-found";
+  const hub = hubOf(section);
+  const booklet = hub === "booklet-tools" && section !== "booklet-tools";
   useEffect(() => {
-    if (!open) return;
+    if (!open && !menu) return;
     function dismiss(event: PointerEvent) {
-      if (!header.current?.contains(event.target as Node)) setOpen(false);
+      if (!header.current?.contains(event.target as Node)) { setOpen(false); setMenu(null); }
     }
     function key(event: KeyboardEvent) {
-      if (event.key === "Escape") { setOpen(false); button.current?.focus(); }
+      if (event.key !== "Escape") return;
+      if (menu) {
+        header.current?.querySelector<HTMLButtonElement>(`[aria-controls="site-menu-${menu}"]`)?.focus();
+        setMenu(null);
+      } else { setOpen(false); button.current?.focus(); }
     }
     window.addEventListener("pointerdown", dismiss);
     window.addEventListener("keydown", key);
     return () => { window.removeEventListener("pointerdown", dismiss); window.removeEventListener("keydown", key); };
-  }, [open]);
+  }, [open, menu]);
+  const current = (id: SectionId) => (section === id ? "page" : undefined);
   return <header ref={header} className="site-navigation" onClick={event => {
-    if ((event.target as HTMLElement).closest("a")) setOpen(false);
+    if ((event.target as HTMLElement).closest("a")) { setOpen(false); setMenu(null); }
   }}>
     <div className="site-navigation-row">
       <a className="site-brand" href={pageHref("home")} aria-label="Maths Dock home"><img className="site-brand-logo" src={`${import.meta.env.BASE_URL}brand/mathsdock-logo-inverse.svg?v=2189ff58a13f`} width="1501" height="326" alt="Maths Dock" /></a>
       <button ref={button} type="button" className="site-menu-toggle" aria-expanded={open} aria-controls="site-sections" onClick={() => setOpen(!open)}>{open ? <X size={18} /> : <Menu size={18} />}<span>{page === "home" ? "Sections" : booklet ? "Diagram builder" : sectionName(section)}</span><ChevronDown size={14} /></button>
       <nav id="site-sections" aria-label="Main sections" className={`site-sections${open ? " is-open" : ""}`}>
-        {siteSections.map(item => <a key={item.id} href={item.href} aria-current={section === item.id ? "page" : item.id === "booklet-tools" && booklet ? "true" : undefined}><item.icon size={16} aria-hidden="true" />{item.name}{item.id === "library" && rebuilt > 0 && <span className="site-rebuilt-count" title={`${rebuilt} rebuilt from your feedback`}>{rebuilt}<span className="sr-only"> rebuilt from your feedback</span></span>}</a>)}
+        {siteHubs.map(({ id, groups }) => {
+          const s = siteSection(id);
+          const isOpen = menu === id;
+          return <div key={id} className={`site-hub${id === "live-tools" ? " is-live" : ""}`}>
+            <span className="site-hub-row">
+              <a className="site-hub-link" href={s.href} aria-current={section === id ? "page" : hub === id ? "true" : undefined}><s.icon size={16} aria-hidden="true" />{s.name}{id === "library" && rebuilt > 0 && <span className="site-rebuilt-count" title={`${rebuilt} rebuilt from your feedback`}>{rebuilt}<span className="sr-only"> rebuilt from your feedback</span></span>}</a>
+              <button type="button" className="site-hub-more" aria-expanded={isOpen} aria-controls={`site-menu-${id}`} aria-label={`More in ${s.name}`} onClick={() => setMenu(isOpen ? null : id)}><ChevronDown size={14} aria-hidden="true" /></button>
+            </span>
+            <div id={`site-menu-${id}`} className={`site-menu${isOpen ? " is-open" : ""}`}>
+              <MenuLink className="site-menu-main" href={s.href} current={current(id)} icon={s.icon} name={s.name} note={s.short} />
+              {groups.map((group) => <div key={group.heading} className="site-menu-group">
+                <p className="site-menu-heading">{group.heading}</p>
+                {group.items.map((item) => {
+                  const p = siteSection(item);
+                  return <MenuLink key={item} href={p.href} current={current(item)} icon={p.icon} name={p.name} note={p.short} />;
+                })}
+              </div>)}
+              {id === "booklet-tools" && <div className="site-menu-group">
+                <p className="site-menu-heading">Your favourites</p>
+                {favourites.length ? favourites.slice(0, 6).map((tool) => <MenuLink key={tool.id} href={pageHref(tool.id)} current={current(tool.id)} icon={tool.icon as Icon} name={tool.name} />)
+                  : <p className="site-menu-note">Star a diagram tool to keep it here.</p>}
+              </div>}
+              {id === "live-tools" && <div className="site-menu-group">
+                <p className="site-menu-heading">Open on the board</p>
+                {liveToolLinks.map((tool) => <MenuLink key={tool.id} href={tool.href} icon={s.icon} name={tool.name} note={tool.short} />)}
+              </div>}
+            </div>
+          </div>;
+        })}
       </nav>
     </div>
   </header>;

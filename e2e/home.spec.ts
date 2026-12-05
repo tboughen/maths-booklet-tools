@@ -1,5 +1,5 @@
-// Home, the start page (docs/tools/APP-HOUSE-STYLE.md): one search box, the work to carry on
-// with, the eight pages as a row called Tools, and favourite diagram tools as much smaller cards.
+// Home, the start page (docs/tools/APP-HOUSE-STYLE.md): one search box, four hubs for the pages used
+// most (each holding the pages that belong with it), and the work to carry on with.
 import { test, expect, type Page } from "./release-fixtures";
 
 const home = (page: Page) => page.getByRole("main", { name: "Home", exact: true });
@@ -7,28 +7,28 @@ const search = (page: Page) => home(page).getByRole("searchbox", { name: "Search
 const results = (page: Page) => home(page).getByRole("list", { name: "Search results", exact: true }).getByRole("link");
 const carryOn = (page: Page) => home(page).getByRole("region", { name: /^Carry on/ });
 
-test("a first visit shows the search, eight Tools cards in one row and how to add favourites", async ({ page }) => {
+test("a first visit shows the search, four hubs in one row and how to add favourites", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/");
   await expect(home(page).getByRole("heading", { level: 1, name: "What do you need today?", exact: true })).toBeVisible();
   await expect(search(page)).toBeVisible();
   // Nothing has been changed on this device yet, so there is nothing to carry on with.
   await expect(carryOn(page)).toHaveCount(0);
-  const tools = home(page).getByRole("region", { name: "Tools", exact: true }).getByRole("link");
-  await expect(tools).toHaveCount(8);
-  const boxes = await tools.evaluateAll((cards) => cards.map((card) => { const b = card.getBoundingClientRect(); return { top: Math.round(b.top), height: Math.round(b.height) }; }));
+  const hubs = home(page).locator(".home-hub");
+  await expect(hubs).toHaveCount(4);
+  const boxes = await hubs.evaluateAll((cards) => cards.map((card) => { const b = card.getBoundingClientRect(); return { top: Math.round(b.top), height: Math.round(b.height) }; }));
   expect(new Set(boxes.map((b) => b.top)).size, "one row").toBe(1);
   expect(new Set(boxes.map((b) => b.height)).size, "equal heights").toBe(1);
-  await expect(home(page).getByRole("region", { name: /^Favourites/ })).toContainText("No favourites yet");
+  await expect(home(page).getByRole("region", { name: "Diagram builder", exact: true })).toContainText("No favourites yet");
   expect(await page.evaluate(() => document.documentElement.scrollHeight), "fits a 1920 x 1080 window").toBeLessThanOrEqual(1080);
 });
 
-for (const [width, height, columns] of [[1700, 900, 8], [1440, 900, 4], [1080, 1920, 4], [800, 900, 3], [600, 900, 2], [390, 844, 1]] as const)
-  test(`at ${width} px wide the Tools cards sit ${columns} to a row and nothing spills sideways`, async ({ page }) => {
+for (const [width, height, columns] of [[1920, 969, 4], [1366, 657, 4], [1080, 1920, 2], [800, 900, 2], [390, 844, 1]] as const)
+  test(`at ${width} px wide the hubs sit ${columns} to a row and nothing spills sideways`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await expect(home(page).locator(".home-tool")).toHaveCount(8);
-    const tops = await home(page).locator(".home-tool").evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
+    await expect(home(page).locator(".home-hub")).toHaveCount(4);
+    const tops = await home(page).locator(".home-hub").evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().top)));
     expect(tops.filter((top) => top === tops[0])).toHaveLength(columns);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
@@ -146,14 +146,14 @@ test("Carry on lists the paper being built and drops it when the paper is cleare
   await expect(carryOn(page)).toHaveCount(0);
 });
 
-test("a starred diagram tool shows on Home as a card much smaller than a Tools card", async ({ page }) => {
+test("a starred diagram tool shows on Home as a small picture card in the Diagram builder hub", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools");
   await page.getByRole("button", { name: "Add Venn diagrams to favourite tools", exact: true }).first().click();
   await page.getByRole("link", { name: "Maths Dock home", exact: true }).click();
-  const favourite = home(page).getByRole("region", { name: /^Favourites/ }).getByRole("link", { name: "Venn diagrams", exact: true });
+  const favourite = home(page).getByRole("region", { name: "Diagram builder", exact: true }).getByRole("link", { name: "Venn diagrams", exact: true });
   await expect(favourite).toBeVisible();
-  const small = (await favourite.boundingBox())!, large = (await home(page).locator(".home-tool").first().boundingBox())!;
+  const small = (await favourite.boundingBox())!, large = (await home(page).locator(".home-hub").first().boundingBox())!;
   expect(large.width * large.height).toBeGreaterThan(3 * small.width * small.height);
   await favourite.click();
   await expect(page).toHaveURL(/\/tools\/venn$/);

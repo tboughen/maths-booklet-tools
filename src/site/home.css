@@ -37,40 +37,68 @@
 .home-meta { font-size: var(--md-text-xs); color: var(--md-ink-3); }
 .home-action { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 28px; margin-top: 6px; padding: 0 10px; border: 1px solid var(--md-line-strong); border-radius: var(--md-radius); font-size: var(--md-text-sm); font-weight: 500; }
 
-.home-tools { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
-.home-tool { display: grid; gap: 6px; align-content: start; min-height: 236px; padding: 22px 20px 24px; }
-.home-tool-icon { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 12px; border-radius: 14px; background: var(--md-blue-soft); color: var(--md-navy); }
-.home-tool h3 { margin: 0; font-size: var(--md-text-lg); font-weight: 600; letter-spacing: -0.01em; }
-.home-tool p { margin: 0; font-size: var(--md-text-md); line-height: 1.45; color: var(--md-ink-2); }
+/* The four hubs: one column each, as tall as the tallest. A hub's own page is the big navy button. */
+.home-hubs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; align-items: stretch; }
+.home-hub { display: flex; flex-direction: column; gap: 10px; padding: 16px; }
+.home-hub-head { display: flex; align-items: center; gap: 12px; }
+.home-tool-icon { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 12px; background: var(--md-blue-soft); color: var(--md-navy); }
+.site-app .site-home .home-hub h2 { margin: 0; font-size: var(--md-text-lg); font-weight: 600; letter-spacing: -0.01em; }
+.home-hub-head p { margin: 2px 0 0; font-size: var(--md-text-sm); line-height: 1.35; color: var(--md-ink-2); }
+.site-app .home-hub-open { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: var(--md-radius); background: var(--md-navy); color: #fff; font-size: var(--md-text-md); font-weight: 600; text-decoration: none; }
+.site-app .home-hub-open:hover { background: #102c4b; }
+.home-hub-open:focus-visible, .home-sub:focus-visible, .home-live:focus-visible, .home-favourite:focus-visible { outline: 2px solid var(--md-blue); outline-offset: 2px; }
+.home-hub-group { display: grid; gap: 6px; }
+.site-app .site-home .home-hub h3 { margin: 4px 0 0; font-size: var(--md-text-xs); font-weight: 600; color: var(--md-ink-2); }
+.home-sub, .home-live { display: flex; align-items: center; gap: 10px; padding: 7px 9px; border: 1px solid var(--md-line); border-radius: var(--md-radius); color: var(--md-ink); text-decoration: none; }
+.home-sub:hover { border-color: var(--md-blue-soft); background: var(--md-blue-soft); }
+.home-sub > svg { flex: none; color: var(--md-navy); }
+:is(.home-sub, .home-live) span { display: grid; gap: 1px; min-width: 0; line-height: 1.3; }
+:is(.home-sub, .home-live) b { font-size: var(--md-text-md); font-weight: 600; }
+:is(.home-sub, .home-live) small { font-size: var(--md-text-xs); color: var(--md-ink-3); }
+/* Live tools are bright blue #0a72c9 everywhere (docs/tools/LIVE-TOOLS.md), never purple. */
+.home-hub.is-live .home-tool-icon { background: #e3f1fc; color: #0a72c9; --md-icon-accent: #0a72c9; }
+.site-app .home-hub.is-live .home-hub-open { background: #0a72c9; }
+.site-app .home-hub.is-live .home-hub-open:hover { background: #085fa8; }
+.home-live svg { flex: none; width: 64px; height: 44px; border-radius: 5px; background: #e3f1fc; }
+.home-live:hover { border-color: #0a72c9; }
 
-.home-favourites { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 10px; }
+.home-favourites { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.home-favourite { border: 1px solid var(--md-line); border-radius: var(--md-radius); color: var(--md-ink); text-decoration: none; }
+.home-favourite:hover { border-color: var(--md-blue); }
 .home-favourite { display: grid; overflow: hidden; }
 .home-picture { display: block; aspect-ratio: 16 / 10; padding: 6px; border-bottom: 1px solid var(--md-line); }
 .home-picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .home-favourite b { display: flex; align-items: center; gap: 5px; min-width: 0; padding: 6px 8px 7px; font-size: var(--md-text-xs); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .home-favourite b svg { flex: none; color: var(--md-ink-2); }
 
-/* Eight cards to a row need about 1,600 px, with a little less padding below 1,800 px. A portrait monitor and
-   smaller windows have four to a row (two rows of four), then three, two and one. */
-@media (max-width: 1799px) {
-  .home-tool { padding-inline: 14px; }
+/* Four hubs to a row on a laptop (1,366 px) and Tim's 1920 x 1080 screen; two to a row on a portrait monitor or
+   tablet, one on a phone. A 1,366 x 768 laptop shows the search, all four hubs and Carry on without scrolling. */
+@media (min-width: 1000px) {
+  .home-start { grid-template-columns: auto minmax(0, 720px); justify-content: start; align-items: center; column-gap: 24px; }
+  .home-search { grid-column: 2; }
+  .home-start h1 { grid-row: 1; }
 }
-@media (max-width: 1599px) {
-  .home-tools { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .home-tool { min-height: 0; padding-inline: 20px; }
+@media (max-width: 1499px) {
+  .site-home { gap: 16px; padding-top: 16px; }
+  .home-hub { gap: 8px; padding: 14px; }
+  .home-sub { padding-block: 5px; }
+  .home-favourites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-favourite:nth-child(n + 5) { display: none; }
+  .home-hub .home-picture { aspect-ratio: 2 / 1; padding: 4px; }
+  /* On a laptop a Carry on card is one link without its button, so the row fits under the hubs. */
+  .home-carry-card .home-action { display: none; }
 }
-@media (max-width: 999px) {
-  .home-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1199px) {
+  .home-hubs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-favourites { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .home-favourite:nth-child(n + 5) { display: grid; }
+  .home-carry-card .home-action { display: inline-flex; }
 }
 @media (max-width: 767px) {
-  .site-home { gap: 22px; padding: 20px 12px 28px; }
-  .home-tools, .home-carry { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .home-tool { padding: 16px; }
-  .home-tool-icon { width: 56px; height: 56px; margin-bottom: 6px; }
-  .home-action { min-height: 44px; }
-}
-@media (max-width: 479px) {
-  .home-tools, .home-carry { grid-template-columns: 1fr; }
+  .site-home { gap: 20px; padding: 20px 12px 28px; }
+  .home-hubs { grid-template-columns: 1fr; }
+  .home-carry { grid-template-columns: 1fr; }
+  .home-action, .home-sub, .home-live, .home-hub-open { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .home-card { transition: none; } }
 @media (forced-colors: active) { .home-tool-icon { border: 1px solid; } }
