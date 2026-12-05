@@ -16,6 +16,7 @@ import { ToolPageContext } from "./toolPage";
 import { DocumentChangeContext } from "../editor-kit/documentChange";
 import type { WorkPlace } from "./recentWork";
 import { upgradeLegacyLink } from "./routes";
+import { syncSettings } from "./siteSettings";
 import {
   AssessmentPage,
   bookletTools,
@@ -118,6 +119,10 @@ export default function SiteApp() {
     )
       return;
     focusPending.current = !focusVisiblePage(host.current);
+  }, []);
+  // Each teacher's settings follow them between computers (siteSettings.ts); once, when the site opens.
+  useEffect(() => {
+    if (!embeddedInBooklet) void syncSettings();
   }, []);
   useEffect(() => {
     const back = () => {

@@ -1,6 +1,7 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, CalendarPlus, Plus, MonitorPlay, Printer, Check, Clock, Copy, Download, Hand, History, Moon, LayoutGrid, RotateCcw, Map as MapIcon, MessageSquare, PencilLine, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { PageHeading } from "../site/PageHeading";
+import { rememberSetting, settingsKey } from "../site/siteSettings";
 import { pageHref, readPage } from "../site/routes";
 import {
   adaptationPlan, applyChecks, BOOKLET_PAGES, withPages, requestable, requestWords, starterShelf, teachingSections, otherResources, shelfFor, STARTER_SHELF, OTHER_SHELF, REVIEW_UNIT, runName, starterNumbers, starterSpan, lessonPills, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
@@ -25,7 +26,7 @@ const Present = lazy(() => import("./present/Present"));
 /** Opens a booklet in Present: its id, and the date of an earlier build. */
 const PresentContext = createContext<(id: string, at?: string, page?: number) => void>(() => undefined);
 
-const YEAR_KEY = "mathsdock.libraryYear";
+const YEAR_KEY = settingsKey("libraryYear");
 // The Noticeboard (Tim, 2 Dec 2026): when this person last opened it, so New marks what has come in since.
 const SEEN_KEY = "mathsdock.queueSeen";
 const SERIES_SENT = "mathsdock:series-sent";
@@ -179,7 +180,6 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   function setState(next: Partial<LibraryState>, push = false) {
     const value = { ...state, ...next };
     setStateValue(value);
-    try { localStorage.setItem(YEAR_KEY, String(value.year)); } catch { /* The year is only a convenience. */ }
     const address = pageHref("library") + writeState(value);
     if (push) history.pushState({}, "", address); else history.replaceState({}, "", address);
     window.dispatchEvent(new Event("maths-tools:route"));
@@ -325,7 +325,7 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
       <nav className="library-years" aria-label="Years">
         {list.years.map((y) => {
           const units = new Set(list.resources.filter((r) => r.year === y.year).map((r) => r.unit)).size;
-          return <button key={y.year} type="button" aria-pressed={y.year === year.year} onClick={() => setState({ year: y.year, unit: undefined, version: undefined }, true)}>Year {y.year}<small>{units} {units === 1 ? "unit" : "units"}</small></button>;
+          return <button key={y.year} type="button" aria-pressed={y.year === year.year} onClick={() => { if (savedYear() !== y.year) rememberSetting("libraryYear", y.year); setState({ year: y.year, unit: undefined, version: undefined }, true); }}>Year {y.year}<small>{units} {units === 1 ? "unit" : "units"}</small></button>;
         })}
       </nav>
       {/* Clicking the open unit again, or empty space among the units, closes it (Tim, 26 Nov). */}

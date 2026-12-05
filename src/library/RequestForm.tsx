@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { sendLessonRequest } from "./model";
+import { rememberSetting, settingsKey } from "../site/siteSettings";
 
-const CODE_KEY = "mathsdock.teacherCode";
+const CODE_KEY = settingsKey("teacherCode");
 const savedCode = () => { try { return localStorage.getItem(CODE_KEY) ?? ""; } catch { return ""; } };
-const saveCode = (code: string) => { try { localStorage.setItem(CODE_KEY, code); } catch { /* Only a convenience. */ } };
+const saveCode = (code: string) => { if (savedCode() !== code) rememberSetting("teacherCode", code); };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 export const TEACHER_CODE = /^[A-Za-z]{2,4}$/;
 

@@ -36,6 +36,11 @@ export function SiteFooter() {
             uploads them.
           </p>
           <p>
+            Your Settings (teacher code, library year, tool view, favourite
+            tools and house style) and your pens are kept on the site in a
+            private file only you can read, so they follow you to any computer.
+          </p>
+          <p>
             The MathsDock diagram service for ChatGPT and Claude is separate: it
             only receives what the assistant sends it.
           </p>
