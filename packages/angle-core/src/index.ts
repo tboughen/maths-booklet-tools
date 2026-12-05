@@ -21,6 +21,7 @@ import { aboutShape } from "../../envelope-core/src/about";
 import { defineEnvelope } from "../../envelope-core/src/index";
 import { ANSWER_COLOUR } from "../../envelope-core/src/answer-state";
 import { boldLines, LINE_WEIGHTS, MIN_TEXT_PT } from "../../envelope-core/src/house-style";
+import { armNote } from "../../envelope-core/src/measure-lines";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
@@ -944,6 +945,7 @@ export function layout(e: Envelope): Layout {
   const notes = sizeNotes(d);
   for (const a of d.angles)
     if (a.mark === "right" && Math.abs(slots.get(a.id)!.sweep - 90) > 10) notes.push(`Angle ${a.id} has a right-angle mark but is drawn at ${Math.round(slots.get(a.id)!.sweep)}°.`);
+  notes.push(...measureNotes(e));
   return { width, height, font, map, unmap, geometry: g, labels, names, caption, issues, notes };
 }
 export const exportIssue = (e: Envelope) => layout(e).issues.join(" ") || null;
@@ -951,6 +953,54 @@ export const warnings = (e: Envelope) => {
   const g = layout(e);
   return [...g.issues, ...g.notes];
 };
+
+/* ---------- Line lengths for measuring (rule N43) ---------- */
+
+const tenth = (mm: number) => Math.round(mm * 10) / 10;
+/** How far the figure's lines run from vertex in direction deg (mm), or 0 when no line leaves it that way. */
+function reach(segments: Segment[], vertex: P, deg: number): number {
+  let best = 0;
+  for (const s of segments) {
+    const ab = sub(s.b, s.a),
+      l = len(ab);
+    if (l < 1e-6) continue;
+    // The vertex must lie on the segment (within 0.05 mm).
+    const t = ((vertex.x - s.a.x) * ab.x + (vertex.y - s.a.y) * ab.y) / (l * l);
+    if (t < -1e-6 || t > 1 + 1e-6 || len(sub(add(s.a, mul(ab, t)), vertex)) > 0.05) continue;
+    for (const end of [s.a, s.b]) {
+      const v = sub(end, vertex),
+        d = len(v);
+      if (d < 0.05) continue;
+      const off = Math.abs(((heading(v) - deg + 540) % 360) - 180);
+      if (off < 0.5 && d > best) best = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * For an accurately drawn figure (notToScale false), every angle pupils could measure with its two
+ * arm lengths in mm: the unknown angles the diagram shows, or every angle when it marks none.
+ */
+export function measureArms(d: AngleDocument): { id: string; name: string; arms: [number, number] }[] {
+  if (d.notToScale) return [];
+  const g = geometry(d),
+    // A given size is not measured; an unknown shows as a mark, a letter, an answer line or a hidden answer.
+    unknown = new Set(d.angles.filter((a) => a.label.state !== "value" && (a.mark !== "none" || a.label.state !== "blank")).map((a) => a.id));
+  return g.slots
+    .filter((s) => (d.angles.length ? unknown.has(s.id) : true))
+    .map((s) => ({ id: s.id, name: s.name, arms: [tenth(reach(g.segments, s.vertex, s.start)), tenth(reach(g.segments, s.vertex, s.start + s.sweep))] as [number, number] }));
+}
+
+/** Notes for accurately drawn angles whose lines are too short to measure without extending them. */
+export function measureNotes(e: Envelope): string[] {
+  const d = e.document;
+  return measureArms(d).flatMap(({ id, name, arms }) => {
+    const label = d.angles.find((a) => a.id === id)?.label;
+    const what = label?.state === "symbol" && label.text ? `Angle ${label.text}` : name.charAt(0).toUpperCase() + name.slice(1);
+    return armNote(what, arms) ?? [];
+  });
+}
 
 /* ---------- SVG ---------- */
 

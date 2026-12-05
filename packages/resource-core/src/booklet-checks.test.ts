@@ -3,6 +3,7 @@ import { a7Booklet } from "./booklet-fixtures";
 import { lessonChecks, scriptChecks, svgPlainText } from "./booklet-checks";
 import { renderBooklet, singleLessonBooklet } from "./booklet-render";
 import { lessonLabels, validateBooklet, type Booklet } from "./booklet";
+import * as angles from "../../angle-core/src/index";
 
 const one = (): Booklet => validateBooklet(singleLessonBooklet(a7Booklet, 0).booklet);
 
@@ -136,5 +137,42 @@ describe("where each card is drawn, for editing on the page", () => {
       expect(c.page).toBeGreaterThanOrEqual(first);
       expect(c.page).toBeLessThan(next);
     }
+  });
+
+  it("asks for lines long enough to measure at the lesson's level, and lets the Challenge use Exam level (N43)", () => {
+    const angle = (sizeMm: number) => {
+      const e = angles.blank({ type: "straight-line", rays: [62] });
+      e.document.sizeMm = sizeMm;
+      e.document.notToScale = false;
+      e.document.angles = [angles.angle("s1", angles.label("x", "symbol"))];
+      return e;
+    };
+    const withAngle = (sizeMm: number, challenge = false) => {
+      const b = structuredClone(one());
+      const lesson = b.document.lessons[0];
+      const s = lesson.sections.find((x) => x.kind === "practice" && x.cards.length)!;
+      if (challenge) s.kind = "challenge";
+      s.cards[0].items.push({ type: "diagram", diagram: { tool: "angles", envelope: angle(sizeMm) } } as never);
+      return lesson;
+    };
+    const n43 = (lesson: ReturnType<typeof withAngle>, source: Record<string, unknown>) =>
+      scriptChecks({ source: { working: [], ...source }, lesson, lessonNumber: 1, pages: {} });
+    // Arms 50 mm each: Exam level only.
+    expect(n43(withAngle(100), { year: 10 }).findings.filter((f) => f.check === "N43")).toEqual([]);
+    const y7 = n43(withAngle(100), { year: 7 }).findings.filter((f) => f.check === "N43");
+    expect(y7).toHaveLength(1);
+    expect(y7[0].message).toMatch(/angle x has arms of 50 and 50 mm; Supported level needs both arms at least 55 mm/i);
+    expect(n43(withAngle(100), { year: 8 }).findings.some((f) => f.check === "N43")).toBe(true);
+    expect(n43(withAngle(100), { measureLevel: "exam", year: 7 }).findings.some((f) => f.check === "N43")).toBe(false);
+    // The Challenge is checked at Exam level whatever the year.
+    expect(n43(withAngle(100, true), { year: 7 }).findings.some((f) => f.check === "N43")).toBe(false);
+    // Too short for any level, and no year: Exam level, with a warning to give the year.
+    const none = n43(withAngle(70), {});
+    expect(none.findings.some((f) => f.check === "N43")).toBe(true);
+    expect(none.warnings.some((w) => w.check === "N43" && /source.year/.test(w.message))).toBe(true);
+    // A diagram not accurately drawn is never measured.
+    const sketch = withAngle(70);
+    for (const s of sketch.sections) for (const c of s.cards) for (const i of c.items as { type: string; diagram?: { envelope: { document: { notToScale: boolean } } } }[]) if (i.type === "diagram" && i.diagram) i.diagram.envelope.document.notToScale = true;
+    expect(n43(sketch, { year: 7 }).findings.some((f) => f.check === "N43")).toBe(false);
   });
 });

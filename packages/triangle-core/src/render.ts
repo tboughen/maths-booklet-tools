@@ -1,5 +1,6 @@
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 import { boldLines } from "../../envelope-core/src/house-style";
+import { armNote } from "../../envelope-core/src/measure-lines";
 import {
   add,
   allLabels,
@@ -15,6 +16,7 @@ import {
   validate,
   type Envelope,
   type Point,
+  type TriangleDocument,
 } from "./model";
 import { heightFoot } from "./geometry";
 
@@ -514,6 +516,31 @@ export function accessibleLabel(e: Envelope, showAnswers = false): string {
   if (lines) parts.push(`${lines} answer ${lines === 1 ? "line" : "lines"}`);
   if (d.notToScale) parts.push("diagram not accurately drawn");
   return parts.join("; ");
+}
+/**
+ * For an accurately drawn diagram (notToScale false), every angle pupils could measure with its two
+ * arm lengths in printed mm: the unknown angles it shows (a mark, letter, answer line or hidden
+ * answer), or every angle when it prints none (a question such as "Measure angle B").
+ */
+export function measureArms(e: Envelope): { id: string; arms: [number, number] }[] {
+  const d = e.document;
+  if (d.notToScale) return [];
+  const at = layout(e).vertices,
+    drawn = (a: string, b: string) => d.edges.some((x) => x.draw && ((x.from === a && x.to === b) || (x.from === b && x.to === a)));
+  const printed = (a: TriangleDocument["angles"][number]) => a.mark !== "none" || a.label.state !== "blank";
+  const unknown = d.angles.filter((a) => a.label.state !== "value" && printed(a)),
+    targets = d.angles.some(printed) ? unknown : d.angles;
+  return targets
+    .filter((a) => drawn(a.vertex, a.from) && drawn(a.vertex, a.to))
+    .map((a) => {
+      const v = at[a.vertex],
+        dist = (id: string) => Math.round(Math.hypot(at[id].x - v.x, at[id].y - v.y) * 10) / 10;
+      return { id: a.id, arms: [dist(a.from), dist(a.to)] as [number, number] };
+    });
+}
+/** Notes for accurately drawn angles whose sides are too short to measure without extending them (rule N43). */
+export function measureNotes(e: Envelope): string[] {
+  return measureArms(e).flatMap(({ id, arms }) => armNote(`The angle at ${nameOf(e, e.document.angles.find((x) => x.id === id)!.vertex)}`, arms) ?? []);
 }
 export function exportIssue(e: Envelope) {
   return layout(e).issues.join(" ");
