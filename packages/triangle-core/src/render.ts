@@ -520,10 +520,10 @@ export function accessibleLabel(e: Envelope, showAnswers = false): string {
  * For an accurately drawn diagram (notToScale false), every angle pupils could measure with its two
  * arm lengths in printed mm: the unknown angles it shows (a mark, letter, answer line or hidden answer).
  */
-export function measureArms(e: Envelope): { id: string; arms: [number, number] }[] {
+export function measureArms(e: Envelope, vertices?: Record<string, Point>): { id: string; arms: [number, number] }[] {
   const d = e.document;
   if (d.notToScale) return [];
-  const at = layout(e).vertices,
+  const at = vertices ?? layout(e).vertices,
     drawn = (a: string, b: string) => d.edges.some((x) => x.draw && ((x.from === a && x.to === b) || (x.from === b && x.to === a)));
   // Triangles are accurate by default, so only an unknown angle the diagram shows is measured:
   // never a given size, a right-angle square or an unmarked corner.
@@ -536,9 +536,13 @@ export function measureArms(e: Envelope): { id: string; arms: [number, number] }
       return { id: a.id, arms: [dist(a.from), dist(a.to)] as [number, number] };
     });
 }
-/** Notes for accurately drawn angles whose sides are too short to measure without extending them (rule N43). */
-export function measureNotes(e: Envelope): string[] {
-  return measureArms(e).flatMap(({ id, arms }) => armNote(`The angle at ${nameOf(e, e.document.angles.find((x) => x.id === id)!.vertex)}`, arms) ?? []);
+/**
+ * Notes for accurately drawn angles whose sides are too short to measure without extending them (rule N43).
+ * Triangles are accurate by default and their unknown angles are often calculated, so booklets treat these as warnings.
+ * `vertices` (from a layout already made) saves laying the triangle out again.
+ */
+export function measureNotes(e: Envelope, vertices?: Record<string, Point>): string[] {
+  return measureArms(e, vertices).flatMap(({ id, arms }) => armNote(`The angle at ${nameOf(e, e.document.angles.find((x) => x.id === id)!.vertex)}`, arms) ?? []);
 }
 export function exportIssue(e: Envelope) {
   return layout(e).issues.join(" ");

@@ -1263,7 +1263,19 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
     }
     return best;
   };
-  const northAt = (at: string) => Math.max(0, ...d.objects.filter((o) => o.type === "north" && o.at === at).map((o) => (o as { length: number }).length * 10));
+  // The bearing's own north line as layout() draws it: 15 to 24 mm, longer for small bearings.
+  const ownNorth = (o: { from: string; to: string }) => {
+    const bearing = bearingOf(requirePoint(d, o.from), requirePoint(d, o.to));
+    return Math.max(15, 2 * Math.min(12, Math.max(6, 4 / Math.sin(rad(Math.min(Math.max(bearing, 30), 120) / 2)))));
+  };
+  // The longest printed north line at a point: north objects and bearings' own north lines.
+  const northAt = (at: string) =>
+    Math.max(
+      0,
+      ...d.objects.flatMap((o) =>
+        o.role !== "given" ? [] : o.type === "north" && o.at === at ? [o.length * 10] : o.type === "bearing" && o.northLine && o.from === at ? [ownNorth(o)] : [],
+      ),
+    );
   const named = (ref: string) => pointById(d, ref)?.label.text.trim() || ref;
   const out: { id: string; what: string; arms: [number, number] }[] = [];
   // A size printed beside the angle ("64°", "070°") is given, not measured.
@@ -1277,11 +1289,8 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
     }
     if (o.type === "bearing" && !sized(o.label)) {
       const a = requirePoint(d, o.from),
-        b = requirePoint(d, o.to),
-        bearing = bearingOf(a, b);
-      // The bearing's own north line, as drawn in layout().
-      const r = Math.min(12, Math.max(6, 4 / Math.sin(rad(Math.min(Math.max(bearing, 30), 120) / 2))));
-      const north = Math.max(o.northLine ? Math.max(15, r * 2) : 0, northAt(o.from));
+        b = requirePoint(d, o.to);
+      const north = northAt(o.from);
       out.push({ id: o.id, what: `The bearing of ${named(o.to)} from ${named(o.from)}`, arms: [north, reachTo(mm(a), mm(b))] });
     }
   }

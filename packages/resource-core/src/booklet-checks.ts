@@ -298,11 +298,13 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
   );
 
   // N43 (Tim, 5 December 2026): lines pupils measure with a protractor are long enough that they never extend them.
-  // The lesson's level comes from source.measureLevel, else its year (Y7 Supported, Y8-9 Standard, Y10-11 Exam);
+  // The lesson's level comes from source.measureLevel, else source.year (7 or "Y7"), else a "Y7..." source.code
+  // (Y7 Supported, Y8-9 Standard, Y10-11 Exam);
   // the Challenge is always allowed Exam level, the hardest. Unknown year: Exam level, with a warning to give it.
   {
     const asked = (source as J).measureLevel,
-      year = Number((source as J).year ?? (String((source as J).code ?? "").match(/^Y(\d+)/i) ?? [])[1]) || undefined;
+      yearOf = (v: unknown) => Number((String(v ?? "").match(/^Y?(\d+)$/i) ?? [])[1]) || undefined,
+      year = yearOf((source as J).year) ?? yearOf((String((source as J).code ?? "").match(/^Y\d+/i) ?? [])[0]);
     const given: MeasureLevel | undefined = MEASURE_LEVELS.includes(asked) ? asked : levelForYear(year);
     let unknownLevel = false;
     const diagrams = (items: J[] | undefined, out: J[] = []): J[] => {
@@ -323,11 +325,14 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
             continue; // An invalid diagram is reported by the build itself.
           }
           if (!targets.length) continue;
-          if (!given) unknownLevel = true;
+          if (!given && !challenge) unknownLevel = true;
           const level: MeasureLevel = challenge || !given ? "exam" : given;
           for (const t of targets) {
             const problem = measureProblem(t, level);
-            if (problem) fail("N43", placeOf(si, ci), `${problem.charAt(0).toUpperCase()}${problem.slice(1)} Lengthen the lines, or mark the diagram "not accurately drawn" if pupils do not measure it.`);
+            if (!problem) continue;
+            const message = `${problem.charAt(0).toUpperCase()}${problem.slice(1)} Lengthen the lines, or mark the diagram "not accurately drawn" if pupils do not measure it.`;
+            // A soft target may not be measured at all (a triangle whose angle is calculated, a pie chart only read): warn.
+            (t.soft ? warn : fail)("N43", placeOf(si, ci), message);
           }
         }
       });

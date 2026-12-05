@@ -200,8 +200,11 @@ able to measure every angle with a protractor (radius about 50 mm) without exten
 in `packages/envelope-core/src/measure-lines.ts`: Supported (Year 7) both arms at least 55 mm; Standard
 (Years 8 and 9) the longer arm 55 mm and the shorter 40 mm; Exam (Years 10 and 11, true exam style)
 50 mm and 30 mm. Pie charts pupils measure or draw have a radius of at least 50 mm at every level. The
-lesson's level is `source.measureLevel`, else its `source.year`; a Challenge section is always checked at
-Exam level; with neither, the lesson is checked at Exam level and warned. Edexcel's own lengths (45 to
+lesson's level is `source.measureLevel`, else `source.year` (7 or "Y7"), else a source code starting
+"Y7"; a Challenge section is always checked at Exam level; with none of these, the lesson is checked at
+Exam level and warned. Angle figures and constructions fail the build; triangles (accurate by default,
+their unknown angles often calculated) and pie charts pupils may only read are warnings; a pie chart with
+a sector for pupils to draw fails. Edexcel's own lengths (45 to
 95 mm, mostly 60 mm; bearings' north lines 23 to 46 mm) were measured from the bank on 5 December 2026.
 The angle, triangle, construction and chart tools show the same limits as notes while editing.
 

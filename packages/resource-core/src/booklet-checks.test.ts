@@ -164,6 +164,8 @@ describe("where each card is drawn, for editing on the page", () => {
     expect(y7[0].message).toMatch(/angle x has arms of 50 and 50 mm; Supported level needs both arms at least 55 mm/i);
     expect(n43(withAngle(100), { year: 8 }).findings.some((f) => f.check === "N43")).toBe(true);
     expect(n43(withAngle(100), { measureLevel: "exam", year: 7 }).findings.some((f) => f.check === "N43")).toBe(false);
+    expect(n43(withAngle(100), { year: "Y7" }).findings.some((f) => f.check === "N43")).toBe(true);
+    expect(n43(withAngle(100), { code: "Y7-GM3" }).findings.some((f) => f.check === "N43")).toBe(true);
     // The Challenge is checked at Exam level whatever the year.
     expect(n43(withAngle(100, true), { year: 7 }).findings.some((f) => f.check === "N43")).toBe(false);
     // Too short for any level, and no year: Exam level, with a warning to give the year.

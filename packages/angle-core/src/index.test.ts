@@ -374,12 +374,16 @@ describe("line lengths for measuring (rule N43)", () => {
     sketch.document.notToScale = true;
     expect(c.measureArms(sketch.document)).toEqual([]);
   });
-  it("skips given sizes and checks every angle when none is marked", () => {
+  it("skips given sizes, right angles and figures with no unknown angle", () => {
     const given = accurate(70);
     given.document.angles = [c.angle("s1", c.label("62", "value"))];
     expect(c.measureArms(given.document)).toEqual([]);
     const bare = accurate(70);
     bare.document.angles = [];
-    expect(c.measureArms(bare.document).map((a) => a.id)).toEqual(["s1", "s2"]);
+    expect(c.measureArms(bare.document)).toEqual([]);
+    const square = accurate(70);
+    square.document.figure = { type: "straight-line", rays: [90] };
+    square.document.angles = [c.angle("s1", c.label(), "right")];
+    expect(c.measureArms(square.document)).toEqual([]);
   });
 });

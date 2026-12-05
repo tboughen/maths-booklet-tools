@@ -980,17 +980,16 @@ function reach(segments: Segment[], vertex: P, deg: number): number {
 
 /**
  * For an accurately drawn figure (notToScale false), every angle pupils could measure with its two
- * arm lengths in mm: the unknown angles the diagram shows, or every angle when it marks none.
+ * arm lengths in mm: the unknown angles the diagram shows (a mark, letter, answer line or hidden answer).
  */
 export function measureArms(d: AngleDocument): { id: string; name: string; arms: [number, number] }[] {
   if (d.notToScale) return [];
   const g = geometry(d),
     printed = (a: Angle) => a.mark !== "none" || a.label.state !== "blank";
   // A given size or a right-angle square is not measured; an unknown shows as a mark, a letter, an answer line or a hidden answer.
-  const unknown = new Set(d.angles.filter((a) => printed(a) && a.label.state !== "value" && a.mark !== "right").map((a) => a.id)),
-    any = d.angles.some(printed);
+  const unknown = new Set(d.angles.filter((a) => printed(a) && a.label.state !== "value" && a.mark !== "right").map((a) => a.id));
   return g.slots
-    .filter((s) => (any ? unknown.has(s.id) : true))
+    .filter((s) => unknown.has(s.id))
     .map((s) => ({ id: s.id, name: s.name, arms: [tenth(reach(g.segments, s.vertex, s.start)), tenth(reach(g.segments, s.vertex, s.start + s.sweep))] as [number, number] }));
 }
 

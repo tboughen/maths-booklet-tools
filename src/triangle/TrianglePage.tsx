@@ -345,7 +345,7 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
   const currentExample = [...sourceExamples, ...teachingExamples].find(
       (ex) => ex.sourceId && ex.sourceId === d.sourceId,
     ),
-    notes = [...warnings(e), ...measureNotes(e)];
+    notes = [...warnings(e), ...measureNotes(e, exportMetrics.vertices)];
   /** `merge` folds a held-down key's repeats into the step it started, so one press-and-hold is one undo. */
   function commit(next: Envelope, label?: string, merge = false) {
     if (recovery !== null) return;

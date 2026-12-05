@@ -10,7 +10,11 @@ import * as construction from "../../construction-core/src/index";
 import * as triangle from "../../triangle-core/src/index";
 import { armsMeet, armRule, MEASURE_LEVEL_NAMES, PIE_RADIUS_MIN_MM, type MeasureLevel } from "../../envelope-core/src/measure-lines";
 
-export type MeasureTarget = { what: string; arms: [number, number] } | { what: string; radiusMm: number };
+/**
+ * soft: the diagram may well not be measured (a triangle, accurate by default, whose unknown angle is
+ * often calculated; a pie chart pupils may only read), so a booklet warns rather than fails.
+ */
+export type MeasureTarget = ({ arms: [number, number] } | { radiusMm: number }) & { what: string; soft?: boolean };
 
 /** Every angle pupils could measure in a diagram, as its family draws it at true size. */
 export function measureTargets(kind: string, envelope: unknown): MeasureTarget[] {
@@ -23,15 +27,17 @@ export function measureTargets(kind: string, envelope: unknown): MeasureTarget[]
   }
   if (kind === "triangle") {
     const e = envelope as triangle.Envelope;
-    return triangle.measureArms(e).map(({ id, arms }) => ({ what: `the angle at ${triangle.nameOf(e, e.document.angles.find((a) => a.id === id)!.vertex)}`, arms }));
+    return triangle.measureArms(e).map(({ id, arms }) => ({ what: `the angle at ${triangle.nameOf(e, e.document.angles.find((a) => a.id === id)!.vertex)}`, arms, soft: true }));
   }
   if (kind === "construction")
     return construction.measureArms((envelope as construction.Envelope).document).map(({ what, arms }) => ({ what: what.charAt(0).toLowerCase() + what.slice(1), arms }));
   if (kind === "charts") {
     const d = (envelope as chart.Envelope).document;
     const pie = chart.pieOf(d);
-    const drawn = d.series[0]?.values.some((v) => v.show === "hidden");
-    return d.kind === "pie" && (pie.labels !== "name-angle" || drawn) ? [{ what: "the pie chart", radiusMm: pie.radiusMm }] : [];
+    // A hidden sector is drawn with a protractor; names alone (or no labels) may be measured; printed angles or percentages are not.
+    const drawn = !!d.series[0]?.values.some((v) => v.show === "hidden");
+    if (d.kind !== "pie" || (!drawn && pie.labels !== "name" && pie.labels !== "none")) return [];
+    return [{ what: "the pie chart", radiusMm: pie.radiusMm, soft: !drawn }];
   }
   return [];
 }

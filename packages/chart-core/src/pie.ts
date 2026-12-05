@@ -84,9 +84,10 @@ export function pieLayout(e: Envelope) {
     notes: string[] = [];
   if (d.series.length > 1)
     notes.push(singleSetNote("Pie chart"));
-  // Rule N43: a pie chart pupils measure or draw needs a radius the protractor's scale reaches. Printed angles are not
-  // measured, but a hidden sector is drawn.
-  const small = settings.labels === "name-angle" && !s.values.some((v) => v.show === "hidden") ? null : pieNote(r);
+  // Rule N43: a pie chart pupils measure or draw needs a radius the protractor's scale reaches. Printed angles or
+  // percentages are not measured, but a hidden sector is drawn.
+  const drawn = s.values.some((v) => v.show === "hidden"),
+    small = drawn || settings.labels === "name" || settings.labels === "none" ? pieNote(r) : null;
   if (small) notes.push(small);
   const values = s.values.map((c, ci) => {
     const where = d.categories[ci] || `Category ${ci + 1}`;
