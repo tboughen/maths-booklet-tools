@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { emptyRoute, filterQuestions, gradeQuery, inGradeRange, readGrade, readRoute, routeQuery, verifyCatalogue, type BankCatalogue, type BankQuestion } from "./model";
 import { verifyPartPerformance, type PartRecord } from "./partPerformance";
-import { gradeEvidence, gradeLabel, gradeMix, NOVEMBER_GAP, questionGradeText, questionTypicalGrades, readRates, TIER_GRADES, typicalGrade, withTypicalGrades, type GradeTier, type PartTypicalGrade } from "./typicalGrade";
+import { gradeEvidence, gradeInRange, gradeLabel, gradeMix, NOVEMBER_GAP, questionGradeText, questionTypicalGrades, readRates, TIER_GRADES, typicalGrade, withTypicalGrades, type GradeTier, type PartTypicalGrade } from "./typicalGrade";
 
 const record = (grades: Record<string, number>, marks = 2): PartRecord => ({ label: "Q1", marks, percentage: 50, ao: 1, common: false, grades });
 const higher = (rates: number[]) => record(Object.fromEntries(TIER_GRADES.H.map((g, i) => [String(g), rates[i]])));
@@ -61,8 +61,12 @@ describe("typical grade from one part's rates", () => {
     expect(typicalGrade(easyOnHigher, "H", false, foundation([60, 70, 80, 90, 95]))).toMatchObject({ tier: "H", edge: "below", borrowed: false });
   });
 
-  it("needs at least two grades", () => {
+  it("needs at least two grades, and the tier's end grade before it can say a part is past that end", () => {
     expect(readRates(record({ "9": 80 }), "H", false)).toBeUndefined();
+    // A Foundation record with no grade 5 cannot call a part "5+", nor one with no grade 1 "1".
+    expect(readRates(record({ "1": 10, "2": 20, "3": 30, "4": 40 }), "F", false)).toBeUndefined();
+    expect(readRates(record({ "2": 60, "3": 70, "4": 80, "5": 90 }), "F", false)).toBeUndefined();
+    expect(readRates(record({ "1": 10, "2": 20, "3": 60, "4": 80 }), "F", false)).toMatchObject({ grade: 3 });
   });
 });
 
@@ -76,6 +80,7 @@ describe("typical grade words and filters", () => {
     expect(questionGradeText([a, top])).toBe("Grades 4 to 9+");
     expect(questionGradeText([part("3d", [0, 0, 5, 20, 40, 55, 70]), top])).toBe("Grades 8 to 9+");
     expect(questionGradeText([part("3e", [0, 0, 5, 20, 30, 40, 55]), top])).toBe("Grade 9+");
+    expect(questionGradeText([top])).toBe("Beyond grade 9");
     expect(questionGradeText([])).toBe("");
   });
 
@@ -111,6 +116,18 @@ describe("typical grade words and filters", () => {
     expect(routeQuery({ ...emptyRoute, code: "U123", gradeMin: 4, gradeMax: 7 })).toBe("?code=U123&grade=4-7");
     expect(readRoute("?code=U123&grade=4-7")).toMatchObject({ gradeMin: 4, gradeMax: 7 });
     expect(routeQuery(emptyRoute)).toBe("");
+  });
+
+  it("treats an edge grade as a span when filtering", () => {
+    const below = { grade: 3, edge: "below" as const }, beyond = { grade: 10, edge: "above" as const }, fPlus = { grade: 6, edge: "above" as const };
+    expect(gradeInRange(below, 1, 2)).toBe(true);
+    expect(gradeInRange(below, 4, 0)).toBe(false);
+    expect(gradeInRange(beyond, 7, 9)).toBe(true);
+    expect(gradeInRange(beyond, 0, 8)).toBe(false);
+    expect(gradeInRange(fPlus, 6, 7)).toBe(true);
+    expect(gradeInRange(fPlus, 4, 5)).toBe(false);
+    expect(gradeInRange({ grade: 5 }, 5, 5)).toBe(true);
+    expect(gradeInRange({ grade: 5 }, 6, 0)).toBe(false);
   });
 
   it("matches a question when any measured part is in range, and never an unmeasured one", () => {

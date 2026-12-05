@@ -52,8 +52,9 @@ export function readRates(record: PartRecord, tier: GradeTier, november: boolean
   // Whole percentages for display; a rate just short of the threshold never rounds up to it.
   const shown = Object.fromEntries(grades.map(g => [g, rates[g] < TYPICAL_THRESHOLD ? Math.min(TYPICAL_THRESHOLD - 1, Math.round(rates[g])) : Math.round(rates[g])])) as Record<number, number>;
   const base = { tier, adjusted: november, rates: shown };
-  const lowest = grades[0], top = grades[grades.length - 1];
-  if (rates[lowest] >= TYPICAL_THRESHOLD) return { ...base, grade: lowest, value: lowest - .5, edge: "below" };
+  const lowest = grades[0], top = grades[grades.length - 1], scale = TIER_GRADES[tier];
+  // An edge is the tier's own end ("3 or below", "5+"); a record missing that end grade cannot say so.
+  if (rates[lowest] >= TYPICAL_THRESHOLD) return lowest === scale[0] ? { ...base, grade: lowest, value: lowest - .5, edge: "below" } : undefined;
   for (let i = 1; i < grades.length; i++) {
     const below = rates[grades[i - 1]], at = rates[grades[i]];
     if (at >= TYPICAL_THRESHOLD && below < TYPICAL_THRESHOLD) {
@@ -63,7 +64,7 @@ export function readRates(record: PartRecord, tier: GradeTier, november: boolean
   }
   // Rates can dip at a higher grade on a small group; the lowest crossing wins, so this is reached
   // only when no grade got half the marks.
-  return { ...base, grade: top + 1, value: top + .5, edge: "above" };
+  return top === scale[scale.length - 1] ? { ...base, grade: top + 1, value: top + .5, edge: "above" } : undefined;
 }
 
 /**
@@ -132,11 +133,12 @@ export function questionGradeText(parts: readonly PartTypicalGrade[] | undefined
   if (!parts?.length) return "";
   const sorted = [...parts].sort((a, b) => a.typical.value - b.typical.value);
   const first = sorted[0].typical, last = sorted[sorted.length - 1].typical;
-  if (gradeLabel(first) === gradeLabel(last)) return `Grade ${gradeLabel(first)}`;
+  const one = (t: TypicalGrade) => t.edge === "above" && t.tier === "H" ? "Beyond grade 9" : `Grade ${gradeLabel(t)}`;
+  if (gradeLabel(first) === gradeLabel(last)) return one(first);
   // In a range the ends read short: "Grades 3 to 6", "Grades 7 to 9+".
   if (last.edge === "above" && first.grade >= last.grade - 1) return `Grade ${last.grade - 1}+`;
   const short = (t: TypicalGrade) => t.edge === "above" ? `${t.grade - 1}+` : String(t.grade);
-  return `Grades ${short(first)} to ${short(last)}`;
+  return short(first) === short(last) ? one(last) : `Grades ${short(first)} to ${short(last)}`;
 }
 
 const tierName = (tier: "F" | "H") => tier === "F" ? "Foundation" : "Higher";
@@ -179,4 +181,15 @@ export function gradeMix(entries: readonly { question: Pick<BankListQuestion, "t
   }
   const grades = [...buckets.values()].sort((a, b) => a.order - b.order || a.tier.localeCompare(b.tier)).map(({ order: _order, ...rest }) => { void _order; return rest; });
   return { grades, unmeasured: Math.max(0, total - measured), total };
+}
+
+/**
+ * Whether a part's typical grade can lie in a range (0 = no limit). An edge grade is a span, not a
+ * point: Higher "3 or below" reaches down to grade 1, and "5+" or "Beyond 9" reach up past the top,
+ * so they match any range that overlaps that span. An upper limit of 9 has nothing above it.
+ */
+export function gradeInRange(typical: Pick<TypicalGrade, "grade" | "edge">, min = 0, max = 0): boolean {
+  const low = typical.edge === "below" ? 1 : typical.grade, high = typical.edge === "above" ? Infinity : typical.grade;
+  const from = min || 1, to = !max || max >= 9 ? Infinity : max;
+  return low <= to && high >= from;
 }

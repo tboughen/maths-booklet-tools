@@ -24,5 +24,9 @@ Paper builder, auto-built assessments, Claude) reads it from there rather than r
 - **Per part, not per mark:** a 4-mark part with typical grade 6 means grade 6 students averaged 2 of
   the 4 marks.
 
+An edge grade is a span when filtering: "3 or below" matches any range reaching down to 3, and
+"5+" or "Beyond 9" match any range reaching up past the top (an upper limit of 9 has nothing above it).
+A record missing its tier's end grade gets no typical grade rather than an edge it cannot show.
+
 In the Question Bank the grade shows on every measured question, the filter is
 `?grade=4-7` (also `5`, `4-`, `-6`), and the paper review shows the paper's marks at each grade.

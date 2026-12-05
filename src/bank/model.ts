@@ -1,6 +1,6 @@
 import { compareAccessibility, type QuestionPerformance } from "./performance";
 import type { PartPerformanceData } from "./partPerformance";
-import type { PartTypicalGrade } from "./typicalGrade";
+import { gradeInRange, type PartTypicalGrade } from "./typicalGrade";
 import { bankAssetPath, validateWorkedSolution, type WorkedSolution } from "../../workedSolution";
 import { paperDetailPath, type DetailKey } from "../../bankCatalogueSplit";
 
@@ -273,7 +273,7 @@ export const questionIdentity = (q: BankListQuestion): string => q.equivalentId 
 export function inGradeRange(q: Pick<BankListQuestion, "typicalGrades" | "parts">, min = 0, max = 0, code = ""): boolean {
   if (!min && !max) return true;
   const labels = code ? new Set(q.parts.filter(p => p.codes.includes(code)).map(p => p.label)) : undefined;
-  return Boolean(q.typicalGrades?.some(({label, typical}) => (!labels || labels.has(label)) && (!min || typical.grade >= min) && (!max || typical.grade <= max)));
+  return Boolean(q.typicalGrades?.some(({label, typical}) => (!labels || labels.has(label)) && gradeInRange(typical, min, max)));
 }
 
 export function questionEligible(q: BankListQuestion, filters: Pick<BankRoute, "tier" | "calculator" | "collection" | "crossover" | "revision"> & Partial<Pick<BankRoute, "gradeMin" | "gradeMax">>): boolean {
