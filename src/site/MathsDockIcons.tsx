@@ -28,6 +28,8 @@ export const WorksheetBuilderIcon = icon(<><rect x="2" y="5" width="20" height="
 export const StarterBuilderIcon = icon(<><rect x="5" y="2" width="14" height="20" rx="2" /><path d="M8 6h5M8 15h5" /><path className="md-icon-part" d="M3 12h2.5M8 12h2.5M13.5 12h2.5M18.5 12h2.5" /></>);
 /** Resource library: three files on a shelf, one leaning. */
 export const ResourceLibraryIcon = icon(<><path d="M3 21h18" /><rect x="4" y="5" width="4" height="14" rx="1" /><rect x="9" y="3" width="4" height="16" rx="1" /><path className="md-icon-part" d="m15 7.2 3.3-1.1 3.4 12.2-3.3.9z" /></>);
+/** Live tools: a net folding up off the board. */
+export const LiveToolsIcon = icon(<><path d="M3 20h18" /><rect x="8" y="12" width="8" height="8" /><path d="M8 12 5 7h8l3 5" /><path className="md-icon-part" d="m16 12 3.5-5.5L21 9" /></>);
 /** Booklet builder */
 export const BookletBuilderIcon = icon(<><rect x="8" y="3" width="12" height="15" rx="2" /><path d="M4 7v12a2 2 0 0 0 2 2h10" /><path className="md-icon-part" d="M11.5 8h5M11.5 11.5h3" /></>);
 

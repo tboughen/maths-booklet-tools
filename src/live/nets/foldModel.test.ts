@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { CUBE_NETS, cuboidNet, squaresNet, type Pt } from "../../../packages/net-core/src/presets";
+import { facesOf, type Net } from "../../../packages/net-core/src/index";
+import { apply, closes, foldModel, placeFaces, STOP } from "./foldModel";
+
+const netOf = (shapes: Pt[][]): Net => ({ id: "n1", solid: "cube", caption: { text: "", show: "show" }, size: { across: 0, down: 0 }, faces: facesOf(shapes), vertices: [], edges: [] });
+const cells = (c: Pt[]) => netOf(squaresNet(c));
+const limits = (net: Net) => foldModel(net).faces.map((f) => f.limit);
+
+describe("live nets fold model", () => {
+  it("closes every one of the 11 cube nets", () => {
+    for (const c of CUBE_NETS) expect(closes(foldModel(cells([...c])))).toBe(true);
+  });
+
+  it("closes a cuboid net", () => {
+    expect(closes(foldModel(netOf(cuboidNet(4, 2, 3))))).toBe(true);
+  });
+
+  it("keeps a 2 × 2 block rigid but lets the squares hanging off it fold", () => {
+    // Net A of GM2.07 Q8: a 2 × 2 block with a tail of two.
+    const m = foldModel(cells([[0, 0], [0, 1], [1, 0], [1, 1], [1, 2], [2, 2]]));
+    const moving = m.faces.filter((f) => f.limit > 0);
+    expect(moving.length).toBe(2);
+    expect(m.foldable).toBe(true);
+    expect(closes(m)).toBe(false);
+  });
+
+  it("stops a row of six short instead of folding through itself", () => {
+    const m = foldModel(cells([[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]]));
+    expect(limits(cells([[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]])).some((l) => l === STOP)).toBe(true);
+    expect(closes(m)).toBe(false);
+    // Nothing beyond a stopped face turns.
+    const stopped = new Set<number>();
+    m.faces.forEach((f, k) => {
+      if (f.limit === STOP) stopped.add(k);
+      if (f.parent >= 0 && stopped.has(f.parent)) expect(f.limit).toBe(0);
+    });
+  });
+
+  it("folds five squares into an open box", () => {
+    const m = foldModel(cells([[0, 0], [0, 1], [1, 1], [1, 2], [1, 3]]));
+    expect(closes(m)).toBe(true);
+  });
+
+  it("folds towards the viewer", () => {
+    const m = foldModel(cells([[1, 0], [0, 1], [1, 1], [2, 1], [1, 2]]));
+    const placed = placeFaces(m, m.faces.map(() => 1));
+    m.faces.forEach((f, i) => {
+      if (f.parent < 0) return;
+      const c = apply(placed[i], [(f.rect.x0 + f.rect.x1) / 2, (f.rect.y0 + f.rect.y1) / 2, 0]);
+      expect(c[2]).toBeGreaterThan(0);
+    });
+  });
+
+  it("leaves nets of other shapes flat", () => {
+    const tri = netOf([[[0, 0], [2, 0], [1, 2]]] as Pt[][]);
+    const m = foldModel(tri);
+    expect(m.foldable).toBe(false);
+    expect(m.faces).toEqual([]);
+  });
+
+  it("ignores hidden faces", () => {
+    const net = cells([...CUBE_NETS[0]]);
+    net.faces[0].show = "hidden";
+    expect(foldModel(net).faces.length).toBe(5);
+  });
+});
