@@ -160,8 +160,9 @@
 @media print { .present-ribbon { display: none !important; } }
 /* Launches (Tim, 5 Dec 2026): a small navy button in the margin beside the first question of each skill, and the
    board it opens over the booklet, never more than two halves. */
-.present-launch-open { position: absolute; z-index: 6; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: #173c65; color: #fff; cursor: pointer; box-shadow: 0 1px 4px rgba(24, 50, 78, .35); }
-.present-launch-open:hover, .present-launch-open:focus-visible { background: #0f2a48; outline: 3px solid #8fb4de; outline-offset: 1px; }
+/* The launch pill: shaped like the printed NCETM chip, in navy, sitting on the top edge of the question's box. */
+.present-launch-open { position: absolute; z-index: 6; display: flex; align-items: center; gap: .3em; box-sizing: border-box; padding: 0 .55em 0 .45em; border: 1px solid #1b3a5c; border-left-width: .4em; border-radius: .4em; background: #e4ebf4; color: #1b3a5c; font: inherit; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; transform: translateY(-50%); box-shadow: 0 0 0 2px #fff; }
+.present-launch-open:hover, .present-launch-open:focus-visible { background: #1b3a5c; color: #fff; outline: none; }
 .present-launch-board { position: absolute; inset: 0; z-index: 8; display: flex; flex-direction: column; background: #eef1f5; }
 .present-launch-top, .present-launch-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .present-launch-top { padding: 8px 16px; background: #fff; border-bottom: 1px solid #d5dde7; }

@@ -205,9 +205,9 @@ top-level `launches` list beside `booklet`. Each launch names the first question
 normal booklet cards with hidden answers. The printed booklet never reads `launches`, so PDFs and
 Word files are unchanged (`packages/resource-core/src/booklet-launch.ts`).
 
-- Present fetches the source file, places a small navy button in the margin (left, or right for a right-column card) beside each
+- Present fetches the source file, puts a navy "I do" pill on the top edge (right end) of each
   launch question (from `renderBooklet`'s card places, so no extra build map) and hides it in print.
-  Buttons show only when the PDF has as many sides as the lesson. While the board is open it takes the arrow
+  Pills show only when the PDF has as many sides as the lesson. While the board is open it takes the arrow
   keys, and the pen bar's Clear clears the cards on the board; Clear all clears sides and launch cards.
 - The board (`src/library/present/LaunchBoard.tsx`) covers the page with never more than two halves:
   I do | We do, then after You do the left half keeps I do (tabs switch to We do) and the right half

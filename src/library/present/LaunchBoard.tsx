@@ -10,7 +10,8 @@ import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } fr
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationLayer";
 import type { Stroke } from "../../bank/annotations";
-import { prefixSvgIds, type Launch, type LaunchSource } from "../../../packages/resource-core/src/booklet-launch";
+import type { Launch, LaunchSource } from "../../../packages/resource-core/src/booklet-launch";
+import { prefixSvgIds } from "../../../packages/resource-core/src/svg-ids";
 import type { Card } from "../../../packages/resource-core/src/schema";
 
 /** Millimetres to the PDF points the pen measures in, so ink widths match the booklet's sides. */

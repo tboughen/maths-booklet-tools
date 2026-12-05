@@ -956,8 +956,9 @@ test("a launch button beside a skill's first question opens its I do / We do / Y
   await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   const open = page.getByRole("button", { name: `I do, We do, You do for ${spot.label}` });
   await expect(open).toHaveCount(1);
-  // In the left margin beside the question, on the side where it prints.
+  // A navy "I do" pill on the top edge of the question, on the side where it prints.
   await expect(page.locator(`.present-side[data-side="${spot.side}"] .present-launch-open`)).toHaveCount(1);
+  await expect(open).toHaveText("I do");
   await open.scrollIntoViewIfNeeded();
   await open.click();
   const board = page.getByRole("dialog", { name: `I do, We do, You do for question ${spot.label}` });

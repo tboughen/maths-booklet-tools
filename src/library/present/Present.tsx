@@ -31,14 +31,8 @@ import type { LaunchSource, LaunchSpot } from "../../../packages/resource-core/s
 import "./present.css";
 
 type Size = { width: number; height: number };
-/** Launch button size in millimetres. */
-const LAUNCH_BUTTON = 8.5;
-/**
- * Where a launch button goes across the side, in millimetres: in the left margin beside a left-column or full-width
- * question, and in the right margin beside a right-column one, so it never sits on the other column's working space.
- */
-const launchButtonX = (l: { x: number; w: number }, pageWidth: number) =>
-  l.x > pageWidth / 3 ? Math.min(l.x + l.w + 0.5, pageWidth - LAUNCH_BUTTON - 0.5) : Math.max(0.5, l.x - LAUNCH_BUTTON - 1);
+/** The launch pill's height, and its gap in from the right of the question's box, in millimetres. */
+const LAUNCH_PILL = 7, LAUNCH_INSET = 2.8;
 
 /** PDF points in a millimetre: the sides are drawn in points, launches are placed in millimetres. */
 const MM_PT = 72 / 25.4;
@@ -757,11 +751,12 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
         {show && hasNotes(notes) && <NotesOnPage notes={notes!} show={show} scale={scale} />}
         {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
         <AnnotationLayer strokes={strokes} width={size.width} height={size.height} scale={scale} active={active} settings={settings} onCommit={onCommit} />
-        {/* Launches (Tim, 5 Dec 2026): a small button in the margin beside the first question of each skill opens
-            its I do / We do / You do board. Screen only; it sits in the margin, so nothing on the page moves. */}
+        {/* Launches (Tim, 5 Dec 2026): a navy "I do" pill on the top edge of the first question of each skill opens its
+            I do / We do / You do board. Screen only; it covers only the box's border, so nothing on the page moves. */}
         {!pinMode && launches?.map((l) => <button key={l.launch} type="button" className="present-launch-open" onClick={() => onLaunch?.(l.launch)}
-          title={`I do, We do, You do for ${l.label}`} aria-label={`I do, We do, You do for ${l.label}`} style={{ left: launchButtonX(l, size.width / MM_PT) * MM_PT * scale, top: (l.y + 1) * MM_PT * scale, width: LAUNCH_BUTTON * MM_PT * scale, height: LAUNCH_BUTTON * MM_PT * scale }}>
-          <Play size={Math.max(10, 4.5 * MM_PT * scale)} aria-hidden="true" /></button>)}
+          title={`I do, We do, You do for ${l.label}`} aria-label={`I do, We do, You do for ${l.label}`}
+          style={{ right: (size.width - (l.x + l.w - LAUNCH_INSET) * MM_PT) * scale, top: l.y * MM_PT * scale, height: LAUNCH_PILL * MM_PT * scale, fontSize: LAUNCH_PILL * 0.63 * MM_PT * scale }}>
+          <Play size={LAUNCH_PILL * 0.5 * MM_PT * scale} fill="currentColor" aria-hidden="true" />I do</button>)}
         {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on page ${n}`} />)}
         {/* The NCETM chips open their page as in the side panel. With the pen up the whole chip is the link; while
             drawing, a small arrow at its end stays clickable so ink can still go over the chip. */}
