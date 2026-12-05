@@ -77,6 +77,11 @@ describe("terms and units", () => {
     const graded = {...searched, questions: searched.questions.map(q => q.id === "q1" ? {...q, typicalGrades: grades} : q)};
     expect(withinUnits(graded, tags, units, new Set(["A7"])).questions[0].typicalGrades?.map(g => g.label)).toEqual(["1a"]);
   });
+  it("keeps only the kept parts' assessment objectives", () => {
+    const aos = [{label: "1a", marks: 1, ao: 1, borrowed: false}, {label: "1b", marks: 1, ao: 3, borrowed: false}] as unknown as BankListQuestion["aos"];
+    const marked = {...searched, questions: searched.questions.map(q => q.id === "q1" ? {...q, aos} : q)};
+    expect(withinUnits(marked, tags, units, new Set(["A7"])).questions[0].aos?.map(a => a.label)).toEqual(["1a"]);
+  });
   it("shows a part with no readyAfter only when every part is asked for", () => {
     const unready = {...tags, parts: {...tags.parts, "q2#2": {on: ["A7.01"]}}};
     expect(withinUnits(searched, unready, units, new Set(["A7"])).questions.map(q => q.id)).toEqual(["q1", "q3"]);

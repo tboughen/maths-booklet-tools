@@ -129,9 +129,9 @@ export function withinUnits<Q extends BankListQuestion, C extends BankCatalogue<
     const parts = q.parts.filter(p => inside.has(`${q.id}#${p.label}`));
     if (!parts.length) return [];
     if (parts.length === q.parts.length) return [q];
-    // Typical grades follow the parts kept, so a grade range and the grade badge see only those parts.
-    const typicalGrades = q.typicalGrades?.filter(g => parts.some(p => p.label === g.label));
-    return [{...q, parts, codes: [...new Set(parts.flatMap(p => p.codes))], ...(q.typicalGrades ? {typicalGrades} : {})}];
+    // Per-part facts (typical grades, assessment objectives) follow the parts kept, so their filters and badges see only those parts.
+    const kept = <T extends {label: string}>(list: T[] | undefined) => list?.filter(item => parts.some(p => p.label === item.label));
+    return [{...q, parts, codes: [...new Set(parts.flatMap(p => p.codes))], ...(q.typicalGrades ? {typicalGrades: kept(q.typicalGrades)} : {}), ...(q.aos ? {aos: kept(q.aos)} : {})}];
   });
   return {...catalogue, questions};
 }
