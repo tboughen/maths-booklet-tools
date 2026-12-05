@@ -902,15 +902,14 @@ test.describe("PDF reader", () => {
     await page.goto(address);
     const alert = page.locator(".qb-stage .qb-view-error").first();
     await expect(alert).toBeVisible();
+    // Let the viewer settle while the reader is still blocked: a redraw from a layout or zoom change now
+    // fails again and keeps the alert, so the question can only come back through Retry.
+    await page.waitForTimeout(1500);
+    await expect(alert).toBeVisible();
     block = false;
-    // The viewer may redraw by itself (a layout or zoom change) before Retry is pressed, and that load
-    // must also start a new reader; so press Retry only while it is still there.
-    await expect.poll(async () => {
-      const retry = alert.getByRole("button", { name: "Retry" });
-      if (await retry.isVisible()) await retry.click({ timeout: 1000 }).catch(() => undefined);
-      return page.locator(".qb-stage canvas").evaluateAll(nodes => nodes.length > 0 && nodes.every(n => (n as HTMLCanvasElement).width > 0));
-    }, { timeout: 15000 }).toBe(true);
+    await alert.getByRole("button", { name: "Retry" }).click();
+    await expect.poll(() => page.locator(".qb-stage canvas").evaluateAll(nodes => nodes.length > 0 && nodes.every(n => (n as HTMLCanvasElement).width > 0))).toBe(true);
     // Still one reader thread for every PDF on the page.
-    await expect.poll(() => page.workers().length).toBe(1);
+    expect(page.workers().length).toBe(1);
   });
 });
