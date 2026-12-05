@@ -1,6 +1,6 @@
 import type { BankListQuestion } from "./model";
 import { gradeEvidence, gradeLabel, questionGradeText, type GradeMix } from "./typicalGrade";
-import { questionAoText } from "./assessmentObjective";
+import { aoDetail, questionAoText } from "./assessmentObjective";
 
 const partName = (label: string) => label.replace(/^\d+/, "") || label;
 
@@ -12,7 +12,7 @@ const partName = (label: string) => label.replace(/^\d+/, "") || label;
 export function TypicalGradeBadge({question, variant = "chip"}: {question: Pick<BankListQuestion, "typicalGrades" | "parts" | "aos">; variant?: "chip" | "box"}) {
   const parts = question.typicalGrades;
   const ao = variant === "box" ? questionAoText(question.aos) : "";
-  const aoTag = ao ? <span className="qb-grade-ao" title="Assessment objective, from Pearson"> · {ao}</span> : null;
+  const aoTag = ao ? <span className="qb-grade-ao" title={aoDetail(question)}> · {ao}</span> : null;
   if (!parts?.length) return variant === "box" ? <span className="qb-grade qb-grade-box qb-grade-none" title="No Pearson results by grade for this question">Typical grade: not measured{aoTag}</span> : null;
   const text = questionGradeText(parts);
   const several = question.parts.length > 1;
