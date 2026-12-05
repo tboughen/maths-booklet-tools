@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { emptyRoute, filterQuestions, gradeQuery, inGradeRange, readGrade, readRoute, routeQuery, verifyCatalogue, type BankCatalogue, type BankQuestion } from "./model";
 import { verifyPartPerformance, type PartRecord } from "./partPerformance";
-import { gradeEvidence, gradeLabel, NOVEMBER_GAP, questionGradeText, questionTypicalGrades, readRates, TIER_GRADES, typicalGrade, withTypicalGrades, type GradeTier, type PartTypicalGrade } from "./typicalGrade";
+import { gradeEvidence, gradeLabel, gradeMix, NOVEMBER_GAP, questionGradeText, questionTypicalGrades, readRates, TIER_GRADES, typicalGrade, withTypicalGrades, type GradeTier, type PartTypicalGrade } from "./typicalGrade";
 
 const record = (grades: Record<string, number>, marks = 2): PartRecord => ({ label: "Q1", marks, percentage: 50, ao: 1, common: false, grades });
 const higher = (rates: number[]) => record(Object.fromEntries(TIER_GRADES.H.map((g, i) => [String(g), rates[i]])));
@@ -83,6 +83,20 @@ describe("typical grade words and filters", () => {
     expect(gradeEvidence(a)).toBe("Grade 4 students 60%, grade 3 30%");
     expect(gradeEvidence(part("4", [10, 46, 60, 70, 80, 90, 95], true))).toBe("Grade 4 students 50%, grade 3 13% (November, adjusted for the resit cohort)");
     expect(gradeEvidence(top)).toBe("Grade 9 students 30%, grade 8 10%");
+  });
+
+  it("spreads a paper's marks over typical grades, merging tiers and counting unmeasured marks", () => {
+    const f = { label: "2", marks: 3, typical: typicalGrade(foundation([10, 30, 45, 60, 80]), "F", false)! };
+    const mix = gradeMix([
+      { question: { typicalGrades: [a, b] }, marks: 4 },
+      { question: { typicalGrades: [f] }, marks: 3 },
+      { question: {}, marks: 5 },
+      // Only part (a) prints, so (b)'s marks are left out.
+      { question: { typicalGrades: [a, b] }, marks: 2, parts: ["3a"] },
+    ]);
+    expect(mix.grades).toEqual([{ label: "4", grade: 4, tier: "H", marks: 7 }, { label: "7", grade: 7, tier: "H", marks: 2 }]);
+    expect(mix).toMatchObject({ unmeasured: 5, total: 14 });
+    expect(gradeMix([{ question: { typicalGrades: [part("1", [70, 80, 90, 95, 97, 98, 99]), top] }, marks: 4 }]).grades.map(g => g.label)).toEqual(["3 or below", "Beyond 9"]);
   });
 
   it("reads and writes the grade range in the address", () => {

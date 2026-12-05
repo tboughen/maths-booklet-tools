@@ -150,3 +150,33 @@ export function gradeEvidence(part: PartTypicalGrade): string {
   const notes = [t.borrowed ? `from the ${tierName(t.tier)} paper` : "", t.adjusted ? "November, adjusted for the resit cohort" : ""].filter(Boolean).join("; ");
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}${notes ? ` (${notes})` : ""}`;
 }
+
+export interface GradeMix {
+  /** Marks at each typical grade, easiest first; `label` reads as on the badges ("3 or below", "5"). */
+  grades: { label: string; grade: number; tier: GradeTier; marks: number }[];
+  /** Marks on parts with no results by grade. */
+  unmeasured: number;
+  total: number;
+}
+
+/**
+ * How a paper's marks spread over typical grades. Each entry is a question with the marks it prints and,
+ * when only some parts print, their labels; marks not on a graded part count as not measured.
+ */
+export function gradeMix(entries: readonly { question: Pick<BankListQuestion, "typicalGrades">; marks: number; parts?: readonly string[] }[]): GradeMix {
+  const buckets = new Map<string, GradeMix["grades"][number] & { order: number }>();
+  let total = 0, measured = 0;
+  for (const { question, marks, parts } of entries) {
+    total += marks;
+    for (const part of question.typicalGrades ?? []) {
+      if (parts && !parts.includes(part.label)) continue;
+      // Grades merge across tiers: a grade 5 is the same standard on both.
+      const label = gradeLabel(part.typical), key = label;
+      const bucket = buckets.get(key) ?? { label, grade: part.typical.grade, tier: part.typical.tier, marks: 0, order: part.typical.edge === "below" ? part.typical.grade - .5 : part.typical.grade };
+      bucket.marks += part.marks; measured += part.marks;
+      buckets.set(key, bucket);
+    }
+  }
+  const grades = [...buckets.values()].sort((a, b) => a.order - b.order || a.tier.localeCompare(b.tier)).map(({ order: _order, ...rest }) => { void _order; return rest; });
+  return { grades, unmeasured: Math.max(0, total - measured), total };
+}

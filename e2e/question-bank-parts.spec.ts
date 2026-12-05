@@ -81,4 +81,10 @@ test("typical grade shows on each question and filters the list", async ({ page 
   await page.getByRole("group", { name: "Typical grade" }).getByLabel("to").selectOption("0");
   await expect(page).not.toHaveURL(/grade=/);
   await expect.poll(() => results.count()).toBeGreaterThan(filtered);
+  // The paper review shows how its marks spread over typical grades.
+  await page.getByRole("button", { name: "Add all matching questions" }).click();
+  await page.getByRole("button", { name: /^Review paper/ }).first().click();
+  const mix = page.getByRole("img", { name: /^Marks by typical grade: grade 1: \d+/ });
+  await expect(mix).toBeVisible();
+  await expect(mix).toHaveAccessibleName(/not measured: \d+\.$/);
 });

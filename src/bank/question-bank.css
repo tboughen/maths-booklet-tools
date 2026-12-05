@@ -330,6 +330,12 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-grade-part { color: #4b5b6b; }
 .qb-grade-source { color: #4b5b6b; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .qb-grade-none { background: #eceff2; color: #4b5b6b; }
+.qb-grade-mix { margin: 0 0 8px; }
+.qb-grade-mix figcaption { font-size: 13px; font-weight: 650; color: #1f3a5f; margin-bottom: 4px; }
+.qb-grade-mix-bar { display: flex; height: 24px; border-radius: 5px; overflow: hidden; font-size: 12px; font-weight: 650; }
+.qb-grade-mix-bar > span { display: flex; align-items: center; justify-content: center; min-width: 18px; flex-basis: 0; overflow: hidden; white-space: nowrap; }
+.qb-grade-mix-none { background: #eceff2; color: #4b5b6b; }
+.qb-grade-mix p { margin: 4px 0 0; }
 @media print { .qb-performance-group, .qb-performance-toggle-wrap, .qb-grade { display: none; } }
 
 .qb-display-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px 16px; padding: 8px 12px; border-bottom: 1px solid #dce4ec; background: #f7f9fc; }
