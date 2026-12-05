@@ -11,22 +11,26 @@ const documents = new Map<string, Promise<PDFDocumentProxy>>();
  * nine questions in the Question Bank meant 18 worker threads on a school laptop.
  * The thread is started here, not by pdf.js: when pdf.js fails to start a worker even once (a network
  * drop, an expired sign-in) it turns workers off for the whole page, so every later PDF fails until a
- * reload. Ours is dropped when it fails, with the documents it holds, and the next load starts afresh. */
+ * reload. Ours is dropped if its script fails to start, with the documents it holds, and the next load
+ * starts afresh. Once it has said "ready", a later error is left to pdf.js, which reports it per document. */
 type Shared = { pdf: PDFWorker; urls: Set<string>; failed: Promise<never> };
 let shared: Shared | undefined;
 function sharedWorker(): Shared {
   if (shared && !shared.pdf.destroyed) return shared;
   const port = new Worker(workerUrl, { type: "module" });
   const pdf = new PDFWorker({ port } as unknown as ConstructorParameters<typeof PDFWorker>[0]);
+  let started = false;
+  port.addEventListener("message", () => { started = true; }, { once: true });
   const entry: Shared = { pdf, urls: new Set(), failed: new Promise<never>((_, reject) => {
-    port.addEventListener("error", (event) => {
-      event.preventDefault();
+    port.addEventListener("error", function failedToStart() {
+      if (started) return;
+      port.removeEventListener("error", failedToStart);
       if (shared === entry) shared = undefined;
       for (const url of entry.urls) documents.delete(url);
       void pdf.destroy();
       port.terminate();
       reject(new Error("The PDF reader could not start. Check the connection and try again."));
-    }, { once: true });
+    });
   }) };
   entry.failed.catch(() => undefined);
   shared = entry;
@@ -51,7 +55,7 @@ export function loadPdfUrl(url: string, retry = false): Promise<PDFDocumentProxy
       standardFontDataUrl: assetUrl("bank/pdfjs/standard_fonts/"),
       wasmUrl: assetUrl("bank/pdfjs/wasm/"),
       isEvalSupported: false,
-    }).promise, worker.failed]).catch(error => { documents.delete(url); throw error; });
+    }).promise, worker.failed]).catch(error => { documents.delete(url); worker.urls.delete(url); throw error; });
     documents.set(url, pending);
   }
   return pending;
