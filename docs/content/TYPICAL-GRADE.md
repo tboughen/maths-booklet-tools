@@ -36,8 +36,8 @@ In the Question Bank the grade shows on every measured question, the filter is
 The same Pearson grids give each real-paper part one assessment objective (`assessmentObjective.ts`):
 AO1 use and apply standard techniques, AO2 reason, interpret and communicate, AO3 solve problems.
 GCSE maths has no AO4. Pearson names the part's main AO, so a part that mixes AOs counts as its main
-one. Two parts are blank in Pearson's grid (June 2025 1H Q2b and Q3a); they take the AO of the same
-part on the Foundation paper. Mock sets and KS2 tests have no AO, and none is estimated.
+one. A crossover part that Pearson left blank or out takes the AO of the same part on the other tier's
+paper: June 2025 1H Q2b and Q3a (from 1F), and November 2017 1F Q26 (from 1H Q4). Mock sets and KS2 tests have no AO, and none is estimated.
 
 In the Question Bank each exam question shows its AOs beside the typical grade, the filter is `?ao=1`
 (2 or 3; a topic search counts only the topic's parts), and the paper review totals the printed marks
