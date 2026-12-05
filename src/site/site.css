@@ -43,8 +43,8 @@ body { background: #f2f5f8; }
 .site-sections a { display: inline-flex; align-items: center; gap: 6px; min-height: var(--md-bar-height); padding: 0 10px; border-block: 2px solid transparent; color: var(--md-bar-ink-2); font-size: var(--md-text-sm); font-weight: 500; text-decoration: none; white-space: nowrap; }
 .site-sections a:hover { color: var(--md-bar-ink); background: #ffffff14; }
 .site-sections a[aria-current] { color: var(--md-bar-ink); font-weight: 600; border-bottom-color: var(--md-bar-ink); }
-/* Lessons rebuilt from your feedback: teal, apart from the four library status colours. */
-.site-rebuilt-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 2px; padding: 0 5px; border-radius: 999px; background: #0b6e75; color: #fff; font-size: 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+/* Lessons rebuilt from your feedback: orange, the Noticeboard colour for yours (teal is kept for Cover). */
+.site-rebuilt-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 2px; padding: 0 5px; border-radius: 999px; background: #c2410c; color: #fff; font-size: 0.7rem; font-weight: 800; font-variant-numeric: tabular-nums; }
 .site-menu-toggle { display: none; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 14px; }
 .page-heading h1 { margin: 0; color: #213c59; font: 600 22px/1.25 var(--md-font); letter-spacing: -.02em; }

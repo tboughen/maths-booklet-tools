@@ -49,6 +49,15 @@ and `now`, the unit the year group is on. A scheme unit lists its planned `lesso
   "parts": [{ "name": "Part 1", "from": "A7.01", "to": "A7.07" }, { "name": "Part 2", "from": "A7.08", "to": "A7.13" }] }
 ```
 
+An optional `terms` gives the school's term dates (Tim, 2 Dec 2026), so the Noticeboard counts school days. It lives
+in the private bank list because school information never goes into this repository:
+
+```json
+"terms": { "open": [["2026-09-08", "2026-12-18"]], "closed": [["2026-10-23", "2026-10-30"], ["2026-11-16", "2026-11-16"]] }
+```
+
+A school day is a weekday inside an `open` range and outside every `closed` one.
+
 Each entry in `resources` is one booklet:
 
 ```json
@@ -115,8 +124,8 @@ they stay in the Cover library (`COVER-REQUESTS.md`).
 
 ## Silent starter runs
 
-Tim, 29 Nov 2026. Each run of up to six silent starters is ONE one-off entry on its year's One-offs shelf: page n of
-its PDF is starter n (say in `note` if the run starts later, for example "Page 1 is starter 4"). A new starter joins
+Tim, 29 Nov 2026. Each run of up to six silent starters is ONE one-off entry (unit `ONEOFFS`), shown on its year's
+Silent starters shelf: page n of its PDF is starter n (list `starters` if the run starts later, for example `[4, 5, 6]`). A new starter joins
 its run's PDF and the entry is updated; never add a separate entry for one starter.
 
 - `starter: true` marks a run. `classes` (optional) lists the classes it was made for, as capitals and digits
@@ -124,9 +133,26 @@ its run's PDF and the entry is updated; never add a separate entry for one start
 - Files: `pupil` (and `answers` if any) are the print copies, two cards on each A4 sheet. `board` (and
   `board-answers`) are the screen copies Present shows, one card a page:
   `node scripts/library/starter-board.mjs <run>_pupil.pdf <run>_board.pdf`. They are never listed as downloads.
-- The page lists a teacher's own runs (and runs with no owner) under **My silent starters**. Other teachers' runs are
-  left out of the list (library editors see them folded away) until the head of department has been consulted about
-  sharing. This tidies the list; it is not privacy: the served list still holds every run for signed-in staff.
+- **Shelves (Tim, 1 to 3 Dec 2026).** Each year opens with **Silent starters** (`unit=STARTERS` in the address), in a section of its own above the first term with no heading,
+  and its last is **Other** (`unit=OTHER`). Both are made on the page: the list keeps its `ONEOFFS` and `REVIEW` units
+  and no file moves. Other holds the Review unit and every one-off that is not a starter run; an old address with
+  `unit=ONEOFFS` or `unit=REVIEW` opens Other. Cover is still reached mainly through the Cover button.
+- Every teacher sees every run (Tim's card, 1 Dec 2026). Which starter each class is on stays private to its teacher.
+- Runs are listed newest first by `updated` (the day a starter was last added), named by `topic`, and laid out like
+  lesson rows: status switch and feedback, **Present**, a number for each starter (it opens Present at that starter's
+  page), **Print one** (that starter twice on A4), **Print all N** (two different starters a sheet, no repeats: print
+  with Collate off and cut once), Answers, and the lesson pills. A run not added to for 21 days folds into **Older runs**.
+  The print files are made in the browser from the run's pupil PDF (`src/library/starterPrint.ts`), at true size, with
+  the cut line at 148.5 mm and a cut mark at each side edge.
+- Tags (Tim, 2 Dec 2026), checked by `scripts/library/library.mjs`:
+  - `topic`: the run's name on the shelf, such as "Straight lines and factorising" (up to 80 characters). Without it
+    the run goes by its year and day.
+  - `starters`: the starter on each page of the PDF, in order, such as `[4, 5, 6]`; 1 to 6 when left out. Use it
+    instead of a note when a run starts later.
+  - `slots`: the run's 4 to 6 question slots in order, each `{ "name": "Read the y-intercept", "codes": ["A7.05"] }`
+    (`extension: true` for an extension slot). `codes` may only name lessons the list plans (scheme V3.1), never an
+    invented code; leave `codes` out when no lesson fits and the page shows the slot as "no lesson yet". Each lesson
+    becomes a pill (code and the slot's name) that opens its unit; search finds runs by topic, slot names and codes.
 - In Present, a starter run opens each class on its starter for the day: the starter it was on, or the next one on
   a later day. **L** (or the Lesson button) goes to the booklet the class last had open in Present, where it
   stopped; **S** on a booklet goes back to the class's starter (docs/tools/PRESENT-BOOKLETS.md).
@@ -189,15 +215,20 @@ a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Work
   never touches this file. **Feedback** lights at once and opens the comment box; **Cancel** (or
   closing the box) before sending puts it back. A sent comment keeps it (and takes any check off). **Waiting** is the undo: it removes the check, or,
   after asking, closes the comments. On screens under 600 px only the lit part keeps its word.
-- **Unit booklets** have their own row above their lessons, keyed by part name (`booklet`: "Part 1",
-  or "Unit booklet" for a unit in one booklet). Their comments are about the booklet's own pages (cover,
-  contents, topic introduction, Know it, Do it) and how the lessons are put together; issues carry the
-  label `booklet`. Comments on the unit's structure stay separate.
+- **Whole booklets** (unit booklets) have their own row above their lessons, titled "Whole booklet" and
+  the piece's code (A7a) or the unit's title, keyed by part name (`booklet`: "A7a", or "Unit booklet" for
+  a unit in one booklet). Their comments are about the booklet's own pages (cover, contents, topic
+  introduction, Know it, Do it) and how the lessons fit together; issues carry the label `booklet`.
+  Optional page chips (Cover, Contents, Topic introduction, Know it, Do it, Whole booklet; Tim, 1 Dec
+  2026, mock-up https://claude.ai/artifact/E4CLHxKKjdsNrvFUYifzWV) start the comment with a line such as
+  `Pages: Contents, Do it`, so the nightly run knows which page source to change. Comments on one
+  lesson's pages belong on that lesson's row; Present pins on a whole booklet still go to its row.
+  Comments on the unit's structure stay separate.
 - A lesson not made yet is asked for with **Request** (see "New lesson requests" below), never by a bare
   comment. Older "Ask for this" threads still show, under "New lessons to build".
 - **Delete** (anyone, on their own comments): the comment hides at once with Undo, and is deleted after
   five seconds. A thread left with no comments closes.
-- **Queue for tonight** adds the label `queued`.
+- **Add to queue** (it was "Queue for tonight" until 2 Dec 2026) adds the label `queued`.
 - **Make current again** comments with the date of the earlier version and adds `queued`.
 - Unit comments: **Agree: plan the change** adds `agreed`; **Keep as it is** closes. Unit comments are
   never queued: they wait for Tim's decision in a planning thread.
@@ -221,19 +252,58 @@ not exist yet by leaving a comment with their code ("AMA"), and the nightly run 
   `<!-- library-request {"by":"AMA","class":"7X2","needed":"2026-12-03","when":"…","from":"<encoded email>"} -->`.
   A made lesson is refused (comment on it instead). Up to ten lessons a request, to stay within the free Workers
   plan's subrequests; the same person asking again for the same teacher changes nothing, so a retry is safe.
-- **Queue for tonight** is refused on a lesson not made yet unless it was requested, so an old comment can never be
+- **Add to queue** is refused on a lesson not made yet unless it was requested, so an old comment can never be
   queued as a change to a booklet that does not exist.
 - The row turns **requested**: a dashed blue square, a pale blue ring segment, "Requested by AMA · for 7X2 · needed by 3 Dec ·
-  in tonight's build queue" and a "New build tonight" chip. Feedback to act on lists them under **New lessons to
-  build**, and its footer counts new lessons and changes apart.
+  in tonight's build queue" and a "New build tonight" chip. The Noticeboard's Inbox lists them under **New lessons**,
+  and its footer counts new lessons, changes and series apart.
 - Editors can **Take out of the queue** or **Close the request**; a teacher who sent every request and wrote every
   comment on a lesson sees **Cancel my request**.
 - When the run has built it, the request closes with the usual `library-rebuilt` marker and the requester sees
-  **Built from your request** (the teal notice below).
-- **Requested lessons** (Tim, 1 Dec) appears beside Feedback to act on whenever the signed-in person has requests:
-  its count is the lessons built from their requests and not yet checked (teal), or else the ones still waiting. It
-  opens a list of both, **Built** and **Waiting to be built**. The form's note is kept short on purpose: it says the
-  lessons go straight into tonight's build queue and that how many are built each night depends on capacity.
+  **Built from your request** in their Noticeboard Inbox (see "Rebuilt from your feedback" below).
+- **My requests** is the Noticeboard's middle column: lessons and series this person asked for that are still waiting.
+  A built one leaves it and appears in their Inbox. The form's note is kept short on purpose: it says the lessons go
+  straight into tonight's build queue and that how many are built each night depends on capacity.
+
+### The Noticeboard
+
+Tim, 2 Dec 2026 (mock-ups https://claude.ai/artifact/CDkgDWAYubMFu4SyuVAy3x). One plain outlined **Noticeboard**
+button on the library bar replaced Queue and My requests (Cover stays on its own, top right). Its number and orange dot
+count what is new for you: For you items not yet opened, ideas shared since you last opened it, and, for editors,
+department items with a word from someone else since then. With nothing new it shows how many of your requests wait.
+It opens a wide panel under the bar with three columns side by side (stacked on a narrow screen):
+
+- **Inbox.** First what is **for you**, in orange: a lesson built from your request or rebuilt from your feedback, the
+  newest reply from someone else on an open thread you commented on, and an answer or reply on your idea. Then
+  **Across the department**, in the 10 PM card's groups, each shown only when it has something: **New lessons** (blue),
+  **Changes** (purple), **Series** (slate) and **Unit questions**. Editors get **Add to queue** and, when two or more
+  changes wait, **Add all to queue**. The footer says what is queued tonight ("Tonight: nothing queued yet",
+  "Tonight: 1 change queued").
+- **My requests** (blue): see above.
+- **Ideas** (navy): see below.
+
+The lesson name is the link (it opens the unit); comments are cut to one line; there are no hint lines. An empty
+column says in one line what will appear there. Colours: orange is yours or new, blue new lessons and requests, purple
+changes only, slate series, navy ideas; teal is kept for Cover alone (the top bar's count is orange too).
+
+**How long things stay.** A For you item is **New** until it is opened. Then it greys and drops off **7 school days**
+later, counted with the school's term dates (the source list's `terms`, below), so a teacher back from a holiday still
+sees what happened; without dates every weekday counts. A small × dismisses it sooner, and nothing needs clearing by
+hand. The marks are kept in that browser (`mathsdock.noticeSeen`). A rebuilt lesson stays a For you item after it is
+checked, until its teacher has seen it. Department items leave when the run closes them; My requests items leave when
+built or cancelled; answered ideas stay 30 days under **Earlier ideas**.
+
+### Ideas
+
+Tim, 2 Dec 2026: feedback on the booklets or the library as a whole, across years and formats, apart from any one
+booklet. Anyone signed in presses **Suggest an idea**, picks **Booklet layout**, **A year group**, **Formats** or
+**Something else**, and writes it. `POST /api/library/ideas` (`scripts/cloudflare/library-ideas.mjs`) opens an issue in
+the bank labelled `library-idea`, with a hidden marker `<!-- library-idea {"tag","from","when"} -->` naming its tag
+and sender. Colleagues add **Me too** (one hidden-marker comment a person) or a **Reply**. Editors (`LIBRARY_EDITORS`)
+answer **Planned**, **Not now** or **Done**, with optional words; the answer is a comment with
+`<!-- library-idea-answer {"status","by"} -->` and closes the idea. `GET /api/library/ideas` lists open ideas and those
+answered in the last 30 days, with names, never addresses. **Ideas never go into the nightly build queue**: the 10 PM
+card does not read them. Feedback on one whole booklet stays with that booklet.
 
 ### The nightly run
 
@@ -247,6 +317,14 @@ If he says run, for each change it rebuilds the lesson from the comments to the 
 again", copies the earlier files forward as the newest version), updates the bank list as above with
 `status: "waiting"`, publishes, comments what changed on the issue and closes it. It posts a summary in
 its thread and the project chat. Nothing is shared as ready until Tim checks it.
+
+**Last step: unit booklets** (Tim, 2 Dec 2026, after the 1 Dec run built GM2.01 to GM2.07 but not the GM2a unit
+booklet). Once the bank change is merged, the run checks every unit that had a lesson built or rebuilt with
+`node a3-worksheets/tools/unit-plan.mjs status <unit>/unit-plan.json` (project files; it reads `library.json` from
+the latest bank `origin/main`, never a local working tree). For each part it reports UNIT BOOKLET DUE, the run
+builds that part straight away with `build-unit.mjs` (booklet standard N41; a part does not wait for later
+parts), adds it as a `unit-booklet` entry with its `part` and `status: "waiting"`, merges and publishes again.
+The summary names every unit booklet built, or why none was due.
 
 The closing comment says what changed in a sentence staff can read and ends with a hidden marker naming
 the version it published, then the footer (not for "Make current again", which rebuilds nothing):
@@ -264,11 +342,12 @@ rebuilt lesson or unit booklet is told, with no email. The feedback GET also ret
 threads whose last closing comment (one with no sender marker) carries `library-rebuilt`, where the
 viewer wrote a comment, the version it names is still the current one, nobody has checked that version
 and no newer thread is open. Only the most recently changed closed thread on a booklet counts. The commenter
-sees a teal "Rebuilt from your feedback" chip on the row (What changed shows the run's note and their own
-comments), a "For you to look at" group at the top of the drawer and a teal count on the top bar's
-Resource library link (other pages ask at most every five minutes a tab). Everyone else sees the row
-amber, waiting, as before. It ends when the version is checked, when anyone comments on it again (that
-starts a new round) or when a newer version is published. Staff text can never hold a marker.
+sees an orange "Rebuilt from your feedback" chip on the row (What changed shows the run's note and their own
+comments), an item in their Noticeboard Inbox and an orange count on the top bar's Resource library link (other
+pages ask at most every five minutes a tab). Everyone else sees the row amber, waiting, as before. The chip and the
+count end when the version is checked (the Worker then marks it `checked: true`, and the Inbox item stays until seen),
+when anyone comments on it again (that starts a new round) or when a newer version is published. Staff text can never
+hold a marker.
 
 ## Editing a booklet on the site
 

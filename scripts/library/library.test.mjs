@@ -153,6 +153,24 @@ test('a silent starter run may carry board copies (one card a page) and the clas
   assert.match(checkLibrary(list, root).join(' '), /only a one-off sits on the ONEOFFS shelf or has/);
 });
 
+test('a starter run may have a topic, its starter numbers and tagged slots, using only planned lesson codes', () => {
+  const { root, list } = sample();
+  list.years[0].sections.push({ name: 'Also for Year 9', units: [{ code: 'ONEOFFS', title: 'One-offs' }] });
+  const run = { id: 'y9-run-3-silent-starters', year: 9, unit: 'ONEOFFS', type: 'one-off', title: 'Run 3 silent starters', kept: true, starter: true, status: 'waiting', updated: '2026-11-30',
+    topic: 'Straight lines', starters: [4, 5, 6], slots: [{ name: 'Gradient up', codes: ['A7.03'] }, { name: 'Plot', codes: ['A7.01'] }, { name: 'Multiply fractions' }, { name: 'Read', codes: ['A7.02'], extension: true }],
+    files: [{ role: 'pupil', format: 'pdf', path: 'y9/A7/y9-a7-03-lesson-booklet_pupil.pdf' }] };
+  list.resources.push(run);
+  assert.deepEqual(checkLibrary(list, root), []);
+  list.resources[1] = { ...run, slots: [...run.slots.slice(0, 3), { name: 'Invented', codes: ['A7.99'] }] };
+  assert.match(checkLibrary(list, root).join(' '), /A7\.99 is not a planned lesson/);
+  list.resources[1] = { ...run, starters: [5, 4] };
+  assert.match(checkLibrary(list, root).join(' '), /starters lists the starter on each page in order/);
+  list.resources[1] = { ...run, slots: run.slots.slice(0, 2) };
+  assert.match(checkLibrary(list, root).join(' '), /4 to 6 question slots/);
+  list.resources[1] = { ...run, starter: undefined };
+  assert.match(checkLibrary(list, root).join(' '), /only a starter run has a topic/);
+});
+
 test('a starter run board copy keeps the top card of each A4 sheet', async () => {
   const { PDFDocument } = await import('pdf-lib');
   const { starterBoard } = await import('./starter-board.mjs');
@@ -164,4 +182,16 @@ test('a starter run board copy keeps the top card of each A4 sheet', async () =>
   assert.deepEqual([Math.round(box.y), Math.round(box.width), Math.round(box.height)], [423, 595, 419]);
   const landscape = await PDFDocument.create(); landscape.addPage([841.89, 595.28]);
   await assert.rejects(starterBoard(await landscape.save()), /landscape already/);
+});
+
+test('optional school term dates are checked and served for counting school days', () => {
+  const { root, list } = sample();
+  assert.equal('terms' in servedLibrary(list, root).list, false);
+  list.terms = { open: [['2026-09-08', '2026-12-18']], closed: [['2026-10-23', '2026-10-30']] };
+  assert.deepEqual(checkLibrary(list, root), []);
+  assert.deepEqual(servedLibrary(list, root).list.terms, list.terms);
+  delete list.terms.closed;
+  assert.deepEqual(servedLibrary(list, root).list.terms, { open: [['2026-09-08', '2026-12-18']], closed: [] });
+  for (const terms of [{ open: [] }, { open: [['2026-12-18', '2026-09-08']] }, { open: [['8 Sep', '2026-12-18']] }, { open: [['2026-09-08', '2026-12-18']], closed: 'x' }, []])
+    assert.match(checkLibrary({ ...list, terms }, root).join(), /"terms" needs/);
 });

@@ -9,17 +9,17 @@ const fixture = readFileSync(new URL("./fixtures/library.json", import.meta.url)
  * A plain A4 PDF of `sides` pages, each with one line of text, with a correct cross-reference table. The answers copy's
  * side 1 also has an NCETM-style link at the top right and a Watch for / Ask band in the footer, as booklets print them.
  */
-function pdf(label: string, sides = 3) {
+function pdf(label: string, sides = 3, size: [number, number] = [595, 842]) {
   const answers = label === "Answers";
   const objects: string[] = ["", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
   const kids: number[] = [];
   for (let i = 0; i < sides; i++) {
     const notes = answers && i === 0;
-    const text = `BT /F1 28 Tf 72 760 Td (${label} side ${i + 1}) Tj ET` + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
+    const text = `BT /F1 28 Tf 72 ${size[1] - 82} Td (${label} side ${i + 1}) Tj ET` + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
     const page = objects.length + 1, content = page + 1;
     kids.push(page);
     const annots = notes ? ` /Annots [${content + 1} 0 R]` : "";
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots} >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${size[0]} ${size[1]}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots} >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
     if (notes) objects.push("<< /Type /Annot /Subtype /Link /Rect [450 780 560 795] /Border [0 0 0] /A << /S /URI /URI (https://www.ncetm.org.uk/test-gradient) >> >>");
 
   }
@@ -124,13 +124,20 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("present.png") });
 
-  // Display keeps only the sides and a small dock; Escape leaves it.
+  // Display keeps only the sides and the navy ribbon, and opens with the pen tools out; the ribbon's Exit leaves it.
+  const annotate = present.getByRole("button", { name: "Annotate" }).first();
+  if ((await annotate.getAttribute("aria-pressed")) === "true") await annotate.click();
+  await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toHaveCount(0);
   await present.getByRole("button", { name: "Display" }).click();
+  await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toBeVisible();
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await expect(ribbon.getByRole("button", { name: "Annotate" })).toHaveAttribute("aria-pressed", "true");
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeHidden();
-  await expect(present.getByRole("button", { name: /Exit Display/ })).toBeVisible();
-  await expect(present.locator(".present-dock")).toContainText("Page 2 of 3");
+  await expect(present.locator(".present-dock")).toHaveCount(0);
+  await expect(ribbon).toContainText("Page 2 of 3");
+  await expect(ribbon.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: test.info().outputPath("present-display.png") });
-  await present.getByRole("button", { name: /Exit Display/ }).click();
+  await ribbon.getByRole("button", { name: "Exit Display" }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
 
   // Back to the library, as the browser's Back does; Forward opens Present again and Back closes it.
@@ -333,6 +340,9 @@ test("a pinned comment and a quick note from Display go to the lesson's library 
   await present.getByRole("button", { name: "Display" }).click();
   await page.keyboard.press("n");
   await expect(side1.locator(".present-pin.is-quick")).toHaveCount(1);
+  await expect(present.locator(".present-ask-send")).toHaveCount(0);
+  // Display opens with the pen out: the first Escape puts it down, the second leaves Display.
+  await page.keyboard.press("Escape");
   await expect(present.locator(".present-ask-send")).toHaveCount(0);
   await page.keyboard.press("Escape");
   const ask = present.locator(".present-ask-send");
@@ -628,7 +638,9 @@ test("zoomed in, an overview map shows where you are on the page, and Display ha
   await page.screenshot({ path: test.info().outputPath("present-overview.png") });
   // Display keeps the zoom: in, out, back to fit, Fit width and Fit page.
   await present.getByRole("button", { name: "Display" }).click();
-  const dock = present.locator(".present-dock").getByRole("group", { name: "Zoom" });
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await ribbon.getByRole("button", { name: "More", exact: true }).click();
+  const dock = ribbon.getByRole("group", { name: "Zoom" });
   await expect(dock.getByRole("button", { name: /^Zoom \d+%/ })).toBeVisible();
   await dock.getByRole("button", { name: /^Zoom \d+%/ }).click();
   await expect(dock.getByRole("button", { name: "Zoom 100%. Back to fit" })).toBeVisible();
@@ -638,6 +650,38 @@ test("zoomed in, an overview map shows where you are on the page, and Display ha
   await dock.getByRole("button", { name: "Zoom in" }).click();
   await expect(present.getByRole("group", { name: /^Overview map of page/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("present-display-zoom.png") });
+});
+
+test("folding or opening the Display ribbon, or zooming, keeps the same spot of the same side in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+  await present.getByRole("button", { name: "Display" }).click();
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  const stage = present.locator(".present-stage");
+  // The side under the middle of the stage, and how far down it the middle is.
+  const spot = () => stage.evaluate((el) => {
+    const s = el.getBoundingClientRect(), middle = s.top + el.clientHeight / 2;
+    for (const p of el.querySelectorAll<HTMLElement>("[data-side]")) { const r = p.getBoundingClientRect(); if (middle >= r.top && middle <= r.bottom) return { side: p.dataset.side, at: (middle - r.top) / r.height }; }
+    return { side: "gap", at: 0 };
+  });
+  await page.waitForTimeout(600); // Past the settle after going into Display.
+  await stage.evaluate((el) => { const p = el.querySelector<HTMLElement>('[data-side="2"]')!; el.scrollTop = p.offsetTop + p.offsetHeight * 0.4 - el.clientHeight / 2; });
+  await expect.poll(async () => (await spot()).side).toBe("2");
+  const start = await spot();
+  const width = await stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth);
+  const same = async () => { const now = await spot(); expect(now.side).toBe(start.side); expect(Math.abs(now.at - start.at)).toBeLessThan(0.02); };
+  await ribbon.getByRole("button", { name: "Fold the ribbon" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).not.toBe(width);
+  await same();
+  await ribbon.getByRole("button", { name: "Show the ribbon" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).toBe(width);
+  await same();
+  await ribbon.getByRole("button", { name: "More", exact: true }).click();
+  await ribbon.getByRole("group", { name: "Zoom" }).getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).toBeGreaterThan(width);
+  await same();
 });
 
 test("a silent starter run shows its board copy, opens the class on its starter, and L and S move between it and the lesson", async ({ page }) => {
@@ -694,6 +738,94 @@ test("a silent starter run shows its board copy, opens the class on its starter,
   await rebuilt.locator(".present-recent").getByRole("button", { name: "9X" }).click();
   await expect(rebuilt.getByText("Page 3 of 6", { exact: true })).toBeVisible();
   await expect(rebuilt.locator(".present-warning")).toHaveCount(0);
+});
+
+test("Display shows a starter run as the starter board: card fitted to the screen, the navy strip, no dock, and the strip folds away", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const list = JSON.parse(fixture);
+  const file = (role: string, tag: string) => ({ role, format: "pdf", name: `y9-run-3-silent-starters_${role}.pdf`, bytes: 1000, href: `library-data/files/${tag.repeat(64)}/y9-run-3-silent-starters_${role}.pdf` });
+  list.resources.push({ id: "y9-run-3-silent-starters", year: 9, unit: "ONEOFFS", type: "one-off", title: "Run 3 silent starters", topic: "Straight lines", starters: [4, 5, 6], version: "Main", status: "waiting", updated: "2026-11-30", kept: true, starter: true, history: [], files: [file("pupil", "c"), file("board", "d")] });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  // A5 landscape board pages, one card a page, as the real board copies.
+  await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: pdf("Starter", 3, [595, 420]) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  // Opened from the library row's number 5: page 2 of the file.
+  await page.goto("/library?year=9&present=y9-run-3-silent-starters&page=2");
+  const present = page.getByRole("region", { name: /^Present Run 3 silent starters/ });
+  await present.getByPlaceholder("For example 9X").fill("9X");
+  await present.getByRole("button", { name: "Teach" }).click();
+  await expect(present.getByText("Page 2 of 3", { exact: true })).toBeVisible();
+  await present.getByRole("button", { name: "Display" }).click();
+  const strip = present.getByRole("complementary", { name: "Display controls" });
+  await expect(strip).toBeVisible();
+  await expect(present.locator(".present-dock")).toHaveCount(0);
+  // One starter at a time, no scrolling; pupils see the clock and the numbers 1 to 6 down the ribbon.
+  await expect(present.locator(".present-side:visible")).toHaveCount(1);
+  await expect(strip.getByRole("button", { name: "Starter 5" })).toHaveAttribute("aria-pressed", "true");
+  await expect(strip.getByRole("button", { name: /^Timer 5:00/ })).toBeVisible();
+  const n4 = (await strip.getByRole("button", { name: "Starter 4" }).boundingBox())!, n5 = (await strip.getByRole("button", { name: "Starter 5" }).boundingBox())!;
+  expect(n5.y).toBeGreaterThan(n4.y);
+  // The card fills the height: within a few per cent of the screen, and the ribbon beside it, not over it.
+  const side = present.locator(".present-side").nth(1);
+  const card = (await side.boundingBox())!, bar = (await strip.boundingBox())!;
+  expect(card.height).toBeGreaterThan(1080 * 0.9);
+  expect(card.x + card.width).toBeLessThanOrEqual(bar.x + 1);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board.png") });
+  // The clock is set in place (option C, Tim 4 Dec 2026): − start reset + under it, the word above switches to the
+  // stopwatch, which has no − and +. The ribbon keeps its width throughout, and its right-hand buttons stay put.
+  const width = bar.width;
+  const eye = (await strip.getByRole("button", { name: "Show answers" }).boundingBox())!;
+  await strip.getByRole("button", { name: "One minute more" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 6:00/ })).toBeVisible();
+  for (let i = 0; i < 6; i++) await strip.getByRole("button", { name: "One minute more" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 12:00/ })).toBeVisible();
+  expect((await strip.boundingBox())!.width).toBeCloseTo(width, 0);
+  await strip.getByRole("button", { name: /^Timer\. Switch to the stopwatch/ }).click();
+  await expect(strip.getByRole("button", { name: /^Stopwatch 0:00/ })).toBeVisible();
+  await expect(strip.getByRole("button", { name: "One minute more" })).toHaveCount(0);
+  expect((await strip.boundingBox())!.width).toBeCloseTo(width, 0);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board-setting.png") });
+  await strip.getByRole("button", { name: /^Stopwatch\. Switch to the timer/ }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 12:00/ })).toBeVisible();
+  // The clock runs on space, or a tap on the clock; the numbers change starter.
+  await page.keyboard.press(" ");
+  await expect(strip.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await strip.getByRole("button", { name: "Starter 6" }).click();
+  await expect(present.locator('.present-side[data-side="3"]')).toBeVisible();
+  await expect(present.locator(".present-side:visible")).toHaveCount(1);
+  // A clicked ribbon button keeps no focus, so Space pauses the clock rather than pressing that button again.
+  await page.keyboard.press(" ");
+  await expect(strip.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  await strip.getByRole("button", { name: /^Timer \d+:\d+\. Start/ }).click();
+  await expect(strip.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await strip.getByRole("button", { name: /^Timer \d+:\d+\. Pause/ }).click();
+  await expect(strip.getByRole("button", { name: "Starter 6" })).toHaveAttribute("aria-pressed", "true");
+  // ⋯ opens the tray beside the ribbon: the overlays and print. A click anywhere else closes it.
+  await strip.getByRole("button", { name: "More", exact: true }).click();
+  const tray = strip.getByRole("group", { name: "More" });
+  await expect(tray.getByRole("button", { name: /Print, twice on A4/ })).toBeVisible();
+  await expect(tray.getByRole("radiogroup", { name: "Coloured overlay" })).toBeVisible();
+  expect((await strip.boundingBox())!.width).toBeCloseTo(width, 0);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board-tray.png") });
+  await strip.getByRole("button", { name: "Starter 5" }).click();
+  await expect(tray).toHaveCount(0);
+  await strip.getByRole("button", { name: "More", exact: true }).click();
+  const inked = await present.locator(".present-side:visible svg.qb-annotations").getAttribute("data-strokes");
+  await page.mouse.click(card.x + card.width / 2, card.y + 40);
+  await expect(tray).toHaveCount(0);
+  // The click that closed the tray leaves no ink on the page.
+  await expect(present.locator(".present-side:visible svg.qb-annotations")).toHaveAttribute("data-strokes", inked ?? "0");
+  // Folding leaves the right-hand column with the clock and the starter; Show answers stays where it was.
+  await strip.getByRole("button", { name: "Fold the ribbon" }).click();
+  expect((await strip.boundingBox())!.width).toBeLessThan(70);
+  await expect(strip.getByLabel("Starter 5")).toHaveText("5");
+  const folded = (await strip.getByRole("button", { name: "Show answers" }).boundingBox())!;
+  expect(Math.abs(folded.x - eye.x)).toBeLessThan(2);
+  expect(Math.abs(folded.y - eye.y)).toBeLessThan(2);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board-folded.png") });
+  await strip.getByRole("button", { name: "Show the ribbon" }).click();
+  await strip.getByRole("button", { name: "Exit Display" }).click();
+  await expect(strip).toHaveCount(0);
 });
 
 test.describe("Present on a touch screen", () => {

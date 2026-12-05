@@ -57,12 +57,13 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   Blue, Green, Lilac), the same control as the Question Bank's (`OverlaySquares.tsx`). Tap the chosen colour again to
   alter it (pale palette or More colours) or remove it; + adds one, up to 12 (Tim, 29 Nov 2026). The choice and the
   list are kept on this computer (`qb-overlay`, `qb-overlays`) and shared with the Question Bank.
-- Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom keeps the same place.
+- Zoom: Fit width (default), Fit page, steps from 50% to 400%, Ctrl + wheel or pinch; a zoom, a fit, folding or opening the Display ribbon and resizing the window all keep the same spot of the same side under the middle of the screen (Tim, 5 Dec 2026).
   The same zoom controls (out, the zoom (tap to go back to fit), in, Fit width, Fit page) are in the foot bar and in
   the Display dock (Tim, 29 Nov 2026). Zoomed in, the Question Bank's overview map shows the page in view with a box for
   the part on screen; click or drag in it to move. Shown or hidden is shared with the Question Bank (`qb-overview`).
 - **Display** goes full screen with only the pages, the rail and a dock (page number, Pupil | Answers, Annotate,
-  Exit Display). Escape puts the pen down first, then leaves Display. The current page stays at the top.
+  Exit Display). Display opens with the pen tools out, ready to write (Tim, 2 Dec 2026). Escape puts the pen down
+  first, then leaves Display. The current page stays at the top.
 - The right column's cards fold: Pages (a small picture of each page with its ink, drawn as it scrolls into view) and one small "Pen and keys" info card,
   the default pattern for help (Tim, 29 Nov 2026). Under 1,100 px wide the column hides.
 - Ink never reaches a download or link.
@@ -169,6 +170,32 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   records here and on the site, `classNext`), at the page it was on. **Starter** (key S) on a booklet goes back.
   Both stay in the same Present window, so the class, Display, pen and overlay carry over. L only works with the pen
   down (it picks the line pen while drawing).
+- A number on the run's library row opens Present at that starter's page (`?present=<id>&page=<n>`), and that starter
+  becomes the class's starter for today.
+- **Display ribbon (Tim, 3 Dec 2026, the calm version).** Display shows a navy ribbon down the right for every booklet
+  and starter run (`DisplayRibbon.tsx`); the old white dock at the bottom is gone. Pupils see a large clock and the place:
+  starter numbers 1 to 6 down the ribbon, page numbers for a lesson booklet, or for a unit booklet its parts (Start, each
+  lesson read from the "Lesson N" badge at the top of its pages, End) with the current lesson's sides open underneath.
+  The teacher's controls are borderless icons at 60% until the mouse is over them: Show answers (eye), Annotate, Lesson
+  or Starter, and ⋯, which opens a small tray (Print for a starter; zoom and Fit for a booklet; Fold; Exit Display).
+  Tap the clock to set it: Timer (the default every time, − and + a minute) or Stopwatch (counts up). Space starts and
+  pauses it on release. Folded, the ribbon is a slim tab with the clock, the place and Show answers.
+- **Ribbon tweaks (Tim, 4 Dec 2026).** The ribbon keeps one width whatever the clock does. Its right-hand column is
+  the folded ribbon, so its buttons never move: Fold and Exit at the top; Annotate, Lesson or Starter, ⋯ and Show
+  answers at the foot. The clock is set in place (option C from the mock-up): the Timer or Stopwatch word above it
+  switches the two, tapping the clock starts or pauses it, and a faint − start reset + row under it brightens under the
+  mouse. ⋯ opens a tray beside the ribbon with the coloured overlays, zoom and fit, and Print; a click anywhere else
+  closes it, and a click on the page that closes it leaves no ink. Option A (a clock card beside the ribbon with quick
+  times) is the fallback if C proves too busy.
+- **Starter board (Tim, 2 Dec 2026).** In Display a starter run shows the Starter tool's board look: the card fitted
+  to the screen height (Fit page), and a navy strip on the right (`StarterStrip.tsx`) with the timer (space starts and
+  pauses), the starter numbers, Starter n of 6, Annotate, Lesson, Print (this starter twice on A4) and Show answers. The
+  Display dock is not shown, so nothing sits over the card. The A5 card is narrower than 16:9, so on a 1920 × 1080
+  screen it is about 1490 × 1050 pixels with or without the strip. The strip folds to a slim tab with the timer
+  (kept on this device as `present-starter-strip`). The pen rail keeps its saved place, and ink is saved per class and
+  per starter as on booklet pages.
+  Tim, 3 Dec 2026: the board shows one starter at a time and never scrolls (the numbers, arrows and keys change
+  starter), and the timer row is − Start/Pause Reset + with no minutes label (the clock shows the length).
 
 ## Checks
 
