@@ -84,7 +84,18 @@ export function placeFaces(model: FoldModel, folds: readonly number[]): M4[] {
   return out;
 }
 
-const centreKey = (m: M4, r: Rect) => apply(m, [(r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, 0]).map((v) => Math.round(v * 1000) / 1000 + 0).join();
+/** Where a placed face lies: its box in 3D, which is flat along one axis. */
+function placedBox(m: M4, r: Rect) {
+  const pts = [[r.x0, r.y0], [r.x1, r.y0], [r.x1, r.y1], [r.x0, r.y1]].map(([x, y]) => apply(m, [x, y, 0]));
+  return [0, 1, 2].map((a) => [Math.min(...pts.map((p) => p[a])), Math.max(...pts.map((p) => p[a]))]);
+}
+/** True when two placed faces lie in the same plane and cover some of the same area. */
+function overlaps(a: number[][], b: number[][]) {
+  const flat = (x: number[][]) => x.findIndex(([lo, hi]) => hi - lo < 1e-3);
+  const fa = flat(a);
+  if (fa < 0 || fa !== flat(b) || Math.abs(a[fa][0] - b[fa][0]) > 1e-3) return false;
+  return [0, 1, 2].every((k) => k === fa || Math.min(a[k][1], b[k][1]) - Math.max(a[k][0], b[k][0]) > 1e-3);
+}
 
 /** The faces shown to pupils, in fold order, with how far each may turn. */
 export function foldModel(net: Net): FoldModel {
@@ -105,28 +116,31 @@ export function foldModel(net: Net): FoldModel {
   for (let i = 1; i < n; i++) if (joins[i].length > joins[root].length) root = i;
   const parent = Array(n).fill(-1), side: (Side | null)[] = Array(n).fill(null), order = [root], seen = new Set([root]);
   for (let q = 0; q < order.length; q++) for (const j of joins[order[q]]) if (!seen.has(j.other)) { seen.add(j.other); parent[j.other] = order[q]; side[j.other] = j.side; order.push(j.other); }
+  const joined = seen.size;
+  // Faces in another piece (a hidden face can split a net) are still drawn, flat where they are printed.
+  for (let i = 0; i < n; i++) if (!seen.has(i)) { seen.add(i); order.push(i); }
   // A hinge whose faces stay joined some other way round sits in a loop, and card cannot bend there.
   const joinedWithout = (a: number, b: number) => {
     const reach = new Set([root]), stack = [root];
     while (stack.length) { const i = stack.pop()!; for (const j of joins[i]) { if ((i === a && j.other === b) || (i === b && j.other === a)) continue; if (!reach.has(j.other)) { reach.add(j.other); stack.push(j.other); } } }
-    return reach.size === seen.size;
+    return reach.size === joined;
   };
   const pos = new Map(order.map((f, k) => [f, k]));
   const faces: FoldFace[] = order.map((f) => ({ face: shown[f].i, rect: R[f], parent: parent[f] < 0 ? -1 : pos.get(parent[f])!, side: side[f], limit: parent[f] < 0 ? 0 : joinedWithout(f, parent[f]) ? 0 : 1 }));
   // Faces that would close onto a place already taken stop short, and anything hanging off them stays flat against them.
   const model: FoldModel = { faces, root: 0, foldable: true, bounds: flatBounds(R) };
-  const taken = new Set<string>(), stopped = new Set<number>(), placed: M4[] = [];
+  const taken: number[][][] = [], stopped = new Set<number>(), placed: M4[] = [];
   faces.forEach((f, k) => {
     if (f.parent >= 0 && stopped.has(f.parent)) { f.limit = 0; stopped.add(k); }
     const full = f.parent < 0 ? identity() : mul(placed[f.parent], hinge(faces[f.parent].rect, f.side!, f.limit));
-    const key = centreKey(full, f.rect);
-    if (f.limit === 1 && taken.has(key)) {
+    const box = placedBox(full, f.rect);
+    if (f.limit === 1 && taken.some((t) => overlaps(t, box))) {
       f.limit = STOP;
       stopped.add(k);
       placed[k] = mul(placed[f.parent], hinge(faces[f.parent].rect, f.side!, STOP));
     } else {
       placed[k] = full;
-      taken.add(key);
+      taken.push(box);
     }
   });
   model.foldable = faces.some((f) => f.limit > 0);
@@ -134,4 +148,4 @@ export function foldModel(net: Net): FoldModel {
 }
 
 /** True when every face can fold all the way: the net closes into a box (or an open box). */
-export const closes = (model: FoldModel) => model.foldable && model.faces.every((f) => f.parent < 0 || f.limit === 1);
+export const closes = (model: FoldModel) => model.foldable && model.faces.filter((f) => f.parent < 0).length === 1 && model.faces.every((f) => f.parent < 0 || f.limit === 1);

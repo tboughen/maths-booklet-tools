@@ -82,6 +82,9 @@ export function LiveNets({
 
   // A new net starts flat, with no dots and the class's view.
   useEffect(() => {
+    // A fold still running belongs to the old net.
+    if (anim.current) cancelAnimationFrame(anim.current);
+    anim.current = null;
     setFolds(model.faces.map(() => 0));
     setDots(new Set());
     setView(null);

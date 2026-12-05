@@ -129,7 +129,7 @@ export function LiveWorkspace({
                   value={state.setup.from}
                   onChange={(e) =>
                     setGraph(
-                      withTable(state.setup, +e.target.value, state.setup.to),
+                      withTable(state.setup, e.target.value.trim() === "" ? NaN : +e.target.value, state.setup.to),
                     )
                   }
                 />
@@ -143,7 +143,7 @@ export function LiveWorkspace({
                   value={state.setup.to}
                   onChange={(e) =>
                     setGraph(
-                      withTable(state.setup, state.setup.from, +e.target.value),
+                      withTable(state.setup, state.setup.from, e.target.value.trim() === "" ? NaN : +e.target.value),
                     )
                   }
                 />
@@ -165,7 +165,8 @@ export function LiveWorkspace({
 }
 
 function withTable(s: GraphSetup, from: number, to: number): GraphSetup {
-  if (
+  // A box being cleared to type a new number is empty, not 0.
+  if (Number.isNaN(from) || Number.isNaN(to) || 
     !Number.isInteger(from) ||
     !Number.isInteger(to) ||
     to <= from ||

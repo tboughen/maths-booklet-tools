@@ -155,6 +155,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const [liveUrl, setLiveUrl] = useState<string | null>(null);
   const liveRef = useRef(liveUrl);
   liveRef.current = liveUrl;
+  // Another booklet or version closes the tool: it belonged to the lesson that was open.
+  useEffect(() => setLiveUrl(null), [build?.key]);
 
   useLayoutEffect(() => {
     const el = stage.current;
@@ -390,7 +392,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const buildKeyRef = useRef(build?.key); buildKeyRef.current = build?.key;
   const onBuild = useCallback((key: string) => key.startsWith(`${buildKeyRef.current}|`), []);
   const clearSide = () => pen.clear([liveUrl ? inkKey(liveInkSide(liveUrl)) : inkKey(side)]);
-  const clearAll = () => pen.clear(sizes.map((_, n) => inkKey(n + 1)));
+  // Clear all takes the ink on the build's live tools too, so nothing saved is left out of sight.
+  const clearAll = () => pen.clear([...sizes.map((_, n) => inkKey(n + 1)), ...Object.keys(ink).filter((k) => k.startsWith(`${build?.key}|live-`))]);
   const buildInk = useMemo(() => Object.fromEntries(Object.entries(ink).filter(([k]) => k.startsWith(`${build?.key}|`))), [ink, build?.key]);
 
   const { settings, drawing, now } = pen;
@@ -499,7 +502,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
                   onLive={setLiveUrl} pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
-          {liveUrl && <LiveOverlay url={liveUrl} strokes={layerOf(ink, inkKey(liveInkSide(liveUrl))).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(liveInkSide(liveUrl)), s)} onClose={() => setLiveUrl(null)} />}
+          {liveUrl && <LiveOverlay key={liveUrl} url={liveUrl} strokes={layerOf(ink, inkKey(liveInkSide(liveUrl))).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(liveInkSide(liveUrl)), s)} onClose={() => setLiveUrl(null)} />}
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} />}

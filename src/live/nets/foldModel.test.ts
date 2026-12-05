@@ -64,4 +64,21 @@ describe("live nets fold model", () => {
     net.faces[0].show = "hidden";
     expect(foldModel(net).faces.length).toBe(5);
   });
+
+  it("still draws, flat, the faces a hidden face cuts off", () => {
+    for (const c of CUBE_NETS) {
+      const net = cells([...c]);
+      net.faces[2].show = "hidden";
+      const m = foldModel(net);
+      expect(m.faces.length).toBe(5);
+      expect(closes(m)).toBe(false);
+      m.faces.filter((f) => f.parent < 0).slice(1).forEach((f) => expect(f.limit).toBe(0));
+    }
+  });
+
+  it("stops a face that would cover part of another, not only one landing square on it", () => {
+    // A row of four squares with a 2-long face on the end: it folds down onto the first square's wall and is bigger than it.
+    const m = foldModel(netOf([[[0, 0], [1, 0], [1, 1], [0, 1]], [[1, 0], [2, 0], [2, 1], [1, 1]], [[2, 0], [3, 0], [3, 1], [2, 1]], [[3, 0], [4, 0], [4, 1], [3, 1]], [[4, 0], [6, 0], [6, 1], [4, 1]]] as Pt[][]));
+    expect(m.faces.some((f) => f.limit === STOP)).toBe(true);
+  });
 });
