@@ -72,6 +72,11 @@ describe("terms and units", () => {
     const retired = {...tags, parts: {...tags.parts, "q2#2": {on: ["GM7.06"], readyAfter: "A8.02"}}};
     expect(withinUnits(searched, retired, units, new Set(["A8"])).questions.map(q => q.id)).toEqual(["q1", "q2"]);
   });
+  it("keeps only the kept parts' typical grades", () => {
+    const grades = [{label: "1a", marks: 1, typical: {tier: "F"}}, {label: "1b", marks: 1, typical: {tier: "H"}}] as unknown as BankListQuestion["typicalGrades"];
+    const graded = {...searched, questions: searched.questions.map(q => q.id === "q1" ? {...q, typicalGrades: grades} : q)};
+    expect(withinUnits(graded, tags, units, new Set(["A7"])).questions[0].typicalGrades?.map(g => g.label)).toEqual(["1a"]);
+  });
   it("shows a part with no readyAfter only when every part is asked for", () => {
     const unready = {...tags, parts: {...tags.parts, "q2#2": {on: ["A7.01"]}}};
     expect(withinUnits(searched, unready, units, new Set(["A7"])).questions.map(q => q.id)).toEqual(["q1", "q3"]);
