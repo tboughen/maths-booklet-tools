@@ -57,14 +57,15 @@ function useBuildDocs(build?: PresentBuild, retry = 0) {
   return docs;
 }
 
-/** The side under the middle of the stage, and how far down it the middle is as a fraction of its height. */
-function middleSide(el: HTMLElement): { side: number; at: number } | null {
-  const s = el.getBoundingClientRect(), middle = s.top + el.clientHeight / 2;
-  let best: { side: number; at: number } | null = null, distance = Infinity;
+type Anchor = { side: number; at: number; across: number };
+/** The side under the middle of the stage, and where the middle is on it as fractions of its height and width. */
+function middleSide(el: HTMLElement): Anchor | null {
+  const s = el.getBoundingClientRect(), middle = s.top + el.clientHeight / 2, centre = s.left + el.clientWidth / 2;
+  let best: Anchor | null = null, distance = Infinity;
   el.querySelectorAll<HTMLElement>("[data-side]").forEach((page) => {
     const r = page.getBoundingClientRect();
     const d = middle < r.top ? r.top - middle : middle > r.bottom ? middle - r.bottom : 0;
-    if (d < distance) { distance = d; best = { side: Number(page.dataset.side), at: r.height ? (middle - r.top) / r.height : 0 }; }
+    if (d < distance) { distance = d; best = { side: Number(page.dataset.side), at: r.height ? (middle - r.top) / r.height : 0, across: r.width ? (centre - r.left) / r.width : 0.5 }; }
   });
   return best;
 }
@@ -161,14 +162,17 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // The place in view: the side under the middle of the stage and how far down that side the middle is, as a fraction
   // of its height. Kept on every scroll, so anything that resizes the pages (a zoom, a fit, folding or opening the
   // Display ribbon, a window resize) puts the same spot back under the middle (Tim, 5 Dec 2026: no jumping about).
-  const anchor = useRef<{ side: number; at: number } | null>(null);
+  const anchor = useRef<Anchor | null>(null);
+  // Where the last restore put the stage: its own scroll event must not move the place (a clamp at the top would).
+  const restored = useRef<{ top: number; left: number } | null>(null);
   // The side under the middle of the stage is the current side.
   const onScroll = useCallback(() => {
     const el = stage.current;
     // The starter board shows one starter at a time (Tim, 3 Dec 2026): the numbers and arrows choose it, never a scroll.
     if (!el || oneSide.current) return;
-    const found = middleSide(el);
-    anchor.current = found;
+    const found = middleSide(el), r = restored.current;
+    restored.current = null;
+    if (!r || Math.abs(el.scrollTop - r.top) >= 1 || Math.abs(el.scrollLeft - r.left) >= 1) anchor.current = found;
     setSide(found?.side ?? 1);
   }, []);
   // A side asked for before the booklet has opened is shown as soon as it has.
@@ -178,6 +182,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     if (!page || !stage.current) { pendingSide.current = n; return; }
     pendingSide.current = null;
     stage.current.scrollTo({ top: page.offsetTop - 16, behavior: "auto" });
+    restored.current = null;
+    anchor.current = middleSide(stage.current) ?? anchor.current;
     setSide(n);
   }, []);
   // A zoom, a fit or a resized stage keeps the same place in the booklet in view.
@@ -188,8 +194,11 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     const page = el.querySelector<HTMLElement>(`[data-side="${a.side}"]`);
     if (!page) return;
     const s = el.getBoundingClientRect(), r = page.getBoundingClientRect();
-    const target = el.scrollTop + r.top - s.top + a.at * r.height - el.clientHeight / 2;
-    if (Math.abs(target - el.scrollTop) >= 1) el.scrollTop = target;
+    const top = el.scrollTop + r.top - s.top + a.at * r.height - el.clientHeight / 2;
+    const left = el.scrollLeft + r.left - s.left + a.across * r.width - el.clientWidth / 2;
+    if (Math.abs(top - el.scrollTop) < 1 && Math.abs(left - el.scrollLeft) < 1) return;
+    el.scrollTop = top; el.scrollLeft = left;
+    restored.current = { top: el.scrollTop, left: el.scrollLeft };
   }, [scale, stageSize.height]);
   // Going in or out of Display resizes the stage: the current side comes back to the top once the new size settles.
   const sideRef = useRef(side); sideRef.current = side;
