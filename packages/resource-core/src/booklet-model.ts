@@ -23,8 +23,13 @@ export type ModelCard = { steps: ModelStep[]; frames: ModelFrame[] };
 type Item = Card["items"][number];
 type Json = Record<string, unknown>;
 
-/** The step each stage belongs to: points are step 1, the dashed steps step 2, the first row step 3, scaling step 4. */
+/**
+ * The step each stage belongs to, for the gradient method's four steps (points, the dashed steps, read the first row,
+ * scale): Our turn ticks off the first two and fills the table. A card with fewer steps lights them in the order its
+ * stages come.
+ */
 const STEP_OF: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, answer: 3 };
+const GROUP: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, answer: 4 };
 
 const clone = <T>(x: T): T => structuredClone(x);
 const graphDoc = (item: Item): Json | null => {
@@ -40,12 +45,10 @@ type Row = { id: string; cells: Cell[] };
 type Transition = { from: string; to: string; hidden?: boolean };
 type GraphObject = { id: string; kind: string; display?: string; start?: { x: number; y: number }; end?: { x: number; y: number } };
 
-/** "**Gradient = 3**" (a worked example's written answer) as its prefix and answer, or null. */
+/** "**Gradient = 3**" (a worked example's written answer, always bold) as its prefix and answer, or null. */
 function writtenAnswer(text: string): { prefix: string; answer: string } | null {
-  const m = /^\s*(\*\*)?([^=*]{1,38}?)\s*=\s*([^=*]{1,30}?)\s*(\*\*)?\s*$/.exec(text);
-  if (!m) return null;
-  const bold = !!m[1];
-  return { prefix: bold ? `**${m[2]} =**` : `${m[2]} =`, answer: m[3] };
+  const m = /^\s*\*\*([^=*]{1,38}?)\s*=\s*([^=*]{1,30}?)\*\*\s*$/.exec(text);
+  return m ? { prefix: `**${m[1]} =**`, answer: m[2].trim() } : null;
 }
 
 /**
@@ -56,6 +59,8 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
   const steps: ModelStep[] = [];
   const base = clone(card);
   base.title = "";
+  // No New step strip (N38): the board's card heading says what it is, and the strip would be cut by the crop.
+  if ("newStep" in base) (base as { newStep?: boolean }).newStep = false;
   base.items = base.items.filter((item) => {
     if (item.type !== "steps") return true;
     for (const s of (item as { steps: ModelStep[] }).steps) steps.push({ label: s.label, text: s.text });
@@ -144,15 +149,23 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
   const ordered = [...changes.filter((c) => c.stage !== "answer"), ...changes.filter((c) => c.stage === "answer")];
   const start = clone(base);
   blanks.forEach((b) => b(start));
-  // In a worked example the table's arrows wait for the scaling step: removing them would move the table.
-  const quiet = (c: Card) => blank && c.items.some((item) => ((tableDoc(item)?.transitions ?? []) as Transition[]).some((t) => t.hidden));
+  // In a worked example the table's arrows wait for its first scaling step (removing them would move the table).
+  // Only while every scaling the frames reveal is still hidden; later ones show their slot until their step.
+  const quiet = (c: Card) => blank && c.items.some((item, i) => {
+    const before = ((tableDoc(base.items[i]) ?? { transitions: [] }).transitions ?? []) as Transition[];
+    const now = ((tableDoc(item)?.transitions ?? []) as Transition[]);
+    const ours = now.filter((_, ti) => !before[ti]?.hidden);
+    return ours.length > 0 && ours.every((t) => t.hidden);
+  });
   const frames: ModelFrame[] = [{ card: start, stage: "start", step: -1, quiet: quiet(start) }];
   let card2 = start;
   let lit = -1;
+  const groups = [...new Set(ordered.map((c) => GROUP[c.stage]).filter((g) => g < 4))];
+  const stepOf = (stage: ModelStage) => (steps.length >= 4 ? STEP_OF[stage] : stage === "answer" ? steps.length - 1 : groups.indexOf(GROUP[stage]));
   for (const change of ordered) {
     card2 = clone(card2);
     change.apply(card2);
-    lit = Math.max(lit, Math.min(STEP_OF[change.stage], steps.length - 1));
+    lit = Math.max(lit, Math.min(stepOf(change.stage), steps.length - 1));
     frames.push({ card: card2, stage: change.stage, step: steps.length ? lit : -1, quiet: quiet(card2) });
   }
   return { steps, frames };

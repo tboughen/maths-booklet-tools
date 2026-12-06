@@ -65,6 +65,14 @@ describe("Model board", () => {
     expect(we.frames.at(-1)!.svg).toContain("ratio-scaling-arrow");
   });
 
+  it("takes only a bold written answer for the answer line, never a statement with an equals sign", () => {
+    const we = card(WORKED, 0);
+    const plain = { ...we, items: [...we.items, { type: "text", text: "Find the gradient of y = 2x + 1" }] } as typeof we;
+    const frames = modelCard(plain, true).frames;
+    expect(frames[0].card.items.at(-1)).toMatchObject({ type: "text", text: "Find the gradient of y = 2x + 1" });
+    expect(frames.filter((f) => f.stage === "answer")).toHaveLength(1);
+  });
+
   it("leaves a table's arrows and hidden operation slots off", () => {
     expect(quietScaling('<g class="ratio-scaling-arrow"><path d="M0 0"/></g><g class="ratio-operation" data-hidden="true"><path d="M1 1"/></g><g class="ratio-operation"><text>÷ 2</text></g>')).toBe('<g class="ratio-operation"><text>÷ 2</text></g>');
   });

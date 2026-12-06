@@ -485,7 +485,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       // Arrow and page keys stay with the tick box, so turning a page never pulls focus out of the panel.
       if (target.closest("input[type=checkbox]") && /^(Arrow|Page)/.test(e.key)) return;
       const k = e.key.toLowerCase();
-      if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (liveRef.current) { setLiveUrl(null); return; } if (display) leaveDisplay(); return; }
+      // With the Model board open and the pen away, Escape closes the board (its own handler), never Display.
+      if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (launchOpenRef.current !== null) return; if (liveRef.current) { setLiveUrl(null); return; } if (display) leaveDisplay(); return; }
       // The booklet's own keys wait while a live tool is open over it.
       if (liveRef.current && !e.ctrlKey && !e.metaKey && !/^[pP]$/.test(e.key)) return;
       if (handlePenKey(e, onBuild)) return;

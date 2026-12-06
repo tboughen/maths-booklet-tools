@@ -1012,8 +1012,8 @@ test("a Model button on the Worked example and Our turn opens the Model board: s
   await board.getByRole("button", { name: "Colour on" }).click();
   expect(await we.locator(".present-launch-picture").innerHTML()).not.toContain("#b0125b");
   await board.getByRole("button", { name: "Colour off" }).click();
-  // Space steps the card last used, never the booklet behind.
-  await page.keyboard.press(" ");
+  // The right arrow steps the card last used, never the booklet behind (a focused button keeps Space).
+  await page.keyboard.press("ArrowRight");
   await expect(we.locator(".present-model-steps li.is-now")).toHaveText(/^2:/);
   // Ink on a card stays the same size on the question when the card zooms.
   await page.keyboard.press("p");

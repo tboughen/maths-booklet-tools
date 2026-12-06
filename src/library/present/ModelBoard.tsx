@@ -47,7 +47,7 @@ export function ModelBoard({ title, cards, whiteboards, like, questionSide, draw
   useEffect(() => { try { localStorage.setItem("present-model-colour", colour ? "on" : "off"); } catch { /* A device preference only. */ } }, [colour]);
   const [boards, setBoards] = useState(false);
   const [wb, setWb] = useState(1);
-  const [left, setLeft] = useState<"e" | "o">(start === "o" && !example ? "o" : "e");
+  const [left, setLeft] = useState<"e" | "o">(start === "o" && ourTurn ? "o" : example ? "e" : "o");
   const pictures = useMemo(() => new Map<ModelKey, ModelPictures | null>(), []);
   const get = useCallback((k: ModelKey) => { if (!pictures.has(k)) pictures.set(k, draw(k)); return pictures.get(k) ?? null; }, [draw, pictures]);
   // Opened from Our turn, the worked example shows in full beside it (it has been modelled already).
@@ -62,27 +62,32 @@ export function ModelBoard({ title, cards, whiteboards, like, questionSide, draw
     setFocus(k);
   };
   const close = useCallback(() => onClose(boards ? questionSide : (example ?? ourTurn)?.side ?? questionSide), [boards, example, ourTurn, onClose, questionSide]);
-  const focusRef = useRef(focus); focusRef.current = shown.includes(focus) ? focus : shown[0];
-  // Space and the arrow keys step the chosen card, never the booklet behind; Escape goes back, unless the pen is out.
+  const live = useRef({ focus, step, close, active });
+  live.current = { focus: shown.includes(focus) ? focus : shown[0], step, close, active };
+  // Space, the left and right arrows and the page keys step the chosen card, never the booklet behind (up and down
+  // scroll a tall card); Escape goes back, unless the pen is out. A focused button keeps Space; the pen bar its arrows.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select")) return;
-      if (/^( |Arrow(Right|Left|Up|Down)|Page(Up|Down))$/.test(e.key)) {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest?.("input, textarea, select, .qb-annotate-bar")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === " " && target?.closest?.("button")) return;
+      if (/^( |Arrow(Right|Left)|Page(Up|Down))$/.test(e.key)) {
         e.preventDefault(); e.stopPropagation();
-        step(focusRef.current, e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp" ? -1 : 1);
+        live.current.step(live.current.focus, e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 1);
         return;
       }
-      if (e.key !== "Escape" || active) return;
-      e.preventDefault(); e.stopPropagation(); close();
+      if (e.key !== "Escape" || live.current.active) return;
+      e.preventDefault(); e.stopPropagation(); live.current.close();
     };
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  });
+  }, []);
   const from = (spot?: ModelSpot) => (spot ? `from page ${spot.side}` : "");
   const backLabel = boards ? "Back to Your turn" : `Back to page ${(example ?? ourTurn)?.side ?? questionSide}`;
 
   return (
-    <div className="present-model" style={{ cursor }} role="dialog" aria-label={`Model: ${title}`}>
+    <div className="present-model" style={{ cursor }} role="dialog" aria-modal="true" aria-label={`Model: ${title}`}>
       <div className="present-model-sheet">
         <div className="present-model-head">
           <h2>{title}</h2>
@@ -180,7 +185,7 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
           <div className="present-model-content" style={{ width: Math.max(room.width, width * scale), height: Math.max(room.height, tall) }}>
             <div ref={content} className="present-model-flow" style={{ width: width * scale }}>
               {!frame ? <p className="present-warning" role="alert">This card could not be drawn.</p>
-                : <div className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={{ __html: prefixSvgIds(drawn[now], prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${frame.height * PT * scale}"`) }} />}
+                : <div className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={{ __html: prefixSvgIds(drawn[now], prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${height * scale}"`) }} />}
               {!!pictures?.steps.length && <ol className="present-model-steps" style={{ fontSize: STEP_TYPE * scale, padding: `0 ${4 * PT * scale}px ${4 * PT * scale}px` }}>
                 {pictures.steps.map((s, i) => <li key={i} className={i < lit ? "is-done" : i === lit ? "is-now" : undefined}><b>{s.label || i + 1}:</b> <StepText text={s.text} /></li>)}
               </ol>}
@@ -193,7 +198,7 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
       <div className="present-model-foot">
         <button type="button" className="present-model-button" disabled={now === 0} onClick={() => onStep(-1)}>Back</button>
         <button type="button" className="present-model-button is-solid" disabled={now >= last} onClick={() => onStep(1)}>{next}</button>
-        <span className="present-model-dots" aria-label={`Step ${now} of ${last}`}>{Array.from({ length: last }, (_, i) => <i key={i} className={i < now ? "is-on" : undefined} />)}</span>
+        <span className="present-model-dots" role="img" aria-label={now === 0 ? "Not started" : `Step ${now} of ${last}`}>{Array.from({ length: last }, (_, i) => <i key={i} className={i < now ? "is-on" : undefined} />)}</span>
         <span className="present-launch-gap" />
         {(over || zoom !== 1) && <span className="present-model-zoom" role="group" aria-label="Zoom">
           <button type="button" className="present-model-button is-icon" aria-label="Zoom out" title="Zoom out" disabled={zi <= 0} onClick={() => zoomTo(ZOOMS[zi - 1])}><ZoomOut size={20} aria-hidden="true" /></button>
