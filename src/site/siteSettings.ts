@@ -146,7 +146,8 @@ function reconcile(fetcher: typeof fetch, first = false): Promise<void> {
     let data: { settings?: Saved | null; version?: string | null; me?: string; email?: string };
     try {
       const response = await fetcher(endpoint(), { cache: "no-store" });
-      if (!response.ok || !/json/.test(response.headers.get("Content-Type") ?? "")) throw new Error("no site");
+      // An unread body holds the request open (Playwright's networkidle never comes), so drop it before giving up.
+      if (!response.ok || !/json/.test(response.headers.get("Content-Type") ?? "")) { await response.body?.cancel(); throw new Error("no site"); }
       data = await response.json();
     } catch {
       setState({ status: first ? "local" : "error" });
@@ -174,8 +175,8 @@ function reconcile(fetcher: typeof fetch, first = false): Promise<void> {
     try {
       const response = await fetcher(endpoint(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ settings: { schema: 1, updated: new Date().toISOString(), ...merged }, version: data.version ?? null }) });
       // Another computer saved in between: read again and merge with what it saved.
-      if (response.status === 409 && !first409) { first409 = true; again = fetcher; return; }
-      if (!response.ok) throw new Error("not saved");
+      if (response.status === 409 && !first409) { await response.body?.cancel(); first409 = true; again = fetcher; return; }
+      if (!response.ok) { await response.body?.cancel(); throw new Error("not saved"); }
       const body = (await response.json().catch(() => ({}))) as { updated?: string };
       if (body.updated) setStamp(body.updated);
       // A setting changed again while saving stays marked, for the next save.

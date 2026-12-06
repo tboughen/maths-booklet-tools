@@ -29,7 +29,7 @@ export type SharedPlace = { class: string; teacher: string; sharedAt: string; mi
 export async function loadSharedPlaces(fetcher: typeof fetch = fetch): Promise<SharedPlace[]> {
   try {
     const response = await fetcher(`${siteBase()}api/settings/classes`, { cache: "no-store" });
-    if (!response.ok || !/json/.test(response.headers.get("Content-Type") ?? "")) return [];
+    if (!response.ok || !/json/.test(response.headers.get("Content-Type") ?? "")) { await response.body?.cancel(); return []; }
     const body = (await response.json()) as { classes?: SharedPlace[] };
     return Array.isArray(body.classes) ? body.classes : [];
   } catch {
