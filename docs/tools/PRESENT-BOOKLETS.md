@@ -194,7 +194,10 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   - *Exit* sits alone at the very bottom of the right-hand column, after a 56 px gap with a thin line, with its word
     and a soft red edge, so a tap meant for Fold or Show answers never leaves Display. Fold is alone at the top. For 8
     seconds after leaving Display (Exit, Esc or leaving full screen), a "Back to Display" button at the top of Present
-    returns to it on the same page, with the clock still running (`useDisplayClock.ts` keeps the clock in Present).
+    returns to it on the same page, with the clock still running (`useDisplayClock.ts` keeps the clock in Present);
+    any other way into Display starts afresh on a stopped 5-minute timer with no board clock. The clock is worked out
+    from the computer's time, so it never drifts. In full screen the browser itself takes Esc to leave full screen, so
+    there Esc leaves Display even with a card open; Back to Display undoes it.
   - *Clock*: the ribbon shows only the time. Tapping it opens the clock card beside the ribbon (closed by a click
     anywhere else or Esc): Timer | Stopwatch, quick lengths 1, 2, 5, 10, 20 and 50 minutes, − 1 min and + 1 min (1 to
     60 minutes), Start/Pause (Again when time is up), Reset, "Put a big clock on the board" and "Chime when time is up"
@@ -206,8 +209,8 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   - *Time up*: the clock turns red and the ribbon's edge (and the board clock's) pulses red five times; with reduced
     motion it stays red.
   - *Lesson and Page wheels* replace the lesson list with sides 1 to 8: the booklet's real page numbers (the number
-    printed in each page's footer is its page in the file). Five pills each, all the same size in both wheels and fully
-    rounded; a lesson break is a line alone in the gap between two pills, and every gap is the same height so the
+    printed in each page's footer is its page in the file). Five fully rounded pills each, the middle one largest and
+    the outer ones smaller and fainter, exactly the same sizes in both wheels; a lesson break is a line alone in the gap between two pills, and every gap is the same height so the
     wheels line up. The mouse wheel or a finger dragged up or down steps a wheel, and the page moves once it has
     settled for 0.3 s; a tap on a pill moves at once. The page wheel runs through the whole booklet, so the lesson wheel
     follows it; a lesson pill goes to that lesson's first page. A lesson booklet has only the Page wheel; a starter run

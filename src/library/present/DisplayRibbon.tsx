@@ -98,6 +98,8 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
     const id = window.setTimeout(() => { goTo(aim); setAim(null); }, SETTLE_MS);
     return () => window.clearTimeout(id);
   }, [aim, goTo]);
+  // A wheel still settling gives way when the page is moved another way (arrows, keys) or the document changes.
+  useEffect(() => { setAim(null); }, [page, kind, pages]);
   // A new starter always opens with its answers hidden, so pupils never see the next one's answers.
   // Also when the ribbon turns from a lesson to its starter, since the ribbon stays mounted across the switch.
   useEffect(() => { if (kind === "starter") setAnswers(false); }, [page, kind]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -145,16 +147,25 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
   }, []);
   // The big clock on the board: dragged by its dots, kept inside the screen, and remembered on this computer.
   const dragBoard = useRef<{ dx: number; dy: number; id: number } | null>(null);
-  const [boardAt, setBoardAt] = useState(c.spot ?? { x: 32, y: 24 });
+  const [boardAt, setBoardAtState] = useState(c.spot ?? { x: 32, y: 24 });
+  const boardNow = useRef(boardAt);
+  const setBoardAt = (p: { x: number; y: number }) => { boardNow.current = p; setBoardAtState(p); };
   const inside = (x: number, y: number) => {
     const w = boardBox.current?.offsetWidth ?? 320, h = boardBox.current?.offsetHeight ?? 120;
     const right = (self.current?.getBoundingClientRect().left ?? window.innerWidth) - w - 8;
     return { x: Math.round(Math.max(8, Math.min(right, x))), y: Math.round(Math.max(8, Math.min(window.innerHeight - h - 8, y))) };
   };
-  useEffect(() => { if (c.board) setBoardAt((p) => inside(p.x, p.y)); }, [c.board, folded]);
+  // Kept inside the screen when it appears, when the ribbon folds and whenever the window changes size (full screen).
+  useEffect(() => {
+    if (!c.board) return;
+    const fit = () => setBoardAt(inside(boardNow.current.x, boardNow.current.y));
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [c.board, folded]);
   const grab = (e: ReactPointerEvent<HTMLButtonElement>) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); dragBoard.current = { dx: e.clientX - boardAt.x, dy: e.clientY - boardAt.y, id: e.pointerId }; };
   const slide = (e: ReactPointerEvent) => { const d = dragBoard.current; if (d && d.id === e.pointerId) setBoardAt(inside(e.clientX - d.dx, e.clientY - d.dy)); };
-  const drop = () => { if (dragBoard.current) { dragBoard.current = null; c.setSpot(boardAt); } };
+  const drop = () => { if (dragBoard.current) { dragBoard.current = null; c.setSpot(boardNow.current); } };
 
   const starter = kind === "starter";
   const name = c.watch ? "Stopwatch" : "Timer";
@@ -195,7 +206,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
       <button type="button" onClick={c.reset}>Reset</button>
     </div>
     <button type="button" aria-pressed={c.board} onClick={() => c.setBoard(!c.board)}>{c.board ? "Take the clock off the board" : "Put a big clock on the board"}</button>
-    <label className="present-clock-chime"><input type="checkbox" checked={c.sound} onChange={(e) => c.setSound(e.target.checked)} />Chime when time is up</label>
+    <label className="present-clock-chime" onMouseDown={(e) => e.preventDefault()}><input type="checkbox" checked={c.sound} onChange={(e) => c.setSound(e.target.checked)} />Chime when time is up</label>
   </div>;
 
   const list = starter
