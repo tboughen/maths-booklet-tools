@@ -1,0 +1,215 @@
+/**
+ * The Model board (Tim, 6 December 2026; docs/tools/PRESENT-BOOKLETS.md "Model board"). The "Model" button on a
+ * lesson's Worked example or Our turn opens them side by side over the booklet, laid out like a Display page: the
+ * section's own heading, then two equal cards. Each card builds up one step at a time (the worked example opens
+ * blank), lighting the card's numbered steps, in colour on screen. Whiteboards swaps the right card for ten questions
+ * like the Your turn's first question, one at a time, and the left card keeps the Worked example or Our turn.
+ * - Back and Next step are pinned to the bottom of each card. A tall card scrolls inside itself, with a fade at the
+ *   top or bottom to show there is more; − and + zoom it when it needs scrolling.
+ * - Each card's ink belongs to the card and is measured in the card's own units, so it scrolls and zooms with the
+ *   question and never moves on it. The ink is the class's, saved with the booklet's.
+ */
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, LogOut, ZoomIn, ZoomOut } from "lucide-react";
+import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationLayer";
+import type { Stroke } from "../../bank/annotations";
+import type { ModelPictures, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
+import { prefixSvgIds } from "../../../packages/resource-core/src/svg-ids";
+import { colourFrames } from "./modelColour";
+
+/** Millimetres to the PDF points the pen measures in. */
+const PT = 72 / 25.4;
+/** The numbered steps' type size, in points of the card (so it zooms with the drawing). */
+const STEP_TYPE = 11;
+/** Zoom steps; 1 fits the card's width. */
+const ZOOMS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
+
+/** "e" the Worked example, "o" Our turn, "y1" to "y10" the whiteboards. */
+export type ModelKey = "e" | "o" | `y${number}`;
+/** The frames of one card, drawn on demand. */
+export type ModelDrawer = (key: ModelKey) => ModelPictures | null;
+
+type Props = {
+  title: string; cards: ModelSpot[]; whiteboards: number; /** The Your turn's first question, e.g. "Q1". */ like: string;
+  /** The side the Your turn's first question prints on. */ questionSide: number;
+  draw: ModelDrawer; start: "e" | "o";
+  inkKey: (card: ModelKey) => string; strokes: (key: string) => Stroke[]; onCommit: (key: string, strokes: Stroke[]) => void;
+  active: boolean; settings: AnnotationSettings; tint?: string; cursor?: string;
+  /** Back to the booklet, at this side. */ onClose: (side: number) => void;
+  /** The ink keys of the cards on the board now, so the pen bar's Clear clears what the teacher sees. */ onShowing?: (keys: string[]) => void;
+};
+
+const colourPreference = () => { try { return localStorage.getItem("present-model-colour") !== "off"; } catch { return true; } };
+
+export function ModelBoard({ title, cards, whiteboards, like, questionSide, draw, start, inkKey, strokes, onCommit, active, settings, tint, cursor, onClose, onShowing }: Props) {
+  const example = cards.find((c) => c.card === 0), ourTurn = cards.find((c) => c.card === 1);
+  const [colour, setColour] = useState(colourPreference);
+  useEffect(() => { try { localStorage.setItem("present-model-colour", colour ? "on" : "off"); } catch { /* A device preference only. */ } }, [colour]);
+  const [boards, setBoards] = useState(false);
+  const [wb, setWb] = useState(1);
+  const [left, setLeft] = useState<"e" | "o">(start === "o" && !example ? "o" : "e");
+  const pictures = useMemo(() => new Map<ModelKey, ModelPictures | null>(), []);
+  const get = useCallback((k: ModelKey) => { if (!pictures.has(k)) pictures.set(k, draw(k)); return pictures.get(k) ?? null; }, [draw, pictures]);
+  // Opened from Our turn, the worked example shows in full beside it (it has been modelled already).
+  const [steps, setSteps] = useState<Record<string, number>>(() => (start === "o" ? { e: Math.max(0, (get("e")?.frames.length ?? 1) - 1) } : {}) as Record<string, number>);
+  const [focus, setFocus] = useState<ModelKey>(start);
+  const shown: ModelKey[] = boards ? [left, `y${wb}`] : [example ? "e" : "o", ...(example && ourTurn ? ["o" as const] : [])];
+  const showingKeys = shown.map(inkKey).join("\n");
+  useEffect(() => { onShowing?.(showingKeys.split("\n")); }, [showingKeys, onShowing]);
+  const step = (k: ModelKey, by: number) => {
+    const last = (get(k)?.frames.length ?? 1) - 1;
+    setSteps((s) => ({ ...s, [k]: Math.max(0, Math.min(last, (s[k] ?? 0) + by)) }));
+    setFocus(k);
+  };
+  const close = useCallback(() => onClose(boards ? questionSide : (example ?? ourTurn)?.side ?? questionSide), [boards, example, ourTurn, onClose, questionSide]);
+  const focusRef = useRef(focus); focusRef.current = shown.includes(focus) ? focus : shown[0];
+  // Space and the arrow keys step the chosen card, never the booklet behind; Escape goes back, unless the pen is out.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select")) return;
+      if (/^( |Arrow(Right|Left|Up|Down)|Page(Up|Down))$/.test(e.key)) {
+        e.preventDefault(); e.stopPropagation();
+        step(focusRef.current, e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp" ? -1 : 1);
+        return;
+      }
+      if (e.key !== "Escape" || active) return;
+      e.preventDefault(); e.stopPropagation(); close();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  });
+  const from = (spot?: ModelSpot) => (spot ? `from page ${spot.side}` : "");
+  const backLabel = boards ? "Back to Your turn" : `Back to page ${(example ?? ourTurn)?.side ?? questionSide}`;
+
+  return (
+    <div className="present-model" style={{ cursor }} role="dialog" aria-label={`Model: ${title}`}>
+      <div className="present-model-sheet">
+        <div className="present-model-head">
+          <h2>{title}</h2>
+          <span className="present-launch-gap" />
+          <button type="button" className="present-model-button" aria-pressed={colour} onClick={() => setColour(!colour)}>{colour ? "Colour on" : "Colour off"}</button>
+          {whiteboards > 0 && <button type="button" className={`present-model-button${boards ? " is-on" : ""}`} aria-pressed={boards} onClick={() => { setBoards(!boards); if (!boards) setFocus(`y${wb}`); }}>{boards ? "Close whiteboards" : "Whiteboards"}</button>}
+          <button type="button" className="present-model-button is-exit" onClick={close} title={`${backLabel} · Esc`}><LogOut size={18} aria-hidden="true" />{backLabel}</button>
+        </div>
+        <div className="present-model-cards">
+          {shown.map((k, i) => {
+            const isWb = k.startsWith("y");
+            const n = isWb ? Number(k.slice(1)) : 0;
+            const head = isWb
+              ? <><WhiteboardIcon /><h3>Whiteboard</h3><span className="present-model-from">like {like} · {n} of {whiteboards}</span></>
+              : boards && i === 0 && example && ourTurn
+                ? <><h3>{k === "e" ? example.title : ourTurn.title}</h3><span className="present-launch-gap" />
+                    <span className="present-model-segment" role="group" aria-label="Worked example or Our turn">
+                      <button type="button" aria-pressed={left === "e"} onClick={() => setLeft("e")}>{example.title}</button>
+                      <button type="button" aria-pressed={left === "o"} onClick={() => setLeft("o")}>{ourTurn.title}</button>
+                    </span></>
+                : <><h3>{(k === "e" ? example : ourTurn)?.title}</h3><span className="present-model-from">{from(k === "e" ? example : ourTurn)}</span></>;
+            return (
+              <ModelCardView key={isWb ? "y" : k} cardKey={k} head={head} pictures={get(k)} at={steps[k] ?? 0} colour={colour} next={isWb ? "Show next" : "Next step"}
+                onStep={(by) => step(k, by)} onFocus={() => setFocus(k)}
+                pager={isWb ? { at: n, of: whiteboards, go: (to) => { setWb(to); setFocus(`y${to}`); } } : undefined}
+                strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} />
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The MathsDock icon for a mini whiteboard: a landscape board with writing, and the marker pen as the accent. */
+function WhiteboardIcon() {
+  return (
+    <svg className="md-icon present-model-wbicon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="1.5" y="5" width="17.5" height="12.5" rx="3" />
+      <path d="M5 11c1.3-2.2 2.6 1.1 3.9-.6S11.5 9 12.8 8" />
+      <path d="M5 14h5" />
+      <path className="md-icon-part" stroke="var(--md-blue, #0f62fe)" d="M14.5 19l6-8 2 1.5-6 8-2.6.9z" />
+    </svg>
+  );
+}
+
+type CardProps = {
+  cardKey: ModelKey; head: React.ReactNode; pictures: ModelPictures | null; at: number; colour: boolean; next: string;
+  onStep: (by: number) => void; onFocus: () => void; pager?: { at: number; of: number; go: (n: number) => void };
+  strokes: Stroke[]; onCommit: (s: Stroke[]) => void; active: boolean; settings: AnnotationSettings; tint?: string;
+};
+
+function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFocus, pager, strokes, onCommit, active, settings, tint }: CardProps) {
+  const body = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState({ width: 0, height: 0 });
+  const [tall, setTall] = useState(0);
+  const [zoom, setZoom] = useState(1);
+  const [fade, setFade] = useState({ up: false, down: false });
+  useEffect(() => { setZoom(1); body.current?.scrollTo(0, 0); }, [cardKey]);
+  useLayoutEffect(() => {
+    const el = body.current, c = content.current;
+    if (!el || !c) return;
+    const watch = new ResizeObserver(() => { setRoom({ width: el.clientWidth, height: el.clientHeight }); setTall(c.offsetHeight); });
+    watch.observe(el); watch.observe(c);
+    return () => watch.disconnect();
+  }, []);
+  const prefix = `model${useId().replace(/[^a-zA-Z0-9]/g, "")}-`;
+  const frames = useMemo(() => pictures?.frames ?? [], [pictures]);
+  const drawn = useMemo(() => (colour ? colourFrames(frames) : frames.map((f) => f.svg)), [frames, colour]);
+  const last = Math.max(0, frames.length - 1), now = Math.min(at, last), frame = frames[now];
+  const width = frame ? frame.width * PT : 1, height = frame ? Math.max(...frames.map((f) => f.height)) * PT : 1;
+  // Zoom 1 fits the drawing to the card's width.
+  const scale = room.width > 0 ? (room.width / width) * zoom : 1;
+  const lit = frame?.step ?? -1;
+  const over = tall > room.height + 2 || width * scale > room.width + 2;
+  const fades = useCallback(() => {
+    const el = body.current;
+    if (el) setFade({ up: el.scrollTop > 2, down: el.scrollTop + el.clientHeight < el.scrollHeight - 2 });
+  }, []);
+  useLayoutEffect(fades, [fades, tall, room, scale]);
+  const zoomTo = (to: number) => {
+    const el = body.current, ratio = to / zoom;
+    setZoom(to);
+    // The middle of what is in view stays in view.
+    if (el) requestAnimationFrame(() => { el.scrollTop = (el.scrollTop + el.clientHeight / 2) * ratio - el.clientHeight / 2; });
+  };
+  const zi = ZOOMS.indexOf(zoom);
+  const ink = { width: Math.max(room.width, width * scale) / scale, height: Math.max(room.height, tall) / scale };
+  return (
+    <section className={`present-model-card${cardKey.startsWith("y") ? " is-whiteboard" : ""}`} onPointerDown={onFocus}>
+      <div className="present-model-card-head">{head}</div>
+      <div className={`present-model-bodywrap${fade.up ? " is-up" : ""}${fade.down ? " is-down" : ""}`}>
+        <div ref={body} className="present-model-body" onScroll={fades}>
+          <div className="present-model-content" style={{ width: Math.max(room.width, width * scale), height: Math.max(room.height, tall) }}>
+            <div ref={content} className="present-model-flow" style={{ width: width * scale }}>
+              {!frame ? <p className="present-warning" role="alert">This card could not be drawn.</p>
+                : <div className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={{ __html: prefixSvgIds(drawn[now], prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${frame.height * PT * scale}"`) }} />}
+              {!!pictures?.steps.length && <ol className="present-model-steps" style={{ fontSize: STEP_TYPE * scale, padding: `0 ${4 * PT * scale}px ${4 * PT * scale}px` }}>
+                {pictures.steps.map((s, i) => <li key={i} className={i < lit ? "is-done" : i === lit ? "is-now" : undefined}><b>{s.label || i + 1}:</b> <StepText text={s.text} /></li>)}
+              </ol>}
+            </div>
+            {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
+            <div className="present-model-ink"><AnnotationLayer strokes={strokes} width={ink.width} height={ink.height} scale={scale} active={active} settings={settings} onCommit={onCommit} /></div>
+          </div>
+        </div>
+      </div>
+      <div className="present-model-foot">
+        <button type="button" className="present-model-button" disabled={now === 0} onClick={() => onStep(-1)}>Back</button>
+        <button type="button" className="present-model-button is-solid" disabled={now >= last} onClick={() => onStep(1)}>{next}</button>
+        <span className="present-model-dots" aria-label={`Step ${now} of ${last}`}>{Array.from({ length: last }, (_, i) => <i key={i} className={i < now ? "is-on" : undefined} />)}</span>
+        <span className="present-launch-gap" />
+        {(over || zoom !== 1) && <span className="present-model-zoom" role="group" aria-label="Zoom">
+          <button type="button" className="present-model-button is-icon" aria-label="Zoom out" title="Zoom out" disabled={zi <= 0} onClick={() => zoomTo(ZOOMS[zi - 1])}><ZoomOut size={20} aria-hidden="true" /></button>
+          <button type="button" className="present-model-button is-icon" aria-label="Zoom in" title="Zoom in" disabled={zi >= ZOOMS.length - 1} onClick={() => zoomTo(ZOOMS[zi + 1])}><ZoomIn size={20} aria-hidden="true" /></button>
+        </span>}
+        {pager && <>
+          <span className="present-launch-gap" />
+          <button type="button" className="present-model-button is-icon" aria-label="Previous whiteboard" disabled={pager.at <= 1} onClick={() => pager.go(pager.at - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
+          <button type="button" className="present-model-button is-icon" aria-label="Next whiteboard" disabled={pager.at >= pager.of} onClick={() => pager.go(pager.at + 1)}><ChevronRight size={20} aria-hidden="true" /></button>
+        </>}
+      </div>
+    </section>
+  );
+}
+
+/** A step's words, with *x* in italics as the booklet prints them. */
+function StepText({ text }: { text: string }) {
+  return <>{text.split(/(\*[^*]+\*)/).map((part, i) => (/^\*[^*]+\*$/.test(part) ? <i key={i}>{part.slice(1, -1)}</i> : part))}</>;
+}

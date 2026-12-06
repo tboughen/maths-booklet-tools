@@ -9,6 +9,7 @@ import { z } from "zod";
 import { cardSchema, type Card } from "./schema";
 import { lessonLabels, validateBooklet, type Booklet } from "./booklet";
 import { renderBooklet, type BookletRenderOptions } from "./booklet-render";
+import { modelCard, modelSection, quietScaling, type ModelStage, type ModelStep } from "./booklet-model";
 
 /** Most You do questions a launch holds (Tim, 5 December 2026: ten). */
 export const LAUNCH_YOU_DO = 10;
@@ -58,7 +59,11 @@ export function readLaunchSource(input: unknown): LaunchSource | null {
 
 /** Where a launch's question prints: the side of the lesson's own PDF (1-based) and the card's box in millimetres. */
 export type LaunchSpot = { launch: number; side: number; x: number; y: number; w: number; h: number; /** The question's printed number, e.g. "Q1". */ label: string;
-  /** How many sides the lesson has: a PDF with another count (a unit booklet, say) is not the lesson's own, so its sides don't match. */ sides: number };
+  /** How many sides the lesson has: a PDF with another count (a unit booklet, say) is not the lesson's own, so its sides don't match. */ sides: number;
+  /** The Model board's worked section (just before the question) and where its Worked example and Our turn print. */
+  model?: { section: number; title: string; cards: ModelSpot[] } };
+/** A Worked example or Our turn card on a lesson side, with its title. */
+export type ModelSpot = { card: number; title: string; side: number; x: number; y: number; w: number; h: number };
 
 /**
  * Where each launch's question is on the lesson's sides, from the same plan that drew the PDF. A lesson PDF holds
@@ -73,7 +78,16 @@ export function launchSpots(source: LaunchSource, options: Pick<BookletRenderOpt
     const first = rendered.lessonPages[l.lesson];
     const number = lessonLabels(source.booklet.document.lessons[l.lesson])[l.section]?.[l.card];
     const sides = (rendered.lessonPages[l.lesson + 1] ?? rendered.retrievalPage ?? rendered.revisionPage ?? rendered.pages.length + 1) - first;
-    if (spot && first) spots.push({ launch: i, side: spot.page - first + 1, x: spot.x, y: spot.y, w: spot.w, h: spot.h, label: number == null ? "the question" : `Q${number}`, sides });
+    const lesson = source.booklet.document.lessons[l.lesson];
+    const ms = modelSection(lesson.sections, l.section);
+    const model = ms == null ? undefined : {
+      section: ms, title: lesson.sections[ms].title,
+      cards: lesson.sections[ms].cards.slice(0, 2).flatMap((c, ci) => {
+        const at = rendered.cards.find((r) => r.lesson === l.lesson && r.section === ms && r.card === ci);
+        return at ? [{ card: ci, title: c.title || (ci === 0 ? "Worked example" : "Our turn"), side: at.page - first + 1, x: at.x, y: at.y, w: at.w, h: at.h }] : [];
+      }),
+    };
+    if (spot && first) spots.push({ launch: i, side: spot.page - first + 1, x: spot.x, y: spot.y, w: spot.w, h: spot.h, label: number == null ? "the question" : `Q${number}`, sides, ...(model?.cards.length ? { model } : {}) });
   });
   return spots;
 }
@@ -87,11 +101,38 @@ export type LaunchCardPicture = { svg: string; width: number; height: number };
  * the page is cropped to the card.
  */
 export function launchCardPicture(source: LaunchSource, launch: Launch, card: Card, view: "pupil" | "answers" = "pupil"): LaunchCardPicture | null {
-  const lesson = source.booklet.document.lessons[launch.lesson];
-  const section = lesson?.sections[launch.section];
+  return cardPicture(source, launch.lesson, launch.section, card, view);
+}
+
+/** One card drawn as it would print in the given section (its column width), cropped to the card. */
+export function cardPicture(source: LaunchSource, lessonIndex: number, sectionIndex: number, card: Card, view: "pupil" | "answers" = "pupil"): LaunchCardPicture | null {
+  let one: Booklet | null;
+  try { one = oneCardBooklet(source, lessonIndex, sectionIndex, card); } catch { return null; }
+  if (!one) return null;
+  const rendered = renderBooklet(one, { view, style: "mathsdock", natural: true });
+  const spot = rendered.cards.find((c) => c.section === 0 && c.card === 0);
+  const page = spot ? rendered.pages[spot.page - 1] : undefined;
+  if (!spot || !page) return null;
+  const pad = 1;
+  const width = spot.w + 2 * pad, height = spot.h + 2 * pad;
+  const svg = page
+    .replace(/width="[\d.]+mm" height="[\d.]+mm" viewBox="[^"]*"/, `width="${width}mm" height="${height}mm" viewBox="${spot.x - pad} ${spot.y - pad} ${width} ${height}"`)
+    .replace(/<rect width="210" height="297" fill="white"\/>/, "");
+  return { svg, width, height };
+}
+
+/** A card as the booklet keeps it once checked (diagrams as saved envelopes), as it would print in that section. */
+export function normalCard(source: LaunchSource, lessonIndex: number, sectionIndex: number, card: Card): Card | null {
+  try { return oneCardBooklet(source, lessonIndex, sectionIndex, card)?.document.lessons[0].sections[0].cards[0] ?? null; } catch { return null; }
+}
+
+/** A booklet holding only this card, in a copy of its section (unnumbered, no title or banners). */
+function oneCardBooklet(source: LaunchSource, lessonIndex: number, sectionIndex: number, card: Card): Booklet | null {
+  const lesson = source.booklet.document.lessons[lessonIndex];
+  const section = lesson?.sections[sectionIndex];
   if (!lesson || !section) return null;
   const doc = source.booklet.document;
-  const one: Booklet = validateBooklet({
+  return validateBooklet({
     ...source.booklet,
     document: {
       ...doc,
@@ -110,16 +151,38 @@ export function launchCardPicture(source: LaunchSource, launch: Launch, card: Ca
       ],
     },
   });
-  const rendered = renderBooklet(one, { view, style: "mathsdock", natural: true });
-  const spot = rendered.cards.find((c) => c.section === 0 && c.card === 0);
-  const page = spot ? rendered.pages[spot.page - 1] : undefined;
-  if (!spot || !page) return null;
-  const pad = 1;
-  const width = spot.w + 2 * pad, height = spot.h + 2 * pad;
-  const svg = page
-    .replace(/width="[\d.]+mm" height="[\d.]+mm" viewBox="[^"]*"/, `width="${width}mm" height="${height}mm" viewBox="${spot.x - pad} ${spot.y - pad} ${width} ${height}"`)
-    .replace(/<rect width="210" height="297" fill="white"\/>/, "");
-  return { svg, width, height };
+}
+
+/** One frame of a Model board card, drawn: every frame of a card has the same size, so ink never moves. */
+export type ModelPicture = LaunchCardPicture & { stage: ModelStage; step: number };
+export type ModelPictures = { steps: ModelStep[]; frames: ModelPicture[] };
+
+/**
+ * A card's Model board frames, drawn as the booklet draws it in that section (docs/tools/PRESENT-BOOKLETS.md "Model
+ * board"). `blank` opens it blank (a worked example); otherwise it opens as pupils see it. Null if it cannot be drawn.
+ */
+export function modelPictures(source: LaunchSource, lessonIndex: number, sectionIndex: number, card: Card, blank: boolean): ModelPictures | null {
+  const normal = normalCard(source, lessonIndex, sectionIndex, card);
+  if (!normal) return null;
+  const model = modelCard(normal, blank);
+  const frames: ModelPicture[] = [];
+  for (const f of model.frames) {
+    const p = cardPicture(source, lessonIndex, sectionIndex, f.card, "pupil");
+    if (!p) return null;
+    frames.push({ ...boardCard(f.quiet ? quietScaling(p.svg) : p.svg, p), stage: f.stage, step: f.step });
+  }
+  return { steps: model.steps, frames };
+}
+
+/** The card's empty title row, in millimetres: the board shows the title in the card's own heading instead. */
+const TITLE_ROW = 8;
+/** A drawn card for the board: no frame (the board's card is the frame) and no empty title row. */
+function boardCard(svg: string, p: LaunchCardPicture): LaunchCardPicture {
+  const height = p.height - TITLE_ROW;
+  const out = svg
+    .replace(/(<rect [^>]*rx="2" fill="white") stroke="[^"]*" stroke-width="[^"]*"/, "$1")
+    .replace(/width="([\d.]+)mm" height="[\d.]+mm" viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) [\d.]+"/, (_m, w: string, x: string, y: string, vw: string) => `width="${w}mm" height="${height}mm" viewBox="${x} ${Number(y) + TITLE_ROW} ${vw} ${height}"`);
+  return { svg: out, width: p.width, height };
 }
 
 /** The launch cards in board order: the I do, the We do, then each You do. */

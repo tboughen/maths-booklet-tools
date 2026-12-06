@@ -967,16 +967,18 @@ test("a live tool chip opens the tool over the lesson, in Display too, and Back 
   await expect(live).toHaveCount(0);
 });
 
-test("a launch button beside a skill's first question opens its I do / We do / You do board, never more than two halves", async ({ page }) => {
+test("a Model button on the Worked example and Our turn opens the Model board: steps, colour, zoom, whiteboards and ink on each card", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
-  const { a7Booklet } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
   const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
-  const lesson = a7Booklet.document.lessons[0];
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+  const lesson = booklet.document.lessons[0];
   const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
   const base = lesson.sections[section].cards[0];
-  const booklet = { ...a7Booklet, document: { ...a7Booklet.document, lessons: [lesson] } };
   const source = { code: "A7.04", booklet, launches: [{ section, card: 0, skill: "Whole-number gradients", instruction: "Find the gradient of the line.", iDo: base, weDo: base, youDo: [base, base, base] }] };
   const spot = launchSpots(readLaunchSource(source)!)[0];
+  const example = spot.model!.cards[0];
   const list = JSON.parse(fixture);
   const a704 = list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet");
   a704.files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
@@ -986,68 +988,68 @@ test("a launch button beside a skill's first question opens its I do / We do / Y
     : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
   await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
   await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
-  const open = page.getByRole("button", { name: `I do, We do, You do for ${spot.label}` });
+  // One "Model" button on the heading of the Worked example and one on Our turn, on the side where they print.
+  const open = page.getByRole("button", { name: "Model the Worked example" });
   await expect(open).toHaveCount(1);
-  // A navy "I do" pill on the top edge of the question, on the side where it prints.
-  await expect(page.locator(`.present-side[data-side="${spot.side}"] .present-launch-open`)).toHaveCount(1);
-  await expect(open).toHaveText("I do");
+  await expect(page.locator(`.present-side[data-side="${example.side}"] .present-model-open`)).toHaveCount(2);
+  await expect(open).toHaveText("Model");
   await open.scrollIntoViewIfNeeded();
   await open.click();
-  const board = page.getByRole("dialog", { name: `I do, We do, You do for question ${spot.label}` });
+  const board = page.getByRole("dialog", { name: `Model: ${spot.model!.title}` });
   await expect(board).toBeVisible();
-  await expect(board.locator(".present-launch-half")).toHaveCount(2);
-  await expect(board.locator(".present-launch-badge")).toHaveText(["I do", "We do"]);
-  await expect(board.locator(".present-launch-picture > svg")).toHaveCount(2);
-  // You do: the left half keeps the I do (nothing moves), with tabs to the We do; the right half is the You do.
-  await board.getByRole("button", { name: "You do" }).click();
-  await expect(board.locator(".present-launch-half")).toHaveCount(2);
-  await expect(board.getByRole("group", { name: "I do or We do" }).getByRole("button", { name: "I do" })).toHaveAttribute("aria-pressed", "true");
-  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 1 of 3");
-  await board.getByRole("button", { name: "Next You do" }).click();
-  await page.keyboard.press("ArrowRight");
-  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 3 of 3");
-  await expect(board.getByRole("button", { name: "Next You do" })).toBeDisabled();
-  const before = await board.locator(".is-y .present-launch-picture").innerHTML();
-  await board.locator(".is-y").getByRole("button", { name: "Show answer" }).click();
-  await expect(board.locator(".is-y").getByRole("button", { name: "Hide answer" })).toBeVisible();
-  expect(await board.locator(".is-y .present-launch-picture").innerHTML()).not.toBe(before);
-  // Ink on the You do stays when the board fills and comes back.
+  const cards = board.locator(".present-model-card");
+  await expect(cards.locator("h3")).toHaveText(["Worked example", "Our turn"]);
+  // The worked example opens blank: no steps lit, the first dot not filled; each step lights its numbered step.
+  const we = cards.first();
+  await expect(we.locator(".present-model-steps li.is-now")).toHaveCount(0);
+  await expect(we.getByRole("button", { name: "Back" })).toBeDisabled();
+  const blank = await we.locator(".present-launch-picture").innerHTML();
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(we.locator(".present-model-steps li.is-now")).toHaveText(/^1:/);
+  expect(await we.locator(".present-launch-picture").innerHTML()).not.toBe(blank);
+  // Colour on by default: the perfect points are pink; Colour off draws them black again.
+  expect(await we.locator(".present-launch-picture").innerHTML()).toContain("#b0125b");
+  await board.getByRole("button", { name: "Colour on" }).click();
+  expect(await we.locator(".present-launch-picture").innerHTML()).not.toContain("#b0125b");
+  await board.getByRole("button", { name: "Colour off" }).click();
+  // Space steps the card last used, never the booklet behind.
+  await page.keyboard.press(" ");
+  await expect(we.locator(".present-model-steps li.is-now")).toHaveText(/^2:/);
+  // Ink on a card stays the same size on the question when the card zooms.
   await page.keyboard.press("p");
-  await drawOn(page, board.locator(".is-y .present-launch-card"));
-  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "1");
-  const box = (await board.locator(".is-y .present-launch-picture").boundingBox())!;
-  await board.locator(".is-y").getByRole("button", { name: "Fill the board" }).click();
-  await expect(board.locator(".present-launch-half")).toHaveCount(1);
-  const filled = (await board.locator(".is-y .present-launch-picture").boundingBox())!;
-  expect(Math.abs(filled.width - box.width)).toBeLessThan(1);
-  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "1");
-  await board.locator(".is-y").getByRole("button", { name: "Back to two halves" }).click();
-  await board.getByRole("group", { name: "I do or We do" }).getByRole("button", { name: "We do" }).click();
-  await expect(board.locator(".present-launch-half").first()).toHaveClass(/is-w/);
-  // Escape puts the pen away first, then goes back to the booklet.
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await expect(board).toBeHidden();
-  await open.click();
-  await board.getByRole("button", { name: "You do" }).click();
-  await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowRight");
-  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "1");
-  // Up and down step the You do too, never the booklet behind the board.
-  await page.keyboard.press("ArrowUp");
-  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 2 of 3");
-  await page.keyboard.press("ArrowDown");
-  await expect(board.locator(".present-launch-badge.is-y")).toHaveText("You do 3 of 3");
+  await drawOn(page, we.locator(".present-model-body"));
+  await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  const zoomIn = we.getByRole("button", { name: "Zoom in" });
+  if (await zoomIn.count()) {
+    const before = (await we.locator(".present-launch-picture").boundingBox())!;
+    await zoomIn.click();
+    const after = (await we.locator(".present-launch-picture").boundingBox())!;
+    expect(after.width).toBeGreaterThan(before.width * 1.2);
+    await we.getByRole("button", { name: "Zoom out" }).click();
+  }
+  // Whiteboards: the left card keeps the Worked example (switch to Our turn), the right card is a whiteboard like Q1.
+  await board.getByRole("button", { name: "Whiteboards" }).click();
+  await expect(board.getByRole("group", { name: "Worked example or Our turn" }).getByRole("button", { name: "Worked example" })).toHaveAttribute("aria-pressed", "true");
+  const wb = cards.nth(1);
+  await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · 1 of 3`);
+  await wb.getByRole("button", { name: "Next whiteboard" }).click();
+  await wb.getByRole("button", { name: "Next whiteboard" }).click();
+  await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · 3 of 3`);
+  await expect(wb.getByRole("button", { name: "Next whiteboard" })).toBeDisabled();
+  await expect(board.getByRole("button", { name: "Back to Your turn" })).toBeVisible();
+  await board.getByRole("button", { name: "Close whiteboards" }).click();
   // The pen bar's Clear clears the cards on the board.
-  await page.keyboard.press("p");
   await page.getByRole("button", { name: "Clear this view" }).click();
-  await expect(board.locator(".is-y .qb-annotations")).toHaveAttribute("data-strokes", "0");
-  await page.keyboard.press("Escape");
-  await board.getByRole("button", { name: /Back to/ }).click();
+  await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await board.getByRole("button", { name: `Back to page ${example.side}` }).click();
   await expect(board).toBeHidden();
+  // Opened from Our turn, the worked example shows in full beside it.
+  await page.getByRole("button", { name: "Model the Our turn" }).click();
+  await expect(board.locator(".present-model-card").first().getByRole("button", { name: "Next step" })).toBeDisabled();
 });
 
-test("a booklet without launches shows no launch buttons", async ({ page }) => {
+test("a booklet without launches shows no Model buttons", async ({ page }) => {
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   await expect(page.locator(".present-side").first()).toBeVisible();
-  await expect(page.locator(".present-launch-open")).toHaveCount(0);
+  await expect(page.locator(".present-model-open")).toHaveCount(0);
 });
