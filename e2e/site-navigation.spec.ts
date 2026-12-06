@@ -67,7 +67,7 @@ test("home and overview keep the two sections distinct; bare and existing URLs s
     page.getByRole("main", { name: "Home", exact: true }),
   ).toBeVisible();
   await current(page)
-    .getByRole("link", { name: /^Diagram builder Create/ })
+    .getByRole("link", { name: "Open diagram builder", exact: true })
     .click();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
@@ -81,7 +81,7 @@ test("home and overview keep the two sections distinct; bare and existing URLs s
     page.getByRole("main", { name: "Home", exact: true }),
   ).toBeVisible();
   await current(page)
-    .getByRole("link", { name: /^Diagram builder Create/ })
+    .getByRole("link", { name: "Open diagram builder", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Diagram builder", exact: true }),
