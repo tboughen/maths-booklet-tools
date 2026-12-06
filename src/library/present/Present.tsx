@@ -26,6 +26,7 @@ const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side
 import { ALL_NOTES, askParts, hasNotes, isLiveTool, liveInkSide, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
 import { LiveOverlay } from "./LiveOverlay";
 import { DisplayRibbon } from "./DisplayRibbon";
+import { useDisplayClock } from "./useDisplayClock";
 
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
@@ -127,6 +128,11 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   useEffect(() => { try { localStorage.setItem("qb-overlay", overlay); } catch { /* Optional device preference, shared with the Question Bank. */ } }, [overlay]);
   const [display, setDisplay] = useState(false);
   const displayRef = useRef(display); displayRef.current = display;
+  // The Display clock lives here, so "Back to Display" after leaving finds it as it was, still running.
+  const displayClock = useDisplayClock();
+  // For 8 seconds after leaving Display, a "Back to Display" button returns to it (Tim, 6 Dec 2026).
+  const [backOffer, setBackOffer] = useState(0);
+  useEffect(() => { if (!backOffer) return; const id = window.setTimeout(() => setBackOffer(0), 8000); return () => window.clearTimeout(id); }, [backOffer]);
   const [ink, dispatchInk] = useReducer(inkReducer, {});
   const pen = usePen(ink, dispatchInk);
   const { annotating, prefs, resetHistory, handleKey: handlePenKey, close: closePen } = pen;
@@ -451,9 +457,15 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
 
   const { settings, drawing, now } = pen;
 
-  const enterDisplay = () => { setDisplay(true); if (!annotating) pen.toggle(); void root.current?.requestFullscreen?.().catch(() => undefined); (document.activeElement as HTMLElement | null)?.blur(); };
+  // Display opens with a fresh clock (Timer on 5 minutes), except through Back to Display, which keeps it as it was.
+  const enterDisplay = (back = false) => {
+    if (!back) displayClock.fresh();
+    setBackOffer(0); setDisplay(true); if (!annotating) pen.toggle();
+    void root.current?.requestFullscreen?.().catch(() => undefined);
+    (document.activeElement as HTMLElement | null)?.blur();
+  };
   const pinsRef = useRef(pins); pinsRef.current = pins;
-  const leaveDisplay = useCallback(() => { setDisplay(false); if (pinsRef.current.some((p) => p.quick)) setAskSend(true); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); }, []);
+  const leaveDisplay = useCallback(() => { setDisplay(false); setBackOffer(Date.now()); if (pinsRef.current.some((p) => p.quick)) setAskSend(true); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); }, []);
   const addPin = useCallback((side: number, x: number, y: number, quick: boolean) => { const pin = { id: ++pinCount.current, side, x, y, text: "", quick }; setPins((old) => [...old, pin]); return pin; }, []);
   const sendPins = async () => {
     if (!feedback || !build || !pins.length) return;
@@ -543,7 +555,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
         {next && <button type="button" className="qb-button present-next" onClick={goNext} title={build.resource.starter ? "Go to the lesson · L" : "Back to the starter · S"}>{build.resource.starter ? <ArrowRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}{nextLabel}</button>}
         {copySwitch}
         <a className="qb-button" href={buildUrl(file)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden="true" />{showAnswers ? "Answers PDF" : "Pupil PDF"}</a>
-        <button type="button" className="qb-button qb-primary" disabled={!ready} onClick={enterDisplay}><Maximize2 size={16} aria-hidden="true" />Display</button>
+        <button type="button" className="qb-button qb-primary" disabled={!ready} onClick={() => enterDisplay()}><Maximize2 size={16} aria-hidden="true" />Display</button>
       </header>}
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
@@ -569,7 +581,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
         </div>
         {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
           sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
-          annotating={annotating} toggleAnnotate={pen.toggle} exit={leaveDisplay} zoom={starterBoard ? undefined : zoomControls}
+          annotating={annotating} toggleAnnotate={pen.toggle} clock={displayClock} exit={leaveDisplay} zoom={starterBoard ? undefined : zoomControls}
           overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />}
           next={next ? (build.resource.starter ? { label: "Go to the lesson", title: `${nextLabel} · L`, go: goNext } : { label: "Back to the starter", title: `${nextLabel} · S`, go: goNext }) : undefined}
           print={!starterBoard ? undefined : () => {
@@ -579,6 +591,10 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             void import("../starterPrint").then(({ openPrintFile, printOne }) => openPrintFile(tab, buildUrl(build.print.pupil), (b) => printOne(b, side - 1), `${build.print.pupil.name.replace(/_pupil\.pdf$/, "")}_starter.pdf`))
               .catch((e: Error) => { tab?.close(); setPrintError(e.message || "The print file could not be made. Try again."); });
           }} printError={printError} />}
+        {!display && backOffer > 0 && <div className="present-back" role="status">
+          <span>You left Display.</span>
+          <button type="button" className="qb-button qb-primary" onClick={() => enterDisplay(true)}>Back to Display</button>
+        </div>}
         {!display && askSend && pins.some((p) => p.quick) && <div className="present-ask-send" role="status">
           <span>Send {pins.length} note{pins.length === 1 ? "" : "s"} as feedback?</span>
           <button type="button" className="qb-button qb-primary" disabled={sending || !!feedback?.off || !feedback} onClick={() => void sendPins()}>Send</button>
