@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
 import { assetFile, type ReleaseManifest } from "./release";
+import { hubNames, navLink } from "../../e2e/site-nav";
 const manifest = JSON.parse(await readFile("cloudflare-release/manifest.json", "utf8")) as ReleaseManifest;
 const downloads: {preset: string; name: string; path: string; pages: number}[] = [];
 // The site's _headers set a Content-Security-Policy (site-headers.mjs). A blocked script, worker,
@@ -46,7 +47,7 @@ test("split hosting displays question/scheme canvases, PNG previews and both rea
   await page.getByRole("combobox", {name: "Sparx code, topic or paper"}).fill("U350");
   await page.getByRole("button", {name: "Find", exact: true}).click();
   await page.getByRole("button", {name: "Select question", exact: true}).click();
-  await page.getByRole("navigation", {name: "Main sections"}).getByRole("link", {name: "Paper builder", exact: true}).click();
+  await (await navLink(page, "Paper builder")).click();
   await page.getByRole("searchbox", {name: "Search codes or topics"}).fill("U538");
   await page.getByRole("checkbox", {name: "Include questions for U538", exact: true}).check();
   await page.getByRole("region", {name: "Your paper", exact: true}).getByRole("button", {name: "Review paper", exact: true}).click();
@@ -109,7 +110,7 @@ test("graph and ratio tools work under the root base URL", async ({page}) => {
 
 test("published navigation, tool startup and a synthetic HPP class export remain available", async ({page}, info) => {
   await page.goto('/');
-  await expect(page.getByRole('navigation', {name: 'Main sections'}).getByRole('link')).toHaveText(['Question bank', 'Paper builder', 'Assessment follow-up', 'Diagram builder', 'Worksheet builder', 'Starter builder', 'Booklet builder', 'Resource library']);
+  await expect(page.getByRole('navigation', {name: 'Main sections'}).getByRole('link')).toHaveText(hubNames);
   await expect(page.locator('.site-brand img')).toBeVisible();
   // The department scheme is published as an immutable bank object, never as a static file.
   // Fetched from the page, so the live run's Access route applies (page.request bypasses routes).
