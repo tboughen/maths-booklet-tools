@@ -10,7 +10,8 @@ import { Row, SaveLine } from "./SettingsParts";
 import { useSettings, type Undo } from "./useSettings";
 
 const TEACHER_CODE = /^[A-Z]{2,4}$/;
-const YEARS = [7, 8, 9, 10, 11];
+// GCSE years, then the library's other courses by key (docs/content/RESOURCE-LIBRARY.md, "Courses outside GCSE").
+const YEARS: [number, string][] = [[7, "Year 7"], [8, "Year 8"], [9, "Year 9"], [10, "Year 10"], [11, "Year 11"], [101, "ELC Entry 1"]];
 const VIEWS = [{ id: "pictures", name: "Pictures" }, { id: "compact", name: "Compact" }, { id: "topics", name: "Topics" }] as const;
 
 export function MeSection() {
@@ -68,7 +69,7 @@ export function PreferencesSection() {
       <h3>Resource library</h3>
       <Row label="Open on" htmlFor="settings-year" note="The year the Resource library shows first. Picking a year there changes it too.">
         <select id="settings-year" value={year} onChange={(e) => change("libraryYear", Number(e.target.value), "library year")}>
-          {YEARS.map((y) => <option key={y} value={y}>Year {y}</option>)}
+          {YEARS.map(([y, name]) => <option key={y} value={y}>{name}</option>)}
         </select>
       </Row>
       <h3>Diagram builder</h3>

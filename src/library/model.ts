@@ -35,7 +35,13 @@ export type Part = { name: string; from: string; to: string };
 export type StarterSlot = { name: string; codes?: string[]; extension?: boolean };
 export type LibraryUnit = { code: string; title: string; lessons?: { code: string; title: string }[]; parts?: Part[] };
 export type LibrarySection = { name: string; estimate?: boolean; units: LibraryUnit[] };
-export type LibraryYear = { year: number; now?: string; sections: LibrarySection[] };
+/**
+ * One entry of the left-hand list (Tim, 6 Dec 2026). GCSE Years 7 to 11 are keyed by their year; every other course
+ * (ELC Entry 1 now, Core Maths and A level later) has a key from 100 (see isCourseKey), a `name` such as "ELC Entry 1",
+ * the `qualification` it is listed under ("Entry Level") and the `pupils` it is for ("Year 10"). Resources, feedback
+ * and addresses all use the key, so a new course needs only a new entry in the list.
+ */
+export type LibraryYear = { year: number; now?: string; sections: LibrarySection[]; qualification?: string; name?: string; pupils?: string };
 /** School terms as [first, last] day ranges (Tim, 2 Dec 2026), from the private bank list; see notices.ts. */
 export type Terms = { open: [string, string][]; closed: [string, string][] };
 export type Library = { schema: "mathsdock-library-served/2"; published: string; years: LibraryYear[]; resources: Resource[]; terms?: Terms };
@@ -90,6 +96,27 @@ export async function loadLibrary(fetcher: typeof fetch = fetch): Promise<Librar
   return list;
 }
 
+/** The qualification GCSE Years 7 to 11 are listed under; it is first in the left-hand list. */
+export const GCSE = "GCSE";
+/** Years 7 to 11 (GCSE), or 100 to 199 for any other course. The Worker checks the same rule. */
+export const isCourseKey = (n: number) => Number.isInteger(n) && ((n >= 7 && n <= 11) || (n >= 100 && n <= 199));
+export const qualificationOf = (y: LibraryYear) => y.qualification?.trim() || GCSE;
+const entryOf = (list: Library, year: number) => list.years.find((y) => y.year === year);
+/** "Year 9", or the course's own name, "ELC Entry 1". */
+export const yearName = (list: Library, year: number) => entryOf(list, year)?.name?.trim() || `Year ${year}`;
+/** "Y9", or the course's name: for the Noticeboard's short lines. */
+export const yearShort = (list: Library, year: number) => entryOf(list, year)?.name?.trim() || `Y${year}`;
+/** The left-hand list by qualification, in the order each first appears (GCSE first). */
+export function yearGroups(list: Library): { qualification: string; years: LibraryYear[] }[] {
+  const groups: { qualification: string; years: LibraryYear[] }[] = [];
+  for (const y of list.years) {
+    const q = qualificationOf(y);
+    const found = groups.find((g) => g.qualification === q);
+    if (found) found.years.push(y); else groups.push({ qualification: q, years: [y] });
+  }
+  return groups.sort((a, b) => Number(b.qualification === GCSE) - Number(a.qualification === GCSE));
+}
+
 /** A7.3 before A7.10, and A7.11 before A7.11b. */
 export const byLesson = (a: string, b: string) => a.localeCompare(b, "en", { numeric: true });
 
@@ -97,7 +124,7 @@ export function unitOf(list: Library, year: number, code: string): LibraryUnit |
   return list.years.find((y) => y.year === year)?.sections.flatMap((s) => s.units).find((u) => u.code === code);
 }
 /** A scheme unit shows its code (A7); the extra shelves (starters, mock revision) show their name. */
-export const isSchemeUnit = (code: string) => /^(A|NP|SP|GM)\d+$/.test(code);
+export const isSchemeUnit = (code: string) => /^(A|NP|SP|GM|ELC)\d+$/.test(code);
 export const unitLabel = (unit: LibraryUnit) => (isSchemeUnit(unit.code) ? unit.code : unit.title);
 /** The short name inside a ring: the code, or ST, MR and so on for the extra shelves. */
 export const ringLabel = (unit: LibraryUnit) => (isSchemeUnit(unit.code) ? unit.code : ({ [ONE_OFF_SHELF]: "1×", REVIEW: "REV" } as Record<string, string>)[unit.code] ?? unit.code.slice(0, 3));
@@ -140,7 +167,7 @@ export function starterShelf(list: Library, year: number, today = new Date()) {
 export function runName(r: Resource) {
   if (r.topic?.trim()) return r.topic.trim();
   const d = new Date(`${r.updated.slice(0, 10)}T12:00:00`);
-  return `Year ${r.year} starters, ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
+  return `${r.year >= 100 ? `Course ${r.year}` : `Year ${r.year}`} starters, ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
 }
 /** The starter number on each page of a run's PDF. */
 export const starterNumbers = (r: Resource) => (r.starters?.length ? r.starters : [1, 2, 3, 4, 5, 6]);
@@ -268,6 +295,13 @@ export function summary(rows: LessonRow[]) {
   return [`${ready} of ${rows.length} ready`, waiting ? `${waiting} waiting` : ""].filter(Boolean).join(" · ");
 }
 
+/** What a search matches for a year: "year 9 y9 gcse", or "elc entry 1 entry level year 10 y10" for a course. */
+function yearWords(list: Library, year: number) {
+  const y = entryOf(list, year);
+  if (!y?.name) return `year ${year} y${year} ${y ? qualificationOf(y) : ""}`;
+  const pupils = y.pupils?.match(/\d+/)?.[0];
+  return `${y.name} ${qualificationOf(y)} ${pupils ? `year ${pupils} y${pupils}` : ""}`;
+}
 const normal = (text: string) => text.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "");
 /** Every resource whose code, title, unit, type, version or year has every word of the search. */
 export function searchLibrary(list: Library, query: string): Resource[] {
@@ -276,7 +310,7 @@ export function searchLibrary(list: Library, query: string): Resource[] {
   return list.resources.filter((r) => {
     const unit = unitOf(list, r.year, r.unit);
     const starter = r.starter ? `silent starter ${r.topic ?? ""} ${(r.slots ?? []).map((x) => `${x.name} ${(x.codes ?? []).join(" ")}`).join(" ")}` : "";
-    const text = normal(`${r.lesson ?? ""} ${r.unit} ${unit?.title ?? ""} ${r.title} ${starter} ${typeNames[r.type]} ${r.class ?? ""} ${r.askedBy ?? ""} ${r.version} ${r.part ?? ""} year ${r.year} y${r.year} ${r.status === "waiting" ? "waiting" : "ready"}`);
+    const text = normal(`${r.lesson ?? ""} ${r.unit} ${unit?.title ?? ""} ${r.title} ${starter} ${typeNames[r.type]} ${r.class ?? ""} ${r.askedBy ?? ""} ${r.version} ${r.part ?? ""} ${yearWords(list, r.year)} ${r.status === "waiting" ? "waiting" : "ready"}`);
     return words.every((w) => text.includes(w));
   }).sort((a, b) => a.year - b.year || byLesson(a.lesson ?? a.unit, b.lesson ?? b.unit) || byLesson(a.type, b.type) || byLesson(a.version, b.version));
 }
@@ -290,7 +324,7 @@ export type LibraryState = { year: number; unit?: string; version?: string; view
 export function readState(search: string, fallbackYear = 7): LibraryState {
   const p = new URLSearchParams(search);
   const year = Number(p.get("year"));
-  return { year: [7, 8, 9, 10, 11].includes(year) ? year : fallbackYear, unit: p.get("unit") || undefined, version: p.get("version") || undefined, view: p.get("view") === "map" ? "map" : p.get("view") === "cover" ? "cover" : "shelves", q: p.get("q") ?? "", present: p.get("present") || undefined, at: (p.get("present") && p.get("at")) || undefined, page: wholePage(p.get("present") && p.get("page")) };
+  return { year: isCourseKey(year) ? year : fallbackYear, unit: p.get("unit") || undefined, version: p.get("version") || undefined, view: p.get("view") === "map" ? "map" : p.get("view") === "cover" ? "cover" : "shelves", q: p.get("q") ?? "", present: p.get("present") || undefined, at: (p.get("present") && p.get("at")) || undefined, page: wholePage(p.get("present") && p.get("page")) };
 }
 export function writeState(state: LibraryState): string {
   const p = new URLSearchParams();

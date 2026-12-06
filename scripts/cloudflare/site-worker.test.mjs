@@ -1101,6 +1101,29 @@ test('settings refuse what they should', async () => {
   assert.equal(env.BANK.store.size, 0);
 });
 
+test('feedback and adaptation keys take GCSE Years 7 to 11 and course keys from 100 (Tim, 6 Dec 2026)', async () => {
+  const { feedbackKey, isCourseKey } = await import('./library-feedback.mjs');
+  const { adaptRequest } = await import('./adapt-requests.mjs');
+  assert.deepEqual(feedbackKey({ year: 101, unit: 'ELC4', lesson: 'ELC4.01' }), { year: 101, unit: 'ELC4', version: 'Main', lesson: 'ELC4.01' });
+  for (const year of [6, 12, 99, 200, 10.5]) assert.equal(feedbackKey({ year, unit: 'A7', lesson: null }), null, String(year));
+  assert.deepEqual([7, 11, 100, 199].map(isCourseKey), [true, true, true, true]);
+  assert.equal(adaptRequest({ year: 12, unit: 'A7', kind: 'easier', name: 'Support' }).error, 'Choose a year group.');
+  assert.notEqual(adaptRequest({ year: 101, unit: 'ELC4', kind: 'easier', name: 'Support' }).error, 'Choose a year group.');
+});
+
+test('an ELC adaptation request (course 101) is listed back for its unit and in the Queue', async () => {
+  const ask = { ...adaptAsk, year: 101, unit: 'ELC4', lesson: 'ELC4.01', name: 'Easier' };
+  const { response, sent } = await adapt('POST', ask);
+  assert.equal(response.status, 201);
+  const issue = sent[0][2];
+  assert.equal(issue.title, 'Adapt ELC4.01 (course 101 (ELC Entry 1)): Easier, from Sam Jones');
+  const mine = { number: 52, created_at: '2026-12-06T09:00:00Z', body: issue.body };
+  const listed = await adapt('GET', undefined, { issues: [mine], query: '?year=101&unit=ELC4' });
+  assert.equal(listed.response.status, 200);
+  assert.deepEqual(listed.data.requests.map((x) => [x.year, x.unit, x.lesson]), [[101, 'ELC4', 'ELC4.01']]);
+  assert.deepEqual((await adapt('GET', undefined, { issues: [mine], query: '' })).data.requests.map((x) => x.year), [101]);
+});
+
 test('shared classes list only classes turned on this school year, with their place and never their ink', async () => {
   const BANK = inkBucket(), env = { ...env0, BANK };
   const classes = async (email) => (await serveTeacherSettings(new Request('https://mathsdock.co.uk/api/settings/classes', { headers: { 'Cf-Access-Jwt-Assertion': await token({ email }) } }), env, { fetcher: certs, now: new Date('2026-12-05T09:00:00Z') })).json();

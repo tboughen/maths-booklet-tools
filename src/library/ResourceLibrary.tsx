@@ -4,7 +4,7 @@ import { PageHeading } from "../site/PageHeading";
 import { rememberSetting, settingsKey } from "../site/siteSettings";
 import { pageHref, readPage } from "../site/routes";
 import {
-  adaptationPlan, applyChecks, BOOKLET_PAGES, withPages, requestable, requestWords, starterShelf, teachingSections, otherResources, shelfFor, STARTER_SHELF, OTHER_SHELF, REVIEW_UNIT, runName, starterNumbers, starterSpan, lessonPills, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
+  adaptationPlan, applyChecks, BOOKLET_PAGES, withPages, requestable, requestWords, starterShelf, teachingSections, otherResources, shelfFor, STARTER_SHELF, OTHER_SHELF, REVIEW_UNIT, runName, starterNumbers, starterSpan, lessonPills, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, yearGroups, yearName, GCSE, qualificationOf, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
   summary, threadKey, threadMap, typeNames, unitBooklets, unitLabel, unitOf, versionsOf, writeState,
   type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Rebuilt, type Resource, type Thread,
   versionTag,
@@ -327,19 +327,26 @@ function Shelves({ list, state, setState, places }: { list: Library; state: Libr
   const allRuns = [...runs.current, ...runs.older];
   return (
     <div className="library-shelves">
+      {/* Grouped by qualification (Tim, 6 Dec 2026): GCSE Years 7 to 11 first, then Entry Level and any later course. */}
       <nav className="library-years" aria-label="Years">
-        {list.years.map((y) => {
-          const units = new Set(list.resources.filter((r) => r.year === y.year).map((r) => r.unit)).size;
-          return <button key={y.year} type="button" aria-pressed={y.year === year.year} onClick={() => { if (savedYear() !== y.year) rememberSetting("libraryYear", y.year); setState({ year: y.year, unit: undefined, version: undefined }, true); }}>Year {y.year}<small>{units} {units === 1 ? "unit" : "units"}</small></button>;
-        })}
+        {yearGroups(list).map((g) => (
+          <div key={g.qualification} className="library-year-group" role="group" aria-label={g.qualification}>
+            <h3>{g.qualification}</h3>
+            {g.years.map((y) => {
+              const units = new Set(list.resources.filter((r) => r.year === y.year).map((r) => r.unit)).size;
+              return <button key={y.year} type="button" aria-pressed={y.year === year.year} onClick={() => { if (savedYear() !== y.year) rememberSetting("libraryYear", y.year); setState({ year: y.year, unit: undefined, version: undefined }, true); }}><span>{yearName(list, y.year)}{y.pupils && <small className="library-year-pupils">{y.pupils}</small>}</span><small>{units} {units === 1 ? "unit" : "units"}</small></button>;
+            })}
+          </div>
+        ))}
       </nav>
       {/* Clicking the open unit again, or empty space among the units, closes it (Tim, 26 Nov). */}
-      <section className="library-units" aria-label={`Year ${year.year} units`} onClick={(e) => { if (shelf && !(e.target as HTMLElement).closest("button, a, input") && !window.getSelection()?.toString()) setState({ unit: undefined, version: undefined }, true); }}>
-        <h2>Year {year.year}</h2>
-        {/* Silent starters sit on their own between the year and its first term, with no heading (Tim, 3 Dec 2026). */}
-        <div className="library-section library-starter-section">
+      <section className="library-units" aria-label={`${yearName(list, year.year)} units`} onClick={(e) => { if (shelf && !(e.target as HTMLElement).closest("button, a, input") && !window.getSelection()?.toString()) setState({ unit: undefined, version: undefined }, true); }}>
+        <h2>{yearName(list, year.year)}{year.pupils && <small className="library-year-for"> · {qualificationOf(year)} · for {year.pupils}</small>}</h2>
+        {/* Silent starters sit on their own between the year and its first term, with no heading (Tim, 3 Dec 2026). A course
+            outside GCSE shows the shelf only once it has a run. */}
+        {(qualificationOf(year) === GCSE || allRuns.length > 0) && <div className="library-section library-starter-section">
           <div className="library-unit-grid">{extraShelf(STARTER_SHELF, "Silent starters", "SS", allRuns, `${allRuns.length} run${allRuns.length === 1 ? "" : "s"}`)}</div>
-        </div>
+        </div>}
         {sections.map((section) => (
           <div key={section.name} className="library-section">
             <h3>{section.name}{section.estimate && <em> (estimate)</em>}</h3>
@@ -452,7 +459,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
       }
       const url = URL.createObjectURL(new Blob([zipSync(entries, { level: 0 }) as BlobPart], { type: "application/zip" }));
       const a = document.createElement("a");
-      a.href = url; a.download = `Year-${year}-${unit.code}${version === "Main" ? "" : `-${version.replace(/\W+/g, "-")}`}-booklets.zip`; a.click();
+      a.href = url; a.download = `${yearName(list, year).replace(/\W+/g, "-")}-${unit.code}${version === "Main" ? "" : `-${version.replace(/\W+/g, "-")}`}-booklets.zip`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       setMessage("Download started.");
     } catch (e) { setMessage(`A file could not be downloaded (${(e as Error).message}). Try again, or open the files one at a time.`); }
@@ -465,7 +472,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
   return (
     <>
       <h2>{scheme ? `${unit.code} ${unit.title}` : unit.title}</h2>
-      <p className="library-hint">Year {year} · {rows.length} {scheme ? "lessons" : "booklets"} · {summary(rows)}</p>
+      <p className="library-hint">{yearName(list, year)} · {rows.length} {scheme ? "lessons" : "booklets"} · {summary(rows)}</p>
       {versions.length > 1 && (
         <>
           <div className="library-tabs" role="group" aria-label="Series">
@@ -500,7 +507,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
           {picking ? <span className="library-hint">{picking.length} ticked{picking.length >= 10 ? " (up to 10 at a time)" : ""}</span> : <button type="button" className="library-chip is-blue" onClick={() => setPicking([])}>Request lessons</button>}
         </div>
       )}
-      {picking && <RequestForm year={year} unit={unit.code} picked={picking.filter((c) => open.includes(c))} onCancel={() => setPicking(null)}
+      {picking && <RequestForm year={year} yearLabel={yearName(list, year)} unit={unit.code} picked={picking.filter((c) => open.includes(c))} onCancel={() => setPicking(null)}
         onSent={(_, words) => { setPicking(null); setMessage(words); fb.reload(); }} onPartly={(done) => { setPicking((p) => p?.filter((c) => !done.includes(c)) ?? null); fb.reload(); }} />}
       {(ranges ?? [{ name: "", start: 0, end: rows.length - 1, from: "", to: "" }]).map((p) => {
         const booklet = booklets.find((b) => (p.name ? b.part === p.name : !b.part)) ?? (ranges ? undefined : booklets[0]);
@@ -539,7 +546,7 @@ function OtherDetail({ list, year, version, setVersion, openStarters }: { list: 
   return (
     <>
       <h2>Other</h2>
-      <p className="library-hint">Year {year} · revision, boosters, mock revision and material for one class and one day. Cover lessons are also in Cover, at the top of the page.</p>
+      <p className="library-hint">{yearName(list, year)} · revision, boosters, mock revision and material for one class and one day. Cover lessons are also in Cover, at the top of the page.</p>
       {/* Notices and older links for a starter run still name the one-offs shelf, which now opens here. */}
       {openStarters && <p className="library-hint">Silent starter runs have their own shelf: <button type="button" className="library-link" onClick={openStarters}>Silent starters</button></p>}
       {nothing && <p className="library-hint">Nothing here yet.</p>}
@@ -568,9 +575,9 @@ function StarterShelfDetail({ list, year, open }: { list: Library; year: number;
   return (
     <>
       <h2>Silent starters</h2>
-      <p className="library-hint">Year {year} · {all.length} run{all.length === 1 ? "" : "s"} · newest first{all.length > 0 && ` · ${ready} of ${all.length} ready${waiting ? ` · ${waiting} waiting` : ""}`}</p>
+      <p className="library-hint">{yearName(list, year)} · {all.length} run{all.length === 1 ? "" : "s"} · newest first{all.length > 0 && ` · ${ready} of ${all.length} ready${waiting ? ` · ${waiting} waiting` : ""}`}</p>
       <p className="library-hint">Present opens each class on its starter for today, and L goes on to the lesson. The numbers open one starter. Print one gives that starter twice on A4; Print all gives every starter, two different ones a sheet (print with Collate off, then cut once).</p>
-      {!all.length && <p className="library-hint">No silent starters for Year {year} yet. Make a run in the Starter tool and save it to the library.</p>}
+      {!all.length && <p className="library-hint">No silent starters for {yearName(list, year)} yet. Make a run in the Starter tool and save it to the library.</p>}
       {current.length > 0 && <ul className="library-rows">{current.map(row)}</ul>}
       {older.length > 0 && (
         <details className="library-oneoff-past">
@@ -993,7 +1000,7 @@ function Results({ list, found, query, open }: { list: Library; found: Resource[
         {found.map((r) => (
           <li key={r.id} className={`library-row is-${r.status}`}>
             <p className="library-row-title">
-              <button type="button" className="library-link" onClick={() => open(r.year, r.starter ? STARTER_SHELF : shelfFor(r.unit)!, r.version)}>Year {r.year} · {r.starter ? "Silent starters" : isSchemeUnit(r.unit) ? `${r.unit} ${unitOf(list, r.year, r.unit)?.title ?? ""}` : "Other"}</button>
+              <button type="button" className="library-link" onClick={() => open(r.year, r.starter ? STARTER_SHELF : shelfFor(r.unit)!, r.version)}>{yearName(list, r.year)} · {r.starter ? "Silent starters" : isSchemeUnit(r.unit) ? `${r.unit} ${unitOf(list, r.year, r.unit)?.title ?? ""}` : "Other"}</button>
               {r.lesson && <b> {r.lesson}</b>} {r.starter ? runName(r) : r.title}
             </p>
             <span className="library-row-state">{r.starter ? "Silent starter run" : typeNames[r.type]}{r.version !== "Main" ? ` · ${r.version}` : ""} · {r.status === "ready" ? "Ready" : "Waiting for check"} · {day(r.updated)}</span>
@@ -1012,7 +1019,7 @@ function LibraryMap({ list, open }: { list: Library; open: (year: number, unit: 
       <p className="library-hint">Every unit's lessons as squares, one row per version, in teaching order.</p>
       {list.years.map((y) => (
         <div key={y.year} className="library-map-year">
-          <h2>Year {y.year}</h2>
+          <h2>{yearName(list, y.year)}{y.pupils && <small className="library-year-pupils">{qualificationOf(y)} · {y.pupils}</small>}</h2>
           <div className="library-map-units">
             {y.sections.map((section) => (
               <div key={section.name} className="library-map-section">

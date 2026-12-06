@@ -45,10 +45,14 @@ export function displayName(email) {
   const words = local.split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase());
   return words.join(' ') || 'A colleague';
 }
+/** Years 7 to 11 (GCSE), or 100 to 199 for another course such as ELC Entry 1 (src/library/model.ts isCourseKey). */
+export const isCourseKey = n => Number.isInteger(n) && ((n >= 7 && n <= 11) || (n >= 100 && n <= 199));
+/** "Year 9", or a course's own name ("ELC Entry 1"), for issue titles the nightly run reads. */
+const yearWords = (list, year) => list?.years?.find(y => y.year === year)?.name?.trim() || `Year ${year}`;
 /** The thread a request is about, or null when it is not sound. */
 export function feedbackKey(body) {
   const year = Number(body?.year), unit = body?.unit, version = body?.version ?? 'Main', lesson = body?.lesson ?? null, booklet = body?.booklet ?? null;
-  if (![7, 8, 9, 10, 11].includes(year) || !unitCode.test(unit ?? '') || !versionName.test(version) || (lesson !== null && !lessonCode.test(lesson))) return null;
+  if (!isCourseKey(year) || !unitCode.test(unit ?? '') || !versionName.test(version) || (lesson !== null && !lessonCode.test(lesson))) return null;
   if (booklet !== null && (lesson !== null || typeof booklet !== 'string' || !bookletText.test(booklet) || booklet !== booklet.trim())) return null;
   // Lesson and unit keys stay as they were, so threads opened before unit booklets had rows still match.
   return booklet === null ? { year, unit, version, lesson } : { year, unit, version, lesson, booklet };
@@ -170,8 +174,8 @@ async function requestLessons(body, env, email, gh, fetcher) {
         continue;
       } else {
         const issue = await gh.call('POST', '/issues', {
-          title: `New lesson request: Year ${year} ${lesson} (${by})`,
-          body: `New lesson request: build Year ${year} ${lesson} new from the scheme objective. No booklet exists yet, so this is a new build, not a change.\n\n${words}.\n\n<!-- library-feedback ${JSON.stringify(key)} -->\n${line}`,
+          title: `New lesson request: ${yearWords(list, year)} ${lesson} (${by})`,
+          body: `New lesson request: build ${yearWords(list, year)} ${lesson} new from the scheme objective. No booklet exists yet, so this is a new build, not a change.\n\n${words}.\n\n<!-- library-feedback ${JSON.stringify(key)} -->\n${line}`,
           labels: [label, 'lesson', 'new-lesson', 'queued'],
         });
         n = issue.number;
@@ -353,8 +357,8 @@ export async function libraryFeedback(request, env, claims, fetcher = fetch) {
       const v = key.version === 'Main' ? '' : ` (${key.version})`;
       const where = key.lesson ? `${key.lesson}${v}` : key.booklet ? `${key.unit}${v} unit booklet, ${key.booklet}` : `${key.unit}${key.version === 'Main' ? '' : ` (${key.version})`} unit structure`;
       const issue = await gh.call('POST', '/issues', {
-        title: `Library feedback: Year ${key.year} ${where}`,
-        body: `Resource library feedback on Year ${key.year} ${key.unit}, ${key.version} version, ${key.lesson ?? (key.booklet ? `the unit booklet (${key.booklet})` : 'the whole unit')}.\n\n<!-- library-feedback ${JSON.stringify(key)} -->`,
+        title: `Library feedback: ${yearWords(list, key.year)} ${where}`,
+        body: `Resource library feedback on ${yearWords(list, key.year)} ${key.unit}, ${key.version} version, ${key.lesson ?? (key.booklet ? `the unit booklet (${key.booklet})` : 'the whole unit')}.\n\n<!-- library-feedback ${JSON.stringify(key)} -->`,
         labels: [label, key.lesson ? 'lesson' : key.booklet ? 'booklet' : 'unit'],
       });
       thread = { number: issue.number };

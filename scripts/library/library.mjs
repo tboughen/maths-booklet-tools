@@ -24,7 +24,7 @@ const versionName = /^[A-Za-z0-9][A-Za-z0-9 ()+&,'-]{0,39}$/;
 const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '');
 export const formats = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json' };
 const fileName = /^[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json)$/;
-const safePath = /^y(7|8|9|10|11)\/[A-Za-z0-9_-]+\/[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json)$/;
+const safePath = /^y(7|8|9|10|11|1\d\d)\/[A-Za-z0-9_-]+\/[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json)$/;
 
 /** Every problem with a source list, as sentences; empty when it is sound. */
 export function checkLibrary(list, root) {
@@ -34,7 +34,12 @@ export function checkLibrary(list, root) {
   const units = new Map();
   for (const year of list.years) {
     if (!Array.isArray(year.sections) || year.sections.some(s => !Array.isArray(s.units))) { problems.push(`Year ${year.year} needs sections, each with a units list.`); continue; }
-    if (![7, 8, 9, 10, 11].includes(year.year)) problems.push(`Year ${year.year} is not Year 7 to 11.`);
+    // GCSE Years 7 to 11 use their year; another course (Tim, 6 Dec 2026: ELC Entry 1 now, Core Maths and A level later)
+    // has a key from 100 to 199, its own name, the qualification it is listed under and the pupils it is for.
+    const course = Number.isInteger(year.year) && year.year >= 100 && year.year <= 199;
+    if (![7, 8, 9, 10, 11].includes(year.year) && !course) problems.push(`Year ${year.year} is not Year 7 to 11 or a course key from 100 to 199.`);
+    if (course && !(shortText.test(year.name ?? '') && shortText.test(year.qualification ?? '') && shortText.test(year.pupils ?? ''))) problems.push(`Course ${year.year} needs a name (ELC Entry 1), a qualification (Entry Level) and the pupils it is for (Year 10).`);
+    if (!course && ['name', 'qualification', 'pupils'].some(k => year[k] !== undefined)) problems.push(`Year ${year.year} is a GCSE year: only a course has a name, qualification or pupils.`);
     for (const section of year.sections) {
       if (!section.name) problems.push(`A Year ${year.year} section has no name.`);
       for (const unit of section.units) {
