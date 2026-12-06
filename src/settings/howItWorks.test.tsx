@@ -43,8 +43,9 @@ describe("How MathsDock works", () => {
 
   it("opens a section from the address, the first by default", () => {
     expect(readSettingsSection("?section=how-it-works")).toBe("how-it-works");
-    expect(readSettingsSection("?section=nonsense")).toBe("how-it-works");
-    expect(readSettingsSection("")).toBe("how-it-works");
+    expect(readSettingsSection("?section=preferences")).toBe("preferences");
+    expect(readSettingsSection("?section=nonsense")).toBe("me");
+    expect(readSettingsSection("")).toBe("me");
   });
 });
 

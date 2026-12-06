@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from "react";
 import { bookletTools } from "./registry";
+import { rememberSetting, settingsKey } from "./siteSettings";
 
 /** The diagram tools a teacher has starred, kept in this browser and shared by every page that
  * shows them (the Diagram builder page and the tool switcher). */
-const KEY = "mathsdock.favouriteTools";
+const KEY = settingsKey("favouriteTools");
 const listeners = new Set<() => void>();
 let current: readonly string[] | null = null;
 
@@ -36,11 +37,7 @@ function subscribe(listener: () => void) {
 export function toggleFavouriteTool(id: string) {
   const now = snapshot();
   current = now.includes(id) ? now.filter((f) => f !== id) : [...now, id];
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current));
-  } catch {
-    /* Private windows may refuse storage: the choice still applies until the page closes. */
-  }
+  rememberSetting("favouriteTools", [...current]);
   listeners.forEach((listener) => listener());
 }
 

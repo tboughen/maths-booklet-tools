@@ -29,7 +29,7 @@ resolve and Access would redirect to it after sign-in.
   immutable keys `bank/assets/sha256/<sha256>.<pdf|png>`.
 - The website Worker (`scripts/cloudflare/site-worker.mjs`, `main` in
   `wrangler.jsonc`) reads them through the `BANK` R2 binding. `run_worker_first`
-  limits the script to `/bank/assets/*`, `/library-data/*` (Resource library), `/api/report` and the `/api/library/*` routes (feedback, cover, edit), `/api/present/ink` and `/api/pens`; every other path is plain Workers Static
+  limits the script to `/bank/assets/*`, `/library-data/*` (Resource library), `/api/report` and the `/api/library/*` routes (feedback, cover, edit), `/api/present/ink`, `/api/pens` and `/api/settings`; every other path is plain Workers Static
   Assets.
 - The browser fetches them from the same origin (`/bank/assets/...`), so the
   Access cookie covers them. There is no public asset origin and no CORS policy
@@ -58,6 +58,9 @@ resolve and Access would redirect to it after sign-in.
   records in the `BANK` bucket under `present-ink/<hash of their email>/` (`docs/tools/PRESENT-BOOKLETS.md`).
 - `GET` and `PUT /api/pens` (the screen pen's pens and highlighters) check the same token and keep one small
   object for each teacher in the `BANK` bucket at `pen-settings/<hash of their email>.json` (under 8 KB).
+- `GET` and `PUT /api/settings` (each teacher's Settings: teacher code and preferences, `docs/tools/SETTINGS-PAGE.md`)
+  check the same token and keep one small object for each teacher at `teacher-settings/<hash of their email>.json`
+  (under 16 KB). GET also returns the teacher's own sign-in email and display name, for the Settings page.
 - Responses use `Cache-Control: private, max-age=31536000, immutable`, support
   `Range` (PDF.js) and `HEAD`, and carry `X-Robots-Tag: noindex`.
 
@@ -94,5 +97,5 @@ downloads keep working. Its "open in editor" links point at
 address (such as `/tools/venn`), and a teacher signs in once when they follow one.
 Page addresses are served as the site's `index.html` by the assets
 `single-page-application` fallback, so the one Access application covering the
-whole domain gates them; only `/bank/assets/*`, `/library-data/*`, `/api/report` and the `/api/library/*`, `/api/present/ink` and `/api/pens` routes run the Worker script.
+whole domain gates them; only `/bank/assets/*`, `/library-data/*`, `/api/report` and the `/api/library/*`, `/api/present/ink`, `/api/pens` and `/api/settings` routes run the Worker script.
 Guests cannot follow them until the Worker-side guest split exists.

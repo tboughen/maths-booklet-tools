@@ -14,6 +14,7 @@ import { EXAMPLE_PARAM, previewUrl } from "../examples/examplePreviews";
 import { searchExamples, type ExampleIndexEntry } from "../examples/galleryTools";
 import exampleIndexUrl from "../examples/exampleIndex.json?url";
 import "./diagram-builder.css";
+import { rememberSetting, settingsKey } from "./siteSettings";
 
 type Tool = (typeof bookletTools)[number];
 type View = "pictures" | "compact" | "topics";
@@ -22,7 +23,7 @@ const VIEWS: { id: View; name: string; icon: ReactNode }[] = [
   { id: "compact", name: "Compact", icon: <Grid3X3 size={15} aria-hidden="true" /> },
   { id: "topics", name: "Topics", icon: <Tags size={15} aria-hidden="true" /> },
 ];
-const VIEW_KEY = "mathsdock.toolsView";
+const VIEW_KEY = settingsKey("toolsView");
 
 function load<T>(key: string, check: (value: unknown) => value is T, fallback: T): T {
   try {
@@ -30,13 +31,6 @@ function load<T>(key: string, check: (value: unknown) => value is T, fallback: T
     return check(value) ? value : fallback;
   } catch {
     return fallback;
-  }
-}
-function save(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* Private windows may refuse storage: the choice still applies until the page closes. */
   }
 }
 const isView = (v: unknown): v is View => VIEWS.some((view) => view.id === v);
@@ -80,7 +74,7 @@ export function DiagramBuilder() {
   const finderRoot = useRef<HTMLDivElement>(null);
   const finderId = useId();
 
-  const setView = (next: View) => { setViewState(next); save(VIEW_KEY, next); };
+  const setView = (next: View) => { setViewState(next); rememberSetting("toolsView", next); };
 
   // Press / anywhere on this page to search, unless typing in a field already.
   useEffect(() => {
