@@ -3,9 +3,10 @@
  * size of new diagrams; each diagram's own settings override it and are saved with the diagram.
  */
 import { useSyncExternalStore } from "react";
+import { rememberSetting, settingsKey } from "./siteSettings";
 import { DEFAULT_PREFERENCE, parsePreference, startingTextPt, type HousePreference, type LineWeight } from "../../packages/envelope-core/src/house-style";
 
-const KEY = "mathsdock.houseStyle";
+const KEY = settingsKey("houseStyle");
 const listeners = new Set<() => void>();
 let cached: HousePreference | null = null;
 
@@ -21,11 +22,7 @@ export function housePreference(): HousePreference {
 
 export function setHousePreference(next: HousePreference) {
   cached = parsePreference(next);
-  try {
-    localStorage.setItem(KEY, JSON.stringify(cached));
-  } catch {
-    /* Private windows may refuse storage: the choice still applies until the page closes. */
-  }
+  rememberSetting("houseStyle", cached);
   listeners.forEach((l) => l());
 }
 

@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { PageHeading } from "../site/PageHeading";
 import { readPage } from "../site/routes";
 import { HowItWorks } from "./HowItWorks";
+import { MeSection, PreferencesSection } from "./MySettings";
 import { readSettingsSection, settingsSections, type SettingsSection } from "./sections";
 import "./settings.css";
 
@@ -33,6 +34,8 @@ export default function SettingsPage({ active }: { active: boolean }) {
           {settingsSections.map((s) => <button key={s.id} type="button" aria-pressed={section === s.id} onClick={() => open(s.id)}>{s.name}</button>)}
         </nav>
         <div className="settings-body">
+          {section === "me" && <MeSection />}
+          {section === "preferences" && <PreferencesSection />}
           {section === "how-it-works" && <HowItWorks />}
         </div>
       </div>

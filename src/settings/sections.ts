@@ -1,5 +1,7 @@
 /** The Settings page's sections, in order; the address names one with ?section= (docs/tools/SETTINGS-PAGE.md). */
 export const settingsSections = [
+  { id: "me", name: "Me" },
+  { id: "preferences", name: "Preferences" },
   { id: "how-it-works", name: "How it works" },
 ] as const;
 export type SettingsSection = (typeof settingsSections)[number]["id"];

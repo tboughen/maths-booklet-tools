@@ -12,6 +12,9 @@ test("Settings opens from the right of the app bar and shows How MathsDock works
   await link.click();
   await expect(page).toHaveURL(/\/settings$/);
   await expect(link).toHaveAttribute("aria-current", "page");
+  await expect(current(page).getByRole("heading", { name: "Me", exact: true })).toBeVisible();
+  await current(page).getByRole("button", { name: "How it works" }).click();
+  await expect(page).toHaveURL(/section=how-it-works/);
   await expect(current(page).getByRole("heading", { name: "How MathsDock works" })).toBeVisible();
   for (const lane of ["A new lesson", "A change to a lesson", "Cover", "An idea"])
     await expect(current(page).getByRole("heading", { name: new RegExp(`^${lane}`) })).toBeVisible();
@@ -68,8 +71,53 @@ test("the app bar never scrolls sideways or grows a row for Settings, and Settin
 for (const width of [1080, 390]) {
   test(`Settings fits a ${width} px window without scrolling sideways`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/settings");
-    await expect(current(page).getByRole("heading", { name: "How MathsDock works" })).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    for (const section of ["me", "preferences", "how-it-works"]) {
+      await page.goto(`/settings?section=${section}`);
+      await expect(current(page).locator("h2").first()).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    }
   });
 }
+
+test("Me and Preferences save on the site, keep a wrong code visible and can be undone", async ({ page }) => {
+  const saved: Record<string, unknown>[] = [];
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() === "PUT") {
+      saved.push(route.request().postDataJSON().settings);
+      await route.fulfill({ json: { saved: true } });
+    } else await route.fulfill({ json: { settings: null, me: "Sam Teacher", email: "s.teacher@example.org" } });
+  });
+  await page.goto("/settings");
+  await expect(current(page)).toContainText("Sam Teacher · s.teacher@example.org");
+  const code = current(page).getByLabel("Teacher code");
+  await code.fill("T1");
+  await code.press("Enter");
+  await expect(current(page).getByText("A teacher code is two to four letters")).toBeVisible();
+  await expect(code).toHaveValue("T1");
+  await code.fill("TB");
+  await code.press("Enter");
+  await expect.poll(() => saved.at(-1)?.teacherCode).toBe("TB");
+  expect(saved.at(-1)).toMatchObject({ schema: 1 });
+  await expect(current(page).getByText("Saved on the site")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("mathsdock.teacherCode"))).toBe("TB");
+
+  await current(page).getByRole("button", { name: "Preferences" }).click();
+  await current(page).getByLabel("Open on").selectOption("9");
+  await expect.poll(() => saved.at(-1)?.libraryYear).toBe(9);
+  await current(page).getByRole("button", { name: "Undo library year" }).click();
+  await expect(current(page).getByLabel("Open on")).toHaveValue("7");
+  await current(page).getByRole("group", { name: "Show tools as" }).getByRole("button", { name: "Compact" }).click();
+  await expect.poll(() => saved.at(-1)?.toolsView).toBe("compact");
+});
+
+test("settings saved on the site follow a teacher to a new computer", async ({ page }) => {
+  await page.route("**/api/settings", (route) => route.fulfill({ json: {
+    settings: { schema: 1, updated: "2026-12-05T07:00:00.000Z", teacherCode: "IBG", libraryYear: 10, toolsView: "topics" },
+    me: "Sam Teacher", email: "s.teacher@example.org",
+  } }));
+  await page.goto("/settings");
+  await expect(current(page).getByLabel("Teacher code")).toHaveValue("IBG");
+  await current(page).getByRole("button", { name: "Preferences" }).click();
+  await expect(current(page).getByLabel("Open on")).toHaveValue("10");
+  await expect(current(page).getByRole("button", { name: "Topics" })).toHaveAttribute("aria-pressed", "true");
+});

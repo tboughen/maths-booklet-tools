@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ukToday } from './cover-requests.mjs';
-import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
+import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, serveTeacherSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
 import { gatedCache as verifierCache } from './upload-core.mjs';
 import { assertGatedWorker } from './gated-config.mjs';
 
@@ -806,10 +806,17 @@ test('an adaptation can ask for more modelling: 2 or 3 we dos a stage (N39)', as
 // Present's saved ink (present-ink.mjs).
 function inkBucket() {
   const store = new Map();
+  let etags = 0;
   return {
     store,
-    async get(k) { const v = store.get(k); return v ? { json: async () => JSON.parse(v.body) } : null; },
-    async put(k, body) { store.set(k, { body, uploaded: new Date(Date.UTC(2026, 10, 28, 9, store.size)) }); },
+    async get(k) { const v = store.get(k); return v ? { etag: v.etag, json: async () => JSON.parse(v.body) } : null; },
+    async put(k, body, options) {
+      const match = options?.onlyIf?.etagMatches;
+      if (match !== undefined && store.get(k)?.etag !== match) return null;
+      const etag = `e${++etags}`;
+      store.set(k, { body, etag, uploaded: new Date(Date.UTC(2026, 10, 28, 9, store.size)) });
+      return { etag };
+    },
     async list({ prefix, limit }) { return { objects: [...store].filter(([k]) => k.startsWith(prefix)).slice(0, limit).map(([k, v]) => ({ key: k, uploaded: v.uploaded })) }; },
   };
 }
@@ -1043,4 +1050,52 @@ test('Me too is never added to your own idea, and an answer counts only on a clo
   const half = { number: 9, body: ideaBody({ tag: 'other', from: 'a' }, 'Half answered'), createdAt: new Date().toISOString(), closedAt: null, comments: { nodes: [{ body: '<!-- library-idea-answer {"status":"done","by":"t@x"} -->\nDone', createdAt: new Date().toISOString() }] } };
   const listed = await idea('GET', undefined, { graph: { data: { repository: { open: { nodes: [half] }, answered: { nodes: [] } } } } });
   assert.equal(listed.data.ideas[0].answer, undefined);
+});
+
+// Each teacher's settings (teacher-settings.mjs).
+const savedSettings = { schema: 1, updated: '2026-12-05T07:30:00.000Z', teacherCode: 'TB', libraryYear: 9, toolsView: 'compact', favouriteTools: ['graph', 'ratio-table'], houseStyle: { style: 'large', lines: 'bold' } };
+async function teacher(method, { body, email = 'Teacher@School.example', signed = true, env, type = 'application/json' } = {}) {
+  const headers = { 'Content-Type': type, ...(signed ? { 'Cf-Access-Jwt-Assertion': await token({ email }) } : {}) };
+  const response = await serveTeacherSettings(new Request('https://mathsdock.co.uk/api/settings', { method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), env, { fetcher: certs });
+  return { response, data: await response.json() };
+}
+
+test('settings are saved per teacher under a hashed name, follow them, and tell them who they are signed in as', async () => {
+  const BANK = inkBucket(), env = { ...env0, BANK };
+  const empty = (await teacher('GET', { env })).data;
+  assert.equal(empty.settings, null);
+  assert.equal(empty.email, 'teacher@school.example');
+  assert.equal(typeof empty.me, 'string');
+  const put = await teacher('PUT', { body: { settings: { ...savedSettings, updated: '2031-01-01T00:00:00.000Z', extra: 'dropped', houseStyle: { style: 'large', lines: 'bold' } } }, env });
+  assert.equal(put.response.status, 200);
+  // The site stamps the time itself, so a computer with a wrong clock cannot make its copy look newer.
+  assert.ok(Math.abs(Date.parse(put.data.updated) - Date.now()) < 60_000);
+  const [key] = BANK.store.keys();
+  assert.match(key, /^teacher-settings\/[0-9a-f]{32}\.json$/);
+  assert.doesNotMatch(key, /@|school/);
+  assert.deepEqual((await teacher('GET', { env, email: ' teacher@school.example ' })).data.settings, { ...savedSettings, updated: put.data.updated });
+  assert.equal((await teacher('GET', { env, email: 'colleague@school.example' })).data.settings, null);
+  // A save made from an older copy, or from none when one exists, is refused so that it reads again.
+  assert.equal((await teacher('PUT', { body: { settings: savedSettings }, env })).response.status, 409);
+  assert.equal((await teacher('PUT', { body: { settings: savedSettings, version: 'old' }, env })).response.status, 409);
+  const version = (await teacher('GET', { env })).data.version;
+  assert.equal(version, put.data.version);
+  // Only what is set is kept; a repeated favourite is kept once.
+  assert.equal((await teacher('PUT', { body: { settings: { schema: 1, updated: savedSettings.updated, favouriteTools: ['graph', 'graph'] } , version }, env })).response.status, 200);
+  const { updated, ...rest } = (await teacher('GET', { env })).data.settings;
+  assert.deepEqual(rest, { schema: 1, favouriteTools: ['graph'] });
+  assert.equal(typeof updated, 'string');
+});
+
+test('settings refuse what they should', async () => {
+  const env = { ...env0, BANK: inkBucket() };
+  assert.equal((await teacher('GET', { env, signed: false })).response.status, 403);
+  assert.equal((await teacher('GET', { env: env0 })).response.status, 503);
+  assert.equal((await teacher('PUT', { body: { settings: savedSettings }, env, type: 'text/plain' })).response.status, 415);
+  assert.equal((await teacher('PUT', { body: '{', env })).response.status, 400);
+  for (const bad of [{ schema: 2 }, { updated: 'soon' }, { teacherCode: 'tb' }, { teacherCode: 'TOOLONG' }, { libraryYear: 6 }, { libraryYear: 9.5 }, { toolsView: 'grid' }, { favouriteTools: ['../x'] }, { favouriteTools: Array(41).fill('graph') }, { houseStyle: { style: 'huge' } }, { houseStyle: { colour: 'red' } }, { houseStyle: [] }])
+    assert.equal((await teacher('PUT', { body: { settings: { ...savedSettings, ...bad } }, env })).response.status, 400, JSON.stringify(bad));
+  assert.equal((await teacher('PUT', { body: { settings: savedSettings, pad: 'x'.repeat(16_001) }, env })).response.status, 413);
+  assert.equal((await teacher('DELETE', { env })).response.status, 405);
+  assert.equal(env.BANK.store.size, 0);
 });
