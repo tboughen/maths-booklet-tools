@@ -24,6 +24,14 @@
 .library-years button small { font-weight: 400; color: var(--md-ink-3); }
 .library-years button[aria-pressed="true"] { background: var(--md-navy); border-color: var(--md-navy); color: #fff; }
 .library-years button[aria-pressed="true"] small { color: var(--md-bar-ink-2); }
+/* Qualification groups (Tim, 6 Dec 2026): GCSE Years 7 to 11, then Entry Level and later courses. */
+.library-year-group { display: grid; gap: 6px; }
+.library-year-group + .library-year-group { margin-top: 10px; }
+.library-year-group h3 { margin: 0; padding: 0 2px; border: 0; font-size: var(--md-text-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--md-ink-3); }
+.library-years button > span { display: grid; text-align: left; line-height: 1.2; }
+.library-years button .library-year-pupils { font-size: var(--md-text-2xs); }
+.library-year-for { font-size: var(--md-text-sm); font-weight: 400; color: var(--md-ink-3); }
+.library-map-year h2 .library-year-pupils { display: block; font-size: var(--md-text-2xs); font-weight: 400; color: var(--md-ink-3); }
 .library-section h3 { border-top: 1px dashed var(--md-line-strong); padding-top: 10px; }
 .resource-library h3 em { font-style: normal; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .library-unit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; align-items: start; }
@@ -133,7 +141,9 @@
 @media (max-width: 700px) {
   .resource-library { padding: 14px 12px 32px; }
   .library-shelves { grid-template-columns: 1fr; }
-  .library-years { position: static; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .library-years { position: static; grid-template-columns: 1fr; }
+  .library-year-group { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  .library-year-group h3 { grid-column: 1 / -1; }
   .library-map-year { grid-template-columns: 1fr; }
   .library-map-year h2 { margin-top: 0; }
 }

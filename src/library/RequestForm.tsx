@@ -13,8 +13,8 @@ export const TEACHER_CODE = /^[A-Za-z]{2,4}$/;
  * names the teacher they are for by their code (remembered on this computer), and optionally the class, the date
  * and a note. The request goes straight into tonight's build queue; the run builds each lesson new from the scheme.
  */
-export default function RequestForm({ year, unit, picked, onSent, onPartly, onCancel }: {
-  year: number; unit: string; picked: string[]; onSent: (done: string[], words: string) => void; onPartly: (done: string[]) => void; onCancel: () => void;
+export default function RequestForm({ year, yearLabel, unit, picked, onSent, onPartly, onCancel }: {
+  year: number; yearLabel?: string; unit: string; picked: string[]; onSent: (done: string[], words: string) => void; onPartly: (done: string[]) => void; onCancel: () => void;
 }) {
   const [code, setCode] = useState(savedCode);
   const [className, setClassName] = useState("");
@@ -40,7 +40,7 @@ export default function RequestForm({ year, unit, picked, onSent, onPartly, onCa
   }
   return (
     <div className="library-adapt library-request" role="group" aria-label="Request new lessons">
-      <p className="library-adapt-label">Request new lessons · Year {year} · {n ? picked.join(", ") : "tick the lessons below"}</p>
+      <p className="library-adapt-label">Request new lessons · {yearLabel ?? `Year ${year}`} · {n ? picked.join(", ") : "tick the lessons below"}</p>
       <div className="library-adapt-row">
         <label><span>Teacher code</span><input type="text" className="library-code" value={code} maxLength={4} autoFocus={!code} placeholder="AMA" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z]/g, ""))} /></label>
         <label><span>Class <small>(optional)</small></span><input type="text" value={className} maxLength={12} placeholder="7X2" onChange={(e) => setClassName(e.target.value)} /></label>

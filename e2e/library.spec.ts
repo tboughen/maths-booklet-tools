@@ -361,6 +361,31 @@ test("colleagues who are not editors can comment but not queue, and feedback tha
   await expect(off.main.getByRole("button", { name: /^Noticeboard/ })).toHaveCount(0);
 });
 
+test("the year list is grouped by qualification: GCSE Years 7 to 11, then Entry Level with ELC Entry 1", async ({ page }) => {
+  for (const [width, height] of [[1920, 1080], [1366, 768]]) {
+    await page.setViewportSize({ width, height });
+    const { main } = await open(page, "/library?year=9");
+    const years = main.getByRole("navigation", { name: "Years" });
+    await expect(years.getByRole("heading", { level: 3 })).toHaveText(["GCSE", "Entry Level"]);
+    await expect(years.getByRole("group", { name: "GCSE" }).getByRole("button")).toHaveText([/^Year 7/, /^Year 8/, /^Year 9/, /^Year 10/, /^Year 11/]);
+    const elc = years.getByRole("group", { name: "Entry Level" }).getByRole("button");
+    await expect(elc).toHaveText(/^ELC Entry 1Year 101 unit$/);
+    await expect(elc).toBeInViewport();
+    await page.screenshot({ path: test.info().outputPath(`library-groups-${width}.png`) });
+    await elc.click();
+    await expect(page).toHaveURL(/\/library\?year=101$/);
+    const units = main.getByRole("region", { name: "ELC Entry 1 units" });
+    await expect(units.getByRole("heading", { level: 2 })).toHaveText("ELC Entry 1 · Entry Level · for Year 10");
+    // No Silent starters shelf until the course has a run; Other stays.
+    await expect(units.getByRole("button", { name: /Silent starters/ })).toHaveCount(0);
+    await units.getByRole("button", { name: /^ELC4 Money/ }).click();
+    const detail = main.getByRole("complementary", { name: "Unit resources" });
+    await expect(detail.getByRole("heading", { level: 2 })).toHaveText("ELC4 Money");
+    await expect(detail.locator(".library-hint").first()).toContainText("ELC Entry 1 · 2 lessons · 0 of 2 ready · 1 waiting");
+    await page.screenshot({ path: test.info().outputPath(`library-elc-${width}.png`) });
+  }
+});
+
 test("search finds booklets across years and opens their unit", async ({ page }) => {
   const { main } = await open(page);
   await expect(main.getByRole("heading", { level: 2, name: "Year 7" })).toBeVisible();
@@ -382,7 +407,7 @@ test("the Map view shows every unit's lessons as squares, one row per version, a
   await page.setViewportSize({ width: 1920, height: 1080 });
   const { main } = await open(page, "/library?view=map");
   const map = main.getByRole("region", { name: "Scheme map" });
-  await expect(map.getByRole("heading", { level: 2 })).toHaveText(["Year 7", "Year 8", "Year 9", "Year 10", "Year 11"]);
+  await expect(map.getByRole("heading", { level: 2 })).toHaveText(["Year 7", "Year 8", "Year 9", "Year 10", "Year 11", "ELC Entry 1Entry Level · Year 10"]);
   const a7 = map.getByRole("button", { name: /^A7 Algebraic proficiency: visualising: \d+ of \d+ ready/ });
   await expect(a7.locator(".library-map-version")).toHaveCount(2);
   await expect(map.getByRole("button", { name: /^NP14 .*: nothing yet$/ })).toBeVisible();

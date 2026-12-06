@@ -1099,3 +1099,13 @@ test('settings refuse what they should', async () => {
   assert.equal((await teacher('DELETE', { env })).response.status, 405);
   assert.equal(env.BANK.store.size, 0);
 });
+
+test('feedback and adaptation keys take GCSE Years 7 to 11 and course keys from 100 (Tim, 6 Dec 2026)', async () => {
+  const { feedbackKey, isCourseKey } = await import('./library-feedback.mjs');
+  const { adaptRequest } = await import('./adapt-requests.mjs');
+  assert.deepEqual(feedbackKey({ year: 101, unit: 'ELC4', lesson: 'ELC4.01' }), { year: 101, unit: 'ELC4', version: 'Main', lesson: 'ELC4.01' });
+  for (const year of [6, 12, 99, 200, 10.5]) assert.equal(feedbackKey({ year, unit: 'A7', lesson: null }), null, String(year));
+  assert.deepEqual([7, 11, 100, 199].map(isCourseKey), [true, true, true, true]);
+  assert.equal(adaptRequest({ year: 12, unit: 'A7', kind: 'easier', name: 'Support' }).error, 'Choose a year group.');
+  assert.notEqual(adaptRequest({ year: 101, unit: 'ELC4', kind: 'easier', name: 'Support' }).error, 'Choose a year group.');
+});

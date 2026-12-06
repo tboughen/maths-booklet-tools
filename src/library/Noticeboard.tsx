@@ -83,7 +83,7 @@ export default function Noticeboard(p: Props) {
             <h4 className="notice-group is-slate">Series</h4>
             <ul className="notice-items">{series.map((a) => (
               <li key={a.number} className="notice-item is-slate">
-                <span className="notice-line"><button type="button" className="notice-link" onClick={() => open(a.year, a.unit)}>{seriesName(a)}</button>{newTag(a)}</span>
+                <span className="notice-line"><button type="button" className="notice-link" onClick={() => open(a.year, a.unit)}>{seriesName(a, list)}</button>{newTag(a)}</span>
                 <span className="notice-words">{adaptKinds[a.kind]} · {a.who} · queued for tonight</span>
               </li>
             ))}</ul>
@@ -111,7 +111,7 @@ export default function Noticeboard(p: Props) {
             })}
             {mine.series.map((a) => (
               <li key={a.number} className="notice-item is-slate">
-                <button type="button" className="notice-link" onClick={() => open(a.year, a.unit)}>{seriesName(a)}</button>
+                <button type="button" className="notice-link" onClick={() => open(a.year, a.unit)}>{seriesName(a, list)}</button>
                 <span className="notice-words">{adaptKinds[a.kind]} series · queued</span>
               </li>
             ))}

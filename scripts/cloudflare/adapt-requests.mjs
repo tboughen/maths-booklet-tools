@@ -28,7 +28,8 @@ const nameOf = email => String(email || '').split('@')[0].split(/[._-]+/).filter
 /** The request as the build reads it, or a message saying what to fix. */
 export function adaptRequest(body) {
   const year = Number(body?.year);
-  if (![7, 8, 9, 10, 11].includes(year)) return { error: 'Choose a year group.' };
+  // Years 7 to 11, or 100 to 199 for another course (library-feedback.mjs isCourseKey).
+  if (!(Number.isInteger(year) && ((year >= 7 && year <= 11) || (year >= 100 && year <= 199)))) return { error: 'Choose a year group.' };
   const unit = String(body?.unit ?? '');
   if (!unitCode.test(unit)) return { error: 'Only a scheme unit can be adapted.' };
   const lesson = body?.lesson ?? null;

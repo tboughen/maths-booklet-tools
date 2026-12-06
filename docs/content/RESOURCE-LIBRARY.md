@@ -35,6 +35,9 @@ reads the served list and the open feedback each visit.
 - Term headings marked "(estimate)" come from class pace on 24 Nov 2026 (Y7 about 3 lessons a week,
   Y8 2.4, Y9 3.3, Y10 2.9). The scheme's thick lines are assessment points, not term ends. Year 11
   follows the legacy Stage 11 scheme this year, so it has one list with no terms.
+- The left-hand list is grouped by qualification (Tim, 6 Dec 2026): GCSE first with Years 7 to 11, then
+  Entry Level with ELC Entry 1 (Year 10 pupils). Core Maths and A level slot in later as more groups, with no
+  change to the page. A course outside GCSE shows its Silent starters shelf only once it has a run.
 
 ## The source list
 
@@ -57,6 +60,21 @@ in the private bank list because school information never goes into this reposit
 ```
 
 A school day is a weekday inside an `open` range and outside every `closed` one.
+
+### Courses outside GCSE
+
+A GCSE year is keyed by its number, 7 to 11. Every other course (ELC Entry 1 now; Core Maths and A level later)
+is one more entry in `years` with a key from 100 to 199, its own `name`, the `qualification` it is listed under
+and the `pupils` it is for. Its files sit in `y<key>/<unit>/`, and resources, feedback threads, requests and
+addresses (`?year=101&unit=ELC4`) all use the key, so nothing else changes:
+
+```json
+{ "year": 101, "name": "ELC Entry 1", "qualification": "Entry Level", "pupils": "Year 10",
+  "sections": [{ "name": "Booklets", "units": [{ "code": "ELC4", "title": "Money", "lessons": [{ "code": "ELC4.01", "title": "Recognise coins and notes" }] }] }] }
+```
+
+Keys in use: 101 ELC Entry 1. Keep the next Entry Level courses at 102 (Entry 2) and 103 (Entry 3), and start
+Core Maths and A level at 120 and 130. Groups show in the order their first course appears, GCSE always first.
 
 Each entry in `resources` is one booklet:
 
