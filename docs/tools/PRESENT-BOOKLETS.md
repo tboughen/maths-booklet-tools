@@ -226,25 +226,44 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   Tim, 3 Dec 2026: the board shows one starter at a time and never scrolls (the numbers, arrows and keys change
   starter), and the timer row is − Start/Pause Reset + with no minutes label (the clock shows the length).
 
-## I do, We do, You do launches
+## Model board (I do, We do, whiteboards)
 
 A lesson's source file (the library file with role `source`, the lesson's `x.json`) may carry a
-top-level `launches` list beside `booklet`. Each launch names the first question of a skill
-(`lesson`, `section`, `card`) and holds an `iDo` card, a `weDo` card and 1 to 10 `youDo` cards, all
-normal booklet cards with hidden answers. The printed booklet never reads `launches`, so PDFs and
-Word files are unchanged (`packages/resource-core/src/booklet-launch.ts`).
+top-level `launches` list beside `booklet`. Each launch names the first question of a skill's Your
+turn (`lesson`, `section`, `card`) and holds 1 to 10 `youDo` cards: normal booklet cards with the
+question's form, new numbers and hidden answers (the whiteboard questions). `iDo` and `weDo` are still
+in the schema but the board no longer shows them. The printed booklet never reads `launches`, so PDFs
+and Word files are unchanged (`packages/resource-core/src/booklet-launch.ts`, `booklet-model.ts`).
 
-- Present fetches the source file, puts a navy "I do" pill on the top edge (right end) of each
-  launch question (from `renderBooklet`'s card places, so no extra build map) and hides it in print.
-  Pills show only when the PDF has as many sides as the lesson. While the board is open it takes the arrow
-  keys, and the pen bar's Clear clears the cards on the board; Clear all clears sides and launch cards.
-- The board (`src/library/present/LaunchBoard.tsx`) covers the page with never more than two halves:
-  I do | We do, then after You do the left half keeps I do (tabs switch to We do) and the right half
-  shows You do n of 10 with arrows and Show answer. A half can fill the board; the card keeps its
-  scale so ink never moves. Escape puts the pen away, then closes the board.
-- Each card is drawn by rendering a one-card booklet with the `natural` option (no stretching into
-  spare space) and cropping to the card.
-- Ink is class ink under keys `<build>|L<n>i`, `L<n>w`, `L<n>y1..y10`; the ink Worker accepts them.
+Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example (I do) and Our turn
+(We do), and the whiteboards are the You do.
+
+- **Way in.** Present puts a navy outlined "Model" button on the heading row of the Worked example
+  and the Our turn of the worked section before the launched question (or the question's own section
+  when it is a worked one), from `renderBooklet`'s card places. Only when the PDF has as many sides as
+  the lesson; hidden in print. From Our turn the worked example opens in full beside it.
+- **Layout.** Like a Display page: the section's heading with Colour on/off, Whiteboards and an exit
+  "Back to page n" (soft red edge, as the ribbon's Exit), then two equal cards, content at the top.
+  Whiteboards swaps the right card for "Whiteboard · like Q1 · n of 10" (whiteboard icon, never a
+  question number) and the left card gets a Worked example | Our turn switch; the exit becomes "Back to
+  Your turn" and goes to the question's side.
+- **Steps.** Every frame is the card drawn by the booklet renderer in the pupil copy, so nothing moves
+  under the ink. A worked example opens blank: its points and dashed steps come off the graph, its ratio
+  table cells are hidden, its scaling arrows are left off (`quietScaling`) and "Gradient = 3" becomes
+  an empty answer line; each step puts one thing back (points, right, up, first row, scaling, answer
+  written in with `given`). Our turn and the whiteboards open as printed and fill a row of hidden cells
+  each step, then the answer. The card's numbered steps are shown under the drawing and lit as it goes.
+  Back / Next step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and
+  the arrow keys step the card last used.
+- **Colour** (screen only, on by default, remembered on the device): the marks a step added are painted
+  (`src/library/present/modelColour.ts`, by comparing frames): points pink, right blue, up green, x
+  column blue, y column green, scaling pink, answer red.
+- **Tall cards** scroll inside the card with a white fade at the top or bottom; − and + zoom buttons
+  (0.4 to 2, 1 fits the width) appear when a card needs scrolling or is zoomed. Each card's ink is in
+  the card's own units, so it scrolls and zooms with the question.
+- Ink is class ink under keys `<build>|L<n>e` (worked example), `L<n>o` (Our turn), `L<n>y1..y10`; the
+  ink Worker accepts them. While the board is open, the pen bar's Clear clears the cards on the board;
+  Clear all clears sides and board cards. Escape puts the pen away, then closes the board.
 
 ## Checks
 
