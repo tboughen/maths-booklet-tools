@@ -25,10 +25,14 @@ const json = (status, body) => new Response(JSON.stringify(body), { status, head
 const clean = text => { let s = String(text ?? ''), before; do { before = s; s = s.replace(/<!--|-->/g, ''); } while (s !== before); return s.trim(); };
 const nameOf = email => String(email || '').split('@')[0].split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1).toLowerCase()).join(' ') || 'A colleague';
 
+// Years 7 to 11, or 100 to 199 for another course such as ELC Entry 1 (library-feedback.mjs isCourseKey).
+const isCourseKey = n => Number.isInteger(n) && ((n >= 7 && n <= 11) || (n >= 100 && n <= 199));
+// A course's key names it in docs/content/RESOURCE-LIBRARY.md ("Courses outside GCSE"): 101 is ELC Entry 1.
+const yearWords = n => (n >= 100 ? `course ${n}${n === 101 ? ' (ELC Entry 1)' : ''}` : `Year ${n}`);
 /** The request as the build reads it, or a message saying what to fix. */
 export function adaptRequest(body) {
   const year = Number(body?.year);
-  if (![7, 8, 9, 10, 11].includes(year)) return { error: 'Choose a year group.' };
+  if (!isCourseKey(year)) return { error: 'Choose a year group.' };
   const unit = String(body?.unit ?? '');
   if (!unitCode.test(unit)) return { error: 'Only a scheme unit can be adapted.' };
   const lesson = body?.lesson ?? null;
@@ -69,7 +73,7 @@ export function issueBody(request, email, when) {
   const what = request.lesson ? `lesson ${request.lesson}` : `the whole of unit ${request.unit}`;
   return [
     `<!-- adapt-request ${JSON.stringify(meta)} -->`,
-    `**${nameOf(email)}** (${String(email).replace(/[\r\n`]+/g, ' ').slice(0, 200)}) asked for a series of ${what}, Year ${request.year}: **${adaptKinds[request.kind]}**${request.audience ? `, for ${adaptAudiences[request.audience]}` : ''}, to sit beside Main as "${request.name}". Format: ${adaptFormats[request.format].name}.`,
+    `**${nameOf(email)}** (${String(email).replace(/[\r\n`]+/g, ' ').slice(0, 200)}) asked for a series of ${what}, ${yearWords(request.year)}: **${adaptKinds[request.kind]}**${request.audience ? `, for ${adaptAudiences[request.audience]}` : ''}, to sit beside Main as "${request.name}". Format: ${adaptFormats[request.format].name}.`,
     '', '> ' + request.text.split('\n').join('\n> '),
     ...(request.ourTurns ? ['', `More modelling: ${request.ourTurns} our turns (we dos) in each stage instead of 1. Give each worked section the reason in ourTurnsReason (rule N39).`] : []),
     '', `Build it from Main, keep the lesson structure, and add it to the Resource library as series "${request.name}" (the version field), waiting for a check. It is in tonight's queue; take off the queued label to hold it, or close this issue to say no.`,
@@ -85,7 +89,7 @@ export async function listRequests(env, fetcher, email, year, unit) {
     let meta;
     try { meta = JSON.parse(marker.exec(issue.body ?? '')?.[1] ?? 'null'); } catch { meta = null; }
     if (!meta || (unit !== null && (meta.year !== year || meta.unit !== unit))) return [];
-    if (![7, 8, 9, 10, 11].includes(meta.year) || typeof meta.unit !== 'string' || !unitCode.test(meta.unit)) return [];
+    if (!isCourseKey(meta.year) || typeof meta.unit !== 'string' || !unitCode.test(meta.unit)) return [];
     let who = 'A colleague';
     try { who = nameOf(decodeURIComponent(meta.from)); } catch { /* keep the default */ }
     const lesson = typeof meta.lesson === 'string' && lessonCode.test(meta.lesson) ? meta.lesson : null;
@@ -102,7 +106,7 @@ export async function adaptRequests(request, env, claims, fetcher = fetch) {
     // No year or unit: every open request, for the Queue (Tim, 1 Dec 2026).
     const all = !params.has('year') && !params.has('unit');
     const year = Number(params.get('year')), unit = all ? null : params.get('unit') ?? '';
-    if (!all && (![7, 8, 9, 10, 11].includes(year) || !unitCode.test(unit))) return json(400, { error: 'Choose a unit.' });
+    if (!all && (!isCourseKey(year) || !unitCode.test(unit))) return json(400, { error: 'Choose a unit.' });
     try { return json(200, { requests: await listRequests(env, fetcher, email, year, unit) }); }
     catch { return json(502, { error: 'The requests could not be loaded. Try again in a minute.' }); }
   }
@@ -116,7 +120,7 @@ export async function adaptRequests(request, env, claims, fetcher = fetch) {
   const when = new Date().toISOString();
   let issue;
   try {
-    issue = await github(env, fetcher)('POST', '/issues', { title: `Adapt ${parsed.lesson ?? `unit ${parsed.unit}`} (Year ${parsed.year}): ${parsed.name}, from ${nameOf(email)}`, body: issueBody(parsed, email, when), labels: [label, queued], assignees: [adaptAlertTo] });
+    issue = await github(env, fetcher)('POST', '/issues', { title: `Adapt ${parsed.lesson ?? `unit ${parsed.unit}`} (${yearWords(parsed.year)}): ${parsed.name}, from ${nameOf(email)}`, body: issueBody(parsed, email, when), labels: [label, queued], assignees: [adaptAlertTo] });
   } catch { return json(502, { error: 'The request could not be sent. Try again, or tell Tim.' }); }
   return json(201, { number: Number.isInteger(issue?.number) ? issue.number : null });
 }

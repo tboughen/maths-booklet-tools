@@ -16,6 +16,11 @@ describe("settings saved on the site", () => {
     expect(readSettings()).toEqual({ teacherCode: "TB", libraryYear: 9, toolsView: "compact", favouriteTools: ["graph"], houseStyle: { style: "large", lines: "bold" } });
     localStorage.setItem("mathsdock.toolsView", JSON.stringify("grid"));
     expect(readSettings().toolsView).toBeUndefined();
+    // A library course key (ELC Entry 1 is 101) is a sound library year too; 50 is not.
+    localStorage.setItem("mathsdock.libraryYear", "101");
+    expect(readSettings().libraryYear).toBe(101);
+    localStorage.setItem("mathsdock.libraryYear", "50");
+    expect(readSettings().libraryYear).toBeUndefined();
   });
 
   const site = (settings: unknown, saved: unknown[] = []) => vi.fn(async (_url: string, init?: RequestInit) => {

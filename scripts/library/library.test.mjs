@@ -195,3 +195,19 @@ test('optional school term dates are checked and served for counting school days
   for (const terms of [{ open: [] }, { open: [['2026-12-18', '2026-09-08']] }, { open: [['8 Sep', '2026-12-18']] }, { open: [['2026-09-08', '2026-12-18']], closed: 'x' }, []])
     assert.match(checkLibrary({ ...list, terms }, root).join(), /"terms" needs/);
 });
+
+test('a course outside GCSE has a key from 100, a name, a qualification and its pupils (Tim, 6 Dec 2026)', () => {
+  const { root, list } = sample();
+  mkdirSync(join(root, 'files', 'y101', 'ELC4'), { recursive: true });
+  writeFileSync(join(root, 'files', 'y101', 'ELC4', 'elc4-01_pupil.pdf'), '%PDF pupil');
+  list.years.push({ year: 101, name: 'ELC Entry 1', qualification: 'Entry Level', pupils: 'Year 10', sections: [{ name: 'Booklets', units: [{ code: 'ELC4', title: 'Money', lessons: [{ code: 'ELC4.01', title: 'Recognise coins and notes' }] }] }] });
+  list.resources.push({ id: 'elc4-01', year: 101, unit: 'ELC4', lesson: 'ELC4.01', title: 'Recognise coins and notes', type: 'lesson-booklet', status: 'waiting', updated: '2026-12-06', files: [{ role: 'pupil', format: 'pdf', path: 'y101/ELC4/elc4-01_pupil.pdf' }] });
+  assert.deepEqual(checkLibrary(list, root), []);
+  assert.equal(servedLibrary(list, root, '2026-12-06T12:00:00Z').list.years[1].name, 'ELC Entry 1');
+  const noName = structuredClone(list); delete noName.years[1].name;
+  assert.match(checkLibrary(noName, root).join('\n'), /Course 101 needs a name/);
+  const gcseNamed = structuredClone(list); gcseNamed.years[0].name = 'Year nine';
+  assert.match(checkLibrary(gcseNamed, root).join('\n'), /Year 9 is a GCSE year/);
+  const odd = structuredClone(list); odd.years[1].year = 12; odd.resources[1].year = 12;
+  assert.match(checkLibrary(odd, root).join('\n'), /Year 12 is not Year 7 to 11 or a course key/);
+});

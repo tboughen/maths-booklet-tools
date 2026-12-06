@@ -6,7 +6,7 @@
  * the school's term dates so a teacher back from a holiday still sees what happened. A × dismisses it sooner. Nothing
  * needs clearing by hand. Marks live in this browser only; no Node or browser side effects here except the store.
  */
-import { unitOf, type Library, type Rebuilt, type Terms, type Thread } from "./model";
+import { unitOf, yearShort, type Library, type Rebuilt, type Terms, type Thread } from "./model";
 import type { AdaptAsked } from "./adapt";
 import type { Idea } from "./ideas";
 
@@ -113,11 +113,11 @@ export type Named = { year: number; unit: string; version: string; lesson: strin
 export function itemName(list: Library, t: Named) {
   const u = unitOf(list, t.year, t.unit);
   const series = t.version === "Main" ? "" : ` · ${t.version}`;
-  if (t.booklet) return `Y${t.year} ${t.unit} whole booklet${t.booklet === "Unit booklet" ? "" : ` · ${t.booklet}`}${series}`;
+  if (t.booklet) return `${yearShort(list, t.year)} ${t.unit} whole booklet${t.booklet === "Unit booklet" ? "" : ` · ${t.booklet}`}${series}`;
   const title = t.lesson ? u?.lessons?.find((l) => l.code === t.lesson)?.title ?? list.resources.find((r) => r.year === t.year && r.unit === t.unit && r.lesson === t.lesson)?.title ?? "" : u?.title ?? "";
-  return `Y${t.year} ${t.lesson ?? t.unit} ${title}`.trim() + series;
+  return `${yearShort(list, t.year)} ${t.lesson ?? t.unit} ${title}`.trim() + series;
 }
-export const seriesName = (a: AdaptAsked) => `Y${a.year} ${a.lesson ?? a.unit} · ${a.name}`;
+export const seriesName = (a: AdaptAsked, list?: Library) => `${list ? yearShort(list, a.year) : `Y${a.year}`} ${a.lesson ?? a.unit} · ${a.name}`;
 
 /** A lesson is made when the library holds it; a request for one not made is a new build. */
 export const isMade = (list: Library, t: Thread) => t.kind === "booklet" || list.resources.some((r) => r.year === t.year && r.unit === t.unit && r.version === t.version && r.lesson === t.lesson);

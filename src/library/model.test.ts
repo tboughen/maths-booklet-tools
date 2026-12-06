@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChecks, BOOKLET_PAGES, withPages, foldDay, lessonPills, lessonPlan, otherResources, runName, shelfFor, starterShelf, starterSpan, teachingSections, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
+import { applyChecks, isSchemeUnit, yearGroups, yearName, yearShort, BOOKLET_PAGES, withPages, foldDay, lessonPills, lessonPlan, otherResources, runName, shelfFor, starterShelf, starterSpan, teachingSections, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
 
 const file = (role: "pupil" | "answers", format: "pdf" | "docx" = "pdf") => ({ role, format, name: `x_${role}.${format}`, bytes: 1, href: `library-data/files/${"a".repeat(64)}/x_${role}.${format}` });
 const res = (over: Partial<Resource>): Resource => ({ id: "r", year: 9, unit: "A7", version: "Main", title: "Gradient", type: "lesson-booklet", status: "ready", updated: "2026-11-22", files: [file("pupil")], history: [], ...over });
@@ -181,5 +181,36 @@ describe("Silent starters and Other shelves (Tim, 2 Dec 2026)", () => {
     expect(writeState(state)).toContain("page=3");
     expect(readState("?year=9&page=3").page).toBeUndefined();
     for (const bad of ["2.5", "-1", "0", "x"]) expect(readState(`?year=9&present=r2&page=${bad}`).page).toBeUndefined();
+  });
+});
+
+describe("Qualification groups (Tim, 6 Dec 2026)", () => {
+  const elc: Library = {
+    ...list,
+    years: [
+      { year: 101, name: "ELC Entry 1", qualification: "Entry Level", pupils: "Year 10", sections: [{ name: "Booklets", units: [{ code: "ELC4", title: "Money", lessons: [{ code: "ELC4.01", title: "Recognise coins and notes" }] }] }] },
+      ...list.years,
+      { year: 10, sections: [{ name: "Autumn term", units: [{ code: "NP17", title: "Proportion" }] }] },
+    ],
+    resources: [...list.resources, res({ id: "m", year: 101, unit: "ELC4", lesson: "ELC4.01", title: "Recognise coins and notes" })],
+  };
+  it("puts GCSE first, then each other qualification in list order", () => {
+    expect(yearGroups(elc).map((g) => [g.qualification, g.years.map((y) => y.year)])).toEqual([["GCSE", [9, 10]], ["Entry Level", [101]]]);
+  });
+  it("names a course by its own name and a GCSE year by its number", () => {
+    expect([yearName(elc, 101), yearName(elc, 9), yearShort(elc, 101), yearShort(elc, 9)]).toEqual(["ELC Entry 1", "Year 9", "ELC Entry 1", "Y9"]);
+  });
+  it("opens a course from its address and refuses keys that are neither", () => {
+    expect(readState("?year=101&unit=ELC4").year).toBe(101);
+    expect(readState("?year=12", 8).year).toBe(8);
+    expect(readState("?year=99", 8).year).toBe(8);
+    expect(writeState({ year: 101, unit: "ELC4", view: "shelves", q: "" })).toBe("?year=101&unit=ELC4");
+  });
+  it("finds a course's booklets by its name, qualification or the pupils' year", () => {
+    for (const q of ["elc money", "entry level coins", "year 10 coins", "ELC4.01"]) expect(searchLibrary(elc, q).map((r) => r.id)).toEqual(["m"]);
+    expect(searchLibrary(elc, "gcse gradient").map((r) => r.id)).toEqual(["a"]);
+  });
+  it("shows an ELC unit by its code, like a scheme unit", () => {
+    expect(isSchemeUnit("ELC4")).toBe(true);
   });
 });
