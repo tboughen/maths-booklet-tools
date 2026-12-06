@@ -37,7 +37,8 @@ export const settingsKey = (name: Name) => stored[name].key;
 const views = ["pictures", "compact", "topics"];
 const valid: { [K in Name]-?: (v: unknown) => boolean } = {
   teacherCode: (v) => typeof v === "string" && /^[A-Z]{2,4}$/.test(v),
-  libraryYear: (v) => Number.isInteger(v) && (v as number) >= 7 && (v as number) <= 13,
+  // Years 7 to 13, or a library course key from 100 (ELC Entry 1 is 101; docs/content/RESOURCE-LIBRARY.md).
+  libraryYear: (v) => Number.isInteger(v) && (((v as number) >= 7 && (v as number) <= 13) || ((v as number) >= 100 && (v as number) <= 199)),
   toolsView: (v) => typeof v === "string" && views.includes(v),
   favouriteTools: (v) => Array.isArray(v) && v.length <= 40 && v.every((id) => typeof id === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(id)),
   houseStyle: (v) => !!v && typeof v === "object" && !Array.isArray(v),

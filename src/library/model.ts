@@ -167,7 +167,7 @@ export function starterShelf(list: Library, year: number, today = new Date()) {
 export function runName(r: Resource) {
   if (r.topic?.trim()) return r.topic.trim();
   const d = new Date(`${r.updated.slice(0, 10)}T12:00:00`);
-  return `Year ${r.year} starters, ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
+  return `${r.year >= 100 ? `Course ${r.year}` : `Year ${r.year}`} starters, ${d.getDate()} ${d.toLocaleString("en-GB", { month: "short" })}`;
 }
 /** The starter number on each page of a run's PDF. */
 export const starterNumbers = (r: Resource) => (r.starters?.length ? r.starters : [1, 2, 3, 4, 5, 6]);

@@ -18,7 +18,7 @@ const house = (h) => !!h && typeof h === 'object' && !Array.isArray(h) && Object
 export function soundSettings(s) {
   return !!s && typeof s === 'object' && s.schema === 1 && typeof s.updated === 'string' && s.updated.length <= 40 && !Number.isNaN(Date.parse(s.updated))
     && optional(s.teacherCode, c => typeof c === 'string' && /^[A-Z]{2,4}$/.test(c))
-    && optional(s.libraryYear, y => Number.isInteger(y) && y >= 7 && y <= 13)
+    && optional(s.libraryYear, y => Number.isInteger(y) && ((y >= 7 && y <= 13) || (y >= 100 && y <= 199)))
     && optional(s.toolsView, v => views.includes(v))
     && optional(s.favouriteTools, toolList)
     && optional(s.houseStyle, house);

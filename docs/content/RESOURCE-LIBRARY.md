@@ -75,6 +75,7 @@ addresses (`?year=101&unit=ELC4`) all use the key, so nothing else changes:
 
 Keys in use: 101 ELC Entry 1. Keep the next Entry Level courses at 102 (Entry 2) and 103 (Entry 3), and start
 Core Maths and A level at 120 and 130. Groups show in the order their first course appears, GCSE always first.
+Cover requests stay GCSE-only (Years 7 to 11) for now. The Settings page offers ELC Entry 1 as an "Open on" choice.
 
 Each entry in `resources` is one booklet:
 
