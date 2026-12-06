@@ -12,7 +12,7 @@ open one directly. The page is `src/settings/SettingsPage.tsx`.
 | --- | --- | --- |
 | How it works | How work reaches the Resource library, for every member of staff | Built (first PR) |
 | Me, Preferences | Each teacher's own settings, saved on the site | Built (second PR) |
-| My classes | Each teacher's classes for a school year, and the per-class sharing toggle | PR after that |
+| My classes | Each teacher's classes for a school year, and the per-class sharing toggle | Built (third PR) |
 
 ## How it works
 
@@ -61,3 +61,30 @@ a year (the Year buttons or Settings), not when a link opens another year.
 The Worker (`scripts/cloudflare/teacher-settings.mjs`) keeps one private R2 file per teacher,
 `teacher-settings/<email hash>.json` (at most 16,000 bytes), and only that teacher can read or write it. A save made from an older copy is refused (409). It keeps only
 the fields above and refuses anything malformed (STAFF-SIGN-IN.md).
+
+## My classes
+
+Each teacher types the classes they teach (letters and digits only, as Present keeps them: "9 t" becomes 9T), up to 20 a year.
+A class belongs to a school year ("2026-27", from 1 September in the UK), so a new year starts with an empty list; last
+year's classes are listed under the box (with Remove) and never shared, and older ones are dropped at the next save. The list is one more setting (`mathsdock.myClasses`, `classes` in
+the site file), so it follows the teacher like the rest, with Undo.
+
+**Let colleagues see where this class is up to** is a switch on each class, off until the teacher turns it on (Tim,
+5 December 2026). What colleagues see is the place only: the booklet and the side Present stopped at for that class
+this school year, from the teacher's Present record on the site. Never ink, never an email address, and nothing
+saved only on one computer. They see it in three places:
+
+- a grey chip on the unit in the Resource library, such as "9T · lesson 6 (TB)";
+- **Where classes are up to**, the second card in My classes, with a link to the unit;
+- one line in their Noticeboard Inbox the first time a class is shared ("TB now shares where 9T is up to: A7 lesson 6,
+  side 4"), which then drops off like any other notice. Turning sharing off and on again does not repeat it
+  (`sharedAt` is kept).
+
+Present lists the teacher's classes first, then recent classes not among them; the lesson request and Cover forms
+suggest them as you type.
+
+`GET /api/settings/classes` (`sharedClasses` in `scripts/cloudflare/teacher-settings.mjs`) lists every shared class
+this school year for any signed-in member of staff: class, teacher code, when first shared, whether it is the asker's
+own, and the newest build saved in `present-ink/<hash>/<class>/` since 1 September with the side it stopped at (no side if
+that newest record saved none). It reads each teacher's settings file, in batches of 25 at once, so it costs one R2 read
+a teacher and two a shared class; it stops at 250 teachers and 150 shared classes, inside a Worker's 1,000 calls.

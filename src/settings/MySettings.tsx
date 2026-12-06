@@ -1,51 +1,17 @@
 /** Me and Preferences on the Settings page: each teacher's own settings, saved as they change, with Undo. */
-import { useEffect, useState, type ReactNode } from "react";
-import { Star, Undo2, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Star, X } from "lucide-react";
 import { HOUSE_STYLES, HOUSE_STYLE_NAMES, LINE_WEIGHTS, LINE_WEIGHT_NAMES, type HouseStyle, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { setHousePreference, useHousePreference } from "../site/houseStyle";
 import { toggleFavouriteTool, useFavouriteToolList } from "../site/favouriteTools";
 import { pageHref } from "../site/routes";
 import { readSettings, rememberSetting, useSettingsSync, type SiteSettings } from "../site/siteSettings";
+import { Row, SaveLine } from "./SettingsParts";
+import { useSettings, type Undo } from "./useSettings";
 
 const TEACHER_CODE = /^[A-Z]{2,4}$/;
 const YEARS = [7, 8, 9, 10, 11];
 const VIEWS = [{ id: "pictures", name: "Pictures" }, { id: "compact", name: "Compact" }, { id: "topics", name: "Topics" }] as const;
-
-/** The settings as this browser holds them, kept fresh when they change here or arrive from the site. */
-function useSettings(): [SiteSettings, () => void] {
-  const [settings, setSettings] = useState(readSettings);
-  const sync = useSettingsSync();
-  useEffect(() => setSettings(readSettings()), [sync]);
-  useEffect(() => {
-    const changed = () => setSettings(readSettings());
-    window.addEventListener("storage", changed);
-    return () => window.removeEventListener("storage", changed);
-  }, []);
-  return [settings, () => setSettings(readSettings())];
-}
-
-/** One step back for the last change on the page. */
-type Undo = { words: string; run: () => void };
-
-function SaveLine({ undo, onUndo }: { undo: Undo | null; onUndo: () => void }) {
-  const { status } = useSettingsSync();
-  const words = status === "saving" ? "Saving…" : status === "saved" ? "Saved on the site. Only you can see your settings." : status === "error" ? "Could not save on the site just now. Your settings are kept on this computer and saved next time." : "Saved on this computer.";
-  return (
-    <p className="settings-save">
-      <span role="status">{words}</span>
-      {undo && <button type="button" className="settings-undo" onClick={onUndo}><Undo2 size={15} aria-hidden="true" />Undo {undo.words}</button>}
-    </p>
-  );
-}
-
-function Row({ label, htmlFor, children, note }: { label: string; htmlFor?: string; children: ReactNode; note?: ReactNode }) {
-  return (
-    <div className="settings-row">
-      {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : <span className="settings-label">{label}</span>}
-      <div className="settings-control">{children}{note && <span className="settings-note">{note}</span>}</div>
-    </div>
-  );
-}
 
 export function MeSection() {
   const [settings, refresh] = useSettings();

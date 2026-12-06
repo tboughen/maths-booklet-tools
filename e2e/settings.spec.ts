@@ -71,7 +71,7 @@ test("the app bar never scrolls sideways or grows a row for Settings, and Settin
 for (const width of [1080, 390]) {
   test(`Settings fits a ${width} px window without scrolling sideways`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    for (const section of ["me", "preferences", "how-it-works"]) {
+    for (const section of ["me", "preferences", "classes", "how-it-works"]) {
       await page.goto(`/settings?section=${section}`);
       await expect(current(page).locator("h2").first()).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
@@ -120,4 +120,32 @@ test("settings saved on the site follow a teacher to a new computer", async ({ p
   await current(page).getByRole("button", { name: "Preferences" }).click();
   await expect(current(page).getByLabel("Open on")).toHaveValue("10");
   await expect(current(page).getByRole("button", { name: "Topics" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("My classes: add a class, turn sharing on, and see where colleagues' classes are up to", async ({ page }) => {
+  const saved: Record<string, unknown>[] = [];
+  await page.route("**/api/settings", async (route) => {
+    if (route.request().method() === "PUT") { saved.push(route.request().postDataJSON().settings); await route.fulfill({ json: { ok: true, updated: new Date().toISOString(), version: "v2" } }); }
+    else await route.fulfill({ json: { settings: null, version: null, me: "Sam Teacher", email: "s.teacher@example.org" } });
+  });
+  await page.route("**/api/settings/classes", (route) => route.fulfill({ json: { year: "2026-27", classes: [
+    { class: "10B", teacher: "IBG", sharedAt: "2026-12-05T07:00:00.000Z", mine: false, build: null, side: null, at: null },
+  ] } }));
+  await page.goto("/settings?section=classes");
+  await expect(current(page).getByRole("heading", { name: "Where classes are up to" })).toBeVisible();
+  await expect(current(page)).toContainText("IBG · not shown in Present yet");
+  const add = current(page).getByLabel("Add a class");
+  await add.fill("9-t");
+  await add.press("Enter");
+  await expect(current(page).locator(".settings-class-code").first()).toHaveText("9T");
+  await add.fill("9T");
+  await current(page).getByRole("button", { name: "Add", exact: true }).click();
+  await expect(current(page).getByText("9T is already in your classes.")).toBeVisible();
+  const toggle = current(page).getByRole("checkbox", { name: "Let colleagues see where 9T is up to" });
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect.poll(() => (saved.at(-1)?.classes as { share?: boolean }[] | undefined)?.[0]?.share).toBe(true);
+  expect((saved.at(-1)!.classes as { code: string; sharedAt?: string }[])[0]).toMatchObject({ code: "9T" });
+  await current(page).getByRole("button", { name: "Undo sharing 9T" }).click();
+  await expect(toggle).not.toBeChecked();
 });

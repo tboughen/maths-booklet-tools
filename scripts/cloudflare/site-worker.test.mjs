@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ukToday } from './cover-requests.mjs';
 import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, serveTeacherSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
+import { schoolYear } from './teacher-settings.mjs';
 import { gatedCache as verifierCache } from './upload-core.mjs';
 import { assertGatedWorker } from './gated-config.mjs';
 
@@ -1098,4 +1099,37 @@ test('settings refuse what they should', async () => {
   assert.equal((await teacher('PUT', { body: { settings: savedSettings, pad: 'x'.repeat(16_001) }, env })).response.status, 413);
   assert.equal((await teacher('DELETE', { env })).response.status, 405);
   assert.equal(env.BANK.store.size, 0);
+});
+
+test('shared classes list only classes turned on this school year, with their place and never their ink', async () => {
+  const BANK = inkBucket(), env = { ...env0, BANK };
+  const classes = async (email) => (await serveTeacherSettings(new Request('https://mathsdock.co.uk/api/settings/classes', { headers: { 'Cf-Access-Jwt-Assertion': await token({ email }) } }), env, { fetcher: certs, now: new Date('2026-12-05T09:00:00Z') })).json();
+  const year = schoolYear(new Date('2026-12-05T09:00:00Z'));
+  const tim = { schema: 1, updated: '2026-12-05T07:30:00.000Z', teacherCode: 'TB', classes: [
+    { code: '9T', year, share: true, sharedAt: '2026-12-05T07:00:00.000Z' }, { code: '10B', year }, { code: '8X', year: '2020-21', share: true },
+  ] };
+  assert.equal((await teacher('PUT', { body: { settings: tim }, env, email: 'tim@school.example' })).response.status, 200);
+  const build = 'y9-a7-06-lesson-booklet@2026-12-01';
+  assert.equal((await ink('PUT', { body: { class: '9T', build, record: { ...inkRecord, stopped: { side: 5, at: '2026-12-04T10:00:00.000Z', flag: true } } }, env, email: 'tim@school.example' })).response.status, 200);
+  // Ink saved before this school year began never counts as the place.
+  const folder = [...BANK.store.keys()].find(k => k.startsWith('present-ink/')).split('/')[1];
+  BANK.store.set(`present-ink/${folder}/9T/old%402026-06-01.json`, { body: JSON.stringify({ ...inkRecord, stopped: { side: 30, at: '2026-06-01T10:00:00Z', flag: true } }), etag: 'x', uploaded: new Date(Date.UTC(2026, 5, 1)) });
+  const seen = await classes('colleague@school.example');
+  assert.equal(seen.year, year);
+  assert.deepEqual(seen.classes, [{ class: '9T', teacher: 'TB', sharedAt: '2026-12-05T07:00:00.000Z', mine: false, build, side: 5, at: '2026-12-04T10:00:00.000Z' }]);
+  assert.doesNotMatch(JSON.stringify(seen), /points|sides|tim@|school\.example/);
+  assert.equal((await classes('tim@school.example')).classes[0].mine, true);
+  // Newer ink with no stop saved is the place: the booklet, with no side, never an older stop.
+  const later = 'y9-a7-07-lesson-booklet@2026-12-05';
+  await ink('PUT', { body: { class: '9T', build: later, record: { ...inkRecord, stopped: undefined } }, env, email: 'tim@school.example' });
+  BANK.store.get(`present-ink/${folder}/9T/${encodeURIComponent(later)}.json`).uploaded = new Date(Date.UTC(2026, 11, 5, 8));
+  assert.deepEqual((await classes('colleague@school.example')).classes[0], { class: '9T', teacher: 'TB', sharedAt: '2026-12-05T07:00:00.000Z', mine: false, build: later, side: null, at: '2026-12-05T08:00:00.000Z' });
+  // A class shared but never shown in Present still lists, with no place.
+  const sam = { schema: 1, updated: '2026-12-05T07:30:00.000Z', classes: [{ code: '7Y', year, share: true, sharedAt: '2026-12-05T08:00:00.000Z' }] };
+  assert.equal((await teacher('PUT', { body: { settings: sam }, env, email: 'sam@school.example' })).response.status, 200);
+  assert.deepEqual((await classes('tim@school.example')).classes.find(c => c.class === '7Y'), { class: '7Y', teacher: '', sharedAt: '2026-12-05T08:00:00.000Z', mine: false, build: null, side: null, at: null });
+  // Settings with a malformed class list are refused.
+  assert.equal((await teacher('PUT', { body: { settings: { ...sam, classes: [{ code: '7y', year }] } }, env, email: 'x@school.example' })).response.status, 400);
+  assert.equal(schoolYear(new Date('2026-08-31T23:30:00Z')), '2026-27');
+  assert.equal((await teacher('PUT', { body: { settings: { ...sam, classes: [{ code: '7Y', year }, { code: '7Y', year }] } }, env, email: 'x@school.example' })).response.status, 400);
 });
