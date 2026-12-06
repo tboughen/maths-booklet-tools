@@ -1,8 +1,8 @@
 import type { Booklet } from "./booklet";
 
 /**
- * Splitting a unit into parts (BOOKLET-STANDARD N33, Tim 25 November 2026: the photocopiers take at
- * most 64 sides) and checking each part's own topic pages (Tim 29 November 2026: the split is decided
+ * Splitting a unit into parts (BOOKLET-STANDARD N33, Tim 25 November 2026: the school copier finishers
+ * staple at most 60 sides, Tim 6 December 2026; it was 64 until then) and checking each part's own topic pages (Tim 29 November 2026: the split is decided
  * before any lesson is built, and each part's Know it and Do it cover only its own lessons).
  */
 
@@ -30,7 +30,7 @@ export const LESSON_SIDES = 8;
  * With no breaks marked any lesson boundary may be used, and that is reported as a problem.
  */
 export function planUnitParts(lessonSides: number[], o: { breaks?: number[]; maxSides?: number; topicPages?: number } = {}): UnitSplit {
-  const max = o.maxSides ?? 64;
+  const max = o.maxSides ?? 60;
   const extra = o.topicPages ?? TOPIC_PAGES;
   const n = lessonSides.length;
   if (!n) return { parts: [], problems: ["The unit has no lessons."] };

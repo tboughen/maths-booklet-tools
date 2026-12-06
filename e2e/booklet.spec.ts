@@ -340,6 +340,6 @@ test("full editing on the page: add, move and remove items, add a question and a
   const after = (await saved(page)).document.lessons[0].sections;
   expect(after.length).toBe(sections + 1);
   expect(after[1]).toMatchObject({ kind: "practice", cards: [{ title: "New question" }] });
-  // The live checks name empty space and the 64-side limit.
-  await expect(page.getByRole("region", { name: "Checks" })).toContainText(/of at most 64 sides|sides: a booklet is at most 64/);
+  // The live checks name empty space and the 60-side limit.
+  await expect(page.getByRole("region", { name: "Checks" })).toContainText(/of at most 60 sides|sides: a booklet is at most 60/);
 });

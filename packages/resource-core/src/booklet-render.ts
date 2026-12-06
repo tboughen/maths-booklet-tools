@@ -1620,7 +1620,7 @@ export function topicLessonBooklet(booklet: Booklet, lesson: number, o: { coverN
 
 /**
  * Lessons from..to (0-based, inclusive) of a unit as one part of it, a full booklet with the four
- * topic pages (N33, Tim 25 November 2026: the photocopiers take at most 64 sides). The cover reads
+ * topic pages (N33, Tim 25 November 2026; 60 sides since 6 December 2026: the copier finishers staple at most 60). The cover reads
  * "Part n of m" and lists only this part's lessons; the topic introduction lists the whole unit
  * with this part's lessons highlighted. Under N33 Know it and Do it in an earlier part cover only
  * that part's lessons, so they must be passed in o; only the last part may leave them out and keep the unit's own.
