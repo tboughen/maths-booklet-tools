@@ -189,6 +189,30 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
   mouse. ⋯ opens a tray beside the ribbon with the coloured overlays, zoom and fit, and Print; a click anywhere else
   closes it, and a click on the page that closes it leaves no ink. Option A (a clock card beside the ribbon with quick
   times) is the fallback if C proves too busy.
+- **Ribbon rethink (Tim, 6 Dec 2026; supersedes the clock and list parts above).** Mock-up:
+  https://claude.ai/artifact/6jXumpFhCiHtBzpvm3jBvQ.
+  - *Exit* sits alone at the very bottom of the right-hand column, after a 56 px gap with a thin line, with its word
+    and a soft red edge, so a tap meant for Fold or Show answers never leaves Display. Fold is alone at the top. For 8
+    seconds after leaving Display (Exit, Esc or leaving full screen), a "Back to Display" button at the top of Present
+    returns to it on the same page, with the clock still running (`useDisplayClock.ts` keeps the clock in Present).
+  - *Clock*: the ribbon shows only the time. Tapping it opens the clock card beside the ribbon (closed by a click
+    anywhere else or Esc): Timer | Stopwatch, quick lengths 1, 2, 5, 10, 20 and 50 minutes, − 1 min and + 1 min (1 to
+    60 minutes), Start/Pause (Again when time is up), Reset, "Put a big clock on the board" and "Chime when time is up"
+    (off by default, kept on this computer). The timer always opens on 5 minutes. Space still starts and pauses.
+  - *Big clock on the board*: one clock only. While it is on, the ribbon shows a small "Clock on the board" button in
+    place of the time. The board clock is dragged by its six dots (kept inside the screen and remembered on this
+    computer), tapping its time opens the card, and its cross takes it off. It is never printed and the pen never
+    writes on it.
+  - *Time up*: the clock turns red and the ribbon's edge (and the board clock's) pulses red five times; with reduced
+    motion it stays red.
+  - *Lesson and Page wheels* replace the lesson list with sides 1 to 8: the booklet's real page numbers (the number
+    printed in each page's footer is its page in the file). Five pills each, all the same size in both wheels and fully
+    rounded; a lesson break is a line alone in the gap between two pills, and every gap is the same height so the
+    wheels line up. The mouse wheel or a finger dragged up or down steps a wheel, and the page moves once it has
+    settled for 0.3 s; a tap on a pill moves at once. The page wheel runs through the whole booklet, so the lesson wheel
+    follows it; a lesson pill goes to that lesson's first page. A lesson booklet has only the Page wheel; a starter run
+    keeps its starter numbers. Folded, the ribbon keeps the page number with the lesson above it, and a tap opens the
+    wheels beside the ribbon. The wide ribbon is at least 212 px so the two 64 px wheels fit at 1366 × 768.
 - **Starter board (Tim, 2 Dec 2026).** In Display a starter run shows the Starter tool's board look: the card fitted
   to the screen height (Fit page), and a navy strip on the right (`StarterStrip.tsx`) with the timer (space starts and
   pauses), the starter numbers, Starter n of 6, Annotate, Lesson, Print (this starter twice on A4) and Show answers. The
