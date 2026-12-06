@@ -5,11 +5,11 @@ import { adaptRequests } from './adapt-requests.mjs';
 import { libraryIdeas } from './library-ideas.mjs';
 import { presentInk } from './present-ink.mjs';
 import { penSettings } from './pen-settings.mjs';
-import { teacherSettings } from './teacher-settings.mjs';
+import { sharedClasses, teacherSettings } from './teacher-settings.mjs';
 // MathsDock website Worker.
 //
 // Static assets are served directly by Workers Static Assets. Only
-// /bank/assets/*, /library-data/*, /api/report, /api/settings and the /api/library/* routes reach this script (see run_worker_first in wrangler.jsonc).
+// /bank/assets/*, /library-data/*, /api/report, /api/settings (and /api/settings/classes) and the /api/library/* routes reach this script (see run_worker_first in wrangler.jsonc).
 // Question-bank PDFs and PNGs, and schemes of work (JSON), are read from the private R2 bucket through the
 // BANK binding, so they sit behind the same Cloudflare Access rule as the rest
 // of /bank instead of on a public R2 custom domain.
@@ -245,12 +245,12 @@ export async function servePenSettings(request, env, { fetcher = fetch, ...optio
 }
 
 // Each teacher's own settings (teacher-settings.mjs), behind the same sign-in.
-export async function serveTeacherSettings(request, env, { fetcher = fetch, ...options } = {}) {
+export async function serveTeacherSettings(request, env, { fetcher = fetch, now, ...options } = {}) {
   const settings = accessSettings(env);
   if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
   const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options });
   if (!claims) return json(403, { error: 'Sign in again to keep your settings.' });
-  return teacherSettings(request, env, claims);
+  return new URL(request.url).pathname === '/api/settings/classes' ? sharedClasses(request, env, claims, now) : teacherSettings(request, env, claims);
 }
 
 export default {
@@ -266,7 +266,7 @@ export default {
     if (pathname === '/api/library/ideas') return serveLibraryIdeas(request, env);
     if (pathname === '/api/present/ink') return servePresentInk(request, env);
     if (pathname === '/api/pens') return servePenSettings(request, env);
-    if (pathname === '/api/settings') return serveTeacherSettings(request, env);
+    if (pathname === '/api/settings' || pathname === '/api/settings/classes') return serveTeacherSettings(request, env);
     // run_worker_first limits this script to these paths; anything else is static.
     return env.ASSETS ? env.ASSETS.fetch(request) : text(404, 'Not found');
   },

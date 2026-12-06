@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readSettings } from "../site/siteSettings";
+import { thisYearsClasses } from "../settings/classes";
 import { FileText, Info, Paperclip, Trash2 } from "lucide-react";
 import { fileHref, type Library, type Resource } from "./model";
 import { buildProgress, COVER_ATTACHMENT_MAX, COVER_FIELD_MAX, COVER_FILE_MAX_BYTES, COVER_TEXT_MAX, coverLibrary, coverPlan, coverSuggestions, lastCoverDate, loadCoverLog, localToday, nextSchoolDay, officeText, planSentence, sendCoverRequest, ukDay, yearUnits, type CoverEntry, type CoverLogEntry } from "./cover";
@@ -110,7 +112,8 @@ export default function CoverRequest({ list, covers, removed, canDelete, remove 
           )}
         </div>
         <div className="cover-row cover-where">
-          <label>Class<input type="text" required maxLength={COVER_FIELD_MAX} placeholder="e.g. 10X2" value={className} onChange={(e) => edit(() => setClassName(e.target.value))} /></label>
+          <label>Class<input type="text" required maxLength={COVER_FIELD_MAX} placeholder="e.g. 10X2" list="cover-my-classes" value={className} onChange={(e) => edit(() => setClassName(e.target.value))} /></label>
+          <datalist id="cover-my-classes">{thisYearsClasses(readSettings().classes).map((c) => <option key={c.code} value={c.code} />)}</datalist>
           <label>Room<input type="text" required maxLength={COVER_FIELD_MAX} placeholder="e.g. M4" value={room} onChange={(e) => edit(() => setRoom(e.target.value))} /></label>
           <label>Cover for (date)<input type="date" required min={today} max={lastCoverDate()} value={date} onChange={(e) => edit(() => setDate(e.target.value))} /></label>
         </div>

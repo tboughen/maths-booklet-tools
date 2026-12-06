@@ -71,7 +71,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 ## Classes and where you got to (second step)
 
 - The Class card (top of the column, foldable; the teal pill in the top bar opens it) asks "Teaching which class?"
-  with recent classes as buttons. A class is a short label of letters and digits (`9 x` becomes `9X`, `10x-Ma` becomes
+  with My classes (Settings) as buttons first, then recent classes not among them. If a teacher shares a class there, colleagues see the booklet and side it stopped at, never the ink (`docs/tools/SETTINGS-PAGE.md`). A class is a short label of letters and digits (`9 x` becomes `9X`, `10x-Ma` becomes
   `10XMA`), never pupil data. Ink drawn before a class is chosen goes with the class.
 - With a class chosen, its ink and place are saved for that exact build (`src/library/present/presentStore.ts`):
   in this browser at once (key `present-ink|<class>|<resource id>@<updated>.<tag>`, where the tag comes from the

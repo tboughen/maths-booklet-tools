@@ -2,7 +2,7 @@
 // the site so they follow the teacher between computers. One small JSON object per teacher in the private R2 bucket,
 // under teacher-settings/<hash of the signed-in email>.json, like the pens. Only the signed-in teacher can read or
 // write their own. Nothing here is pupil data.
-import { teacherFolder } from './present-ink.mjs';
+import { inkPrefix, teacherFolder } from './present-ink.mjs';
 import { displayName } from './library-feedback.mjs';
 
 export const settingsPrefix = 'teacher-settings/';
@@ -13,6 +13,22 @@ const optional = (value, test) => value === undefined || test(value);
 const toolList = (list) => Array.isArray(list) && list.length <= 40 && list.every(id => typeof id === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(id));
 const house = (h) => !!h && typeof h === 'object' && !Array.isArray(h) && Object.keys(h).every(k => k === 'style' || k === 'lines')
   && optional(h.style, s => s === 'standard' || s === 'large') && optional(h.lines, l => l === 'normal' || l === 'bold');
+export const classLimit = 40;
+const classCode = /^[A-Z0-9]{1,12}$/, yearName = /^\d{4}-\d{2}$/;
+const isoTime = (t) => typeof t === 'string' && t.length <= 40 && !Number.isNaN(Date.parse(t));
+const classList = (list) => Array.isArray(list) && list.length <= classLimit && list.every(c => !!c && typeof c === 'object' && classCode.test(c.code) && yearName.test(c.year)
+  && optional(c.share, b => typeof b === 'boolean') && optional(c.sharedAt, isoTime))
+  && new Set(list.map(c => `${c.year}|${c.code}`)).size === list.length;
+
+/** The school year a day falls in, "2026-27": a year starts on 1 September in the UK (docs/tools/SETTINGS-PAGE.md, My classes). */
+export function schoolYear(date = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: 'numeric' }).formatToParts(date).map(p => [p.type, p.value]));
+  const y = Number(parts.year), start = Number(parts.month) >= 9 ? y : y - 1;
+  return `${start}-${String((start + 1) % 100).padStart(2, '0')}`;
+}
+// Midnight on 1 September in the UK is 23:00 UTC the day before (summer time).
+const yearStart = (name) => `${name.slice(0, 4)}-08-31T23:00:00.000Z`;
+const batches = async (items, size, run) => { const out = []; for (let i = 0; i < items.length; i += size) out.push(...await Promise.all(items.slice(i, i + size).map(run))); return out; };
 
 /** Saved settings are sound when every part they hold has the shape the site writes (src/site/siteSettings.ts). */
 export function soundSettings(s) {
@@ -21,7 +37,8 @@ export function soundSettings(s) {
     && optional(s.libraryYear, y => Number.isInteger(y) && y >= 7 && y <= 13)
     && optional(s.toolsView, v => views.includes(v))
     && optional(s.favouriteTools, toolList)
-    && optional(s.houseStyle, house);
+    && optional(s.houseStyle, house)
+    && optional(s.classes, classList);
 }
 
 /** Only the parts the site knows are kept, so an old or odd client cannot grow the file. */
@@ -32,6 +49,7 @@ function kept(s) {
   if (s.toolsView !== undefined) out.toolsView = s.toolsView;
   if (s.favouriteTools !== undefined) out.favouriteTools = [...new Set(s.favouriteTools)];
   if (s.houseStyle !== undefined) out.houseStyle = { ...(s.houseStyle.style ? { style: s.houseStyle.style } : {}), ...(s.houseStyle.lines ? { lines: s.houseStyle.lines } : {}) };
+  if (s.classes !== undefined) out.classes = s.classes.map(c => ({ code: c.code, year: c.year, ...(c.share ? { share: true } : {}), ...(c.sharedAt ? { sharedAt: c.sharedAt } : {}) }));
   return out;
 }
 
@@ -63,4 +81,51 @@ export async function teacherSettings(request, env, claims) {
   const saved = await env.BANK.put(key, JSON.stringify(kept({ ...body.settings, updated })), { httpMetadata: { contentType: 'application/json' }, ...(base ? { onlyIf: { etagMatches: base } } : {}) });
   if (!saved) return json(409, { error: 'Your settings changed on another computer. Read them again.' });
   return json(200, { ok: true, updated, version: saved.etag ?? null });
+}
+
+/**
+ * GET /api/settings/classes: every class a teacher has chosen to share this school year, and where it is up to: the
+ * newest booklet build Present saved for it on the site this school year and the side it stopped at. Place only: never
+ * ink, never an email. `mine` marks the asker's own classes. Any signed-in member of staff may read it (Tim, 5 Dec 2026:
+ * each teacher turns sharing on per class).
+ */
+export async function sharedClasses(request, env, claims, now = new Date()) {
+  if (!env.BANK) return json(503, { error: 'Saving on the site is not available.' });
+  const email = String(claims?.email || '').trim().toLowerCase();
+  if (!email) return json(403, { error: 'Sign in again to see where classes are up to.' });
+  if (request.method !== 'GET') return json(405, { error: 'Method not allowed' });
+  const me = await teacherFolder(email), year = schoolYear(now), since = yearStart(year);
+  // A Worker may make 1,000 calls a request: at most 250 teachers' files, each read in batches of 25 at once.
+  const files = [];
+  let cursor;
+  do {
+    const page = await env.BANK.list({ prefix: settingsPrefix, limit: 250, cursor });
+    files.push(...page.objects);
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor && files.length < 250);
+  const shared = (await batches(files.slice(0, 250), 25, async (file) => {
+    const folder = file.key.slice(settingsPrefix.length).replace(/\.json$/, '');
+    if (!/^[0-9a-f]{32}$/.test(folder)) return [];
+    const settings = await (await env.BANK.get(file.key))?.json().catch(() => null);
+    if (!soundSettings(settings)) return [];
+    return (settings.classes ?? []).filter(c => c.share && c.year === year).map(c => ({ folder, code: c.code, teacher: settings.teacherCode ?? '', sharedAt: c.sharedAt ?? '' }));
+  })).flat().slice(0, 150);
+  // Where each is up to: the newest record Present saved on the site this school year, and the side it stopped at.
+  const classes = await batches(shared, 25, async (c) => {
+    const prefix = `${inkPrefix}${c.folder}/${c.code}/`;
+    const newest = (await env.BANK.list({ prefix, limit: 1000 })).objects
+      .map(o => ({ key: o.key, uploaded: o.uploaded instanceof Date ? o.uploaded.toISOString() : String(o.uploaded) }))
+      .filter(o => o.uploaded >= since).sort((a, b) => b.uploaded.localeCompare(a.uploaded))[0];
+    let place = { build: null, side: null, at: null };
+    if (newest) {
+      const record = await (await env.BANK.get(newest.key))?.json().catch(() => null);
+      const build = decodeURIComponent(newest.key.slice(prefix.length).replace(/\.json$/, ''));
+      place = Number.isInteger(record?.stopped?.side)
+        ? { build, side: record.stopped.side, at: isoTime(record.stopped.at) ? record.stopped.at : newest.uploaded }
+        : { build, side: null, at: newest.uploaded };
+    }
+    return { class: c.code, teacher: c.teacher, sharedAt: c.sharedAt, mine: c.folder === me, ...place };
+  });
+  classes.sort((a, b) => a.class.localeCompare(b.class, 'en', { numeric: true }) || a.teacher.localeCompare(b.teacher));
+  return json(200, { year, classes });
 }

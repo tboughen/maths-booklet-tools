@@ -8,6 +8,7 @@ import { PageHeading } from "../site/PageHeading";
 import { readPage } from "../site/routes";
 import { HowItWorks } from "./HowItWorks";
 import { MeSection, PreferencesSection } from "./MySettings";
+import { MyClassesSection } from "./MyClasses";
 import { readSettingsSection, settingsSections, type SettingsSection } from "./sections";
 import "./settings.css";
 
@@ -36,6 +37,7 @@ export default function SettingsPage({ active }: { active: boolean }) {
         <div className="settings-body">
           {section === "me" && <MeSection />}
           {section === "preferences" && <PreferencesSection />}
+          {section === "classes" && <MyClassesSection />}
           {section === "how-it-works" && <HowItWorks />}
         </div>
       </div>

@@ -2,6 +2,7 @@
 export const settingsSections = [
   { id: "me", name: "Me" },
   { id: "preferences", name: "Preferences" },
+  { id: "classes", name: "My classes" },
   { id: "how-it-works", name: "How it works" },
 ] as const;
 export type SettingsSection = (typeof settingsSections)[number]["id"];
