@@ -9,12 +9,15 @@ import { useSyncExternalStore } from "react";
 import { siteBase } from "./routes";
 
 export type HouseStyleSetting = { style?: "standard" | "large"; lines?: "normal" | "bold" };
+/** A class a teacher teaches in one school year ("2026-27"), and whether colleagues may see where it is up to. */
+export type MyClass = { code: string; year: string; share?: boolean; sharedAt?: string };
 export type SiteSettings = {
   teacherCode?: string;
   libraryYear?: number;
   toolsView?: "pictures" | "compact" | "topics";
   favouriteTools?: string[];
   houseStyle?: HouseStyleSetting;
+  classes?: MyClass[];
 };
 type Name = keyof SiteSettings;
 type Saved = SiteSettings & { schema: 1; updated: string };
@@ -26,6 +29,7 @@ const stored: { [K in Name]-?: { key: string; raw?: true } } = {
   toolsView: { key: "mathsdock.toolsView" },
   favouriteTools: { key: "mathsdock.favouriteTools" },
   houseStyle: { key: "mathsdock.houseStyle" },
+  classes: { key: "mathsdock.myClasses" },
 };
 const names = Object.keys(stored) as Name[];
 /** The site copy this browser last matched: the time the site stamped on it, never this computer's own clock. */
@@ -42,6 +46,8 @@ const valid: { [K in Name]-?: (v: unknown) => boolean } = {
   toolsView: (v) => typeof v === "string" && views.includes(v),
   favouriteTools: (v) => Array.isArray(v) && v.length <= 40 && v.every((id) => typeof id === "string" && /^[a-z][a-z0-9-]{0,39}$/.test(id)),
   houseStyle: (v) => !!v && typeof v === "object" && !Array.isArray(v),
+  classes: (v) => Array.isArray(v) && v.length <= 40 && v.every((c) => !!c && typeof c === "object" && /^[A-Z0-9]{1,12}$/.test(c.code) && /^\d{4}-\d{2}$/.test(c.year)
+    && (c.share === undefined || typeof c.share === "boolean") && (c.sharedAt === undefined || typeof c.sharedAt === "string")),
 };
 
 function readOne(name: Name): unknown {

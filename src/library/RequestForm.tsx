@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { thisYearsClasses } from "../settings/classes";
 import { sendLessonRequest } from "./model";
-import { rememberSetting, settingsKey } from "../site/siteSettings";
+import { readSettings, rememberSetting, settingsKey } from "../site/siteSettings";
 
 const CODE_KEY = settingsKey("teacherCode");
 const savedCode = () => { try { return localStorage.getItem(CODE_KEY) ?? ""; } catch { return ""; } };
@@ -43,7 +44,8 @@ export default function RequestForm({ year, yearLabel, unit, picked, onSent, onP
       <p className="library-adapt-label">Request new lessons · {yearLabel ?? `Year ${year}`} · {n ? picked.join(", ") : "tick the lessons below"}</p>
       <div className="library-adapt-row">
         <label><span>Teacher code</span><input type="text" className="library-code" value={code} maxLength={4} autoFocus={!code} placeholder="AMA" autoCapitalize="characters" spellCheck={false} onChange={(e) => setCode(e.target.value.replace(/[^A-Za-z]/g, ""))} /></label>
-        <label><span>Class <small>(optional)</small></span><input type="text" value={className} maxLength={12} placeholder="7X2" onChange={(e) => setClassName(e.target.value)} /></label>
+        <label><span>Class <small>(optional)</small></span><input type="text" value={className} maxLength={12} placeholder="7X2" list="request-my-classes" onChange={(e) => setClassName(e.target.value)} /></label>
+        <datalist id="request-my-classes">{thisYearsClasses(readSettings().classes).map((c) => <option key={c.code} value={c.code} />)}</datalist>
         <label><span>Needed by <small>(optional)</small></span><input type="date" value={needed} min={today()} onChange={(e) => setNeeded(e.target.value)} /></label>
       </div>
       <label className="library-say">

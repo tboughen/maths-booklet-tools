@@ -230,7 +230,7 @@ test("anyone deletes their own comment with Undo, asks for a lesson not made yet
   await detail.getByRole("checkbox", { name: "Request NP14.02" }).check();
   await expect(form.getByRole("button", { name: "Request 2 lessons" })).toBeDisabled();
   await form.getByRole("textbox", { name: /Teacher code/ }).fill("ama");
-  await form.getByRole("textbox", { name: /Class/ }).fill("9X1");
+  await form.getByRole("combobox", { name: /Class/ }).fill("9X1");
   await page.screenshot({ path: test.info().outputPath("library-request.png") });
   await form.getByRole("button", { name: "Request 2 lessons" }).click();
   await expect(detail.getByRole("status")).toHaveText("Requested 2 lessons for AMA. They are in tonight's build queue.");
@@ -781,4 +781,19 @@ test("a teacher asks for an easier or harder series, for a class or everyone, or
   await unitForm.getByRole("button", { name: "Send request" }).click();
   expect(sent[1]).toEqual({ year: 9, unit: "A7", lesson: null, kind: "different", name: "Foundation", text: "Every lesson, like A7.01.", format: "lesson-8" });
   await expect(detail).not.toContainText("Requests are logged");
+});
+
+test("a class a colleague shares shows as a chip on its unit and once in the Inbox, place only", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.route("**/api/settings/classes", (route) => route.fulfill({ json: { year: "2026-27", classes: [
+    { class: "9T", teacher: "TB", sharedAt: "2026-12-05T07:00:00.000Z", mine: false, build: "y9-a7-02-lesson-booklet@2026-11-17", side: 4, at: "2026-12-04T10:00:00.000Z" },
+    { class: "9E", teacher: "SJ", sharedAt: "2026-12-05T07:00:00.000Z", mine: true, build: "y9-a7-01-lesson-booklet@2026-11-17", side: 2, at: "2026-12-04T10:00:00.000Z" },
+  ] } }));
+  const { main } = await open(page, "/library?year=9");
+  const a7 = main.getByRole("region", { name: "Year 9 units" }).locator(".library-unit").filter({ has: page.locator(".library-unit-code", { hasText: /^A7$/ }) });
+  await expect(a7.locator(".library-class-chip")).toHaveText(["9T · lesson 2 (TB)"]);
+  await main.getByRole("button", { name: /^Noticeboard/ }).click();
+  const inbox = page.getByRole("dialog", { name: "Noticeboard" }).getByRole("region", { name: "Inbox" });
+  await expect(inbox).toContainText("TB now shares where 9T is up to: A7 lesson 2, side 4");
+  await expect(inbox).not.toContainText("9E");
 });

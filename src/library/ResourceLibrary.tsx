@@ -20,6 +20,7 @@ import { buildAt, canPresent } from "./present/presentModel";
 import Noticeboard from "./Noticeboard";
 import { boardGroups, boardItems, day, dismiss, forYou as forYouNotices, isNew, isNewIdea, itemName, loadMarks, markOpened, myWaiting, noticeState, pruneMarks, saveMarks, type Notice, type NoticeMarks, type ShownNotice } from "./notices";
 import { loadIdeas, type Ideas } from "./ideas";
+import { chipWords, loadSharedPlaces, placesOnUnit, sharedNotices, type SharedPlace } from "../settings/classes";
 
 // Present (docs/tools/PRESENT-BOOKLETS.md) loads only when a teacher opens it, with pdf.js.
 const Present = lazy(() => import("./present/Present"));
@@ -140,6 +141,9 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const [ideasError, setIdeasError] = useState("");
   const loadAllIdeas = useCallback(() => { loadIdeas().then((i) => { setIdeas(i); setIdeasError(""); }, (e: Error) => setIdeasError(e.message)); }, []);
   useEffect(() => { if (!tools.off) loadAllIdeas(); }, [tools.off, loadAllIdeas]);
+  // Classes colleagues share (Settings, My classes): a chip on their unit and one Inbox line when first shared.
+  const [places, setPlaces] = useState<SharedPlace[]>([]);
+  useEffect(() => { if (!tools.off) loadSharedPlaces().then(setPlaces); }, [tools.off]);
   // The Noticeboard (Tim, 2 Dec 2026): For you items stay until opened, then drop off 7 school days later (notices.ts).
   const [marks, setMarksValue] = useState<NoticeMarks>(loadMarks);
   const setMarks = (next: NoticeMarks) => { setMarksValue(next); saveMarks(next); };
@@ -149,12 +153,13 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
     const now = new Date();
     // Rebuilt for you while the library still holds that version, even once checked, until you have seen it.
     const rebuilt = [...tools.rebuilt.values()].filter((x) => !tools.threads.has(rebuiltKey(x)) && list.resources.some((r) => r.id === x.id && r.updated === x.updated));
-    return forYouNotices(rebuilt, tools.all, ideas?.ideas ?? [], (t) => itemName(list, t))
+    return [...forYouNotices(rebuilt, tools.all, ideas?.ideas ?? [], (t) => itemName(list, t)), ...sharedNotices(list, places)]
+      .sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0))
       .map((n) => ({ ...n, state: noticeState(n.key, marks, now, list.terms) }))
       .filter((n): n is ShownNotice => n.state !== "gone");
-  }, [list, tools, ideas, marks]);
+  }, [list, tools, ideas, marks, places]);
   // Once everything has loaded, forget marks for items no longer listed (kept 120 days, notices.ts).
-  const allKeys = useMemo(() => (list && ideas && !tools.off ? forYouNotices([...tools.rebuilt.values()], tools.all, ideas.ideas, () => "").map((n) => n.key) : null), [list, ideas, tools]);
+  const allKeys = useMemo(() => (list && ideas && !tools.off ? [...forYouNotices([...tools.rebuilt.values()], tools.all, ideas.ideas, () => "").map((n) => n.key), ...sharedNotices(list, places).map((n) => n.key)] : null), [list, ideas, tools, places]);
   useEffect(() => {
     if (!allKeys) return;
     setMarksValue((old) => { const next = pruneMarks(old, new Date(), new Set(allKeys)); if (Object.keys(next).length !== Object.keys(old).length) saveMarks(next); return next; });
@@ -231,7 +236,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           : state.q ? <Results list={list} found={found} query={state.q} open={openUnit} />
           : state.view === "map" ? <LibraryMap list={list} open={openUnit} />
           : state.view === "cover" ? <CoverRequest list={list} covers={covers} removed={removed.ids} canDelete={removed.canDelete} remove={removeCover} />
-          : <Shelves list={list} state={state} setState={setState} />}
+          : <Shelves list={list} state={state} setState={setState} places={places} />}
         {active && list && state.present && <Suspense fallback={<p className="library-message" role="status">Opening Present…</p>}>
           <Present list={list} id={state.present} at={state.at} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPageUsed={clearPage} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
         </Suspense>}
@@ -296,7 +301,7 @@ const madeRow = (r: Resource, threads: Map<string, Thread>): LessonRow => {
   return { code: r.lesson ?? "", title: r.title, resource: r, state: thread ? "feedback" : r.status, thread };
 };
 
-function Shelves({ list, state, setState }: { list: Library; state: LibraryState; setState: (s: Partial<LibraryState>, push?: boolean) => void }) {
+function Shelves({ list, state, setState, places }: { list: Library; state: LibraryState; setState: (s: Partial<LibraryState>, push?: boolean) => void; places: SharedPlace[] }) {
   const fb = useContext(FeedbackContext);
   const year = list.years.find((y) => y.year === state.year) ?? list.years[0];
   const shelf = shelfFor(state.unit);
@@ -368,6 +373,7 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
                         {unitFb > 0 && <> · <span className="library-fb">{unitFb} unit comment{unitFb === 1 ? "" : "s"}</span></>}
                       </span>
                       {versions.length > 0 && <span className="library-pills">{versions.map((v) => <span key={v}>{v}</span>)}</span>}
+                      {(() => { const shared = placesOnUnit(list, places, year.year, u.code); return shared.length > 0 && <span className="library-class-chips">{shared.map(({ p, place }) => <span key={`${p.teacher}|${p.class}`} className="library-class-chip">{chipWords(p, place)}</span>)}</span>; })()}
                     </span>
                   </button>
                 );

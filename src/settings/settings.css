@@ -101,6 +101,20 @@
 .settings-favourites button:hover { background: var(--md-stage); }
 .settings-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 14px 0 0; color: var(--md-ink-2); font-size: var(--md-text-sm); }
 .settings-undo { display: inline-flex; align-items: center; gap: 6px; min-height: var(--md-control); padding: 0 12px; border: 1px solid var(--md-line-strong); border-radius: var(--md-radius); background: var(--md-paper); color: var(--md-ink); font: inherit; font-size: var(--md-text-sm); font-weight: 600; cursor: pointer; }
+/* My classes and Where classes are up to. */
+.settings-card + .settings-card { margin-top: 16px; }
+.settings-intro { max-width: 70ch; margin: 0 0 8px; color: var(--md-ink-2); font-size: var(--md-text-sm); }
+.settings-classes, .settings-up-to { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.settings-classes li, .settings-up-to li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 8px 0; border-bottom: 1px solid var(--md-line); font-size: var(--md-text-md); }
+.settings-class-code { min-width: 5ch; font-weight: 700; color: #213c59; }
+.settings-share { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.settings-share input { width: 18px; height: 18px; accent-color: var(--set-navy); }
+.settings-classes .settings-note { order: 1; flex-basis: 100%; padding-left: calc(5ch + 14px); }
+.settings-remove { display: inline-grid; place-items: center; width: 32px; height: 32px; margin-left: auto; border: 0; border-radius: 50%; background: transparent; color: var(--md-ink-2); cursor: pointer; }
+.settings-remove:hover { background: var(--md-stage); }
+.settings-add { display: inline-flex; gap: 8px; }
+.settings-add button { min-height: var(--md-control); padding: 0 14px; border: 1px solid var(--set-navy); border-radius: var(--md-radius); background: var(--set-navy); color: #fff; font: inherit; font-size: var(--md-text-sm); font-weight: 600; cursor: pointer; }
+.settings-up-to a { margin-left: auto; color: var(--set-blue); font-size: var(--md-text-sm); font-weight: 600; }
 @media (max-width: 760px) {
   .settings-card { padding: 12px; }
   .settings-row { grid-template-columns: minmax(0, 1fr); }
@@ -108,5 +122,7 @@
 }
 @media (max-width: 767px), (pointer: coarse) {
   .settings-control :is(input, select), .settings-choices button, .settings-undo { min-height: 44px; }
-  .settings-favourites button { width: 44px; height: 44px; }
+  .settings-favourites button, .settings-remove { width: 44px; height: 44px; }
+  .settings-add button { min-height: 44px; }
+  .settings-up-to a { display: inline-flex; align-items: center; min-height: 44px; }
 }

@@ -17,6 +17,8 @@ import { annotationReducer, hasInk, type AnnotationAction, type AnnotationState,
 import { overlayColour, overlayPreference, type Overlay } from "../../bank/overlays";
 import { OverlaySquares } from "../../bank/OverlaySquares";
 import { starterNumbers, type Library, type Resource } from "../model";
+import { readSettings } from "../../site/siteSettings";
+import { thisYearsClasses } from "../../settings/classes";
 import { classRecord, className, lastBuildFor, localBuilds, loadClass, loadClassSite, newerRecord, recentClasses, rememberClass, saveClass, saveClassSite, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
@@ -134,6 +136,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // The class being taught: its ink and place are saved for each exact build. No class means nothing is saved.
   const [cls, setCls] = useState<string>();
   const [recent, setRecent] = useState(recentClasses);
+  // The classes in Settings › My classes come first; recent classes not among them follow.
+  const myClasses = thisYearsClasses(readSettings().classes).map((c) => c.code);
+  const otherRecent = recent.filter((c) => !myClasses.includes(c.name));
   const [classOpen, setClassOpen] = useState(true);
   const [stopped, setStopped] = useState<Stopped>();
   const [resume, setResume] = useState<Stopped>();
@@ -584,7 +589,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             <summary>{cls ? <>Class {cls}{stopped && <span className="present-summary-note"> · {stopped.flag ? "stopped at" : "on"} page {stopped.side}</span>}</> : "Class"}</summary>
             {!cls ? <>
               <p className="present-hint">Teaching which class? Your ink and where you got to are saved for each class.</p>
-              {recent.length > 0 && <div className="present-recent" role="group" aria-label="Recent classes">{recent.map((c) => <button key={c.name} type="button" className="qb-button" onClick={() => chooseClass(c.name)}>{c.name}</button>)}</div>}
+              {myClasses.length > 0 && <div className="present-recent" role="group" aria-label="My classes">{myClasses.map((c) => <button key={c} type="button" className="qb-button" onClick={() => chooseClass(c)}>{c}</button>)}</div>}
+              {otherRecent.length > 0 && <div className="present-recent" role="group" aria-label="Recent classes">{otherRecent.map((c) => <button key={c.name} type="button" className="qb-button" onClick={() => chooseClass(c.name)}>{c.name}</button>)}</div>}
               <form className="present-class-form" onSubmit={(e) => { e.preventDefault(); chooseClass(typed); }}>
                 <label><span className="sr-only">Class</span><input value={typed} maxLength={12} placeholder="For example 9X" onChange={(e) => setTyped(e.target.value)} /></label>
                 <button type="submit" className="qb-button" disabled={!className(typed)}>Teach</button>
