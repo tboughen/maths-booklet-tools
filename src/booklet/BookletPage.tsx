@@ -554,7 +554,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   }
 
   const placeholders = d.lessons.filter(isPlaceholder).length;
-  // Live while editing (stage 5): empty space on a side (N21) and the 64-side limit for one booklet (N33).
+  // Live while editing (stage 5): empty space on a side (N21) and the 60-side limit for one booklet (N33).
   const gaps = useMemo((): { gaps: ReturnType<typeof bookletGaps>; error: string } => {
     try {
       return { gaps: bookletGaps(later, { view: "pupil" }), error: "" };
@@ -575,7 +575,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
           ? `Empty space (N21): ${gaps.gaps.length} place${gaps.gaps.length > 1 ? "s" : ""} leave more than 20 mm without a card. ${gaps.gaps.slice(0, 3).map((g) => `Lesson ${g.lesson + lessonShift(d)}: ${g.message}`).join(" ")}`
           : "No side leaves more than 20 mm without a card.",
     },
-    { ok: shown.pages.length <= 64, text: shown.pages.length <= 64 ? `${shown.pages.length} of at most 64 sides.` : `${shown.pages.length} sides: a booklet is at most 64 sides (N33). Split the unit into parts at a topic break.` },
+    { ok: shown.pages.length <= 60, text: shown.pages.length <= 60 ? `${shown.pages.length} of at most 60 sides.` : `${shown.pages.length} sides: a booklet is at most 60 sides (N33). Split the unit into parts at a topic break.` },
     { ok: placeholders === 0, text: placeholders ? `${placeholders} lesson${placeholders > 1 ? "s" : ""} not made yet: rebuild under Change a lesson.` : "Every lesson is made." },
     { ok: true, text: "Text is 11 pt with nothing below 10 pt; nothing is shrunk to fit." },
     { ok: true, text: "Saved answers print only in the answers PDF and Word file." },

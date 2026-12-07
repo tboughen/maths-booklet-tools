@@ -109,7 +109,7 @@ describe("the four topic pages", () => {
   });
 });
 
-// Units in parts (N33, Tim 25 November 2026): the photocopiers take at most 64 sides.
+// Units in parts (N33, Tim 25 November 2026): the copier finishers staple at most 60 sides (Tim, 6 December 2026).
 describe("a unit in parts", () => {
   it("makes a part with its lettered code (A4b) on the cover, its own lessons, and the whole unit highlighted on page 2", () => {
     const whole = booklet({ firstLessonNumber: 0 }, 6);

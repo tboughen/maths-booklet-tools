@@ -182,7 +182,7 @@ box, an answer line, working or drawing space, a table, multiple choice, squared
 any family, which opens in its tool first and goes in the card on Done. New answer lines, tables and choices
 start blank: nothing is filled in. **Add a question after this** puts a new card straight after the one being
 edited and moves the editor to it; each section in the outline has **Add a section after this**. The Checks
-panel shows empty space (N21) and the 64-side limit (N33) live as the booklet changes.
+panel shows empty space (N21) and the 60-side limit (N33) live as the booklet changes.
 
 ### Lesson source files and the build checks
 
