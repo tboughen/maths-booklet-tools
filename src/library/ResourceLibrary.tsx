@@ -893,10 +893,11 @@ function BookletLine({ booklet, year, unit, version, heading }: { booklet: Resou
   const fb = useContext(FeedbackContext);
   const name = bookletName(booklet);
   const thread = fb.threads.get(threadKey(year, unit, version, null, name));
+  const [history, setHistory] = useState(false);
   if (fb.off) return <FileLinks files={booklet.files} resource={booklet} present={booklet.id} />;
   return (
     <div className={`library-row is-booklet is-${thread ? "feedback" : booklet.status}`}>
-      <MadeRow t={{ year, unit, version, lesson: null, booklet: name }} r={booklet} thread={thread} title={<><BookOpen size={15} aria-hidden="true" /> <b>Whole booklet</b> {heading}</>} />
+      <MadeRow t={{ year, unit, version, lesson: null, booklet: name }} r={booklet} thread={thread} title={<><BookOpen size={15} aria-hidden="true" /> <b>Whole booklet</b> {heading}</>} history={history} setHistory={setHistory} />
     </div>
   );
 }
