@@ -137,7 +137,7 @@ with `buildTravelGraph` (`packages/graph-core/src/travel.ts`):
 - Edexcel axes: titles such as "Distance from home (km)", "Speed (m/s)" or "Velocity (m/s)",
   "Time (minutes)" or "Time" for clock times, origin O, a 2 mm grid, and the smallest scale from a
   fixed list of exam scales that fits 16 by 10 squares. A clock axis starts on the half hour at or
-  before the start time and numbers every half hour or hour; it never runs to midnight.
+  before the start time and numbers every half hour or hour; it stops before midnight.
 - One segment per stage, so each stays editable. **Pupils draw** makes the stage answer-only.
   **Speed triangle** (distance–time) adds a gradient triangle with blank sides; **Shade area**
   (speed–time) adds a grey shape under the stage, drawn before the lines.

@@ -65,6 +65,9 @@ describe("travel graphs", () => {
     expect(graph.objects[0]).toMatchObject({ start: { x: 550, y: 0 } });
     const late = renderDiagramSvg(buildTravelGraph({ ...walk, time: "clock", startTime: 23 * 60, stages: [{ duration: 55, value: 3 }] }), "pupil");
     expect(late).not.toContain(`>${formatTime(0)}<`);
+    // 22 10 to 23 40 fits on a finer scale that stops before midnight.
+    const evening = buildTravelGraph({ ...walk, time: "clock", startTime: 22 * 60 + 10 });
+    expect(evening.axes.x.origin! + evening.axes.x.positiveSquares * evening.axes.x.unitsPerSquare).toBeLessThan(24 * 60);
   });
 
   it("shades the area under speed–time stages beneath the line", () => {

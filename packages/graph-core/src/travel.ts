@@ -45,6 +45,7 @@ export const TRAVEL_MAX_STAGES = 10;
 /** Room on an A4 page, inside the editor's limits (18 by 26 squares). */
 const MAX_X_SQUARES = 16;
 const MAX_Y_SQUARES = 10;
+const DAY = 24 * 60;
 
 const TIME_STEPS: Record<TravelTime, number[]> = {
   seconds: [1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600],
@@ -61,10 +62,10 @@ function valueSteps(): number[] {
 }
 
 /** The smallest scale from `steps` that fits `total` in at most `max` squares. */
-function fitScale(total: number, steps: number[], max: number): { unitsPerSquare: number; squares: number } | null {
+function fitScale(total: number, steps: number[], max: number, length = Infinity): { unitsPerSquare: number; squares: number } | null {
   for (const unitsPerSquare of steps) {
-    const squares = Math.ceil(cleanNumber(total / unitsPerSquare) - 1e-9);
-    if (squares <= max) return { unitsPerSquare, squares: Math.max(2, squares) };
+    const squares = Math.max(2, Math.ceil(cleanNumber(total / unitsPerSquare) - 1e-9));
+    if (squares <= max && squares * unitsPerSquare < length) return { unitsPerSquare, squares };
   }
   return null;
 }
@@ -108,7 +109,9 @@ function scales(spec: TravelGraphSpec) {
     origin,
     total,
     top,
-    x: fitScale(total, TIME_STEPS[spec.time], MAX_X_SQUARES),
+    // A clock axis stops before midnight, which would print 00 00.
+    x: fitScale(total, TIME_STEPS[spec.time], MAX_X_SQUARES, spec.time === "clock" ? DAY - origin : Infinity),
+    anyX: fitScale(total, TIME_STEPS[spec.time], MAX_X_SQUARES),
     y: fitScale(top, valueSteps(), MAX_Y_SQUARES),
   };
 }
@@ -133,9 +136,10 @@ export function travelGraphProblems(spec: TravelGraphSpec): string[] {
   const fit = scales(spec);
   if (fit.top <= 0) problems.push(`At least one ${word} must be more than 0.`);
   else if (!fit.y) problems.push(`The ${word}s are too large for one graph: the largest is ${cleanNumber(fit.top)}. Use larger units.`);
-  if (!fit.x)
+  if (spec.time === "clock" && fit.origin + fit.total > DAY) problems.push("The journey runs past midnight.");
+  else if (!fit.anyX)
     problems.push(`The journey is too long for one graph: the stages add up to ${cleanNumber(fit.total)} ${spec.time === "clock" ? "minutes" : spec.time}.`);
-  else if (spec.time === "clock" && fit.origin + fit.x.squares * fit.x.unitsPerSquare >= 24 * 60) problems.push("The journey runs past midnight.");
+  else if (!fit.x) problems.push("The time axis would reach midnight. Start the journey earlier or shorten it.");
   return problems;
 }
 
