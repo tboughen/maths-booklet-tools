@@ -42,4 +42,18 @@ test("a journey typed as stages draws a distance–time graph, then a speed–ti
   expect(second.objects[3].answerOnly).toBe(true);
   await page.getByRole("button", { name: /^Undo/ }).click();
   await expect.poll(async () => (await saved(page))?.axes.y.title).toBe("Distance from home (km)");
+
+  // A link followed later in the visit, while the Graph tool stays mounted, opens the card again.
+  await card.getByRole("button", { name: "Distance–time and speed–time", exact: true }).click();
+  await expect(draw).toBeHidden();
+  await page.getByRole("link", { name: "Diagram builder" }).first().click();
+  await expect(page).toHaveURL(/\/tools$/);
+  await page.evaluate(() => {
+    (window as unknown as { stayed: boolean }).stayed = true;
+    history.pushState({}, "", "/tools/graph?mode=travel");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(draw).toBeVisible();
+  await expect(page).toHaveURL(/\/tools\/graph$/);
+  expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed)).toBe(true);
 });

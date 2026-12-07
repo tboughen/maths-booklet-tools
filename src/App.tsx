@@ -116,20 +116,33 @@ export default function App({ active = true }: { active?: boolean }) {
   const cancelReset = useCallback(() => setPendingReset(false), []);
   const [pendingExample, setPendingExample] =
     useState<DiagramDocumentV1 | null>(null);
-  // A link to the distance–time and speed–time mode (?mode=travel) opens its card.
-  useState(() => {
-    try {
-      const url = new URL(window.location.href);
-      if (url.searchParams.get("mode") !== "travel") return;
-      openFold("graph", TRAVEL_CARD_TITLE);
-      url.searchParams.delete("mode");
-      window.history.replaceState(window.history.state, "", url);
-    } catch {
-      /* Without a readable address the card stays as the teacher left it. */
-    }
-  });
   const [pendingTravel, setPendingTravel] =
     useState<DiagramDocumentV1 | null>(null);
+  // A link to the distance–time and speed–time mode (?mode=travel) opens its card, whether the
+  // Graph tool is opening for the first time or was already open earlier in the visit.
+  const [travelOpened, setTravelOpened] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const follow = () => {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("mode") !== "travel") return;
+        openFold("graph", TRAVEL_CARD_TITLE);
+        url.searchParams.delete("mode");
+        window.history.replaceState(window.history.state, "", url);
+        setTravelOpened((n) => n + 1);
+      } catch {
+        /* Without a readable address the card stays as the teacher left it. */
+      }
+    };
+    follow();
+    window.addEventListener("popstate", follow);
+    window.addEventListener("maths-tools:route", follow);
+    return () => {
+      window.removeEventListener("popstate", follow);
+      window.removeEventListener("maths-tools:route", follow);
+    };
+  }, [active]);
   const [tool, setTool] = useState<DrawingTool>("select");
   const [equationOpen, setEquationOpen] = useState(false);
   // The control that opened the equation form, so closing it can return focus there.
@@ -901,9 +914,13 @@ export default function App({ active = true }: { active?: boolean }) {
               />
             )}
             <TravelGraphCard
+              key={travelOpened}
               disabled={blocked}
               onDraw={(graph) =>
-                document.objects.length ? setPendingTravel(graph) : drawTravel(graph)
+                // Ask first whenever there is anything to lose, axes included, as Start again does.
+                sameDocument({ ...document, selectedObjectId: null }, newBrowserGraph())
+                  ? drawTravel(graph)
+                  : setPendingTravel(graph)
               }
             />
             <fieldset className="graph-control-group" disabled={blocked}>

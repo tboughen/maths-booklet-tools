@@ -93,14 +93,34 @@ export function travelValueTitle(spec: Pick<TravelGraphSpec, "kind" | "unit" | "
   return `Distance${place ? ` from ${place}` : ""}${bracket}`;
 }
 
+/** Where a clock axis starts: the half hour at or before the start time, so its numbers fall on
+ * half hours and hours. Other axes start at 0. */
+function timeOrigin(spec: TravelGraphSpec): number {
+  return spec.time === "clock" ? Math.floor(spec.startTime! / 30) * 30 : 0;
+}
+
+function scales(spec: TravelGraphSpec) {
+  const origin = timeOrigin(spec);
+  const journeyStart = spec.time === "clock" ? spec.startTime! : 0;
+  const total = journeyStart - origin + spec.stages.reduce((sum, s) => sum + s.duration, 0);
+  const top = Math.max(spec.startValue, ...spec.stages.map((s) => s.value));
+  return {
+    origin,
+    total,
+    top,
+    x: fitScale(total, TIME_STEPS[spec.time], MAX_X_SQUARES),
+    y: fitScale(top, valueSteps(), MAX_Y_SQUARES),
+  };
+}
+
 /** Specific reasons the journey cannot be drawn yet; empty when it can. */
 export function travelGraphProblems(spec: TravelGraphSpec): string[] {
   const problems: string[] = [];
+  const word = spec.kind === "speed" ? "speed" : "distance";
   if (!spec.stages.length) problems.push("Add at least one stage.");
   if (spec.stages.length > TRAVEL_MAX_STAGES) problems.push(`Use at most ${TRAVEL_MAX_STAGES} stages.`);
   if (spec.time === "clock" && (spec.startTime === undefined || !Number.isFinite(spec.startTime)))
     problems.push("Type the start time, such as 09 00.");
-  const word = spec.kind === "speed" ? "speed" : "distance";
   if (!Number.isFinite(spec.startValue)) problems.push(`Type the starting ${word} as a number, such as 0.`);
   else if (spec.startValue < 0) problems.push(`The starting ${word} must be 0 or more.`);
   spec.stages.forEach((stage, i) => {
@@ -110,12 +130,12 @@ export function travelGraphProblems(spec: TravelGraphSpec): string[] {
     else if (stage.value < 0) problems.push(`Stage ${i + 1}: the ${word} must be 0 or more.`);
   });
   if (problems.length) return problems;
-  const total = spec.stages.reduce((sum, s) => sum + s.duration, 0);
-  const top = Math.max(spec.startValue, ...spec.stages.map((s) => s.value));
-  if (top <= 0) problems.push(`At least one ${spec.kind === "speed" ? "speed" : "distance"} must be more than 0.`);
-  if (!fitScale(total, TIME_STEPS[spec.time], MAX_X_SQUARES))
-    problems.push(`The journey is too long for one graph: the stages add up to ${cleanNumber(total)} ${spec.time === "clock" ? "minutes" : spec.time}.`);
-  if (spec.time === "clock" && spec.startTime! + total > 24 * 60) problems.push("The journey runs past midnight.");
+  const fit = scales(spec);
+  if (fit.top <= 0) problems.push(`At least one ${word} must be more than 0.`);
+  else if (!fit.y) problems.push(`The ${word}s are too large for one graph: the largest is ${cleanNumber(fit.top)}. Use larger units.`);
+  if (!fit.x)
+    problems.push(`The journey is too long for one graph: the stages add up to ${cleanNumber(fit.total)} ${spec.time === "clock" ? "minutes" : spec.time}.`);
+  else if (spec.time === "clock" && fit.origin + fit.x.squares * fit.x.unitsPerSquare >= 24 * 60) problems.push("The journey runs past midnight.");
   return problems;
 }
 
@@ -126,17 +146,16 @@ export function travelGraphProblems(spec: TravelGraphSpec): string[] {
 export function buildTravelGraph(spec: TravelGraphSpec): DiagramDocumentV1 {
   const problems = travelGraphProblems(spec);
   if (problems.length) throw new Error(problems.join(" "));
-  const total = spec.stages.reduce((sum, s) => sum + s.duration, 0);
-  const top = Math.max(spec.startValue, ...spec.stages.map((s) => s.value));
-  const xScale = fitScale(total, TIME_STEPS[spec.time], MAX_X_SQUARES)!;
-  const yScale = fitScale(top, valueSteps(), MAX_Y_SQUARES)!;
+  const fit = scales(spec);
+  const xScale = fit.x!;
+  const yScale = fit.y!;
   const clock = spec.time === "clock";
   const x: AxisConfig = {
     negativeSquares: 0,
     positiveSquares: xScale.squares,
     unitsPerSquare: xScale.unitsPerSquare,
     title: TIME_TITLE[spec.time],
-    ...(clock ? { origin: spec.startTime!, format: "time" as const, labelEvery: clockLabelEvery(xScale.unitsPerSquare) } : {}),
+    ...(clock ? { origin: fit.origin, format: "time" as const, labelEvery: clockLabelEvery(xScale.unitsPerSquare) } : {}),
     ...(!clock && xScale.squares > 12 ? { labelEvery: 2 } : {}),
   };
   const y: AxisConfig = {

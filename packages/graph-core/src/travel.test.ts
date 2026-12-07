@@ -59,6 +59,14 @@ describe("travel graphs", () => {
     expect(renderDiagramSvg(graph, "pupil")).toContain(`>${formatTime(570)}<`);
   });
 
+  it("starts a clock axis on the half hour before the start, so numbers fall on half hours", () => {
+    const graph = buildTravelGraph({ ...walk, time: "clock", startTime: 9 * 60 + 10 });
+    expect(graph.axes.x).toMatchObject({ origin: 540, unitsPerSquare: 10, positiveSquares: 10, labelEvery: 3 });
+    expect(graph.objects[0]).toMatchObject({ start: { x: 550, y: 0 } });
+    const late = renderDiagramSvg(buildTravelGraph({ ...walk, time: "clock", startTime: 23 * 60, stages: [{ duration: 55, value: 3 }] }), "pupil");
+    expect(late).not.toContain(`>${formatTime(0)}<`);
+  });
+
   it("shades the area under speed–time stages beneath the line", () => {
     const graph = buildTravelGraph({
       kind: "speed",
@@ -93,6 +101,10 @@ describe("travel graphs", () => {
     expect(travelGraphProblems({ ...walk, time: "clock" })).toEqual(["Type the start time, such as 09 00."]);
     expect(travelGraphProblems({ ...walk, stages: [{ duration: 5, value: 0 }] })).toEqual(["At least one distance must be more than 0."]);
     expect(travelGraphProblems({ ...walk, time: "clock", startTime: 23 * 60 })).toEqual(["The journey runs past midnight."]);
+    expect(travelGraphProblems({ ...walk, unit: "m", stages: [{ duration: 5, value: 6000000 }] })).toEqual([
+      "The distances are too large for one graph: the largest is 6000000. Use larger units.",
+    ]);
+    expect(travelGraphProblems({ ...walk, stages: [{ duration: 5, value: -2 }] })).toEqual(["Stage 1: the distance must be 0 or more."]);
     expect(() => buildTravelGraph({ ...walk, stages: [] })).toThrow("Add at least one stage.");
   });
 });

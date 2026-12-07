@@ -136,13 +136,16 @@ with `buildTravelGraph` (`packages/graph-core/src/travel.ts`):
 
 - Edexcel axes: titles such as "Distance from home (km)", "Speed (m/s)" or "Velocity (m/s)",
   "Time (minutes)" or "Time" for clock times, origin O, a 2 mm grid, and the smallest scale from a
-  fixed list of exam scales that fits 16 by 10 squares. Clock axes number every half hour or hour.
+  fixed list of exam scales that fits 16 by 10 squares. A clock axis starts on the half hour at or
+  before the start time and numbers every half hour or hour; it never runs to midnight.
 - One segment per stage, so each stays editable. **Pupils draw** makes the stage answer-only.
   **Speed triangle** (distance–time) adds a gradient triangle with blank sides; **Shade area**
   (speed–time) adds a grey shape under the stage, drawn before the lines.
 - Nothing is calculated for pupils. A drawn graph is replaced only after a confirmation, as one
-  undo step. The form is kept on the device; it is a starting point, not a live link.
-- `/tools/graph?mode=travel` opens the Graph tool with the card open. The Diagram builder finds
+  undo step whenever the graph differs from a new one (axes included). The form is kept on the
+  device, read back field by field; it is a starting point, not a live link.
+- `/tools/graph?mode=travel` opens the Graph tool with the card open, also when the tool is
+  already mounted from earlier in the visit. The Diagram builder finds
   the Graph tool for "distance-time", "speed-time", "velocity" and "travel".
 - The connector already draws these graphs from `axes`, `grid` and segments (see the graph
   createGuide's travel example); it has no separate journey request.
