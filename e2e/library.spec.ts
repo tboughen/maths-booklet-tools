@@ -208,6 +208,9 @@ test("anyone deletes their own comment with Undo, asks for a lesson not made yet
   await expect(booklet.getByRole("group", { name: /^Status of / })).toBeVisible();
   // A whole booklet's comment can name the wrapper pages it is about (Tim, 1 Dec 2026).
   await expect(booklet).toContainText("Whole booklet");
+  // A whole booklet keeps its earlier versions too (Tim, 7 Dec 2026: the replaced A7b could not be opened).
+  await booklet.getByRole("button", { name: /History|earlier version/ }).click();
+  await expect(booklet.locator(".library-history")).toContainText("Current");
   await booklet.getByRole("group", { name: /^Status of / }).getByRole("button", { name: "Feedback" }).click();
   const pages = booklet.getByRole("group", { name: /Which pages/ });
   await pages.getByRole("button", { name: "Do it" }).click();
