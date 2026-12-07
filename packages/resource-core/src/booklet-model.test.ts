@@ -32,7 +32,8 @@ describe("Model board", () => {
     expect(m.frames.map((f) => f.stage)).toEqual(["start", "points", "right", "up", "row", "scale", "answer"]);
     expect(m.frames.map((f) => f.step)).toEqual([-1, 0, 1, 1, 2, 3, 3]);
     const first = m.frames[0].card, last = m.frames.at(-1)!.card;
-    expect(first.items.some((i) => i.type === "steps")).toBe(false);
+    // The booklet's own layout: the steps stay where they print.
+    expect(first.items.map((i) => i.type)).toEqual(card(WORKED, 0).items.map((i) => i.type));
     expect(graphOf(first).map((o) => o.kind)).toEqual(["straight"]);
     expect(graphOf(last)).toHaveLength(5);
     expect(tableOf(first).rows.flatMap((r) => r.cells.map((c) => c.kind))).toEqual(["hidden", "hidden", "hidden", "hidden"]);
@@ -40,8 +41,8 @@ describe("Model board", () => {
     expect(m.frames[0].quiet).toBe(true);
     expect(m.frames.at(-1)!.quiet).toBe(false);
     expect(tableOf(last).rows.flatMap((r) => r.cells.map((c) => c.kind))).toEqual(["number", "number", "number", "number"]);
-    expect(first.items.at(-1)).toMatchObject({ type: "answerLine", prefix: "**Gradient =**", answer: "2" });
-    expect(last.items.at(-1)).toMatchObject({ type: "answerLine", answer: "2", given: true });
+    expect(first.items.at(-1)).toMatchObject({ type: "text", text: "**Gradient =**" });
+    expect(last.items.at(-1)).toMatchObject({ type: "text", text: "**Gradient = 2**" });
   });
 
   it("opens Our turn as pupils see it and fills a row of blanks each step, then writes the answer in", () => {
