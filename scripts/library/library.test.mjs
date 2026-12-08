@@ -211,3 +211,14 @@ test('a course outside GCSE has a key from 100, a name, a qualification and its 
   const odd = structuredClone(list); odd.years[1].year = 12; odd.resources[1].year = 12;
   assert.match(checkLibrary(odd, root).join('\n'), /Year 12 is not Year 7 to 11 or a course key/);
 });
+
+test('no Word files from 8 December 2026 (Tim): older copies keep theirs, new copies are PDF and source JSON only', () => {
+  const { root, list } = sample();
+  writeFileSync(join(root, 'files', 'y9', 'A7', 'old_pupil.docx'), 'PK word');
+  const r = list.resources[0];
+  r.history = [{ updated: '2026-11-20', files: [...r.files, { role: 'pupil', format: 'docx', path: 'y9/A7/old_pupil.docx' }] }];
+  assert.deepEqual(checkLibrary(list, root), []);
+  r.updated = '2026-12-08';
+  r.files = [...r.files, { role: 'pupil', format: 'docx', path: 'y9/A7/old_pupil.docx' }];
+  assert.deepEqual(checkLibrary(list, root), ['Resource y9-a7-03-lesson-booklet: the copy of 2026-12-08 lists a Word file; from 8 December 2026 the library takes PDFs and the source JSON only.']);
+});

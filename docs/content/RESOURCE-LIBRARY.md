@@ -11,7 +11,7 @@ cards and squares inside, versions, parts, history, and staff feedback closed by
 | What | Where |
 |---|---|
 | Source list | `library/library.json` in the private `tboughen/mathsdock-bank` repository |
-| Files | `library/files/y<year>/<unit>/<name>.<pdf or docx>` beside it |
+| Files | `library/files/y<year>/<unit>/<name>.pdf` (and `.json` sources) beside it; older copies may hold `.docx` |
 | Served list | R2 bucket `maths-booklet-assets`, key `library/library.json` |
 | Served files | the same bucket, `library/files/<sha256>/<name>` (never replaced) |
 | Feedback | open issues labelled `library-feedback` in `tboughen/mathsdock-bank` |
@@ -96,8 +96,11 @@ Each entry in `resources` is one booklet:
 - `adaptation` (optional): `{ "kind": "easier" | "harder" | "different", "from": "2026-11-25" }`, the kind a
   teacher asked for and the date of the Main booklet it was built from.
 - `status`: `ready` once Tim has passed it, otherwise `waiting`.
-- `role`: `pupil` or `answers` (shown in pink), `format`: `pdf` or `docx`; or `role` `source` with `format`
+- `role`: `pupil` or `answers` (shown in pink), `format`: `pdf`; or `role` `source` with `format`
   `json`, the lesson source the build wrote, which shows as **Edit** (see "Editing a booklet on the site").
+- **No Word files** (Tim, 8 December 2026: Word output did not work, and Edit replaces it). Builds make no
+  `.docx` and new entries list none; the check refuses a Word file on any copy dated after 2026-12-07. Copies
+  from before then keep theirs only where they have no PDF of the same role (SP7.01 to SP7.07, Word only).
 - Replacing a booklet: give the new files new names, move the old `files`, `updated` and `note` into
   the front of `history`, and set `status` to `waiting`. Never overwrite or delete an old file: staff
   can open every earlier version, and "Make current again" brings one back.
@@ -108,11 +111,10 @@ Each entry in `resources` is one booklet:
   v4), so nothing is ever renumbered. The row shows `v3`, History numbers each copy, and the rebuilt notice says
   "v3 is ready". An adaptation counts its own versions. A one-off has none. The build sets the
   printed mark (`lesson.version`) on lesson booklets only; a unit booklet's lessons print no mark, since their
-  numbers would not match the unit booklet's row. Word keeps the lesson version in `cp:version` only for a
-  one-lesson file.
+  numbers would not match the unit booklet's row.
 - `builder` (optional, on the resource and on each `history` entry): `{ "standard": "0.4.8", "tools": "2245c14" }`,
   the booklet standard and tools commit that built that copy. It stays in this source list, BUILD.txt and the
-  Word/PDF file details (Word `cp:version` "v3 · Builder 0.4.8 (tools 2245c14)", PDF Subject and Keywords);
+  PDF file details (Subject and Keywords);
   publishing drops it from the served list and nothing on paper or the page shows it. To list what was built with
   what, read it from here.
 - Never add pupil data (class lists, names, marks).

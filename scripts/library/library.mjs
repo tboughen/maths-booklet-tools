@@ -22,6 +22,9 @@ export const roles = ['pupil', 'answers', 'source', 'board', 'board-answers'];
 const lessonCode = /^[A-Z]{1,3}\d+(\.\d+[a-z]?)?$/;
 const versionName = /^[A-Za-z0-9][A-Za-z0-9 ()+&,'-]{0,39}$/;
 const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '');
+// No Word files from 8 December 2026 (Tim: Word output did not work and the booklet editor, Edit, replaces it).
+// Older copies keep theirs: a few early booklets (SP7, 23 Nov) were delivered as Word only.
+export const lastWordDay = '2026-12-07';
 export const formats = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json' };
 const fileName = /^[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json)$/;
 const safePath = /^y(7|8|9|10|11|1\d\d)\/[A-Za-z0-9_-]+\/[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json)$/;
@@ -81,6 +84,7 @@ export function checkLibrary(list, root) {
     if (r.type === 'one-off') checkOneOff(at, r, problems, planned);
     else if (r.unit === oneOffShelf || ['class', 'used', 'askedBy', 'owner', 'kept', 'starter', 'classes', 'topic', 'starters', 'slots'].some(k => r[k] !== undefined)) problems.push(`${at}: only a one-off sits on the ${oneOffShelf} shelf or has a class, used date, askedBy, owner, kept, starter, classes, topic, starters or slots.`);
     checkFiles(at, r, r.files, root, problems);
+    checkNoNewWord(at, r, problems);
     if (r.history !== undefined && !Array.isArray(r.history)) problems.push(`${at}: history must be a list.`);
     for (const old of Array.isArray(r.history) ? r.history : []) {
       if (!isDate(old.updated)) problems.push(`${at}: each earlier version needs an updated date.`);
@@ -142,6 +146,13 @@ function checkStarterRun(at, r, problems, planned) {
     if (slot?.codes !== undefined && !(Array.isArray(slot.codes) && slot.codes.length <= 3 && slot.codes.every(c => lessonCode.test(c ?? '')))) { problems.push(`${where}: codes lists up to three lesson codes such as A7.03.`); return; }
     for (const code of slot?.codes ?? []) if (!planned.has(code)) problems.push(`${where}: ${code} is not a planned lesson in the scheme; use only codes the list plans.`);
   });
+}
+
+/** A copy dated after lastWordDay lists no Word file: booklets are PDF (print) and source JSON (Edit) only. */
+function checkNoNewWord(at, r, problems) {
+  for (const c of [r, ...(Array.isArray(r.history) ? r.history : [])]) {
+    if (isDate(c.updated) && c.updated > lastWordDay && (c.files ?? []).some(f => f?.format === 'docx')) problems.push(`${at}: the copy of ${c.updated} lists a Word file; from 8 December 2026 the library takes PDFs and the source JSON only.`);
+  }
 }
 
 function checkFiles(at, r, files, root, problems) {
