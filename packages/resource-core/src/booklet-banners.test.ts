@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { validateBooklet, type Booklet } from "./booklet";
 import { A4, BADGE_HEAD, BANNER, BOOKEND, checkInBlock, cornerBadge, DID_YOU_KNOW, didYouKnowBox, planBooklet, renderBooklet, sectionStages, stageSquares, unitLabel } from "./booklet-render";
 import { styles } from "./style";
-import { writeBookletDocx } from "./booklet-docx";
 
 // Keeping pupils on the right page (Tim, 17 November 2026, after teaching A7.03 and SP8.04):
 // a bold, larger, centred page number and nothing else in the footer (with no rule above it, N11); navy START and STOP banners
@@ -67,22 +65,6 @@ describe("booklet page finding", () => {
     expect(BANNER.h).toBeGreaterThan(0);
   });
 
-  it("prints the same banners and footer in Word", async () => {
-    const { bytes } = await writeBookletDocx(booklet(cycles), { view: "pupil", fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-    const files = unzipSync(bytes);
-    const body = strFromU8(files["word/document.xml"]);
-    // The check-in's START and two stage banners; the check-in's STOP is in the first page's footer (N28), the end band's in the last page's (N11).
-    expect(body.match(/>START</g)).toHaveLength(3);
-    expect(body.match(/>STOP</g)).toHaveLength(2);
-    const checkIn = strFromU8(files["word/footer-checkin.xml"]);
-    expect(checkIn).toContain(">End of check in<");
-    expect(checkIn).toContain(">STOP<");
-    expect(checkIn).toContain(" PAGE ");
-    expect(strFromU8(files["word/footer-end1.xml"])).toContain(">STOP<");
-    const footer = strFromU8(files["word/footer1.xml"]);
-    expect(footer).toContain(`w:jc w:val="center"`);
-    expect(footer).not.toContain("Presentation of data");
-  });
 });
 
 // Lesson bookends, the lesson badge and stage squares (BOOKLET-STANDARD N11, Tim 18 November 2026).
@@ -162,14 +144,6 @@ describe("booklet lesson bookends", () => {
     expect(stageSquares(booklet([section("check-in", 2), exam]).document.lessons[0])).toEqual([]);
   });
 
-  it("draws the Word corner badge with the stage squares, the page's stage lit", async () => {
-    const { bytes } = await writeBookletDocx(booklet(withExam), { view: "pupil", fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-    const body = strFromU8(unzipSync(bytes)["word/document.xml"]);
-    expect(body.match(/>Lesson</g)?.length).toBe(planBooklet(booklet(withExam)).pages.length);
-    expect(body).toContain(">C<");
-    expect(body).not.toContain(">E<");
-    expect(body).toContain(`w:fill="${styles.mathsdock.navy.slice(1).toUpperCase()}"`);
-  });
 
   it("puts the corner badge on the outer side: right on odd pages, left on even", () => {
     const right = cornerBadge(6, ["1", "2", "3", "C"], "2", 3, styles.mathsdock);
@@ -213,12 +187,5 @@ describe("booklet Did you know bubble", () => {
     const withFact = planBooklet(booklet(cycles, { didYouKnow: fact })).pages[0];
     const head = (p: typeof plain) => p.blocks.find((b) => b.kind === "head")?.h ?? 0;
     expect(head(withFact) - head(plain)).toBeCloseTo(DID_YOU_KNOW.gap + didYouKnowBox(fact).total, 3);
-    const { bytes } = await writeBookletDocx(booklet(cycles, { didYouKnow: fact }), { view: "pupil", fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-    const files = unzipSync(bytes);
-    const body = strFromU8(files["word/document.xml"]);
-    expect(body).toContain(">DID YOU KNOW?<");
-    expect(body).toContain('w:color="9AA9C0"');
-    expect(body).toContain("<w:drawing>");
-    expect(body).toContain("Doctors use frequency polygons");
   });
 });

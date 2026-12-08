@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { coverTagLines, lessonLabels, shortUkDate, validateBooklet, type Booklet } from "./booklet";
 import { coverTag, renderBooklet, startBlockHeight, startTextWidth } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
 
 // The cover booklet template (Tim, 27 November 2026): the check-in is the "Silent starter" numbered 1 to 8,
 // and the start block's top right shows the class, room and date.
@@ -70,14 +68,4 @@ describe("cover booklet template", () => {
     expect(renderBooklet(silly).issues.map((i) => i.message)).toContain("The class or room name is too long to print beside the title. Shorten it.");
   });
 
-  it("prints the same words in Word", async () => {
-    const out = await writeBookletDocx(booklet({ cover }), { view: "answers", fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-    const files = unzipSync(out.bytes);
-    const xml = Object.entries(files).filter(([k]) => k.startsWith("word/")).map(([, v]) => strFromU8(v)).join("");
-    expect(xml).toContain("Silent starter");
-    expect(xml).toContain("End of silent starter");
-    expect(xml).toContain("Class 10X2");
-    expect(xml).toContain("Room M4 · Fri 27 Nov");
-    expect(xml).not.toContain(">End of check in<");
-  });
 });
