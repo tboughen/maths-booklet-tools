@@ -74,14 +74,22 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   with My classes (Settings) as buttons first, then recent classes not among them. If a teacher shares a class there, colleagues see the booklet and side it stopped at, never the ink (`docs/tools/SETTINGS-PAGE.md`). A class is a short label of letters and digits (`9 x` becomes `9X`, `10x-Ma` becomes
   `10XMA`), never pupil data. Ink drawn before a class is chosen goes with the class.
 - With a class chosen, its ink and place are saved for that exact build (`src/library/present/presentStore.ts`):
-  in this browser at once (key `present-ink|<class>|<resource id>@<updated>.<tag>`, where the tag comes from the
+  in this browser at once (key `present-ink|<teacher>|<class>|<resource id>@<updated>.<tag>`, where the tag comes from the
   pupil file so two builds published on the same day keep apart) and on the site ten seconds later, or
   as soon as the teacher leaves Present or the page closes. Another class has its own ink.
 - The place follows the current side; **⚑ We stopped here** pins it by hand and shows a flag on that side's thumbnail.
   Next time, "Last time … You stopped at side N" offers **Go to where we stopped** (never forced).
 - If the class has ink on a different build of this booklet, the card says so and offers to open that build, so a
   rebuilt booklet never moves a class's ink.
-- Without a class, ink is kept until you leave.
+- Present opens with the class this teacher last taught from the booklet (any build; `present-last-class|<teacher>|<resource id>`),
+  so ink written in Display is there when the lesson is opened again. **Change class** forgets it for that booklet.
+- Without a class, ink is kept in this browser as the teacher's draft for that build (`present-draft|<teacher>|<build>`),
+  shown again next time, and goes with the class when one is chosen (the draft is then removed). It is not on the site.
+- This browser's copies (ink, drafts, recent classes, remembered class) are labelled with the signed-in teacher: a
+  short hash of the email from the site's settings answer (`<teacher>` is empty with no sign-in). Two teachers sharing a
+  browser on a classroom computer never see or save over each other's ink (Tim, 8 Dec 2026). Nothing is read or saved
+  until the site has answered (at most 3 s). Copies saved before 8 Dec without a label are not read; the site copy
+  brings a class's ink back.
 - The site copy follows the teacher between computers. When a class opens, Present reads the site copy and keeps
   whichever copy is newer, adding any ink drawn while it waited; nothing is saved until that is settled (at most 4 s),
   and opening a class saves nothing, only new ink or a new place does. Ink drawn just before closing is saved as
