@@ -939,7 +939,33 @@ export function bookletCode(doc: Pick<Booklet["document"], "code" | "part">): st
 export const CONTENTS_HEADING = "Inside this booklet";
 export const INTRO_TITLE = "Topic introduction";
 
-function cover(doc: Booklet["document"], contents: { label: string; title: string; page: number }[], st: HouseStyle, issues: BookletIssue[]): string {
+/**
+ * N46 answers cover (Tim, 8 December 2026, option D2 of the cover mock-ups): the answers copy's cover
+ * says ANSWERS across the page, about 25 mm tall, in light red letters with a thick black outline between
+ * two thin black rules. The light red prints mid-grey on the school's greyscale copiers, so the outline
+ * still shows; in colour it reads red. Outline letters use far less toner than a solid black block.
+ */
+export const ANSWERS_COVER = { word: "ANSWERS", fill: "#ff6a6a", outline: "#000000", stroke: 1.8, maxSize: 34, rule: 0.6, pad: 3.5, gap: 7 } as const;
+
+/** The ANSWERS band: its SVG and height. The stroke is drawn first and the fill over it, so the outline shows outside the letters only. */
+export function answersCoverBand(x0: number, y: number, width: number): { svg: string; h: number } {
+  const C = ANSWERS_COVER;
+  const size = Math.min(C.maxSize, (width - C.stroke * 2) / (plainWidth(C.word, 1, "bold") || 1));
+  const cap = size * 0.727;
+  // The outline reaches one stroke width beyond the letters, so the gaps to both rules are measured from it.
+  const by = y + C.rule + C.pad + C.stroke + cap;
+  const h = by - y + C.stroke + C.pad + C.rule;
+  const text = (paint: string) => `<text x="${n(x0 + C.stroke)}" y="${n(by)}" font-weight="600" font-size="${n(size)}" ${paint}>${C.word}</text>`;
+  const svg = [
+    `<rect x="${n(x0)}" y="${n(y)}" width="${n(width)}" height="${C.rule}" fill="${C.outline}"/>`,
+    text(`fill="none" stroke="${C.outline}" stroke-width="${n(C.stroke * 2)}" stroke-linejoin="round"`),
+    text(`fill="${C.fill}"`),
+    `<rect x="${n(x0)}" y="${n(y + h - C.rule)}" width="${n(width)}" height="${C.rule}" fill="${C.outline}"/>`,
+  ].join("");
+  return { svg, h };
+}
+
+function cover(doc: Booklet["document"], contents: { label: string; title: string; page: number }[], st: HouseStyle, issues: BookletIssue[], view: "pupil" | "answers" = "pupil"): string {
   const x0 = A4.marginX;
   const out: string[] = [];
   let y = A4.top;
@@ -962,6 +988,11 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
     out.push(textSvg(parseRuns(doc.group, "bold"), x0 + W - groupW / 2, y + 3.2 + A4.small * 0.36, A4.small, st.navy, "middle"));
   }
   y = Math.max(y + 18, ty + title.h) + 10;
+  if (view === "answers") {
+    const band = answersCoverBand(x0, y - 3, W);
+    out.push(band.svg);
+    y += band.h - 3 + ANSWERS_COVER.gap;
+  }
   if (doc.nameLine) {
     const size = S.body;
     out.push(textSvg(parseRuns("Name"), x0, y, size, st.ink));
@@ -1454,7 +1485,7 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
 
   const pages: string[] = [];
   const spots: CardSpot[] = [];
-  pages.push(page(cover(doc, plan.contents, st, issues), `${doc.title}, cover${view === "answers" ? ", answers" : ""}`, options));
+  pages.push(page(cover(doc, plan.contents, st, issues, view), `${doc.title}, cover${view === "answers" ? ", answers" : ""}`, options));
   if (doc.intro) pages.push(page(introPage(doc, doc.intro, st, issues, 2) + footer(doc, 2, st), `${doc.title}, unit introduction`, options));
 
   // Draw each page from the plan.
