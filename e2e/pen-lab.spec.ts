@@ -42,6 +42,34 @@ test("pen lab measures how quickly ink appears", async ({ page, context }) => {
   await expect(page.locator(".pen-lab .qb-annotations")).toHaveAttribute("data-strokes", "2");
 });
 
+test("the stroke being written is wet ink on a canvas, and becomes ordinary ink when the pen lifts", async ({ page, context }) => {
+  await page.goto("/pen-lab");
+  await expect(page.getByRole("heading", { name: "Pen lab" })).toBeVisible();
+  const cdp = await context.newCDPSession(page);
+  const box = (await page.locator(".pen-lab-page").boundingBox())!;
+  const send = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
+    cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen" });
+  const layer = page.locator(".pen-lab .qb-annotations"), canvas = page.locator(".pen-lab canvas.qb-wet-ink");
+  const inked = () => canvas.evaluate((c: HTMLCanvasElement) => { const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  await send("mousePressed", box.x + 100, box.y + 300);
+  for (let i = 1; i <= 30; i++) { await send("mouseMoved", box.x + 100 + i * 10, box.y + 300 + Math.sin(i / 4) * 30); await page.waitForTimeout(10); }
+  await page.waitForTimeout(100);
+  // While the pen is down the page's ink layer holds no live stroke: it is all on the canvas.
+  expect(await inked()).toBeGreaterThan(200);
+  await expect(layer.locator("path")).toHaveCount(0);
+  await send("mouseReleased", box.x + 400, box.y + 300);
+  await expect(layer).toHaveAttribute("data-strokes", "1");
+  expect(await inked()).toBe(0);
+  // Holding the pen still turns a rough line straight: the snapped line is drawn on the page and the canvas empties.
+  await send("mousePressed", box.x + 100, box.y + 500);
+  for (let i = 1; i <= 20; i++) { await send("mouseMoved", box.x + 100 + i * 15, box.y + 500 + (i % 2)); await page.waitForTimeout(10); }
+  await page.waitForTimeout(900);
+  expect(await inked()).toBe(0);
+  await expect(layer.locator("path")).toHaveCount(2);
+  await send("mouseReleased", box.x + 400, box.y + 500);
+  await expect(layer).toHaveAttribute("data-strokes", "2");
+});
+
 test("pen latency benchmark", async ({ page, context }, info) => {
   test.skip(info.project.name !== "pen-lab", "Full benchmark: npx playwright test --project=pen-lab");
   test.setTimeout(240000);

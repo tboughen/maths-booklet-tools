@@ -41,6 +41,31 @@ Baseline, 8 Dec 2026, main 0a18dc9 (cloud container, headless Chrome, software c
 Busy at 4x varies a lot between runs (65 to 110 ms median in two runs the same day), so compare several runs.
 The busy page on a slow processor is where the pen lags: each pen event re-renders the page's whole ink layer.
 
+## Wet ink
+
+`src/bank/wetInk.ts`, used by `AnnotationLayer.tsx`: the freehand stroke being written (pen and highlighter, not the
+sparkle pens) is drawn on a canvas over the part of the page in view, at the screen's resolution, instead of
+re-rendering the page's ink layer for every pen event. It draws the same outline as the finished stroke
+(`penOutline` / `highlighterChisel`, the half-pixel pen edge and the highlighter's 0.9 opacity), so nothing moves
+when the pen lifts. The first pen event of a frame is drawn at once, so it paints in that frame; any more before the
+frame are drawn once, together, at its start. The canvas clears only the box the last drawing covered.
+
+The page's own drawing takes over, and the canvas empties in the same render, when the stroke ends (the finished
+stroke), snaps to a shape or straight line, is ruled (Shift or the straight-line setting), or is dropped (palm or
+pinch). Sparkle pens and ruled strokes keep the old path.
+
+Benchmark after wet ink, same day and machine (two runs):
+
+| Page | CPU | Input to frame p50 / p95 (ms) | Input to drawn p50 / p95 (ms) | Slow frames |
+|---|---|---|---|---|
+| Blank | 1x | 6.5 / 9.6 | 6.3 / 8.8 | 0% |
+| Blank | 4x | 16.5–19.5 / 25–26 | 16–19 / 24–25 | 14–15% |
+| Busy | 1x | 6.3–6.5 / 9–16 | 6.2–6.4 / 9–16 | 2–4% |
+| Busy | 4x | 19–20 / 50–66 | 19–20 / 48–64 | 16–19% |
+
+Input to frame drops from about 23 ms to about 6 ms at full speed (the ink now paints in the frame the pen event
+arrives in, not the next), and on a busy page with a slow processor from 65–110 ms to about 20 ms.
+
 ## Camera test (graphics tablet)
 
 Tim uses a graphics tablet, so the pen is not on the screen. Windows draws the pointer almost at once (a hardware

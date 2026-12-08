@@ -34,6 +34,8 @@ export default function PenLab({ active }: { active: boolean }) {
   const [strokes, setStrokes] = useState<Stroke[]>(() => new URLSearchParams(location.search).get("ink") === "busy" ? busyInk() : []);
   const [summary, setSummary] = useState<PenLatencySummary>();
   const [copied, setCopied] = useState(false);
+  const [tool, setTool] = useState<"pen" | "highlighter">(() => new URLSearchParams(location.search).get("pen") === "highlighter" ? "highlighter" : "pen");
+  const settings = useMemo(() => ({ ...SETTINGS, tool }), [tool]);
   const recorder = useMemo(() => createPenRecorder(), []);
   const frames = useRef(0);
 
@@ -47,7 +49,7 @@ export default function PenLab({ active }: { active: boolean }) {
     return () => { setPenProbe(undefined); delete window.__penLab; cancelAnimationFrame(frame); clearInterval(timer); };
   }, [active, recorder]);
 
-  const cursor = toolCursor("pen", SETTINGS.penColour, SETTINGS.penSize, 1);
+  const cursor = toolCursor(tool, tool === "pen" ? SETTINGS.penColour : SETTINGS.highlighterColour, tool === "pen" ? SETTINGS.penSize : SETTINGS.highlighterSize, 1);
   const s = summary;
   const copy = async () => {
     const report = { when: new Date().toISOString(), browser: navigator.userAgent, screen: `${screen.width}x${screen.height} @${devicePixelRatio}`, strokesOnPage: strokes.length, ...recorder.summary() };
@@ -56,6 +58,8 @@ export default function PenLab({ active }: { active: boolean }) {
   return <div className="pen-lab">
     <PageHeading title="Pen lab" description="Draw quick strokes along the guides. The numbers show how quickly ink appears; for the camera test, film the pointer and the end of the ink." />
     <div className="pen-lab-bar">
+      <button type="button" aria-pressed={tool === "pen"} onClick={() => setTool("pen")}>Pen</button>
+      <button type="button" aria-pressed={tool === "highlighter"} onClick={() => setTool("highlighter")}>Highlighter</button>
       <button type="button" onClick={() => setStrokes([])}>Clear ink</button>
       <button type="button" onClick={() => setStrokes(busyInk())}>Busy page (240 strokes)</button>
       <button type="button" onClick={() => { recorder.reset(); setSummary(recorder.summary()); }}>Reset numbers</button>
@@ -69,7 +73,7 @@ export default function PenLab({ active }: { active: boolean }) {
           <circle cx="250" cy="480" r="100" fill="none"/>
           <path d="M 450 520 C 560 360, 700 600, 820 440 S 980 420, 1040 520" fill="none"/>
         </svg>
-        <AnnotationLayer strokes={strokes} width={WIDTH} height={HEIGHT} scale={1} active={active} settings={SETTINGS} onCommit={setStrokes}/>
+        <AnnotationLayer strokes={strokes} width={WIDTH} height={HEIGHT} scale={1} active={active} settings={settings} onCommit={setStrokes}/>
       </div>
       <dl className="pen-lab-numbers" aria-live="off">
         <dt>Input to frame</dt><dd>{s ? `${s.inputToFrame.median} ms (95%: ${s.inputToFrame.p95}, worst ${s.inputToFrame.max})` : "draw to measure"}</dd>
