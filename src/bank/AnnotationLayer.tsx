@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addPoint, isStylusEraser, polylinePath, PT_PER_MM, sizeWidth, strokePath, touchesStroke, type AnnotationTool, type Stroke, type StrokeKind } from "./annotations";
 import { highlighterChisel, penOutline } from "./inkShape";
 import { SparkleInk } from "./sparkle";
@@ -7,6 +7,7 @@ import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 import { boxOf, chosenShape, NO_CHANGE, reshape, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, withGroups, type Box, type Change, type Point } from "./inkSelect";
 import { dragCorner, shapeById, SHAPE_EVENT, type ShapeDrop } from "./inkShapes";
+import { penProbe } from "./penProbe";
 
 export interface AnnotationSettings {
   tool: AnnotationTool;
@@ -74,6 +75,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   const svg = useRef<SVGSVGElement>(null);
   const sparkleId = `qb-sparkle-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [draft, setDraft] = useState<Draft>();
+  // The pen lab times the moment the live stroke reaches the page.
+  useLayoutEffect(() => { if (draft?.tool === "draw") penProbe()?.drawn(); }, [draft]);
   const [trails, setTrails] = useState<{ id: number; points: [number, number, number][] }[]>([]);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   // Only ink still on the page stays chosen (undo or clear can take it away).
@@ -295,7 +298,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       for (const p of points) next = addPoint(next, p, CAPTURE_SPACING / Math.max(live.current.scale, 0.01));
       // The browser's guess at where the pen goes next is drawn on the end of the live stroke to hide lag, and is
       // replaced by each new reading, so it is never kept.
-      const predicted = (event.getPredictedEvents?.() ?? []).slice(0, 2).map(e => at(e));
+      const ahead = (event.getPredictedEvents?.() ?? []).slice(0, 2), predicted = ahead.map(e => at(e));
+      penProbe()?.moved(event, events.length ? events : [event], ahead);
       if (next !== current.points || predicted.length || current.predicted.length || current.ruled) set({ ...current, points: next, ruled: false, predicted });
       // If the pen comes to rest, take the guess away rather than leave it overshooting until the pen lifts.
       clearTimeout(settle);
@@ -304,6 +308,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     const up = (event: PointerEvent) => {
       if (!current || event.pointerId !== current.id) return;
       const done = current; set(undefined);
+      if (done.tool === "draw") penProbe()?.lifted(event);
       clearTimeout(hold);
       try { el.releasePointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
       if (event.type === "pointercancel") return;

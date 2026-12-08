@@ -1,0 +1,84 @@
+/**
+ * Pen lab (Tim, 8 Dec 2026; docs/tools/PEN-LATENCY.md), at /pen-lab and linked from no menu. The same ink layer as the
+ * Question Bank and Present, on a blank page with tracing guides, measuring how quickly the pen's ink appears. It is
+ * the fixed place for the camera test (film the pointer and the end of the ink) and for the automatic benchmark
+ * (e2e/pen-lab.spec.ts), so every change to the pen comes with before and after numbers.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PageHeading } from "../site/PageHeading";
+import { AnnotationLayer, type AnnotationSettings } from "./AnnotationLayer";
+import { toolCursor, type Stroke } from "./annotations";
+import { setPenProbe } from "./penProbe";
+import { createPenRecorder, type PenLatencySummary } from "./penLatency";
+import "./pen-lab.css";
+
+const WIDTH = 1100, HEIGHT = 620;
+const SETTINGS: AnnotationSettings = { tool: "pen", penColour: "#1b1b1b", highlighterColour: "#fffc00", penSize: 2, highlighterSize: 2, straight: false };
+
+/** A page already busy with ink, like a booklet side a class has worked on: 240 short handwritten-looking strokes. */
+function busyInk(): Stroke[] {
+  const strokes: Stroke[] = [];
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = 0; i < 240; i++) {
+    const x0 = 30 + (i % 20) * 52, y0 = 40 + Math.floor(i / 20) * 48, points: [number, number][] = [];
+    for (let k = 0; k < 40; k++) points.push([x0 + k * 1.1 + random() * 2, y0 + Math.sin(k / 3 + i) * 9 + random() * 2]);
+    strokes.push({ id: `busy-${i}`, kind: "pen", colour: "#6c808c", size: 1, scale: 1, points });
+  }
+  return strokes;
+}
+
+declare global { interface Window { __penLab?: { summary: () => PenLatencySummary; reset: () => void } } }
+
+export default function PenLab({ active }: { active: boolean }) {
+  const [strokes, setStrokes] = useState<Stroke[]>(() => new URLSearchParams(location.search).get("ink") === "busy" ? busyInk() : []);
+  const [summary, setSummary] = useState<PenLatencySummary>();
+  const [copied, setCopied] = useState(false);
+  const recorder = useMemo(() => createPenRecorder(), []);
+  const frames = useRef(0);
+
+  // The probe and a frame tick run only while the lab is showing.
+  useEffect(() => {
+    if (!active) return;
+    setPenProbe(recorder.probe);
+    window.__penLab = { summary: recorder.summary, reset: recorder.reset };
+    let frame = requestAnimationFrame(function tick() { recorder.frame(); frames.current++; frame = requestAnimationFrame(tick); });
+    const timer = window.setInterval(() => setSummary(recorder.summary()), 500);
+    return () => { setPenProbe(undefined); delete window.__penLab; cancelAnimationFrame(frame); clearInterval(timer); };
+  }, [active, recorder]);
+
+  const cursor = toolCursor("pen", SETTINGS.penColour, SETTINGS.penSize, 1);
+  const s = summary;
+  const copy = async () => {
+    const report = { when: new Date().toISOString(), browser: navigator.userAgent, screen: `${screen.width}x${screen.height} @${devicePixelRatio}`, strokesOnPage: strokes.length, ...recorder.summary() };
+    try { await navigator.clipboard.writeText(JSON.stringify(report, null, 2)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* Clipboard refused: the numbers are on screen. */ }
+  };
+  return <div className="pen-lab">
+    <PageHeading title="Pen lab" description="Draw quick strokes along the guides. The numbers show how quickly ink appears; for the camera test, film the pointer and the end of the ink." />
+    <div className="pen-lab-bar">
+      <button type="button" onClick={() => setStrokes([])}>Clear ink</button>
+      <button type="button" onClick={() => setStrokes(busyInk())}>Busy page (240 strokes)</button>
+      <button type="button" onClick={() => { recorder.reset(); setSummary(recorder.summary()); }}>Reset numbers</button>
+      <button type="button" onClick={copy}>{copied ? "Copied" : "Copy results"}</button>
+    </div>
+    <div className="pen-lab-main">
+      <div className="pen-lab-page qb-stage" style={{ width: WIDTH, height: HEIGHT, cursor }}>
+        <svg className="pen-lab-guides" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+          <line x1="60" y1="110" x2="1040" y2="110"/>
+          <polyline points="60,330 200,210 340,330 480,210 620,330 760,210 900,330 1040,210" fill="none"/>
+          <circle cx="250" cy="480" r="100" fill="none"/>
+          <path d="M 450 520 C 560 360, 700 600, 820 440 S 980 420, 1040 520" fill="none"/>
+        </svg>
+        <AnnotationLayer strokes={strokes} width={WIDTH} height={HEIGHT} scale={1} active={active} settings={SETTINGS} onCommit={setStrokes}/>
+      </div>
+      <dl className="pen-lab-numbers" aria-live="off">
+        <dt>Input to frame</dt><dd>{s ? `${s.inputToFrame.median} ms (95%: ${s.inputToFrame.p95}, worst ${s.inputToFrame.max})` : "draw to measure"}</dd>
+        <dt>Input to drawn</dt><dd>{s ? `${s.inputToDrawn.median} ms (95%: ${s.inputToDrawn.p95})` : "–"}</dd>
+        <dt>Dropped frames</dt><dd>{s ? `${s.frames.dropped} (${Math.round(s.frames.droppedShare * 100)}%), frame ${s.frames.interval} ms` : "–"}</dd>
+        <dt>Prediction</dt><dd>{s ? `${s.prediction.lead} ms ahead, off by ${s.prediction.error.median} px (95%: ${s.prediction.error.p95})` : "–"}</dd>
+        <dt>Pen events</dt><dd>{s ? `${s.events} in ${s.strokes} strokes, ${s.eventsPerSecond}/s, ${s.readingsPerEvent} readings each` : "–"}</dd>
+        <dt>Ink on page</dt><dd>{strokes.length} strokes</dd>
+      </dl>
+    </div>
+  </div>;
+}
