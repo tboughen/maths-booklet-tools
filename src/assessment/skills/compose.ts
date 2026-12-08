@@ -55,11 +55,13 @@ export function defaultPlan(set: SkillSet, scores: Scores, excluded: readonly st
  */
 export function pick(skill: Skill, level: Level, side1: number, side2: number): [SkillCard[], SkillCard[]] {
   const by = (l: Level) => skill.cards.filter((c) => c.level === l);
-  if (level === "S") { const more = by("S").slice(1); return [by("S").slice(0, 1), (more.length ? more : by("P")).slice(0, side2)]; }
+  // The skill's first question on the sheet is the scaffolded one, where the bank has it: help once, never again.
+  const helped = (cards: SkillCard[]) => cards.map((c, i) => (i === 0 && c.scaffold ? { ...c, card: c.scaffold } : c));
+  if (level === "S") { const more = by("S").slice(1); return [helped(by("S").slice(0, 1)), (more.length ? more : by("P")).slice(0, side2)]; }
   const i = LEVELS.indexOf(level), p = LEVELS.indexOf("P");
   const rest = LEVELS.slice(i + 1, p + 1).flatMap(by);
   if (level === 4) rest.push(...by("S"));
-  return [by(level).slice(0, side1), rest.slice(0, side2)];
+  return [helped(by(level).slice(0, side1)), rest.slice(0, side2)];
 }
 
 /** A column is headed with the level it starts at (side 2 runs on from there). */
