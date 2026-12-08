@@ -1,0 +1,59 @@
+# Question engine
+
+Plan: [Plan: shadow questions in MathsDock](https://claude.ai/artifact/PtdBASQQ9amGuUFmuVMcp9) (Tim accepted every
+recommendation on 8 December 2026). Code: `packages/resource-core/src/engine/`.
+
+Every new-numbers question MathsDock makes should come from one engine: Question Bank shadows, Model board
+whiteboards, booklet practice and retrieval, silent starter slots and the "Another one" button. Claude writes a
+**question family** once; code makes every question after that.
+
+## Question families
+
+A family is one skill written as a small, tested code file (never text the browser runs from the bank). It holds:
+
+- `levels`: numbered 1, 2, 3 ... easiest first. Each level is a named mix of features that make the maths harder
+  (sign, fractions, axis scale, more steps), not just bigger numbers. **Every level stays inside the family's
+  objective** (no later objectives): A7.03 is positive gradients only, so no A7.03 level has a negative gradient.
+  Claude drafts levels from the scheme objective; Tim agrees them. They are a first guess until pupils' results check them.
+- `draw`: values for a level from a seeded random source. Never `Math.random`.
+- `problems`: every value rule the values break, in plain words (not neat, out of range, a hidden cue).
+- `answer` and `check`: the answer worked out two separate ways. The engine refuses any draw where they disagree.
+  Answers are exact (`engine/fraction.ts`): stacked fractions as `{3/4}`, never rounded decimals.
+- `key`: what makes two questions the same question.
+- `features`: what a set varies and covers.
+- `card`: the booklet card for the values. Given a template (for example the booklet's own Q1) it keeps that card's
+  layout exactly and only changes values, as Tim's Model board rule needs (7 December 2026).
+- `version`: goes up whenever a change could alter the question a seed makes.
+
+## Seeds and saved questions
+
+`makeQuestion(family, level, seed)` always makes the same question for the same family version, level and seed.
+A saved question keeps its full card, as now, plus its reference (`{ family, version, level, seed }`). Opening a
+saved booklet, starter or Model board never makes a question again; editing a family makes a new version and old
+questions keep their saved cards (`remakeQuestion` refuses another version). Seed codes (`newSeed`) avoid 0/O and
+1/I/L so they can be read off a board.
+
+## Planned sets
+
+`makeSet(family, { levels, seed, avoid, locked })` builds whiteboards, a starter run or a practice stage as a set:
+
+- `levels` is the ramp, one level per question (for example `[1, 1, 2, 2, 2, 3]` for a starter run's core slots);
+- no repeats, nothing from `avoid` (the booklet's own questions, the original exam question);
+- next-door questions never share an answer and change as few features as they can;
+- every value of each feature is used before any repeats, where it can be;
+- `locked` questions (Lock) stay exactly where they are.
+
+Each question in a set records its own seed, so Re-roll and Lock work on one question at a time.
+
+## Checks every family passes before it goes live
+
+`sampleFamily` makes samples and reports failures, distinct questions, the most common answer's share (to catch
+answers that cluster) and how often each feature value comes up. Each family's tests run, at least:
+
+1. 10,000 samples per level: no failures, the value rules kept, the two answers agree.
+2. Hidden cues: the most common answer stays a small share; every feature value appears.
+3. Fit: the card renders at printed size, with nothing shrunk, on the longest wording and widest numbers each level
+   allows, plus 200 samples (the full 10,000 nightly).
+4. A sheet of 40 samples per level, which Tim checks before the family goes live.
+
+Pull requests run only the tests a change affects, so these run when a family or the engine changes.
