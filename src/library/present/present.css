@@ -241,7 +241,7 @@
 .present-model-segment button { font: inherit; font-size: 17px; font-weight: 700; white-space: nowrap; border: 0; background: #fff; color: #173c65; padding: 5px 12px; cursor: pointer; }
 .present-model-segment button[aria-pressed="true"] { background: #173c65; color: #fff; }
 .present-model-bodywrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
-.present-model-body { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; scrollbar-width: thin; }
+.present-model-body { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; scrollbar-width: thin; touch-action: pan-x pan-y; }
 .present-model-bodywrap::before, .present-model-bodywrap::after { content: ""; position: absolute; left: 0; right: 0; height: 70px; pointer-events: none; opacity: 0; z-index: 3; }
 .present-model-bodywrap::before { top: 0; background: linear-gradient(#fff, rgba(255, 255, 255, 0)); }
 .present-model-bodywrap::after { bottom: 0; background: linear-gradient(rgba(255, 255, 255, 0), #fff); }

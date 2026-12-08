@@ -16,6 +16,7 @@ import type { Stroke } from "../../bank/annotations";
 import type { ModelPictures, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
 import { prefixSvgIds } from "../../../packages/resource-core/src/svg-ids";
 import { colourFrames } from "./modelColour";
+import { useTouchScroll } from "./touchScroll";
 
 /** Millimetres to the PDF points the pen measures in. */
 const PT = 72 / 25.4;
@@ -177,7 +178,12 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
     // The middle of what is in view stays in view.
     if (el) requestAnimationFrame(() => { el.scrollTop = (el.scrollTop + el.clientHeight / 2) * ratio - el.clientHeight / 2; });
   };
-  const zi = ZOOMS.indexOf(zoom);
+  // Touch (Tim, 8 Dec 2026): as on the booklet, with the pen closed one finger scrolls the card; with the pen out one
+  // finger writes and two fingers scroll and pinch (a stylus in use frees one finger to scroll).
+  const pinch = useCallback((ratio: number) => setZoom((z) => Math.min(ZOOMS[ZOOMS.length - 1], Math.max(ZOOMS[0], z * ratio))), []);
+  useTouchScroll(body, active, pinch);
+  // A pinch can leave the zoom between the button steps: − and + go to the next step either way.
+  const smaller = [...ZOOMS].reverse().find((z) => z < zoom - 0.001), bigger = ZOOMS.find((z) => z > zoom + 0.001);
   const ink = { width: Math.max(room.width, width * scale) / scale, height: Math.max(room.height, tall) / scale };
   return (
     <section className={`present-model-card${cardKey.startsWith("y") ? " is-whiteboard" : ""}`} onPointerDown={onFocus}>
@@ -200,8 +206,8 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
         <span className="present-model-dots" role="img" aria-label={now === 0 ? "Not started" : `Step ${now} of ${last}`}>{Array.from({ length: last }, (_, i) => <i key={i} className={i < now ? "is-on" : undefined} />)}</span>
         <span className="present-launch-gap" />
         {(over || zoom !== 1) && <span className="present-model-zoom" role="group" aria-label="Zoom">
-          <button type="button" className="present-model-button is-icon" aria-label="Zoom out" title="Zoom out" disabled={zi <= 0} onClick={() => zoomTo(ZOOMS[zi - 1])}><ZoomOut size={20} aria-hidden="true" /></button>
-          <button type="button" className="present-model-button is-icon" aria-label="Zoom in" title="Zoom in" disabled={zi >= ZOOMS.length - 1} onClick={() => zoomTo(ZOOMS[zi + 1])}><ZoomIn size={20} aria-hidden="true" /></button>
+          <button type="button" className="present-model-button is-icon" aria-label="Zoom out" title="Zoom out" disabled={smaller === undefined} onClick={() => smaller !== undefined && zoomTo(smaller)}><ZoomOut size={20} aria-hidden="true" /></button>
+          <button type="button" className="present-model-button is-icon" aria-label="Zoom in" title="Zoom in" disabled={bigger === undefined} onClick={() => bigger !== undefined && zoomTo(bigger)}><ZoomIn size={20} aria-hidden="true" /></button>
         </span>}
         {pager && <>
           <span className="present-launch-gap" />
