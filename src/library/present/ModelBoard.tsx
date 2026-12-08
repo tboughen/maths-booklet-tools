@@ -19,9 +19,7 @@ import { colourFrames } from "./modelColour";
 
 /** Millimetres to the PDF points the pen measures in. */
 const PT = 72 / 25.4;
-/** The numbered steps' type size, in points of the card (so it zooms with the drawing). */
-const STEP_TYPE = 11;
-/** Zoom steps; 1 fits the card's width. */
+/** Zoom steps; 1 fits the whole card. */
 const ZOOMS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
 
 /** "e" the Worked example, "o" Our turn, "y1" to "y10" the whiteboards. */
@@ -160,9 +158,13 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
   const drawn = useMemo(() => (colour ? colourFrames(frames) : frames.map((f) => f.svg)), [frames, colour]);
   const last = Math.max(0, frames.length - 1), now = Math.min(at, last), frame = frames[now];
   const width = frame ? frame.width * PT : 1, height = frame ? Math.max(...frames.map((f) => f.height)) * PT : 1;
-  // Zoom 1 fits the drawing to the card's width.
-  const scale = room.width > 0 ? (room.width / width) * zoom : 1;
+  // Zoom 1 fits the whole card in its space, as the booklet laid it out (it is condensed to fit); − and + go from there.
+  const scale = room.width > 0 && room.height > 0 ? Math.min(room.width / width, room.height / height) * zoom : 1;
   const lit = frame?.step ?? -1;
+  const picture = useRef<HTMLDivElement>(null);
+  const labels = useMemo(() => (pictures?.steps ?? []).map((s, i) => `${s.label.trim() || `Step ${i + 1}`}:`), [pictures]);
+  // The steps light where the booklet prints them: steps still to come are grey, the step now is highlighted.
+  useLayoutEffect(() => { if (picture.current) lightSteps(picture.current, labels, lit); }, [labels, lit, drawn, now, scale]);
   const over = tall > room.height + 2 || width * scale > room.width + 2;
   const fades = useCallback(() => {
     const el = body.current;
@@ -185,10 +187,7 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
           <div className="present-model-content" style={{ width: Math.max(room.width, width * scale), height: Math.max(room.height, tall) }}>
             <div ref={content} className="present-model-flow" style={{ width: width * scale }}>
               {!frame ? <p className="present-warning" role="alert">This card could not be drawn.</p>
-                : <div className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={{ __html: prefixSvgIds(drawn[now], prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${height * scale}"`) }} />}
-              {!!pictures?.steps.length && <ol className="present-model-steps" style={{ fontSize: STEP_TYPE * scale, padding: `0 ${4 * PT * scale}px ${4 * PT * scale}px` }}>
-                {pictures.steps.map((s, i) => <li key={i} className={i < lit ? "is-done" : i === lit ? "is-now" : undefined}><b>{s.label || i + 1}:</b> <StepText text={s.text} /></li>)}
-              </ol>}
+                : <div ref={picture} className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={{ __html: prefixSvgIds(drawn[now], prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${height * scale}"`) }} />}
             </div>
             {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
             <div className="present-model-ink"><AnnotationLayer strokes={strokes} width={ink.width} height={ink.height} scale={scale} active={active} settings={settings} onCommit={onCommit} /></div>
@@ -214,7 +213,33 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
   );
 }
 
-/** A step's words, with *x* in italics as the booklet prints them. */
-function StepText({ text }: { text: string }) {
-  return <>{text.split(/(\*[^*]+\*)/).map((part, i) => (/^\*[^*]+\*$/.test(part) ? <i key={i}>{part.slice(1, -1)}</i> : part))}</>;
+const LATER = "#b2bac3", NOW = "#fff3b0";
+/**
+ * Lights a card's numbered steps in the drawing, in the booklet's own place: each step prints as its label ("1:") after
+ * a group holding its lines. Later steps go grey; the step now gets a highlight behind it. Earlier lighting is undone
+ * first, since the drawing is only replaced when a frame changes.
+ */
+function lightSteps(host: HTMLElement, labels: string[], lit: number) {
+  host.querySelectorAll("[data-model-light]").forEach((el) => el.remove());
+  host.querySelectorAll<SVGElement>("[data-model-fill]").forEach((el) => { el.setAttribute("fill", el.dataset.modelFill!); delete el.dataset.modelFill; });
+  if (!labels.length || lit < 0) return;
+  const texts = [...host.querySelectorAll<SVGTextElement>("text")];
+  labels.forEach((label, i) => {
+    const mark = texts.find((t) => t.textContent?.trim() === label);
+    const lines = mark?.previousElementSibling;
+    if (!mark || !lines || lines.tagName.toLowerCase() !== "g") return;
+    if (i > lit) {
+      for (const t of [mark, ...lines.querySelectorAll<SVGElement>("text")]) { t.dataset.modelFill = t.getAttribute("fill") ?? ""; t.setAttribute("fill", LATER); }
+    } else if (i === lit) {
+      const a = mark.getBBox(), b = (lines as SVGGElement).getBBox();
+      const move = /translate\(([-\d.]+),\s*([-\d.]+)\)/.exec(lines.getAttribute("transform") ?? "");
+      const dx = move ? Number(move[1]) : 0, dy = move ? Number(move[2]) : 0;
+      const x = Math.min(a.x, b.x + dx) - 0.8, y = Math.min(a.y, b.y + dy) - 0.5;
+      const w = Math.max(a.x + a.width, b.x + dx + b.width) + 0.8 - x, h = Math.max(a.y + a.height, b.y + dy + b.height) + 0.5 - y;
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", String(x)); rect.setAttribute("y", String(y)); rect.setAttribute("width", String(w)); rect.setAttribute("height", String(h));
+      rect.setAttribute("rx", "1"); rect.setAttribute("fill", NOW); rect.setAttribute("data-model-light", "");
+      mark.parentNode?.insertBefore(rect, lines);
+    }
+  });
 }

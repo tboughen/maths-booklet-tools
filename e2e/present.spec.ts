@@ -1059,11 +1059,14 @@ test("a Model button on the Worked example and Our turn opens the Model board: s
   await expect(cards.locator("h3")).toHaveText(["Worked example", "Our turn"]);
   // The worked example opens blank: no steps lit, the first dot not filled; each step lights its numbered step.
   const we = cards.first();
-  await expect(we.locator(".present-model-steps li.is-now")).toHaveCount(0);
+  // The card keeps the booklet's own layout: its steps light in their printed place.
+  const lit = () => we.locator("[data-model-light]").evaluate((r) => r.nextElementSibling?.textContent ?? "");
+  await expect(we.locator("[data-model-light]")).toHaveCount(0);
   await expect(we.getByRole("button", { name: "Back" })).toBeDisabled();
   const blank = await we.locator(".present-launch-picture").innerHTML();
   await we.getByRole("button", { name: "Next step" }).click();
-  await expect(we.locator(".present-model-steps li.is-now")).toHaveText(/^1:/);
+  await expect(we.locator("[data-model-light]")).toHaveCount(1);
+  expect(await lit()).toMatch(/^Mark two/);
   expect(await we.locator(".present-launch-picture").innerHTML()).not.toBe(blank);
   // Colour on by default: the perfect points are pink; Colour off draws them black again.
   expect(await we.locator(".present-launch-picture").innerHTML()).toContain("#b0125b");
@@ -1072,7 +1075,7 @@ test("a Model button on the Worked example and Our turn opens the Model board: s
   await board.getByRole("button", { name: "Colour off" }).click();
   // The right arrow steps the card last used, never the booklet behind (a focused button keeps Space).
   await page.keyboard.press("ArrowRight");
-  await expect(we.locator(".present-model-steps li.is-now")).toHaveText(/^2:/);
+  await expect.poll(lit).toMatch(/^From the left/);
   // Ink on a card stays the same size on the question when the card zooms.
   await page.keyboard.press("p");
   await drawOn(page, we.locator(".present-model-body"));

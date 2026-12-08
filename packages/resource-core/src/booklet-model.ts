@@ -6,10 +6,11 @@
  * Every frame is the booklet's own card drawn by the booklet's own renderer, always in the pupil copy, so the layout
  * never moves under the teacher's ink: a frame only adds marks to the one before it.
  * - A worked example opens BLANK (Tim): its points and dashed steps are taken off the graph, its ratio table cells
- *   are blank and its "Gradient = 3" answer is an empty answer line. Each step puts one thing back.
+ *   are blank and its "Gradient = 3" reads "Gradient =" in its printed place. Each step puts one thing back.
  * - Our turn and the whiteboards open as printed (their blanks blank) and each step fills one row of hidden cells,
  *   then the answer, written in on the line.
- * The card's numbered steps are left out of the drawing and shown beside it on the board, lit as the frames go.
+ * The card keeps the booklet's own layout (Tim, 7 Dec 2026: it is condensed to fit, and pupils know where things are):
+ * its numbered steps stay where they print and the board lights them in place as the frames go.
  */
 import type { Card } from "./schema";
 
@@ -61,13 +62,8 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
   base.title = "";
   // No New step strip (N38): the board's card heading says what it is, and the strip would be cut by the crop.
   if ("newStep" in base) (base as { newStep?: boolean }).newStep = false;
-  base.items = base.items.filter((item) => {
-    if (item.type !== "steps") return true;
-    for (const s of (item as { steps: ModelStep[] }).steps) steps.push({ label: s.label, text: s.text });
-    return false;
-  });
-  // A drawing that sat beside the steps now starts the card.
-  if (base.items[0] && "beside" in base.items[0]) delete (base.items[0] as { beside?: true }).beside;
+  // The card keeps the booklet's own layout (Tim, 7 Dec 2026): its steps stay where they print, lit on the board.
+  for (const item of base.items) if (item.type === "steps") for (const s of (item as { steps: ModelStep[] }).steps) steps.push({ label: s.label, text: s.text });
   // Every change a frame can make, in order, each as an edit of a card.
   type Change = { stage: ModelStage; apply: (c: Card) => void };
   const changes: Change[] = [];
@@ -135,10 +131,10 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
     if (item.type === "text" && blank) {
       const found = writtenAnswer((item as { text: string }).text);
       if (!found) return;
-      // On a row of its own: a line squeezed beside a table is too short to write on.
-      const line = { type: "answerLine", prefix: found.prefix, suffix: "", answer: found.answer, inline: true };
-      blanks.push((c) => { c.items[i] = clone(line) as Item; });
-      changes.push({ stage: "answer", apply: (c) => { c.items[i] = { ...clone(line), given: true } as Item; } });
+      // In its printed place: only the answer is left off ("Gradient =") until the last step.
+      const before = clone(item);
+      blanks.push((c) => { (c.items[i] as { text: string }).text = found.prefix; });
+      changes.push({ stage: "answer", apply: (c) => { c.items[i] = clone(before); } });
       return;
     }
     if (item.type === "answerLine" && (item as { answer?: string }).answer && !(item as { given?: boolean }).given) {

@@ -247,19 +247,23 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   Whiteboards swaps the right card for "Whiteboard · like Q1 · n of 10" (whiteboard icon, never a
   question number) and the left card gets a Worked example | Our turn switch; the exit becomes "Back to
   Your turn" and goes to the question's side.
+- **The booklet's own layout** (Tim, 7 Dec 2026, the rule for every lesson): each card is drawn exactly as
+  it prints, steps, graph, table and answer in their printed places. The booklet's layout is condensed to
+  fit, and pupils follow along because they know where things are. Never move or re-flow a card's parts
+  for the board. Zoom 1 fits the whole card in its space.
 - **Steps.** Every frame is the card drawn by the booklet renderer in the pupil copy, so nothing moves
   under the ink. A worked example opens blank: its points and dashed steps come off the graph, its ratio
-  table cells are hidden, its scaling arrows are left off (`quietScaling`) and "Gradient = 3" becomes
-  an empty answer line; each step puts one thing back (points, right, up, first row, scaling, answer
-  written in with `given`). Our turn and the whiteboards open as printed and fill a row of hidden cells
-  each step, then the answer. The card's numbered steps are shown under the drawing and lit as it goes.
-  Back / Next step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and
-  the arrow keys step the card last used.
+  table cells are hidden, its scaling arrows are left off (`quietScaling`) and a bold written answer
+  ("**Gradient = 3**") reads "Gradient =" until the last step. Our turn and the whiteboards open as
+  printed and fill a row of hidden cells each step, then write the answer in (`given`). The card's own
+  numbered steps light in place (`lightSteps`: later steps grey, the step now highlighted). Back / Next
+  step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and the left and
+  right arrows step the card last used.
 - **Colour** (screen only, on by default, remembered on the device): the marks a step added are painted
   (`src/library/present/modelColour.ts`, by comparing frames): points pink, right blue, up green, x
   column blue, y column green, scaling pink, answer red.
 - **Tall cards** scroll inside the card with a white fade at the top or bottom; − and + zoom buttons
-  (0.4 to 2, 1 fits the width) appear when a card needs scrolling or is zoomed. Each card's ink is in
+  (0.4 to 2, 1 fits the whole card) appear when a card needs scrolling or is zoomed. Each card's ink is in
   the card's own units, so it scrolls and zooms with the question.
 - Ink is class ink under keys `<build>|L<n>e` (worked example), `L<n>o` (Our turn), `L<n>y1..y10`; the
   ink Worker accepts them. While the board is open, the pen bar's Clear clears the cards on the board;
