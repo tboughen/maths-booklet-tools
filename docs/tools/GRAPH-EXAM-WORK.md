@@ -129,8 +129,9 @@ Plotting quadratics.
 ## Distance–time and speed–time mode (7 Dec 2026)
 
 Tim asked for travel graphs to be easier than setting the axes by hand. The Graph tool's
-**Distance–time** toolbar button opens a dialog (not a settings card, so the settings column still
-fits 1920 × 1080; release check, 8 Dec) that takes the kind of graph, the time unit (seconds, minutes,
+**Distance–time or speed–time** button in the Drawing tools card opens a dialog. It replaced that
+card's note (which repeated the hint under the graph), so the settings column still fits 1920 × 1080
+and the shared action bar keeps its standard buttons (release checks, 8 Dec). The dialog takes the kind of graph, the time unit (seconds, minutes,
 hours or clock times from a start time), the units, and the journey as stages: each stage's time
 taken and the distance from the start, or the speed, at its end. **Draw graph** builds the graph
 with `buildTravelGraph` (`packages/graph-core/src/travel.ts`):

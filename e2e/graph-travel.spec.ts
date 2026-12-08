@@ -10,7 +10,7 @@ test("a journey typed as stages draws a distance–time graph, then a speed–ti
   await page.goto("/tools/graph?mode=travel");
   await expect(page).toHaveURL(/\/tools\/graph$/);
   const card = page.getByRole("dialog", { name: "Distance–time and speed–time" });
-  const open = page.getByRole("button", { name: "Distance–time", exact: true }).first();
+  const open = page.getByRole("button", { name: "Distance–time or speed–time", exact: true });
   const draw = card.getByRole("button", { name: "Draw graph", exact: true });
 
   // The example journey on clock times: an empty graph is drawn straight away, and the dialog closes.
