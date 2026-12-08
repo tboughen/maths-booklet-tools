@@ -3,7 +3,7 @@
 // lesson source in the private store under its own SHA-256 (never replaced), adds it to library/edits.json, and
 // opens an issue in the bank repository labelled library-edit and assigned to Tim, so he is emailed. Nothing goes
 // into the library list here: the edit is built with the booklet build and its checks, added as a new version
-// marked waiting, and Tim checks it, as with every booklet. Without REPORT_GITHUB_TOKEN the edit is still kept.
+// marked waiting, and a teacher checks it, as with every booklet. Without REPORT_GITHUB_TOKEN the edit is still kept.
 export const editsKey = 'library/edits.json';
 export const editRepo = { owner: 'tboughen', name: 'mathsdock-bank' };
 export const editLimits = { bytes: 3_000_000, note: 500, list: 500, field: 120 };

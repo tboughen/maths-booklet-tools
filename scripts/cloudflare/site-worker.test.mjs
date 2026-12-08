@@ -399,7 +399,7 @@ test('library feedback refuses what it should', async () => {
   assert.equal((await feedback('PUT', { action: 'comment', ...a704, text: 'Hi' })).response.status, 405);
 });
 
-test('library checks turn a lesson green for its version only, editors only, without GitHub', async () => {
+test('library checks turn a lesson green for its version only, for any teacher, without GitHub', async () => {
   const booklet = { id: 'y9-a7-04-lesson-booklet', year: 9, unit: 'A7', lesson: 'A7.04', version: 'Main', updated: '2026-11-25' };
   const stored = { 'library/library.json': JSON.stringify({ ...libraryList, resources: [booklet] }) };
   const puts = [];
@@ -421,7 +421,13 @@ test('library checks turn a lesson green for its version only, editors only, wit
   assert.equal((await feedback('POST', { ...check, updated: '2026-11-18' }, { env })).response.status, 409);
   assert.equal((await feedback('POST', { ...check, id: 'y9-a7-03-lesson-booklet' }, { env })).response.status, 400);
   assert.equal((await feedback('POST', { ...check, lesson: 'A7.03' }, { env })).response.status, 400);
-  assert.equal((await feedback('POST', check, { env: { ...env, LIBRARY_EDITORS: 'tim@school.example' } })).response.status, 403);
+  // Any teacher may check or uncheck (Tim, 8 Dec 2026); closing comments or cancelling a rebuild with it stays with editors.
+  const colleague = { ...env, LIBRARY_EDITORS: 'tim@school.example' };
+  assert.equal((await feedback('POST', check, { env: colleague })).response.status, 200);
+  assert.equal((await feedback('POST', { ...check, close: true }, { env: colleague, issues: [openIssue(a704)] })).response.status, 403);
+  assert.equal((await feedback('POST', { ...check, cancelQueued: true }, { env: colleague })).response.status, 403);
+  assert.equal((await feedback('POST', { ...check, action: 'uncheck' }, { env: colleague })).response.status, 200);
+  assert.equal((await feedback('POST', { action: 'queue', ...a704 }, { env: colleague, issues: [openIssue(a704)] })).response.status, 403);
   const undone = await feedback('POST', { ...check, action: 'uncheck' }, { env });
   assert.deepEqual(undone.data.checks, {});
   const queuedStaysOpen = await feedback('POST', { ...check, close: true }, { env, issues: [openIssue(a704, ['library-feedback', 'queued'])] });
