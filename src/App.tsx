@@ -19,7 +19,7 @@ import { getExportMetrics } from "./export/svg";
 import { RatioDialog } from "./ratio-table/RatioDialog";
 import { renderDiagramPng } from "./export/png";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Eye, Route, X } from "lucide-react";
+import { Check, Eye, X } from "lucide-react";
 import { OptionsBox } from "./site/OptionsBox";
 import { VisibilitySwitch } from "./site/VisibilitySwitch";
 import { PupilSpaceHint } from "./site/LabelTargets";
@@ -692,25 +692,13 @@ export default function App({ active = true }: { active?: boolean }) {
           <Panel className="editor-card">
             <EditorToolbar
               examples={
-                <>
-                  <ExampleGallery
-                    examples={graphGallery}
-                    active={active}
-                    disabled={blocked}
-                    onUse={(resource) => setPendingExample(resource)}
-                    onWorked={(resource) => commit({ ...resource, selectedObjectId: null }, "use worked version")}
-                  />
-                  <button
-                    type="button"
-                    className="tool-button"
-                    disabled={blocked}
-                    title="Type a journey in stages and draw its distance–time or speed–time graph"
-                    onClick={() => setTravelOpen(true)}
-                  >
-                    <Route size={17} aria-hidden="true" />
-                    <span>Distance–time</span>
-                  </button>
-                </>
+                <ExampleGallery
+                  examples={graphGallery}
+                  active={active}
+                  disabled={blocked}
+                  onUse={(resource) => setPendingExample(resource)}
+                  onWorked={(resource) => commit({ ...resource, selectedObjectId: null }, "use worked version")}
+                />
               }
               onUndo={undo}
               onRedo={redo}
@@ -939,6 +927,7 @@ export default function App({ active = true }: { active?: boolean }) {
                 onReading={addReading}
                 onCircle={addCircle}
                 onFunction={addFunction}
+                onTravel={() => setTravelOpen(true)}
               />
             </fieldset>
             </div>
