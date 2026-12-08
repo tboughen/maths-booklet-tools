@@ -147,11 +147,12 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // The pen rail can be moved; where it was left is kept with the pens, so it is the same everywhere the pen appears.
   const { setPrefs } = pen, rail = pen.prefs.rail, setRail = useCallback((place: RailPlace) => setPrefs((p) => ({ ...p, rail: place })), [setPrefs]);
   const [side, setSide] = useState(1);
-  // Who is signed in: this browser's copies are kept apart for each teacher. Until the site has answered (3 s at most),
-  // nothing is read or saved; with no sign-in (the dev server) the teacher is "".
+  // Who is signed in: this browser's copies are kept apart for each teacher. Until the site has answered, nothing is read
+  // or saved (ink drawn meanwhile stays on screen and is kept); with no sign-in (the dev server) the teacher is "". The
+  // 15 s wait is only for a page where the settings are never asked for.
   const sync = useSettingsSync();
   const [waited, setWaited] = useState(false);
-  useEffect(() => { const id = window.setTimeout(() => setWaited(true), 3000); return () => window.clearTimeout(id); }, []);
+  useEffect(() => { const id = window.setTimeout(() => setWaited(true), 15_000); return () => window.clearTimeout(id); }, []);
   // Once known, the teacher stays the same while Present is open, so a late answer never moves the ink to another label.
   const whoRef = useRef<string | undefined>(undefined);
   if (whoRef.current === undefined) whoRef.current = sync.email ?? (sync.status === "idle" && !waited ? undefined : "");
@@ -422,11 +423,12 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // alone until the teacher moves to another page, so a quick look never moves it.
   const placeStart = useRef<{ id: string; side: number; moved: boolean }>({ id: "", side: 0, moved: false });
   useEffect(() => {
-    if (!settled || !ready) return;
     const id = `${cls}|${build?.key}`, start = placeStart.current;
+    // The starting page is the one the class opened on, before its copies settled.
     if (start.id !== id) { placeStart.current = { id, side, moved: false }; return; }
     if (!start.moved && side === start.side) return;
     start.moved = true;
+    if (!settled || !ready) return;
     setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false }));
   }, [settled, side, ready, cls, build?.key]);
   useEffect(() => {

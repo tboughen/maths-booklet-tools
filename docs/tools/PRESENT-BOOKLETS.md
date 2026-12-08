@@ -91,7 +91,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   short hash of the email from the site's settings answer (`<teacher>` is empty with no sign-in); once known it stays
   the same until Present closes. Two teachers sharing a
   browser on a classroom computer never see or save over each other's ink (Tim, 8 Dec 2026). Nothing is read or saved
-  until the site has answered (at most 3 s). Copies saved before 8 Dec without a label are not read; the site copy
+  until the site has answered (ink drawn meanwhile stays on screen and is kept). Copies saved before 8 Dec without a label are not read; the site copy
   brings a class's ink back.
 - The site copy follows the teacher between computers. When a class opens, Present reads the site copy and keeps
   whichever copy is newer, adding any ink drawn while it waited; nothing is saved until that is settled (at most 4 s),

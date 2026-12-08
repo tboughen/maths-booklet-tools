@@ -357,6 +357,8 @@ test("two teachers sharing a browser never see each other's ink, classes or draf
   await page.locator(".present-class").getByRole("button", { name: "Teach" }).click();
   await expect(page.locator(".present-saved")).toBeVisible();
   await expect(strokes(1)).toHaveCount(0);
+  await page.getByRole("region", { name: /^Present / }).getByRole("button", { name: "Library" }).click();
+  await expect(page.getByRole("region", { name: /^Present / })).toHaveCount(0);
 
   // The first teacher's ink is still theirs.
   email = "a@school.example";
