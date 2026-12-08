@@ -821,6 +821,14 @@ test("Display shows a starter run as the starter board: card fitted to the scree
   // The clock runs on space, or Start in the card.
   await page.keyboard.press(" ");
   await expect(clockCard.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  // ± a minute changes a running timer in place and keeps it running (Tim, 8 Dec 2026).
+  await expect(strip.getByRole("button", { name: /^Timer 11:5\d/ })).toBeVisible();
+  await clockCard.getByRole("button", { name: "+ 1 min" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 12:5\d/ })).toBeVisible();
+  await expect(clockCard.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await clockCard.getByRole("button", { name: "− 1 min" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 11:[45]\d/ })).toBeVisible();
+  await expect(clockCard.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
   // A tap anywhere else closes the card; the numbers change starter.
   await strip.getByRole("button", { name: "Starter 6" }).click();
   await expect(clockCard).toHaveCount(0);
