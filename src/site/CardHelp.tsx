@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, Minus, Plus, type LucideIcon } from "lucide-react";
 import "./options-box.css";
-import { foldKey } from "./foldStore";
 
 /**
  * The (?) beside a card's heading: the card's help in a small pop-up, in place of paragraphs that are always there
@@ -62,6 +61,8 @@ export function CardHeading({ title, help }: { title: string; help?: ReactNode }
   );
 }
 
+/** Opened folds, per viewer and tool: a convenience only, so storage that fails is ignored. */
+const foldKey = (tool: string, title: string) => `mathsdock:fold:${tool}:${title}`;
 function readFold(tool: string, title: string, byDefault: boolean) {
   try {
     const kept = localStorage.getItem(foldKey(tool, title));
