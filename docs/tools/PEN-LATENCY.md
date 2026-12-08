@@ -46,14 +46,16 @@ The busy page on a slow processor is where the pen lags: each pen event re-rende
 `src/bank/wetInk.ts`, used by `AnnotationLayer.tsx`: the freehand pen stroke being written is drawn on a canvas over
 the part of the page area in view (the margin round the page too, since ink may run off the edge), at the screen's
 resolution, instead of re-rendering the page's ink layer for every pen event. It draws the same outline as the
-finished stroke (`penOutline` and the half-pixel edge), with normal blending, so nothing moves or changes colour when
-the pen lifts. The first pen event of a frame is drawn at once, so it paints in that frame; any more before the frame
+finished stroke (`penOutline` and the half-pixel edge) and multiplies with the page like the ink layer does, so it
+has the same colour over white paper, print and the coloured overlay and nothing moves when the pen lifts. The one
+difference: where it crosses earlier ink of another colour, the crossing looks a little darker until the pen lifts
+(the ink layer draws ink over ink normally, then multiplies the whole layer with the page). The first pen event of a frame is drawn at once, so it paints in that frame; any more before the frame
 are drawn once, together, at its start. The canvas clears only the box the last drawing covered. If the page moves
 or zooms during a stroke (pinch, scroll), the canvas is fitted again before the next draw. The magnifier copies the
 wet canvas as well as the page's ink. When it empties, the canvas is shrunk to nothing, so pages don't each hold a
 screen-sized pixel buffer.
 
-Wet ink is for the pen only. The highlighter (see-through, so it mixes with ink beneath), sparkle pens, white ink and
+Wet ink is for the pen only. The highlighter (see-through, so it would darken wherever it crosses ink), sparkle pens, white ink and
 ruled strokes keep the page's own ink layer, because a canvas on top can't reproduce how they mix with existing ink.
 
 The page's own drawing takes over, and the canvas empties in the same render, when the stroke ends (the finished
