@@ -31,7 +31,7 @@ import { useDisplayClock } from "./useDisplayClock";
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
 import { plain, unitOffset } from "./unitLaunches";
-import { ModelBoard, type ModelDrawer, type ModelEngine, type ModelKey } from "./ModelBoard";
+import { ModelBoard, type LocalInk, type ModelDrawer, type ModelEngine, type ModelKey } from "./ModelBoard";
 import type { Launch, LaunchSource, LaunchSpot, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
 import "./present.css";
 
@@ -525,10 +525,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const onBuild = useCallback((key: string) => key.startsWith(`${buildKeyRef.current}|`), []);
   // While a launch board is open, Clear clears the cards on the board, never the hidden side behind it.
   const [launchShowing, setLaunchShowing] = useState<string[]>([]);
+  // A whiteboard made on the spot has ink of its own, kept off the class ink: Undo and Clear reach it here.
+  const [localInk, setLocalInk] = useState<LocalInk | null>(null);
+  const local = launchOpen !== null && !liveUrl ? localInk : null;
   const launchOpenRef = useRef(launchOpen); launchOpenRef.current = launchOpen;
   // A live tool's ink, a launch board's cards, or the side in view.
   const shownKeys = liveUrl ? [inkKey(liveInkSide(liveUrl))] : launchOpen !== null ? launchShowing : [inkKey(side)];
-  const clearSide = () => pen.clear(shownKeys);
+  const clearSide = () => { pen.clear(shownKeys); local?.clear(); };
   const buildInk = useMemo(() => Object.fromEntries(Object.entries(ink).filter(([k]) => k.startsWith(`${build?.key}|`))), [ink, build?.key]);
   // Clear all clears every side and every launch card of this build.
   const clearAll = () => pen.clear([...new Set([...sizes.map((_, n) => inkKey(n + 1)), ...Object.keys(buildInk)])]);
@@ -607,7 +610,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const file = showAnswers ? build.print.answers ?? build.answers! : build.print.pupil;
   const tint = overlayColour(overlay);
   const cursor = pen.cursor(scale);
-  const sideHasInk = shownKeys.some((k) => layerOf(ink, k).strokes.length > 0);
+  const sideHasInk = shownKeys.some((k) => layerOf(ink, k).strokes.length > 0) || !!local?.hasInk;
   const annotateButton = <button type="button" className="qb-button qb-annotate-toggle" aria-pressed={annotating} title="Annotate on screen · P" onClick={pen.toggle}><Pencil size={16} aria-hidden="true" />Annotate</button>;
   const copySwitch = <div className="qb-segment present-copy" role="group" aria-label="Copy">
     <button type="button" className="qb-button" aria-pressed={!showAnswers} onClick={() => setAnswers(false)}>Pupil</button>
@@ -654,13 +657,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             return <ModelBoard key={`${build.key}|${modelOpen.launch}`} title={spot.model.title} cards={spot.model.cards} whiteboards={launch.youDo.length} like={spot.label} questionSide={spot.side}
               draw={launches.draw(modelOpen.launch)} start={modelOpen.start} engine={launches.engine(modelOpen.launch)}
               inkKey={(card: ModelKey) => `${build.key}|L${launches.ink(modelOpen.launch)}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
-              active={annotating} settings={settings} tint={tint} cursor={cursor} onShowing={setLaunchShowing}
+              active={annotating} settings={settings} tint={tint} cursor={cursor} onShowing={setLaunchShowing} onLocalInk={setLocalInk}
               onClose={(n) => { setModelOpen(null); setLaunchShowing([]); if (n !== side) goTo(n); }} />;
           })()}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           {liveUrl && <LiveOverlay key={liveUrl} url={liveUrl} strokes={layerOf(ink, inkKey(liveInkSide(liveUrl))).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(liveInkSide(liveUrl)), s)} onClose={() => setLiveUrl(null)} />}
           </div>
-          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
+          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={local?.canUndo || pen.canUndo(onBuild)} canRedo={!local && pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => (local?.canUndo ? local.undo() : pen.undo(onBuild))} onRedo={() => { if (!local) pen.redo(onBuild); }} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} />}
         </div>
         {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}

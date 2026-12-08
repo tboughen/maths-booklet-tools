@@ -45,6 +45,8 @@ export type ModelEngine = {
   another: (level: number, avoid: string[]) => { pictures: ModelPictures; key: string; seed: string } | null;
 };
 type Extra = { pictures: ModelPictures; key: string; seed: string; level: number };
+/** The ink of whiteboards made on the spot, for the pen bar: it never joins the class ink or its undo history. */
+export type LocalInk = { hasInk: boolean; canUndo: boolean; undo: () => void; clear: () => void };
 
 type Props = {
   title: string; cards: ModelSpot[]; whiteboards: number; /** The Your turn's first question, e.g. "Q1". */ like: string;
@@ -54,11 +56,12 @@ type Props = {
   active: boolean; settings: AnnotationSettings; tint?: string; cursor?: string;
   /** Back to the booklet, at this side. */ onClose: (side: number) => void;
   /** The ink keys of the cards on the board now, so the pen bar's Clear clears what the teacher sees. */ onShowing?: (keys: string[]) => void;
+  /** With a whiteboard made on the spot showing, its own ink for the pen bar's Undo and Clear; null otherwise. */ onLocalInk?: (local: LocalInk | null) => void;
 };
 
 const colourPreference = () => { try { return localStorage.getItem("present-model-colour") !== "off"; } catch { return true; } };
 
-export function ModelBoard({ title, cards, whiteboards: saved, like, questionSide, draw, start, engine, inkKey: savedInkKey, strokes: savedStrokes, onCommit: savedCommit, active, settings, tint, cursor, onClose, onShowing }: Props) {
+export function ModelBoard({ title, cards, whiteboards: saved, like, questionSide, draw, start, engine, inkKey: savedInkKey, strokes: savedStrokes, onCommit: savedCommit, active, settings, tint, cursor, onClose, onShowing, onLocalInk }: Props) {
   const example = cards.find((c) => c.card === 0), ourTurn = cards.find((c) => c.card === 1);
   const [colour, setColour] = useState(colourPreference);
   useEffect(() => { try { localStorage.setItem("present-model-colour", colour ? "on" : "off"); } catch { /* A device preference only. */ } }, [colour]);
@@ -69,13 +72,19 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, questionSid
   // Whiteboards made on the spot follow the saved ones (numbered on from them), with ink kept on this board only.
   const [extras, setExtras] = useState<Extra[]>([]);
   const [localInk, setLocalInk] = useState<Record<string, Stroke[]>>({});
+  // Each change to that ink, so Undo takes back the last one (Clear included).
+  const [localUndo, setLocalUndo] = useState<{ key: string; before: Stroke[] }[]>([]);
   const [madeError, setMadeError] = useState("");
   const whiteboards = saved + extras.length;
   const extraOf = (k: ModelKey) => { const m = /^b?y(\d+)$/.exec(k); return m && Number(m[1]) > saved ? extras[Number(m[1]) - saved - 1] : undefined; };
   const isLocal = (k: ModelKey) => { const m = /^b?y(\d+)$/.exec(k); return !!m && Number(m[1]) > saved; };
   const inkKey = (k: ModelKey) => (isLocal(k) ? `local|${k}|${extraOf(k)?.seed ?? ""}` : savedInkKey(k));
   const strokes = (key: string) => (key.startsWith("local|") ? localInk[key] ?? [] : savedStrokes(key));
-  const onCommit = (key: string, s: Stroke[]) => { if (key.startsWith("local|")) setLocalInk((o) => ({ ...o, [key]: s })); else savedCommit(key, s); };
+  const setLocal = (key: string, s: Stroke[]) => {
+    setLocalUndo((u) => [...u, { key, before: localInk[key] ?? [] }]);
+    setLocalInk((o) => ({ ...o, [key]: s }));
+  };
+  const onCommit = (key: string, s: Stroke[]) => { if (key.startsWith("local|")) setLocal(key, s); else savedCommit(key, s); };
   const get = useCallback((k: ModelKey) => {
     const m = /^y(\d+)$/.exec(k);
     if (m && Number(m[1]) > saved) return extras[Number(m[1]) - saved - 1]?.pictures ?? null;
@@ -88,6 +97,32 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, questionSid
   const shown: ModelKey[] = boards ? [left, `y${wb}`] : [example ? "e" : "o", ...(example && ourTurn ? ["o" as const] : [])];
   const boardKey: ModelKey = boards ? `by${wb}` : "b";
   const showingKeys = [...shown, boardKey].filter((k) => !isLocal(k)).map(inkKey).join("\n");
+  const localShowing = [...shown, boardKey].filter(isLocal).map(inkKey);
+  const localLive = useRef({ localShowing, localInk, localUndo });
+  localLive.current = { localShowing, localInk, localUndo };
+  const localHasInk = localShowing.some((k) => (localInk[k]?.length ?? 0) > 0);
+  useEffect(() => {
+    if (!onLocalInk) return;
+    if (!localShowing.length) { onLocalInk(null); return; }
+    onLocalInk({
+      hasInk: localHasInk, canUndo: localUndo.length > 0,
+      undo: () => {
+        const last = localLive.current.localUndo.at(-1);
+        if (!last) return;
+        setLocalUndo((u) => u.slice(0, -1));
+        setLocalInk((o) => ({ ...o, [last.key]: last.before }));
+      },
+      clear: () => {
+        const { localShowing: keys, localInk: now } = localLive.current;
+        const changed = keys.filter((k) => (now[k]?.length ?? 0) > 0);
+        if (!changed.length) return;
+        setLocalUndo((u) => [...u, ...changed.map((key) => ({ key, before: now[key] }))]);
+        setLocalInk((o) => ({ ...o, ...Object.fromEntries(changed.map((k) => [k, []])) }));
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localShowing.join("\n"), localHasInk, localUndo.length, onLocalInk]);
+  useEffect(() => () => onLocalInk?.(null), [onLocalInk]);
   const board = useBoardHit();
   useEffect(() => { onShowing?.(showingKeys.split("\n")); }, [showingKeys, onShowing]);
   const step = (k: ModelKey, by: number) => {
@@ -170,7 +205,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, questionSid
             return (
               <ModelCardView key={isWb ? "y" : k} cardKey={k} head={head} pictures={get(k)} at={steps[k] ?? 0} colour={colour} next={isWb ? "Show next" : "Next step"}
                 onStep={(by) => step(k, by)} onFocus={() => setFocus(k)}
-                pager={isWb ? { at: n, of: whiteboards, go: (to) => { setWb(to); setFocus(`y${to}`); } } : undefined}
+                pager={isWb ? { at: n, of: whiteboards, go: (to) => { setWb(to); setFocus(`y${to}`); setMadeError(""); } } : undefined}
                 extra={isWb && (anotherButton || madeError) ? <>{anotherButton}{madeError && <span className="present-warning" role="alert">{madeError}</span>}</> : undefined}
                 strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} />
             );

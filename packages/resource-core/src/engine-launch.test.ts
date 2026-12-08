@@ -38,3 +38,17 @@ describe("whiteboards from the question engine", () => {
     expect(whiteboardLevel(l, 9)).toBe(1);
   });
 });
+
+describe("whiteboards from the question engine never repeat the launch's own", () => {
+  it("avoids the saved whiteboards and drops levels made by another version", async () => {
+    const { savedWhiteboardKeys } = await import("./engine-launch");
+    const youDo = [{ level: 3, seed: "A" }, { level: 3, seed: "B" }];
+    const l = launch(q1Template, { family: "a7.03-gradient-grid", version: 1, level: 3, youDo });
+    const saved = savedWhiteboardKeys(l);
+    expect(saved).toHaveLength(2);
+    for (let i = 0; i < 20; i++) expect(saved).not.toContain(anotherWhiteboard(l, 3, [], `S${i}`)?.key);
+    const old = launch(q1Template, { family: "a7.03-gradient-grid", version: 99, level: 3, youDo });
+    expect(savedWhiteboardKeys(old)).toEqual([]);
+    expect(whiteboardLevel(old, 1)).toBeNull();
+  });
+});

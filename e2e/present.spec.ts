@@ -1163,9 +1163,24 @@ test("whiteboards from the question engine say their level and make another one 
   await expect(level).toHaveText("Level 3 of 4");
   await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 2`);
   await expect(wb.getByRole("button", { name: /^Harder/ })).toBeDisabled();
-  // Ink on a new whiteboard stays on the board only; the saved whiteboards keep the class ink.
+  // Ink on a new whiteboard stays on the board only; the saved whiteboards keep the class ink. Undo and Clear on the
+  // pen bar take back the new whiteboard's ink, never the class ink on the card beside it.
   await page.keyboard.press("p");
+  const left = board.locator(".present-model-card").first();
+  await drawOn(page, left.locator(".present-model-body"));
+  await expect(left.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
   await drawOn(page, wb.locator(".present-model-body"));
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await page.getByRole("button", { name: "Undo annotation" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await expect(left.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await drawOn(page, wb.locator(".present-model-body"));
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  const saved_ = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(saved_).not.toMatch(/local\||L1y3|L1by3/);
+  await page.getByRole("button", { name: "Clear this view" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await page.getByRole("button", { name: "Undo annotation" }).click();
   await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
   await wb.getByRole("button", { name: "Previous whiteboard" }).click();
   await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");

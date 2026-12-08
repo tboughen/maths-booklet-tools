@@ -7,7 +7,7 @@
  */
 import type { Card } from "./schema";
 import type { Launch } from "./booklet-launch";
-import { EngineError, familyLevels, makeQuestionAvoiding, type FamilyLevel, type QuestionFamily, type QuestionRef } from "./engine/family";
+import { EngineError, familyLevels, makeQuestionAvoiding, remakeQuestion, type FamilyLevel, type QuestionFamily, type QuestionRef } from "./engine/family";
 import { newSeed } from "./engine/random";
 import { familyById } from "./families";
 
@@ -25,23 +25,41 @@ export function launchFamily(launch: Launch): LaunchFamily | null {
   return { family, levels, level: made.level };
 }
 
-/** The level of one of the launch's own whiteboards (1-based), as the engine saved it, or the launch's level. */
+/**
+ * The level of one of the launch's own whiteboards (1-based), as the engine saved it, or the launch's level. Null when
+ * an older version of the family made it: its level numbers may not be this version's.
+ */
 export function whiteboardLevel(launch: Launch, n: number): number | null {
-  return launch.made?.youDo?.[n - 1]?.level ?? launch.made?.level ?? null;
+  const made = launch.made;
+  if (!made || familyById(made.family)?.version !== made.version) return null;
+  return made.youDo?.[n - 1]?.level ?? made.level;
+}
+
+/** The keys of the launch's own whiteboards, remade from their saved seeds (none if another version made them). */
+export function savedWhiteboardKeys(launch: Launch): string[] {
+  const found = launchFamily(launch), made = launch.made;
+  if (!found || !made?.youDo || made.version !== found.family.version) return [];
+  return made.youDo.flatMap((w) => {
+    try {
+      const q = remakeQuestion(found.family, { family: made.family, version: made.version, level: w.level, seed: w.seed }, { template: launch.youDo[0] });
+      return [found.family.key(q.values)];
+    } catch { return []; }
+  });
 }
 
 /** A whiteboard made on the spot. */
 export type MadeWhiteboard = { card: Card; ref: QuestionRef; key: string };
 
 /**
- * Another whiteboard like the launch's, at a level: never one already on the board (`avoid`, by the family's key).
+ * Another whiteboard like the launch's, at a level: never one of the launch's own whiteboards, nor one in `avoid` (the
+ * family's keys of those already made on the board).
  * Null if the family cannot fill this launch's layout at that level (its numbers would not fit the card).
  */
 export function anotherWhiteboard(launch: Launch, level: number, avoid: Iterable<string> = [], seed: string = newSeed()): MadeWhiteboard | null {
   const found = launchFamily(launch);
   if (!found) return null;
   try {
-    const q = makeQuestionAvoiding(found.family, level, seed, { template: launch.youDo[0], avoid });
+    const q = makeQuestionAvoiding(found.family, level, seed, { template: launch.youDo[0], avoid: [...savedWhiteboardKeys(launch), ...avoid] });
     return { card: q.card, ref: q.ref, key: found.family.key(q.values) };
   } catch (e) {
     if (e instanceof EngineError) return null;
