@@ -36,7 +36,7 @@ import { toolFailure } from "./tool-error";
 export const WORKSHEET_RENDERER_VERSION = "worksheet-a3-2" as const;
 export const BOOKLET_RENDERER_VERSION = "booklet-a4-2" as const;
 
-/** Worksheets and booklets: print-ready PDF, Word file (same layout) or the editable source. */
+/** Worksheets: print-ready PDF, Word file (same layout) or the editable source. Booklets: PDF or source only. */
 export type WorksheetFormat = "pdf" | "docx" | "json";
 /** A worksheet or a booklet: both travel through the same signed download links. */
 export type PrintDocument = Resource | Booklet;
@@ -232,10 +232,8 @@ const bookletOutput = z
         .object({ lesson: z.number(), section: z.number().optional(), question: z.union([z.number(), z.string()]).optional(), page: z.number().optional(), message: z.string() })
         .strict(),
     ),
-    files: z.object({ pupilPdf: z.string(), answersPdf: z.string(), pupilDocx: z.string(), answersDocx: z.string(), json: z.string() }).strict(),
-    downloads: z
-      .object({ pupilPdf: link.optional(), answersPdf: link.optional(), pupilDocx: link.optional(), answersDocx: link.optional(), json: link.optional() })
-      .strict(),
+    files: z.object({ pupilPdf: z.string(), answersPdf: z.string(), json: z.string() }).strict(),
+    downloads: z.object({ pupilPdf: link.optional(), answersPdf: link.optional(), json: link.optional() }).strict(),
     lessons: z.array(
       z
         .object({
@@ -244,8 +242,6 @@ const bookletOutput = z
           firstPage: z.number().int(),
           pupilPdf: link.optional(),
           answersPdf: link.optional(),
-          pupilDocx: link.optional(),
-          answersDocx: link.optional(),
         })
         .strict(),
     ),
@@ -259,7 +255,7 @@ const BOOKLET_LAYOUT = [
   "Body text Inter 11 pt (nothing below 10 pt); cards never split; a section heading stays with its first row of cards and repeats with '(continued)' after a page break.",
   "Text never shrinks to fit. A card taller than a page, or a diagram too wide for its card, is returned as an issue naming lesson, section, question and page.",
   "Spare page height goes to working and drawing space (up to 40 mm extra each).",
-  "Word files (.docx) are laid out from the same page plan as the PDFs: every page starts with its own page break, a row of cards never splits across pages, Inter is embedded and diagrams are pictures at their printed size.",
+  "Booklets are PDF only (no Word files): change a booklet by editing the returned booklet (or in the MathsDock Booklet Builder) and creating it again.",
 ];
 
 const BOOKLET_DESCRIPTION =
@@ -270,7 +266,7 @@ const BOOKLET_DESCRIPTION =
   "Cards use the same items as create_worksheet (text, info, claim, bullets, table, choice, steps, checklist, answerLine, space, diagram, part); worked and notes cards are unnumbered; others share one run of numbers in the lesson (numbering 'continue'), or 'letters' A, B… (check in, From earlier; parts i), ii)), or 'restart'. A newline in keyIdea starts a line. Half-width cards (columns:2) are 90.5 mm wide (diagrams ≤ 84 mm); a card may be wide:true or tall:2-6 (beside the next N; tallSide:'right'). Fractions print stacked, as on worksheets: write every fraction as {3/4} (a mixed number as 2{1/2}) in question text, options, steps, bullets and parts, never 1/2, ½ or ⅓; in answer lines, table cells and circle-one options 1/3 and 2 1/2 stack too. Card and section titles cannot stack. A character the font lacks comes back as an issue naming the lesson and question. " +
   "Saved answers print only in the answers files; never invent answers the teacher did not give. " +
   "For a ratio or x → / y ↑ movement table (scaling, gradients, rates) use a ratio-table diagram rather than a plain table, so the curved scaling arrows show the method, in its compact form: {type:'diagram',diagram:{tool:'ratio-table',spec:{columns:['x →','y ↑'],table:[['2','4'],['1','[2]']],steps:['÷ 2']}}}. Cells: '4' printed, '' blank, '_' answer line, '[2]' hidden answer (answers PDF only); headings end in → ↑ or ↓; a gradient table is always 'y ↑', never 'y ↓': a line going down has a negative y movement, so 5 down to 1 is '-4' and the table reads [['2','-4'],['1','[-2]']] with step '÷ 2', giving gradient -2; steps '× 3' or '÷ 2', '[÷ 2]' hidden for pupils. " +
-  "A whole unit (up to 12 lessons) goes in one call (up to 512 KiB: send diagrams as specs, not envelopes). Returns previews of the cover and first lesson pages, whole-booklet pupil and answers PDF, pupil and answers Word file (.docx, A4, laid out page for page like the PDFs, fonts embedded) and editable JSON links (kept for 7 days), a pupil and answers PDF and Word link for every lesson, contentHash and layout issues. When issues are returned no files are made: report them and revise. To change a booklet, edit the returned booklet and call create_booklet again.";
+  "A whole unit (up to 12 lessons) goes in one call (up to 512 KiB: send diagrams as specs, not envelopes). Returns previews of the cover and first lesson pages, whole-booklet pupil and answers PDF and editable JSON links (kept for 7 days), a pupil and answers PDF link for every lesson (booklets have no Word files), contentHash and layout issues. When issues are returned no files are made: report them and revise. To change a booklet, edit the returned booklet and call create_booklet again.";
 
 const LAYOUT = [
   "A3 landscape (420 x 297 mm), exactly two sides. Each side's layout is three (three columns, the default), two (two wide), wide-narrow, narrow-wide or one (full-width cards); each column has a titled stage heading, and a card with stage starts a new stage band within its column.",
@@ -325,14 +321,12 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
   async function bookletArtifacts(booklet: Booklet, format: WorksheetFormat, view: View, signal?: AbortSignal, numbering?: Numbering) {
     if (format === "json")
       return { body: Buffer.from(JSON.stringify(booklet, null, 2)), type: "application/json", name: bookletFileName(booklet).replace(/_A4\.pdf$/, ".json") };
+    // Booklets are PDF only (Tim, 8 December 2026): Word output did not work and the site's booklet editor replaces it.
+    // An old Word link is refused before any layout work.
+    if (format === "docx") throw new GraphError("invalid_download", "Booklets have no Word files; download the PDF or the editable JSON.");
     const r = renderBooklet(booklet, { view, numbering });
     if (r.issues.length) throw new GraphError("layout", `The booklet does not fit its pages yet: ${issuePlace(r.issues[0])}: ${r.issues[0].message}`);
     const pdfName = numbering ? lessonFileName(booklet, numbering.lessonOffset, view) : bookletFileName(booklet, view);
-    if (format === "docx") {
-      // Made from the same page plan as the PDF, so it has the same pages and page numbers.
-      const docx = await raster.bookletDocx(booklet, view, numbering, signal);
-      return { body: Buffer.from(docx), type: DOCX_TYPE, name: pdfName.replace(/\.pdf$/, ".docx") };
-    }
     // A one-lesson link prints only that lesson's pages, numbered as in the full booklet.
     const pages = numbering ? r.pages.slice(1) : r.pages;
     const pdf = await raster.worksheetPdf(pages, booklet.document.title, signal);
@@ -377,8 +371,6 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
     const files = {
       pupilPdf: base,
       answersPdf: bookletFileName(booklet, "answers"),
-      pupilDocx: base.replace(/\.pdf$/, ".docx"),
-      answersDocx: bookletFileName(booklet, "answers").replace(/\.pdf$/, ".docx"),
       json: base.replace(/_A4\.pdf$/, ".json"),
     };
     const links: z.infer<typeof bookletOutput>["downloads"] = {};
@@ -389,8 +381,6 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
       const wanted = [
         ["pupilPdf", "pdf", "pupil"],
         ["answersPdf", "pdf", "answers"],
-        ["pupilDocx", "docx", "pupil"],
-        ["answersDocx", "docx", "answers"],
         ["json", "json", "pupil"],
       ] as const;
       const save = async (format: WorksheetFormat, view: View) => {
@@ -429,8 +419,6 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
         for (const [slot, format, view] of [
           ["pupilPdf", "pdf", "pupil"],
           ["answersPdf", "pdf", "answers"],
-          ["pupilDocx", "docx", "pupil"],
-          ["answersDocx", "docx", "answers"],
         ] as const) {
           if (storedLessons) {
             try {
@@ -466,8 +454,6 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
             const parts = [
               ["pupil PDF", l.pupilPdf],
               ["answers PDF", l.answersPdf],
-              ["pupil Word", l.pupilDocx],
-              ["answers Word", l.answersDocx],
             ] as const;
             return `- Lesson ${l.lesson} (${l.title}): ${parts.map(([name, link]) => `${name} ${link?.url ?? "not available"}`).join(" | ")}`;
           })
@@ -476,7 +462,7 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
     content.push({
       type: "text",
       text: printReady
-        ? "Print the PDFs on A4 at 100% (actual size). Each lesson starts on a new page, so single lessons can be printed from the lesson links. The answers files show saved answers in dark pink; keep them away from pupils. The Word files open in desktop Word laid out page for page like the PDFs, for small edits such as changing a number; editing a Word file does not change the other Word file, the PDFs or the JSON, so make the same change in each copy you use, or change the booklet and create it again. Keep the JSON to make changes later."
+        ? "Print the PDFs on A4 at 100% (actual size). Each lesson starts on a new page, so single lessons can be printed from the lesson links. The answers files show saved answers in dark pink; keep them away from pupils. To change the booklet, edit it (or open the JSON in the MathsDock Booklet Builder) and create it again; booklets have no Word files. Keep the JSON to make changes later."
         : "No files were made because the booklet does not fit yet. Fix the issues above (move a card, trim wording or reduce working space; text is never shrunk) and call create_booklet again.",
     });
     return {
@@ -638,8 +624,8 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
             limits: { lessons: 16, sectionsPerLesson: 20, cardsPerSection: 16, keyIdeaChars: 500, keywords: 24 },
             sectionKinds: ["check-in", "worked", "practice", "diagnostic", "mistake", "challenge", "discover", "notes"],
             cardWidthsMm: { full: 186, half: 90.5 },
-            outputs: ["pupil PDF", "answers PDF", "pupil Word file (.docx)", "answers Word file (.docx)", "editable JSON", "a pupil and answers PDF and Word file per lesson", "page previews"],
-            fileNames: "[code]_[title]_Booklet_A4.pdf, [code]_[title]_Booklet_Answers_A4.pdf and [code]_[title]_Lesson N_A4.pdf, with the same names ending .docx for Word",
+            outputs: ["pupil PDF", "answers PDF", "editable JSON", "a pupil and answers PDF per lesson", "page previews"],
+            fileNames: "[code]_[title]_Booklet_A4.pdf, [code]_[title]_Booklet_Answers_A4.pdf and [code]_[title]_Lesson N_A4.pdf",
           },
         };
         return { structuredContent: value, content: [{ type: "text" as const, text: JSON.stringify(value) }] };
