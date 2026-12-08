@@ -99,7 +99,7 @@ Each entry in `resources` is one booklet:
 - `role`: `pupil` or `answers` (shown in pink), `format`: `pdf`; or `role` `source` with `format`
   `json`, the lesson source the build wrote, which shows as **Edit** (see "Editing a booklet on the site").
 - **No Word files** (Tim, 8 December 2026: Word output did not work, and Edit replaces it). Builds make no
-  `.docx` and new entries list none; the check refuses a Word file on any copy dated after 2026-12-07. Copies
+  `.docx` and new booklet entries list none; the check refuses a Word file on any lesson, unit or revision booklet copy dated after 2026-12-07 (one-offs are not checked). Copies
   from before then keep theirs only where they have no PDF of the same role (SP7.01 to SP7.07, Word only).
 - Replacing a booklet: give the new files new names, move the old `files`, `updated` and `note` into
   the front of `history`, and set `status` to `waiting`. Never overwrite or delete an old file: staff

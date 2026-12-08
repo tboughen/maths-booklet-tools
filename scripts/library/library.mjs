@@ -84,7 +84,7 @@ export function checkLibrary(list, root) {
     if (r.type === 'one-off') checkOneOff(at, r, problems, planned);
     else if (r.unit === oneOffShelf || ['class', 'used', 'askedBy', 'owner', 'kept', 'starter', 'classes', 'topic', 'starters', 'slots'].some(k => r[k] !== undefined)) problems.push(`${at}: only a one-off sits on the ${oneOffShelf} shelf or has a class, used date, askedBy, owner, kept, starter, classes, topic, starters or slots.`);
     checkFiles(at, r, r.files, root, problems);
-    checkNoNewWord(at, r, problems);
+    if (r.type !== 'one-off') checkNoNewWord(at, r, problems);
     if (r.history !== undefined && !Array.isArray(r.history)) problems.push(`${at}: history must be a list.`);
     for (const old of Array.isArray(r.history) ? r.history : []) {
       if (!isDate(old.updated)) problems.push(`${at}: each earlier version needs an updated date.`);
@@ -148,7 +148,7 @@ function checkStarterRun(at, r, problems, planned) {
   });
 }
 
-/** A copy dated after lastWordDay lists no Word file: booklets are PDF (print) and source JSON (Edit) only. */
+/** A booklet copy dated after lastWordDay lists no Word file: booklets are PDF (print) and source JSON (Edit) only. One-offs are not booklets and may still be Word. */
 function checkNoNewWord(at, r, problems) {
   for (const c of [r, ...(Array.isArray(r.history) ? r.history : [])]) {
     if (isDate(c.updated) && c.updated > lastWordDay && (c.files ?? []).some(f => f?.format === 'docx')) problems.push(`${at}: the copy of ${c.updated} lists a Word file; from 8 December 2026 the library takes PDFs and the source JSON only.`);
