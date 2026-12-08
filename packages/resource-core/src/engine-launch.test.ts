@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { launchSchema, type Launch } from "./booklet-launch";
+import { anotherWhiteboard, launchFamily, launchLevels, whiteboardLevel } from "./engine-launch";
+import { q1Template, q17Template } from "./families/a7-03-fixtures";
+import { rateTemplate } from "./families/a7-10-fixtures";
+
+const launch = (card: unknown, made?: Launch["made"]): Launch =>
+  launchSchema.parse({ section: 0, card: 0, iDo: card, weDo: card, youDo: [card, card], ...(made ? { made } : {}) });
+
+describe("whiteboards from the question engine", () => {
+  it("needs a launch that names a family the app knows", () => {
+    expect(launchFamily(launch(q1Template))).toBeNull();
+    expect(launchFamily(launch(q1Template, { family: "no-such-family", version: 1, level: 1 }))).toBeNull();
+    expect(launchFamily(launch(q1Template, { family: "a7.03-gradient-grid", version: 1, level: 9 }))).toBeNull();
+    expect(launchFamily(launch(q1Template, { family: "a7.03-gradient-grid", version: 1, level: 2 }))?.levels).toHaveLength(4);
+  });
+
+  it("rejects a malformed made field", () => {
+    expect(() => launch(q1Template, { family: "a7.03-gradient-grid", version: 0, level: 1 })).toThrow();
+    expect(launchSchema.safeParse({ section: 0, card: 0, iDo: q1Template, weDo: q1Template, youDo: [q1Template], made: { family: "x", version: 1, level: 1, extra: 1 } }).success).toBe(false);
+  });
+
+  it("offers only the levels the launch's layout can hold", () => {
+    const q1 = launch(q1Template, { family: "a7.03-gradient-grid", version: 1, level: 1 });
+    const q17 = launch(q17Template, { family: "a7.03-gradient-grid", version: 1, level: 4 });
+    expect(launchLevels(q1).map((l) => l.level)).not.toContain(4);
+    expect(launchLevels(q17).map((l) => l.level)).toContain(4);
+    expect(anotherWhiteboard(q1, 4, [], "x")).toBeNull();
+  });
+
+  it("makes the same whiteboard from the same seed, and never one to avoid", () => {
+    const l = launch(rateTemplate, { family: "a7.10-section-rate", version: 1, level: 1, youDo: [{ level: 1, seed: "A" }, { level: 2, seed: "B" }] });
+    const a = anotherWhiteboard(l, 2, [], "SEED1")!, b = anotherWhiteboard(l, 2, [], "SEED1")!;
+    expect(a.card).toEqual(b.card);
+    expect(a.ref).toEqual({ family: "a7.10-section-rate", version: 1, level: 2, seed: "SEED1" });
+    expect(anotherWhiteboard(l, 2, [a.key], "SEED1")!.key).not.toBe(a.key);
+    expect(whiteboardLevel(l, 2)).toBe(2);
+    expect(whiteboardLevel(l, 9)).toBe(1);
+  });
+});

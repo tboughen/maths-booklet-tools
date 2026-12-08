@@ -31,7 +31,7 @@ import { useDisplayClock } from "./useDisplayClock";
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
 import { plain, unitOffset } from "./unitLaunches";
-import { ModelBoard, type ModelDrawer, type ModelKey } from "./ModelBoard";
+import { ModelBoard, type ModelDrawer, type ModelEngine, type ModelKey } from "./ModelBoard";
 import type { Launch, LaunchSource, LaunchSpot, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
 import "./present.css";
 
@@ -76,10 +76,14 @@ function useBuildDocs(build?: PresentBuild, retry = 0) {
  * of its unit's lessons and finds where each lesson's pages are in it by their printed words (`unitOffset`).
  */
 type Launches = { key: string; spots: LaunchSpot[]; launch: (i: number) => Launch | undefined; draw: (launch: number) => ModelDrawer;
+  /** The launch's question family, when the engine made its whiteboards. */ engine: (i: number) => ModelEngine | undefined;
   /** The launch's number in its ink keys (`L<n>`): stable while the unit's lessons gain launches. */ ink: (i: number) => number };
 type Core = typeof import("../../../packages/resource-core/src/booklet-launch");
+type EngineCore = typeof import("../../../packages/resource-core/src/engine-launch");
+/** The engine's code, loaded only for a booklet whose launches say which family made them. */
+const engineFor = (source: LaunchSource) => (source.launches.some((l) => l.made) ? import("../../../packages/resource-core/src/engine-launch") : Promise.resolve(undefined));
 /** One lesson's launches: its source, where they print in the lesson's own sides, and a drawer. */
-function lessonLaunches(core: Core, source: LaunchSource) {
+function lessonLaunches(core: Core, source: LaunchSource, eng?: EngineCore) {
   const spots = core.launchSpots(source);
   const cache = new Map<string, ReturnType<ModelDrawer>>();
   const draw = (index: number): ModelDrawer => (k) => {
@@ -92,7 +96,24 @@ function lessonLaunches(core: Core, source: LaunchSource) {
     cache.set(id, found);
     return found;
   };
-  return { source, spots, draw };
+  const engines = new Map<number, ModelEngine | undefined>();
+  const engine = (index: number): ModelEngine | undefined => {
+    if (engines.has(index)) return engines.get(index);
+    const launch = source.launches[index], found = eng && launch ? eng.launchFamily(launch) : null;
+    const made: ModelEngine | undefined = !eng || !launch || !found ? undefined : {
+      levels: found.levels.map((l) => ({ level: l.level, name: l.name })),
+      usable: eng.launchLevels(launch).map((l) => l.level),
+      levelOf: (n) => eng.whiteboardLevel(launch, n),
+      another: (level, avoid) => {
+        const w = eng.anotherWhiteboard(launch, level, avoid);
+        const pictures = w && core.modelPictures(source, launch.lesson, launch.section, w.card, false);
+        return w && pictures ? { pictures, key: w.key, seed: w.ref.seed } : null;
+      },
+    };
+    engines.set(index, made);
+    return made;
+  };
+  return { source, spots, draw, engine };
 }
 const fetchSource = async (file: LibraryFile) => {
   const response = await fetch(buildUrl(file), { cache: "force-cache" });
@@ -116,8 +137,9 @@ function useLaunches(list: Library, build?: PresentBuild, pupil?: PDFDocumentPro
         const core = await import("../../../packages/resource-core/src/booklet-launch");
         const source = core.readLaunchSource(raw);
         if (!source?.launches.length || !live) return;
-        const one = lessonLaunches(core, source);
-        setFound({ key, spots: one.spots, launch: (i) => source.launches[i], draw: one.draw, ink: (i) => i + 1 });
+        const one = lessonLaunches(core, source, await engineFor(source));
+        if (!live) return;
+        setFound({ key, spots: one.spots, launch: (i) => source.launches[i], draw: one.draw, engine: one.engine, ink: (i) => i + 1 });
         return;
       }
       if (!pupil) return;
@@ -133,21 +155,23 @@ function useLaunches(list: Library, build?: PresentBuild, pupil?: PDFDocumentPro
         const text = await (await pupil.getPage(n)).getTextContent();
         pages.push(plain(text.items.map((t) => ("str" in t ? t.str : "")).join("")));
       }
-      const spots: LaunchSpot[] = [], parts: { launch: Launch; draw: ModelDrawer; ink: number }[] = [];
-      sources.forEach(({ r, raw }, li) => {
-        const source = core.readLaunchSource(raw);
+      const spots: LaunchSpot[] = [], parts: { launch: Launch; draw: ModelDrawer; engine: () => ModelEngine | undefined; ink: number }[] = [];
+      const read = sources.map(({ r, raw }) => ({ r, source: core.readLaunchSource(raw) }));
+      const eng = read.some((x) => x.source?.launches.some((l) => l.made)) ? await import("../../../packages/resource-core/src/engine-launch") : undefined;
+      read.forEach(({ r, source }, li) => {
         if (!source?.launches.length) return;
-        const one = lessonLaunches(core, source), offset = unitOffset(pages, source, one.spots);
+        const one = lessonLaunches(core, source, eng), offset = unitOffset(pages, source, one.spots);
         if (offset == null) return;
         const n = Number(/\.(\d+)/.exec(r.lesson ?? "")?.[1] ?? li + 1);
         one.spots.forEach((spot) => {
           const at = parts.length;
-          parts.push({ launch: source.launches[spot.launch], draw: one.draw(spot.launch), ink: n * 5 + spot.launch + 1 <= 99 ? n * 5 + spot.launch + 1 : at + 1 });
+          parts.push({ launch: source.launches[spot.launch], draw: one.draw(spot.launch), engine: () => one.engine(spot.launch), ink: n * 5 + spot.launch + 1 <= 99 ? n * 5 + spot.launch + 1 : at + 1 });
           spots.push({ ...spot, launch: at, side: spot.side + offset, sides: pupil.numPages, ...(spot.model ? { model: { ...spot.model, cards: spot.model.cards.map((c) => ({ ...c, side: c.side + offset })) } } : {}) });
         });
       });
       if (!spots.length || !live) return;
-      setFound({ key, spots, launch: (i) => parts[i]?.launch, draw: (i) => parts[i]?.draw ?? (() => null), ink: (i) => parts[i]?.ink ?? i + 1 });
+      if (!live) return;
+      setFound({ key, spots, launch: (i) => parts[i]?.launch, draw: (i) => parts[i]?.draw ?? (() => null), engine: (i) => parts[i]?.engine(), ink: (i) => parts[i]?.ink ?? i + 1 });
     })().catch(() => undefined);
     return () => { live = false; };
   }, [key, href, unit, list, build, pupil]);
@@ -628,7 +652,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             const spot = launches.spots.find((l) => l.launch === modelOpen.launch), launch = launches.launch(modelOpen.launch);
             if (!spot?.model || !launch) return null;
             return <ModelBoard key={`${build.key}|${modelOpen.launch}`} title={spot.model.title} cards={spot.model.cards} whiteboards={launch.youDo.length} like={spot.label} questionSide={spot.side}
-              draw={launches.draw(modelOpen.launch)} start={modelOpen.start}
+              draw={launches.draw(modelOpen.launch)} start={modelOpen.start} engine={launches.engine(modelOpen.launch)}
               inkKey={(card: ModelKey) => `${build.key}|L${launches.ink(modelOpen.launch)}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
               active={annotating} settings={settings} tint={tint} cursor={cursor} onShowing={setLaunchShowing}
               onClose={(n) => { setModelOpen(null); setLaunchShowing([]); if (n !== side) goTo(n); }} />;
