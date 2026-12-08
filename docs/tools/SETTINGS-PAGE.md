@@ -19,7 +19,7 @@ open one directly. The page is `src/settings/SettingsPage.tsx`.
 `src/settings/howItWorks.ts` holds the words; `HowItWorks.tsx` draws them. Four lanes, in the Noticeboard's
 colours: **A new lesson** (blue), **A change to a lesson** (purple), **Cover** (teal, Cover only) and **An idea**
 (navy). Each lane is a row of steps. A step Tim decides has a dashed orange border; an automatic check that must
-pass has a green border. Steps an editor may also take (Checked, answering an idea) say so in their words. A table under the lanes compares them (who starts it, when it runs, script checks,
+pass has a green border. Steps any teacher takes (Checked; for cover, the teacher who asked checks it) are plain steps (Tim, 8 Dec 2026); answering an idea says an editor may also take it. A table under the lanes compares them (who starts it, when it runs, script checks,
 reviewers, where it lands, files, typical wait). Each lane has a **Show the technical detail** fold naming the
 scripts, open to everyone (it holds nothing private).
 

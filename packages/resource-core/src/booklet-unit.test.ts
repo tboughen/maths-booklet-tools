@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { validateBooklet, type Booklet } from "./booklet";
 import { issuePlace, lessonFileName, lessonPagesOf, planBooklet, renderBooklet, renderLessonNotes, singleLessonBooklet } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
 
 // Full unit booklets (BOOKLET-STANDARD N12, Tim 18 and 20 November 2026): a unit may open with a
 // "get ready" lesson 0, hold more than twelve lessons, and end with a fold-over retrieval page.
@@ -17,15 +15,6 @@ function unit(doc: Record<string, unknown> = {}, count = 2): Booklet {
   });
 }
 const retrieval = { items: [{ question: "Write down the coordinates of the origin.", answer: "(0, 0)" }, { question: "Work out 2 − 3x when x = −2.", answer: "8" }] };
-const docxXml = async (b: Booklet) => {
-  const { bytes } = await writeBookletDocx(b, { view: "pupil", fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-  const files = unzipSync(bytes);
-  return Object.keys(files)
-    .filter((k) => k.endsWith(".xml"))
-    .map((k) => strFromU8(files[k]))
-    .join("\n");
-};
-
 describe("a unit that opens with lesson 0", () => {
   it("numbers its lessons from 0 on the contents, start tiles, end bands, notes and file names", async () => {
     const b = unit({ firstLessonNumber: 0 });
@@ -35,7 +24,6 @@ describe("a unit that opens with lesson 0", () => {
     expect(pages[2]).toContain("End of lesson 1");
     expect(renderLessonNotes(b, 0).pages[0]).toContain("Lesson 0");
     expect(lessonFileName(b, 0)).toContain("Lesson 0");
-    expect(await docxXml(b)).toContain("End of lesson 0");
     // A lesson printed on its own keeps its number in the unit.
     const single = singleLessonBooklet(b, 1);
     expect(renderBooklet(single.booklet, { numbering: single.numbering }).pages[1]).toContain("End of lesson 1");
@@ -61,9 +49,6 @@ describe("the fold-over retrieval page", () => {
       expect(r.issues).toEqual([]);
     }
     expect(plan.contents.at(-1)).toEqual({ label: "", title: "Fold and test yourself", page: plan.retrievalPage });
-    const xml = await docxXml(b);
-    expect(xml).toContain("Fold and test yourself");
-    expect(xml).toContain('w:val="dashed"');
   });
 
   it("is not part of the last lesson or of a lesson printed on its own", () => {

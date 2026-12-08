@@ -11,7 +11,7 @@ cards and squares inside, versions, parts, history, and staff feedback closed by
 | What | Where |
 |---|---|
 | Source list | `library/library.json` in the private `tboughen/mathsdock-bank` repository |
-| Files | `library/files/y<year>/<unit>/<name>.<pdf or docx>` beside it |
+| Files | `library/files/y<year>/<unit>/<name>.pdf` (and `.json` sources) beside it; older copies may hold `.docx` |
 | Served list | R2 bucket `maths-booklet-assets`, key `library/library.json` |
 | Served files | the same bucket, `library/files/<sha256>/<name>` (never replaced) |
 | Feedback | open issues labelled `library-feedback` in `tboughen/mathsdock-bank` |
@@ -25,7 +25,7 @@ reads the served list and the open feedback each visit.
 
 ## What the page shows
 
-- Each lesson has one of four states: grey, not made; amber, waiting for Tim's check; violet, open
+- Each lesson has one of four states: grey, not made; amber, waiting for a teacher's check; violet, open
   feedback to act on (whatever the lesson's own state); green, ready.
 - A unit card has a ring with one segment per lesson of its Main version, a break where each later part
   starts, a pill for each other version, and "Now" on the unit the year group is on (an estimate).
@@ -96,8 +96,11 @@ Each entry in `resources` is one booklet:
 - `adaptation` (optional): `{ "kind": "easier" | "harder" | "different", "from": "2026-11-25" }`, the kind a
   teacher asked for and the date of the Main booklet it was built from.
 - `status`: `ready` once Tim has passed it, otherwise `waiting`.
-- `role`: `pupil` or `answers` (shown in pink), `format`: `pdf` or `docx`; or `role` `source` with `format`
+- `role`: `pupil` or `answers` (shown in pink), `format`: `pdf`; or `role` `source` with `format`
   `json`, the lesson source the build wrote, which shows as **Edit** (see "Editing a booklet on the site").
+- **No Word files** (Tim, 8 December 2026: Word output did not work, and Edit replaces it). Builds make no
+  `.docx` and new booklet entries list none; the check refuses a Word file on any lesson, unit or revision booklet copy dated after 2026-12-07 (one-offs are not checked). Copies
+  from before then keep theirs only where they have no PDF of the same role (SP7.01 to SP7.07, Word only).
 - Replacing a booklet: give the new files new names, move the old `files`, `updated` and `note` into
   the front of `history`, and set `status` to `waiting`. Never overwrite or delete an old file: staff
   can open every earlier version, and "Make current again" brings one back.
@@ -108,11 +111,10 @@ Each entry in `resources` is one booklet:
   v4), so nothing is ever renumbered. The row shows `v3`, History numbers each copy, and the rebuilt notice says
   "v3 is ready". An adaptation counts its own versions. A one-off has none. The build sets the
   printed mark (`lesson.version`) on lesson booklets only; a unit booklet's lessons print no mark, since their
-  numbers would not match the unit booklet's row. Word keeps the lesson version in `cp:version` only for a
-  one-lesson file.
+  numbers would not match the unit booklet's row.
 - `builder` (optional, on the resource and on each `history` entry): `{ "standard": "0.4.8", "tools": "2245c14" }`,
   the booklet standard and tools commit that built that copy. It stays in this source list, BUILD.txt and the
-  Word/PDF file details (Word `cp:version` "v3 · Builder 0.4.8 (tools 2245c14)", PDF Subject and Keywords);
+  PDF file details (Subject and Keywords);
   publishing drops it from the served list and nothing on paper or the page shows it. To list what was built with
   what, read it from here.
 - Never add pupil data (class lists, names, marks).
@@ -226,9 +228,11 @@ a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Work
 (`docs/release/STAFF-SIGN-IN.md`); without it the page says feedback isn't switched on yet.
 
 - **The status switch** (Tim, 25 Nov): every made lesson and every unit booklet has **Waiting ·
-  Feedback · Checked**, the lit part in the row's colour, with a line saying who set it. Colleagues who
-  are not editors see only the lit part. **Checked** turns that version green at once and closes its
-  open comments (on a queued lesson it asks first, then cancels the rebuild). The Worker keeps checks in
+  Feedback · Checked**, the lit part in the row's colour, with a line saying who set it. Any teacher
+  signed in can mark a booklet **Checked** or take their check back with **Waiting** (Tim, 8 Dec 2026:
+  checks cost no tokens). **Checked** turns that version green at once. For an editor it also closes its
+  open comments (on a queued lesson it asks first, then cancels the rebuild); a colleague who is not an
+  editor is told an editor closes them, and adds a comment instead. The Worker keeps checks in
   `library/checks.json` in R2 (`{ id: { updated, by, at } }`); the page shows a booklet ready when its
   check names its current `updated` date, so a rebuilt booklet goes back to amber by itself. Publishing
   never touches this file. **Feedback** lights at once and opens the comment box; **Cancel** (or
@@ -253,7 +257,7 @@ a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Work
   never queued: they wait for Tim's decision in a planning thread.
 - Only the people named in the Worker secret `LIBRARY_EDITORS` (comma-separated emails, set with
   `npx wrangler secret put LIBRARY_EDITORS`) can queue, restore and close; without it nobody can.
-  Everyone signed in can comment.
+  Everyone signed in can comment and check.
 
 ### New lesson requests
 
@@ -335,7 +339,7 @@ and note only as guidance; it is never read as a change, and the request text is
 If he says run, for each change it rebuilds the lesson from the comments to the booklet standard (or, for "Make current
 again", copies the earlier files forward as the newest version), updates the bank list as above with
 `status: "waiting"`, publishes, comments what changed on the issue and closes it. It posts a summary in
-its thread and the project chat. Nothing is shared as ready until Tim checks it.
+its thread and the project chat. Nothing is shared as ready until a teacher checks it.
 
 **Last step: unit booklets** (Tim, 2 Dec 2026, after the 1 Dec run built GM2.01 to GM2.07 but not the GM2a unit
 booklet). Once the bank change is merged, the run checks every unit that had a lesson built or rebuilt with
@@ -381,7 +385,7 @@ library** asks what they changed and sends the lesson source to `/api/library/ed
 - To take an edit: download the saved source (`/library-data/edits/…`, or R2), build it with
   `build-booklet.mjs` and its checks, add the files to the library as a new version of that resource
   (`status: "waiting"`, note naming who edited it) with its `source` file, publish, comment and close the
-  issue. Close it without building to turn it down. Nothing is shared as ready until Tim checks it.
+  issue. Close it without building to turn it down. Nothing is shared as ready until a teacher checks it.
 
 Builds add the lesson source to each library entry as a file with `"role": "source", "format": "json"`
 (for example `y9/A7/y9-a7-03-lesson-booklet_source.json`). It is never offered as a download or put in a

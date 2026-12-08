@@ -61,6 +61,13 @@ test("shows a starter big on the board with a timer, changes starter and shows a
   await expect(board.getByRole("timer")).toHaveText("4:00");
   await board.getByRole("button", { name: "Start the timer" }).click();
   await expect(board.getByRole("timer")).not.toHaveText("4:00", { timeout: 3000 });
+  // ± a minute changes the running timer in place and keeps it running (Tim, 8 Dec 2026).
+  await board.getByRole("button", { name: "One minute more" }).click();
+  await expect(board.getByRole("timer")).toHaveText(/^4:5\d$/);
+  await expect(board.getByRole("button", { name: "Pause the timer" })).toBeVisible();
+  await board.getByRole("button", { name: "One minute less" }).click();
+  await expect(board.getByRole("timer")).toHaveText(/^3:[45]\d$/);
+  await expect(board.getByRole("button", { name: "Pause the timer" })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("dialog", { name: "Silent starter 2 on the board" })).toBeVisible();
   await expect(page.getByRole("dialog").getByText("Starter 2 of 6")).toBeVisible();

@@ -118,7 +118,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
     reload();
     return warning;
   }, [reload]);
-  // A booklet an editor has ticked ✓ Checked at its current version shows green everywhere. Cover work lives only in
+  // A booklet a teacher has ticked ✓ Checked at its current version shows green everywhere. Cover work lives only in
   // the Cover library on the Create cover booklet page (Tim, 27 Nov), never on the shelves, search or Map.
   // A deleted one-off leaves the shelves, search and Map; its files stay in the private store.
   const list = useMemo(() => (raw ? applyChecks({ ...raw, resources: raw.resources.filter((r) => !isCoverWork(r) && !(r.type === "one-off" && removed.ids.has(r.id))) }, "off" in feedback ? {} : feedback.checks) : null), [raw, feedback, removed.ids]);
@@ -697,19 +697,16 @@ type Ask = null | "waiting" | "checked";
 
 /**
  * The status switch (Tim, 25 Nov): Waiting (clock) · Feedback (speech bubble, a moon when queued) · Checked (tick), the lit part always in the row's
- * colour. Editors tap a part to set it; colleagues see the lit part as a label. Feedback lights at once and opens the comment
- * box and sticks once a comment is sent; Waiting is the undo. On narrow screens only the lit part keeps its word.
+ * colour. Any teacher taps a part to set it (Tim, 8 Dec 2026: anyone may check a lesson; closing comments stays with
+ * editors). Feedback lights at once and opens the comment box and sticks once a comment is sent; Waiting is the undo.
+ * On narrow screens only the lit part keeps its word.
  */
-function StatusSwitch({ status, queued, canAct, busy, label, onPick }: { status: "waiting" | "feedback" | "ready"; queued: boolean; canAct: boolean; busy: boolean; label: string; onPick: (to: "waiting" | "feedback" | "ready") => void }) {
+function StatusSwitch({ status, queued, busy, label, onPick }: { status: "waiting" | "feedback" | "ready"; queued: boolean; busy: boolean; label: string; onPick: (to: "waiting" | "feedback" | "ready") => void }) {
   const parts = [
     { to: "waiting", Icon: Clock, word: "Waiting" },
     { to: "feedback", Icon: queued ? Moon : MessageSquare, word: "Feedback" },
     { to: "ready", Icon: Check, word: "Checked" },
   ] as const;
-  if (!canAct) {
-    const on = parts.find((p) => p.to === status)!;
-    return <span className={`library-switch is-label is-${status}`}><span className="on"><on.Icon size={14} aria-hidden="true" />{on.word}</span></span>;
-  }
   return (
     <span className={`library-switch is-${status}`} role="group" aria-label={`Status of ${label}`}>
       {parts.map((p) => (
@@ -742,12 +739,15 @@ function useStatus(t: Target, r: Resource, thread: Thread | undefined) {
   }
   const base = { year: t.year, unit: t.unit, version: t.version, lesson: t.lesson, booklet: t.booklet ?? null, id: r.id, updated: r.updated };
   const toChecked = (cancelQueued = false) => run({ action: "check", ...base, close: !!thread, cancelQueued });
+  // Open comments are closed only by an editor; a colleague says it is fine now in a comment.
+  const editorCloses = "This has open comments, so an editor closes them. Add a comment if it is fine now.";
   const toWaiting = () => run(...[thread && { action: "no-change", ...base } as FeedbackAction, r.checked && { action: "uncheck", ...base } as FeedbackAction].filter((a): a is FeedbackAction => !!a));
   function pick(to: "waiting" | "feedback" | "ready") {
     // While unsent feedback is being written, Waiting cancels it and Checked replaces it.
     if (draft && !thread && to !== "feedback") { setDraft(false); setOpen(false); if (to === "waiting") return; }
     if (to === status) { if (to === "feedback") setOpen(true); return; }
     if (to === "feedback") { setDraft(true); setOpen(true); setMessage(""); return; }
+    if (thread && !fb.canAct) { setMessage(editorCloses); return; }
     if (to === "ready") { if (thread?.queued) setAsk("checked"); else void toChecked(); return; }
     if (thread) setAsk("waiting");
     else if (r.checked) void toWaiting();
@@ -830,7 +830,7 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt, files }: {
           <span className="library-row-title">{title}</span>
           <span className={`library-row-state is-${s.status}`}>{versionTag(r) && <span className="library-vtag">{versionTag(r)}</span>}{s.who}{setHistory && <>{" · "}<button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button></>}<AdaptLink onAdapt={onAdapt} /></span>
         </span>
-        <StatusSwitch status={s.status} queued={!!thread?.queued} canAct={fb.canAct} busy={s.busy} label={label} onPick={s.pick} />
+        <StatusSwitch status={s.status} queued={!!thread?.queued} busy={s.busy} label={label} onPick={s.pick} />
         <CommentCount thread={thread} open={s.open} setOpen={s.setOpen} />
       </div>
       {rebuilt && (
@@ -843,7 +843,7 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt, files }: {
               {rebuilt.note && <p>{rebuilt.note}</p>}
               {rebuilt.mine.length > 0 && <span className="library-who">Your comment{rebuilt.mine.length === 1 ? "" : "s"}, {day(rebuilt.mine[0].when)}</span>}
               {rebuilt.mine.map((c, i) => <q key={i}>{c.text}</q>)}
-              <p className="library-hint">{fb.canAct ? "Tap Checked if it is right now, or Feedback to ask for more." : "Add a comment if it needs more changes. The earlier version is in History."}</p>
+              <p className="library-hint">Tap Checked if it is right now, or Feedback to ask for more. The earlier version is in History.</p>
             </div>
           )}
         </div>

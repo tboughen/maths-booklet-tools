@@ -1,13 +1,13 @@
 <#
 .SYNOPSIS
-  Real-Word check for MathsDock Word worksheets and booklets (A3 Word worksheets plan, option 4).
+  Real-Word check for MathsDock Word worksheets (A3 Word worksheets plan, option 4).
 
 .DESCRIPTION
   Opens each .docx in a folder with desktop Word, read-only, saves a PDF beside it exactly as Word
   lays it out, and writes word-check.json with Word's own page count for every file. A worksheet
   must be exactly 2 pages; when the folder holds word-expected.json (written by
-  scripts/resource/word.mjs), each file must have the page count it lists, which for a booklet is
-  the page plan's. Nothing is edited, uploaded or deleted. It does what the Python package
+  scripts/resource/word.mjs), each file must have the page count it lists (booklets are PDF only since
+  8 Dec 2026). Nothing is edited, uploaded or deleted. It does what the Python package
   docx2pdf does on Windows, without installing anything.
 
   Run it only when Tim agrees, on a Windows computer with Microsoft Word:

@@ -350,13 +350,25 @@ test("anyone suggests an idea, adds Me too or a reply, and an editor answers it,
   expect(sent.some((s) => s.action === "queue")).toBe(false);
 });
 
-test("colleagues who are not editors can comment but not queue, and feedback that is off says so", async ({ page }) => {
-  const { main } = await open(page, "/library?year=9&unit=A7", { canAct: false });
+test("colleagues who are not editors can comment and check but not queue or close comments, and feedback that is off says so", async ({ page }) => {
+  const { main, sent } = await open(page, "/library?year=9&unit=A7", { canAct: false });
   const detail = main.getByRole("complementary", { name: "Unit resources" });
   const box = detail.getByRole("group", { name: "Feedback on A7.04" });
   await expect(box.getByRole("button", { name: "Send" })).toBeVisible();
   await expect(box.getByRole("button", { name: "Add to queue" })).toHaveCount(0);
-  await expect(detail.getByRole("button", { name: "Checked" })).toHaveCount(0);
+  // Any teacher marks a lesson Checked (Tim, 8 Dec 2026), and Waiting takes it back.
+  const a700 = detail.locator(".library-rows > li").filter({ hasText: "A7.00" });
+  const status = a700.getByRole("group", { name: "Status of A7.00" });
+  await status.getByRole("button", { name: "Checked" }).click();
+  await expect(a700).toHaveClass(/is-ready/);
+  expect(sent[0]).toMatchObject({ action: "check", lesson: "A7.00", close: false });
+  await status.getByRole("button", { name: "Waiting" }).click();
+  await expect(a700).toHaveClass(/is-waiting/);
+  // Open comments are an editor's to close: nothing is sent.
+  const a704 = detail.locator(".library-rows > li").filter({ hasText: "A7.04" });
+  await a704.getByRole("group", { name: "Status of A7.04" }).getByRole("button", { name: "Checked" }).click();
+  await expect(a704).toContainText("an editor closes them");
+  await expect.poll(() => sent.map((s) => s.action)).toEqual(["check", "uncheck"]);
   await page.unroute("**/api/library/feedback");
   await page.unroute("**/library-data/**");
   const off = await open(page, "/library?year=9&unit=A7", { feedback: false });

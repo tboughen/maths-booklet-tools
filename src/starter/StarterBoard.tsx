@@ -40,6 +40,16 @@ export function StarterBoard({ run, starter, onStarter, onClose }: { run: Starte
     setLeft(s);
     setRunning(false);
   };
+  // ± a minute on a timer that has started changes the time left and keeps it going (Tim, 8 Dec 2026); it never takes
+  // the last minute away or leaves more than 30 minutes to go. A timer not yet started gets a new length.
+  const started = running || (left > 0 && left < length);
+  const canNudge = (by: 1 | -1) => (started ? left + by * MINUTE >= 1 && left + by * MINUTE <= 30 * MINUTE : by < 0 ? length > MINUTE : length < 30 * MINUTE);
+  const nudge = (by: 1 | -1) => {
+    if (!canNudge(by)) return;
+    if (!started) return setMinutes(length / MINUTE + by);
+    setLeft((s) => Math.max(1, s + by * MINUTE));
+    setLength((l) => l + by * MINUTE);
+  };
   // The latest handlers, for the listeners below (registered once).
   const latest = useRef({ go, onClose, left });
   latest.current = { go, onClose, left };
@@ -112,11 +122,11 @@ export function StarterBoard({ run, starter, onStarter, onClose }: { run: Starte
           </button>
         </div>
         <div className="st-board-row">
-          <button aria-label="One minute less" disabled={length <= MINUTE} onClick={() => setMinutes(length / MINUTE - 1)}>
+          <button aria-label="One minute less" disabled={!canNudge(-1)} onClick={() => nudge(-1)}>
             <Minus size={18} aria-hidden="true" />
           </button>
           <span className="st-board-minutes">{length / MINUTE} min</span>
-          <button aria-label="One minute more" disabled={length >= 30 * MINUTE} onClick={() => setMinutes(length / MINUTE + 1)}>
+          <button aria-label="One minute more" disabled={!canNudge(1)} onClick={() => nudge(1)}>
             <Plus size={18} aria-hidden="true" />
           </button>
         </div>
