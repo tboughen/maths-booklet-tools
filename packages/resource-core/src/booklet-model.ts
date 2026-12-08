@@ -11,13 +11,19 @@
  *   then the answer, written in on the line.
  * The card keeps the booklet's own layout (Tim, 7 Dec 2026: it is condensed to fit, and pupils know where things are):
  * its numbered steps stay where they print and the board lights them in place as the frames go.
+ * Lettered parts and written working (Tim, 8 Dec 2026) build up the same way, in print order: a worked example's
+ * working lines and each part's working are left off its drawing until their step (`hide`); a question's answers are
+ * written in, in the answer colour, part by part (`show`: the item drawn from the answers copy, which has the same
+ * layout as the pupil copy, so nothing moves).
  */
 import type { Card } from "./schema";
 
 /** What a frame adds, so the board can light the right step and colour it on screen (blue right, green up…). */
-export type ModelStage = "start" | "points" | "right" | "up" | "segment" | "row" | "scale" | "answer";
+export type ModelStage = "start" | "points" | "right" | "up" | "segment" | "row" | "scale" | "line" | "reveal" | "answer";
 export type ModelFrame = { card: Card; stage: ModelStage; /** The card's step to light (0-based), or -1 for none. */ step: number;
-  /** A worked example's scaling not yet shown: its arrows and operation slots are left off the drawing. */ quiet?: boolean };
+  /** A worked example's scaling not yet shown: its arrows and operation slots are left off the drawing. */ quiet?: boolean;
+  /** Items left off the drawing ("3", or "4.0" for a part's first item), as the renderer marks them. */ hide?: string[];
+  /** Items drawn from the answers copy (their answers written in). */ show?: string[] };
 export type ModelStep = { label: string; text: string };
 export type ModelCard = { steps: ModelStep[]; frames: ModelFrame[] };
 
@@ -29,8 +35,10 @@ type Json = Record<string, unknown>;
  * scale): Our turn ticks off the first two and fills the table. A card with fewer steps lights them in the order its
  * stages come.
  */
-const STEP_OF: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, answer: 3 };
-const GROUP: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, answer: 4 };
+const STEP_OF: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, line: -1, reveal: -1, answer: 3 };
+const GROUP: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, line: 5, reveal: 5, answer: 4 };
+/** Stages that write in or put back lines and parts: they leave the lit step as it is. */
+const FREE = new Set<ModelStage>(["line", "reveal"]);
 
 const clone = <T>(x: T): T => structuredClone(x);
 const graphDoc = (item: Item): Json | null => {
@@ -61,13 +69,27 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
   const base = clone(card);
   base.title = "";
   // No New step strip (N38): the board's card heading says what it is, and the strip would be cut by the crop.
-  if ("newStep" in base) (base as { newStep?: boolean }).newStep = false;
+  delete (base as { newStep?: true }).newStep;
   // The card keeps the booklet's own layout (Tim, 7 Dec 2026): its steps stay where they print, lit on the board.
   for (const item of base.items) if (item.type === "steps") for (const s of (item as { steps: ModelStep[] }).steps) steps.push({ label: s.label, text: s.text });
   // Every change a frame can make, in order, each as an edit of a card.
-  type Change = { stage: ModelStage; apply: (c: Card) => void };
+  type Change = { stage: ModelStage; apply: (c: Card) => void; /** Hidden items it puts back. */ back?: string[]; show?: string[] };
   const changes: Change[] = [];
   const blanks: ((c: Card) => void)[] = [];
+  const hidden = new Set<string>();
+  const nothing = () => {};
+  // A worked example's question is its opening text; the text after it is working, put back a line at a time.
+  // Its opening texts up to the one that asks ("…?", "Draw the graph."), or just the first.
+  const lead = base.items.findIndex((it) => it.type !== "text");
+  const asks = base.items.slice(0, lead < 0 ? base.items.length : lead).findIndex((it) => /\?|\b(Draw|Find|Work out|Write|Plot|Show|How)\b/.test((it as { text?: string }).text ?? ""));
+  const question = asks < 0 ? 0 : asks;
+  const answerOf = (it: Item) => {
+    const l = it as { type: string; answer?: string; given?: boolean; blanks?: { answer?: string }[] };
+    if (l.type === "answerLine") return !l.given && (!!l.answer || !!l.blanks?.some((b) => b.answer));
+    if (l.type === "space") return !!(it as { answer?: string }).answer?.trim();
+    if (l.type === "choice") return (it as { answer?: number | null }).answer != null;
+    return false;
+  };
   base.items.forEach((item, i) => {
     const graph = graphDoc(item);
     if (graph && blank) {
@@ -101,7 +123,11 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
       // Which cells and operations each row reveals: in a worked example every number; in a question its hidden ones.
       const reveal = rows.map((r) => r.cells.map((cell) => (blank ? cell.kind === "number" : cell.kind === "hidden")));
       const ops = transitions.map((t) => (blank ? !t.hidden : !!t.hidden));
-      if (!reveal.some((r) => r.some(Boolean)) && !ops.some(Boolean)) return;
+      if (!reveal.some((r) => r.some(Boolean)) && !ops.some(Boolean)) {
+        // A table drawn only on the answers copy is written in whole.
+        if (!blank && JSON.stringify(item).includes('"answerOnly":true')) changes.push({ stage: "reveal", apply: nothing, show: [`${i}`] });
+        return;
+      }
       const set = (c: Card, upTo: number) => {
         const doc = tableDoc(c.items[i])!;
         doc.rows = rows.map((r, ri) => ({
@@ -128,9 +154,21 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
       });
       return;
     }
+    if (item.type === "part") {
+      const inner = (item as { items: Item[] }).items;
+      const work = blank ? inner.flatMap((it, j) => (it.type === "text" || it.type === "bullets" || it.type === "info" ? [`${i}.${j}`] : [])) : [];
+      const answers = inner.flatMap((it, j) => (answerOf(it) ? [`${i}.${j}`] : []));
+      work.forEach((k) => hidden.add(k));
+      if (work.length) changes.push({ stage: "line", apply: nothing, back: work });
+      if (answers.length) changes.push({ stage: "reveal", apply: nothing, show: answers });
+      return;
+    }
     if (item.type === "text" && blank) {
       const found = writtenAnswer((item as { text: string }).text);
-      if (!found) return;
+      if (!found) {
+        if (i > question) { hidden.add(`${i}`); changes.push({ stage: "line", apply: nothing, back: [`${i}`] }); }
+        return;
+      }
       // In its printed place: only the answer is left off ("Gradient =") until the last step.
       const before = clone(item);
       blanks.push((c) => { (c.items[i] as { text: string }).text = found.prefix; });
@@ -139,10 +177,16 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
     }
     if (item.type === "answerLine" && (item as { answer?: string }).answer && !(item as { given?: boolean }).given) {
       changes.push({ stage: "answer", apply: (c) => { (c.items[i] as { given?: boolean }).given = true; } });
+      return;
     }
+    if (answerOf(item) || (!blank && item.type === "diagram" && JSON.stringify(item).includes('"answerOnly":true'))) changes.push({ stage: "reveal", apply: nothing, show: [`${i}`] });
   });
-  // The answer always comes last, whatever order the items print in.
-  const ordered = [...changes.filter((c) => c.stage !== "answer"), ...changes.filter((c) => c.stage === "answer")];
+  // One written-in answer goes last, whatever order the items print in; several fill in in print order.
+  const answers = changes.filter((c) => c.stage === "answer");
+  const ordered = answers.length === 1 ? [...changes.filter((c) => c !== answers[0]), answers[0]] : changes;
+  // The last working line of a worked example with no other answer is its answer.
+  const lastLine = ordered[ordered.length - 1];
+  if (!answers.length && lastLine?.stage === "line" && blank) ordered[ordered.length - 1] = { ...lastLine, stage: "answer" };
   const start = clone(base);
   blanks.forEach((b) => b(start));
   // In a worked example the table's arrows wait for its first scaling step (removing them would move the table).
@@ -153,16 +197,22 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
     const ours = now.filter((_, ti) => !before[ti]?.hidden);
     return ours.length > 0 && ours.every((t) => t.hidden);
   });
-  const frames: ModelFrame[] = [{ card: start, stage: "start", step: -1, quiet: quiet(start) }];
+  const off = new Set(hidden), on = new Set<string>();
+  const sets = () => ({ ...(off.size ? { hide: [...off] } : {}), ...(on.size ? { show: [...on] } : {}) });
+  const frames: ModelFrame[] = [{ card: start, stage: "start", step: -1, quiet: quiet(start), ...sets() }];
   let card2 = start;
   let lit = -1;
   const groups = [...new Set(ordered.map((c) => GROUP[c.stage]).filter((g) => g < 4))];
-  const stepOf = (stage: ModelStage) => (steps.length >= 4 ? STEP_OF[stage] : stage === "answer" ? steps.length - 1 : groups.indexOf(GROUP[stage]));
+  // The gradient method's four steps only where its graph is built up; any other card lights its steps in stage order.
+  const gradient = steps.length >= 4 && ordered.some((c) => ["points", "right", "up", "segment"].includes(c.stage));
+  const stepOf = (stage: ModelStage) => (gradient ? STEP_OF[stage] : stage === "answer" ? (groups.length ? steps.length - 1 : -1) : groups.indexOf(GROUP[stage]));
   for (const change of ordered) {
     card2 = clone(card2);
     change.apply(card2);
-    lit = Math.max(lit, Math.min(stepOf(change.stage), steps.length - 1));
-    frames.push({ card: card2, stage: change.stage, step: steps.length ? lit : -1, quiet: quiet(card2) });
+    change.back?.forEach((k) => off.delete(k));
+    change.show?.forEach((k) => on.add(k));
+    if (!FREE.has(change.stage)) lit = Math.max(lit, Math.min(stepOf(change.stage), steps.length - 1));
+    frames.push({ card: card2, stage: change.stage, step: steps.length ? lit : -1, quiet: quiet(card2), ...sets() });
   }
   return { steps, frames };
 }

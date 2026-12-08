@@ -105,11 +105,11 @@ export function launchCardPicture(source: LaunchSource, launch: Launch, card: Ca
 }
 
 /** One card drawn as it would print in the given section (its column width), cropped to the card. */
-export function cardPicture(source: LaunchSource, lessonIndex: number, sectionIndex: number, card: Card, view: "pupil" | "answers" = "pupil"): LaunchCardPicture | null {
+export function cardPicture(source: LaunchSource, lessonIndex: number, sectionIndex: number, card: Card, view: "pupil" | "answers" = "pupil", marks = false): LaunchCardPicture | null {
   let one: Booklet | null;
   try { one = oneCardBooklet(source, lessonIndex, sectionIndex, card); } catch { return null; }
   if (!one) return null;
-  const rendered = renderBooklet(one, { view, style: "mathsdock", natural: true });
+  const rendered = renderBooklet(one, { view, style: "mathsdock", natural: true, ...(marks ? { marks } : {}) });
   const spot = rendered.cards.find((c) => c.section === 0 && c.card === 0);
   const page = spot ? rendered.pages[spot.page - 1] : undefined;
   if (!spot || !page) return null;
@@ -167,11 +167,38 @@ export function modelPictures(source: LaunchSource, lessonIndex: number, section
   const model = modelCard(normal, blank);
   const frames: ModelPicture[] = [];
   for (const f of model.frames) {
-    const p = cardPicture(source, lessonIndex, sectionIndex, f.card, "pupil");
+    const marks = !!(f.hide?.length || f.show?.length);
+    const p = cardPicture(source, lessonIndex, sectionIndex, f.card, "pupil", marks);
     if (!p) return null;
-    frames.push({ ...boardCard(f.quiet ? quietScaling(p.svg) : p.svg, p), stage: f.stage, step: f.step });
+    let svg = p.svg;
+    if (f.show?.length) {
+      const answers = cardPicture(source, lessonIndex, sectionIndex, f.card, "answers", true);
+      if (!answers) return null;
+      for (const k of f.show) { const from = itemGroup(answers.svg, k); if (from) svg = swapItem(svg, k, answers.svg.slice(from[0], from[1])); }
+    }
+    for (const k of f.hide ?? []) svg = swapItem(svg, k, `<g data-item="${k}"></g>`);
+    frames.push({ ...boardCard(f.quiet ? quietScaling(svg) : svg, p), stage: f.stage, step: f.step });
   }
   return { steps: model.steps, frames };
+}
+
+/** Where an item's marked group (`<g data-item="3">…</g>`, as the renderer marks it) starts and ends in a drawing. */
+export function itemGroup(svg: string, path: string): [number, number] | null {
+  const start = svg.indexOf(`<g data-item="${path}">`);
+  if (start < 0) return null;
+  const tag = /<g[\s>]|<\/g>/g;
+  tag.lastIndex = start + 2;
+  let depth = 1;
+  for (let m = tag.exec(svg); m; m = tag.exec(svg)) {
+    depth += m[0] === "</g>" ? -1 : 1;
+    if (!depth) return [start, m.index + 4];
+  }
+  return null;
+}
+/** A drawing with one item's group replaced. */
+function swapItem(svg: string, path: string, group: string): string {
+  const at = itemGroup(svg, path);
+  return at ? svg.slice(0, at[0]) + group + svg.slice(at[1]) : svg;
 }
 
 /** The card's empty title row, in millimetres: the board shows the title in the card's own heading instead. */

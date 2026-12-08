@@ -259,6 +259,13 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   numbered steps light in place (`lightSteps`: later steps grey, the step now highlighted). Back / Next
   step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and the left and
   right arrows step the card last used.
+- **Parts and working lines** (Tim, 8 Dec 2026, every lesson): in print order. A worked example's
+  opening text up to the one that asks is the question; every later text line is working, left off the
+  drawing until its step, and a part's working comes back part by part; the last line is the answer
+  (red). A question's answers (in parts, answer frames with blanks, working spaces, choices, and
+  diagrams drawn only on the answers copy) are written in one item a step, drawn from the answers copy,
+  which has the pupil copy's layout, so nothing moves (`hide` / `show` on a frame, marked groups
+  `data-item`). Steps light by stage order except the gradient method's four.
 - **Colour** (screen only, on by default, remembered on the device): the marks a step added are painted
   (`src/library/present/modelColour.ts`, by comparing frames): points pink, right blue, up green, x
   column blue, y column green, scaling pink, answer red.
