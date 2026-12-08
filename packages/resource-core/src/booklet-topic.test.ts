@@ -3,6 +3,7 @@ import { validateBooklet, type Booklet } from "./booklet";
 import { BOOKLET_WIDTHS, bookletFileName, issuePlace, planBooklet, renderBooklet, revisionCard, revisionColumns, revisionSplitWidths, topicLessonBooklet, topicPartBooklet, planRevision } from "./booklet-render";
 import { styles } from "./style";
 import { n } from "./text";
+import type { Item } from "./schema";
 
 // The four topic pages (BOOKLET-STANDARD N30, Tim 25 November 2026): cover, topic introduction,
 // lessons, Know it (the fold-over page) and Do it (the revision page on the back cover).
@@ -131,10 +132,10 @@ describe("a unit in parts", () => {
     expect(four.rows.map((r) => r.cards.length)).toEqual([1, 1, 1, 1]);
     const six = planRevision({ ...base, cards: [...base.cards, ...base.cards] }, () => 30, true);
     expect(six.rows.map((r) => r.cards.length)).toEqual([2, 2, 2]);
-    // Four cards too tall for one side still run one to a row (N33): the page reports by how much, never rearranges or shrinks.
-    const tall = planRevision({ ...base, cards: base.cards.concat(base.cards[0]) }, () => 70, true);
-    expect(tall.rows.map((r) => r.cards.length)).toEqual([1, 1, 1, 1]);
-    expect(tall.over).toBeGreaterThan(0);
+    // Four cards too tall for one side in layout B fall back to two a row, with no report (Tim, 8 December 2026).
+    const tall = planRevision({ ...base, cards: base.cards.concat(base.cards[0]) }, (_c, _w, split) => (split ? 70 : 50), true);
+    expect(tall.rows.map((r) => [r.cards.length, r.split])).toEqual([[2, false], [2, false]]);
+    expect(tall.over).toBe(0);
   });
 
   // Layout B (Tim, 8 December 2026): four or fewer Do it cards each span the page; the example, its diagram,
@@ -156,7 +157,7 @@ describe("a unit in parts", () => {
 
   it("puts the example, notes and Try it on the left and the steps and Watch out on the right", () => {
     const cols = revisionColumns(doIt([stepCard]).cards[0])!;
-    const texts = (l: { type: string }[]) => l.map((i) => (i.type === "text" ? (i as { text: string }).text.slice(0, 12) : i.type));
+    const texts = (l: Item[]) => l.map((i) => (i.type === "text" ? i.text.slice(0, 12) : i.type));
     expect(texts(cols.left)).toEqual(["A doorway is", "Totals: boun", "Try it 8: A "]);
     // The table read between steps 2 and 3 stays with the steps.
     expect(texts(cols.right)).toEqual(["1: Bounds: 9", "2: Which bou", "table", "3: Decide: 9", "**Watch out:"]);
@@ -165,15 +166,28 @@ describe("a unit in parts", () => {
   });
 
   it("switches to layout B at four cards or fewer and keeps pairs at five or more", () => {
-    const four = doIt([stepCard, stepCard, stepCard, stepCard]);
-    const L4 = planRevision(four, (c, w, split) => revisionCard(four.cards[c], w, { st: styles.mathsdock, view: "pupil", diagrams: 0, issues: [], where: { lesson: 0 }, maths: true }, 0, split).h, true);
+    const few = doIt([stepCard, stepCard, stepCard]);
+    const L4 = planRevision(few, (c, w, split) => revisionCard(few.cards[c], w, { st: styles.mathsdock, view: "pupil", diagrams: 0, issues: [], where: { lesson: 0 }, maths: true }, 0, split).h, true);
     expect(L4.rows.every((r) => r.wide && r.split && r.cards.length === 1)).toBe(true);
     const five = doIt([stepCard, stepCard, stepCard, stepCard, stepCard]);
     const L5 = planRevision(five, () => 30, true);
     expect(L5.rows.map((r) => [r.cards.length, r.split])).toEqual([[2, false], [2, false], [1, false]]);
   });
 
-  it("prints each step on its own line in the right column of the PDF page and the Word file", async () => {
+  it("falls back to two a row when four layout B cards are too tall", async () => {
+    const tallCard = { ...stepCard, items: [...stepCard.items, { type: "space", kind: "working", heightMm: 15 }] };
+    const b = booklet({ revision: { ...revision, cards: [tallCard, tallCard, tallCard, tallCard] } });
+    const ctx = { st: styles.mathsdock, view: "pupil" as const, diagrams: 0, issues: [], where: { lesson: 0 }, maths: true };
+    const doc = b.document.revision!;
+    const L = planRevision(doc, (c, w, split) => revisionCard(doc.cards[c], w, ctx, 0, split).h, true);
+    expect(L.rows.map((row) => [row.cards.length, row.split])).toEqual([[2, false], [2, false]]);
+    // Layout B would not have fitted: the four cards are taller than the side.
+    expect(doc.cards.reduce((k, c) => k + revisionCard(c, BOOKLET_WIDTHS.full, ctx, 0, true).h, 0)).toBeGreaterThan(L.answersTop - L.top);
+    const r = renderBooklet(b);
+    expect(r.issues.filter((i) => i.revision && /more height/.test(i.message))).toEqual([]);
+  });
+
+  it("prints each step on its own line in the right column of the page", async () => {
     const b = booklet({ revision: { ...revision, cards: [stepCard, stepCard] } });
     const r = renderBooklet(b);
     const page = r.pages[r.revisionPage! - 1];

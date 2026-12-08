@@ -1151,10 +1151,10 @@ function retrievalPage(r: Retrieval, st: HouseStyle, issues: BookletIssue[], pag
  * spare height, then the try-it answers small and upside down at the foot below a dashed line.
  * Exactly one side: anything taller is an issue, never shrunk.
  *
- * Four or fewer cards (N33) run one card to a row, each in layout B (Tim, 8 December 2026): the card
+ * Four or fewer cards (N33) run one card to a row, each in layout B, when they all fit the side (Tim, 8 December 2026): the card
  * spans the page with its heading across the top, the example, its diagram, any notes and the Try it
  * in a left column, and the numbered steps then the Watch out in a right column, one step to a line.
- * Five or more cards run two to a row, as before.
+ * When they do not fit, and with five or more cards, they run two to a row, as before.
  */
 export const REVISION = { rowGap: 3, answerGap: 3.5, answerSize: A4.small, pairGap: 5, oneColumn: 4 } as const;
 /** Layout B's columns inside a card: the left column's share of the card's inner width, and the gap (mm). */
@@ -1241,24 +1241,30 @@ export function revisionAnswerLines(r: Revision, maths: boolean): { label: strin
 }
 /**
  * Places the Do it cards. `measure(card, w, split)` is a card's natural height at width w, in
- * layout B when split. Four or fewer cards always run one to a row in layout B (N33, Tim 8 December
- * 2026); if they do not fit one side, `over` says by how much and nothing is shrunk or rearranged.
+ * layout B when split. Four or fewer cards run one to a row in layout B when they all fit the side,
+ * else two a row (N33; Tim, 8 December 2026: "B when it fits, else 2 a row"). Nothing is shrunk;
+ * `over` says how far two a row is still over.
  */
 export function planRevision(r: Revision, measure: (card: number, w: number, split: boolean) => number, maths: boolean): RevisionLayout {
   const R = REVISION;
   const top = A4.top + revisionHeadHeight(r);
   const answers = revisionAnswerLines(r, maths);
   const answersH = answers.length ? R.answerGap + answers.length * lh(R.answerSize) : 0;
-  const rows: { cards: number[]; wide: boolean; split: boolean; natural: number }[] = [];
-  if (r.cards.length <= R.oneColumn) r.cards.forEach((_, i) => rows.push({ cards: [i], wide: true, split: true, natural: measure(i, BOOKLET_WIDTHS.full, true) }));
-  else
+  const roomFor = (n: number) => A4.bottom - answersH - top - R.rowGap * (n - 1);
+  let rows: { cards: number[]; wide: boolean; split: boolean; natural: number }[] = [];
+  if (r.cards.length <= R.oneColumn) {
+    rows = r.cards.map((_, i) => ({ cards: [i], wide: true, split: true, natural: measure(i, BOOKLET_WIDTHS.full, true) }));
+    // Layout B only when every card fits the side; otherwise two a row, as for five or more (Tim, 8 December 2026).
+    if (rows.reduce((k, row) => k + row.natural, 0) > roomFor(rows.length)) rows = [];
+  }
+  if (!rows.length)
     for (let i = 0; i < r.cards.length; i += 2) {
       const pair = i + 1 < r.cards.length ? [i, i + 1] : [i];
       const wide = pair.length === 1;
       const w = wide ? BOOKLET_WIDTHS.full : BOOKLET_WIDTHS.half;
       rows.push({ cards: pair, wide, split: false, natural: Math.max(...pair.map((c) => measure(c, w, false))) });
     }
-  const room = A4.bottom - answersH - top - R.rowGap * (rows.length - 1);
+  const room = roomFor(rows.length);
   const used = rows.reduce((k, row) => k + row.natural, 0);
   const spare = Math.max(0, room - used) / rows.length;
   let y = top;
