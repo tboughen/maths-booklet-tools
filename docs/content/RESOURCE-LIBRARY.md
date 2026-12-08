@@ -25,7 +25,7 @@ reads the served list and the open feedback each visit.
 
 ## What the page shows
 
-- Each lesson has one of four states: grey, not made; amber, waiting for Tim's check; violet, open
+- Each lesson has one of four states: grey, not made; amber, waiting for a teacher's check; violet, open
   feedback to act on (whatever the lesson's own state); green, ready.
 - A unit card has a ring with one segment per lesson of its Main version, a break where each later part
   starts, a pill for each other version, and "Now" on the unit the year group is on (an estimate).
@@ -226,9 +226,11 @@ a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Work
 (`docs/release/STAFF-SIGN-IN.md`); without it the page says feedback isn't switched on yet.
 
 - **The status switch** (Tim, 25 Nov): every made lesson and every unit booklet has **Waiting ·
-  Feedback · Checked**, the lit part in the row's colour, with a line saying who set it. Colleagues who
-  are not editors see only the lit part. **Checked** turns that version green at once and closes its
-  open comments (on a queued lesson it asks first, then cancels the rebuild). The Worker keeps checks in
+  Feedback · Checked**, the lit part in the row's colour, with a line saying who set it. Any teacher
+  signed in can mark a booklet **Checked** or take their check back with **Waiting** (Tim, 8 Dec 2026:
+  checks cost no tokens). **Checked** turns that version green at once. For an editor it also closes its
+  open comments (on a queued lesson it asks first, then cancels the rebuild); a colleague who is not an
+  editor is told an editor closes them, and adds a comment instead. The Worker keeps checks in
   `library/checks.json` in R2 (`{ id: { updated, by, at } }`); the page shows a booklet ready when its
   check names its current `updated` date, so a rebuilt booklet goes back to amber by itself. Publishing
   never touches this file. **Feedback** lights at once and opens the comment box; **Cancel** (or
@@ -253,7 +255,7 @@ a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Work
   never queued: they wait for Tim's decision in a planning thread.
 - Only the people named in the Worker secret `LIBRARY_EDITORS` (comma-separated emails, set with
   `npx wrangler secret put LIBRARY_EDITORS`) can queue, restore and close; without it nobody can.
-  Everyone signed in can comment.
+  Everyone signed in can comment and check.
 
 ### New lesson requests
 
@@ -335,7 +337,7 @@ and note only as guidance; it is never read as a change, and the request text is
 If he says run, for each change it rebuilds the lesson from the comments to the booklet standard (or, for "Make current
 again", copies the earlier files forward as the newest version), updates the bank list as above with
 `status: "waiting"`, publishes, comments what changed on the issue and closes it. It posts a summary in
-its thread and the project chat. Nothing is shared as ready until Tim checks it.
+its thread and the project chat. Nothing is shared as ready until a teacher checks it.
 
 **Last step: unit booklets** (Tim, 2 Dec 2026, after the 1 Dec run built GM2.01 to GM2.07 but not the GM2a unit
 booklet). Once the bank change is merged, the run checks every unit that had a lesson built or rebuilt with
@@ -381,7 +383,7 @@ library** asks what they changed and sends the lesson source to `/api/library/ed
 - To take an edit: download the saved source (`/library-data/edits/…`, or R2), build it with
   `build-booklet.mjs` and its checks, add the files to the library as a new version of that resource
   (`status: "waiting"`, note naming who edited it) with its `source` file, publish, comment and close the
-  issue. Close it without building to turn it down. Nothing is shared as ready until Tim checks it.
+  issue. Close it without building to turn it down. Nothing is shared as ready until a teacher checks it.
 
 Builds add the lesson source to each library entry as a file with `"role": "source", "format": "json"`
 (for example `y9/A7/y9-a7-03-lesson-booklet_source.json`). It is never offered as a download or put in a

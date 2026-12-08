@@ -9,7 +9,7 @@
 // rebuilt lesson goes back to waiting by itself. A unit booklet (its own cover, contents, topic pages
 // and assembly) is checked and commented on like a lesson, keyed by its part name ("booklet"). Anyone
 // may delete a comment they wrote; a thread left with no comments closes. The Worker needs REPORT_GITHUB_TOKEN (issues read and write)
-// and LIBRARY_EDITORS (comma-separated emails, a secret) for anyone to act; comments need neither.
+// and LIBRARY_EDITORS (comma-separated emails, a secret) for anyone to act; comments and checks need neither.
 // A lesson not made yet can be requested (Tim, 1 Dec 2026): anyone signed in names the teacher it is for by
 // their code (AMA), and optionally a class, a date and a note. Each requested lesson's thread gets the labels
 // new-lesson and queued (straight into tonight's queue) and a hidden library-request marker in its body, so
@@ -64,7 +64,7 @@ const fromEmail = body => { const raw = fromMarker.exec(body ?? '')?.[1] ?? ''; 
 // Hidden markers belong to the Worker alone: a comment cannot forge one.
 const clean = text => { let s = String(text), before; do { before = s; s = s.replace(/<!--|-->/g, ''); } while (s !== before); return s.trim(); };
 const editors = env => String(env.LIBRARY_EDITORS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
-/** Anyone signed in may comment; queueing, restoring and closing are for the named editors only. */
+/** Anyone signed in may comment and check; queueing, restoring and closing are for the named editors only. */
 /** A booklet key names a unit booklet by its part, or a one-off by its id (one-offs have no lesson code). */
 const bookletMatches = (r, booklet) => r?.type === 'unit-booklet' ? (r.part ?? 'Unit booklet') === booklet : r?.type === 'one-off' && r.id === booklet;
 export const canAct = (env, email) => editors(env).includes(String(email || '').toLowerCase());
@@ -267,8 +267,8 @@ async function changeChecks(env, change) {
 
 /**
  * GET lists the open threads and whether this person may act on them. POST takes one action:
- * comment {text} and delete {comment} for anyone; queue, unqueue, no-change, restore {updated},
- * check and uncheck {id, updated, close, cancelQueued} for a lesson (a unit booklet: all but restore);
+ * comment {text}, delete {comment}, check and uncheck {id, updated} for anyone; close and cancelQueued on a check,
+ * queue, unqueue, no-change and restore {updated} for editors, for a lesson (a unit booklet: all but restore);
  * agree, keep for a unit.
  */
 export async function libraryFeedback(request, env, claims, fetcher = fetch) {
@@ -298,9 +298,12 @@ export async function libraryFeedback(request, env, claims, fetcher = fetch) {
   if (!key) return json(400, { error: 'The request must name a year, unit and version.' });
   const isCheck = action === 'check' || action === 'uncheck';
   if (action !== 'comment' && action !== 'delete' && !(key.lesson ? lessonActions : key.booklet ? bookletActions : unitActions).has(action)) return json(400, { error: 'That action is not known.' });
-  // The teacher who asked for a lesson may cancel the request ("Cancel my request"); the rest is for editors.
+  // The teacher who asked for a lesson may cancel the request ("Cancel my request"). Any teacher signed in may mark a
+  // booklet Checked or take their check back (Tim, 8 Dec 2026): checks cost no tokens. Closing comments or cancelling a
+  // rebuild with a check, and the rest, is for editors.
   const ownRequest = action === 'no-change' && !!key.lesson;
-  if (action !== 'comment' && action !== 'delete' && !ownRequest && !canAct(env, email)) return json(403, { error: 'Only the library editors can do that.' });
+  if (isCheck && (body.close === true || body.cancelQueued === true) && !canAct(env, email)) return json(403, { error: 'Only the library editors can close comments. Add a comment to say it is fine now.' });
+  if (action !== 'comment' && action !== 'delete' && !ownRequest && !isCheck && !canAct(env, email)) return json(403, { error: 'Only the library editors can do that.' });
   if (action === 'delete' && !Number.isSafeInteger(body.comment)) return json(400, { error: 'Name the comment to delete.' });
   const text = action === 'comment' ? clean(body.text ?? '') : '';
   if (action === 'comment' && !text) return json(400, { error: 'Write a comment before sending.' });

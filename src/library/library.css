@@ -160,7 +160,6 @@
 .library-switch.is-waiting .on { background: var(--lib-waiting); }
 .library-switch.is-feedback .on { background: var(--lib-feedback); }
 .library-switch.is-ready .on { background: var(--lib-ready); }
-.library-switch.is-label { border-color: transparent; }
 .library-count { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; min-width: 46px; min-height: 32px; padding: 0 6px; border: 1px solid transparent; border-radius: var(--md-radius); background: none; font: inherit; font-size: var(--md-text-xs); font-weight: 600; color: var(--md-ink-3); cursor: pointer; }
 .library-count:hover, .library-count[aria-expanded="true"] { border-color: var(--md-line-strong); color: var(--md-ink); }
 .library-row-state > svg { vertical-align: -2px; margin-right: 4px; }
