@@ -259,6 +259,14 @@ describe("booklet tool", () => {
     }
   }, 90_000);
 
+  it("refuses an old booklet Word link with a clear message (booklets are PDF only since 8 December 2026)", async () => {
+    const { base } = await start();
+    const d = new WorksheetDownloads(`${base}/`, { test: key }, "test");
+    const res = await fetch(d.link(a7Booklet, "docx", "pupil").url);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain("invalid_download");
+  });
+
   it("makes no files and names the place when a lesson does not fit", async () => {
     const { client } = await start();
     const doc = structuredClone(a7Booklet);

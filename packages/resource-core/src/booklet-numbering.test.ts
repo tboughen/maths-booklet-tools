@@ -63,7 +63,7 @@ describe("booklet question labels (N1)", () => {
     expect([0, 25, 26, 27].map(questionLetter)).toEqual(["A", "Z", "AA", "AB"]);
   });
 
-  it("prints parts i), ii) in a lettered question and a), b) in a numbered one, in the PDF and in Word", async () => {
+  it("prints parts i), ii) in a lettered question and a), b) in a numbered one, in the PDF", async () => {
     const b = booklet([
       { kind: "check-in", numbering: "letters", columns: 1, cards: [q("Coordinates", "What is the x value?", "What is the y value?")] },
       { kind: "practice", columns: 1, cards: [q("Gradients", "Find the gradient.", "Find another.")] },
@@ -142,7 +142,7 @@ describe("teaching notes as a file of their own (Tim, 17 Nov 2026)", () => {
     expect(renderLessonNotes(booklet([section("practice", 1)], { teacherNotes: "See " + "x".repeat(150) }), 0).issues[0].message).toMatch(/too long for the line/);
   });
 
-  it("flags a character the font lacks, and writes the same pages to Word", async () => {
+  it("flags a character the font lacks, and prints the notes on one page", async () => {
     expect(renderLessonNotes(booklet([section("practice", 1)], { teacherNotes: "A third ⅓" }), 0).issues[0].message).toMatch(/teaching notes/);
     const b = booklet([section("practice", 2)], { teacherNotes: notes });
     const notesPages = renderLessonNotes(b, 0).pages;

@@ -283,6 +283,6 @@ describe("Word answer canary", () => {
     }
     expect(leaks).toEqual([]);
     for (const kind of ["answer line", "table cell", "working", "diagram label"]) expect(checked[kind] ?? 0, JSON.stringify(checked)).toBeGreaterThan(0);
-    expect(Object.keys(checkedIn).length, JSON.stringify(checkedIn)).toBeGreaterThan(0);
+    for (const name of ["comparative bar charts", "tree diagrams", "Word test", "layout test"]) expect(checkedIn[name] ?? 0, JSON.stringify(checkedIn)).toBeGreaterThan(0);
   }, 300_000);
 });

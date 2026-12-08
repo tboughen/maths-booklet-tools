@@ -32,7 +32,7 @@ describe("the booklet's own name for a lesson", () => {
     expect(lessonWords({ lessonName: "SATs practice", lessonBadge: "SATs" })).toEqual({ badge: "SATs", name: "SATs practice", end: "End of SATs practice", numbered: true });
   });
 
-  it("prints the name on the start tile, the corner badge, the end band, the contents and the notes, PDF and Word", async () => {
+  it("prints the name on the start tile, the corner badge, the end band, the contents and the notes", async () => {
     const b = booklet({ lessonName: "Mock revision" });
     const r = renderBooklet(b);
     const all = r.pages.join("");
@@ -45,7 +45,7 @@ describe("the booklet's own name for a lesson", () => {
     expect(renderLessonNotes(b, 0).pages.join("")).toContain("Teaching notes · Mock revision 1");
   });
 
-  it("prints a cover lesson with no number anywhere, PDF and Word (Tim, 26 November 2026)", async () => {
+  it("prints a cover lesson with no number anywhere (Tim, 26 November 2026)", async () => {
     const b = booklet({ lessonName: "Cover lesson", lessonNumbered: false });
     const r = renderBooklet(b);
     const all = r.pages.join("");

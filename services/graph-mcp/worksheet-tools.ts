@@ -36,7 +36,7 @@ import { toolFailure } from "./tool-error";
 export const WORKSHEET_RENDERER_VERSION = "worksheet-a3-2" as const;
 export const BOOKLET_RENDERER_VERSION = "booklet-a4-2" as const;
 
-/** Worksheets and booklets: print-ready PDF, Word file (same layout) or the editable source. */
+/** Worksheets: print-ready PDF, Word file (same layout) or the editable source. Booklets: PDF or source only. */
 export type WorksheetFormat = "pdf" | "docx" | "json";
 /** A worksheet or a booklet: both travel through the same signed download links. */
 export type PrintDocument = Resource | Booklet;
@@ -321,11 +321,12 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
   async function bookletArtifacts(booklet: Booklet, format: WorksheetFormat, view: View, signal?: AbortSignal, numbering?: Numbering) {
     if (format === "json")
       return { body: Buffer.from(JSON.stringify(booklet, null, 2)), type: "application/json", name: bookletFileName(booklet).replace(/_A4\.pdf$/, ".json") };
+    // Booklets are PDF only (Tim, 8 December 2026): Word output did not work and the site's booklet editor replaces it.
+    // An old Word link is refused before any layout work.
+    if (format === "docx") throw new GraphError("invalid_download", "Booklets have no Word files; download the PDF or the editable JSON.");
     const r = renderBooklet(booklet, { view, numbering });
     if (r.issues.length) throw new GraphError("layout", `The booklet does not fit its pages yet: ${issuePlace(r.issues[0])}: ${r.issues[0].message}`);
     const pdfName = numbering ? lessonFileName(booklet, numbering.lessonOffset, view) : bookletFileName(booklet, view);
-    // Booklets are PDF only (Tim, 8 December 2026): Word output did not work and the site's booklet editor replaces it.
-    if (format === "docx") throw new GraphError("invalid_download", "Booklets have no Word files; download the PDF or the editable JSON.");
     // A one-lesson link prints only that lesson's pages, numbered as in the full booklet.
     const pages = numbering ? r.pages.slice(1) : r.pages;
     const pdf = await raster.worksheetPdf(pages, booklet.document.title, signal);

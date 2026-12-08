@@ -4,7 +4,7 @@ import { headingLineRoom, planBooklet, renderBooklet } from "./booklet-render";
 
 // NCETM links (Tim, 25 November 2026): one to three optional links a lesson, as a small chip at the
 // right-hand end of a stage's first heading or the Challenge heading, clickable in the teacher's
-// answers copy (PDF and Word) and absent from the pupil copy. Links only; nothing moves.
+// answers copy and absent from the pupil copy. Links only; nothing moves.
 
 const q = (title: string) => ({ title, items: [{ type: "text", text: "Work it out." }] });
 const STAIRS = { label: "Checkpoint 10: Staircases (slide 31)", url: "https://www.ncetm.org.uk/media/dsab43rx/y8_checkpoints_3_graphical_representations_of_linear_relationships.pptx" };
@@ -68,7 +68,7 @@ describe("NCETM links", () => {
     expect(r.issues.some((i) => /no room for the NCETM link/.test(i.message))).toBe(true);
   });
 
-  it("names the link's kind in the tag, in PDF and Word", async () => {
+  it("names the link's kind in the tag", async () => {
     const b = lesson([{ ...STAIRS, kind: "diagnose" }, { ...PAGE9, kind: "extend" }]);
     const svg = renderBooklet(b, { view: "answers" }).pages.join("");
     expect(svg).toContain("NCETM Diagnose");

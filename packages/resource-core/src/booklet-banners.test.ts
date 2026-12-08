@@ -182,7 +182,7 @@ describe("booklet Did you know bubble", () => {
     expect(short.total - short.h).toBeCloseTo(DID_YOU_KNOW.drop, 6);
   });
 
-  it("costs page 1 only the bubble's height, and Word draws it too", async () => {
+  it("costs page 1 only the bubble's height", async () => {
     const plain = planBooklet(booklet(cycles)).pages[0];
     const withFact = planBooklet(booklet(cycles, { didYouKnow: fact })).pages[0];
     const head = (p: typeof plain) => p.blocks.find((b) => b.kind === "head")?.h ?? 0;
