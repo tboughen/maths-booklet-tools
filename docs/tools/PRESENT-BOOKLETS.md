@@ -200,7 +200,8 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
     there Esc leaves Display even with a card open; Back to Display undoes it.
   - *Clock*: the ribbon shows only the time. Tapping it opens the clock card beside the ribbon (closed by a click
     anywhere else or Esc): Timer | Stopwatch, quick lengths 1, 2, 5, 10, 20 and 50 minutes, − 1 min and + 1 min (1 to
-    60 minutes), Start/Pause (Again when time is up), Reset, "Put a big clock on the board" and "Chime when time is up"
+    60 minutes; on a timer that has started they change the time left in place and it keeps running or stays
+    paused, never taking the last minute away; Tim, 8 Dec 2026), Start/Pause (Again when time is up), Reset, "Put a big clock on the board" and "Chime when time is up"
     (off by default, kept on this computer). The timer always opens on 5 minutes. Space still starts and pauses.
   - *Big clock on the board*: one clock only. While it is on, the ribbon shows a small "Clock on the board" button in
     place of the time. The board clock is dragged by its six dots (kept inside the screen and remembered on this

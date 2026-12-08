@@ -47,6 +47,24 @@ type Run = { watch: boolean; length: number; banked: number; since: number | nul
 const START: Run = { watch: false, length: START_MINUTES * 60, banked: 0, since: null };
 const elapsed = (r: Run, now: number) => r.banked + (r.since === null ? 0 : Math.max(0, Math.floor((now - r.since) / 1000)));
 const stopAt = (r: Run): Run => ({ ...r, banked: elapsed(r, Date.now()), since: null });
+/** A timer that has started (running, or paused part way) and has not yet run out. */
+const midway = (r: Run) => !r.watch && (r.since !== null || r.banked > 0) && r.banked < r.length;
+/**
+ * ± a minute (Tim, 8 Dec 2026): on a timer that has started, the minute is added to or taken from the time left and
+ * the timer carries on as it was, running or paused. It never takes the last minute away (− 1 min needs more than a
+ * minute left) and never leaves more than an hour to go. A timer not yet started, or run out, gets a new length.
+ */
+export function canNudge(r: Run, by: 1 | -1, now: number): boolean {
+  if (!midway(r)) return by < 0 ? r.length > 60 : r.length < MAX_MINUTES * 60;
+  const after = r.length - elapsed(r, now) + by * 60;
+  return after >= 1 && after <= MAX_MINUTES * 60;
+}
+export function nudgeRun(r: Run, by: 1 | -1, now: number): Run {
+  if (!canNudge(r, by, now)) return r;
+  if (!midway(r)) return { ...r, length: r.length + by * 60, banked: 0, since: null };
+  return { ...r, length: r.length + by * 60 };
+}
+export type { Run as DisplayRun };
 
 export function useDisplayClock() {
   const [run, setRun] = useState<Run>(START);
@@ -72,6 +90,7 @@ export function useDisplayClock() {
     setRun((r) => ({ ...r, banked: r.length, since: null }));
   }, [done, running]);
   const setMinutes = useCallback((m: number) => setRun((r) => ({ ...r, length: Math.min(MAX_MINUTES, Math.max(1, m)) * 60, banked: 0, since: null })), []);
+  const nudge = useCallback((by: 1 | -1) => { const t = Date.now(); setNow(t); setRun((r) => nudgeRun(r, by, t)); }, []);
   const reset = useCallback(() => setRun((r) => ({ ...r, banked: 0, since: null })), []);
   const setWatch = useCallback((w: boolean) => setRun((r) => (r.watch === w ? r : { ...r, watch: w, banked: 0, since: null })), []);
   // Start or pause; a timer that has run out starts again from its length.
@@ -89,6 +108,6 @@ export function useDisplayClock() {
   const fresh = useCallback(() => { setRun(START); setBoard(false); }, []);
   const setSpot = useCallback((s: BoardSpot) => { setSpotState(s); keep(BOARD_KEY, s); }, []);
   const setSound = useCallback((on: boolean) => { setSoundState(on); keep(CHIME_KEY, on); }, []);
-  return { watch: run.watch, setWatch, length: run.length, minutes: run.length / 60, left, up: passed, running, done, shown: run.watch ? passed : left, setMinutes, reset, toggle, fresh, board, setBoard, spot, setSpot, sound, setSound };
+  return { watch: run.watch, setWatch, length: run.length, minutes: run.length / 60, left, up: passed, running, done, shown: run.watch ? passed : left, setMinutes, nudge, canLess: canNudge(run, -1, now), canMore: canNudge(run, 1, now), reset, toggle, fresh, board, setBoard, spot, setSpot, sound, setSound };
 }
 export type DisplayClock = ReturnType<typeof useDisplayClock>;

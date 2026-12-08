@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Clock, Eye, GripVertical, LogOut, MoreHorizontal, Pencil, Printer, X } from "lucide-react";
 import type { BookletSection } from "./presentModel";
-import { clock, lessonStep, MAX_MINUTES, QUICK_MINUTES, sectionAt, startsSection, wheelSlots } from "./ribbonParts";
+import { clock, lessonStep, QUICK_MINUTES, sectionAt, startsSection, wheelSlots } from "./ribbonParts";
 import type { DisplayClock } from "./useDisplayClock";
 
 /**
@@ -197,8 +197,8 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
         {QUICK_MINUTES.map((m) => <button key={m} type="button" aria-pressed={c.minutes === m} onClick={() => c.setMinutes(m)}>{m} min</button>)}
       </div>
       <div className="present-clock-pair">
-        <button type="button" disabled={c.minutes <= 1} onClick={() => c.setMinutes(c.minutes - 1)}>− 1 min</button>
-        <button type="button" disabled={c.minutes >= MAX_MINUTES} onClick={() => c.setMinutes(c.minutes + 1)}>+ 1 min</button>
+        <button type="button" disabled={!c.canLess} onClick={() => c.nudge(-1)}>− 1 min</button>
+        <button type="button" disabled={!c.canMore} onClick={() => c.nudge(1)}>+ 1 min</button>
       </div>
     </>}
     <div className="present-clock-pair">
