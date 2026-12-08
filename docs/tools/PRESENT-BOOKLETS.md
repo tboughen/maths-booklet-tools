@@ -278,8 +278,13 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
 - **Tall cards** scroll inside the card with a white fade at the top or bottom; − and + zoom buttons
   (0.4 to 2, 1 fits the whole card) appear when a card needs scrolling or is zoomed. Each card's ink is in
   the card's own units, so it scrolls and zooms with the question.
-- Ink is class ink under keys `<build>|L<n>e` (worked example), `L<n>o` (Our turn), `L<n>y1..y10`; the
-  ink Worker accepts them. While the board is open, the pen bar's Clear clears the cards on the board;
+- **The pen writes anywhere on the board** (Tim, 8 Dec 2026): a stroke belongs where it starts. Started on
+  a card's question it is the card's ink; started anywhere else (gaps, headings, round the sheet) it is the
+  board's ink, drawn over everything in a board 1600 units wide, and kept for the board as it is (the two
+  cards, or the whiteboard showing). Buttons stay pressable with the pen out. To rub out board ink that runs
+  over a card, start the eraser off the card (or use Select).
+- Ink is class ink under keys `<build>|L<n>e` (worked example), `L<n>o` (Our turn), `L<n>y1..y10`, and the
+  board's `L<n>b` (two cards) and `L<n>by1..by10` (with that whiteboard); the ink Worker accepts them. While the board is open, the pen bar's Clear clears the cards on the board;
   Clear all clears sides and board cards. Escape puts the pen away, then closes the board.
 
 ## Checks

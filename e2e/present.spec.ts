@@ -1176,6 +1176,62 @@ test.describe("Model board on a touch screen", () => {
   });
 });
 
+test("the pen writes anywhere on the Model board: a stroke belongs where it starts (Tim, 8 Dec 2026)", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+  const lesson = booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, iDo: base, weDo: base, youDo: [base, base] }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const list = JSON.parse(fixture);
+  list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet").files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const board = page.getByRole("dialog", { name: `Model: ${spot.model!.title}` });
+  const cards = board.locator(".present-model-card");
+  await expect(cards.first().locator(".present-launch-picture")).toBeVisible();
+  const pen = page.getByRole("region", { name: /^Present A7\.04/ }).getByRole("button", { name: "Annotate" });
+  if (await pen.getAttribute("aria-pressed") !== "true") await page.keyboard.press("p");
+  const boardInk = board.locator(".present-model-boardink svg.qb-annotations"), cardInk = (i: number) => cards.nth(i).locator(".present-model-ink svg.qb-annotations");
+  await expect(boardInk).toHaveAttribute("data-strokes", "0");
+  const line = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8);
+    await page.mouse.up();
+  };
+  // Started in the gap between the cards, the stroke is the board's, even where it runs on over a card.
+  const a = (await cards.nth(0).boundingBox())!, b = (await cards.nth(1).boundingBox())!;
+  const gapX = (a.x + a.width + b.x) / 2, midY = b.y + b.height / 2;
+  await line({ x: gapX, y: midY }, { x: b.x + 120, y: midY + 20 });
+  await expect(boardInk).toHaveAttribute("data-strokes", "1");
+  await expect(cardInk(1)).toHaveAttribute("data-strokes", "0");
+  // Started on a card's question, it is the card's, and moves with it.
+  const body = (await cards.nth(0).locator(".present-model-body").boundingBox())!;
+  await line({ x: body.x + 40, y: body.y + 60 }, { x: body.x + 140, y: body.y + 80 });
+  await expect(cardInk(0)).toHaveAttribute("data-strokes", "1");
+  await expect(boardInk).toHaveAttribute("data-strokes", "1");
+  // The buttons still press with the pen out.
+  await cards.nth(0).getByRole("button", { name: "Next step" }).click();
+  await expect(cards.nth(0).locator(".present-model-dots")).toHaveAttribute("aria-label", "Step 1 of " + (await cards.nth(0).locator(".present-model-dots i").count()));
+  await expect(boardInk).toHaveAttribute("data-strokes", "1");
+  // The board's ink is kept for the board as it is: a whiteboard has a clean board, and the two cards get theirs back.
+  await board.getByRole("button", { name: "Whiteboards" }).click();
+  await expect(boardInk).toHaveAttribute("data-strokes", "0");
+  await board.getByRole("button", { name: "Close whiteboards" }).click();
+  await expect(boardInk).toHaveAttribute("data-strokes", "1");
+});
+
 test("a booklet without launches shows no Model buttons", async ({ page }) => {
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   await expect(page.locator(".present-side").first()).toBeVisible();
