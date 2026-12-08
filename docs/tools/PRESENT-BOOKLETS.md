@@ -211,7 +211,8 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
     there Esc leaves Display even with a card open; Back to Display undoes it.
   - *Clock*: the ribbon shows only the time. Tapping it opens the clock card beside the ribbon (closed by a click
     anywhere else or Esc): Timer | Stopwatch, quick lengths 1, 2, 5, 10, 20 and 50 minutes, − 1 min and + 1 min (1 to
-    60 minutes), Start/Pause (Again when time is up), Reset, "Put a big clock on the board" and "Chime when time is up"
+    60 minutes; on a timer that has started they change the time left in place and it keeps running or stays
+    paused, never taking the last minute away; Tim, 8 Dec 2026), Start/Pause (Again when time is up), Reset, "Put a big clock on the board" and "Chime when time is up"
     (off by default, kept on this computer). The timer always opens on 5 minutes. Space still starts and pauses.
   - *Big clock on the board*: one clock only. While it is on, the ribbon shows a small "Clock on the board" button in
     place of the time. The board clock is dragged by its six dots (kept inside the screen and remembered on this
@@ -258,19 +259,36 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   Whiteboards swaps the right card for "Whiteboard · like Q1 · n of 10" (whiteboard icon, never a
   question number) and the left card gets a Worked example | Our turn switch; the exit becomes "Back to
   Your turn" and goes to the question's side.
+- **The booklet's own layout** (Tim, 7 Dec 2026, the rule for every lesson): each card is drawn exactly as
+  it prints, steps, graph, table and answer in their printed places. The booklet's layout is condensed to
+  fit, and pupils follow along because they know where things are. Never move or re-flow a card's parts
+  for the board. Zoom 1 fits the whole card in its space.
 - **Steps.** Every frame is the card drawn by the booklet renderer in the pupil copy, so nothing moves
   under the ink. A worked example opens blank: its points and dashed steps come off the graph, its ratio
-  table cells are hidden, its scaling arrows are left off (`quietScaling`) and "Gradient = 3" becomes
-  an empty answer line; each step puts one thing back (points, right, up, first row, scaling, answer
-  written in with `given`). Our turn and the whiteboards open as printed and fill a row of hidden cells
-  each step, then the answer. The card's numbered steps are shown under the drawing and lit as it goes.
-  Back / Next step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and
-  the arrow keys step the card last used.
+  table cells are hidden, its scaling arrows are left off (`quietScaling`) and a bold written answer
+  ("**Gradient = 3**") reads "Gradient =" until the last step. Our turn and the whiteboards open as
+  printed and fill a row of hidden cells each step, then write the answer in (`given`). The card's own
+  numbered steps light in place (`lightSteps`: later steps grey, the step now highlighted). Back / Next
+  step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and the left and
+  right arrows step the card last used.
+- **Unit booklets** (Tim, 8 Dec 2026): presenting a unit booklet shows the Model boards of every lesson of its
+  unit that has launches. A unit booklet has no source of its own, so Present reads its lessons' current sources
+  and finds each lesson's sides in the unit PDF by the first printed words of its Worked example, Our turn and
+  launched question (`unitLaunches.ts`): at least two must be found, each on one page, all the same distance in.
+  A unit printed from another version of a lesson gets no Model buttons for that lesson. Ink keys use
+  `L<lesson number × 5 + launch>`, so a lesson gaining launches never moves another lesson's ink.
+- **Parts and working lines** (Tim, 8 Dec 2026, every lesson): in print order. A worked example's
+  opening text up to the one that asks is the question; every later text line is working, left off the
+  drawing until its step, and a part's working comes back part by part; the last line is the answer
+  (red). A question's answers (in parts, answer frames with blanks, working spaces, choices, and
+  diagrams drawn only on the answers copy) are written in one item a step, drawn from the answers copy,
+  which has the pupil copy's layout, so nothing moves (`hide` / `show` on a frame, marked groups
+  `data-item`). Steps light by stage order except the gradient method's four.
 - **Colour** (screen only, on by default, remembered on the device): the marks a step added are painted
   (`src/library/present/modelColour.ts`, by comparing frames): points pink, right blue, up green, x
   column blue, y column green, scaling pink, answer red.
 - **Tall cards** scroll inside the card with a white fade at the top or bottom; − and + zoom buttons
-  (0.4 to 2, 1 fits the width) appear when a card needs scrolling or is zoomed. Each card's ink is in
+  (0.4 to 2, 1 fits the whole card) appear when a card needs scrolling or is zoomed. Each card's ink is in
   the card's own units, so it scrolls and zooms with the question.
 - Ink is class ink under keys `<build>|L<n>e` (worked example), `L<n>o` (Our turn), `L<n>y1..y10`; the
   ink Worker accepts them. While the board is open, the pen bar's Clear clears the cards on the board;

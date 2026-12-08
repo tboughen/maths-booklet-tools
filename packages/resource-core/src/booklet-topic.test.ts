@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { validateBooklet, type Booklet } from "./booklet";
 import { bookletFileName, issuePlace, planBooklet, renderBooklet, topicLessonBooklet, topicPartBooklet, planRevision } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
 
 // The four topic pages (BOOKLET-STANDARD N30, Tim 25 November 2026): cover, topic introduction,
 // lessons, Know it (the fold-over page) and Do it (the revision page on the back cover).
@@ -33,7 +31,6 @@ function booklet(doc: Record<string, unknown> = {}, count = 1): Booklet {
     document: { kind: "booklet-a4", title: "Algebraic proficiency", code: "A4", notation: "maths", intro, retrieval, revision, lessons: Array.from({ length: count }, (_, i) => lesson(`Lesson title ${i}`)), ...doc },
   });
 }
-const fonts = { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) };
 
 describe("the four topic pages", () => {
   it("lists the topic introduction, lessons, Know it and Do it on the cover with their pages", () => {
@@ -97,16 +94,6 @@ describe("the four topic pages", () => {
     expect(planBooklet(b).contents[1].title).toBe("A4.01 Notation");
   });
 
-  it("writes the revision page and Know it headings to Word", async () => {
-    const { bytes } = await writeBookletDocx(booklet(), { view: "pupil", fonts, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-    const xml = Object.entries(unzipSync(bytes))
-      .filter(([k]) => k.endsWith(".xml"))
-      .map(([, v]) => strFromU8(v))
-      .join("\n");
-    expect(xml).toContain("Inside this booklet");
-    expect(xml).toContain("Spot it");
-    expect(xml).toContain("Answers, upside down");
-  });
 });
 
 // Units in parts (N33, Tim 25 November 2026): the copier finishers staple at most 60 sides (Tim, 6 December 2026).
@@ -146,11 +133,4 @@ describe("a unit in parts", () => {
     expect(tall.rows.map((r) => r.cards.length)).toEqual([2, 2]);
   });
 
-  it("puts the lettered code on the Word cover", async () => {
-    const whole = booklet({}, 3);
-    const p = topicPartBooklet(whole, 0, 1, { n: 1, of: 2 }, { retrieval: whole.document.retrieval, revision: { ...whole.document.revision!, cards: whole.document.revision!.cards.slice(0, 2) } });
-    const { bytes } = await writeBookletDocx(p, { view: "pupil", fonts, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-    const zip = unzipSync(bytes);
-    expect(strFromU8(zip["word/document.xml"])).toContain(">A4a<");
-  });
 });

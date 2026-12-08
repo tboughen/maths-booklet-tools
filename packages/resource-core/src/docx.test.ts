@@ -2,9 +2,7 @@ import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { comparativeBarCharts, treeDiagrams } from "./fixtures";
 import { obfuscateFont, writeWorksheetDocx, WORD_FOOT_MM, type DocxOptions } from "./docx";
-import { lessonPagesOf, renderBooklet, renderResource, singleLessonBooklet, styles, validate, validateBooklet, type Resource } from "./index";
-import { planBooklet } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
+import { renderBooklet, renderResource, singleLessonBooklet, styles, validate, validateBooklet, type Resource } from "./index";
 import { a7Booklet } from "./booklet-fixtures";
 import { wordSample } from "./word-sample";
 import { layoutSample } from "./layout-sample";
@@ -146,143 +144,6 @@ describe("Word output for worksheets", () => {
   });
 });
 
-describe("Word output for booklets", () => {
-  async function word(doc: typeof a7Booklet, view: "pupil" | "answers" = "pupil", lesson?: number) {
-    const one = lesson === undefined ? null : singleLessonBooklet(doc, lesson);
-    const r = await writeBookletDocx(one ? one.booklet : doc, { ...options(view), numbering: one?.numbering });
-    const files = unzipSync(r.bytes);
-    const text = (name: string) => strFromU8(files[name]);
-    return { ...r, files, text, document: text("word/document.xml") };
-  }
-  const mm = (v: string | null) => (Number(v) * 25.4) / 1440;
-
-  it("writes stacked fractions as Word equations with maths notation, and plain text without", async () => {
-    const maths = await word(a7Booklet, "answers", 1);
-    expect(maths.document).toContain("<m:f>");
-    expect(maths.document).not.toContain("{1/3}");
-    const plain = structuredClone(a7Booklet);
-    plain.document.notation = "plain";
-    const typed = await word(plain, "answers", 1);
-    expect(typed.document).not.toContain("<m:f>");
-    expect(typed.document).toContain("{1/3}");
-  });
-
-  it("writes a well-formed package with one fixed page per planned page", async () => {
-    const full = renderBooklet(a7Booklet);
-    for (const view of ["pupil", "answers"] as const) {
-      for (const lesson of [undefined, 0, 1]) {
-        const w = await word(a7Booklet, view, lesson);
-        for (const xml of Object.keys(w.files).filter((f) => f.endsWith(".xml") || f.endsWith(".rels")))
-          expect(parse(w.text(xml)).getElementsByTagName("parsererror"), xml).toHaveLength(0);
-        expect(w.issues).toEqual([]);
-        const expected = lesson === undefined ? full.pages.length : lessonPagesOf(a7Booklet, lesson, { view }).pages.length;
-        expect(w.pages).toBe(expected);
-        // Every page opens with a page break of its own, or follows a section break (a lesson's last page is a
-        // section of its own, for its end band: N11), so Word never chooses where pages end.
-        const breaks = (w.document.match(/<w:pageBreakBefore\/>/g)?.length ?? 0) + (w.document.match(/<w:type w:val="nextPage"\/><w:pgSz/g)?.length ?? 0) - 1;
-        expect(breaks).toBe(expected - 1);
-        expect(w.document).not.toContain('<w:br w:type="page"/>');
-        // Numbered as in the whole booklet: a lesson file starts at the lesson's first page and has no cover.
-        expect(w.document).toContain(`<w:pgNumType w:start="${lesson === undefined ? 1 : full.lessonPages[lesson]}"/>`);
-        expect(w.document.includes("<w:titlePg/>")).toBe(lesson === undefined);
-        expect(w.document.includes("Inside this booklet")).toBe(lesson === undefined);
-      }
-    }
-  });
-
-  it("sets A4 portrait pages with the layout's margins and a footer from the plan", async () => {
-    const w = await word(a7Booklet);
-    const xml = parse(w.document);
-    // One section per run of ordinary pages and one for each lesson's last page, whose footer is the end band (N11).
-    const sections = [...xml.getElementsByTagNameNS(W, "sectPr")];
-    const lessons = a7Booklet.document.lessons.length;
-    expect(sections).toHaveLength(2 * lessons);
-    expect((sections[sections.length - 1].parentNode as Element | null)?.localName).toBe("body");
-    const endFooters = Object.keys(w.files).filter((f) => /^word\/footer-end\d+\.xml$/.test(f));
-    expect(endFooters).toHaveLength(lessons);
-    for (const f of endFooters) {
-      const band = w.text(f);
-      expect(band).toContain("End of lesson");
-      expect(band).toContain(">STOP<");
-      expect(band).toContain('<w:fldSimple w:instr=" PAGE ">');
-    }
-    const size = xml.getElementsByTagNameNS(W, "pgSz")[0];
-    expect([size.getAttribute("w:w"), size.getAttribute("w:h"), size.getAttribute("w:orient")]).toEqual(["11906", "16838", null]);
-    const margin = xml.getElementsByTagNameNS(W, "pgMar")[0];
-    expect(mm(margin.getAttribute("w:left"))).toBeCloseTo(12, 1);
-    // Content ends at 281 mm; Word's bottom margin gives back WORD_FOOT_MM for a fractionally taller card.
-    expect(mm(margin.getAttribute("w:bottom"))).toBeCloseTo(297 - 281 - WORD_FOOT_MM, 1);
-    // The footer sits below the content area, so it never pushes a page's content.
-    const footerTop = 297 - mm(margin.getAttribute("w:footer")) - 0.36 - 6.34;
-    expect(footerTop).toBeGreaterThan(297 - mm(margin.getAttribute("w:bottom")));
-    // A lesson's last page: the end band's footer starts where that section's text area stops (N11).
-    for (const sec of sections.filter((x) => x.getElementsByTagNameNS(W, "footerReference")[0].getAttribute("r:id")?.startsWith("rIdEndFooter"))) {
-      const m = sec.getElementsByTagNameNS(W, "pgMar")[0];
-      const bandTop = 297 - mm(m.getAttribute("w:footer")) - 0.36 - 10;
-      expect(bandTop).toBeGreaterThanOrEqual(297 - mm(m.getAttribute("w:bottom")) - 0.01);
-      expect(297 - mm(m.getAttribute("w:bottom"))).toBeGreaterThan(281);
-    }
-    const footer = w.text("word/footer1.xml");
-    expect(footer).toContain('<w:fldSimple w:instr=" PAGE ">');
-    expect(footer).not.toContain("A7 · Algebraic proficiency: visualising");
-    // Only the page number, centred (booklet standard N9).
-    expect(footer).toContain('<w:jc w:val="center"/>');
-    // The cover's own footer is empty.
-    expect(w.text("word/footer2.xml")).not.toContain("<w:tbl>");
-    expect(w.text("[Content_Types].xml")).toContain('PartName="/word/footer1.xml"');
-  });
-
-  it("pins every row of cards to its planned height and never lets a row split", async () => {
-    const plan = planBooklet(a7Booklet);
-    const planned = plan.pages.flatMap((p) => p.blocks.filter((b) => b.kind === "row"));
-    const xml = parse((await word(a7Booklet)).document);
-    const body = xml.getElementsByTagNameNS(W, "body")[0];
-    // Card rows are body-level tables whose cells carry the card frame.
-    const rows = [...body.childNodes]
-      .filter((n): n is Element => (n as Element).localName === "tbl")
-      .map((t) => t.getElementsByTagNameNS(W, "tr")[0])
-      .filter((tr) => [...tr.childNodes].some((c) => (c as Element).getElementsByTagNameNS?.(W, "top")[0]?.getAttribute("w:sz") === "10"))
-      // The introduction's three boxes are framed like cards, but are not lesson rows.
-      .filter((tr) => !tr.textContent?.includes("What will I learn?"));
-    expect(rows).toHaveLength(planned.length);
-    rows.forEach((tr, i) => {
-      const trPr = [...tr.childNodes].find((c) => (c as Element).localName === "trPr") as Element;
-      expect(trPr.getElementsByTagNameNS(W, "cantSplit")).toHaveLength(1);
-      const h = trPr.getElementsByTagNameNS(W, "trHeight")[0];
-      expect(h.getAttribute("w:hRule")).toBe("atLeast");
-      expect(mm(h.getAttribute("w:val"))).toBeCloseTo(planned[i].h - 0.9, 1);
-      // Side-by-side cards are one border narrower than their half, with the gap between.
-      const cells = [...tr.childNodes].filter((c): c is Element => (c as Element).localName === "tc");
-      const widths = cells.map((c) => mm(c.getElementsByTagNameNS(W, "tcW")[0].getAttribute("w:w")));
-      if (planned[i].kind === "row" && planned[i].cards.length === 2) {
-        expect(widths[0]).toBeCloseTo(90.5 - 0.45, 1);
-        expect(widths[1]).toBeCloseTo(5.45, 1);
-        expect(widths[2]).toBeCloseTo(90.5 - 0.45, 1);
-      }
-    });
-  });
-
-  it("lists the planned page numbers on the cover and keeps answers out of the pupil file", async () => {
-    const plan = planBooklet(a7Booklet);
-    const pupil = (await word(a7Booklet)).document;
-    for (const c of plan.contents) expect(pupil).toContain(`<w:t xml:space="preserve">${c.page}</w:t>`);
-    const colour = styles.mathsdock.answer.slice(1).toUpperCase();
-    expect(pupil).not.toContain(colour);
-    expect((await word(a7Booklet, "answers")).document).toContain(colour);
-    // No paragraph uses automatic line spacing except pictures.
-    expect(pupil.match(/w:lineRule="auto"/g)?.length ?? 0).toBe((pupil.match(/<w:drawing>/g) ?? []).length);
-  });
-
-  it("is deterministic and reports the same problems as the PDF", async () => {
-    expect((await word(a7Booklet)).bytes).toEqual((await word(structuredClone(a7Booklet))).bytes);
-    const tall = structuredClone(a7Booklet);
-    tall.document.lessons[0].sections[0].cards[0].items.push({ type: "space", kind: "working", heightMm: 200 }, { type: "space", kind: "working", heightMm: 100 });
-    const w = await word(tall);
-    expect(w.issues.length).toBeGreaterThan(0);
-    expect(w.issues.slice(0, renderBooklet(tall).issues.length)).toEqual(renderBooklet(tall).issues);
-  });
-});
-
 describe("stacked fractions in the SVG pages", () => {
   it("draws {a/b} stacked and keeps plain sheets unchanged", () => {
     const svg = renderResource(wordSample).pages.join("");
@@ -330,12 +191,13 @@ describe("stacked fractions in the SVG pages", () => {
   });
 });
 
-describe("Word answer canary", () => {
+describe("answer canary: Word worksheets and booklet pages", () => {
   // Answer canary for the Word files (gate 7 does the same for diagram artwork): plant a sentinel in
   // one hidden slot at a time and look for it in every part of the pupil package and in every
   // picture handed to the picture maker. A control shows the same slot, so a slot only counts when
-  // the writer would have printed it. Hidden working must not print in either file. Worksheets and
-  // booklets (whole, and one lesson printed on its own) are both checked.
+  // the writer would have printed it. Hidden working must not print in either file. Booklets have no
+  // Word files (8 December 2026): their printed pages (the drawn text of the SVG the PDF is made from,
+  // whole booklet and one lesson printed on its own) are checked the same way.
   it("keeps every hidden slot out of every part of the pupil file", async () => {
     type Json = Record<string, unknown>;
     type Slot = { path: (string | number)[]; hide: (o: Json, s: string) => void; show?: (o: Json, s: string) => void; kind: string };
@@ -380,23 +242,28 @@ describe("Word answer canary", () => {
       (how === "hide" ? slot.hide : slot.show!)(node as Json, s);
       return copy;
     };
-    type Writer = (raw: unknown, o: DocxOptions) => Promise<Uint8Array> | null;
+    type Writer = (raw: unknown, o: DocxOptions) => Promise<Uint8Array | string> | null;
     const worksheet: Writer = (raw, o) => {
       let doc: Resource;
       try { doc = validate(raw); } catch { return null; }
       return writeWorksheetDocx(doc, o).then((r) => r.bytes);
     };
-    const booklet = (): Writer => (raw, o) => {
+    /** The drawn text of a booklet's printed pages (what its PDF prints), whole or one lesson on its own. */
+    const drawn = (pages: string[]) => pages.map((svg) => [...svg.matchAll(/>([^<]*)</g)].map((m) => m[1]).join(" ")).join("\n");
+    const bookletPages = (lesson?: number): Writer => (raw, o) => {
       let doc: ReturnType<typeof validateBooklet>;
       try { doc = validateBooklet(raw); } catch { return null; }
-      return writeBookletDocx(doc, o).then((r) => r.bytes);
+      if (lesson === undefined) return Promise.resolve(drawn(renderBooklet(doc, { view: o.view }).pages));
+      const one = singleLessonBooklet(doc, lesson);
+      return Promise.resolve(drawn(renderBooklet(one.booklet, { view: o.view, numbering: one.numbering }).pages));
     };
     /** Every package part as text, plus the drawn text of each picture the writer asked for. */
     async function everything(write: Writer, raw: unknown, view: "pupil" | "answers") {
       const pictures: string[] = [];
       const made = write(raw, { ...options(view), picture: (svg) => (pictures.push(svg), { svg, png: new Uint8Array([137, 80, 78, 71]) }) });
       if (made === null) return null;
-      const parts = Object.values(unzipSync(await made)).map((b) => Buffer.from(b).toString("latin1"));
+      const out = await made;
+      const parts = typeof out === "string" ? [out] : Object.values(unzipSync(out)).map((b) => Buffer.from(b).toString("latin1"));
       return [...parts, ...pictures.map((svg) => [...svg.matchAll(/>([^<]*)</g)].map((m) => m[1]).join(" "))].join("\n");
     }
     const checked: Record<string, number> = {}, checkedIn: Record<string, number> = {}, leaks: string[] = [];
@@ -405,7 +272,8 @@ describe("Word answer canary", () => {
       ["tree diagrams", treeDiagrams, worksheet],
       ["Word test", wordSample, worksheet],
       ["layout test", layoutSample, worksheet],
-      ["example booklet", a7Booklet, booklet()],
+      ["example booklet", a7Booklet, bookletPages()],
+      ["example booklet lesson 2", a7Booklet, bookletPages(1)],
     ];
     for (const [name, doc, write] of sources) {
       for (const slot of slots(doc)) {
@@ -429,6 +297,6 @@ describe("Word answer canary", () => {
     }
     expect(leaks).toEqual([]);
     for (const kind of ["answer line", "table cell", "working", "diagram label"]) expect(checked[kind] ?? 0, JSON.stringify(checked)).toBeGreaterThan(0);
-    expect(checkedIn["example booklet"] ?? 0, JSON.stringify(checkedIn)).toBeGreaterThan(5);
+    for (const name of ["comparative bar charts", "tree diagrams", "Word test", "layout test", "example booklet", "example booklet lesson 2"]) expect(checkedIn[name] ?? 0, JSON.stringify(checkedIn)).toBeGreaterThan(0);
   }, 300_000);
 });

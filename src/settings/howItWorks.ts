@@ -79,7 +79,7 @@ export const comparison: { label: string; values: Record<Lane["id"], string> }[]
   { label: "Script checks", values: { lesson: "Yes", change: "Yes", cover: "Yes", idea: "No" } },
   { label: "Blind solver and reviewer", values: { lesson: "Yes, up to three rounds", change: "Rebuilt to the booklet standard", cover: "No", idea: "No" } },
   { label: "Lands in", values: { lesson: "Resource library, Waiting", change: "Resource library, new version Waiting", cover: "Cover library, Waiting", idea: "Noticeboard, Ideas" } },
-  { label: "Files", values: { lesson: "Pupil and answers, PDF and Word", change: "Pupil and answers, PDF and Word", cover: "PDF only", idea: "None" } },
+  { label: "Files", values: { lesson: "Pupil and answers PDFs, plus the source for Edit", change: "Pupil and answers PDFs, plus the source for Edit", cover: "PDF only", idea: "None" } },
   { label: "Typical wait", values: { lesson: "Usually the next morning, as capacity allows", change: "Usually the next morning", cover: "About 15 minutes", idea: "Until Tim answers" } },
 ];
 

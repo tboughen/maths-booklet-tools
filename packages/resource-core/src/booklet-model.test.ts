@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { a7Booklet, exampleLessonSource } from "./booklet-fixtures";
 import { validateBooklet, type Booklet } from "./booklet";
-import { launchSpots, modelPictures, normalCard, readLaunchSource } from "./booklet-launch";
+import { itemGroup, launchSpots, modelPictures, normalCard, readLaunchSource } from "./booklet-launch";
 import { modelCard, modelSection, quietScaling } from "./booklet-model";
 
 // The model lesson (A7.03, positive gradients): a worked section with its Worked example and Our turn, then Your turn.
@@ -32,7 +32,8 @@ describe("Model board", () => {
     expect(m.frames.map((f) => f.stage)).toEqual(["start", "points", "right", "up", "row", "scale", "answer"]);
     expect(m.frames.map((f) => f.step)).toEqual([-1, 0, 1, 1, 2, 3, 3]);
     const first = m.frames[0].card, last = m.frames.at(-1)!.card;
-    expect(first.items.some((i) => i.type === "steps")).toBe(false);
+    // The booklet's own layout: the steps stay where they print.
+    expect(first.items.map((i) => i.type)).toEqual(card(WORKED, 0).items.map((i) => i.type));
     expect(graphOf(first).map((o) => o.kind)).toEqual(["straight"]);
     expect(graphOf(last)).toHaveLength(5);
     expect(tableOf(first).rows.flatMap((r) => r.cells.map((c) => c.kind))).toEqual(["hidden", "hidden", "hidden", "hidden"]);
@@ -40,8 +41,8 @@ describe("Model board", () => {
     expect(m.frames[0].quiet).toBe(true);
     expect(m.frames.at(-1)!.quiet).toBe(false);
     expect(tableOf(last).rows.flatMap((r) => r.cells.map((c) => c.kind))).toEqual(["number", "number", "number", "number"]);
-    expect(first.items.at(-1)).toMatchObject({ type: "answerLine", prefix: "**Gradient =**", answer: "2" });
-    expect(last.items.at(-1)).toMatchObject({ type: "answerLine", answer: "2", given: true });
+    expect(first.items.at(-1)).toMatchObject({ type: "text", text: "**Gradient =**" });
+    expect(last.items.at(-1)).toMatchObject({ type: "text", text: "**Gradient = 2**" });
   });
 
   it("opens Our turn as pupils see it and fills a row of blanks each step, then writes the answer in", () => {
@@ -75,5 +76,35 @@ describe("Model board", () => {
 
   it("leaves a table's arrows and hidden operation slots off", () => {
     expect(quietScaling('<g class="ratio-scaling-arrow"><path d="M0 0"/></g><g class="ratio-operation" data-hidden="true"><path d="M1 1"/></g><g class="ratio-operation"><text>÷ 2</text></g>')).toBe('<g class="ratio-operation"><text>÷ 2</text></g>');
+  });
+
+  it("builds up lettered parts and working lines in print order, without moving anything (8 Dec 2026)", () => {
+    const part = (text: string, ...items: unknown[]) => ({ type: "part", text, items });
+    const worked = {
+      title: "Worked example",
+      items: [
+        { type: "text", text: "The graph shows the cost of hiring a bike." },
+        { type: "space", kind: "working", heightMm: 8 },
+        { type: "text", text: "1 square up is £10." },
+        part("Write down the cost at the start.", { type: "text", text: "0 hours: **£10**." }),
+        part("Write down the cost for 2 hours.", { type: "text", text: "**£20**." }),
+      ],
+    } as unknown as Parameters<typeof modelCard>[0];
+    const w = modelCard(worked, true);
+    expect(w.frames.map((f) => f.stage)).toEqual(["start", "line", "line", "answer"]);
+    expect(w.frames.map((f) => f.hide ?? [])).toEqual([["2", "3.0", "4.0"], ["3.0", "4.0"], ["4.0"], []]);
+    const ours = { title: "Our turn", items: [worked.items[0], part("Write down the cost at the start.", { type: "answerLine", prefix: "", suffix: "", answer: "10", inline: true }), part("For how long?", { type: "answerLine", prefix: "", suffix: "hours", answer: "3", inline: true })] } as unknown as Parameters<typeof modelCard>[0];
+    const o = modelCard(ours, false);
+    expect(o.frames.map((f) => f.stage)).toEqual(["start", "reveal", "reveal"]);
+    expect(o.frames.map((f) => f.show ?? [])).toEqual([[], ["1.0"], ["1.0", "2.0"]]);
+    // Every frame is the printed card: hiding and writing in never change an item.
+    expect(o.frames.every((f) => JSON.stringify(f.card.items) === JSON.stringify(ours.items))).toBe(true);
+  });
+
+  it("finds an item's whole marked group, nested groups included", () => {
+    const svg = '<g data-item="1"><g><text>a</text></g><g data-item="1.0"></g></g><g data-item="2"></g>';
+    const at = itemGroup(svg, "1")!;
+    expect(svg.slice(at[0], at[1])).toBe('<g data-item="1"><g><text>a</text></g><g data-item="1.0"></g></g>');
+    expect(itemGroup(svg, "3")).toBeNull();
   });
 });
