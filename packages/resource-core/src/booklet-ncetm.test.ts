@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { validateBooklet, type Booklet } from "./booklet";
 import { headingLineRoom, planBooklet, renderBooklet } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
 
 // NCETM links (Tim, 25 November 2026): one to three optional links a lesson, as a small chip at the
 // right-hand end of a stage's first heading or the Challenge heading, clickable in the teacher's
-// answers copy (PDF and Word) and absent from the pupil copy. Links only; nothing moves.
+// answers copy and absent from the pupil copy. Links only; nothing moves.
 
 const q = (title: string) => ({ title, items: [{ type: "text", text: "Work it out." }] });
 const STAIRS = { label: "Checkpoint 10: Staircases (slide 31)", url: "https://www.ncetm.org.uk/media/dsab43rx/y8_checkpoints_3_graphical_representations_of_linear_relationships.pptx" };
@@ -24,11 +22,6 @@ const lesson = (links: Record<string, unknown>[]) =>
     { kind: "worked", title: "Whole-number gradients", columns: 2, startBanner: "Stage 1", cards: [q("Worked example"), q("Our turn")], ...(links[0] ? { ncetm: links[0] } : {}) },
     { kind: "challenge", instruction: "Show your working.", columns: 2, cards: [q("Challenge A"), q("Challenge B")], ...(links[1] ? { ncetm: links[1] } : {}) },
   ]);
-const docx = async (b: Booklet, view: "pupil" | "answers") => {
-  const { bytes } = await writeBookletDocx(b, { view, fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-  const files = unzipSync(bytes);
-  return { body: strFromU8(files["word/document.xml"]), rels: strFromU8(files["word/_rels/document.xml.rels"]) };
-};
 
 describe("NCETM links", () => {
   it("prints a clickable chip in the answers copy only", () => {
@@ -50,16 +43,6 @@ describe("NCETM links", () => {
     expect(linked.pages.map((p) => p.blocks.map((x) => [x.kind, x.y, x.h]))).toEqual(plain.pages.map((p) => p.blocks.map((x) => [x.kind, x.y, x.h])));
   });
 
-  it("writes real Word hyperlinks in the answers copy and none in the pupil copy", async () => {
-    const b = lesson([STAIRS, PAGE9]);
-    const a = await docx(b, "answers");
-    expect(a.body.match(/<w:hyperlink r:id="rIdLink\d"/g)).toHaveLength(2);
-    expect(a.rels).toContain(`Target="${STAIRS.url}" TargetMode="External"`);
-    expect(a.rels).toContain(`Target="${PAGE9.url.replace("&", "&amp;")}" TargetMode="External"`);
-    const p = await docx(b, "pupil");
-    expect(p.body).not.toContain("w:hyperlink");
-    expect(p.rels).not.toContain("ncetm");
-  });
 
   it("accepts only NCETM addresses", () => {
     expect(() => lesson([{ label: "Elsewhere", url: "https://example.com/x" }])).toThrow(/ncetm\.org\.uk/);
@@ -85,14 +68,11 @@ describe("NCETM links", () => {
     expect(r.issues.some((i) => /no room for the NCETM link/.test(i.message))).toBe(true);
   });
 
-  it("names the link's kind in the tag, in PDF and Word", async () => {
+  it("names the link's kind in the tag", async () => {
     const b = lesson([{ ...STAIRS, kind: "diagnose" }, { ...PAGE9, kind: "extend" }]);
     const svg = renderBooklet(b, { view: "answers" }).pages.join("");
     expect(svg).toContain("NCETM Diagnose");
     expect(svg).toContain("NCETM Extend");
-    const a = await docx(b, "answers");
-    expect(a.body).toContain("NCETM Diagnose");
-    expect(a.body).toContain("NCETM Extend");
     expect(() => lesson([{ ...STAIRS, kind: "teach" }])).toThrow();
   });
 

@@ -489,7 +489,7 @@ export function bannerFrag(label: string, end: boolean, st: HouseStyle, note = "
  * The NCETM chip (Tim, 25 November 2026): a small pale-blue box at the right-hand end of a section's
  * heading line, in the answers copy only, linking to an NCETM page or Checkpoints slide. It sits in
  * space the heading line already leaves empty, so it never moves anything: pupil and answers pages
- * keep the same layout. Word draws the same text (booklet-docx).
+ * keep the same layout.
  */
 /** Pale green with dark green text and a thick left bar, like the misconception boxes (Tim, 26 November 2026): unlike the navy house colour, black text, the pink-purple answers and the amber misconception boxes, so the chip stands out. */
 export const NCETM_CHIP = { size: 8 * 0.3528, padX: 1.4, h: 4.4, gap: 6, minLabel: 12, tag: "NCETM", arrow: "", ink: "#14532d", edge: "#16a34a", fill: "#dcfce7", bar: 0.9 } as const;
@@ -539,8 +539,7 @@ function ncetmChip(link: { label: string; url: string; tag: string; live: boolea
  * Common misconceptions (Tim, 25 November 2026): in the ANSWERS copy only, the footer of the page
  * where a section starts carries an amber "Watch for" box left of the page number and an "Ask" box
  * (the question to ask, then the source) to its right. The footer is empty in both copies, so no
- * layout moves. Each box holds at most two lines at full size; text is never shrunk to fit. Word
- * draws the same boxes in that page's own footer (booklet-docx).
+ * layout moves. Each box holds at most two lines at full size; text is never shrunk to fit.
  */
 export const MISCONCEPTION = {
   top: 284.3,
