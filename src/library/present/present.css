@@ -249,6 +249,7 @@
 .present-model-content { position: relative; }
 .present-model-flow { position: relative; }
 .present-model-ink { position: absolute; inset: 0; }
+.present-model-boardink { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .present-launch-picture.is-model { position: relative; }
 .present-launch-picture svg { display: block; }
 .present-model-foot { flex: none; display: flex; gap: 10px; align-items: center; padding: 12px 0 14px; border-top: 2px solid #eef1f4; background: #fff; }
