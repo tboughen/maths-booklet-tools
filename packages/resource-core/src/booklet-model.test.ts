@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { a7Booklet, exampleLessonSource } from "./booklet-fixtures";
 import { validateBooklet, type Booklet } from "./booklet";
-import { launchSpots, modelPictures, normalCard, readLaunchSource } from "./booklet-launch";
+import { itemGroup, launchSpots, modelPictures, normalCard, readLaunchSource } from "./booklet-launch";
 import { modelCard, modelSection, quietScaling } from "./booklet-model";
 
 // The model lesson (A7.03, positive gradients): a worked section with its Worked example and Our turn, then Your turn.
@@ -76,5 +76,35 @@ describe("Model board", () => {
 
   it("leaves a table's arrows and hidden operation slots off", () => {
     expect(quietScaling('<g class="ratio-scaling-arrow"><path d="M0 0"/></g><g class="ratio-operation" data-hidden="true"><path d="M1 1"/></g><g class="ratio-operation"><text>÷ 2</text></g>')).toBe('<g class="ratio-operation"><text>÷ 2</text></g>');
+  });
+
+  it("builds up lettered parts and working lines in print order, without moving anything (8 Dec 2026)", () => {
+    const part = (text: string, ...items: unknown[]) => ({ type: "part", text, items });
+    const worked = {
+      title: "Worked example",
+      items: [
+        { type: "text", text: "The graph shows the cost of hiring a bike." },
+        { type: "space", kind: "working", heightMm: 8 },
+        { type: "text", text: "1 square up is £10." },
+        part("Write down the cost at the start.", { type: "text", text: "0 hours: **£10**." }),
+        part("Write down the cost for 2 hours.", { type: "text", text: "**£20**." }),
+      ],
+    } as unknown as Parameters<typeof modelCard>[0];
+    const w = modelCard(worked, true);
+    expect(w.frames.map((f) => f.stage)).toEqual(["start", "line", "line", "answer"]);
+    expect(w.frames.map((f) => f.hide ?? [])).toEqual([["2", "3.0", "4.0"], ["3.0", "4.0"], ["4.0"], []]);
+    const ours = { title: "Our turn", items: [worked.items[0], part("Write down the cost at the start.", { type: "answerLine", prefix: "", suffix: "", answer: "10", inline: true }), part("For how long?", { type: "answerLine", prefix: "", suffix: "hours", answer: "3", inline: true })] } as unknown as Parameters<typeof modelCard>[0];
+    const o = modelCard(ours, false);
+    expect(o.frames.map((f) => f.stage)).toEqual(["start", "reveal", "reveal"]);
+    expect(o.frames.map((f) => f.show ?? [])).toEqual([[], ["1.0"], ["1.0", "2.0"]]);
+    // Every frame is the printed card: hiding and writing in never change an item.
+    expect(o.frames.every((f) => JSON.stringify(f.card.items) === JSON.stringify(ours.items))).toBe(true);
+  });
+
+  it("finds an item's whole marked group, nested groups included", () => {
+    const svg = '<g data-item="1"><g><text>a</text></g><g data-item="1.0"></g></g><g data-item="2"></g>';
+    const at = itemGroup(svg, "1")!;
+    expect(svg.slice(at[0], at[1])).toBe('<g data-item="1"><g><text>a</text></g><g data-item="1.0"></g></g>');
+    expect(itemGroup(svg, "3")).toBeNull();
   });
 });
