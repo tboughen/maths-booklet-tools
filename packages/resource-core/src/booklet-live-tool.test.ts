@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { validateBooklet, type Booklet } from "./booklet";
 import { LIVE_CHIP, planBooklet, renderBooklet } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
 
 // Live tool links (Tim, 5 December 2026): a blue chip where the NCETM chip goes, answers copy only, opened over the
 // lesson by Present.
@@ -49,15 +47,4 @@ describe("live tool links", () => {
     expect(answers.issues.some((i) => /both an NCETM link and a live tool/.test(i.message))).toBe(true);
   });
 
-  it("writes a Word hyperlink in the answers copy and none in the pupil copy", async () => {
-    const write = async (view: "pupil" | "answers") => {
-      const { bytes } = await writeBookletDocx(booklet({ liveTool: NETS }), { view, fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-      const files = unzipSync(bytes);
-      return { body: strFromU8(files["word/document.xml"]), rels: strFromU8(files["word/_rels/document.xml.rels"]) };
-    };
-    const a = await write("answers");
-    expect(a.rels).toContain(`Target="${NETS.url}" TargetMode="External"`);
-    expect(a.body).toContain("Live tool");
-    expect((await write("pupil")).body).not.toContain("w:hyperlink");
-  });
 });

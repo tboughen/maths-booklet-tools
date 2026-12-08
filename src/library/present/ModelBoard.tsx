@@ -8,6 +8,9 @@
  *   top or bottom to show there is more; − and + zoom it when it needs scrolling.
  * - Each card's ink belongs to the card and is measured in the card's own units, so it scrolls and zooms with the
  *   question and never moves on it. The ink is the class's, saved with the booklet's.
+ * - The pen writes anywhere on the board (Tim, 8 Dec 2026): a stroke belongs where it starts. Started on a card's
+ *   question it is the card's; started anywhere else (the gaps, the headings, round the sheet) it is the board's and
+ *   draws over everything, kept for the board as it is now (the two cards, or the whiteboard showing).
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, LogOut, ZoomIn, ZoomOut } from "lucide-react";
@@ -16,14 +19,18 @@ import type { Stroke } from "../../bank/annotations";
 import type { ModelPictures, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
 import { prefixSvgIds } from "../../../packages/resource-core/src/svg-ids";
 import { colourFrames } from "./modelColour";
+import { useTouchScroll } from "./touchScroll";
 
 /** Millimetres to the PDF points the pen measures in. */
 const PT = 72 / 25.4;
+/** The board's ink is measured in a board this many units wide, so it keeps its place when the screen size changes. */
+const BOARD = 1600;
 /** Zoom steps; 1 fits the whole card. */
 const ZOOMS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
 
-/** "e" the Worked example, "o" Our turn, "y1" to "y10" the whiteboards. */
-export type ModelKey = "e" | "o" | `y${number}`;
+/** "e" the Worked example, "o" Our turn, "y1" to "y10" the whiteboards; "b" the board's own ink with the two cards
+ * showing, "by1" to "by10" with that whiteboard showing. */
+export type ModelKey = "e" | "o" | `y${number}` | "b" | `by${number}`;
 /** The frames of one card, drawn on demand. */
 export type ModelDrawer = (key: ModelKey) => ModelPictures | null;
 
@@ -52,7 +59,9 @@ export function ModelBoard({ title, cards, whiteboards, like, questionSide, draw
   const [steps, setSteps] = useState<Record<string, number>>(() => (start === "o" ? { e: Math.max(0, (get("e")?.frames.length ?? 1) - 1) } : {}) as Record<string, number>);
   const [focus, setFocus] = useState<ModelKey>(start);
   const shown: ModelKey[] = boards ? [left, `y${wb}`] : [example ? "e" : "o", ...(example && ourTurn ? ["o" as const] : [])];
-  const showingKeys = shown.map(inkKey).join("\n");
+  const boardKey: ModelKey = boards ? `by${wb}` : "b";
+  const showingKeys = [...shown, boardKey].map(inkKey).join("\n");
+  const board = useBoardHit();
   useEffect(() => { onShowing?.(showingKeys.split("\n")); }, [showingKeys, onShowing]);
   const step = (k: ModelKey, by: number) => {
     const last = (get(k)?.frames.length ?? 1) - 1;
@@ -85,8 +94,8 @@ export function ModelBoard({ title, cards, whiteboards, like, questionSide, draw
   const backLabel = boards ? "Back to Your turn" : `Back to page ${(example ?? ourTurn)?.side ?? questionSide}`;
 
   return (
-    <div className="present-model" style={{ cursor }} role="dialog" aria-modal="true" aria-label={`Model: ${title}`}>
-      <div className="present-model-sheet">
+    <div ref={board.root} className="present-model" style={{ cursor }} role="dialog" aria-modal="true" aria-label={`Model: ${title}`}>
+      <div ref={board.sheet} className="present-model-sheet">
         <div className="present-model-head">
           <h2>{title}</h2>
           <span className="present-launch-gap" />
@@ -116,8 +125,42 @@ export function ModelBoard({ title, cards, whiteboards, like, questionSide, draw
           })}
         </div>
       </div>
+      {board.size.height > 0 && <div className="present-model-boardink">
+        <AnnotationLayer strokes={strokes(inkKey(boardKey))} width={BOARD} height={board.size.height} scale={board.size.scale} active={active} settings={settings} onCommit={(s) => onCommit(inkKey(boardKey), s)} hit={board.size.hit} />
+      </div>}
     </div>
   );
+}
+
+/**
+ * The board's size in its own units, and where its pen starts strokes: everywhere but the cards' questions (they have
+ * their own ink) and the buttons (they stay pressable with the pen out). Measured again whenever the board changes.
+ */
+function useBoardHit() {
+  const root = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ scale: 1, height: 0, hit: "" });
+  useLayoutEffect(() => {
+    const el = root.current, inner = sheet.current;
+    if (!el || !inner) return;
+    const measure = () => {
+      const box = el.getBoundingClientRect();
+      if (!box.width || !box.height) return;
+      const scale = box.width / BOARD, height = Math.round(box.height / scale);
+      const rect = (x: number, y: number, w: number, h: number) => `M${x} ${y}h${w}v${h}h${-w}z`;
+      let hit = rect(0, 0, BOARD, height);
+      inner.querySelectorAll(".present-model-body, button").forEach((n) => {
+        const b = n.getBoundingClientRect();
+        if (b.width && b.height) hit += rect(...([b.left - box.left, b.top - box.top, b.width, b.height].map((v) => Math.round(v / scale * 10) / 10) as [number, number, number, number]));
+      });
+      setSize((o) => (o.hit === hit && o.scale === scale && o.height === height ? o : { scale, height, hit }));
+    };
+    measure();
+    const resize = new ResizeObserver(measure), change = new MutationObserver(measure);
+    resize.observe(el); resize.observe(inner);
+    change.observe(inner, { childList: true, subtree: true });
+    return () => { resize.disconnect(); change.disconnect(); };
+  }, []);
+  return { root, sheet, size };
 }
 
 /** The MathsDock icon for a mini whiteboard: a landscape board with writing, and the marker pen as the accent. */
@@ -177,7 +220,12 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
     // The middle of what is in view stays in view.
     if (el) requestAnimationFrame(() => { el.scrollTop = (el.scrollTop + el.clientHeight / 2) * ratio - el.clientHeight / 2; });
   };
-  const zi = ZOOMS.indexOf(zoom);
+  // Touch (Tim, 8 Dec 2026): as on the booklet, with the pen closed one finger scrolls the card; with the pen out one
+  // finger writes and two fingers scroll and pinch (a stylus in use frees one finger to scroll).
+  const pinch = useCallback((ratio: number) => setZoom((z) => Math.min(ZOOMS[ZOOMS.length - 1], Math.max(ZOOMS[0], z * ratio))), []);
+  useTouchScroll(body, active, pinch);
+  // A pinch can leave the zoom between the button steps: − and + go to the next step either way.
+  const smaller = [...ZOOMS].reverse().find((z) => z < zoom - 0.001), bigger = ZOOMS.find((z) => z > zoom + 0.001);
   const ink = { width: Math.max(room.width, width * scale) / scale, height: Math.max(room.height, tall) / scale };
   return (
     <section className={`present-model-card${cardKey.startsWith("y") ? " is-whiteboard" : ""}`} onPointerDown={onFocus}>
@@ -200,8 +248,8 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
         <span className="present-model-dots" role="img" aria-label={now === 0 ? "Not started" : `Step ${now} of ${last}`}>{Array.from({ length: last }, (_, i) => <i key={i} className={i < now ? "is-on" : undefined} />)}</span>
         <span className="present-launch-gap" />
         {(over || zoom !== 1) && <span className="present-model-zoom" role="group" aria-label="Zoom">
-          <button type="button" className="present-model-button is-icon" aria-label="Zoom out" title="Zoom out" disabled={zi <= 0} onClick={() => zoomTo(ZOOMS[zi - 1])}><ZoomOut size={20} aria-hidden="true" /></button>
-          <button type="button" className="present-model-button is-icon" aria-label="Zoom in" title="Zoom in" disabled={zi >= ZOOMS.length - 1} onClick={() => zoomTo(ZOOMS[zi + 1])}><ZoomIn size={20} aria-hidden="true" /></button>
+          <button type="button" className="present-model-button is-icon" aria-label="Zoom out" title="Zoom out" disabled={smaller === undefined} onClick={() => smaller !== undefined && zoomTo(smaller)}><ZoomOut size={20} aria-hidden="true" /></button>
+          <button type="button" className="present-model-button is-icon" aria-label="Zoom in" title="Zoom in" disabled={bigger === undefined} onClick={() => bigger !== undefined && zoomTo(bigger)}><ZoomIn size={20} aria-hidden="true" /></button>
         </span>}
         {pager && <>
           <span className="present-launch-gap" />

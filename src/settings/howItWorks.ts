@@ -24,7 +24,7 @@ export const lanes: Lane[] = [
       { id: "scripts", kind: "check", title: "Script checks", text: "Take seconds. Exact rules must pass: eight sides, no empty gaps, dotted answer lines, stacked fractions and more." },
       { id: "reviewers", kind: "check", title: "Two reviewers", text: "A blind solver works every question as a pupil would. One reviewer checks the standard, a struggling reader and how each page looks. Up to three rounds." },
       { id: "waiting", kind: "step", title: "Library: Waiting", text: "The lesson appears amber in the Resource library and in your Noticeboard Inbox." },
-      { id: "checked", kind: "tim", title: "Checked", text: "Once Tim, or an editor he names, checks it, the lesson turns green for everyone." },
+      { id: "checked", kind: "step", title: "Checked", text: "Any teacher who has looked it over taps Checked. The lesson turns green for everyone, with their name." },
     ],
     detail: "Booklet builder skill on the latest main; build-booklet.mjs runs booklet-checks.mjs; packs from make-booklet-packs.py, collected by booklet-round.py. When a unit's lessons are all made, unit-plan.mjs reports UNIT BOOKLET DUE and build-unit.mjs builds the unit booklet the same night. After each unit, script-ledger.py turns the reviewers' repeated finds into new script checks.",
   },
@@ -54,7 +54,7 @@ export const lanes: Lane[] = [
       { id: "build", kind: "step", title: "Check and build", text: "Tim is emailed and the build starts at once. There is no 10 PM check." },
       { id: "scripts", kind: "check", title: "Script checks only", text: "The same script checks must pass. No reviewers, to save time and usage." },
       { id: "library", kind: "step", title: "Cover library", text: "Usually within 15 minutes. One lesson, PDF only, marked Cover lesson on every page." },
-      { id: "checked", kind: "tim", title: "Tim checks", text: "It waits for Tim's check like any booklet. He can stop a build by closing its request." },
+      { id: "checked", kind: "step", title: "You check it", text: "The teacher who asked looks it over before the lesson. Tim is emailed about every request and can stop a build." },
     ],
     detail: "Issues labelled cover-request; the Worker starts the saved cloud task \"Build a cover lesson\". Tim closing the issue stops the build.",
   },
@@ -78,8 +78,8 @@ export const comparison: { label: string; values: Record<Lane["id"], string> }[]
   { label: "When it runs", values: { lesson: "Tonight, after Tim's yes at 10 PM", change: "Tonight, after Tim's yes at 10 PM", cover: "Straight away", idea: "Never on its own" } },
   { label: "Script checks", values: { lesson: "Yes", change: "Yes", cover: "Yes", idea: "No" } },
   { label: "Blind solver and reviewer", values: { lesson: "Yes, up to three rounds", change: "Rebuilt to the booklet standard", cover: "No", idea: "No" } },
-  { label: "Lands in", values: { lesson: "Resource library, Waiting", change: "Resource library, new version Waiting", cover: "Cover library, Waiting", idea: "Noticeboard, Ideas" } },
-  { label: "Files", values: { lesson: "Pupil and answers, PDF and Word", change: "Pupil and answers, PDF and Word", cover: "PDF only", idea: "None" } },
+  { label: "Lands in", values: { lesson: "Resource library, Waiting", change: "Resource library, new version Waiting", cover: "Cover library, for the teacher who asked to check", idea: "Noticeboard, Ideas" } },
+  { label: "Files", values: { lesson: "Pupil and answers PDFs, plus the source for Edit", change: "Pupil and answers PDFs, plus the source for Edit", cover: "PDF only", idea: "None" } },
   { label: "Typical wait", values: { lesson: "Usually the next morning, as capacity allows", change: "Usually the next morning", cover: "About 15 minutes", idea: "Until Tim answers" } },
 ];
 

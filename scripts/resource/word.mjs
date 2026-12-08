@@ -1,12 +1,11 @@
-// Writes the pupil and answers Word files for a worksheet or a booklet, and (with --preview)
+// Writes the pupil and answers Word files for a worksheet, and (with --preview)
 // LibreOffice page images for checking. Word is the deliverable; the preview is only for looking at
 // the layout.
 //
 // Usage:
-//   node scripts/resource/word.mjs [worksheet-or-booklet.json ...] [--out dir] [--preview] [--no-system-inter] [--lessons] [--unit] [--renderer-pdf]
-// With no files, the golden fixtures and the example booklet are written. --lessons also writes
-// each booklet lesson on its own, numbered as in the whole booklet; --unit adds a 12-lesson unit
-// made from the example's lessons. --renderer-pdf writes the PDF writer's own PDF beside each file
+//   node scripts/resource/word.mjs [worksheet.json ...] [--out dir] [--preview] [--no-system-inter] [--renderer-pdf]
+// With no files, the golden fixtures are written. Booklets have no Word files (Tim, 8 December 2026:
+// PDF only; the site's booklet editor replaces Word), so a booklet is refused. --renderer-pdf writes the PDF writer's own PDF beside each file
 // (--preview does too) for scripts/word/compare-text.mjs. word-expected.json lists the page count
 // each file must print as, for scripts/word/word-to-pdf.ps1. --no-system-inter runs LibreOffice
 // with a font set that leaves out any installed Inter, so the preview proves the embedded fonts.
@@ -33,8 +32,7 @@ await build({
     contents: [
       `export * from "./packages/resource-core/src/index";`,
       `export { comparativeBarCharts, treeDiagrams } from "./packages/resource-core/src/fixtures";`,
-      `export { worksheetDocx, bookletDocx } from "./services/graph-mcp/worksheet-docx";`,
-      `export { a7Booklet } from "./packages/resource-core/src/booklet-fixtures";`,
+      `export { worksheetDocx } from "./services/graph-mcp/worksheet-docx";`,
       `export { docxFileName } from "./packages/resource-core/src/docx";`,
       `export { wordSample } from "./packages/resource-core/src/word-sample";`,
       `export { layoutSample } from "./packages/resource-core/src/layout-sample";`,
@@ -57,7 +55,8 @@ const sources = inputs.length
   ? await Promise.all(
       inputs.map(async (f) => {
         const json = JSON.parse(await readFile(f, "utf8"));
-        return [basename(f, ".json"), r.isBooklet(json) ? r.validateBooklet(json) : r.validate(json)];
+        if (r.isBooklet(json)) throw Error(`${f} is a booklet: booklets are PDF only, with no Word files.`);
+        return [basename(f, ".json"), r.validate(json)];
       }),
     )
   : [
@@ -65,17 +64,8 @@ const sources = inputs.length
       ["tree-diagrams", r.treeDiagrams],
       ["word-rendering-test", r.wordSample],
       ["layout-test", r.layoutSample],
-      ["a7-booklet", r.a7Booklet],
     ];
-if (flag("--unit")) {
-  // A whole unit: the example's two lessons repeated to twelve, each with its own title.
-  const unit = structuredClone(r.a7Booklet);
-  const [a, b] = r.a7Booklet.document.lessons;
-  unit.document.lessons = Array.from({ length: 12 }, (_, i) => ({ ...structuredClone(i % 2 ? b : a), title: `${(i % 2 ? b : a).title} (${i + 1})`, code: `A7.${String(i + 1).padStart(2, "0")}` }));
-  sources.push(["a7-unit-12-lessons", r.validateBooklet(unit)]);
-}
-const sheets = sources.filter(([, d]) => !r.isBooklet(d));
-const booklets = sources.filter(([, d]) => r.isBooklet(d));
+const sheets = sources;
 
 // LibreOffice preview, optionally without any installed Inter (to prove the embedded fonts work).
 let fontEnv = {};
@@ -127,27 +117,6 @@ for (const [id, doc] of sheets)
       await rendererPdf(join(out, `${id}${view === "answers" ? "_answers" : ""}_renderer.pdf`), r.renderResource(doc, { view }).pages, doc.document.title);
     report.push(entry);
   }
-for (const [id, booklet] of booklets) {
-  const jobs = [[id, booklet, undefined, r.bookletFileName]];
-  if (flag("--lessons"))
-    booklet.document.lessons.forEach((_, i) => {
-      const one = r.singleLessonBooklet(booklet, i);
-      jobs.push([`${id}_lesson-${i + 1}`, one.booklet, one.numbering, (_b, view) => r.lessonFileName(booklet, i, view)]);
-    });
-  for (const [name, b, numbering, pdfName] of jobs)
-    for (const view of ["pupil", "answers"]) {
-      const { bytes, issues, pages } = await r.bookletDocx(b, view, roots, "MathsDock booklet renderer, Word output 1", numbering);
-      const file = join(out, `${name}${view === "answers" ? "_answers" : ""}.docx`);
-      await writeFile(file, bytes);
-      const entry = { id: name, view, file, name: pdfName(b, view).replace(/\.pdf$/, ".docx"), bytes: bytes.length, expectedPages: pages, issues: issues.map((i) => `${r.issuePlace(i)}: ${i.message}`) };
-      if (flag("--preview")) entry.preview = preview(file);
-      if (flag("--preview") || flag("--renderer-pdf")) {
-        const rendered = r.renderBooklet(b, { view, numbering }).pages;
-        await rendererPdf(join(out, `${name}${view === "answers" ? "_answers" : ""}_renderer.pdf`), numbering ? rendered.slice(1) : rendered, b.document.title);
-      }
-      report.push(entry);
-    }
-}
 await writeFile(join(out, "word-report.json"), JSON.stringify(report, null, 2));
 // The page count each file must print as, read by scripts/word/word-to-pdf.ps1.
 await writeFile(join(out, "word-expected.json"), JSON.stringify(Object.fromEntries(report.map((e) => [basename(e.file), e.expectedPages])), null, 2));

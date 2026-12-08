@@ -200,7 +200,8 @@ opens in Present like a booklet: pen, zoom, overlays, thumbnails, class ink and 
     there Esc leaves Display even with a card open; Back to Display undoes it.
   - *Clock*: the ribbon shows only the time. Tapping it opens the clock card beside the ribbon (closed by a click
     anywhere else or Esc): Timer | Stopwatch, quick lengths 1, 2, 5, 10, 20 and 50 minutes, − 1 min and + 1 min (1 to
-    60 minutes), Start/Pause (Again when time is up), Reset, "Put a big clock on the board" and "Chime when time is up"
+    60 minutes; on a timer that has started they change the time left in place and it keeps running or stays
+    paused, never taking the last minute away; Tim, 8 Dec 2026), Start/Pause (Again when time is up), Reset, "Put a big clock on the board" and "Chime when time is up"
     (off by default, kept on this computer). The timer always opens on 5 minutes. Space still starts and pauses.
   - *Big clock on the board*: one clock only. While it is on, the ribbon shows a small "Clock on the board" button in
     place of the time. The board clock is dragged by its six dots (kept inside the screen and remembered on this
@@ -259,6 +260,12 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   numbered steps light in place (`lightSteps`: later steps grey, the step now highlighted). Back / Next
   step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and the left and
   right arrows step the card last used.
+- **Unit booklets** (Tim, 8 Dec 2026): presenting a unit booklet shows the Model boards of every lesson of its
+  unit that has launches. A unit booklet has no source of its own, so Present reads its lessons' current sources
+  and finds each lesson's sides in the unit PDF by the first printed words of its Worked example, Our turn and
+  launched question (`unitLaunches.ts`): at least two must be found, each on one page, all the same distance in.
+  A unit printed from another version of a lesson gets no Model buttons for that lesson. Ink keys use
+  `L<lesson number × 5 + launch>`, so a lesson gaining launches never moves another lesson's ink.
 - **Parts and working lines** (Tim, 8 Dec 2026, every lesson): in print order. A worked example's
   opening text up to the one that asks is the question; every later text line is working, left off the
   drawing until its step, and a part's working comes back part by part; the last line is the answer
@@ -272,8 +279,13 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
 - **Tall cards** scroll inside the card with a white fade at the top or bottom; − and + zoom buttons
   (0.4 to 2, 1 fits the whole card) appear when a card needs scrolling or is zoomed. Each card's ink is in
   the card's own units, so it scrolls and zooms with the question.
-- Ink is class ink under keys `<build>|L<n>e` (worked example), `L<n>o` (Our turn), `L<n>y1..y10`; the
-  ink Worker accepts them. While the board is open, the pen bar's Clear clears the cards on the board;
+- **The pen writes anywhere on the board** (Tim, 8 Dec 2026): a stroke belongs where it starts. Started on
+  a card's question it is the card's ink; started anywhere else (gaps, headings, round the sheet) it is the
+  board's ink, drawn over everything in a board 1600 units wide, and kept for the board as it is (the two
+  cards, or the whiteboard showing). Buttons stay pressable with the pen out. To rub out board ink that runs
+  over a card, start the eraser off the card (or use Select).
+- Ink is class ink under keys `<build>|L<n>e` (worked example), `L<n>o` (Our turn), `L<n>y1..y10`, and the
+  board's `L<n>b` (two cards) and `L<n>by1..by10` (with that whiteboard); the ink Worker accepts them. While the board is open, the pen bar's Clear clears the cards on the board;
   Clear all clears sides and board cards. Escape puts the pen away, then closes the board.
 
 ## Checks
