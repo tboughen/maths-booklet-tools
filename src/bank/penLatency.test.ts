@@ -24,7 +24,8 @@ describe("pen latency recorder", () => {
     expect(s.inputToDrawn.median).toBe(8); // (10 and 6)
     expect(s.inputToFrame.max).toBe(42);
     expect(s.frames.interval).toBe(16);
-    expect(s.frames.dropped).toBe(2);
+    expect(s.frames.slow).toBe(1); // the 48 ms gap
+    expect(s.frames.slowShare).toBe(0.333);
     // The guess at t = 18 said x = 26; the pen was at x = 18 then.
     expect(s.prediction.guesses).toBe(1);
     expect(s.prediction.lead).toBe(8);

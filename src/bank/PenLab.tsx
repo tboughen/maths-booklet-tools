@@ -74,7 +74,7 @@ export default function PenLab({ active }: { active: boolean }) {
       <dl className="pen-lab-numbers" aria-live="off">
         <dt>Input to frame</dt><dd>{s ? `${s.inputToFrame.median} ms (95%: ${s.inputToFrame.p95}, worst ${s.inputToFrame.max})` : "draw to measure"}</dd>
         <dt>Input to drawn</dt><dd>{s ? `${s.inputToDrawn.median} ms (95%: ${s.inputToDrawn.p95})` : "–"}</dd>
-        <dt>Dropped frames</dt><dd>{s ? `${s.frames.dropped} (${Math.round(s.frames.droppedShare * 100)}%), frame ${s.frames.interval} ms` : "–"}</dd>
+        <dt>Slow frames</dt><dd>{s ? `${s.frames.slow} over 25 ms (${Math.round(s.frames.slowShare * 100)}% of frames while drawing); frames every ${s.frames.interval} ms` : "–"}</dd>
         <dt>Prediction</dt><dd>{s ? `${s.prediction.lead} ms ahead, off by ${s.prediction.error.median} px (95%: ${s.prediction.error.p95})` : "–"}</dd>
         <dt>Pen events</dt><dd>{s ? `${s.events} in ${s.strokes} strokes, ${s.eventsPerSecond}/s, ${s.readingsPerEvent} readings each` : "–"}</dd>
         <dt>Ink on page</dt><dd>{strokes.length} strokes</dd>

@@ -7,7 +7,7 @@
  */
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
-type Summary = { events: number; inputToFrame: { median: number; p95: number; max: number }; inputToDrawn: { median: number; p95: number }; frames: { dropped: number; droppedShare: number; interval: number }; prediction: { guesses: number; lead: number; error: { median: number; p95: number } } };
+type Summary = { events: number; inputToFrame: { median: number; p95: number; max: number }; inputToDrawn: { median: number; p95: number }; frames: { slow: number; slowShare: number; interval: number }; prediction: { guesses: number; lead: number; error: { median: number; p95: number } } };
 
 async function strokes(page: Page, cdp: CDPSession, count: number) {
   const box = (await page.locator(".pen-lab-page").boundingBox())!;
@@ -53,7 +53,7 @@ test("pen latency benchmark", async ({ page, context }, info) => {
     for (const slow of [1, 4]) {
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
       const s = await measure(page, cdp, 8);
-      rows.push({ page: ink, cpu: `${slow}x`, events: s.events, "frame p50": s.inputToFrame.median, "frame p95": s.inputToFrame.p95, "drawn p50": s.inputToDrawn.median, "drawn p95": s.inputToDrawn.p95, dropped: `${Math.round(s.frames.droppedShare * 100)}%` });
+      rows.push({ page: ink, cpu: `${slow}x`, events: s.events, "frame p50": s.inputToFrame.median, "frame p95": s.inputToFrame.p95, "drawn p50": s.inputToDrawn.median, "drawn p95": s.inputToDrawn.p95, "slow frames": `${Math.round(s.frames.slowShare * 100)}%` });
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       expect(s.events).toBeGreaterThan(300);
     }

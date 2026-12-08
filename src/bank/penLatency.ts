@@ -6,12 +6,16 @@
  *   drawing was put on the page;
  * - input to frame: to the start of the next frame after that, which is the frame that paints it. The screen shows
  *   it about one refresh later, which no page can see, so the camera test measures the whole path;
- * - dropped frames: refreshes missed while drawing, from the gaps between frames;
+ * - slow frames: frames while drawing that took over 25 ms, so at least one 60 Hz refresh was missed (a fixed
+ *   limit, because a headless test browser paces frames irregularly and an estimated refresh rate misleads);
  * - prediction: how far ahead the browser guessed and how far its guess landed from where the pen really went.
  *
  * Everything is in milliseconds and CSS pixels. Nothing here is saved or sent anywhere.
  */
 import type { PenProbe } from "./penProbe";
+
+/** A frame longer than this missed at least one refresh of a 60 Hz screen. */
+export const SLOW_FRAME = 25;
 
 interface Move { t: number; readings: number; drawn?: number; frame?: number }
 interface Reading { t: number; x: number; y: number }
@@ -24,7 +28,7 @@ export interface PenLatencySummary {
   eventsPerSecond: number;
   inputToDrawn: { median: number; p95: number };
   inputToFrame: { median: number; p95: number; max: number };
-  frames: { interval: number; dropped: number; droppedShare: number };
+  frames: { interval: number; slow: number; slowShare: number };
   prediction: { guesses: number; lead: number; error: { median: number; p95: number } };
 }
 
@@ -88,8 +92,7 @@ export function createPenRecorder(now: () => number = () => performance.now()) {
     summary(): PenLatencySummary {
       const drawn = moves.filter(m => m.drawn !== undefined).map(m => m.drawn! - m.t);
       const framed = moves.filter(m => m.frame !== undefined).map(m => m.frame! - m.t);
-      const interval = quantile(refresh, 0.25) || 1000 / 60;
-      const dropped = gaps.reduce((n, gap) => n + Math.max(0, Math.round(gap / interval) - 1), 0);
+      const slow = gaps.filter(gap => gap > SLOW_FRAME).length;
       const errors: number[] = [], leads: number[] = [];
       for (const g of guesses) {
         if (g.t <= g.from) continue;
@@ -106,7 +109,7 @@ export function createPenRecorder(now: () => number = () => performance.now()) {
         eventsPerSecond: seconds > 0 ? round(moves.length / seconds) : 0,
         inputToDrawn: { median: round(quantile(drawn, 0.5)), p95: round(quantile(drawn, 0.95)) },
         inputToFrame: { median: round(quantile(framed, 0.5)), p95: round(quantile(framed, 0.95)), max: round(Math.max(0, ...framed)) },
-        frames: { interval: round(interval), dropped, droppedShare: round(dropped / ((gaps.length + dropped) || 1), 3) },
+        frames: { interval: round(quantile(refresh, 0.5)), slow, slowShare: round(slow / (gaps.length || 1), 3) },
         prediction: { guesses: errors.length, lead: round(quantile(leads, 0.5)), error: { median: round(quantile(errors, 0.5)), p95: round(quantile(errors, 0.95)) } },
       };
     },

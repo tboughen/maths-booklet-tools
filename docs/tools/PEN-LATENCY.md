@@ -19,7 +19,7 @@ pen event it draws (with its coalesced readings and predicted events) and the mo
 |---|---|
 | Input to drawn | From the event's time stamp to the live stroke being put on the page |
 | Input to frame | To the start of the next frame after that, the frame that paints it. The screen shows it about one refresh later |
-| Dropped frames | Refreshes missed while drawing, from the gaps between frames (refresh = lower quartile of recent frame gaps) |
+| Slow frames | Frames while drawing that took over 25 ms, so at least one 60 Hz refresh was missed. A fixed limit, because headless test browsers pace frames irregularly |
 | Prediction | How far ahead the browser's guesses were and how far from the real pen path they landed, in CSS px |
 
 ## Automatic benchmark
@@ -29,15 +29,16 @@ second) on a blank and a busy page, at full speed and with the CPU slowed 4 time
 `pen-latency.json`). The quick check in the same file runs with every e2e run. Synthetic input skips the digitiser and
 the screen, so these numbers are only our share of the delay: compare runs on the same machine, not across machines.
 
-Baseline, 8 Dec 2026, main 0a18dc9 (cloud container, headless Chrome):
+Baseline, 8 Dec 2026, main 0a18dc9 (cloud container, headless Chrome, software canvas):
 
-| Page | CPU | Input to frame p50 / p95 (ms) | Input to drawn p50 / p95 (ms) | Dropped frames |
+| Page | CPU | Input to frame p50 / p95 (ms) | Input to drawn p50 / p95 (ms) | Slow frames |
 |---|---|---|---|---|
-| Blank | 1x | 23.4 / 24.8 | 9.5 / 12.0 | 0% |
-| Blank | 4x | 25.7 / 43.2 | 19.5 / 34.8 | 8% |
-| Busy | 1x | 23.3 / 25.2 | 11.3 / 19.3 | 0% |
-| Busy | 4x | 65.0 / 118.1 | 59.4 / 108.2 | 85% |
+| Blank | 1x | 23.2 / 24.6 | 9.4 / 12.2 | 0% |
+| Blank | 4x | 30.0 / 48.0 | 23.2 / 39.7 | 10% |
+| Busy | 1x | 22.9 / 24.9 | 11.8 / 22.1 | 1% |
+| Busy | 4x | 109.3 / 136.8 | 101.6 / 127.7 | 52% |
 
+Busy at 4x varies a lot between runs (65 to 110 ms median in two runs the same day), so compare several runs.
 The busy page on a slow processor is where the pen lags: each pen event re-renders the page's whole ink layer.
 
 ## Camera test (graphics tablet)
