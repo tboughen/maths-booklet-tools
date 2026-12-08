@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { comparativeBarCharts, treeDiagrams } from "./fixtures";
 import { obfuscateFont, writeWorksheetDocx, WORD_FOOT_MM, type DocxOptions } from "./docx";
-import { renderResource, styles, validate, type Resource } from "./index";
+import { renderBooklet, renderResource, singleLessonBooklet, styles, validate, validateBooklet, type Resource } from "./index";
+import { a7Booklet } from "./booklet-fixtures";
 import { wordSample } from "./word-sample";
 import { layoutSample } from "./layout-sample";
 
@@ -190,12 +191,13 @@ describe("stacked fractions in the SVG pages", () => {
   });
 });
 
-describe("Word answer canary", () => {
+describe("answer canary: Word worksheets and booklet pages", () => {
   // Answer canary for the Word files (gate 7 does the same for diagram artwork): plant a sentinel in
   // one hidden slot at a time and look for it in every part of the pupil package and in every
   // picture handed to the picture maker. A control shows the same slot, so a slot only counts when
   // the writer would have printed it. Hidden working must not print in either file. Booklets have no
-  // Word files (8 December 2026), so only worksheets are checked.
+  // Word files (8 December 2026): their printed pages (the drawn text of the SVG the PDF is made from,
+  // whole booklet and one lesson printed on its own) are checked the same way.
   it("keeps every hidden slot out of every part of the pupil file", async () => {
     type Json = Record<string, unknown>;
     type Slot = { path: (string | number)[]; hide: (o: Json, s: string) => void; show?: (o: Json, s: string) => void; kind: string };
@@ -240,18 +242,28 @@ describe("Word answer canary", () => {
       (how === "hide" ? slot.hide : slot.show!)(node as Json, s);
       return copy;
     };
-    type Writer = (raw: unknown, o: DocxOptions) => Promise<Uint8Array> | null;
+    type Writer = (raw: unknown, o: DocxOptions) => Promise<Uint8Array | string> | null;
     const worksheet: Writer = (raw, o) => {
       let doc: Resource;
       try { doc = validate(raw); } catch { return null; }
       return writeWorksheetDocx(doc, o).then((r) => r.bytes);
+    };
+    /** The drawn text of a booklet's printed pages (what its PDF prints), whole or one lesson on its own. */
+    const drawn = (pages: string[]) => pages.map((svg) => [...svg.matchAll(/>([^<]*)</g)].map((m) => m[1]).join(" ")).join("\n");
+    const bookletPages = (lesson?: number): Writer => (raw, o) => {
+      let doc: ReturnType<typeof validateBooklet>;
+      try { doc = validateBooklet(raw); } catch { return null; }
+      if (lesson === undefined) return Promise.resolve(drawn(renderBooklet(doc, { view: o.view }).pages));
+      const one = singleLessonBooklet(doc, lesson);
+      return Promise.resolve(drawn(renderBooklet(one.booklet, { view: o.view, numbering: one.numbering }).pages));
     };
     /** Every package part as text, plus the drawn text of each picture the writer asked for. */
     async function everything(write: Writer, raw: unknown, view: "pupil" | "answers") {
       const pictures: string[] = [];
       const made = write(raw, { ...options(view), picture: (svg) => (pictures.push(svg), { svg, png: new Uint8Array([137, 80, 78, 71]) }) });
       if (made === null) return null;
-      const parts = Object.values(unzipSync(await made)).map((b) => Buffer.from(b).toString("latin1"));
+      const out = await made;
+      const parts = typeof out === "string" ? [out] : Object.values(unzipSync(out)).map((b) => Buffer.from(b).toString("latin1"));
       return [...parts, ...pictures.map((svg) => [...svg.matchAll(/>([^<]*)</g)].map((m) => m[1]).join(" "))].join("\n");
     }
     const checked: Record<string, number> = {}, checkedIn: Record<string, number> = {}, leaks: string[] = [];
@@ -260,6 +272,8 @@ describe("Word answer canary", () => {
       ["tree diagrams", treeDiagrams, worksheet],
       ["Word test", wordSample, worksheet],
       ["layout test", layoutSample, worksheet],
+      ["example booklet", a7Booklet, bookletPages()],
+      ["example booklet lesson 2", a7Booklet, bookletPages(1)],
     ];
     for (const [name, doc, write] of sources) {
       for (const slot of slots(doc)) {
@@ -283,6 +297,6 @@ describe("Word answer canary", () => {
     }
     expect(leaks).toEqual([]);
     for (const kind of ["answer line", "table cell", "working", "diagram label"]) expect(checked[kind] ?? 0, JSON.stringify(checked)).toBeGreaterThan(0);
-    for (const name of ["comparative bar charts", "tree diagrams", "Word test", "layout test"]) expect(checkedIn[name] ?? 0, JSON.stringify(checkedIn)).toBeGreaterThan(0);
+    for (const name of ["comparative bar charts", "tree diagrams", "Word test", "layout test", "example booklet", "example booklet lesson 2"]) expect(checkedIn[name] ?? 0, JSON.stringify(checkedIn)).toBeGreaterThan(0);
   }, 300_000);
 });
