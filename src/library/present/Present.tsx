@@ -152,7 +152,10 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const sync = useSettingsSync();
   const [waited, setWaited] = useState(false);
   useEffect(() => { const id = window.setTimeout(() => setWaited(true), 3000); return () => window.clearTimeout(id); }, []);
-  const who = sync.email ?? (sync.status === "idle" && !waited ? undefined : "");
+  // Once known, the teacher stays the same while Present is open, so a late answer never moves the ink to another label.
+  const whoRef = useRef<string | undefined>(undefined);
+  if (whoRef.current === undefined) whoRef.current = sync.email ?? (sync.status === "idle" && !waited ? undefined : "");
+  const who = whoRef.current;
   if (who !== undefined) setTeacher(who);
   // The class being taught: its ink and place are saved for each exact build. Without a class, ink is kept in this
   // browser as a draft for the build, and goes with the class when one is chosen.
@@ -169,6 +172,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     const last = lastClass(resourceId);
     if (last) setCls((c) => c ?? last);
   }, [who, resourceId]);
+  // Whichever way a class is in use on a booklet (chosen, picked for it, or carried from its starter), it is the one
+  // the booklet opens with next time.
+  useEffect(() => { if (who !== undefined && cls && resourceId) rememberLastClass(resourceId, cls); }, [who, cls, resourceId]);
   // The classes in Settings › My classes come first; recent classes not among them follow.
   const myClasses = thisYearsClasses(readSettings().classes).map((c) => c.code);
   const otherRecent = recent.filter((c) => !myClasses.includes(c.name));
@@ -362,6 +368,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const shown = useRef<{ key: string; base?: ClassRecord }>({ key: "" });
   // The build whose draft is on screen, when no class is chosen: only then is the draft saved.
   const draftFor = useRef("");
+  const draftCarried = useRef("");
   // The ink on screen when a copy was loaded: until the loaded copy is drawn, there is nothing new to save.
   const loadedInk = useRef<AnnotationState | undefined>(undefined);
   useEffect(() => {
@@ -369,6 +376,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     if (!key || who === undefined) return;
     // Ink drawn on this build before a class was chosen (on screen, from this browser's draft) goes with the class.
     const carry = cls && !loaded.current && shown.current.key === key ? strokesSince(key, undefined) : {};
+    // Only a draft that was on screen and went with the class is removed once the class is saved.
+    draftCarried.current = cls && !loaded.current && shown.current.key === key ? key : "";
     const here = cls ? loadClass(cls, key) : undefined;
     const draft = cls ? undefined : loadDraft(key);
     // Ink drawn while the teacher was still being looked up is kept too.
@@ -409,8 +418,17 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     return () => { live = false; };
   }, [cls]);
   const settled = !!cls && !!build && readyFor === `${cls}|${build.key}`;
-  // The place moves with the teacher unless they set the flag by hand.
-  useEffect(() => { if (settled && ready) setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false })); }, [settled, side, ready]);
+  // The place moves with the teacher unless they set the flag by hand. Opening a booklet on a class leaves its place
+  // alone until the teacher moves to another page, so a quick look never moves it.
+  const placeStart = useRef<{ id: string; side: number; moved: boolean }>({ id: "", side: 0, moved: false });
+  useEffect(() => {
+    if (!settled || !ready) return;
+    const id = `${cls}|${build?.key}`, start = placeStart.current;
+    if (start.id !== id) { placeStart.current = { id, side, moved: false }; return; }
+    if (!start.moved && side === start.side) return;
+    start.moved = true;
+    setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false }));
+  }, [settled, side, ready, cls, build?.key]);
   useEffect(() => {
     const key = build?.key;
     if (!key) return;
@@ -444,7 +462,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       const kept = saveClass(cls, key, record);
       setSaveError(!kept);
       // The draft's ink is in the class's record now.
-      if (kept) dropDraft(key);
+      if (kept && draftCarried.current === key) { dropDraft(key); draftCarried.current = ""; }
       if (siteReady.current === `${cls}|${key}`) queueSite({ cls, key, record });
     };
     saveNow.current = save;
