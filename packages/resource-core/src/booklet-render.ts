@@ -947,6 +947,11 @@ export const INTRO_TITLE = "Topic introduction";
  */
 export const ANSWERS_COVER = { word: "ANSWERS", fill: "#ff6a6a", outline: "#000000", stroke: 1.8, maxSize: 34, rule: 0.6, pad: 3.5, gap: 7 } as const;
 
+/** The cover height the ANSWERS band adds: it starts 3 mm into the space above the name line and leaves a gap below. */
+export function answersBandSpace(width: number): number {
+  return answersCoverBand(0, 0, width).h - 3 + ANSWERS_COVER.gap;
+}
+
 /** The ANSWERS band: its SVG and height. The stroke is drawn first and the fill over it, so the outline shows outside the letters only. */
 export function answersCoverBand(x0: number, y: number, width: number): { svg: string; h: number } {
   const C = ANSWERS_COVER;
@@ -989,9 +994,8 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
   }
   y = Math.max(y + 18, ty + title.h) + 10;
   if (view === "answers") {
-    const band = answersCoverBand(x0, y - 3, W);
-    out.push(band.svg);
-    y += band.h - 3 + ANSWERS_COVER.gap;
+    out.push(answersCoverBand(x0, y - 3, W).svg);
+    y += answersBandSpace(W);
   }
   if (doc.nameLine) {
     const size = S.body;
@@ -1027,7 +1031,9 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
     out.push(rect(x0, y, W, f.h + pad * 2, `rx="1.4" fill="${st.tint}"`), rect(x0, y, 1.1, f.h + pad * 2, `fill="${st.navy}"`), at(f, x0, y + pad));
     y += f.h + pad * 2;
   }
-  if (y > A4.bottom) issues.push({ lesson: 0, page: 1, message: `The cover needs ${n(y - A4.bottom)} mm more height: shorten the cover note or lesson titles.` });
+  // Both copies check the answers cover's fit (N46), so a booklet that fits as a pupil copy never fails only when the answers are downloaded.
+  const answersY = view === "answers" ? y : y + answersBandSpace(W);
+  if (answersY > A4.bottom) issues.push({ lesson: 0, page: 1, message: `The cover needs ${n(answersY - A4.bottom)} mm more height (the answers copy's cover also prints the ANSWERS band): shorten the cover note or lesson titles.` });
   return out.join("");
 }
 

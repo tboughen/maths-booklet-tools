@@ -48,4 +48,13 @@ describe("answers cover", () => {
   it("still fits a long contents list on the answers cover", () => {
     expect(renderBooklet(booklet(7), { view: "answers" }).issues.filter((i) => /cover needs/.test(i.message))).toEqual([]);
   });
+
+  it("reports a cover too full for the ANSWERS band in both copies, so the pupil check catches it", () => {
+    const full = booklet(12);
+    full.document.coverNote = "Bring a pencil, a ruler and a calculator. ".repeat(40).trim();
+    const cover = (view: "pupil" | "answers") => renderBooklet(full, { view }).issues.filter((i) => /cover needs/.test(i.message)).map((i) => i.message);
+    expect(cover("answers")).toHaveLength(1);
+    expect(cover("answers")[0]).toMatch(/ANSWERS band/);
+    expect(cover("pupil")).toEqual(cover("answers"));
+  });
 });
