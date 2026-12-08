@@ -60,3 +60,18 @@ answers that cluster) and how often each feature value comes up. Each family's t
 4. A sheet of 40 samples per level, which Tim checks before the family goes live.
 
 Pull requests run only the tests a change affects, so these run when a family or the engine changes.
+
+## Families so far (pilot, A7)
+
+Code: `packages/resource-core/src/families/` (registry `index.ts`; nothing is live for staff until Tim checks the
+sheets).
+
+| Family | Objective | Levels | Replaces |
+| --- | --- | --- | --- |
+| `a7.03-gradient-grid` | A7.03 | 1 Whole-number gradients · 2 Points away from O · 3 Fraction gradients · 4 Scaled axes | A7.03 Model board whiteboards (launches.py) |
+| `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
+
+A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
+layout is never changed to fit. Sample sheets: `SAMPLE_SHEETS_OUT=<folder> npx vitest run
+packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
+showing, each card headed with its level and seed).
