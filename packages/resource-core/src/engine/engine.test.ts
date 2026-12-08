@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card } from "../schema";
 import {
-  add, answerText, div, EngineError, frac, fractionText, levelLabel, familyLevels, makeQuestion, makeSet, mul, newSeed,
+  add, answerText, div, EngineError, frac, fractionText, levelLabel, familyLevels, makeQuestion, makeQuestionAvoiding, makeSet, mul, newSeed,
   remakeQuestion, sampleFamily, seededRandom, sub, type QuestionFamily,
 } from "./index";
 
@@ -100,10 +100,21 @@ describe("making questions", () => {
   });
   it("never makes a question that breaks a rule or one it must avoid", () => {
     for (let i = 0; i < 300; i++) {
-      const q = makeQuestion(sum, 1, `r${i}`, { avoid: ["3+4"] });
+      const q = makeQuestionAvoiding(sum, 1, `r${i}`, { avoid: ["3+4"] });
       expect(q.values.a).not.toBe(q.values.b);
       expect(sum.key(q.values)).not.toBe("3+4");
+      expect(makeQuestion(sum, 1, q.ref.seed)).toEqual(q);
     }
+  });
+  it("records the seed it moved to when it avoided a question, so the ref alone makes it again", () => {
+    const first = makeQuestion(sum, 1, "move");
+    const q = makeQuestionAvoiding(sum, 1, "move", { avoid: [sum.key(first.values)] });
+    expect(q.ref.seed).toBe("move.1");
+    expect(remakeQuestion(sum, q.ref)).toEqual(q);
+  });
+  it("reports a family whose own code fails as an engine error", () => {
+    const failing: QuestionFamily<Sum> = { ...sum, answer: () => { throw new Error("boom"); } };
+    expect(() => makeQuestion(failing, 1, "x")).toThrow(EngineError);
   });
   it("stops with reasons when no draw keeps the rules, rather than making a worse question", () => {
     const broken: QuestionFamily<Sum> = { ...sum, check: () => "wrong" };
@@ -141,6 +152,28 @@ describe("planned sets", () => {
     const a = makeSet(sum, { levels: [1, 2, 1], seed: "same" }), b = makeSet(sum, { levels: [1, 2, 1], seed: "same" });
     expect(a).toEqual(b);
     for (const q of a) expect(makeQuestion(sum, q.ref.level, q.ref.seed)).toEqual(q);
+  });
+  it("remakes every question of a set from its ref alone, even with questions to avoid", () => {
+    const avoid = Array.from({ length: 30 }, (_, i) => `${1 + (i % 9)}+${1 + ((i * 4) % 9)}`);
+    const set = makeSet(sum, { levels: [1, 1, 1, 1, 1, 1], seed: "avoid-set", avoid });
+    for (const q of set) {
+      expect(avoid).not.toContain(sum.key(q.values));
+      expect(remakeQuestion(sum, q.ref)).toEqual(q);
+    }
+  });
+  it("never repeats a locked question earlier in the set", () => {
+    for (let s = 0; s < 30; s++) {
+      const keep = makeQuestion(sum, 1, `k${s}`);
+      const set = makeSet(sum, { levels: [1, 1, 1, 1, 1], seed: `early${s}`, locked: new Map([[4, keep]]) });
+      expect(set.slice(0, 4).map((q) => sum.key(q.values))).not.toContain(sum.key(keep.values));
+    }
+  });
+  it("refuses locked questions that do not fit the set", () => {
+    const keep = makeQuestion(sum, 1, "fit");
+    expect(() => makeSet(sum, { levels: [2, 2], seed: "x", locked: new Map([[0, keep]]) })).toThrow(/level 1/);
+    expect(() => makeSet(sum, { levels: [1, 1], seed: "x", locked: new Map([[2, keep]]) })).toThrow(/outside/);
+    expect(() => makeSet({ ...sum, version: 2 }, { levels: [1], seed: "x", locked: new Map([[0, keep]]) })).toThrow(/version/);
+    expect(() => makeSet(sum, { levels: [1, 1], seed: "x", locked: new Map([[0, keep], [1, keep]]) })).toThrow(/repeats/);
   });
   it("keeps a locked question in its place", () => {
     const keep = makeQuestion(sum, 1, "keep-me");

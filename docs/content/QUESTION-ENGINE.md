@@ -40,12 +40,15 @@ questions keep their saved cards (`remakeQuestion` refuses another version). See
 - `levels` is the ramp, one level per question (for example `[1, 1, 2, 2, 2, 3]` for a starter run's core slots);
 - no repeats, nothing from `avoid` (the booklet's own questions, the original exam question);
 - next-door questions never share an answer and change as few features as they can;
-- every value of each feature is used before any repeats, where it can be;
+- feature values not used yet are preferred, so the set covers the cases its levels allow;
 - `locked` questions (Lock) stay exactly where they are.
 
-Each question in a set records its own seed, so Re-roll and Lock work on one question at a time.
+Each question in a set records its own seed, so Re-roll and Lock work on one question at a time. A question that
+had to avoid another (`makeQuestionAvoiding`) records the seed it moved to, so its ref alone always makes it again.
 
 ## Checks every family passes before it goes live
+
+The engine enforces the value rules, the two answers and the set rules. The rest below is each family's own tests:
 
 `sampleFamily` makes samples and reports failures, distinct questions, the most common answer's share (to catch
 answers that cluster) and how often each feature value comes up. Each family's tests run, at least:

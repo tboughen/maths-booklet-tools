@@ -26,8 +26,8 @@ export function frac(n: number, d = 1): Fraction {
   return { n: safe((s * n) / g) || 0, d: safe((s * d) / g) };
 }
 
-export const add = (a: Fraction, b: Fraction) => frac(safe(a.n * b.d + b.n * a.d), safe(a.d * b.d));
-export const sub = (a: Fraction, b: Fraction) => frac(safe(a.n * b.d - b.n * a.d), safe(a.d * b.d));
+export const add = (a: Fraction, b: Fraction) => frac(safe(safe(a.n * b.d) + safe(b.n * a.d)), safe(a.d * b.d));
+export const sub = (a: Fraction, b: Fraction) => frac(safe(safe(a.n * b.d) - safe(b.n * a.d)), safe(a.d * b.d));
 export const mul = (a: Fraction, b: Fraction) => frac(safe(a.n * b.n), safe(a.d * b.d));
 export const div = (a: Fraction, b: Fraction) => {
   if (b.n === 0) throw new Error("Cannot divide by 0.");
@@ -35,7 +35,7 @@ export const div = (a: Fraction, b: Fraction) => {
 };
 export const equals = (a: Fraction, b: Fraction) => a.n === b.n && a.d === b.d;
 export const isWhole = (a: Fraction) => a.d === 1;
-export const compare = (a: Fraction, b: Fraction) => Math.sign(a.n * b.d - b.n * a.d);
+export const compare = (a: Fraction, b: Fraction) => Math.sign(safe(a.n * b.d) - safe(b.n * a.d));
 
 /** Plain text, "3/4" or "2"; a minus sign is the true minus (−), as the booklets print it. */
 export function fractionText(a: Fraction): string {

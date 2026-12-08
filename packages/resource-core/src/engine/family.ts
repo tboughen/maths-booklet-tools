@@ -71,10 +71,13 @@ export class EngineError extends Error {
 export const MAX_DRAWS = 400;
 
 export type MakeOptions = {
-  /** Keys that must not be made: the booklet's own questions, the exam question a shadow is made from. */
-  avoid?: Iterable<string>;
   /** The card whose layout the question copies, e.g. the booklet's Q1. */
   template?: Card;
+};
+
+export type AvoidOptions = MakeOptions & {
+  /** Keys that must not be made: the booklet's own questions, the exam question a shadow is made from. */
+  avoid?: Iterable<string>;
 };
 
 /** The levels a family offers, checked: numbered 1, 2, 3 ... with names. */
@@ -92,41 +95,66 @@ export function levelLabel(family: QuestionFamily<unknown>, level: number): stri
 }
 
 const checkLevel = (family: QuestionFamily<unknown>, level: number) => {
+  familyLevels(family);
   if (!Number.isInteger(level) || level < 1 || level > family.levels.length) {
     throw new Error(`${family.id} has levels 1 to ${family.levels.length}, not ${level}.`);
   }
 };
 
-/** The values one draw makes, or every reason the draw was refused. */
-function tryDraw<V>(family: QuestionFamily<V>, random: Random, level: number, avoid: Set<string>): { values: V } | { reasons: string[] } {
-  const values = family.draw(random, level);
-  if (values == null) return { reasons: ["The draw found no values."] };
-  const reasons = [...family.problems(values, level)];
-  const answer = family.answer(values), check = family.check(values);
-  if (answer !== check) reasons.push(`The two ways of working out the answer disagree (${answer} and ${check}).`);
-  if (avoid.has(family.key(values))) reasons.push("It is the same as a question it must avoid.");
-  return reasons.length ? { reasons } : { values };
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+/** The values one draw makes, or every reason the draw was refused. A family's own code failing is a reason too. */
+function tryDraw<V>(family: QuestionFamily<V>, random: Random, level: number): { values: V; answer: string } | { reasons: string[] } {
+  try {
+    const values = family.draw(random, level);
+    if (values == null) return { reasons: ["The draw found no values."] };
+    const reasons = [...family.problems(values, level)];
+    const answer = family.answer(values), check = family.check(values);
+    if (answer !== check) reasons.push(`The two ways of working out the answer disagree (${answer} and ${check}).`);
+    return reasons.length ? { reasons } : { values, answer };
+  } catch (e) {
+    return { reasons: [`The family's code failed: ${message(e)}`] };
+  }
 }
 
 /**
- * The question for a family, level and seed. The same three always give the same question. Throws an EngineError
- * when no draw keeps the rules (a family that does this needs fixing; its tests should have caught it).
+ * The question for a family, level and seed. The same three always give the same question, so the question's ref
+ * alone makes it again. Throws an EngineError when no draw keeps the rules (a family that does this needs fixing; its
+ * tests should have caught it).
  */
 export function makeQuestion<V>(family: QuestionFamily<V>, level: number, seed: string, options: MakeOptions = {}): MadeQuestion<V> {
   checkLevel(family, level);
-  const avoid = new Set(options.avoid ?? []);
-  const random = seededRandom(`${family.id}|${family.version}|${level}|${seed}`);
+  const random = seededRandom(JSON.stringify([family.id, family.version, level, seed]));
   const seen = new Map<string, number>();
   for (let i = 0; i < MAX_DRAWS; i++) {
-    const got = tryDraw(family, random, level, avoid);
+    const got = tryDraw(family, random, level);
     if ("values" in got) {
-      const v = got.values;
-      return { ref: { family: family.id, version: family.version, level, seed }, values: v, answer: family.answer(v), card: family.card(v, options.template) };
+      let card: Card;
+      try { card = family.card(got.values, options.template); } catch (e) {
+        throw new EngineError(`${family.id} level ${level}: the card could not be made.`, [message(e)]);
+      }
+      return { ref: { family: family.id, version: family.version, level, seed }, values: got.values, answer: got.answer, card };
     }
     for (const r of got.reasons) seen.set(r, (seen.get(r) ?? 0) + 1);
   }
   const reasons = [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} (${n} times)`);
   throw new EngineError(`${family.id} level ${level}: no question keeps the rules after ${MAX_DRAWS} draws.`, reasons);
+}
+
+/** How many seeds a search looks at before it stops. */
+const SEARCH = 60;
+
+/**
+ * A question that is none of `avoid`: tries the seed, then seed.1, seed.2 ..., and records the seed it used, so the
+ * question's ref alone still makes it again (an exam question's shadow, a booklet's whiteboards).
+ */
+export function makeQuestionAvoiding<V>(family: QuestionFamily<V>, level: number, seed: string, options: AvoidOptions = {}): MadeQuestion<V> {
+  const avoid = new Set(options.avoid ?? []);
+  for (let i = 0; i < SEARCH; i++) {
+    const q = makeQuestion(family, level, i ? `${seed}.${i}` : seed, options);
+    if (!avoid.has(family.key(q.values))) return q;
+  }
+  throw new EngineError(`${family.id} level ${level}: every question tried is one to avoid.`, [`${SEARCH} seeds tried from ${seed}.`]);
 }
 
 /** Makes a question again from where it came from: throws if the family is not this one or is another version. */
@@ -139,7 +167,7 @@ export function remakeQuestion<V>(family: QuestionFamily<V>, ref: QuestionRef, o
 /** How many candidates a set looks at for each place. */
 const CANDIDATES = 24;
 
-export type SetOptions = MakeOptions & {
+export type SetOptions = AvoidOptions & {
   /** The level of each question in order, e.g. [1, 1, 2, 2, 2, 3]: its length is the size of the set. */
   levels: readonly number[];
   /** The set's seed. Each question's own seed is derived from it, so any one question can be made again alone. */
@@ -155,41 +183,55 @@ const changed = (a: Features, b: Features) => Object.keys({ ...a, ...b }).filter
  * - no two questions are the same, and none is a question to avoid;
  * - next-door questions never share an answer, so copying shows;
  * - next-door questions change as few features as they can (one where possible), so the set reads as a sequence;
- * - across the set, every value of a feature the levels allow is used before any value repeats, where it can be.
+ * - across the set, feature values not used yet are preferred, so the set covers the cases the levels allow.
  * Each question records its own seed, so it can be made again on its own with makeQuestion.
  */
 export function makeSet<V>(family: QuestionFamily<V>, options: SetOptions): MadeQuestion<V>[] {
   const avoid = new Set(options.avoid ?? []);
-  const out: MadeQuestion<V>[] = [];
+  const locked = (options.locked ?? new Map()) as ReadonlyMap<number, MadeQuestion<V>>;
   const used = new Map<string, Map<string | number, number>>();
   const note = (f: Features) => { for (const [k, v] of Object.entries(f)) { const m = used.get(k) ?? new Map(); m.set(v, (m.get(v) ?? 0) + 1); used.set(k, m); } };
+  // Locked questions first: they must belong to this family and version, fit their place, and repeat nothing.
+  const lockedKeys = new Set<string>();
+  for (const [place, q] of locked) {
+    if (!Number.isInteger(place) || place < 0 || place >= options.levels.length) throw new Error(`A locked question is at place ${place + 1}, outside the set of ${options.levels.length}.`);
+    if (q.ref.family !== family.id || q.ref.version !== family.version) throw new Error(`The locked question at place ${place + 1} is from ${q.ref.family} version ${q.ref.version}, not ${family.id} version ${family.version}.`);
+    if (q.ref.level !== options.levels[place]) throw new Error(`The locked question at place ${place + 1} is level ${q.ref.level}, but that place is level ${options.levels[place]}.`);
+    const key = family.key(q.values);
+    if (avoid.has(key) || lockedKeys.has(key)) throw new Error(`The locked question at place ${place + 1} repeats another question.`);
+    lockedKeys.add(key);
+    note(family.features(q.values));
+  }
+  for (const k of lockedKeys) avoid.add(k);
+  const out: MadeQuestion<V>[] = [];
   options.levels.forEach((level, place) => {
-    const locked = options.locked?.get(place) as MadeQuestion<V> | undefined;
-    if (locked) { out.push(locked); avoid.add(family.key(locked.values)); note(family.features(locked.values)); return; }
+    const keep = locked.get(place);
+    if (keep) { out.push(keep); return; }
     const prev = out[place - 1];
-    const next = options.locked?.get(place + 1) as MadeQuestion<V> | undefined;
+    const next = locked.get(place + 1);
     let best: { q: MadeQuestion<V>; score: number } | null = null;
-    const reasons: string[] = [];
+    const reasons = new Set<string>();
     for (let c = 0; c < CANDIDATES; c++) {
       let q: MadeQuestion<V>;
       try {
-        q = makeQuestion(family, level, `${options.seed}.${place + 1}.${c}`, { avoid, template: options.template });
+        q = makeQuestion(family, level, `${options.seed}.${place + 1}.${c}`, { template: options.template });
       } catch (e) {
-        reasons.push(e instanceof Error ? e.message : String(e));
+        reasons.add(e instanceof EngineError ? `${e.message} ${e.reasons.join("; ")}` : message(e));
         continue;
       }
+      if (avoid.has(family.key(q.values))) { reasons.add("Repeats a question already in the set or one to avoid."); continue; }
+      if ((prev && prev.answer === q.answer) || (next && next.answer === q.answer)) { reasons.add("Shares its answer with the question next to it."); continue; }
       const f = family.features(q.values);
       let score = 0;
       for (const near of [prev, next]) {
         if (!near) continue;
-        if (near.answer === q.answer) score -= 1000;
         const d = changed(family.features(near.values), f);
         score -= d === 0 ? 50 : (d - 1) * 4;
       }
       for (const [k, v] of Object.entries(f)) score -= (used.get(k)?.get(v) ?? 0) * 6;
       if (!best || score > best.score) best = { q, score };
     }
-    if (!best) throw new EngineError(`${family.id}: no question for place ${place + 1} of the set.`, reasons);
+    if (!best) throw new EngineError(`${family.id}: no question for place ${place + 1} of the set.`, [...reasons]);
     out.push(best.q);
     avoid.add(family.key(best.q.values));
     note(family.features(best.q.values));
@@ -223,7 +265,7 @@ export function sampleFamily<V>(family: QuestionFamily<V>, level: number, count:
       made++;
       keys.add(family.key(q.values));
       answers.set(q.answer, (answers.get(q.answer) ?? 0) + 1);
-      for (const [k, v] of Object.entries(family.features(q.values))) { (features[k] ??= {})[String(v)] = (features[k][String(v)] ?? 0) + 1; }
+      for (const [k, v] of Object.entries(family.features(q.values))) { const name = typeof v === "number" ? String(v) : `"${v}"`; (features[k] ??= {})[name] = (features[k][name] ?? 0) + 1; }
     } catch (e) {
       failed.push({ seed, reason: e instanceof EngineError ? `${e.message} ${e.reasons.join("; ")}` : String(e) });
     }
