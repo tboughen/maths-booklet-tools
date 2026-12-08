@@ -64,9 +64,9 @@ const fromEmail = body => { const raw = fromMarker.exec(body ?? '')?.[1] ?? ''; 
 // Hidden markers belong to the Worker alone: a comment cannot forge one.
 const clean = text => { let s = String(text), before; do { before = s; s = s.replace(/<!--|-->/g, ''); } while (s !== before); return s.trim(); };
 const editors = env => String(env.LIBRARY_EDITORS || '').split(',').map(e => e.trim().toLowerCase()).filter(Boolean);
-/** Anyone signed in may comment and check; queueing, restoring and closing are for the named editors only. */
 /** A booklet key names a unit booklet by its part, or a one-off by its id (one-offs have no lesson code). */
 const bookletMatches = (r, booklet) => r?.type === 'unit-booklet' ? (r.part ?? 'Unit booklet') === booklet : r?.type === 'one-off' && r.id === booklet;
+/** Anyone signed in may comment and check; queueing, restoring and closing are for the named editors only. */
 export const canAct = (env, email) => editors(env).includes(String(email || '').toLowerCase());
 
 function github(env, fetcher) {
