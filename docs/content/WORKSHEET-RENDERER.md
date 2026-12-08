@@ -38,8 +38,11 @@ The MCP tool (step 2), a small browser editor (step 3) and A4 booklets (step 4) 
   a gap, then the strokes left over, in the table's ink, sized from the table's text and
   left-aligned 2.5 mm into the cell. Supplied prints the marks on both copies, blank leaves the
   usual answer-row space for the pupil's tallies (its count may be left empty), hidden prints the
-  marks in the answer colour on the answers copy only. Word draws the same strokes as a small
-  inline picture. A tally wider than its column is reported, never shrunk (SP1.07, Dec 2026)), `choice` (circle one or tick one), `answerLine` (prefix,
+  marks in the answer colour on the answers copy only. A tally column keeps room for the largest
+  count saved in it, or for 25 strokes when none of its cells has a count, so pupils have room to
+  draw. A count of 0 has no marks: a given 0 stays empty, and a hidden 0 is written as 0 in the
+  answer style on the answers copy, so it never looks like a blank. Word draws the same strokes as
+  a small inline picture. A tally wider than its column is reported, never shrunk (SP1.07, Dec 2026)), `choice` (circle one or tick one), `answerLine` (prefix,
   suffix, inline groups, and a saved answer of up to 160 characters, printed only on the answers copy;
   raised from 60 on 14 November 2026 at Tim's choice, R27. An answer wider than its line is still
   reported, so the maker shortens it or gives it a longer line rather than letting it run past;

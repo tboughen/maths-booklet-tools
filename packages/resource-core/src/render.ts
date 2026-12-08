@@ -6,7 +6,7 @@ import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
 import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import { measuredWidths, type FontStyle } from "./metrics";
 import { ratioBottomBaselineMm } from "../../ratio-table-core/src/svg";
-import { tallyCount, tallyHeight, tallySvg, tallyWidth } from "./tally";
+import { tallyColumnRoom, tallyCount, tallyHeight, tallySvg, tallyWidth } from "./tally";
 
 export type View = "pupil" | "answers";
 export interface Issue {
@@ -133,8 +133,9 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     return tall(r.filter((c) => !c.tally).map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
   };
   const headH = rowH(head);
+  // A tally column keeps room for its largest count, or TALLY_ROOM strokes, so blank cells have room to draw in.
   const natural = head.map((h, j) =>
-    Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j]))) + 5,
+    Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5,
   );
   const total = natural.reduce((a, b) => a + b, 0);
   if (total > w + 0.01) issue(ctx, `A table needs ${n(total - w)} mm more width than the column has.`);
@@ -154,7 +155,7 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
   );
   const out: string[] = [];
   let y = 0;
-  const row = (cells: { text: string; bold?: boolean; fill?: string; tally?: boolean }[], h: number, header: boolean) => {
+  const row = (cells: { text: string; bold?: boolean; fill?: string; tally?: boolean; hidden?: boolean }[], h: number, header: boolean) => {
     if (header) out.push(`<rect x="0" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${ctx.st.tableHead}"/>`);
     cells.forEach((c, j) => {
       if (!c.text) return;
@@ -162,6 +163,8 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
         // Left-aligned in its cell, as Edexcel prints a tally column, and centred on the row.
         const count = tallyCount(c.text);
         if (count) out.push(tallySvg(count, size, c.fill ?? ctx.st.ink, xs[j] + 2.5, y + (h - tallyHeight(size)) / 2));
+        // A hidden count of 0 has no marks: the answers copy writes 0, so it never looks like a blank. A given 0 stays empty.
+        else if (count === 0 && c.hidden) out.push(textSvg(parseRuns("0", "regular", maths), xs[j] + 2.5, y + h / 2 + size * 0.34, size, c.fill ?? ctx.st.answer, "start"));
         return;
       }
       const line: Line = parseRuns(shown(c.text), c.bold ? "bold" : "regular", maths);
@@ -172,10 +175,10 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     y += h;
   };
   // The heading row is bold; a hidden answer in it prints like any other, in the answer colour.
-  row(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally })), headH, true);
+  row(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), headH, true);
   for (const r of body)
     row(
-      r.map((c) => ({ text: cellText(c), fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally })),
+      r.map((c) => ({ text: cellText(c), fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })),
       rowH(r),
       false,
     );

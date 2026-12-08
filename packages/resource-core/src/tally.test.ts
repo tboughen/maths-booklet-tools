@@ -11,7 +11,7 @@ import { renderBooklet } from "./booklet-render";
 import { writeBookletDocx } from "./booklet-docx";
 import { cellSchema } from "./schema";
 import { SIZE } from "./style";
-import { TALLY_MAX, tallyCount, tallyGroups, tallyHeight, tallySvg, tallyWidth } from "./tally";
+import { TALLY_MAX, TALLY_ROOM, tallyColumnRoom, tallyCount, tallyGroups, tallyHeight, tallySvg, tallyWidth } from "./tally";
 
 const c = (text: string, state = "supplied", tally = true) => ({ text, state, ...(tally ? { tally: true } : {}) });
 const frequency = {
@@ -63,7 +63,9 @@ describe("tally cell schema", () => {
     for (const [text, state] of [["41", "supplied"], ["-1", "supplied"], ["3.5", "hidden"], ["seven", "supplied"], ["", "hidden"], ["", "supplied"], ["x", "blank"]]) {
       const r = cellSchema.safeParse({ text, state, tally: true });
       expect(r.success, `${text} ${state}`).toBe(false);
-      expect(r.error!.issues[0].message).toMatch(/A tally cell holds its count as a whole number from 0 to 40/);
+      expect(r.error!.issues[0].message).toMatch(/tally cell holds its count as a whole number from 0 to 40/i);
+      // An empty count on a given or hidden tally asks for the count first (switching a blank tally to hidden).
+      if (!text) expect(r.error!.issues[0].message).toMatch(/^Type the tally count first/);
       expect(r.error!.issues[0].path).toEqual(["text"]);
     }
     // Only true is a tally; ordinary cells keep any text.
@@ -161,6 +163,61 @@ describe("tally cells on the page", () => {
       [7, ink],
       [23, answer],
     ]);
+  });
+});
+
+/** The column widths (mm) of the first table drawn on a page, from its vertical rules. */
+const columnWidths = (svg: string) => {
+  const d = [...svg.matchAll(/<path d="(M0,0H[\d.]+V[\d.]+H0Z[^"]*)"/g)][0][1];
+  const total = Number(d.match(/^M0,0H([\d.]+)/)![1]);
+  const xs = [0, ...[...d.matchAll(/M([\d.]+),0V/g)].map((m) => Number(m[1])), total];
+  return xs.slice(1).map((x, i) => x - xs[i]);
+};
+const room = (count: number) => tallyWidth(count, SIZE.body) + 5;
+
+describe("room for pupils to draw tallies", () => {
+  it("keeps the widest count's room in a column, and TALLY_ROOM strokes when no cell has a count", () => {
+    expect(tallyColumnRoom([undefined, { text: "Tally" }], SIZE.body)).toBe(0);
+    expect(tallyColumnRoom([{ text: "", tally: true }], SIZE.body)).toBeCloseTo(tallyWidth(TALLY_ROOM, SIZE.body), 5);
+    expect(tallyColumnRoom([{ text: "", tally: true }, { text: "3", tally: true }, { text: "18", tally: true }], SIZE.body)).toBeCloseTo(tallyWidth(18, SIZE.body), 5);
+    expect(TALLY_ROOM).toBe(25);
+  });
+  it("gives an all-blank tally column room for 25 strokes, on the page and in Word", async () => {
+    const blankOnly = { type: "table", columns: ["Colour", "Tally", "Frequency"], rows: [[c("Red", "supplied", false), c("", "blank"), c("5", "supplied", false)], [c("Blue", "supplied", false), c("", "blank"), c("8", "supplied", false)]] };
+    for (const view of ["pupil", "answers"] as const) {
+      const r = renderResource(sheet([blankOnly]), { view });
+      expect(r.issues).toEqual([]);
+      expect(columnWidths(r.pages[0])[1]).toBeCloseTo(room(TALLY_ROOM), 1);
+    }
+    const d = await writeWorksheetDocx(sheet([blankOnly]), { view: "pupil", fonts, picture: (svg) => ({ svg, png: new Uint8Array([137, 80, 78, 71]) }) });
+    const xml = strFromU8(unzipSync(d.bytes)["word/document.xml"]);
+    const tw = (mm: number) => Math.round((mm / 25.4) * 1440);
+    expect(xml).toContain(`<w:gridCol w:w="${tw(room(TALLY_ROOM))}"/>`);
+  });
+  it("gives a blank tally the room of the largest count in its column", () => {
+    const r = renderResource(sheet([frequency]), { view: "pupil" });
+    expect(columnWidths(r.pages[0])[1]).toBeCloseTo(room(23), 1);
+  });
+});
+
+describe("a tally of 0", () => {
+  const zeros = { type: "table", columns: ["Colour", "Tally"], rows: [[c("Red", "supplied", false), c("0")], [c("Blue", "supplied", false), c("0", "hidden")]] };
+  it("leaves a given 0 empty and writes a hidden 0 in the answer style on the answers copy only", () => {
+    const pupil = renderResource(sheet([zeros]), { view: "pupil" }).pages[0],
+      answers = renderResource(sheet([zeros]), { view: "answers" }).pages[0];
+    expect(tallies(answers)).toEqual([]);
+    expect(pupil).not.toMatch(/>0</);
+    const written = [...answers.matchAll(/<text[^>]*fill="(#[0-9a-f]+)"[^>]*>0</gi)].map((m) => m[1].toLowerCase());
+    expect(written).toEqual([answer]);
+  });
+  it("does the same in Word", async () => {
+    for (const view of ["pupil", "answers"] as const) {
+      const d = await writeWorksheetDocx(sheet([zeros]), { view, fonts, picture: (svg) => ({ svg, png: new Uint8Array([137, 80, 78, 71]) }) });
+      const xml = strFromU8(unzipSync(d.bytes)["word/document.xml"]);
+      const zeroRuns = xml.match(/<w:color w:val="([0-9A-F]+)"\/>(?:(?!<\/w:r>).)*<w:t xml:space="preserve">0<\/w:t>/g) ?? [];
+      expect(zeroRuns.length, view).toBe(view === "answers" ? 1 : 0);
+      if (view === "answers") expect(zeroRuns[0]).toContain(answer.slice(1).toUpperCase());
+    }
   });
 });
 

@@ -23,6 +23,7 @@ export function tallyCount(text: string): number | null {
 export function tallyIssue(text: string, state: "supplied" | "blank" | "hidden"): string | null {
   if (state === "blank" && !text.trim()) return null;
   if (tallyCount(text) !== null) return null;
+  if (!text.trim()) return `Type the tally count first: a ${state === "hidden" ? "hidden" : "given"} tally cell holds its count as a whole number from 0 to ${TALLY_MAX}, such as 7.`;
   return `A tally cell holds its count as a whole number from 0 to ${TALLY_MAX}, such as 7${state === "blank" ? ", or nothing" : ""}; "${text}" is not one.`;
 }
 
@@ -65,6 +66,19 @@ function layout(count: number, size: number) {
 
 /** The printed width (mm) of a tally of `count` at text size `size`; 0 for no strokes. */
 export const tallyWidth = (count: number, size: number) => layout(count, size).width;
+/** The fewest strokes a tally column leaves room for when none of its cells has a count yet. */
+export const TALLY_ROOM = 25;
+/**
+ * The room (mm) a table column keeps for its tallies: the widest saved count's marks, so every row
+ * has room for the largest tally the pupils draw. A column whose tally cells have no count yet keeps
+ * room for TALLY_ROOM strokes. 0 when the column has no tally cell.
+ */
+export function tallyColumnRoom(cells: readonly ({ text: string; tally?: true } | undefined)[], size: number): number {
+  const tallies = cells.filter((c) => c?.tally);
+  if (!tallies.length) return 0;
+  const counts = tallies.map((c) => tallyCount(c!.text)).filter((v): v is number => v !== null);
+  return counts.length ? Math.max(...counts.map((v) => tallyWidth(v, size))) : tallyWidth(TALLY_ROOM, size);
+}
 /** The printed height (mm) of a tally at text size `size`. */
 export const tallyHeight = (size: number) => tallyMetrics(size).height;
 
