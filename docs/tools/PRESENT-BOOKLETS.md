@@ -259,6 +259,12 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   numbered steps light in place (`lightSteps`: later steps grey, the step now highlighted). Back / Next
   step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and the left and
   right arrows step the card last used.
+- **Unit booklets** (Tim, 8 Dec 2026): presenting a unit booklet shows the Model boards of every lesson of its
+  unit that has launches. A unit booklet has no source of its own, so Present reads its lessons' current sources
+  and finds each lesson's sides in the unit PDF by the first printed words of its Worked example, Our turn and
+  launched question (`unitLaunches.ts`): at least two must be found, each on one page, all the same distance in.
+  A unit printed from another version of a lesson gets no Model buttons for that lesson. Ink keys use
+  `L<lesson number × 5 + launch>`, so a lesson gaining launches never moves another lesson's ink.
 - **Parts and working lines** (Tim, 8 Dec 2026, every lesson): in print order. A worked example's
   opening text up to the one that asks is the question; every later text line is working, left off the
   drawing until its step, and a part's working comes back part by part; the last line is the answer
