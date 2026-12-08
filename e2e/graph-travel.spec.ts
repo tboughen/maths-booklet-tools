@@ -9,11 +9,13 @@ test("a journey typed as stages draws a distance–time graph, then a speed–ti
   await page.evaluate(() => localStorage.clear());
   await page.goto("/tools/graph?mode=travel");
   await expect(page).toHaveURL(/\/tools\/graph$/);
-  const card = page.getByRole("region", { name: "Distance–time and speed–time" });
+  const card = page.getByRole("dialog", { name: "Distance–time and speed–time" });
+  const open = page.getByRole("button", { name: "Distance–time", exact: true }).first();
   const draw = card.getByRole("button", { name: "Draw graph", exact: true });
 
-  // The example journey on clock times: an empty graph is drawn straight away.
+  // The example journey on clock times: an empty graph is drawn straight away, and the dialog closes.
   await draw.click();
+  await expect(card).toHaveCount(0);
   await expect.poll(async () => (await saved(page))?.objects).toHaveLength(3);
   const first = await saved(page);
   expect(first.axes.x).toMatchObject({ origin: 540, format: "time", title: "Time" });
@@ -21,6 +23,7 @@ test("a journey typed as stages draws a distance–time graph, then a speed–ti
   expect(first.grid).toBe("2mm");
   await expect(page.locator(".graph-canvas")).toContainText("Distance from");
 
+  await open.click();
   await card.getByRole("button", { name: "Speed–time", exact: true }).click();
   await card.getByLabel("Time in").selectOption("seconds");
   await card.getByLabel("Stage 1 time taken").fill("abc");
@@ -43,9 +46,10 @@ test("a journey typed as stages draws a distance–time graph, then a speed–ti
   await page.getByRole("button", { name: /^Undo/ }).click();
   await expect.poll(async () => (await saved(page))?.axes.y.title).toBe("Distance from home (km)");
 
-  // A link followed later in the visit, while the Graph tool stays mounted, opens the card again.
-  await card.getByRole("button", { name: "Distance–time and speed–time", exact: true }).click();
-  await expect(draw).toBeHidden();
+  // Escape closes the dialog; a link followed later in the visit, while the Graph tool stays mounted, opens it again.
+  await open.click();
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
   await page.getByRole("link", { name: "Diagram builder" }).first().click();
   await expect(page).toHaveURL(/\/tools$/);
   await page.evaluate(() => {

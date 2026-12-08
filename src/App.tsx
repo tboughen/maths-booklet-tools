@@ -19,7 +19,7 @@ import { getExportMetrics } from "./export/svg";
 import { RatioDialog } from "./ratio-table/RatioDialog";
 import { renderDiagramPng } from "./export/png";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Eye, X } from "lucide-react";
+import { Check, Eye, Route, X } from "lucide-react";
 import { OptionsBox } from "./site/OptionsBox";
 import { VisibilitySwitch } from "./site/VisibilitySwitch";
 import { PupilSpaceHint } from "./site/LabelTargets";
@@ -32,9 +32,7 @@ import { GraphCanvas } from "./components/GraphCanvas";
 import { ObjectInspector } from "./components/ObjectInspector";
 import { ObjectsPanel } from "./components/ObjectsPanel";
 import { GraphTools } from "./components/GraphTools";
-import { TravelGraphCard } from "./components/TravelGraphCard";
-import { TRAVEL_CARD_TITLE } from "./components/travelForm";
-import { openFold } from "./site/foldStore";
+import { TravelGraphDialog } from "./components/TravelGraphDialog";
 import { EditorToolbar } from "./site/EditorToolbar";
 import "./site/settings-kit.css";
 import "./graph-settings.css";
@@ -118,19 +116,19 @@ export default function App({ active = true }: { active?: boolean }) {
     useState<DiagramDocumentV1 | null>(null);
   const [pendingTravel, setPendingTravel] =
     useState<DiagramDocumentV1 | null>(null);
-  // A link to the distance–time and speed–time mode (?mode=travel) opens its card, whether the
+  // A link to the distance–time and speed–time mode (?mode=travel) opens its dialog, whether the
   // Graph tool is opening for the first time or was already open earlier in the visit.
-  const [travelOpened, setTravelOpened] = useState(0);
+  const [travelOpen, setTravelOpen] = useState(false);
+  const closeTravel = useCallback(() => setTravelOpen(false), []);
   useEffect(() => {
     if (!active) return;
     const follow = () => {
       try {
         const url = new URL(window.location.href);
         if (url.searchParams.get("mode") !== "travel") return;
-        openFold("graph", TRAVEL_CARD_TITLE);
         url.searchParams.delete("mode");
         window.history.replaceState(window.history.state, "", url);
-        setTravelOpened((n) => n + 1);
+        setTravelOpen(true);
       } catch {
         /* Without a readable address the card stays as the teacher left it. */
       }
@@ -694,13 +692,25 @@ export default function App({ active = true }: { active?: boolean }) {
           <Panel className="editor-card">
             <EditorToolbar
               examples={
-                <ExampleGallery
-                  examples={graphGallery}
-                  active={active}
-                  disabled={blocked}
-                  onUse={(resource) => setPendingExample(resource)}
-                  onWorked={(resource) => commit({ ...resource, selectedObjectId: null }, "use worked version")}
-                />
+                <>
+                  <ExampleGallery
+                    examples={graphGallery}
+                    active={active}
+                    disabled={blocked}
+                    onUse={(resource) => setPendingExample(resource)}
+                    onWorked={(resource) => commit({ ...resource, selectedObjectId: null }, "use worked version")}
+                  />
+                  <button
+                    type="button"
+                    className="tool-button"
+                    disabled={blocked}
+                    title="Type a journey in stages and draw its distance–time or speed–time graph"
+                    onClick={() => setTravelOpen(true)}
+                  >
+                    <Route size={17} aria-hidden="true" />
+                    <span>Distance–time</span>
+                  </button>
+                </>
               }
               onUndo={undo}
               onRedo={redo}
@@ -913,16 +923,6 @@ export default function App({ active = true }: { active?: boolean }) {
                 }}
               />
             )}
-            <TravelGraphCard
-              key={travelOpened}
-              disabled={blocked}
-              onDraw={(graph) =>
-                // Ask first whenever there is anything to lose, axes included, as Start again does.
-                sameDocument({ ...document, selectedObjectId: null }, newBrowserGraph())
-                  ? drawTravel(graph)
-                  : setPendingTravel(graph)
-              }
-            />
             <fieldset className="graph-control-group" disabled={blocked}>
               <GraphTools
                 tool={tool}
@@ -1035,6 +1035,19 @@ export default function App({ active = true }: { active?: boolean }) {
           Your current graph stays unchanged until you confirm. Replacing it is
           undoable.
         </RatioDialog>
+      )}
+
+      {active && travelOpen && (
+        <TravelGraphDialog
+          disabled={blocked}
+          onClose={closeTravel}
+          onDraw={(graph) => {
+            setTravelOpen(false);
+            // Ask first whenever there is anything to lose, axes included, as Start again does.
+            if (sameDocument({ ...document, selectedObjectId: null }, newBrowserGraph())) drawTravel(graph);
+            else setPendingTravel(graph);
+          }}
+        />
       )}
 
       {active && pendingTravel && (

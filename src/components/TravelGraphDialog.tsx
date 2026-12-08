@@ -3,9 +3,8 @@
  * stages and draw it on Edexcel-style axes in one press. The form is a starting point, not a
  * live link: Draw graph replaces the graph (one undo step), and the teacher edits it as usual.
  */
-import { useEffect, useState } from "react";
-import { Plus, Route, Trash2 } from "lucide-react";
-import { FoldCard } from "../site/CardHelp";
+import { useEffect, useRef, useState } from "react";
+import { Plus, Route, Trash2, X } from "lucide-react";
 import {
   buildTravelGraph,
   TRAVEL_MAX_STAGES,
@@ -20,32 +19,53 @@ import {
   row,
   SPEED_UNITS,
   TIME_NAMES,
-  TRAVEL_CARD_TITLE,
   travelSpec,
   type StageRow,
   type TravelForm,
 } from "./travelForm";
 import type { DiagramDocumentV1 } from "../domain/types";
 
-export function TravelGraphCard({
+/** The mode opens from the Graph tool's toolbar as a dialog, so the settings column keeps its
+ * height (release check, 8 Dec 2026). */
+export function TravelGraphDialog({
   disabled,
   onDraw,
+  onClose,
 }: {
   disabled: boolean;
   /** Called with the finished graph; the editor confirms before replacing a drawn graph. */
   onDraw: (graph: DiagramDocumentV1) => void;
+  onClose: () => void;
 }) {
   const [form, setForm] = useState<TravelForm>(readForm);
   const [problems, setProblems] = useState<string[]>([]);
+  const dialog = useRef<HTMLElement>(null);
   useEffect(() => {
-    try {
-      localStorage.setItem(FORM_KEY, JSON.stringify(form));
-    } catch {
-      /* Keeping the form is a convenience only. */
-    }
-  }, [form]);
+    const previous = document.activeElement;
+    dialog.current?.querySelector<HTMLButtonElement>(".segmented button")?.focus();
+    const keys = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", keys);
+    return () => {
+      window.removeEventListener("keydown", keys);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, [onClose]);
+  // Kept only once the teacher changes something, so opening the dialog writes nothing.
   const edit = (next: Partial<TravelForm>) => {
-    setForm((f) => ({ ...f, ...next }));
+    setForm((f) => {
+      const changed = { ...f, ...next };
+      try {
+        localStorage.setItem(FORM_KEY, JSON.stringify(changed));
+      } catch {
+        /* Keeping the form is a convenience only. */
+      }
+      return changed;
+    });
     setProblems([]);
   };
   const editStage = (index: number, next: Partial<StageRow>) =>
@@ -63,13 +83,19 @@ export function TravelGraphCard({
   }
 
   return (
-    <FoldCard
-      tool="graph"
-      title={TRAVEL_CARD_TITLE}
-      icon={Route}
-      summary="Type a journey in stages and draw it"
-      help="Choose the graph, then type each stage's time taken and where it ends. Draw graph sets the axes, titles, scale and 2 mm grid, and draws one line for each stage. You can then change it like any graph, and undo it."
-    >
+    <div className="word-help-backdrop">
+      <section ref={dialog} role="dialog" aria-modal="true" aria-labelledby="travel-dialog-title" className="word-help-dialog travel-dialog md-kit">
+        <header>
+          <h2 id="travel-dialog-title">Distance–time and speed–time</h2>
+          <button type="button" className="word-help-dismiss" aria-label="Close" onClick={onClose}>
+            <X size={18} aria-hidden="true" />
+          </button>
+        </header>
+        <p>
+          Type each stage's time taken and where it ends. Draw graph sets the axes, titles, scale and
+          2 mm grid, and draws one line for each stage. You can then change it like any graph, and undo it.
+        </p>
+        <div className="panel-card">
       <fieldset className="travel-graph" disabled={disabled}>
         <div className="segmented" role="group" aria-label="Kind of travel graph">
           {(["distance", "speed"] as const).map((kind) => (
@@ -209,6 +235,8 @@ export function TravelGraphCard({
           <span>Draw graph</span>
         </button>
       </fieldset>
-    </FoldCard>
+        </div>
+      </section>
+    </div>
   );
 }

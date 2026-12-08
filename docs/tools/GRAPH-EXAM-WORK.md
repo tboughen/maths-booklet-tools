@@ -129,7 +129,8 @@ Plotting quadratics.
 ## Distance–time and speed–time mode (7 Dec 2026)
 
 Tim asked for travel graphs to be easier than setting the axes by hand. The Graph tool's
-**Distance–time and speed–time** card takes the kind of graph, the time unit (seconds, minutes,
+**Distance–time** toolbar button opens a dialog (not a settings card, so the settings column still
+fits 1920 × 1080; release check, 8 Dec) that takes the kind of graph, the time unit (seconds, minutes,
 hours or clock times from a start time), the units, and the journey as stages: each stage's time
 taken and the distance from the start, or the speed, at its end. **Draw graph** builds the graph
 with `buildTravelGraph` (`packages/graph-core/src/travel.ts`):
@@ -143,9 +144,9 @@ with `buildTravelGraph` (`packages/graph-core/src/travel.ts`):
   (speed–time) adds a grey shape under the stage, drawn before the lines.
 - Nothing is calculated for pupils. A drawn graph is replaced only after a confirmation, as one
   undo step whenever the graph differs from a new one (axes included). The form is kept on the
-  device, read back field by field; it is a starting point, not a live link.
-- `/tools/graph?mode=travel` opens the Graph tool with the card open, also when the tool is
-  already mounted from earlier in the visit. The Diagram builder finds
+  device when changed, read back field by field; it is a starting point, not a live link.
+- `/tools/graph?mode=travel` opens the Graph tool with the dialog open, also when the tool is
+  already mounted from earlier in the visit. The form is saved only once the teacher changes it. The Diagram builder finds
   the Graph tool for "distance-time", "speed-time", "velocity" and "travel".
 - The connector already draws these graphs from `axes`, `grid` and segments (see the graph
   createGuide's travel example); it has no separate journey request.

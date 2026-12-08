@@ -339,3 +339,11 @@
 .graph-editor .travel-stages tbody th {
   vertical-align: middle;
 }
+.graph-editor .travel-dialog {
+  width: min(600px, 100%);
+}
+.graph-editor .travel-dialog .panel-card {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+}

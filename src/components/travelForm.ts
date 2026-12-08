@@ -21,7 +21,6 @@ export interface TravelForm {
   stages: StageRow[];
 }
 
-export const TRAVEL_CARD_TITLE = "Distance–time and speed–time";
 export const FORM_KEY = "maths-booklet-tools:travel-form:v1";
 export const DISTANCE_UNITS = ["km", "m", "miles"] as const;
 export const SPEED_UNITS = ["m/s", "km/h", "mph"] as const;
