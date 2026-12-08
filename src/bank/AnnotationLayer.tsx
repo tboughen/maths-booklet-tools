@@ -266,7 +266,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
         setTrails(t => [...t, { id: event.pointerId, points: [[point[0], point[1], performance.now()]] }]);
       } else {
         const s = live.current.settings, colour = tool === "highlighter" ? s.highlighterColour : s.penColour;
-        const start: Draft = { tool: "draw", kind: tool, id: event.pointerId, type: event.pointerType, points: [point], start: point, ruled: false, predicted: [], anchor: point, wet: !!wet && !isSparkle(colour) && !s.straight && !event.shiftKey };
+        const start: Draft = { tool: "draw", kind: tool, id: event.pointerId, type: event.pointerType, points: [point], start: point, ruled: false, predicted: [], anchor: point, wet: !!wet && tool === "pen" && wetColour(colour) && !s.straight && !event.shiftKey };
         set(start);
         if (start.wet) { wet!.begin(); drawWet(start); }
         holdStill();
@@ -400,7 +400,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       window.removeEventListener(SHAPE_EVENT, dropShape);
       setDraft(undefined);
       cancelAnimationFrame(wetFrame);
-      wet?.clear();
+      clearWet(canvas);
     };
   }, [active, sparkleId]);
   // The wet ink comes off as soon as the page shows the stroke some other way: the finished stroke (in the same render
@@ -437,10 +437,16 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
 
 /** The live stroke is on the wet ink canvas while it is freehand; a snapped or ruled stroke is drawn on the page. */
 const onWet = (d: Extract<Draft, { tool: "draw" }>) => !!d.wet && !d.ruled;
+/**
+ * Pens only, in ordinary colours. The canvas sits over the page's ink and paints normally, as a pen stroke sits over
+ * the ink inside the layer; a highlighter (translucent, multiplied with what it crosses) would show the wrong colour
+ * where it crosses ink until the pen lifts, so it keeps the page's own drawing, as do sparkle pens and white, which the
+ * page multiplies away.
+ */
+const wetColour = (colour: string) => !isSparkle(colour) && colour.toLowerCase() !== "#ffffff";
+/** Empties the canvas and gives back its memory (every page has one); the next stroke sizes it again. */
 function clearWet(canvas: HTMLCanvasElement | null) {
-  const context = canvas?.getContext("2d");
-  if (!canvas || !context) return;
-  context.save(); context.setTransform(1, 0, 0, 1, 0, 0); context.clearRect(0, 0, canvas.width, canvas.height); context.restore();
+  if (canvas && canvas.width) { canvas.width = 0; canvas.height = 0; }
 }
 
 /**

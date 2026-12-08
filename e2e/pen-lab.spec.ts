@@ -50,7 +50,7 @@ test("the stroke being written is wet ink on a canvas, and becomes ordinary ink 
   const send = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
     cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen" });
   const layer = page.locator(".pen-lab .qb-annotations"), canvas = page.locator(".pen-lab canvas.qb-wet-ink");
-  const inked = () => canvas.evaluate((c: HTMLCanvasElement) => { const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  const inked = () => canvas.evaluate((c: HTMLCanvasElement) => { if (!c.width) return 0; const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
   await send("mousePressed", box.x + 100, box.y + 300);
   for (let i = 1; i <= 30; i++) { await send("mouseMoved", box.x + 100 + i * 10, box.y + 300 + Math.sin(i / 4) * 30); await page.waitForTimeout(10); }
   await page.waitForTimeout(100);

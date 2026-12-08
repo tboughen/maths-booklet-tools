@@ -43,25 +43,31 @@ The busy page on a slow processor is where the pen lags: each pen event re-rende
 
 ## Wet ink
 
-`src/bank/wetInk.ts`, used by `AnnotationLayer.tsx`: the freehand stroke being written (pen and highlighter, not the
-sparkle pens) is drawn on a canvas over the part of the page in view, at the screen's resolution, instead of
-re-rendering the page's ink layer for every pen event. It draws the same outline as the finished stroke
-(`penOutline` / `highlighterChisel`, the half-pixel pen edge and the highlighter's 0.9 opacity), so nothing moves
-when the pen lifts. The first pen event of a frame is drawn at once, so it paints in that frame; any more before the
-frame are drawn once, together, at its start. The canvas clears only the box the last drawing covered.
+`src/bank/wetInk.ts`, used by `AnnotationLayer.tsx`: the freehand pen stroke being written is drawn on a canvas over
+the part of the page area in view (the margin round the page too, since ink may run off the edge), at the screen's
+resolution, instead of re-rendering the page's ink layer for every pen event. It draws the same outline as the
+finished stroke (`penOutline` and the half-pixel edge), with normal blending, so nothing moves or changes colour when
+the pen lifts. The first pen event of a frame is drawn at once, so it paints in that frame; any more before the frame
+are drawn once, together, at its start. The canvas clears only the box the last drawing covered. If the page moves
+or zooms during a stroke (pinch, scroll), the canvas is fitted again before the next draw. The magnifier copies the
+wet canvas as well as the page's ink. When it empties, the canvas is shrunk to nothing, so pages don't each hold a
+screen-sized pixel buffer.
+
+Wet ink is for the pen only. The highlighter (see-through, so it mixes with ink beneath), sparkle pens, white ink and
+ruled strokes keep the page's own ink layer, because a canvas on top can't reproduce how they mix with existing ink.
 
 The page's own drawing takes over, and the canvas empties in the same render, when the stroke ends (the finished
 stroke), snaps to a shape or straight line, is ruled (Shift or the straight-line setting), or is dropped (palm or
-pinch). Sparkle pens and ruled strokes keep the old path.
+pinch).
 
-Benchmark after wet ink, same day and machine (two runs):
+Benchmark after wet ink, same day and machine (three runs, the last after the review fixes):
 
 | Page | CPU | Input to frame p50 / p95 (ms) | Input to drawn p50 / p95 (ms) | Slow frames |
 |---|---|---|---|---|
 | Blank | 1x | 6.5 / 9.6 | 6.3 / 8.8 | 0% |
-| Blank | 4x | 16.5–19.5 / 25–26 | 16–19 / 24–25 | 14–15% |
+| Blank | 4x | 16.5–20 / 25–26 | 16–19.5 / 24–25.5 | 14–17% |
 | Busy | 1x | 6.3–6.5 / 9–16 | 6.2–6.4 / 9–16 | 2–4% |
-| Busy | 4x | 19–20 / 50–66 | 19–20 / 48–64 | 16–19% |
+| Busy | 4x | 19–21 / 50–66 | 19–20.5 / 48–64 | 16–19% |
 
 Input to frame drops from about 23 ms to about 6 ms at full speed (the ink now paints in the frame the pen event
 arrives in, not the next), and on a busy page with a slow processor from 65–110 ms to about 20 ms.
