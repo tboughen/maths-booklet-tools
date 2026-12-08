@@ -139,9 +139,16 @@ for (const tool of ["graph", "ratio-table", "value-table-graph"]) {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto(`/?tool=${tool}`);
     const current = page.locator(".site-page:not([hidden])");
+    // Wait until the tool has finished saving (the graph saves after a short delay, and other keys, such as the
+    // travel graph form, are written at once), so the copy is checked against a settled store.
+    const stored = () => page.evaluate(() => JSON.stringify(Object.entries(localStorage).sort()));
     await expect
-      .poll(() => page.evaluate(() => localStorage.length))
-      .toBeGreaterThan(0);
+      .poll(async () => {
+        const first = await stored();
+        await page.waitForTimeout(600);
+        return first !== "[]" && first === (await stored());
+      })
+      .toBe(true);
     const before = await page.evaluate(() =>
       Object.fromEntries(Object.entries(localStorage)),
     );
