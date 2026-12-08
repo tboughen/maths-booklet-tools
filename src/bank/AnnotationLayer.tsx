@@ -209,6 +209,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // Abandons a stroke without committing it: no ink, no undo step.
     // A pinch keeps the finger's capture, so the stage zoom still follows it off the stage.
     const drop = (draft: Draft, release = true) => {
+      if (draft.tool === "draw") penProbe()?.lifted();
       if (draft.tool === "laser") setTrails(t => t.filter(trail => trail.id !== draft.id));
       clearTimeout(hold);
       if (release) try { el.releasePointerCapture(draft.id); } catch { /* Capture is optional. */ }
@@ -299,8 +300,10 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       // The browser's guess at where the pen goes next is drawn on the end of the live stroke to hide lag, and is
       // replaced by each new reading, so it is never kept.
       const ahead = (event.getPredictedEvents?.() ?? []).slice(0, 2), predicted = ahead.map(e => at(e));
-      penProbe()?.moved(event, events.length ? events : [event], ahead);
-      if (next !== current.points || predicted.length || current.predicted.length || current.ruled) set({ ...current, points: next, ruled: false, predicted });
+      if (next !== current.points || predicted.length || current.predicted.length || current.ruled) {
+        penProbe()?.moved(event, events.length ? events : [event], ahead);
+        set({ ...current, points: next, ruled: false, predicted });
+      }
       // If the pen comes to rest, take the guess away rather than leave it overshooting until the pen lifts.
       clearTimeout(settle);
       if (predicted.length) settle = window.setTimeout(() => { if (current?.tool === "draw" && current.predicted.length) set({ ...current, predicted: [] }); }, 60);
@@ -308,7 +311,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     const up = (event: PointerEvent) => {
       if (!current || event.pointerId !== current.id) return;
       const done = current; set(undefined);
-      if (done.tool === "draw") penProbe()?.lifted(event);
+      if (done.tool === "draw") penProbe()?.lifted();
       clearTimeout(hold);
       try { el.releasePointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
       if (event.type === "pointercancel") return;

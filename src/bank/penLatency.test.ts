@@ -16,7 +16,7 @@ describe("pen latency recorder", () => {
     clock = 40; r.probe.moved(ev(38, 38, 0), [ev(26, 26, 0), ev(38, 38, 0)], []);
     clock = 44; r.probe.drawn();
     clock = 80; r.frame(); // gap 48: two refreshes missed
-    r.probe.lifted(ev(84));
+    r.probe.lifted();
     const s = r.summary();
     expect(s.events).toBe(2);
     expect(s.strokes).toBe(1);
@@ -29,6 +29,21 @@ describe("pen latency recorder", () => {
     expect(s.prediction.guesses).toBe(1);
     expect(s.prediction.lead).toBe(8);
     expect(s.prediction.error.median).toBe(8);
+  });
+
+  it("leaves out events not drawn before the lift, and pauses between strokes", () => {
+    let clock = 0;
+    const r = createPenRecorder(() => clock);
+    r.probe.moved(ev(0), [ev(0)], []); r.probe.moved(ev(100), [ev(100)], []);
+    r.probe.drawn(); r.frame();
+    r.probe.moved(ev(110), [ev(110)], []); // never drawn before the pen lifts
+    r.probe.lifted();
+    clock = 1000;
+    r.probe.moved(ev(1000), [ev(1000)], []); r.probe.moved(ev(1100), [ev(1100)], []);
+    r.probe.drawn(); r.frame(); r.probe.lifted();
+    const s = r.summary();
+    expect(s.inputToFrame.max).toBe(0); // the undrawn event at t = 110 would show 890 ms if it waited for stroke two
+    expect(s.eventsPerSecond).toBe(23.8); // 5 events in 0.11 s + 0.1 s of drawing
   });
 
   it("starts again on reset", () => {

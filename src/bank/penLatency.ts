@@ -47,13 +47,12 @@ export function positionAt(readings: readonly Reading[], t: number): { x: number
 export function createPenRecorder(now: () => number = () => performance.now()) {
   let moves: Move[] = [], waitingDraw: Move[] = [], waitingFrame: Move[] = [];
   let strokes: Reading[][] = [], guesses: Guess[] = [], gaps: number[] = [], refresh: number[] = [];
-  let lastFrame: number | undefined, penDown = false, liftedAt = -Infinity, first = Infinity, last = -Infinity;
+  let lastFrame: number | undefined, penDown = false, liftedAt = -Infinity;
   const probe: PenProbe = {
     moved(event, readings, predicted) {
       if (!penDown) { penDown = true; strokes.push([]); }
       const move: Move = { t: event.timeStamp, readings: readings.length };
       moves.push(move); waitingDraw.push(move);
-      first = Math.min(first, event.timeStamp); last = Math.max(last, event.timeStamp);
       const stroke = strokes[strokes.length - 1];
       for (const r of readings) stroke.push({ t: r.timeStamp, x: r.clientX, y: r.clientY });
       for (const p of predicted) guesses.push({ from: event.timeStamp, t: p.timeStamp, x: p.clientX, y: p.clientY, stroke: strokes.length - 1 });
@@ -63,7 +62,8 @@ export function createPenRecorder(now: () => number = () => performance.now()) {
       for (const move of waitingDraw) { move.drawn = at; waitingFrame.push(move); }
       waitingDraw = [];
     },
-    lifted() { penDown = false; liftedAt = now(); },
+    // Events still waiting when the pen lifts are drawn as finished ink, not as the live stroke: they are left out.
+    lifted() { penDown = false; liftedAt = now(); waitingDraw = []; },
   };
   return {
     probe,
@@ -82,8 +82,8 @@ export function createPenRecorder(now: () => number = () => performance.now()) {
       lastFrame = at;
     },
     reset() {
-      moves = []; waitingDraw = []; waitingFrame = []; strokes = []; guesses = []; gaps = []; refresh = [];
-      lastFrame = undefined; first = Infinity; last = -Infinity;
+      moves = []; waitingDraw = []; waitingFrame = []; strokes = []; guesses = []; gaps = []; refresh = []; penDown = false;
+      lastFrame = undefined;
     },
     summary(): PenLatencySummary {
       const drawn = moves.filter(m => m.drawn !== undefined).map(m => m.drawn! - m.t);
@@ -97,7 +97,8 @@ export function createPenRecorder(now: () => number = () => performance.now()) {
         if (!real) continue;
         errors.push(Math.hypot(real.x - g.x, real.y - g.y)); leads.push(g.t - g.from);
       }
-      const seconds = (last - first) / 1000;
+      // Time the pen was actually moving: each stroke's own span, without the pauses between strokes.
+      const seconds = strokes.reduce((n, r) => n + (r.length > 1 ? r[r.length - 1].t - r[0].t : 0), 0) / 1000;
       return {
         strokes: strokes.length,
         events: moves.length,

@@ -8,8 +8,8 @@ export interface PenProbe {
   moved(event: PointerEvent, readings: readonly PointerEvent[], predicted: readonly PointerEvent[]): void;
   /** The live stroke's drawing has just been put on the page (React commit or canvas draw). */
   drawn(): void;
-  /** The pen lifted. */
-  lifted(event: PointerEvent): void;
+  /** The pen lifted, or its stroke was dropped. */
+  lifted(): void;
 }
 
 let probe: PenProbe | undefined;
