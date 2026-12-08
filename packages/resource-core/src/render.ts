@@ -6,6 +6,7 @@ import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
 import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import { measuredWidths, type FontStyle } from "./metrics";
 import { ratioBottomBaselineMm } from "../../ratio-table-core/src/svg";
+import { tallyCount, tallyHeight, tallySvg, tallyWidth } from "./tally";
 
 export type View = "pupil" | "answers";
 export interface Issue {
@@ -125,13 +126,15 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     maths ? lineWidth(parseRuns(shown(t), bold ? "bold" : "regular", true), size) : plainWidth(t, size, bold ? "bold" : "regular");
   const tall = (texts: string[]) => texts.some((t) => answerHasFraction(t, maths));
   const { head, body } = tableRows(item);
+  // A tally cell's text is its count, never printed as text: its room is the marks' width.
+  const markWidth = (c: Cell | undefined, bold = false) => (!c ? 0 : c.tally ? tallyWidth(tallyCount(c.text) ?? 0, size) : cellWidth(c.text, bold));
   const rowH = (r: Cell[]) => {
     const h = r.some((c) => c.state !== "supplied") ? S.tableAnswerRow : S.tableRow;
-    return tall(r.map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
+    return tall(r.filter((c) => !c.tally).map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
   };
   const headH = rowH(head);
   const natural = head.map((h, j) =>
-    Math.max(cellWidth(h.text, true), ...body.map((r) => cellWidth(r[j]?.text ?? ""))) + 5,
+    Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j]))) + 5,
   );
   const total = natural.reduce((a, b) => a + b, 0);
   if (total > w + 0.01) issue(ctx, `A table needs ${n(total - w)} mm more width than the column has.`);
@@ -142,12 +145,25 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
   const widths = compact ? roomy : natural.map((v) => (v * w) / total);
   w = compact ? roomy.reduce((a, b) => a + b, 0) : w;
   const xs = widths.map((_, j) => widths.slice(0, j).reduce((a, b) => a + b, 0));
+  // Tally marks are never squeezed: a column stretched narrower than its marks is reported.
+  [head, ...body].forEach((r) =>
+    r.forEach((c, j) => {
+      const need = c.tally ? tallyWidth(tallyCount(c.text) ?? 0, size) + 3 : 0;
+      if (need && widths[j] !== undefined && widths[j] + 0.01 < need) issue(ctx, `A tally of ${c.text.trim()} needs ${n(need)} mm, but its table column is ${n(widths[j])} mm wide. Give the table more room (a wider card or a narrower column beside it); tally marks are never shrunk.`);
+    }),
+  );
   const out: string[] = [];
   let y = 0;
-  const row = (cells: { text: string; bold?: boolean; fill?: string }[], h: number, header: boolean) => {
+  const row = (cells: { text: string; bold?: boolean; fill?: string; tally?: boolean }[], h: number, header: boolean) => {
     if (header) out.push(`<rect x="0" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${ctx.st.tableHead}"/>`);
     cells.forEach((c, j) => {
       if (!c.text) return;
+      if (c.tally) {
+        // Left-aligned in its cell, as Edexcel prints a tally column, and centred on the row.
+        const count = tallyCount(c.text);
+        if (count) out.push(tallySvg(count, size, c.fill ?? ctx.st.ink, xs[j] + 2.5, y + (h - tallyHeight(size)) / 2));
+        return;
+      }
       const line: Line = parseRuns(shown(c.text), c.bold ? "bold" : "regular", maths);
       const left = j === 0 && !compact;
       const cx = left ? xs[j] + 2 : xs[j] + widths[j] / 2;
@@ -156,10 +172,10 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     y += h;
   };
   // The heading row is bold; a hidden answer in it prints like any other, in the answer colour.
-  row(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", fill: c.state === "hidden" ? ctx.st.answer : undefined })), headH, true);
+  row(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally })), headH, true);
   for (const r of body)
     row(
-      r.map((c) => ({ text: cellText(c), fill: c.state === "hidden" ? ctx.st.answer : undefined })),
+      r.map((c) => ({ text: cellText(c), fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally })),
       rowH(r),
       false,
     );
