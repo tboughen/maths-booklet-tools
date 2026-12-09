@@ -196,7 +196,7 @@ test('optional school term dates are checked and served for counting school days
     assert.match(checkLibrary({ ...list, terms }, root).join(), /"terms" needs/);
 });
 
-test('a course outside GCSE has a key from 100, a name, a qualification and its pupils (Tim, 6 Dec 2026)', () => {
+test('a course outside GCSE has a key from 100, a name and a qualification; pupils is optional (Tim, 6 and 9 Dec 2026)', () => {
   const { root, list } = sample();
   mkdirSync(join(root, 'files', 'y101', 'ELC4'), { recursive: true });
   writeFileSync(join(root, 'files', 'y101', 'ELC4', 'elc4-01_pupil.pdf'), '%PDF pupil');
@@ -206,6 +206,10 @@ test('a course outside GCSE has a key from 100, a name, a qualification and its 
   assert.equal(servedLibrary(list, root, '2026-12-06T12:00:00Z').list.years[1].name, 'ELC Entry 1');
   const noName = structuredClone(list); delete noName.years[1].name;
   assert.match(checkLibrary(noName, root).join('\n'), /Course 101 needs a name/);
+  const anyYear = structuredClone(list); delete anyYear.years[1].pupils;
+  assert.deepEqual(checkLibrary(anyYear, root), []);
+  const badPupils = structuredClone(list); badPupils.years[1].pupils = '';
+  assert.match(checkLibrary(badPupils, root).join('\n'), /"pupils" is optional/);
   const gcseNamed = structuredClone(list); gcseNamed.years[0].name = 'Year nine';
   assert.match(checkLibrary(gcseNamed, root).join('\n'), /Year 9 is a GCSE year/);
   const odd = structuredClone(list); odd.years[1].year = 12; odd.resources[1].year = 12;
