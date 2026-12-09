@@ -76,6 +76,12 @@ sheets).
 | `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
 | `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new |
 | `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
+| `elc1.read-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new (ELC1 engine-first, pictures from the early number tool) |
+| `elc1.write-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new |
+| `elc1.count` | ELC1.03 | 1 To 5, in a row · 2 To 10, in a row · 3 To 20, scattered | new |
+| `elc1.order` | ELC1.04 | 1 To 10 · 2 To 20 | new |
+| `elc1.one-more-less` | ELC1.05 | 1 To 10 · 2 To 20 | new |
+| `elc1.compare-rows` | ELC1.05 | 1 More, fewer or the same · 2 How many more | new |
 
 The construction and bearing families draw at true size with the construction tool's spec form; a construction's
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
