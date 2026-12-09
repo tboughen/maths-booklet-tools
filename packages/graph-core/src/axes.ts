@@ -51,6 +51,21 @@ export function sharedOriginLabel(document: DiagramDocumentV1): boolean {
 }
 
 /**
+ * Where the shared origin mark sits, as Edexcel papers print it. "corner": below and left of
+ * the crossing, when both axes run both ways or neither does. "x": only the x-axis runs
+ * negative (x from -2 to 6, y from 0), so the O takes the 0's place in the x numbers, centred
+ * under the y-axis (Nov 2017 1F Q29). "y": only the y-axis runs negative (y = sin x from 0 to
+ * 360), so the O takes the 0's place in the y numbers, level with the x-axis (Jun 2024 1H Q22).
+ */
+export function originLabelSlot(document: DiagramDocumentV1): "corner" | "x" | "y" {
+  const xNegative = document.axes.x.negativeSquares > 0;
+  const yNegative = document.axes.y.negativeSquares > 0;
+  if (xNegative && !yNegative) return "x";
+  if (yNegative && !xNegative) return "y";
+  return "corner";
+}
+
+/**
  * The numbered 1 cm lines of one axis, in drawing order from the negative end. The x-axis
  * returns left to right; the y-axis returns bottom to top.
  */

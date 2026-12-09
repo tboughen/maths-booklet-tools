@@ -32,6 +32,7 @@ import {
   mathsDigits,
   mathsLetter,
   nameParts,
+  originLabelSlot,
   sharedOriginLabel,
 } from "../../packages/graph-core/src/axes";
 import {
@@ -840,9 +841,12 @@ export function GraphCanvas({
             {sharedOriginLabel(document) && (
               <AxisTickLabel
                 text={document.originLabel === "0" ? "0" : "𝑂"}
-                x={origin.x - AXIS_LABEL_FONT_SIZE * 0.38}
-                baseline={xNumberBaseline}
-                textAnchor="end"
+                // Edexcel puts the O in the 0's place on the axis that runs both ways.
+                {...(originLabelSlot(document) === "x"
+                  ? { x: origin.x, baseline: xNumberBaseline, textAnchor: "middle" as const }
+                  : originLabelSlot(document) === "y"
+                    ? { x: yNumberX, baseline: origin.y + AXIS_LABEL_FONT_SIZE * 0.34, textAnchor: "end" as const }
+                    : { x: origin.x - AXIS_LABEL_FONT_SIZE * 0.38, baseline: xNumberBaseline, textAnchor: "end" as const })}
                 origin={document.originLabel === "0"}
               />
             )}
