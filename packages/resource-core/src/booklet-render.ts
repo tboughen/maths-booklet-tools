@@ -1039,7 +1039,7 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
 }
 
 /**
- * N49 front pages (Tim, 9 December 2026, option C v5 of the A7a cover mock-ups). Page 1: a light title
+ * N50 front pages (Tim, 9 December 2026, option C v5 of the A7a cover mock-ups). Page 1: a light title
  * band (code tile, title, year and strand), the goal, what pupils have met, ONE true-size tool picture,
  * the route of lessons with pages and Got it / Help boxes, and what comes next. Page 2: "Words you need",
  * only this booklet's words, each in a card with its meaning, its tool-drawn picture and an
@@ -1155,7 +1155,7 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
     const fig = items(front.picture as Item[], M.figW - 2 * (S.cardPad - 0.6), { ...ctx, where: { lesson: 0, page: 1 }, tooWide: (_t, width, room) => `The cover picture is ${n(width)} mm wide; the picture box holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` }, 0);
     if (fig.h > midH - 2) issues.push({ lesson: 0, page: 1, message: `The cover picture is ${n(fig.h)} mm tall; the picture box holds ${n(midH - 2)} mm. Use a smaller grid: it is never shrunk.` });
     out.push(at(fig, fx + S.cardPad - 0.6, top + Math.max(1, (midH - fig.h) / 2)));
-  } else issues.push({ lesson: 0, page: 1, message: "The cover has no picture: add one diagram from the booklet, drawn by its tool (N49)." });
+  } else issues.push({ lesson: 0, page: 1, message: "The cover has no picture: add one diagram from the booklet, drawn by its tool (N50)." });
 
   // The route.
   const R = F.route;
@@ -1244,7 +1244,7 @@ function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: 
     const textW = cw - picW - 2.4 - F.pad - 2.4;
     if (textW < F.minText) issues.push({ lesson: 0, page: pageNo, message: `The picture for "${w.word}" is ${n(picW)} mm wide, leaving ${n(textW)} mm for its meaning: use a smaller grid (it is never shrunk).` });
     const pic = w.picture.length ? items(w.picture as Item[], picW, { ...ctx, where: { lesson: 0, page: pageNo }, tooWide: (_t, width, room) => `The picture for "${w.word}" is ${n(width)} mm wide; its card holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` }, 0) : { h: 0, svg: "" };
-    if (!w.picture.length) issues.push({ lesson: 0, page: pageNo, message: `"${w.word}" has no picture: give every word a tool-drawn picture or a worked line (N49).` });
+    if (!w.picture.length) issues.push({ lesson: 0, page: pageNo, message: `"${w.word}" has no picture: give every word a tool-drawn picture or a worked line (N50).` });
     const word = para(w.word, textW, st, { size: F.word, style: "bold", fill: st.navy, maths: ctx.maths });
     const meaning = para(w.meaning, textW, st, { size: F.meaning, maths: ctx.maths });
     const textH = word.h + 1.2 + meaning.h + F.tick + 2;
@@ -1278,8 +1278,8 @@ function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: 
     }
     y += h + F.gap;
   }
-  if (!cards.length) issues.push({ lesson: 0, page: pageNo, message: "Words you need is empty: list this booklet's words (N49)." });
-  if (y - F.gap > A4.bottom) issues.push({ lesson: 0, page: pageNo, message: `Words you need runs ${n(y - F.gap - A4.bottom)} mm past the page: use fewer words or smaller grids. Page 2 is one side (N49).` });
+  if (!cards.length) issues.push({ lesson: 0, page: pageNo, message: "Words you need is empty: list this booklet's words (N50)." });
+  if (y - F.gap > A4.bottom) issues.push({ lesson: 0, page: pageNo, message: `Words you need runs ${n(y - F.gap - A4.bottom)} mm past the page: use fewer words or smaller grids. Page 2 is one side (N50).` });
   return out.join("");
 }
 
@@ -1782,7 +1782,7 @@ function planBookletSized(saved: Booklet, options: Pick<BookletRenderOptions, "n
   });
 
   // 2. Page numbers: cover, introduction, then lessons.
-  // N49: front pages print "Words you need" as page 2 in place of the introduction.
+  // N50: front pages print "Words you need" as page 2 in place of the introduction.
   const introPageNo = doc.intro || doc.front ? 2 : null;
   const first = introPageNo ? 3 : 2;
   const lessonPages: number[] = [];

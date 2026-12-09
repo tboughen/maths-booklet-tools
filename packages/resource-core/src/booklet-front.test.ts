@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { validateBooklet, type Booklet } from "./booklet";
 import { renderBooklet, topicPartBooklet } from "./booklet-render";
 
-// N49 front pages (Tim, 9 December 2026, option C v5 of the A7a mock-ups): a route cover with one tool picture,
+// N50 front pages (Tim, 9 December 2026, option C v5 of the A7a mock-ups): a route cover with one tool picture,
 // and "Words you need" on page 2 with a tool picture for every word.
 
 const q = (title: string) => ({ title, items: [{ type: "text", text: "Work it out." }] });
@@ -30,7 +30,7 @@ function booklet(f: Record<string, unknown> | null = front()): Booklet {
   });
 }
 
-describe("N49 front pages", () => {
+describe("N50 front pages", () => {
   it("keeps the older cover and introduction when front is null", () => {
     const r = renderBooklet(booklet(null));
     expect(r.pages[0]).toContain("Inside this booklet");

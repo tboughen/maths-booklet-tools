@@ -212,7 +212,7 @@ export const introSchema = z
   .strict();
 
 /**
- * The front pages (N49, Tim 9 December 2026, option C of the cover mock-ups): page 1 is the booklet's
+ * The front pages (N50, Tim 9 December 2026, option C of the cover mock-ups): page 1 is the booklet's
  * identity and route, page 2 its picture glossary. Nothing is printed on both. With front set, the
  * cover prints a title band, the goal of the booklet, what pupils have met before, ONE true-size
  * picture from the booklet, the route of lessons (pages and Got it / Help boxes) and what comes next;
@@ -351,7 +351,7 @@ export const bookletSchema = z
           .describe("maths (every new booklet): {3/4} prints as a stacked fraction, and typed maths prints as on a paper (x^2 as x², a true minus, <= as ≤, sqrt as √, pi as π, letters used as maths in italic). plain: text prints as typed."),
         /** The unit introduction page, or null for none. Its key words are the unit's glossary (N12). */
         intro: introSchema.nullable().default(null),
-        /** The front pages (N49): a route cover and a "Words you need" page 2, in place of the contents cover and introduction. Null keeps the older pages. */
+        /** The front pages (N50): a route cover and a "Words you need" page 2, in place of the contents cover and introduction. Null keeps the older pages. */
         front: frontSchema.nullable().default(null),
         /** The printed number of the first lesson: 0 when a unit opens with a "get ready" lesson 0 of earlier skills; higher in a booklet that holds one later lesson of a unit (topicLessonBooklet). */
         firstLessonNumber: z.number().int().min(0).max(20).default(1),
@@ -389,7 +389,7 @@ export const bookletToolSchema = bookletSchema.extend({
       .extend({ cards: z.array(z.record(z.string(), z.unknown())).min(1).max(12).describe("Booklet cards, exactly as in a lesson section's cards.") })
       .nullable()
       .default(null),
-    front: z.record(z.string(), z.unknown()).nullable().default(null).describe("Front pages (N49): goal, met, picture, routeTitles, next, need, school, words [{word, meaning, picture}]; pictures are card items."),
+    front: z.record(z.string(), z.unknown()).nullable().default(null).describe("Front pages (N50): goal, met, picture, routeTitles, next, need, school, words [{word, meaning, picture}]; pictures are card items."),
   }),
 });
 
