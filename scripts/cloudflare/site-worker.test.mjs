@@ -932,7 +932,7 @@ test('pens keep the spotlight and magnifier settings, and refuse odd ones', asyn
   const kept = { ...savedPens, spot: { shape: 'strip', size: 0.25, black: true }, loupe: { size: 260, zoom: 4 } };
   assert.equal((await pens('PUT', { body: { pens: kept }, env })).response.status, 200);
   assert.deepEqual((await pens('GET', { env })).data, { pens: kept });
-  for (const bad of [{ spot: { shape: 'square', size: 0.2, black: false } }, { spot: { shape: 'circle', size: 0.9, black: false } }, { spot: { shape: 'circle', size: 0.2 } }, { loupe: { size: 200, zoom: 3 } }, { loupe: { size: 190, zoom: 9 } }])
+  for (const bad of [{ spot: { shape: 'square', size: 0.2, black: false } }, { spot: { shape: 'circle', size: 0.9, black: false } }, { spot: { shape: 'circle', size: 0.2 } }, { loupe: { size: 500, zoom: 3 } }, { loupe: { size: 190.5, zoom: 3 } }, { loupe: { size: 190, zoom: 9 } }])
     assert.equal((await pens('PUT', { body: { pens: { ...savedPens, ...bad } }, env })).response.status, 400, JSON.stringify(bad));
 });
 

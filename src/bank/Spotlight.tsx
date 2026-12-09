@@ -185,7 +185,7 @@ export function Spotlight({ spot, onSpot, active }: Props) {
       ? `linear-gradient(to bottom, ${dim} ${cy - r}px, transparent ${cy - r}px, transparent ${cy + r}px, ${dim} ${cy + r}px)`
       : `radial-gradient(circle at ${cx}px ${cy}px, transparent ${r}px, ${dim} ${r + 1}px)`;
     const ring = strip ? { left: -4, top: cy - r, width: box.w + 8, height: 2 * r } : { left: cx - r, top: cy - r, width: 2 * r, height: 2 * r };
-    const sizeAt = strip ? { left: box.w / 2, top: cy + r } : { left: cx + r * Math.SQRT1_2, top: cy + r * Math.SQRT1_2 };
+    const sizeAt = strip ? { left: box.w - 22, top: cy + r } : { left: cx + r * Math.SQRT1_2, top: cy + r * Math.SQRT1_2 };
     const xAt = strip ? { left: box.w - 22, top: cy - r + 18 } : { left: cx + r * Math.SQRT1_2, top: cy - r * Math.SQRT1_2 };
     // A handle never sits off the area, where it could not be reached.
     const keep = (p: { left: number; top: number }) => ({ left: clamp(p.left, 14, box.w - 14), top: clamp(p.top, 14, box.h - 14) });

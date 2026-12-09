@@ -453,8 +453,9 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <Choice label="Around it" value={spot.black ? "black" : "dim"} options={[["dim", "Dim"], ["black", "Black"]]} onPick={(v) => spotlight.onChange({ ...spot, black: v === "black" })}/>
       <button type="button" className="qb-pen-row" disabled={p.spot.shape === spot.shape && p.spot.size === spot.size && p.spot.black === spot.black} onClick={() => onChange({ ...p, spot: { shape: spot.shape, size: spot.size, black: spot.black } })}>Use as my default</button>
     </RailPopup>}
-    {options?.tool === "loupe" && mathsTools?.on("loupe") && <RailPopup anchor={options.anchor} label="Magnifier options" width={300} onClose={() => setOptions(undefined)}>
-      <Choice label="Size" value={p.loupe.size} options={LOUPE_SIZES.map((size, i) => [size, ["Small", "Medium", "Large", "Extra large"][i]] as const)} onPick={(size) => onChange({ ...p, loupe: { ...p.loupe, size } })}/>
+    {options?.tool === "loupe" && mathsTools?.on("loupe") && <RailPopup anchor={options.anchor} label="Magnifier options" onClose={() => setOptions(undefined)}>
+      <p className="qb-pen-label">Size</p>
+      <input type="range" aria-label="Magnifier size" min={LOUPE_SIZES.min} max={LOUPE_SIZES.max} step={10} value={p.loupe.size} onChange={(e) => onChange({ ...p, loupe: { ...p.loupe, size: Number(e.target.value) } })}/>
       <Choice label="Zoom" value={p.loupe.zoom} options={LOUPE_ZOOMS.map(zoom => [zoom, `${zoom}×`] as const)} onPick={(zoom) => onChange({ ...p, loupe: { ...p.loupe, zoom } })}/>
     </RailPopup>}
     {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}

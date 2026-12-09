@@ -1017,7 +1017,7 @@ test.describe("spotlight and magnifier", () => {
     await expect(loupe).toHaveCount(0);
     await bar.getByRole("button", { name: "Magnifier options" }).click();
     const options = page.getByRole("dialog", { name: "Magnifier options" });
-    await options.getByRole("button", { name: "Large", exact: true }).click();
+    await options.getByRole("slider", { name: "Magnifier size" }).fill("260");
     await options.getByRole("button", { name: "2×" }).click();
     await page.keyboard.press("Escape");
     await page.mouse.move(stage.x + 320, stage.y + 320, { steps: 3 });

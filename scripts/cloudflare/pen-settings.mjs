@@ -14,7 +14,7 @@ const railPlace = (r) => r === undefined || ['right', 'left', 'top', 'bottom'].i
 const shapeLine = (l) => l === undefined || (!!l && typeof l === 'object' && /^#[0-9a-f]{6}$/.test(l.colour) && Number.isInteger(l.size) && l.size >= 0 && l.size <= 5);
 // The spotlight's starting shape, size and darkness, and the magnifier's size and zoom; both optional.
 const spot = (v) => v === undefined || (!!v && typeof v === 'object' && ['circle', 'strip'].includes(v.shape) && typeof v.size === 'number' && v.size >= 0.06 && v.size <= 0.45 && typeof v.black === 'boolean');
-const loupe = (v) => v === undefined || (!!v && typeof v === 'object' && [150, 190, 260, 340].includes(v.size) && [2, 3, 4].includes(v.zoom));
+const loupe = (v) => v === undefined || (!!v && typeof v === 'object' && Number.isInteger(v.size) && v.size >= 120 && v.size <= 400 && [2, 3, 4].includes(v.zoom));
 const colourList = (list) => Array.isArray(list) && list.length <= 6 && list.every(c => typeof c === 'string' && colour.test(c));
 
 /** Saved pens are sound when they have the shape the pen writes. */

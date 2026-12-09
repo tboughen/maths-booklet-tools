@@ -171,11 +171,11 @@ const spotFrom = (v: unknown, base: SpotDefault): SpotDefault => {
 };
 /** The magnifier's size across, in screen pixels, and how many times it enlarges. */
 export interface LoupeSettings { size: number; zoom: number }
-export const LOUPE_SIZES = [150, 190, 260, 340] as const, LOUPE_ZOOMS = [2, 3, 4] as const;
+export const LOUPE_SIZES = { min: 120, max: 400 } as const, LOUPE_ZOOMS = [2, 3, 4] as const;
 export const DEFAULT_LOUPE: LoupeSettings = { size: 190, zoom: 3 };
 const loupeFrom = (v: unknown, base: LoupeSettings): LoupeSettings => {
   const l = v && typeof v === "object" ? v as Record<string, unknown> : undefined;
-  return l && (LOUPE_SIZES as readonly unknown[]).includes(l.size) && (LOUPE_ZOOMS as readonly unknown[]).includes(l.zoom) ? { size: l.size as number, zoom: l.zoom as number } : base;
+  return l && Number.isInteger(l.size) && (l.size as number) >= LOUPE_SIZES.min && (l.size as number) <= LOUPE_SIZES.max && (LOUPE_ZOOMS as readonly unknown[]).includes(l.zoom) ? { size: l.size as number, zoom: l.zoom as number } : base;
 };
 
 export interface AnnotationPreferences {
