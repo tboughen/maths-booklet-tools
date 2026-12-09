@@ -1,12 +1,13 @@
 /**
- * Wet ink (Tim, 8 Dec 2026; docs/tools/PEN-LATENCY.md): the pen stroke being written is drawn straight onto a small
- * canvas over the page in the pen event itself, the way OneNote draws "wet" ink, instead of re-rendering the page's whole
- * ink layer for every movement. The canvas covers only the part of the page area in view (the margin round the page
- * too), at the screen's own resolution, and draws the very same outline the finished stroke will have, so nothing
- * changes when the pen lifts and the stroke becomes ordinary ("dry") ink. Every pen type goes on it (Tim, 9 Dec 2026):
- * pens, highlighters and sparkle pens, freehand, ruled, straightened or snapped to a shape. White ink alone stays on the
- * page's own ink layer: the page multiplies ink with the paper, so white only shows where it covers earlier ink, which
- * a canvas over the layer can't copy. Screen only, like all ink tools.
+ * Wet ink (Tim, 8 Dec 2026; docs/tools/PEN-LATENCY.md): the stroke being written is drawn straight onto a small canvas
+ * over the page in the pen event itself, the way OneNote draws "wet" ink, instead of re-rendering the page's whole ink
+ * layer for every movement. The canvas covers only the part of the page area in view (the margin round the page too),
+ * at the screen's own resolution, and draws the very same shape the finished stroke will have, so nothing changes when
+ * the pen lifts and the stroke becomes ordinary ("dry") ink. Every pen type goes on it (Tim, 9 Dec 2026): pens,
+ * highlighters, sparkle pens and white ink, freehand, ruled, straightened or snapped to a shape. The canvas sits in the
+ * same group as the page's ink (.qb-ink-stack), which multiplies with the page as a whole, so the wet stroke covers
+ * earlier ink just as the dry one will; a highlighter goes under the page's ink, as finished highlighter sits under
+ * pens. Screen only, like all ink tools.
  */
 import { highlighterChisel, penOutline } from "./inkShape";
 import { polylinePath, type Stroke } from "./annotations";
@@ -27,7 +28,7 @@ export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: (
   const context = canvas.getContext("2d");
   // Only the box the last drawing covered is cleared: clearing the whole canvas for every pen event costs far more.
   let box: { x0: number; y0: number; x1: number; y1: number } | undefined;
-  let fitted: { left: number; top: number; width: number; k: number } | undefined;
+  let fitted: { left: number; top: number; width: number; k: number; s: number } | undefined;
   const clearBox = () => {
     if (!context || !box) return;
     context.clearRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
@@ -41,16 +42,22 @@ export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: (
     const area = (layer.closest(".qb-stage") ?? layer).getBoundingClientRect();
     const left = Math.max(area.left, 0), top = Math.max(area.top, 0);
     const right = Math.min(area.right, window.innerWidth), bottom = Math.min(area.bottom, window.innerHeight);
-    const w = Math.max(1, Math.ceil(right - left)), h = Math.max(1, Math.ceil(bottom - top));
-    const x = Math.floor(left - page.left), y = Math.floor(top - page.top);
+    // The canvas starts on a whole screen pixel, so the browser never shifts it to the pixel grid (which put the wet
+    // stroke up to a pixel away from where the finished stroke is drawn).
+    const sx = Math.floor(left * dpr) / dpr, sy = Math.floor(top * dpr) / dpr;
+    const w = Math.max(1, Math.ceil(right - sx)), h = Math.max(1, Math.ceil(bottom - sy));
+    const x = sx - page.left, y = sy - page.top;
     canvas.style.left = `${x}px`; canvas.style.top = `${y}px`; canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
     clearBox();
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; box = undefined; }
-    const k = scale() || 1;
-    fitted = { left: page.left, top: page.top, width: page.width, k };
+    // Page units to screen pixels exactly as the ink layer stretches its view box over its box (which can differ a
+    // little from the zoom, e.g. inside a page's border); `scale` stands in only when the layer has no view box yet.
+    const view = layer.viewBox.baseVal, k = view?.width ? page.width / view.width : scale() || 1;
+    const ky = view?.height ? page.height / view.height : k;
+    fitted = { left: page.left, top: page.top, width: page.width, k, s: scale() || 1 };
     // Page units to the canvas's pixels.
-    context.setTransform(k * dpr, 0, 0, k * dpr, -x * dpr, -y * dpr);
+    context.setTransform(k * dpr, 0, 0, ky * dpr, -x * dpr, -y * dpr);
   };
   return {
     begin,
@@ -58,10 +65,12 @@ export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: (
       if (!context) return;
       // A pinch, zoom or scroll during the stroke moves the page: fit again so the wet ink stays under the pen.
       const page = layer.getBoundingClientRect();
-      if (!fitted || !canvas.width || fitted.k !== (scale() || 1)
+      if (!fitted || !canvas.width || fitted.s !== (scale() || 1)
         || Math.abs(fitted.left - page.left) > 0.5 || Math.abs(fitted.top - page.top) > 0.5 || Math.abs(fitted.width - page.width) > 0.5) begin();
       if (!fitted) return;
       clearBox();
+      // A highlighter goes under the page's ink (finished highlighter sits under pen ink); everything else over it.
+      canvas.classList.toggle("qb-wet-under", stroke.kind === "highlighter");
       const k = fitted.k, sparkle = isSparkle(stroke.colour) ? stroke.colour : undefined;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const [x, y] of stroke.points) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
