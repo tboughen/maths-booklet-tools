@@ -55,7 +55,7 @@ export const twinkleAt = (ms: number, k: number) => {
 
 /** Glitter is painted in square tiles: only the tiles under sparkle ink, so a few strokes never repaint the whole page. */
 export const TILE = 96;
-type Box = { x: number; y: number; width: number; height: number };
+export type Box = { x: number; y: number; width: number; height: number };
 /** The tiles covering a pen's strokes, with room for the ink's width. */
 export function inkBox(strokes: Stroke[]): Box | undefined {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

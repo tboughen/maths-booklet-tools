@@ -10,7 +10,7 @@ import { penOutline } from "./inkShape";
 import { polylinePath, type Stroke } from "./annotations";
 import { SPARKLES, sparkleWidth, type Sparkle } from "./sparkleColours";
 import { onSparkleTick, sparkleTime } from "./sparkleClock";
-import { galaxyAt, glitter, inkBox, RAINBOW, rainbowAt, TILE, tileSparkles, twinkleAt } from "./sparklePaint";
+import { galaxyAt, glitter, inkBox, RAINBOW, rainbowAt, TILE, tileSparkles, twinkleAt, type Box } from "./sparklePaint";
 
 /** Four-pointed sparkles over the ink's tiles, in three sets that twinkle out of step; the shared clock sets their opacity. */
 const Field = memo(function Field({ x, y, width, height }: Box) {
