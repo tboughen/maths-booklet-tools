@@ -46,6 +46,10 @@ Word files (Tim, 8 December 2026: Word output did not work, and editing on the p
   and drawing spaces, up to 40 mm extra each.
 - The cover's contents list and the footer page numbers come from the real layout. The pupil and
   answers copies place every card identically; answers print only in the answers copy.
+- The answers copy's cover says ANSWERS across the page under the title (N46, Tim 8 December 2026):
+  about 25 mm tall, light red `#ff6a6a` letters with a 1.8 mm black outline between two thin black
+  rules. The light red prints mid-grey on the greyscale copiers, so the outline still shows, and the
+  outline letters use about as much toner as the rest of the cover. The pupil cover is unchanged.
 - File names follow `[code]_[title]_Booklet_A4.pdf` and `..._Booklet_Answers_A4.pdf`.
 
 ## The AI maker

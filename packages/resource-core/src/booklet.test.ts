@@ -22,8 +22,8 @@ describe("A4 booklet renderer", () => {
     unit.document.lessons = Array.from({ length: 12 }, (_, i) => ({ ...structuredClone(i % 2 ? b : a), title: `${(i % 2 ? b : a).title} (${i + 1})`, code: `A7.${String(i + 1).padStart(2, "0")}` }));
     const one = singleLessonBooklet(a7Booklet, 1);
     expect(sha(renderBooklet(a7Booklet).pages)).toBe("c16c704577e3f75f8c57847406950c79d69fab004518bd5baf7a5758d28d64e5");
-    expect(sha(renderBooklet(a7Booklet, { view: "answers" }).pages)).toBe("f6c632215bc8b84392b8a86d13f00aed90d64f2c87c0c7bfed9e0c2c26520089");
-    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("a5c2b0e050534c06a80f182bd17728390307fa66947ade6cda9944e2608ff657");
+    expect(sha(renderBooklet(a7Booklet, { view: "answers" }).pages)).toBe("00f71314d1f5d09b705fc12e7cfbc5e63ea2c8ce0e5d4e58ff1b4e688496311f");
+    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("675cabde791c38c7f1c109e5dcd2c1f9da4dd005545837c206d385f984c02c62");
     const whole = renderBooklet(unit);
     expect(whole.pages.length).toBe(62);
     expect(sha(whole.pages)).toBe("44f8eda2a4fb5383916b16dbbc6239deff4cc046f48b0c5a0e103385d4f3a608");
@@ -32,7 +32,7 @@ describe("A4 booklet renderer", () => {
   it("prints a booklet saved before notation existed exactly as before, flagging only the characters the font lacks", () => {
     // The example booklet as main saved it on 14 November 2026 (no notation field, ⅓ and ⅔ typed
     // as single characters). These are the hashes main pinned for it (retaken when ratio-table small text rose to
-    // 10 pt, U111, for the Edexcel graph line weights, and when flowing text began keeping short last words, ranges and short equations together, and for the graph plot clip, 15 Nov 2026, and for graph lines printing through the axis numbers, 16 Nov 2026, and for the lesson start block, end band and corner badge, N11, 18 Nov 2026, and for a maths letter keeping its movement arrow, 20 Nov 2026, and for the check-in START and STOP banners, N28, 25 Nov 2026, and (answers only) for red, bolder, 8% larger answers, 30 Nov 2026), so plain booklets are otherwise unchanged; the only difference is that ⅓ and ⅔, which printed as gaps, are now reported.
+    // 10 pt, U111, for the Edexcel graph line weights, and when flowing text began keeping short last words, ranges and short equations together, and for the graph plot clip, 15 Nov 2026, and for graph lines printing through the axis numbers, 16 Nov 2026, and for the lesson start block, end band and corner badge, N11, 18 Nov 2026, and for a maths letter keeping its movement arrow, 20 Nov 2026, and for the check-in START and STOP banners, N28, 25 Nov 2026, and (answers only) for red, bolder, 8% larger answers, 30 Nov 2026, and for the ANSWERS cover band, N46, 8 Dec 2026), so plain booklets are otherwise unchanged; the only difference is that ⅓ and ⅔, which printed as gaps, are now reported.
     const sha = (pages: string[]) => createHash("sha256").update(pages.join("\n")).digest("hex");
     const old = validateBooklet(structuredClone(savedBeforeNotation));
     expect(old.document.notation).toBe("plain");
@@ -42,8 +42,8 @@ describe("A4 booklet renderer", () => {
     const one = singleLessonBooklet(old, 1);
     const pupil = renderBooklet(old);
     expect(sha(pupil.pages)).toBe("ef691aef246c35fc2118cf80a52a0c03bf0606946843b52cce6258211f373ddc");
-    expect(sha(renderBooklet(old, { view: "answers" }).pages)).toBe("cd88cd4c02662ef2c6ee0ff0b8367c30599b0ad58ec1084991536c69ec2043b2");
-    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("69802f8dad68e6a29a9db624bca46f11e5ed83f03c35e278c2f507865a4ca1ec");
+    expect(sha(renderBooklet(old, { view: "answers" }).pages)).toBe("f6333bfd92304d16b804aaccb8b90879b0a7155a617a73d599b12d20e420ac6c");
+    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("2c3e292750f47e97d5cd47faf797bcda6aba060929e0a3bf3a4f44e5975c4749");
     const whole = renderBooklet(unit);
     expect(whole.pages.length).toBe(56);
     expect(sha(whole.pages)).toBe("6c6bdf2d7c9dbcd5fad63b4f7c2ecf71651b09323d2877ce0a88aa253c4bfe61");
