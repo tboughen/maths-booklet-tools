@@ -9,7 +9,7 @@ import { assertGatedWorker } from './gated-config.mjs';
 
 const team = 'https://mathsdock.cloudflareaccess.com';
 const aud = 'a'.repeat(64);
-const env0 = { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud };
+const env0 = { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud, STAFF_DOMAINS: 'school.example' };
 const key = `bank/assets/sha256/${'b'.repeat(64)}.pdf`;
 const bytes = new TextEncoder().encode('%PDF-1.7 example question bytes');
 
@@ -89,11 +89,11 @@ test('refuses requests without a valid Access token for this application', async
 });
 
 test('fails closed when the Access application is not configured', async () => {
-  for (const env of [{}, { ACCESS_TEAM_DOMAIN: team }, { ACCESS_TEAM_DOMAIN: 'https://evil.example', ACCESS_AUD: aud }]) {
+  for (const env of [{}, { ACCESS_TEAM_DOMAIN: team }, { ACCESS_TEAM_DOMAIN: 'https://evil.example', ACCESS_AUD: aud }, { ACCESS_TEAM_DOMAIN: team, ACCESS_AUD: aud }]) {
     const response = await serveBankAsset(request(key, { 'Cf-Access-Jwt-Assertion': await token() }), { ...env, BANK: bucket() }, { fetcher: certs });
     assert.equal(response.status, 503);
   }
-  assert.equal(accessSettings({ ACCESS_TEAM_DOMAIN: `${team}/`, ACCESS_AUD: aud }).team, team);
+  assert.equal(accessSettings({ ACCESS_TEAM_DOMAIN: `${team}/`, ACCESS_AUD: aud, STAFF_DOMAINS: 'school.example' }).team, team);
 });
 
 test('only immutable bank keys are readable', async () => {
@@ -218,6 +218,9 @@ test('deployment refuses a website Worker without the gated bank route or Access
     const config = JSON.parse(readFileSync(new URL(`../../${name}`, import.meta.url), 'utf8'));
     assert.equal(config.workers_dev, false, `${name} must not publish an ungated workers.dev copy`);
     assert.equal(config.preview_urls, false);
+    assertGatedWorker(config);
+    assert.equal(config.vars.STAFF_DOMAINS, 'hanleycastlehs.org.uk');
+    assert.throws(() => assertGatedWorker({ ...config, vars: { ...config.vars, STAFF_DOMAINS: '' } }), /STAFF_DOMAINS/);
     const configured = { ...config, vars: env0 };
     assertGatedWorker(configured);
     // Every /api route the Worker answers must run before the static assets, or the page's fallback answers it.
