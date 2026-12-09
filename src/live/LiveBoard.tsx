@@ -1,7 +1,7 @@
 /**
  * A live tool in front of the class (Tim, 9 December 2026; docs/tools/LIVE-TOOLS.md "On the board"). It is laid out
- * like the Model board, so a teacher learns one set of controls: the section's heading with Colour, Set up and the exit,
- * then the printed question as a card beside the tool's card. Back and Next step are pinned to the foot of the tool's
+ * like the Model board, so a teacher learns one set of controls: the printed question as a card beside the tool's card,
+ * always in colour, with Set up on the tool card's heading; the way back is the Display ribbon's Back (Tim, 9 Dec 2026). Step back and Next step are pinned to the foot of the tool's
  * card, with a dot a step, and − and + zoom it.
  * - The tool is drawn at a fixed size and scaled to its card, and its ink is measured in the same units, so the ink
  *   stays on the same line or face at any zoom and on any screen.
@@ -10,7 +10,7 @@
  *   opens what is on the board.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { LogOut, ZoomIn, ZoomOut } from "lucide-react";
+import { ZoomIn, ZoomOut } from "lucide-react";
 import { AnnotationLayer, type AnnotationSettings } from "../bank/AnnotationLayer";
 import type { Stroke } from "../bank/annotations";
 import { CUBE_NET_NAMES, makeNet, type Envelope } from "../../packages/net-core/src/index";
@@ -26,9 +26,6 @@ import "./live.css";
 export type LiveView = { href: string; graph?: GraphView; nets?: NetsView };
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
-/** Shared with the Model board: one Colour setting for the board. */
-const COLOUR_KEY = "present-model-colour";
-const colourPreference = () => { try { return localStorage.getItem(COLOUR_KEY) !== "off"; } catch { return true; } };
 
 const stateOf = (href: string): LiveState => {
   const u = new URL(href, "https://mathsdock.co.uk/live-tools");
@@ -45,9 +42,6 @@ type Props = {
   onView?: (v: LiveView) => void;
   /** The printed question, beside the tool. */
   question?: { title: string; from?: string; body: ReactNode };
-  /** The way back (the lesson's page, or Live tools); none on the Live tools page itself. */
-  exitLabel?: string;
-  onClose?: () => void;
   /** The class's ink on the tool; none on the Live tools page, which has no pen. */
   ink?: { strokes: Stroke[]; onCommit: (s: Stroke[]) => void; active: boolean; /** Drawing, not the Move hand: the ink takes the board's taps. */ drawing: boolean; settings: AnnotationSettings };
   /** Where the board sits: over Present (`overlay`) or in the Live tools page. */
@@ -56,13 +50,11 @@ type Props = {
   tint?: string;
 };
 
-export function LiveBoard({ title, url, saved, onView, question, exitLabel, onClose, ink, inPage = false, cursor, tint }: Props) {
+export function LiveBoard({ title, url, saved, onView, question, ink, inPage = false, cursor, tint }: Props) {
   const [state, setState] = useState<LiveState>(() => stateOf(saved?.href ?? url));
   const [graph, setGraph] = useState<GraphView>(() => (state.tool === "graph" ? fitGraphView(state.setup, saved?.graph) : fitGraphView(readSetup(new URLSearchParams()), null)));
   const [nets, setNets] = useState<NetsView>(() => fitNetsView(saved?.nets, state.tool === "nets" ? state.envelope.document.nets.length : 1));
   const [build, setBuild] = useState(false);
-  const [colour, setColour] = useState(colourPreference);
-  useEffect(() => { try { localStorage.setItem(COLOUR_KEY, colour ? "on" : "off"); } catch { /* A device preference only. */ } }, [colour]);
   const [setup, setSetup] = useState(false);
   const [zoom, setZoom] = useState(1);
 
@@ -112,22 +104,16 @@ export function LiveBoard({ title, url, saved, onView, question, exitLabel, onCl
 
   const card = (frame: LiveFrame) => {
     steps.current = frame.steps;
-    return <ToolCard frame={frame} zoom={zoom} setZoom={setZoom} ink={ink} tint={tint} />;
+    const setupButton = <button type="button" className={`present-model-button${setup ? " is-on" : ""}`} data-popup="setup" aria-expanded={setup} onClick={() => setSetup(!setup)}>Set up</button>;
+    return <ToolCard frame={frame} zoom={zoom} setZoom={setZoom} ink={ink} tint={tint} setup={setupButton} />;
   };
 
   return (
-    <div className={`present-model present-live-board${colour ? " is-colour" : ""}${inPage ? " is-in-page" : ""}`} style={{ cursor }} role={inPage ? "region" : "dialog"} onKeyDown={inPage ? stepKey : undefined} aria-modal={inPage ? undefined : true} aria-label={`Live tool: ${title}`}>
+    <div className={`present-model present-live-board is-colour${inPage ? " is-in-page" : ""}`} style={{ cursor }} role="region" onKeyDown={inPage ? stepKey : undefined} aria-label={`Live tool: ${title}`}>
       <div className="present-model-sheet">
-        <div className="present-model-head">
-          <h2>{title}</h2>
-          <span className="present-launch-gap" />
-          <button type="button" className="present-model-button" aria-pressed={colour} onClick={() => setColour(!colour)}>{colour ? "Colour on" : "Colour off"}</button>
-          <button type="button" className={`present-model-button${setup ? " is-on" : ""}`} data-popup="setup" aria-expanded={setup} onClick={() => setSetup(!setup)}>Set up</button>
-          {exitLabel && onClose && <button type="button" className="present-model-button is-exit" onClick={onClose} title={`${exitLabel} · Esc`}><LogOut size={18} aria-hidden="true" />{exitLabel}</button>}
-          {setup && <div ref={setupBox} className="live-setup" role="group" aria-label="Set up">
-            {state.tool === "graph" ? <GraphSetupCard setup={state.setup} onSetup={changeGraph} /> : <NetsSetupCard envelope={state.envelope} netIndex={nets.net} build={build} setBuild={setBuild} onEnvelope={changeNets} />}
-          </div>}
-        </div>
+        {setup && <div ref={setupBox} className="live-setup" role="group" aria-label="Set up">
+          {state.tool === "graph" ? <GraphSetupCard setup={state.setup} onSetup={changeGraph} /> : <NetsSetupCard envelope={state.envelope} netIndex={nets.net} build={build} setBuild={setBuild} onEnvelope={changeNets} />}
+        </div>}
         <div className={`present-model-cards is-live${question ? "" : " is-alone"}`}>
           {question && <section className="present-model-card">
             <div className="present-model-card-head"><h3>{question.title}</h3>{question.from && <span className="present-model-from">{question.from}</span>}</div>
@@ -143,7 +129,7 @@ export function LiveBoard({ title, url, saved, onView, question, exitLabel, onCl
 }
 
 /** The tool's card: its drawing scaled to fit (then zoomed), the class's ink over it, and the steps at its foot. */
-function ToolCard({ frame, zoom, setZoom, ink, tint }: { frame: LiveFrame; zoom: number; setZoom: (z: number) => void; ink: Props["ink"]; tint?: string }) {
+function ToolCard({ frame, zoom, setZoom, ink, tint, setup }: { frame: LiveFrame; zoom: number; setZoom: (z: number) => void; ink: Props["ink"]; tint?: string; setup: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 1, height: 1 });
   useLayoutEffect(() => {
@@ -164,7 +150,7 @@ function ToolCard({ frame, zoom, setZoom, ink, tint }: { frame: LiveFrame; zoom:
   const zoomTo = useCallback((z: number) => setZoom(z), [setZoom]);
   return (
     <section className="present-model-card is-live">
-      <div className="present-model-card-head"><h3>Live tool</h3>{frame.head && <><span className="present-launch-gap" />{frame.head}</>}</div>
+      <div className="present-model-card-head"><h3>Live tool</h3><span className="present-launch-gap" />{frame.head}{setup}</div>
       <div className="present-model-bodywrap">
         <div ref={body} className="present-model-body live-body">
           <div className="live-scaled" style={{ width: w * scale, height: h * scale }}>
@@ -177,7 +163,7 @@ function ToolCard({ frame, zoom, setZoom, ink, tint }: { frame: LiveFrame; zoom:
         </div>
       </div>
       <div className="present-model-foot">
-        <button type="button" className="present-model-button" disabled={steps.at === 0} onClick={steps.back}>Back</button>
+        <button type="button" className="present-model-button" disabled={steps.at === 0} onClick={steps.back}>Step back</button>
         <button type="button" className="present-model-button is-solid" disabled={steps.at >= steps.count} onClick={steps.next}>{steps.nextName}</button>
         <span className="present-model-dots" role="img" aria-label={steps.at === 0 ? "Not started" : `Step ${steps.at} of ${steps.count}`}>{dots.map((i) => <i key={i} className={i < steps.at ? "is-on" : undefined} />)}</span>
         {steps.extra}

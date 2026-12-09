@@ -1,6 +1,6 @@
 /**
  * Live tools (docs/tools/LIVE-TOOLS.md): things to work with in front of a class, rather than diagrams to
- * print. The page shows the same board a lesson opens; Present puts it full screen with the pen and the clock.
+ * print. The page shows the same board a lesson opens; Display puts it full screen with the pen and the clock.
  */
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Maximize2 } from "lucide-react";
@@ -48,9 +48,9 @@ export default function LiveToolsPage({ active = true }: { active?: boolean }) {
             </button>
           ))}
         </div>
-        <button type="button" className="qb-button qb-primary" onClick={() => setPresenting(true)}><Maximize2 size={16} aria-hidden="true" />Present</button>
+        <button type="button" className="qb-button qb-primary" onClick={() => setPresenting(true)}><Maximize2 size={16} aria-hidden="true" />Display</button>
       </PageHeading>
-      {/* Keyed by what is on the board, so Present hands it back as it left it. */}
+      {/* Keyed by what is on the board, so Display hands it back as it left it. */}
       {!presenting && active && <div className="live-page-board"><LiveBoard key={`${tool}|${presenting}`} title={name} url={view.href} saved={view} onView={setView} inPage /></div>}
       {presenting && (
         <Suspense fallback={null}>

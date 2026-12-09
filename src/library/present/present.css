@@ -53,8 +53,7 @@
 .present-pin-number { width: 26px; height: 26px; border: 0; border-radius: 50%; background: #7b3fa0; color: #fff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .present-pin-where { font-size: 13px; font-weight: 600; color: #253e59; }
 .present-pin-row textarea { box-sizing: border-box; width: 100%; padding: 6px 8px; border: 1px solid #bac6d3; border-radius: 4px; font: inherit; font-size: 14px; resize: vertical; }
-.present-ask-send, .present-back { position: absolute; left: 50%; bottom: 24px; z-index: 8; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: #17212e; color: #fff; font-weight: 600; box-shadow: 0 4px 20px #0006; }
-.present-back { top: 16px; bottom: auto; }
+.present-ask-send { position: absolute; left: 50%; bottom: 24px; z-index: 8; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: #17212e; color: #fff; font-weight: 600; box-shadow: 0 4px 20px #0006; }
 .present-notes-page { position: absolute; inset: 0; pointer-events: none; font-family: var(--md-font, Inter, system-ui, sans-serif); line-height: 1.2; }
 .present-notes-page > span { position: absolute; box-sizing: border-box; overflow: hidden; }
 .present-page-chip { padding: 0 0.4em 0 0.5em; border: 1px solid #16a34a; border-left-width: 0.32em; border-radius: 0.32em; background: #dcfce7; color: #14532d; line-height: 1; white-space: nowrap; display: flex; align-items: center; gap: 0.3em; }
@@ -150,7 +149,15 @@
 .present-ribbon .present-wheel-pill[data-long]:not([data-offset="0"]) { font-size: .8rem; }
 .present-wheel-card { position: absolute; right: calc(100% + 8px); top: 72px; z-index: 30; padding: 12px; border-radius: 12px; background: #173c65; box-shadow: 0 8px 32px rgba(20, 32, 46, .4); }
 .present-wheel-card .present-wheels { margin: 0; padding: 0; border: 0; }
-.present-ribbon-hint { margin-top: auto; font-size: .85rem; opacity: .7; }
+.present-wheel-name { font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .7; margin-bottom: 4px; }
+.present-wheel-pills { display: flex; flex-direction: column; align-items: center; }
+.present-ribbon-code { align-self: stretch; padding: 0 8px; font-size: 1.45rem; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.present-ribbon-ticks { align-self: stretch; display: flex; flex-direction: column; gap: 6px; margin: -4px 0 4px 12px; padding-left: 10px; border-left: 2px solid rgba(255, 255, 255, .3); }
+.present-ribbon .present-ribbon-tick { justify-content: flex-start; gap: 10px; border: 1.5px solid rgba(255, 255, 255, .35); font-size: .95rem; opacity: .8; }
+.present-ribbon .present-ribbon-tick[aria-pressed="true"], .present-ribbon .present-ribbon-tick[aria-pressed="true"]:hover:not(:disabled) { background: rgba(255, 255, 255, .14); color: #fff; border-color: #fff; opacity: 1; }
+.present-ribbon-box { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: 2px solid currentColor; border-radius: 4px; }
+.present-ribbon .present-ribbon-back { flex-direction: column; gap: 2px; width: 48px; height: 58px; padding: 0; border: 1.5px solid rgba(255, 255, 255, .8); opacity: .95; font-size: .7rem; font-weight: 700; }
+.present-model-open:is(:hover, :focus-visible) .present-model-wbicon { color: #fff; }
 .present-ribbon .present-ribbon-onboard { gap: 8px; border: 1px solid rgba(255, 255, 255, .3); font-size: .85rem; opacity: .85; }
 /* Exit alone at the very bottom, after a clear gap with a thin line, in a soft red (Tim, 6 Dec 2026). */
 .present-ribbon-rule { flex: none; width: 36px; height: 56px; background: linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, .25)) center / 100% 1px no-repeat; }
@@ -251,6 +258,7 @@
 .present-model-content { position: relative; }
 .present-model-flow { position: relative; }
 .present-model-ink { position: absolute; inset: 0; }
+.present-working-paper { background-color: #fff; background-image: linear-gradient(#cfdcec 1px, transparent 1px), linear-gradient(90deg, #cfdcec 1px, transparent 1px); }
 .present-model-boardink { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .present-launch-picture.is-model { position: relative; }
 .present-launch-picture svg { display: block; }
@@ -260,3 +268,6 @@
 .present-model-dots i.is-on { background: #173c65; }
 .present-model-zoom { display: inline-flex; gap: 6px; }
 @media print { .present-model-open, .present-model { display: none !important; } }
+/* The maths tools lie over a board too (the Model board and Live board are z-index 8), so a ruler can be laid on the Working paper. */
+.present .qb-maths-tools { z-index: 9; }
+.present :is(.qb-maths-readout, .qb-maths-loupe) { z-index: 10; }

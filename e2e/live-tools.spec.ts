@@ -12,7 +12,7 @@ test("a cube net folds one face at a time and the graph shows nothing until aske
   await expect(board.getByRole("img", { name: "Not started" })).toBeVisible();
   await board.getByRole("button", { name: "Next fold" }).click();
   await expect(board.getByRole("img", { name: "Step 1 of 5" })).toBeVisible();
-  await board.getByRole("button", { name: "Back", exact: true }).click();
+  await board.getByRole("button", { name: "Step back", exact: true }).click();
   await expect(board.getByRole("img", { name: "Not started" })).toBeVisible();
   await board.getByRole("slider", { name: "Fold" }).fill("100");
   await expect(board.getByRole("button", { name: "Next fold" })).toBeDisabled();
@@ -47,17 +47,20 @@ test("a graph link opens its own line and table", async ({ page }) => {
   await expect(page.locator(".live-graph-table td")).toHaveCount(10);
 });
 
-test("Present puts the board full screen with the pen rail and the clock, and Exit comes back", async ({ page }) => {
+test("Display puts the board full screen with the pen rail and the clock, named in the ribbon, and Exit comes back", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/live-tools?live=graph&m=2&c=1&from=-2&to=3");
   await page.getByRole("button", { name: "Next value" }).click();
-  await page.getByRole("button", { name: "Present" }).click();
-  const shown = page.getByRole("region", { name: "Present Straight-line graphs" });
+  await page.getByRole("button", { name: "Display" }).click();
+  const shown = page.getByRole("region", { name: "Display Straight-line graphs" });
   await expect(shown.locator(".qb-annotate-bar")).toBeVisible();
   await expect(shown.locator(".present-ribbon")).toBeVisible();
   // The board comes as it was left.
   await expect(shown.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
-  await shown.getByRole("button", { name: "Back to Live tools" }).click();
+  // One way out: the ribbon names the tool, and Exit is the only way back (no second "Back to Live tools").
+  await expect(shown.locator(".present-ribbon-code")).toHaveText("Straight-line graphs");
+  await expect(shown.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
+  await shown.getByRole("button", { name: "Exit Display" }).click();
   await expect(shown).toHaveCount(0);
   await expect(page.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
 });
@@ -65,11 +68,11 @@ test("Present puts the board full screen with the pen rail and the clock, and Ex
 test("with the pen out, the Move hand handles the net and a pen draws over it", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/live-tools");
-  await page.getByRole("button", { name: "Present" }).click();
-  const shown = page.getByRole("region", { name: "Present Folding nets" });
+  await page.getByRole("button", { name: "Display" }).click();
+  const shown = page.getByRole("region", { name: "Display Folding nets" });
   const bar = shown.locator(".qb-annotate-bar");
   await expect(bar).toBeVisible();
-  // Present opens with the pen out: a tap on a face is ink, not a dot.
+  // Display opens with the pen out: a tap on a face is ink, not a dot.
   await expect(bar).toHaveAttribute("data-drawing", "true");
   await shown.locator(".live-nets-face").first().click({ force: true });
   await expect(shown.getByRole("button", { name: "Take the dot off this face" })).toHaveCount(0);

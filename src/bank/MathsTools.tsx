@@ -23,8 +23,14 @@ interface Props {
   paperUndo?: PaperUndo;
 }
 
-/** The scale (screen pixels per view unit) of the page under a point: each stage says its own in data-scale. */
+/** The scale (screen pixels per view unit) of the page under a point: each stage says its own in data-scale. A surface
+ *  drawn over the stages at its own zoom (the Model board's Working paper) says its own in data-tool-scale, and wins
+ *  under the point, so a ruler laid on it measures its squares. */
 function scaleAt(frame: HTMLElement, x: number, y: number): number {
+  for (const surface of frame.querySelectorAll<HTMLElement>("[data-tool-scale]")) {
+    const r = surface.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return Number(surface.dataset.toolScale) || 1;
+  }
   let best: HTMLElement | undefined, distance = Infinity;
   for (const stage of frame.querySelectorAll<HTMLElement>(".qb-stage[data-scale]")) {
     const r = stage.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
@@ -156,6 +162,7 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
     if (!f) return;
     const observer = new MutationObserver(() => redraw(n => n + 1));
     for (const stage of f.querySelectorAll(".qb-stage")) observer.observe(stage, { attributes: true, attributeFilter: ["data-scale"] });
+    observer.observe(f, { attributes: true, attributeFilter: ["data-tool-scale"], subtree: true });
     // The stages too: moving the pen rail between a side and the top or bottom reshapes them, not the frame.
     const resize = new ResizeObserver(() => redraw(n => n + 1)); resize.observe(f);
     for (const stage of f.querySelectorAll(".qb-stage")) resize.observe(stage);
