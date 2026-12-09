@@ -489,7 +489,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       saveNow.current = undefined;
       const sides: Record<string, Stroke[]> = {};
       for (const [k, layer] of Object.entries(ink)) if (k.startsWith(`${key}|`)) sides[k.slice(key.length + 1)] = layer.strokes;
-      const record = classRecord(sides, stopped, undefined, liveViews);
+      // A view too big for the site (a huge built net) is left out rather than stop the class's ink saving.
+      const views = Object.fromEntries(Object.entries(liveViews).filter(([, v]) => v.href.length <= 20000));
+      const record = classRecord(sides, stopped, undefined, views);
       // Opening a class changes nothing, so it saves nothing: only new ink or a new place gets a newer copy.
       if (recordShape(record) === shape.current) return;
       shape.current = recordShape(record);
@@ -689,7 +691,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               onClose={(n) => { setModelOpen(null); setLaunchShowing([]); if (n !== side) goTo(n); }} />;
           })()}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
-          {liveOpen && ready && <LiveOverlay key={`${liveOpen.url}|${liveOpen.side}`} open={liveOpen} spot={liveSpots?.find((l) => l.url === liveOpen.url && l.side === liveOpen.side)} pdf={docs.pupil ?? null} page={sizes[liveOpen.side - 1] ?? sizes[0]}
+          {liveOpen && ready && <LiveOverlay key={`${liveOpen.url}|${liveOpen.side}|${readyFor}`} open={liveOpen} spot={liveSpots?.find((l) => l.url === liveOpen.url && l.side === liveOpen.side)} pdf={docs.pupil ?? null} page={sizes[liveOpen.side - 1] ?? sizes[0]}
             pageStrokes={layerOf(ink, inkKey(liveOpen.side)).strokes} saved={liveViews[liveInkSide(liveOpen.url)]} onView={(v) => setLiveViews((all) => sameView(all[liveInkSide(liveOpen.url)], v) ? all : { ...all, [liveInkSide(liveOpen.url)]: v })}
             strokes={layerOf(ink, inkKey(liveInkSide(liveOpen.url))).strokes} active={annotating} drawing={drawing} settings={settings} cursor={cursor} tint={tint} onCommit={(s) => commit(inkKey(liveInkSide(liveOpen.url)), s)} onClose={() => setLiveOpen(null)} />}
           </div>

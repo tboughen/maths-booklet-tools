@@ -61,7 +61,8 @@ learns one set of controls:
   heading prints, from the lesson's own plan (`liveToolSpots`); for a unit booklet it runs from the heading to the
   foot of the side.
 - The tool's card has `Back`, the next step's name and a dot a step pinned at its foot, and `−` `+` zoom. The arrow
-  keys, Page Up/Down and Space step too, so a presenter's clicker works.
+  keys and Page Up/Down step too, so a presenter's clicker works (Space stays with the clock and a focused button, and
+  the pen rail keeps its own arrows). On the Live tools page the board takes keys only while it has focus.
 - Colour on the board (screen only): the gradient triangle's run blue, its rise green, the equation red.
 - Set up is a small card under its button that closes on a click anywhere else, like the ribbon's clock card.
 - The tool is laid out at a fixed size for its setup and scaled to the card, and its ink is measured in the same
@@ -86,4 +87,5 @@ a tool.
   `liveInkSide` in `src/library/present/teacherNotes.ts`) and saved to the site like page ink
   (`scripts/cloudflare/present-ink.mjs` accepts those keys). What the class saw (the board's address and step) is
   saved in the same record under `live` (`{ "live-…": { href, graph | nets } }`), so the tool reopens where the class
-  left it.
+  left it. A view whose address is over 20,000 characters (a huge built net) is left out of the save. Changing the
+  table's range keeps each value with its own x.

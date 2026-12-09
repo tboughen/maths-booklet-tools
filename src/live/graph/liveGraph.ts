@@ -111,11 +111,14 @@ const STAGE_NAMES: Record<GraphStage, string> = { plot: "Plot", line: "Draw line
 export const graphStages = (s: Pick<GraphSetup, "m">): GraphStage[] => (s.m === 0 ? ["plot", "line", "equation"] : ["plot", "line", "gradient", "equation"]);
 export const graphStart = (s: Pick<GraphSetup, "from" | "to">): GraphView => ({ filled: tableXs(s).map(() => false), stage: 0 });
 
-/** A saved or carried-over view made to fit this setup: the table's length and the steps it has. */
-export function fitGraphView(s: GraphSetup, v: unknown): GraphView {
-  const n = tableXs(s).length;
+/**
+ * A saved or carried-over view made to fit this setup: the table's length and the steps it has. A table that now
+ * starts at another x (`fromBefore` was its old start) keeps each value with its own x, never another x's.
+ */
+export function fitGraphView(s: GraphSetup, v: unknown, fromBefore = s.from): GraphView {
+  const n = tableXs(s).length, shift = s.from - fromBefore;
   const raw = (v && typeof v === "object" ? v : {}) as { filled?: unknown; stage?: unknown };
-  const filled = Array.from({ length: n }, (_, i) => Array.isArray(raw.filled) && raw.filled[i] === true);
+  const filled = Array.from({ length: n }, (_, i) => Array.isArray(raw.filled) && raw.filled[i + shift] === true);
   const stage = Number.isInteger(raw.stage) ? Math.max(0, Math.min(graphStages(s).length, raw.stage as number)) : 0;
   // The points, line and the rest come only after the whole table: an emptied cell takes them away again.
   return { filled, stage: filled.every(Boolean) ? stage : 0 };

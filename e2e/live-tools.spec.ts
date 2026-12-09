@@ -21,8 +21,15 @@ test("a cube net folds one face at a time and the graph shows nothing until aske
   const graph = page.getByRole("region", { name: "Live tool: Straight-line graphs" });
   await expect(page).toHaveURL(/\/live-tools\?live=graph&m=2&c=1/);
   await expect(graph.locator(".live-graph-svg")).not.toContainText("2x");
+  // On the page the board takes keys only while it has focus, so the page still scrolls.
+  await page.locator("body").click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press("ArrowRight");
+  await expect(graph.getByRole("img", { name: "Not started" })).toBeVisible();
   await graph.getByRole("button", { name: "Next value" }).click();
   await expect(graph.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(graph.getByRole("img", { name: "Step 2 of 10" })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
   for (let i = 0; i < 5; i++) await graph.getByRole("button", { name: "Next value" }).click();
   for (const step of ["Plot", "Draw line", "Gradient", "Equation"]) await graph.getByRole("button", { name: step }).click();
   await expect(graph.locator(".live-graph-svg")).toContainText("2x");

@@ -32,3 +32,12 @@ describe("live graph steps", () => {
     expect(fitGraphView(s, "nonsense")).toEqual(graphStart(s));
   });
 });
+
+describe("changing the table's range", () => {
+  it("keeps each value with its own x", () => {
+    const before = readSetup(new URLSearchParams("m=2&c=1&from=-2&to=1"));
+    const after = readSetup(new URLSearchParams("m=2&c=1&from=-1&to=1"));
+    // −2 and −1 were filled; from −1 on, only −1 is.
+    expect(fitGraphView(after, { filled: [true, true, false, false], stage: 0 }, before.from).filled).toEqual([true, false, false]);
+  });
+});

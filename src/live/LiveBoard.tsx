@@ -9,7 +9,7 @@
  * - Set up only changes the address's own named values (m, c, from, to, ymin, ymax; the net), so the address always
  *   opens what is on the board.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { LogOut, ZoomIn, ZoomOut } from "lucide-react";
 import { AnnotationLayer, type AnnotationSettings } from "../bank/AnnotationLayer";
 import type { Stroke } from "../bank/annotations";
@@ -71,24 +71,31 @@ export function LiveBoard({ title, url, saved, onView, question, exitLabel, onCl
   report.current = onView;
   useEffect(() => { report.current?.({ href, ...(state.tool === "graph" ? { graph } : { nets }) }); }, [href, graph, nets, state.tool]);
 
-  const changeGraph = (s: GraphSetup) => { setState({ tool: "graph", setup: s }); setGraph((v) => fitGraphView(s, v)); };
+  const changeGraph = (s: GraphSetup) => {
+    const before = state.tool === "graph" ? state.setup.from : s.from;
+    setState({ tool: "graph", setup: s });
+    setGraph((v) => fitGraphView(s, v, before));
+  };
   const changeNets = (e: Envelope, fresh = false) => { setState({ tool: "nets", envelope: e }); if (fresh) setNets((v) => netsStart(v.net)); };
 
-  // The board's steps follow the keys a presenter's clicker sends: arrows, Page Up and Down, Space.
+  // The board's steps follow the keys a presenter's clicker sends: the arrows and Page Up and Down. Space stays with
+  // the clock and with a focused button; the pen rail keeps its own arrows. On the Live tools page the board takes
+  // keys only while it has focus, so the page still scrolls.
   const steps = useRef<LiveFrame["steps"] | null>(null);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t?.closest("input, select, textarea, [contenteditable='true']") || e.ctrlKey || e.metaKey || e.altKey) return;
-      const go = e.key === "ArrowRight" || e.key === "PageDown" || e.key === " " ? 1 : e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 0;
-      if (!go || !steps.current) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (go > 0) steps.current.next(); else steps.current.back();
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
+  const stepKey = useCallback((e: KeyboardEvent | ReactKeyboardEvent) => {
+    const t = e.target as HTMLElement | null;
+    if (t?.closest("input, select, textarea, [contenteditable='true'], .qb-annotate-bar") || e.ctrlKey || e.metaKey || e.altKey) return;
+    const go = e.key === "ArrowRight" || e.key === "PageDown" ? 1 : e.key === "ArrowLeft" || e.key === "PageUp" ? -1 : 0;
+    if (!go || !steps.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (go > 0) steps.current.next(); else steps.current.back();
   }, []);
+  useEffect(() => {
+    if (inPage) return;
+    window.addEventListener("keydown", stepKey, true);
+    return () => window.removeEventListener("keydown", stepKey, true);
+  }, [inPage, stepKey]);
 
   // Set up closes on a click anywhere else, as the ribbon's cards do.
   const setupBox = useRef<HTMLDivElement>(null);
@@ -109,7 +116,7 @@ export function LiveBoard({ title, url, saved, onView, question, exitLabel, onCl
   };
 
   return (
-    <div className={`present-model present-live-board${colour ? " is-colour" : ""}${inPage ? " is-in-page" : ""}`} style={{ cursor }} role={inPage ? "region" : "dialog"} aria-modal={inPage ? undefined : true} aria-label={`Live tool: ${title}`}>
+    <div className={`present-model present-live-board${colour ? " is-colour" : ""}${inPage ? " is-in-page" : ""}`} style={{ cursor }} role={inPage ? "region" : "dialog"} onKeyDown={inPage ? stepKey : undefined} aria-modal={inPage ? undefined : true} aria-label={`Live tool: ${title}`}>
       <div className="present-model-sheet">
         <div className="present-model-head">
           <h2>{title}</h2>
