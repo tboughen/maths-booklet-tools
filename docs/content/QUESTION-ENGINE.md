@@ -89,12 +89,13 @@ Levels each live board offers (distinct questions in brackets, counted from 3,00
 
 | Lesson | Board (launch) | Board levels | Family levels |
 | --- | --- | --- | --- |
-| A7.03 | Q1 Whole-number gradients | 3 | 1 (42), 2 (28, Q9 grid), 3 (80, Q9 grid) |
+| A7.03 | Q1 Whole-number gradients | 2 (taught so far) | 1 (42), 2 (28, Q9 grid) |
 | A7.03 | Q9 Fraction gradients | 3 | 1 (52), 2 (28), 3 (80) |
 | A7.03 | Q17 Scaled axes | 1 | 4 (57) |
 | A7.10 | The rate of a section | 2 | 1 Going up (1,128), 2 Going down (1,121) |
 
 The saved ten whiteboards keep their hand-written cards, so only their level is recorded (`made.youDo[].level`, no
-seed). Levels from a later stage of the lesson are offered too; whether to hold them back is open (Tim, 9 Dec 2026). Sample sheets: `SAMPLE_SHEETS_OUT=<folder> npx vitest run
+seed). A board offers only levels taught so far in the lesson (Tim, 9 Dec 2026): `made.maxLevel` is the highest level
+taught by that point, so the Q1 board stops at level 2 and fraction gradients wait for the Q9 board. Sample sheets: `SAMPLE_SHEETS_OUT=<folder> npx vitest run
 packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
 showing, each card headed with its level and seed).
