@@ -66,18 +66,21 @@ function layout(count: number, size: number) {
 
 /** The printed width (mm) of a tally of `count` at text size `size`; 0 for no strokes. */
 export const tallyWidth = (count: number, size: number) => layout(count, size).width;
-/** The fewest strokes a tally column leaves room for when none of its cells has a count yet. */
+/** The fewest strokes of room a tally column keeps when pupils draw in it. */
 export const TALLY_ROOM = 25;
 /**
- * The room (mm) a table column keeps for its tallies: the widest saved count's marks, so every row
- * has room for the largest tally the pupils draw. A column whose tally cells have no count yet keeps
- * room for TALLY_ROOM strokes. 0 when the column has no tally cell.
+ * The room (mm) a table column keeps for its tallies. A column where pupils draw tallies (any blank
+ * or hidden tally cell) keeps room for at least TALLY_ROOM strokes, so the marks they draw by hand
+ * fit; a hidden cell's printed answer marks sit inside that room on the answers copy. A column of
+ * given tallies only keeps the widest one's marks. Either way it is never narrower than its widest
+ * count. 0 when the column has no tally cell.
  */
-export function tallyColumnRoom(cells: readonly ({ text: string; tally?: true } | undefined)[], size: number): number {
+export function tallyColumnRoom(cells: readonly ({ text: string; tally?: true; state?: string } | undefined)[], size: number): number {
   const tallies = cells.filter((c) => c?.tally);
   if (!tallies.length) return 0;
   const counts = tallies.map((c) => tallyCount(c!.text)).filter((v): v is number => v !== null);
-  return counts.length ? Math.max(...counts.map((v) => tallyWidth(v, size))) : tallyWidth(TALLY_ROOM, size);
+  const drawn = tallies.some((c) => c!.state === "blank" || c!.state === "hidden");
+  return Math.max(drawn || !counts.length ? tallyWidth(TALLY_ROOM, size) : 0, ...counts.map((v) => tallyWidth(v, size)));
 }
 /** The printed height (mm) of a tally at text size `size`. */
 export const tallyHeight = (size: number) => tallyMetrics(size).height;

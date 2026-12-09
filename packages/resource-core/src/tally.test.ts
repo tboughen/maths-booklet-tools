@@ -193,9 +193,15 @@ describe("room for pupils to draw tallies", () => {
     const tw = (mm: number) => Math.round((mm / 25.4) * 1440);
     expect(xml).toContain(`<w:gridCol w:w="${tw(room(TALLY_ROOM))}"/>`);
   });
-  it("gives a blank tally the room of the largest count in its column", () => {
-    const r = renderResource(sheet([frequency]), { view: "pupil" });
-    expect(columnWidths(r.pages[0])[1]).toBeCloseTo(room(23), 1);
+  it("gives a column where pupils draw (a hidden tally) TALLY_ROOM strokes of room, on both copies", () => {
+    // frequency's widest count is a hidden 23: pupils draw it by hand, so the column keeps 25 strokes of room.
+    for (const view of ["pupil", "answers"] as const) expect(columnWidths(renderResource(sheet([frequency]), { view }).pages[0])[1]).toBeCloseTo(room(TALLY_ROOM), 1);
+  });
+  it("keeps a wider count's room, and only the marks' room when every tally is given", () => {
+    const st = (text: string, state: "supplied" | "blank" | "hidden") => ({ text, tally: true as const, state });
+    expect(tallyColumnRoom([st("4", "supplied"), st("30", "hidden")], SIZE.body)).toBeCloseTo(tallyWidth(30, SIZE.body), 5);
+    expect(tallyColumnRoom([st("4", "supplied"), st("", "blank")], SIZE.body)).toBeCloseTo(tallyWidth(TALLY_ROOM, SIZE.body), 5);
+    expect(tallyColumnRoom([st("4", "supplied"), st("12", "supplied")], SIZE.body)).toBeCloseTo(tallyWidth(12, SIZE.body), 5);
   });
 });
 
