@@ -395,6 +395,11 @@ export function validate(input: unknown): Resource {
 }
 
 /** A card with every diagram given as a spec built into its envelope. */
+/** Builds every diagram spec in a list of leaf items into its envelope, as saved worksheets hold them. */
+export function resolveLeaves<T extends { type: string }>(items: T[]): T[] {
+  return resolveCard({ items } as unknown as Card).items as unknown as T[];
+}
+
 export function resolveCard(card: Card): Card {
   const fix = <T extends { type: string }>(item: T): T => {
     if (item.type === "diagram") {

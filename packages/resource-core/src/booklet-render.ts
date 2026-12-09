@@ -1141,9 +1141,9 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
       out.push(rect(x0 + 0.17, y + 0.17, leftW - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
       out.push(rect(x0 + 2.4, y + (h - 5) / 2, cw, 5, `rx="1.2" fill="${st.tint}"`));
       out.push(textSvg([{ text: m.code, style: "bold" }], x0 + 2.4 + cw / 2, y + h / 2 + pt(9) * 0.36, pt(9), st.navy, "middle"));
-      const t = fitLine(m.text, F.chip, leftW - cw - 9);
-      if (t !== m.text) issues.push({ lesson: 0, page: 1, message: `"${m.text}" is too long for its "You have met" line: shorten it.` });
-      out.push(textSvg(titleRuns(t, !!ctx.maths, "regular"), x0 + cw + 5, y + h / 2 + F.chip * 0.36, F.chip, st.ink));
+      const runs = titleRuns(m.text, !!ctx.maths, "regular");
+      if (lineWidth(runs, F.chip) > leftW - cw - 9) issues.push({ lesson: 0, page: 1, message: `"${m.text}" is too long for its "You have met" line: shorten it.` });
+      out.push(textSvg(runs, x0 + cw + 5, y + h / 2 + F.chip * 0.36, F.chip, st.ink));
       y += h + 1.8;
     }
   }
@@ -1188,9 +1188,8 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
     const titleX = x0 + 9;
     const room = pageX - 12 - titleX;
     const smallW = r.small ? plainWidth(r.small, R.code) + 2.5 : 0;
-    const shown = fitLine(r.title, R.title, room - smallW, "bold");
-    if (shown !== r.title) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" is too long for one line: give it a short pupil title (front.routeTitles).` });
-    const runs = titleRuns(shown, !!ctx.maths);
+    const runs = titleRuns(r.title, !!ctx.maths);
+    if (lineWidth(runs, R.title) > room - smallW) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" is too long for one line: give it a short pupil title (front.routeTitles).` });
     out.push(textSvg(runs, titleX, cy + R.title * 0.36, R.title, st.ink));
     if (r.small) out.push(textSvg(parseRuns(r.small), titleX + lineWidth(runs, R.title) + 2.5, cy + R.title * 0.36, R.code, st.ink));
     if (r.page) out.push(textSvg([{ text: String(r.page), style: "bold" }], pageX, cy + pt(10) * 0.36, pt(10), st.navy, "end"));
@@ -1841,7 +1840,12 @@ function renderBookletSized(saved: Booklet, options: BookletRenderOptions): Rend
     for (const c of missingCharacters(value)) issues.push({ ...where, message: missingCharacterMessage(place, c) });
   };
   glyphs({ title: coverTitle(doc), code: bookletCode(doc), group: doc.group, coverNote: doc.coverNote }, { lesson: 0, page: 1 }, "The cover");
-  if (doc.front) glyphs(doc.front, { lesson: 0, page: 1 }, "The front pages");
+  if (doc.front) {
+    const f = doc.front;
+    // Only PRINTED keys are scanned, so the cover's own fields go under "text".
+    glyphs({ text: [f.goal, f.goalDetail, f.next, f.need, f.school, ...f.routeTitles, ...f.met.flatMap((m) => [m.code, m.text])], items: f.picture }, { lesson: 0, page: 1 }, "The cover");
+    glyphs({ words: f.words }, { lesson: 0, page: 2 }, "Words you need");
+  }
   else if (doc.intro) glyphs(doc.intro, { lesson: 0, page: 2 }, "The unit introduction");
   glyphs({ lessonName: doc.lessonName, lessonBadge: doc.lessonBadge }, { lesson: 0, page: 1 }, "The lesson name");
   doc.lessons.forEach((l, li) => {
@@ -2018,7 +2022,7 @@ export function singleLessonBooklet(booklet: Booklet, lesson: number): { booklet
   const full = renderBooklet(booklet);
   const doc = booklet.document;
   return {
-    booklet: { ...booklet, document: { ...doc, intro: null, retrieval: null, revision: null, part: null, lessons: [doc.lessons[lesson]] } },
+    booklet: { ...booklet, document: { ...doc, intro: null, front: null, retrieval: null, revision: null, part: null, lessons: [doc.lessons[lesson]] } },
     numbering: { lessonOffset: lesson, pageOffset: full.lessonPages[lesson] - 2 },
   };
 }
@@ -2032,7 +2036,7 @@ export function topicLessonBooklet(booklet: Booklet, lesson: number, o: { coverN
   const doc = booklet.document;
   // The topic introduction still lists every lesson of the topic, with this one highlighted.
   const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight: [lesson] } : null;
-  return { ...booklet, document: { ...doc, intro, part: null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + lesson, lessons: [doc.lessons[lesson]] } };
+  return { ...booklet, document: { ...doc, intro, part: null, front: doc.front ? { ...doc.front, routeTitles: [doc.front.routeTitles[lesson] ?? ""] } : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + lesson, lessons: [doc.lessons[lesson]] } };
 }
 
 /**
@@ -2049,7 +2053,7 @@ export function topicPartBooklet(booklet: Booklet, from: number, to: number, par
   if (part.n < part.of && (o.retrieval === undefined || o.revision === undefined)) throw new Error(`Part ${part.n} of ${part.of} is an earlier part: pass its own Know it and Do it pages, covering lessons ${doc.firstLessonNumber + from} to ${doc.firstLessonNumber + to} only (N33).`);
   const highlight = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight } : null;
-  return { ...booklet, document: { ...doc, intro, part, retrieval: o.retrieval === undefined ? doc.retrieval : o.retrieval, revision: o.revision === undefined ? doc.revision : o.revision, front: o.front !== undefined ? o.front : part.n === part.of ? doc.front : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + from, lessons: doc.lessons.slice(from, to + 1) } };
+  return { ...booklet, document: { ...doc, intro, part, retrieval: o.retrieval === undefined ? doc.retrieval : o.retrieval, revision: o.revision === undefined ? doc.revision : o.revision, front: o.front !== undefined ? o.front : part.n === part.of && doc.front ? { ...doc.front, routeTitles: doc.front.routeTitles.slice(from, to + 1) } : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + from, lessons: doc.lessons.slice(from, to + 1) } };
 }
 
 /**

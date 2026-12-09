@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { validateBooklet, type Booklet } from "./booklet";
-import { renderBooklet, topicPartBooklet } from "./booklet-render";
+import { renderBooklet, singleLessonBooklet, topicLessonBooklet, topicPartBooklet } from "./booklet-render";
+import { resolveBookletDiagrams } from "./booklet";
 
 // N50 front pages (Tim, 9 December 2026, option C v5 of the A7a mock-ups): a route cover with one tool picture,
 // and "Words you need" on page 2 with a tool picture for every word.
@@ -78,5 +79,32 @@ describe("N50 front pages", () => {
     expect(part.document.front).toBeNull();
     const own = topicPartBooklet(b, 0, 0, { n: 1, of: 2 }, { retrieval: null, revision: null, front: b.document.front });
     expect(renderBooklet(own).pages[0]).toContain("Your route");
+  });
+
+  it("trims the route titles to a derived booklet's own lessons", () => {
+    const b = booklet();
+    // The last part inherits the unit's front with only its own route titles.
+    const last = topicPartBooklet(b, 1, 1, { n: 2, of: 2 }, {});
+    expect(last.document.front?.routeTitles).toEqual([""]);
+    expect(renderBooklet(last).pages[0]).not.toContain("Plot lines");
+    expect(topicLessonBooklet(b, 1).document.front?.routeTitles).toEqual([""]);
+    // A lesson printed alone has no front pages.
+    expect(singleLessonBooklet(b, 1).booklet.document.front).toBeNull();
+  });
+
+  it("saves front pictures as envelopes, never specs", () => {
+    const saved = resolveBookletDiagrams(booklet());
+    const pic = saved.document.front!.picture[0] as { diagram: { envelope?: unknown; spec?: unknown } };
+    expect(pic.diagram.envelope).toBeDefined();
+    expect(pic.diagram.spec).toBeUndefined();
+    const word = saved.document.front!.words[0].picture[0] as { diagram: { envelope?: unknown } };
+    expect(word.diagram.envelope).toBeDefined();
+  });
+
+  it("reports a character the font lacks in the goal and in a word's meaning, on its own page", () => {
+    const f = { ...front(1), goal: "Find the gradient \u{1F600}", words: [{ word: "axes", meaning: "Across \u{1F600}", picture: [graph(2)] }] };
+    const issues = renderBooklet(booklet(f)).issues.filter((i) => /font does not have/.test(i.message));
+    expect(issues.some((i) => i.page === 1)).toBe(true);
+    expect(issues.some((i) => i.page === 2)).toBe(true);
   });
 });

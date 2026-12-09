@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cardSchema, leafSchema, resolveCard, text, type Card } from "./schema";
+import { cardSchema, leafSchema, resolveCard, resolveLeaves, text, type Card } from "./schema";
 import { withFields } from "../../envelope-core/src/errors";
 
 /**
@@ -493,7 +493,10 @@ export const resolveLesson = (lesson: Lesson): Lesson => ({ ...lesson, sections:
 
 export function resolveBookletDiagrams(b: Booklet): Booklet {
   const r = b.document.revision;
-  return { ...b, document: { ...b.document, lessons: b.document.lessons.map(resolveLesson), revision: r ? { ...r, cards: r.cards.map(resolveCard) } : r } };
+  const f = b.document.front;
+  // N50 front pictures are saved as envelopes too, so a tool's later defaults never change a saved cover.
+  const front = f ? { ...f, picture: resolveLeaves(f.picture), words: f.words.map((w) => ({ ...w, picture: resolveLeaves(w.picture) })) } : f;
+  return { ...b, document: { ...b.document, lessons: b.document.lessons.map(resolveLesson), revision: r ? { ...r, cards: r.cards.map(resolveCard) } : r, front } };
 }
 
 /** Every card of a lesson with its section, for editors and checks. */
