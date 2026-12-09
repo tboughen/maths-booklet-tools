@@ -405,7 +405,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
   const spot = spotlight?.spot;
   // Lit while it is the tool in use; outlined while it stays on under a pen (Tim, 9 Dec 2026).
   const spotButton = spotlight && <SplitTool key="spotlight" on={!!spot} open={options?.tool === "spot"} menuLabel="Spotlight options" onMenu={(anchor) => setOptions(o => o?.tool === "spot" ? undefined : { tool: "spot", anchor })}
-    main={<button type="button" className="qb-annotate-tool" aria-pressed={!!spot && p.tool === "spotlight"} title={spot ? (p.tool === "spotlight" ? "Spotlight: press to turn off" : "Spotlight: press to move it") : "Spotlight"} aria-label="Spotlight"
+    main={<button type="button" className="qb-annotate-tool" aria-pressed={!!spot && p.tool === "spotlight"} title={spot ? (p.tool === "spotlight" ? "Spotlight: press to turn off" : "Spotlight: press to move it") : "Spotlight"} aria-label="Spotlight" aria-description={spot && p.tool !== "spotlight" ? "On under the pen" : undefined}
       style={spot && p.tool !== "spotlight" ? { borderColor: "#1d6fd6" } : undefined}
       onClick={(e) => { setMenu(undefined); setOptions(undefined); spotlight.onToggle(e.detail === 0 ? "keyboard" : (e.nativeEvent as PointerEvent).pointerType || "mouse"); if (e.detail > 0) e.currentTarget.blur(); }}>{spotIcon}</button>}/>;
   const mathsButton = (tool: typeof MATHS_TOOLS[number]) => tool === LOUPE_TOOL
@@ -424,7 +424,8 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       {/* In pairs down a two-wide rail (Tim, 9 Dec 2026): eraser and magnifier, the pointers, Select and Move, lines
           and shapes, then the maths tools. */}
       {toolButton(tools[0])}{mathsTools && mathsButton(LOUPE_TOOL)}
-      {toolButton(tools[1])}{spotButton}
+      {/* Where there is no spotlight (Live tools), a gap keeps the pairs. */}
+      {toolButton(tools[1])}{spotButton ?? <span aria-hidden="true"/>}
       {tools.slice(2).map(toolButton)}
       <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
       <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, axes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>

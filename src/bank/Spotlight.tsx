@@ -33,7 +33,7 @@ const reach = (s: SpotState, box: Box) => s.size * box.h * (s.shape === "strip" 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
 // Styled here, not in the stylesheet, so the spotlight costs the site's first load nothing.
-const CSS = `.qb-spot{position:absolute;inset:0;z-index:7;pointer-events:none;overflow:hidden}
+const CSS = `.qb-spot{position:absolute;inset:0;z-index:6;pointer-events:none;overflow:hidden}
 .qb-spot-area{position:absolute;overflow:hidden}
 .qb-spot-ring{position:absolute;box-sizing:border-box;border:2px solid #fff;border-radius:50%;transition:box-shadow .28s ease-out}
 .qb-spot-ring.is-strip{border-radius:6px;border-left:0;border-right:0}
@@ -59,7 +59,11 @@ export function Spotlight({ spot, onSpot, active }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const [, redraw] = useState(0);
   const [ripple, setRipple] = useState<{ kind: "drop" | "lift"; n: number }>();
-  const live = useRef({ spot, active, onSpot }); live.current = { spot, active, onSpot };
+  // While it follows the pointer or is dragged, where it is lives here, so only the spotlight redraws on each move;
+  // the page is told when it lands.
+  const [moving, setMoving] = useState<Partial<SpotState>>();
+  const shown: SpotState = moving ? { ...spot, ...moving } : spot;
+  const live = useRef({ spot: shown, active, onSpot }); live.current = { spot: shown, active, onSpot };
   const drag = useRef<Drag>(undefined);
   const play = (kind: "drop" | "lift") => setRipple(r => ({ kind, n: (r?.n ?? 0) + 1 }));
   const playRef = useRef(play); playRef.current = play;
@@ -86,7 +90,7 @@ export function Spotlight({ spot, onSpot, active }: Props) {
 
   // A spotlight still held when a pen is chosen is put down where it is, so the pen can write inside it.
   useEffect(() => {
-    if (!active && spot.held) { onSpot({ ...spot, held: false }); play("drop"); }
+    if (!active && spot.held) { onSpot({ ...live.current.spot, held: false }); setMoving(undefined); play("drop"); }
   }, [active, spot, onSpot]);
 
   useEffect(() => {
@@ -102,21 +106,30 @@ export function Spotlight({ spot, onSpot, active }: Props) {
       return s.shape === "strip" ? Math.abs(dy) <= rr : Math.hypot((fx - s.fx) * box.w, dy) <= rr;
     };
     const move = (e: PointerEvent) => {
-      const { spot: s, active: on, onSpot: set } = live.current, p = at(e), box = areaRef.current();
+      const { spot: s, active: on } = live.current, d = drag.current;
+      // Nothing to do (and no layout to read) unless it is held or dragged: a pen writing inside it stays quick.
+      if (!(d && e.pointerId === d.id) && !(on && s.held)) return;
+      const p = at(e), box = areaRef.current();
       if (!p || !box) return;
-      const d = drag.current;
       if (d && e.pointerId === d.id) {
         e.preventDefault();
         if (d.kind === "size") {
           const dy = (p[1] - s.fy) * box.h, r = s.shape === "strip" ? Math.abs(dy) * 2 : Math.hypot((p[0] - s.fx) * box.w, dy);
-          set({ ...s, size: clamp(r / box.h, SPOT_SIZES.min, SPOT_SIZES.max) });
+          setMoving(m => ({ ...m, size: clamp(r / box.h, SPOT_SIZES.min, SPOT_SIZES.max) }));
           return;
         }
         if (Math.hypot((p[0] - d.x0) * box.w, (p[1] - d.y0) * box.h) > 4) d.moved = true;
-        if (d.moved) set({ ...s, fx: clamp(p[0] - d.dx, 0, 1), fy: clamp(p[1] - d.dy, 0, 1) });
+        if (d.moved) setMoving(m => ({ ...m, fx: clamp(p[0] - d.dx, 0, 1), fy: clamp(p[1] - d.dy, 0, 1) }));
         return;
       }
-      if (on && s.held && inArea(p)) set({ ...s, fx: p[0], fy: p[1] });
+      if (inArea(p)) setMoving(m => ({ ...m, fx: p[0], fy: p[1] }));
+    };
+    // A press the spotlight took never also clicks what is under it (a model board's button, double-click zoom).
+    let swallowUntil = 0;
+    const swallow = (e: MouseEvent) => {
+      if (performance.now() >= swallowUntil || root.current?.contains(e.target as Node) || (e.target as Element).closest?.(".qb-annotate-bar, .qb-pen-menu, .qb-display-dock, .present-dock")) return;
+      const p = at(e as PointerEvent);
+      if (p && inArea(p)) { e.preventDefault(); e.stopPropagation(); }
     };
     // Presses in the question area are the spotlight's while it is the tool in use: none reaches the page below.
     const down = (e: PointerEvent) => {
@@ -125,25 +138,37 @@ export function Spotlight({ spot, onSpot, active }: Props) {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       const p = at(e), box = areaRef.current();
       if (!p || !box || !inArea(p)) return;
-      // The rail and any pop-up over the area keep their presses.
-      if ((e.target as Element).closest?.(".qb-annotate-bar, .qb-pen-menu")) return;
+      // The rail, pop-ups, docks and the maths tools over the area keep their presses.
+      if ((e.target as Element).closest?.(".qb-annotate-bar, .qb-pen-menu, .qb-display-dock, .present-dock, .qb-maths-tools")) return;
+      // Put down, it takes only presses inside it: outside, the page still pans, pinches and scrolls.
+      if (!s.held && !inside(s, p, box)) return;
       e.preventDefault(); e.stopPropagation();
-      if (s.held) { set({ ...s, held: false, fx: p[0], fy: p[1] }); playRef.current("drop"); return; }
-      if (inside(s, p, box)) drag.current = { kind: "move", id: e.pointerId, dx: p[0] - s.fx, dy: p[1] - s.fy, x0: p[0], y0: p[1], moved: false };
+      swallowUntil = performance.now() + 600;
+      if (s.held) { set({ ...s, held: false, fx: p[0], fy: p[1] }); setMoving(undefined); playRef.current("drop"); return; }
+      drag.current = { kind: "move", id: e.pointerId, dx: p[0] - s.fx, dy: p[1] - s.fy, x0: p[0], y0: p[1], moved: false };
     };
     const up = (e: PointerEvent) => {
       const d = drag.current;
       if (!d || e.pointerId !== d.id) return;
       drag.current = undefined;
-      if (d.kind === "move" && !d.moved && e.type === "pointerup") { live.current.onSpot({ ...live.current.spot, held: true }); playRef.current("lift"); }
+      const lift = d.kind === "move" && !d.moved && e.type === "pointerup";
+      live.current.onSpot({ ...live.current.spot, ...(lift ? { held: true } : {}) });
+      setMoving(undefined);
+      if (lift) playRef.current("lift");
     };
     // Escape turns the spotlight off first; a second press does whatever Escape did before.
-    // An open rail pop-up closes first.
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape" && !document.querySelector(".qb-pen-menu")) { e.preventDefault(); e.stopImmediatePropagation(); live.current.onSpot(undefined); } };
+    // An open rail pop-up or menu closes first, typing keeps its Escape, and a page not on screen leaves it alone.
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.key !== "Escape" || !root.current?.offsetParent || document.querySelector(".qb-pen-menu, details[open]") || t?.closest?.("input, textarea, select, [contenteditable=true], dialog")) return;
+      { e.preventDefault(); e.stopImmediatePropagation(); live.current.onSpot(undefined); }
+    };
     window.addEventListener("pointermove", move, true); window.addEventListener("pointerdown", down, true);
     window.addEventListener("pointerup", up, true); window.addEventListener("pointercancel", up, true);
     window.addEventListener("keydown", key, true);
+    window.addEventListener("click", swallow, true); window.addEventListener("dblclick", swallow, true);
     return () => {
+      window.removeEventListener("click", swallow, true); window.removeEventListener("dblclick", swallow, true);
       window.removeEventListener("pointermove", move, true); window.removeEventListener("pointerdown", down, true);
       window.removeEventListener("pointerup", up, true); window.removeEventListener("pointercancel", up, true);
       window.removeEventListener("keydown", key, true);
@@ -151,11 +176,11 @@ export function Spotlight({ spot, onSpot, active }: Props) {
   }, []);
 
   const box = areaOf();
-  const strip = spot.shape === "strip";
-  const dim = spot.black ? "rgba(0,0,0,.96)" : "rgba(12,24,44,.8)";
+  const strip = shown.shape === "strip";
+  const dim = shown.black ? "rgba(0,0,0,.96)" : "rgba(12,24,44,.8)";
   let body = null;
   if (box && box.w > 0 && box.h > 0) {
-    const r = reach(spot, box), cx = spot.fx * box.w, cy = spot.fy * box.h;
+    const r = reach(shown, box), cx = shown.fx * box.w, cy = shown.fy * box.h;
     const shade = strip
       ? `linear-gradient(to bottom, ${dim} ${cy - r}px, transparent ${cy - r}px, transparent ${cy + r}px, ${dim} ${cy + r}px)`
       : `radial-gradient(circle at ${cx}px ${cy}px, transparent ${r}px, ${dim} ${r + 1}px)`;
@@ -166,11 +191,11 @@ export function Spotlight({ spot, onSpot, active }: Props) {
     const keep = (p: { left: number; top: number }) => ({ left: clamp(p.left, 14, box.w - 14), top: clamp(p.top, 14, box.h - 14) });
     body = <div className="qb-spot-area" style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
       <div style={{ position: "absolute", inset: 0, background: shade }}/>
-      <div className={`qb-spot-ring ${spot.held ? "is-held" : "is-placed"}${strip ? " is-strip" : ""}`} style={ring}>
+      <div className={`qb-spot-ring ${shown.held ? "is-held" : "is-placed"}${strip ? " is-strip" : ""}`} style={ring}>
         {ripple && <span key={ripple.n} className="qb-spot-ripple" data-kind={ripple.kind} onAnimationEnd={() => setRipple(undefined)}/>}
       </div>
-      {!spot.held && <>
-        <span className={`qb-spot-size${strip ? " is-strip" : ""}`} style={keep(sizeAt)} role="slider" tabIndex={0} aria-label="Spotlight size" aria-valuemin={Math.round(SPOT_SIZES.min * 100)} aria-valuemax={Math.round(SPOT_SIZES.max * 100)} aria-valuenow={Math.round(spot.size * 100)}
+      {!shown.held && <>
+        <span className={`qb-spot-size${strip ? " is-strip" : ""}`} style={keep(sizeAt)} role="slider" tabIndex={0} aria-label="Spotlight size" aria-valuemin={Math.round(SPOT_SIZES.min * 100)} aria-valuemax={Math.round(SPOT_SIZES.max * 100)} aria-valuenow={Math.round(shown.size * 100)}
           onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); drag.current = { kind: "size", id: e.pointerId, dx: 0, dy: 0, x0: 0, y0: 0, moved: true }; }}
           onKeyDown={(e) => { const step = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02 }[e.key]; if (step) { e.preventDefault(); e.stopPropagation(); onSpot({ ...spot, size: clamp(spot.size + step, SPOT_SIZES.min, SPOT_SIZES.max) }); } }}/>
         <button type="button" className="qb-spot-x" style={keep(xAt)} title="Turn off the spotlight" aria-label="Turn off the spotlight" onPointerDown={(e) => e.stopPropagation()} onClick={() => onSpot(undefined)}><X size={16} strokeWidth={2.5}/></button>
