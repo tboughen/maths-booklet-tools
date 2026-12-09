@@ -6,7 +6,7 @@
  * gm8.02-angle-bisector          Levels: 1 one arm level across the page, 2 both arms at a slant.
  */
 import type { QuestionFamily } from "../engine/family";
-import { card, diagram, num, text } from "./gm8-helpers";
+import { answerLine, card, diagram, num, text } from "./gm8-helpers";
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -58,7 +58,7 @@ export const perpendicularBisector: QuestionFamily<BisectorValues> = {
     const xs = [0, B.x, m.x + reach * ux, m.x - reach * ux], ys = [0, B.y, m.y + reach * uy, m.y - reach * uy];
     const dx = 1 - Math.min(...xs), dy = 1 - Math.min(...ys);
     return card([
-      text(`AB is ${num(v.length)} cm long. Use a ruler and compasses to construct the perpendicular bisector of AB.`),
+      text(`*AB* is ${num(v.length)} cm long. Use a ruler and compasses to construct the perpendicular bisector of *AB*.`),
       text("Show all your construction lines."),
       diagram("construction", {
         widthCm: r2(Math.max(...xs) - Math.min(...xs) + 2), heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2), grid: "none", border: false,
@@ -105,7 +105,7 @@ export const angleBisector: QuestionFamily<AngleValues> = {
   key: (v) => `${v.angle}|${v.turn}`,
   features: (v) => ({ size: v.angle < 90 ? "acute" : "obtuse", turned: v.turn ? "turned" : "level" }),
   card(v) {
-    const arm = 7;
+    const arm = 6; // 60 mm arms: long enough to measure (N43) and narrower on the page
     const R = { x: arm * Math.cos(rad(v.turn)), y: arm * Math.sin(rad(v.turn)) };
     const P = { x: arm * Math.cos(rad(v.turn + v.angle)), y: arm * Math.sin(rad(v.turn + v.angle)) };
     // The answer's bisector runs about an arm's length: keep its end inside the drawing too.
@@ -113,7 +113,7 @@ export const angleBisector: QuestionFamily<AngleValues> = {
     const xs = [0, R.x, P.x, Z.x], ys = [0, R.y, P.y, Z.y];
     const dx = 1.2 - Math.min(...xs), dy = 1.2 - Math.min(...ys);
     return card([
-      text(`Angle PQR is ${v.angle}°. Use a ruler and compasses to bisect angle PQR.`),
+      text(`Angle *PQR* is ${v.angle}°. Use a ruler and compasses to bisect angle *PQR*.`),
       text("Show all your construction lines."),
       diagram("construction", {
         widthCm: r2(Math.max(...xs) - Math.min(...xs) + 2.4), heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2.4), grid: "none", border: false,
@@ -125,6 +125,8 @@ export const angleBisector: QuestionFamily<AngleValues> = {
         objects: [{ type: "segment", from: "Q", to: "R" }, { type: "segment", from: "Q", to: "P" }],
         constructions: [{ type: "angle-bisector", at: "Q", from: "R", to: "P", answer: true }],
       }),
+      text("Check: measure one of your two angles."),
+      answerLine(num(v.angle / 2), "°"),
     ]);
   },
 };

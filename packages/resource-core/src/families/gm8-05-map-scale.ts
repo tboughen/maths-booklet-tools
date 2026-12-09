@@ -23,6 +23,8 @@ export type MapScaleValues = {
   what: number;
   /** "plan" (level 1), "measure" (level 2), "ratio" (level 3) or "back" (level 4, real to map). */
   mode: "plan" | "measure" | "ratio" | "back";
+  /** Level 4: the scale is written "1 cm represents …" instead of as a ratio. */
+  stated?: boolean;
   /** Level 2: the direction from A to B, degrees anticlockwise from across the page. */
   turn?: number;
 };
@@ -32,7 +34,7 @@ const LEVELS = [
   { level: 1, name: "1 cm represents …", adds: "The scale says what 1 cm stands for; multiply the length given." },
   { level: 2, name: "Measure the map", adds: "Pupils measure the distance on the map with a ruler first, then use the scale." },
   { level: 3, name: "Ratio scales", adds: "A ratio scale 1 : n, so pupils change cm to m or km themselves." },
-  { level: 4, name: "Real to map", adds: "Backwards: a real length to its map length in cm, by dividing." },
+  { level: 4, name: "Real to map", adds: "Backwards: a real length to its map length in cm, by dividing; the scale is a ratio or \"1 cm represents\"." },
 ] as const;
 
 const PLAN_PER_M = [2, 4, 5, 10, 20, 25, 50] as const; // 1 cm represents n m (plans)
@@ -74,6 +76,11 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
     }
     const per = r.pick(RATIO);
     const unit = per >= 10_000 ? "km" : "m";
+    if (level === 4 && r.chance(0.5)) {
+      const km = r.chance(0.5);
+      const per1 = km ? 100_000 * r.pick(MAP_PER_KM) : 100 * r.pick(PLAN_PER_M);
+      return { per: per1, mapCm: r.pick([2, 3, 4, 5, 6, 7, 8, 9, 2.5, 3.5, 4.5]), unit: km ? "km" : "m", what, mode: "back", stated: true };
+    }
     return { per, mapCm: r.pick([2, 3, 4, 5, 6, 7, 8, 9, 12, 1.5, 2.5, 3.5, 4.5]), unit, what, mode: level === 3 ? "ratio" : "back" };
   },
 
@@ -110,8 +117,8 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
     return `${decimal(div(realCmBack, frac(v.per)))} cm`;
   },
 
-  key: (v) => `${v.mode}|${v.per}|${v.mapCm}|${v.unit}|${v.turn ?? ""}`,
-  features: (v) => ({ per: v.per, unit: v.unit, half: v.mapCm % 1 ? "half" : "whole" }),
+  key: (v) => `${v.mode}|${v.per}|${v.mapCm}|${v.unit}|${v.turn ?? ""}|${v.stated ? "s" : ""}`,
+  features: (v) => ({ per: v.per, unit: v.unit, half: v.mapCm % 1 ? "half" : "whole", scale: v.stated ? "stated" : "ratio" }),
 
   card(v) {
     const mode = v.mode;
@@ -130,8 +137,8 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
       const r2 = (x: number) => Math.round(x * 100) / 100;
       const [p, q] = PLACES[v.what];
       return card([
-        text(`The map shows two ${p}s, ${q[0]} and ${q[1]}.`),
-        text(`Scale: 1 cm represents ${num(v.per / 100_000)} km. Work out the real distance from ${q[0]} to ${q[1]}.`),
+        text(`The map shows two ${p}s, *${q[0]}* and *${q[1]}*. It is drawn accurately.`),
+        text(`Scale: 1 cm represents ${num(v.per / 100_000)} km. Work out the real distance from *${q[0]}* to *${q[1]}*.`),
         diagram("construction", {
           widthCm: r2(Math.max(...xs) - Math.min(...xs) + 2 * m), heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2 * m), grid: "none", border: true,
           points: [{ id: q[0], x: r2(m - Math.min(...xs)), y: r2(m - Math.min(...ys)) }, { id: q[1], x: r2(B.x + m - Math.min(...xs)), y: r2(B.y + m - Math.min(...ys)) }],
@@ -158,9 +165,10 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
         working(16),
         answerLine(num(real(v)), ` ${v.unit}`),
       ]);
+    const scaleText = v.stated ? `A map uses 1 cm to represent ${v.unit === "km" ? `${num(v.per / 100_000)} km` : `${num(v.per / 100)} m`}.` : `A map has a scale of ${ratioText(v.per)}.`;
     return card([
-      text(`A map has a scale of ${ratioText(v.per)}.`),
-      text(`In real life, ${things} are ${num(real(v))} ${v.unit} apart. How far apart are they on the map? Give your answer in centimetres.`),
+      text(scaleText),
+      text(`In real life, ${v.stated && v.unit === "km" ? MAP_BIG[v.what] : things} are ${num(real(v))} ${v.unit} apart. How far apart are they on the map? Give your answer in centimetres.`),
       working(16),
       answerLine(num(v.mapCm), " cm"),
     ]);

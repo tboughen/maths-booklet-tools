@@ -12,9 +12,9 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [perpendicularBisector as QuestionFamily<unknown>, [9, 100]],
   [angleBisector as QuestionFamily<unknown>, [20, 100]],
   [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
-  [measureBearing as QuestionFamily<unknown>, [100, 100, 200]],
+  [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
-  [bearingDrawing as QuestionFamily<unknown>, [200, 500]],
+  [bearingDrawing as QuestionFamily<unknown>, [100, 300]],
 ];
 
 describe.each(FAMILIES)("%s", (fam, distinct) => {
@@ -41,7 +41,7 @@ describe.each(FAMILIES)("%s", (fam, distinct) => {
       if (q.card.items.some((x) => x.type === "answerLine")) expect(texts.replace(/\u00a0/g, " ")).not.toContain(q.answer.replace(/\u00a0/g, " "));
       const fit = cardFit(q.card, fam.columns ?? 2);
       expect(fit.issues).toEqual([]);
-      expect(fit.height).toBeLessThan(200);
+      expect(fit.height).toBeLessThan(210); // a tall bearing drawing still fits an A4 side
     }
   }, 120_000);
 

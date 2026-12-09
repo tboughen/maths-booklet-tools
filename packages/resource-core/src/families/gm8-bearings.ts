@@ -19,7 +19,7 @@ const toward = (b: number, d: number) => ({ x: d * Math.sin(rad(b)), y: d * Math
 /** The bearing measured back from coordinates, as a second way to the answer. */
 const measured = (from: { x: number; y: number }, to: { x: number; y: number }) => threeFigure(bearingOf(from, to));
 
-const NORTH = 2.2; // cm, each north line
+const NORTH = 4; // cm, each north line: the shorter arm, at least 40 mm for Years 8 and 9 (N43)
 const MARGIN = 1.1; // cm round the drawing, room for labels
 
 /** Places points (and north lines above `norths`) in a drawing just big enough, with a margin. */
@@ -45,7 +45,7 @@ export const measureBearing: QuestionFamily<MeasureValues> = {
     { level: 3, name: "From the other end", adds: "The bearing of A from B, measured at B with its own north line." },
   ],
 
-  draw: (r, level) => ({ bearing: 5 * r.int(1, 71), length: r.pick([4, 4.5, 5, 5.5]), from: level === 3 ? "B" : "A" }),
+  draw: (r, level) => ({ bearing: 5 * r.int(1, 71), length: r.pick([5.5, 6]), from: level === 3 ? "B" : "A" }),
 
   problems(v, level) {
     const out: string[] = [];
@@ -73,7 +73,7 @@ export const measureBearing: QuestionFamily<MeasureValues> = {
   card(v) {
     const { at, widthCm, heightCm } = frame({ A: { x: 0, y: 0 }, B: toward(v.bearing, v.length) }, v.from === "A" ? ["A"] : ["A", "B"]);
     const norths = (v.from === "A" ? ["A"] : ["A", "B"]).map((p) => ({ type: "north", at: p, length: NORTH }));
-    const ask = v.from === "A" ? "Measure the bearing of B from A." : "Measure the bearing of A from B.";
+    const ask = v.from === "A" ? "Measure the bearing of *B* from *A*." : "Measure the bearing of *A* from *B*.";
     return card([
       text(ask),
       diagram("construction", {
@@ -81,6 +81,7 @@ export const measureBearing: QuestionFamily<MeasureValues> = {
         points: [{ id: "A", ...at.A }, { id: "B", ...at.B }],
         objects: [{ type: "segment", from: "A", to: "B" }, ...norths],
       }),
+      ...(v.bearing > 180 !== (v.from === "B") ? [working(10)] : []),
       answerLine(threeFigure(v.from === "A" ? v.bearing : v.bearing + 180), "°"),
     ]);
   },
@@ -115,8 +116,8 @@ export const backBearing: QuestionFamily<BackValues> = {
   features: (v) => ({ quarter: Math.floor(v.bearing / 90), tens: v.bearing % 10 === 0 ? "tens" : v.bearing % 5 === 0 ? "fives" : "other" }),
   card(v) {
     return card([
-      text(`The bearing of B from A is ${threeFigure(v.bearing)}°.`),
-      text("Work out the bearing of A from B."),
+      text(`The bearing of *B* from *A* is ${threeFigure(v.bearing)}°.`),
+      text("Work out the bearing of *A* from *B*."),
       working(14),
       answerLine(threeFigure(v.bearing < 180 ? v.bearing + 180 : v.bearing - 180), "°"),
     ]);
@@ -129,26 +130,25 @@ export type DrawingValues = { bearing: number; km: number; perCm: number; story:
 
 // Each story with the distances (km) it can believably cover.
 const STORIES = [
-  ["A ship sails", "from port A", 5, 50],
-  ["A plane flies", "from airport A", 20, 50],
-  ["A walker goes", "from camp A", 2, 18],
-  ["A drone flies", "from base A", 2, 10],
+  ["A ship sails", "from port *A*", 5, 50],
+  ["A plane flies", "from airport *A*", 20, 50],
+  ["A walker goes", "from camp *A*", 2, 18],
+  ["A drone flies", "from base *A*", 2, 10],
 ] as const;
-const BOX = 11; // cm square: B can lie in any direction from A at the centre
+const DRAWN = [5.5, 6] as const; // cm drawn from A to B: the longer arm, at least 55 mm (N43, Years 8 and 9)
 
 export const bearingDrawing: QuestionFamily<DrawingValues> = {
   id: "gm8.12-bearing-drawing",
   version: 1,
   objective: "GM8.12",
   title: "Draw a bearing to scale",
-  columns: 1,
   levels: [
     { level: 1, name: "1 cm to 1 km", adds: "The scale is 1 cm to 1 km, so the km are the cm to draw." },
     { level: 2, name: "Other scales", adds: "A scale such as 1 cm to 2 km: pupils divide to find the length to draw." },
   ],
   draw: (r, level) => {
     const perCm = level === 1 ? 1 : r.pick([2, 3, 4, 5, 10]);
-    return { bearing: 5 * r.int(1, 71), km: perCm * r.pick([3, 3.5, 4, 4.5]), perCm, story: r.int(0, 3) };
+    return { bearing: 5 * r.int(1, 71), km: perCm * r.pick(DRAWN), perCm, story: r.int(0, 3) };
   },
   problems(v, level) {
     const out: string[] = [];
@@ -174,12 +174,14 @@ export const bearingDrawing: QuestionFamily<DrawingValues> = {
   card(v) {
     const [who, where] = STORIES[v.story];
     const scale = v.perCm === 1 ? "1 cm represents 1 km" : `1 cm represents ${v.perCm} km`;
+    // The drawing is just big enough for A, its north line and B (with room for labels), so it fits a card.
+    const { at, widthCm, heightCm } = frame({ A: { x: 0, y: 0 }, B: toward(v.bearing, v.km / v.perCm) }, ["A"]);
     return card([
-      text(`${who} ${num(v.km)} km ${where} on a bearing of ${threeFigure(v.bearing)}°. It stops at B.`),
-      text(`Scale: ${scale}. Mark B with a cross.`),
+      text(`${who} ${num(v.km)} km ${where} on a bearing of ${threeFigure(v.bearing)}°. It stops at *B*.`),
+      text(`Scale: ${scale}. Mark *B* with a cross.`),
       diagram("construction", {
-        widthCm: BOX, heightCm: BOX, grid: "none", border: true,
-        points: [{ id: "A", x: BOX / 2, y: BOX / 2 }],
+        widthCm, heightCm, grid: "none", border: true,
+        points: [{ id: "A", ...at.A }],
         objects: [{ type: "north", at: "A", length: NORTH }],
         constructions: [{ type: "point-by-bearing", id: "B", from: "A", bearing: v.bearing, distance: v.km / v.perCm, answer: true }],
       }),
