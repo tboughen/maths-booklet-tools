@@ -418,17 +418,24 @@ function Loupe({ at, scene, svg, k }: { at: P; scene: string; svg: SVGSVGElement
       const r = page.getBoundingClientRect();
       if (seen(r)) x.drawImage(page, (r.left - left) * f, (r.top - top) * f, r.width * f, r.height * f);
     }
-    // The ink too, from a picture of each page's ink made when it changes.
+    // The ink too, from a picture of each page's ink made when it changes, with the stroke being written (on its
+    // page's wet ink canvas until the pen lifts, wetInk.ts) in the same place in the order: put together first, then
+    // multiplied with the page as one, as the page shows them (.qb-ink-stack).
+    const group = document.createElement("canvas"), g = group.getContext("2d");
+    group.width = c.width; group.height = c.height;
     for (const layer of frame.querySelectorAll<SVGSVGElement>(".qb-annotations")) {
       const r = layer.getBoundingClientRect();
-      if (!seen(r)) continue;
+      if (!seen(r) || !g) continue;
       const picture = inkPicture(layer, () => setInkReady(n => n + 1));
-      if (picture) { x.globalCompositeOperation = "multiply"; x.drawImage(picture, (r.left - left) * f, (r.top - top) * f, r.width * f, r.height * f); x.globalCompositeOperation = "source-over"; }
-    }
-    // And the stroke being written, which is on its page's wet ink canvas until the pen lifts (wetInk.ts).
-    for (const wet of frame.querySelectorAll<HTMLCanvasElement>("canvas.qb-wet-ink")) {
-      const r = wet.getBoundingClientRect();
-      if (wet.width && seen(r)) x.drawImage(wet, (r.left - left) * f, (r.top - top) * f, r.width * f, r.height * f);
+      const wet = layer.parentElement?.querySelector<HTMLCanvasElement>("canvas.qb-wet-ink");
+      const wr = wet?.width ? wet.getBoundingClientRect() : undefined, wetOn = !!wr && seen(wr), under = !!wet?.classList.contains("qb-wet-under");
+      if (!picture && !wetOn) continue;
+      const put = (image: CanvasImageSource, at: DOMRect) => g.drawImage(image, (at.left - left) * f, (at.top - top) * f, at.width * f, at.height * f);
+      g.clearRect(0, 0, group.width, group.height);
+      if (wetOn && under) put(wet!, wr!);
+      if (picture) put(picture, r);
+      if (wetOn && !under) put(wet!, wr!);
+      x.globalCompositeOperation = "multiply"; x.drawImage(group, 0, 0); x.globalCompositeOperation = "source-over";
     }
   });
   const box = svg?.getBoundingClientRect();

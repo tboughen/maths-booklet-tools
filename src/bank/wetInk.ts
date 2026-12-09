@@ -28,7 +28,7 @@ export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: (
   const context = canvas.getContext("2d");
   // Only the box the last drawing covered is cleared: clearing the whole canvas for every pen event costs far more.
   let box: { x0: number; y0: number; x1: number; y1: number } | undefined;
-  let fitted: { left: number; top: number; width: number; k: number; s: number } | undefined;
+  let fitted: { left: number; top: number; width: number; height: number; k: number; s: number } | undefined;
   const clearBox = () => {
     if (!context || !box) return;
     context.clearRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
@@ -55,7 +55,7 @@ export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: (
     // little from the zoom, e.g. inside a page's border); `scale` stands in only when the layer has no view box yet.
     const view = layer.viewBox.baseVal, k = view?.width ? page.width / view.width : scale() || 1;
     const ky = view?.height ? page.height / view.height : k;
-    fitted = { left: page.left, top: page.top, width: page.width, k, s: scale() || 1 };
+    fitted = { left: page.left, top: page.top, width: page.width, height: page.height, k, s: scale() || 1 };
     // Page units to the canvas's pixels.
     context.setTransform(k * dpr, 0, 0, ky * dpr, -x * dpr, -y * dpr);
   };
@@ -66,7 +66,7 @@ export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: (
       // A pinch, zoom or scroll during the stroke moves the page: fit again so the wet ink stays under the pen.
       const page = layer.getBoundingClientRect();
       if (!fitted || !canvas.width || fitted.s !== (scale() || 1)
-        || Math.abs(fitted.left - page.left) > 0.5 || Math.abs(fitted.top - page.top) > 0.5 || Math.abs(fitted.width - page.width) > 0.5) begin();
+        || Math.abs(fitted.left - page.left) > 0.5 || Math.abs(fitted.top - page.top) > 0.5 || Math.abs(fitted.width - page.width) > 0.5 || Math.abs(fitted.height - page.height) > 0.5) begin();
       if (!fitted) return;
       clearBox();
       // A highlighter goes under the page's ink (finished highlighter sits under pen ink); everything else over it.

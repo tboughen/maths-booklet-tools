@@ -52,7 +52,9 @@ inside it the wet stroke covers earlier ink exactly as the finished stroke will,
 coloured overlay it has the same colour (Tim, 9 Dec 2026: dry ink showed through wet ink when the canvas multiplied on
 its own). A highlighter stroke goes under the ink layer, as finished highlighter sits under pen ink; the one difference
 left is where a wet highlighter crosses an earlier highlighter, which shows a little of the earlier one until the pen
-lifts.
+lifts. Likewise a plain pen or white stroke crossing earlier sparkle ink covers the glitter while wet, and goes under it
+once dry (the page draws sparkle ink above plain ink). The magnifier puts the ink picture and the wet canvas together
+in the same order and multiplies them with the page as one.
 
 Every pen type uses it (Tim, 9 Dec 2026):
 
