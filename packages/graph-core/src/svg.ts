@@ -17,6 +17,7 @@ import {
   mathsDigits,
   mathsLetter,
   nameParts,
+  originLabelSlot,
   sharedOriginLabel,
 } from "./axes";
 import { equationForObject } from "./equations";
@@ -301,7 +302,13 @@ function exportLeftPadding(document: DiagramDocumentV1): number {
   }
 
   if (sharedOriginLabel(document)) {
-    const originLabelX = originFromPlotLeft - AXIS_LABEL_FONT_SIZE * 0.38;
+    const slot = originLabelSlot(document);
+    const originLabelX =
+      slot === "x"
+        ? originFromPlotLeft + axisLabelBoxWidth("0", AXIS_LABEL_FONT_SIZE) / 2
+        : slot === "y"
+          ? yNumberFromPlotLeft
+          : originFromPlotLeft - AXIS_LABEL_FONT_SIZE * 0.38;
     contentLeft = Math.min(
       contentLeft,
       originLabelX - axisLabelBoxWidth("0", AXIS_LABEL_FONT_SIZE),
@@ -516,14 +523,15 @@ function gridMarkup(document: DiagramDocumentV1, layout: SvgLayout): string {
     .join("\n  ");
 }
 
-function originMarkup(document: DiagramDocumentV1, x: number, baseline: number): string {
+function originMarkup(document: DiagramDocumentV1, x: number, baseline: number, anchor: "end" | "middle" = "end"): string {
   if (!sharedOriginLabel(document)) return "";
   if (document.originLabel === "0")
-    return axisTickLabelMarkup("0", x, baseline, "end", true, gridDivisions(document) > 1);
+    return axisTickLabelMarkup("0", x, baseline, anchor, true, gridDivisions(document) > 1);
   const label = mathsLetter("O", "italic");
   const tight = gridDivisions(document) > 1;
   const width = axisLabelBoxWidth("O", AXIS_LABEL_FONT_SIZE) - (tight ? AXIS_LABEL_FONT_SIZE * 0.22 : 0);
-  return `<g class="axis-number axis-number-origin"><rect x="${n(x - width)}" y="${n(baseline - AXIS_LABEL_FONT_SIZE * (tight ? 0.74 : 0.82))}" width="${n(width)}" height="${n(tight ? AXIS_LABEL_FONT_SIZE * 0.82 : axisLabelBoxHeight(AXIS_LABEL_FONT_SIZE))}" rx="${n(AXIS_LABEL_FONT_SIZE * 0.05)}" fill="#ffffff"/><text x="${n(x)}" y="${n(baseline)}" text-anchor="end">${label}</text></g>`;
+  const left = anchor === "middle" ? x - width / 2 : x - width;
+  return `<g class="axis-number axis-number-origin"><rect x="${n(left)}" y="${n(baseline - AXIS_LABEL_FONT_SIZE * (tight ? 0.74 : 0.82))}" width="${n(width)}" height="${n(tight ? AXIS_LABEL_FONT_SIZE * 0.82 : axisLabelBoxHeight(AXIS_LABEL_FONT_SIZE))}" rx="${n(AXIS_LABEL_FONT_SIZE * 0.05)}" fill="#ffffff"/><text x="${n(x)}" y="${n(baseline)}" text-anchor="${anchor}">${label}</text></g>`;
 }
 
 function axisTitlesMarkup(document: DiagramDocumentV1, layout: SvgLayout): string {
@@ -627,7 +635,14 @@ function axesMarkup(document: DiagramDocumentV1, layout: SvgLayout): { lines: st
     ? ""
     : `
       <text class="axis-name axis-name-y" x="${n(Math.min(origin.x - UNITS_PER_CM * axisNameYGapCentimetres(document), origin.x - headHalfWidthAt(30, yArrowExtension, arrowSize)))}" y="${n(layout.plotTop - 30)}" text-anchor="end" font-family="${svgFontFamily(document)}">${yLetter}</text>`;
-  const originLabel = originMarkup(document, originX, xNumberBaseline);
+  // Edexcel puts the O in the 0's place on the axis that runs both ways (originLabelSlot).
+  const slot = originLabelSlot(document);
+  const originLabel =
+    slot === "x"
+      ? originMarkup(document, origin.x, xNumberBaseline, "middle")
+      : slot === "y"
+        ? originMarkup(document, yNumberX, origin.y + AXIS_LABEL_FONT_SIZE * 0.34)
+        : originMarkup(document, originX, xNumberBaseline);
   const lines = `
     <defs>
       <marker id="axis-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="${arrowSize}" markerHeight="${arrowSize}" orient="auto">

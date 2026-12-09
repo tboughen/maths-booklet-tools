@@ -311,8 +311,16 @@ export function renderSvg(raw: ValueEnvelope): string {
         ),
       ),
     );
+    // Edexcel puts the O in the 0's place on the axis that runs both ways: centred under the
+    // y-axis when only x runs negative, level with the x-axis when only y does; else the corner.
+    const xNegative = number(b.xMin) < 0,
+      yNegative = number(b.yMin) < 0;
     elements.push(
-      text(ox - 2, oy + 4, g.originLabel, "end", g.originLabel === "O"),
+      xNegative && !yNegative
+        ? text(ox, oy + 4, g.originLabel, "middle", g.originLabel === "O")
+        : yNegative && !xNegative
+          ? text(ox - 1.6, oy + f * 0.3, g.originLabel, "end", g.originLabel === "O")
+          : text(ox - 2, oy + 4, g.originLabel, "end", g.originLabel === "O"),
       "</g>",
     );
     elements.push(
