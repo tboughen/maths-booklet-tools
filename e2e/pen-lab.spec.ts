@@ -60,28 +60,53 @@ test("the stroke being written is wet ink on a canvas, and becomes ordinary ink 
   await send("mouseReleased", box.x + 400, box.y + 300);
   await expect(layer).toHaveAttribute("data-strokes", "1");
   expect(await inked()).toBe(0);
-  // Holding the pen still turns a rough line straight: the snapped line is drawn on the page and the canvas empties.
+  // Holding the pen still turns a rough line straight: the snapped line is wet ink too, until the pen lifts.
   await send("mousePressed", box.x + 100, box.y + 500);
   for (let i = 1; i <= 20; i++) { await send("mouseMoved", box.x + 100 + i * 15, box.y + 500 + (i % 2)); await page.waitForTimeout(10); }
   await page.waitForTimeout(900);
-  expect(await inked()).toBe(0);
-  await expect(layer.locator("path")).toHaveCount(2);
+  expect(await inked()).toBeGreaterThan(200);
+  await expect(layer.locator("path")).toHaveCount(1);
   await send("mouseReleased", box.x + 400, box.y + 500);
   await expect(layer).toHaveAttribute("data-strokes", "2");
+  expect(await inked()).toBe(0);
 });
+
+for (const pen of ["highlighter", "rainbow"]) {
+  test(`the ${pen} is wet ink while it is written too`, async ({ page, context }) => {
+    await page.goto(`/pen-lab?pen=${pen}`);
+    await expect(page.getByRole("button", { name: pen === "rainbow" ? "Rainbow pen" : "Highlighter" })).toHaveAttribute("aria-pressed", "true");
+    const cdp = await context.newCDPSession(page);
+    const box = (await page.locator(".pen-lab-page").boundingBox())!;
+    const send = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
+      cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen" });
+    const layer = page.locator(".pen-lab .qb-annotations"), canvas = page.locator(".pen-lab canvas.qb-wet-ink");
+    const inked = () => canvas.evaluate((c: HTMLCanvasElement) => { if (!c.width) return 0; const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+    await send("mousePressed", box.x + 100, box.y + 300);
+    for (let i = 1; i <= 30; i++) { await send("mouseMoved", box.x + 100 + i * 10, box.y + 300 + Math.sin(i / 4) * 30); await page.waitForTimeout(10); }
+    await page.waitForTimeout(100);
+    expect(await inked()).toBeGreaterThan(200);
+    await expect(layer.locator("[data-sparkle], .qb-ink-highlighter path")).toHaveCount(0);
+    await send("mouseReleased", box.x + 400, box.y + 300);
+    await expect(layer).toHaveAttribute("data-strokes", "1");
+    await expect(layer.locator(pen === "rainbow" ? "[data-sparkle=rainbow]" : ".qb-ink-highlighter path")).toHaveCount(1);
+    expect(await inked()).toBe(0);
+  });
+}
 
 test("pen latency benchmark", async ({ page, context }, info) => {
   test.skip(info.project.name !== "pen-lab", "Full benchmark: npx playwright test --project=pen-lab");
   test.setTimeout(240000);
   const cdp = await context.newCDPSession(page);
   const rows: Record<string, unknown>[] = [];
+  // PEN_LAB_PEN=highlighter|rainbow|galaxy times another pen; PEN_LAB_WET=off times the old drawing, for comparison.
+  const pen = process.env.PEN_LAB_PEN ?? "pen", wet = process.env.PEN_LAB_WET === "off" ? "off" : "on";
   for (const ink of ["blank", "busy"]) {
-    await page.goto(ink === "busy" ? "/pen-lab?ink=busy" : "/pen-lab");
+    await page.goto(`/pen-lab?pen=${pen}&wet=${wet}${ink === "busy" ? "&ink=busy" : ""}`);
     await expect(page.getByRole("heading", { name: "Pen lab" })).toBeVisible();
     for (const slow of [1, 4]) {
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: slow });
       const s = await measure(page, cdp, 8);
-      rows.push({ page: ink, cpu: `${slow}x`, events: s.events, "frame p50": s.inputToFrame.median, "frame p95": s.inputToFrame.p95, "drawn p50": s.inputToDrawn.median, "drawn p95": s.inputToDrawn.p95, "slow frames": `${Math.round(s.frames.slowShare * 100)}%` });
+      rows.push({ pen, wet, page: ink, cpu: `${slow}x`, events: s.events, "frame p50": s.inputToFrame.median, "frame p95": s.inputToFrame.p95, "drawn p50": s.inputToDrawn.median, "drawn p95": s.inputToDrawn.p95, "slow frames": `${Math.round(s.frames.slowShare * 100)}%` });
       await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
       expect(s.events).toBeGreaterThan(300);
     }

@@ -43,24 +43,36 @@ The busy page on a slow processor is where the pen lags: each pen event re-rende
 
 ## Wet ink
 
-`src/bank/wetInk.ts`, used by `AnnotationLayer.tsx`: the freehand pen stroke being written is drawn on a canvas over
-the part of the page area in view (the margin round the page too, since ink may run off the edge), at the screen's
-resolution, instead of re-rendering the page's ink layer for every pen event. It draws the same outline as the
-finished stroke (`penOutline` and the half-pixel edge) and multiplies with the page like the ink layer does, so it
-has the same colour over white paper, print and the coloured overlay and nothing moves when the pen lifts. The one
-difference: where it crosses earlier ink of another colour, the crossing looks a little darker until the pen lifts
-(the ink layer draws ink over ink normally, then multiplies the whole layer with the page). The first pen event of a frame is drawn at once, so it paints in that frame; any more before the frame
-are drawn once, together, at its start. The canvas clears only the box the last drawing covered. If the page moves
-or zooms during a stroke (pinch, scroll), the canvas is fitted again before the next draw. The magnifier copies the
-wet canvas as well as the page's ink. When it empties, the canvas is shrunk to nothing, so pages don't each hold a
-screen-sized pixel buffer.
+`src/bank/wetInk.ts`, used by `AnnotationLayer.tsx`: the stroke being written is drawn on a canvas over the part of
+the page area in view (the margin round the page too, since ink may run off the edge), at the screen's resolution,
+instead of re-rendering the page's ink layer for every pen event. It draws the same shape as the finished stroke and
+multiplies with the page like the ink layer does, so it has the same colour over white paper, print and the coloured
+overlay, and nothing moves when the pen lifts. The one difference: where it crosses earlier ink of another colour, the
+crossing looks a little darker until the pen lifts (the ink layer draws ink over ink normally, then multiplies the
+whole layer with the page).
 
-Wet ink is for the pen only. The highlighter (see-through, so it would darken wherever it crosses ink), sparkle pens, white ink and
-ruled strokes keep the page's own ink layer, because a canvas on top can't reproduce how they mix with existing ink.
+Every pen type uses it (Tim, 9 Dec 2026):
 
-The page's own drawing takes over, and the canvas empties in the same render, when the stroke ends (the finished
-stroke), snaps to a shape or straight line, is ruled (Shift or the straight-line setting), or is dropped (palm or
-pinch).
+- pens: `penOutline` and the half-pixel edge;
+- highlighters: `highlighterChisel` at the highlighter group's 0.9 opacity;
+- Rainbow and Galaxy sparkle pens: the stroke's own pixels are filled with the drifting rainbow or galaxy picture at
+  that moment, then the grain (`sparklePaint.ts`). The faint twinkling sparkles join when the pen lifts: painting
+  them for every pen event made a slow computer drop half its frames;
+- ruled lines (Shift or the straight-line setting) and strokes that snap to a straight line or a shape while held.
+
+White ink alone keeps the old drawing: the page multiplies ink with the paper, so white only shows where it covers
+earlier ink, which a canvas over the ink layer can't copy.
+
+The first pen event of a frame is drawn at once, so it paints in that frame; any more before the frame are drawn
+once, together, at its start. The canvas clears only the box the last drawing covered. If the page moves or zooms
+during a stroke (pinch, scroll), the canvas is fitted again before the next draw. The magnifier copies the wet canvas
+as well as the page's ink. When it empties, the canvas is shrunk to nothing, so pages don't each hold a screen-sized
+pixel buffer. The page's own drawing takes over, and the canvas empties in the same render, when the stroke ends or
+is dropped (palm or pinch).
+
+The pen lab's **Wet ink on/off** button (`?wet=off`) turns it off, to compare the two on the same computer, and
+**Rainbow pen** (`?pen=rainbow`, or `?pen=galaxy`) times a sparkle pen. The benchmark takes `PEN_LAB_PEN` and
+`PEN_LAB_WET=off`.
 
 Benchmark after wet ink, same day and machine (three runs, the last after the review fixes):
 
@@ -73,6 +85,14 @@ Benchmark after wet ink, same day and machine (three runs, the last after the re
 
 Input to frame drops from about 23 ms to about 6 ms at full speed (the ink now paints in the frame the pen event
 arrives in, not the next), and on a busy page with a slow processor from 65–110 ms to about 20 ms.
+
+Every pen type, 9 Dec, wet ink off then on (input to frame p50 / p95 in ms, slow frames):
+
+| Pen | Blank 1x off | Blank 1x on | Busy 4x off | Busy 4x on |
+|---|---|---|---|---|
+| Pen | 23.2 / 25.7, 0% | 6.6 / 8.0, 0% | 63.6 / 104.6, 45% | 19.2 / 58.2, 17% |
+| Highlighter | 23.3 / 24.6, 0% | 6.6 / 9.5, 0% | 72.8 / 113.8, 48% | 20.2 / 57.2, 21% |
+| Rainbow | 23.5 / 37.8, 1% | 6.6 / 8.3, 1% | 64.8 / 111.1, 47% | 7.1 / 41.9, 7% |
 
 ## Camera test (graphics tablet)
 

@@ -3,12 +3,15 @@
  * canvas over the page in the pen event itself, the way OneNote draws "wet" ink, instead of re-rendering the page's whole
  * ink layer for every movement. The canvas covers only the part of the page area in view (the margin round the page
  * too), at the screen's own resolution, and draws the very same outline the finished stroke will have, so nothing
- * changes when the pen lifts and the stroke becomes ordinary ("dry") ink. Pen only: the highlighter, sparkle and white
- * ink blend with the page in ways a canvas on top can't copy, so they stay on the page's own ink layer. Screen only,
- * like all ink tools.
+ * changes when the pen lifts and the stroke becomes ordinary ("dry") ink. Every pen type goes on it (Tim, 9 Dec 2026):
+ * pens, highlighters and sparkle pens, freehand, ruled, straightened or snapped to a shape. White ink alone stays on the
+ * page's own ink layer: the page multiplies ink with the paper, so white only shows where it covers earlier ink, which
+ * a canvas over the layer can't copy. Screen only, like all ink tools.
  */
-import { penOutline } from "./inkShape";
-import type { Stroke } from "./annotations";
+import { highlighterChisel, penOutline } from "./inkShape";
+import { polylinePath, type Stroke } from "./annotations";
+import { isSparkle, sparkleWidth } from "./sparkleColours";
+import { paintSparkle } from "./sparklePaint";
 
 export interface WetInk {
   /** Fit the canvas to the part of the page area in view (a new stroke is starting). */
@@ -16,6 +19,9 @@ export interface WetInk {
   /** Draw the live stroke (its points and the browser's guesses ahead), replacing the last drawing. */
   draw(stroke: Stroke): void;
 }
+
+/** The highlighter group's opacity on the page (question-bank.css, .qb-ink-highlighter). */
+const HIGHLIGHTER_OPACITY = 0.9;
 
 export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: () => number): WetInk {
   const context = canvas.getContext("2d");
@@ -56,17 +62,33 @@ export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: (
         || Math.abs(fitted.left - page.left) > 0.5 || Math.abs(fitted.top - page.top) > 0.5 || Math.abs(fitted.width - page.width) > 0.5) begin();
       if (!fitted) return;
       clearBox();
-      const k = fitted.k;
-      // As InkPath draws a pen stroke: the filled outline and a half-pixel edge in the same colour.
-      const path = new Path2D(penOutline(stroke.points, stroke.size, stroke.scale));
-      context.fillStyle = stroke.colour; context.strokeStyle = stroke.colour;
-      context.lineWidth = 0.5 / k; context.lineJoin = "round";
-      context.fill(path); context.stroke(path);
-      // In page units, padded by the widest pen nib and a little more.
+      const k = fitted.k, sparkle = isSparkle(stroke.colour) ? stroke.colour : undefined;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const [x, y] of stroke.points) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-      const pad = 12 + 2 / k;
-      box = { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
+      // In page units, padded by the widest nib of the kind (15 mm highlighter, a sparkle pen's wider line) and a little more.
+      const pad = (stroke.kind === "highlighter" ? 48 : sparkle ? sparkleWidth(stroke.size) / 2 + 6 : 12) + 2 / k;
+      const area = { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
+      if (stroke.kind === "highlighter") {
+        // As the page's highlighter group: the chisel shape at the group's opacity.
+        context.globalAlpha = HIGHLIGHTER_OPACITY; context.fillStyle = stroke.colour;
+        context.fill(new Path2D(highlighterChisel(stroke.points, stroke.size, stroke.ruled)));
+        context.globalAlpha = 1;
+      } else if (sparkle) {
+        // As SparkleInk's mask: the wider outline, or a round-ended line when ruled.
+        const width = sparkleWidth(stroke.size);
+        const path = new Path2D(stroke.ruled ? polylinePath(stroke.points) : penOutline(stroke.points, width, stroke.scale));
+        context.lineJoin = "round"; context.lineCap = "round"; context.lineWidth = width;
+        paintSparkle(context, sparkle, style => {
+          if (stroke.ruled) { context.strokeStyle = style; context.stroke(path); } else { context.fillStyle = style; context.fill(path); }
+        }, area);
+      } else {
+        // As InkPath draws a pen stroke: the filled outline and a half-pixel edge in the same colour, or a round-ended
+        // line when ruled.
+        context.fillStyle = stroke.colour; context.strokeStyle = stroke.colour; context.lineJoin = "round"; context.lineCap = "round";
+        if (stroke.ruled) { context.lineWidth = stroke.size; context.stroke(new Path2D(polylinePath(stroke.points))); }
+        else { const path = new Path2D(penOutline(stroke.points, stroke.size, stroke.scale)); context.lineWidth = 0.5 / k; context.fill(path); context.stroke(path); }
+      }
+      box = area;
     },
   };
 }
