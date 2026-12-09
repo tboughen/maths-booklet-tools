@@ -1,0 +1,188 @@
+/**
+ * Question families for bearings (GM8.10 to GM8.12). Drawings use the construction tool's spec form, at true size,
+ * so a pupil's protractor reads the bearing; answers sit only on the answers copy.
+ *
+ * gm8.10-measure-bearing  Measure the bearing of B from A. Levels: 1 east of north-south (under 180°), 2 west of it
+ *                         (over 180°), 3 the bearing of A from B with north lines at both points.
+ * gm8.11-back-bearing     The bearing of B from A is 070°: work out the bearing of A from B. Levels: 1 under 180°,
+ *                         2 over 180°.
+ * gm8.12-bearing-drawing  Scale drawing: mark B a given distance away on a given bearing. Levels: 1 a 1 cm to 1 km
+ *                         scale, 2 a scale such as 1 cm to 2 km.
+ */
+import type { QuestionFamily } from "../engine/family";
+import { bearingOf } from "../../../construction-core/src/index";
+import { answerLine, card, diagram, num, text, threeFigure, working } from "./gm8-helpers";
+
+const rad = (d: number) => (d * Math.PI) / 180;
+const r2 = (x: number) => Math.round(x * 100) / 100;
+const toward = (b: number, d: number) => ({ x: d * Math.sin(rad(b)), y: d * Math.cos(rad(b)) });
+/** The bearing measured back from coordinates, as a second way to the answer. */
+const measured = (from: { x: number; y: number }, to: { x: number; y: number }) => threeFigure(bearingOf(from, to));
+
+const NORTH = 2.2; // cm, each north line
+const MARGIN = 1.1; // cm round the drawing, room for labels
+
+/** Places points (and north lines above `norths`) in a drawing just big enough, with a margin. */
+function frame(points: Record<string, { x: number; y: number }>, norths: string[]) {
+  const xs = Object.values(points).map((p) => p.x), ys = [...Object.values(points).map((p) => p.y), ...norths.map((n) => points[n].y + NORTH)];
+  const dx = MARGIN - Math.min(...xs), dy = MARGIN - Math.min(...ys);
+  const at = Object.fromEntries(Object.entries(points).map(([k, p]) => [k, { x: r2(p.x + dx), y: r2(p.y + dy) }]));
+  return { at, widthCm: r2(Math.max(...xs) - Math.min(...xs) + 2 * MARGIN), heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2 * MARGIN) };
+}
+
+/* ---------- GM8.10 Measure a bearing ---------- */
+
+export type MeasureValues = { bearing: number; length: number; from: "A" | "B" };
+
+export const measureBearing: QuestionFamily<MeasureValues> = {
+  id: "gm8.10-measure-bearing",
+  version: 1,
+  objective: "GM8.10",
+  title: "Measure a bearing",
+  levels: [
+    { level: 1, name: "Under 180°", adds: "B is east of the north line at A, so the protractor reads the bearing straight off." },
+    { level: 2, name: "Over 180°", adds: "B is west of the north line: pupils measure the angle anticlockwise from north and take it from 360°, or measure from south and add 180°." },
+    { level: 3, name: "From the other end", adds: "The bearing of A from B, measured at B with its own north line." },
+  ],
+
+  draw: (r, level) => ({ bearing: 5 * r.int(1, 71), length: r.pick([4, 4.5, 5, 5.5]), from: level === 3 ? "B" : "A" }),
+
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.bearing % 90 === 0) out.push("A bearing on a compass point (north, east, south, west) needs no protractor.");
+    if (v.bearing % 45 === 0) out.push("NE, SE, SW and NW bearings are too easy to guess.");
+    if (level === 1 && v.bearing > 180) out.push("Level 1 bearings are under 180°.");
+    if (level === 2 && v.bearing < 180) out.push("Level 2 bearings are over 180°.");
+    if (level === 3 && v.from !== "B") out.push("Level 3 asks for the bearing of A from B.");
+    const offNorth = (b: number) => Math.min(b % 360, 360 - (b % 360));
+    if (offNorth(v.bearing) < 15) out.push("AB within 15° of north lies on the north line at A: too hard to read.");
+    if (v.from === "B" && offNorth(v.bearing + 180) < 15) out.push("BA within 15° of north lies on the north line at B: too hard to read.");
+    return out;
+  },
+
+  // The bearing asked for: of B from A, or of A from B (the back bearing).
+  answer: (v) => `${threeFigure(v.from === "A" ? v.bearing : v.bearing + 180)}°`,
+  check(v) {
+    const B = toward(v.bearing, v.length);
+    return `${v.from === "A" ? measured({ x: 0, y: 0 }, B) : measured(B, { x: 0, y: 0 })}°`;
+  },
+
+  key: (v) => `${v.bearing}|${v.length}|${v.from}`,
+  features: (v) => ({ quarter: Math.floor(v.bearing / 90), from: v.from }),
+
+  card(v) {
+    const { at, widthCm, heightCm } = frame({ A: { x: 0, y: 0 }, B: toward(v.bearing, v.length) }, v.from === "A" ? ["A"] : ["A", "B"]);
+    const norths = (v.from === "A" ? ["A"] : ["A", "B"]).map((p) => ({ type: "north", at: p, length: NORTH }));
+    const ask = v.from === "A" ? "Measure the bearing of B from A." : "Measure the bearing of A from B.";
+    return card([
+      text(ask),
+      diagram("construction", {
+        widthCm, heightCm, grid: "none", border: false,
+        points: [{ id: "A", ...at.A }, { id: "B", ...at.B }],
+        objects: [{ type: "segment", from: "A", to: "B" }, ...norths],
+      }),
+      answerLine(threeFigure(v.from === "A" ? v.bearing : v.bearing + 180), "°"),
+    ]);
+  },
+};
+
+/* ---------- GM8.11 Back bearings ---------- */
+
+export type BackValues = { bearing: number };
+
+export const backBearing: QuestionFamily<BackValues> = {
+  id: "gm8.11-back-bearing",
+  version: 1,
+  objective: "GM8.11",
+  title: "Work out a back bearing",
+  levels: [
+    { level: 1, name: "Under 180°", adds: "The bearing given is under 180°, so pupils add 180°." },
+    { level: 2, name: "Over 180°", adds: "The bearing given is over 180°, so pupils subtract 180°." },
+  ],
+  draw: (r) => ({ bearing: r.int(5, 355) }),
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.bearing % 90 === 0) out.push("Compass-point bearings are too easy.");
+    if (level === 1 && v.bearing >= 180) out.push("Level 1 bearings are under 180°.");
+    if (level === 2 && v.bearing <= 180) out.push("Level 2 bearings are over 180°.");
+    if (v.bearing > 100 && v.bearing % 5 !== 0 && v.bearing % 2 !== 0) out.push("Bearings over 100° are even or multiples of 5.");
+    return out;
+  },
+  answer: (v) => `${threeFigure(v.bearing < 180 ? v.bearing + 180 : v.bearing - 180)}°`,
+  // A second way: put B on the bearing from A, then measure the bearing back from B.
+  check: (v) => `${measured(toward(v.bearing, 5), { x: 0, y: 0 })}°`,
+  key: (v) => String(v.bearing),
+  features: (v) => ({ quarter: Math.floor(v.bearing / 90), tens: v.bearing % 10 === 0 ? "tens" : v.bearing % 5 === 0 ? "fives" : "other" }),
+  card(v) {
+    return card([
+      text(`The bearing of B from A is ${threeFigure(v.bearing)}°.`),
+      text("Work out the bearing of A from B."),
+      working(14),
+      answerLine(threeFigure(v.bearing < 180 ? v.bearing + 180 : v.bearing - 180), "°"),
+    ]);
+  },
+};
+
+/* ---------- GM8.12 Bearings scale drawing ---------- */
+
+export type DrawingValues = { bearing: number; km: number; perCm: number; story: number };
+
+// Each story with the distances (km) it can believably cover.
+const STORIES = [
+  ["A ship sails", "from port A", 5, 50],
+  ["A plane flies", "from airport A", 20, 50],
+  ["A walker goes", "from camp A", 2, 18],
+  ["A drone flies", "from base A", 2, 10],
+] as const;
+const BOX = 11; // cm square: B can lie in any direction from A at the centre
+
+export const bearingDrawing: QuestionFamily<DrawingValues> = {
+  id: "gm8.12-bearing-drawing",
+  version: 1,
+  objective: "GM8.12",
+  title: "Draw a bearing to scale",
+  columns: 1,
+  levels: [
+    { level: 1, name: "1 cm to 1 km", adds: "The scale is 1 cm to 1 km, so the km are the cm to draw." },
+    { level: 2, name: "Other scales", adds: "A scale such as 1 cm to 2 km: pupils divide to find the length to draw." },
+  ],
+  draw: (r, level) => {
+    const perCm = level === 1 ? 1 : r.pick([2, 3, 4, 5, 10]);
+    return { bearing: 5 * r.int(1, 71), km: perCm * r.pick([3, 3.5, 4, 4.5]), perCm, story: r.int(0, 3) };
+  },
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.bearing % 90 === 0) out.push("Compass-point bearings need no protractor.");
+    if ((level === 1) !== (v.perCm === 1)) out.push(level === 1 ? "Level 1 uses 1 cm to 1 km." : "Level 2 uses another scale.");
+    if (!Number.isInteger(v.km * 2)) out.push("The distance is whole or half km.");
+    const [who, , least, most] = STORIES[v.story];
+    if (v.km < least || v.km > most) out.push(`${who} between ${least} and ${most} km.`);
+    return out;
+  },
+  answer: (v) => `B ${num(v.km / v.perCm)} cm from A on ${threeFigure(v.bearing)}°`,
+  // A second way: count the scale's steps (1 cm for every perCm km) half a cm at a time, and measure the bearing back
+  // from B's coordinates.
+  check(v) {
+    let cm = 0;
+    while ((cm + 0.5) * v.perCm <= v.km + 1e-9) cm += 0.5;
+    const exact = cm * v.perCm === v.km;
+    const B = toward(v.bearing, cm);
+    return `B ${exact ? num(cm) : "not exact"} cm from A on ${measured({ x: 0, y: 0 }, B)}°`;
+  },
+  key: (v) => `${v.bearing}|${v.km}|${v.perCm}`,
+  features: (v) => ({ quarter: Math.floor(v.bearing / 90), perCm: v.perCm, story: v.story }),
+  card(v) {
+    const [who, where] = STORIES[v.story];
+    const scale = v.perCm === 1 ? "1 cm represents 1 km" : `1 cm represents ${v.perCm} km`;
+    return card([
+      text(`${who} ${num(v.km)} km ${where} on a bearing of ${threeFigure(v.bearing)}°. It stops at B.`),
+      text(`Scale: ${scale}. Mark B with a cross.`),
+      diagram("construction", {
+        widthCm: BOX, heightCm: BOX, grid: "none", border: true,
+        points: [{ id: "A", x: BOX / 2, y: BOX / 2 }],
+        objects: [{ type: "north", at: "A", length: NORTH }],
+        constructions: [{ type: "point-by-bearing", id: "B", from: "A", bearing: v.bearing, distance: v.km / v.perCm, answer: true }],
+      }),
+    ]);
+  },
+};

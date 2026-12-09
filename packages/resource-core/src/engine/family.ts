@@ -38,6 +38,8 @@ export interface QuestionFamily<V> {
   objective: string;
   /** The skill in a few words. */
   title: string;
+  /** How many booklet columns the family's own card is drawn for (2 when left out). Big true-size drawings use 1. */
+  columns?: 1 | 2;
   /** The levels, easiest first, numbered from 1 with no gaps. */
   levels: readonly FamilyLevel[];
   /** Values for a level, or null to draw again. */

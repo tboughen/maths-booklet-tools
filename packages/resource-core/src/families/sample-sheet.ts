@@ -31,7 +31,7 @@ export function sampleSheet<V>(family: QuestionFamily<V>, options: SheetOptions 
       kind: "practice" as const,
       title: `${levelLabel(family, l.level)}: ${l.name}${per > 10 ? ` (${k + 1})` : ""}`,
       instruction: l.adds,
-      columns: 2 as const,
+      columns: family.columns ?? 2,
       cards: cards.slice(k * 10, k * 10 + 10),
     }));
   });
@@ -40,6 +40,7 @@ export function sampleSheet<V>(family: QuestionFamily<V>, options: SheetOptions 
     document: {
       ...a7Booklet.document,
       title: `${family.title} (${family.objective}): samples`,
+      code: family.objective.split(".")[0],
       intro: undefined,
       retrieval: undefined,
       revision: undefined,
