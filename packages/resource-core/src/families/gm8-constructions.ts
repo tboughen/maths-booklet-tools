@@ -76,7 +76,7 @@ export type AngleValues = { angle: number; turn: number };
 
 export const angleBisector: QuestionFamily<AngleValues> = {
   id: "gm8.02-angle-bisector",
-  version: 1,
+  version: 2, // 9 Dec: angles are multiples of 10°, so the halves are whole degrees
   objective: "GM8.02",
   title: "Bisect an angle",
   columns: 1,
@@ -84,11 +84,13 @@ export const angleBisector: QuestionFamily<AngleValues> = {
     { level: 1, name: "One arm level", adds: "QR runs straight across the page." },
     { level: 2, name: "Both arms slant", adds: "The angle is turned, so neither arm runs across the page." },
   ],
-  draw: (r, level) => ({ angle: 5 * r.int(6, 28), turn: level === 1 ? 0 : 5 * r.int(2, 9) }),
+  // Even angles only (30° to 140°), so each half is a whole number of degrees that a protractor reads.
+  draw: (r, level) => ({ angle: 10 * r.int(3, 14), turn: level === 1 ? 0 : 5 * r.int(2, 9) }),
   problems(v, level) {
     const out: string[] = [];
     if ((level === 1) !== (v.turn === 0)) out.push(level === 1 ? "Level 1 has one arm level." : "Level 2 turns the angle.");
     if (v.angle === 90) out.push("A right angle is GM8.03's job.");
+    if (v.angle % 10 !== 0) out.push("The angle is a multiple of 10°, so each half is whole degrees.");
     if (v.turn + v.angle > 170) out.push("The angle stays in the top half of the drawing.");
     return out;
   },

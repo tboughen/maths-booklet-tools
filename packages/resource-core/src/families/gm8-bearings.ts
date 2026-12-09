@@ -36,7 +36,7 @@ export type MeasureValues = { bearing: number; length: number; from: "A" | "B" }
 
 export const measureBearing: QuestionFamily<MeasureValues> = {
   id: "gm8.10-measure-bearing",
-  version: 2, // 9 Dec: values a seed makes changed (N43 lengths, level 4 scales)
+  version: 2, // 9 Dec: values a seed makes changed (N43 lengths 5.5-6 cm, no bearings within 15° of north)
   objective: "GM8.10",
   title: "Measure a bearing",
   levels: [
@@ -136,10 +136,12 @@ const STORIES = [
   ["A drone flies", "from base *A*", 2, 10],
 ] as const;
 const DRAWN = [5.5, 6] as const; // cm drawn from A to B: the longer arm, at least 55 mm (N43, Years 8 and 9)
+const BOX_ROOM = 0.8; // cm beyond the longest drawing on every side, room for the cross and its label
 
 export const bearingDrawing: QuestionFamily<DrawingValues> = {
   id: "gm8.12-bearing-drawing",
-  version: 2, // 9 Dec: values a seed makes changed (N43 lengths, level 4 scales)
+  version: 2, // 9 Dec: values a seed makes changed (drawn length 5.5-6 cm, story distance ranges)
+  columns: 1, // the square box round A is about 13 cm wide
   objective: "GM8.12",
   title: "Draw a bearing to scale",
   levels: [
@@ -174,8 +176,9 @@ export const bearingDrawing: QuestionFamily<DrawingValues> = {
   card(v) {
     const [who, where] = STORIES[v.story];
     const scale = v.perCm === 1 ? "1 cm represents 1 km" : `1 cm represents ${v.perCm} km`;
-    // The drawing is just big enough for A, its north line and B (with room for labels), so it fits a card.
-    const { at, widthCm, heightCm } = frame({ A: { x: 0, y: 0 }, B: toward(v.bearing, v.km / v.perCm) }, ["A"]);
+    // A sits in the middle of a square with room for B on any bearing, so the box gives no hint where B goes.
+    const side = r2(2 * (DRAWN[1] + BOX_ROOM));
+    const at = { A: { x: side / 2, y: side / 2 } }, widthCm = side, heightCm = side;
     return card([
       text(`${who} ${num(v.km)} km ${where} on a bearing of ${threeFigure(v.bearing)}°. It stops at *B*.`),
       text(`Scale: ${scale}. Mark *B* with a cross.`),

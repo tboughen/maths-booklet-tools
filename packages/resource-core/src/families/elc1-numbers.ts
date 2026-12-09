@@ -12,6 +12,7 @@
  */
 import type { Card } from "../schema";
 import type { QuestionFamily } from "../engine/family";
+import { newObjects, objectPlaces } from "../../../early-number-core/src/index";
 
 type Item = Card["items"][number];
 const NB = " ";
@@ -69,8 +70,16 @@ export const readNumber: QuestionFamily<ReadValues> = {
     return out;
   },
   answer: (v) => String(v.n),
-  // A second way: count the filled cells of the frame the card draws (or read the track's hidden square).
-  check: (v) => (v.picture === "track" ? String(v.n) : String(cells(v).split("").filter((c) => c === "a").length)),
+  // A second way: count the filled cells of the frame the card draws, or count along the track's window to its hidden square.
+  check(v) {
+    if (v.picture !== "track") return String(cells(v).split("").filter((c) => c === "a").length);
+    // Read the picture the card really draws: step along its squares from the start to the hidden one.
+    const pic = readNumber.card(v).items.find((i) => i.type === "diagram") as unknown as { diagram: { spec: { items: { start: number; end: number; hidden: number[] }[] } } };
+    const track = pic.diagram.spec.items[0];
+    let at = track.start;
+    while (at <= track.end && !track.hidden.includes(at)) at++;
+    return at <= track.end ? String(at) : "no hidden square";
+  },
   key: (v) => `${v.n}|${v.picture}`,
   features: (v) => ({ n: v.n, picture: v.picture }),
   card(v) {
@@ -122,7 +131,7 @@ export const countObjects: QuestionFamily<CountValues> = {
   title: "Count objects",
   levels: [
     { level: 1, name: "To 5, in a row", adds: "Up to 5 objects in a line." },
-    { level: 2, name: "To 10, in a row", adds: "4 to 10 objects in a line, or two rows of five." },
+    { level: 2, name: "To 10, in a row", adds: "4 to 10 objects in a line, or a row of ten in two fives." },
     { level: 3, name: "To 20, scattered", adds: "11 to 20 objects scattered: pupils tick each one as they count." },
   ],
   draw: (r, level) => ({
@@ -135,14 +144,14 @@ export const countObjects: QuestionFamily<CountValues> = {
     const out: string[] = [];
     if (level === 3 && v.arrange !== "scatter") out.push("Level 3 objects are scattered.");
     if (level < 3 && v.arrange === "scatter") out.push("Levels 1 and 2 are lined up.");
-    if (v.arrange === "fives" && v.n !== 10) out.push("Two rows of five hold exactly 10.");
+    if (v.arrange === "fives" && v.n !== 10) out.push("The fives layout holds exactly 10.");
     return out;
   },
   answer: (v) => String(v.n),
-  // A second way: the objects in rows of five (as the fives layout draws them), counted row by row.
-  check: (v) => String(Array.from({ length: Math.ceil(v.n / 5) }, (_, k) => Math.min(5, v.n - 5 * k)).reduce((a, b) => a + b, 0)),
+  // A second way: count the places the early number tool really draws for this picture.
+  check: (v) => String(objectPlaces({ ...newObjects("count", v.n, v.object), arrange: v.arrange, box: v.arrange === "scatter", seed: v.seed }).places.length),
   key: (v) => `${v.n}|${v.object}|${v.arrange}`,
-  features: (v) => ({ n: v.n, object: v.object, arrange: v.arrange, groups: v.arrange === "fives" ? 2 : 1 }),
+  features: (v) => ({ n: v.n, object: v.object, arrange: v.arrange, fives: v.arrange === "fives" }),
   card(v) {
     const ask = v.arrange === "scatter" ? ["Tick each one as you count it.", "How many?"] : ["How many?"];
     return card([...ask.map(text), picture([{ type: "objects", object: v.object, count: v.n, arrange: v.arrange, box: v.arrange === "scatter", seed: v.seed }]), line(String(v.n))]);
@@ -247,16 +256,17 @@ export const oneMoreLess: QuestionFamily<MoreLessValues> = {
 
 export type CompareValues = { top: number; bottom: number; pair: number; ask: "more" | "fewer" | "same" | "howMany" };
 
+// Each row is named by the object it draws, so the words match the picture.
 const PAIRS = [
-  ["apples", "pears", "ball", "counter"],
-  ["cars", "bikes", "cube", "star"],
-  ["cats", "dogs", "counter", "ball"],
-  ["pens", "pencils", "star", "pencil"],
+  ["balls", "counters", "ball", "counter"],
+  ["cubes", "stars", "cube", "star"],
+  ["counters", "cubes", "counter", "cube"],
+  ["stars", "pencils", "star", "pencil"],
 ] as const;
 
 export const compareRows: QuestionFamily<CompareValues> = {
   id: "elc1.compare-rows",
-  version: 1,
+  version: 2, // 9 Dec: rows named by the objects drawn (was apples, cats ...)
   objective: "ELC1.05",
   title: "Compare two rows",
   levels: [

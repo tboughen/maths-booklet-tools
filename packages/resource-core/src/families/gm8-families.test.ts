@@ -10,7 +10,7 @@ const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // The fewest different questions each level must make (a level with few is a drill of lengths, not a bug).
 const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [perpendicularBisector as QuestionFamily<unknown>, [9, 100]],
-  [angleBisector as QuestionFamily<unknown>, [20, 100]],
+  [angleBisector as QuestionFamily<unknown>, [10, 60]],
   [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],

@@ -62,7 +62,7 @@ describe("ELC1 answers", () => {
   });
   it("compare rows: a word or a number, never a letter", () => {
     expect(compareRows.answer({ top: 7, bottom: 4, pair: 0, ask: "howMany" })).toBe("3");
-    expect(compareRows.answer({ top: 7, bottom: 4, pair: 0, ask: "fewer" })).toBe("pears");
+    expect(compareRows.answer({ top: 7, bottom: 4, pair: 0, ask: "fewer" })).toBe("counters");
     expect(compareRows.answer({ top: 4, bottom: 4, pair: 1, ask: "same" })).toBe("Yes");
   });
   it("one more than 10, one less than 1", () => {

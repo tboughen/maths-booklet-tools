@@ -168,7 +168,7 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
     const scaleText = v.stated ? `A map uses 1 cm to represent ${v.unit === "km" ? `${num(v.per / 100_000)} km` : `${num(v.per / 100)} m`}.` : `A map has a scale of ${ratioText(v.per)}.`;
     return card([
       text(scaleText),
-      text(`In real life, ${v.stated && v.unit === "km" ? MAP_BIG[v.what] : things} are ${num(real(v))} ${v.unit} apart. How far apart are they on the map? Give your answer in centimetres.`),
+      text(`In real life, ${things} are ${num(real(v))} ${v.unit} apart. How far apart are they on the map? Give your answer in centimetres.`),
       working(16),
       answerLine(num(v.mapCm), " cm"),
     ]);
