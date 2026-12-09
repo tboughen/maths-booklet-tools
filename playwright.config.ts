@@ -75,7 +75,7 @@ const suites: Suite[] = [
   { name: "money", server: "dev", testMatch: "money.spec.ts" },
   { name: "nets", server: "dev", testMatch: "nets.spec.ts" },
   { name: "live-tools", server: "dev", testMatch: "live-tools.spec.ts" },
-  { name: "pen-lab", server: "dev", testMatch: "pen-lab.spec.ts", timeout: 240000 },
+  { name: "pen-lab", server: "dev", testMatch: "pen-lab.bench.ts", timeout: 240000 },
   { name: "algebra-tiles", server: "dev", testMatch: "algebra-tiles.spec.ts" },
   { name: "sample-space", server: "dev", testMatch: "sample-space.spec.ts" },
   { name: "worksheet", server: "dev", testMatch: "worksheet.spec.ts", timeout: 60000 },
