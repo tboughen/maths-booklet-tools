@@ -836,7 +836,7 @@ test("a lesson's details: a Model pill, a card on hover or tap, and the editors'
   await a703.getByRole("button", { name: "Lesson details for A7.03" }).hover();
   const card = page.getByRole("group", { name: "A7.03 lesson details" });
   await expect(card).toBeVisible();
-  await expect(card.locator("dt")).toHaveText(["Made", "Last changed", "Stages", "Model board", "New step"]);
+  await expect(card.locator("dt")).toHaveText(["First version", /^This version/, "Stages", "Model board", "New step"]);
   await expect(card.locator("dd")).toContainText(["22 Nov", "", "2", "Ready (3 skills)", "Yes"]);
   await expect(card).not.toContainText("Build");
   await page.screenshot({ path: test.info().outputPath("library-details-card.png") });
@@ -869,7 +869,7 @@ test("a lesson's details: a Model pill, a card on hover or tap, and the editors'
   await page.setViewportSize({ width: 1920, height: 1080 });
   await d.getByRole("group", { name: "Show lessons as" }).getByRole("button", { name: "Details" }).click();
   const grid = d.locator(".library-details-grid table");
-  await expect(grid.locator("thead th")).toHaveText(["Lesson", "Copy", "Changed", "Made", "Stages", "Model", "New step", "Standard", "Misconceptions"]);
+  await expect(grid.locator("thead th")).toHaveText(["Lesson", "Copy", "This version", "First version", "Stages", "Model", "New step", "Standard", "Misconceptions"]);
   const a704 = grid.locator("tbody tr").filter({ hasText: "A7.04" });
   await expect(a704.locator("td.is-missing")).toHaveCount(2);
   await expect(a704.locator("td.is-unknown")).toHaveText("–");

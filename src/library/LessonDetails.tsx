@@ -103,7 +103,7 @@ export function DetailsGrid({ list, rows }: { list: Library; rows: LessonRow[] }
   return (
     <div className="library-details-grid">
       <table>
-        <thead><tr><th scope="col">Lesson</th><th scope="col">Copy</th><th scope="col">Changed</th>{fields.map((f) => <th key={f.key} scope="col" title={f.label}>{f.short ?? f.label}</th>)}</tr></thead>
+        <thead><tr><th scope="col">Lesson</th><th scope="col">Copy</th><th scope="col">This version</th>{fields.map((f) => <th key={f.key} scope="col" title={f.label}>{f.key === "made" ? "First version" : f.short ?? f.label}</th>)}</tr></thead>
         <tbody>
           {made.map((row) => {
             const r = row.resource!;

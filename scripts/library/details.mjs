@@ -23,8 +23,9 @@ const cardsOf = source => sectionsOf(source).flatMap(section => (Array.isArray(s
 const withSource = read => (source, r) => (Array.isArray(source?.booklet?.document?.lessons) ? read(source, r) : undefined);
 
 export const detailFields = [
-  // The day the first copy of this lesson was made: the oldest date among the copy and every earlier one.
-  { key: 'made', label: 'Made', audience: 'everyone', kind: 'date', read: (_, r) => [r.updated, ...(r.history ?? []).map(old => old.updated)].filter(Boolean).sort()[0] },
+  // The day the first copy of this lesson was made: the oldest date among the copy and every earlier one. The row and
+  // the card's "This version" give the current copy's date (Tim, 9 Dec 2026: two bare "made" dates read as a clash).
+  { key: 'made', label: 'First version', audience: 'everyone', kind: 'date', read: (_, r) => [r.updated, ...(r.history ?? []).map(old => old.updated)].filter(Boolean).sort()[0] },
   // Stages begin with a "Stage 1", "Stage 2"… banner (N11, N37). The Challenge is not a stage.
   { key: 'stages', label: 'Stages', audience: 'everyone', kind: 'count', read: withSource(source => sectionsOf(source).filter(s => /^Stage\s*\d/i.test(s?.startBanner ?? '')).length) },
   // A Model board is one launch for each skill (the lesson source's `launches`, shown by Present's Model button).
