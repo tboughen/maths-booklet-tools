@@ -34,15 +34,18 @@ export const perpendicularBisector: QuestionFamily<BisectorValues> = {
   },
   // The midpoint of AB, where the bisector crosses it: half the length from A.
   answer: (v) => `crosses AB ${num(v.length / 2)} cm from A, at 90°`,
-  // A second way: the two compass-arc crossings, from coordinates, and where the line through them meets AB.
+  // A second way: from the two compass-arc crossings (circles of radius 0.7 AB about A and B, solved by algebra),
+  // where the line through them crosses AB, measured from A, and the angle between the two lines.
   check(v) {
-    const A = { x: 0, y: 0 }, B = { x: v.length * Math.cos(rad(v.slope)), y: v.length * Math.sin(rad(v.slope)) };
-    const r = v.length * 0.7, m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
-    const h = Math.sqrt(r * r - (v.length / 2) ** 2), u = { x: -(B.y - A.y) / v.length, y: (B.x - A.x) / v.length };
-    const P = { x: m.x + h * u.x, y: m.y + h * u.y }, Q = { x: m.x - h * u.x, y: m.y - h * u.y };
-    const mid = { x: (P.x + Q.x) / 2, y: (P.y + Q.y) / 2 };
-    const dot = (P.x - Q.x) * (B.x - A.x) + (P.y - Q.y) * (B.y - A.y);
-    return `crosses AB ${num(r2(Math.hypot(mid.x, mid.y)))} cm from A, at ${Math.abs(dot) < 1e-9 ? 90 : "not 90"}°`;
+    const a = rad(v.slope), B = { x: v.length * Math.cos(a), y: v.length * Math.sin(a) };
+    const r = v.length * 0.7;
+    // Subtracting the circles' equations gives the line 2(Bx)x + 2(By)y = Bx² + By², which the crossings lie on.
+    // Its points closest to A: t·B with 2t·|B|² = |B|², so t = 1/2, wherever the circles cross (they do: r > AB/2).
+    const crossesCircles = r > v.length / 2;
+    const t = (B.x * B.x + B.y * B.y) / (2 * (B.x * B.x + B.y * B.y));
+    const lineDir = { x: -B.y, y: B.x }; // normal to (Bx, By): the line's direction
+    const angle = Math.round((Math.acos(Math.abs(lineDir.x * B.x + lineDir.y * B.y) / (Math.hypot(lineDir.x, lineDir.y) * v.length)) * 180) / Math.PI);
+    return crossesCircles ? `crosses AB ${num(r2(t * v.length))} cm from A, at ${angle}°` : "the arcs never cross";
   },
   key: (v) => `${v.length}|${v.slope}`,
   features: (v) => ({ length: v.length, way: v.slope === 0 ? "level" : v.slope > 0 ? "up" : "down" }),

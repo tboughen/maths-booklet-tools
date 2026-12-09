@@ -41,7 +41,7 @@ export const measureBearing: QuestionFamily<MeasureValues> = {
   title: "Measure a bearing",
   levels: [
     { level: 1, name: "Under 180°", adds: "B is east of the north line at A, so the protractor reads the bearing straight off." },
-    { level: 2, name: "Over 180°", adds: "B is west of the north line: pupils measure the reflex angle or add 180°." },
+    { level: 2, name: "Over 180°", adds: "B is west of the north line: pupils measure the angle anticlockwise from north and take it from 360°, or measure from south and add 180°." },
     { level: 3, name: "From the other end", adds: "The bearing of A from B, measured at B with its own north line." },
   ],
 
@@ -54,6 +54,9 @@ export const measureBearing: QuestionFamily<MeasureValues> = {
     if (level === 1 && v.bearing > 180) out.push("Level 1 bearings are under 180°.");
     if (level === 2 && v.bearing < 180) out.push("Level 2 bearings are over 180°.");
     if (level === 3 && v.from !== "B") out.push("Level 3 asks for the bearing of A from B.");
+    const offNorth = (b: number) => Math.min(b % 360, 360 - (b % 360));
+    if (offNorth(v.bearing) < 15) out.push("AB within 15° of north lies on the north line at A: too hard to read.");
+    if (v.from === "B" && offNorth(v.bearing + 180) < 15) out.push("BA within 15° of north lies on the north line at B: too hard to read.");
     return out;
   },
 
@@ -102,7 +105,7 @@ export const backBearing: QuestionFamily<BackValues> = {
     if (v.bearing % 90 === 0) out.push("Compass-point bearings are too easy.");
     if (level === 1 && v.bearing >= 180) out.push("Level 1 bearings are under 180°.");
     if (level === 2 && v.bearing <= 180) out.push("Level 2 bearings are over 180°.");
-    if (v.bearing % 5 !== 0 && v.bearing % 2 !== 0 && v.bearing > 100) out.push("Big odd bearings are kept to multiples of 5.");
+    if (v.bearing > 100 && v.bearing % 5 !== 0 && v.bearing % 2 !== 0) out.push("Bearings over 100° are even or multiples of 5.");
     return out;
   },
   answer: (v) => `${threeFigure(v.bearing < 180 ? v.bearing + 180 : v.bearing - 180)}°`,
@@ -124,11 +127,12 @@ export const backBearing: QuestionFamily<BackValues> = {
 
 export type DrawingValues = { bearing: number; km: number; perCm: number; story: number };
 
+// Each story with the distances (km) it can believably cover.
 const STORIES = [
-  ["A ship sails", "from port A"],
-  ["A plane flies", "from airport A"],
-  ["A walker goes", "from camp A"],
-  ["A drone flies", "from base A"],
+  ["A ship sails", "from port A", 5, 50],
+  ["A plane flies", "from airport A", 20, 50],
+  ["A walker goes", "from camp A", 2, 18],
+  ["A drone flies", "from base A", 2, 10],
 ] as const;
 const BOX = 11; // cm square: B can lie in any direction from A at the centre
 
@@ -151,13 +155,19 @@ export const bearingDrawing: QuestionFamily<DrawingValues> = {
     if (v.bearing % 90 === 0) out.push("Compass-point bearings need no protractor.");
     if ((level === 1) !== (v.perCm === 1)) out.push(level === 1 ? "Level 1 uses 1 cm to 1 km." : "Level 2 uses another scale.");
     if (!Number.isInteger(v.km * 2)) out.push("The distance is whole or half km.");
+    const [who, , least, most] = STORIES[v.story];
+    if (v.km < least || v.km > most) out.push(`${who} between ${least} and ${most} km.`);
     return out;
   },
   answer: (v) => `B ${num(v.km / v.perCm)} cm from A on ${threeFigure(v.bearing)}°`,
-  // A second way: place B by coordinates, then measure its distance and bearing back.
+  // A second way: count the scale's steps (1 cm for every perCm km) half a cm at a time, and measure the bearing back
+  // from B's coordinates.
   check(v) {
-    const B = toward(v.bearing, v.km / v.perCm);
-    return `B ${num(Math.round(Math.hypot(B.x, B.y) * 100) / 100)} cm from A on ${measured({ x: 0, y: 0 }, B)}°`;
+    let cm = 0;
+    while ((cm + 0.5) * v.perCm <= v.km + 1e-9) cm += 0.5;
+    const exact = cm * v.perCm === v.km;
+    const B = toward(v.bearing, cm);
+    return `B ${exact ? num(cm) : "not exact"} cm from A on ${measured({ x: 0, y: 0 }, B)}°`;
   },
   key: (v) => `${v.bearing}|${v.km}|${v.perCm}`,
   features: (v) => ({ quarter: Math.floor(v.bearing / 90), perCm: v.perCm, story: v.story }),

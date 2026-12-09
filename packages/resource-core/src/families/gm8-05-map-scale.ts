@@ -32,7 +32,8 @@ const LEVELS = [
 const PLAN_PER_M = [2, 4, 5, 10, 20, 25, 50] as const; // level 1: 1 cm represents n m
 const RATIO = [100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 25_000, 50_000, 100_000] as const;
 // Things measured, on plans (level 1) and maps (levels 2 and 3).
-const PLAN = [["A plan of a park", "the pond"], ["A plan of a school", "the hall"], ["A plan of a garden", "the lawn"], ["A plan of a field", "the fence"]] as const;
+// Things on plans, each with the longest it can believably be in real life (m).
+const PLAN = [["A plan of a park", "the pond", 120], ["A plan of a school", "the hall", 40], ["A plan of a garden", "the lawn", 60], ["A plan of a farm", "the fence", 600]] as const;
 const MAP_BIG = ["two towns", "two villages", "two lighthouses", "two stations"] as const; // 1 : 10 000 and smaller scales
 const MAP_SMALL = ["two trees", "two lamp posts", "two benches", "two bus stops"] as const; // big-scale maps of a park or street
 
@@ -73,6 +74,7 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
       if (!nice(v.mapCm, 1)) out.push("The map length is whole cm or half cm.");
     }
     if (x < 1 || x > (v.unit === "km" ? 60 : 2000)) out.push("The real length is believable (1 to 2000 m, or up to 60 km).");
+    if (v.mode === "plan" && (x > PLAN[v.what][2] || x < 4)) out.push(`${PLAN[v.what][1]} is between 4 m and ${PLAN[v.what][2]} m long in real life.`);
     if (level >= 2 && v.per < 1000 && v.mapCm % 1) out.push("Big-scale plans use whole cm.");
     return out;
   },
@@ -80,16 +82,19 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
   // The real length (levels 1-2) or the map length (level 3), with its unit.
   answer: (v) => (v.mode === "back" ? `${num(v.mapCm)} cm` : `${num(real(v))} ${v.unit}`),
 
-  // A second way, in exact fractions: what 1 cm stands for in the answer's unit, then multiply (or divide back).
+  // A second way, in exact fractions and with its own conversions (100 cm in a metre, 1000 m in a kilometre): the
+  // real length in cm, then to metres, then to km if asked. Level 3 reads the real length as printed and goes back.
   check(v) {
-    const oneCm = frac(v.per, CM_PER[v.unit]); // 1 cm on the map is this many m or km
+    const toMetres = (cm: Fraction) => div(cm, frac(100));
+    const inUnit = (cm: Fraction) => (v.unit === "m" ? toMetres(cm) : div(toMetres(cm), frac(1000)));
     const mapLength = frac(Math.round(v.mapCm * 10), 10);
-    if (v.mode !== "back") return `${decimal(mul(mapLength, oneCm))} ${v.unit}`;
-    const given = frac(Math.round(real(v) * 100), 100); // the real length as the question prints it
-    return `${decimal(div(given, oneCm))} cm`;
+    if (v.mode !== "back") return `${decimal(inUnit(mul(mapLength, frac(v.per))))} ${v.unit}`;
+    const printed = frac(Math.round(real(v) * 100), 100);
+    const realCmBack = mul(v.unit === "m" ? printed : mul(printed, frac(1000)), frac(100));
+    return `${decimal(div(realCmBack, frac(v.per)))} cm`;
   },
 
-  key: (v) => `${v.per}|${v.mapCm}|${v.unit}`,
+  key: (v) => `${v.mode}|${v.per}|${v.mapCm}|${v.unit}`,
   features: (v) => ({ per: v.per, unit: v.unit, half: v.mapCm % 1 ? "half" : "whole" }),
 
   card(v) {

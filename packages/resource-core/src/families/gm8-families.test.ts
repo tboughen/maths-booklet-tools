@@ -37,7 +37,8 @@ describe.each(FAMILIES)("%s", (fam, distinct) => {
       // An answer is in an answer line's answer, or a construction marked answer: never in the question text.
       const texts = q.card.items.filter((x) => x.type === "text").map((x) => (x as { text: string }).text).join(" ");
       expect(json.includes('"answer"')).toBe(true);
-      if (q.card.items.some((x) => x.type === "answerLine")) expect(texts).not.toContain(q.answer.replace(/[°]|\s(cm|m|km)$/g, "") + "°");
+      // The answer's number with its unit (or degree sign) never appears in the question text.
+      if (q.card.items.some((x) => x.type === "answerLine")) expect(texts.replace(/\u00a0/g, " ")).not.toContain(q.answer.replace(/\u00a0/g, " "));
       const fit = cardFit(q.card, fam.columns ?? 2);
       expect(fit.issues).toEqual([]);
       expect(fit.height).toBeLessThan(200);

@@ -20,7 +20,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const outfile = join(root, "node_modules/.tmp/question-engine-cli.cjs");
+const outfile = join(root, `node_modules/.tmp/question-engine-cli-${process.pid}.cjs`);
 mkdirSync(dirname(outfile), { recursive: true });
 await build({
   stdin: {
@@ -42,6 +42,7 @@ await build({
   logLevel: "warning",
 });
 const e = createRequire(join(root, "package.json"))(outfile);
+try { (await import("node:fs")).unlinkSync(outfile); } catch { /* already gone */ }
 
 const family = (id) => {
   const f = e.familyById(id);
@@ -75,16 +76,18 @@ function make(req) {
   const sets = (req.sets ?? []).map((s) => {
     const f = family(s.family), keys = used(f.id);
     for (const k of s.avoid ?? []) keys.add(k);
-    let qs;
-    if (!s.where?.some(Boolean)) qs = e.makeSet(f, { levels: s.levels, seed: s.seed, template: s.template, avoid: keys });
-    else {
-      qs = [];
-      s.levels.forEach((level, i) => {
-        const q = one(f, level, `${s.seed}.${i + 1}`, { where: s.where[i], template: s.template, avoid: keys, near: qs[i - 1]?.answer });
-        qs.push(q);
-        keys.add(f.key(q.values));
-      });
-    }
+    if (s.where !== undefined && (!Array.isArray(s.where) || s.where.length !== s.levels.length))
+      throw new Error(`A set's "where" is a list with one entry (or null) for each of its ${s.levels.length} places.`);
+    // Pinned places are made first and locked; makeSet plans the rest round them (cover, one change at a time).
+    const locked = new Map();
+    (s.where ?? []).forEach((w, i) => {
+      if (!w) return;
+      const q = one(f, s.levels[i], `${s.seed}.pin${i + 1}`, { where: w, template: s.template, avoid: keys });
+      locked.set(i, q);
+      keys.add(f.key(q.values));
+    });
+    for (const k of locked.values()) keys.delete(f.key(k.values)); // makeSet adds locked keys itself
+    const qs = e.makeSet(f, { levels: s.levels, seed: s.seed, template: s.template, avoid: keys, locked });
     for (const q of qs) keys.add(f.key(q.values));
     return qs.map((q) => made(f, q));
   });
@@ -102,12 +105,17 @@ if (cmd === "list") {
   if (!id || !out) throw new Error("Usage: engine.mjs sheet <family> <out.pdf> [perLevel] [templates.json]");
   const f = family(id);
   const templates = templatesPath ? JSON.parse(readFileSync(templatesPath, "utf8")) : undefined;
-  const booklet = e.sampleSheet(f, { perLevel: per ? Number(per) : 40, templates });
+  const perLevel = per ? Number(per) : 40;
+  if (!Number.isInteger(perLevel) || perLevel < 1) throw new Error(`perLevel must be a whole number, not ${per}.`);
+  const booklet = e.sampleSheet(f, { perLevel, templates });
   const rendered = e.renderBooklet(booklet, { view: "answers", style: "mathsdock" });
   const fonts = { text: join(root, "assets/resource-fonts"), diagrams: join(root, "assets/graph-fonts") };
   mkdirSync(dirname(resolve(out)), { recursive: true });
   writeFileSync(out, await e.worksheetPdf(rendered.pages, `${f.title} samples`, fonts));
-  process.stdout.write(JSON.stringify({ pdf: resolve(out), pages: rendered.pages.length, issues: rendered.issues }) + "\n");
+  // A sample sheet is not a booklet for the copier: its length is no issue.
+  const issues = rendered.issues.filter((i) => !/photocopier/.test(i.message));
+  process.stdout.write(JSON.stringify({ pdf: resolve(out), pages: rendered.pages.length, issues }) + "\n");
+  if (issues.length) process.exitCode = 1;
 } else {
   console.error("Usage: engine.mjs list | make < request.json | sheet <family> <out.pdf> [perLevel] [templates.json]");
   process.exit(2);
