@@ -212,10 +212,10 @@ test("a class keeps its ink and where it stopped, and another class starts clean
   await expect(card.locator("summary")).toContainText("stopped at page 2");
   await page.waitForTimeout(600);
 
-  // Next lesson: the class is offered, its ink is back and it can go to where it stopped.
+  // Next lesson: the class last taught from this booklet opens with it, its ink is back and it can go to where it stopped.
   await page.reload();
   const again = page.getByRole("region", { name: /^Present A7\.04/ });
-  await again.locator(".present-recent").getByRole("button", { name: "9X" }).click();
+  await expect(again.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
   await expect(again.locator(".present-resume")).toContainText("You stopped at page 2");
   await page.screenshot({ path: test.info().outputPath("present-class.png") });
   await again.getByRole("button", { name: "Go to where we stopped" }).click();
@@ -281,10 +281,91 @@ test("ink drawn before choosing a class goes with the class, and ink drawn just 
   await present.getByRole("button", { name: "Library" }).click();
   await expect(present).toHaveCount(0);
   await expect(page).not.toHaveURL(/present=/);
-  // Back to the same lesson: both strokes are there for the class.
+  // Back to the same lesson: it opens on the class, with both strokes.
   await page.locator(".library-file.is-present").first().click();
-  await page.locator(".present-recent").getByRole("button", { name: "10XMA" }).click();
+  await expect(page.getByRole("button", { name: "Teaching 10XMA" })).toBeVisible();
   await expect(page.locator('.present-side[data-side="1"] svg.qb-annotations')).toHaveAttribute("data-strokes", "2");
+});
+
+test("ink written in Display without a class is there when the lesson opens again, and the class taught opens with it", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7");
+  await page.locator(".library-file.is-present").first().click();
+  const present = page.getByRole("region", { name: /^Present / });
+  const strokes = (n: number) => page.locator(`.present-side[data-side="${n}"] svg.qb-annotations`);
+  await present.getByRole("button", { name: "Display", exact: true }).click();
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await page.waitForTimeout(600);
+  await drawOn(page, present.locator('.present-side[data-side="1"]'));
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
+  await ribbon.getByRole("button", { name: "Exit Display" }).click();
+  await page.waitForTimeout(600);
+  await present.getByRole("button", { name: "Library" }).click();
+  await expect(present).toHaveCount(0);
+  // Opened again with no class chosen: the ink is back, kept in this browser.
+  await page.locator(".library-file.is-present").first().click();
+  const again = page.getByRole("region", { name: /^Present / });
+  await expect(again.locator(".present-class")).toContainText("Without a class, ink is kept in this browser only");
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
+  // Choosing a class takes the ink with it; next time the lesson opens on that class with its ink.
+  await again.locator(".present-class").getByPlaceholder("For example 9X").fill("9X");
+  await again.locator(".present-class").getByRole("button", { name: "Teach" }).click();
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
+  await page.waitForTimeout(600);
+  await again.getByRole("button", { name: "Library" }).click();
+  await expect(again).toHaveCount(0);
+  await page.reload();
+  await page.locator(".library-file.is-present").first().click();
+  await expect(page.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
+  // Change class forgets it: the next opening asks again, with no draft left behind.
+  await page.getByRole("button", { name: "Change class" }).click();
+  await expect(strokes(1)).toHaveCount(0);
+  await again.getByRole("button", { name: "Library" }).click();
+  await expect(again).toHaveCount(0);
+  await page.reload();
+  await page.locator(".library-file.is-present").first().click();
+  await expect(page.getByRole("button", { name: "Choose a class" })).toBeVisible();
+  await expect(strokes(1)).toHaveCount(0);
+});
+
+test("two teachers sharing a browser never see each other's ink, classes or drafts", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  let email = "a@school.example";
+  await page.route("**/api/settings", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(route.request().method() === "PUT" ? { updated: "2026-12-08T09:00:00Z" } : { me: "Teacher", email, settings: null, version: null }) }));
+  await open(page, "/library?year=9&unit=A7");
+  await page.locator(".library-file.is-present").first().click();
+  const present = page.getByRole("region", { name: /^Present / });
+  const strokes = (n: number) => page.locator(`.present-side[data-side="${n}"] svg.qb-annotations`);
+  await present.locator(".present-class").getByPlaceholder("For example 9X").fill("9X");
+  await present.locator(".present-class").getByRole("button", { name: "Teach" }).click();
+  await present.getByRole("button", { name: "Annotate" }).click();
+  await drawOn(page, present.locator('.present-side[data-side="1"]'));
+  await page.waitForTimeout(600);
+  await drawOn(page, present.locator('.present-side[data-side="1"]'));
+  await present.getByRole("button", { name: "Library" }).click();
+  await expect(present).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("present-")).some((k) => k.includes("school.example")))).toBe(false);
+
+  // Another teacher signs in on the same browser: no class is chosen for them, and 9X has none of the first teacher's ink.
+  email = "b@school.example";
+  await page.reload();
+  await page.locator(".library-file.is-present").first().click();
+  await expect(page.getByRole("button", { name: "Choose a class" })).toBeVisible();
+  await expect(page.locator(".present-recent")).toHaveCount(0);
+  await page.locator(".present-class").getByPlaceholder("For example 9X").fill("9X");
+  await page.locator(".present-class").getByRole("button", { name: "Teach" }).click();
+  await expect(page.locator(".present-saved")).toBeVisible();
+  await expect(strokes(1)).toHaveCount(0);
+  await page.getByRole("region", { name: /^Present / }).getByRole("button", { name: "Library" }).click();
+  await expect(page.getByRole("region", { name: /^Present / })).toHaveCount(0);
+
+  // The first teacher's ink is still theirs.
+  email = "a@school.example";
+  await page.reload();
+  await page.locator(".library-file.is-present").first().click();
+  await expect(page.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "2");
 });
 
 test("teacher notes from the answers copy show on the pupil copy on screen only, each with its own tick, and T hides them", async ({ page }) => {
@@ -764,7 +845,7 @@ test("a silent starter run shows its board copy, opens the class on its starter,
   run.updated = "2026-11-30"; run.files = [file("pupil", "e"), file("board", "f")];
   await page.reload();
   const rebuilt = page.getByRole("region", { name: /^Present Run 2/ });
-  await rebuilt.locator(".present-recent").getByRole("button", { name: "9X" }).click();
+  await expect(rebuilt.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
   await expect(rebuilt.getByText("Page 3 of 6", { exact: true })).toBeVisible();
   await expect(rebuilt.locator(".present-warning")).toHaveCount(0);
 });
