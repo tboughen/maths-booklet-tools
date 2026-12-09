@@ -281,7 +281,7 @@ export async function route(request, env, options = {}) {
   if (who) {
     if (who.role === 'ended') return refused(pathname, 'Your guest access to MathsDock has ended. Ask the teacher who invited you.');
     if (who.role === 'none') return refused(pathname, 'MathsDock is for school staff and invited guests.');
-    if (who.role === 'guest' && !guestMay(pathname, request.method)) return refused(pathname, 'This part of MathsDock is for school staff only.');
+    if (who.role === 'guest' && !guestMay(pathname, request.method, who.papers === true)) return refused(pathname, 'This part of MathsDock is for school staff only.');
   }
   if (pathname.startsWith('/bank/assets/')) return serveBankAsset(request, env, options);
   if (pathname.startsWith('/library-data/')) return serveLibrary(request, env, options);

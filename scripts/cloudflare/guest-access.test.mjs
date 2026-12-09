@@ -55,11 +55,32 @@ test('staff reach everything; a guest reaches the tools, the library and their o
   assert.equal((await call('/api/report', 'zjc@other.example', { method: 'POST', body: {} })).status, 403);
   assert.equal((await call('/library-data/library.json', 'zjc@other.example', { method: 'POST', body: {} })).status, 403);
   assert.equal(await (await call('/bank/pdfjs/cmaps/a.bcmap', 'zjc@other.example')).text(), 'static');
+  for (const odd of ['/bank/pdfjs/..%2fcatalogue.json', '/bank/pdfjs/%2e%2e/catalogue.json', '//library-data/library.json', '/api/pens/'])
+    assert.equal((await call(odd, 'zjc@other.example')).status, 403, odd);
   assert.notEqual((await call('/library-data/library.json', 'zjc@other.example')).status, 403);
   const settings = await (await call('/api/settings', 'zjc@other.example')).json();
   assert.deepEqual(settings.access, { role: 'guest', until: shift(5) });
   const staff = await (await call('/api/settings', 'tim@school.example')).json();
   assert.deepEqual(staff.access, { role: 'staff', admin: true });
+});
+
+test('a guest marked for exam papers also reads the question bank, but nothing else school-only', async () => {
+  const start = listed(shift(5)); start.guests[0].papers = true;
+  const { call } = harness(start);
+  assert.equal((await call('/bank/catalogue-index.json', 'zjc@other.example')).status, 200);
+  assert.equal((await call('/bank/catalogue-index.json', 'zjc@other.example', { method: 'POST', body: {} })).status, 403);
+  for (const path of ['/api/settings/classes', '/api/library/feedback', '/api/guests']) assert.equal((await call(path, 'zjc@other.example')).status, 403, path);
+  assert.equal((await call('/api/report', 'zjc@other.example', { method: 'POST', body: {} })).status, 403);
+  assert.deepEqual((await (await call('/api/settings', 'zjc@other.example')).json()).access, { role: 'guest', until: shift(5), papers: true });
+});
+
+test('exam papers are given per guest and taken away by a change without them', async () => {
+  const { call } = harness();
+  let list = await (await call('/api/guests', 'tim@school.example')).json();
+  list = await (await call('/api/guests', 'tim@school.example', { method: 'POST', body: { email: 'zjc@other.example', until: shift(3), papers: true, version: list.version } })).json();
+  assert.equal(list.guests[0].papers, true);
+  list = await (await call('/api/guests', 'tim@school.example', { method: 'POST', body: { email: 'zjc@other.example', until: shift(4), version: list.version } })).json();
+  assert.equal(list.guests[0].papers, undefined);
 });
 
 test('a guest past their last day, or anyone else Access lets in, is refused', async () => {
@@ -71,6 +92,26 @@ test('a guest past their last day, or anyone else Access lets in, is refused', a
   assert.equal((await call('/bank/pdfjs/x', 'stranger@other.example')).status, 403);
   // The last day itself still counts.
   assert.equal((await whoIsIt({ email: 'zjc@other.example' }, harness(listed(today)).env)).role, 'guest');
+});
+
+test('a token without an email counts as the release token only with a client ID, the pinned one when set', async () => {
+  const { env } = harness();
+  assert.equal((await whoIsIt({ common_name: 'abc.access' }, env)).role, 'service');
+  assert.equal((await whoIsIt({}, env)).role, 'none');
+  assert.equal((await whoIsIt({ common_name: 'other.access' }, { ...env, RELEASE_SERVICE_TOKEN_ID: 'abc.access' })).role, 'none');
+  assert.equal((await whoIsIt({ common_name: 'abc.access' }, { ...env, RELEASE_SERVICE_TOKEN_ID: 'abc.access' })).role, 'service');
+});
+
+test('undo takes back a new guest without listing them as ended; a note can be cleared; a returning guest keeps who added them', async () => {
+  const { call } = harness({ schema: 1, guests: [], ended: [{ email: 'old@other.example', until: shift(-3), addedBy: 'sam@school.example', added: '2026-11-01T00:00:00.000Z', note: 'Old note' }] });
+  let list = await (await call('/api/guests', 'tim@school.example')).json();
+  list = await (await call('/api/guests', 'tim@school.example', { method: 'POST', body: { email: 'new@other.example', until: shift(3), version: list.version } })).json();
+  list = await (await call('/api/guests', 'tim@school.example', { method: 'DELETE', body: { email: 'new@other.example', undo: true, version: list.version } })).json();
+  assert.deepEqual(list.ended.map(g => g.email), ['old@other.example']);
+  list = await (await call('/api/guests', 'tim@school.example', { method: 'POST', body: { email: 'old@other.example', until: shift(3), version: list.version } })).json();
+  assert.deepEqual([list.guests[0].addedBy, list.guests[0].note, list.ended.length], ['sam@school.example', 'Old note', 0]);
+  list = await (await call('/api/guests', 'tim@school.example', { method: 'POST', body: { email: 'old@other.example', until: shift(3), note: '', version: list.version } })).json();
+  assert.equal(list.guests[0].note, undefined);
 });
 
 test('without the school domains the site fails closed', async () => {

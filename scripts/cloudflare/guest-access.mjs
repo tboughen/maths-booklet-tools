@@ -28,7 +28,7 @@ export function soundGuests(g) {
   return !!g && g.schema === 1 && Array.isArray(g.guests) && g.guests.length <= guestLimit && Array.isArray(g.ended) && g.ended.length <= endedLimit
     && [...g.guests, ...g.ended].every(x => !!x && typeof x === 'object' && emailPattern.test(x.email) && day(x.until)
       && typeof x.addedBy === 'string' && x.addedBy.length <= 200 && typeof x.added === 'string' && x.added.length <= 40
-      && (x.note === undefined || (typeof x.note === 'string' && x.note.length <= 120)));
+      && (x.note === undefined || (typeof x.note === 'string' && x.note.length <= 120)) && (x.papers === undefined || x.papers === true));
 }
 const emptyGuests = () => ({ schema: 1, guests: [], ended: [] });
 
@@ -47,23 +47,31 @@ export async function readGuests(env) {
  */
 export async function whoIsIt(claims, env, now = Date.now()) {
   const email = String(claims?.email || '').trim().toLowerCase();
-  // Access issues tokens without an email only for service tokens (here, the release checks' own token).
-  if (!email) return { role: 'service', email: '' };
+  // Access issues tokens without an email only for service tokens (here, the release checks' own token). A service
+  // token carries its client ID as common_name; RELEASE_SERVICE_TOKEN_ID, when set, pins the one token that counts.
+  if (!email) {
+    const id = String(claims?.common_name || ''), pinned = String(env.RELEASE_SERVICE_TOKEN_ID || '').trim();
+    return { role: id && (!pinned || id === pinned) ? 'service' : 'none', email: '' };
+  }
   const domains = staffDomains(env);
   if (isStaffEmail(email, domains)) return { role: 'staff', email, admin: list(env.GUEST_ADMINS).includes(email) };
   const { data } = await readGuests(env);
   const guest = data.guests.find(g => g.email === email);
   if (!guest) return { role: data.ended.some(g => g.email === email) ? 'ended' : 'none', email };
-  return guest.until >= ukToday(new Date(now)) ? { role: 'guest', email, until: guest.until } : { role: 'ended', email };
+  return guest.until >= ukToday(new Date(now)) ? { role: 'guest', email, until: guest.until, ...(guest.papers ? { papers: true } : {}) } : { role: 'ended', email };
 }
 
 /**
  * What a guest may reach among the paths the Worker sees (Tim's choice, 9 Dec 2026: tools and the Resource library to
- * view, download and Present). Everything else here is school-only: the question bank and its exam papers, problem
- * reports, library feedback and requests, and the list of shared classes.
+ * view, download and Present). A guest marked `papers` (a teacher at another Edexcel school, Tim 9 Dec 2026) may also
+ * read the question bank. Everything else here is school-only: problem reports, library feedback and requests, and the
+ * list of shared classes.
  */
-export function guestMay(pathname, method) {
+export function guestMay(pathname, method, papers = false) {
+  // Odd spellings (encoded characters, dot segments, doubled slashes) are refused rather than reasoned about.
+  if (/%|\/\.\.?(\/|$)|\/\//.test(pathname)) return false;
   if (pathname.startsWith('/bank/pdfjs/')) return true; // PDF.js fonts and maps, used by Present too
+  if (papers && pathname.startsWith('/bank/')) return method === 'GET' || method === 'HEAD';
   if (pathname.startsWith('/library-data/')) return method === 'GET' || method === 'HEAD';
   return pathname === '/api/present/ink' || pathname === '/api/pens' || pathname === '/api/settings';
 }
@@ -129,12 +137,16 @@ export async function guestAdmin(request, env, who, { fetcher = fetch, now: cloc
     if (until < today) return json(400, { error: 'The last day of access cannot be in the past.' });
     if (until > addDays(today, longestGuestDays)) return json(400, { error: 'Guest access can last a year at most.' });
     if (!existing && next.guests.length >= guestLimit) return json(400, { error: `There can be ${guestLimit} guests at most.` });
-    const note = typeof body?.note === 'string' ? body.note.replace(/[\r\n]+/g, ' ').trim().slice(0, 120) : '';
-    next.guests.push({ email, until, addedBy: existing?.addedBy ?? who.email, added: existing?.added ?? now.toISOString(), ...(note ? { note } : existing?.note ? { note: existing.note } : {}) });
+    // A note sent (even empty) replaces the old one; no note keeps it. Someone given access again keeps who first added them.
+    const earlier = existing ?? data.ended.find(g => g.email === email);
+    const note = typeof body?.note === 'string' ? body.note.replace(/[\r\n]+/g, ' ').trim().slice(0, 120) : earlier?.note ?? '';
+    // Exam papers only when asked for each time (`papers: true`): a changed date without it takes them away.
+    next.guests.push({ email, until, addedBy: earlier?.addedBy ?? who.email, added: earlier?.added ?? now.toISOString(), ...(note ? { note } : {}), ...(body?.papers === true ? { papers: true } : {}) });
     next.guests.sort((a, b) => a.email.localeCompare(b.email));
   } else {
     if (!existing) return json(404, { error: 'That guest is not on the list.' });
-    next.ended = [{ ...existing, until: existing.until < today ? existing.until : today }, ...next.ended].slice(0, endedLimit);
+    // `undo: true` takes back a guest just added by mistake: gone from the list, not listed as ended.
+    next.ended = body?.undo === true ? data.ended.filter(g => g.email !== email) : [{ ...existing, until: existing.until < today ? existing.until : today }, ...next.ended].slice(0, endedLimit);
   }
   const saved = await save(env, next, version);
   if (!saved) return json(409, { error: 'The guest list changed. Read it again.' });

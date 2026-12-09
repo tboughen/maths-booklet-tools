@@ -16,6 +16,7 @@ export function GuestsSection() {
   const [email, setEmail] = useState("");
   const [until, setUntil] = useState("");
   const [note, setNote] = useState("");
+  const [papers, setPapers] = useState(false);
   const [busy, setBusy] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
   const [done, setDone] = useState("");
@@ -41,10 +42,10 @@ export function GuestsSection() {
     if (!list) return;
     const typed = email.trim().toLowerCase();
     const before = list.guests.find((g) => g.email === typed);
-    const ok = await run(() => saveGuest({ email: typed, until, ...(note.trim() ? { note: note.trim() } : {}) }, list.version),
+    const ok = await run(() => saveGuest({ email: typed, until, note: note.trim(), ...(papers ? { papers: true } : {}) }, list.version),
       before ? `${typed} can now sign in until ${dayName(until)}.` : `Added ${typed} until ${dayName(until)}.`,
-      { words: before ? `changing ${typed}` : `adding ${typed}`, run: (l) => before ? saveGuest(before, l.version) : endGuest(typed, l.version) });
-    if (ok) { setEmail(""); setNote(""); setUntil(list.defaultUntil); }
+      { words: before ? `changing ${typed}` : `adding ${typed}`, run: (l) => before ? saveGuest({ email: before.email, until: before.until, note: before.note ?? "", ...(before.papers ? { papers: true } : {}) }, l.version) : endGuest(typed, l.version, fetch, true) });
+    if (ok) { setEmail(""); setNote(""); setPapers(false); setUntil(list.defaultUntil); }
   }
   const end = (g: Guest) => list && run(() => endGuest(g.email, list.version), `${g.email} can no longer sign in.`,
     // Undo gives the guest back the same last day, unless it has passed.
@@ -54,15 +55,15 @@ export function GuestsSection() {
   return (
     <section className="settings-card" aria-labelledby="settings-guests">
       <h2 id="settings-guests">Guests</h2>
-      <p className="settings-intro">Teachers from other schools can use the Diagram builder, Live tools, the Worksheet, Starter and Booklet builders, and the Resource library (to view, download and Present) until their last day. They never see the Question bank, Paper builder or Assessment follow-up, and cannot send feedback or requests. Only you see this section.</p>
+      <p className="settings-intro">Teachers from other schools can use the Diagram builder, Live tools, the Worksheet, Starter and Booklet builders, and the Resource library (to view, download and Present) until their last day. They see the Question bank, Paper builder and Assessment follow-up only if you tick Exam papers, and never send feedback or requests or see colleagues’ classes. Only you see this section.</p>
       {list === null ? <p className="settings-value">{error || "Loading…"}</p> : <>
         <p className="settings-note">{accessWords(list.access)}</p>
         {list.guests.length ? (
           <ul className="settings-up-to">
             {list.guests.map((g) => (
               <li key={g.email}>
-                <span><b>{g.email}</b>{g.note ? ` · ${g.note}` : ""} · until {dayName(g.until)}</span>
-                <button type="button" disabled={busy} onClick={() => { setEmail(g.email); setUntil(g.until); setNote(g.note ?? ""); }}>Change date</button>
+                <span><b>{g.email}</b>{g.note ? ` · ${g.note}` : ""} · until {dayName(g.until)}{g.papers ? " · sees exam papers" : ""}</span>
+                <button type="button" disabled={busy} onClick={() => { setEmail(g.email); setUntil(g.until); setNote(g.note ?? ""); setPapers(!!g.papers); }}>Change</button>
                 <button type="button" disabled={busy} onClick={() => void end(g)}>End now</button>
               </li>
             ))}
@@ -77,7 +78,10 @@ export function GuestsSection() {
         <Row label="Note" htmlFor="settings-guest-note" note="Optional, for you: such as their school.">
           <input id="settings-guest-note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
         </Row>
-        <p className="settings-add"><button type="button" disabled={busy || !email.trim() || !until} onClick={() => void add()}>{list.guests.some((g) => g.email === email.trim().toLowerCase()) ? "Change last day" : "Add guest"}</button></p>
+        <Row label="Exam papers" note="Only for a teacher at another Edexcel school. Feedback, requests and colleagues' classes stay school-only.">
+          <label className="settings-share"><input type="checkbox" checked={papers} onChange={(e) => setPapers(e.target.checked)} />Can use the Question bank, Paper builder and Assessment follow-up</label>
+        </Row>
+        <p className="settings-add"><button type="button" disabled={busy || !email.trim() || !until} onClick={() => void add()}>{list.guests.some((g) => g.email === email.trim().toLowerCase()) ? "Save changes" : "Add guest"}</button></p>
         {error && <p className="settings-error" role="alert">{error}</p>}
         <p className="settings-save">
           <span role="status">{done}</span>

@@ -172,7 +172,7 @@ test("Settings > Guests lets the site admin add a guest teacher and undo it", as
   expect(posted[0]).toEqual({ email: "zjc@other.example", until: "2027-01-08", note: "Balcarras", version: null });
   await current(page).getByRole("button", { name: "Undo adding zjc@other.example" }).click();
   await expect(current(page).getByText("No guests.")).toBeVisible();
-  expect(posted[1]).toEqual({ email: "zjc@other.example", version: "v1" });
+  expect(posted[1]).toEqual({ email: "zjc@other.example", version: "v1", undo: true });
 });
 
 test("a guest teacher sees no Question bank, a note on its page, and no Guests or My classes in Settings", async ({ page }) => {
@@ -186,4 +186,13 @@ test("a guest teacher sees no Question bank, a note on its page, and no Guests o
   await expect(page.locator(".site-navigation-row").getByRole("link", { name: "Resource library", exact: true })).toBeVisible();
   await page.goto("/question-bank");
   await expect(current(page).getByRole("heading", { name: "For school staff only" })).toBeVisible();
+});
+
+test("a guest teacher allowed exam papers sees the Question bank", async ({ page }) => {
+  await page.route("**/api/settings", (route) => route.fulfill({ json: { settings: null, version: null, me: "Zoe", email: "zjc@other.example", access: { role: "guest", until: "2027-01-08", papers: true } } }));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/settings");
+  await expect(current(page).getByText("Until the end of Friday 8 January 2027")).toBeVisible();
+  await expect(page.locator(".site-navigation-row").getByRole("link", { name: "Question bank", exact: true })).toBeVisible();
+  await expect(current(page).getByRole("button", { name: "My classes" })).toHaveCount(0);
 });

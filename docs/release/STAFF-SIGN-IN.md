@@ -28,8 +28,10 @@ resolve and Access would redirect to it after sign-in.
 Tim decided on 9 December 2026 that teachers from other schools may have
 temporary access: the diagram tools, Live tools, the Worksheet, Starter and
 Booklet builders, and the Resource library to view, download and Present. Exam
-papers stay school-only for copyright, and so do problem reports, library
-feedback and requests, and the list of shared classes.
+papers stay school-only, except for a guest marked "Exam papers" (a teacher at
+another Edexcel school, Tim 9 December 2026), who may also read `/bank/*`.
+Problem reports, library feedback and requests, and the list of shared classes
+stay school-only for every guest.
 
 - **Who is who.** `STAFF_DOMAINS` (in `wrangler.jsonc`, `hanleycastlehs.org.uk`)
   names the school's email domains. Anyone else is a guest only while they are on
@@ -38,7 +40,8 @@ feedback and requests, and the list of shared classes.
 - **The guest list** is `site-access/guests.json` in the `BANK` bucket. Tim (and
   anyone in the Worker secret `GUEST_ADMINS`, comma-separated emails) edits it in
   Settings > Guests through `GET`, `POST` and `DELETE /api/guests`. A guest has an
-  email, a last day (default 30 days, at most a year) and an optional note.
+  email, a last day (default 30 days, at most a year), an optional note and an
+  optional `papers: true`.
 - **Access.** The application has an Allow policy for the Access group `MathsDock
   guests`. Every change to the list rewrites that group through the Cloudflare
   API, so adding a guest needs no dashboard visit; ending a guest also revokes
@@ -51,7 +54,9 @@ feedback and requests, and the list of shared classes.
   paths `guestMay()` allows; a guest past their last day, or anyone else Access
   let in, is refused. `run_worker_first` covers all of `/bank/*`, so the static
   catalogue files go through the same check. Staff and the release service token
-  are unaffected.
+  are unaffected. A token without an email counts as the release service token only
+  when it carries a `common_name` (and, if the Worker secret
+  `RELEASE_SERVICE_TOKEN_ID` is set, only when that is its client ID).
 - **Every night** at 03:15 UTC (the Worker's cron trigger) guests past their
   last day leave the list and the group and are signed out, and the group is
   rewritten from the list, undoing any hand edits.
@@ -76,6 +81,11 @@ then, a guest let in by Access could reach the question bank.
    `ACCESS_GUEST_GROUP_ID` (from step 1). Add the secret `GUEST_ADMINS` with
    Tim's school email.
 5. Open Settings > Guests on the site: it should say guest sign-in is set up.
+6. Optional, tighter: add the secret `RELEASE_SERVICE_TOKEN_ID` with the release
+   service token's Client ID, so no other email-less token counts as it.
+7. After adding the first guest, check from the guest's sign-in that
+   `https://mathsdock.co.uk/bank/catalogue-index.json` and
+   `https://mathsdock.co.uk//bank/catalogue-index.json` do not show the catalogue.
 
 ## How bank files are served
 
@@ -153,5 +163,5 @@ downloads keep working. Its "open in editor" links point at
 address (such as `/tools/venn`), and a teacher signs in once when they follow one.
 Page addresses are served as the site's `index.html` by the assets
 `single-page-application` fallback, so the one Access application covering the
-whole domain gates them; only `/bank/assets/*`, `/library-data/*`, `/api/report` and the `/api/library/*`, `/api/present/ink`, `/api/pens`, `/api/settings` and `/api/settings/classes` routes run the Worker script.
+whole domain gates them; only `/bank/*`, `/library-data/*`, `/api/report`, `/api/guests` and the `/api/library/*`, `/api/present/ink`, `/api/pens`, `/api/settings` and `/api/settings/classes` routes run the Worker script.
 Guests can follow them once they are on the guest list.

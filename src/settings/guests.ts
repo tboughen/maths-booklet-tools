@@ -4,7 +4,7 @@
  */
 import { siteBase } from "../site/routes";
 
-export type Guest = { email: string; until: string; addedBy: string; added: string; note?: string };
+export type Guest = { email: string; until: string; addedBy: string; added: string; note?: string; papers?: boolean };
 /** The list as the site gives it. `access` says whether the site can let guests through sign-in yet. */
 export type GuestList = { guests: Guest[]; ended: Guest[]; version: string | null; today: string; defaultUntil: string; latestUntil: string; access?: "ready" | "synced" | "not-set-up" | "failed" };
 export type GuestAnswer = { ok: true; list: GuestList } | { ok: false; error: string; stale?: boolean };
@@ -22,13 +22,14 @@ export async function loadGuests(fetcher: typeof fetch = fetch): Promise<GuestAn
 }
 
 /** Adds a guest, or changes their last day. */
-export async function saveGuest(guest: { email: string; until: string; note?: string }, version: string | null, fetcher: typeof fetch = fetch): Promise<GuestAnswer> {
+export async function saveGuest(guest: { email: string; until: string; note?: string; papers?: boolean }, version: string | null, fetcher: typeof fetch = fetch): Promise<GuestAnswer> {
   try { return await answer(await fetcher(endpoint(), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...guest, version }) })); } catch { return { ok: false, error: "The guest could not be saved just now." }; }
 }
 
 /** Ends a guest's access now and signs them out. */
-export async function endGuest(email: string, version: string | null, fetcher: typeof fetch = fetch): Promise<GuestAnswer> {
-  try { return await answer(await fetcher(endpoint(), { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, version }) })); } catch { return { ok: false, error: "The guest could not be removed just now." }; }
+/** `undo` takes back a guest just added by mistake, so they are not listed as ended. */
+export async function endGuest(email: string, version: string | null, fetcher: typeof fetch = fetch, undo = false): Promise<GuestAnswer> {
+  try { return await answer(await fetcher(endpoint(), { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, version, ...(undo ? { undo: true } : {}) }) })); } catch { return { ok: false, error: "The guest could not be removed just now." }; }
 }
 
 /** "Fri 8 Jan 2027" for a day "2027-01-08". */

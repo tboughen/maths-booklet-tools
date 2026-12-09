@@ -63,7 +63,7 @@ export async function teacherSettings(request, env, claims, who = null) {
   if (request.method === 'GET') {
     const object = await env.BANK.get(key);
     const settings = object ? await object.json().catch(() => null) : null;
-    const access = who ? { role: who.role, ...(who.admin ? { admin: true } : {}), ...(who.until ? { until: who.until } : {}) } : undefined;
+    const access = who ? { role: who.role, ...(who.admin ? { admin: true } : {}), ...(who.until ? { until: who.until } : {}), ...(who.papers ? { papers: true } : {}) } : undefined;
     return json(200, { settings: soundSettings(settings) ? settings : null, version: object?.etag ?? null, me: displayName(email), email, ...(access ? { access } : {}) });
   }
   if (request.method !== 'PUT') return json(405, { error: 'Method not allowed' });

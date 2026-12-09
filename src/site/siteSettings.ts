@@ -95,10 +95,14 @@ export type SyncState = { status: "idle" | "saving" | "saved" | "local" | "error
  * Who the site says is signed in (docs/release/STAFF-SIGN-IN.md, Guests): school staff, or a guest teacher from another
  * school with their last day. `admin` marks the staff who may change the guest list (Settings > Guests).
  */
-export type SiteAccess = { role: "staff" | "guest" | "service"; admin?: boolean; until?: string };
-/** True for a guest teacher from another school: school-only pages are hidden and say so. */
+export type SiteAccess = { role: "staff" | "guest" | "service"; admin?: boolean; until?: string; papers?: boolean };
+/**
+ * True for a guest teacher from another school who may not see the exam papers: the Question bank, Paper builder and
+ * Assessment follow-up are hidden and say so. A guest marked `papers` (another Edexcel school) sees them.
+ */
 export function useIsGuest(): boolean {
-  return useSettingsSync().access?.role === "guest";
+  const access = useSettingsSync().access;
+  return access?.role === "guest" && !access.papers;
 }
 let state: SyncState = { status: "idle" };
 const listeners = new Set<() => void>();
