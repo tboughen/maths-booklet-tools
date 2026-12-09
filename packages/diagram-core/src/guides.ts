@@ -27,6 +27,7 @@ import { bmConfig } from "./guides/bubble-method";
 import { poConfig } from "./guides/probability-objects";
 import { moneyConfig } from "./guides/money";
 import { earlyNumberConfig } from "./guides/early-number";
+import { mapConfig } from "./guides/map";
 import { netsConfig } from "./guides/nets";
 import { atConfig } from "./guides/algebra-tiles";
 import { ssConfig } from "./guides/sample-space";
@@ -239,6 +240,7 @@ export const GUIDES: Record<DiagramKind, FamilyGuide> = {
     create: "Triangle keeps explicit labels, topology and saved answers; calculate only when the user asks, and never measure drawn proportions. " + triangleConfig.createDescription,
   },
   construction: fromConfig(constructionConfig),
+  map: fromConfig(mapConfig),
   elevations: fromConfig(elevationsConfig),
   angles: fromConfig(anglesConfig),
   area: fromConfig(areaConfig),
@@ -388,6 +390,7 @@ export const FAMILY_TOPICS: Record<DiagramKind, string[]> = {
   "algebra-tiles": ["algebra tiles", "collecting like terms", "simplifying expressions", "like and unlike terms (a²b and ab²)", "zero pairs", "writing expressions from tiles"],
   "two-way-table": ["two-way tables", "probability from tables", "missing totals"],
   triangle: ["Pythagoras' theorem", "right-angled trigonometry (SOHCAHTOA)", "sine and cosine rules", "area of a triangle (½ab sin C)", "angles in triangles"],
+  map: ["map scales", "maps with coastlines, islands, lakes, rivers and roads", "scale drawings and maps", "loci on maps", "bearings on maps", "scale bars"],
   construction: ["ruler and compass constructions", "perpendicular and angle bisectors", "loci", "constructing triangles", "circles, polygons and angles", "scale drawings and maps", "bearings"],
   elevations: ["plans and elevations", "isometric drawings of cube solids"],
   angles: ["angles on a line and round a point", "vertically opposite angles", "angles in parallel lines", "polygon interior and exterior angles"],

@@ -58,6 +58,7 @@ for (const directory of [
   "packages/probability-objects-core",
   "packages/money-core",
   "packages/early-number-core",
+  "packages/map-core",
   "packages/net-core",
   "packages/algebra-tile-core",
   "packages/sample-space-core",

@@ -20,6 +20,7 @@ export const toolIds = [
   "probability-tree",
   "frequency-tree",
   "construction",
+  "map",
   "elevations",
   "two-way-table",
   "angles",

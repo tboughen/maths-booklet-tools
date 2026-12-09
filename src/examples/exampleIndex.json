@@ -1287,6 +1287,63 @@
   "tool": "construction"
  },
  {
+  "id": "map-plain-island",
+  "title": "Island",
+  "description": "An island coastline, 14 by 10 cm, ready for places.",
+  "tool": "map",
+  "plain": true
+ },
+ {
+  "id": "map-plain-coastline",
+  "title": "Coastline and sea",
+  "description": "A coastline across the map with the sea above it.",
+  "tool": "map",
+  "plain": true
+ },
+ {
+  "id": "map-plain-box",
+  "title": "Map in a box",
+  "description": "A 12 by 7 cm box with a scale under it, as on many papers.",
+  "tool": "map",
+  "plain": true
+ },
+ {
+  "id": "map-island-villages",
+  "title": "Island with two villages",
+  "description": "A road joins Backley and Cremford on an island. Pupils measure the road and the bearing of Cremford from Backley; both are saved answers.",
+  "tool": "map"
+ },
+ {
+  "id": "map-field-bearing",
+  "title": "Mark a point on a bearing",
+  "description": "Three points in a field, 1 cm to 150 m. D is 660 m from A on a bearing of 065°: the cross, line and arc are the saved answer.",
+  "tool": "map"
+ },
+ {
+  "id": "map-coastguard",
+  "title": "Where can the boat be?",
+  "description": "A coastline, a lighthouse L and a port P, 1 cm to 1 km. The boat is within 2.5 km of L and closer to L than to P: the circle, bisector and shading are the saved answer.",
+  "tool": "map"
+ },
+ {
+  "id": "map-towns-in-a-box",
+  "title": "Two towns: real distance",
+  "description": "Shelton and Trilby in a box, 1 cm to 20 km. Pupils measure and use the scale; the line and its real length are the saved answer.",
+  "tool": "map"
+ },
+ {
+  "id": "map-lake-and-roads",
+  "title": "Lake, river and roads",
+  "description": "Ashby and Treford with a lake, a river, a main road and a footpath, and a scale bar. Pupils find the scale; 1 cm represents 2 km is the saved answer.",
+  "tool": "map"
+ },
+ {
+  "id": "map-treasure-island",
+  "title": "Treasure on an island",
+  "description": "A and B on an island, 1 cm to 8 km. C is 35 km from A on a bearing of 300° from B: the arc, bearing line and cross are the saved answer.",
+  "tool": "map"
+ },
+ {
   "id": "elevations-plain-triangular-prism",
   "title": "Triangular prism: plan and elevations",
   "description": "A triangular prism, with the plan, front and side elevations drawn.",

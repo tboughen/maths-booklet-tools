@@ -18,6 +18,7 @@ export const galleryTools = {
   chartGallery: "charts",
   treeGallery: "probability-tree",
   constructionGallery: "construction",
+  mapGallery: "map",
   elevationsGallery: "elevations",
   frequencyTreeGallery: "frequency-tree",
   twoWayTableGallery: "two-way-table",

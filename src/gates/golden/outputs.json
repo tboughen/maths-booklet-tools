@@ -3166,6 +3166,132 @@
    "png600": "2691x2627",
    "pixels": "50d30fd452ce3bec"
   },
+  "maps: map-coastguard": {
+   "json": "8b5e357558c70dc5",
+   "svg": "04d67f1f5a06ea85",
+   "mm": "133x108.1",
+   "png600": "3142x2554",
+   "pixels": "90f1d4c1e4effc57"
+  },
+  "maps: map-coastguard (worked)": {
+   "json": "a00b7b8206531c27",
+   "svg": "c702ee5d8fc32dca",
+   "mm": "133x108.1",
+   "png600": "3142x2554",
+   "pixels": "25c85e8ce715f6ee"
+  },
+  "maps: map-field-bearing": {
+   "json": "49a5086ed650dc92",
+   "svg": "3e8182dab98900f8",
+   "mm": "123x80.1",
+   "png600": "2906x1892",
+   "pixels": "7221021bf7aa82e3"
+  },
+  "maps: map-field-bearing (worked)": {
+   "json": "6f3a0b742c65d49f",
+   "svg": "15372cf77b3cae14",
+   "mm": "123x80.1",
+   "png600": "2906x1892",
+   "pixels": "e5a7c8413434d76b"
+  },
+  "maps: map-island-villages": {
+   "json": "ba09ca4db16481f2",
+   "svg": "23664d946760386c",
+   "mm": "143x110.1",
+   "png600": "3378x2601",
+   "pixels": "d622b10b2bc4a566"
+  },
+  "maps: map-island-villages (worked)": {
+   "json": "efe3224ab3912c88",
+   "svg": "cce0e9287ee3c6db",
+   "mm": "143x110.1",
+   "png600": "3378x2601",
+   "pixels": "79ae4d2d3ce829a7"
+  },
+  "maps: map-lake-and-roads": {
+   "json": "b784ce95a6b1a7c7",
+   "svg": "d9b84a4bdd411ee7",
+   "mm": "143x93.6",
+   "png600": "3378x2211",
+   "pixels": "df4f6063a1e1ee4c"
+  },
+  "maps: map-lake-and-roads (worked)": {
+   "json": "47e1529a3cbdb36c",
+   "svg": "4d1f0b45d37edf18",
+   "mm": "143x93.6",
+   "png600": "3378x2211",
+   "pixels": "dacfae8100346fb3"
+  },
+  "maps: map-plain-box": {
+   "json": "f05af5b55a9d1eb5",
+   "svg": "023090f3c028cbb1",
+   "mm": "123x80.1",
+   "png600": "2906x1892",
+   "pixels": "941701a2573654d2"
+  },
+  "maps: map-plain-box (worked)": {
+   "json": "f05af5b55a9d1eb5",
+   "svg": "023090f3c028cbb1",
+   "mm": "123x80.1",
+   "png600": "2906x1892",
+   "pixels": "941701a2573654d2"
+  },
+  "maps: map-plain-coastline": {
+   "json": "5084abbf99465ebd",
+   "svg": "b2017da0bcd46ac0",
+   "mm": "133x100.1",
+   "png600": "3142x2365",
+   "pixels": "58f4f0bba3358636"
+  },
+  "maps: map-plain-coastline (worked)": {
+   "json": "5084abbf99465ebd",
+   "svg": "b2017da0bcd46ac0",
+   "mm": "133x100.1",
+   "png600": "3142x2365",
+   "pixels": "58f4f0bba3358636"
+  },
+  "maps: map-plain-island": {
+   "json": "aa85c013862fd212",
+   "svg": "c14fba971ce5b6a7",
+   "mm": "143x103",
+   "png600": "3378x2433",
+   "pixels": "864e3e0b1b6054e8"
+  },
+  "maps: map-plain-island (worked)": {
+   "json": "aa85c013862fd212",
+   "svg": "c14fba971ce5b6a7",
+   "mm": "143x103",
+   "png600": "3378x2433",
+   "pixels": "864e3e0b1b6054e8"
+  },
+  "maps: map-towns-in-a-box": {
+   "json": "d8e8e26974d5bc49",
+   "svg": "1b5967cbe2e4d521",
+   "mm": "103x55.1",
+   "png600": "2433x1302",
+   "pixels": "eddea291c4c3558d"
+  },
+  "maps: map-towns-in-a-box (worked)": {
+   "json": "7a355d4717936b51",
+   "svg": "a3a53139341c663b",
+   "mm": "103x55.1",
+   "png600": "2433x1302",
+   "pixels": "1dc951927bb33caa"
+  },
+  "maps: map-treasure-island": {
+   "json": "31b8bc45a5ce4669",
+   "svg": "4292b9708bb86630",
+   "mm": "133x95.1",
+   "png600": "3142x2246",
+   "pixels": "e8c96f2923885e3f"
+  },
+  "maps: map-treasure-island (worked)": {
+   "json": "c882981d4d13210e",
+   "svg": "68cd4fcd92ed5e1f",
+   "mm": "133x95.1",
+   "png600": "3142x2246",
+   "pixels": "e79dafa2f0d0900e"
+  },
   "nets: nets-complete-cube-net": {
    "json": "9bdb79bfb126a32e",
    "svg": "57c227e61f06134d",

@@ -26,6 +26,7 @@ const undoRegistry: Record<string, string> = {
   "probability-tree": "probability-tree/ProbabilityTreePage.tsx",
   "frequency-tree": "frequency-tree/FrequencyTreePage.tsx",
   construction: "construction/ConstructionPage.tsx",
+  map: "map/MapPage.tsx",
   elevations: "elevations/ElevationsPage.tsx",
   "two-way-table": "two-way-table/TwoWayTablePage.tsx",
   angles: "angles/AnglesPage.tsx",

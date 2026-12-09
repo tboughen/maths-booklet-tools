@@ -171,6 +171,20 @@ const visitors: Record<DiagramKind, (doc: Node, out: AnswerSlot[]) => void> = {
     }
     if (isNode(doc.caption) && str(doc.caption.text)) shown(doc.caption, "document.caption", out);
   },
+  map(doc, out) {
+    // The places and constructions read as a construction drawing; features and the scale value add their own.
+    const drawing = isNode(doc.drawing) ? doc.drawing : {};
+    const own: AnswerSlot[] = [];
+    visitors.construction(drawing as Node, own);
+    for (const s of own) out.push({ ...s, path: s.path.replace(/^document\./, "document.drawing.") });
+    const features = Array.isArray(doc.features) ? (doc.features as Node[]) : [];
+    features.forEach((f, i) => {
+      const path = `document.features.${i}`;
+      if (f.role === "answer") out.push(slot(path, "hidden", str(f.id) || str(f.type)));
+      else if (isNode(f.label) && str(f.label.text)) shown(f.label, `${path}.label`, out);
+    });
+    if (isNode(doc.scale) && isNode(doc.scale.value) && str(doc.scale.value.text)) shown(doc.scale.value, "document.scale.value", out);
+  },
   elevations(doc, out) {
     // An answer panel is an empty grid for the pupil and the drawn view on the answers copy.
     const panels = Array.isArray(doc.panels) ? (doc.panels as Node[]) : [];

@@ -33,6 +33,7 @@ const SPECS: Record<(typeof DIAGRAM_KINDS)[number], Record<string, unknown> | un
   nets: { nets: [{ preset: { type: "cube", net: 5 }, faces: [{ mark: "dot" }, null, null, null, null, { mark: { kind: "dot", hidden: true } }] }] },  "written-method": { method: "multiply", numbers: ["546", "43"], complete: true },
   "function-machine": { ops: ["× 3", "− 8"], start: "6", complete: true },
   "bubble-method": { start: "y = 3x + 2", steps: [{ bubble: "−2", line: { text: "y − 2 = 3x", hidden: true } }] },
+  map: { widthCm: 10, heightCm: 6, frame: true, features: [{ type: "coast", points: [[0, 2], [5, 2.6], [10, 2]], name: "Sea", nameAt: [1, 5] }], points: [{ id: "L", x: 3, y: 4 }], scale: { value: "1 km" } },
   "early-number": { items: [{ type: "frame", a: 6, hidden: 4, label: { text: "4", hidden: true } }, { type: "part-whole", whole: "10", parts: ["6", ""] }, { type: "card", number: 12, word: "hidden" }] },
   money: { items: [{ type: "coin", coin: "20p", label: { text: "20p", hidden: true } }, { type: "coin", coin: "£1", face: "heads", label: "" }, { type: "space" }], total: { value: "" } },
   "probability-objects": { objects: [{ type: "spinner", labels: ["1", { text: "2", hidden: true }, "3", ""] }, { type: "dice" }] },

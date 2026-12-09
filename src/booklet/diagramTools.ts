@@ -35,6 +35,7 @@ export const TOOL_STORAGE: Record<DiagramKind, string> = {
   "sample-space": "maths-booklet-tools:sample-space:v1",
   triangle: "maths-booklet-tools:triangle:v1",
   construction: "maths-booklet-tools:construction:v1",
+  map: "maths-booklet-tools:map:v1",
   elevations: "maths-booklet-tools:elevations:v1",
   angles: "maths-booklet-tools:angles:v1",
   area: "maths-booklet-tools:area:v1",
