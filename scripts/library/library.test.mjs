@@ -232,3 +232,34 @@ test('a one-off is not a booklet, so the no-Word rule does not apply to it', () 
     files: [{ role: 'pupil', format: 'docx', path: 'y9/ONEOFFS/sheet_pupil.docx' }] });
   assert.deepEqual(checkLibrary(list, root), []);
 });
+
+test('lesson details are read once from each lesson source and served with the fields that name them (Tim, 9 Dec 2026)', () => {
+  const { root, list } = sample();
+  const section = (extra) => ({ kind: 'practice', title: '', cards: [], ...extra });
+  const source = { launches: [{}, {}, {}], booklet: { document: { lessons: [{ didYouKnow: 'A fact.', sections: [
+    section({ startBanner: 'Stage 1', misconception: { watch: 'x' }, ncetm: [1, 2] }), section({ cards: [{ newStep: true }] }), section({ startBanner: 'Stage 2', misconception: { watch: 'y' }, ncetm: [3] }), section({ title: 'Challenge' }),
+  ] }] } } };
+  writeFileSync(join(root, 'files', 'y9', 'A7', 'y9-a7-03-lesson-booklet_source.json'), JSON.stringify(source));
+  const r = list.resources[0];
+  r.files.push({ role: 'source', format: 'json', path: 'y9/A7/y9-a7-03-lesson-booklet_source.json' });
+  r.number = 2; r.builder = { standard: '0.4.11', tools: 'ed18f40' };
+  r.history = [{ updated: '2026-11-20', number: 1, files: [r.files[0]] }];
+  assert.deepEqual(checkLibrary(list, root), []);
+  const served = servedLibrary(list, root, '2026-12-09T06:00:00Z').list;
+  assert.deepEqual(served.resources[0].details, { made: '2026-11-20', stages: 2, model: 3, newStep: true, standard: '0.4.11', didYouKnow: true, misconceptions: 2, ncetm: 3 });
+  assert.equal('builder' in served.resources[0], false);
+  assert.deepEqual(served.detailFields.map(f => f.key), ['made', 'stages', 'model', 'newStep', 'standard', 'didYouKnow', 'misconceptions', 'ncetm']);
+  assert.ok(served.detailFields.every(f => f.label && ['everyone', 'editors'].includes(f.audience) && !('read' in f)));
+  // Without a source only what the library entry records is served: nothing is guessed.
+  r.files.pop(); delete r.builder; r.history = [];
+  assert.deepEqual(servedLibrary(list, root).list.resources[0].details, { made: '2026-11-22' });
+  // A source without the booklet's lessons is not recorded, never zeros.
+  writeFileSync(join(root, 'files', 'y9', 'A7', 'y9-a7-03-lesson-booklet_source.json'), '{}');
+  r.files.push({ role: 'source', format: 'json', path: 'y9/A7/y9-a7-03-lesson-booklet_source.json' });
+  assert.deepEqual(servedLibrary(list, root).list.resources[0].details, { made: '2026-11-22' });
+  r.files.pop();
+  // An unreadable source counts as none.
+  writeFileSync(join(root, 'files', 'y9', 'A7', 'y9-a7-03-lesson-booklet_source.json'), '{not json');
+  r.files.push({ role: 'source', format: 'json', path: 'y9/A7/y9-a7-03-lesson-booklet_source.json' });
+  assert.deepEqual(servedLibrary(list, root).list.resources[0].details, { made: '2026-11-22' });
+});
