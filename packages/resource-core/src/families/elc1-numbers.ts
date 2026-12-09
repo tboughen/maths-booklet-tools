@@ -43,6 +43,10 @@ function builtWord(n: number): string {
   return `${special[n] ?? units[n - 10]}teen`;
 }
 
+/** A one-row track of 7 squares round `n` (n - 3 to n + 3, moved to stay inside 0 to 20), so "one step right" stays on
+ * the row and no other question's answer shows. */
+const window7 = (n: number) => { const start = Math.min(Math.max(n - 3, 0), 14); return { start, end: start + 6 }; };
+
 /* ---------- Read a number ---------- */
 
 export type ReadValues = { n: number; picture: "frame" | "double" | "track" };
@@ -71,7 +75,7 @@ export const readNumber: QuestionFamily<ReadValues> = {
   features: (v) => ({ n: v.n, picture: v.picture }),
   card(v) {
     if (v.picture === "track")
-      return card([text("What number is missing?"), picture([{ type: "track", start: 0, end: 20, perLine: 7, hidden: [v.n] }])]);
+      return card([text("What number is missing?"), picture([{ type: "track", ...window7(v.n), perLine: 7, hidden: [v.n] }])]);
     const ask = v.picture === "frame" ? "How many dots?" : "What number is this?";
     return card([text(ask), picture([{ type: "frame", size: v.picture === "frame" ? 10 : 20, cells: cells(v) }]), line(String(v.n))]);
   },
@@ -154,9 +158,10 @@ export const orderNumbers: QuestionFamily<OrderValues> = {
   version: 1,
   objective: "ELC1.04",
   title: "Order numbers",
+  columns: 1,
   levels: [
     { level: 1, name: "To 10", adds: "Four different numbers up to 10, with a 0 to 10 track." },
-    { level: 2, name: "To 20", adds: "Up to 20, at least one teen and one single digit, with a 0 to 20 track." },
+    { level: 2, name: "To 20", adds: "Up to 20, at least one teen and one single digit, with a 1 to 20 track in two rows of ten." },
   ],
   draw: (r, level) => {
     const hi = level === 1 ? 10 : 20;
@@ -170,6 +175,7 @@ export const orderNumbers: QuestionFamily<OrderValues> = {
     if (level === 2) {
       if (!v.nums.some((n) => n >= 11) || !v.nums.some((n) => n <= 9)) out.push("Level 2 has a teen and a single digit.");
       if (v.nums.filter((n) => n >= 10).length < 2) out.push("Level 2 has at least two numbers of 10 or more.");
+      if (v.nums.includes(0)) out.push("Level 2's track starts at 1.");
     }
     const sorted = [...v.nums].sort((a, b) => a - b);
     if (sorted.every((n, i) => n === v.nums[i]) || sorted.reverse().every((n, i) => n === v.nums[i])) out.push("The numbers are not already in order.");
@@ -190,8 +196,8 @@ export const orderNumbers: QuestionFamily<OrderValues> = {
     return card([
       text(`Write these numbers in order, ${v.way === "up" ? "smallest" : "biggest"} first.`),
       text(v.nums.join(`${NB}${NB}${NB}${NB}`)),
-      // 6 squares a line to 10, 7 to 20: a track fits a half-width card (an 11-square line is 134 mm).
-      picture([{ type: "track", start: 0, end: hi, perLine: hi === 10 ? 6 : 7 }]),
+      // One row 0 to 10; to 20, two rows of ten (1 to 10 over 11 to 20) read like a book. One card across.
+      picture([hi === 10 ? { type: "track", start: 0, end: 10, perLine: 11 } : { type: "track", start: 1, end: 20, perLine: 10 }]),
       // One answer frame of four short blanks: fits a half-width card on one line, no commas to give the count away.
       { type: "answerLine", prefix: "", suffix: "", answer: "", inline: false, blanks: order.map((n) => ({ before: "", answer: String(n) })) } as unknown as Item,
     ]);
@@ -208,8 +214,8 @@ export const oneMoreLess: QuestionFamily<MoreLessValues> = {
   objective: "ELC1.05",
   title: "One more and one less",
   levels: [
-    { level: 1, name: "To 10", adds: "Answers 0 to 11, on a 0 to 11 track." },
-    { level: 2, name: "To 20", adds: "Teen numbers on a 0 to 20 track." },
+    { level: 1, name: "To 10", adds: "Starts 1 to 10, on a 7-square track round the start." },
+    { level: 2, name: "To 20", adds: "Teen starts, on a 7-square track round the start." },
   ],
   draw: (r, level) => ({ n: level === 1 ? r.int(1, 10) : r.int(11, 19), way: r.pick(["more", "less"] as const) }),
   problems(v, level) {
@@ -227,12 +233,11 @@ export const oneMoreLess: QuestionFamily<MoreLessValues> = {
   key: (v) => `${v.n}|${v.way}`,
   features: (v) => ({ n: v.n, way: v.way }),
   card(v) {
-    const end = v.n <= 10 ? 11 : 20;
     const ans = v.way === "more" ? v.n + 1 : v.n - 1;
     // The whole track shows with the answer's square hidden, so the picture never gives it away.
     return card([
       text(`What is one ${v.way} than ${v.n}?`),
-      picture([{ type: "track", start: 0, end, perLine: end === 11 ? 6 : 7, hidden: [ans], ringed: [v.n] }]),
+      picture([{ type: "track", ...window7(v.n), perLine: 7, hidden: [ans], ringed: [v.n] }]),
       line(String(ans)),
     ]);
   },
@@ -295,7 +300,7 @@ export const compareRows: QuestionFamily<CompareValues> = {
   features: (v) => ({ ask: v.ask, pair: v.pair }),
   card(v) {
     const [a, b, oa, ob] = PAIRS[v.pair];
-    const ask = v.ask === "more" ? "Which row has more?" : v.ask === "fewer" ? "Which row has fewer?" : v.ask === "same" ? "Are they the same? Yes or no." : `How many more ${a} than ${b}?`;
+    const ask = v.ask === "more" ? "Which row has more?" : v.ask === "fewer" ? "Which row has fewer?" : v.ask === "same" ? `Are there the same number of ${a} and ${b}? Yes or no.` : `How many more ${a} than ${b}?`;
     return card([
       text(ask),
       picture([
