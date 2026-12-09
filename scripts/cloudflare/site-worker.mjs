@@ -123,8 +123,8 @@ export async function serveBankAsset(request, env, options = {}) {
 // sits under its own SHA-256, so it never changes.
 export const libraryListKey = 'library/library.json';
 // Edited lesson sources saved from the Booklet builder sit beside the files under library/edits/<sha256>/ (library-edits.mjs).
-export const libraryFileKey = /^library\/(?:files|edits)\/[a-f0-9]{64}\/([a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json))$/;
-const libraryTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json; charset=utf-8' };
+export const libraryFileKey = /^library\/(?:files|edits)\/[a-f0-9]{64}\/([a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json|xlsx))$/;
+const libraryTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json; charset=utf-8', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 
 export async function serveLibrary(request, env, options = {}) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return text(405, 'Method not allowed', { Allow: 'GET, HEAD' });
@@ -140,7 +140,7 @@ export async function serveLibrary(request, env, options = {}) {
   if (file) {
     headers.set('Content-Type', libraryTypes[file[2]]);
     headers.set('Cache-Control', gatedCache);
-    // PDFs open in the browser; Word files and lesson sources download. Either way the file keeps its readable name.
+    // PDFs open in the browser; Word files, spreadsheets and lesson sources download. Either way the file keeps its readable name.
     headers.set('Content-Disposition', `${file[2] === 'pdf' ? 'inline' : 'attachment'}; filename="${file[1]}"`);
   } else {
     headers.set('Content-Type', libraryTypes.json);

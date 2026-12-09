@@ -473,7 +473,7 @@ test.describe("question viewer annotations", () => {
     // Putting out the ruler never turns the magnifier on.
     await page.mouse.move(body.x + body.width / 2, body.y + 6);
     await expect(page.locator(".qb-maths-loupe")).toHaveCount(0);
-    await expect(bar.getByRole("button", { name: "Magnifier for the ruler and protractor" })).toHaveAttribute("aria-pressed", "false");
+    await expect(bar.getByRole("button", { name: "Magnifier", exact: true })).toHaveAttribute("aria-pressed", "false");
     // Drag the crosshair to the left, then on past the top edge: it slides along the top edge instead of stopping.
     const [px, py] = middle((await pivot.boundingBox())!);
     await page.mouse.move(px, py);
@@ -917,5 +917,111 @@ test.describe("PDF reader", () => {
     expect(block).toBe(false);
     // Still one reader thread for every PDF on the page.
     expect(page.workers().length).toBe(1);
+  });
+});
+
+test.describe("spotlight and magnifier", () => {
+  test("the spotlight is held, put down, moved, resized, written in and turned off; only the question area dims", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    // Pairs down the rail: eraser and magnifier, laser and spotlight, Select and Move.
+    const names = await bar.getByRole("group", { name: /Tools/ }).getByRole("button").evaluateAll(b => b.map(x => x.getAttribute("aria-label")));
+    expect(names.slice(0, 6)).toEqual(["Eraser", "Magnifier", "Laser pointer", "Spotlight", "Select, move, turn and resize ink", "Move"]);
+    const spot = bar.getByRole("button", { name: "Spotlight", exact: true });
+    const stage = (await page.locator(".qb-stage").boundingBox())!;
+    await spot.click();
+    await expect(spot).toHaveAttribute("aria-pressed", "true");
+    const ring = page.locator(".qb-spot-ring");
+    // Held: it follows the pointer.
+    await page.mouse.move(stage.x + 300, stage.y + 200, { steps: 4 });
+    await expect(ring).toHaveClass(/is-held/);
+    const centre = async () => { const b = (await ring.boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2]; };
+    let [cx, cy] = await centre();
+    expect(Math.abs(cx - (stage.x + 300))).toBeLessThan(2);
+    expect(Math.abs(cy - (stage.y + 200))).toBeLessThan(2);
+    // A click puts it down: no ink is drawn, and its handles appear.
+    await page.mouse.click(stage.x + 300, stage.y + 200);
+    await expect(ring).toHaveClass(/is-placed/);
+    expect(await strokes(page)).toBe(0);
+    await expect(page.getByRole("button", { name: "Turn off the spotlight" })).toBeVisible();
+    // Moving the pointer leaves it where it is; dragging inside moves it.
+    await page.mouse.move(stage.x + 600, stage.y + 400, { steps: 4 });
+    [cx, cy] = await centre();
+    expect(Math.abs(cx - (stage.x + 300))).toBeLessThan(2);
+    await page.mouse.move(stage.x + 300, stage.y + 200); await page.mouse.down(); await page.mouse.move(stage.x + 400, stage.y + 260, { steps: 6 }); await page.mouse.up();
+    [cx, cy] = await centre();
+    expect(Math.abs(cx - (stage.x + 400))).toBeLessThan(2);
+    expect(Math.abs(cy - (stage.y + 260))).toBeLessThan(2);
+    await expect(ring).toHaveClass(/is-placed/);
+    // The square handle resizes it.
+    const before = (await ring.boundingBox())!.width;
+    const size = (await page.getByRole("slider", { name: "Spotlight size" }).boundingBox())!;
+    await page.mouse.move(size.x + size.width / 2, size.y + size.height / 2); await page.mouse.down();
+    await page.mouse.move(size.x + 60, size.y + 60, { steps: 6 }); await page.mouse.up();
+    expect((await ring.boundingBox())!.width).toBeGreaterThan(before + 60);
+    // The rail, header and footer stay bright: the dark layer covers the stage only.
+    const area = (await page.locator(".qb-spot-area").boundingBox())!;
+    expect(Math.abs(area.x - stage.x)).toBeLessThan(1);
+    expect(Math.abs(area.width - stage.width)).toBeLessThan(1);
+    // A pen leaves it on, outlined on the rail, and writes inside it.
+    await bar.getByRole("button", { name: /^Black pen/ }).click();
+    await expect(spot).toHaveAttribute("aria-pressed", "false");
+    await expect(ring).toBeVisible();
+    await page.mouse.move(cx - 30, cy); await page.mouse.down(); await page.mouse.move(cx + 30, cy + 10, { steps: 6 }); await page.mouse.up();
+    await expect.poll(() => strokes(page)).toBe(1);
+    // Pressing Spotlight again makes it the tool; a click inside without dragging picks it up.
+    await spot.click();
+    await expect(spot).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.click(cx, cy);
+    await expect(ring).toHaveClass(/is-held/);
+    await page.mouse.click(cx, cy);
+    // Its options: a strip, kept as the default for next time.
+    await bar.getByRole("button", { name: "Spotlight options" }).click();
+    const options = page.getByRole("dialog", { name: "Spotlight options" });
+    await options.getByRole("button", { name: "Strip" }).click();
+    await expect(ring).toHaveClass(/is-strip/);
+    await options.getByRole("button", { name: "Use as my default" }).click();
+    await expect(options.getByRole("button", { name: "Use as my default" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    // Escape turns it off (the pen stays up); pressed again, the pen goes down.
+    await page.keyboard.press("Escape");
+    await expect(ring).toHaveCount(0);
+    await expect(bar).toBeVisible();
+    await spot.click();
+    await expect(ring).toHaveClass(/is-strip/);
+    // The button again turns it off, and the pen is back in hand.
+    await spot.click();
+    await expect(ring).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: /^Black pen/ })).toHaveAttribute("aria-pressed", "true");
+    expect(errors).toEqual([]);
+  });
+
+  test("the magnifier works anywhere over the question, with any tool, at the size and zoom chosen", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Magnifier", exact: true }).click();
+    const stage = (await page.locator(".qb-stage").boundingBox())!;
+    await page.mouse.move(stage.x + 300, stage.y + 300, { steps: 3 });
+    const loupe = page.locator(".qb-maths-loupe");
+    await expect(loupe).toBeVisible();
+    expect((await loupe.boundingBox())!.width).toBe(190);
+    // Over the rail it goes away.
+    const rail = (await bar.boundingBox())!;
+    await page.mouse.move(rail.x + 20, rail.y + 20, { steps: 3 });
+    await expect(loupe).toHaveCount(0);
+    await bar.getByRole("button", { name: "Magnifier options" }).click();
+    const options = page.getByRole("dialog", { name: "Magnifier options" });
+    await options.getByRole("slider", { name: "Magnifier size" }).fill("260");
+    await options.getByRole("button", { name: "2×" }).click();
+    await page.keyboard.press("Escape");
+    await page.mouse.move(stage.x + 320, stage.y + 320, { steps: 3 });
+    expect((await loupe.boundingBox())!.width).toBe(260);
+    await expect(loupe).toHaveAttribute("data-mm", /\d/);
   });
 });

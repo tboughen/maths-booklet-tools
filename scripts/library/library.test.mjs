@@ -196,7 +196,7 @@ test('optional school term dates are checked and served for counting school days
     assert.match(checkLibrary({ ...list, terms }, root).join(), /"terms" needs/);
 });
 
-test('a course outside GCSE has a key from 100, a name, a qualification and its pupils (Tim, 6 Dec 2026)', () => {
+test('a course outside GCSE has a key from 100, a name and a qualification; pupils is optional (Tim, 6 and 9 Dec 2026)', () => {
   const { root, list } = sample();
   mkdirSync(join(root, 'files', 'y101', 'ELC4'), { recursive: true });
   writeFileSync(join(root, 'files', 'y101', 'ELC4', 'elc4-01_pupil.pdf'), '%PDF pupil');
@@ -206,6 +206,10 @@ test('a course outside GCSE has a key from 100, a name, a qualification and its 
   assert.equal(servedLibrary(list, root, '2026-12-06T12:00:00Z').list.years[1].name, 'ELC Entry 1');
   const noName = structuredClone(list); delete noName.years[1].name;
   assert.match(checkLibrary(noName, root).join('\n'), /Course 101 needs a name/);
+  const anyYear = structuredClone(list); delete anyYear.years[1].pupils;
+  assert.deepEqual(checkLibrary(anyYear, root), []);
+  const badPupils = structuredClone(list); badPupils.years[1].pupils = '';
+  assert.match(checkLibrary(badPupils, root).join('\n'), /"pupils" is optional/);
   const gcseNamed = structuredClone(list); gcseNamed.years[0].name = 'Year nine';
   assert.match(checkLibrary(gcseNamed, root).join('\n'), /Year 9 is a GCSE year/);
   const odd = structuredClone(list); odd.years[1].year = 12; odd.resources[1].year = 12;
@@ -231,6 +235,22 @@ test('a one-off is not a booklet, so the no-Word rule does not apply to it', () 
   list.resources.push({ id: 'y9-sheet', year: 9, unit: 'ONEOFFS', title: 'Sheet', type: 'one-off', status: 'waiting', updated: '2026-12-09', used: '2026-12-10',
     files: [{ role: 'pupil', format: 'docx', path: 'y9/ONEOFFS/sheet_pupil.docx' }] });
   assert.deepEqual(checkLibrary(list, root), []);
+});
+
+test('a one-off may carry a spreadsheet to download; a booklet may not (Tim, 9 Dec 2026)', () => {
+  const { root, list } = sample();
+  mkdirSync(join(root, 'files', 'y9', 'ONEOFFS'), { recursive: true });
+  list.years[0].sections[0].units.push({ code: 'ONEOFFS', title: 'One-offs' });
+  writeFileSync(join(root, 'files', 'y9', 'ONEOFFS', 'tracker_pupil.pdf'), '%PDF');
+  writeFileSync(join(root, 'files', 'y9', 'ONEOFFS', 'tracker_pupil.xlsx'), 'PK sheet');
+  list.resources.push({ id: 'y9-tracker', year: 9, unit: 'ONEOFFS', title: 'Tracker', type: 'one-off', status: 'waiting', updated: '2026-12-09', kept: true,
+    files: [{ role: 'pupil', format: 'pdf', path: 'y9/ONEOFFS/tracker_pupil.pdf' }, { role: 'pupil', format: 'xlsx', path: 'y9/ONEOFFS/tracker_pupil.xlsx' }] });
+  assert.deepEqual(checkLibrary(list, root), []);
+  const served = servedLibrary(list, root).list.resources.find(r => r.id === 'y9-tracker');
+  assert.equal(served.files[1].format, 'xlsx');
+  writeFileSync(join(root, 'files', 'y9', 'A7', 'sheet_answers.xlsx'), 'PK sheet');
+  list.resources[0].files.push({ role: 'answers', format: 'xlsx', path: 'y9/A7/sheet_answers.xlsx' });
+  assert.ok(checkLibrary(list, root).some(p => p.includes('only a one-off has a spreadsheet')));
 });
 
 test('lesson details are read once from each lesson source and served with the fields that name them (Tim, 9 Dec 2026)', () => {

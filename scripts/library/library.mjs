@@ -26,9 +26,9 @@ const isDate = value => /^\d{4}-\d{2}-\d{2}$/.test(value ?? '');
 // No Word files from 8 December 2026 (Tim: Word output did not work and the booklet editor, Edit, replaces it).
 // Older copies keep theirs: a few early booklets (SP7, 23 Nov) were delivered as Word only.
 export const lastWordDay = '2026-12-07';
-export const formats = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json' };
-const fileName = /^[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json)$/;
-const safePath = /^y(7|8|9|10|11|1\d\d)\/[A-Za-z0-9_-]+\/[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json)$/;
+export const formats = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+const fileName = /^[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json|xlsx)$/;
+const safePath = /^y(7|8|9|10|11|1\d\d)\/[A-Za-z0-9_-]+\/[a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json|xlsx)$/;
 
 /** Every problem with a source list, as sentences; empty when it is sound. */
 export function checkLibrary(list, root) {
@@ -39,10 +39,12 @@ export function checkLibrary(list, root) {
   for (const year of list.years) {
     if (!Array.isArray(year.sections) || year.sections.some(s => !Array.isArray(s.units))) { problems.push(`Year ${year.year} needs sections, each with a units list.`); continue; }
     // GCSE Years 7 to 11 use their year; another course (Tim, 6 Dec 2026: ELC Entry 1 now, Core Maths and A level later)
-    // has a key from 100 to 199, its own name, the qualification it is listed under and the pupils it is for.
+    // has a key from 100 to 199, its own name and the qualification it is listed under. `pupils` (a year group) is
+    // optional: ELC Entry 1 is year agnostic (Tim, 9 Dec 2026), so it carries none.
     const course = Number.isInteger(year.year) && year.year >= 100 && year.year <= 199;
     if (![7, 8, 9, 10, 11].includes(year.year) && !course) problems.push(`Year ${year.year} is not Year 7 to 11 or a course key from 100 to 199.`);
-    if (course && !(shortText.test(year.name ?? '') && shortText.test(year.qualification ?? '') && shortText.test(year.pupils ?? ''))) problems.push(`Course ${year.year} needs a name (ELC Entry 1), a qualification (Entry Level) and the pupils it is for (Year 10).`);
+    if (course && !(shortText.test(year.name ?? '') && shortText.test(year.qualification ?? ''))) problems.push(`Course ${year.year} needs a name (ELC Entry 1) and a qualification (Entry Level).`);
+    if (course && year.pupils !== undefined && !shortText.test(year.pupils)) problems.push(`Course ${year.year}: "pupils" is optional, but when given it must be short text such as Year 10.`);
     if (!course && ['name', 'qualification', 'pupils'].some(k => year[k] !== undefined)) problems.push(`Year ${year.year} is a GCSE year: only a course has a name, qualification or pupils.`);
     for (const section of year.sections) {
       if (!section.name) problems.push(`A Year ${year.year} section has no name.`);
@@ -164,6 +166,8 @@ function checkFiles(at, r, files, root, problems) {
     if (seen.has(`${f.role}.${f.format}`)) problems.push(`${at}: two ${f.role} ${f.format} files.`);
     seen.add(`${f.role}.${f.format}`);
     if ((f.role === 'board' || f.role === 'board-answers') && (r.starter !== true || f.format !== 'pdf')) problems.push(`${at}: only a starter run has board copies, and they are PDFs.`);
+    // A spreadsheet (Tim, 9 Dec 2026: the ELC record tracker) is a download for a one-off, never part of a booklet.
+    if (f.format === 'xlsx' && (r.type !== 'one-off' || f.role !== 'pupil')) problems.push(`${at}: only a one-off has a spreadsheet, as its pupil copy.`);
     if (!safePath.test(f.path ?? '') || !f.path.endsWith(`.${f.format}`)) problems.push(`${at}: ${f.path} must look like y9/A7/name.${f.format} (lower-case file name).`);
     // A one-off's files stay wherever they were first filed in the year (STARTERS, MOCK), so none move.
     else if (!f.path.startsWith(r.type === 'one-off' ? `y${r.year}/` : `y${r.year}/${r.unit}/`)) problems.push(`${at}: ${f.path} must sit in y${r.year}/${r.type === 'one-off' ? '' : `${r.unit}/`}.`);

@@ -79,7 +79,7 @@ export function LiveDisplay({ tool, title, view, onView, onExit }: { tool: LiveT
           {pen.annotating && <AnnotationBar preferences={pen.prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(mine)} canRedo={pen.canRedo(mine)} hasInk={strokes.length > 0} anyInk={hasInk(ink)}
             onUndo={() => pen.undo(mine)} onRedo={() => pen.redo(mine)} onClear={() => pen.clear([key])} onClearAll={() => pen.clear(Object.keys(ink))} onClose={pen.close}
             mathsTools={{ on: (t) => (t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t]), onToggle: pen.toggleMathsTool }} />}
-          {pen.annotating && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={pen.settings} paperUndo={pen.paperUndo} />}
+          {pen.annotating && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={pen.settings} paperUndo={pen.paperUndo} loupeSettings={pen.prefs.loupe} />}
         </div>
         <DisplayRibbon kind="live" pages={1} page={1} goTo={() => undefined} answers={false} canAnswer={false} setAnswers={() => undefined}
           annotating={pen.annotating} toggleAnnotate={pen.toggle} clock={clock} exit={onExit} code={title} overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />} />
