@@ -1137,3 +1137,10 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - plans and elevations: elevations-cylinder-views (worked): added
 - plans and elevations: elevations-pyramid-roof-plan: added
 - plans and elevations: elevations-pyramid-roof-plan (worked): added
+
+## 2026-12-09: Origin O moves into the 0's place when only x runs negative, matching the original Nov 2017 1H Q7 paper (PR 680)
+
+- plotting quadratics: quadratic-1MA1_NOV_2017_1H_Q7: svg 875f26c54b7d579b -> 3002d633d621550e
+- plotting quadratics: quadratic-1MA1_NOV_2017_1H_Q7: pixels ffdcf2785d4a8d7e -> 0e18a5edd29378af
+- plotting quadratics: quadratic-1MA1_NOV_2017_1H_Q7 (worked): svg 9d1d78f4c8d9d14a -> 65cb8522815cbb86
+- plotting quadratics: quadratic-1MA1_NOV_2017_1H_Q7 (worked): pixels 2bbb31102eea1b6a -> 694e09375b0d46cb
