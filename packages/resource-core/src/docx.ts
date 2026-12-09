@@ -3,6 +3,7 @@ import { zipSync, strToU8 } from "fflate";
 import { MATHS_FONT, MATHS_SCALE } from "./metrics";
 import { drawDiagram } from "../../diagram-core/src/registry";
 import { answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, BESIDE_GAP, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, partLabel, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View } from "./render";
+import { tallyColumnRoom, tallyCount, tallyPicture, tallyWidth } from "./tally";
 import { diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
 import { SIZE, styles, type HouseStyle } from "./style";
 import { fracPieces, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
@@ -335,6 +336,13 @@ function paper(item: Extract<Leaf, { type: "paper" }>, w: number, indent: number
 }
 /** An SVG as a picture at its printed size (outlined SVG with a PNG fallback), centred in `w`. */
 export function drawing(drawn: { svg: string; widthMm: number; heightMm: number }, w: number, indent: number, ctx: WordCtx): string {
+  const pic = drawingRun(drawn, ctx);
+  // A diagram may use the card's padding, like the SVG page: negative indents widen the paragraph.
+  const spill = Math.max(0, (drawn.widthMm - w) / 2);
+  return para(pic, { atLeast: true, align: "center", markMm: 0.36, left: indent - spill, right: -spill });
+}
+/** An SVG as one inline picture run at its printed size (outlined SVG with a PNG fallback). */
+export function drawingRun(drawn: { svg: string; widthMm: number; heightMm: number }, ctx: WordCtx): string {
   const id = ctx.pictures.length + 1;
   const png = `rIdImg${id}p`,
     vector = `rIdImg${id}s`;
@@ -348,9 +356,7 @@ export function drawing(drawn: { svg: string; widthMm: number; heightMm: number 
     `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="diagram${id}.png" descr="${x(alt)}"/><pic:cNvPicPr><a:picLocks noChangeAspect="1" noChangeArrowheads="1"/></pic:cNvPicPr></pic:nvPicPr>` +
     `<pic:blipFill><a:blip r:embed="${png}"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip r:embed="${vector}"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
     `<pic:spPr bwMode="auto"><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
-  // A diagram may use the card's padding, like the SVG page: negative indents widen the paragraph.
-  const spill = Math.max(0, (drawn.widthMm - w) / 2);
-  return para(pic, { atLeast: true, align: "center", markMm: 0.36, left: indent - spill, right: -spill });
+  return pic;
 }
 
 // ---------------------------------------------------------------- items
@@ -465,7 +471,10 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
     maths ? lineWidth(parseRuns(shown(t), bold ? "bold" : "regular", true), size) : plainWidth(t, size, bold ? "bold" : "regular");
   const tall = (texts: string[]) => texts.some((t) => answerHasFraction(t, maths));
   const { head, body } = tableRows(item);
-  const natural = head.map((h, j) => Math.max(cellWidth(h.text, true), ...body.map((r) => cellWidth(r[j]?.text ?? ""))) + 5);
+  // A tally cell's text is its count: its room is the marks' width, as on the SVG page.
+  const markWidth = (c: Cell | undefined, bold = false) => (!c ? 0 : c.tally ? tallyWidth(tallyCount(c.text) ?? 0, size) : cellWidth(c.text, bold));
+  // A tally column keeps room for its largest count, or TALLY_ROOM strokes, as on the SVG page.
+  const natural = head.map((h, j) => Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5);
   const total = natural.reduce((a, b) => a + b, 0);
   if (total > w + 0.01) ctx.issues.push({ ...ctx.where, message: `A table needs ${Math.round((total - w) * 100) / 100} mm more width than the column has.` });
   // A table keeps its natural width (cells at least 14 mm), every cell centred, as the SVG layout
@@ -475,10 +484,24 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
   const widths = compact ? roomy : natural.map((v) => (v * w) / total);
   const rule = { color: st.rule, width: 0.35 };
   const border = { top: rule, left: rule, bottom: rule, right: rule };
-  const rowXml = (texts: { text: string; bold?: boolean; color?: string }[], h: number, head: boolean) =>
+  const rowXml = (texts: { text: string; bold?: boolean; color?: string; tally?: boolean; hidden?: boolean }[], h: number, head: boolean) =>
     row(
       texts.map((t, j) =>
-        cell(
+        t.tally
+          ? // Tally marks: the page's own strokes as a small inline picture, left-aligned 2.5 mm in.
+            // A hidden count of 0 has no marks: the answers copy writes 0 in the answer style, as on the page.
+            cell(
+              tallyCount(t.text) === 0 && t.hidden
+                ? para(soleRuns("0", { color: t.color ?? st.answer }, "regular", maths, "left"), {})
+                : para(t.text && tallyCount(t.text) ? drawingRun(tallyPicture(tallyCount(t.text)!, size, t.color ?? st.ink), ctx) : "", { atLeast: true, markMm: 0.36 }),
+              {
+              width: widths[j],
+              borders: border,
+              shade: head ? st.tableHead : undefined,
+              vAlign: "center",
+              margin: { left: 2.5, right: 0.5 },
+            })
+          : cell(
           para(t.text ? soleRuns(shown(t.text), { bold: t.bold, color: t.color }, "regular", maths, j === 0 && !compact ? "left" : "center") : "", {
             align: j === 0 && !compact ? "left" : "center",
             // A stacked fraction needs the whole row as its line.
@@ -498,11 +521,11 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
     );
   const rowH = (r: Cell[]) => {
     const h = r.some((c) => c.state !== "supplied") ? S.tableAnswerRow : S.tableRow;
-    return tall(r.map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
+    return tall(r.filter((c) => !c.tally).map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
   };
   // The heading row is bold; a hidden answer in it prints like any other, in the answer colour.
-  const rows = [rowXml(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", color: c.state === "hidden" ? st.answer : undefined })), rowH(head), true)];
-  for (const r of body) rows.push(rowXml(r.map((c) => ({ text: cellText(c), color: c.state === "hidden" ? st.answer : undefined })), rowH(r), false));
+  const rows = [rowXml(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", color: c.state === "hidden" ? st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), rowH(head), true)];
+  for (const r of body) rows.push(rowXml(r.map((c) => ({ text: cellText(c), color: c.state === "hidden" ? st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), rowH(r), false));
   return table(widths, rows, indent);
 }
 
