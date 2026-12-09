@@ -5,7 +5,8 @@ import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
 import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, shapeTakers, type ShapeDrop } from "./inkShapes";
 export type { RailPlace } from "./railPlace";
-import { colourName, HIGHLIGHTER_PALETTE, movePen, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
+import type { SpotState } from "./Spotlight";
+import { colourName, LOUPE_SIZES, LOUPE_ZOOMS, SPOT_SIZES, HIGHLIGHTER_PALETTE, movePen, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
 
 const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
   { value: "eraser", label: "Eraser", key: "E", icon: Eraser },
@@ -28,6 +29,8 @@ interface Props {
   onClose: () => void;
   /** Which maths tools are out, and how to put one out or away. */
   mathsTools?: { on: (tool: MathsTool | "loupe") => boolean; onToggle: (tool: MathsTool | "loupe") => void };
+  /** The spotlight: whether it is on and where, turning it on or off, changing it, and keeping it as the default. */
+  spotlight?: { spot?: SpotState; onToggle: (pointer: string) => void; onChange: (next: SpotState) => void };
   /** Present lets the rail be dragged by a grip (Tim, 28 Nov 2026); the Question Bank keeps it fixed. */
   movable?: { place: RailPlace; onPlace: (place: RailPlace) => void };
 }
@@ -121,7 +124,7 @@ const MATHS_TOOLS: { value: MathsTool | "loupe"; label: string; icon: ReactNode 
   { value: "protractor", label: "Protractor", icon: lineArt(<><path d="M3 24a13 13 0 0 1 26 0z"/><path d="M9.5 24a6.5 6.5 0 0 1 13 0"/><path d="M16 11v2.5M8.2 13.7l1.6 1.9M23.8 13.7l-1.6 1.9M4.8 18.8l2.3.9M27.2 18.8l-2.3.9"/><path d="M16 24v-2.5" stroke="#1d6fd6"/><circle cx="16" cy="24" r="1.2" stroke="#1d6fd6"/></>) },
   { value: "compasses", label: "Compasses", icon: lineArt(<><path d="M16 2.5v3"/><circle cx="16" cy="7.5" r="2"/><path d="M14.9 9.3L8.2 26.2M8.2 26.2l-1 3.3"/><path d="M17.1 9.3l6.7 16.9"/><path d="M22.4 25.4l2.8-1.1M23.8 26.2l1 3.3" stroke="#1d6fd6"/></>) },
   { value: "trace", label: "Tracing paper", icon: lineArt(<><path d="M5 4h16l6 6v18H5z"/><path d="M21 4v6h6"/><path d="M10 23.5l5.5-9.5 5.5 9.5z" stroke="#1d6fd6" strokeDasharray="2.2 1.8"/></>) },
-  { value: "loupe", label: "Magnifier for the ruler and protractor", icon: lineArt(<><circle cx="13.5" cy="13.5" r="9"/><path d="M20 20l8.5 8.5"/><path d="M9.5 13.5h8M13.5 9.5v8"/></>) },
+  { value: "loupe", label: "Magnifier", icon: lineArt(<><circle cx="13.5" cy="13.5" r="9"/><path d="M20 20l8.5 8.5"/><path d="M9.5 13.5h8M13.5 9.5v8"/></>) },
 ];
 
 const LOUPE_TOOL = MATHS_TOOLS[MATHS_TOOLS.length - 1];
@@ -147,6 +150,36 @@ function PenIcon({ kind, colour: chosen }: { kind: StrokeKind; colour: string })
 }
 
 type Menu = { kind: StrokeKind; index: number; anchor: HTMLElement };
+
+/** The spotlight on the rail: a circle of light with rays. */
+const spotIcon = lineArt(<><circle cx="16" cy="16" r="6.5"/><path d="M16 3v4M16 25v4M3 16h4M25 16h4M6.8 6.8l2.8 2.8M22.4 22.4l2.8 2.8M25.2 6.8l-2.8 2.8M9.6 22.4l-2.8 2.8"/></>);
+
+/** A pop-up beside the rail, styled as the pen's: it closes on a press elsewhere or Escape. */
+function RailPopup({ anchor, label, onClose, children, width }: { anchor: HTMLElement; label: string; onClose: () => void; children: ReactNode; width?: number }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [at, setAt] = useState<{ left: number; top: number }>();
+  useLayoutEffect(() => { if (box.current) setAt(popupPlace(anchor, box.current)); }, [anchor]);
+  useEffect(() => {
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !anchor.parentElement?.contains(t)) onClose(); };
+    const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); onClose(); anchor.focus(); } };
+    window.addEventListener("pointerdown", away, true); window.addEventListener("keydown", key, true);
+    return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", key, true); };
+  }, [anchor, onClose]);
+  return <div ref={box} className="qb-pen-menu" role="dialog" aria-label={label} style={{ ...(at ? { left: at.left, top: at.top } : { visibility: "hidden" }), width }}>{children}</div>;
+}
+
+/** Two to four choices side by side, one pressed. */
+function Choice<T extends string | number>({ label, value, options, onPick }: { label: string; value: T; options: readonly (readonly [T, string])[]; onPick: (v: T) => void }) {
+  return <><p className="qb-pen-label">{label}</p>
+    <div className="qb-segment" role="group" aria-label={label}>{options.map(([v, name]) => <button key={String(v)} type="button" className="qb-button qb-switch" aria-pressed={value === v} onClick={() => onPick(v)}>{name}</button>)}</div></>;
+}
+
+/** A tool button with a small arrow in its corner, while the tool is on, that opens its options. */
+function SplitTool({ main, on, menuLabel, open, onMenu }: { main: ReactNode; on: boolean; menuLabel: string; open: boolean; onMenu: (anchor: HTMLElement) => void }) {
+  return <span style={{ position: "relative", display: "grid" }}>{main}
+    {on && <button type="button" className="qb-annotate-chevron" aria-label={menuLabel} title={menuLabel} aria-haspopup="dialog" aria-expanded={open} style={{ border: 0, padding: 0, cursor: "pointer" }} onClick={(e) => onMenu(e.currentTarget)}><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg></button>}
+  </span>;
+}
 
 /** The middle of the view beside the rail (its frame, less the rail), in client pixels, inside the window. */
 function viewMiddle(anchor: HTMLElement): { x: number; y: number } {
@@ -272,8 +305,9 @@ function PenMenu({ menu, preferences: p, onChange, onClose }: { menu: Menu; pref
  * at the board finds everything on one side. The tools are toggle buttons with one pressed at a time.
  * Nothing here reaches exports, links or saved files.
  */
-export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, mathsTools, movable }: Props) {
+export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasInk, anyInk, onUndo, onRedo, onClear, onClearAll, onClose, mathsTools, movable, spotlight }: Props) {
   const [menu, setMenu] = useState<Menu>();
+  const [options, setOptions] = useState<{ tool: "spot" | "loupe"; anchor: HTMLElement }>();
   // Pens and highlighters drag to a new place in their row; a drag never also picks the pen up. A finger must hold
   // still for a moment first, so a swipe still scrolls a crowded rail.
   const latest = useRef(p); latest.current = p;
@@ -368,7 +402,16 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     </div>;
   };
   const toolButton = (tool: typeof tools[number]) => <button key={tool.value} type="button" aria-pressed={p.tool === tool.value} className="qb-annotate-tool" title={`${tool.label} · ${tool.key}`} aria-label={tool.label} onClick={press(() => { setMenu(undefined); set({ tool: tool.value }); })}><tool.icon size={18}/></button>;
-  const mathsButton = (tool: typeof MATHS_TOOLS[number]) => <button key={tool.value} type="button" aria-pressed={mathsTools!.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools!.onToggle(tool.value))}>{tool.icon}</button>;
+  const spot = spotlight?.spot;
+  // Lit while it is the tool in use; outlined while it stays on under a pen (Tim, 9 Dec 2026).
+  const spotButton = spotlight && <SplitTool key="spotlight" on={!!spot} open={options?.tool === "spot"} menuLabel="Spotlight options" onMenu={(anchor) => setOptions(o => o?.tool === "spot" ? undefined : { tool: "spot", anchor })}
+    main={<button type="button" className="qb-annotate-tool" aria-pressed={!!spot && p.tool === "spotlight"} title={spot ? (p.tool === "spotlight" ? "Spotlight: press to turn off" : "Spotlight: press to move it") : "Spotlight"} aria-label="Spotlight"
+      style={spot && p.tool !== "spotlight" ? { borderColor: "#1d6fd6" } : undefined}
+      onClick={(e) => { setMenu(undefined); setOptions(undefined); spotlight.onToggle(e.detail === 0 ? "keyboard" : (e.nativeEvent as PointerEvent).pointerType || "mouse"); if (e.detail > 0) e.currentTarget.blur(); }}>{spotIcon}</button>}/>;
+  const mathsButton = (tool: typeof MATHS_TOOLS[number]) => tool === LOUPE_TOOL
+    ? <SplitTool key={tool.value} on={mathsTools!.on("loupe")} open={options?.tool === "loupe"} menuLabel="Magnifier options" onMenu={(anchor) => setOptions(o => o?.tool === "loupe" ? undefined : { tool: "loupe", anchor })}
+      main={<button type="button" aria-pressed={mathsTools!.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => { setOptions(undefined); mathsTools!.onToggle(tool.value); })}>{tool.icon}</button>}/>
+    : <button key={tool.value} type="button" aria-pressed={mathsTools!.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools!.onToggle(tool.value))}>{tool.icon}</button>;
   const across = place === "top" || place === "bottom";
   return <div className={`qb-annotate-bar${place === "left" ? " is-left" : ""}${across ? ` is-horizontal is-${place}` : ""}${floating ? " is-floating" : ""}`} role="toolbar" aria-orientation={across ? "horizontal" : "vertical"} aria-label="Annotation tools (screen only)" data-drawing={drawing} onKeyDown={moveAlongRail} style={floating ? { left: `clamp(0px, ${floating.x}px, calc(100% - 64px))`, top: `clamp(0px, ${floating.y}px, calc(100% - 160px))` } : undefined}>
     <svg width="0" height="0" className="qb-annotate-defs" aria-hidden="true"><defs><linearGradient id="qb-pen-shade" x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55"/><stop offset=".45" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".28"/></linearGradient>
@@ -381,7 +424,8 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       {/* In pairs down a two-wide rail (Tim, 9 Dec 2026): eraser and magnifier, the pointers, Select and Move, lines
           and shapes, then the maths tools. */}
       {toolButton(tools[0])}{mathsTools && mathsButton(LOUPE_TOOL)}
-      {tools.slice(1).map(toolButton)}
+      {toolButton(tools[1])}{spotButton}
+      {tools.slice(2).map(toolButton)}
       <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
       <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, axes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
       {mathsTools && MATHS_TOOLS.filter(tool => tool !== LOUPE_TOOL).map(mathsButton)}
@@ -401,6 +445,17 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       if ([...shapeTakers].some(take => take(detail))) return;
       set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail }));
     }}/>}
+    {options?.tool === "spot" && spotlight && spot && <RailPopup anchor={options.anchor} label="Spotlight options" onClose={() => setOptions(undefined)}>
+      <Choice label="Shape" value={spot.shape} options={[["circle", "Circle"], ["strip", "Strip"]]} onPick={(shape) => spotlight.onChange({ ...spot, shape })}/>
+      <p className="qb-pen-label">Size</p>
+      <input type="range" aria-label="Spotlight size" min={SPOT_SIZES.min} max={SPOT_SIZES.max} step={0.01} value={spot.size} onChange={(e) => spotlight.onChange({ ...spot, size: Number(e.target.value) })}/>
+      <Choice label="Around it" value={spot.black ? "black" : "dim"} options={[["dim", "Dim"], ["black", "Black"]]} onPick={(v) => spotlight.onChange({ ...spot, black: v === "black" })}/>
+      <button type="button" className="qb-pen-row" disabled={p.spot.shape === spot.shape && p.spot.size === spot.size && p.spot.black === spot.black} onClick={() => onChange({ ...p, spot: { shape: spot.shape, size: spot.size, black: spot.black } })}>Use as my default</button>
+    </RailPopup>}
+    {options?.tool === "loupe" && mathsTools?.on("loupe") && <RailPopup anchor={options.anchor} label="Magnifier options" width={300} onClose={() => setOptions(undefined)}>
+      <Choice label="Size" value={p.loupe.size} options={LOUPE_SIZES.map((size, i) => [size, ["Small", "Medium", "Large", "Extra large"][i]] as const)} onPick={(size) => onChange({ ...p, loupe: { ...p.loupe, size } })}/>
+      <Choice label="Zoom" value={p.loupe.zoom} options={LOUPE_ZOOMS.map(zoom => [zoom, `${zoom}×`] as const)} onPick={(zoom) => onChange({ ...p, loupe: { ...p.loupe, zoom } })}/>
+    </RailPopup>}
     {menu && menu.kind === p.tool && menu.index === chosenIndex(menu.kind) && <PenMenu menu={menu} preferences={p} onChange={onChange} onClose={() => setMenu(undefined)}/>}
   </div>;
 }

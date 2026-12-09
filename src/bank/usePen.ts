@@ -9,6 +9,7 @@ import type { AnnotationSettings } from "./AnnotationLayer";
 import { PAPER_KEY, type PaperUndo } from "./inkGuide";
 import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { loadPensSite, savePensSite } from "./penSync";
+import type { SpotState } from "./Spotlight";
 import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type SavedPens, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
 const PENS_CHANGED = "qb-pens-changed";
@@ -19,6 +20,8 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const [prefs, setPrefs] = useState<AnnotationPreferences>(readAnnotationPreferences);
   // The maths tools lie where they were put while the pen is up; they come out near the middle of the view.
   const [mathsTools, setMathsTools] = useState<MathsToolsState>(noMathsTools);
+  // The spotlight, while it is on; it is turned off with the pen.
+  const [spot, setSpot] = useState<SpotState>();
   const toggleMathsTool = useCallback((tool: MathsTool | "loupe") => setMathsTools(m => {
     if (tool === "loupe") return { ...m, loupe: !m.loupe };
     if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
@@ -109,7 +112,21 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const cursor = (scale: number) => annotating ? toolCursor(prefs.tool, highlighter ? settings.highlighterColour : settings.penColour, highlighter ? settings.highlighterSize : settings.penSize, scale) : undefined;
 
   const chooseTool = useCallback((tool: AnnotationTool) => { now.current = { annotating: true, tool }; setPrefs(p => withTool(p, tool)); setAnnotating(true); }, []);
-  const close = useCallback(() => { now.current = { ...now.current, annotating: false }; setAnnotating(false); }, []);
+  const close = useCallback(() => { now.current = { ...now.current, annotating: false }; setAnnotating(false); setSpot(undefined); setPrefs(p => p.tool === "spotlight" ? withTool(p, "pen") : p); }, []);
+  /**
+   * The rail's Spotlight button: turns it on (held to follow a mouse; put down in the middle for a finger or stylus) and
+   * makes it the tool in use; pressed again while it is the tool in use, turns it off and picks the pen back up.
+   */
+  const toggleSpot = useCallback((pointer: string) => {
+    if (!spot) {
+      const d = prefsRef.current.spot;
+      setSpot({ held: pointer === "mouse", fx: 0.5, fy: 0.4, size: d.size, shape: d.shape, black: d.black });
+      chooseTool("spotlight");
+    } else if (prefsRef.current.tool === "spotlight") { setSpot(undefined); chooseTool("pen"); }
+    else chooseTool("spotlight");
+  }, [spot, chooseTool]);
+  /** Escape or the ×: off, and the pen back in hand if the spotlight was the tool in use. */
+  const changeSpot = useCallback((next: SpotState | undefined) => { setSpot(next); if (!next && prefsRef.current.tool === "spotlight") chooseTool("pen"); }, [chooseTool]);
   /** The Annotate button: opens on the last drawing tool, or puts the pen down. */
   const toggle = () => (annotating ? close() : chooseTool(prefs.tool === "hand" ? "pen" : prefs.tool));
 
@@ -133,5 +150,5 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     return true;
   }, [undo, redo, close, chooseTool]);
 
-  return { annotating, now, prefs, setPrefs, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, paperUndo, drawing: annotating && prefs.tool !== "hand" };
+  return { annotating, now, prefs, setPrefs, spot, setSpot: changeSpot, toggleSpot, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, paperUndo, drawing: annotating && prefs.tool !== "hand" };
 }
