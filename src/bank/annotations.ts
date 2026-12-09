@@ -5,7 +5,7 @@ import { isRailPlace, type RailPlace } from "./railPlace";
  * view (question, mark scheme and worked solution never share a layer). It is never saved, linked or exported.
  * Points are in view units (the view's size at scale 1), so ink stays on the page through zoom, pan and resize.
  */
-export type AnnotationTool = "hand" | "pen" | "highlighter" | "eraser" | "laser" | "select";
+export type AnnotationTool = "hand" | "pen" | "highlighter" | "eraser" | "laser" | "spotlight" | "select";
 export type StrokeKind = "pen" | "highlighter";
 /**
  * `scale` is the zoom the stroke was drawn at, which fixes how fast the pen was moving on screen and so how wide the ink
@@ -158,7 +158,30 @@ const shapeLineFrom = (v: unknown, base: ShapeLine): ShapeLine => {
   return typeof l.colour === "string" && SHAPE_COLOURS.includes(l.colour) && Number.isInteger(l.size) && (l.size as number) >= 0 && (l.size as number) < SIZES.length ? { colour: l.colour, size: l.size as number } : base;
 };
 
+/**
+ * The spotlight a teacher starts with (Tim, 9 Dec 2026): a circle or a strip, its size as a share of the question area's
+ * height (the circle's radius, the strip's half height doubled), and dim or black around it. Changed only by "Use as my default".
+ */
+export interface SpotDefault { shape: "circle" | "strip"; size: number; black: boolean }
+export const DEFAULT_SPOT: SpotDefault = { shape: "circle", size: 0.18, black: false };
+export const SPOT_SIZES = { min: 0.06, max: 0.45 } as const;
+const spotFrom = (v: unknown, base: SpotDefault): SpotDefault => {
+  const s = v && typeof v === "object" ? v as Record<string, unknown> : undefined;
+  return s && (s.shape === "circle" || s.shape === "strip") && typeof s.size === "number" && s.size >= SPOT_SIZES.min && s.size <= SPOT_SIZES.max && typeof s.black === "boolean" ? { shape: s.shape, size: s.size, black: s.black } : base;
+};
+/** The magnifier's size across, in screen pixels, and how many times it enlarges. */
+export interface LoupeSettings { size: number; zoom: number }
+export const LOUPE_SIZES = { min: 120, max: 400 } as const, LOUPE_ZOOMS = [2, 3, 4] as const;
+export const DEFAULT_LOUPE: LoupeSettings = { size: 190, zoom: 3 };
+const loupeFrom = (v: unknown, base: LoupeSettings): LoupeSettings => {
+  const l = v && typeof v === "object" ? v as Record<string, unknown> : undefined;
+  return l && Number.isInteger(l.size) && (l.size as number) >= LOUPE_SIZES.min && (l.size as number) <= LOUPE_SIZES.max && (LOUPE_ZOOMS as readonly unknown[]).includes(l.zoom) ? { size: l.size as number, zoom: l.zoom as number } : base;
+};
+
 export interface AnnotationPreferences {
+  /** The spotlight's starting shape, size and darkness, and the magnifier's size and zoom. */
+  spot: SpotDefault;
+  loupe: LoupeSettings;
   /** Where the pen rail sits, the same in every place the pen appears (Tim, 30 Nov 2026). */
   rail: RailPlace;
   /** The line new shapes are drawn with, chosen in the Shapes menu. */
@@ -173,7 +196,7 @@ export interface AnnotationPreferences {
   straight: boolean;
 }
 
-export const defaultAnnotationPreferences: AnnotationPreferences = { rail: "right", shapeLine: DEFAULT_SHAPE_LINE, tool: "pen", pens: DEFAULT_PENS, highlighters: DEFAULT_HIGHLIGHTERS, pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [], straight: false };
+export const defaultAnnotationPreferences: AnnotationPreferences = { spot: DEFAULT_SPOT, loupe: DEFAULT_LOUPE, rail: "right", shapeLine: DEFAULT_SHAPE_LINE, tool: "pen", pens: DEFAULT_PENS, highlighters: DEFAULT_HIGHLIGHTERS, pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [], straight: false };
 
 /**
  * Moves one pen (or highlighter) to another place in its row (Tim, 30 Nov 2026: drag to reorder). The chosen one stays
@@ -208,7 +231,7 @@ const index = (value: unknown, length: number) => Number.isInteger(value) && (va
  * The pens as saved: on this device (`qb-pens`) and, behind staff sign-in, on the site (/api/pens), so they follow the
  * teacher between computers; the copy changed most recently wins. The ink itself is never saved with them.
  */
-export interface SavedPens { schema: 1; updated: string; pens: PenTool[]; highlighters: PenTool[]; pen: number; highlighter: number; recentPens: string[]; recentHighlighters: string[]; rail?: RailPlace; shapeLine?: ShapeLine }
+export interface SavedPens { schema: 1; updated: string; pens: PenTool[]; highlighters: PenTool[]; pen: number; highlighter: number; recentPens: string[]; recentHighlighters: string[]; rail?: RailPlace; shapeLine?: ShapeLine; spot?: SpotDefault; loupe?: LoupeSettings }
 
 /** Saved pens, checked: anything unknown falls back to the defaults. */
 export function pensFrom(value: unknown, base: AnnotationPreferences = defaultAnnotationPreferences): AnnotationPreferences {
@@ -217,9 +240,9 @@ export function pensFrom(value: unknown, base: AnnotationPreferences = defaultAn
   if (!highlighters.length) highlighters.push(...DEFAULT_HIGHLIGHTERS);
   return { ...base, pens, highlighters, pen: index(saved.pen, pens.length), highlighter: index(saved.highlighter, highlighters.length), recentPens: colours(saved.recentPens), recentHighlighters: colours(saved.recentHighlighters).filter(c => c.startsWith("#")),
     // A copy saved before the rail and shape line were kept leaves this device's as they are.
-    rail: isRailPlace(saved.rail) ? saved.rail : base.rail, shapeLine: shapeLineFrom(saved.shapeLine, base.shapeLine) };
+    rail: isRailPlace(saved.rail) ? saved.rail : base.rail, shapeLine: shapeLineFrom(saved.shapeLine, base.shapeLine), spot: spotFrom(saved.spot, base.spot), loupe: loupeFrom(saved.loupe, base.loupe) };
 }
-export const savedPens = ({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine }: AnnotationPreferences, updated: string): SavedPens => ({ schema: 1, updated, pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine });
+export const savedPens = ({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine, spot, loupe }: AnnotationPreferences, updated: string): SavedPens => ({ schema: 1, updated, pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine, spot, loupe });
 /** True when two sets of preferences have the same pens (the tool chosen and straight lines are not saved). */
 export const samePens = (a: AnnotationPreferences, b: AnnotationPreferences) => JSON.stringify(savedPens(a, "")) === JSON.stringify(savedPens(b, ""));
 
@@ -251,7 +274,7 @@ const svgCursor = (body: string, x: number, y: number, fallback: string) =>
  * and a glowing laser dot. Cursors are capped at 32 px, the largest size every browser shows.
  */
 export function toolCursor(tool: AnnotationTool, colour: string, size: number, scale: number): string | undefined {
-  if (tool === "hand" || tool === "select") return undefined;
+  if (tool === "hand" || tool === "select" || tool === "spotlight") return undefined;
   colour = isSparkle(colour) ? sparkleSwatch[colour] : colour;
   if (tool === "pen") {
     const r = Math.max(2.5, Math.min(11, size * scale / 2));

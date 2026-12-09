@@ -930,6 +930,15 @@ test('pens keep the rail\'s place and the shapes\' line, so the pen is set up th
     assert.equal((await pens('PUT', { body: { pens: { ...savedPens, ...bad } }, env })).response.status, 400, JSON.stringify(bad));
 });
 
+test('pens keep the spotlight and magnifier settings, and refuse odd ones', async () => {
+  const env = { ...env0, BANK: inkBucket() };
+  const kept = { ...savedPens, spot: { shape: 'strip', size: 0.25, black: true }, loupe: { size: 260, zoom: 4 } };
+  assert.equal((await pens('PUT', { body: { pens: kept }, env })).response.status, 200);
+  assert.deepEqual((await pens('GET', { env })).data, { pens: kept });
+  for (const bad of [{ spot: { shape: 'square', size: 0.2, black: false } }, { spot: { shape: 'circle', size: 0.9, black: false } }, { spot: { shape: 'circle', size: 0.2 } }, { loupe: { size: 500, zoom: 3 } }, { loupe: { size: 190.5, zoom: 3 } }, { loupe: { size: 190, zoom: 9 } }])
+    assert.equal((await pens('PUT', { body: { pens: { ...savedPens, ...bad } }, env })).response.status, 400, JSON.stringify(bad));
+});
+
 test('pens refuse what they should', async () => {
   const env = { ...env0, BANK: inkBucket() };
   assert.equal((await pens('GET', { env, signed: false })).response.status, 403);

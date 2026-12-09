@@ -250,7 +250,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (device.space && event.pointerType === "mouse") return;
       const tool = stylusEraser ? "eraser" : s.tool;
-      if (tool === "hand") return;
+      // The spotlight takes its own presses (Spotlight.tsx); none ever reach the page.
+      if (tool === "hand" || tool === "spotlight") return;
       if (event.pointerType === "touch") {
         // Palm rejection: once a stylus is in use, fingers pan and pinch.
         if (device.stylus) return;

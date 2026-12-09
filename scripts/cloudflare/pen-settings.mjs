@@ -1,4 +1,4 @@
-// The screen pen's pens and highlighters, its rail's place and the shapes' line (src/bank/annotations.ts SavedPens), saved on the site so each teacher's pens
+// The screen pen's pens and highlighters, its rail's place, the shapes' line, the spotlight and the magnifier (src/bank/annotations.ts SavedPens), saved on the site so each teacher's pens
 // follow them between computers. One small JSON object per teacher in the private R2 bucket, under
 // pen-settings/<hash of the signed-in email>.json. Only the signed-in teacher can read or write their own.
 import { teacherFolder } from './present-ink.mjs';
@@ -12,13 +12,16 @@ const toolList = (list) => Array.isArray(list) && list.length >= 1 && list.lengt
 const railPlace = (r) => r === undefined || ['right', 'left', 'top', 'bottom'].includes(r)
   || (!!r && typeof r === 'object' && Object.keys(r).length === 2 && [r.x, r.y].every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 20_000));
 const shapeLine = (l) => l === undefined || (!!l && typeof l === 'object' && /^#[0-9a-f]{6}$/.test(l.colour) && Number.isInteger(l.size) && l.size >= 0 && l.size <= 5);
+// The spotlight's starting shape, size and darkness, and the magnifier's size and zoom; both optional.
+const spot = (v) => v === undefined || (!!v && typeof v === 'object' && ['circle', 'strip'].includes(v.shape) && typeof v.size === 'number' && v.size >= 0.06 && v.size <= 0.45 && typeof v.black === 'boolean');
+const loupe = (v) => v === undefined || (!!v && typeof v === 'object' && Number.isInteger(v.size) && v.size >= 120 && v.size <= 400 && [2, 3, 4].includes(v.zoom));
 const colourList = (list) => Array.isArray(list) && list.length <= 6 && list.every(c => typeof c === 'string' && colour.test(c));
 
 /** Saved pens are sound when they have the shape the pen writes. */
 export function soundPens(p) {
   return !!p && p.schema === 1 && typeof p.updated === 'string' && p.updated.length <= 40 && toolList(p.pens) && toolList(p.highlighters)
     && Number.isInteger(p.pen) && p.pen >= 0 && p.pen < p.pens.length && Number.isInteger(p.highlighter) && p.highlighter >= 0 && p.highlighter < p.highlighters.length
-    && colourList(p.recentPens) && colourList(p.recentHighlighters) && railPlace(p.rail) && shapeLine(p.shapeLine);
+    && colourList(p.recentPens) && colourList(p.recentHighlighters) && railPlace(p.rail) && shapeLine(p.shapeLine) && spot(p.spot) && loupe(p.loupe);
 }
 
 /** GET: {pens} or {pens: null}. PUT {pens}: saves them (JSON only, so a cross-site form cannot write). */
@@ -40,6 +43,6 @@ export async function penSettings(request, env, claims) {
   try { body = JSON.parse(text); } catch { return json(400, { error: 'The pens could not be read.' }); }
   if (!soundPens(body?.pens)) return json(400, { error: 'The pens could not be read.' });
   const p = body.pens;
-  await env.BANK.put(key, JSON.stringify({ schema: 1, updated: p.updated, pens: p.pens, highlighters: p.highlighters, pen: p.pen, highlighter: p.highlighter, recentPens: p.recentPens, recentHighlighters: p.recentHighlighters, ...(p.rail === undefined ? {} : { rail: typeof p.rail === 'string' ? p.rail : { x: p.rail.x, y: p.rail.y } }), ...(p.shapeLine ? { shapeLine: { colour: p.shapeLine.colour, size: p.shapeLine.size } } : {}) }), { httpMetadata: { contentType: 'application/json' } });
+  await env.BANK.put(key, JSON.stringify({ schema: 1, updated: p.updated, pens: p.pens, highlighters: p.highlighters, pen: p.pen, highlighter: p.highlighter, recentPens: p.recentPens, recentHighlighters: p.recentHighlighters, ...(p.rail === undefined ? {} : { rail: typeof p.rail === 'string' ? p.rail : { x: p.rail.x, y: p.rail.y } }), ...(p.shapeLine ? { shapeLine: { colour: p.shapeLine.colour, size: p.shapeLine.size } } : {}), ...(p.spot ? { spot: { shape: p.spot.shape, size: p.spot.size, black: p.spot.black } } : {}), ...(p.loupe ? { loupe: { size: p.loupe.size, zoom: p.loupe.zoom } } : {}) }), { httpMetadata: { contentType: 'application/json' } });
   return json(200, { ok: true });
 }
