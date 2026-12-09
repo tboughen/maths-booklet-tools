@@ -53,6 +53,8 @@ import { examples as frequencyTrees } from "../../packages/frequency-tree-core/s
 import { renderSvg as frequencyTreeSvg } from "../../packages/frequency-tree-core/src";
 import { examples as constructions } from "../../packages/construction-core/src/examples";
 import { renderSvg as constructionSvg } from "../../packages/construction-core/src";
+import { examples as mapExamples, plainMaps } from "../../packages/map-core/src/examples";
+import { renderSvg as mapSvg } from "../../packages/map-core/src";
 import { examples as elevationExamples } from "../../packages/elevation-core/src/examples";
 import { renderSvg as elevationSvg } from "../../packages/elevation-core/src";
 import { examples as twoWayTables } from "../../packages/two-way-table-core/src/examples";
@@ -372,6 +374,16 @@ const constructionGalleryExam = constructions.map((example) => ({
   worked: example.worked,
 }));
 export const constructionGallery = withPlain("construction", plainConstructions, constructionGalleryExam);
+const mapGalleryExam = mapExamples.map((example) => ({
+  id: `map-${example.id}`,
+  title: example.title,
+  description: example.note,
+  sourceHref: example.sourceId ? source(example.sourceId) : undefined,
+  make: example.make,
+  render: (e: Parameters<typeof mapSvg>[0]) => mapSvg(e),
+  worked: example.worked,
+}));
+export const mapGallery = withPlain("map", plainMaps, mapGalleryExam);
 const elevationsGalleryExam = elevationExamples.map((example) => ({
   id: `elevations-${example.id}`,
   title: example.title,

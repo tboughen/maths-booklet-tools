@@ -35,6 +35,7 @@ const CUES: Record<DiagramKind, RegExp> = {
   "algebra-tiles": /algebra tiles?|\btiles?\b|like terms|collect(ing)? (like )?terms|simplif(y|ying) (the )?expression|zero pairs?/,
   "sample-space": /sample space|two dice|both dice|listing outcomes|list(ing)? (all )?(the |the possible )?outcomes|spinners?\b/,
   elevations: /plans? and elevation|elevation|plan view|isometric|\bplan\b/,
+  map: /\b(map|coast(line)?|island|lake|river|harbou?r|lighthouse|treasure)\b/,
   construction: /construct|bisect|perpendicular|locus|loci|bearing|scale drawing|map scale|compass/,
   triangle: /triangle|pythagoras|trigonometr|\bsine\b|cosine|tangent|soh ?cah|angle|hypotenuse/,
 };

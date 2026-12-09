@@ -23,6 +23,8 @@ import * as ftree from "../../packages/frequency-tree-core/src/index";
 import { printFacts as ftreePrintFacts } from "../../packages/frequency-tree-core/src/interchange";
 import * as construction from "../../packages/construction-core/src/index";
 import { printFacts as constructionPrintFacts } from "../../packages/construction-core/src/interchange";
+import * as map from "../../packages/map-core/src/index";
+import { printFacts as mapPrintFacts } from "../../packages/map-core/src/interchange";
 import * as elevations from "../../packages/elevation-core/src/index";
 import { printFacts as elevationsPrintFacts } from "../../packages/elevation-core/src/interchange";
 import * as twt from "../../packages/two-way-table-core/src/index";
@@ -87,6 +89,7 @@ export type DiagramSource =
   | { kind: "probability-tree"; envelope: tree.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "frequency-tree"; envelope: ftree.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "construction"; envelope: construction.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "map"; envelope: map.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "elevations"; envelope: elevations.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "two-way-table"; envelope: twt.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "angles"; envelope: angles.Envelope; outputView?: "pupil" | "answer" }
@@ -140,6 +143,10 @@ function familyPrintInfo(source: DiagramSource, crop?: Crop) {
   if (source.kind === "frequency-tree") {
     const view = source.outputView ?? "pupil", g = ftree.layout(ftree.forView(source.envelope, view));
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: ftreePrintFacts(source.envelope, view) };
+  }
+  if (source.kind === "map") {
+    const view = source.outputView ?? "pupil", g = map.layout(source.envelope, view);
+    return { physicalSizeCm: { width: +(g.width / 10).toFixed(2), height: +(g.height / 10).toFixed(2) }, printGuidance: mapPrintFacts(source.envelope, view) };
   }
   if (source.kind === "construction") {
     const view = source.outputView ?? "pupil", g = construction.layout(source.envelope, view);
