@@ -124,6 +124,8 @@ const MATHS_TOOLS: { value: MathsTool | "loupe"; label: string; icon: ReactNode 
   { value: "loupe", label: "Magnifier for the ruler and protractor", icon: lineArt(<><circle cx="13.5" cy="13.5" r="9"/><path d="M20 20l8.5 8.5"/><path d="M9.5 13.5h8M13.5 9.5v8"/></>) },
 ];
 
+const LOUPE_TOOL = MATHS_TOOLS[MATHS_TOOLS.length - 1];
+
 /** Close-up pens, as OneNote shows them: the end of the barrel, a silver collar and a large coloured nib. */
 function PenIcon({ kind, colour: chosen }: { kind: StrokeKind; colour: string }) {
   const colour = isSparkle(chosen) ? `url(#qb-rail-${chosen})` : chosen;
@@ -365,6 +367,8 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-add" title={highlighter ? "Add a highlighter" : "Add a pen"} aria-label={highlighter ? "Add a highlighter" : "Add a pen"} disabled={list.length >= 24} onClick={(e) => add(e.currentTarget)}><Plus size={18}/></button>
     </div>;
   };
+  const toolButton = (tool: typeof tools[number]) => <button key={tool.value} type="button" aria-pressed={p.tool === tool.value} className="qb-annotate-tool" title={`${tool.label} · ${tool.key}`} aria-label={tool.label} onClick={press(() => { setMenu(undefined); set({ tool: tool.value }); })}><tool.icon size={18}/></button>;
+  const mathsButton = (tool: typeof MATHS_TOOLS[number]) => <button key={tool.value} type="button" aria-pressed={mathsTools!.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools!.onToggle(tool.value))}>{tool.icon}</button>;
   const across = place === "top" || place === "bottom";
   return <div className={`qb-annotate-bar${place === "left" ? " is-left" : ""}${across ? ` is-horizontal is-${place}` : ""}${floating ? " is-floating" : ""}`} role="toolbar" aria-orientation={across ? "horizontal" : "vertical"} aria-label="Annotation tools (screen only)" data-drawing={drawing} onKeyDown={moveAlongRail} style={floating ? { left: `clamp(0px, ${floating.x}px, calc(100% - 64px))`, top: `clamp(0px, ${floating.y}px, calc(100% - 160px))` } : undefined}>
     <svg width="0" height="0" className="qb-annotate-defs" aria-hidden="true"><defs><linearGradient id="qb-pen-shade" x1="0" x2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55"/><stop offset=".45" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor="#000" stopOpacity=".28"/></linearGradient>
@@ -374,10 +378,13 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     {pens("pen")}
     {pens("highlighter")}
     <div className="qb-annotate-group" role="group" aria-label={mathsTools ? "Tools and maths tools" : "Tools"}>
-      {tools.map(tool => <button key={tool.value} type="button" aria-pressed={p.tool === tool.value} className="qb-annotate-tool" title={`${tool.label} · ${tool.key}`} aria-label={tool.label} onClick={press(() => { setMenu(undefined); set({ tool: tool.value }); })}><tool.icon size={18}/></button>)}
+      {/* In pairs down a two-wide rail (Tim, 9 Dec 2026): eraser and magnifier, the pointers, Select and Move, lines
+          and shapes, then the maths tools. */}
+      {toolButton(tools[0])}{mathsTools && mathsButton(LOUPE_TOOL)}
+      {tools.slice(1).map(toolButton)}
       <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
       <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, axes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
-      {mathsTools && MATHS_TOOLS.map(tool => <button key={tool.value} type="button" aria-pressed={mathsTools.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools.onToggle(tool.value))}>{tool.icon}</button>)}
+      {mathsTools && MATHS_TOOLS.filter(tool => tool !== LOUPE_TOOL).map(mathsButton)}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
       {/* The tracing paper's ink is undone and redone here too, when its change is the latest. */}
