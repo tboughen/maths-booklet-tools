@@ -473,7 +473,7 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
   const { head, body } = tableRows(item);
   // A tally cell's text is its count: its room is the marks' width, as on the SVG page.
   const markWidth = (c: Cell | undefined, bold = false) => (!c ? 0 : c.tally ? tallyWidth(tallyCount(c.text) ?? 0, size) : cellWidth(c.text, bold));
-  // A tally column keeps room for its largest count, or TALLY_ROOM strokes, as on the SVG page.
+  // A tally column keeps room for its widest marks, and at least TALLY_ROOM strokes where pupils draw, as on the SVG page.
   const natural = head.map((h, j) => Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5);
   const total = natural.reduce((a, b) => a + b, 0);
   if (total > w + 0.01) ctx.issues.push({ ...ctx.where, message: `A table needs ${Math.round((total - w) * 100) / 100} mm more width than the column has.` });

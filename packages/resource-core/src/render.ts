@@ -133,7 +133,7 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     return tall(r.filter((c) => !c.tally).map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
   };
   const headH = rowH(head);
-  // A tally column keeps room for its largest count, or TALLY_ROOM strokes, so blank cells have room to draw in.
+  // A tally column keeps room for its widest marks, and at least TALLY_ROOM strokes where pupils draw tallies.
   const natural = head.map((h, j) =>
     Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5,
   );
