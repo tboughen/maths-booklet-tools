@@ -1084,7 +1084,7 @@ test.describe("Present on a touch screen", () => {
 });
 
 
-test("a live tool chip opens the tool over the lesson, in Display too, and Back to lesson returns", async ({ page }) => {
+test("a live tool chip opens the Live board over the lesson, with the question beside it, in Display too", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   const present = page.getByRole("region", { name: /^Present A7\.04/ });
@@ -1093,22 +1093,34 @@ test("a live tool chip opens the tool over the lesson, in Display too, and Back 
   // Blue, and shown even with the NCETM links ticked off.
   await expect(side3.locator(".present-page-chip.is-live")).toHaveText("Live tool y = 2x + 1");
   await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
-  const live = present.getByRole("dialog", { name: "Live tool" });
+  const live = present.getByRole("dialog", { name: /^Live tool/ });
+  // The printed question beside the tool, and the tool with no settings showing until Set up.
+  await expect(live.locator(".live-question-crop canvas")).toHaveCount(1);
   await expect(live.locator(".live-graph-table td")).toHaveCount(12);
   await expect(live.getByRole("slider")).toHaveCount(0);
-  await live.getByRole("button", { name: "Full tool" }).click();
+  await live.getByRole("button", { name: "Set up" }).click();
   await expect(live.getByRole("slider")).toHaveCount(2);
-  await live.getByRole("button", { name: "Back to lesson" }).click();
+  await live.locator(".present-model-head h2").click();
+  await expect(live.getByRole("slider")).toHaveCount(0);
+  // One step at a time, with Back; the arrow keys step too.
+  await live.getByRole("button", { name: "Next value" }).click();
+  await expect(live.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(live.getByRole("button", { name: "y is −1 when x is −1" })).toBeVisible();
+  await live.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(live.getByRole("button", { name: "Fill in y when x is −1" })).toBeVisible();
+  await live.getByRole("button", { name: "Back to page 3" }).click();
   await expect(live).toHaveCount(0);
-  // Display keeps the badge on the question; Escape with the pen down leaves the tool first.
+  // Display keeps the badge on the question; the board opens where the class left it. Escape with the pen down leaves the tool first.
   await present.getByRole("button", { name: "Display" }).click();
   await side3.scrollIntoViewIfNeeded();
   await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
   await expect(live).toBeVisible();
   await expect(present.locator(".qb-annotate-bar")).toBeVisible();
-  // The tool's own buttons work with the pen out.
-  await live.getByRole("button", { name: "Next value" }).click();
   await expect(live.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
+  // The foot's buttons work with the pen out.
+  await live.getByRole("button", { name: "Next value" }).click();
+  await expect(live.getByRole("button", { name: "y is −1 when x is −1" })).toBeVisible();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(live).toHaveCount(0);

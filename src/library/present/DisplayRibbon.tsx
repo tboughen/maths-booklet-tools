@@ -26,7 +26,8 @@ type Popup = "tray" | "clock" | "wheel" | null;
 const SETTLE_MS = 300;
 
 type Props = {
-  kind: "starter" | "booklet";
+  /** A live tool on its own (from the Live tools page) has no pages and no answers: the ribbon is its clock and Exit. */
+  kind: "starter" | "booklet" | "live";
   /** Pages in the file. */
   pages: number;
   /** A starter run: the starter number on each page (page 1 is starter 4 in a run that starts at 4). */
@@ -209,7 +210,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
     <label className="present-clock-chime" onMouseDown={(e) => e.preventDefault()}><input type="checkbox" checked={c.sound} onChange={(e) => c.setSound(e.target.checked)} />Chime when time is up</label>
   </div>;
 
-  const list = starter
+  const list = kind === "live" ? null : starter
     ? <div className="present-ribbon-numbers" role="group" aria-label="Starters">
         {numbers.map((n, i) => <button key={n} type="button" aria-pressed={i + 1 === page} aria-label={`Starter ${n}`} onClick={() => goTo(i + 1)}>{n}</button>)}
       </div>
@@ -231,7 +232,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
         <button type="button" aria-label={folded ? "Show the ribbon" : "Fold the ribbon"} title={folded ? "Show the ribbon" : "Fold the ribbon"} onClick={() => { setPopup(null); setFolded((f) => !f); }}>{folded ? <ChevronLeft size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}</button>
         {folded && <>
           <button type="button" className="present-ribbon-mini" data-popup="clock" data-watch={c.watch || undefined} data-done={c.done || undefined} aria-label={c.board ? "Clock on the board. Set the clock" : clockLabel} aria-expanded={popup === "clock"} title="Set the clock · Space starts or pauses" onClick={() => togglePopup("clock")}>{c.board ? <Clock size={18} aria-hidden="true" /> : shown}</button>
-          {starter
+          {kind === "live" ? null : starter
             ? <span className="present-ribbon-place" aria-label={`Starter ${place}`}>{place}</span>
             : <button type="button" className="present-ribbon-place" data-popup="wheel" aria-expanded={popup === "wheel"} aria-label={`Page ${place}${lesson ? `, ${lesson.title}` : ""}. Choose a page`} onClick={() => togglePopup("wheel")}>
                 {lesson && <small>{lesson.label}</small>}{place}
@@ -240,8 +241,8 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
         <span className="present-ribbon-gap" />
         <button type="button" aria-pressed={annotating} aria-label="Annotate" title="Annotate · P" onClick={toggleAnnotate}><Pencil size={20} aria-hidden="true" /></button>
         {next && <button type="button" aria-label={next.label} title={next.title} onClick={next.go}><ArrowRight size={20} aria-hidden="true" /></button>}
-        <button type="button" data-popup="tray" aria-label="More" aria-expanded={popup === "tray"} title="More" onClick={() => togglePopup("tray")}><MoreHorizontal size={20} aria-hidden="true" /></button>
-        <button type="button" className="present-ribbon-eye" aria-pressed={answers} disabled={!canAnswer} aria-label={answers ? "Hide answers" : "Show answers"} title={canAnswer ? `${answers ? "Hide" : "Show"} answers · A` : "No answers copy"} onClick={() => setAnswers(!answers)}><Eye size={22} aria-hidden="true" /></button>
+        {(kind !== "live" || overlays) && <button type="button" data-popup="tray" aria-label="More" aria-expanded={popup === "tray"} title="More" onClick={() => togglePopup("tray")}><MoreHorizontal size={20} aria-hidden="true" /></button>}
+        {kind !== "live" && <button type="button" className="present-ribbon-eye" aria-pressed={answers} disabled={!canAnswer} aria-label={answers ? "Hide answers" : "Show answers"} title={canAnswer ? `${answers ? "Hide" : "Show"} answers · A` : "No answers copy"} onClick={() => setAnswers(!answers)}><Eye size={22} aria-hidden="true" /></button>}
         <span className="present-ribbon-rule" aria-hidden="true" />
         <button type="button" className="present-ribbon-exit" aria-label="Exit Display" title="Exit Display · Esc" onClick={exit}><LogOut size={18} aria-hidden="true" />Exit</button>
       </div>

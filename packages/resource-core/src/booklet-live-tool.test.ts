@@ -48,3 +48,15 @@ describe("live tool links", () => {
   });
 
 });
+
+describe("live tool spots (the board's question card)", () => {
+  it("finds the section's cards on the side where its heading prints", async () => {
+    const { liveToolSpots } = await import("./booklet-launch");
+    const spots = liveToolSpots(booklet({ liveTool: NETS }));
+    expect(spots).toHaveLength(1);
+    expect(spots[0]).toMatchObject({ url: NETS.url, title: "Nets", side: 1 });
+    expect(spots[0].w).toBeGreaterThan(100);
+    expect(spots[0].h).toBeGreaterThan(5);
+    expect(liveToolSpots(booklet({}))).toEqual([]);
+  });
+});

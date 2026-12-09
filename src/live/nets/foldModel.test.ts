@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CUBE_NETS, cuboidNet, squaresNet, type Pt } from "../../../packages/net-core/src/presets";
 import { facesOf, type Net } from "../../../packages/net-core/src/index";
-import { apply, closes, foldModel, placeFaces, STOP } from "./foldModel";
+import { apply, closes, foldAt, foldBack, foldModel, foldNext, foldOrder, placeFaces, STOP } from "./foldModel";
 
 const netOf = (shapes: Pt[][]): Net => ({ id: "n1", solid: "cube", caption: { text: "", show: "show" }, size: { across: 0, down: 0 }, faces: facesOf(shapes), vertices: [], edges: [] });
 const cells = (c: Pt[]) => netOf(squaresNet(c));
@@ -80,5 +80,23 @@ describe("live nets fold model", () => {
     // A row of four squares with a 2-long face on the end: it folds down onto the first square's wall and is bigger than it.
     const m = foldModel(netOf([[[0, 0], [1, 0], [1, 1], [0, 1]], [[1, 0], [2, 0], [2, 1], [1, 1]], [[2, 0], [3, 0], [3, 1], [2, 1]], [[3, 0], [4, 0], [4, 1], [3, 1]], [[4, 0], [6, 0], [6, 1], [4, 1]]] as Pt[][]));
     expect(m.faces.some((f) => f.limit === STOP)).toBe(true);
+  });
+});
+
+describe("live nets fold steps", () => {
+  const model = foldModel(cells([...CUBE_NETS[4]]));
+  it("folds one face a step and Back lays the last one flat", () => {
+    let folds: number[] = [];
+    expect(foldAt(model, folds)).toBe(0);
+    const order = foldOrder(model);
+    for (let i = 0; i < order.length; i++) folds = foldNext(model, folds);
+    expect(foldAt(model, folds)).toBe(order.length);
+    const back = foldBack(model, folds);
+    expect(foldAt(model, back)).toBe(order.length - 1);
+    expect(back[order[order.length - 1]]).toBe(0);
+  });
+  it("Back after the slider lays every face flat", () => {
+    const half = model.faces.map(() => 0.5);
+    expect(foldBack(model, half).every((f) => f === 0)).toBe(true);
   });
 });

@@ -11,10 +11,7 @@
   display: flex;
   gap: 6px;
 }
-.live-tabs button,
-.live-controls button,
-.live-settings button,
-.live-picker button {
+.live-tabs button {
   font: inherit;
   padding: 6px 14px;
   border: 1px solid #c8ced6;
@@ -23,92 +20,161 @@
   color: #1d2733;
   cursor: pointer;
 }
-.live-tabs button[aria-selected="true"],
-.live-controls button[aria-pressed="true"],
-.live-settings button[aria-pressed="true"],
-.live-picker button[aria-pressed="true"] {
+.live-tabs button[aria-selected="true"] {
   background: var(--live, #0a72c9);
   border-color: var(--live, #0a72c9);
   color: white;
 }
-.live-controls button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.live-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
-  gap: 16px;
-  flex: 1;
-  min-height: 560px;
-}
-.live-board {
+
+/* The board (LiveBoard.tsx): the Model board's frame, with the tool's card in live blue. */
+.live-page-board {
   position: relative;
-  background: white;
-  border: 1px solid #dde2e8;
+  flex: 1 1 auto;
+  height: calc(100vh - 190px);
+  min-height: 600px;
+}
+.present-live-board.is-in-page {
+  padding: 0;
+  background: transparent;
+}
+.present-live-board.is-in-page .present-model-sheet {
+  width: 100%;
   border-radius: 12px;
+}
+.present-live-board .present-model-head {
+  position: relative;
+}
+.present-model-cards.is-live {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+.present-model-cards.is-live.is-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.present-model-card.is-live {
+  border-color: #0a72c9;
+}
+.present-model-card.is-live .present-model-card-head h3 {
+  color: #0a72c9;
+}
+.live-body {
+  display: flex;
+}
+.live-scaled {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+.live-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  background: white;
+}
+.live-question {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.live-question-crop {
+  position: relative;
+  flex: none;
   overflow: hidden;
-  display: flex;
 }
-.live-settings {
+.live-question-page {
+  position: absolute;
+}
+.live-question-ink {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.live-fold-slider {
+  accent-color: #173c65;
+  width: 170px;
+}
+
+/* Set up: a card under its button that closes on a click anywhere else, like the ribbon's clock card. */
+.live-setup {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 9;
+  width: 340px;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: white;
+  border: 2px solid #173c65;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(11, 32, 58, 0.25);
+  font-size: 17px;
+  color: #17212e;
+}
+.live-setup-row {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   gap: 10px;
-  align-items: stretch;
 }
-.live-settings label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 0.9rem;
+.live-setup-row i {
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  font-size: 1.25em;
+  width: 1em;
 }
-.live-settings select,
-.live-settings input {
+.live-setup-row input[type="range"] {
+  flex: 1;
+  accent-color: #173c65;
+}
+.live-setup-row output {
+  min-width: 2.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.live-setup-row input[type="number"] {
   font: inherit;
+  width: 4em;
   padding: 4px 6px;
 }
-.live-picker {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+.live-setup select {
+  font: inherit;
+  flex: 1;
+  padding: 4px 6px;
 }
-.live-controls {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #ffffffe6;
-  padding: 6px 10px;
+.live-setup button {
+  font: inherit;
+  font-weight: 700;
+  border: 2px solid #173c65;
   border-radius: 10px;
-  box-shadow: 0 1px 4px #0002;
+  background: white;
+  color: #173c65;
+  padding: 6px 12px;
+  cursor: pointer;
 }
-.live-controls label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-family: "STIX Two Text", "STIX Two Math", serif;
-  font-size: 1.15rem;
+.live-setup button[aria-pressed="true"] {
+  background: #173c65;
+  color: white;
 }
-.live-controls output {
-  min-width: 2.2em;
+
+/* Colour on the board (screen only, shared with the Model board): the run blue, the rise green, the equation red. */
+.present-live-board.is-colour .live-run {
+  stroke: #1565c0;
 }
-.live-controls input[type="range"] {
-  accent-color: var(--live, #0a72c9);
-  width: 160px;
+.present-live-board.is-colour .live-rise {
+  stroke: #2e7d32;
+}
+.present-live-board.is-colour .gradient-triangle-labels text:not([aria-hidden]):nth-of-type(2) {
+  fill: #1565c0;
+}
+.present-live-board.is-colour .gradient-triangle-labels text:not([aria-hidden]):nth-of-type(4) {
+  fill: #2e7d32;
+}
+.present-live-board.is-colour .equation-label text:not([aria-hidden]) {
+  fill: #cc0000;
 }
 
 /* Nets */
 .live-nets {
   position: relative;
-  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -122,7 +188,7 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: calc(100% - 60px);
+  height: 100%;
   cursor: grab;
 }
 .live-nets-stage {
@@ -186,12 +252,12 @@
 /* Straight-line graph */
 .live-graph {
   position: relative;
-  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
+  gap: 18px;
+  padding: 16px;
+  box-sizing: border-box;
 }
 .live-graph-plot {
   flex: 1;
@@ -208,13 +274,11 @@
 .live-graph-table {
   border-collapse: collapse;
   font-family: "STIX Two Text", "STIX Two Math", serif;
-  font-size: 1.5rem;
+  flex: none;
 }
 .live-graph-table th,
 .live-graph-table td {
-  border: 1.5px solid black;
-  min-width: 2.6em;
-  height: 1.8em;
+  border: 2px solid black;
   text-align: center;
   padding: 0;
   font-weight: normal;
@@ -223,32 +287,11 @@
   font: inherit;
   width: 100%;
   height: 100%;
-  min-height: 1.8em;
   border: 0;
+  display: block;
   background: transparent;
   cursor: pointer;
 }
 .live-graph-cell:hover {
   background: #0a72c914;
-}
-@media (max-width: 900px) {
-  .live-layout {
-    grid-template-columns: 1fr;
-  }
-}
-.live-controls button {
-  white-space: nowrap;
-}
-.live-graph .live-controls {
-  position: static;
-  transform: none;
-  box-shadow: none;
-}
-.live-layout.is-board-only {
-  grid-template-columns: minmax(0, 1fr);
-}
-.live-picker button {
-  font-family: "STIX Two Text", "STIX Two Math", serif;
-  font-size: 1.2rem;
-  min-width: 2.6em;
 }

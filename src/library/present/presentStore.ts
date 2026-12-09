@@ -13,7 +13,9 @@ import type { Stroke } from "../../bank/annotations";
 import { siteBase } from "../../site/routes";
 
 export type Stopped = { side: number; at: string; flag: boolean };
-export type ClassRecord = { schema: 1; sides: Record<string, Stroke[]>; stopped?: Stopped; updated: string };
+/** What the class saw on a live tool, by its ink key (`live-…`): the board's own record (src/live/LiveBoard.tsx). */
+export type LiveViews = Record<string, { href: string; [k: string]: unknown }>;
+export type ClassRecord = { schema: 1; sides: Record<string, Stroke[]>; stopped?: Stopped; live?: LiveViews; updated: string };
 export type RecentClass = { name: string; last: string };
 
 let teacher = "";
@@ -89,10 +91,11 @@ export function rememberLastClass(resourceId: string, name: string | undefined) 
 const tidy = (strokes: Stroke[]) => strokes.map((s) => ({ ...s, points: s.points.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10] as [number, number]) }));
 
 /** The record Present saves: empty sides left out, points tidied. */
-export function classRecord(sides: Record<string, Stroke[]>, stopped: Stopped | undefined, now = new Date().toISOString()): ClassRecord {
+export function classRecord(sides: Record<string, Stroke[]>, stopped: Stopped | undefined, now = new Date().toISOString(), live?: LiveViews): ClassRecord {
   const kept: Record<string, Stroke[]> = {};
   for (const [side, strokes] of Object.entries(sides)) if (strokes.length) kept[side] = tidy(strokes);
-  return { schema: 1, sides: kept, stopped, updated: now };
+  const views = live && Object.keys(live).length ? { live } : {};
+  return { schema: 1, sides: kept, stopped, ...views, updated: now };
 }
 
 /** Saves a class's ink and place for one build in this browser. Returns false when the browser refuses (storage full or blocked). */

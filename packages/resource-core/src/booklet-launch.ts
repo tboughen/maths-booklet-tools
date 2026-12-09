@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import { cardSchema, type Card } from "./schema";
-import { lessonLabels, validateBooklet, type Booklet } from "./booklet";
+import { lessonLabels, sectionTitle, validateBooklet, type Booklet } from "./booklet";
 import { renderBooklet, type BookletRenderOptions } from "./booklet-render";
 import { modelCard, modelSection, quietScaling, type ModelStage, type ModelStep } from "./booklet-model";
 
@@ -105,6 +105,32 @@ export function launchSpots(source: LaunchSource, options: Pick<BookletRenderOpt
     if (spot && first) spots.push({ launch: i, side: spot.page - first + 1, x: spot.x, y: spot.y, w: spot.w, h: spot.h, label: number == null ? "the question" : `Q${number}`, sides, ...(model?.cards.length ? { model } : {}) });
   });
   return spots;
+}
+
+/** A section with a live tool (docs/tools/LIVE-TOOLS.md): where its questions print, for the board's question card. */
+export type LiveToolSpot = { url: string; title: string; /** The section's first question, e.g. "Q4", when it is numbered. */ label?: string;
+  /** The lesson's own side (1-based) and the section's cards there, in millimetres. */ side: number; x: number; y: number; w: number; h: number };
+
+/** Every live tool's section in a lesson booklet, on the side where its heading prints (the pupil copy). */
+export function liveToolSpots(booklet: Booklet): LiveToolSpot[] {
+  const lessons = booklet.document.lessons;
+  if (!lessons.some((l) => l.sections.some((s) => s.liveTool))) return [];
+  const rendered = renderBooklet(booklet, { view: "pupil", style: "mathsdock" });
+  const out: LiveToolSpot[] = [];
+  lessons.forEach((lesson, li) => {
+    const labels = lessonLabels(lesson), first = rendered.lessonPages[li];
+    lesson.sections.forEach((section, si) => {
+      if (!section.liveTool || !first) return;
+      const cards = rendered.cards.filter((c) => c.lesson === li && c.section === si);
+      if (!cards.length) return;
+      const page = Math.min(...cards.map((c) => c.page)), here = cards.filter((c) => c.page === page);
+      const x0 = Math.min(...here.map((c) => c.x)), y0 = Math.min(...here.map((c) => c.y));
+      const x1 = Math.max(...here.map((c) => c.x + c.w)), y1 = Math.max(...here.map((c) => c.y + c.h));
+      const n = labels[si]?.find((l) => l != null);
+      out.push({ url: section.liveTool.url, title: sectionTitle(section), ...(n != null ? { label: `Q${n}` } : {}), side: page - first + 1, x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    });
+  });
+  return out;
 }
 
 /** One launch card drawn as the booklet draws it, cropped to the card: an SVG in millimetres and its size. */
