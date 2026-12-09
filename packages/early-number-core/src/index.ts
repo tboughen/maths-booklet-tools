@@ -587,6 +587,8 @@ function random(seed: number) {
 }
 const BOX_PAD = 2.6;
 const FIVES_GAP = 3.4;
+/** In fives the objects sit a little closer (the gap between fives keeps the groups apart), so ten fit a half-width A4 card (89 mm). */
+export const FIVES_PITCH = 8.2;
 const SCATTER_CELL = 10.6;
 const RING_GAP = 3;
 /** Centres of every object (drawn ones, then hidden answers), relative to the item's top left, and its size. */
@@ -623,10 +625,10 @@ export function objectPlaces(i: Objects): { places: { x: number; y: number }[]; 
   for (let k = 0; k < n; k++) {
     const c = k % 10,
       r = Math.floor(k / 10);
-    places.push({ x: pad + ringRoom + OBJECT_PITCH * (c + 0.5) + (c >= 5 ? FIVES_GAP : 0) + (r === 0 && k >= i.ring ? gap : 0), y: pad + ringRoom + OBJECT_PITCH * (r + 0.5) + r * 1.6 });
+    places.push({ x: pad + ringRoom + FIVES_PITCH * (c + 0.5) + (c >= 5 ? FIVES_GAP : 0) + (r === 0 && k >= i.ring ? gap : 0), y: pad + ringRoom + OBJECT_PITCH * (r + 0.5) + r * 1.6 });
   }
   const rows = Math.ceil(n / 10);
-  return { places, w: perRow * OBJECT_PITCH + (perRow > 5 ? FIVES_GAP : 0) + gap + (pad + ringRoom) * 2, h: rows * OBJECT_PITCH + (rows - 1) * 1.6 + (pad + ringRoom) * 2 };
+  return { places, w: perRow * FIVES_PITCH + (perRow > 5 ? FIVES_GAP : 0) + gap + (pad + ringRoom) * 2, h: rows * OBJECT_PITCH + (rows - 1) * 1.6 + (pad + ringRoom) * 2 };
 }
 function objectsSvg(i: Objects, d: EarlyDocument): string {
   const T = TONES[d.print],

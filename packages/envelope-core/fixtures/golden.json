@@ -1526,14 +1526,14 @@
  "early-number/example-groups-of-five-worked": {
   "schemaVersion": 1,
   "contentHash": "18fb37efe87efdd9122dddf97bb3ca002e305a3a21d35959a614c4ec6b455126",
-  "pupilSvg": "5582ee1db8a1c2252706ff81028526523d429227258a972a2ab03e81e6d15265",
-  "answerSvg": "5582ee1db8a1c2252706ff81028526523d429227258a972a2ab03e81e6d15265"
+  "pupilSvg": "be4ef753f31e65d55749d5ae4e922cbdb66d12bcdb6add811b086cb61641926f",
+  "answerSvg": "be4ef753f31e65d55749d5ae4e922cbdb66d12bcdb6add811b086cb61641926f"
  },
  "early-number/example-groups-of-five": {
   "schemaVersion": 1,
   "contentHash": "f47a44ee3f0fc9a7144d2ca1088dfa58ed6cfd9e7f9375c4a0f13059aab850a0",
-  "pupilSvg": "fff64cc2f338eba9c9fdd191652a8098f72fd119f854bd898e3d7ac82ef8e466",
-  "answerSvg": "4f4bbb5fa0534959afcd9b1bbfaef7e14ca1e42b78682d1bf721e253a1ae2937"
+  "pupilSvg": "2293641bf940d580e3a7f333b51ad5658bee042234a4995f7323dc091ef8ad0b",
+  "answerSvg": "639c1e78fc7fc2753c87fc0a9826905c28393112126615e814263418cacec1b8"
  },
  "early-number/example-how-many-worked": {
   "schemaVersion": 1,

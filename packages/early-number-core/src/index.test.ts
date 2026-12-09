@@ -47,7 +47,9 @@ describe("early number core", () => {
     const row = m.objectPlaces({ ...m.newObjects("n1", 20) });
     expect(row.w).toBeLessThanOrEqual(m.ROW_MM);
     const fives = m.objectPlaces({ ...m.newObjects("n1", 17), arrange: "fives" });
-    expect(fives.places[5].x - fives.places[4].x).toBeCloseTo(m.OBJECT_PITCH + 3.4, 6);
+    expect(fives.places[5].x - fives.places[4].x).toBeCloseTo(m.FIVES_PITCH + 3.4, 6);
+    // Ten in fives fit a half-width A4 card (89.3 mm), so two groups of five pair on one row of a booklet.
+    expect(m.objectPlaces({ ...m.newObjects("n1", 10), arrange: "fives" }).w).toBeLessThanOrEqual(89.3);
     expect(fives.places[10].y).toBeGreaterThan(fives.places[9].y);
     const s1 = m.objectPlaces({ ...m.newObjects("n1", 12), arrange: "scatter", seed: 5 }),
       s2 = m.objectPlaces({ ...m.newObjects("n1", 12), arrange: "scatter", seed: 5 });

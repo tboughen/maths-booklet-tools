@@ -28,7 +28,7 @@ omit prints nothing in either copy. Nothing is ever counted or filled in for the
 
 ## Size and print
 
-Physical size is fixed: ten frame cells 15 mm, counters 11.2 mm, objects 7.6 mm on an 8.6 mm pitch, track squares
+Physical size is fixed: ten frame cells 15 mm, counters 11.2 mm, objects 7.6 mm on an 8.6 mm pitch (8.2 mm in fives, so ten fit a half-width card), track squares
 12 mm, cards 36 x 46 mm, part-whole circles 22 mm (whole) and 20 mm (parts), labels in 9 mm answer boxes. Too many
 items for the width is an export issue, never a shrink.
 
