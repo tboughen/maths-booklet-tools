@@ -677,6 +677,26 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
               </select>
             </label>
           </div>
+          <div className="pt-fields">
+            <label>
+              Ring numbers
+              <DraftField
+                key={`${item.id}-ringed`}
+                label={`Item ${L}: ringed numbers`}
+                value={(item.ringed ?? []).join(", ")}
+                maxLength={60}
+                disabled={blocked}
+                onCommit={(text) => {
+                  const parts = text.split(/[\s,]+/).filter(Boolean);
+                  if (parts.some((p) => !/^\d+$/.test(p)))
+                    return commit(() => {
+                      throw Error("Type the numbers to ring as whole numbers, such as 6 or 6, 7.");
+                    });
+                  return change(item.id, (i) => void ((i as typeof item).ringed = parts.map(Number)), "ring numbers");
+                }}
+              />
+            </label>
+          </div>
           <p className="pt-note">Click a square to change it: shown, blank (no answer), hidden answer.</p>
           {shown > 0 && (
             <div className="pt-row">
@@ -1082,6 +1102,18 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                           {v}
                         </option>
                       ))}
+                    </select>
+                  </label>
+                  <label>
+                    Rows
+                    <select
+                      aria-label="Rows"
+                      value={d.align ?? "centre"}
+                      disabled={blocked}
+                      onChange={(ev) => commit(() => setDocument(e, { align: ev.target.value === "left" ? "left" : undefined }), "change rows")}
+                    >
+                      <option value="centre">Centred</option>
+                      <option value="left">Start together (to compare)</option>
                     </select>
                   </label>
                   <label>

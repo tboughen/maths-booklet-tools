@@ -133,6 +133,8 @@ export const trackSchema = z
     blank: z.array(whole(MAX_TRACK)).max(MAX_TRACK + 1),
     /** Numbers left as empty squares for pupils, printed on the answers copy. */
     hidden: z.array(whole(MAX_TRACK)).max(MAX_TRACK + 1),
+    /** Numbers ringed on the track, such as the start number for "one more than 6". Left out when none. */
+    ringed: z.array(whole(MAX_TRACK)).max(MAX_TRACK + 1).optional(),
     label: valueSchema,
   })
   .strict();
@@ -158,6 +160,8 @@ export const documentSchema = z
     letters: z.boolean(),
     /** Items in each row, 1-6. Left out, a row fills the page width. */
     perRow: z.number().int().min(1).max(6).optional(),
+    /** "left" starts every row at the same place, so rows of objects line up one-to-one for comparing. Rows are centred when left out. */
+    align: z.literal("left").optional(),
     /** Bold lines (U111). Normal lines are the default and are never saved. */
     lines: z
       .enum(LINE_WEIGHTS)
@@ -256,6 +260,16 @@ export function validate(input: unknown): Envelope {
         if (n < i.start || n > i.end) throw Error(`${n} is not on the track from ${i.start} to ${i.end}.`);
         if (seen.has(n)) throw Error(`${n} is listed twice: a square is either blank or hidden.`);
         seen.add(n);
+      }
+      if (i.ringed) {
+        const rings = new Set<number>();
+        for (const n of i.ringed) {
+          if (n < i.start || n > i.end) throw Error(`${n} is not on the track from ${i.start} to ${i.end}, so it can't be ringed.`);
+          if (rings.has(n)) throw Error(`${n} is ringed twice.`);
+          rings.add(n);
+        }
+        if (!i.ringed.length) delete i.ringed;
+        else i.ringed.sort((a, b) => a - b);
       }
       i.blank.sort((a, b) => a - b);
       i.hidden.sort((a, b) => a - b);
@@ -452,7 +466,7 @@ export function setTrackRange(e: Envelope, itemId: string, start: number, end: n
 export function setDocument(e: Envelope, change: Partial<Omit<EarlyDocument, "items">>): Envelope {
   const n = clone(e);
   Object.assign(n.document, change);
-  for (const k of ["perRow", "lines"] as const) if (k in change && change[k] === undefined) delete n.document[k];
+  for (const k of ["perRow", "align", "lines"] as const) if (k in change && change[k] === undefined) delete n.document[k];
   return validate(n);
 }
 
@@ -736,6 +750,8 @@ function trackSvg(i: Track): string {
     const state = squareState(i, s.n);
     if (state === "show" || (state === "hidden" && REVEALED.has(i)))
       out.push(text(String(s.n), s.x + TRACK_SQUARE / 2, s.y + TRACK_SQUARE / 2 + TRACK_FONT * 0.35, TRACK_FONT, state === "hidden" ? answerInk(i) : "black"));
+    // A ring is part of the question (a start number), so it prints in both copies.
+    if (i.ringed?.includes(s.n)) out.push(`<circle cx="${num(s.x + TRACK_SQUARE / 2)}" cy="${num(s.y + TRACK_SQUARE / 2)}" r="4.9" fill="none" stroke="black" stroke-width="0.6"/>`);
   }
   return out.join("");
 }
@@ -825,7 +841,7 @@ export function layout(e: Envelope) {
   grouped.forEach((row, r) => {
     const tall = Math.max(...row.map((i) => itemSize(i).h));
     const labelled = row.some((i) => i.label.show !== "omit");
-    let x = MARGIN + (content - rowWidths[r]) / 2;
+    let x = MARGIN + (d.align === "left" ? 0 : (content - rowWidths[r]) / 2);
     for (const i of row) {
       const s = itemSize(i),
         cell = cellWidth(i),

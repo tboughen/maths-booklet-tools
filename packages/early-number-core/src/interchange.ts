@@ -50,6 +50,7 @@ const trackInput = z
     perLine: core.trackSchema.shape.perLine.optional(),
     blank: z.array(trackNumber).max(core.MAX_TRACK + 1).optional(),
     hidden: z.array(trackNumber).max(core.MAX_TRACK + 1).optional(),
+    ringed: z.array(trackNumber).max(core.MAX_TRACK + 1).optional().describe("Numbers ringed in both copies, such as the start of one more."),
     label: label.optional(),
   })
   .strict();
@@ -66,6 +67,7 @@ export const specSchema = z
     print: core.documentSchema.shape.print.optional(),
     letters: z.boolean().optional(),
     perRow: z.number().int().min(1).max(6).optional(),
+    align: z.enum(["centre", "left"]).optional().describe("left starts every row at the same place, for comparing rows one-to-one."),
     lines: z.enum(LINE_WEIGHTS).optional(),
   })
   .strict();
@@ -79,6 +81,7 @@ const settingsInput = z
     print: core.documentSchema.shape.print,
     letters: z.boolean(),
     perRow: z.number().int().min(1).max(6).nullable(),
+    align: z.enum(["centre", "left"]),
     lines: z.enum(LINE_WEIGHTS),
   })
   .partial()
@@ -144,7 +147,7 @@ export function buildItem(itemId: string, input: z.infer<typeof itemInput>): cor
     };
   if (input.type === "track") {
     const start = input.start ?? 0;
-    return { ...core.newTrack(itemId, start, input.end ?? Math.min(core.MAX_TRACK, start + 10)), ...(input.perLine ? { perLine: input.perLine } : {}), blank: input.blank ?? [], hidden: input.hidden ?? [], label: toValue(input.label) };
+    return { ...core.newTrack(itemId, start, input.end ?? Math.min(core.MAX_TRACK, start + 10)), ...(input.perLine ? { perLine: input.perLine } : {}), blank: input.blank ?? [], hidden: input.hidden ?? [], ...(input.ringed?.length ? { ringed: input.ringed } : {}), label: toValue(input.label) };
   }
   return { ...core.newCard(itemId, input.number), digit: input.digit ?? "show", word: input.word ?? "show", label: toValue(input.label) };
 }
@@ -155,6 +158,8 @@ function settings(e: core.Envelope, s: z.infer<typeof settingsInput>): core.Enve
   if (s.letters !== undefined) d.letters = s.letters;
   if (s.perRow === null) delete d.perRow;
   else if (s.perRow !== undefined) d.perRow = s.perRow;
+  if (s.align === "left") d.align = "left";
+  else if (s.align === "centre") delete d.align;
   if (s.lines === "bold") d.lines = "bold";
   else if (s.lines === "normal") delete d.lines;
   return core.validate(n);
@@ -171,7 +176,7 @@ export function create(input: unknown): core.Envelope {
   if (s.example) e = examples.find((x) => x.id === s.example)!.make(false);
   else if (s.items) e = core.envelopeOf(core.documentOf(s.items.map((i, k) => buildItem(`n${k + 1}`, i))));
   else e = core.create();
-  e = settings(e, { print: s.print, letters: s.letters, perRow: s.perRow, lines: s.lines });
+  e = settings(e, { print: s.print, letters: s.letters, perRow: s.perRow, align: s.align, lines: s.lines });
   if (s.worked) e = core.workedVersion(e);
   return e;
 }

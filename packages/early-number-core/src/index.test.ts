@@ -225,4 +225,16 @@ describe("early number connector", () => {
     const tall = m.envelopeOf(m.documentOf(Array.from({ length: 8 }, (_, k) => ({ ...m.newTrack(`n${k + 1}`, 0, 30), perLine: 5 })), { perRow: 1 }));
     expect(m.exportIssue(tall)).toMatch(/mm tall/);
   });
+  it("lines rows up from the left to compare, and rings a track number in both copies", () => {
+    const rows = m.envelopeOf(m.documentOf([{ ...m.newObjects("n1"), count: 7 }, { ...m.newObjects("n2"), count: 4 }], { perRow: 1, align: "left" }));
+    const [a, b] = m.layout(rows).placed;
+    expect(a.x).toBe(b.x);
+    const centred = m.layout(m.setDocument(rows, { align: undefined })).placed;
+    expect(centred[1].x).toBeGreaterThan(centred[0].x);
+    const t = one({ ...m.newTrack("n1", 0, 10), ringed: [6] });
+    expect(m.renderSvg(t)).toContain("<circle");
+    expect(m.renderSvg(m.forView(t, "answer", true))).toContain("<circle");
+    expect(() => one({ ...m.newTrack("n1", 0, 10), ringed: [12] })).toThrow(/can't be ringed/);
+    expect(one({ ...m.newTrack("n1", 0, 10), ringed: [] }).document.items[0]).not.toHaveProperty("ringed");
+  });
 });
