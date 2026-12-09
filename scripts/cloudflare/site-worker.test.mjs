@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ukToday } from './cover-requests.mjs';
 import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, serveTeacherSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
 import { schoolYear } from './teacher-settings.mjs';
+import { soundRecord } from './present-ink.mjs';
 import { gatedCache as verifierCache } from './upload-core.mjs';
 import { assertGatedWorker } from './gated-config.mjs';
 
@@ -865,10 +866,11 @@ test('Present ink refuses what it should', async () => {
   assert.equal((await ink('PUT', { body: '{', env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, schema: 2 } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { x: [] } } }, env })).response.status, 400);
-  // Model board cards are L1e (worked example), L1o (Our turn), L1y1 to L1y10, and the board's own ink L1b and L1by1 to
-  // L1by10; the old launch board's L1i and L1w still save; other names are refused.
+  // Model board cards are L1e (worked example), L1o (Our turn), L1y1 to L1y10, the Working paper L1w1 to L1w10, and the
+  // board's own ink L1b, L1by1 to L1by10 and L1bw1 to L1bw10; the old launch board's L1i and L1w still save; other names
+  // are refused.
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { L1q: [] } } }, env })).response.status, 400);
-  for (const bad of ['L0e', 'L1y0', 'L1y11', 'L100o', 'L1x', 'L1by0', 'L1by11', 'L1bb']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
+  for (const bad of ['L0e', 'L1y0', 'L1y11', 'L100o', 'L1x', 'L1by0', 'L1by11', 'L1bb', 'L1w0', 'L1w11', 'L1bw0', 'L1bw11', 'L1bw']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 1: [{ id: 'a', kind: 'eraser', points: [] }] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, pad: 'x'.repeat(1_500_001) } }, env })).response.status, 413);
   assert.equal((await ink('DELETE', { env })).response.status, 405);
@@ -1170,4 +1172,9 @@ test('shared classes list only classes turned on this school year, with their pl
   assert.equal((await teacher('PUT', { body: { settings: { ...sam, classes: [{ code: '7y', year }] } }, env, email: 'x@school.example' })).response.status, 400);
   assert.equal(schoolYear(new Date('2026-08-31T23:30:00Z')), '2026-27');
   assert.equal((await teacher('PUT', { body: { settings: { ...sam, classes: [{ code: '7Y', year }, { code: '7Y', year }] } }, env, email: 'x@school.example' })).response.status, 400);
+});
+
+test('Present ink keeps the Model board\'s cards, Working paper and board ink', () => {
+  for (const good of ['1', 'L1e', 'L1o', 'L1y10', 'L1w1', 'L1w10', 'L1bw1', 'L12bw10', 'L1by3', 'L1b', 'L1w', 'L1i'])
+    assert.equal(soundRecord({ schema: 1, updated: '2026-12-09T12:00:00Z', sides: { [good]: [] } }), true, good);
 });
