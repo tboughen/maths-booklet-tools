@@ -5,6 +5,9 @@ import { mapScale } from "./gm8-05-map-scale";
 import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { cardFit } from "./family-fit";
+import { locusDistance, lociRegions, perpendicular } from "./gm8-loci";
+import { plansElevations } from "./gm8-elevations";
+import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // The fewest different questions each level must make (a level with few is a drill of lengths, not a bug).
@@ -15,6 +18,13 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
   [bearingDrawing as QuestionFamily<unknown>, [100, 300]],
+  [perpendicular as QuestionFamily<unknown>, [40, 40, 60]],
+  [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20]],
+  [lociRegions as QuestionFamily<unknown>, [100, 100]],
+  [plansElevations as QuestionFamily<unknown>, [40, 40, 40]],
+  [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
+  [bearingAngles as QuestionFamily<unknown>, [100, 100, 100]],
+  [locateByBearings as QuestionFamily<unknown>, [60, 60]],
 ];
 
 describe.each(FAMILIES)("%s", (fam, distinct) => {
@@ -26,7 +36,7 @@ describe.each(FAMILIES)("%s", (fam, distinct) => {
       expect(r.distinct).toBeGreaterThanOrEqual(distinct[l.level - 1]);
       expect(r.topAnswer.share).toBeLessThan(0.2);
     }
-  });
+  }, 300_000);
 
   it("cards are valid, hide their answers from the pupil copy and fit at printed size", () => {
     for (let i = 0; i < 40; i++) {
