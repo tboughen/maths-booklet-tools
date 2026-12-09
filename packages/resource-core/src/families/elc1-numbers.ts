@@ -151,7 +151,7 @@ export const countObjects: QuestionFamily<CountValues> = {
   // A second way: count the places the early number tool really draws for this picture.
   check: (v) => String(objectPlaces({ ...newObjects("count", v.n, v.object), arrange: v.arrange, box: v.arrange === "scatter", seed: v.seed }).places.length),
   key: (v) => `${v.n}|${v.object}|${v.arrange}`,
-  features: (v) => ({ n: v.n, object: v.object, arrange: v.arrange, fives: v.arrange === "fives" }),
+  features: (v) => ({ n: v.n, object: v.object, arrange: v.arrange }),
   card(v) {
     const ask = v.arrange === "scatter" ? ["Tick each one as you count it.", "How many?"] : ["How many?"];
     return card([...ask.map(text), picture([{ type: "objects", object: v.object, count: v.n, arrange: v.arrange, box: v.arrange === "scatter", seed: v.seed }]), line(String(v.n))]);
