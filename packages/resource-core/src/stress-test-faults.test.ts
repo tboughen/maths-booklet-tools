@@ -45,7 +45,8 @@ describe("worksheet stress-test faults", () => {
     });
     const svg = renderDiagramSvg(documentFromEnvelope(e));
     expect(svg).toContain('class="equation-label"');
-    expect(texts(svg)).toEqual(expect.arrayContaining(["y = ", "1", "2", "x + 2"]));
+    // Letters italic, digits and signs upright in their own tspans (Tim, 9 Dec 2026).
+    expect(texts(svg.replace(/<\/?tspan[^>]*>/g, ""))).toEqual(expect.arrayContaining(["y = ", "1", "2", "x + 2"]));
     expect(svg).not.toContain("1/2");
   });
 

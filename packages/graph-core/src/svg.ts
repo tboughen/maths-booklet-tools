@@ -20,7 +20,7 @@ import {
   originLabelSlot,
   sharedOriginLabel,
 } from "./axes";
-import { equationForObject } from "./equations";
+import { equationForObject, equationRuns } from "./equations";
 import {
   AXIS_ARROW_EXTRA_SHAFT_CENTIMETRES,
   AXIS_LABEL_FONT_POINTS,
@@ -442,11 +442,17 @@ function axisTickLabelMarkup(
  */
 function equationLabelMarkup(equation: string, x: number, baseline: number): string {
   const size = EQUATION_FONT_SIZE;
+  // Letters are italic and digits and signs upright (the group is italic), so widths use the
+  // matching metrics.
   const width = (text: string, fontSize: number) =>
-    Array.from(text).reduce((sum, c) => sum + glyphAdvance(c, true) * fontSize, 0);
+    Array.from(text).reduce((sum, c) => sum + glyphAdvance(c, /\p{L}/u.test(c)) * fontSize, 0);
+  const runs = (text: string) =>
+    equationRuns(text)
+      .map((r) => (r.italic ? escapeXml(r.text) : `<tspan font-style="normal">${escapeXml(r.text)}</tspan>`))
+      .join("");
   const parts = equation.split(/(\d+\/\d+)/);
   if (parts.length === 1)
-    return `<text x="${n(x)}" y="${n(baseline)}">${escapeXml(equation)}</text>`;
+    return `<text x="${n(x)}" y="${n(baseline)}" xml:space="preserve">${runs(equation)}</text>`;
   const small = size * 0.8;
   const axis = baseline - size * 0.31;
   const out: string[] = [];
@@ -455,7 +461,7 @@ function equationLabelMarkup(equation: string, x: number, baseline: number): str
     if (!part) continue;
     const fraction = part.match(/^(\d+)\/(\d+)$/);
     if (!fraction) {
-      out.push(`<text x="${n(left)}" y="${n(baseline)}" xml:space="preserve">${escapeXml(part)}</text>`);
+      out.push(`<text x="${n(left)}" y="${n(baseline)}" xml:space="preserve">${runs(part)}</text>`);
       left += width(part, size);
       continue;
     }
@@ -463,10 +469,10 @@ function equationLabelMarkup(equation: string, x: number, baseline: number): str
     const bar = Math.max(width(top, small), width(bottom, small)) + size * 0.2;
     const centre = left + size * 0.08 + bar / 2;
     out.push(
-      `<text x="${n(centre)}" y="${n(axis - size * 0.15)}" font-size="${n(small)}" text-anchor="middle">${top}</text>`,
+      `<text x="${n(centre)}" y="${n(axis - size * 0.15)}" font-size="${n(small)}" font-style="normal" text-anchor="middle">${top}</text>`,
       // A filled bar, so it takes the label's own colour (black, or the answer colour).
       `<rect x="${n(centre - bar / 2)}" y="${n(axis - size * 0.03)}" width="${n(bar)}" height="${n(size * 0.06)}"/>`,
-      `<text x="${n(centre)}" y="${n(axis + size * 0.78)}" font-size="${n(small)}" text-anchor="middle">${bottom}</text>`,
+      `<text x="${n(centre)}" y="${n(axis + size * 0.78)}" font-size="${n(small)}" font-style="normal" text-anchor="middle">${bottom}</text>`,
     );
     left = centre + bar / 2 + size * 0.08;
   }

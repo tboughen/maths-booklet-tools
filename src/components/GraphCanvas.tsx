@@ -55,7 +55,7 @@ import {
   updateObject,
   visibleStraightPoints,
 } from "../domain/diagram";
-import { equationForObject } from "../domain/equations";
+import { equationForObject, equationRuns } from "../domain/equations";
 import { gradientTriangleCorners, gradientTriangleValues } from "../../packages/graph-core/src/gradient-triangle";
 import {
   AXIS_ARROW_EXTRA_SHAFT_CENTIMETRES,
@@ -1129,7 +1129,9 @@ export function GraphCanvas({
                       startObjectDrag(event, "label", object.id)
                     }
                   >
-                    {equationForObject(object)}
+                    {equationRuns(equationForObject(object)).map((run, index) =>
+                      run.italic ? run.text : <tspan key={index} fontStyle="normal">{run.text}</tspan>,
+                    )}
                   </text>
                 );
               })}
