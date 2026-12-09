@@ -17,9 +17,9 @@ import { annotationReducer, hasInk, type AnnotationAction, type AnnotationState,
 import { overlayColour, overlayPreference, type Overlay } from "../../bank/overlays";
 import { OverlaySquares } from "../../bank/OverlaySquares";
 import { starterNumbers, type Library, type LibraryFile, type Resource } from "../model";
-import { readSettings } from "../../site/siteSettings";
+import { readSettings, useSettingsSync } from "../../site/siteSettings";
 import { thisYearsClasses } from "../../settings/classes";
-import { classRecord, className, lastBuildFor, localBuilds, loadClass, loadClassSite, newerRecord, recentClasses, rememberClass, saveClass, saveClassSite, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
+import { classRecord, className, dropDraft, lastBuildFor, lastClass, loadClass, loadClassSite, loadDraft, localBuilds, newerRecord, recentClasses, rememberClass, rememberLastClass, saveClass, saveClassSite, saveDraft, setTeacher, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
 const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag]);
@@ -217,9 +217,35 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // The pen rail can be moved; where it was left is kept with the pens, so it is the same everywhere the pen appears.
   const { setPrefs } = pen, rail = pen.prefs.rail, setRail = useCallback((place: RailPlace) => setPrefs((p) => ({ ...p, rail: place })), [setPrefs]);
   const [side, setSide] = useState(1);
-  // The class being taught: its ink and place are saved for each exact build. No class means nothing is saved.
+  // Who is signed in: this browser's copies are kept apart for each teacher. Until the site has answered, nothing is read
+  // or saved (ink drawn meanwhile stays on screen and is kept); with no sign-in (the dev server) the teacher is "". The
+  // 15 s wait is only for a page where the settings are never asked for.
+  const sync = useSettingsSync();
+  const [waited, setWaited] = useState(false);
+  useEffect(() => { const id = window.setTimeout(() => setWaited(true), 15_000); return () => window.clearTimeout(id); }, []);
+  // Once known, the teacher stays the same while Present is open, so a late answer never moves the ink to another label.
+  const whoRef = useRef<string | undefined>(undefined);
+  if (whoRef.current === undefined) whoRef.current = sync.email ?? (sync.status === "idle" && !waited ? undefined : "");
+  const who = whoRef.current;
+  if (who !== undefined) setTeacher(who);
+  // The class being taught: its ink and place are saved for each exact build. Without a class, ink is kept in this
+  // browser as a draft for the build, and goes with the class when one is chosen.
   const [cls, setCls] = useState<string>();
-  const [recent, setRecent] = useState(recentClasses);
+  const [recent, setRecent] = useState<ReturnType<typeof recentClasses>>([]);
+  useEffect(() => { if (who !== undefined) setRecent(recentClasses()); }, [who]);
+  // Present opens with the class this teacher last taught from this booklet, so its ink is there at once (Tim, 8 Dec
+  // 2026: ink written in Display was missing when the lesson was opened again).
+  const picked = useRef("");
+  const resourceId = build?.resource.id;
+  useEffect(() => {
+    if (who === undefined || !resourceId || picked.current === resourceId) return;
+    picked.current = resourceId;
+    const last = lastClass(resourceId);
+    if (last) setCls((c) => c ?? last);
+  }, [who, resourceId]);
+  // Whichever way a class is in use on a booklet (chosen, picked for it, or carried from its starter), it is the one
+  // the booklet opens with next time.
+  useEffect(() => { if (who !== undefined && cls && resourceId) rememberLastClass(resourceId, cls); }, [who, cls, resourceId]);
   // The classes in Settings › My classes come first; recent classes not among them follow.
   const myClasses = thisYearsClasses(readSettings().classes).map((c) => c.code);
   const otherRecent = recent.filter((c) => !myClasses.includes(c.name));
@@ -411,17 +437,28 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // a slow connection never sends an older copy over a newer one.
   const [readyFor, setReadyFor] = useState("");
   const shown = useRef<{ key: string; base?: ClassRecord }>({ key: "" });
+  // The build whose draft is on screen, when no class is chosen: only then is the draft saved.
+  const draftFor = useRef("");
+  const draftCarried = useRef("");
+  // The ink on screen when a copy was loaded: until the loaded copy is drawn, there is nothing new to save.
+  const loadedInk = useRef<AnnotationState | undefined>(undefined);
   useEffect(() => {
     const key = build?.key;
-    if (!key) return;
-    // Ink drawn on this build before a class was chosen goes with the class.
+    if (!key || who === undefined) return;
+    // Ink drawn on this build before a class was chosen (on screen, from this browser's draft) goes with the class.
     const carry = cls && !loaded.current && shown.current.key === key ? strokesSince(key, undefined) : {};
+    // Only a draft that was on screen and went with the class is removed once the class is saved.
+    draftCarried.current = cls && !loaded.current && shown.current.key === key ? key : "";
     const here = cls ? loadClass(cls, key) : undefined;
-    showRecord(key, withStrokes(here, carry));
+    const draft = cls ? undefined : loadDraft(key);
+    // Ink drawn while the teacher was still being looked up is kept too.
+    showRecord(key, cls ? withStrokes(here, carry) : shown.current.key === key ? draft : withStrokes(draft, strokesSince(key, draft)));
     shown.current = { key, base: here };
-    shape.current = recordShape(here ?? classRecord({}, undefined));
+    shape.current = recordShape(cls ? here ?? classRecord({}, undefined) : draft ?? classRecord({}, undefined));
     setSaveError(false);
     loaded.current = cls ? `${cls}|${key}` : "";
+    draftFor.current = cls ? "" : key;
+    loadedInk.current = inkRef.current;
     siteReady.current = "";
     setReadyFor("");
     if (!cls) return;
@@ -444,7 +481,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       setReadyFor(id);
     });
     return () => { live = false; saveNow.current?.(); flushSite(); };
-  }, [cls, build?.key, showRecord, strokesSince, queueSite, flushSite]);
+  }, [cls, build?.key, who, showRecord, strokesSince, queueSite, flushSite]);
   useEffect(() => {
     if (!cls) { setSiteList([]); return; }
     let live = true;
@@ -452,20 +489,52 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     return () => { live = false; };
   }, [cls]);
   const settled = !!cls && !!build && readyFor === `${cls}|${build.key}`;
-  // The place moves with the teacher unless they set the flag by hand.
-  useEffect(() => { if (settled && ready) setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false })); }, [settled, side, ready]);
+  // The place moves with the teacher unless they set the flag by hand. Opening a booklet on a class leaves its place
+  // alone until the teacher moves to another page, so a quick look never moves it.
+  const placeStart = useRef<{ id: string; side: number; moved: boolean }>({ id: "", side: 0, moved: false });
+  useEffect(() => {
+    const id = `${cls}|${build?.key}`, start = placeStart.current;
+    // The starting page is the one the class opened on, before its copies settled.
+    if (start.id !== id) { placeStart.current = { id, side, moved: false }; return; }
+    if (!start.moved && side === start.side) return;
+    start.moved = true;
+    if (!settled || !ready) return;
+    setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false }));
+  }, [settled, side, ready, cls, build?.key]);
   useEffect(() => {
     const key = build?.key;
-    if (!cls || !key || !settled) return;
+    if (!key) return;
+    const sidesNow = (from: AnnotationState) => {
+      const sides: Record<string, Stroke[]> = {};
+      for (const [k, layer] of Object.entries(from)) if (k.startsWith(`${key}|`)) sides[k.slice(key.length + 1)] = layer.strokes;
+      return sides;
+    };
+    if (!cls) {
+      if (draftFor.current !== key) return;
+      const keep = () => {
+        saveNow.current = undefined;
+        if (draftFor.current !== key || inkRef.current === loadedInk.current) return;
+        // The ink as last drawn on screen, so a draft saved late (as Present closes) is never older ink.
+        const record = classRecord(sidesNow(inkRef.current), undefined);
+        if (recordShape(record) === shape.current) return;
+        shape.current = recordShape(record);
+        setSaveError(!saveDraft(key, record));
+      };
+      saveNow.current = keep;
+      const timer = window.setTimeout(keep, 400);
+      return () => window.clearTimeout(timer);
+    }
+    if (!settled) return;
     const save = () => {
       saveNow.current = undefined;
-      const sides: Record<string, Stroke[]> = {};
-      for (const [k, layer] of Object.entries(ink)) if (k.startsWith(`${key}|`)) sides[k.slice(key.length + 1)] = layer.strokes;
-      const record = classRecord(sides, stopped);
+      const record = classRecord(sidesNow(ink), stopped);
       // Opening a class changes nothing, so it saves nothing: only new ink or a new place gets a newer copy.
       if (recordShape(record) === shape.current) return;
       shape.current = recordShape(record);
-      setSaveError(!saveClass(cls, key, record));
+      const kept = saveClass(cls, key, record);
+      setSaveError(!kept);
+      // The draft's ink is in the class's record now.
+      if (kept && draftCarried.current === key) { dropDraft(key); draftCarried.current = ""; }
       if (siteReady.current === `${cls}|${key}`) queueSite({ cls, key, record });
     };
     saveNow.current = save;
@@ -519,7 +588,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     onPick(next.resource.id, target && !target.current ? next.at : undefined);
   }, [next, list, onPick]);
   const nextLabel = next ? (next.resource.starter ? `Starter: ${next.resource.title}` : `Lesson: ${next.resource.lesson ? `${next.resource.lesson} ` : ""}${next.resource.title}`) : "";
-  const chooseClass = (text: string) => { const name = className(text); if (!name) return; setRecent(rememberClass(name)); setCls(name); setTyped(""); };
+  const chooseClass = (text: string) => { const name = className(text); if (!name) return; setRecent(rememberClass(name)); if (build) rememberLastClass(build.resource.id, name); setCls(name); setTyped(""); };
+  const changeClass = () => { saveNow.current?.(); if (build) rememberLastClass(build.resource.id, undefined); setCls(undefined); };
   const newerBuild = useMemo(() => { if (!cls || !build || build.resource.starter) return undefined; const k = lastBuildFor(cls, builds.map((b) => b.key), siteList); return k && k !== build.key ? builds.find((b) => b.key === k) : undefined; }, [cls, build, builds, siteList]);
   const buildKeyRef = useRef(build?.key); buildKeyRef.current = build?.key;
   const onBuild = useCallback((key: string) => key.startsWith(`${buildKeyRef.current}|`), []);
@@ -698,7 +768,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
                 <label><span className="sr-only">Class</span><input value={typed} maxLength={12} placeholder="For example 9X" onChange={(e) => setTyped(e.target.value)} /></label>
                 <button type="submit" className="qb-button" disabled={!className(typed)}>Teach</button>
               </form>
-              <p className="present-hint">Without a class, ink is kept until you leave.</p>
+              <p className="present-hint">Without a class, ink is kept in this browser only, and goes with the class you choose.</p>
             </> : <>
               {resume && resume.side > 1 && <div className="present-resume">
                 <b>Last time {new Date(resume.at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</b>
@@ -710,7 +780,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               <p className="present-hint present-saved">{site === "on" ? <>Ink is saved on MathsDock for {cls}, so it follows you to another computer.</> : <>Ink is saved in this browser for {cls}.</>} This version only; another class has its own.</p>
               {site === "failed" && <p className="present-warning" role="status">MathsDock could not save the ink just now. It is kept in this browser and tried again shortly.</p>}
               {saveError && <p className="present-warning" role="alert">This browser would not save the ink. {site === "on" ? "It is still saved on MathsDock." : "It stays until you leave."}</p>}
-              <button type="button" className="library-link" onClick={() => setCls(undefined)}>Change class</button>
+              <button type="button" className="library-link" onClick={changeClass}>Change class</button>
             </>}
           </details>
           <details className="present-card" open>

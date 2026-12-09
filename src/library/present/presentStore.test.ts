@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { classRecord, className, lastBuildFor, loadClass, loadClassSite, newerRecord, recentClasses, rememberClass, saveClass, saveClassSite } from "./presentStore";
+import { classRecord, className, dropDraft, lastBuildFor, lastClass, loadClass, loadClassSite, loadDraft, localBuilds, newerRecord, recentClasses, rememberClass, rememberLastClass, saveClass, saveClassSite, saveDraft, setTeacher } from "./presentStore";
 
 const stroke = (x: number) => ({ id: `s${x}`, kind: "pen" as const, colour: "#111", size: 3.5, scale: 1, points: [[x + 0.123, 10.987], [x + 5, 12]] as [number, number][] });
 
 describe("Present class store", () => {
-  beforeEach(() => localStorage.clear());
+  beforeEach(() => { localStorage.clear(); setTeacher(undefined); });
   it("tidies class names", () => {
     expect(className(" 9 x ")).toBe("9X");
     expect(className("   ")).toBe("");
@@ -51,5 +51,38 @@ describe("Present class store", () => {
     expect(await saveClassSite("9X", "a4@2026-11-25", record, { fetcher: page })).toBe(false);
     const offline = (async () => { throw new TypeError("offline"); }) as typeof fetch;
     expect(await loadClassSite("9X", "a4@2026-11-25", offline)).toBeUndefined();
+  });
+  it("keeps each signed-in teacher's ink, recent classes and remembered class apart in a shared browser", () => {
+    setTeacher("a@school.org");
+    saveClass("9X", "a4@1", classRecord({ "1": [stroke(1)] }, undefined, "2026-12-08T09:00:00Z"));
+    rememberClass("9X");
+    rememberLastClass("a4", "9X");
+    expect(Object.keys(localStorage).some((k) => k.includes("a@school.org"))).toBe(false);
+    setTeacher(" A@School.org ");
+    expect(loadClass("9X", "a4@1")).toBeDefined();
+    setTeacher("b@school.org");
+    expect(loadClass("9X", "a4@1")).toBeUndefined();
+    expect(localBuilds("9X")).toEqual([]);
+    expect(recentClasses()).toEqual([]);
+    expect(lastClass("a4")).toBeUndefined();
+    setTeacher("a@school.org");
+    expect(localBuilds("9X").map((b) => b.build)).toEqual(["a4@1"]);
+    expect(lastClass("a4")).toBe("9X");
+    rememberLastClass("a4", undefined);
+    expect(lastClass("a4")).toBeUndefined();
+  });
+  it("keeps ink drawn without a class as a draft for the build until it is dropped", () => {
+    setTeacher("a@school.org");
+    expect(saveDraft("a4@1", classRecord({ "2": [stroke(2)] }, undefined))).toBe(true);
+    expect(Object.keys(loadDraft("a4@1")!.sides)).toEqual(["2"]);
+    expect(loadDraft("a4@2")).toBeUndefined();
+    setTeacher("b@school.org");
+    expect(loadDraft("a4@1")).toBeUndefined();
+    setTeacher("a@school.org");
+    saveDraft("a4@1", classRecord({}, undefined));
+    expect(loadDraft("a4@1")).toBeUndefined();
+    saveDraft("a4@1", classRecord({ "2": [stroke(2)] }, undefined));
+    dropDraft("a4@1");
+    expect(loadDraft("a4@1")).toBeUndefined();
   });
 });
