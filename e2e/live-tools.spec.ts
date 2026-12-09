@@ -61,3 +61,20 @@ test("Present puts the board full screen with the pen rail and the clock, and Ex
   await expect(shown).toHaveCount(0);
   await expect(page.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
 });
+
+test("with the pen out, the Move hand handles the net and a pen draws over it", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/live-tools");
+  await page.getByRole("button", { name: "Present" }).click();
+  const shown = page.getByRole("region", { name: "Present Folding nets" });
+  const bar = shown.locator(".qb-annotate-bar");
+  await expect(bar).toBeVisible();
+  // Present opens with the pen out: a tap on a face is ink, not a dot.
+  await expect(bar).toHaveAttribute("data-drawing", "true");
+  await shown.locator(".live-nets-face").first().click({ force: true });
+  await expect(shown.getByRole("button", { name: "Take the dot off this face" })).toHaveCount(0);
+  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(bar).toHaveAttribute("data-drawing", "false");
+  await shown.locator(".live-nets-face").first().click();
+  await expect(shown.getByRole("button", { name: "Take the dot off this face" })).toHaveCount(1);
+});

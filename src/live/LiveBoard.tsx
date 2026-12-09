@@ -171,7 +171,7 @@ function ToolCard({ frame, zoom, setZoom, ink, tint }: { frame: LiveFrame; zoom:
             <div className="live-stage" style={{ width: w, height: h, transform: `scale(${scale})` }}>{frame.stage}</div>
             {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
             {ink && <div className="present-model-ink" style={{ pointerEvents: ink.drawing ? "auto" : "none" }}>
-              <AnnotationLayer strokes={ink.strokes} width={w} height={h} scale={scale} active={ink.active} settings={ink.settings} onCommit={ink.onCommit} />
+              <AnnotationLayer strokes={ink.strokes} width={w} height={h} scale={scale} active={ink.active && ink.drawing} settings={ink.settings} onCommit={ink.onCommit} />
             </div>}
           </div>
         </div>
