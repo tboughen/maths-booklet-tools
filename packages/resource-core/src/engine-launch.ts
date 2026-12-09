@@ -68,9 +68,13 @@ export function anotherWhiteboard(launch: Launch, level: number, avoid: Iterable
   }
 }
 
-/** The levels this launch's layout can hold (a level whose numbers never fit the card is left out). */
+/**
+ * The levels this board offers: those its layout can hold (a level whose numbers never fit the card is left out), up to
+ * the highest level taught by this point in the lesson (`made.maxLevel`, Tim, 9 Dec 2026: only levels taught so far).
+ */
 export function launchLevels(launch: Launch): FamilyLevel[] {
   const found = launchFamily(launch);
   if (!found) return [];
-  return found.levels.filter((l) => anotherWhiteboard(launch, l.level, [], `fit-${l.level}`) != null);
+  const most = launch.made?.maxLevel ?? Infinity;
+  return found.levels.filter((l) => l.level <= most && anotherWhiteboard(launch, l.level, [], `fit-${l.level}`) != null);
 }

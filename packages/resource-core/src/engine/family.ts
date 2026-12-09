@@ -53,7 +53,7 @@ export interface QuestionFamily<V> {
   /** The features a set varies and covers. */
   features(values: V): Features;
   /** The card for these values: the template's layout with the values put in, or the family's own card. */
-  card(values: V, template?: Card): Card;
+  card(values: V, template?: Card, level?: number): Card;
 }
 
 /** A question the engine made. */
@@ -113,7 +113,7 @@ function tryDraw<V>(family: QuestionFamily<V>, random: Random, level: number, te
     if (answer !== check) reasons.push(`The two ways of working out the answer disagree (${answer} and ${check}).`);
     if (reasons.length) return { reasons };
     // A card that cannot hold these values (a template too narrow for them, say) is a reason to draw again.
-    try { return { values, answer, card: family.card(values, template) }; } catch (e) { return { reasons: [`The card cannot hold these values: ${message(e)}`] }; }
+    try { return { values, answer, card: family.card(values, template, level) }; } catch (e) { return { reasons: [`The card cannot hold these values: ${message(e)}`] }; }
   } catch (e) {
     return { reasons: [`The family's code failed: ${message(e)}`] };
   }

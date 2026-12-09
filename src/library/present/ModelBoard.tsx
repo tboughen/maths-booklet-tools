@@ -172,11 +172,21 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
   const usable = engine?.usable ?? [];
   const easier = levelNow == null ? undefined : [...usable].reverse().find((l) => l < levelNow);
   const harder = levelNow == null ? undefined : usable.find((l) => l > levelNow);
-  // Another whiteboard at a level, added after the last and shown; never a repeat of one made here already.
+  // The board numbers only the levels its layout can hold (Tim, 9 Dec 2026): a Q1 grid three squares wide has no
+  // scaled-axes level, so it says "Level 2 of 3", not "of 4".
+  const boardLevel = (l: number) => usable.indexOf(l) + 1;
+  // Another whiteboard at a level, added after the last and shown; never a repeat of one made here already, until
+  // every question that level can make on this layout has been shown: then they come round again, and the board says so.
   const makeAnother = (level: number) => {
-    const made = engine?.another(level, extras.map((x) => x.key));
-    if (!made) { setMadeError(`No new whiteboard could be made at level ${level}.`); return; }
-    setMadeError("");
+    let made = engine?.another(level, extras.map((x) => x.key));
+    let note = "";
+    if (!made) {
+      const showing = wb > saved ? extras[wb - saved - 1]?.key : undefined;
+      made = engine?.another(level, showing ? [showing] : []) ?? null;
+      note = made ? "All used: starting again" : "None at this level";
+    }
+    setMadeError(note);
+    if (!made) return;
     const n = saved + extras.length + 1;
     setExtras((o) => [...o, { ...made, level }]);
     setSteps((s) => ({ ...s, [`y${n}`]: 0 }));
@@ -186,7 +196,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
   const levelControl = engine && levelNow != null && (
     <span className="present-model-level" role="group" aria-label="Level">
       <button type="button" className="present-model-button is-icon" aria-label="Easier: a new whiteboard one level down" title="Easier" disabled={easier === undefined} onClick={() => easier !== undefined && makeAnother(easier)}><ChevronLeft size={18} aria-hidden="true" /></button>
-      <span className="present-model-leveltext" title={`${levelName(levelNow)}${wb > saved ? ` · seed ${extras[wb - saved - 1]?.seed}` : ""}`}>Level {levelNow} of {engine.levels.length}</span>
+      <span className="present-model-leveltext" title={`${levelName(levelNow)} (question family level ${levelNow})${wb > saved ? ` · seed ${extras[wb - saved - 1]?.seed}` : ""}`}>{boardLevel(levelNow) ? `Level ${boardLevel(levelNow)} of ${usable.length}` : `Level ${levelNow}`}</span>
       <button type="button" className="present-model-button is-icon" aria-label="Harder: a new whiteboard one level up" title="Harder" disabled={harder === undefined} onClick={() => harder !== undefined && makeAnother(harder)}><ChevronRight size={18} aria-hidden="true" /></button>
     </span>
   );
@@ -214,7 +224,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
               <ModelCardView key={isWb ? "y" : k} cardKey={k} head={head} pictures={get(k)} at={steps[k] ?? 0} colour={colour} next={isWb ? "Show next" : "Next step"}
                 onStep={(by) => step(k, by)} onFocus={() => setFocus(k)}
                 pager={isWb ? { at: n, of: whiteboards, go: (to) => { setWb(to); setFocus(`y${to}`); setMadeError(""); } } : undefined}
-                extra={isWb && (anotherButton || madeError) ? <>{anotherButton}{madeError && <span className="present-warning" role="alert">{madeError}</span>}</> : undefined}
+                extra={isWb && (anotherButton || madeError) ? <>{anotherButton}{madeError && <span className="present-model-note" role="status">{madeError}</span>}</> : undefined}
                 strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} />
             );
           })}

@@ -48,9 +48,17 @@ const diagramOf = (items: Item[], tool: string) => items.find((i) => i.type === 
   | (Item & { diagram: { tool: string; spec?: Record<string, unknown>; envelope?: unknown } })
   | undefined;
 
+/**
+ * Levels that may widen a narrow question's grid to the Q9 form (Tim, 9 Dec 2026): a Q1 grid three squares wide holds
+ * only 9 level 2 and 4 level 3 questions, so these levels use the wider grid pupils meet at Q9 instead.
+ */
+const WIDENS = new Set([2, 3]);
+/** The Q9 grid's width: the wider form these levels move to. */
+const WIDE = 6;
+
 /** The family's own card when there is no booklet question to copy: the A7.03 stage 1 form. */
-function ownCard(v: GradientValues): Card {
-  const across = Math.max(3, v.x2 + 1);
+function ownCard(v: GradientValues, minAcross = 3): Card {
+  const across = Math.max(minAcross, v.x2 + 1);
   return {
     title: "",
     items: [
@@ -147,8 +155,11 @@ export const gradientGrid: QuestionFamily<GradientValues> = {
     start: v.x1 === 0 && v.y1 === 0 ? "origin" : v.x1 === 0 ? "y-axis" : "inside",
   }),
 
-  card(v, template) {
-    const card = structuredClone(template ?? ownCard(v)) as Card;
+  card(v, template, level) {
+    // Only a question with the same y scale widens: the scaled-axes question keeps its own skill.
+    const axes = template && (diagramOf(template.items as Item[], "graph")?.diagram.spec as GraphSpec | undefined)?.axes;
+    const widen = !!axes && v.x2 >= axes.x.positiveSquares && axes.y.unitsPerSquare === v.ys && level != null && WIDENS.has(level);
+    const card = structuredClone(widen || !template ? ownCard(v, widen ? WIDE : 3) : template) as Card;
     const items = card.items as Item[];
     const graphItem = diagramOf(items, "graph"), tableItem = diagramOf(items, "ratio-table");
     const answer = items.find((i) => i.type === "answerLine") as (Item & { answer: string }) | undefined;

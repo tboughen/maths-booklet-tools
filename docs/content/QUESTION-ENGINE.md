@@ -72,6 +72,30 @@ sheets).
 | `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
 
 A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
-layout is never changed to fit. Sample sheets: `SAMPLE_SHEETS_OUT=<folder> npx vitest run
+layout is never squeezed to fit. One exception, chosen by Tim (9 Dec 2026): A7.03 levels 2 and 3 move a too-narrow
+grid to the wider Q9 form (6 squares, table below), because the Q1 grid (3 squares) holds only 9 level 2 and 4 level 3
+questions. Level 1 always keeps Q1's grid, and a question with a different y scale (the scaled-axes question) never
+changes.
+
+## Levels on a Model board
+
+Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only
+the levels its question's layout can make (Tim, 9 Dec 2026), so the numbers are the board's own: "Level 2 of 3". The
+family's level number and name are in the tooltip. Easier and Harder move between those levels. Another one never
+repeats a whiteboard made on the board until every question that level can make has been shown; then they come round
+again and the board says "All used: starting again".
+
+Levels each live board offers (distinct questions in brackets, counted from 3,000 seeds):
+
+| Lesson | Board (launch) | Board levels | Family levels |
+| --- | --- | --- | --- |
+| A7.03 | Q1 Whole-number gradients | 2 (taught so far) | 1 (42), 2 (28, Q9 grid) |
+| A7.03 | Q9 Fraction gradients | 3 | 1 (52), 2 (28), 3 (80) |
+| A7.03 | Q17 Scaled axes | 1 | 4 (57) |
+| A7.10 | The rate of a section | 2 | 1 Going up (1,128), 2 Going down (1,121) |
+
+The saved ten whiteboards keep their hand-written cards, so only their level is recorded (`made.youDo[].level`, no
+seed). A board offers only levels taught so far in the lesson (Tim, 9 Dec 2026): `made.maxLevel` is the highest level
+taught by that point, so the Q1 board stops at level 2 and fraction gradients wait for the Q9 board. Sample sheets: `SAMPLE_SHEETS_OUT=<folder> npx vitest run
 packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
 showing, each card headed with its level and seed).

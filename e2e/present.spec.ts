@@ -1313,22 +1313,29 @@ test("whiteboards from the question engine say their level and make another one 
   const wb = board.locator(".present-model-card").nth(1);
   const level = wb.locator(".present-model-leveltext");
   // The saved whiteboards say the level the engine made them at.
-  await expect(level).toHaveText("Level 1 of 4");
+  await expect(level).toHaveText("Level 1 of 3");
   await expect(wb.getByRole("button", { name: /^Easier/ })).toBeDisabled();
   await wb.getByRole("button", { name: "Next whiteboard" }).click();
-  await expect(level).toHaveText("Level 2 of 4");
+  await expect(level).toHaveText("Level 2 of 3");
   const saved = await wb.locator(".present-launch-picture").innerHTML();
   // Another one: a new whiteboard at the same level, after the saved two.
   await wb.getByRole("button", { name: "Another one" }).click();
   await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 1`);
-  await expect(level).toHaveText("Level 2 of 4");
+  await expect(level).toHaveText("Level 2 of 3");
   expect(await wb.locator(".present-launch-picture").innerHTML()).not.toBe(saved);
   await expect(wb.getByRole("button", { name: "Next whiteboard" })).toBeDisabled();
-  // Harder: level 3 (the Q1 layout cannot hold level 4's scaled axes, so Harder stops there).
+  // Harder: level 3 (the Q1 layout cannot hold level 4's scaled axes, so the board counts 3 levels and Harder stops there).
   await wb.getByRole("button", { name: /^Harder/ }).click();
-  await expect(level).toHaveText("Level 3 of 4");
+  await expect(level).toHaveText("Level 3 of 3");
   await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 2`);
   await expect(wb.getByRole("button", { name: /^Harder/ })).toBeDisabled();
+  // Level 3 needs more room than Q1's grid: it moves to the wider Q9 grid (Tim, 9 Dec 2026).
+  // Easier goes back down a level at a time.
+  await wb.getByRole("button", { name: /^Easier/ }).click();
+  await expect(level).toHaveText("Level 2 of 3");
+  await wb.getByRole("button", { name: /^Easier/ }).click();
+  await expect(level).toHaveText("Level 1 of 3");
+  await expect(wb.getByRole("button", { name: /^Easier/ })).toBeDisabled();
   // Ink on a new whiteboard stays on the board only; the saved whiteboards keep the class ink. Undo and Clear on the
   // pen bar take back the new whiteboard's ink, never the class ink on the card beside it. Display opened with the pen out.
   await expect(page.locator(".qb-annotate-bar")).toBeVisible();

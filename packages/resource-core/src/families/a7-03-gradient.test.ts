@@ -51,8 +51,14 @@ describe("A7.03 gradient on a grid", () => {
     expect(JSON.stringify(q1Template)).not.toBe(JSON.stringify(q.card));
   });
 
-  it("keeps the question's own grid width: a level too wide for the card is refused, not squeezed", () => {
-    for (let i = 0; i < 300; i++) expect(makeQuestion(fam, 1 + (i % 3), `w${i}`, { template: q1Template }).values.x2).toBeLessThan(3);
+  it("keeps the question's own grid width at level 1; levels 2 and 3 move to the Q9 form when they need room; never squeezed", () => {
+    const grid = (c: unknown) => (c as { items: { diagram?: { tool: string; spec: { axes: { x: { positiveSquares: number } } } } }[] }).items.find((i) => i.diagram?.tool === "graph")!.diagram!.spec.axes.x.positiveSquares;
+    for (let i = 0; i < 300; i++) {
+      const q = makeQuestion(fam, 1 + (i % 3), `w${i}`, { template: q1Template });
+      if (q.ref.level === 1) { expect(q.values.x2).toBeLessThan(3); expect(q.card).toEqual(fam.card(q.values, q1Template, 1)); }
+      else expect(q.values.x2).toBeLessThan(grid(q.card));
+      if (q.values.x2 >= 3) { expect(grid(q.card)).toBeGreaterThanOrEqual(6); expect(cardFit(q.card).issues).toEqual([]); }
+    }
     expect(() => makeQuestion(fam, 4, "scale", { template: q1Template })).toThrow(EngineError);
     expect(makeQuestion(fam, 4, "scale", { template: q17Template }).values.ys).toBe(2);
     expect(makeQuestion(fam, 3, "frac", { template: q9Template }).answer).toMatch(/^\{/);

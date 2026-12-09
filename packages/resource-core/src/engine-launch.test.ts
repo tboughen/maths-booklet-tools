@@ -60,3 +60,12 @@ describe("whiteboards written before the engine", () => {
     expect(anotherWhiteboard(l, 2, [], "S")).not.toBeNull();
   });
 });
+
+describe("only levels taught so far", () => {
+  it("never offers a level above made.maxLevel", () => {
+    const l = launch(q1Template, { family: "a7.03-gradient-grid", version: 1, level: 1, maxLevel: 2 });
+    expect(launchLevels(l).map((x) => x.level)).toEqual([1, 2]);
+    const open = launch(q1Template, { family: "a7.03-gradient-grid", version: 1, level: 1 });
+    expect(launchLevels(open).map((x) => x.level)).toEqual([1, 2, 3]);
+  });
+});
