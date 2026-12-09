@@ -703,12 +703,17 @@ function guidance(x: number, y0: number, width: number, rawMark: WorkedMark | un
 }
 
 /**
- * The indexes of a part's steps that are its answer: what is written on its answer lines, or, for a
- * part with no answer line (a plotted graph, a construction), its drawing, since that is the answer.
+ * The indexes of a part's steps that are its answer: what is written on its answer lines and anything
+ * drawn on the question (a plotted graph, a construction), since a drawing earns marks as an answer.
+ * A part with neither shows its working diagram, or else its last line (the end of a "show that").
  */
 export function answerStepsOf(steps: readonly WorkedStep[]): number[] {
-  const written = steps.flatMap((s, i) => s.kind === "answer" ? [i] : []);
-  return written.length ? written : steps.flatMap((s, i) => s.kind === "draw" || s.kind === "diagram" ? [i] : []);
+  const answers = steps.flatMap((s, i) => s.kind === "answer" || s.kind === "draw" ? [i] : []);
+  if (answers.length) return answers;
+  const diagrams = steps.flatMap((s, i) => s.kind === "diagram" ? [i] : []);
+  if (diagrams.length) return diagrams;
+  for (let i = steps.length - 1; i >= 0; i--) if (steps[i].kind === "line" || steps[i].kind === "text") return [i];
+  return [];
 }
 
 /**

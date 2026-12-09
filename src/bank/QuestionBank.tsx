@@ -347,9 +347,10 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   const workedOptions=workedShown?.shown&&<div className="qb-worked-options" role="group" aria-label="Worked solution options">
       <label><input type="checkbox" checked={workedMarks} onChange={e=>chooseMarks(e.target.checked)}/> Mark notes</label>
       <div className="qb-segment" role="group" aria-label="How much working to show">{([["full","Full working"],["steps","Step by step"],["answer","Answer only"]] as const).map(([value,name])=><button key={value} className="qb-button qb-switch" aria-pressed={workedView===value} onClick={()=>{setWorkedView(value);setStepsShown(0);}}>{name}</button>)}</div>
-      {stepMode&&<><button className="qb-button" aria-label="Previous step" aria-disabled={stepsShown<=0} onClick={()=>setStepsShown(n=>Math.max(0,n-1))}><ArrowLeft size={16}/></button>
+      {/* Kept in place, hidden, outside step by step, so changing the view never rewraps the header. */}
+      <span style={stepMode?{display:"contents"}:{display:"contents",visibility:"hidden"}}><button className="qb-button" aria-label="Previous step" aria-disabled={stepsShown<=0} onClick={()=>setStepsShown(n=>Math.max(0,n-1))}><ArrowLeft size={16}/></button>
         <span className="qb-step-count" aria-live="polite">Step {stepsShown} of {shownSteps.length}</span>
-        <button className="qb-button" aria-label="Next step" aria-disabled={stepsShown>=shownSteps.length} onClick={()=>setStepsShown(n=>Math.min(shownSteps.length,n+1))}><ArrowRight size={16}/></button></>}
+        <button className="qb-button" aria-label="Next step" aria-disabled={stepsShown>=shownSteps.length} onClick={()=>setStepsShown(n=>Math.min(shownSteps.length,n+1))}><ArrowRight size={16}/></button></span>
     </div>;
   const tint=overlayColour(overlay);
   /** One pane: its name when it has neighbours or options, its stage, and its overview map while zoomed in. */

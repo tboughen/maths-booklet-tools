@@ -274,7 +274,7 @@ test("Answer only shows the answer where the full working puts it, and no workin
   await expect(page.getByRole("button", { name: "Full working", exact: true })).toHaveAttribute("aria-pressed", "false");
   expect(new Set(await visibleSteps())).toEqual(new Set(["6"]));
   expect(await written.boundingBox()).toEqual(before);
-  await expect(page.getByText(/Step \d+ of/)).toHaveCount(0);
+  await expect(page.getByText(/Step \d+ of/)).toBeHidden();
   // Mark notes still applies: the answer's A1 hides for a pupil copy.
   await page.getByRole("checkbox", { name: "Mark notes", exact: true }).uncheck();
   await expect(ink(page).locator(".wk-mark").first()).toBeHidden();

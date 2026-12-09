@@ -111,16 +111,16 @@ describe("worked-solution layout", () => {
   it("shows only the answers, and a part's drawing when it has no answer line", () => {
     const data = sample();
     const layout = layoutWorked(data, surfaces, { answerOnly: true });
-    expect(layout.answerSteps).toEqual([6, 10]);
+    expect(layout.answerSteps).toEqual([6, 9, 10]);
     const a = layout.overlays.get("a-1")!.svg;
     expect(a).toContain('data-step="6"');
     expect(a).not.toContain('data-step="1"');
-    expect(layout.overlays.get("stem-1")!.svg).not.toContain("data-step");
+    expect(layout.overlays.get("stem-1")!.svg).toContain('data-step="9"');
     // Nothing moves: the answers sit where the full working puts them.
     expect(layout.overlays.get("a-1")!.bands).toEqual(layoutWorked(data, surfaces).overlays.get("a-1")!.bands);
-    data.parts[1].steps = data.parts[1].steps.filter(s => s.kind !== "answer");
-    expect(answerStepsOf(data.parts[1].steps)).toEqual([2]);
-    expect(layoutWorked(data, surfaces, { answerOnly: true }).overlays.get("stem-1")!.svg).toContain('data-step="9"');
+    expect(answerStepsOf(data.parts[1].steps.filter(s => s.kind !== "answer"))).toEqual([2]);
+    // A "show that" has no answer line: its last line is what it shows.
+    expect(answerStepsOf(data.parts[0].steps.filter(s => s.kind !== "answer"))).toEqual([4]);
   });
   it("adds room instead of shrinking when the working is longer than the space", () => {
     const data = sample();
