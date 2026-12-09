@@ -818,8 +818,8 @@ test("a lesson's details: a Model pill, a card on hover or tap, and the editors'
   const list = JSON.parse(fixture);
   list.detailFields = [
     { key: "made", label: "Made", audience: "everyone", kind: "date" }, { key: "stages", label: "Stages", audience: "everyone", kind: "count" },
-    { key: "model", label: "Model board", short: "Model", audience: "everyone", kind: "ready" }, { key: "newStep", label: "New step", audience: "everyone", kind: "yesno" },
-    { key: "standard", label: "Booklet standard", short: "Standard", audience: "editors", kind: "text" }, { key: "misconceptions", label: "Misconception notes", short: "Misconceptions", audience: "editors", kind: "count" },
+    { key: "model", label: "Model board", short: "Model", audience: "everyone", kind: "ready", flag: true }, { key: "newStep", label: "New step", audience: "everyone", kind: "yesno" },
+    { key: "standard", label: "Booklet standard", short: "Standard", audience: "editors", kind: "text" }, { key: "misconceptions", label: "Misconception notes", short: "Misconceptions", audience: "editors", kind: "count", flag: true },
   ];
   for (const r of list.resources) if (r.unit === "A7" && r.type === "lesson-booklet" && r.version === "Main")
     r.details = r.lesson === "A7.03" ? { made: "2026-11-22", stages: 2, model: 3, newStep: true, standard: "0.4.11", misconceptions: 2 } : { made: "2026-11-22", stages: 3, model: 0, newStep: false, misconceptions: 0 };
@@ -834,7 +834,7 @@ test("a lesson's details: a Model pill, a card on hover or tap, and the editors'
   await expect(detail.getByRole("group", { name: "Show lessons as" })).toHaveCount(0);
   await a703.scrollIntoViewIfNeeded();
   await a703.getByRole("button", { name: "Lesson details for A7.03" }).hover();
-  const card = a703.getByRole("group", { name: "A7.03 lesson details" });
+  const card = page.getByRole("group", { name: "A7.03 lesson details" });
   await expect(card).toBeVisible();
   await expect(card.locator("dt")).toHaveText(["Made", "Last changed", "Stages", "Model board", "New step"]);
   await expect(card.locator("dd")).toContainText(["22 Nov", "", "2", "Ready (3 skills)", "Yes"]);
@@ -851,16 +851,27 @@ test("a lesson's details: a Model pill, a card on hover or tap, and the editors'
   const row = d.locator(".library-rows > li").filter({ hasText: "A7.03" });
   await row.getByRole("button", { name: "Lesson details for A7.03" }).focus();
   await page.keyboard.press("Enter");
-  const pinned = row.getByRole("group", { name: "A7.03 lesson details" });
+  const pinned = page.getByRole("group", { name: "A7.03 lesson details" });
   await expect(pinned).toContainText("Build (editors only)");
   await expect(pinned).toContainText("0.4.11");
   await page.keyboard.press("Escape");
   await expect(pinned).toBeHidden();
+  // On a laptop the unit panel is narrow: the card stays inside the window and never makes the panel scroll sideways.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await row.scrollIntoViewIfNeeded();
+  await row.getByRole("button", { name: "Lesson details for A7.03" }).click();
+  const box = await pinned.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1280);
+  expect(await d.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  await page.mouse.click(5, 300);
+  await expect(pinned).toBeHidden();
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await d.getByRole("group", { name: "Show lessons as" }).getByRole("button", { name: "Details" }).click();
   const grid = d.locator(".library-details-grid table");
   await expect(grid.locator("thead th")).toHaveText(["Lesson", "Copy", "Changed", "Made", "Stages", "Model", "New step", "Standard", "Misconceptions"]);
   const a704 = grid.locator("tbody tr").filter({ hasText: "A7.04" });
-  await expect(a704.locator("td.is-missing")).toHaveCount(3);
+  await expect(a704.locator("td.is-missing")).toHaveCount(2);
   await expect(a704.locator("td.is-unknown")).toHaveText("–");
   await expect(grid.locator("tbody tr").filter({ hasText: "A7.03" }).locator("td.is-missing")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);

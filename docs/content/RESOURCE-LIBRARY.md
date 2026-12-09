@@ -115,8 +115,9 @@ Each entry in `resources` is one booklet:
 - `builder` (optional, on the resource and on each `history` entry): `{ "standard": "0.4.8", "tools": "2245c14" }`,
   the booklet standard and tools commit that built that copy. It stays in this source list, BUILD.txt and the
   PDF file details (Subject and Keywords);
-  publishing drops it from the served list and nothing on paper or the page shows it. To list what was built with
-  what, read it from here.
+  publishing serves only the current copy's standard, as the lesson detail `details.standard` (editors see it on the
+  lesson card and the Details grid; see Lesson details), and never the tools commit. Nothing on paper shows it. To
+  list what was built with what, read it from here.
 - Never add pupil data (class lists, names, marks).
 
 ## One-offs
@@ -381,13 +382,16 @@ Tim chose design B + C on 8 December 2026 (mock-up https://claude.ai/artifact/E2
   the row changes, so colleagues see nothing new unless they ask.
 - Editors (the `LIBRARY_EDITORS` list) also see a **Build** part on the card (booklet standard, Did you know,
   misconception notes, NCETM links) and a **List | Details** switch on each unit: one table of every made lesson and
-  every detail. Amber marks something missing (no Model board, no New step, none of a count) or a standard older than
-  the newest any lesson was built to; a dash means the list does not record it for that copy (lessons built before
+  every detail. Amber marks what every new lesson should have and this one lacks (a detail with `flag`: no Model board,
+  no misconception note) or a standard older than the newest any lesson was built to; a New step or NCETM link is
+  optional, so its absence is plain. A dash means the list does not record it for that copy (lessons built before
   1 December have no standard), which is never a fault.
+- "Editors only" is how the page shows details, not a secret: every detail is in the served list, which every
+  signed-in member of staff can read.
 - The details are worked out when the library is published, from each lesson's source file and library entry, and
   served as `details` on each lesson booklet or revision lesson, with the top-level `detailFields` that name them. The
   page never opens a lesson file to show them. A copy without a source gets only what its library entry records.
-- **Adding a detail** is one line in `scripts/library/details.mjs` (key, label, optional short heading, audience
+- **Adding a detail** is one line in `scripts/library/details.mjs` (key, label, optional short heading and `flag`, audience
   `everyone` or `editors`, kind `date`, `count`, `ready`, `yesno` or `text`, and how to read it). The card and the
   grid pick it up at the next publish, with no website release.
 

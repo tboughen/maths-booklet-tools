@@ -253,6 +253,11 @@ test('lesson details are read once from each lesson source and served with the f
   // Without a source only what the library entry records is served: nothing is guessed.
   r.files.pop(); delete r.builder; r.history = [];
   assert.deepEqual(servedLibrary(list, root).list.resources[0].details, { made: '2026-11-22' });
+  // A source without the booklet's lessons is not recorded, never zeros.
+  writeFileSync(join(root, 'files', 'y9', 'A7', 'y9-a7-03-lesson-booklet_source.json'), '{}');
+  r.files.push({ role: 'source', format: 'json', path: 'y9/A7/y9-a7-03-lesson-booklet_source.json' });
+  assert.deepEqual(servedLibrary(list, root).list.resources[0].details, { made: '2026-11-22' });
+  r.files.pop();
   // An unreadable source counts as none.
   writeFileSync(join(root, 'files', 'y9', 'A7', 'y9-a7-03-lesson-booklet_source.json'), '{not json');
   r.files.push({ role: 'source', format: 'json', path: 'y9/A7/y9-a7-03-lesson-booklet_source.json' });

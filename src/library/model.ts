@@ -36,7 +36,7 @@ export type Resource = {
  * One lesson detail (Tim, 9 Dec 2026): the served list names each, so a new detail needs no website release.
  * "everyone" details show on the info card; "editors" ones in its Build part and the Details grid.
  */
-export type DetailField = { key: string; label: string; /** The Details grid heading, where the label is long. */ short?: string; audience: "everyone" | "editors"; kind: "date" | "count" | "ready" | "yesno" | "text" };
+export type DetailField = { key: string; label: string; /** The Details grid heading, where the label is long. */ short?: string; /** A zero or No is amber: every new lesson should have it. */ flag?: boolean; audience: "everyone" | "editors"; kind: "date" | "count" | "ready" | "yesno" | "text" };
 export type Part = { name: string; from: string; to: string };
 /** A question slot of a starter run: its question type, the V3.1 lessons it draws on, and whether it is an extension question. */
 export type StarterSlot = { name: string; codes?: string[]; extension?: boolean };

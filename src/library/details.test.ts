@@ -5,10 +5,10 @@ import type { DetailField, Library, Resource } from "./model";
 const fields: DetailField[] = [
   { key: "made", label: "Made", audience: "everyone", kind: "date" },
   { key: "stages", label: "Stages", audience: "everyone", kind: "count" },
-  { key: "model", label: "Model board", audience: "everyone", kind: "ready" },
+  { key: "model", label: "Model board", audience: "everyone", kind: "ready", flag: true },
   { key: "newStep", label: "New step", audience: "everyone", kind: "yesno" },
   { key: "standard", label: "Booklet standard", audience: "editors", kind: "text" },
-  { key: "misconceptions", label: "Misconception notes", audience: "editors", kind: "count" },
+  { key: "misconceptions", label: "Misconception notes", audience: "editors", kind: "count", flag: true },
 ];
 const lesson = (id: string, details?: Resource["details"]): Resource => ({ id, year: 9, unit: "A7", lesson: "A7.03", version: "Main", title: "Gradient", type: "lesson-booklet", status: "waiting", updated: "2026-12-06", files: [], history: [], number: 6, details });
 const list = (...resources: Resource[]): Library => ({ schema: "mathsdock-library-served/2", published: "2026-12-09", years: [{ year: 9, sections: [] }], resources, detailFields: fields });
@@ -18,8 +18,10 @@ describe("lesson details", () => {
     expect(detailText(fields[2], 3)).toEqual({ label: "Model board", text: "Ready (3 skills)", missing: false });
     expect(detailText(fields[2], 1).text).toBe("Ready (1 skill)");
     expect(detailText(fields[2], 0)).toMatchObject({ text: "Not yet", missing: true });
-    expect(detailText(fields[3], false)).toMatchObject({ text: "No", missing: true });
+    // A New step is optional (N38), so No is plain; a missing Model board or misconception note is amber.
+    expect(detailText(fields[3], false)).toMatchObject({ text: "No", missing: false });
     expect(detailText(fields[1], 2)).toMatchObject({ text: "2", missing: false });
+    expect(detailText(fields[1], 0)).toMatchObject({ text: "None", missing: false });
     expect(detailText(fields[5], 0)).toMatchObject({ text: "None", missing: true });
     expect(detailText(fields[0], "2026-11-22").text).toBe("22 Nov");
     // Nothing is guessed: a lesson built before a detail was recorded says so.

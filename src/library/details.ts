@@ -17,12 +17,12 @@ export function detailText(field: DetailField, value: string | number | boolean 
   if (value === undefined || value === null || value === "") return { label: field.label, text: "Not recorded", missing: false, unknown: true };
   switch (field.kind) {
     case "date": return fact(typeof value === "string" ? day(value) : String(value), false);
-    case "count": return Number(value) > 0 ? fact(String(value), false) : fact("None", true);
+    case "count": return Number(value) > 0 ? fact(String(value), false) : fact("None", !!field.flag);
     case "ready": {
       const n = Number(value);
-      return n > 0 ? fact(`Ready (${n} skill${n === 1 ? "" : "s"})`, false) : fact("Not yet", true);
+      return n > 0 ? fact(`Ready (${n} skill${n === 1 ? "" : "s"})`, false) : fact("Not yet", !!field.flag);
     }
-    case "yesno": return value === true ? fact("Yes", false) : fact("No", true);
+    case "yesno": return value === true ? fact("Yes", false) : fact("No", !!field.flag);
     default: {
       const text = String(value);
       // A standard number older than the newest any lesson was built to is worth an editor's look.
@@ -52,9 +52,6 @@ export function newestStandard(list: Library) {
 }
 
 export const fieldsFor = (list: Library, audience: DetailField["audience"]) => (list.detailFields ?? []).filter((f) => f.audience === audience);
-
-/** Has the list worked out details for this resource? Older published lists and unit booklets have none. */
-export const hasDetails = (r: Resource) => !!r.details;
 
 /** The info card: the copy's own line, then every "everyone" detail; editors also get the Build part. */
 export function cardFacts(list: Library, r: Resource, editor: boolean): { facts: Fact[]; build: Fact[] } {

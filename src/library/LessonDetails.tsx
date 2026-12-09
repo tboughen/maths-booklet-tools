@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
 import { cardFacts, detailText, fieldsFor, modelReady, newestStandard, type Fact } from "./details";
 import { versionTag, type Library, type LessonRow, type Resource } from "./model";
@@ -26,44 +27,65 @@ function FactRows({ facts }: { facts: Fact[] }) {
   return <dl>{facts.map((f) => <div key={f.label} className={factClass(f)}><dt>{f.label}</dt><dd>{f.text}</dd></div>)}</dl>;
 }
 
+/** Where the card sits: fixed to the screen beside its button, kept inside the window (the unit panel is narrow). */
+type Place = { left: number; top?: number; bottom?: number };
+const CARD_WIDTH = 300;
+function placeBy(button: HTMLElement): Place {
+  const b = button.getBoundingClientRect(), w = window.innerWidth, h = window.innerHeight;
+  const left = Math.max(8, Math.min(b.right - CARD_WIDTH, w - CARD_WIDTH - 8));
+  // In the lower part of the screen the card opens upwards, so it is never below the fold.
+  return b.bottom > h * 0.6 ? { left, bottom: h - b.top + 6 } : { left, top: b.bottom + 6 };
+}
+
 /**
  * The info button at the end of a lesson's state line (Tim, 9 Dec 2026, design B): the details card opens on hover,
- * or on a tap or Enter, which keeps it open until tapped again, Escape or a tap elsewhere. Editors see a Build part.
+ * or on a tap or Enter, which keeps it open until tapped again, Escape, a tap elsewhere or focus moving away.
+ * Editors see a Build part. The card is drawn over the page, so the narrow unit panel never clips it.
  */
 export function DetailsButton({ list, r, label, editor }: { list: Library; r: Resource; label: string; editor: boolean }) {
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
-  // In the lower part of the screen the card opens upwards, so it is never below the fold.
-  const [up, setUp] = useState(false);
-  const place = () => { const b = box.current?.getBoundingClientRect(); setUp(!!b && b.bottom > window.innerHeight * 0.6); };
-  const box = useRef<HTMLSpanElement>(null);
+  const [place, setPlace] = useState<Place>({ left: 0 });
+  const button = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLDivElement>(null);
   const leave = useRef<number | undefined>(undefined);
   const id = useId();
   const open = pinned || hover;
+  const close = () => { setPinned(false); setHover(false); };
+  const inside = (node: EventTarget | null) => !!node && (!!button.current?.contains(node as Node) || !!card.current?.contains(node as Node));
   useEffect(() => {
-    if (!pinned) return;
-    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setPinned(false); };
-    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { setPinned(false); setHover(false); } };
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); close(); } };
+    const away = (e: PointerEvent) => { if (!inside(e.target)) close(); };
+    const move = () => { if (button.current) setPlace(placeBy(button.current)); };
+    // Escape here first, so it shuts only the card and not the Noticeboard as well.
+    window.addEventListener("keydown", key, true);
     document.addEventListener("pointerdown", away);
-    document.addEventListener("keydown", key);
-    return () => { document.removeEventListener("pointerdown", away); document.removeEventListener("keydown", key); };
-  }, [pinned]);
+    window.addEventListener("scroll", move, true);
+    window.addEventListener("resize", move);
+    return () => { window.removeEventListener("keydown", key, true); document.removeEventListener("pointerdown", away); window.removeEventListener("scroll", move, true); window.removeEventListener("resize", move); };
+  }, [open]);
   useEffect(() => () => window.clearTimeout(leave.current), []);
   if (!r.details) return null;
   const { facts, build } = cardFacts(list, r, editor);
+  const enter = (e: React.PointerEvent) => { if (e.pointerType !== "mouse") return; window.clearTimeout(leave.current); if (!open && button.current) setPlace(placeBy(button.current)); setHover(true); };
+  const exit = (e: React.PointerEvent) => { if (e.pointerType === "mouse") leave.current = window.setTimeout(() => setHover(false), 150); };
   return (
-    <span ref={box} className="library-details"
-      onPointerEnter={(e) => { if (e.pointerType === "mouse") { window.clearTimeout(leave.current); if (!open) place(); setHover(true); } }}
-      onPointerLeave={(e) => { if (e.pointerType === "mouse") leave.current = window.setTimeout(() => setHover(false), 150); }}>
-      <button type="button" className="library-details-button" aria-label={`Lesson details for ${label}`} aria-expanded={open} aria-controls={id} onClick={() => { if (!open) place(); setPinned(!pinned); if (pinned) setHover(false); }}>
+    <span className="library-details">
+      <button ref={button} type="button" className="library-details-button" aria-label={`Lesson details for ${label}`} aria-expanded={open} aria-controls={open ? id : undefined}
+        onPointerEnter={enter} onPointerLeave={exit}
+        onBlur={(e) => { if (!inside(e.relatedTarget)) close(); }}
+        onClick={() => { if (!open && button.current) setPlace(placeBy(button.current)); if (pinned) close(); else setPinned(true); }}>
         <Info size={15} aria-hidden="true" />
       </button>
-      {open && (
-        <span id={id} role="group" aria-label={`${label} lesson details`} className={`library-details-card${up ? " is-up" : ""}`}>
+      {open && createPortal(
+        <div ref={card} id={id} role="group" aria-label={`${label} lesson details`} className="library-details-card" style={{ left: place.left, top: place.top, bottom: place.bottom }}
+          onPointerEnter={enter} onPointerLeave={exit}>
           <b>{label} lesson details</b>
           <FactRows facts={facts} />
           {build.length > 0 && <><span className="library-details-head">Build (editors only)</span><FactRows facts={build} /></>}
-        </span>
+        </div>,
+        document.body,
       )}
     </span>
   );
