@@ -36,7 +36,8 @@ reads the served list and the open feedback each visit.
   Y8 2.4, Y9 3.3, Y10 2.9). The scheme's thick lines are assessment points, not term ends. Year 11
   follows the legacy Stage 11 scheme this year, so it has one list with no terms.
 - The left-hand list is grouped by qualification (Tim, 6 Dec 2026): GCSE first with Years 7 to 11, then
-  Entry Level with ELC Entry 1 (Year 10 pupils). Core Maths and A level slot in later as more groups, with no
+  Entry Level with ELC Entry 1. A course may name the year group it is for (`pupils`); ELC Entry 1 is year
+  agnostic and names none, so it shows no year subheading (Tim, 9 Dec 2026). Core Maths and A level slot in later as more groups, with no
   change to the page. A course outside GCSE shows its Silent starters shelf only once it has a run.
 
 ## The source list

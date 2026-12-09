@@ -45,7 +45,8 @@ export type LibrarySection = { name: string; estimate?: boolean; units: LibraryU
 /**
  * One entry of the left-hand list (Tim, 6 Dec 2026). GCSE Years 7 to 11 are keyed by their year; every other course
  * (ELC Entry 1 now, Core Maths and A level later) has a key from 100 (see isCourseKey), a `name` such as "ELC Entry 1",
- * the `qualification` it is listed under ("Entry Level") and the `pupils` it is for ("Year 10"). Resources, feedback
+ * the `qualification` it is listed under ("Entry Level") and, optionally, the `pupils` it is for ("Year 10"); ELC Entry 1
+ * is year agnostic and has none (Tim, 9 Dec 2026). Resources, feedback
  * and addresses all use the key, so a new course needs only a new entry in the list.
  */
 export type LibraryYear = { year: number; now?: string; sections: LibrarySection[]; qualification?: string; name?: string; pupils?: string };
