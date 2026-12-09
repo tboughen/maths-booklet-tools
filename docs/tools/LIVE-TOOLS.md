@@ -54,8 +54,9 @@ same tool set up for its question, over the booklet in Present.
 A live tool is shown on the **Live board** (`src/live/LiveBoard.tsx`), built on the Model board's frame so a teacher
 learns one set of controls:
 
-- The heading is the section's title, with `Colour on`/`Colour off` (shared with the Model board, on by default),
-  `Set up`, and the red-edged exit (`Back to page n` from a lesson, `Back to Live tools` from the page).
+- No heading (Tim, 9 Dec 2026, docs/tools/PRESENT-BOOKLETS.md "Getting around"): always in colour, `Set up` on the
+  tool card's heading, and the way back is the Display ribbon's Back (`Back to page n`) from a lesson. Card feet say
+  `Step back`.
 - From a lesson, the printed question is a card on the left (as printed, with the class's ink, from the pupil copy)
   and the tool's card, edged in live blue, on the right. The question is the section's cards on the side where its
   heading prints, from the lesson's own plan (`liveToolSpots`); for a unit booklet it runs from the heading to the
@@ -70,7 +71,7 @@ learns one set of controls:
 - With the pen out, the pen draws over everything on the board; the foot's buttons still work. The rail's Move hand
   lets the board be touched (turn a net, tap a cell) without putting the pen away.
 
-The Live tools page shows the same board. Its `Present` button puts it full screen with the pen rail and the Display
+The Live tools page shows the same board. Its `Display` button puts it full screen with the pen rail and the Display
 ribbon's clock (no pages, no answers); Exit or Escape (pen down) comes back. That ink is kept on the device, one layer
 a tool.
 
@@ -82,7 +83,8 @@ a tool.
   NCETM chip prints and the build reports an issue.
 - Present reads the chip from the answers PDF like the NCETM chips. On the pupil copy it is drawn in blue and always
   marked on the question, in Display too (not tied to the NCETM tick). Tapping it opens the Live board over the
-  pages; the pen rail and Display ribbon stay. `Back to page n` or Escape (with the pen down) returns to the same place.
+  pages, always in Display; the pen rail and Display ribbon stay. The ribbon's Back (`Back to page n`) or Escape (with
+  the pen down) returns to the same place.
 - The pen draws over the tool. That ink is kept with the class's ink for the build under its own key (`live-…`,
   `liveInkSide` in `src/library/present/teacherNotes.ts`) and saved to the site like page ink
   (`scripts/cloudflare/present-ink.mjs` accepts those keys). What the class saw (the board's address and step) is

@@ -1,7 +1,7 @@
 /**
  * A live tool over the lesson in Present (docs/tools/LIVE-TOOLS.md; Tim, 5 and 9 December 2026): the Live board, laid
  * out like the Model board, with the printed question as a card beside the tool so the class never loses which
- * question it is. The pen rail and the Display ribbon stay. "Back to page n" (or Escape with the pen down) returns to
+ * question it is. The pen rail and the Display ribbon stay: the ribbon's Back (or Escape with the pen down) returns to
  * the same place in the booklet.
  */
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -22,14 +22,13 @@ type Props = {
   /** The class's ink on the question's side, shown on the question card. */ pageStrokes: Stroke[];
   saved?: LiveView; onView: (v: LiveView) => void;
   strokes: Stroke[]; active: boolean; drawing: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; cursor?: string; tint?: string;
-  onClose: () => void;
 };
 
-export function LiveOverlay({ open, spot, pdf, page, pageStrokes, saved, onView, strokes, active, drawing, settings, onCommit, cursor, tint, onClose }: Props) {
+export function LiveOverlay({ open, spot, pdf, page, pageStrokes, saved, onView, strokes, active, drawing, settings, onCommit, cursor, tint }: Props) {
   const box = questionBox(open, page, spot);
   return (
     <Suspense fallback={<p className="qb-view-status" role="status">Opening the live tool…</p>}>
-      <LiveBoard title={liveTitle(open, spot)} url={open.url} saved={saved} onView={onView} exitLabel={`Back to page ${open.side}`} onClose={onClose} cursor={cursor} tint={tint}
+      <LiveBoard title={liveTitle(open, spot)} url={open.url} saved={saved} onView={onView} cursor={cursor} tint={tint}
         question={pdf ? { title: spot?.label ?? "Question", from: `from page ${open.side}`, body: <QuestionCrop pdf={pdf} side={open.side} page={page} box={box} strokes={pageStrokes} /> } : undefined}
         ink={{ strokes, onCommit, active, drawing, settings }} />
     </Suspense>

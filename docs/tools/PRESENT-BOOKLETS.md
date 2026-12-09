@@ -46,7 +46,7 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   grow and shrink with zoom), each moved by its body and turned by its blue handle (level and upright snap within 5°). The ruler turns about its pink centre of rotation, which the teacher drags anywhere on the ruler along its 0 to 15 cm scale (whole mm, catching on the measuring edge and the starting line; it is picked up only inside the ruler, so a pen beside it still rules along the edge; the readout says "Turns about 4.3 cm"); dragged past an edge it slides along that edge.
   The ruler and protractor are solid: ink that reaches them is pushed to the nearest edge through `inkGuide.ts`. The
   compasses' needle moves them, the pencil leg sets the radius to the nearest mm, and swinging the top draws an arc
-  with the chosen pen. A magnifier shows the pen point close up near the ruler or protractor; it is off until the teacher turns it on. Tracing paper
+  with the chosen pen. A magnifier (beside the eraser on the rail) follows the pointer anywhere over the question area, whatever tool is in hand; it is off until the teacher turns it on, and its arrow sets its size (a slider, 120 to 400 px) and zoom (2× to 4×), kept with the pens. The spotlight (`Spotlight.tsx`, beside the laser; Tim, 9 Dec 2026) darkens the question area only, never the rail or controls, except a circle or a strip: held it follows a mouse on a deep shadow, a click puts it down (a ring ripples out) and shows the Select tool's white resize square and a ×; drag inside to move it, click inside to pick it up again; on touch it starts put down in the middle. A pen leaves it on so the teacher can write inside it. It goes off with its button (while it is the tool in use), Escape or the ×; its arrow sets circle or strip, size and dim or black, and "Use as my default" keeps them with the pens. Tracing paper
   (`TracingPaper.tsx`) is a 120 × 90 mm see-through sheet: ink that starts on it stays on the paper and moves with it, and the pen keeps its own pointer over it;
   slide it by its tab, turn it by its handle (quarter turns snap, the readout says "Turned 90° clockwise"); add a centre
   of rotation (on the paper only, snapping to line ends within 2.5 mm; dragged past an edge it slides along that edge) to pin it and turn about that point; flip it over
@@ -254,11 +254,16 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   and the Our turn of the worked section before the launched question (or the question's own section
   when it is a worked one), from `renderBooklet`'s card places. Only when the PDF has as many sides as
   the lesson; hidden in print. From Our turn the worked example opens in full beside it.
-- **Layout.** Like a Display page: the section's heading with Colour on/off, Whiteboards and an exit
-  "Back to page n" (soft red edge, as the ribbon's Exit), then two equal cards, content at the top.
-  Whiteboards swaps the right card for "Whiteboard · like Q1 · n of 10" (whiteboard icon, never a
-  question number) and the left card gets a Worked example | Our turn switch; the exit becomes "Back to
-  Your turn" and goes to the question's side.
+- **Layout** (Tim, 9 Dec 2026; see "Getting around" below). Two equal cards, content at the top, and no
+  heading or buttons above them: each card names itself. The board always opens in Display, and the ribbon
+  holds its controls. Model and Whiteboards are two ticks indented under the lesson code; at least one stays
+  on. Model alone: the Worked example beside Our turn. Both: a Worked example | Our turn switch on the
+  left card beside "Whiteboard · like Q1 · n of 10" (whiteboard icon, never a question number).
+  Whiteboards alone: the whiteboard beside a squared **Working** card (centimetre squares, 1 cm on the maths tools' ruler at any zoom, on a 170 mm wide paper,
+  endless downwards: always a screen of fresh squares below the lowest ink and as far as anyone scrolled;
+  − and + and a pinch zoom it; its ink is in the paper's units). The launched question carries a navy
+  "Whiteboards" button on its heading that opens the whiteboards alone. Back in the ribbon returns to the
+  page the board opened from.
 - **The booklet's own layout** (Tim, 7 Dec 2026, the rule for every lesson): each card is drawn exactly as
   it prints, steps, graph, table and answer in their printed places. The booklet's layout is condensed to
   fit, and pupils follow along because they know where things are. Never move or re-flow a card's parts
@@ -268,7 +273,7 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   table cells are hidden, its scaling arrows are left off (`quietScaling`) and a bold written answer
   ("**Gradient = 3**") reads "Gradient =" until the last step. Our turn and the whiteboards open as
   printed and fill a row of hidden cells each step, then write the answer in (`given`). The card's own
-  numbered steps light in place (`lightSteps`: later steps grey, the step now highlighted). Back / Next
+  numbered steps light in place (`lightSteps`: later steps grey, the step now highlighted). Step back / Next
   step (Show next on a whiteboard) and dots are pinned to the bottom of each card. Space and the left and
   right arrows step the card last used.
 - **Unit booklets** (Tim, 8 Dec 2026): presenting a unit booklet shows the Model boards of every lesson of its
@@ -284,7 +289,7 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   diagrams drawn only on the answers copy) are written in one item a step, drawn from the answers copy,
   which has the pupil copy's layout, so nothing moves (`hide` / `show` on a frame, marked groups
   `data-item`). Steps light by stage order except the gradient method's four.
-- **Colour** (screen only, on by default, remembered on the device): the marks a step added are painted
+- **Colour** (screen only, always on since Tim, 9 Dec 2026; no Colour button): the marks a step added are painted
   (`src/library/present/modelColour.ts`, by comparing frames): points pink, right blue, up green, x
   column blue, y column green, scaling pink, answer red.
 - **Tall cards** scroll inside the card with a white fade at the top or bottom; − and + zoom buttons
@@ -296,8 +301,29 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   cards, or the whiteboard showing). Buttons stay pressable with the pen out. To rub out board ink that runs
   over a card, start the eraser off the card (or use Select).
 - Ink is class ink under keys `<build>|L<n>e` (worked example), `L<n>o` (Our turn), `L<n>y1..y10`, and the
-  board's `L<n>b` (two cards) and `L<n>by1..by10` (with that whiteboard); the ink Worker accepts them. While the board is open, the pen bar's Clear clears the cards on the board;
-  Clear all clears sides and board cards. Escape puts the pen away, then closes the board.
+  board's `L<n>b` (two cards) and `L<n>by1..by10` (with that whiteboard); the Working paper beside whiteboard n is
+  `L<n>w1..w10`, and the board's own ink with the whiteboard and its paper `L<n>bw1..bw10`; the ink Worker accepts
+  them. While the board is open, the pen bar's Clear clears the cards on the board;
+  Clear all clears sides and board cards. Escape puts the pen away, then closes the board (Display stays).
+
+## Getting around (Tim, 9 Dec 2026)
+
+One way round every level of Present, Display, the Model board and the Live board. Plan, audit and the clickable
+A7.03 prototype Tim agreed: https://claude.ai/artifact/PYD45aLJtqNm9RNyqS2Tvb.
+
+- **The ribbon is home.** Its top names the lesson (`A7.03`; `A7b` for a unit booklet; a live tool's name on the
+  Live tools page). No "You are here" label, no page crumb (the wheel has it) and no explanatory text.
+- **Wheels** are labelled PAGE and LESSON; "Page n of N" under them is gone. While a board is open they rest (hidden),
+  and nothing below the board moves.
+- **Back** is in the ribbon's right-hand column just above the pen, the same shape as Exit with a white edge
+  ("Back", full name "Back to page n"). It goes up exactly one level, to the page the board opened from; Escape with
+  the pen down does the same. Card feet say **Step back**, so "Back" means one thing.
+- **Exit** stays alone at the ribbon's foot and leaves Display altogether, closing any board.
+- **Boards open in Display.** A Model, Whiteboards or Live tool button pressed outside Display enters Display first.
+- **No "Back to Display" offer** after leaving: the Display button is beside where it was. Display pressed within 8
+  seconds of leaving keeps the clock as it was.
+- **One name.** Full screen is "Display" everywhere (the Live tools page button too). Display from the Live tools
+  page has one level, so it has Exit and no Back.
 
 ## Checks
 

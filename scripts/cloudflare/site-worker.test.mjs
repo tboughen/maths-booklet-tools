@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { ukToday } from './cover-requests.mjs';
 import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, serveTeacherSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
 import { schoolYear } from './teacher-settings.mjs';
+import { soundRecord } from './present-ink.mjs';
 import { gatedCache as verifierCache } from './upload-core.mjs';
 import { assertGatedWorker } from './gated-config.mjs';
 
@@ -123,8 +124,8 @@ test('serves a scheme of work as JSON only to signed-in staff', async () => {
 });
 
 test('serves the resource library list and files only to signed-in staff', async () => {
-  const fileKey = `library/files/${'e'.repeat(64)}/y9-a7-03-lesson-booklet_pupil.pdf`, docKey = `library/files/${'f'.repeat(64)}/y9-a7-03-lesson-booklet_pupil.docx`;
-  const stored = { 'library/library.json': '{"schema":"mathsdock-library-served/2"}', [fileKey]: '%PDF', [docKey]: 'PK' };
+  const fileKey = `library/files/${'e'.repeat(64)}/y9-a7-03-lesson-booklet_pupil.pdf`, docKey = `library/files/${'f'.repeat(64)}/y9-a7-03-lesson-booklet_pupil.docx`, sheetKey = `library/files/${'d'.repeat(64)}/y101-elc-record-tracker_pupil.xlsx`;
+  const stored = { 'library/library.json': '{"schema":"mathsdock-library-served/2"}', [fileKey]: '%PDF', [docKey]: 'PK', [sheetKey]: 'PK' };
   const make = k => k in stored ? { size: stored[k].length, httpEtag: '"t"', body: new Blob([stored[k]]).stream() } : null;
   const BANK = { async get(k) { return make(k); }, async head(k) { return make(k); } };
   const signed = { 'Cf-Access-Jwt-Assertion': await token() };
@@ -140,6 +141,9 @@ test('serves the resource library list and files only to signed-in staff', async
   const doc = await serveLibrary(request(docKey.replace(/^library\//, 'library-data/'), signed), { ...env0, BANK }, { fetcher: certs });
   assert.match(doc.headers.get('content-disposition'), /^attachment;/);
   assert.match(doc.headers.get('content-type'), /wordprocessingml/);
+  const sheet = await serveLibrary(request(sheetKey.replace(/^library\//, 'library-data/'), signed), { ...env0, BANK }, { fetcher: certs });
+  assert.equal(sheet.headers.get('content-disposition'), 'attachment; filename="y101-elc-record-tracker_pupil.xlsx"');
+  assert.match(sheet.headers.get('content-type'), /spreadsheetml/);
   const head = await serveLibrary(request('library-data/library.json', signed, 'HEAD'), { ...env0, BANK }, { fetcher: certs });
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');
@@ -865,10 +869,11 @@ test('Present ink refuses what it should', async () => {
   assert.equal((await ink('PUT', { body: '{', env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, schema: 2 } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { x: [] } } }, env })).response.status, 400);
-  // Model board cards are L1e (worked example), L1o (Our turn), L1y1 to L1y10, and the board's own ink L1b and L1by1 to
-  // L1by10; the old launch board's L1i and L1w still save; other names are refused.
+  // Model board cards are L1e (worked example), L1o (Our turn), L1y1 to L1y10, the Working paper L1w1 to L1w10, and the
+  // board's own ink L1b, L1by1 to L1by10 and L1bw1 to L1bw10; the old launch board's L1i and L1w still save; other names
+  // are refused.
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { L1q: [] } } }, env })).response.status, 400);
-  for (const bad of ['L0e', 'L1y0', 'L1y11', 'L100o', 'L1x', 'L1by0', 'L1by11', 'L1bb']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
+  for (const bad of ['L0e', 'L1y0', 'L1y11', 'L100o', 'L1x', 'L1by0', 'L1by11', 'L1bb', 'L1w0', 'L1w11', 'L1bw0', 'L1bw11', 'L1bw']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 1: [{ id: 'a', kind: 'eraser', points: [] }] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, pad: 'x'.repeat(1_500_001) } }, env })).response.status, 413);
   assert.equal((await ink('DELETE', { env })).response.status, 405);
@@ -922,6 +927,15 @@ test('pens keep the rail\'s place and the shapes\' line, so the pen is set up th
     assert.deepEqual((await pens('GET', { env })).data, { pens: kept });
   }
   for (const bad of [{ rail: 'middle' }, { rail: { x: 'a', y: 1 } }, { rail: { x: 1, y: 2, z: 3 } }, { shapeLine: { colour: 'rainbow', size: 2 } }, { shapeLine: { colour: '#1b1b1b', size: 6 } }])
+    assert.equal((await pens('PUT', { body: { pens: { ...savedPens, ...bad } }, env })).response.status, 400, JSON.stringify(bad));
+});
+
+test('pens keep the spotlight and magnifier settings, and refuse odd ones', async () => {
+  const env = { ...env0, BANK: inkBucket() };
+  const kept = { ...savedPens, spot: { shape: 'strip', size: 0.25, black: true }, loupe: { size: 260, zoom: 4 } };
+  assert.equal((await pens('PUT', { body: { pens: kept }, env })).response.status, 200);
+  assert.deepEqual((await pens('GET', { env })).data, { pens: kept });
+  for (const bad of [{ spot: { shape: 'square', size: 0.2, black: false } }, { spot: { shape: 'circle', size: 0.9, black: false } }, { spot: { shape: 'circle', size: 0.2 } }, { loupe: { size: 500, zoom: 3 } }, { loupe: { size: 190.5, zoom: 3 } }, { loupe: { size: 190, zoom: 9 } }])
     assert.equal((await pens('PUT', { body: { pens: { ...savedPens, ...bad } }, env })).response.status, 400, JSON.stringify(bad));
 });
 
@@ -1170,4 +1184,9 @@ test('shared classes list only classes turned on this school year, with their pl
   assert.equal((await teacher('PUT', { body: { settings: { ...sam, classes: [{ code: '7y', year }] } }, env, email: 'x@school.example' })).response.status, 400);
   assert.equal(schoolYear(new Date('2026-08-31T23:30:00Z')), '2026-27');
   assert.equal((await teacher('PUT', { body: { settings: { ...sam, classes: [{ code: '7Y', year }, { code: '7Y', year }] } }, env, email: 'x@school.example' })).response.status, 400);
+});
+
+test('Present ink keeps the Model board\'s cards, Working paper and board ink', () => {
+  for (const good of ['1', 'L1e', 'L1o', 'L1y10', 'L1w1', 'L1w10', 'L1bw1', 'L12bw10', 'L1by3', 'L1b', 'L1w', 'L1i'])
+    assert.equal(soundRecord({ schema: 1, updated: '2026-12-09T12:00:00Z', sides: { [good]: [] } }), true, good);
 });

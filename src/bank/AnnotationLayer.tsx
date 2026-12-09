@@ -55,7 +55,7 @@ let strokeCount = 0;
 const touchDrops = new Set<() => void>();
 
 type Draft =
-  | { tool: "draw"; kind: StrokeKind; id: number; type: string; points: [number, number][]; start: [number, number]; ruled: boolean; predicted: [number, number][]; snapped?: "line" | "shape"; anchor: [number, number]; /** Drawn on the wet ink canvas (all but white ink). */ wet?: boolean }
+  | { tool: "draw"; kind: StrokeKind; id: number; type: string; points: [number, number][]; start: [number, number]; ruled: boolean; predicted: [number, number][]; snapped?: "line" | "shape"; anchor: [number, number]; /** Drawn on the wet ink canvas. */ wet?: boolean }
   | { tool: "erase"; id: number; type: string; radius: number; erased: Set<string>; at?: Point }
   | { tool: "laser"; id: number; type: string }
   | { tool: "marquee"; id: number; type: string; start: Point; end: Point; add: boolean }
@@ -250,7 +250,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (device.space && event.pointerType === "mouse") return;
       const tool = stylusEraser ? "eraser" : s.tool;
-      if (tool === "hand") return;
+      // The spotlight takes its own presses (Spotlight.tsx); none ever reach the page.
+      if (tool === "hand" || tool === "spotlight") return;
       if (event.pointerType === "touch") {
         // Palm rejection: once a stylus is in use, fingers pan and pinch.
         if (device.stylus) return;
@@ -271,8 +272,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
         set({ tool: "laser", id: event.pointerId, type: event.pointerType });
         setTrails(t => [...t, { id: event.pointerId, points: [[point[0], point[1], performance.now()]] }]);
       } else {
-        const s = live.current.settings, colour = tool === "highlighter" ? s.highlighterColour : s.penColour;
-        const start: Draft = { tool: "draw", kind: tool, id: event.pointerId, type: event.pointerType, points: [point], start: point, ruled: false, predicted: [], anchor: point, wet: !!wet && colour.toLowerCase() !== "#ffffff" };
+        const start: Draft = { tool: "draw", kind: tool, id: event.pointerId, type: event.pointerType, points: [point], start: point, ruled: false, predicted: [], anchor: point, wet: !!wet };
         set(start);
         if (start.wet) { wet!.begin(); drawWet(start); }
         holdStill();
@@ -433,7 +433,9 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   const s = settings;
   const pending: Stroke | undefined = draft?.tool === "draw" && !onWet(draft) ? { id: "pending", kind: draft.kind, colour: draft.kind === "highlighter" ? s.highlighterColour : s.penColour, size: draft.kind === "highlighter" ? s.highlighterSize : s.penSize, scale: scale || 1, points: draft.predicted.length ? [...draft.points, ...draft.predicted] : draft.points, ruled: draft.ruled } : undefined;
   const path = (stroke: Stroke, key: string) => <InkPath key={key} stroke={stroke}/>;
-  return <><svg ref={svg} className={`qb-annotations${active ? ` qb-annotating qb-tool-${s.tool}` : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" data-strokes={visible.length} style={hit !== undefined ? { pointerEvents: "none" } : undefined}>
+  // The page's ink and the wet ink canvas share one group, which multiplies with the page as a whole: inside it the wet
+  // stroke paints over earlier ink just as the finished stroke will (Tim, 9 Dec 2026: dry ink showed through wet ink).
+  return <div className="qb-ink-stack"><svg ref={svg} className={`qb-annotations${active ? ` qb-annotating qb-tool-${s.tool}` : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" data-strokes={visible.length} style={hit !== undefined ? { pointerEvents: "none" } : undefined}>
     {hit !== undefined && active && <path className="qb-ink-hit" d={hit} fill="transparent" fillRule="evenodd" style={{ pointerEvents: "all" }}/>}
     <g className="qb-ink-highlighter">{visible.filter(stroke => stroke.kind === "highlighter").map(stroke => path(stroke, stroke.id))}{pending?.kind === "highlighter" && path(pending, "pending")}</g>
     <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen" && !isSparkle(stroke.colour)).map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && !isSparkle(pending.colour) && path(pending, "pending")}</g>
@@ -441,10 +443,10 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     {selecting && <Selection strokes={visible} selected={selected} draft={draft} scale={scale || 1} page={{ width, height }}/>}
     {draft?.tool === "erase" && draft.at && draft.type !== "mouse" && <EraserMark at={draft.at} scale={scale || 1}/>}
     <g className="qb-ink-laser">{trails.map(trail => <path key={trail.id} d={strokePath(trail.points.map(p => [p[0], p[1]]))} stroke="#ff2a2a" strokeWidth={5 / Math.max(scale, 0.01)} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}</g>
-  </svg>{active && !dryOnly && <canvas ref={wetCanvas} className="qb-wet-ink" aria-hidden="true"/>}</>;
+  </svg>{active && !dryOnly && <canvas ref={wetCanvas} className="qb-wet-ink" aria-hidden="true"/>}</div>;
 }
 
-/** The live stroke is on the wet ink canvas from start to lift (every pen type but white ink: see wetInk.ts). */
+/** The live stroke is on the wet ink canvas from start to lift, whenever the layer has one. */
 const onWet = (d: Extract<Draft, { tool: "draw" }>) => !!d.wet;
 /** Empties the canvas and gives back its memory (every page has one); the next stroke sizes it again. */
 function clearWet(canvas: HTMLCanvasElement | null) {

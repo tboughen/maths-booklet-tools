@@ -6,7 +6,8 @@
  * with the chosen pen when swung by the top. Tools are screen only: they never reach ink files, exports or prints.
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { PT_PER_MM } from "./annotations";
+import { DEFAULT_LOUPE, PT_PER_MM, type LoupeSettings } from "./annotations";
+import { stagesBox } from "./stagesBox";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { RoundToolButton, TracingPaperTool } from "./TracingPaper";
 import type { PaperUndo } from "./inkGuide";
@@ -21,10 +22,18 @@ interface Props {
   settings: AnnotationSettings;
   /** The pen's undo order, which ink on the tracing paper joins. */
   paperUndo?: PaperUndo;
+  /** The magnifier's size across and zoom. */
+  loupeSettings?: LoupeSettings;
 }
 
-/** The scale (screen pixels per view unit) of the page under a point: each stage says its own in data-scale. */
+/** The scale (screen pixels per view unit) of the page under a point: each stage says its own in data-scale. A surface
+ *  drawn over the stages at its own zoom (the Model board's Working paper) says its own in data-tool-scale, and wins
+ *  under the point, so a ruler laid on it measures its squares. */
 function scaleAt(frame: HTMLElement, x: number, y: number): number {
+  for (const surface of frame.querySelectorAll<HTMLElement>("[data-tool-scale]")) {
+    const r = surface.getBoundingClientRect();
+    if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return Number(surface.dataset.toolScale) || 1;
+  }
   let best: HTMLElement | undefined, distance = Infinity;
   for (const stage of frame.querySelectorAll<HTMLElement>(".qb-stage[data-scale]")) {
     const r = stage.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
@@ -108,7 +117,7 @@ function Protractor(): ReactNode {
   </g>;
 }
 
-export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
+export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings = DEFAULT_LOUPE }: Props) {
   const pen = { colour: settings.penColour, width: settings.penSize };
   const svg = useRef<SVGSVGElement>(null);
   const scene = `qb-maths-tools-${useId().replace(/:/g, "")}`;
@@ -156,6 +165,7 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
     if (!f) return;
     const observer = new MutationObserver(() => redraw(n => n + 1));
     for (const stage of f.querySelectorAll(".qb-stage")) observer.observe(stage, { attributes: true, attributeFilter: ["data-scale"] });
+    observer.observe(f, { attributes: true, attributeFilter: ["data-tool-scale"], subtree: true });
     // The stages too: moving the pen rail between a side and the top or bottom reshapes them, not the frame.
     const resize = new ResizeObserver(() => redraw(n => n + 1)); resize.observe(f);
     for (const stage of f.querySelectorAll(".qb-stage")) resize.observe(stage);
@@ -179,22 +189,22 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
     return () => setInkGuide(f, undefined);
   }, [frame]);
 
-  // The magnifier follows the pointer while it is near the ruler or protractor.
+  // The magnifier follows the pointer anywhere over the question area, whatever tool is in hand (Tim, 9 Dec 2026).
   useEffect(() => {
-    if (!own.loupe || (!own.ruler && !own.protractor)) { setLoupe(undefined); return; }
+    if (!own.loupe) { setLoupe(undefined); return; }
     const move = (e: PointerEvent) => {
-      const [ox, oy] = origin(), x = e.clientX - ox, y = e.clientY - oy, s = live.current;
-      const near = ([["ruler", s.ruler], ["protractor", s.protractor]] as const).some(([name, tool]) => {
-        if (!tool) return false;
-        const scale = kRef.current(tool.x, tool.y), [lx, ly] = rot([(x - tool.x) / scale, (y - tool.y) / scale], -tool.t);
-        return name === "ruler" ? Math.abs(lx) < RULER / 2 + 18 && ly > RULER_TOP - 12 && ly < RULER_TOP + RULER_H + 12 : Math.hypot(lx, ly) < PROT_R + 12 && ly < PROT_BASE + 12;
-      });
-      const f = frame()?.getBoundingClientRect();
-      setLoupe(near && f && e.clientX >= f.left && e.clientX <= f.right && e.clientY >= f.top && e.clientY <= f.bottom ? [x, y] : undefined);
+      // A board with no page stages (Live tools) is magnified across the whole frame.
+      const f = frame(), area = f && (stagesBox(f) ?? { left: 0, top: 0, right: 0, bottom: 0 });
+      if (!f || !area) { setLoupe(undefined); return; }
+      const r = f.getBoundingClientRect(), [ox, oy] = origin();
+      const over = e.clientX >= r.left + area.left && e.clientX <= r.right - area.right && e.clientY >= r.top + area.top && e.clientY <= r.bottom - area.bottom;
+      // Not over the rail or a pop-up floating above the question.
+      const covered = (e.target as Element | null)?.closest?.(".qb-annotate-bar, .qb-pen-menu");
+      setLoupe(over && !covered ? [e.clientX - ox, e.clientY - oy] : undefined);
     };
     window.addEventListener("pointermove", move);
     return () => window.removeEventListener("pointermove", move);
-  }, [frame, own.loupe, own.ruler, own.protractor]);
+  }, [frame, own.loupe]);
 
   // A tool just put out has no place until the first layout puts it near the middle.
   const placed = <T extends { x: number }>(tool?: T) => tool && !Number.isNaN(tool.x) ? tool : undefined;
@@ -361,16 +371,10 @@ export function MathsTools({ state, onChange, settings, paperUndo }: Props) {
       <g id={scene} fontFamily="Inter, sans-serif">{parts}</g>
     </svg>
     {readout && <div className="qb-maths-readout" role="status" style={area && { left: area.left + 12, top: area.top + 10 }}>{readout}</div>}
-    {loupe && <Loupe at={loupe} scene={scene} svg={svg.current} k={k(loupe[0], loupe[1])}/>}
+    {loupe && <Loupe at={loupe} scene={scene} svg={svg.current} k={k(loupe[0], loupe[1])} size={loupeSettings.size} zoom={loupeSettings.zoom}/>}
   </>;
 }
 
-function stagesBox(frame: HTMLElement) {
-  const fr = frame.getBoundingClientRect(), stages = [...frame.querySelectorAll<HTMLElement>(".qb-stage")].map(s => s.getBoundingClientRect()).filter(r => r.width);
-  if (!stages.length) return undefined;
-  const left = Math.min(...stages.map(r => r.left)), top = Math.min(...stages.map(r => r.top)), right = Math.max(...stages.map(r => r.right)), bottom = Math.max(...stages.map(r => r.bottom));
-  return { left: left - fr.left, top: top - fr.top, right: fr.right - right, bottom: fr.bottom - bottom };
-}
 
 /** Sends an arc to the page layer under (or nearest) the needle, which draws it with the chosen pen. */
 function addInk(frame: HTMLElement | undefined, needle: P, points: P[]) {
@@ -383,7 +387,6 @@ function addInk(frame: HTMLElement | undefined, needle: P, points: P[]) {
   nearest?.dispatchEvent(new CustomEvent<InkAddDetail>(INK_ADD, { detail: { points } }));
 }
 
-const LOUPE = 190, ZOOM = 3;
 const pictures = new WeakMap<Element, { key: string; image: HTMLImageElement; ready: boolean }>();
 /** A picture of one page's ink (the layer's SVG as an image), remade only when the ink changes. */
 function inkPicture(layer: SVGSVGElement, onReady: () => void): HTMLImageElement | undefined {
@@ -400,7 +403,7 @@ function inkPicture(layer: SVGSVGElement, onReady: () => void): HTMLImageElement
  * A round close-up beside the pointer, three times larger: the page and its ink copied from the screen, with the tools
  * drawn over them, so a scale can be read against a line exactly.
  */
-function Loupe({ at, scene, svg, k }: { at: P; scene: string; svg: SVGSVGElement | null; k: number }) {
+function Loupe({ at, scene, svg, k, size: LOUPE, zoom: ZOOM }: { at: P; scene: string; svg: SVGSVGElement | null; k: number; size: number; zoom: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [, setInkReady] = useState(0);
   const span = LOUPE / ZOOM;
@@ -418,22 +421,29 @@ function Loupe({ at, scene, svg, k }: { at: P; scene: string; svg: SVGSVGElement
       const r = page.getBoundingClientRect();
       if (seen(r)) x.drawImage(page, (r.left - left) * f, (r.top - top) * f, r.width * f, r.height * f);
     }
-    // The ink too, from a picture of each page's ink made when it changes.
+    // The ink too, from a picture of each page's ink made when it changes, with the stroke being written (on its
+    // page's wet ink canvas until the pen lifts, wetInk.ts) in the same place in the order: put together first, then
+    // multiplied with the page as one, as the page shows them (.qb-ink-stack).
+    const group = document.createElement("canvas"), g = group.getContext("2d");
+    group.width = c.width; group.height = c.height;
     for (const layer of frame.querySelectorAll<SVGSVGElement>(".qb-annotations")) {
       const r = layer.getBoundingClientRect();
-      if (!seen(r)) continue;
+      if (!seen(r) || !g) continue;
       const picture = inkPicture(layer, () => setInkReady(n => n + 1));
-      if (picture) { x.globalCompositeOperation = "multiply"; x.drawImage(picture, (r.left - left) * f, (r.top - top) * f, r.width * f, r.height * f); x.globalCompositeOperation = "source-over"; }
-    }
-    // And the stroke being written, which is on its page's wet ink canvas until the pen lifts (wetInk.ts).
-    for (const wet of frame.querySelectorAll<HTMLCanvasElement>("canvas.qb-wet-ink")) {
-      const r = wet.getBoundingClientRect();
-      if (wet.width && seen(r)) x.drawImage(wet, (r.left - left) * f, (r.top - top) * f, r.width * f, r.height * f);
+      const wet = layer.parentElement?.querySelector<HTMLCanvasElement>("canvas.qb-wet-ink");
+      const wr = wet?.width ? wet.getBoundingClientRect() : undefined, wetOn = !!wr && seen(wr), under = !!wet?.classList.contains("qb-wet-under");
+      if (!picture && !wetOn) continue;
+      const put = (image: CanvasImageSource, at: DOMRect) => g.drawImage(image, (at.left - left) * f, (at.top - top) * f, at.width * f, at.height * f);
+      g.clearRect(0, 0, group.width, group.height);
+      if (wetOn && under) put(wet!, wr!);
+      if (picture) put(picture, r);
+      if (wetOn && !under) put(wet!, wr!);
+      x.globalCompositeOperation = "multiply"; x.drawImage(group, 0, 0); x.globalCompositeOperation = "source-over";
     }
   });
   const box = svg?.getBoundingClientRect();
   const left = Math.max(8, Math.min((box?.width ?? 0) - LOUPE - 8, at[0] - LOUPE / 2)), top = at[1] - LOUPE - 40 < 8 ? at[1] + 40 : at[1] - LOUPE - 40;
-  return <div className="qb-maths-loupe" style={{ left, top: Math.max(8, top) }} aria-hidden="true" data-mm={(span / k).toFixed(1)}>
+  return <div className="qb-maths-loupe" style={{ left, top: Math.max(8, top), width: LOUPE, height: LOUPE }} aria-hidden="true" data-mm={(span / k).toFixed(1)}>
     <canvas ref={canvas}/>
     <svg viewBox={`${at[0] - span / 2} ${at[1] - span / 2} ${span} ${span}`}><use href={`#${scene}`}/></svg>
   </div>;

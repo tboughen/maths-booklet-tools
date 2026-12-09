@@ -45,11 +45,12 @@ export function fetchWorked(question: BankQuestion): Promise<WorkedData> {
 export async function layoutQuestionWorked(question: BankQuestion, plan: WorkedPlan, options: WorkedOptions): Promise<WorkedShown> {
   const [data] = await Promise.all([fetchWorked(question), loadHandFont()]);
   const surfaces = plan.items.map(item => ({ id: item.view.id, width: item.view.width, height: item.view.height }));
-  const layout = layoutWorked(data, surfaces, { parts: surfaces.map(s => s.id), total: plan.total, marks: options.marks, upTo: options.upTo });
+  const layout = layoutWorked(data, surfaces, { parts: surfaces.map(s => s.id), total: plan.total, marks: options.marks, upTo: options.upTo, answerOnly: options.answerOnly });
   return {
     items: plan.items.map(item => ({ ...item, overlay: layout.overlays.get(item.view.id) })),
     steps: layout.steps,
     shownSteps: layout.shownSteps,
+    answerSteps: layout.answerSteps,
     issues: layout.issues.map(issue => `${issue.surface}: ${issue.message}`),
   };
 }
