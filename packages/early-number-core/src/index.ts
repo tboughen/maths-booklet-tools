@@ -29,6 +29,8 @@ export const MAX_TEXT = 16;
 /** Text inside a part-whole circle. */
 export const MAX_CIRCLE_TEXT = 6;
 export const MAX_OBJECTS = 20;
+/** The tallest diagram a page holds inside its margins (A3 landscape, which also takes the widest), in mm. */
+export const MAX_HEIGHT_MM = 267;
 export const MAX_TRACK = 30;
 export const ANSWER_COLOUR = "#cc0000";
 export const FONT = (11 * 25.4) / 72;
@@ -477,14 +479,14 @@ export function forView(e: Envelope, view: "pupil" | "answer", mark = false): En
 }
 /**
  * The worked version, saved as its own file: every hidden answer becomes part of the drawing. Hidden labels and
- * circles show, hidden counters become counters, hidden objects are drawn in the second colour, hidden squares and
+ * circles show, hidden counters and hidden objects are drawn in the second colour, hidden squares and
  * card parts show. Blanks with no answer stay blank. It uses only what the teacher saved.
  */
 export function workedVersion(e: Envelope): Envelope {
   const n = clone(e);
   for (const i of n.document.items) {
     for (const v of itemValues(i)) if (v.show === "hidden") v.show = "show";
-    if (i.type === "frame") i.cells = i.cells.replaceAll("?", "a");
+    if (i.type === "frame") i.cells = i.cells.replaceAll("?", "b");
     if (i.type === "objects" && i.answer) {
       i.count += i.answer;
       i.second += i.answer;
@@ -849,6 +851,7 @@ export function layout(e: Envelope) {
   });
   const width = content + MARGIN * 2,
     height = y + MARGIN;
+  if (height > MAX_HEIGHT_MM) issues.push(`The diagram is ${Math.round(height)} mm tall, over the ${MAX_HEIGHT_MM} mm a printed page holds. Use fewer items or more in each row.`);
   if (content > MAX_WIDTH_MM) issues.push(`The diagram is ${Math.round(content)} mm wide, over the ${MAX_WIDTH_MM} mm print width. Put fewer items in each row.`);
   for (const i of d.items) {
     if (i.type === "part-whole")

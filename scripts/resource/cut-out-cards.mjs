@@ -4,7 +4,7 @@
 //               cards: [{ envelope: <any diagram envelope>, value?, words? }] }
 // Each card's envelope is drawn by its family at its printed size (pupil copy). Families with a
 // document.print setting (money, early-number) print in colour on the main pages and grey on the spare.
-// Example: scripts/resource/cut-out-examples/number-cards-0-10.json
+// Example: scripts/resource/cut-out-examples/ten-frame-cards-0-10.json
 import { build } from "esbuild";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -14,8 +14,8 @@ const root = resolve(import.meta.dirname, "../..");
 const input = process.argv[2];
 if (!input) throw Error("Give the sheet JSON file: node scripts/resource/cut-out-cards.mjs <sheet.json> [out.pdf]");
 const out = resolve(process.argv[3] ?? input.replace(/\.json$/i, "") + ".pdf");
-await mkdir(join(root, "output"), { recursive: true });
-const bundle = join(root, "output/cut-out-cards.mjs");
+await mkdir(join(root, "output/cut-out-cards"), { recursive: true });
+const bundle = join(root, "output/cut-out-cards/renderer.mjs");
 await build({
   stdin: {
     contents: [

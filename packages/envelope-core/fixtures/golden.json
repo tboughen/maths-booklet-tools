@@ -1549,9 +1549,9 @@
  },
  "early-number/example-make-ten-worked": {
   "schemaVersion": 1,
-  "contentHash": "43d8ee3962b1c84d7d135843cc1b06521952640541168014cf229fb1627ba398",
-  "pupilSvg": "3d9f2db7b45665557e948559297e46683970822955ea0d1dfa85e4e48c30e65e",
-  "answerSvg": "3d9f2db7b45665557e948559297e46683970822955ea0d1dfa85e4e48c30e65e"
+  "contentHash": "3c65e519d06d6e8f1819fba744312f3b014f82ca805cf100bd88a7051452de16",
+  "pupilSvg": "223443f593dce8b484b6e072fdb612e537abbc4ad465ed434ef358b75b591b27",
+  "answerSvg": "223443f593dce8b484b6e072fdb612e537abbc4ad465ed434ef358b75b591b27"
  },
  "early-number/example-make-ten": {
   "schemaVersion": 1,

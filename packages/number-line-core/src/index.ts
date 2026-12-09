@@ -57,9 +57,9 @@ const widthCm = z.number().min(MIN_WIDTH_CM).max(MAX_WIDTH_CM);
 export const markerSchema = z.object({ id, value: num, label: markerLabel.optional() }).strict();
 /** Most jumps on one line. */
 export const MAX_JUMPS = 12;
-/** A jump label, up to 8 characters: +3, −1, +10 or a short word such as "add 2". */
-export const JUMP_LABEL = /^(?=.{1,8}$)[+−-]?[0-9A-Za-z]+(?: [0-9A-Za-z]+)*$/;
-export const JUMP_LABEL_HELP = "Use up to 8 characters for a jump label, such as +3, −1 or add 2.";
+/** A jump label, up to 8 characters: +3, −1, +0.5, +10 or a short word such as "add 2". */
+export const JUMP_LABEL = /^(?=.{1,8}$)[+−-]?[0-9A-Za-z.]+(?: [0-9A-Za-z.]+)*$/;
+export const JUMP_LABEL_HELP = "Use up to 8 characters for a jump label, such as +3, −1, +0.5 or add 2.";
 /**
  * A labelled hop above the line from one value to another (ELC Entry 1, 9 Dec 2026): counting on, counting back,
  * one more and one less. The label prints over the hop; "answer-line" leaves a dotted line for pupils (the answers
@@ -209,7 +209,9 @@ export function validate(raw: unknown): Envelope {
         const m = metrics(d);
         const placedJumps = d.jumps.map(j => {
             if (compare(j.from, j.to) === 0) throw Error("A jump goes from one value to a different value.");
-            const s = jumpSpan(d, j), w = j.state === "hidden" || !j.label ? (j.state === "answer-line" ? 8 : 0) : textWidth(jumpLabelText(j.label), FONT);
+            const s = jumpSpan(d, j), text = j.label ? textWidth(jumpLabelText(j.label), FONT) : 0,
+              // The answers copy prints a hidden label too, and a pupil line is at least 8 mm wide.
+              w = j.state === "answer-line" ? Math.max(8, text) : text;
             return { j, x: (s.x1 + s.x2) / 2, y: m.axisY - hopHeight(s.x2 - s.x1), w };
         }).filter(p => p.w > 0);
         for (let a = 0; a < placedJumps.length; a++)

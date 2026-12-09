@@ -8,7 +8,7 @@
     "id": "n1",
     "type": "frame",
     "size": 10,
-    "cells": "aaaaaaaaaa",
+    "cells": "aaaaaabbbb",
     "label": {
      "text": "4",
      "show": "show"

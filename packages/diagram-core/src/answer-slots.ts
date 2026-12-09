@@ -102,8 +102,12 @@ const visitors: Record<DiagramKind, (doc: Node, out: AnswerSlot[]) => void> = {
     // A jump's label is the step pupils write: hidden or an answer line keeps it as an answer.
     const jumps = Array.isArray(doc.jumps) ? doc.jumps : [];
     jumps.forEach((j, i) => {
-      if (!isNode(j) || !str(j.label)) return;
+      if (!isNode(j)) return;
       const at = `document.jumps.${i}.label`;
+      if (!str(j.label)) {
+        if (j.state === "answer-line") out.push(slot(at, "answerLine"));
+        return;
+      }
       if (j.state === "hidden") out.push(slot(at, "hidden", str(j.label)));
       else if (j.state === "answer-line") out.push(slot(at, "answerLine", str(j.label)));
       else out.push(slot(at, "supplied", str(j.label)));

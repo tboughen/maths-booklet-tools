@@ -219,4 +219,10 @@ describe("early number connector", () => {
     const facts = io.printFacts(io.create({ spec: { example: "number-words" } }));
     expect(Math.min(...facts.referenceFeatures.textSizesPt)).toBeGreaterThanOrEqual(11);
   });
+  it("draws a worked frame's answer counters in the second colour and flags a diagram too tall to print", () => {
+    const e = one({ ...m.newFrame("n1", 10), cells: "aaaaaa????" });
+    expect((m.workedVersion(e).document.items[0] as { cells: string }).cells).toBe("aaaaaabbbb");
+    const tall = m.envelopeOf(m.documentOf(Array.from({ length: 8 }, (_, k) => ({ ...m.newTrack(`n${k + 1}`, 0, 30), perLine: 5 })), { perRow: 1 }));
+    expect(m.exportIssue(tall)).toMatch(/mm tall/);
+  });
 });

@@ -73,13 +73,14 @@ export function cellsPerPage(sheet: CutOutSheet): number {
 export function cutOutIssue(sheet: CutOutSheet): string {
   if (!sheet.cards.length) return "Add at least one card.";
   if (!(Number.isInteger(sheet.columns) && sheet.columns >= 1)) return "Use a whole number of columns, at least 1.";
+  if (![sheet.cell.width, sheet.cell.height].every((v) => Number.isFinite(v) && v > 0)) return "Give each card a width and height in mm, more than 0.";
   if (sheet.columns * sheet.cell.width > PAGE.width - 2 * PAGE.side + 0.01)
     return `${sheet.columns} cards of ${n(sheet.cell.width)} mm are wider than the page (${PAGE.width - 2 * PAGE.side} mm inside the margins).`;
   if (cellsPerPage(sheet) < 1) return `A card ${n(sheet.cell.height)} mm tall does not fit on the page under the title.`;
   if (textWidth(sheet.title, TITLE_PT, true) > PAGE.width - 2 * PAGE.side) return "The title is longer than one line.";
   if (sheet.note && textWidth(sheet.note, NOTE_PT) > PAGE.width - 2 * PAGE.side) return "The note is longer than one line.";
   for (const [i, line] of (sheet.howTo ?? []).entries())
-    if (textWidth(line, HOWTO_PT) > sheet.cell.width - 8) return `How to use, line ${i + 1}, is wider than a card.`;
+    if (textWidth(`${i + 1}. ${line}`, HOWTO_PT) > sheet.cell.width - 8) return `How to use, line ${i + 1}, is wider than a card.`;
   if (sheet.howTo?.length && (sheet.howTo.length + 1) * HOWTO_PT * PT * 1.45 > sheet.cell.height - 8) return "The How to use lines do not fit on one card.";
   for (const [i, card] of sheet.cards.entries())
     for (const print of ["colour", "grey"] as const) {

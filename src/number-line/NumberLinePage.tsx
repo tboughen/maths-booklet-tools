@@ -60,6 +60,7 @@ import {
   type Envelope,
   type Operation,
   type Secondary,
+  type LineDocument,
 } from "../../packages/number-line-core/src";
 import { EditorToolbar } from "../site/EditorToolbar";
 import { PageHeading, Panel } from "../site/PageHeading";
@@ -170,6 +171,15 @@ function Field({
     </label>
   );
 }
+/** The next hop: from the last jump's end (or the first tick) to the next tick along, or null at the end of the line. */
+function nextJump(d: LineDocument): { from: string; to: string } | null {
+  const values = ticks(d);
+  const from = d.jumps?.at(-1)?.to ?? values[0];
+  const at = values.findIndex((v) => labelKey(v) === labelKey(from));
+  if (at < 0 || at + 1 >= values.length) return null;
+  return { from, to: values[at + 1] };
+}
+
 export default function NumberLinePage({
   active = true,
 }: {
@@ -1834,23 +1844,15 @@ export default function NumberLinePage({
                       {(d.jumps?.length ?? 0) < MAX_JUMPS && (
                         <button
                           type="button"
-                          disabled={blocked}
+                          disabled={blocked || nextJump(d) === null}
                           onClick={() => {
+                            const hop = nextJump(d);
+                            if (!hop) return;
                             const used = new Set((d.jumps ?? []).map((j) => j.id));
                             let n = 1;
                             while (used.has(`j${n}`)) n++;
-                            const values = ticks(d);
-                            const last = d.jumps?.at(-1);
-                            // A new hop carries on from the last one, one step along, so a run of +1 hops builds quickly.
-                            const from = last?.to ?? values[0];
-                            const at = values.findIndex((v) => labelKey(v) === labelKey(from));
-                            const to = values[Math.min(values.length - 1, at + 1)] ?? values[1];
-                            safe([
-                              {
-                                op: "add_jump",
-                                jump: { id: `j${n}`, from, to, label: "+1" },
-                              },
-                            ]);
+                            // No label: the teacher types the step, so a hop never claims a step it isn't.
+                            safe([{ op: "add_jump", jump: { id: `j${n}`, ...hop } }]);
                           }}
                         >
                           Add jump

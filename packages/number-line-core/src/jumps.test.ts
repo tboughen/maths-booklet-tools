@@ -59,4 +59,9 @@ describe("number line jumps (ELC Entry 1)", () => {
     expect(() => apply(track(), [{ op: "add_jump", jump: { id: "a", from: "5", to: "7", label: "+2" } }, { op: "add_jump", jump: { id: "b", from: "7", to: "5", label: "-2" } }])).toThrow(/overlap/);
     expect(() => validate({ ...e, document: { ...e.document, jumps: [] } })).toThrow();
   });
+  it("takes decimal steps and gives a pupil line its full width", () => {
+    expect(() => apply(track(), [{ op: "add_jump", jump: { id: "a", from: "5", to: "6", label: "+0.5" } }])).not.toThrow();
+    // One step on an 18 cm line from 0 to 20 is under 9 mm: two 8 mm pupil lines side by side would touch.
+    expect(() => apply(track(), [{ op: "add_jump", jump: { id: "a", from: "5", to: "6", state: "answer-line" } }, { op: "add_jump", jump: { id: "b", from: "6", to: "7", state: "answer-line" } }])).toThrow(/overlap/);
+  });
 });
