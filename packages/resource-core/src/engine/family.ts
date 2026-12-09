@@ -104,14 +104,16 @@ const checkLevel = (family: QuestionFamily<unknown>, level: number) => {
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The values one draw makes, or every reason the draw was refused. A family's own code failing is a reason too. */
-function tryDraw<V>(family: QuestionFamily<V>, random: Random, level: number): { values: V; answer: string } | { reasons: string[] } {
+function tryDraw<V>(family: QuestionFamily<V>, random: Random, level: number, template?: Card): { values: V; answer: string; card: Card } | { reasons: string[] } {
   try {
     const values = family.draw(random, level);
     if (values == null) return { reasons: ["The draw found no values."] };
     const reasons = [...family.problems(values, level)];
     const answer = family.answer(values), check = family.check(values);
     if (answer !== check) reasons.push(`The two ways of working out the answer disagree (${answer} and ${check}).`);
-    return reasons.length ? { reasons } : { values, answer };
+    if (reasons.length) return { reasons };
+    // A card that cannot hold these values (a template too narrow for them, say) is a reason to draw again.
+    try { return { values, answer, card: family.card(values, template) }; } catch (e) { return { reasons: [`The card cannot hold these values: ${message(e)}`] }; }
   } catch (e) {
     return { reasons: [`The family's code failed: ${message(e)}`] };
   }
@@ -127,14 +129,8 @@ export function makeQuestion<V>(family: QuestionFamily<V>, level: number, seed: 
   const random = seededRandom(JSON.stringify([family.id, family.version, level, seed]));
   const seen = new Map<string, number>();
   for (let i = 0; i < MAX_DRAWS; i++) {
-    const got = tryDraw(family, random, level);
-    if ("values" in got) {
-      let card: Card;
-      try { card = family.card(got.values, options.template); } catch (e) {
-        throw new EngineError(`${family.id} level ${level}: the card could not be made.`, [message(e)]);
-      }
-      return { ref: { family: family.id, version: family.version, level, seed }, values: got.values, answer: got.answer, card };
-    }
+    const got = tryDraw(family, random, level, options.template);
+    if ("values" in got) return { ref: { family: family.id, version: family.version, level, seed }, values: got.values, answer: got.answer, card: got.card };
     for (const r of got.reasons) seen.set(r, (seen.get(r) ?? 0) + 1);
   }
   const reasons = [...seen.entries()].sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} (${n} times)`);

@@ -1117,6 +1117,77 @@ test("a Model button on the Worked example and Our turn opens the Model board: s
   await expect(board.locator(".present-model-card").first().getByRole("button", { name: "Next step" })).toBeDisabled();
 });
 
+test("whiteboards from the question engine say their level and make another one on the spot, kept off the class ink", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const { q1Template } = await import("../packages/resource-core/src/families/a7-03-fixtures");
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+  const lesson = booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const made = { family: "a7.03-gradient-grid", version: 1, level: 1, youDo: [{ level: 1, seed: "AAAA" }, { level: 2, seed: "BBBB" }] };
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, iDo: base, weDo: base, youDo: [q1Template, q1Template], made }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const list = JSON.parse(fixture);
+  const a704 = list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet");
+  a704.files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const board = page.getByRole("dialog", { name: `Model: ${spot.model!.title}` });
+  await board.getByRole("button", { name: "Whiteboards" }).click();
+  const wb = board.locator(".present-model-card").nth(1);
+  const level = wb.locator(".present-model-leveltext");
+  // The saved whiteboards say the level the engine made them at.
+  await expect(level).toHaveText("Level 1 of 4");
+  await expect(wb.getByRole("button", { name: /^Easier/ })).toBeDisabled();
+  await wb.getByRole("button", { name: "Next whiteboard" }).click();
+  await expect(level).toHaveText("Level 2 of 4");
+  const saved = await wb.locator(".present-launch-picture").innerHTML();
+  // Another one: a new whiteboard at the same level, after the saved two.
+  await wb.getByRole("button", { name: "Another one" }).click();
+  await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 1`);
+  await expect(level).toHaveText("Level 2 of 4");
+  expect(await wb.locator(".present-launch-picture").innerHTML()).not.toBe(saved);
+  await expect(wb.getByRole("button", { name: "Next whiteboard" })).toBeDisabled();
+  // Harder: level 3 (the Q1 layout cannot hold level 4's scaled axes, so Harder stops there).
+  await wb.getByRole("button", { name: /^Harder/ }).click();
+  await expect(level).toHaveText("Level 3 of 4");
+  await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 2`);
+  await expect(wb.getByRole("button", { name: /^Harder/ })).toBeDisabled();
+  // Ink on a new whiteboard stays on the board only; the saved whiteboards keep the class ink. Undo and Clear on the
+  // pen bar take back the new whiteboard's ink, never the class ink on the card beside it.
+  await page.keyboard.press("p");
+  const left = board.locator(".present-model-card").first();
+  await drawOn(page, left.locator(".present-model-body"));
+  await expect(left.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await drawOn(page, wb.locator(".present-model-body"));
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await page.getByRole("button", { name: "Undo annotation" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await expect(left.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await drawOn(page, wb.locator(".present-model-body"));
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  const saved_ = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(saved_).not.toMatch(/local\||L1y3|L1by3/);
+  await page.getByRole("button", { name: "Clear this view" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await page.getByRole("button", { name: "Undo annotation" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await wb.getByRole("button", { name: "Previous whiteboard" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await wb.getByRole("button", { name: "Next whiteboard" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+});
+
 test.describe("Model board on a touch screen", () => {
   test.use({ hasTouch: true });
   test("a card zoomed past its space scrolls under one finger with the pen closed and two fingers with the pen out (Tim, 8 Dec 2026)", async ({ page, context }) => {
