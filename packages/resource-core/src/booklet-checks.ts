@@ -545,6 +545,24 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
           .join(", ")}).`,
       );
   }
+  // N47 (Tim, 9 December 2026): a listed answer separates its outcomes with a comma and a wide gap, never single spaces
+  // ("CV CM CS CL" read as one word). Plain dotted lines only: one slot per outcome would give the count away.
+  lesson.sections.forEach((s: J, si: number) =>
+    s.cards.forEach((c: J, ci: number) => {
+      const walk = (items: J[] | undefined): void => {
+        for (const i of items ?? []) {
+          if (i.type === "answerLine" && typeof i.answer === "string") {
+            const tokens = strip(i.answer).trim().split(/\s+/);
+            if (tokens.length >= 3 && tokens.every((t: string) => /^[A-Z0-9]{1,6}$/.test(t)))
+              fail("N47", placeOf(si, ci), `The answer "${strip(i.answer)}" lists outcomes with only spaces between them. Write "${tokens.join(",   ")}" (a comma and a wide gap after each).`);
+          }
+          if (i.items) walk(i.items);
+        }
+      };
+      walk(c.items);
+    }),
+  );
+
   // Group repeated findings of one kind on one side into one line each.
   const seen = new Set<string>();
   const dedupe = (list: ScriptCheck[]) =>
