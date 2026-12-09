@@ -46,6 +46,8 @@ import * as po from "../../probability-objects-core/src/index";
 import * as poIo from "../../probability-objects-core/src/interchange";
 import * as money from "../../money-core/src/index";
 import * as moneyIo from "../../money-core/src/interchange";
+import * as earlyNumber from "../../early-number-core/src/index";
+import * as earlyNumberIo from "../../early-number-core/src/interchange";
 import * as nets from "../../net-core/src/index";
 import * as netsIo from "../../net-core/src/interchange";
 import * as at from "../../algebra-tile-core/src/index";
@@ -85,6 +87,7 @@ export const DIAGRAM_KINDS = [
   "bubble-method",
   "probability-objects",
   "money",
+  "early-number",
   "nets",
   "written-method",
   "algebra-tiles",
@@ -512,6 +515,25 @@ export const FAMILIES: Record<DiagramKind, DiagramFamily> = {
     revise: (input) => moneyIo.revise(input),
     hash: money.hash,
     svg: (e, view) => money.renderSvg(money.forView(e, view, true)),
+  }),
+  "early-number": family<earlyNumber.Envelope>({
+    kind: "early-number",
+    label: "early number diagram",
+    summary: "Ten frames (five, ten, double ten) with two-colour counters, up to 20 counters or objects in rows, fives or scattered, part-whole models, number tracks to 30 and number cards (digit and word), each blank or hidden for pupils.",
+    route: "/tools/early-number",
+    answerView: true,
+    envelopeSchema: earlyNumber.envelopeSchema,
+    createSchema: earlyNumberIo.createSchema,
+    revisionSchema: earlyNumberIo.revisionSchema,
+    validate: (raw, view) => {
+      const e = earlyNumber.validate(raw);
+      check(earlyNumber.exportIssue(earlyNumber.forView(e, view)));
+      return e;
+    },
+    create: (input) => earlyNumberIo.create(input),
+    revise: (input) => earlyNumberIo.revise(input),
+    hash: earlyNumber.hash,
+    svg: (e, view) => earlyNumber.renderSvg(earlyNumber.forView(e, view, true)),
   }),
   nets: family<nets.Envelope>({
     kind: "nets",

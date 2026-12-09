@@ -56,6 +56,14 @@ Both fields are left out of files that do not use them, so older files are uncha
 Connector operations: add_marker, set_marker (an empty label removes the letter) and
 remove_marker.
 
+Jumps (optional `jumps`, up to 12; 9 Dec 2026, for Entry Level counting on and back) are hops drawn above the
+line from one value to another, with an arrowhead and an optional label of up to 8 characters such as +3, −2 or
+"3 more". A label's `state` is shown (left out), `answer-line` (an 8 mm dotted line for pupils, the label printed
+in red on the answers copy) or `hidden` (nothing for pupils, red on the answers copy). Each jump has a stable id;
+from and to differ and sit on the axis; labels must not overlap. Jumps cannot share a line with markers, a
+solution set or a second scale. The editor's Jumps panel adds a jump one step on from the last. Connector
+operations: add_jump, set_jump (state show removes the state) and remove_jump.
+
 Saved-file recovery protects original corrupt/newer-tab data before a fresh
 start. Use Copy to clipboard for an image or Copy for Word for physical-size
 HTML. Actual browser downloads provide SVG with embedded portable fonts,

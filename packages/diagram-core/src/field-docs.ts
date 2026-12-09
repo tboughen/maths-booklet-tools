@@ -46,6 +46,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     markers: "Up to 10 down arrows for \"what number is the arrow pointing to?\"; not with a solution or a second scale.",
     words: "Up to 7 words printed under the line at values, such as Impossible, Even chance and Certain.",
     secondary: "A second scale above the line: a double number line or percentage bar.",
+    jumps: "Up to 12 labelled hops above the line {id, from, to, label?, state?: answer-line|hidden} for counting on and back; not with markers, a solution or a second scale.",
     lines,
   },
   venn: {
@@ -177,6 +178,15 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     example,
     worked,
     objects: "1 to 4 objects side by side: spinners {type:\"spinner\", labels, angles?, fills?, shape?, pointer?}, dice {type:\"dice\", view?, faces?, marks?} and bags {type:\"bag\", groups:[{label, fill, count}], perRow? (1-10 counters in each row; automatic if left out)}.",
+    lines,
+  },
+  "early-number": {
+    example,
+    worked,
+    items: "1 to 8 items left to right: ten frames {type:\"frame\", size?, cells?|a?,b?,hidden?}, counters and objects {type:\"objects\", count, object?, second?, answer?, arrange?, box?, ring?, seed?}, part-whole models {type:\"part-whole\", whole?, parts?}, number tracks {type:\"track\", start?, end?, perLine?, blank?, hidden?} and number cards {type:\"card\", number, digit?, word?}; each may have a label.",
+    print: "grey (default): black and white, dark and white counters; colour: red and yellow, for colour booklets and the board.",
+    letters: "true prints A, B, C under the items; default false.",
+    perRow: "1 to 6 items in each row; left out, a row fills 180 mm.",
     lines,
   },
   money: {

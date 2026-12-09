@@ -38,6 +38,7 @@ const undoRegistry: Record<string, string> = {
   "bubble-method": "bubble-method/BubbleMethodPage.tsx",
   "probability-objects": "probability-objects/ProbabilityObjectsPage.tsx",
   money: "money/MoneyPage.tsx",
+  "early-number": "early-number/EarlyNumberPage.tsx",
   nets: "nets/NetsPage.tsx",
   "algebra-tiles": "algebra-tiles/AlgebraTilesPage.tsx",
   "sample-space": "sample-space/SampleSpacePage.tsx",

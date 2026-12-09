@@ -57,6 +57,7 @@ for (const directory of [
   "packages/bubble-method-core",
   "packages/probability-objects-core",
   "packages/money-core",
+  "packages/early-number-core",
   "packages/net-core",
   "packages/algebra-tile-core",
   "packages/sample-space-core",

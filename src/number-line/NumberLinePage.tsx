@@ -52,11 +52,15 @@ import {
   MARKER_LABEL,
   MARKER_LABEL_HELP,
   MAX_MARKERS,
+  MAX_JUMPS,
+  JUMP_LABEL,
+  JUMP_LABEL_HELP,
   MAX_WORDS,
   WORD_TEXT,
   type Envelope,
   type Operation,
   type Secondary,
+  type LineDocument,
 } from "../../packages/number-line-core/src";
 import { EditorToolbar } from "../site/EditorToolbar";
 import { PageHeading, Panel } from "../site/PageHeading";
@@ -167,6 +171,15 @@ function Field({
     </label>
   );
 }
+/** The next hop: from the last jump's end (or the first tick) to the next tick along, or null at the end of the line. */
+function nextJump(d: LineDocument): { from: string; to: string } | null {
+  const values = ticks(d);
+  const from = d.jumps?.at(-1)?.to ?? values[0];
+  const at = values.findIndex((v) => labelKey(v) === labelKey(from));
+  if (at < 0 || at + 1 >= values.length) return null;
+  return { from, to: values[at + 1] };
+}
+
 export default function NumberLinePage({
   active = true,
 }: {
@@ -1760,6 +1773,89 @@ export default function NumberLinePage({
                           }}
                         >
                           Add arrow
+                        </button>
+                      )}
+                    </div>
+                  </details>
+                  <details onToggle={keepDraftVisible}>
+                    <summary>Jumps</summary>
+                    <div className="nl-settings-body">
+                      <p>
+                        Hops above the line for counting on and back, such as
+                        +3 or −1. A pupil line leaves the label for pupils;
+                        the answers copy prints it in red.
+                      </p>
+                      {(d.jumps ?? []).map((j, i) => (
+                        <div
+                          key={j.id}
+                          className="nl-marker-row"
+                          data-testid={`jump-${j.id}`}
+                        >
+                          {field(`Jump ${i + 1} from`, j.from, (v) =>
+                            change([{ op: "set_jump", id: j.id, from: v }]),
+                          )}
+                          {field(`Jump ${i + 1} to`, j.to, (v) =>
+                            change([{ op: "set_jump", id: j.id, to: v }]),
+                          )}
+                          {field(`Jump ${i + 1} label`, j.label ?? "", (v) => {
+                            if (v.trim() && !JUMP_LABEL.test(v.trim()))
+                              throw Error(JUMP_LABEL_HELP);
+                            change([
+                              { op: "set_jump", id: j.id, label: v.trim() },
+                            ]);
+                          })}
+                          <label>
+                            Jump {i + 1} label prints
+                            <select
+                              aria-label={`Jump ${i + 1} label prints`}
+                              value={j.state ?? "show"}
+                              disabled={blocked}
+                              onChange={(ev) =>
+                                safe([
+                                  {
+                                    op: "set_jump",
+                                    id: j.id,
+                                    state: ev.target.value as
+                                      | "show"
+                                      | "answer-line"
+                                      | "hidden",
+                                  },
+                                ])
+                              }
+                            >
+                              <option value="show">Shown</option>
+                              <option value="answer-line">
+                                Pupil line (answer hidden)
+                              </option>
+                              <option value="hidden">Not at all</option>
+                            </select>
+                          </label>
+                          <button
+                            type="button"
+                            disabled={blocked}
+                            onClick={() =>
+                              safe([{ op: "remove_jump", id: j.id }])
+                            }
+                          >
+                            Remove jump {i + 1}
+                          </button>
+                        </div>
+                      ))}
+                      {(d.jumps?.length ?? 0) < MAX_JUMPS && (
+                        <button
+                          type="button"
+                          disabled={blocked || nextJump(d) === null}
+                          onClick={() => {
+                            const hop = nextJump(d);
+                            if (!hop) return;
+                            const used = new Set((d.jumps ?? []).map((j) => j.id));
+                            let n = 1;
+                            while (used.has(`j${n}`)) n++;
+                            // No label: the teacher types the step, so a hop never claims a step it isn't.
+                            safe([{ op: "add_jump", jump: { id: `j${n}`, ...hop } }]);
+                          }}
+                        >
+                          Add jump
                         </button>
                       )}
                     </div>
