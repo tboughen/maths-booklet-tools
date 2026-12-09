@@ -5,7 +5,7 @@ import { pageHref } from "./registry";
  * Shown to a guest teacher on a school-only page (the Question bank, Paper builder and Assessment follow-up): the exam
  * papers are licensed to the school (docs/release/STAFF-SIGN-IN.md, Guests). The site refuses the papers anyway.
  */
-export function StaffOnly({ active }: { active: boolean }) {
+export default function StaffOnly({ active }: { active: boolean }) {
   return (
     <main className="site-overview site-not-found" id={active ? "main-content" : undefined} tabIndex={-1}>
       <PageHeading
