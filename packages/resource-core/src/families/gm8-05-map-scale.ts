@@ -82,7 +82,8 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
     if (v.mode !== MODES[level - 1]) out.push("The question type belongs to another level.");
     const x = real(v);
     if (level <= 2 && !nice(x, 1)) out.push("The real length is a whole number or one decimal place.");
-    if (level === 2 && (v.turn === undefined || Math.abs(v.turn) > 60)) out.push("The line from A to B leans at most 60°, so the drawing fits a card.");
+    if (level === 2 && (v.turn === undefined || Math.abs(v.turn) > 60)) out.push("The line from A to B leans at most 60°.");
+    if (level === 2 && Math.abs(v.mapCm * Math.cos(((v.turn ?? 0) * Math.PI) / 180)) > 6.2) out.push("The two places are at most 6.2 cm apart across the page, so the map fits a two-column card at true size.");
     if (level === 3 && !nice(x, v.unit === "m" ? 0 : 1)) out.push("The real length is whole metres, or km to one decimal place.");
     if (level === 4) {
       if (!nice(x, v.unit === "m" ? 0 : 2)) out.push("The real length given is whole metres, or km to at most two decimal places.");
