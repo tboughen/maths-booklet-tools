@@ -72,7 +72,7 @@ sheets).
 | `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
 | `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec) |
 | `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant | new |
-| `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Ratio scales · 3 Real to map | new |
+| `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Measure the map · 3 Ratio scales · 4 Real to map | new |
 | `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
 | `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new |
 | `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |

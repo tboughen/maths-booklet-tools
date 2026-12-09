@@ -11,7 +11,7 @@ const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [perpendicularBisector as QuestionFamily<unknown>, [9, 100]],
   [angleBisector as QuestionFamily<unknown>, [20, 100]],
-  [mapScale as QuestionFamily<unknown>, [60, 60, 60]],
+  [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
   [measureBearing as QuestionFamily<unknown>, [100, 100, 200]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
   [bearingDrawing as QuestionFamily<unknown>, [200, 500]],
@@ -55,14 +55,25 @@ describe.each(FAMILIES)("%s", (fam, distinct) => {
 
 describe("GM8 wording and values", () => {
   it("map scales: big-scale plans use street things, ratio scales print with spaces, units are words", () => {
-    const q = makeQuestion(mapScale, 2, "x");
+    const q = makeQuestion(mapScale, 3, "x");
     const t = JSON.stringify(q.card);
     expect(t).toMatch(/1\u00a0:\u00a0[\d\u00a0]+/);
     expect(t).not.toMatch(/answer in (m|km|cm)\./);
     for (let i = 0; i < 200; i++) {
-      const v = makeQuestion(mapScale, 2, `s${i}`).values;
-      const words = JSON.stringify(makeQuestion(mapScale, 2, `s${i}`).card);
+      const v = makeQuestion(mapScale, 3, `s${i}`).values;
+      const words = JSON.stringify(makeQuestion(mapScale, 3, `s${i}`).card);
       if (v.per < 10_000) expect(words).not.toMatch(/towns|villages|lighthouses|stations/);
+    }
+  });
+
+  it("measure the map: the two places sit the map length apart at true size, with no line or length printed", () => {
+    for (let i = 0; i < 50; i++) {
+      const q = makeQuestion(mapScale, 2, `m${i}`);
+      const spec = (q.card.items.find((x) => x.type === "diagram") as unknown as { diagram: { spec: { points: { x: number; y: number }[]; objects: unknown[] } } }).diagram.spec;
+      const [a, b] = spec.points;
+      expect(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - q.values.mapCm)).toBeLessThan(0.02);
+      expect(spec.objects).toEqual([]);
+      expect(JSON.stringify(q.card)).not.toContain(`${q.values.mapCm} cm`);
     }
   });
 
