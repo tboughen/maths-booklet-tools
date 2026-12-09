@@ -53,8 +53,9 @@ function kept(s) {
   return out;
 }
 
-/** GET: {settings (or null), version, me, email}, the signed-in teacher's own. PUT {settings, version}: saves them (JSON only). */
-export async function teacherSettings(request, env, claims) {
+/** GET: {settings (or null), version, me, email, access}, the signed-in teacher's own; `access` says whether they are staff
+ * or a guest (guest-access.mjs) and, for a guest, their last day. PUT {settings, version}: saves them (JSON only). */
+export async function teacherSettings(request, env, claims, who = null) {
   if (!env.BANK) return json(503, { error: 'Saving on the site is not available.' });
   const email = String(claims?.email || '').trim().toLowerCase();
   if (!email) return json(403, { error: 'Sign in again to keep your settings.' });
@@ -62,7 +63,8 @@ export async function teacherSettings(request, env, claims) {
   if (request.method === 'GET') {
     const object = await env.BANK.get(key);
     const settings = object ? await object.json().catch(() => null) : null;
-    return json(200, { settings: soundSettings(settings) ? settings : null, version: object?.etag ?? null, me: displayName(email), email });
+    const access = who ? { role: who.role, ...(who.admin ? { admin: true } : {}), ...(who.until ? { until: who.until } : {}), ...(who.papers ? { papers: true } : {}) } : undefined;
+    return json(200, { settings: soundSettings(settings) ? settings : null, version: object?.etag ?? null, me: displayName(email), email, ...(access ? { access } : {}) });
   }
   if (request.method !== 'PUT') return json(405, { error: 'Method not allowed' });
   if (!/^application\/json\b/i.test(request.headers.get('Content-Type') || '')) return json(415, { error: 'Your settings could not be read.' });

@@ -16,7 +16,7 @@ const VIEWS = [{ id: "pictures", name: "Pictures" }, { id: "compact", name: "Com
 
 export function MeSection() {
   const [settings, refresh] = useSettings();
-  const { email, me } = useSettingsSync();
+  const { email, me, access } = useSettingsSync();
   const [draft, setDraft] = useState(settings.teacherCode ?? "");
   const [undo, setUndo] = useState<Undo | null>(null);
   useEffect(() => setDraft(settings.teacherCode ?? ""), [settings.teacherCode]);
@@ -35,6 +35,11 @@ export function MeSection() {
       <Row label="Signed in as" note="From staff sign-in. It can't be changed here.">
         <span className="settings-value">{email ? `${me ? `${me} · ` : ""}${email}` : "Your school email (shown once the site has answered)"}</span>
       </Row>
+      {access?.role === "guest" && access.until && (
+        <Row label="Guest access" note="Ask the teacher who invited you if you need longer.">
+          <span className="settings-value">Until the end of {new Date(`${access.until}T12:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).replace(",", "")}</span>
+        </Row>
+      )}
       <Row label="Teacher code" htmlFor="settings-code" note={invalid ? undefined : "Two to four letters, such as TB. It goes on your lesson requests."}>
         <input id="settings-code" className="settings-code" value={draft} maxLength={4} autoComplete="off" aria-invalid={invalid || undefined} aria-describedby={invalid ? "settings-code-error" : undefined}
           onChange={(e) => setDraft(e.target.value)} onBlur={saveCode} onKeyDown={(e) => { if (e.key === "Enter") saveCode(); }} />

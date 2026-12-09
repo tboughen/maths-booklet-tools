@@ -88,3 +88,14 @@ this school year for any signed-in member of staff: class, teacher code, when fi
 own, and the newest build saved in `present-ink/<hash>/<class>/` since 1 September with the side it stopped at (no side if
 that newest record saved none). It reads each teacher's settings file, in batches of 25 at once, so it costs one R2 read
 a teacher and two a shared class; it stops at 250 teachers and 150 shared classes, inside a Worker's 1,000 calls.
+
+## Guests
+
+Tim, 9 December 2026: the site admins (the Worker secret `GUEST_ADMINS`) see a Guests section, where they give a
+teacher from another school access until a last day (default 30 days ahead, at most a year). A guest can use the
+Diagram builder, Live tools, the Worksheet, Starter and Booklet builders and the Resource library (view, download,
+Present); the Question bank, Paper builder and Assessment follow-up are hidden from them and show "For school staff
+only" if opened, unless the admin ticks Exam papers for that guest (a teacher at another Edexcel school). My classes is
+always hidden from guests. Me shows a guest their last day. "End now" ends a guest at once and signs
+them out; adding, changing and ending can each be undone. How the site lets guests through sign-in, and the one-off
+Cloudflare setup, are in `docs/release/STAFF-SIGN-IN.md` (Guests).

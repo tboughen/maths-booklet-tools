@@ -74,6 +74,8 @@ export const LibraryPage = lazyPage(() => import("../library/ResourceLibrary"));
 /** Settings: each teacher's own settings and How MathsDock works (docs/tools/SETTINGS-PAGE.md). Not in the main list. */
 export const SettingsPage = lazyPage(() => import("../settings/SettingsPage"));
 export const LiveToolsPage = lazyPage(() => import("../live/LiveToolsPage"));
+/** For a guest teacher on a school-only page (StaffOnly.tsx); loaded only when one opens. */
+export const StaffOnlyPage = lazyPage(() => import("./StaffOnly"));
 /** Pen latency lab (Tim, 8 Dec 2026): not linked from any menu; see docs/tools/PEN-LATENCY.md. */
 export const PenLabPage = lazyPage(() => import("../bank/PenLab"));
 /** Home is a page like the rest: its code loads when it is the page opened, not with every tool. */
@@ -120,6 +122,13 @@ export const siteHubs: readonly { id: SiteSectionId; groups: readonly { heading:
   { id: "booklet-tools", groups: [] },
   { id: "live-tools", groups: [] },
 ];
+/**
+ * Pages for school staff only: the exam papers are licensed to the school (docs/release/STAFF-SIGN-IN.md, Guests). A
+ * guest teacher does not see them in the menus, and opening one shows a short note instead.
+ */
+export const staffOnlySections: readonly SectionId[] = ["question-bank", "paper-builder", "assessment-follow-up"];
+/** The hubs, without the question bank for a guest. */
+export const hubsFor = (guest: boolean) => (guest ? siteHubs.filter((hub) => !staffOnlySections.includes(hub.id)) : siteHubs);
 /** Which hub a section belongs to: a diagram tool belongs to the Diagram builder. */
 export function hubOf(section: SectionId): SiteSectionId | null {
   for (const hub of siteHubs) if (hub.id === section || hub.groups.some((g) => g.items.includes(section as SiteSectionId))) return hub.id;
