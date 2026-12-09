@@ -101,22 +101,27 @@ function applyFeature(t: core.Feature, f: Partial<FeatureInput>): core.Feature {
   if (f.smooth !== undefined) t.smooth = f.smooth;
   if (f.rough !== undefined) t.rough = f.rough;
   if (f.seed !== undefined) t.seed = f.seed;
-  if (f.name !== undefined) t.label = { text: f.name, show: f.name.trim() ? (f.nameHidden ? "hidden" : "show") : "omit" };
-  else if (f.nameHidden !== undefined && t.label.text.trim()) t.label.show = f.nameHidden ? "hidden" : "show";
+  // A new name keeps the old name's state (a pupil space stays one); nameHidden changes it explicitly.
+  if (f.name !== undefined) {
+    const was = t.label.text.trim() ? t.label.show : "show";
+    t.label = { text: f.name, show: !f.name.trim() ? "omit" : f.nameHidden !== undefined ? (f.nameHidden ? "hidden" : "show") : was === "omit" ? "show" : was };
+  } else if (f.nameHidden !== undefined && t.label.text.trim()) t.label.show = f.nameHidden ? "hidden" : "show";
   if (f.nameAt) t.labelAt = f.nameAt as [number, number];
   if (f.answer !== undefined) t.role = f.answer ? "answer" : "given";
   return t;
 }
-function makeScale(s: ScaleInput | null): core.Scale | null {
+/** A new scale, or the old one with only the given fields changed (a hidden value stays hidden unless valueHidden says otherwise). */
+function makeScale(s: ScaleInput | null, old: core.Scale | null = null): core.Scale | null {
   if (!s) return null;
+  const was = old?.value.show ?? "show";
   return core.scale(s.value, {
-    style: s.style ?? "represents",
-    prefix: s.prefix ?? true,
-    box: s.box ?? false,
-    value: { text: s.value, show: s.valueHidden ? "hidden" : "show" },
-    place: s.inside ? "inside" : "below",
-    at: (s.inside as [number, number]) ?? [0.5, 0.5],
-    bar: s.bar ?? null,
+    style: s.style ?? old?.style ?? "represents",
+    prefix: s.prefix ?? old?.prefix ?? true,
+    box: s.box ?? old?.box ?? false,
+    value: { text: s.value, show: s.valueHidden !== undefined ? (s.valueHidden ? "hidden" : "show") : was },
+    place: s.inside ? "inside" : (old?.place ?? "below"),
+    at: (s.inside as [number, number]) ?? old?.at ?? [0.5, 0.5],
+    bar: s.bar !== undefined ? s.bar : (old?.bar ?? null),
   });
 }
 function setMap(e: core.Envelope, s: Partial<Record<keyof typeof mapSettings, unknown>>) {
@@ -163,6 +168,10 @@ export async function revise(input: unknown): Promise<core.Envelope> {
       const c = core.drawingEnvelope(e);
       // A feature's ID is not a place: say so instead of "unknown ID".
       if (op.op === "remove" && (op as unknown as { ids: string[] }).ids.some((x) => core.featureById(e.document, x))) throw Error("Use remove_feature for map features.");
+      // A construction operation naming a map feature: point to the map's own operation instead of "unknown ID".
+      const named = [(op as { id?: unknown }).id, ...(((op as { ids?: unknown }).ids as unknown[]) ?? [])].filter((x): x is string => typeof x === "string");
+      const feat = named.find((x) => core.featureById(e.document, x));
+      if (feat && op.op !== "remove") throw Error(`${feat} is a map feature. Use set_feature (answer, name, nameHidden) or remove_feature for it.`);
       e = core.withDrawing(e, await cio.revise({ envelope: c, baseHash: await cn.hash(c), operations: [op] }));
       continue;
     }
@@ -173,7 +182,7 @@ export async function revise(input: unknown): Promise<core.Envelope> {
         break;
       case "set_scale": {
         const n = structuredClone(e);
-        n.document.scale = makeScale(o.scale);
+        n.document.scale = makeScale(o.scale, e.document.scale);
         e = core.validate(n);
         break;
       }

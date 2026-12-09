@@ -114,3 +114,29 @@ it("refuses a stale hash and a construction remove aimed at a map feature, leavi
   expect(wrong.isError).toBe(true);
   expect(JSON.stringify(wrong.content)).toContain("remove_feature");
 }, 30000);
+
+it("renames a hidden feature name and changes a hidden scale without revealing either", async () => {
+  const { client } = await start();
+  const r = await call(client, "create_diagram", {
+    kind: "map",
+    spec: {
+      features: [{ id: "lake1", type: "lake", points: [[5, 5], [8, 5], [8, 7], [5, 7]], name: "Lake Arden", nameHidden: true }],
+      scale: { value: "2 km", valueHidden: true, box: true, bar: { per: 2, unit: "km", count: 3 } },
+    },
+  });
+  const revised = await call(client, "revise_diagram", {
+    kind: "map",
+    envelope: r.envelope,
+    baseHash: r.contentHash,
+    operations: [
+      { op: "set_feature", id: "lake1", fields: { name: "Lake Ardent" } },
+      { op: "set_scale", scale: { value: "3 km" } },
+    ],
+  });
+  const d = revised.envelope.document;
+  expect(d.features[0].label).toEqual({ text: "Lake Ardent", show: "hidden" });
+  expect(d.scale).toMatchObject({ value: { text: "3 km", show: "hidden" }, box: true, bar: { per: 2, unit: "km", count: 3 } });
+  expect(renderSvg(revised.envelope, "pupil")).not.toContain("Lake Ardent");
+  const wrong = await client.callTool({ name: "revise_diagram", arguments: { kind: "map", envelope: r.envelope, baseHash: r.contentHash, operations: [{ op: "set_answer", ids: ["lake1"], answer: true }] } });
+  expect(wrong.isError).toBe(true);
+}, 30000);

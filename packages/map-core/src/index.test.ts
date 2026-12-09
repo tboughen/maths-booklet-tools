@@ -113,4 +113,20 @@ describe("map core", () => {
       expect(pupil, x.id).not.toContain("#cc0000");
     }
   });
+
+  it("keeps a scale bar when the wording is left out, and warns when a bar shows a hidden value", () => {
+    const e = blank();
+    e.document.scale = scale("150 metres", { value: { text: "150 metres", show: "omit" }, bar: { per: 150, unit: "m", count: 4 } });
+    const g = layout(validate(e));
+    expect(g.texts.some((t) => t.text === "600")).toBe(true);
+    expect(g.texts.some((t) => t.text.includes("represents"))).toBe(false);
+    e.document.scale!.value.show = "hidden";
+    expect(layout(validate(e)).notes.join(" ")).toMatch(/scale bar's numbers show the hidden scale value/);
+  });
+
+  it("puts a default name inside the map, even for a road along the top edge", () => {
+    const e = blank();
+    e.document.features.push(feature("r1", "road", [[0, 9.8], [14, 9.9]], { label: { text: "A46", show: "show" } }));
+    expect(exportIssue(validate(e))).toBeNull();
+  });
 });

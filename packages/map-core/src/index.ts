@@ -390,7 +390,9 @@ export function layout(e: Envelope, view: View = "pupil") {
   // What only the answers copy draws, found by comparing the two copies of the drawing.
   const pupil = view === "answer" ? cn.layout(c, "pupil") : g;
   const pupilPaths = new Set(pupil.paths.map((p) => p.d)),
-    pupilTexts = new Set(pupil.texts.map((t) => t.text)),
+    // Keyed on place as well as words, so an answer "5 cm" is still red beside a given "5 cm".
+    textKey = (t: { text: string; x: number; y: number }) => `${t.text}@${Math.round(t.x * 10)},${Math.round(t.y * 10)}`,
+    pupilTexts = new Set(pupil.texts.map(textKey)),
     pupilMarks = new Set(pupil.marks.map((m) => `${Math.round(m.x * 10)},${Math.round(m.y * 10)}`));
   const paths: MapPath[] = g.paths.map((p) => ({ d: p.d, width: p.width, dash: p.dash ? "1.6 1.2" : undefined, fill: p.fill, answer: view === "answer" && !pupilPaths.has(p.d) }));
   const marks = g.marks.map((m) => ({ ...m, answer: view === "answer" && !pupilMarks.has(`${Math.round(m.x * 10)},${Math.round(m.y * 10)}`) }));
@@ -400,7 +402,7 @@ export function layout(e: Envelope, view: View = "pupil") {
     y: t.y,
     italic: t.italic && italicLabel(t.text),
     anchor: "middle",
-    answer: view === "answer" && !pupilTexts.has(t.text),
+    answer: view === "answer" && !pupilTexts.has(textKey(t)),
   }));
 
   // Map features, in the drawing's frame (paths are shifted by the drawing's dx, dy like its own).
@@ -419,7 +421,7 @@ export function layout(e: Envelope, view: View = "pupil") {
       });
     const name = f.label;
     if (name.text.trim() && name.show === "show") {
-      const at: P2 = f.labelAt ?? defaultLabelAt(f);
+      const at: P2 = f.labelAt ?? defaultLabelAt(f, d.drawing.width, d.drawing.height);
       if (at[0] < 0 || at[1] < 0 || at[0] > d.drawing.width || at[1] > d.drawing.height) issues.push(`The name "${name.text.trim()}" is outside the map. Move it inside.`);
       const saved = featureById(d, f.id)!;
       texts.push({ text: typeset(name.text), x: F.x + at[0] * 10, y: F.y + F.height - at[1] * 10 + FONT * 0.34, italic: false, anchor: "middle", answer: view === "answer" && (saved.label.show === "hidden" || saved.role === "answer") });
@@ -434,7 +436,9 @@ export function layout(e: Envelope, view: View = "pupil") {
   const extras: { boxes: { x: number; y: number; width: number; height: number }[]; lines: MapPath[] } = { boxes: [], lines: [] };
   const scaleNow = shown.scale;
   let scaleBottom = below;
-  if (scaleNow && scaleNow.value.show !== "omit") {
+  // Leave out hides the wording (and its box); a scale bar still prints on its own.
+  const wording = !!scaleNow && scaleNow.value.show !== "omit";
+  if (scaleNow && (wording || scaleNow.bar)) {
     const saved = d.scale!;
     const words = scaleWords(scaleNow);
     const hiddenValue = saved.value.show === "hidden";
@@ -450,12 +454,13 @@ export function layout(e: Envelope, view: View = "pupil") {
     const vx = left + pad + preW + (words.gap ? textWidth(" ") : 0);
     const value = typeset(scaleNow.value.text);
     // One line of text, so the browser spaces "represents 150 metres" itself; a pupil gap is a dotted line after the words.
-    texts.push({ text: words.before, x: left + pad, y: base, italic: false, anchor: "start", answer: false, tail: !pupilBlank && value ? { text: (words.gap ? " " : "") + value, answer: view === "answer" && hiddenValue } : undefined });
-    if (pupilBlank) extras.lines.push({ d: `M${f3(vx + 0.6)} ${f3(base + 0.4)}H${f3(vx + 0.6 + BLANK_MM)}`, width: 0.25, dash: "0.3 0.9", answer: false });
+    if (wording) texts.push({ text: words.before, x: left + pad, y: base, italic: false, anchor: "start", answer: false, tail: !pupilBlank && value ? { text: (words.gap ? " " : "") + value, answer: view === "answer" && hiddenValue } : undefined });
+    if (wording && pupilBlank) extras.lines.push({ d: `M${f3(vx + 0.6)} ${f3(base + 0.4)}H${f3(vx + 0.6 + BLANK_MM)}`, width: 0.25, dash: "0.3 0.9", answer: false });
     const blockW = Math.max(total, hiddenValue ? preW + textWidth(" ") + Math.max(BLANK_MM, textWidth(saved.value.text)) : total) + 2 * pad;
-    if (scaleNow.box) extras.boxes.push({ x: left, y: base - FONT * 0.8 - pad, width: blockW, height: FONT + 2 * pad - 0.2 });
-    let bottom = base + FONT * 0.25 + pad;
+    if (wording && scaleNow.box) extras.boxes.push({ x: left, y: base - FONT * 0.8 - pad, width: blockW, height: FONT + 2 * pad - 0.2 });
+    let bottom = wording ? base + FONT * 0.25 + pad : base - FONT;
     if (scaleNow.bar) {
+      if (hiddenValue && wording) notes.push("The scale bar's numbers show the hidden scale value. Remove the bar if pupils must work the scale out.");
       const by = bottom + 3;
       const b = scaleNow.bar;
       let dpath = `M${f3(left)} ${f3(by)}H${f3(left + b.count * 10)}`;
@@ -470,7 +475,7 @@ export function layout(e: Envelope, view: View = "pupil") {
     }
     if (!inside) {
       scaleBottom = bottom;
-      width = Math.max(width, left + blockW + MARGIN, left + (scaleNow.bar ? scaleNow.bar.count * 10 + 14 : 0) + MARGIN);
+      width = Math.max(width, wording ? left + blockW + MARGIN : 0, left + (scaleNow.bar ? scaleNow.bar.count * 10 + 14 : 0) + MARGIN);
     }
   }
   if (d.accuracy !== "none") {
@@ -478,7 +483,7 @@ export function layout(e: Envelope, view: View = "pupil") {
       w = textWidth(t);
     const right = Math.max(F.x + F.width, F.x + w);
     // Beside a short scale; otherwise on its own line under it.
-    const scaleRight = scaleNow && scaleNow.value.show !== "omit" && scaleNow.place === "below" ? F.x + textWidth(scaleWords(scaleNow).before) + 30 : -Infinity;
+    const scaleRight = scaleNow && wording && scaleNow.place === "below" ? F.x + textWidth(scaleWords(scaleNow).before) + 30 : -Infinity;
     const lineY = scaleRight + 4 < right - w ? below : scaleBottom + 2;
     texts.push({ text: t, x: right - w, y: lineY + FONT * 0.8, italic: false, anchor: "start", answer: false });
     width = Math.max(width, right + MARGIN);
@@ -491,12 +496,14 @@ export function layout(e: Envelope, view: View = "pupil") {
   return { width, height, dx: g.dx, dy: g.dy, frame: F, paths, featurePaths, marks, texts, boxes: extras.boxes, lines: extras.lines, issues, notes };
 }
 export type Layout = ReturnType<typeof layout>;
-function defaultLabelAt(f: Feature): P2 {
+/** Where a feature's name prints until it is moved: the middle of an outline, or just above the middle of a line, kept inside the map. */
+export function defaultLabelAt(f: Feature, width: number, height: number): P2 {
   const n = f.points.length;
-  if (CLOSED.includes(f.type)) return [f.points.reduce((s, p) => s + p[0], 0) / n, f.points.reduce((s, p) => s + p[1], 0) / n];
+  const keep = (v: number, hi: number) => Math.round(Math.min(hi - 0.4, Math.max(0.4, v)) * 100) / 100;
+  if (CLOSED.includes(f.type)) return [keep(f.points.reduce((s, p) => s + p[0], 0) / n, width), keep(f.points.reduce((s, p) => s + p[1], 0) / n, height)];
   const m = f.points[Math.floor((n - 1) / 2)],
     q = f.points[Math.min(n - 1, Math.floor((n - 1) / 2) + 1)];
-  return [(m[0] + q[0]) / 2, (m[1] + q[1]) / 2 + 0.6];
+  return [keep((m[0] + q[0]) / 2, width), keep((m[1] + q[1]) / 2 + 0.6, height)];
 }
 const fmt = (v: number) => {
   const r = Math.round(v * 1000) / 1000;

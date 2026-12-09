@@ -57,6 +57,7 @@ import {
 import {
   canonical,
   create,
+  defaultLabelAt,
   drawingEnvelope,
   feature as newFeature,
   freshId as freshMapId,
@@ -295,7 +296,7 @@ export default function MapPage({ active = true }: { active?: boolean }) {
   const mapLabels = (doc: MapDocument) => [...doc.features.filter((f) => f.label.text.trim()).map((f) => f.label), ...(doc.scale && doc.scale.value.text.trim() ? [doc.scale.value] : [])];
   const spaceCount = [...allLabels(d), ...mapLabels(md)].filter((l) => l.show === "hidden").length;
   const selectedFeature = md.features.find((f) => f.id === fSel) ?? null;
-  const answerCount = [...ownPoints, ...d.objects.filter((o) => !o.group)].filter((x) => x.role === "answer").length + groups.filter((grp) => [...d.points, ...d.objects].some((x) => x.group === grp && x.role === "answer")).length;
+  const answerCount = md.features.filter((f) => f.role === "answer").length + [...ownPoints, ...d.objects.filter((o) => !o.group)].filter((x) => x.role === "answer").length + groups.filter((grp) => [...d.points, ...d.objects].some((x) => x.group === grp && x.role === "answer")).length;
   function setLabelVisibility(id: string, v: Visibility) {
     const p = d.points.find((q) => q.id === id);
     if (!p) return;
@@ -334,16 +335,11 @@ export default function MapPage({ active = true }: { active?: boolean }) {
     update(n.document);
     commit(n, label);
   }
-  /** The middle of a feature's control points, where its name prints until it is moved. */
-  function featureMiddle(f: Feature): [number, number] {
-    const n = f.points.length;
-    const r = (v: number) => Math.round(v * 10) / 10;
-    return [r(f.points.reduce((s, q) => s + q[0], 0) / n), r(f.points.reduce((s, q) => s + q[1], 0) / n)];
-  }
   /** Index -1 is the feature's name. */
   function moveFeaturePoint(fid: string, i: number, x: number, y: number) {
-    const clamp = (v: number, hi: number) => Math.round(Math.min(hi + 0.5, Math.max(-0.5, v)) * 10) / 10;
-    const at: [number, number] = [clamp(x, d.width), clamp(y, d.height)];
+    // The saved range: a coast may start well past the edge of the map.
+    const clamp = (v: number) => Math.round(Math.min(35, Math.max(-5, v)) * 10) / 10;
+    const at: [number, number] = [clamp(x), clamp(y)];
     patchMap((n) => {
       const f = n.features.find((q) => q.id === fid);
       if (!f) return;
@@ -795,7 +791,7 @@ export default function MapPage({ active = true }: { active?: boolean }) {
                       );
                     })}
                   {selectedFeature &&
-                    [...selectedFeature.points.map((pt, i) => ({ i, pt })), ...(selectedFeature.label.text.trim() ? [{ i: -1, pt: selectedFeature.labelAt ?? featureMiddle(selectedFeature) }] : [])].map(({ i, pt }) => {
+                    [...selectedFeature.points.map((pt, i) => ({ i, pt })), ...(selectedFeature.label.text.trim() ? [{ i: -1, pt: selectedFeature.labelAt ?? defaultLabelAt(selectedFeature, d.width, d.height) }] : [])].map(({ i, pt }) => {
                       const at = fDrag && fDrag.fid === selectedFeature.id && fDrag.i === i ? [fDrag.x, fDrag.y] : pt;
                       const what = i < 0 ? `the name ${selectedFeature.label.text}` : `point ${i + 1}`;
                       return (
@@ -1094,7 +1090,7 @@ export default function MapPage({ active = true }: { active?: boolean }) {
                   </label>
                   <div className="pt-row">
                     {NATURAL.includes(selectedFeature.type) && (
-                      <button type="button" disabled={blocked} onClick={() => setFeature(selectedFeature.id, (f) => void (f.seed = (f.seed % 99999) + 1 + Math.floor(Math.random() * 5000)), "new wobble")}>
+                      <button type="button" disabled={blocked} onClick={() => setFeature(selectedFeature.id, (f) => void (f.seed = ((f.seed + 1 + Math.floor(Math.random() * 5000)) % 99999) + 1), "new wobble")}>
                         New wobble
                       </button>
                     )}
