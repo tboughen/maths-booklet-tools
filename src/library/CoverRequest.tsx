@@ -208,6 +208,8 @@ function CoverItem({ entry: e, canDelete, remove }: { entry: CoverEntry; canDele
           {pdfs.map((f) => <a key={f.href} href={fileHref(f)} target="_blank" rel="noreferrer"><FileText size={14} aria-hidden="true" />{f.role === "answers" ? "Answers PDF" : "Pupil PDF"}</a>)}
         </span>
       )}
+      {/* The teacher who asked is its check, not Tim (Tim, 8 Dec 2026). */}
+      {r && e.mine && <span className="library-hint">Please look it over before the lesson: you are its check.</span>}
       {r && canDelete && (
         <span className="library-actions">
           {!sure ? <button type="button" className="library-chip" onClick={() => setSure(true)}><Trash2 size={13} aria-hidden="true" />Delete cover booklet</button>

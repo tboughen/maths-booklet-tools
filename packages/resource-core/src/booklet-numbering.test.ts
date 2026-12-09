@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { lessonLabels, questionLetter, validateBooklet, type Booklet } from "./booklet";
 import { lessonNotesFileName, planNotes, renderBooklet, renderLessonNotes } from "./booklet-render";
-import { writeBookletDocx, writeLessonNotesDocx } from "./booklet-docx";
 import { plainWidth } from "./text";
 import { SIZE } from "./style";
 
@@ -65,23 +63,14 @@ describe("booklet question labels (N1)", () => {
     expect([0, 25, 26, 27].map(questionLetter)).toEqual(["A", "Z", "AA", "AB"]);
   });
 
-  it("prints parts i), ii) in a lettered question and a), b) in a numbered one, in the PDF and in Word", async () => {
+  it("prints parts i), ii) in a lettered question and a), b) in a numbered one, in the PDF", async () => {
     const b = booklet([
       { kind: "check-in", numbering: "letters", columns: 1, cards: [q("Coordinates", "What is the x value?", "What is the y value?")] },
       { kind: "practice", columns: 1, cards: [q("Gradients", "Find the gradient.", "Find another.")] },
     ]);
     const svg = renderBooklet(b).pages.join("");
     for (const label of ["i)", "ii)", "a)", "b)"]) expect(svg).toContain(`>${label}</text>`);
-    const { bytes } = await writeBookletDocx(b, { view: "pupil", fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-    const xml = strFromU8(unzipSync(bytes)["word/document.xml"]);
-    // In reading order: tile A, its parts i) ii), then tile 1 and its parts a) b).
-    let from = 0;
-    for (const t of ["A", "i)", "ii)", "1", "a)", "b)"]) {
-      const at = xml.indexOf(`>${t}</w:t>`, from);
-      expect(at, t).toBeGreaterThan(from);
-      from = at;
-    }
-    expect(xml).not.toContain(">c)</w:t>");
+    expect(svg).not.toContain(">c)</text>");
   });
 
   it("names a lettered question by its letter in an issue", () => {
@@ -126,7 +115,6 @@ describe("lesson title and key idea (N2, N3)", () => {
 
 describe("teaching notes as a file of their own (Tim, 17 Nov 2026)", () => {
   const notes = "Purpose: gradient as up for every 1 right.\n\n- Misconception: right over up.\n- Fade the ratio table by cycle 3.";
-  const docxOptions = { fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s: string) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) };
 
   it("leaves both booklet copies as they are and prints the notes on their own pages", () => {
     const b = booklet([section("practice", 2)], { teacherNotes: notes });
@@ -154,19 +142,14 @@ describe("teaching notes as a file of their own (Tim, 17 Nov 2026)", () => {
     expect(renderLessonNotes(booklet([section("practice", 1)], { teacherNotes: "See " + "x".repeat(150) }), 0).issues[0].message).toMatch(/too long for the line/);
   });
 
-  it("flags a character the font lacks, and writes the same pages to Word", async () => {
+  it("flags a character the font lacks, and prints the notes on one page", async () => {
     expect(renderLessonNotes(booklet([section("practice", 1)], { teacherNotes: "A third ⅓" }), 0).issues[0].message).toMatch(/teaching notes/);
     const b = booklet([section("practice", 2)], { teacherNotes: notes });
-    const word = await writeLessonNotesDocx(b, 0, docxOptions);
-    expect(word.pages).toBe(1);
-    const xml = strFromU8(unzipSync(word.bytes)["word/document.xml"]);
-    expect(xml).toContain("Teaching notes · Lesson 1");
-    expect(xml).toContain("Misconception");
+    const notesPages = renderLessonNotes(b, 0).pages;
+    expect(notesPages).toHaveLength(1);
+    expect(notesPages[0]).toContain("Teaching notes · Lesson 1");
     // A lesson printed from a one-lesson booklet keeps its number in the unit.
     expect(renderLessonNotes(b, 0, { numbering: { lessonOffset: 2 } }).pages[0]).toContain("Teaching notes · Lesson 3");
-    const third = strFromU8(unzipSync((await writeLessonNotesDocx(b, 0, { ...docxOptions, numbering: { lessonOffset: 2 } })).bytes)["word/document.xml"]);
-    expect(third).toContain("Teaching notes · Lesson 3");
-    await expect(writeLessonNotesDocx(booklet([section("practice", 1)]), 0, docxOptions)).rejects.toThrow(/no teaching notes/);
   });
 });
 

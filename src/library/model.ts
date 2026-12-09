@@ -27,7 +27,7 @@ export type Resource = {
   starter?: boolean; classes?: string[]; topic?: string; starters?: number[]; slots?: StarterSlot[];
   /** What an adaptation (a version beside Main) was made for, when a teacher asked for it. */
   adaptation?: { kind: "easier" | "harder" | "different"; from?: string };
-  /** Set when an editor ticked ✓ Checked on this version on the page (not in the published list). */
+  /** Set when a teacher ticked ✓ Checked on this version on the page (not in the published list). */
   checked?: Check;
 };
 export type Part = { name: string; from: string; to: string };
@@ -342,7 +342,7 @@ export function writeState(state: LibraryState): string {
 /** "v3", or "" before a booklet is numbered. */
 export const versionTag = (copy: { number?: number }) => (copy.number ? `v${copy.number}` : "");
 
-/** An editor's ✓ Checked on one version of a booklet: it stays only while that version is current. */
+/** A teacher's ✓ Checked on one version of a booklet: it stays only while that version is current. */
 export type Check = { updated: string; by: string; at: string };
 export type Checks = Record<string, Check>;
 /** The list as the page shows it: a waiting booklet checked at its current version is ready. */

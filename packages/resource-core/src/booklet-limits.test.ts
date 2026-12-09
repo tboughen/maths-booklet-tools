@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { lessonWords, validateBooklet, type Booklet } from "./booklet";
 import { BOOKLET_WIDTHS, placeRow, planBooklet, renderBooklet, renderLessonNotes } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
 import { styles } from "./style";
 
 // Accidental limits found while making lessons (Tim, 20 November 2026): a booklet names its own
@@ -26,14 +24,6 @@ function booklet(doc: Record<string, unknown> = {}, lesson: Record<string, unkno
     },
   });
 }
-const docxXml = async (b: Booklet, view: "pupil" | "answers" = "pupil") => {
-  const { bytes } = await writeBookletDocx(b, { view, fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-  const files = unzipSync(bytes);
-  return Object.keys(files)
-    .filter((k) => k.endsWith(".xml"))
-    .map((k) => strFromU8(files[k]))
-    .join("\n");
-};
 
 describe("the booklet's own name for a lesson", () => {
   it("is Lesson unless the booklet names its parts", () => {
@@ -42,7 +32,7 @@ describe("the booklet's own name for a lesson", () => {
     expect(lessonWords({ lessonName: "SATs practice", lessonBadge: "SATs" })).toEqual({ badge: "SATs", name: "SATs practice", end: "End of SATs practice", numbered: true });
   });
 
-  it("prints the name on the start tile, the corner badge, the end band, the contents and the notes, PDF and Word", async () => {
+  it("prints the name on the start tile, the corner badge, the end band, the contents and the notes", async () => {
     const b = booklet({ lessonName: "Mock revision" });
     const r = renderBooklet(b);
     const all = r.pages.join("");
@@ -53,13 +43,9 @@ describe("the booklet's own name for a lesson", () => {
     expect(all).not.toMatch(/>Lesson</);
     expect(all).not.toContain("End of lesson");
     expect(renderLessonNotes(b, 0).pages.join("")).toContain("Teaching notes · Mock revision 1");
-    const xml = await docxXml(b);
-    expect(xml).toContain(">Revision<");
-    expect(xml).toContain("End of mock revision 1");
-    expect(xml).not.toContain("End of lesson");
   });
 
-  it("prints a cover lesson with no number anywhere, PDF and Word (Tim, 26 November 2026)", async () => {
+  it("prints a cover lesson with no number anywhere (Tim, 26 November 2026)", async () => {
     const b = booklet({ lessonName: "Cover lesson", lessonNumbered: false });
     const r = renderBooklet(b);
     const all = r.pages.join("");
@@ -70,9 +56,6 @@ describe("the booklet's own name for a lesson", () => {
     expect(all).not.toContain("End of cover lesson 1");
     expect(all).not.toContain("Cover lesson 1");
     expect(all).not.toMatch(/>1<\/text>/);
-    const xml = await docxXml(b);
-    expect(xml).toContain("End of cover lesson<");
-    expect(xml).not.toContain("End of cover lesson 1");
   });
 
   it("keeps Lesson for a booklet that does not name its parts", () => {
@@ -100,8 +83,6 @@ describe("stacked fractions in the key idea", () => {
     expect(page).toContain('data-fraction="stacked"');
     expect(page).not.toContain("{1/4}");
     expect(plain).not.toContain('data-fraction="stacked"');
-    const xml = await docxXml(b);
-    expect(xml).toContain("<m:f>");
   });
 
   it("prints braces as typed without maths notation", () => {
@@ -128,13 +109,11 @@ describe("a worked example writing on its own answer line", () => {
       expect(page).toMatch(new RegExp(`fill="${ink}"[^>]*>(<tspan[^>]*>)?46<`));
       expect(page).not.toMatch(new RegExp(`fill="${pink}"[^>]*>(<tspan[^>]*>)?46<`));
     }
-    expect(await docxXml(worked(true))).toContain(">46<");
   });
 
   it("keeps an ordinary saved answer off the pupil copy", async () => {
     expect(renderBooklet(worked(false), { view: "pupil" }).pages.join("")).not.toMatch(/>46</);
     expect(renderBooklet(worked(false), { view: "answers" }).pages.join("")).toMatch(/>46</);
-    expect(await docxXml(worked(false))).not.toContain(">46<");
   });
 });
 
@@ -149,8 +128,6 @@ describe("model working in a working space", () => {
     expect(answers.issues).toEqual([]);
     expect(answers.pages.join("")).toMatch(new RegExp(`fill="${pink}"[^>]*>(<tspan[^>]*>)?0\\.3`));
     expect(renderBooklet(b, { view: "pupil" }).pages.join("")).not.toContain("0.12");
-    expect(await docxXml(b, "answers")).toContain("0.12");
-    expect(await docxXml(b, "pupil")).not.toContain("0.12");
   });
 
   it("keeps the page plan the same in both copies and reports working taller than its space", () => {
@@ -215,12 +192,6 @@ describe("tall and wide cards", () => {
     expect(r.issues.map((i) => i.message).join(" ")).toContain("stands beside 3 cards, but only 1 follows it");
   });
 
-  it("writes a tall card in Word as one cell merged down the stacked rows", async () => {
-    const xml = await docxXml(spanBooklet([card("Tall", 80, { tall: 3 }), card("A"), card("B"), card("C")]));
-    expect(xml).toContain('<w:vMerge w:val="restart"/>');
-    expect((xml.match(/<w:vMerge\/>/g) ?? []).length).toBe(4);
-    expect(xml).toContain("<w:pPr><w:keepNext/>");
-  });
 
   it("prints a tall card with only one card after it as an ordinary pair", () => {
     const b = spanBooklet([card("Tall", 40, { tall: 2 }), card("A")]);

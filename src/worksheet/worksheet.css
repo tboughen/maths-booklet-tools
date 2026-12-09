@@ -46,6 +46,7 @@
    that was refused is red in any of them. */
 .ws-editor .md-kit .panel-card .ws-cell--hidden input:not([aria-invalid="true"]) { border-color: #b0125b; }
 .ws-editor .md-kit .panel-card .ws-cell--blank input { background: #f6f8fb; }
+.ws-cell-tally { display: flex; align-items: center; gap: 4px; font-size: 0.85em; }
 .ws-line-edit { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 4px; }
 /* Beside a box of several lines a field keeps to the top, under its name. */
 .ws-line-edit:has(textarea) { align-items: start; }

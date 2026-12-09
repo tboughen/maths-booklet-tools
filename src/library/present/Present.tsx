@@ -16,7 +16,7 @@ import { usePen } from "../../bank/usePen";
 import { annotationReducer, hasInk, type AnnotationAction, type AnnotationState, layerOf, type Stroke } from "../../bank/annotations";
 import { overlayColour, overlayPreference, type Overlay } from "../../bank/overlays";
 import { OverlaySquares } from "../../bank/OverlaySquares";
-import { starterNumbers, type Library, type Resource } from "../model";
+import { starterNumbers, type Library, type LibraryFile, type Resource } from "../model";
 import { readSettings } from "../../site/siteSettings";
 import { thisYearsClasses } from "../../settings/classes";
 import { classRecord, className, lastBuildFor, localBuilds, loadClass, loadClassSite, newerRecord, recentClasses, rememberClass, saveClass, saveClassSite, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
@@ -30,8 +30,9 @@ import { useDisplayClock } from "./useDisplayClock";
 
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
-import { ModelBoard, type ModelDrawer, type ModelKey } from "./ModelBoard";
-import type { LaunchSource, LaunchSpot, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
+import { plain, unitOffset } from "./unitLaunches";
+import { ModelBoard, type LocalInk, type ModelDrawer, type ModelEngine, type ModelKey } from "./ModelBoard";
+import type { Launch, LaunchSource, LaunchSpot, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
 import "./present.css";
 
 type Size = { width: number; height: number };
@@ -71,40 +72,109 @@ function useBuildDocs(build?: PresentBuild, retry = 0) {
 /**
  * The lesson's launches (docs/tools/PRESENT-BOOKLETS.md "Model board"), read from its source file: where each launch's
  * question, Worked example and Our turn print, and a drawer for its Model board frames. The booklet renderer loads
- * only when a booklet has launches.
+ * only when a booklet has launches. A unit booklet (Tim, 8 Dec 2026) has no source of its own: it gathers the launches
+ * of its unit's lessons and finds where each lesson's pages are in it by their printed words (`unitOffset`).
  */
-type Launches = { key: string; source: LaunchSource; spots: LaunchSpot[]; draw: (launch: number) => ModelDrawer };
-function useLaunches(build?: PresentBuild) {
+type Launches = { key: string; spots: LaunchSpot[]; launch: (i: number) => Launch | undefined; draw: (launch: number) => ModelDrawer;
+  /** The launch's question family, when the engine made its whiteboards. */ engine: (i: number) => ModelEngine | undefined;
+  /** The launch's number in its ink keys (`L<n>`): stable while the unit's lessons gain launches. */ ink: (i: number) => number };
+type Core = typeof import("../../../packages/resource-core/src/booklet-launch");
+type EngineCore = typeof import("../../../packages/resource-core/src/engine-launch");
+/** The engine's code, loaded only for a booklet whose launches say which family made them. */
+const engineFor = (source: LaunchSource) => (source.launches.some((l) => l.made) ? import("../../../packages/resource-core/src/engine-launch") : Promise.resolve(undefined));
+/** One lesson's launches: its source, where they print in the lesson's own sides, and a drawer. */
+function lessonLaunches(core: Core, source: LaunchSource, eng?: EngineCore) {
+  const spots = core.launchSpots(source);
+  const cache = new Map<string, ReturnType<ModelDrawer>>();
+  const draw = (index: number): ModelDrawer => (k) => {
+    const id = `${index}|${k}`;
+    if (cache.has(id)) return cache.get(id) ?? null;
+    const launch = source.launches[index], model = spots.find((l) => l.launch === index)?.model;
+    let found: ReturnType<ModelDrawer> = null;
+    if (k.startsWith("y")) { const card = launch?.youDo[Number(k.slice(1)) - 1]; if (card) found = core.modelPictures(source, launch.lesson, launch.section, card, false); }
+    else if (launch && model) { const card = source.booklet.document.lessons[launch.lesson].sections[model.section].cards[k === "e" ? 0 : 1]; if (card) found = core.modelPictures(source, launch.lesson, model.section, card, k === "e"); }
+    cache.set(id, found);
+    return found;
+  };
+  const engines = new Map<number, ModelEngine | undefined>();
+  const engine = (index: number): ModelEngine | undefined => {
+    if (engines.has(index)) return engines.get(index);
+    const launch = source.launches[index], found = eng && launch ? eng.launchFamily(launch) : null;
+    const made: ModelEngine | undefined = !eng || !launch || !found ? undefined : {
+      levels: found.levels.map((l) => ({ level: l.level, name: l.name })),
+      usable: eng.launchLevels(launch).map((l) => l.level),
+      levelOf: (n) => eng.whiteboardLevel(launch, n),
+      another: (level, avoid) => {
+        const w = eng.anotherWhiteboard(launch, level, avoid);
+        const pictures = w && core.modelPictures(source, launch.lesson, launch.section, w.card, false);
+        return w && pictures ? { pictures, key: w.key, seed: w.ref.seed } : null;
+      },
+    };
+    engines.set(index, made);
+    return made;
+  };
+  return { source, spots, draw, engine };
+}
+const fetchSource = async (file: LibraryFile) => {
+  const response = await fetch(buildUrl(file), { cache: "force-cache" });
+  if (!response.ok) return null;
+  const raw = (await response.json()) as { launches?: unknown };
+  return Array.isArray(raw?.launches) && raw.launches.length ? raw : null;
+};
+function useLaunches(list: Library, build?: PresentBuild, pupil?: PDFDocumentProxy) {
   const [found, setFound] = useState<Launches | null>(null);
   const key = build?.key, href = build?.source ? buildUrl(build.source) : undefined;
+  const unit = build?.resource.type === "unit-booklet" ? build.resource : undefined;
   useEffect(() => {
     setFound(null);
-    if (!key || !href) return;
+    if (!key || !build) return;
     let live = true;
     void (async () => {
-      const response = await fetch(href, { cache: "force-cache" });
-      if (!response.ok) return;
-      const raw = (await response.json()) as { launches?: unknown };
-      if (!Array.isArray(raw?.launches) || !raw.launches.length) return;
+      if (!unit) {
+        if (!href || !build.source) return;
+        const raw = await fetchSource(build.source);
+        if (!raw) return;
+        const core = await import("../../../packages/resource-core/src/booklet-launch");
+        const source = core.readLaunchSource(raw);
+        if (!source?.launches.length || !live) return;
+        const one = lessonLaunches(core, source, await engineFor(source));
+        if (!live) return;
+        setFound({ key, spots: one.spots, launch: (i) => source.launches[i], draw: one.draw, engine: one.engine, ink: (i) => i + 1 });
+        return;
+      }
+      if (!pupil) return;
+      // A unit booklet: its unit's lessons, in order, each with launches in its current source.
+      const lessons = list.resources.filter((r) => r.type === "lesson-booklet" && r.year === unit.year && r.unit === unit.unit && r.version === "Main")
+        .sort((a, b) => (a.lesson ?? "").localeCompare(b.lesson ?? "", undefined, { numeric: true }));
+      const sources = (await Promise.all(lessons.map(async (r) => { const f = r.files.find((x) => x.role === "source" && x.format === "json"); return f ? { r, raw: await fetchSource(f).catch(() => null) } : null; })))
+        .filter((x): x is { r: Resource; raw: NonNullable<Awaited<ReturnType<typeof fetchSource>>> } => !!x?.raw);
+      if (!sources.length || !live) return;
       const core = await import("../../../packages/resource-core/src/booklet-launch");
-      const source = core.readLaunchSource(raw);
-      if (!source?.launches.length || !live) return;
-      const spots = core.launchSpots(source);
-      const cache = new Map<string, ReturnType<ModelDrawer>>();
-      const draw = (index: number): ModelDrawer => (k) => {
-        const id = `${index}|${k}`;
-        if (cache.has(id)) return cache.get(id) ?? null;
-        const launch = source.launches[index], model = spots.find((l) => l.launch === index)?.model;
-        let found: ReturnType<ModelDrawer> = null;
-        if (k.startsWith("y")) { const card = launch?.youDo[Number(k.slice(1)) - 1]; if (card) found = core.modelPictures(source, launch.lesson, launch.section, card, false); }
-        else if (launch && model) { const card = source.booklet.document.lessons[launch.lesson].sections[model.section].cards[k === "e" ? 0 : 1]; if (card) found = core.modelPictures(source, launch.lesson, model.section, card, k === "e"); }
-        cache.set(id, found);
-        return found;
-      };
-      setFound({ key, source, spots, draw });
+      const pages: string[] = [];
+      for (let n = 1; n <= pupil.numPages; n++) {
+        const text = await (await pupil.getPage(n)).getTextContent();
+        pages.push(plain(text.items.map((t) => ("str" in t ? t.str : "")).join("")));
+      }
+      const spots: LaunchSpot[] = [], parts: { launch: Launch; draw: ModelDrawer; engine: () => ModelEngine | undefined; ink: number }[] = [];
+      const read = sources.map(({ r, raw }) => ({ r, source: core.readLaunchSource(raw) }));
+      const eng = read.some((x) => x.source?.launches.some((l) => l.made)) ? await import("../../../packages/resource-core/src/engine-launch") : undefined;
+      read.forEach(({ r, source }, li) => {
+        if (!source?.launches.length) return;
+        const one = lessonLaunches(core, source, eng), offset = unitOffset(pages, source, one.spots);
+        if (offset == null) return;
+        const n = Number(/\.(\d+)/.exec(r.lesson ?? "")?.[1] ?? li + 1);
+        one.spots.forEach((spot) => {
+          const at = parts.length;
+          parts.push({ launch: source.launches[spot.launch], draw: one.draw(spot.launch), engine: () => one.engine(spot.launch), ink: n * 5 + spot.launch + 1 <= 99 ? n * 5 + spot.launch + 1 : at + 1 });
+          spots.push({ ...spot, launch: at, side: spot.side + offset, sides: pupil.numPages, ...(spot.model ? { model: { ...spot.model, cards: spot.model.cards.map((c) => ({ ...c, side: c.side + offset })) } } : {}) });
+        });
+      });
+      if (!spots.length || !live) return;
+      if (!live) return;
+      setFound({ key, spots, launch: (i) => parts[i]?.launch, draw: (i) => parts[i]?.draw ?? (() => null), engine: (i) => parts[i]?.engine(), ink: (i) => parts[i]?.ink ?? i + 1 });
     })().catch(() => undefined);
     return () => { live = false; };
-  }, [key, href]);
+  }, [key, href, unit, list, build, pupil]);
   return found?.key === key ? found : null;
 }
 
@@ -125,7 +195,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const { builds, build } = useMemo(() => findBuild(list, id, at), [list, id, at]);
   const [retry, setRetry] = useState(0);
   const docs = useBuildDocs(build, retry);
-  const launches = useLaunches(build);
+  const launches = useLaunches(list, build, docs.key === build?.key ? docs.pupil : undefined);
   const [modelOpen, setModelOpen] = useState<{ launch: number; start: "e" | "o" } | null>(null);
   const launchOpen = modelOpen?.launch ?? null;
   useEffect(() => setModelOpen(null), [build?.key]);
@@ -455,10 +525,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const onBuild = useCallback((key: string) => key.startsWith(`${buildKeyRef.current}|`), []);
   // While a launch board is open, Clear clears the cards on the board, never the hidden side behind it.
   const [launchShowing, setLaunchShowing] = useState<string[]>([]);
+  // A whiteboard made on the spot has ink of its own, kept off the class ink: Undo and Clear reach it here.
+  const [localInk, setLocalInk] = useState<LocalInk | null>(null);
+  const local = launchOpen !== null && !liveUrl ? localInk : null;
   const launchOpenRef = useRef(launchOpen); launchOpenRef.current = launchOpen;
   // A live tool's ink, a launch board's cards, or the side in view.
   const shownKeys = liveUrl ? [inkKey(liveInkSide(liveUrl))] : launchOpen !== null ? launchShowing : [inkKey(side)];
-  const clearSide = () => pen.clear(shownKeys);
+  const clearSide = () => { pen.clear(shownKeys); local?.clear(); };
   const buildInk = useMemo(() => Object.fromEntries(Object.entries(ink).filter(([k]) => k.startsWith(`${build?.key}|`))), [ink, build?.key]);
   // Clear all clears every side and every launch card of this build.
   const clearAll = () => pen.clear([...new Set([...sizes.map((_, n) => inkKey(n + 1)), ...Object.keys(buildInk)])]);
@@ -537,7 +610,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const file = showAnswers ? build.print.answers ?? build.answers! : build.print.pupil;
   const tint = overlayColour(overlay);
   const cursor = pen.cursor(scale);
-  const sideHasInk = shownKeys.some((k) => layerOf(ink, k).strokes.length > 0);
+  const sideHasInk = shownKeys.some((k) => layerOf(ink, k).strokes.length > 0) || !!local?.hasInk;
   const annotateButton = <button type="button" className="qb-button qb-annotate-toggle" aria-pressed={annotating} title="Annotate on screen · P" onClick={pen.toggle}><Pencil size={16} aria-hidden="true" />Annotate</button>;
   const copySwitch = <div className="qb-segment present-copy" role="group" aria-label="Copy">
     <button type="button" className="qb-button" aria-pressed={!showAnswers} onClick={() => setAnswers(false)}>Pupil</button>
@@ -579,18 +652,18 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
           {ready && launches && modelOpen && (() => {
-            const spot = launches.spots.find((l) => l.launch === modelOpen.launch), launch = launches.source.launches[modelOpen.launch];
+            const spot = launches.spots.find((l) => l.launch === modelOpen.launch), launch = launches.launch(modelOpen.launch);
             if (!spot?.model || !launch) return null;
             return <ModelBoard key={`${build.key}|${modelOpen.launch}`} title={spot.model.title} cards={spot.model.cards} whiteboards={launch.youDo.length} like={spot.label} questionSide={spot.side}
-              draw={launches.draw(modelOpen.launch)} start={modelOpen.start}
-              inkKey={(card: ModelKey) => `${build.key}|L${modelOpen.launch + 1}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
-              active={annotating} settings={settings} tint={tint} cursor={cursor} onShowing={setLaunchShowing}
+              draw={launches.draw(modelOpen.launch)} start={modelOpen.start} engine={launches.engine(modelOpen.launch)}
+              inkKey={(card: ModelKey) => `${build.key}|L${launches.ink(modelOpen.launch)}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
+              active={annotating} settings={settings} tint={tint} cursor={cursor} onShowing={setLaunchShowing} onLocalInk={setLocalInk}
               onClose={(n) => { setModelOpen(null); setLaunchShowing([]); if (n !== side) goTo(n); }} />;
           })()}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           {liveUrl && <LiveOverlay key={liveUrl} url={liveUrl} strokes={layerOf(ink, inkKey(liveInkSide(liveUrl))).strokes} active={annotating} settings={settings} onCommit={(s) => commit(inkKey(liveInkSide(liveUrl)), s)} onClose={() => setLiveUrl(null)} />}
           </div>
-          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(onBuild)} canRedo={pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => pen.undo(onBuild)} onRedo={() => pen.redo(onBuild)} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
+          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={local?.canUndo || pen.canUndo(onBuild)} canRedo={!local && pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => (local?.canUndo ? local.undo() : pen.undo(onBuild))} onRedo={() => { if (!local) pen.redo(onBuild); }} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} />}
         </div>
         {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}

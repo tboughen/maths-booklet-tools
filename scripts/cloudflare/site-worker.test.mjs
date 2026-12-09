@@ -399,7 +399,7 @@ test('library feedback refuses what it should', async () => {
   assert.equal((await feedback('PUT', { action: 'comment', ...a704, text: 'Hi' })).response.status, 405);
 });
 
-test('library checks turn a lesson green for its version only, editors only, without GitHub', async () => {
+test('library checks turn a lesson green for its version only, for any teacher, without GitHub', async () => {
   const booklet = { id: 'y9-a7-04-lesson-booklet', year: 9, unit: 'A7', lesson: 'A7.04', version: 'Main', updated: '2026-11-25' };
   const stored = { 'library/library.json': JSON.stringify({ ...libraryList, resources: [booklet] }) };
   const puts = [];
@@ -421,7 +421,13 @@ test('library checks turn a lesson green for its version only, editors only, wit
   assert.equal((await feedback('POST', { ...check, updated: '2026-11-18' }, { env })).response.status, 409);
   assert.equal((await feedback('POST', { ...check, id: 'y9-a7-03-lesson-booklet' }, { env })).response.status, 400);
   assert.equal((await feedback('POST', { ...check, lesson: 'A7.03' }, { env })).response.status, 400);
-  assert.equal((await feedback('POST', check, { env: { ...env, LIBRARY_EDITORS: 'tim@school.example' } })).response.status, 403);
+  // Any teacher may check or uncheck (Tim, 8 Dec 2026); closing comments or cancelling a rebuild with it stays with editors.
+  const colleague = { ...env, LIBRARY_EDITORS: 'tim@school.example' };
+  assert.equal((await feedback('POST', check, { env: colleague })).response.status, 200);
+  assert.equal((await feedback('POST', { ...check, close: true }, { env: colleague, issues: [openIssue(a704)] })).response.status, 403);
+  assert.equal((await feedback('POST', { ...check, cancelQueued: true }, { env: colleague })).response.status, 403);
+  assert.equal((await feedback('POST', { ...check, action: 'uncheck' }, { env: colleague })).response.status, 200);
+  assert.equal((await feedback('POST', { action: 'queue', ...a704 }, { env: colleague, issues: [openIssue(a704)] })).response.status, 403);
   const undone = await feedback('POST', { ...check, action: 'uncheck' }, { env });
   assert.deepEqual(undone.data.checks, {});
   const queuedStaysOpen = await feedback('POST', { ...check, close: true }, { env, issues: [openIssue(a704, ['library-feedback', 'queued'])] });
@@ -856,9 +862,10 @@ test('Present ink refuses what it should', async () => {
   assert.equal((await ink('PUT', { body: '{', env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, schema: 2 } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { x: [] } } }, env })).response.status, 400);
-  // Model board cards are L1e (worked example), L1o (Our turn), L1y1 to L1y10; the old launch board's L1i and L1w still save; other names are refused.
+  // Model board cards are L1e (worked example), L1o (Our turn), L1y1 to L1y10, and the board's own ink L1b and L1by1 to
+  // L1by10; the old launch board's L1i and L1w still save; other names are refused.
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { L1q: [] } } }, env })).response.status, 400);
-  for (const bad of ['L0e', 'L1y0', 'L1y11', 'L100o', 'L1x']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
+  for (const bad of ['L0e', 'L1y0', 'L1y11', 'L100o', 'L1x', 'L1by0', 'L1by11', 'L1bb']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 1: [{ id: 'a', kind: 'eraser', points: [] }] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, pad: 'x'.repeat(1_500_001) } }, env })).response.status, 413);
   assert.equal((await ink('DELETE', { env })).response.status, 405);
@@ -875,9 +882,9 @@ test('Present ink keeps the ink drawn on a live tool', async () => {
 test('Present ink keeps a launch card\'s ink with the sides', async () => {
   const env = { ...env0, BANK: inkBucket() };
   const build = 'y9-a7-03-lesson-booklet@2026-12-05';
-  const sides = { 2: inkRecord.sides[3], L1e: inkRecord.sides[3], L1o: inkRecord.sides[3], L1i: inkRecord.sides[3], L3y10: inkRecord.sides[3] };
+  const sides = { 2: inkRecord.sides[3], L1e: inkRecord.sides[3], L1o: inkRecord.sides[3], L1i: inkRecord.sides[3], L3y10: inkRecord.sides[3], L1b: inkRecord.sides[3], L2by10: inkRecord.sides[3] };
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides } }, env })).response.status, 200);
-  assert.deepEqual(Object.keys(JSON.parse([...env.BANK.store.values()][0].body).sides).sort(), ['2', 'L1e', 'L1i', 'L1o', 'L3y10']);
+  assert.deepEqual(Object.keys(JSON.parse([...env.BANK.store.values()][0].body).sides).sort(), ['2', 'L1b', 'L1e', 'L1i', 'L1o', 'L2by10', 'L3y10']);
 });
 
 // Each teacher's pens (pen-settings.mjs).

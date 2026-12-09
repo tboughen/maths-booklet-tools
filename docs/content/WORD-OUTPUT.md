@@ -1,16 +1,16 @@
-# Word output for worksheets and booklets
+# Word output for worksheets
 
 `packages/resource-core/src/docx.ts` writes the pupil and answers Word files for an A3 worksheet
 from the same source, and the same layout, as the SVG pages and PDFs. It is build step 3 of the
-A3 Word worksheets plan (11 November 2026). `packages/resource-core/src/booklet-docx.ts` does the
-same for A4 unit booklets (13 November 2026, see "Booklets" below). The target is desktop Word on
+A3 Word worksheets plan (11 November 2026). Booklets had a Word writer too (13 November 2026); it was
+removed on 8 December 2026 (Tim: it did not work, and editing booklets on the site replaces it), so
+booklets are PDF only. The "Booklets" section below is kept as history. The target is desktop Word on
 Windows. Word is the deliverable; PDFs and page images are only used for checking.
 
 ## Making the files
 
 In any chat with the MathsDock connector, `create_worksheet` returns `pupilDocx` and `answersDocx`
-download links beside the PDFs (13 November 2026); `create_booklet` returns whole-booklet and
-per-lesson Word links the same way. The connector's file is
+download links beside the PDFs (13 November 2026); `create_booklet` returns PDFs only. The connector's file is
 byte-identical to the one `scripts/resource/word.mjs` writes for the same sheet: both call
 `services/graph-mcp/worksheet-docx.ts`, which the service runs in its render worker. A Word link
 carries the worksheet (or, in production, the hash of the copy saved in the document store), like the PDF links, and the file is made again on each download.
@@ -23,9 +23,8 @@ node scripts/resource/word.mjs sheet.json --out output/word --preview
 ```
 
 This writes `sheet.docx` and `sheet_answers.docx` (and, with `--preview`, LibreOffice PDFs and page
-images plus the PDF writer's own PDF for comparison). A booklet file is recognised and written the
-same way; `--lessons` also writes each lesson on its own. With no file it writes the golden sheets,
-the rendering-test sheet, the layout-test sheet and the example booklet. `word-expected.json` lists
+images plus the PDF writer's own PDF for comparison). A booklet file is refused (no Word for
+booklets). With no file it writes the golden sheets, the rendering-test sheet and the layout-test sheet. `word-expected.json` lists
 the pages each file must print as, for the real-Word check. `--no-system-inter` hides any installed Inter from LibreOffice, which
 proves the embedded fonts are used. The preview needs LibreOffice Writer **and LibreOffice Math**
 (`apt-get install libreoffice-math`); without Math, LibreOffice silently drops every equation.
@@ -204,7 +203,7 @@ paper measures 99.57 mm between frame centres, against 99.99 mm in the PDF write
 same way), although the file holds them at full size (Word reports 283.45 pt). The outer frame of
 grid paper prints half as thick, because Word clips the half of the stroke outside the picture.
 
-## Booklets
+## Booklets (removed 8 December 2026; history)
 
 `writeBookletDocx(booklet, { view, fonts, picture, numbering? })` draws the Word file from the
 booklet's page plan (`planBooklet` in `booklet-render.ts`), the same plan the SVG pages use, so

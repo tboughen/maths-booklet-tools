@@ -236,12 +236,14 @@
 .present-model-card-head { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 6px; }
 .present-model-card-head h3 { margin: 0; color: #173c65; font-size: 28px; font-weight: 800; white-space: nowrap; text-transform: none; letter-spacing: normal; font-family: inherit; }
 .present-model-from { color: #7b8794; font-size: 18px; white-space: nowrap; }
+.present-model-level { display: flex; align-items: center; gap: 6px; }
+.present-model-leveltext { color: #7b8794; font-size: 18px; white-space: nowrap; }
 .present-model-wbicon { color: #173c65; flex: none; }
 .present-model-segment { display: flex; border: 2px solid #173c65; border-radius: 8px; overflow: hidden; }
 .present-model-segment button { font: inherit; font-size: 17px; font-weight: 700; white-space: nowrap; border: 0; background: #fff; color: #173c65; padding: 5px 12px; cursor: pointer; }
 .present-model-segment button[aria-pressed="true"] { background: #173c65; color: #fff; }
 .present-model-bodywrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
-.present-model-body { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; scrollbar-width: thin; }
+.present-model-body { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; scrollbar-width: thin; touch-action: pan-x pan-y; }
 .present-model-bodywrap::before, .present-model-bodywrap::after { content: ""; position: absolute; left: 0; right: 0; height: 70px; pointer-events: none; opacity: 0; z-index: 3; }
 .present-model-bodywrap::before { top: 0; background: linear-gradient(#fff, rgba(255, 255, 255, 0)); }
 .present-model-bodywrap::after { bottom: 0; background: linear-gradient(rgba(255, 255, 255, 0), #fff); }
@@ -249,6 +251,7 @@
 .present-model-content { position: relative; }
 .present-model-flow { position: relative; }
 .present-model-ink { position: absolute; inset: 0; }
+.present-model-boardink { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .present-launch-picture.is-model { position: relative; }
 .present-launch-picture svg { display: block; }
 .present-model-foot { flex: none; display: flex; gap: 10px; align-items: center; padding: 12px 0 14px; border-top: 2px solid #eef1f4; background: #fff; }

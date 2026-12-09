@@ -39,7 +39,8 @@ logged, and Tim gets an email about each one.
 - Builds are stored as Waiting on the year's `REVIEW` shelf, but the page shows them only in the Cover library.
 - The description and the attached file's words are written by staff and passed to a task that can
   publish to the library. The task treats them as data, never instructions, and every build lands as
-  Waiting, so Tim's check is the last safeguard.
+  Waiting. The teacher who asked checks it before the lesson (Tim, 8 Dec 2026: cover is not Tim's check);
+  Tim is still emailed about every request and can stop a build or delete a lesson.
 - No Opus reviewers (Tim, 26 and 28 Nov), to save tokens and time. The script checks in `build-booklet.mjs`
   (including `booklet-checks.mjs`) still run, take seconds, and must pass. The task follows the current booklet
   builder skill and tools on main, so improvements to booklet building reach cover lessons automatically.
@@ -102,7 +103,8 @@ of the form on the Create cover booklet page:
   `Cover lesson` (made by hand, such as the two Year 9 A7 cover lessons of 26 and 27 Nov). Nothing else is ever treated as one.
 - The list merges the request log with these resources. Each entry shows the class, room and lesson date on its first
   line ("Cover for Fri 28 Nov · Class 10X2 · Room M4"), then the year and tier, who asked and when, and the state
-  (Saved, Building, Ready, Stopped). A Ready entry has its pupil and answers PDF links.
+  (Saved, Building, Ready, Stopped). A Ready entry has its pupil and answers PDF links, and the teacher who asked
+  sees "Please look it over before the lesson: you are its check."
 - Entries are grouped by the date the cover is for: **Today**, **Coming up** (soonest first), **Last 7 days**
   (most recent first), and **Older cover (n)**, folded.
 - While a lesson builds, a bar fills to 90% over 16 minutes ("About 12 minutes left"), counted from when the

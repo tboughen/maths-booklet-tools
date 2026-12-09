@@ -1,4 +1,4 @@
-import { Circle, CornerDownLeft, MousePointer2, Plus, Slash, Spline, SquareDashed, Triangle, X } from "lucide-react";
+import { Circle, CornerDownLeft, MousePointer2, Plus, Route, Slash, Spline, SquareDashed, Triangle, X } from "lucide-react";
 import type { DrawingTool } from "../domain/types";
 
 const tools: Array<{
@@ -32,6 +32,7 @@ export function GraphTools({
   onReading,
   onCircle,
   onFunction,
+  onTravel,
 }: {
   tool: DrawingTool;
   onToolChange: (tool: DrawingTool) => void;
@@ -42,6 +43,8 @@ export function GraphTools({
   onReading?: () => void;
   onCircle?: () => void;
   onFunction?: () => void;
+  /** Opens the distance–time and speed–time journey form. */
+  onTravel?: () => void;
 }) {
   return (
     <section className="panel-card graph-tools">
@@ -103,10 +106,19 @@ export function GraphTools({
           <span>Reading lines</span>
         </button>
       )}
-      <p className="panel-note">
-        Choose a tool, then click or drag on the grid. Adjust its size at the
-        axis ends.
-      </p>
+      {/* In place of a note that repeated the hint under the graph, so the column keeps its height
+          (release check, 8 Dec 2026). */}
+      {onTravel ? (
+        <button className="secondary-panel-button" onClick={onTravel}>
+          <Route size={16} aria-hidden="true" />
+          <span>Distance–time or speed–time</span>
+        </button>
+      ) : (
+        <p className="panel-note">
+          Choose a tool, then click or drag on the grid. Adjust its size at the
+          axis ends.
+        </p>
+      )}
     </section>
   );
 }

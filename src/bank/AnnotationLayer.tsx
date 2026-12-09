@@ -26,6 +26,8 @@ interface Props {
   active: boolean;
   settings: AnnotationSettings;
   onCommit: (strokes: Stroke[]) => void;
+  /** Only this region (an SVG path in the layer's units) takes the pen; the ink still draws everywhere. */
+  hit?: string;
 }
 
 /** Marks a pointerdown the layer has taken, so the stage's pan gesture leaves it alone. */
@@ -70,7 +72,7 @@ function handlesOf(b: Box, scale: number, page: { width: number; height: number 
 }
 const near = (a: Point, b: Point, r: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= r;
 
-export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit }: Props) {
+export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit, hit }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const sparkleId = `qb-sparkle-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [draft, setDraft] = useState<Draft>();
@@ -383,7 +385,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   const s = settings;
   const pending: Stroke | undefined = draft?.tool === "draw" ? { id: "pending", kind: draft.kind, colour: draft.kind === "highlighter" ? s.highlighterColour : s.penColour, size: draft.kind === "highlighter" ? s.highlighterSize : s.penSize, scale: scale || 1, points: draft.predicted.length ? [...draft.points, ...draft.predicted] : draft.points, ruled: draft.ruled } : undefined;
   const path = (stroke: Stroke, key: string) => <InkPath key={key} stroke={stroke}/>;
-  return <svg ref={svg} className={`qb-annotations${active ? ` qb-annotating qb-tool-${s.tool}` : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" data-strokes={visible.length}>
+  return <svg ref={svg} className={`qb-annotations${active ? ` qb-annotating qb-tool-${s.tool}` : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" data-strokes={visible.length} style={hit !== undefined ? { pointerEvents: "none" } : undefined}>
+    {hit !== undefined && active && <path className="qb-ink-hit" d={hit} fill="transparent" fillRule="evenodd" style={{ pointerEvents: "all" }}/>}
     <g className="qb-ink-highlighter">{visible.filter(stroke => stroke.kind === "highlighter").map(stroke => path(stroke, stroke.id))}{pending?.kind === "highlighter" && path(pending, "pending")}</g>
     <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen" && !isSparkle(stroke.colour)).map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && !isSparkle(pending.colour) && path(pending, "pending")}</g>
     <SparkleInk strokes={pending?.kind === "pen" && isSparkle(pending.colour) ? [...visible, pending] : visible} width={width} height={height} id={sparkleId}/>

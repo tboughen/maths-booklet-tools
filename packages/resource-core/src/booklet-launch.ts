@@ -27,6 +27,21 @@ export const launchSchema = z
     iDo: cardSchema,
     weDo: cardSchema,
     youDo: z.array(cardSchema).min(1).max(LAUNCH_YOU_DO),
+    /**
+     * The question family the whiteboards come from (docs/content/QUESTION-ENGINE.md), when the engine made them: the
+     * family's id and version, the level the launch's question is at, and each whiteboard's level and seed, in order.
+     * With it the Model board says "Level n of N" and can make another whiteboard on the spot.
+     */
+    made: z
+      .object({
+        family: z.string().min(1).max(80),
+        version: z.number().int().min(1),
+        level: z.number().int().min(1).max(20),
+        // A whiteboard written before the engine, then given its level, has no seed.
+        youDo: z.array(z.object({ level: z.number().int().min(1).max(20), seed: z.string().min(1).max(40).optional() }).strict()).max(LAUNCH_YOU_DO).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export type Launch = z.infer<typeof launchSchema>;

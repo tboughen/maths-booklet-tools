@@ -1,5 +1,6 @@
 import { typesetForPrint } from "./typeset";
-import { answerRule, at, card, countSpaces, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
+import { answerRule, at, card, countSpaces, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, items, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
+import type { Card, Item, Leaf } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
 import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import type { FontStyle } from "./metrics";
@@ -489,7 +490,7 @@ export function bannerFrag(label: string, end: boolean, st: HouseStyle, note = "
  * The NCETM chip (Tim, 25 November 2026): a small pale-blue box at the right-hand end of a section's
  * heading line, in the answers copy only, linking to an NCETM page or Checkpoints slide. It sits in
  * space the heading line already leaves empty, so it never moves anything: pupil and answers pages
- * keep the same layout. Word draws the same text (booklet-docx).
+ * keep the same layout.
  */
 /** Pale green with dark green text and a thick left bar, like the misconception boxes (Tim, 26 November 2026): unlike the navy house colour, black text, the pink-purple answers and the amber misconception boxes, so the chip stands out. */
 export const NCETM_CHIP = { size: 8 * 0.3528, padX: 1.4, h: 4.4, gap: 6, minLabel: 12, tag: "NCETM", arrow: "", ink: "#14532d", edge: "#16a34a", fill: "#dcfce7", bar: 0.9 } as const;
@@ -539,8 +540,7 @@ function ncetmChip(link: { label: string; url: string; tag: string; live: boolea
  * Common misconceptions (Tim, 25 November 2026): in the ANSWERS copy only, the footer of the page
  * where a section starts carries an amber "Watch for" box left of the page number and an "Ask" box
  * (the question to ask, then the source) to its right. The footer is empty in both copies, so no
- * layout moves. Each box holds at most two lines at full size; text is never shrunk to fit. Word
- * draws the same boxes in that page's own footer (booklet-docx).
+ * layout moves. Each box holds at most two lines at full size; text is never shrunk to fit.
  */
 export const MISCONCEPTION = {
   top: 284.3,
@@ -1147,21 +1147,98 @@ function retrievalPage(r: Retrieval, st: HouseStyle, issues: BookletIssue[], pag
 }
 
 /**
- * The "Do it" revision page (N30): the title, one line of instruction, the cards in two columns
- * sharing the page's spare height, then the try-it answers small and upside down at the foot below
- * a dashed line. Exactly one side: anything taller is an issue, never shrunk.
+ * The "Do it" revision page (N30): the title, one line of instruction, the cards sharing the page's
+ * spare height, then the try-it answers small and upside down at the foot below a dashed line.
+ * Exactly one side: anything taller is an issue, never shrunk.
+ *
+ * Four or fewer cards (N33) run one card to a row, each in layout B, when they all fit the side (Tim, 8 December 2026): the card
+ * spans the page with its heading across the top, the example, its diagram, any notes and the Try it
+ * in a left column, and the numbered steps then the Watch out in a right column, one step to a line.
+ * When they do not fit, and with five or more cards, they run two to a row, as before.
  */
 export const REVISION = { rowGap: 3, answerGap: 3.5, answerSize: A4.small, pairGap: 5, oneColumn: 4 } as const;
+/** Layout B's columns inside a card: the left column's share of the card's inner width, and the gap (mm). */
+export const REVISION_SPLIT = { left: 0.47, gap: 6 } as const;
 export interface RevisionLayout {
   /** Top of the cards. */
   top: number;
-  rows: { cards: number[]; wide: boolean; y: number; h: number }[];
+  /** wide: the card spans the page; split: it is a layout B card (four or fewer cards). */
+  rows: { cards: number[]; wide: boolean; split: boolean; y: number; h: number }[];
   /** Answer lines, each a list of label and answer with its x offset. */
   answers: { label: string; answer: string; x: number }[][];
   /** Top of the dashed line above the answers. */
   answersTop: number;
   /** Millimetres over one side (0 when it fits). */
   over: number;
+}
+/**
+ * A numbered method step at the start of a text item: "1: ...", "2. ...", "3) ...", bold "**1:** ..."
+ * or "Step 1: ...". No space before the colon, so a ratio such as "3 : 5 ..." is never a step.
+ */
+const REVISION_STEP = /^[\s*]*(?:step\s+)?\d+[:.)](?:\*\*)?\s/i;
+/** The card's "Watch out" line (it may be bold). */
+const REVISION_WATCH = /^[\s*]*watch out\b/i;
+/**
+ * Splits a Do it card's items into layout B's two columns, keeping their order within each.
+ * Right: the numbered steps (a steps item, or text starting "1:", "2:" ...), anything printed
+ * between the first and last step (a calculator display read in step 2, say), and the Watch out.
+ * Left: everything else, so the example question, its diagram or table, any free note or second
+ * example, and the Try it. An item printed beside another stays with it. Null when a column would
+ * be empty: the card then prints whole across the page.
+ */
+export function revisionColumns(c: Card): { left: Item[]; right: Item[] } | null {
+  const groups: Item[][] = [];
+  for (const it of c.items) {
+    if ((it as Leaf).beside && groups.length) groups[groups.length - 1].push(it);
+    else groups.push([it]);
+  }
+  const isStep = (g: Item[]) => g[0].type === "steps" || (g[0].type === "text" && REVISION_STEP.test(g[0].text));
+  const isWatch = (g: Item[]) => g[0].type === "text" && REVISION_WATCH.test(g[0].text);
+  const steps = groups.flatMap((g, i) => (isStep(g) ? [i] : []));
+  const first = steps.length ? steps[0] : Infinity;
+  const last = steps.length ? steps[steps.length - 1] : -1;
+  const left: Item[] = [];
+  const right: Item[] = [];
+  groups.forEach((g, i) => (isStep(g) || isWatch(g) || (i > first && i < last) ? right : left).push(...g));
+  // Lettered parts count a), b), c) within one list, so parts in both columns would be relettered: print whole.
+  if (right.some((it) => it.type === "part") && left.some((it) => it.type === "part")) return null;
+  return left.length && right.length ? { left, right } : null;
+}
+/**
+ * One Do it card at width `w`, `stretch` taller than its content. With `split`, a card whose items
+ * fill both columns prints in layout B: the same outlined card and navy heading, the two columns
+ * side by side under it, each item on its own line(s) exactly as in a whole card.
+ */
+export function revisionCard(c: Card, w: number, ctx: BCtx, stretch: number, split: boolean): Frag {
+  // A whole card gives its spare height to its last working space (N18), else to its foot.
+  const whole = () => {
+    const grown = growLastSpace(c, stretch);
+    return grown ? card(grown, null, w, ctx, 0, GROW_MARGIN) : card(c, null, w, ctx, 0, stretch);
+  };
+  const cols = split ? revisionColumns(c) : null;
+  if (!cols) return whole();
+  const { leftW, rightW, rightX } = revisionSplitWidths(w);
+  // A column too narrow for an item (a grid, a diagram, a wide row) is never shrunk: the card prints whole.
+  const wholeProbe = { ...ctx, issues: [] };
+  card(c, null, w, wholeProbe, 0, 0);
+  const probe = { ...ctx, issues: [] };
+  const left0 = items(cols.left, leftW, probe, 0);
+  const right0 = items(cols.right, rightW, probe, 0);
+  if (probe.issues.length > wholeProbe.issues.length) return whole();
+  const inner = Math.max(left0.h, right0.h);
+  // The left column's last working space (the Try it) takes the spare height, as in a whole card.
+  const grown = growLastSpace({ ...c, items: cols.left }, inner - left0.h + stretch);
+  const L = items(grown ? grown.items : cols.left, leftW, ctx, 0);
+  const R = items(cols.right, rightW, ctx, 0);
+  const frame = card({ ...c, items: [] }, null, w, ctx, 0, inner + stretch);
+  const top = S.cardPad + S.tile + S.itemGap;
+  return { h: frame.h, svg: frame.svg + at(L, S.cardPad, top) + at(R, rightX, top) };
+}
+/** Layout B's column widths and the right column's x inside a card `w` wide (mm). */
+export function revisionSplitWidths(w: number): { leftW: number; rightW: number; rightX: number } {
+  const inner = w - 2 * S.cardPad;
+  const leftW = inner * REVISION_SPLIT.left;
+  return { leftW, rightW: inner - leftW - REVISION_SPLIT.gap, rightX: S.cardPad + leftW + REVISION_SPLIT.gap };
 }
 export const revisionHeadHeight = (r: Revision) => lh(A4.lessonTitle) + 1 + (r.instruction.trim() ? wrap(r.instruction, S.body, W).length * lh(S.body) : 0) + 4;
 export function revisionAnswerLines(r: Revision, maths: boolean): { label: string; answer: string; x: number }[][] {
@@ -1182,17 +1259,22 @@ export function revisionAnswerLines(r: Revision, maths: boolean): { label: strin
   if (line.length) lines.push(line);
   return lines;
 }
-export function planRevision(r: Revision, measure: (card: number, w: number) => number, maths: boolean): RevisionLayout {
+/**
+ * Places the Do it cards. `measure(card, w, split)` is a card's natural height at width w, in
+ * layout B when split. Four or fewer cards run one to a row in layout B when they all fit the side,
+ * else two a row (N33; Tim, 8 December 2026: "B when it fits, else 2 a row"). Nothing is shrunk;
+ * `over` says how far two a row is still over.
+ */
+export function planRevision(r: Revision, measure: (card: number, w: number, split: boolean) => number, maths: boolean): RevisionLayout {
   const R = REVISION;
   const top = A4.top + revisionHeadHeight(r);
   const answers = revisionAnswerLines(r, maths);
   const answersH = answers.length ? R.answerGap + answers.length * lh(R.answerSize) : 0;
   const roomFor = (n: number) => A4.bottom - answersH - top - R.rowGap * (n - 1);
-  // A few cards (up to REVISION.oneColumn) run one to a row across the page when they fit, so
-  // they share the side instead of leaving tall empty half-width cards (A4 in parts, 25 November 2026).
-  let rows: { cards: number[]; wide: boolean; natural: number }[] = [];
+  let rows: { cards: number[]; wide: boolean; split: boolean; natural: number }[] = [];
   if (r.cards.length <= R.oneColumn) {
-    rows = r.cards.map((_, i) => ({ cards: [i], wide: true, natural: measure(i, BOOKLET_WIDTHS.full) }));
+    rows = r.cards.map((_, i) => ({ cards: [i], wide: true, split: true, natural: measure(i, BOOKLET_WIDTHS.full, true) }));
+    // Layout B only when every card fits the side; otherwise two a row, as for five or more (Tim, 8 December 2026).
     if (rows.reduce((k, row) => k + row.natural, 0) > roomFor(rows.length)) rows = [];
   }
   if (!rows.length)
@@ -1200,14 +1282,14 @@ export function planRevision(r: Revision, measure: (card: number, w: number) => 
       const pair = i + 1 < r.cards.length ? [i, i + 1] : [i];
       const wide = pair.length === 1;
       const w = wide ? BOOKLET_WIDTHS.full : BOOKLET_WIDTHS.half;
-      rows.push({ cards: pair, wide, natural: Math.max(...pair.map((c) => measure(c, w))) });
+      rows.push({ cards: pair, wide, split: false, natural: Math.max(...pair.map((c) => measure(c, w, false))) });
     }
   const room = roomFor(rows.length);
   const used = rows.reduce((k, row) => k + row.natural, 0);
   const spare = Math.max(0, room - used) / rows.length;
   let y = top;
   const placed = rows.map((row) => {
-    const out = { cards: row.cards, wide: row.wide, y, h: row.natural + spare };
+    const out = { cards: row.cards, wide: row.wide, split: row.split, y, h: row.natural + spare };
     y += out.h + R.rowGap;
     return out;
   });
@@ -1237,15 +1319,14 @@ function revisionPage(r: Revision, ctx: BCtx, pageNo: number): string {
   y += lh(A4.lessonTitle) + 1;
   if (r.instruction.trim()) out.push(at(para(r.instruction, W, st), x0, y));
   const quiet = { ...ctx, issues: [] };
-  const L = planRevision(r, (c, w) => card(r.cards[c], null, w, quiet, 0, 0).h, maths);
+  const L = planRevision(r, (c, w, split) => revisionCard(r.cards[c], w, quiet, 0, split).h, maths);
   for (const row of L.rows) {
     row.cards.forEach((ci, k) => {
       const w = row.wide ? BOOKLET_WIDTHS.full : BOOKLET_WIDTHS.half;
       ctx.where = { lesson: 0, page: pageNo };
-      const natural = card(r.cards[ci], null, w, quiet, 0, 0).h;
+      const natural = revisionCard(r.cards[ci], w, quiet, 0, row.split).h;
       const slack = Math.max(0, row.h - natural);
-      const grown = growLastSpace(r.cards[ci], slack);
-      const f = grown ? card(grown, null, w, ctx, 0, GROW_MARGIN) : card(r.cards[ci], null, w, ctx, 0, slack);
+      const f = revisionCard(r.cards[ci], w, ctx, slack, row.split);
       out.push(at(f, x0 + k * (BOOKLET_WIDTHS.half + A4.columnGap), row.y));
     });
   }
@@ -1541,7 +1622,7 @@ export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}
       if (c.stage) issues.push({ lesson: 0, revision: true, page: pageNo, message: "A revision card has a worksheet stage, which booklets do not print." });
     });
     const quiet = { ...ctx, issues: [] };
-    const L = planRevision(r, (c, w) => card(r.cards[c], null, w, quiet, 0, 0).h, !!ctx.maths);
+    const L = planRevision(r, (c, w, split) => revisionCard(r.cards[c], w, quiet, 0, split).h, !!ctx.maths);
     if (L.over > 0) issues.push({ lesson: 0, revision: true, page: pageNo, message: `The revision page needs ${n(L.over)} mm more height: it must fit one side, so shorten a card or the answers; text is never shrunk.` });
     if (r.answers.some((a) => /\{[^{}]+\/[^{}]+\}/.test(a.answer))) issues.push({ lesson: 0, revision: true, page: pageNo, message: "A revision answer has a stacked fraction, which the upside-down answers print as typed. Write it with a slash, such as h = A/5." });
     const before = ctx.issues.length;
