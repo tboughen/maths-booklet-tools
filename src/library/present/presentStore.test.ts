@@ -38,6 +38,11 @@ describe("Present class store", () => {
     expect(newerRecord(b, a)).toBe(b);
     expect(newerRecord(undefined, a)).toBe(a);
   });
+  it("keeps what the class saw on a live tool, and leaves it out when there is none", () => {
+    const live = { "live-1a2b": { href: "?live=graph&m=2", graph: { filled: [true], stage: 0 } } };
+    expect(classRecord({}, undefined, "2026-12-09T07:00:00Z", live).live).toEqual(live);
+    expect("live" in classRecord({}, undefined, "2026-12-09T07:00:00Z", {})).toBe(false);
+  });
   it("reads and writes the site copy, and carries on when the site cannot save", async () => {
     const record = classRecord({ "2": [stroke(2)] }, undefined, "2026-11-28T10:00:00Z");
     const calls: [string, RequestInit | undefined][] = [];

@@ -877,6 +877,11 @@ test('Present ink keeps the ink drawn on a live tool', async () => {
   const build = 'y7-gm2-07-lesson-booklet@2026-12-05';
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 'live-1a2b': inkRecord.sides[3] } } }, env })).response.status, 200);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 'live-x/y': [] } } }, env })).response.status, 400);
+  // What the class saw on a live tool rides with the record, under the tool's own key, as a small object with its address.
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, live: { 'live-1a2b': { href: '?live=graph&m=2', graph: { filled: [true], stage: 0 } } } } }, env })).response.status, 200);
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, live: { 'side-3': { href: '?live=graph' } } } }, env })).response.status, 400);
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, live: { 'live-1a2b': { graph: {} } } } }, env })).response.status, 400);
+  assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, live: [] } }, env })).response.status, 400);
 });
 
 test('Present ink keeps a launch card\'s ink with the sides', async () => {

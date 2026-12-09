@@ -1,76 +1,62 @@
 /**
  * Live tools (docs/tools/LIVE-TOOLS.md): things to work with in front of a class, rather than diagrams to
- * print. Each tool is the full tool here; a lesson opens the same tool set up for its question.
+ * print. The page shows the same board a lesson opens; Present puts it full screen with the pen and the clock.
  */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Maximize2 } from "lucide-react";
 import { PageHeading } from "../site/PageHeading";
-import type { Envelope } from "../../packages/net-core/src/index";
-import { readSetup, type GraphSetup } from "./graph/liveGraph";
-import { LiveWorkspace } from "./LiveWorkspace";
-import {
-  LIVE_TOOLS,
-  liveStateHref,
-  readLiveState,
-  startNet,
-  type LiveState,
-} from "./liveLinks";
+import { LiveBoard, type LiveView } from "./LiveBoard";
+import { LIVE_TOOLS, liveStateHref, readLiveState, startNet, type LiveToolId } from "./liveLinks";
+import { readSetup } from "./graph/liveGraph";
+import "../library/present/present.css";
 import "./live.css";
 
+const LiveDisplay = lazy(() => import("./LiveDisplay").then((m) => ({ default: m.LiveDisplay })));
+
+const firstViews = (): Record<LiveToolId, LiveView> => {
+  const here = readLiveState(location);
+  return {
+    nets: { href: liveStateHref(here.tool === "nets" ? here : { tool: "nets", envelope: startNet() }) },
+    graph: { href: liveStateHref(here.tool === "graph" ? here : { tool: "graph", setup: readSetup(new URLSearchParams()) }) },
+  };
+};
+
 export default function LiveToolsPage({ active = true }: { active?: boolean }) {
-  const [state, setState] = useState<LiveState>(() => readLiveState(location));
-  const [kept, setKept] = useState<{ nets: Envelope; graph: GraphSetup }>(
-    () => ({
-      nets: state.tool === "nets" ? state.envelope : startNet(),
-      graph:
-        state.tool === "graph" ? state.setup : readSetup(new URLSearchParams()),
-    }),
-  );
+  const [tool, setTool] = useState<LiveToolId>(() => readLiveState(location).tool);
+  const [views, setViews] = useState(firstViews);
+  const [presenting, setPresenting] = useState(false);
+  const view = views[tool];
+  const name = LIVE_TOOLS.find((t) => t.id === tool)!.name;
+  const setView = (v: LiveView) => setViews((all) => ({ ...all, [tool]: v }));
 
   // The address always opens what is on the board, so it can be copied into a lesson.
   useEffect(() => {
     if (!active) return;
-    const href = liveStateHref(state);
-    if (location.search + location.hash !== href)
-      history.replaceState(history.state, "", location.pathname + href);
-  }, [state, active]);
+    if (location.search + location.hash !== view.href) history.replaceState(history.state, "", location.pathname + view.href);
+  }, [view.href, active]);
   useEffect(() => {
     if (active) document.title = "Live tools · MathsDock";
   }, [active]);
 
-  const change = (s: LiveState) => {
-    setKept((k) =>
-      s.tool === "nets" ? { ...k, nets: s.envelope } : { ...k, graph: s.setup },
-    );
-    setState(s);
-  };
-  const choose = (tool: LiveState["tool"]) =>
-    setState(
-      tool === "nets"
-        ? { tool, envelope: kept.nets }
-        : { tool, setup: kept.graph },
-    );
-
   return (
     <main className="live-tools" id="main-content" tabIndex={-1}>
-      <PageHeading
-        title="Live tools"
-        description="Fold nets and build straight-line graphs in front of the class. A lesson opens the tool set up for its question."
-      >
+      <PageHeading title="Live tools" description="Fold nets and build straight-line graphs in front of the class. A lesson opens the tool set up for its question.">
         <div className="live-tabs" role="tablist" aria-label="Live tools">
           {LIVE_TOOLS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={state.tool === t.id}
-              onClick={() => choose(t.id)}
-            >
+            <button key={t.id} type="button" role="tab" aria-selected={tool === t.id} onClick={() => setTool(t.id)}>
               {t.name}
             </button>
           ))}
         </div>
+        <button type="button" className="qb-button qb-primary" onClick={() => setPresenting(true)}><Maximize2 size={16} aria-hidden="true" />Present</button>
       </PageHeading>
-      <LiveWorkspace state={state} onState={change} full />
+      {/* Keyed by what is on the board, so Present hands it back as it left it. */}
+      {!presenting && active && <div className="live-page-board"><LiveBoard key={`${tool}|${presenting}`} title={name} url={view.href} saved={view} onView={setView} inPage /></div>}
+      {presenting && (
+        <Suspense fallback={null}>
+          <LiveDisplay tool={tool} title={name} view={view} onView={setView} onExit={() => setPresenting(false)} />
+        </Suspense>
+      )}
     </main>
   );
 }

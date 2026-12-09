@@ -149,3 +149,24 @@ export function foldModel(net: Net): FoldModel {
 
 /** True when every face can fold all the way: the net closes into a box (or an open box). */
 export const closes = (model: FoldModel) => model.foldable && model.faces.filter((f) => f.parent < 0).length === 1 && model.faces.every((f) => f.parent < 0 || f.limit === 1);
+
+/**
+ * Folding one face at a time (Tim, 9 December 2026: one step sequence with Back). Each step folds the next face that
+ * can fold as far as it goes; Back lays the last folded one flat again. `folds` holds how far each face is turned,
+ * 0 to 1 (the slider turns them all together).
+ */
+export const foldOrder = (model: FoldModel) => model.faces.flatMap((f, i) => (f.limit > 0 ? [i] : []));
+const isDone = (model: FoldModel, folds: readonly number[], i: number) => (folds[i] ?? 0) >= model.faces[i].limit - 1e-3;
+export const foldAt = (model: FoldModel, folds: readonly number[]) => foldOrder(model).filter((i) => isDone(model, folds, i)).length;
+export function foldNext(model: FoldModel, folds: readonly number[]): number[] {
+  const i = foldOrder(model).find((k) => !isDone(model, folds, k));
+  return model.faces.map((f, k) => (k === i ? 1 : Math.min(folds[k] ?? 0, f.limit)));
+}
+export function foldBack(model: FoldModel, folds: readonly number[]): number[] {
+  const order = foldOrder(model);
+  const turned = order.filter((k) => (folds[k] ?? 0) > 1e-3);
+  // The slider turns every face part way: Back from there lays them all flat.
+  if (turned.some((k) => !isDone(model, folds, k))) return model.faces.map(() => 0);
+  const last = turned[turned.length - 1];
+  return model.faces.map((f, k) => (k === last ? 0 : Math.min(folds[k] ?? 0, f.limit)));
+}

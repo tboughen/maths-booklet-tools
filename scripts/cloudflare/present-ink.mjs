@@ -24,6 +24,12 @@ export function soundRecord(record) {
     if (!/^(\d{1,3}|L[1-9]\d?(e|o|i|w|b?y([1-9]|10)|b)|live-[0-9a-z]{1,8})$/.test(side) || !Array.isArray(strokes)) return false;
     for (const s of strokes) if (!s || typeof s.id !== 'string' || !Array.isArray(s.points) || (s.kind !== 'pen' && s.kind !== 'highlighter')) return false;
   }
+  // What the class saw on each live tool (its address and step): small plain objects under the tool's ink key.
+  if (record.live !== undefined) {
+    if (!record.live || typeof record.live !== 'object' || Array.isArray(record.live) || Object.keys(record.live).length > 50) return false;
+    for (const [key, view] of Object.entries(record.live))
+      if (!/^live-[0-9a-z]{1,8}$/.test(key) || !view || typeof view !== 'object' || Array.isArray(view) || typeof view.href !== 'string' || view.href.length > 20000) return false;
+  }
   const st = record.stopped;
   return st === undefined || (Number.isInteger(st?.side) && st.side > 0 && typeof st.at === 'string' && typeof st.flag === 'boolean');
 }

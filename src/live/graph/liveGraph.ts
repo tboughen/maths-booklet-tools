@@ -97,3 +97,48 @@ export function graphDocument(s: GraphSetup, show: GraphShow): DiagramDocumentV1
     objects,
   };
 }
+
+/**
+ * What the class has seen, one step at a time (Tim, 9 December 2026: one step sequence with Back, as on the Model
+ * board). The table fills one value a step, then the points, the line, the gradient triangle and the equation.
+ * Tapping a table cell fills or empties that cell on its own.
+ */
+export type GraphView = { filled: boolean[]; stage: number };
+export type GraphStage = "plot" | "line" | "gradient" | "equation";
+const STAGE_NAMES: Record<GraphStage, string> = { plot: "Plot", line: "Draw line", gradient: "Gradient", equation: "Equation" };
+
+/** The steps after the table; a flat line has no gradient triangle. */
+export const graphStages = (s: Pick<GraphSetup, "m">): GraphStage[] => (s.m === 0 ? ["plot", "line", "equation"] : ["plot", "line", "gradient", "equation"]);
+export const graphStart = (s: Pick<GraphSetup, "from" | "to">): GraphView => ({ filled: tableXs(s).map(() => false), stage: 0 });
+
+/** A saved or carried-over view made to fit this setup: the table's length and the steps it has. */
+export function fitGraphView(s: GraphSetup, v: unknown): GraphView {
+  const n = tableXs(s).length;
+  const raw = (v && typeof v === "object" ? v : {}) as { filled?: unknown; stage?: unknown };
+  const filled = Array.from({ length: n }, (_, i) => Array.isArray(raw.filled) && raw.filled[i] === true);
+  const stage = Number.isInteger(raw.stage) ? Math.max(0, Math.min(graphStages(s).length, raw.stage as number)) : 0;
+  // The points, line and the rest come only after the whole table: an emptied cell takes them away again.
+  return { filled, stage: filled.every(Boolean) ? stage : 0 };
+}
+export const graphSteps = (s: GraphSetup) => tableXs(s).length + graphStages(s).length;
+export const graphAt = (v: GraphView) => v.filled.filter(Boolean).length + v.stage;
+export function graphNext(s: GraphSetup, v: GraphView): GraphView {
+  const i = v.filled.indexOf(false);
+  if (i >= 0) return { filled: v.filled.map((f, k) => f || k === i), stage: 0 };
+  return { ...v, stage: Math.min(graphStages(s).length, v.stage + 1) };
+}
+export function graphBack(_s: GraphSetup, v: GraphView): GraphView {
+  if (v.stage > 0) return { ...v, stage: v.stage - 1 };
+  const i = v.filled.lastIndexOf(true);
+  return i < 0 ? v : { filled: v.filled.map((f, k) => f && k !== i), stage: 0 };
+}
+/** The Next button's words: what the next step shows. */
+export function graphNextName(s: GraphSetup, v: GraphView): string {
+  if (v.filled.includes(false)) return "Next value";
+  return STAGE_NAMES[graphStages(s)[v.stage]] ?? "Next step";
+}
+/** The graph's drawing flags for a view. */
+export function graphShow(s: GraphSetup, v: GraphView): GraphShow {
+  const done = new Set(graphStages(s).slice(0, v.stage));
+  return { filled: v.filled, points: done.has("plot"), line: done.has("line"), triangle: done.has("gradient"), equation: done.has("equation") };
+}
