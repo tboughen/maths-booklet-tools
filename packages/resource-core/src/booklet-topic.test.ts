@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { validateBooklet, type Booklet } from "./booklet";
-import { bookletFileName, issuePlace, planBooklet, renderBooklet, topicLessonBooklet, topicPartBooklet, planRevision } from "./booklet-render";
+import { BOOKLET_WIDTHS, bookletFileName, issuePlace, planBooklet, renderBooklet, revisionCard, revisionColumns, revisionSplitWidths, topicLessonBooklet, topicPartBooklet, planRevision } from "./booklet-render";
+import { styles } from "./style";
+import { n } from "./text";
+import type { Item } from "./schema";
 
 // The four topic pages (BOOKLET-STANDARD N30, Tim 25 November 2026): cover, topic introduction,
 // lessons, Know it (the fold-over page) and Do it (the revision page on the back cover).
@@ -129,8 +132,112 @@ describe("a unit in parts", () => {
     expect(four.rows.map((r) => r.cards.length)).toEqual([1, 1, 1, 1]);
     const six = planRevision({ ...base, cards: [...base.cards, ...base.cards] }, () => 30, true);
     expect(six.rows.map((r) => r.cards.length)).toEqual([2, 2, 2]);
-    const tall = planRevision({ ...base, cards: base.cards.concat(base.cards[0]) }, () => 70, true);
-    expect(tall.rows.map((r) => r.cards.length)).toEqual([2, 2]);
+    // Four cards too tall for one side in layout B fall back to two a row, with no report (Tim, 8 December 2026).
+    const tall = planRevision({ ...base, cards: base.cards.concat(base.cards[0]) }, (_c, _w, split) => (split ? 70 : 50), true);
+    expect(tall.rows.map((r) => [r.cards.length, r.split])).toEqual([[2, false], [2, false]]);
+    expect(tall.over).toBe(0);
+  });
+
+  // Layout B (Tim, 8 December 2026): four or fewer Do it cards each span the page; the example, its diagram,
+  // notes and Try it on the left, the numbered steps then Watch out on the right, one step to a line.
+  const stepCard = {
+    title: "Lesson 8: problems with bounds",
+    items: [
+      { type: "text", text: "A doorway is 100 cm wide, correct to the nearest 10 cm. Will a 97 cm chair fit?" },
+      { type: "text", text: "1: Bounds: 95 cm to 105 cm." },
+      { type: "text", text: "2: Which bound? The narrowest doorway, 95 cm." },
+      { type: "table", rows: [[{ text: "Display", state: "supplied" }, { text: "3.2E16", state: "supplied" }]] },
+      { type: "text", text: "3: Decide: 97 > 95, so it might not fit." },
+      { type: "text", text: "Totals: bounds of each box." },
+      { type: "text", text: "**Watch out:** decide with a bound, not the rounded value." },
+      { type: "text", text: "Try it 8: A bag weighs 25 kg, to the nearest kg. Find the least total of 4 bags." },
+    ],
+  };
+  const doIt = (cards: unknown[]) => booklet({ revision: { ...revision, cards } }).document.revision!;
+
+  it("puts the example, notes and Try it on the left and the steps and Watch out on the right", () => {
+    const cols = revisionColumns(doIt([stepCard]).cards[0])!;
+    const texts = (l: Item[]) => l.map((i) => (i.type === "text" ? i.text.slice(0, 12) : i.type));
+    expect(texts(cols.left)).toEqual(["A doorway is", "Totals: boun", "Try it 8: A "]);
+    // The table read between steps 2 and 3 stays with the steps.
+    expect(texts(cols.right)).toEqual(["1: Bounds: 9", "2: Which bou", "table", "3: Decide: 9", "**Watch out:"]);
+    // A card with no steps or Watch out has nothing for the right column, so it prints whole.
+    expect(revisionColumns(doIt([q("Plain")]).cards[0])).toBeNull();
+  });
+
+  it("switches to layout B at four cards or fewer and keeps pairs at five or more", () => {
+    const few = doIt([stepCard, stepCard, stepCard]);
+    const L4 = planRevision(few, (c, w, split) => revisionCard(few.cards[c], w, { st: styles.mathsdock, view: "pupil", diagrams: 0, issues: [], where: { lesson: 0 }, maths: true }, 0, split).h, true);
+    expect(L4.rows.every((r) => r.wide && r.split && r.cards.length === 1)).toBe(true);
+    const five = doIt([stepCard, stepCard, stepCard, stepCard, stepCard]);
+    const L5 = planRevision(five, () => 30, true);
+    expect(L5.rows.map((r) => [r.cards.length, r.split])).toEqual([[2, false], [2, false], [1, false]]);
+  });
+
+  it("falls back to two a row when four layout B cards are too tall", async () => {
+    const tallCard = { ...stepCard, items: [...stepCard.items, { type: "space", kind: "working", heightMm: 15 }] };
+    const b = booklet({ revision: { ...revision, cards: [tallCard, tallCard, tallCard, tallCard] } });
+    const ctx = { st: styles.mathsdock, view: "pupil" as const, diagrams: 0, issues: [], where: { lesson: 0 }, maths: true };
+    const doc = b.document.revision!;
+    const L = planRevision(doc, (c, w, split) => revisionCard(doc.cards[c], w, ctx, 0, split).h, true);
+    expect(L.rows.map((row) => [row.cards.length, row.split])).toEqual([[2, false], [2, false]]);
+    // Layout B would not have fitted: the four cards are taller than the side.
+    expect(doc.cards.reduce((k, c) => k + revisionCard(c, BOOKLET_WIDTHS.full, ctx, 0, true).h, 0)).toBeGreaterThan(L.answersTop - L.top);
+    const r = renderBooklet(b);
+    expect(r.issues.filter((i) => i.revision && /more height/.test(i.message))).toEqual([]);
+  });
+
+  it("prints each step on its own line in the right column of the page", async () => {
+    const b = booklet({ revision: { ...revision, cards: [stepCard, stepCard] } });
+    const r = renderBooklet(b);
+    const page = r.pages[r.revisionPage! - 1];
+    expect(r.issues.filter((i) => i.revision && !i.message.includes("multiple of 4"))).toEqual([]);
+    const plain = page.replace(/<[^>]+>/g, "");
+    for (const s of ["1: Bounds", "2: Which bound", "3: Decide", "Watch out", "Try it 8", "Totals"]) expect(plain).toContain(s);
+    // In one card: the right column is a group at its own x, holding every step and the Watch out, and nothing from the left.
+    const ctx = { st: styles.mathsdock, view: "pupil" as const, diagrams: 0, issues: [], where: { lesson: 0 }, maths: true };
+    const svg = revisionCard(b.document.revision!.cards[0], BOOKLET_WIDTHS.full, ctx, 0, true).svg;
+    const { rightX } = revisionSplitWidths(BOOKLET_WIDTHS.full);
+    const right = svg.slice(svg.lastIndexOf(`<g transform="translate(${n(rightX)},`)).replace(/<[^>]+>/g, "");
+    expect(right).toMatch(/^1: Bounds.*2: Which bound.*3: Decide.*Watch out/);
+    expect(right).not.toContain("Try it");
+    expect(right).not.toContain("Totals");
+    // Each step is its own text line (never run on into the next).
+    expect(svg.match(/<text[^>]*>(?:(?!<\/text>).)*1: Bounds(?:(?!<\/text>).)*<\/text>/)?.[0]).not.toContain("2: Which");
+  });
+
+  it("prints a card whole when a column is too narrow for its grid or diagram, never shrinking it", () => {
+    const wide = { title: "Wide", items: [{ type: "text", text: "Example." }, { type: "paper", style: "squared", widthMm: 120, heightMm: 30 }, { type: "text", text: "1: First." }, { type: "text", text: "2: Second." }, { type: "text", text: "Try it 1: do it." }] };
+    const b = booklet({ revision: { ...revision, cards: [wide, wide] } });
+    const ctx = { st: styles.mathsdock, view: "pupil" as const, diagrams: 0, issues: [], where: { lesson: 0 }, maths: true };
+    const svg = revisionCard(b.document.revision!.cards[0], BOOKLET_WIDTHS.full, ctx, 0, true).svg;
+    expect(svg).not.toContain(`translate(${n(revisionSplitWidths(BOOKLET_WIDTHS.full).rightX)},`);
+    expect(ctx.issues).toEqual([]);
+    expect(renderBooklet(b).issues.filter((i) => i.revision && /wide/.test(i.message))).toEqual([]);
+  });
+
+  it("finds steps written in bold or as Step 1, and never takes a ratio for a step", () => {
+    const ratio = { title: "Ratio", items: [{ type: "text", text: "3 : 5 is a ratio. Simplify 12 : 20." }, { type: "text", text: "**1:** Find the HCF, 4." }, { type: "text", text: "Step 2: Divide both by 4." }, { type: "text", text: "Try it 2: simplify 6 : 9." }] };
+    const cols = revisionColumns(doIt([ratio]).cards[0])!;
+    expect(cols.left.map((i) => (i.type === "text" ? i.text.slice(0, 6) : i.type))).toEqual(["3 : 5 ", "Try it"]);
+    expect(cols.right.map((i) => (i.type === "text" ? i.text.slice(0, 6) : i.type))).toEqual(["**1:**", "Step 2"]);
+  });
+
+  it("prints a card whole when its lettered parts would fall in both columns, so the letters stay a), b), c)", () => {
+    const parts = { title: "Parts", items: [{ type: "text", text: "Example." }, { type: "part", text: "Find x.", items: [] }, { type: "text", text: "1: First." }, { type: "part", text: "Find y.", items: [] }, { type: "text", text: "2: Second." }, { type: "part", text: "Try it: find z.", items: [] }] };
+    expect(revisionColumns(doIt([parts]).cards[0])).toBeNull();
+  });
+
+  it("gives a layout B card's spare height to the Try it working space, as a whole card does", () => {
+    const grow = { title: "Grow", items: [{ type: "text", text: "Example." }, { type: "text", text: "1: First." }, { type: "text", text: "2: Second." }, { type: "text", text: "3: Third." }, { type: "text", text: "Try it 3: do it." }, { type: "space", kind: "working", heightMm: 10 }, { type: "answerLine", prefix: "x =", answer: "4" }] };
+    const c = doIt([grow]).cards[0];
+    const ctx = { st: styles.mathsdock, view: "pupil" as const, diagrams: 0, issues: [], where: { lesson: 0 }, maths: true };
+    const natural = revisionCard(c, BOOKLET_WIDTHS.full, ctx, 0, true);
+    const tall = revisionCard(c, BOOKLET_WIDTHS.full, ctx, 40, true);
+    expect(tall.h).toBeCloseTo(natural.h + 40, 1);
+    // The answer line moves down with the grown working space.
+    const lowest = (svg: string) => Math.max(...[...svg.matchAll(/translate\([\d.]+,([\d.]+)\)/g)].map((m) => Number(m[1])));
+    expect(lowest(tall.svg) - lowest(natural.svg)).toBeGreaterThan(30);
   });
 
 });
