@@ -56,7 +56,9 @@ describe("ELC1 answers", () => {
   it("order: four blanks, catches 12 before 5", () => {
     expect(orderNumbers.answer({ nums: [12, 5, 20, 9], way: "up" })).toBe("5, 9, 12, 20");
     const q = makeQuestion(orderNumbers, 2, "x");
-    expect(q.card.items.filter((x) => x.type === "answerLine")).toHaveLength(4);
+    const frame = q.card.items.filter((x) => x.type === "answerLine") as unknown as { blanks: { answer: string }[] }[];
+    expect(frame).toHaveLength(1);
+    expect(frame[0].blanks.map((b) => b.answer).join(", ")).toBe(q.answer);
   });
   it("compare rows: a word or a number, never a letter", () => {
     expect(compareRows.answer({ top: 7, bottom: 4, pair: 0, ask: "howMany" })).toBe("3");

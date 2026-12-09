@@ -1,7 +1,7 @@
 /**
  * Question families for ELC Entry 1, ELC1 Numbers to 20 (slots: /mnt/project-files/a3-worksheets/ELC1/engine-slots.md).
  * Pictures come from the early number tool (kind "early-number"). Booklet profile "elc" (N48): short sentences, no
- * letters for numbers, answers hidden on the pupil copy. Levels go by range first: 1 to 5, 2 to 10, 3 to 20.
+ * letters for numbers, answers hidden on the pupil copy. Pictures print in colour (N44). Levels go by range first: 1 to 5, 2 to 10, 3 to 20.
  *
  * elc1.read-number    How many dots? (ten frame) / What number is this? (double ten frame or number track)
  * elc1.write-number   Write five as a number. / Write 7 as a word.
@@ -19,7 +19,7 @@ const tidy = (s: string) => s.replace(/ (\S+)$/, `${NB}$1`);
 const text = (t: string): Item => ({ type: "text", text: tidy(t) }) as Item;
 const line = (answer: string, prefix = ""): Item => ({ type: "answerLine", prefix, suffix: "", answer, inline: true }) as Item;
 const picture = (items: unknown[], perRow?: number, align?: "left"): Item =>
-  ({ type: "diagram", diagram: { tool: "early-number", spec: { items, letters: false, ...(perRow ? { perRow } : {}), ...(align ? { align } : {}) } } }) as unknown as Item;
+  ({ type: "diagram", diagram: { tool: "early-number", spec: { items, letters: false, print: "colour", ...(perRow ? { perRow } : {}), ...(align ? { align } : {}) } } }) as unknown as Item;
 const card = (items: Item[]): Card => ({ title: "", items }) as Card;
 
 const RANGE: Record<number, [number, number]> = { 1: [0, 5], 2: [0, 10], 3: [11, 20] };
@@ -192,7 +192,8 @@ export const orderNumbers: QuestionFamily<OrderValues> = {
       text(v.nums.join(`${NB}${NB}${NB}${NB}`)),
       // 6 squares a line to 10, 7 to 20: a track fits a half-width card (an 11-square line is 134 mm).
       picture([{ type: "track", start: 0, end: hi, perLine: hi === 10 ? 6 : 7 }]),
-      ...order.map((n) => line(String(n))),
+      // One answer frame of four short blanks: fits a half-width card on one line, no commas to give the count away.
+      { type: "answerLine", prefix: "", suffix: "", answer: "", inline: false, blanks: order.map((n) => ({ before: "", answer: String(n) })) } as unknown as Item,
     ]);
   },
 };
