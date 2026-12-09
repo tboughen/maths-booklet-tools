@@ -206,4 +206,38 @@ describe("a unit in parts", () => {
     expect(svg.match(/<text[^>]*>(?:(?!<\/text>).)*1: Bounds(?:(?!<\/text>).)*<\/text>/)?.[0]).not.toContain("2: Which");
   });
 
+  it("prints a card whole when a column is too narrow for its grid or diagram, never shrinking it", () => {
+    const wide = { title: "Wide", items: [{ type: "text", text: "Example." }, { type: "paper", style: "squared", widthMm: 120, heightMm: 30 }, { type: "text", text: "1: First." }, { type: "text", text: "2: Second." }, { type: "text", text: "Try it 1: do it." }] };
+    const b = booklet({ revision: { ...revision, cards: [wide, wide] } });
+    const ctx = { st: styles.mathsdock, view: "pupil" as const, diagrams: 0, issues: [], where: { lesson: 0 }, maths: true };
+    const svg = revisionCard(b.document.revision!.cards[0], BOOKLET_WIDTHS.full, ctx, 0, true).svg;
+    expect(svg).not.toContain(`translate(${n(revisionSplitWidths(BOOKLET_WIDTHS.full).rightX)},`);
+    expect(ctx.issues).toEqual([]);
+    expect(renderBooklet(b).issues.filter((i) => i.revision && /wide/.test(i.message))).toEqual([]);
+  });
+
+  it("finds steps written in bold or as Step 1, and never takes a ratio for a step", () => {
+    const ratio = { title: "Ratio", items: [{ type: "text", text: "3 : 5 is a ratio. Simplify 12 : 20." }, { type: "text", text: "**1:** Find the HCF, 4." }, { type: "text", text: "Step 2: Divide both by 4." }, { type: "text", text: "Try it 2: simplify 6 : 9." }] };
+    const cols = revisionColumns(doIt([ratio]).cards[0])!;
+    expect(cols.left.map((i) => (i.type === "text" ? i.text.slice(0, 6) : i.type))).toEqual(["3 : 5 ", "Try it"]);
+    expect(cols.right.map((i) => (i.type === "text" ? i.text.slice(0, 6) : i.type))).toEqual(["**1:**", "Step 2"]);
+  });
+
+  it("prints a card whole when its lettered parts would fall in both columns, so the letters stay a), b), c)", () => {
+    const parts = { title: "Parts", items: [{ type: "text", text: "Example." }, { type: "part", text: "Find x.", items: [] }, { type: "text", text: "1: First." }, { type: "part", text: "Find y.", items: [] }, { type: "text", text: "2: Second." }, { type: "part", text: "Try it: find z.", items: [] }] };
+    expect(revisionColumns(doIt([parts]).cards[0])).toBeNull();
+  });
+
+  it("gives a layout B card's spare height to the Try it working space, as a whole card does", () => {
+    const grow = { title: "Grow", items: [{ type: "text", text: "Example." }, { type: "text", text: "1: First." }, { type: "text", text: "2: Second." }, { type: "text", text: "3: Third." }, { type: "text", text: "Try it 3: do it." }, { type: "space", kind: "working", heightMm: 10 }, { type: "answerLine", prefix: "x =", answer: "4" }] };
+    const c = doIt([grow]).cards[0];
+    const ctx = { st: styles.mathsdock, view: "pupil" as const, diagrams: 0, issues: [], where: { lesson: 0 }, maths: true };
+    const natural = revisionCard(c, BOOKLET_WIDTHS.full, ctx, 0, true);
+    const tall = revisionCard(c, BOOKLET_WIDTHS.full, ctx, 40, true);
+    expect(tall.h).toBeCloseTo(natural.h + 40, 1);
+    // The answer line moves down with the grown working space.
+    const lowest = (svg: string) => Math.max(...[...svg.matchAll(/translate\([\d.]+,([\d.]+)\)/g)].map((m) => Number(m[1])));
+    expect(lowest(tall.svg) - lowest(natural.svg)).toBeGreaterThan(30);
+  });
+
 });

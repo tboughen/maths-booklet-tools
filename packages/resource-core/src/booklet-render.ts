@@ -1171,8 +1171,11 @@ export interface RevisionLayout {
   /** Millimetres over one side (0 when it fits). */
   over: number;
 }
-/** A numbered method step: "1: ...", "2. ..." or "3) ..." at the start of a text item. */
-const REVISION_STEP = /^\s*\d+\s*[:.)]\s/;
+/**
+ * A numbered method step at the start of a text item: "1: ...", "2. ...", "3) ...", bold "**1:** ..."
+ * or "Step 1: ...". No space before the colon, so a ratio such as "3 : 5 ..." is never a step.
+ */
+const REVISION_STEP = /^[\s*]*(?:step\s+)?\d+[:.)](?:\*\*)?\s/i;
 /** The card's "Watch out" line (it may be bold). */
 const REVISION_WATCH = /^[\s*]*watch out\b/i;
 /**
@@ -1197,6 +1200,8 @@ export function revisionColumns(c: Card): { left: Item[]; right: Item[] } | null
   const left: Item[] = [];
   const right: Item[] = [];
   groups.forEach((g, i) => (isStep(g) || isWatch(g) || (i > first && i < last) ? right : left).push(...g));
+  // Lettered parts count a), b), c) within one list, so parts in both columns would be relettered: print whole.
+  if (right.some((it) => it.type === "part") && left.some((it) => it.type === "part")) return null;
   return left.length && right.length ? { left, right } : null;
 }
 /**
@@ -1205,12 +1210,27 @@ export function revisionColumns(c: Card): { left: Item[]; right: Item[] } | null
  * side by side under it, each item on its own line(s) exactly as in a whole card.
  */
 export function revisionCard(c: Card, w: number, ctx: BCtx, stretch: number, split: boolean): Frag {
+  // A whole card gives its spare height to its last working space (N18), else to its foot.
+  const whole = () => {
+    const grown = growLastSpace(c, stretch);
+    return grown ? card(grown, null, w, ctx, 0, GROW_MARGIN) : card(c, null, w, ctx, 0, stretch);
+  };
   const cols = split ? revisionColumns(c) : null;
-  if (!cols) return card(c, null, w, ctx, 0, stretch);
+  if (!cols) return whole();
   const { leftW, rightW, rightX } = revisionSplitWidths(w);
-  const L = items(cols.left, leftW, ctx, 0);
+  // A column too narrow for an item (a grid, a diagram, a wide row) is never shrunk: the card prints whole.
+  const wholeProbe = { ...ctx, issues: [] };
+  card(c, null, w, wholeProbe, 0, 0);
+  const probe = { ...ctx, issues: [] };
+  const left0 = items(cols.left, leftW, probe, 0);
+  const right0 = items(cols.right, rightW, probe, 0);
+  if (probe.issues.length > wholeProbe.issues.length) return whole();
+  const inner = Math.max(left0.h, right0.h);
+  // The left column's last working space (the Try it) takes the spare height, as in a whole card.
+  const grown = growLastSpace({ ...c, items: cols.left }, inner - left0.h + stretch);
+  const L = items(grown ? grown.items : cols.left, leftW, ctx, 0);
   const R = items(cols.right, rightW, ctx, 0);
-  const frame = card({ ...c, items: [] }, null, w, ctx, 0, Math.max(L.h, R.h) + stretch);
+  const frame = card({ ...c, items: [] }, null, w, ctx, 0, inner + stretch);
   const top = S.cardPad + S.tile + S.itemGap;
   return { h: frame.h, svg: frame.svg + at(L, S.cardPad, top) + at(R, rightX, top) };
 }
@@ -1306,9 +1326,7 @@ function revisionPage(r: Revision, ctx: BCtx, pageNo: number): string {
       ctx.where = { lesson: 0, page: pageNo };
       const natural = revisionCard(r.cards[ci], w, quiet, 0, row.split).h;
       const slack = Math.max(0, row.h - natural);
-      // A layout B card takes its spare height at the foot; a whole card gives it to its last working space.
-      const grown = row.split && revisionColumns(r.cards[ci]) ? null : growLastSpace(r.cards[ci], slack);
-      const f = grown ? card(grown, null, w, ctx, 0, GROW_MARGIN) : revisionCard(r.cards[ci], w, ctx, slack, row.split);
+      const f = revisionCard(r.cards[ci], w, ctx, slack, row.split);
       out.push(at(f, x0 + k * (BOOKLET_WIDTHS.half + A4.columnGap), row.y));
     });
   }
