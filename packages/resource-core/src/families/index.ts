@@ -8,6 +8,7 @@ import { sectionRate } from "./a7-10-rate";
 import { mapScale } from "./gm8-05-map-scale";
 import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
+import { compareRows, countObjects, oneMoreLess, orderNumbers, readNumber, writeNumber } from "./elc1-numbers";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [gradientGrid.id]: gradientGrid as unknown as QuestionFamily<never>,
@@ -18,9 +19,15 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [measureBearing.id]: measureBearing as unknown as QuestionFamily<never>,
   [backBearing.id]: backBearing as unknown as QuestionFamily<never>,
   [bearingDrawing.id]: bearingDrawing as unknown as QuestionFamily<never>,
+  [readNumber.id]: readNumber as unknown as QuestionFamily<never>,
+  [writeNumber.id]: writeNumber as unknown as QuestionFamily<never>,
+  [countObjects.id]: countObjects as unknown as QuestionFamily<never>,
+  [orderNumbers.id]: orderNumbers as unknown as QuestionFamily<never>,
+  [oneMoreLess.id]: oneMoreLess as unknown as QuestionFamily<never>,
+  [compareRows.id]: compareRows as unknown as QuestionFamily<never>,
 };
 
 /** A family by id, or undefined. */
 export const familyById = (id: string): QuestionFamily<unknown> | undefined => FAMILIES[id] as QuestionFamily<unknown> | undefined;
 
-export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing };
+export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows };
