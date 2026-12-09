@@ -250,7 +250,7 @@ test("step by step and the Mark notes switch hide parts of the working without m
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect.poll(surfaceWidth).toBe(width);
   await fitted();
-  await page.getByRole("button", { name: "Step by step", exact: true }).click();
+  await page.getByRole("button", { name: "Full working", exact: true }).click();
   expect((await visibleSteps()).length).toBeGreaterThan(5);
   await expect(ink(page).locator(".wk-mark").first()).toBeVisible();
   await page.getByRole("checkbox", { name: "Mark notes", exact: true }).uncheck();
@@ -260,6 +260,27 @@ test("step by step and the Mark notes switch hide parts of the working without m
   await page.reload();
   await page.getByRole("button", { name: "Worked solution", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Mark notes", exact: true })).not.toBeChecked();
+});
+
+test("Answer only shows the answer where the full working puts it, and no working", async ({ page }) => {
+  await seed(page);
+  await showOnly(page, "Worked solution");
+  await expect(ink(page)).toBeVisible();
+  const visibleSteps = () => ink(page).locator("[data-step]").evaluateAll(groups => groups.filter(g => (g as SVGGElement).style.display !== "none").map(g => (g as SVGGElement).dataset.step));
+  const written = ink(page).locator("[data-step='6'] text").first();
+  const before = await written.boundingBox();
+  await page.getByRole("button", { name: "Answer only", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Answer only", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Full working", exact: true })).toHaveAttribute("aria-pressed", "false");
+  expect(new Set(await visibleSteps())).toEqual(new Set(["6"]));
+  expect(await written.boundingBox()).toEqual(before);
+  await expect(page.getByText(/Step \d+ of/)).toHaveCount(0);
+  // Mark notes still applies: the answer's A1 hides for a pupil copy.
+  await page.getByRole("checkbox", { name: "Mark notes", exact: true }).uncheck();
+  await expect(ink(page).locator(".wk-mark").first()).toBeHidden();
+  await page.getByRole("button", { name: "Step by step", exact: true }).click();
+  await expect(page.getByText("Step 0 of 6", { exact: true })).toBeVisible();
+  expect(await visibleSteps()).toEqual([]);
 });
 
 test("a worked solution exports as an image with its working drawn in", async ({ page }) => {

@@ -567,6 +567,8 @@ export interface WorkedLayout {
   steps: number;
   /** The step numbers of the shown parts, for step by step; empty when nothing is shown. */
   shownSteps: number[];
+  /** The shown steps that make up each part's answer, for Answer only (see answerStepsOf). */
+  answerSteps: number[];
   issues: WorkedIssue[];
 }
 export interface LayoutOptions {
@@ -576,6 +578,8 @@ export interface LayoutOptions {
   marks?: boolean;
   /** Step by step: show steps 1 to this number only. */
   upTo?: number;
+  /** Answer only: show only each part's answer steps. */
+  answerOnly?: boolean;
   /** Adds "(Total for Question N is M marks)" under the last surface, for a whole question. */
   total?: { question: number; marks: number };
 }
@@ -699,6 +703,15 @@ function guidance(x: number, y0: number, width: number, rawMark: WorkedMark | un
 }
 
 /**
+ * The indexes of a part's steps that are its answer: what is written on its answer lines, or, for a
+ * part with no answer line (a plotted graph, a construction), its drawing, since that is the answer.
+ */
+export function answerStepsOf(steps: readonly WorkedStep[]): number[] {
+  const written = steps.flatMap((s, i) => s.kind === "answer" ? [i] : []);
+  return written.length ? written : steps.flatMap((s, i) => s.kind === "draw" || s.kind === "diagram" ? [i] : []);
+}
+
+/**
  * Lays out the shown parts' working over their surfaces. Positions come from the data's working
  * space and guidance column; the checks report anything that would overlap or leave the cut.
  */
@@ -717,14 +730,16 @@ export function layoutWorked(data: WorkedData, surfaces: Surface[], options: Lay
   const shown = data.parts.filter(p => !options.parts || options.parts.includes(p.on));
   // Step numbers count through every part, so step by step means the same steps whatever is shown.
   let stepNumber = 0;
-  const shownSteps: number[] = [];
-  const visible = (k: number) => options.upTo === undefined || k <= options.upTo;
+  const shownSteps: number[] = [], answerSteps: number[] = [];
+  const answers = new Set<number>();
+  const visible = (k: number) => (options.upTo === undefined || k <= options.upTo) && (!options.answerOnly || answers.has(k));
 
   for (const part of data.parts) {
     if (!shown.includes(part)) { stepNumber += part.steps.length; continue; }
     const d = draft(part.on);
     if (!d) { issues.push({ surface: part.on, message: `No cut called ${part.on} is shown for this question.` }); stepNumber += part.steps.length; continue; }
     const { area: a } = part;
+    for (const i of answerStepsOf(part.steps)) { answers.add(stepNumber + i + 1); answerSteps.push(stepNumber + i + 1); }
     const emit = (target: Draft, k: number, svg: string, anchor: number, boxes: Box[]) => {
       if (visible(k)) target.items.push({ svg: `<g data-step="${k}">${svg}</g>`, anchor, boxes });
     };
@@ -942,7 +957,7 @@ export function layoutWorked(data: WorkedData, surfaces: Surface[], options: Lay
       svg: `<svg xmlns="http://www.w3.org/2000/svg" class="wk" viewBox="0 0 ${n(surface.width)} ${n(height)}" width="${n(surface.width)}" height="${n(height)}" overflow="visible">${style}${body}</svg>`,
     });
   }
-  return { overlays, steps: stepNumber, shownSteps, issues: dedupe(issues) };
+  return { overlays, steps: stepNumber, shownSteps, answerSteps, issues: dedupe(issues) };
 }
 
 const dedupe = (issues: WorkedIssue[]) => [...new Map(issues.map(i => [`${i.surface}\u0000${i.message}`, i])).values()];

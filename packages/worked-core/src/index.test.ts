@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { create as createGrid } from "../../algebra-grid-core/src/index";
 import { example as numberLine } from "../../number-line-core/src/examples";
-import { checkWorked, claimedMarks, diagramSvg, guideWidth, NOTE_SIZE, noteWidth, lastTerm, layoutWorked, mathsText, mathsWidth, noteMarkup, noteText, parseWorked, pieces, slices, type WorkedData } from "./index";
+import { answerStepsOf, checkWorked, claimedMarks, diagramSvg, guideWidth, NOTE_SIZE, noteWidth, lastTerm, layoutWorked, mathsText, mathsWidth, noteMarkup, noteText, parseWorked, pieces, slices, type WorkedData } from "./index";
 
 const surfaces = [{ id: "a-1", width: 480, height: 200 }, { id: "b-1", width: 480, height: 160 }, { id: "stem-1", width: 480, height: 300 }];
 
@@ -107,6 +107,20 @@ describe("worked-solution layout", () => {
     expect(bOnly.overlays.has("a-1")).toBe(false);
     expect(bOnly.overlays.get("b-1")!.svg).toContain('data-step="7"');
     expect(bOnly.shownSteps).toEqual([7, 8, 9, 10]);
+  });
+  it("shows only the answers, and a part's drawing when it has no answer line", () => {
+    const data = sample();
+    const layout = layoutWorked(data, surfaces, { answerOnly: true });
+    expect(layout.answerSteps).toEqual([6, 10]);
+    const a = layout.overlays.get("a-1")!.svg;
+    expect(a).toContain('data-step="6"');
+    expect(a).not.toContain('data-step="1"');
+    expect(layout.overlays.get("stem-1")!.svg).not.toContain("data-step");
+    // Nothing moves: the answers sit where the full working puts them.
+    expect(layout.overlays.get("a-1")!.bands).toEqual(layoutWorked(data, surfaces).overlays.get("a-1")!.bands);
+    data.parts[1].steps = data.parts[1].steps.filter(s => s.kind !== "answer");
+    expect(answerStepsOf(data.parts[1].steps)).toEqual([2]);
+    expect(layoutWorked(data, surfaces, { answerOnly: true }).overlays.get("stem-1")!.svg).toContain('data-step="9"');
   });
   it("adds room instead of shrinking when the working is longer than the space", () => {
     const data = sample();
