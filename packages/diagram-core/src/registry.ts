@@ -48,6 +48,8 @@ import * as money from "../../money-core/src/index";
 import * as moneyIo from "../../money-core/src/interchange";
 import * as earlyNumber from "../../early-number-core/src/index";
 import * as earlyNumberIo from "../../early-number-core/src/interchange";
+import * as map from "../../map-core/src/index";
+import * as mapIo from "../../map-core/src/interchange";
 import * as nets from "../../net-core/src/index";
 import * as netsIo from "../../net-core/src/interchange";
 import * as at from "../../algebra-tile-core/src/index";
@@ -94,6 +96,7 @@ export const DIAGRAM_KINDS = [
   "sample-space",
   "triangle",
   "construction",
+  "map",
   "elevations",
   "angles",
   "area",
@@ -610,6 +613,25 @@ export const FAMILIES: Record<DiagramKind, DiagramFamily> = {
     revise: (input) => constructionIo.revise(input),
     hash: construction.hash,
     svg: (e, view) => construction.renderSvg(e, view),
+  }),
+  map: family<map.Envelope>({
+    kind: "map",
+    label: "map",
+    summary: "Exam-style maps at true size: coastlines, islands, lakes, rivers, roads and paths round places with crosses and north lines, an Edexcel scale or scale bar, with bearings, loci and shaded regions saved as hidden answers.",
+    route: "/tools/map",
+    answerView: true,
+    envelopeSchema: map.envelopeSchema,
+    createSchema: mapIo.createSchema,
+    revisionSchema: mapIo.revisionSchema,
+    validate: (raw, view) => {
+      const e = map.validate(raw);
+      check(map.exportIssue(e, view));
+      return e;
+    },
+    create: (input) => mapIo.create(input),
+    revise: (input) => mapIo.revise(input),
+    hash: map.hash,
+    svg: (e, view) => map.renderSvg(e, view),
   }),
   elevations: family<elevations.Envelope>({
     kind: "elevations",

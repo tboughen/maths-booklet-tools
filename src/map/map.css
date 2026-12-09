@@ -1,0 +1,29 @@
+/* Map editor: control-point handles for the chosen feature, and the feature list. */
+.mp-handle {
+  border-radius: 2px;
+  border: 1.5px solid #1f5fae;
+  background: rgb(255 255 255 / 70%);
+}
+.mp-handle.mp-name {
+  border-radius: 50%;
+  border-style: dashed;
+}
+.mp-handle.pt-selected {
+  background: #1f5fae;
+}
+.mp-features {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.mp-feature.pt-selected {
+  outline: 2px solid #1f5fae;
+}
+.mp-feature-options {
+  border-top: 1px solid #d8dde6;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+}

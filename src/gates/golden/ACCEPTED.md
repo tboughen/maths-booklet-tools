@@ -1144,3 +1144,24 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - plotting quadratics: quadratic-1MA1_NOV_2017_1H_Q7: pixels ffdcf2785d4a8d7e -> 0e18a5edd29378af
 - plotting quadratics: quadratic-1MA1_NOV_2017_1H_Q7 (worked): svg 9d1d78f4c8d9d14a -> 65cb8522815cbb86
 - plotting quadratics: quadratic-1MA1_NOV_2017_1H_Q7 (worked): pixels 2bbb31102eea1b6a -> 694e09375b0d46cb
+
+## 2026-12-09: New Maps tool (kind map): its plain and exam-style gallery examples are added; nothing else changes
+
+- maps: map-plain-island: added
+- maps: map-plain-island (worked): added
+- maps: map-plain-coastline: added
+- maps: map-plain-coastline (worked): added
+- maps: map-plain-box: added
+- maps: map-plain-box (worked): added
+- maps: map-island-villages: added
+- maps: map-island-villages (worked): added
+- maps: map-field-bearing: added
+- maps: map-field-bearing (worked): added
+- maps: map-coastguard: added
+- maps: map-coastguard (worked): added
+- maps: map-towns-in-a-box: added
+- maps: map-towns-in-a-box (worked): added
+- maps: map-lake-and-roads: added
+- maps: map-lake-and-roads (worked): added
+- maps: map-treasure-island: added
+- maps: map-treasure-island (worked): added

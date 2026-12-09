@@ -50,6 +50,8 @@ import * as po from "../../packages/probability-objects-core/src/index";
 import { examples as poExamples } from "../../packages/probability-objects-core/src/examples";
 import * as money from "../../packages/money-core/src/index";
 import { examples as moneyExamples } from "../../packages/money-core/src/examples";
+import * as map from "../../packages/map-core/src/index";
+import { examples as mapExamples } from "../../packages/map-core/src/examples";
 import * as nets from "../../packages/net-core/src/index";
 import { examples as netExamples } from "../../packages/net-core/src/examples";
 import * as at from "../../packages/algebra-tile-core/src/index";
@@ -86,6 +88,7 @@ export const tools: Tool[] = [
   { name: "bubble method", envelopes: () => bmExamples.flatMap(x => [x.make(false), x.make(true)]), validate: bm.validate, parseFile: bm.parseFile, link: { encode: bm.linkHash, decode: bm.decodeLinkHash } },
   { name: "spinners, dice and bags", envelopes: () => poExamples.flatMap(x => [x.make(false), x.make(true)]), validate: po.validate, parseFile: po.parseFile, link: { encode: po.linkHash, decode: po.decodeLinkHash } },
   { name: "coins and notes", envelopes: () => moneyExamples.flatMap(x => [x.make(false), x.make(true)]), validate: money.validate, parseFile: money.parseFile, link: { encode: money.linkHash, decode: money.decodeLinkHash } },
+  { name: "maps", envelopes: () => mapExamples.flatMap(x => [x.make(false), x.make(true)]), validate: map.validate, parseFile: map.parseFile, link: { encode: map.linkHash, decode: map.decodeLinkHash } },
   { name: "nets", envelopes: () => netExamples.flatMap(x => [x.make(false), x.make(true)]), validate: nets.validate, parseFile: nets.parseFile, link: { encode: nets.linkHash, decode: nets.decodeLinkHash } },
   { name: "algebra tiles", envelopes: () => atExamples.flatMap(x => [x.make(false), x.make(true)]), validate: at.validate, parseFile: at.parseFile, link: { encode: at.linkHash, decode: at.decodeLinkHash } },
   { name: "two-way tables", envelopes: () => twoWayTableExamples.flatMap(x => [x.make(false), x.make(true)]), validate: twoWayTable.validate, parseFile: twoWayTable.parseFile, link: { encode: twoWayTable.linkHash, decode: twoWayTable.decodeLinkHash } },

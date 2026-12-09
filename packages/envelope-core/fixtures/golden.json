@@ -2165,6 +2165,102 @@
   "pupilSvg": "0804b33acd62b3015048ccd845e2b9abbaf0d423a1737f75bb8689aa96e56d38",
   "answerSvg": "c9c605e65fdf86dccfd77c0e675435fc6fa106e8a681cb89d01dd6e58d0f3c19"
  },
+ "map/default": {
+  "schemaVersion": 1,
+  "contentHash": "d3eeb1fdc0df0edb9fde514de00b32e798c154523d571b1ce065f01cfcfd99e5",
+  "pupilSvg": "58b29cb9a8e78e712a2ac2deec4266a12c590937552cbc5ae022b8eb34de4eeb",
+  "answerSvg": "58b29cb9a8e78e712a2ac2deec4266a12c590937552cbc5ae022b8eb34de4eeb"
+ },
+ "map/example-coastguard-worked": {
+  "schemaVersion": 1,
+  "contentHash": "b5fdb3cf9206b0be49cb30629a262ea0557a16070afe82f0aa5fcdf4f337f5a9",
+  "pupilSvg": "c702ee5d8fc32dca8cc36cde3128a6030d920b1df675e37288a444f894ac35e6",
+  "answerSvg": "c702ee5d8fc32dca8cc36cde3128a6030d920b1df675e37288a444f894ac35e6"
+ },
+ "map/example-coastguard": {
+  "schemaVersion": 1,
+  "contentHash": "5684fba3fd82e28be0f254fb799988cb9993ced459d4adf2aa41f6ca0ae2b901",
+  "pupilSvg": "04d67f1f5a06ea8585a40e43f661f96ba148eefaff7f233b2af9d3ae75ea8403",
+  "answerSvg": "91150d4633b329e40aa78fcac950b64f2a15009f706077cd1ea871e480d0eeb6"
+ },
+ "map/example-field-bearing-worked": {
+  "schemaVersion": 1,
+  "contentHash": "1d7c70bd650c6b44fccf40ac00a950624d28b9eb780a2c968ddf9299c153f434",
+  "pupilSvg": "15372cf77b3cae142bcb8be333366e2755bc9d7dfd7906ec82d96f25b501a565",
+  "answerSvg": "15372cf77b3cae142bcb8be333366e2755bc9d7dfd7906ec82d96f25b501a565"
+ },
+ "map/example-field-bearing": {
+  "schemaVersion": 1,
+  "contentHash": "245cbc7122949b79cfdffe2a7ba6f02f146294c900b94ca012c71b716ef8e15e",
+  "pupilSvg": "3e8182dab98900f8d269fc970df80ea4daa0bf8b8ff6498871a8ae8b9b070798",
+  "answerSvg": "a1fd330d38e5f7975d351f698d44fcaf9e3eb7950a3a5466211022035e41778f"
+ },
+ "map/example-island-villages-worked": {
+  "schemaVersion": 1,
+  "contentHash": "6ec5baeeb9b680eb78c21e5f626b57853bae563a73ed8619e660a3e1149523ef",
+  "pupilSvg": "cce0e9287ee3c6db77a2b9bdf9e3d08bca19232192adbc15b7d5e8170a11e2f6",
+  "answerSvg": "cce0e9287ee3c6db77a2b9bdf9e3d08bca19232192adbc15b7d5e8170a11e2f6"
+ },
+ "map/example-island-villages": {
+  "schemaVersion": 1,
+  "contentHash": "5bb47ffbf7801797ca715e5f9ae1963de9ddbb195d790de11c97625f85d0afb9",
+  "pupilSvg": "23664d946760386c044e8ab90edd8720a88c1b0f06652994fc31a7e3d1df4ddd",
+  "answerSvg": "7bd8ed73e160aafe477ddb54cb278dd666b70dd4852e0dc8520004487120467d"
+ },
+ "map/example-lake-and-roads-worked": {
+  "schemaVersion": 1,
+  "contentHash": "c000856c57c7dc1e1b300c69cee09c1edd1aee61f05a370acfb1de8253f83532",
+  "pupilSvg": "4d1f0b45d37edf180e4d8c480d81b71b28be5065ecc63ba01f4c9bb500253145",
+  "answerSvg": "4d1f0b45d37edf180e4d8c480d81b71b28be5065ecc63ba01f4c9bb500253145"
+ },
+ "map/example-lake-and-roads": {
+  "schemaVersion": 1,
+  "contentHash": "9030ef21eb6fac3e181697ae25b499b281f094c7437115c7b890757a5d106995",
+  "pupilSvg": "d9b84a4bdd411ee77cd23f026ee5598851692b02b8cb82bb7451f6f200d5222f",
+  "answerSvg": "10ac9274bf62462e1a807d5ce9fdf70e929e60fdfd7a306f247fb98c60653fa9"
+ },
+ "map/example-towns-in-a-box-worked": {
+  "schemaVersion": 1,
+  "contentHash": "f3f7619173b07bad68f2b096f26ca2bf0b000dad15d7394a424f4fc5576358fd",
+  "pupilSvg": "a3a53139341c663b229c814152dae9db810837101fd85fed619e7163d3f618ba",
+  "answerSvg": "a3a53139341c663b229c814152dae9db810837101fd85fed619e7163d3f618ba"
+ },
+ "map/example-towns-in-a-box": {
+  "schemaVersion": 1,
+  "contentHash": "f8cec893bd9f97f503ce38b1b642febe87fa5db761b3799a35a437033af61796",
+  "pupilSvg": "1b5967cbe2e4d5217e011912fa64ac4e9a400dc636dc3a32f3aa18bd4ee89da4",
+  "answerSvg": "bcd31679b0a85fcdbd2cd7c248a8fdd10cbd1329d0a7b271264e5c1d62673b26"
+ },
+ "map/example-treasure-island-worked": {
+  "schemaVersion": 1,
+  "contentHash": "f750932c9f14ae35809192dbdc745a2c0d284c6c145f0621c0229c43995c5a96",
+  "pupilSvg": "68cd4fcd92ed5e1f71a5cb37760895d9ef8be1c17ab4c91124954f7442f5ff93",
+  "answerSvg": "68cd4fcd92ed5e1f71a5cb37760895d9ef8be1c17ab4c91124954f7442f5ff93"
+ },
+ "map/example-treasure-island": {
+  "schemaVersion": 1,
+  "contentHash": "1a9e9c1ed62e054fc1ef0dcf8ec5198c2218ed8cdfb1b146cf364bbba92bace4",
+  "pupilSvg": "4292b9708bb866305efd8fa662c023f87fd23f391d074b4128f3879585fc2af0",
+  "answerSvg": "f4e78227d51bdc1ab6524afc039f701cebf2ef56f10289d4e0dcdeeb7179b112"
+ },
+ "map/plain-box": {
+  "schemaVersion": 1,
+  "contentHash": "0841a4f2ff040f33b003656911a48e35ded3f4fde1a93f8f684c19642d1cd827",
+  "pupilSvg": "023090f3c028cbb1b94c4b822d4598d625517b7eb8fec83cfbe0c697c9914753",
+  "answerSvg": "023090f3c028cbb1b94c4b822d4598d625517b7eb8fec83cfbe0c697c9914753"
+ },
+ "map/plain-coastline": {
+  "schemaVersion": 1,
+  "contentHash": "f3461eb72327d9d6f07d0950bb6e1c36ce771ec4cf1fd2dee9c9d61c4451a214",
+  "pupilSvg": "b2017da0bcd46ac029ecaaf9a81cc2b12adfa53289111a0fefb88fbbd5a24ad1",
+  "answerSvg": "b2017da0bcd46ac029ecaaf9a81cc2b12adfa53289111a0fefb88fbbd5a24ad1"
+ },
+ "map/plain-island": {
+  "schemaVersion": 1,
+  "contentHash": "553550654994a77fff9e5b897b10c1f4c41747d0ac00a4f20e93af263f5ad9af",
+  "pupilSvg": "c14fba971ce5b6a77435f8d46f12420b5753dccec0e2efe95d33fb416733ced4",
+  "answerSvg": "c14fba971ce5b6a77435f8d46f12420b5753dccec0e2efe95d33fb416733ced4"
+ },
  "elevations/default": {
   "schemaVersion": 1,
   "contentHash": "73b70e0e63abe81fcd7b5bbee21c777ce2972de93c2b3d76774038e6c549fae4",
