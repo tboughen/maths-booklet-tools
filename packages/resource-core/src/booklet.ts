@@ -243,15 +243,28 @@ const revisionAnswer = z.object({ label: text(8), answer: text(60) }).strict();
  * lines, a "Watch out" and a "Try it" question like the example. The try-it answers print small and
  * upside down at the foot in BOTH copies, so pupils check themselves: that is the page's purpose.
  */
-export const revisionSchema = z
+const revisionObject = z
   .object({
     title: text(60).default("Revision"),
     instruction: text(160).default("Read each example, then try the question below it. The answers are upside down at the bottom."),
     cards: z.array(cardSchema).min(1).max(12),
     /** The try-it answers, e.g. { label: "1", answer: "m^2 n^3" }, printed upside down at the foot. */
     answers: z.array(revisionAnswer).max(16).default([]),
+    /**
+     * do-it: the Do it revision page (N30). check: a Topic check in its place (ELC topic booklets, Tim 9 December
+     * 2026): short marked questions and a practical task the adult watches and ticks; answers only in the answers copy.
+     */
+    kind: z.enum(["do-it", "check"]).default("do-it"),
+    /** A Topic check's aids strip under the title, e.g. "You may use: counters, drawing, real money." */
+    aids: text(200).default(""),
+    /** A Topic check's total marks, printed at the foot as "Total ___ out of N". Typed, never added up. */
+    totalMarks: z.number().int().min(1).max(40).optional(),
   })
   .strict();
+export const revisionSchema = revisionObject.superRefine((r, ctx) => {
+  if (r.kind === "check" && r.answers.length) ctx.addIssue({ code: "custom", path: ["answers"], message: "A Topic check prints no upside-down answers: put each answer on its answer line, which only the answers copy shows." });
+  if (r.kind !== "check" && (r.aids || r.totalMarks)) ctx.addIssue({ code: "custom", path: ["kind"], message: "Aids and total marks belong to a Topic check: set kind to check." });
+});
 export type Revision = z.infer<typeof revisionSchema>;
 
 export const bookletSchema = z
@@ -282,6 +295,11 @@ export const bookletSchema = z
          * alone. For one-off booklets such as a cover lesson, so they can't pass as a numbered lesson of a unit.
          */
         lessonNumbered: z.boolean().default(true),
+        /**
+         * standard, or elc for Entry Level booklets (Tim, 9 December 2026, N48): larger text and answer rows, and the
+         * ELC script checks (a picture with every stage 1 question, a Do it box, easy words, no letters for numbers).
+         */
+        profile: z.enum(["standard", "elc"]).default("standard"),
         /**
          * plain (saved booklets from before, and the default): text prints as typed. maths: {3/4}
          * prints as a stacked fraction, and as a native equation in Word, as on worksheets.
@@ -325,7 +343,7 @@ export const bookletSchema = z
  */
 export const bookletToolSchema = bookletSchema.extend({
   document: bookletSchema.shape.document.extend({
-    revision: revisionSchema
+    revision: revisionObject
       .extend({ cards: z.array(z.record(z.string(), z.unknown())).min(1).max(12).describe("Booklet cards, exactly as in a lesson section's cards.") })
       .nullable()
       .default(null),

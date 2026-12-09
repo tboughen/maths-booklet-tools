@@ -10,7 +10,7 @@
  * Usage: scriptChecks({ source, lesson, lessonNumber, pages: { pupil: [svg] } })
  *   source = the saved lesson source ({ working: [...] , booklet }), lesson = one lesson of its booklet.
  */
-import type { Booklet } from "./booklet";
+import { validateBooklet, type Booklet } from "./booklet";
 import { bookletGaps, issuePlace, lessonPagesOf, renderBooklet } from "./booklet-render";
 import { diagramEnvelope } from "./schema";
 import { measureProblem, measureSoft, measureTargets } from "../../diagram-core/src/measure-lines";
@@ -545,6 +545,16 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
           .join(", ")}).`,
       );
   }
+  // N48 (Tim, 9 December 2026): the ELC profile's checks, for a booklet saved with profile "elc".
+  const saved = (source as J).booklet;
+  const li = saved?.document?.lessons?.indexOf(lesson) ?? -1;
+  if (saved?.document?.profile === "elc" && li >= 0) {
+    const whole = renderBooklet(validateBooklet(saved), { view: "pupil", style: "mathsdock" });
+    const first = whole.lessonPages[li];
+    const r = elcChecks(lesson, whole.cards.filter((c) => c.lesson === li + 1).map((c) => ({ ...c, page: c.page - first + 1 })));
+    findings.push(...r.findings);
+    warnings.push(...r.warnings);
+  }
   // Group repeated findings of one kind on one side into one line each.
   const seen = new Set<string>();
   const dedupe = (list: ScriptCheck[]) =>
@@ -659,4 +669,71 @@ export function lessonChecks(source: LessonSource, li: number, options: { pupilT
     fail("SC", "lesson", `The script checks could not run: ${e instanceof Error ? e.message : String(e)}`);
   }
   return { findings, warnings, pages };
+}
+
+/** Words an Entry Level reader may meet in instructions however long they are (ELC easy-reading check). */
+const ELC_LONG_WORDS = new Set(["something", "different", "everything", "yourself", "together", "underline", "partner", "sentence", "multiple", "questions", "question", "challenge", "explain", "numbers", "number"]);
+/** Most numbered questions on one pupil side of an ELC booklet ("fewer questions a side"). */
+export const ELC_MAX_QUESTIONS = 6;
+/** Most words in one sentence of an ELC instruction or question. */
+export const ELC_MAX_WORDS = 12;
+
+/**
+ * The ELC profile's script checks (Tim, 9 December 2026, rule N48), for a booklet with document.profile "elc":
+ * E1 every stage 1 question has a picture; E2 the lesson has a Do it box; E3 easy reading (warning); E4 no letters for
+ * numbers; E5 at most ELC_MAX_QUESTIONS numbered questions a side (warning). `cards` are the lesson's printed card spots,
+ * with page counted from the lesson's first side.
+ */
+export function elcChecks(lesson: J, cards: { page: number; section: number; card: number }[]): ScriptCheckResult {
+  const findings: ScriptCheck[] = [],
+    warnings: ScriptCheck[] = [];
+  const L = labels(lesson);
+  const label = (si: number, ci: number) => L.find((x) => x.si === si && x.ci === ci);
+  const hasPicture = (items: J[] | undefined): boolean => (items ?? []).some((i: J) => i.type === "diagram" || hasPicture(i.items));
+  // E1: stage 1 runs from the first START banner to the next; every numbered question in it has a picture.
+  let stage = 0;
+  lesson.sections.forEach((s: J, si: number) => {
+    if (strip(s.startBanner)) stage++;
+    if (s.kind === "challenge" || /Challenge/i.test(s.title ?? "")) stage = 99;
+    if (stage !== 1 || s.kind === "worked") return;
+    s.cards.forEach((c: J, ci: number) => {
+      const l = label(si, ci);
+      if (l?.kind === "q" && !hasPicture(c.items)) findings.push({ check: "E1", where: `question ${l.label}`, message: "Every stage 1 question in an ELC booklet has a picture (N48): add the coins, objects or number track it is about." });
+    });
+  });
+  // E2: at least one Do it box, a card titled "Do it", where pupils handle real things.
+  if (!lesson.sections.some((s: J) => s.cards.some((c: J) => /^Do it\b/i.test(strip(c.title))))) findings.push({ check: "E2", where: "lesson", message: 'An ELC lesson has at least one "Do it" box, a practical task with real things (N48).' });
+  lesson.sections.forEach((s: J, si: number) =>
+    s.cards.forEach((c: J, ci: number) => {
+      const l = label(si, ci);
+      const where = l?.kind === "q" ? `question ${l.label}` : `${strip(s.title) || `section ${si + 1}`}, ${l?.label ?? `card ${ci + 1}`}`;
+      // Each printed piece apart (cardText runs them together), with amounts such as 5p and £20 taken out.
+      const pieces: string[] = [s.instruction ?? "", c.title ?? ""];
+      const walk = (items: J[] | undefined) => {
+        for (const i of items ?? []) {
+          if (i.type === "text" || i.type === "part") pieces.push(i.text ?? "");
+          if (i.type === "steps") pieces.push(...(i.steps ?? []).map((x: J) => x.text ?? ""));
+          if (i.items) walk(i.items);
+        }
+      };
+      walk(c.items);
+      const text = pieces.map((x) => strip(String(x).replace(/\n/g, " | ")).replace(/£?\d+(?:\.\d+)?p?\b/g, " ")).join("\n");
+      // E3: short sentences and short everyday words (a word printed in bold is taught, so it is allowed).
+      const raw = JSON.stringify(c.items ?? []) + " " + String(c.title ?? "");
+      const taught = new Set((raw.match(/\*\*([^*]+)\*\*/g) ?? []).map((w) => w.replace(/\*/g, "").toLowerCase()));
+      for (const sentence of text.split(/(?<=[.?!:])\s+|\n|\s\|\s/)) {
+        const words = sentence.match(/[A-Za-z][A-Za-z']*/g) ?? [];
+        if (words.length > ELC_MAX_WORDS) warnings.push({ check: "E3", where, message: `"${sentence.slice(0, 60)}..." has ${words.length} words; keep ELC sentences to ${ELC_MAX_WORDS} words or fewer (N48).` });
+        for (const w of words) if (w.length >= 10 && !ELC_LONG_WORDS.has(w.toLowerCase()) && !taught.has(w.toLowerCase())) warnings.push({ check: "E3", where, message: `"${w}" is a long word for an Entry Level reader: use a shorter one, or teach it as a key word (N48).` });
+      }
+      // E4: no letters standing for numbers (maths letters such as *x*, or "n = 4"); "p" after a number is pence.
+      if (/(^|[^*])\*[a-z]\*(?!\*)/.test(raw) || /(^|[^A-Za-z0-9£])(?!p\b)[a-z]\s*[=+×÷]\s*\d/.test(strip(cardText(c))))
+        findings.push({ check: "E4", where, message: "ELC booklets use no letters for numbers (N48): write the number, or use a box for a missing number." });
+    }),
+  );
+  // E5: fewer questions a side.
+  const perPage = new Map<number, number>();
+  for (const c of cards) if (label(c.section, c.card)?.kind === "q") perPage.set(c.page, (perPage.get(c.page) ?? 0) + 1);
+  for (const [page, k] of perPage) if (k > ELC_MAX_QUESTIONS) warnings.push({ check: "E5", where: `side ${page}`, message: `${k} numbered questions on one side; an ELC side holds at most ${ELC_MAX_QUESTIONS} (N48).` });
+  return { findings, warnings };
 }

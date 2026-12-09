@@ -1277,7 +1277,12 @@ export function revisionSplitWidths(w: number): { leftW: number; rightW: number;
   const leftW = inner * REVISION_SPLIT.left;
   return { leftW, rightW: inner - leftW - REVISION_SPLIT.gap, rightX: S.cardPad + leftW + REVISION_SPLIT.gap };
 }
-export const revisionHeadHeight = (r: Revision) => lh(A4.lessonTitle) + 1 + (r.instruction.trim() ? wrap(r.instruction, S.body, W).length * lh(S.body) : 0) + 4;
+/** A Topic check's aids strip (ELC, Tim 9 December 2026): a tinted box with a navy bar, as the cover note. */
+const AIDS = { pad: 2.5, gap: 2.5 } as const;
+const aidsHeight = (r: Revision) => (r.kind === "check" && r.aids.trim() ? AIDS.gap + wrap(r.aids, S.body, W - AIDS.pad * 2 - 1).length * lh(S.body) + AIDS.pad * 2 : 0);
+/** A Topic check's "Total ___ out of N" line at the foot. */
+const totalHeight = (r: Revision) => (r.kind === "check" && r.totalMarks ? REVISION.answerGap + lh(S.body) + 2 : 0);
+export const revisionHeadHeight = (r: Revision) => lh(A4.lessonTitle) + 1 + (r.instruction.trim() ? wrap(r.instruction, S.body, W).length * lh(S.body) : 0) + aidsHeight(r) + 4;
 export function revisionAnswerLines(r: Revision, maths: boolean): { label: string; answer: string; x: number }[][] {
   const R = REVISION;
   const lines: { label: string; answer: string; x: number }[][] = [];
@@ -1306,7 +1311,7 @@ export function planRevision(r: Revision, measure: (card: number, w: number, spl
   const R = REVISION;
   const top = A4.top + revisionHeadHeight(r);
   const answers = revisionAnswerLines(r, maths);
-  const answersH = answers.length ? R.answerGap + answers.length * lh(R.answerSize) : 0;
+  const answersH = (answers.length ? R.answerGap + answers.length * lh(R.answerSize) : 0) + totalHeight(r);
   const roomFor = (n: number) => A4.bottom - answersH - top - R.rowGap * (n - 1);
   let rows: { cards: number[]; wide: boolean; split: boolean; natural: number }[] = [];
   if (r.cards.length <= R.oneColumn) {
@@ -1354,7 +1359,16 @@ function revisionPage(r: Revision, ctx: BCtx, pageNo: number): string {
   let y = A4.top;
   out.push(textSvg(titleRuns(r.title, maths), x0, y + base(A4.lessonTitle), A4.lessonTitle, st.navy).replace("<text ", '<text font-weight="700" '));
   y += lh(A4.lessonTitle) + 1;
-  if (r.instruction.trim()) out.push(at(para(r.instruction, W, st), x0, y));
+  if (r.instruction.trim()) {
+    const f = para(r.instruction, W, st);
+    out.push(at(f, x0, y));
+    y += f.h;
+  }
+  if (aidsHeight(r)) {
+    y += AIDS.gap;
+    const f = para(r.aids, W - AIDS.pad * 2 - 1, st, { x: AIDS.pad + 1 });
+    out.push(rect(x0, y, W, f.h + AIDS.pad * 2, `rx="1.4" fill="${st.tint}"`), rect(x0, y, 1.1, f.h + AIDS.pad * 2, `fill="${st.navy}"`), at(f, x0, y + AIDS.pad));
+  }
   const quiet = { ...ctx, issues: [] };
   const L = planRevision(r, (c, w, split) => revisionCard(r.cards[c], w, quiet, 0, split).h, maths);
   for (const row of L.rows) {
@@ -1370,6 +1384,17 @@ function revisionPage(r: Revision, ctx: BCtx, pageNo: number): string {
   if (L.answers.length) {
     out.push(`<line x1="${n(x0)}" y1="${n(L.answersTop + 1.2)}" x2="${n(x0 + W)}" y2="${n(L.answersTop + 1.2)}" stroke="${st.navy}" stroke-width="0.35" stroke-dasharray="2.4 1.6"/>`);
     out.push(revisionAnswersSvg(L.answers, st, maths, x0, L.answersTop + REVISION.answerGap));
+  }
+  if (r.kind === "check" && r.totalMarks) {
+    // Typed by the writer, never added up (no calculating). The blank is the adult's to fill in.
+    const by = A4.bottom - 2 - lh(S.body) + base(S.body);
+    const tail = `out of ${r.totalMarks}`;
+    const tw = plainWidth(tail, S.body, "bold");
+    const lineW = 22;
+    const xEnd = x0 + W;
+    out.push(textSvg([{ text: tail, style: "bold" }], xEnd, by, S.body, st.navy, "end"));
+    out.push(`<line x1="${n(xEnd - tw - 2 - lineW)}" y1="${n(by + 0.8)}" x2="${n(xEnd - tw - 2)}" y2="${n(by + 0.8)}" stroke="${st.ink}" stroke-width="0.3" stroke-dasharray="0.3 1.2" stroke-linecap="round"/>`);
+    out.push(textSvg([{ text: "Total", style: "bold" }], xEnd - tw - 4 - lineW, by, S.body, st.navy, "end"));
   }
   return out.join("");
 }
@@ -1416,7 +1441,26 @@ export interface BookletPlan {
 export const CONTINUED_HEAD = 9;
 export const CONTINUED_RULE = 5.6;
 
+/**
+ * The ELC profile (Tim, 9 December 2026, N48): Entry Level booklets print larger body text, card titles, answer rows,
+ * table rows and tick boxes. Physical size is the point, so nothing else scales and nothing is ever shrunk back.
+ */
+export const ELC_SIZES = { body: pt(13), cardTitle: pt(13), answerRow: 11, tableRow: 7, tableAnswerRow: 10, tickBox: 5 } as const;
+/** Runs `fn` with the booklet's profile sizes in force; the shared sizes are restored afterwards, even on a throw. */
+export function withProfile<T>(saved: Booklet, fn: () => T): T {
+  if (saved.document.profile !== "elc") return fn();
+  const keep = Object.fromEntries(Object.keys(ELC_SIZES).map((k) => [k, SIZE[k as keyof typeof ELC_SIZES]]));
+  Object.assign(SIZE, ELC_SIZES);
+  try {
+    return fn();
+  } finally {
+    Object.assign(SIZE, keep);
+  }
+}
 export function planBooklet(saved: Booklet, options: Pick<BookletRenderOptions, "numbering" | "view" | "style" | "natural"> = {}): BookletPlan {
+  return withProfile(saved, () => planBookletSized(saved, options));
+}
+function planBookletSized(saved: Booklet, options: Pick<BookletRenderOptions, "numbering" | "view" | "style" | "natural">): BookletPlan {
   const booklet = typesetForPrint(saved);
   const doc = booklet.document;
   const st = styles[options.style ?? "mathsdock"];
@@ -1533,6 +1577,9 @@ export function planBooklet(saved: Booklet, options: Pick<BookletRenderOptions, 
 }
 
 export function renderBooklet(saved: Booklet, options: BookletRenderOptions = {}): RenderedBooklet {
+  return withProfile(saved, () => renderBookletSized(saved, options));
+}
+function renderBookletSized(saved: Booklet, options: BookletRenderOptions): RenderedBooklet {
   const booklet = typesetForPrint(saved);
   const doc = booklet.document;
   const st = styles[options.style ?? "mathsdock"];
