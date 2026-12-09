@@ -1256,14 +1256,10 @@ test("whiteboards from the question engine say their level and make another one 
   await expect(level).toHaveText("Level 3 of 3");
   await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 2`);
   await expect(wb.getByRole("button", { name: /^Harder/ })).toBeDisabled();
-  // The Q1 grid is three squares wide, so level 3 has only a few questions: once all are shown they come round again.
-  for (let i = 0; i < 4; i++) await wb.getByRole("button", { name: "Another one" }).click();
-  await expect(wb.locator(".present-model-note")).toHaveText("All used: starting again");
-  await expect(level).toHaveText("Level 3 of 3");
-  // Easier goes back down a level at a time, and the note goes when a new question is made.
+  // Level 3 needs more room than Q1's grid: it moves to the wider Q9 grid (Tim, 9 Dec 2026).
+  // Easier goes back down a level at a time.
   await wb.getByRole("button", { name: /^Easier/ }).click();
   await expect(level).toHaveText("Level 2 of 3");
-  await expect(wb.locator(".present-model-note")).toHaveCount(0);
   await wb.getByRole("button", { name: /^Easier/ }).click();
   await expect(level).toHaveText("Level 1 of 3");
   await expect(wb.getByRole("button", { name: /^Easier/ })).toBeDisabled();
