@@ -159,6 +159,8 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
         return;
       }
       if (e.key !== "Escape" || live.current.active) return;
+      // A card open on the ribbon (the clock, the tray) closes first; the next Escape goes back.
+      if (document.querySelector('.present-ribbon [data-popup][aria-expanded="true"]')) return;
       e.preventDefault(); e.stopPropagation(); live.current.close();
     };
     window.addEventListener("keydown", key, true);
@@ -194,7 +196,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
       <div ref={board.sheet} className="present-model-sheet">
         <div className="present-model-cards">
           {shown.map((k, i) => {
-            if (k.startsWith("w")) return <WorkingCard key="w" cardKey={k} strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} onFocus={() => setFocus(k)} />;
+            if (k.startsWith("w")) return <WorkingCard key="w" cardKey={k} strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} onFocus={() => setFocus(`y${wb}`)} />;
             const isWb = k.startsWith("y");
             const n = isWb ? Number(k.slice(1)) : 0;
             const head = isWb

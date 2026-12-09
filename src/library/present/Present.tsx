@@ -654,9 +654,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // the ribbon, returns to the page the board was opened from; Escape with the pen down does the same.
   const openBoard = (launch: number, start: ModelStart) => {
     setModelOpen({ launch, start, model: start !== "y", boards: start === "y" });
-    if (!display) enterDisplay();
+    if (!display) enterDisplay(backOffer > 0);
   };
-  const openLive = (open: LiveOpen) => { setLiveOpen(open); if (!display) enterDisplay(); };
+  const openLive = (open: LiveOpen) => { setLiveOpen(open); if (!display) enterDisplay(backOffer > 0); };
   const boardSpot = modelOpen && launches ? launches.spots.find((l) => l.launch === modelOpen.launch) : undefined;
   const boardWhiteboards = modelOpen && launches ? launches.launch(modelOpen.launch)?.youDo.length ?? 0 : 0;
   const boardSide = !modelOpen || !boardSpot ? undefined

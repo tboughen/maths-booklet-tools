@@ -1231,6 +1231,9 @@ test("a Model button on the Worked example and Our turn opens the Model board in
   await expect(working.locator(".present-working-paper")).toBeVisible();
   await drawOn(page, working.locator(".present-model-body"));
   await expect(working.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  // Writing on the paper leaves the clicker with the whiteboard.
+  await page.keyboard.press("ArrowRight");
+  await expect(cards.nth(0).locator(".present-model-dots")).toHaveAttribute("aria-label", /^Step 1 of/);
   const paperBefore = (await working.locator(".present-working-paper").boundingBox())!;
   await working.getByRole("button", { name: "Zoom in" }).click();
   expect((await working.locator(".present-working-paper").boundingBox())!.width).toBeGreaterThan(paperBefore.width * 1.2);
