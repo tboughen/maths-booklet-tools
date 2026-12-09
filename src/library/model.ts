@@ -11,7 +11,7 @@ export type ResourceType = "unit-booklet" | "lesson-booklet" | "revision-lesson"
  * `source` is the lesson source a build wrote: it opens the booklet in the Booklet builder rather than downloading.
  * `board` and `board-answers` are a silent starter run's screen copies (one card a page), shown in Present, never listed.
  */
-export type LibraryFile = { role: "pupil" | "answers" | "source" | "board" | "board-answers"; format: "pdf" | "docx" | "json"; name: string; bytes: number; href: string };
+export type LibraryFile = { role: "pupil" | "answers" | "source" | "board" | "board-answers"; format: "pdf" | "docx" | "json" | "xlsx"; name: string; bytes: number; href: string };
 /** number: the printed lesson version (v1, v2…), on every copy once a booklet is numbered (Tim, 1 December 2026). */
 export type Earlier = { updated: string; note?: string; files: LibraryFile[]; number?: number };
 export type Resource = {
@@ -80,7 +80,7 @@ export const typeNames: Record<ResourceType, string> = {
   "one-off": "One-off",
 };
 const roleNames = { pupil: "Pupil", answers: "Answers", source: "Lesson source", board: "Board", "board-answers": "Board answers" } as const;
-export const fileLabel = (file: LibraryFile) => `${roleNames[file.role]} ${file.format === "pdf" ? "PDF" : file.format === "docx" ? "Word" : "file"}`;
+export const fileLabel = (file: LibraryFile) => `${roleNames[file.role]} ${file.format === "pdf" ? "PDF" : file.format === "docx" ? "Word" : file.format === "xlsx" ? "Excel" : "file"}`;
 /** The files to download: the lesson source opens in the Booklet builder instead, and a starter's board copies show in Present. */
 export const downloads = (files: LibraryFile[]) => files.filter((f) => f.role === "pupil" || f.role === "answers");
 /** Opens a booklet in the Booklet builder, to edit it and save it back as a new version; null without a lesson source. */

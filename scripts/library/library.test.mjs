@@ -237,6 +237,22 @@ test('a one-off is not a booklet, so the no-Word rule does not apply to it', () 
   assert.deepEqual(checkLibrary(list, root), []);
 });
 
+test('a one-off may carry a spreadsheet to download; a booklet may not (Tim, 9 Dec 2026)', () => {
+  const { root, list } = sample();
+  mkdirSync(join(root, 'files', 'y9', 'ONEOFFS'), { recursive: true });
+  list.years[0].sections[0].units.push({ code: 'ONEOFFS', title: 'One-offs' });
+  writeFileSync(join(root, 'files', 'y9', 'ONEOFFS', 'tracker_pupil.pdf'), '%PDF');
+  writeFileSync(join(root, 'files', 'y9', 'ONEOFFS', 'tracker_pupil.xlsx'), 'PK sheet');
+  list.resources.push({ id: 'y9-tracker', year: 9, unit: 'ONEOFFS', title: 'Tracker', type: 'one-off', status: 'waiting', updated: '2026-12-09', kept: true,
+    files: [{ role: 'pupil', format: 'pdf', path: 'y9/ONEOFFS/tracker_pupil.pdf' }, { role: 'pupil', format: 'xlsx', path: 'y9/ONEOFFS/tracker_pupil.xlsx' }] });
+  assert.deepEqual(checkLibrary(list, root), []);
+  const served = servedLibrary(list, root).list.resources.find(r => r.id === 'y9-tracker');
+  assert.equal(served.files[1].format, 'xlsx');
+  writeFileSync(join(root, 'files', 'y9', 'A7', 'sheet_answers.xlsx'), 'PK sheet');
+  list.resources[0].files.push({ role: 'answers', format: 'xlsx', path: 'y9/A7/sheet_answers.xlsx' });
+  assert.ok(checkLibrary(list, root).some(p => p.includes('only a one-off has a spreadsheet')));
+});
+
 test('lesson details are read once from each lesson source and served with the fields that name them (Tim, 9 Dec 2026)', () => {
   const { root, list } = sample();
   const section = (extra) => ({ kind: 'practice', title: '', cards: [], ...extra });

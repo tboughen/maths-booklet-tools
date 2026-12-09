@@ -124,8 +124,8 @@ test('serves a scheme of work as JSON only to signed-in staff', async () => {
 });
 
 test('serves the resource library list and files only to signed-in staff', async () => {
-  const fileKey = `library/files/${'e'.repeat(64)}/y9-a7-03-lesson-booklet_pupil.pdf`, docKey = `library/files/${'f'.repeat(64)}/y9-a7-03-lesson-booklet_pupil.docx`;
-  const stored = { 'library/library.json': '{"schema":"mathsdock-library-served/2"}', [fileKey]: '%PDF', [docKey]: 'PK' };
+  const fileKey = `library/files/${'e'.repeat(64)}/y9-a7-03-lesson-booklet_pupil.pdf`, docKey = `library/files/${'f'.repeat(64)}/y9-a7-03-lesson-booklet_pupil.docx`, sheetKey = `library/files/${'d'.repeat(64)}/y101-elc-record-tracker_pupil.xlsx`;
+  const stored = { 'library/library.json': '{"schema":"mathsdock-library-served/2"}', [fileKey]: '%PDF', [docKey]: 'PK', [sheetKey]: 'PK' };
   const make = k => k in stored ? { size: stored[k].length, httpEtag: '"t"', body: new Blob([stored[k]]).stream() } : null;
   const BANK = { async get(k) { return make(k); }, async head(k) { return make(k); } };
   const signed = { 'Cf-Access-Jwt-Assertion': await token() };
@@ -141,6 +141,9 @@ test('serves the resource library list and files only to signed-in staff', async
   const doc = await serveLibrary(request(docKey.replace(/^library\//, 'library-data/'), signed), { ...env0, BANK }, { fetcher: certs });
   assert.match(doc.headers.get('content-disposition'), /^attachment;/);
   assert.match(doc.headers.get('content-type'), /wordprocessingml/);
+  const sheet = await serveLibrary(request(sheetKey.replace(/^library\//, 'library-data/'), signed), { ...env0, BANK }, { fetcher: certs });
+  assert.equal(sheet.headers.get('content-disposition'), 'attachment; filename="y101-elc-record-tracker_pupil.xlsx"');
+  assert.match(sheet.headers.get('content-type'), /spreadsheetml/);
   const head = await serveLibrary(request('library-data/library.json', signed, 'HEAD'), { ...env0, BANK }, { fetcher: certs });
   assert.equal(head.status, 200);
   assert.equal(await head.text(), '');

@@ -11,7 +11,7 @@ cards and squares inside, versions, parts, history, and staff feedback closed by
 | What | Where |
 |---|---|
 | Source list | `library/library.json` in the private `tboughen/mathsdock-bank` repository |
-| Files | `library/files/y<year>/<unit>/<name>.pdf` (and `.json` sources) beside it; older copies may hold `.docx` |
+| Files | `library/files/y<year>/<unit>/<name>.pdf` (and `.json` sources) beside it; older copies may hold `.docx`; a one-off may add an `.xlsx` spreadsheet |
 | Served list | R2 bucket `maths-booklet-assets`, key `library/library.json` |
 | Served files | the same bucket, `library/files/<sha256>/<name>` (never replaced) |
 | Feedback | open issues labelled `library-feedback` in `tboughen/mathsdock-bank` |
