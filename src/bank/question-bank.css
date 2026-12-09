@@ -387,14 +387,16 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 @media (max-width: 700px), (max-height: 520px) { .qb-overview, .qb-overview-toggle { display: none; } }
 
 /* Screen-only annotations. The ink sits above the page and its tint; it is hidden when printing. */
-/* The whole layer multiplies with the page, so printed black text stays black under a highlight (crisp on projectors). */
-.qb-annotations { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; pointer-events: none; touch-action: none; mix-blend-mode: multiply; }
+/* The ink (and the wet ink canvas) multiplies with the page as one group, so printed black text stays black under a
+   highlight (crisp on projectors) and the stroke being written covers earlier ink as the finished one will. */
+.qb-ink-stack { position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: multiply; }
+.qb-annotations { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; touch-action: none; }
 .qb-annotations.qb-annotating { pointer-events: auto; cursor: inherit; }
 .qb-ink-highlighter { opacity: .9; }
-/* Wet ink (wetInk.ts): the stroke being written, over the visible part of the page until the pen lifts. It multiplies
-   with the page like the ink layer, so it has the same colour over print, the coloured overlay and white paper; only
-   where it crosses earlier ink of another colour is it a little darker until the pen lifts. */
-.qb-wet-ink { position: absolute; z-index: 1; pointer-events: none; mix-blend-mode: multiply; }
+/* Wet ink (wetInk.ts): the stroke being written, over the visible part of the page until the pen lifts. A highlighter
+   stroke goes under the page's ink, as finished highlighter sits under pen ink. */
+.qb-wet-ink { position: absolute; z-index: 1; pointer-events: none; }
+.qb-wet-ink.qb-wet-under { z-index: -1; }
 .qb-ink-laser { filter: drop-shadow(0 0 3px #ff2a2a); }
 .qb-annotate-toggle { position: relative; }
 .qb-ink-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #c81e1e; }
@@ -431,7 +433,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-text { min-height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #253e59; font: inherit; font-size: 13px; cursor: pointer; }
 .qb-annotate-text:hover:not(:disabled) { background: #edf4ff; }
 .qb-annotate-text:disabled { opacity: .4; cursor: default; }
-@media print { .qb-annotations, .qb-wet-ink, .qb-annotate-bar, .qb-display-dock { display: none !important; } }
+@media print { .qb-ink-stack, .qb-annotations, .qb-wet-ink, .qb-annotate-bar, .qb-display-dock { display: none !important; } }
 @media (max-width: 600px) { .qb-display-dock { left: 12px; right: 12px; justify-content: flex-end; flex-wrap: wrap; } }
 .qb-annotate-spare { visibility: hidden; }
 /* Present's movable rail: a grip on top, docked left or floating over the sides with a shadow. */

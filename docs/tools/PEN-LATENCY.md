@@ -45,11 +45,16 @@ The busy page on a slow processor is where the pen lags: each pen event re-rende
 
 `src/bank/wetInk.ts`, used by `AnnotationLayer.tsx`: the stroke being written is drawn on a canvas over the part of
 the page area in view (the margin round the page too, since ink may run off the edge), at the screen's resolution,
-instead of re-rendering the page's ink layer for every pen event. It draws the same shape as the finished stroke and
-multiplies with the page like the ink layer does, so it has the same colour over white paper, print and the coloured
-overlay, and nothing moves when the pen lifts. The one difference: where it crosses earlier ink of another colour, the
-crossing looks a little darker until the pen lifts (the ink layer draws ink over ink normally, then multiplies the
-whole layer with the page).
+instead of re-rendering the page's ink layer for every pen event. It draws the same shape as the finished stroke, in
+the same place: the transform comes from the ink layer's own view box over its box, not the zoom alone. The canvas
+sits inside the same group as the ink layer (`.qb-ink-stack`), and that group multiplies with the page as a whole, so
+inside it the wet stroke covers earlier ink exactly as the finished stroke will, and over paper, print and the
+coloured overlay it has the same colour (Tim, 9 Dec 2026: dry ink showed through wet ink when the canvas multiplied on
+its own). A highlighter stroke goes under the ink layer, as finished highlighter sits under pen ink; the one difference
+left is where a wet highlighter crosses an earlier highlighter, which shows a little of the earlier one until the pen
+lifts. Likewise a plain pen or white stroke crossing earlier sparkle ink covers the glitter while wet, and goes under it
+once dry (the page draws sparkle ink above plain ink). The magnifier puts the ink picture and the wet canvas together
+in the same order and multiplies them with the page as one.
 
 Every pen type uses it (Tim, 9 Dec 2026):
 
@@ -58,10 +63,8 @@ Every pen type uses it (Tim, 9 Dec 2026):
 - Rainbow and Galaxy sparkle pens: the stroke's own pixels are filled with the drifting rainbow or galaxy picture at
   that moment, then the grain (`sparklePaint.ts`). The faint twinkling sparkles join when the pen lifts: painting
   them for every pen event made a slow computer drop half its frames;
+- white ink, which covers earlier ink inside the group just as it does once dry;
 - ruled lines (Shift or the straight-line setting) and strokes that snap to a straight line or a shape while held.
-
-White ink alone keeps the old drawing: the page multiplies ink with the paper, so white only shows where it covers
-earlier ink, which a canvas over the ink layer can't copy.
 
 The first pen event of a frame is drawn at once, so it paints in that frame; any more before the frame are drawn
 once, together, at its start. The canvas clears only the box the last drawing covered. If the page moves or zooms
