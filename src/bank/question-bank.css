@@ -301,7 +301,8 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-segment { display: inline-flex; }
 .qb-segment > .qb-switch { border-radius: 0; }
 .qb-segment > .qb-switch:first-child { border-radius: 4px 0 0 4px; }
-.qb-segment > .qb-switch:last-child { margin-left: -1px; border-radius: 0 4px 4px 0; }
+.qb-segment > .qb-switch:last-child { border-radius: 0 4px 4px 0; }
+.qb-segment > .qb-switch + .qb-switch { margin-left: -1px; }
 .qb-segment > .qb-switch[aria-pressed=true] { position: relative; z-index: 1; border-color: var(--md-navy); background: var(--md-navy); color: #fff; }
 .qb-segment > .qb-switch:hover:not(:disabled) { position: relative; z-index: 2; }
 .qb-segment > .qb-switch:focus-visible { position: relative; z-index: 3; }

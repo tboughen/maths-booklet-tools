@@ -11,13 +11,15 @@ interface Props {
   marks?: boolean;
   /** Step by step: steps after this number are hidden. */
   upTo?: number;
+  /** Answer only: every step not listed here is hidden. */
+  only?: readonly number[];
 }
 
 /**
  * One cut with its working drawn over it at true size. Where the working needs more room than the
  * printed space, the cut is drawn in slices with plain paper between them: nothing is shrunk.
  */
-export function WorkedSurface({ pdf, view, overlay, scale, retryKey, colour, marks = true, upTo }: Props) {
+export function WorkedSurface({ pdf, view, overlay, scale, retryKey, colour, marks = true, upTo, only }: Props) {
   const ink = useRef<HTMLDivElement>(null);
   const svg = overlay?.svg, shown = overlay !== undefined;
   // The working is written in only when it changes, so a re-render (a new scale, the Mark notes
@@ -29,9 +31,10 @@ export function WorkedSurface({ pdf, view, overlay, scale, retryKey, colour, mar
   // The working is laid out once; the switches only hide parts of it, so nothing moves.
   useLayoutEffect(() => {
     for (const group of ink.current?.querySelectorAll<SVGGElement>("[data-step]") ?? []) {
-      group.style.display = upTo !== undefined && Number(group.dataset.step) > upTo ? "none" : "";
+      const step = Number(group.dataset.step);
+      group.style.display = (upTo !== undefined && step > upTo) || (only !== undefined && !only.includes(step)) ? "none" : "";
     }
-  }, [upTo, svg, shown]);
+  }, [upTo, only, svg, shown]);
   const parts = slices({ height: view.height, bands: overlay?.bands ?? [] });
   const height = view.height + (overlay ? overlay.bands.reduce((n, b) => n + b.size, 0) + overlay.footer : 0);
   return <div className={`qb-worked-surface${marks ? "" : " qb-worked-pupil"}`} style={{ width: view.width * scale, height: height * scale }}>
