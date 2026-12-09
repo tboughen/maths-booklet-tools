@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { cardSchema } from "../schema";
+import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
+import { mapScale } from "./gm8-05-map-scale";
+import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
+import { angleBisector, perpendicularBisector } from "./gm8-constructions";
+import { cardFit } from "./family-fit";
+
+const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
+// The fewest different questions each level must make (a level with few is a drill of lengths, not a bug).
+const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
+  [perpendicularBisector as QuestionFamily<unknown>, [9, 100]],
+  [angleBisector as QuestionFamily<unknown>, [20, 100]],
+  [mapScale as QuestionFamily<unknown>, [60, 60, 60]],
+  [measureBearing as QuestionFamily<unknown>, [100, 100, 200]],
+  [backBearing as QuestionFamily<unknown>, [80, 80]],
+  [bearingDrawing as QuestionFamily<unknown>, [200, 500]],
+];
+
+describe.each(FAMILIES)("%s", (fam, distinct) => {
+  it(`every level: ${SAMPLES} samples keep the rules, with answers spread out`, () => {
+    expect(fam.levels.map((l) => l.level)).toEqual(distinct.map((_, i) => i + 1));
+    for (const l of fam.levels) {
+      const r = sampleFamily(fam, l.level, SAMPLES, { seedPrefix: `t${l.level}` });
+      expect(r.failed).toEqual([]);
+      expect(r.distinct).toBeGreaterThanOrEqual(distinct[l.level - 1]);
+      expect(r.topAnswer.share).toBeLessThan(0.2);
+    }
+  });
+
+  it("cards are valid, hide their answers from the pupil copy and fit at printed size", () => {
+    for (let i = 0; i < 40; i++) {
+      const level = 1 + (i % fam.levels.length);
+      const q = makeQuestion(fam, level, `fit${i}`);
+      expect(cardSchema.safeParse(q.card).success).toBe(true);
+      const json = JSON.stringify(q.card);
+      // An answer is in an answer line's answer, or a construction marked answer: never in the question text.
+      const texts = q.card.items.filter((x) => x.type === "text").map((x) => (x as { text: string }).text).join(" ");
+      expect(json.includes('"answer"')).toBe(true);
+      if (q.card.items.some((x) => x.type === "answerLine")) expect(texts).not.toContain(q.answer.replace(/[°]|\s(cm|m|km)$/g, "") + "°");
+      const fit = cardFit(q.card, fam.columns ?? 2);
+      expect(fit.issues).toEqual([]);
+      expect(fit.height).toBeLessThan(200);
+    }
+  }, 120_000);
+
+  it("a set of 6 has no repeats and no next-door answers the same", () => {
+    const levels = Array.from({ length: 6 }, (_, i) => 1 + (i % fam.levels.length));
+    const set = makeSet(fam, { levels, seed: "set" });
+    expect(new Set(set.map((q) => fam.key(q.values))).size).toBe(6);
+    for (let i = 1; i < set.length; i++) expect(set[i].answer).not.toBe(set[i - 1].answer);
+  });
+});
+
+describe("GM8 wording and values", () => {
+  it("map scales: big-scale plans use street things, ratio scales print with spaces, units are words", () => {
+    const q = makeQuestion(mapScale, 2, "x");
+    const t = JSON.stringify(q.card);
+    expect(t).toMatch(/1\u00a0:\u00a0[\d\u00a0]+/);
+    expect(t).not.toMatch(/answer in (m|km|cm)\./);
+    for (let i = 0; i < 200; i++) {
+      const v = makeQuestion(mapScale, 2, `s${i}`).values;
+      const words = JSON.stringify(makeQuestion(mapScale, 2, `s${i}`).card);
+      if (v.per < 10_000) expect(words).not.toMatch(/towns|villages|lighthouses|stations/);
+    }
+  });
+
+  it("bearings are three figures: 5° prints 005°", () => {
+    expect(measureBearing.answer({ bearing: 5, length: 4, from: "A" })).toBe("005°");
+    expect(backBearing.answer({ bearing: 200 })).toBe("020°");
+    expect(backBearing.answer({ bearing: 70 })).toBe("250°");
+    expect(measureBearing.answer({ bearing: 70, length: 4, from: "B" })).toBe("250°");
+  });
+
+  it("the scale drawing's B is the hidden answer, the right length away", () => {
+    const q = makeQuestion(bearingDrawing, 2, "b");
+    const spec = (q.card.items[2] as unknown as { diagram: { spec: { constructions: { distance: number; answer: boolean }[] } } }).diagram.spec;
+    expect(spec.constructions[0].answer).toBe(true);
+    expect(spec.constructions[0].distance).toBe(q.values.km / q.values.perCm);
+  });
+});

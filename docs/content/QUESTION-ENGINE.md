@@ -70,6 +70,16 @@ sheets).
 | --- | --- | --- | --- |
 | `a7.03-gradient-grid` | A7.03 | 1 Whole-number gradients · 2 Points away from O · 3 Fraction gradients · 4 Scaled axes | A7.03 Model board whiteboards (launches.py) |
 | `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
+| `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec) |
+| `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant | new |
+| `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Ratio scales · 3 Real to map | new |
+| `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
+| `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new |
+| `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
+
+The construction and bearing families draw at true size with the construction tool's spec form; a construction's
+arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
+whose own card is a big drawing says `columns: 1`, and its sample sheet prints one card across.
 
 A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
 layout is never squeezed to fit. One exception, chosen by Tim (9 Dec 2026): A7.03 levels 2 and 3 move a too-narrow
@@ -99,3 +109,23 @@ seed). A board offers only levels taught so far in the lesson (Tim, 9 Dec 2026):
 taught by that point, so the Q1 board stops at level 2 and fraction gradients wait for the Q9 board. Sample sheets: `SAMPLE_SHEETS_OUT=<folder> npx vitest run
 packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
 showing, each card headed with its level and seed).
+
+## Engine-first booklets
+
+Booklet rule N49 (Tim, 9 Dec 2026): where a family exists for a lesson's objective, the lesson's drill questions come
+from the engine. The writer's `source.py` asks for cards instead of typing them, through
+`/mnt/project-files/a3-worksheets/tools/engine.py`, which runs this repo's command line:
+
+```
+node scripts/engine/engine.mjs list                      # families, versions and levels
+node scripts/engine/engine.mjs make < request.json        # cards for questions and sets
+node scripts/engine/engine.mjs sheet <family> <out.pdf> [perLevel] [templates.json]
+```
+
+A request holds `questions` ({family, level, seed, where?, template?, avoid?}) and `sets` ({family, levels, seed,
+where?, template?}). `where` pins features (for example `{"from": "B"}`), so a spine's "include zero once" is a pinned
+question rather than luck. Within one request nothing repeats, and next-door questions in a set never share an answer;
+`engine.py` carries the keys from call to call, so a whole lesson never repeats a question. Each card comes back with
+its ref, and `source["made"]` saves every ref beside the booklet, so a rebuild prints the same questions and the Model
+board can make more of the same kind. A family that Tim has not checked yet goes out with its sample sheet beside the
+booklet, which is still uploaded as waiting, so he checks both together.

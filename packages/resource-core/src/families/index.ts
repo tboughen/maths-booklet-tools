@@ -5,13 +5,22 @@
 import type { QuestionFamily } from "../engine/family";
 import { gradientGrid } from "./a7-03-gradient";
 import { sectionRate } from "./a7-10-rate";
+import { mapScale } from "./gm8-05-map-scale";
+import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
+import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [gradientGrid.id]: gradientGrid as unknown as QuestionFamily<never>,
   [sectionRate.id]: sectionRate as unknown as QuestionFamily<never>,
+  [perpendicularBisector.id]: perpendicularBisector as unknown as QuestionFamily<never>,
+  [angleBisector.id]: angleBisector as unknown as QuestionFamily<never>,
+  [mapScale.id]: mapScale as unknown as QuestionFamily<never>,
+  [measureBearing.id]: measureBearing as unknown as QuestionFamily<never>,
+  [backBearing.id]: backBearing as unknown as QuestionFamily<never>,
+  [bearingDrawing.id]: bearingDrawing as unknown as QuestionFamily<never>,
 };
 
 /** A family by id, or undefined. */
 export const familyById = (id: string): QuestionFamily<unknown> | undefined => FAMILIES[id] as QuestionFamily<unknown> | undefined;
 
-export { gradientGrid, sectionRate };
+export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing };

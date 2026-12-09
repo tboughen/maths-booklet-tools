@@ -1,0 +1,114 @@
+// The question engine's command line (docs/content/QUESTION-ENGINE.md, "Engine-first booklets"). A booklet source
+// (source.py) asks for question cards by family, level and seed; this prints the cards, their hidden answers and the
+// refs that make them again. No network, no key: it bundles the families from this checkout.
+//
+//   node scripts/engine/engine.mjs list                       families, versions and levels as JSON
+//   node scripts/engine/engine.mjs make < request.json         cards for a request (below), as JSON on stdout
+//   node scripts/engine/engine.mjs sheet <family> <out.pdf> [perLevel] [templates.json]
+//                                                              a family's sample sheet (answers showing) for Tim
+//
+// request.json: { "questions": [ { "family", "level", "seed", "where"?: {feature: value}, "template"?: Card,
+//                                  "avoid"?: [key] } ... ],
+//                 "sets": [ { "family", "levels": [1, 1, 2], "seed", "where"?: [{...} | null per place], "template"? } ] }
+// Every question and set in one request avoids the keys of the ones before it (same family), so a lesson's questions
+// never repeat; next-door questions in a set never share an answer.
+// Output: { "questions": [Made], "sets": [[Made]] } where Made = { ref, key, answer, features, card }.
+import { build } from "esbuild";
+import { createRequire } from "node:module";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const outfile = join(root, "node_modules/.tmp/question-engine-cli.cjs");
+mkdirSync(dirname(outfile), { recursive: true });
+await build({
+  stdin: {
+    contents: [
+      'export * from "./packages/resource-core/src/engine/index.ts";',
+      'export { FAMILIES, familyById } from "./packages/resource-core/src/families/index.ts";',
+      'export { sampleSheet } from "./packages/resource-core/src/families/sample-sheet.ts";',
+      'export { renderBooklet } from "./packages/resource-core/src/booklet-render.ts";',
+      'export { worksheetPdf } from "./services/graph-mcp/worksheet-pdf.ts";',
+    ].join("\n"),
+    resolveDir: root,
+    loader: "ts",
+  },
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  packages: "external",
+  outfile,
+  logLevel: "warning",
+});
+const e = createRequire(join(root, "package.json"))(outfile);
+
+const family = (id) => {
+  const f = e.familyById(id);
+  if (!f) throw new Error(`No question family "${id}". Families: ${Object.keys(e.FAMILIES).join(", ")}.`);
+  return f;
+};
+const fits = (f, q, where) => !where || Object.entries(where).every(([k, v]) => String(f.features(q.values)[k]) === String(v));
+const made = (f, q) => ({ ref: q.ref, key: f.key(q.values), answer: q.answer, features: f.features(q.values), card: q.card });
+const SEARCH = 400;
+
+/** One question: the seed, then seed.1, seed.2 ... until it keeps `where`, avoids `avoid` and differs in answer from `near`. */
+function one(f, level, seed, { where, template, avoid, near }) {
+  for (let i = 0; i < SEARCH; i++) {
+    const q = e.makeQuestion(f, level, i ? `${seed}.${i}` : seed, { template });
+    if (avoid.has(f.key(q.values)) || !fits(f, q, where) || (near && near === q.answer)) continue;
+    return q;
+  }
+  throw new Error(`${f.id} level ${level} seed ${seed}: no question in ${SEARCH} seeds keeps ${JSON.stringify(where ?? {})} and repeats nothing.`);
+}
+
+function make(req) {
+  const avoid = new Map(); // family id -> keys used so far in this request
+  const used = (id) => avoid.get(id) ?? avoid.set(id, new Set()).get(id);
+  const questions = (req.questions ?? []).map((r) => {
+    const f = family(r.family), keys = used(f.id);
+    for (const k of r.avoid ?? []) keys.add(k);
+    const q = one(f, r.level, r.seed, { where: r.where, template: r.template, avoid: keys });
+    keys.add(f.key(q.values));
+    return made(f, q);
+  });
+  const sets = (req.sets ?? []).map((s) => {
+    const f = family(s.family), keys = used(f.id);
+    for (const k of s.avoid ?? []) keys.add(k);
+    let qs;
+    if (!s.where?.some(Boolean)) qs = e.makeSet(f, { levels: s.levels, seed: s.seed, template: s.template, avoid: keys });
+    else {
+      qs = [];
+      s.levels.forEach((level, i) => {
+        const q = one(f, level, `${s.seed}.${i + 1}`, { where: s.where[i], template: s.template, avoid: keys, near: qs[i - 1]?.answer });
+        qs.push(q);
+        keys.add(f.key(q.values));
+      });
+    }
+    for (const q of qs) keys.add(f.key(q.values));
+    return qs.map((q) => made(f, q));
+  });
+  return { questions, sets };
+}
+
+const [cmd, ...args] = process.argv.slice(2);
+if (cmd === "list") {
+  const out = Object.values(e.FAMILIES).map((f) => ({ id: f.id, version: f.version, objective: f.objective, title: f.title, levels: f.levels }));
+  process.stdout.write(JSON.stringify(out, null, 2) + "\n");
+} else if (cmd === "make") {
+  process.stdout.write(JSON.stringify(make(JSON.parse(readFileSync(0, "utf8")))) + "\n");
+} else if (cmd === "sheet") {
+  const [id, out, per, templatesPath] = args;
+  if (!id || !out) throw new Error("Usage: engine.mjs sheet <family> <out.pdf> [perLevel] [templates.json]");
+  const f = family(id);
+  const templates = templatesPath ? JSON.parse(readFileSync(templatesPath, "utf8")) : undefined;
+  const booklet = e.sampleSheet(f, { perLevel: per ? Number(per) : 40, templates });
+  const rendered = e.renderBooklet(booklet, { view: "answers", style: "mathsdock" });
+  const fonts = { text: join(root, "assets/resource-fonts"), diagrams: join(root, "assets/graph-fonts") };
+  mkdirSync(dirname(resolve(out)), { recursive: true });
+  writeFileSync(out, await e.worksheetPdf(rendered.pages, `${f.title} samples`, fonts));
+  process.stdout.write(JSON.stringify({ pdf: resolve(out), pages: rendered.pages.length, issues: rendered.issues }) + "\n");
+} else {
+  console.error("Usage: engine.mjs list | make < request.json | sheet <family> <out.pdf> [perLevel] [templates.json]");
+  process.exit(2);
+}
