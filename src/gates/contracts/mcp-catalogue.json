@@ -423,6 +423,22 @@
                     }
                   ]
                 },
+                "front": {
+                  "default": null,
+                  "description": "Front pages (N50): goal, met, picture, routeTitles, next, need, school, words [{word, meaning, picture}]; pictures are card items.",
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "firstLessonNumber": {
                   "default": 1,
                   "type": "integer",
