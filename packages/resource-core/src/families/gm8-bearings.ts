@@ -36,7 +36,7 @@ export type MeasureValues = { bearing: number; length: number; from: "A" | "B" }
 
 export const measureBearing: QuestionFamily<MeasureValues> = {
   id: "gm8.10-measure-bearing",
-  version: 1,
+  version: 2, // 9 Dec: values a seed makes changed (N43 lengths, level 4 scales)
   objective: "GM8.10",
   title: "Measure a bearing",
   levels: [
@@ -139,7 +139,7 @@ const DRAWN = [5.5, 6] as const; // cm drawn from A to B: the longer arm, at lea
 
 export const bearingDrawing: QuestionFamily<DrawingValues> = {
   id: "gm8.12-bearing-drawing",
-  version: 1,
+  version: 2, // 9 Dec: values a seed makes changed (N43 lengths, level 4 scales)
   objective: "GM8.12",
   title: "Draw a bearing to scale",
   levels: [

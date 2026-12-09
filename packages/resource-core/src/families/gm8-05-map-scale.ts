@@ -61,7 +61,7 @@ const ratioText = (per: number) => `1${"\u00a0"}:${"\u00a0"}${num(per)}`;
 
 export const mapScale: QuestionFamily<MapScaleValues> = {
   id: "gm8.05-map-scale",
-  version: 1,
+  version: 2, // 9 Dec: values a seed makes changed (N43 lengths, level 4 scales)
   objective: "GM8.05",
   title: "Use map and plan scales",
   levels: LEVELS,
