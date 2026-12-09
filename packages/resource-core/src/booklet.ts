@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cardSchema, resolveCard, text, type Card } from "./schema";
+import { cardSchema, leafSchema, resolveCard, resolveLeaves, text, type Card } from "./schema";
 import { withFields } from "../../envelope-core/src/errors";
 
 /**
@@ -211,6 +211,46 @@ export const introSchema = z
   })
   .strict();
 
+/**
+ * The front pages (N50, Tim 9 December 2026, option C of the cover mock-ups): page 1 is the booklet's
+ * identity and route, page 2 its picture glossary. Nothing is printed on both. With front set, the
+ * cover prints a title band, the goal of the booklet, what pupils have met before, ONE true-size
+ * picture from the booklet, the route of lessons (pages and Got it / Help boxes) and what comes next;
+ * page 2 prints "Words you need": only this booklet's words, each with its meaning, a tool-drawn
+ * picture or worked line, and an "I can explain it" box. The introduction page is not printed.
+ */
+const frontWord = z
+  .object({
+    word: text(40),
+    meaning: text(160),
+    /** The word's picture: a diagram drawn by its tool at true size, a small table, or a line of maths. Never hand-drawn. */
+    picture: z.array(leafSchema).max(3).default([]),
+  })
+  .strict();
+export const frontSchema = z
+  .object({
+    /** One sentence: what pupils can do at the end of the booklet, e.g. "Find the equation of a straight line from its graph." */
+    goal: text(90),
+    /** A line under the goal that says how, in pupils' words. */
+    goalDetail: text(160).default(""),
+    /** Earlier units pupils have met, each with an example, e.g. { code: "A6", text: "Solving equations like 2x + 5 = 11" }. */
+    met: z.array(z.object({ code: text(8), text: text(60) }).strict()).max(4).default([]),
+    /** The cover's one picture: a worked example from the booklet, drawn by its tool at true size (at most 70 mm by 74 mm). */
+    picture: z.array(leafSchema).max(2).default([]),
+    /** A short pupil title for each lesson, in order; an empty entry uses the lesson's own title. */
+    routeTitles: z.array(text(48)).max(16).default([]),
+    /** What comes after this booklet, e.g. "Part 1 of 2 in unit A7. Next: A7b, parallel lines and real-life graphs." */
+    next: text(120).default(""),
+    /** What to bring, e.g. "You need a pencil and a ruler." */
+    need: text(60).default(""),
+    /** A small line at the cover's foot, e.g. the school and department. Never the MathsDock name. */
+    school: text(60).default(""),
+    /** Page 2: only the words this booklet teaches or uses, at most 11 so the page fits one side. */
+    words: z.array(frontWord).max(11).default([]),
+  })
+  .strict();
+export type Front = z.infer<typeof frontSchema>;
+
 const retrievalItem = z
   .object({
     question: text(160),
@@ -311,6 +351,8 @@ export const bookletSchema = z
           .describe("maths (every new booklet): {3/4} prints as a stacked fraction, and typed maths prints as on a paper (x^2 as x², a true minus, <= as ≤, sqrt as √, pi as π, letters used as maths in italic). plain: text prints as typed."),
         /** The unit introduction page, or null for none. Its key words are the unit's glossary (N12). */
         intro: introSchema.nullable().default(null),
+        /** The front pages (N50): a route cover and a "Words you need" page 2, in place of the contents cover and introduction. Null keeps the older pages. */
+        front: frontSchema.nullable().default(null),
         /** The printed number of the first lesson: 0 when a unit opens with a "get ready" lesson 0 of earlier skills; higher in a booklet that holds one later lesson of a unit (topicLessonBooklet). */
         firstLessonNumber: z.number().int().min(0).max(20).default(1),
         lessons: z.array(lessonSchema).min(1).max(16),
@@ -347,6 +389,7 @@ export const bookletToolSchema = bookletSchema.extend({
       .extend({ cards: z.array(z.record(z.string(), z.unknown())).min(1).max(12).describe("Booklet cards, exactly as in a lesson section's cards.") })
       .nullable()
       .default(null),
+    front: z.record(z.string(), z.unknown()).nullable().default(null).describe("Front pages (N50): goal, met, picture, routeTitles, next, need, school, words [{word, meaning, picture}]; pictures are card items."),
   }),
 });
 
@@ -450,7 +493,10 @@ export const resolveLesson = (lesson: Lesson): Lesson => ({ ...lesson, sections:
 
 export function resolveBookletDiagrams(b: Booklet): Booklet {
   const r = b.document.revision;
-  return { ...b, document: { ...b.document, lessons: b.document.lessons.map(resolveLesson), revision: r ? { ...r, cards: r.cards.map(resolveCard) } : r } };
+  const f = b.document.front;
+  // N50 front pictures are saved as envelopes too, so a tool's later defaults never change a saved cover.
+  const front = f ? { ...f, picture: resolveLeaves(f.picture), words: f.words.map((w) => ({ ...w, picture: resolveLeaves(w.picture) })) } : f;
+  return { ...b, document: { ...b.document, lessons: b.document.lessons.map(resolveLesson), revision: r ? { ...r, cards: r.cards.map(resolveCard) } : r, front } };
 }
 
 /** Every card of a lesson with its section, for editors and checks. */

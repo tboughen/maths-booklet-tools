@@ -1,10 +1,10 @@
 import { typesetForPrint } from "./typeset";
-import { answerRule, at, card, countSpaces, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, items, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
+import { answerRule, at, card, countSpaces, fixedWidth, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, items, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
 import type { Card, Item, Leaf } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
 import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import type { FontStyle } from "./metrics";
-import { LESSON_WORDS, checkInWords, coverTagLines, endLabel, lessonLabel, lessonLabels, tileLines, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Revision, type Section, NCETM_LINKS_PER_LESSON, headingChip, type Misconception } from "./booklet";
+import { LESSON_WORDS, checkInWords, coverTagLines, endLabel, lessonLabel, lessonLabels, tileLines, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Front, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Revision, type Section, NCETM_LINKS_PER_LESSON, headingChip, type Misconception } from "./booklet";
 
 /**
  * Lays out an A4 portrait booklet. Each lesson starts on a new page; a section's heading stays
@@ -954,9 +954,9 @@ export function answersBandSpace(width: number): number {
 }
 
 /** The ANSWERS band: its SVG and height. The stroke is drawn first and the fill over it, so the outline shows outside the letters only. */
-export function answersCoverBand(x0: number, y: number, width: number): { svg: string; h: number } {
+export function answersCoverBand(x0: number, y: number, width: number, maxSize: number = ANSWERS_COVER.maxSize): { svg: string; h: number } {
   const C = ANSWERS_COVER;
-  const size = Math.min(C.maxSize, (width - C.stroke * 2) / (plainWidth(C.word, 1, "bold") || 1));
+  const size = Math.min(maxSize, (width - C.stroke * 2) / (plainWidth(C.word, 1, "bold") || 1));
   const cap = size * 0.727;
   // The outline reaches one stroke width beyond the letters, so the gaps to both rules are measured from it.
   const by = y + C.rule + C.pad + C.stroke + cap;
@@ -1035,6 +1035,250 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
   // Both copies check the answers cover's fit (N46), so a booklet that fits as a pupil copy never fails only when the answers are downloaded.
   const answersY = view === "answers" ? y : y + answersBandSpace(W);
   if (answersY > A4.bottom) issues.push({ lesson: 0, page: 1, message: `The cover needs ${n(answersY - A4.bottom)} mm more height (the answers copy's cover also prints the ANSWERS band): shorten the cover note or lesson titles.` });
+  return out.join("");
+}
+
+/**
+ * N50 front pages (Tim, 9 December 2026, option C v5 of the A7a cover mock-ups). Page 1: a light title
+ * band (code tile, title, year and strand), the goal, what pupils have met, ONE true-size tool picture,
+ * the route of lessons with pages and Got it / Help boxes, and what comes next. Page 2: "Words you need",
+ * only this booklet's words, each in a card with its meaning, its tool-drawn picture and an
+ * "I can explain it" box. Nothing prints on both pages. The light band keeps toner near 6%.
+ */
+export const FRONT = {
+  band: { x: 5, y: 5, w: 200, h: 44, r: 3 },
+  tile: { x: 14, y: 13, w: 38, h: 28, size: pt(30) },
+  title: { x: 58, size: pt(25) },
+  sub: pt(11),
+  name: 56,
+  /** The height the name line takes above the middle; the answers copy gives it to the ANSWERS band. */
+  nameRoom: 10,
+  mid: { top: 66, h: 74, figW: 70, gap: 6 },
+  goal: pt(13),
+  chip: pt(9.5),
+  route: { gap: 5, row: 11.6, rowAnswers: 10, title: pt(11.5), code: pt(9), box: 6 },
+  footBottom: 9,
+  /** The ANSWERS letters on a front cover (N46 band, smaller so the route still fits): 16.5 mm type, about 12 mm capitals. */
+  answersSize: 16.5,
+  words: { title: pt(15), word: pt(11), meaning: pt(9.5), gap: 2, colGap: 3, pad: 1.2, minText: 28, maxPic: 60, tick: 5 },
+} as const;
+
+/** The pupil title of each lesson on the route: the front's short title, else the lesson's own. */
+export function routeTitle(doc: Booklet["document"], i: number): string {
+  return doc.front?.routeTitles[i]?.trim() || doc.lessons[i].title;
+}
+
+function tickBox(x: number, y: number, size: number, st: HouseStyle) {
+  return rect(x, y, size, size, `rx="1" fill="white" stroke="${st.navy}" stroke-width="0.4"`);
+}
+
+function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; retrievalPage: number | null; revisionPage: number | null }, st: HouseStyle, ctx: BCtx, issues: BookletIssue[], view: "pupil" | "answers"): string {
+  const F = FRONT;
+  const front = doc.front!;
+  const x0 = A4.marginX;
+  const out: string[] = [];
+  const B = F.band;
+  out.push(rect(B.x + 0.15, B.y + 0.15, B.w - 0.3, B.h - 0.3, `rx="${B.r}" fill="${st.tint}" stroke="${st.navy}" stroke-width="0.3"`));
+  const code = bookletCode(doc);
+  const T = F.tile;
+  if (code.trim()) {
+    out.push(rect(T.x, T.y, T.w, T.h, `rx="2.5" fill="${st.navy}"`));
+    out.push(textSvg([{ text: code, style: "bold" }], T.x + T.w / 2, T.y + T.h / 2 + T.size * 0.36, T.size, "white", "middle"));
+    if (plainWidth(code, T.size, "bold") > T.w - 4) issues.push({ lesson: 0, page: 1, message: `The code "${code}" is too wide for the cover tile.` });
+  }
+  const tx = code.trim() ? F.title.x : x0 + 4;
+  const titleW = B.x + B.w - 8 - tx;
+  const title = para(coverTitle(doc), titleW, st, { size: F.title.size, fill: st.navy, style: "bold" });
+  const sub = doc.group.trim() ? para(doc.group, titleW, st, { size: F.sub, fill: st.navy }) : { h: 0, svg: "" };
+  const block = title.h + (sub.h ? 2 + sub.h : 0);
+  const ty = B.y + (B.h - block) / 2;
+  out.push(at(title, tx, ty));
+  if (sub.h) out.push(at(sub, tx, ty + title.h + 2));
+  if (block > B.h - 6) issues.push({ lesson: 0, page: 1, message: "The cover title is too long for the title band: use a shorter title." });
+
+  let shift = 0;
+  if (view === "answers") {
+    const band = answersCoverBand(x0, B.y + B.h + 3, W, F.answersSize);
+    out.push(band.svg);
+    shift = band.h + 3;
+  }
+  // Both copies are checked with the ANSWERS band's height, so a pupil copy that fits never fails as answers.
+  const answersShift = answersCoverBand(0, 0, W, F.answersSize).h + 3;
+
+  // The answers copy is the teacher's: it prints no name line, so its ANSWERS band takes that room.
+  if (doc.nameLine && view !== "answers") {
+    const y = F.name + shift + 4;
+    const fields: [string, number, number][] = [["Name", x0, x0 + 82], ["Class", x0 + 88, x0 + 124], ["Teacher", x0 + 130, x0 + W]];
+    for (const [label, a, b] of fields) {
+      const lw = plainWidth(label, S.body) + 2;
+      out.push(textSvg(parseRuns(label), a, y, S.body, st.ink), `<line x1="${n(a + lw)}" y1="${n(y + 0.8)}" x2="${n(b)}" y2="${n(y + 0.8)}" stroke="${st.ink}" stroke-width="0.3"/>`);
+    }
+  }
+
+  // The goal and what pupils have met, left; the one picture, right.
+  const M = F.mid;
+  const top = M.top + (view === "answers" ? shift - F.nameRoom : 0);
+  const leftW = W - M.figW - M.gap;
+  let y = top;
+  const label = (t: string, yy: number) => textSvg(parseRuns(t, "bold"), x0, yy + base(S.body), S.body, st.navy);
+  out.push(label("By the end of this booklet you can", y));
+  y += lh(S.body) + 1.6;
+  {
+    const pad = 3.2;
+    const goal = para(front.goal, leftW - pad * 2 - 1.2, st, { size: F.goal, style: "bold", fill: st.ink, maths: ctx.maths });
+    const detail = front.goalDetail.trim() ? para(front.goalDetail, leftW - pad * 2 - 1.2, st, { size: A4.small, fill: st.muted, maths: ctx.maths }) : { h: 0, svg: "" };
+    const h = goal.h + (detail.h ? 1 + detail.h : 0) + pad * 2;
+    out.push(rect(x0, y, leftW, h, `rx="2" fill="${st.tint}"`), rect(x0, y, 1.2, h, `fill="${st.navy}"`), at(goal, x0 + 1.2 + pad, y + pad));
+    if (detail.h) out.push(at(detail, x0 + 1.2 + pad, y + pad + goal.h + 1));
+    y += h + 5;
+  }
+  if (front.met.length) {
+    out.push(label("You have met", y));
+    y += lh(S.body) + 1.6;
+    for (const m of front.met) {
+      const h = 8.4;
+      const cw = Math.max(11, plainWidth(m.code, pt(9), "bold") + 3);
+      out.push(rect(x0 + 0.17, y + 0.17, leftW - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
+      out.push(rect(x0 + 2.4, y + (h - 5) / 2, cw, 5, `rx="1.2" fill="${st.tint}"`));
+      out.push(textSvg([{ text: m.code, style: "bold" }], x0 + 2.4 + cw / 2, y + h / 2 + pt(9) * 0.36, pt(9), st.navy, "middle"));
+      const runs = titleRuns(m.text, !!ctx.maths, "regular");
+      if (lineWidth(runs, F.chip) > leftW - cw - 9) issues.push({ lesson: 0, page: 1, message: `"${m.text}" is too long for its "You have met" line: shorten it.` });
+      out.push(textSvg(runs, x0 + cw + 5, y + h / 2 + F.chip * 0.36, F.chip, st.ink));
+      y += h + 1.8;
+    }
+  }
+  // The middle grows with the goal and "You have met"; the route below moves down with it.
+  const midH = Math.max(M.h, y - 1.8 - top);
+  const fx = x0 + W - M.figW;
+  out.push(rect(fx + 0.17, top + 0.17, M.figW - 0.35, midH - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
+  if (front.picture.length) {
+    const fig = items(front.picture as Item[], M.figW - 2 * (S.cardPad - 0.6), { ...ctx, where: { lesson: 0, page: 1 }, tooWide: (_t, width, room) => `The cover picture is ${n(width)} mm wide; the picture box holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` }, 0);
+    if (fig.h > midH - 2) issues.push({ lesson: 0, page: 1, message: `The cover picture is ${n(fig.h)} mm tall; the picture box holds ${n(midH - 2)} mm. Use a smaller grid: it is never shrunk.` });
+    out.push(at(fig, fx + S.cardPad - 0.6, top + Math.max(1, (midH - fig.h) / 2)));
+  } else issues.push({ lesson: 0, page: 1, message: "The cover has no picture: add one diagram from the booklet, drawn by its tool (N50)." });
+
+  // The route.
+  const R = F.route;
+  y = top + midH + R.gap;
+  out.push(textSvg(parseRuns("Your route", "bold"), x0, y + base(A4.heading + pt(1)), A4.heading + pt(1), st.navy));
+  out.push(textSvg(parseRuns("After each lesson, tick one box."), x0 + W, y + base(A4.heading + pt(1)), pt(9.5), st.ink, "end"));
+  y += lh(A4.heading + pt(1)) + 0.6;
+  out.push(rect(x0, y, W, 0.35, `fill="${st.navy}"`));
+  y += 1.8;
+  const boxX = [x0 + W - 2.6 - R.box - 5 - R.box, x0 + W - 2.6 - R.box];
+  const pageX = boxX[0] - 6;
+  out.push(textSvg(parseRuns("Page"), pageX, y + base(pt(9)), pt(9), st.ink, "end"));
+  out.push(textSvg(parseRuns("Got it"), boxX[0] + R.box / 2, y + base(pt(9)), pt(9), st.ink, "middle"), textSvg(parseRuns("Help"), boxX[1] + R.box / 2, y + base(pt(9)), pt(9), st.ink, "middle"));
+  y += lh(pt(9)) + 0.4;
+  const row = view === "answers" ? R.rowAnswers : R.row;
+  const rows: { num: string; title: string; small: string; page: number | null; boxes: boolean; review?: boolean }[] = doc.lessons.map((l, i) => ({ num: String(i + 1 + lessonShift(doc)), title: routeTitle(doc, i), small: l.code, page: plan.lessonPages[i] ?? null, boxes: true }));
+  if (doc.retrieval && plan.retrievalPage) rows.push({ num: "", title: doc.retrieval.title, small: "test yourself", page: plan.retrievalPage, boxes: false, review: true });
+  if (doc.revision && plan.revisionPage) rows.push({ num: "", title: doc.revision.title, small: "revision page", page: plan.revisionPage, boxes: false, review: true });
+  const spineTop = y + row / 2;
+  out.push(rect(x0 + 3.2, spineTop, 0.6, (rows.length - 1) * row, `fill="${st.navy}"`));
+  rows.forEach((r) => {
+    const cy = y + row / 2;
+    if (r.review) {
+      out.push(rect(x0, cy - 3.5, 7, 7, `rx="1.4" fill="white" stroke="${st.navy}" stroke-width="0.5"`));
+      out.push(`<path d="M${n(x0 + 2)} ${n(cy + 0.1)} l1.3 1.3 l2.6 -2.8" fill="none" stroke="${st.navy}" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>`);
+    } else {
+      out.push(`<circle cx="${n(x0 + 3.5)}" cy="${n(cy)}" r="3.5" fill="${st.navy}"/>`);
+      out.push(textSvg([{ text: r.num, style: "bold" }], x0 + 3.5, cy + pt(10.5) * 0.36, pt(10.5), "white", "middle"));
+    }
+    const titleX = x0 + 9;
+    const room = pageX - 12 - titleX;
+    const smallW = r.small ? plainWidth(r.small, R.code) + 2.5 : 0;
+    const runs = titleRuns(r.title, !!ctx.maths);
+    if (lineWidth(runs, R.title) > room - smallW) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" is too long for one line: give it a short pupil title (front.routeTitles).` });
+    out.push(textSvg(runs, titleX, cy + R.title * 0.36, R.title, st.ink));
+    if (r.small) out.push(textSvg(parseRuns(r.small), titleX + lineWidth(runs, R.title) + 2.5, cy + R.title * 0.36, R.code, st.ink));
+    if (r.page) out.push(textSvg([{ text: String(r.page), style: "bold" }], pageX, cy + pt(10) * 0.36, pt(10), st.navy, "end"));
+    if (r.boxes) for (const bx of boxX) out.push(tickBox(bx, cy - R.box / 2, R.box, st));
+    y += row;
+  });
+  if (front.next.trim()) {
+    y += 3;
+    const f = para(front.next, W, st, { maths: ctx.maths });
+    out.push(at(f, x0, y));
+    y += f.h;
+  }
+  // The foot: what to bring, and the school line.
+  const footY = A4.page.height - F.footBottom;
+  let footTop = footY;
+  if (front.need.trim()) {
+    const size = A4.small;
+    const w = plainWidth(front.need, size) + 6;
+    const h = lh(size) + 2.4;
+    footTop = footY - h;
+    out.push(rect(x0, footTop, w, h, `rx="1.6" fill="${st.tint}"`), textSvg(parseRuns(front.need), x0 + 3, footTop + 1.2 + base(size), size, st.ink));
+  }
+  if (front.school.trim()) out.push(textSvg(parseRuns(front.school), x0 + W, footY - 2.2, pt(9), st.muted, "end"));
+  const needTop = (front.need.trim() ? footTop : footY - 4) - 2.5;
+  // The pupil copy also checks the answers copy's route (smaller rows, the band in place of the name line), so a
+  // booklet that fits as a pupil copy never fails only when its answers are downloaded.
+  const answersEnd = view === "answers" ? y : y + answersShift - F.nameRoom - rows.length * (R.row - R.rowAnswers);
+  const ends: [number, string][] = view === "answers" ? [[y, " on the answers copy"]] : [[y, ""], [answersEnd, " on the answers copy"]];
+  for (const [end, which] of ends)
+    if (end > needTop + 0.01) issues.push({ lesson: 0, page: 1, message: `The cover's route needs ${n(end - needTop)} mm more height${which}: give lessons shorter titles, shorten "next", or split the booklet.` });
+  return out.join("");
+}
+
+/** The picture column's width for a word: its widest fixed-width item (a diagram at its true size), else room for text. */
+function wordPictureWidth(word: Front["words"][number], ctx: BCtx): number {
+  const fixed = (word.picture as Leaf[]).map((p) => fixedWidth(p, ctx)).filter((w): w is number => w !== null);
+  return fixed.length ? Math.max(...fixed) : 32;
+}
+
+function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: BookletIssue[], pageNo: number): string {
+  const F = FRONT.words;
+  const front = doc.front!;
+  const x0 = A4.marginX;
+  const out: string[] = [];
+  let y = A4.top;
+  out.push(textSvg(parseRuns("Words you need", "bold"), x0, y + base(F.title), F.title, st.navy));
+  y += lh(F.title) + 2.5;
+  const cw = (W - F.colGap) / 2;
+  const cards = front.words.map((w) => {
+    const picW = Math.min(F.maxPic, wordPictureWidth(w, ctx));
+    const textW = cw - picW - 2.4 - F.pad - 2.4;
+    if (textW < F.minText) issues.push({ lesson: 0, page: pageNo, message: `The picture for "${w.word}" is ${n(picW)} mm wide, leaving ${n(textW)} mm for its meaning: use a smaller grid (it is never shrunk).` });
+    const pic = w.picture.length ? items(w.picture as Item[], picW, { ...ctx, where: { lesson: 0, page: pageNo }, tooWide: (_t, width, room) => `The picture for "${w.word}" is ${n(width)} mm wide; its card holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` }, 0) : { h: 0, svg: "" };
+    if (!w.picture.length) issues.push({ lesson: 0, page: pageNo, message: `"${w.word}" has no picture: give every word a tool-drawn picture or a worked line (N50).` });
+    const word = para(w.word, textW, st, { size: F.word, style: "bold", fill: st.navy, maths: ctx.maths });
+    const meaning = para(w.meaning, textW, st, { size: F.meaning, maths: ctx.maths });
+    const textH = word.h + 1.2 + meaning.h + F.tick + 2;
+    return { picW, textW, pic, word, meaning, h: Math.max(pic.h, textH) + 2 * F.pad };
+  });
+  const key = cards.length % 2 === 1;
+  for (let i = 0; i < cards.length; i += 2) {
+    const pair = cards.slice(i, i + 2);
+    const h = Math.max(...pair.map((c) => c.h));
+    pair.forEach((c, j) => {
+      const x = x0 + j * (cw + F.colGap);
+      out.push(rect(x + 0.17, y + 0.17, cw - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
+      out.push(at(c.pic, x + F.pad, y + (h - c.pic.h) / 2));
+      const tx = x + F.pad + c.picW + 2.4;
+      const th = c.word.h + 1.2 + c.meaning.h;
+      const ty = y + Math.max(F.pad, (h - F.tick - 2 - th) / 2);
+      out.push(at(c.word, tx, ty), at(c.meaning, tx, ty + c.word.h + 1.2));
+      out.push(tickBox(x + cw - 2.4 - F.tick, y + h - F.pad - F.tick, F.tick, st));
+    });
+    if (pair.length === 1 && key) {
+      // An odd number of words: the last cell explains the box, so it is never left empty (N21).
+      const x = x0 + cw + F.colGap;
+      out.push(rect(x, y, cw, h, `rx="2" fill="${st.tint}"`));
+      const pad = 4;
+      const head = para("I can explain it", cw - pad * 2, st, { size: F.word, style: "bold", fill: st.navy });
+      const body = para("Tick the box on a word when you can explain it to someone else, using its picture.", cw - pad * 2, st, { size: F.meaning });
+      const hh = head.h + 1.6 + body.h + 1.6 + F.tick;
+      const ky = y + (h - hh) / 2;
+      out.push(at(head, x + pad, ky), at(body, x + pad, ky + head.h + 1.6), tickBox(x + pad, ky + head.h + body.h + 3.2, F.tick, st));
+      out.push(textSvg(parseRuns("= I can explain it"), x + pad + F.tick + 2, ky + head.h + body.h + 3.2 + F.tick / 2 + F.meaning * 0.36, F.meaning, st.ink));
+    }
+    y += h + F.gap;
+  }
+  if (!cards.length) issues.push({ lesson: 0, page: pageNo, message: "Words you need is empty: list this booklet's words (N50)." });
+  if (y - F.gap > A4.bottom) issues.push({ lesson: 0, page: pageNo, message: `Words you need runs ${n(y - F.gap - A4.bottom)} mm past the page: use fewer words or smaller grids. Page 2 is one side (N50).` });
   return out.join("");
 }
 
@@ -1537,8 +1781,9 @@ function planBookletSized(saved: Booklet, options: Pick<BookletRenderOptions, "n
   });
 
   // 2. Page numbers: cover, introduction, then lessons.
-  const introPageNo = doc.intro ? 2 : null;
-  const first = doc.intro ? 3 : 2;
+  // N50: front pages print "Words you need" as page 2 in place of the introduction.
+  const introPageNo = doc.intro || doc.front ? 2 : null;
+  const first = introPageNo ? 3 : 2;
   const lessonPages: number[] = [];
   planned.forEach((p, i) => {
     if (!p.continued) lessonPages.push(first + i);
@@ -1595,7 +1840,13 @@ function renderBookletSized(saved: Booklet, options: BookletRenderOptions): Rend
     for (const c of missingCharacters(value)) issues.push({ ...where, message: missingCharacterMessage(place, c) });
   };
   glyphs({ title: coverTitle(doc), code: bookletCode(doc), group: doc.group, coverNote: doc.coverNote }, { lesson: 0, page: 1 }, "The cover");
-  if (doc.intro) glyphs(doc.intro, { lesson: 0, page: 2 }, "The unit introduction");
+  if (doc.front) {
+    const f = doc.front;
+    // Only PRINTED keys are scanned, so the cover's own fields go under "text".
+    glyphs({ text: [f.goal, f.goalDetail, f.next, f.need, f.school, ...f.routeTitles, ...f.met.flatMap((m) => [m.code, m.text])], items: f.picture }, { lesson: 0, page: 1 }, "The cover");
+    glyphs({ words: f.words }, { lesson: 0, page: 2 }, "Words you need");
+  }
+  else if (doc.intro) glyphs(doc.intro, { lesson: 0, page: 2 }, "The unit introduction");
   glyphs({ lessonName: doc.lessonName, lessonBadge: doc.lessonBadge }, { lesson: 0, page: 1 }, "The lesson name");
   doc.lessons.forEach((l, li) => {
     if (!l.cover) return;
@@ -1620,8 +1871,13 @@ function renderBookletSized(saved: Booklet, options: BookletRenderOptions): Rend
 
   const pages: string[] = [];
   const spots: CardSpot[] = [];
-  pages.push(page(cover(doc, plan.contents, st, issues, view), `${doc.title}, cover${view === "answers" ? ", answers" : ""}`, options));
-  if (doc.intro) pages.push(page(introPage(doc, doc.intro, st, issues, 2) + footer(doc, 2, st), `${doc.title}, unit introduction`, options));
+  if (doc.front) {
+    pages.push(page(frontCover(doc, plan, st, ctx, issues, view), `${doc.title}, cover${view === "answers" ? ", answers" : ""}`, options));
+    pages.push(page(wordsPage(doc, st, ctx, issues, 2) + footer(doc, 2, st), `${doc.title}, words you need`, options));
+  } else {
+    pages.push(page(cover(doc, plan.contents, st, issues, view), `${doc.title}, cover${view === "answers" ? ", answers" : ""}`, options));
+    if (doc.intro) pages.push(page(introPage(doc, doc.intro, st, issues, 2) + footer(doc, 2, st), `${doc.title}, unit introduction`, options));
+  }
 
   // Draw each page from the plan.
   for (const p of plan.pages) {
@@ -1766,7 +2022,7 @@ export function singleLessonBooklet(booklet: Booklet, lesson: number): { booklet
   const full = renderBooklet(booklet);
   const doc = booklet.document;
   return {
-    booklet: { ...booklet, document: { ...doc, intro: null, retrieval: null, revision: null, part: null, lessons: [doc.lessons[lesson]] } },
+    booklet: { ...booklet, document: { ...doc, intro: null, front: null, retrieval: null, revision: null, part: null, lessons: [doc.lessons[lesson]] } },
     numbering: { lessonOffset: lesson, pageOffset: full.lessonPages[lesson] - 2 },
   };
 }
@@ -1780,7 +2036,7 @@ export function topicLessonBooklet(booklet: Booklet, lesson: number, o: { coverN
   const doc = booklet.document;
   // The topic introduction still lists every lesson of the topic, with this one highlighted.
   const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight: [lesson] } : null;
-  return { ...booklet, document: { ...doc, intro, part: null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + lesson, lessons: [doc.lessons[lesson]] } };
+  return { ...booklet, document: { ...doc, intro, part: null, front: doc.front ? { ...doc.front, routeTitles: [doc.front.routeTitles[lesson] ?? ""] } : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + lesson, lessons: [doc.lessons[lesson]] } };
 }
 
 /**
@@ -1790,14 +2046,14 @@ export function topicLessonBooklet(booklet: Booklet, lesson: number, o: { coverN
  * with this part's lessons highlighted. Under N33 Know it and Do it in an earlier part cover only
  * that part's lessons, so they must be passed in o; only the last part may leave them out and keep the unit's own.
  */
-export function topicPartBooklet(booklet: Booklet, from: number, to: number, part: { n: number; of: number }, o: { coverNote?: string; retrieval?: Booklet["document"]["retrieval"]; revision?: Booklet["document"]["revision"] } = {}): Booklet {
+export function topicPartBooklet(booklet: Booklet, from: number, to: number, part: { n: number; of: number }, o: { coverNote?: string; retrieval?: Booklet["document"]["retrieval"]; revision?: Booklet["document"]["revision"]; front?: Booklet["document"]["front"] } = {}): Booklet {
   const doc = booklet.document;
   if (from < 0 || to < from || to >= doc.lessons.length) throw new RangeError(`Lessons ${from} to ${to} are not in this ${doc.lessons.length}-lesson booklet.`);
   // An earlier part must be given its own Know it and Do it (Tim 29 November 2026): left out, it would quietly print the whole unit's, with lessons not yet taught.
   if (part.n < part.of && (o.retrieval === undefined || o.revision === undefined)) throw new Error(`Part ${part.n} of ${part.of} is an earlier part: pass its own Know it and Do it pages, covering lessons ${doc.firstLessonNumber + from} to ${doc.firstLessonNumber + to} only (N33).`);
   const highlight = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight } : null;
-  return { ...booklet, document: { ...doc, intro, part, retrieval: o.retrieval === undefined ? doc.retrieval : o.retrieval, revision: o.revision === undefined ? doc.revision : o.revision, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + from, lessons: doc.lessons.slice(from, to + 1) } };
+  return { ...booklet, document: { ...doc, intro, part, retrieval: o.retrieval === undefined ? doc.retrieval : o.retrieval, revision: o.revision === undefined ? doc.revision : o.revision, front: o.front !== undefined ? o.front : part.n === part.of && doc.front ? { ...doc.front, routeTitles: doc.front.routeTitles.slice(from, to + 1) } : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + from, lessons: doc.lessons.slice(from, to + 1) } };
 }
 
 /**
