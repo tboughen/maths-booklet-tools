@@ -119,6 +119,7 @@ export async function makeBooklet(o: MakeOptions, brief: BookletBrief, onProgres
       profile: "standard",
       notation: "maths",
       intro: plan.intro,
+      front: null,
       firstLessonNumber: 1,
       lessons,
       retrieval: null,
