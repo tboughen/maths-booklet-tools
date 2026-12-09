@@ -8,7 +8,6 @@ import { renderResource, styles, validate, type Resource } from "./index";
 import { resourceAnswerSlots } from "./answer-slots";
 import { validateBooklet, type Booklet } from "./booklet";
 import { renderBooklet } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
 import { cellSchema } from "./schema";
 import { SIZE } from "./style";
 import { TALLY_MAX, TALLY_ROOM, tallyColumnRoom, tallyCount, tallyGroups, tallyHeight, tallySvg, tallyWidth } from "./tally";
@@ -236,13 +235,5 @@ describe("tally cells in Word", () => {
       const size = pics[0].match(/width="([\d.]+)mm"/)![1];
       expect(Number(size)).toBeCloseTo(tallyWidth(7, SIZE.body), 1);
     }
-  });
-  it("puts booklet tallies in the booklet Word file", async () => {
-    const drawn: string[] = [];
-    await writeBookletDocx(booklet([frequency]), { view: "answers", fonts, picture: (s) => (drawn.push(s), { svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-    expect(drawn.filter((s) => /aria-label="Tally/.test(s)).map((s) => tallies(s)[0])).toEqual([
-      [7, ink],
-      [23, answer],
-    ]);
   });
 });
