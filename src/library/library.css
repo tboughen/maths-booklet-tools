@@ -395,3 +395,33 @@ button.library-lesson-pill:hover { text-decoration: underline; }
 .library-lesson-pill b { font-variant-numeric: tabular-nums; }
 .library-lesson-pill.is-untagged { background: #fdecec; color: #b42318; cursor: default; }
 .library-other-review { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--md-line); }
+
+/* Lesson details (Tim, 9 Dec 2026, design B + C): a Model pill where a board is ready, an info card on hover or tap,
+   and the editors' Details grid. Quiet by default: nothing new to read unless asked. */
+.library-extras { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; vertical-align: middle; }
+.library-model-pill { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px; border: 1px solid var(--md-line-strong); border-radius: var(--md-radius-pill); background: var(--lib-navy-soft); color: var(--md-navy); font-size: var(--md-text-2xs); font-weight: 600; }
+.library-details { position: relative; display: inline-flex; }
+.library-details-button { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--md-line-strong); border-radius: var(--md-radius); background: var(--md-paper); color: var(--md-ink-2); cursor: pointer; }
+.library-details-button:hover, .library-details-button[aria-expanded="true"] { border-color: var(--md-navy); background: var(--md-navy); color: #fff; }
+.library-details-button:focus-visible { outline: 2px solid var(--md-blue); outline-offset: 2px; }
+.library-details-card { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; display: grid; gap: 4px; width: 300px; max-width: calc(100vw - 32px); padding: 12px 14px; background: var(--md-paper); border: 1px solid var(--md-line-strong); border-radius: var(--md-radius-card); box-shadow: 0 10px 28px rgba(20, 38, 61, .18); color: var(--md-ink); font-size: var(--md-text-sm); font-weight: 400; text-align: left; white-space: normal; }
+.library-details-card > b { color: var(--md-navy); }
+.library-details-card dl { display: grid; margin: 0; }
+.library-details-card dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--md-line); }
+.library-details-card dt { color: var(--md-ink-2); }
+.library-details-card dd { margin: 0; font-weight: 600; color: var(--md-navy); text-align: right; }
+.library-details-card .is-missing dd { font-weight: 400; color: var(--md-amber); }
+.library-details-head { margin-top: 6px; font-size: var(--md-text-2xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--md-ink-3); }
+.library-rows-view { display: inline-flex; margin: 12px 0 0; border: 1px solid var(--md-line-strong); border-radius: var(--md-radius); overflow: hidden; }
+.library-rows-view button { min-height: 34px; padding: 0 14px; border: 0; background: var(--md-paper); font: inherit; font-size: var(--md-text-sm); font-weight: 600; color: var(--md-ink-2); cursor: pointer; }
+.library-rows-view button + button { border-left: 1px solid var(--md-line); }
+.library-rows-view button[aria-pressed="true"] { background: var(--md-blue-soft); color: var(--md-navy); }
+.library-details-grid { margin-top: 12px; overflow-x: auto; }
+.library-details-grid table { border-collapse: collapse; width: 100%; font-size: var(--md-text-sm); }
+.library-details-grid th, .library-details-grid td { padding: 6px 8px; border-top: 1px solid var(--md-line); text-align: left; white-space: nowrap; }
+.library-details-grid thead th { border-top: 0; font-size: var(--md-text-2xs); color: var(--md-ink-3); }
+.library-details-grid tbody th { color: var(--md-navy); }
+.library-details-grid td.is-missing { background: var(--lib-amber-soft); color: var(--md-amber); }
+.library-details-card.is-up { top: auto; bottom: calc(100% + 6px); }
+.library-details-card .is-unknown dd { font-weight: 400; color: var(--md-ink-3); }
+.library-details-grid td.is-unknown { color: var(--md-ink-3); }

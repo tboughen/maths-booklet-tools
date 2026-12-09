@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, lstatSync, realpathSync } from 'node:fs';
 import { join, basename } from 'node:path';
+import { hasDetails, lessonDetails, servedFields } from './details.mjs';
 
 export const sourceSchema = 'mathsdock-library/2';
 export const servedSchema = 'mathsdock-library-served/2';
@@ -100,7 +101,7 @@ export function checkLibrary(list, root) {
 /**
  * Lesson version numbers (Tim, 1 December 2026): "number" is the printed v1, v2, v3. Every copy of a numbered
  * resource has one; the current copy's is the highest and none repeats, so a printed copy always finds its row.
- * "builder" ({ standard, tools }) records what built a copy; it stays in the source list and is never served.
+ * "builder" ({ standard, tools }) records what built a copy; it stays in the source list; only its standard is served, as a lesson detail (details.mjs).
  */
 function checkNumbers(at, r, problems) {
   const copies = [r, ...(Array.isArray(r.history) ? r.history : [])];
@@ -190,8 +191,15 @@ export function servedLibrary(list, root, published = new Date().toISOString()) 
     uploads.set(key, { key, path, bytes: data.length, sha256, md5: createHash('md5').update(data).digest('hex'), contentType: formats[f.format] });
     return { role: f.role, format: f.format, name, bytes: data.length, href: key.replace(/^library\//, 'library-data/') };
   });
-  // The builder stays in the bank's source list (Tim asks Claude for lists); staff never see it.
+  // The builder stays in the bank's source list (Tim asks Claude for lists); only its standard is served, as a detail.
   const unbuilt = ({ builder, ...copy }) => copy;
-  const resources = list.resources.map(r => ({ ...unbuilt(r), version: r.version ?? 'Main', files: serve(r.files), history: (r.history ?? []).map(old => ({ ...unbuilt(old), files: serve(old.files) })) }));
-  return { list: { schema: servedSchema, published, years: list.years, resources, ...(list.terms ? { terms: { open: list.terms.open, closed: list.terms.closed ?? [] } } : {}) }, uploads: [...uploads.values()] };
+  // Lesson details (scripts/library/details.mjs): worked out here once from each lesson's source.
+  const sourceOf = r => {
+    const file = r.files.find(f => f.role === 'source');
+    if (!file || !regularFile(root, file.path)) return undefined;
+    try { return JSON.parse(readFileSync(join(root, 'files', file.path), 'utf8')); } catch { return undefined; }
+  };
+  const detailsOf = r => (hasDetails(r) ? { details: lessonDetails(r, sourceOf(r)) } : {});
+  const resources = list.resources.map(r => ({ ...unbuilt(r), version: r.version ?? 'Main', files: serve(r.files), history: (r.history ?? []).map(old => ({ ...unbuilt(old), files: serve(old.files) })), ...detailsOf(r) }));
+  return { list: { schema: servedSchema, published, years: list.years, resources, detailFields: servedFields(), ...(list.terms ? { terms: { open: list.terms.open, closed: list.terms.closed ?? [] } } : {}) }, uploads: [...uploads.values()] };
 }

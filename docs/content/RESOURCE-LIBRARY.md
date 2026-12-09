@@ -372,6 +372,25 @@ count end when the version is checked (the Worker then marks it `checked: true`,
 when anyone comments on it again (that starts a new round) or when a newer version is published. Staff text can never
 hold a marker.
 
+## Lesson details
+
+Tim chose design B + C on 8 December 2026 (mock-up https://claude.ai/artifact/E2hqmVEYjFMGL3Lx8tYEo4), built 9 December:
+
+- A made lesson's state line ends with a **Model** pill when its Model board is ready, and an info button. Hovering
+  (or a tap, or Enter) opens the details card: Made, Last changed, Stages, Model board, New step. Nothing else on
+  the row changes, so colleagues see nothing new unless they ask.
+- Editors (the `LIBRARY_EDITORS` list) also see a **Build** part on the card (booklet standard, Did you know,
+  misconception notes, NCETM links) and a **List | Details** switch on each unit: one table of every made lesson and
+  every detail. Amber marks something missing (no Model board, no New step, none of a count) or a standard older than
+  the newest any lesson was built to; a dash means the list does not record it for that copy (lessons built before
+  1 December have no standard), which is never a fault.
+- The details are worked out when the library is published, from each lesson's source file and library entry, and
+  served as `details` on each lesson booklet or revision lesson, with the top-level `detailFields` that name them. The
+  page never opens a lesson file to show them. A copy without a source gets only what its library entry records.
+- **Adding a detail** is one line in `scripts/library/details.mjs` (key, label, optional short heading, audience
+  `everyone` or `editors`, kind `date`, `count`, `ready`, `yesno` or `text`, and how to read it). The card and the
+  grid pick it up at the next publish, with no website release.
+
 ## Editing a booklet on the site
 
 Tim, 28 Nov 2026 (plan https://claude.ai/artifact/99nTtHAKFEhdDexwLSeZMw). A booklet whose files include its
