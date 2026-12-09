@@ -35,6 +35,7 @@ export const toolIds = [
   "sample-space",
   "probability-objects",
   "money",
+  "early-number",
 ] as const;
 export type ToolId = (typeof toolIds)[number];
 /** Pages a link can point to. */

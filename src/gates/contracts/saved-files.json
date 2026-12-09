@@ -8524,6 +8524,45 @@
               "additionalProperties": false
             }
           },
+          "jumps": {
+            "minItems": 1,
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-zA-Z0-9_-]{1,40}$"
+                },
+                "from": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "to": {
+                  "type": "string",
+                  "maxLength": 32
+                },
+                "label": {
+                  "type": "string",
+                  "pattern": "^(?=.{1,8}$)[+−-]?[0-9A-Za-z]+(?: [0-9A-Za-z]+)*$"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "answer-line",
+                    "hidden"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          },
           "words": {
             "minItems": 1,
             "maxItems": 7,

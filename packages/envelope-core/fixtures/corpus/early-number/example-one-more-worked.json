@@ -1,0 +1,27 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "objects",
+    "object": "cube",
+    "count": 6,
+    "second": 1,
+    "answer": 0,
+    "arrange": "row",
+    "box": true,
+    "ring": 0,
+    "seed": 1,
+    "label": {
+     "text": "6",
+     "show": "show"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": false
+ }
+}

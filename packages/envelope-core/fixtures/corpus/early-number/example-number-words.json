@@ -1,0 +1,44 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "card",
+    "number": 11,
+    "digit": "show",
+    "word": "hidden",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   },
+   {
+    "id": "n2",
+    "type": "card",
+    "number": 12,
+    "digit": "show",
+    "word": "hidden",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   },
+   {
+    "id": "n3",
+    "type": "card",
+    "number": 15,
+    "digit": "show",
+    "word": "hidden",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": false
+ }
+}

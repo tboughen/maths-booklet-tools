@@ -57,6 +57,7 @@ export const BubbleMethodIcon = icon(<><path d="M3 6h7M14 6h7M11 4.5h2M11 7.5h2"
 /** Written methods: a column calculation with its answer line. */
 export const WrittenMethodIcon = icon(<><path d="M9 4h.01M13 4h.01M17 4h.01M9 9h.01M13 9h.01M17 9h.01M4 9l2 0M5 8v2" /><path className="md-icon-part" d="M3 13h18" /><path d="M9 18h.01M13 18h.01M17 18h.01" /></>);
 /** Spinners, dice and bags: a spinner with an arrow, beside a dice face. */
+export const EarlyNumberIcon = icon(<><rect x="2.5" y="6" width="19" height="12" rx="1" /><path className="md-icon-part" d="M6.3 6v12M10.1 6v12M13.9 6v12M17.7 6v12M2.5 12h19" /><circle className="md-icon-wash" cx="4.4" cy="9" r="1.3" /><circle className="md-icon-wash" cx="8.2" cy="9" r="1.3" /><circle className="md-icon-wash" cx="12" cy="9" r="1.3" /></>);
 export const MoneyIcon = icon(<><circle cx="9" cy="12" r="6.5" /><circle className="md-icon-part" cx="9" cy="12" r="4.2" /><rect className="md-icon-part md-icon-wash" x="13" y="5" width="9" height="6" rx="1" /><path d="M15 17h6M15 20h4" /></>);
 export const ProbabilityObjectsIcon = icon(<><circle cx="9" cy="12" r="7" /><path d="M9 5v14M3 12h12" /><path className="md-icon-part" d="M9 12l3.5-3.5" /><rect className="md-icon-part md-icon-wash" x="16" y="14" width="6" height="6" rx="1.2" /></>);
 /** Graph tool */

@@ -2460,6 +2460,99 @@
   "tool": "money"
  },
  {
+  "id": "early-number-plain-empty-ten-frame",
+  "title": "Empty ten frame",
+  "description": "A ten frame with every cell empty. Click a cell to add a counter.",
+  "tool": "early-number",
+  "plain": true
+ },
+ {
+  "id": "early-number-plain-number-track",
+  "title": "Number track 0 to 20",
+  "description": "Every number shown, eleven to a line. Click a square to make it blank or hidden.",
+  "tool": "early-number",
+  "plain": true
+ },
+ {
+  "id": "early-number-plain-number-cards",
+  "title": "Number cards 1 to 4",
+  "description": "Digit and word on each card.",
+  "tool": "early-number",
+  "plain": true
+ },
+ {
+  "id": "early-number-how-many",
+  "title": "How many counters?",
+  "description": "A ten frame with seven counters and a blank to write how many. The answers copy writes 7.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-make-ten",
+  "title": "Make 10",
+  "description": "Six counters and four empty cells. Pupils draw the counters that make 10; the answers copy rings them in red.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-bond-to-ten",
+  "title": "Number bond to 10",
+  "description": "Seven red and three yellow counters beside a part-whole model with one part to fill in.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-teen-number",
+  "title": "Thirteen on a double ten frame",
+  "description": "Ten and three more. Pupils write the number; the answers copy writes 13.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-five-frame",
+  "title": "Five frame",
+  "description": "Three counters on a five frame, with a part-whole model for the bond to 5.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-count-the-stars",
+  "title": "Count the stars",
+  "description": "Eight stars scattered in a box. Pupils count them; the answers copy writes 8.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-groups-of-five",
+  "title": "Counting in fives",
+  "description": "Seventeen counters in rows of ten, in groups of five, so they can be counted in fives and ones.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-one-more",
+  "title": "One more",
+  "description": "Five cubes and room to draw one more. The answers copy draws the sixth cube and writes 6.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-two-groups",
+  "title": "Add two groups",
+  "description": "Four red and three yellow balls, with the first four ringed. Pupils write the total.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-part-whole",
+  "title": "Part-whole model",
+  "description": "The whole is 9 and one part is 5. The other part is a hidden answer.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-missing-numbers",
+  "title": "Missing numbers to 20",
+  "description": "A number track from 0 to 20 with four numbers missing. The answers copy fills them in.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-number-words",
+  "title": "Write the word",
+  "description": "Number cards for 11, 12 and 15 with a line for the word. The answers copy writes the words.",
+  "tool": "early-number"
+ },
+ {
   "id": "bm-plain-one-step",
   "title": "One-step equation",
   "description": "x + 5 = 12, with one empty step.",

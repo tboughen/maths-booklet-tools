@@ -1,0 +1,49 @@
+{
+ "schemaVersion": 1,
+ "rendererVersion": "number-line-1",
+ "styleProfile": "examination-v1",
+ "kind": "number-line",
+ "document": {
+  "axis": {
+   "minimum": "0",
+   "maximum": "20",
+   "step": "1",
+   "labelEvery": 1,
+   "variable": "",
+   "numberFormat": "decimal",
+   "variableBelow": false
+  },
+  "solution": null,
+  "teaching": {
+   "solutionVisible": true,
+   "labels": {},
+   "prompt": "",
+   "answer": "",
+   "answerVisible": false,
+   "responseLines": 0
+  },
+  "widthCm": 18,
+  "jumps": [
+   {
+    "id": "j1",
+    "from": "3",
+    "to": "4",
+    "label": "+1"
+   },
+   {
+    "id": "j2",
+    "from": "8",
+    "to": "13",
+    "label": "+5",
+    "state": "answer-line"
+   },
+   {
+    "id": "j3",
+    "from": "19",
+    "to": "16",
+    "label": "-3",
+    "state": "hidden"
+   }
+  ]
+ }
+}

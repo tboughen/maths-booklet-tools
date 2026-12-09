@@ -1,0 +1,21 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "frame",
+    "size": 20,
+    "cells": "aaaaaaaaaaaaa.......",
+    "label": {
+     "text": "13",
+     "show": "show"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": false
+ }
+}

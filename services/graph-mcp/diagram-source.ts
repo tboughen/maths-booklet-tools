@@ -46,6 +46,8 @@ import { printFacts as bmPrintFacts } from "../../packages/bubble-method-core/sr
 import * as po from "../../packages/probability-objects-core/src/index";
 import { printFacts as poPrintFacts } from "../../packages/probability-objects-core/src/interchange";
 import * as money from "../../packages/money-core/src/index";
+import * as earlyNumber from "../../packages/early-number-core/src/index";
+import { printFacts as earlyNumberPrintFacts } from "../../packages/early-number-core/src/interchange";
 import { printFacts as moneyPrintFacts } from "../../packages/money-core/src/interchange";
 import * as nets from "../../packages/net-core/src/index";
 import { printFacts as netsPrintFacts } from "../../packages/net-core/src/interchange";
@@ -97,6 +99,7 @@ export type DiagramSource =
   | { kind: "bubble-method"; envelope: bm.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "probability-objects"; envelope: po.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "money"; envelope: money.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "early-number"; envelope: earlyNumber.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "nets"; envelope: nets.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "algebra-tiles"; envelope: at.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "sample-space"; envelope: ss.Envelope; outputView?: "pupil" | "answer" }
@@ -173,6 +176,10 @@ function familyPrintInfo(source: DiagramSource, crop?: Crop) {
   if (source.kind === "written-method") {
     const view = source.outputView ?? "pupil", g = wm.layout(wm.forView(source.envelope, view));
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: wmPrintFacts(source.envelope, view) };
+  }
+  if (source.kind === "early-number") {
+    const view = source.outputView ?? "pupil", g = earlyNumber.layout(earlyNumber.forView(source.envelope, view));
+    return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: earlyNumberPrintFacts(source.envelope, view) };
   }
   if (source.kind === "money") {
     const view = source.outputView ?? "pupil", g = money.layout(money.forView(source.envelope, view));

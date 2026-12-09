@@ -1,0 +1,20 @@
+.early-number-editor .pt-hit {
+  border-radius: 4px;
+}
+.early-number-editor .en-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.early-number-editor .en-hit:hover,
+.early-number-editor .en-item-hit[aria-pressed="true"] {
+  outline: 2px solid var(--focus-ring, #2563eb);
+  outline-offset: -1px;
+}
+.early-number-editor .en-hit:focus-visible {
+  outline: 3px solid var(--focus-ring, #2563eb);
+  outline-offset: -2px;
+}

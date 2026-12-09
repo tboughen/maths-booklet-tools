@@ -1,0 +1,29 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "track",
+    "start": 0,
+    "end": 20,
+    "perLine": 11,
+    "blank": [],
+    "hidden": [
+     4,
+     9,
+     13,
+     17
+    ],
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": false
+ }
+}

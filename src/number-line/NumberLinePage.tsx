@@ -52,6 +52,9 @@ import {
   MARKER_LABEL,
   MARKER_LABEL_HELP,
   MAX_MARKERS,
+  MAX_JUMPS,
+  JUMP_LABEL,
+  JUMP_LABEL_HELP,
   MAX_WORDS,
   WORD_TEXT,
   type Envelope,
@@ -1760,6 +1763,97 @@ export default function NumberLinePage({
                           }}
                         >
                           Add arrow
+                        </button>
+                      )}
+                    </div>
+                  </details>
+                  <details onToggle={keepDraftVisible}>
+                    <summary>Jumps</summary>
+                    <div className="nl-settings-body">
+                      <p>
+                        Hops above the line for counting on and back, such as
+                        +3 or −1. A pupil line leaves the label for pupils;
+                        the answers copy prints it in red.
+                      </p>
+                      {(d.jumps ?? []).map((j, i) => (
+                        <div
+                          key={j.id}
+                          className="nl-marker-row"
+                          data-testid={`jump-${j.id}`}
+                        >
+                          {field(`Jump ${i + 1} from`, j.from, (v) =>
+                            change([{ op: "set_jump", id: j.id, from: v }]),
+                          )}
+                          {field(`Jump ${i + 1} to`, j.to, (v) =>
+                            change([{ op: "set_jump", id: j.id, to: v }]),
+                          )}
+                          {field(`Jump ${i + 1} label`, j.label ?? "", (v) => {
+                            if (v.trim() && !JUMP_LABEL.test(v.trim()))
+                              throw Error(JUMP_LABEL_HELP);
+                            change([
+                              { op: "set_jump", id: j.id, label: v.trim() },
+                            ]);
+                          })}
+                          <label>
+                            Jump {i + 1} label prints
+                            <select
+                              aria-label={`Jump ${i + 1} label prints`}
+                              value={j.state ?? "show"}
+                              disabled={blocked}
+                              onChange={(ev) =>
+                                safe([
+                                  {
+                                    op: "set_jump",
+                                    id: j.id,
+                                    state: ev.target.value as
+                                      | "show"
+                                      | "answer-line"
+                                      | "hidden",
+                                  },
+                                ])
+                              }
+                            >
+                              <option value="show">Shown</option>
+                              <option value="answer-line">
+                                Pupil line (answer hidden)
+                              </option>
+                              <option value="hidden">Not at all</option>
+                            </select>
+                          </label>
+                          <button
+                            type="button"
+                            disabled={blocked}
+                            onClick={() =>
+                              safe([{ op: "remove_jump", id: j.id }])
+                            }
+                          >
+                            Remove jump {i + 1}
+                          </button>
+                        </div>
+                      ))}
+                      {(d.jumps?.length ?? 0) < MAX_JUMPS && (
+                        <button
+                          type="button"
+                          disabled={blocked}
+                          onClick={() => {
+                            const used = new Set((d.jumps ?? []).map((j) => j.id));
+                            let n = 1;
+                            while (used.has(`j${n}`)) n++;
+                            const values = ticks(d);
+                            const last = d.jumps?.at(-1);
+                            // A new hop carries on from the last one, one step along, so a run of +1 hops builds quickly.
+                            const from = last?.to ?? values[0];
+                            const at = values.findIndex((v) => labelKey(v) === labelKey(from));
+                            const to = values[Math.min(values.length - 1, at + 1)] ?? values[1];
+                            safe([
+                              {
+                                op: "add_jump",
+                                jump: { id: `j${n}`, from, to, label: "+1" },
+                              },
+                            ]);
+                          }}
+                        >
+                          Add jump
                         </button>
                       )}
                     </div>
