@@ -1241,7 +1241,17 @@ test("a Model button on the Worked example and Our turn opens the Model board in
   const tall = await working.locator(".present-working-paper").evaluate((e) => e.offsetHeight);
   await working.locator(".present-model-body").evaluate((e) => { e.scrollTop = e.scrollHeight; e.dispatchEvent(new Event("scroll")); });
   await expect.poll(() => working.locator(".present-working-paper").evaluate((e) => e.offsetHeight)).toBeGreaterThan(tall);
+  // Centimetre squares (Tim, 9 Dec 2026): the ruler laid on the paper measures 1 cm a square.
+  await page.locator(".qb-annotate-bar").getByRole("button", { name: "Ruler", exact: true }).click();
+  const ruler = page.locator('[aria-label="Move the ruler"]');
+  const rb = (await ruler.boundingBox())!, wbox = (await working.locator(".present-model-body").boundingBox())!;
+  // Dragged by its left end (its middle holds the centre of rotation) until its middle is on the paper.
+  await page.mouse.move(rb.x + 30, rb.y + rb.height / 2); await page.mouse.down();
+  await page.mouse.move(wbox.x + wbox.width / 2 - rb.width / 2 + 30, wbox.y + 200, { steps: 8 }); await page.mouse.up();
+  const square = parseFloat(await working.locator(".present-working-paper").evaluate((e) => getComputedStyle(e).backgroundSize));
+  await expect.poll(async () => Math.abs((await ruler.boundingBox())!.width - 16.2 * square)).toBeLessThan(3);
   await page.screenshot({ path: test.info().outputPath("model-board-working.png") });
+  await page.locator(".qb-annotate-bar").getByRole("button", { name: "Ruler", exact: true }).click();
   // Back to the model alone; the pen bar's Clear clears the cards on the board.
   await tickModel.click();
   await tickBoards.click();

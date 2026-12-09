@@ -259,7 +259,7 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   holds its controls. Model and Whiteboards are two ticks indented under the lesson code; at least one stays
   on. Model alone: the Worked example beside Our turn. Both: a Worked example | Our turn switch on the
   left card beside "Whiteboard · like Q1 · n of 10" (whiteboard icon, never a question number).
-  Whiteboards alone: the whiteboard beside a squared **Working** card (7 mm squares on a 170 mm wide paper,
+  Whiteboards alone: the whiteboard beside a squared **Working** card (centimetre squares, 1 cm on the maths tools' ruler at any zoom, on a 170 mm wide paper,
   endless downwards: always a screen of fresh squares below the lowest ink and as far as anyone scrolled;
   − and + and a pinch zoom it; its ink is in the paper's units). The launched question carries a navy
   "Whiteboards" button on its heading that opens the whiteboards alone. Back in the ribbon returns to the

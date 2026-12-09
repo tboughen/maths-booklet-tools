@@ -41,8 +41,9 @@ const ZOOMS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
 export type ModelKey = "e" | "o" | `y${number}` | `w${number}` | "b" | `by${number}` | `bw${number}`;
 /** How the board opens: from the Worked example, Our turn, or the question's Whiteboards button. */
 export type ModelStart = "e" | "o" | "y";
-/** Working paper: as wide as a booklet card, with 7 mm squares, measured in the pen's units (points). */
-const PAPER = 170 * PT, SQUARE = 7 * PT;
+/** Working paper: as wide as a booklet card, with centimetre squares (Tim, 9 Dec 2026: a ruler laid on it measures
+ *  1 cm a square), measured in the pen's units (points). */
+const PAPER = 170 * PT, SQUARE = 10 * PT;
 /** The frames of one card, drawn on demand. */
 export type ModelDrawer = (key: ModelKey) => ModelPictures | null;
 /** A launch's question family, when the engine made its whiteboards: its levels and a maker for more. */
@@ -361,7 +362,8 @@ type WorkingProps = { cardKey: ModelKey; strokes: Stroke[]; onCommit: (s: Stroke
 
 /**
  * Squared paper beside a whiteboard (Tim, 9 Dec 2026, after a colleague liked it in another tool), the same card as the
- * others: − and + or a pinch zoom it, and it scrolls. It is endless downwards: there is always a screen of fresh
+ * others: − and + or a pinch zoom it, and it scrolls. Its squares are centimetres on the maths tools' ruler at any zoom
+ * (it tells the tools its scale in data-tool-scale). It is endless downwards: there is always a screen of fresh
  * squares below the lowest ink, and below as far as anyone has scrolled. Its ink is measured in the paper's own units,
  * so it stays on the squares at any zoom; the squares are drawn at the same scale.
  */
@@ -403,7 +405,7 @@ function WorkingCard({ cardKey, strokes, onCommit, active, settings, tint, onFoc
     <section className="present-model-card is-working" onPointerDown={onFocus} aria-label="Working">
       <div className="present-model-card-head"><h3>Working</h3></div>
       <div className={`present-model-bodywrap${fade ? " is-up" : ""}`}>
-        <div ref={body} className="present-model-body" onScroll={scrolled}>
+        <div ref={body} className="present-model-body" data-tool-scale={scale} onScroll={scrolled}>
           <div className="present-model-content present-working-paper" style={{ width: paper.width * scale, height: paper.height * scale, backgroundSize: `${square}px ${square}px` }}>
             {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
             <div className="present-model-ink"><AnnotationLayer strokes={strokes} width={paper.width} height={paper.height} scale={scale} active={active} settings={settings} onCommit={onCommit} /></div>
