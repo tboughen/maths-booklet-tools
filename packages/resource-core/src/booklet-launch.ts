@@ -37,7 +37,8 @@ export const launchSchema = z
         family: z.string().min(1).max(80),
         version: z.number().int().min(1),
         level: z.number().int().min(1).max(20),
-        youDo: z.array(z.object({ level: z.number().int().min(1).max(20), seed: z.string().min(1).max(40) }).strict()).max(LAUNCH_YOU_DO).optional(),
+        // A whiteboard written before the engine, then given its level, has no seed.
+        youDo: z.array(z.object({ level: z.number().int().min(1).max(20), seed: z.string().min(1).max(40).optional() }).strict()).max(LAUNCH_YOU_DO).optional(),
       })
       .strict()
       .optional(),

@@ -52,3 +52,11 @@ describe("whiteboards from the question engine never repeat the launch's own", (
     expect(whiteboardLevel(old, 1)).toBeNull();
   });
 });
+
+describe("whiteboards written before the engine", () => {
+  it("keep their cards and take a level without a seed", () => {
+    const l = launch(rateTemplate, { family: "a7.10-section-rate", version: 1, level: 1, youDo: [{ level: 1 }, { level: 2 }] });
+    expect(whiteboardLevel(l, 2)).toBe(2);
+    expect(anotherWhiteboard(l, 2, [], "S")).not.toBeNull();
+  });
+});

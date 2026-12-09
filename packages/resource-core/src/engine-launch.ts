@@ -40,6 +40,7 @@ export function savedWhiteboardKeys(launch: Launch): string[] {
   const found = launchFamily(launch), made = launch.made;
   if (!found || !made?.youDo || made.version !== found.family.version) return [];
   return made.youDo.flatMap((w) => {
+    if (!w.seed) return [];
     try {
       const q = remakeQuestion(found.family, { family: made.family, version: made.version, level: w.level, seed: w.seed }, { template: launch.youDo[0] });
       return [found.family.key(q.values)];
