@@ -26,6 +26,10 @@ describe("booklet build checks, shared by the build script and the Booklet build
     };
     expect(run("CV CM CS CL")).toHaveLength(1);
     expect(run("CV,   CM,   CS,   CL")).toHaveLength(0);
+    expect(run("CV, CM, CS, CL")).toHaveLength(1);
+    expect(run("258, 285, 528")).toHaveLength(1);
+    expect(run("1 000 000")).toHaveLength(0);
+    expect(run("1,000,000")).toHaveLength(0);
     expect(run("4 + 3 + 2 + 1 = 10")).toHaveLength(0);
     expect(run("She repeated yellow and pink.")).toHaveLength(0);
   });
