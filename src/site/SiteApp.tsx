@@ -27,6 +27,7 @@ import {
   LibraryPage,
   SettingsPage,
   LiveToolsPage,
+  PenLabPage,
   DiagramBuilderPage,
   HomePage,
   sectionName,
@@ -304,6 +305,13 @@ export default function SiteApp() {
         <div className="site-page" hidden={page !== "live-tools"}>
           <LazyPage onReady={pageReady}>
             <LiveToolsPage active={page === "live-tools"} />
+          </LazyPage>
+        </div>
+      )}
+      {visited.includes("pen-lab") && (
+        <div className="site-page" hidden={page !== "pen-lab"}>
+          <LazyPage onReady={pageReady}>
+            <PenLabPage active={page === "pen-lab"} />
           </LazyPage>
         </div>
       )}

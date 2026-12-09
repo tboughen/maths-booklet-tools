@@ -881,7 +881,11 @@ test.describe("question viewer annotations on touch boards", () => {
     }, { type, x: box.x + x, y: box.y + y, target });
     await touch("touchStart", [{ x: 100, y: 100 }]);
     await touch("touchMove", [{ x: 160, y: 100 }]);
-    await expect(ink(page)).toHaveCount(1);
+    // The palm's stroke shows while it is being written: on the wet ink canvas, not yet on the ink layer.
+    await expect.poll(() => page.locator(".qb-stage canvas.qb-wet-ink").first().evaluate((c: HTMLCanvasElement) => {
+      if (!c.width) return 0; const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n;
+    })).toBeGreaterThan(0);
+    await expect(ink(page)).toHaveCount(0);
     await pen("pointerdown", 100, 400);
     for (let i = 1; i <= 6; i++) await pen("pointermove", 100 + i * 30, 400);
     // Lifted over something that isn't the ink layer (a toolbar, say).

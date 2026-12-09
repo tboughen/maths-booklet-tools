@@ -425,6 +425,11 @@ function Loupe({ at, scene, svg, k }: { at: P; scene: string; svg: SVGSVGElement
       const picture = inkPicture(layer, () => setInkReady(n => n + 1));
       if (picture) { x.globalCompositeOperation = "multiply"; x.drawImage(picture, (r.left - left) * f, (r.top - top) * f, r.width * f, r.height * f); x.globalCompositeOperation = "source-over"; }
     }
+    // And the stroke being written, which is on its page's wet ink canvas until the pen lifts (wetInk.ts).
+    for (const wet of frame.querySelectorAll<HTMLCanvasElement>("canvas.qb-wet-ink")) {
+      const r = wet.getBoundingClientRect();
+      if (wet.width && seen(r)) x.drawImage(wet, (r.left - left) * f, (r.top - top) * f, r.width * f, r.height * f);
+    }
   });
   const box = svg?.getBoundingClientRect();
   const left = Math.max(8, Math.min((box?.width ?? 0) - LOUPE - 8, at[0] - LOUPE / 2)), top = at[1] - LOUPE - 40 < 8 ? at[1] + 40 : at[1] - LOUPE - 40;
