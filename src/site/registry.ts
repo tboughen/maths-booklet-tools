@@ -120,6 +120,13 @@ export const siteHubs: readonly { id: SiteSectionId; groups: readonly { heading:
   { id: "booklet-tools", groups: [] },
   { id: "live-tools", groups: [] },
 ];
+/**
+ * Pages for school staff only: the exam papers are licensed to the school (docs/release/STAFF-SIGN-IN.md, Guests). A
+ * guest teacher does not see them in the menus, and opening one shows a short note instead.
+ */
+export const staffOnlySections: readonly SectionId[] = ["question-bank", "paper-builder", "assessment-follow-up"];
+/** The hubs, without the question bank for a guest. */
+export const hubsFor = (guest: boolean) => (guest ? siteHubs.filter((hub) => !staffOnlySections.includes(hub.id)) : siteHubs);
 /** Which hub a section belongs to: a diagram tool belongs to the Diagram builder. */
 export function hubOf(section: SectionId): SiteSectionId | null {
   for (const hub of siteHubs) if (hub.id === section || hub.groups.some((g) => g.items.includes(section as SiteSectionId))) return hub.id;

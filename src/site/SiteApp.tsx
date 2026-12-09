@@ -16,7 +16,8 @@ import { ToolPageContext } from "./toolPage";
 import { DocumentChangeContext } from "../editor-kit/documentChange";
 import type { WorkPlace } from "./recentWork";
 import { upgradeLegacyLink } from "./routes";
-import { syncSettings } from "./siteSettings";
+import { syncSettings, useIsGuest } from "./siteSettings";
+import { StaffOnly } from "./StaffOnly";
 import {
   AssessmentPage,
   bookletTools,
@@ -104,6 +105,8 @@ const here = () => location.pathname + location.search + location.hash;
 export default function SiteApp() {
   const [section, setSection] = useState(() => readSection());
   const page: PageId = section === "paper-builder" ? "question-bank" : section;
+  // A guest teacher from another school sees a short note on the school-only pages instead (StaffOnly.tsx).
+  const guest = useIsGuest();
   const [visited, setVisited] = useState<PageId[]>([page]);
   const remembered = useRef<Partial<Record<SectionId, string>>>({});
   const host = useRef<HTMLDivElement>(null);
@@ -256,7 +259,7 @@ export default function SiteApp() {
       {visited.includes("question-bank") && (
         <div className="site-page" hidden={page !== "question-bank"}>
           <LazyPage onReady={pageReady}>
-            <QuestionBank active={page === "question-bank"} />
+            {guest ? <StaffOnly active={page === "question-bank"} /> : <QuestionBank active={page === "question-bank"} />}
           </LazyPage>
         </div>
       )}
@@ -318,7 +321,7 @@ export default function SiteApp() {
       {visited.includes("assessment-follow-up") && (
         <div className="site-page" hidden={page !== "assessment-follow-up"}>
           <LazyPage onReady={pageReady}>
-            <AssessmentPage active={page === "assessment-follow-up"} />
+            {guest ? <StaffOnly active={page === "assessment-follow-up"} /> : <AssessmentPage active={page === "assessment-follow-up"} />}
           </LazyPage>
         </div>
       )}

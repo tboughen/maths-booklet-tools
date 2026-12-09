@@ -149,3 +149,41 @@ test("My classes: add a class, turn sharing on, and see where colleagues' classe
   await current(page).getByRole("button", { name: "Undo sharing 9T" }).click();
   await expect(toggle).not.toBeChecked();
 });
+
+test("Settings > Guests lets the site admin add a guest teacher and undo it", async ({ page }) => {
+  const posted: unknown[] = [];
+  let list = { guests: [] as { email: string; until: string; addedBy: string; added: string; note?: string }[], ended: [], version: null as string | null, today: "2026-12-09", defaultUntil: "2027-01-08", latestUntil: "2027-12-10", access: "ready" };
+  await page.route("**/api/settings", (route) => route.fulfill({ json: { settings: null, version: null, me: "Tim", email: "tim@school.example", access: { role: "staff", admin: true } } }));
+  await page.route("**/api/guests", async (route) => {
+    const method = route.request().method();
+    if (method === "POST") { const b = route.request().postDataJSON(); posted.push(b); list = { ...list, version: "v1", access: "synced", guests: [{ email: b.email, until: b.until, addedBy: "tim@school.example", added: "2026-12-09T10:00:00Z", note: b.note }] }; }
+    if (method === "DELETE") { posted.push(route.request().postDataJSON()); list = { ...list, version: "v2", guests: [] }; }
+    await route.fulfill({ json: list });
+  });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/settings?section=guests");
+  await expect(current(page).getByRole("heading", { name: "Guests", exact: true })).toBeVisible();
+  await expect(current(page).getByLabel("Last day")).toHaveValue("2027-01-08");
+  await current(page).getByLabel("Email").fill("ZJC@other.example");
+  await current(page).getByLabel("Note").fill("Balcarras");
+  await current(page).getByRole("button", { name: "Add guest" }).click();
+  await expect(current(page).getByRole("status")).toContainText("Added zjc@other.example until Fri 8 Jan 2027");
+  await expect(current(page).getByText("zjc@other.example", { exact: true })).toBeVisible();
+  expect(posted[0]).toEqual({ email: "zjc@other.example", until: "2027-01-08", note: "Balcarras", version: null });
+  await current(page).getByRole("button", { name: "Undo adding zjc@other.example" }).click();
+  await expect(current(page).getByText("No guests.")).toBeVisible();
+  expect(posted[1]).toEqual({ email: "zjc@other.example", version: "v1" });
+});
+
+test("a guest teacher sees no Question bank, a note on its page, and no Guests or My classes in Settings", async ({ page }) => {
+  await page.route("**/api/settings", (route) => route.fulfill({ json: { settings: null, version: null, me: "Zoe", email: "zjc@other.example", access: { role: "guest", until: "2027-01-08" } } }));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/settings");
+  await expect(current(page).getByText("Until the end of Friday 8 January 2027")).toBeVisible();
+  await expect(current(page).getByRole("button", { name: "My classes" })).toHaveCount(0);
+  await expect(current(page).getByRole("button", { name: "Guests" })).toHaveCount(0);
+  await expect(page.locator(".site-navigation-row").getByRole("link", { name: "Question bank", exact: true })).toHaveCount(0);
+  await expect(page.locator(".site-navigation-row").getByRole("link", { name: "Resource library", exact: true })).toBeVisible();
+  await page.goto("/question-bank");
+  await expect(current(page).getByRole("heading", { name: "For school staff only" })).toBeVisible();
+});

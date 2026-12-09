@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from "react";
 import { ArrowRight, Search } from "lucide-react";
-import { bookletTools, liveToolLinks, pageHref, siteHubs, siteSection } from "./registry";
+import { bookletTools, liveToolLinks, pageHref, hubsFor, siteSection } from "./registry";
 import { useFavouriteToolList } from "./favouriteTools";
+import { useIsGuest } from "./siteSettings";
 import { searchHome, type Icon } from "./homeSearch";
 import { useRecentWork, whenText, type RecentWork } from "./recentWork";
 import "./home.css";
@@ -34,6 +35,7 @@ const livePictures: Record<(typeof liveToolLinks)[number]["id"], ReactElement> =
  */
 export default function Home() {
   const [query, setQuery] = useState("");
+  const guest = useIsGuest();
   const root = useRef<HTMLElement>(null);
   const box = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -116,7 +118,7 @@ export default function Home() {
       </div>
 
       <div className="home-hubs">
-        {siteHubs.map(({ id, groups }) => {
+        {hubsFor(guest).map(({ id, groups }) => {
           const s = siteSection(id);
           return (
             <section key={id} className={`home-card home-hub${id === "live-tools" ? " is-live" : ""}`} aria-labelledby={`home-hub-${id}`}>

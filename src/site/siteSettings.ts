@@ -90,7 +90,16 @@ export function readSettings(): SiteSettings {
 }
 
 // What the Settings page shows about saving: who is signed in, and whether the site has the latest copy.
-export type SyncState = { status: "idle" | "saving" | "saved" | "local" | "error"; me?: string; email?: string };
+export type SyncState = { status: "idle" | "saving" | "saved" | "local" | "error"; me?: string; email?: string; access?: SiteAccess };
+/**
+ * Who the site says is signed in (docs/release/STAFF-SIGN-IN.md, Guests): school staff, or a guest teacher from another
+ * school with their last day. `admin` marks the staff who may change the guest list (Settings > Guests).
+ */
+export type SiteAccess = { role: "staff" | "guest" | "service"; admin?: boolean; until?: string };
+/** True for a guest teacher from another school: school-only pages are hidden and say so. */
+export function useIsGuest(): boolean {
+  return useSettingsSync().access?.role === "guest";
+}
 let state: SyncState = { status: "idle" };
 const listeners = new Set<() => void>();
 const setState = (next: Partial<SyncState>) => { state = { ...state, ...next }; listeners.forEach((l) => l()); };
@@ -144,7 +153,7 @@ export function syncSettings(fetcher: typeof fetch = fetch): Promise<void> {
 function reconcile(fetcher: typeof fetch, first = false): Promise<void> {
   if (running) { if (!first) again = fetcher; return running; }
   running = (async () => {
-    let data: { settings?: Saved | null; version?: string | null; me?: string; email?: string };
+    let data: { settings?: Saved | null; version?: string | null; me?: string; email?: string; access?: SiteAccess };
     try {
       const response = await fetcher(endpoint(), { cache: "no-store" });
       // An unread body holds the request open (Playwright's networkidle never comes), so drop it before giving up.
@@ -156,7 +165,7 @@ function reconcile(fetcher: typeof fetch, first = false): Promise<void> {
     }
     synced = true;
     watchForRetry(fetcher);
-    setState({ me: data.me, email: data.email });
+    setState({ me: data.me, email: data.email, access: data.access });
     const site = data.settings ?? null;
     const changed = new Set(dirty());
     if (!site || !stamp()) for (const n of names) if (readOne(n) !== undefined && site?.[n] === undefined) changed.add(n);
