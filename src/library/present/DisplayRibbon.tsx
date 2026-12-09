@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from "react";
-import { ArrowRight, ChevronLeft, ChevronRight, Clock, Eye, GripVertical, LogOut, MoreHorizontal, Pencil, Printer, X } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock, Eye, GripVertical, LogOut, MoreHorizontal, Pencil, Printer, Undo2, X } from "lucide-react";
 import type { BookletSection } from "./presentModel";
 import { clock, lessonStep, QUICK_MINUTES, sectionAt, startsSection, wheelSlots } from "./ribbonParts";
 import type { DisplayClock } from "./useDisplayClock";
@@ -15,12 +15,21 @@ import type { DisplayClock } from "./useDisplayClock";
  * the booklet's real page numbers and a line between lessons; folded, the ribbon keeps the page number with its
  * lesson above, and a tap opens the wheels beside it. A click anywhere else closes a card or the ⋯ tray. Space starts
  * or pauses the clock (on release, never while dragging). Folded or open is kept on this device.
+ * One way round every level (Tim, 9 Dec 2026, docs/tools/PRESENT-BOOKLETS.md "Getting around"): the ribbon is home.
+ * Its top names the lesson (A7.03), and with a board open the board's Model and Whiteboards ticks sit indented under
+ * it. The wheels are labelled PAGE and LESSON, and rest while a board is open. Back, shaped like Exit with a white
+ * edge, sits just above the pen and goes up exactly one level (Escape does the same); Exit stays at the foot.
  */
 const FOLD_KEY = "present-starter-strip";
 /** A click on the ribbon leaves focus where it was, so Space next starts the clock rather than pressing that button again. */
 const keepFocus = (e: MouseEvent) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); };
 const readFolded = () => { try { return localStorage.getItem(FOLD_KEY) === "folded"; } catch { return false; } };
 type Popup = "tray" | "clock" | "wheel" | null;
+/** A board open over the page: the way back to it, and the Model board's two ticks (at least one stays on). */
+export type RibbonBoard = {
+  back: () => void; backLabel: string;
+  modes?: { model: boolean; boards: boolean; canModel: boolean; canBoards: boolean; set: (model: boolean, boards: boolean) => void };
+};
 /** A wheel step waits this long for the wheel to settle before the page moves, so a brushing hand on a board does not
  *  flick through the booklet. A tap on a pill moves at once. */
 const SETTLE_MS = 300;
@@ -52,6 +61,10 @@ type Props = {
   zoom?: ReactNode;
   clock: DisplayClock;
   exit: () => void;
+  /** The lesson's code (A7.03, or A7b for a unit booklet), or a live tool's name, at the top. */
+  code?: string;
+  /** A board open over the page. */
+  board?: RibbonBoard;
 };
 
 type WheelProps = { name: string; count: number; index: number; label: (i: number) => string; aria: (i: number) => string; breakBefore: (i: number) => boolean; pick: (i: number) => void; step: (d: number) => void };
@@ -73,17 +86,20 @@ function Wheel({ name, count, index, label, aria, breakBefore, pick, step }: Whe
     if (steps) { step(Math.sign(steps)); d.y -= Math.sign(steps) * 40; dragged.current = true; }
   };
   const up = () => { drag.current = null; };
-  return <div className="present-wheel" role="group" aria-label={name} onWheel={onWheel} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+  return <div className="present-wheel" role="group" aria-label={name}>
+    <span className="present-wheel-name" aria-hidden="true">{name}</span>
+    <div className="present-wheel-pills" onWheel={onWheel} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
     {wheelSlots(count, index, breakBefore).map((s) => <div key={s.offset} className="present-wheel-slot">
       {s.offset > -2 && <span className={`present-wheel-gap${s.lineBefore ? " is-line" : ""}`} aria-hidden="true" />}
       {s.index === null
         ? <span className="present-wheel-pill is-empty" data-offset={Math.abs(s.offset)} aria-hidden="true" />
         : <button type="button" className="present-wheel-pill" data-offset={Math.abs(s.offset)} data-long={label(s.index).length > 2 || undefined} aria-pressed={s.offset === 0} aria-label={aria(s.index)} onClick={() => { if (!dragged.current) pick(s.index!); }}>{label(s.index)}</button>}
     </div>)}
+    </div>
   </div>;
 }
 
-export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo, answers, canAnswer, setAnswers, annotating, toggleAnnotate, next, print, printError, overlays, zoom, clock: c, exit }: Props) {
+export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo, answers, canAnswer, setAnswers, annotating, toggleAnnotate, next, print, printError, overlays, zoom, clock: c, exit, code, board }: Props) {
   const [folded, setFolded] = useState(readFolded);
   const [popup, setPopup] = useState<Popup>(null);
   const popupBox = useRef<HTMLDivElement>(null);
@@ -214,31 +230,40 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
     ? <div className="present-ribbon-numbers" role="group" aria-label="Starters">
         {numbers.map((n, i) => <button key={n} type="button" aria-pressed={i + 1 === page} aria-label={`Starter ${n}`} onClick={() => goTo(i + 1)}>{n}</button>)}
       </div>
-    : <>{wheels}<span className="present-ribbon-hint">Page {shownPage} of {pages}</span></>;
+    : wheels;
+  const modes = board?.modes;
+  const tick = (label: string, on: boolean, can: boolean, flip: () => void) => <button type="button" className="present-ribbon-tick" aria-pressed={on} disabled={!can || (on && !(modes!.model && modes!.boards))} onClick={flip}>
+    <span className="present-ribbon-box" aria-hidden="true">{on && <Check size={16} strokeWidth={3} />}</span>{label}</button>;
 
   return (
     <aside ref={self} className={`present-ribbon${folded ? " is-folded" : ""}`} data-done={c.done || undefined} aria-label="Display controls" onMouseDown={keepFocus}>
       {!folded && <div className="present-ribbon-panel">
+        {code && <span className="present-ribbon-code">{code}</span>}
+        {modes && <div className="present-ribbon-ticks" role="group" aria-label="Board">
+          {tick("Model", modes.model, modes.canModel, () => modes.set(!modes.model, modes.boards))}
+          {tick("Whiteboards", modes.boards, modes.canBoards, () => modes.set(modes.model, !modes.boards))}
+        </div>}
         {c.board
           ? <button type="button" className="present-ribbon-onboard" data-popup="clock" aria-expanded={popup === "clock"} onClick={() => togglePopup("clock")}><Clock size={18} aria-hidden="true" />Clock on the board</button>
           : <>
             <span className="present-ribbon-mode">{name}</span>
             <button type="button" className="present-ribbon-clock" data-popup="clock" data-long={shown.length > 5 || undefined} data-watch={c.watch || undefined} data-done={c.done || undefined} aria-label={clockLabel} aria-expanded={popup === "clock"} title="Set the clock · Space starts or pauses" onClick={() => togglePopup("clock")}>{shown}</button>
           </>}
-        {list}
+        {!board && list}
       </div>}
       {printError && printError !== closedError && <p className="present-ribbon-error" role="alert">{printError}<button type="button" aria-label="Close" title="Close" onClick={() => setClosedError(printError)}><X size={14} aria-hidden="true" /></button></p>}
       <div className="present-ribbon-spine">
         <button type="button" aria-label={folded ? "Show the ribbon" : "Fold the ribbon"} title={folded ? "Show the ribbon" : "Fold the ribbon"} onClick={() => { setPopup(null); setFolded((f) => !f); }}>{folded ? <ChevronLeft size={20} aria-hidden="true" /> : <ChevronRight size={20} aria-hidden="true" />}</button>
         {folded && <>
           <button type="button" className="present-ribbon-mini" data-popup="clock" data-watch={c.watch || undefined} data-done={c.done || undefined} aria-label={c.board ? "Clock on the board. Set the clock" : clockLabel} aria-expanded={popup === "clock"} title="Set the clock · Space starts or pauses" onClick={() => togglePopup("clock")}>{c.board ? <Clock size={18} aria-hidden="true" /> : shown}</button>
-          {kind === "live" ? null : starter
+          {kind === "live" || board ? null : starter
             ? <span className="present-ribbon-place" aria-label={`Starter ${place}`}>{place}</span>
             : <button type="button" className="present-ribbon-place" data-popup="wheel" aria-expanded={popup === "wheel"} aria-label={`Page ${place}${lesson ? `, ${lesson.title}` : ""}. Choose a page`} onClick={() => togglePopup("wheel")}>
                 {lesson && <small>{lesson.label}</small>}{place}
               </button>}
         </>}
         <span className="present-ribbon-gap" />
+        {board && <button type="button" className="present-ribbon-back" aria-label={board.backLabel} title={`${board.backLabel} · Esc`} onClick={board.back}><Undo2 size={18} aria-hidden="true" />Back</button>}
         <button type="button" aria-pressed={annotating} aria-label="Annotate" title="Annotate · P" onClick={toggleAnnotate}><Pencil size={20} aria-hidden="true" /></button>
         {next && <button type="button" aria-label={next.label} title={next.title} onClick={next.go}><ArrowRight size={20} aria-hidden="true" /></button>}
         {(kind !== "live" || overlays) && <button type="button" data-popup="tray" aria-label="More" aria-expanded={popup === "tray"} title="More" onClick={() => togglePopup("tray")}><MoreHorizontal size={20} aria-hidden="true" /></button>}

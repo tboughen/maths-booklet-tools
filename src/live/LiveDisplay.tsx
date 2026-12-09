@@ -1,7 +1,7 @@
 /**
- * Present from the Live tools page (Tim, 9 December 2026): the same board as a lesson opens, full screen, with
+ * Display from the Live tools page (Tim, 9 December 2026): the same board as a lesson opens, full screen, with
  * Present's pen rail and the Display ribbon's clock, for a lesson that has no Live tool chip yet. Exit (or Escape with
- * the pen down) goes back to the page. The ink is kept on this device for each tool.
+ * the pen down) goes back to the page: one way out, as the tool is the only level (Tim, 9 Dec 2026). The ink is kept on this device for each tool.
  */
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { AnnotationBar } from "../bank/AnnotationBar";
@@ -69,11 +69,11 @@ export function LiveDisplay({ tool, title, view, onView, onExit }: { tool: LiveT
 
   const strokes = layerOf(ink, key).strokes;
   return (
-    <div ref={root} className="present is-display has-ribbon live-display" role="region" aria-label={`Present ${title}`}>
+    <div ref={root} className="present is-display has-ribbon live-display" role="region" aria-label={`Display ${title}`}>
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
           <div className="present-stage-wrap">
-            <LiveBoard title={title} url={view.href} saved={view} onView={onView} exitLabel="Back to Live tools" onClose={onExit} cursor={pen.cursor(1)} tint={overlayColour(overlay)}
+            <LiveBoard title={title} url={view.href} saved={view} onView={onView} cursor={pen.cursor(1)} tint={overlayColour(overlay)}
               ink={{ strokes, onCommit: (s) => pen.commit(key, s), active: pen.annotating, drawing: pen.drawing, settings: pen.settings }} />
           </div>
           {pen.annotating && <AnnotationBar preferences={pen.prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(mine)} canRedo={pen.canRedo(mine)} hasInk={strokes.length > 0} anyInk={hasInk(ink)}
@@ -82,7 +82,7 @@ export function LiveDisplay({ tool, title, view, onView, onExit }: { tool: LiveT
           {pen.annotating && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={pen.settings} paperUndo={pen.paperUndo} />}
         </div>
         <DisplayRibbon kind="live" pages={1} page={1} goTo={() => undefined} answers={false} canAnswer={false} setAnswers={() => undefined}
-          annotating={pen.annotating} toggleAnnotate={pen.toggle} clock={clock} exit={onExit} overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />} />
+          annotating={pen.annotating} toggleAnnotate={pen.toggle} clock={clock} exit={onExit} code={title} overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />} />
       </div>
     </div>
   );

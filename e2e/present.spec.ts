@@ -136,19 +136,21 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(ribbon.getByRole("button", { name: "Annotate" })).toHaveAttribute("aria-pressed", "true");
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeHidden();
   await expect(present.locator(".present-dock")).toHaveCount(0);
-  await expect(ribbon).toContainText("Page 2 of 3");
-  // The Page wheel (Tim, 6 Dec 2026): the booklet's real page numbers, the current one in the middle; a tap moves at
-  // once, the mouse wheel moves once the wheel settles.
+  // The ribbon names the lesson at its top (Tim, 9 Dec 2026), and no longer counts the pages.
+  await expect(ribbon.locator(".present-ribbon-code")).toHaveText("A7.04");
+  await expect(ribbon).not.toContainText(" of 3");
+  // The Page wheel (Tim, 6 Dec 2026): the booklet's real page numbers, the current one in the middle, labelled PAGE;
+  // a tap moves at once, the mouse wheel moves once the wheel settles.
   const wheel = ribbon.getByRole("group", { name: "Page" });
+  await expect(wheel.locator(".present-wheel-name")).toHaveText("Page");
   await expect(wheel.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: test.info().outputPath("present-display.png") });
   const pill = (await wheel.getByRole("button", { name: "Page 2" }).boundingBox())!;
   await page.mouse.move(pill.x + pill.width / 2, pill.y + pill.height / 2);
   await page.mouse.wheel(0, 100);
   await expect(wheel.getByRole("button", { name: "Page 3" })).toHaveAttribute("aria-pressed", "true");
-  await expect(ribbon).toContainText("Page 3 of 3");
   await wheel.getByRole("button", { name: "Page 1" }).click();
-  await expect(ribbon).toContainText("Page 1 of 3");
+  await expect(wheel.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-pressed", "true");
   // Exit sits alone at the very bottom, well clear of Show answers above it.
   const exitBox = (await ribbon.getByRole("button", { name: "Exit Display" }).boundingBox())!;
   const eyeBox = (await ribbon.getByRole("button", { name: /^(Show|Hide) answers$/ }).boundingBox())!;
@@ -163,9 +165,10 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await ribbon.getByRole("button", { name: "Show the ribbon" }).click();
   await ribbon.getByRole("button", { name: "Exit Display" }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
-  // An accidental Exit costs one tap: Back to Display returns to the same page.
-  await present.getByRole("button", { name: "Back to Display" }).click();
-  await expect(ribbon).toContainText("Page 2 of 3");
+  // An accidental Exit costs one tap: the Display button returns to the same page (no "Back to Display" offer).
+  await expect(present.getByRole("button", { name: "Back to Display" })).toHaveCount(0);
+  await present.getByRole("button", { name: "Display" }).click();
+  await expect(wheel.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-pressed", "true");
   await ribbon.getByRole("button", { name: "Exit Display" }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
 
@@ -1084,7 +1087,7 @@ test.describe("Present on a touch screen", () => {
 });
 
 
-test("a live tool chip opens the Live board over the lesson, with the question beside it, in Display too", async ({ page }) => {
+test("a live tool chip opens the Live board over the lesson in Display, with the question beside it; the ribbon's Back returns", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   const present = page.getByRole("region", { name: /^Present A7\.04/ });
@@ -1093,26 +1096,38 @@ test("a live tool chip opens the Live board over the lesson, with the question b
   // Blue, and shown even with the NCETM links ticked off.
   await expect(side3.locator(".present-page-chip.is-live")).toHaveText("Live tool y = 2x + 1");
   await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
-  const live = present.getByRole("dialog", { name: /^Live tool/ });
+  const live = present.getByRole("region", { name: /^Live tool/ });
+  // A board always opens in Display (Tim, 9 Dec 2026): the ribbon names the lesson and holds Back, just above the pen.
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await expect(ribbon.locator(".present-ribbon-code")).toHaveText("A7.04");
+  const back = ribbon.getByRole("button", { name: "Back to page 3" });
+  const penBox = (await ribbon.getByRole("button", { name: "Annotate" }).boundingBox())!, backBox = (await back.boundingBox())!;
+  expect(backBox.y).toBeLessThan(penBox.y);
+  expect(penBox.y - (backBox.y + backBox.height)).toBeLessThan(20);
+  // The wheels rest while the board is open; the board has no heading, Colour button or exit of its own.
+  await expect(ribbon.getByRole("group", { name: "Page" })).toHaveCount(0);
+  await expect(live.locator(".present-model-head")).toHaveCount(0);
+  await expect(live.getByRole("button", { name: /^Colour|^Back to/ })).toHaveCount(0);
   // The printed question beside the tool, and the tool with no settings showing until Set up.
   await expect(live.locator(".live-question-crop canvas")).toHaveCount(1);
   await expect(live.locator(".live-graph-table td")).toHaveCount(12);
   await expect(live.getByRole("slider")).toHaveCount(0);
   await live.getByRole("button", { name: "Set up" }).click();
   await expect(live.getByRole("slider")).toHaveCount(2);
-  await live.locator(".present-model-head h2").click();
+  await live.locator(".present-model-card-head h3").first().click();
   await expect(live.getByRole("slider")).toHaveCount(0);
   // One step at a time, with Back; the arrow keys step too.
   await live.getByRole("button", { name: "Next value" }).click();
   await expect(live.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
   await page.keyboard.press("ArrowRight");
   await expect(live.getByRole("button", { name: "y is −1 when x is −1" })).toBeVisible();
-  await live.getByRole("button", { name: "Back", exact: true }).click();
+  await live.getByRole("button", { name: "Step back", exact: true }).click();
   await expect(live.getByRole("button", { name: "Fill in y when x is −1" })).toBeVisible();
-  await live.getByRole("button", { name: "Back to page 3" }).click();
+  await back.click();
   await expect(live).toHaveCount(0);
-  // Display keeps the badge on the question; the board opens where the class left it. Escape with the pen down leaves the tool first.
-  await present.getByRole("button", { name: "Display" }).click();
+  await expect(ribbon.getByRole("group", { name: "Page" })).toBeVisible();
+  // Display keeps the badge on the question; the board opens where the class left it. Escape with the pen down leaves
+  // the tool first, and only the tool: Display stays.
   await side3.scrollIntoViewIfNeeded();
   await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
   await expect(live).toBeVisible();
@@ -1124,9 +1139,10 @@ test("a live tool chip opens the Live board over the lesson, with the question b
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
   await expect(live).toHaveCount(0);
+  await expect(ribbon).toBeVisible();
 });
 
-test("a Model button on the Worked example and Our turn opens the Model board: steps, colour, zoom, whiteboards and ink on each card", async ({ page }) => {
+test("a Model button on the Worked example and Our turn opens the Model board in Display: steps, colour, zoom, the ribbon's ticks and Back, ink on each card", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
   const { validateBooklet } = await import("../packages/resource-core/src/booklet");
@@ -1154,8 +1170,18 @@ test("a Model button on the Worked example and Our turn opens the Model board: s
   await expect(open).toHaveText("Model");
   await open.scrollIntoViewIfNeeded();
   await open.click();
-  const board = page.getByRole("dialog", { name: `Model: ${spot.model!.title}` });
+  const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
   await expect(board).toBeVisible();
+  // It opens in Display, with no heading or buttons of its own above the cards: the ribbon holds the board's ticks,
+  // indented under the lesson's code, and Back.
+  const ribbon = page.getByRole("complementary", { name: "Display controls" });
+  await expect(board.locator(".present-model-head")).toHaveCount(0);
+  const ticks = ribbon.getByRole("group", { name: "Board" });
+  const tickModel = ticks.getByRole("button", { name: "Model" }), tickBoards = ticks.getByRole("button", { name: "Whiteboards" });
+  await expect(tickModel).toHaveAttribute("aria-pressed", "true");
+  await expect(tickModel).toBeDisabled();
+  await expect(tickBoards).toHaveAttribute("aria-pressed", "false");
+  await expect(ribbon.getByRole("group", { name: "Page" })).toHaveCount(0);
   const cards = board.locator(".present-model-card");
   await expect(cards.locator("h3")).toHaveText(["Worked example", "Our turn"]);
   // The worked example opens blank: no steps lit, the first dot not filled; each step lights its numbered step.
@@ -1163,22 +1189,20 @@ test("a Model button on the Worked example and Our turn opens the Model board: s
   // The card keeps the booklet's own layout: its steps light in their printed place.
   const lit = () => we.locator("[data-model-light]").evaluate((r) => r.nextElementSibling?.textContent ?? "");
   await expect(we.locator("[data-model-light]")).toHaveCount(0);
-  await expect(we.getByRole("button", { name: "Back" })).toBeDisabled();
+  await expect(we.getByRole("button", { name: "Step back" })).toBeDisabled();
   const blank = await we.locator(".present-launch-picture").innerHTML();
   await we.getByRole("button", { name: "Next step" }).click();
   await expect(we.locator("[data-model-light]")).toHaveCount(1);
   expect(await lit()).toMatch(/^Mark two/);
   expect(await we.locator(".present-launch-picture").innerHTML()).not.toBe(blank);
-  // Colour on by default: the perfect points are pink; Colour off draws them black again.
+  // Always in colour (Tim, 9 Dec 2026): the perfect points are pink, and there is no Colour button.
   expect(await we.locator(".present-launch-picture").innerHTML()).toContain("#b0125b");
-  await board.getByRole("button", { name: "Colour on" }).click();
-  expect(await we.locator(".present-launch-picture").innerHTML()).not.toContain("#b0125b");
-  await board.getByRole("button", { name: "Colour off" }).click();
+  await expect(page.getByRole("button", { name: /^Colour/ })).toHaveCount(0);
   // The right arrow steps the card last used, never the booklet behind (a focused button keeps Space).
   await page.keyboard.press("ArrowRight");
   await expect.poll(lit).toMatch(/^From the left/);
-  // Ink on a card stays the same size on the question when the card zooms.
-  await page.keyboard.press("p");
+  // Ink on a card stays the same size on the question when the card zooms. Display opened with the pen out.
+  await expect(page.locator(".qb-annotate-bar")).toBeVisible();
   await drawOn(page, we.locator(".present-model-body"));
   await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
   const zoomIn = we.getByRole("button", { name: "Zoom in" });
@@ -1189,8 +1213,9 @@ test("a Model button on the Worked example and Our turn opens the Model board: s
     expect(after.width).toBeGreaterThan(before.width * 1.2);
     await we.getByRole("button", { name: "Zoom out" }).click();
   }
-  // Whiteboards: the left card keeps the Worked example (switch to Our turn), the right card is a whiteboard like Q1.
-  await board.getByRole("button", { name: "Whiteboards" }).click();
+  // Both ticks: the left card keeps the Worked example (switch to Our turn), the right card is a whiteboard like Q1.
+  await tickBoards.click();
+  await expect(tickModel).toBeEnabled();
   await expect(board.getByRole("group", { name: "Worked example or Our turn" }).getByRole("button", { name: "Worked example" })).toHaveAttribute("aria-pressed", "true");
   const wb = cards.nth(1);
   await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · 1 of 3`);
@@ -1198,16 +1223,50 @@ test("a Model button on the Worked example and Our turn opens the Model board: s
   await wb.getByRole("button", { name: "Next whiteboard" }).click();
   await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · 3 of 3`);
   await expect(wb.getByRole("button", { name: "Next whiteboard" })).toBeDisabled();
-  await expect(board.getByRole("button", { name: "Back to Your turn" })).toBeVisible();
-  await board.getByRole("button", { name: "Close whiteboards" }).click();
-  // The pen bar's Clear clears the cards on the board.
+  // Whiteboards alone: the whiteboard beside squared Working paper, which takes ink, zooms and is endless downwards.
+  await tickModel.click();
+  await expect(tickBoards).toBeDisabled();
+  await expect(cards.locator("h3")).toHaveText(["Whiteboard", "Working"]);
+  const working = cards.nth(1);
+  await expect(working.locator(".present-working-paper")).toBeVisible();
+  await drawOn(page, working.locator(".present-model-body"));
+  await expect(working.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  const paperBefore = (await working.locator(".present-working-paper").boundingBox())!;
+  await working.getByRole("button", { name: "Zoom in" }).click();
+  expect((await working.locator(".present-working-paper").boundingBox())!.width).toBeGreaterThan(paperBefore.width * 1.2);
+  await working.getByRole("button", { name: "Zoom out" }).click();
+  const tall = await working.locator(".present-working-paper").evaluate((e) => e.offsetHeight);
+  await working.locator(".present-model-body").evaluate((e) => { e.scrollTop = e.scrollHeight; e.dispatchEvent(new Event("scroll")); });
+  await expect.poll(() => working.locator(".present-working-paper").evaluate((e) => e.offsetHeight)).toBeGreaterThan(tall);
+  await page.screenshot({ path: test.info().outputPath("model-board-working.png") });
+  // Back to the model alone; the pen bar's Clear clears the cards on the board.
+  await tickModel.click();
+  await tickBoards.click();
+  await expect(cards.locator("h3")).toHaveText(["Worked example", "Our turn"]);
   await page.getByRole("button", { name: "Clear this view" }).click();
   await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
-  await board.getByRole("button", { name: `Back to page ${example.side}` }).click();
+  await page.screenshot({ path: test.info().outputPath("model-board.png") });
+  // Back, in the ribbon, returns to the page and Display stays; the wheels come back.
+  await ribbon.getByRole("button", { name: `Back to page ${example.side}` }).click();
   await expect(board).toBeHidden();
+  await expect(ribbon.getByRole("group", { name: "Page" })).toBeVisible();
   // Opened from Our turn, the worked example shows in full beside it.
   await page.getByRole("button", { name: "Model the Our turn" }).click();
   await expect(board.locator(".present-model-card").first().getByRole("button", { name: "Next step" })).toBeDisabled();
+  // Escape (pen down) is Back: up one level, to the page, and Display stays.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(board).toBeHidden();
+  await expect(ribbon).toBeVisible();
+  // The question's own Whiteboards button opens the whiteboards alone, beside the Working paper.
+  const wbOpen = page.getByRole("button", { name: `Whiteboards like ${spot.label}` });
+  await wbOpen.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("whiteboards-button.png") });
+  await wbOpen.click();
+  await expect(cards.locator("h3")).toHaveText(["Whiteboard", "Working"]);
+  await expect(tickModel).toHaveAttribute("aria-pressed", "false");
+  await expect(tickBoards).toHaveAttribute("aria-pressed", "true");
+  await expect(ribbon.getByRole("button", { name: `Back to page ${spot.side}` })).toBeVisible();
 });
 
 test("whiteboards from the question engine say their level and make another one on the spot, kept off the class ink", async ({ page }) => {
@@ -1235,8 +1294,9 @@ test("whiteboards from the question engine say their level and make another one 
   const open = page.getByRole("button", { name: "Model the Worked example" });
   await open.scrollIntoViewIfNeeded();
   await open.click();
-  const board = page.getByRole("dialog", { name: `Model: ${spot.model!.title}` });
-  await board.getByRole("button", { name: "Whiteboards" }).click();
+  const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
+  const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+  await ticks.getByRole("button", { name: "Whiteboards" }).click();
   const wb = board.locator(".present-model-card").nth(1);
   const level = wb.locator(".present-model-leveltext");
   // The saved whiteboards say the level the engine made them at.
@@ -1257,8 +1317,8 @@ test("whiteboards from the question engine say their level and make another one 
   await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 2`);
   await expect(wb.getByRole("button", { name: /^Harder/ })).toBeDisabled();
   // Ink on a new whiteboard stays on the board only; the saved whiteboards keep the class ink. Undo and Clear on the
-  // pen bar take back the new whiteboard's ink, never the class ink on the card beside it.
-  await page.keyboard.press("p");
+  // pen bar take back the new whiteboard's ink, never the class ink on the card beside it. Display opened with the pen out.
+  await expect(page.locator(".qb-annotate-bar")).toBeVisible();
   const left = board.locator(".present-model-card").first();
   await drawOn(page, left.locator(".present-model-body"));
   await expect(left.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
@@ -1305,7 +1365,7 @@ test.describe("Model board on a touch screen", () => {
     const open = page.getByRole("button", { name: "Model the Worked example" });
     await open.scrollIntoViewIfNeeded();
     await open.click();
-    const board = page.getByRole("dialog", { name: `Model: ${spot.model!.title}` });
+    const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
     const card = board.locator(".present-model-card").first(), body = card.locator(".present-model-body");
     await expect(card.locator(".present-launch-picture")).toBeVisible();
     const cdp = await context.newCDPSession(page);
@@ -1370,7 +1430,7 @@ test("the pen writes anywhere on the Model board: a stroke belongs where it star
   const open = page.getByRole("button", { name: "Model the Worked example" });
   await open.scrollIntoViewIfNeeded();
   await open.click();
-  const board = page.getByRole("dialog", { name: `Model: ${spot.model!.title}` });
+  const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
   const cards = board.locator(".present-model-card");
   await expect(cards.first().locator(".present-launch-picture")).toBeVisible();
   const pen = page.getByRole("region", { name: /^Present A7\.04/ }).getByRole("button", { name: "Annotate" });
@@ -1398,9 +1458,10 @@ test("the pen writes anywhere on the Model board: a stroke belongs where it star
   await expect(cards.nth(0).locator(".present-model-dots")).toHaveAttribute("aria-label", "Step 1 of " + (await cards.nth(0).locator(".present-model-dots i").count()));
   await expect(boardInk).toHaveAttribute("data-strokes", "1");
   // The board's ink is kept for the board as it is: a whiteboard has a clean board, and the two cards get theirs back.
-  await board.getByRole("button", { name: "Whiteboards" }).click();
+  const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+  await ticks.getByRole("button", { name: "Whiteboards" }).click();
   await expect(boardInk).toHaveAttribute("data-strokes", "0");
-  await board.getByRole("button", { name: "Close whiteboards" }).click();
+  await ticks.getByRole("button", { name: "Whiteboards" }).click();
   await expect(boardInk).toHaveAttribute("data-strokes", "1");
 });
 

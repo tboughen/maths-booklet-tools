@@ -35,7 +35,7 @@ import { useDisplayClock } from "./useDisplayClock";
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
 import { plain, unitOffset } from "./unitLaunches";
-import { ModelBoard, type LocalInk, type ModelDrawer, type ModelEngine, type ModelKey } from "./ModelBoard";
+import { ModelBoard, WhiteboardIcon, type LocalInk, type ModelDrawer, type ModelEngine, type ModelKey, type ModelStart } from "./ModelBoard";
 import type { Launch, LaunchSource, LaunchSpot, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
 import "./present.css";
 
@@ -219,7 +219,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const [retry, setRetry] = useState(0);
   const docs = useBuildDocs(build, retry);
   const launches = useLaunches(list, build, docs.key === build?.key ? docs.pupil : undefined);
-  const [modelOpen, setModelOpen] = useState<{ launch: number; start: "e" | "o" } | null>(null);
+  // The board open over the page: how it opened, and the ribbon's Model and Whiteboards ticks (at least one on).
+  const [modelOpen, setModelOpen] = useState<{ launch: number; start: ModelStart; model: boolean; boards: boolean } | null>(null);
   const launchOpen = modelOpen?.launch ?? null;
   useEffect(() => setModelOpen(null), [build?.key]);
   const [answers, setAnswers] = useState(false);
@@ -231,7 +232,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const displayRef = useRef(display); displayRef.current = display;
   // The Display clock lives here, so "Back to Display" after leaving finds it as it was, still running.
   const displayClock = useDisplayClock();
-  // For 8 seconds after leaving Display, a "Back to Display" button returns to it (Tim, 6 Dec 2026).
+  // For 8 seconds after leaving Display, Display finds the clock as it was (Tim, 6 Dec 2026). There is no "Back to
+  // Display" offer any more: the Display button is beside where it was (Tim, 9 Dec 2026).
   const [backOffer, setBackOffer] = useState(0);
   useEffect(() => { if (!backOffer) return; const id = window.setTimeout(() => setBackOffer(0), 8000); return () => window.clearTimeout(id); }, [backOffer]);
   const [ink, dispatchInk] = useReducer(inkReducer, {});
@@ -646,7 +648,25 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     (document.activeElement as HTMLElement | null)?.blur();
   };
   const pinsRef = useRef(pins); pinsRef.current = pins;
-  const leaveDisplay = useCallback(() => { setDisplay(false); setBackOffer(Date.now()); if (pinsRef.current.some((p) => p.quick)) setAskSend(true); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); }, []);
+  // Exit leaves Display altogether, from a board too: the board goes with it.
+  const leaveDisplay = useCallback(() => { setDisplay(false); setModelOpen(null); setLaunchShowing([]); setLiveOpen(null); setBackOffer(Date.now()); if (pinsRef.current.some((p) => p.quick)) setAskSend(true); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); }, []);
+  // A board (Model, Whiteboards or a live tool) always opens in Display, over the page (Tim, 9 Dec 2026). Back, in
+  // the ribbon, returns to the page the board was opened from; Escape with the pen down does the same.
+  const openBoard = (launch: number, start: ModelStart) => {
+    setModelOpen({ launch, start, model: start !== "y", boards: start === "y" });
+    if (!display) enterDisplay();
+  };
+  const openLive = (open: LiveOpen) => { setLiveOpen(open); if (!display) enterDisplay(); };
+  const boardSpot = modelOpen && launches ? launches.spots.find((l) => l.launch === modelOpen.launch) : undefined;
+  const boardWhiteboards = modelOpen && launches ? launches.launch(modelOpen.launch)?.youDo.length ?? 0 : 0;
+  const boardSide = !modelOpen || !boardSpot ? undefined
+    : modelOpen.start === "y" ? boardSpot.side : boardSpot.model?.cards.find((c) => c.card === (modelOpen.start === "e" ? 0 : 1))?.side ?? boardSpot.side;
+  const closeBoard = () => { setModelOpen(null); setLaunchShowing([]); if (boardSide && boardSide !== side) goTo(boardSide); };
+  const ribbonBoard = modelOpen && boardSide ? {
+    backLabel: `Back to page ${boardSide}`, back: closeBoard,
+    modes: { model: modelOpen.model, boards: modelOpen.boards, canModel: !!boardSpot?.model, canBoards: boardWhiteboards > 0,
+      set: (model: boolean, boards: boolean) => { if (model || boards) setModelOpen((o) => (o ? { ...o, model, boards } : o)); } },
+  } : liveOpen ? { backLabel: `Back to page ${liveOpen.side}`, back: () => setLiveOpen(null) } : undefined;
   const addPin = useCallback((side: number, x: number, y: number, quick: boolean) => { const pin = { id: ++pinCount.current, side, x, y, text: "", quick }; setPins((old) => [...old, pin]); return pin; }, []);
   const sendPins = async () => {
     if (!feedback || !build || !pins.length) return;
@@ -737,7 +757,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
         {next && <button type="button" className="qb-button present-next" onClick={goNext} title={build.resource.starter ? "Go to the lesson · L" : "Back to the starter · S"}>{build.resource.starter ? <ArrowRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}{nextLabel}</button>}
         {copySwitch}
         <a className="qb-button" href={buildUrl(file)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden="true" />{showAnswers ? "Answers PDF" : "Pupil PDF"}</a>
-        <button type="button" className="qb-button qb-primary" disabled={!ready} onClick={() => enterDisplay()}><Maximize2 size={16} aria-hidden="true" />Display</button>
+        <button type="button" className="qb-button qb-primary" disabled={!ready} onClick={() => enterDisplay(backOffer > 0)}><Maximize2 size={16} aria-hidden="true" />Display</button>
       </header>}
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
@@ -748,27 +768,28 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               : sizes.map((size, i) => <Side key={i + 1} pdf={pdf!} n={i + 1} off={starterBoard && i + 1 !== Math.min(Math.max(side, 1), sizes.length)} size={size} scale={scale} tint={tint} label={`Page ${i + 1}${showAnswers ? " (answers)" : ""}`} notes={notes[i + 1]} answers={showAnswers} show={!showAnswers && !mismatch && docs.answers ? notesShown : undefined}
                   // Pinning a comment wins over the pen: with the pen up, the tap still drops the pin (Tim, 30 Nov).
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating && !pinMode} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
-                  models={starterBoard ? undefined : launches?.spots.filter((l) => l.sides === sizes.length).flatMap((l) => (l.model?.cards ?? []).filter((c) => c.side === i + 1).map((c) => ({ launch: l.launch, spot: c })))} onModel={(launch, start) => setModelOpen({ launch, start })} onLive={(url, box, label) => setLiveOpen({ url, side: i + 1, box, label })}
+                  models={starterBoard ? undefined : launches?.spots.filter((l) => l.sides === sizes.length).flatMap((l) => (l.model?.cards ?? []).filter((c) => c.side === i + 1).map((c) => ({ launch: l.launch, spot: c })))} onModel={openBoard} onLive={(url, box, label) => openLive({ url, side: i + 1, box, label })}
+                  boards={starterBoard ? undefined : launches?.spots.filter((l) => l.sides === sizes.length && l.side === i + 1 && (launches.launch(l.launch)?.youDo.length ?? 0) > 0)}
                   pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
           {ready && launches && modelOpen && (() => {
             const spot = launches.spots.find((l) => l.launch === modelOpen.launch), launch = launches.launch(modelOpen.launch);
-            if (!spot?.model || !launch) return null;
-            return <ModelBoard key={`${build.key}|${modelOpen.launch}`} title={spot.model.title} cards={spot.model.cards} whiteboards={launch.youDo.length} like={spot.label} questionSide={spot.side}
-              draw={launches.draw(modelOpen.launch)} start={modelOpen.start} engine={launches.engine(modelOpen.launch)}
+            if (!spot || !launch || (!spot.model && modelOpen.model)) return null;
+            return <ModelBoard key={`${build.key}|${modelOpen.launch}`} title={spot.model?.title ?? spot.label} cards={spot.model?.cards ?? []} whiteboards={launch.youDo.length} like={spot.label}
+              draw={launches.draw(modelOpen.launch)} start={modelOpen.start} engine={launches.engine(modelOpen.launch)} model={modelOpen.model} boards={modelOpen.boards}
               inkKey={(card: ModelKey) => `${build.key}|L${launches.ink(modelOpen.launch)}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
               active={annotating} settings={settings} tint={tint} cursor={cursor} onShowing={setLaunchShowing} onLocalInk={setLocalInk}
-              onClose={(n) => { setModelOpen(null); setLaunchShowing([]); if (n !== side) goTo(n); }} />;
+              onClose={closeBoard} />;
           })()}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           {liveOpen && ready && <LiveOverlay key={`${liveOpen.url}|${liveOpen.side}|${readyFor}`} open={liveOpen} spot={liveSpots?.find((l) => l.url === liveOpen.url && l.side === liveOpen.side)} pdf={docs.pupil ?? null} page={sizes[liveOpen.side - 1] ?? sizes[0]}
             pageStrokes={layerOf(ink, inkKey(liveOpen.side)).strokes} saved={liveViews[liveInkSide(liveOpen.url)]} onView={(v) => setLiveViews((all) => sameView(all[liveInkSide(liveOpen.url)], v) ? all : { ...all, [liveInkSide(liveOpen.url)]: v })}
-            strokes={layerOf(ink, inkKey(liveInkSide(liveOpen.url))).strokes} active={annotating} drawing={drawing} settings={settings} cursor={cursor} tint={tint} onCommit={(s) => commit(inkKey(liveInkSide(liveOpen.url)), s)} onClose={() => setLiveOpen(null)} />}
+            strokes={layerOf(ink, inkKey(liveInkSide(liveOpen.url))).strokes} active={annotating} drawing={drawing} settings={settings} cursor={cursor} tint={tint} onCommit={(s) => commit(inkKey(liveInkSide(liveOpen.url)), s)} />}
           </div>
           {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={local?.canUndo || pen.canUndo(onBuild)} canRedo={!local && pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => (local?.canUndo ? local.undo() : pen.undo(onBuild))} onRedo={() => { if (!local) pen.redo(onBuild); }} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} />}
         </div>
-        {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
+        {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} code={build.resource.starter ? undefined : build.resource.lesson ?? `${build.resource.unit}${build.resource.part ?? ""}`} board={ribbonBoard} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
           sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
           annotating={annotating} toggleAnnotate={pen.toggle} clock={displayClock} exit={leaveDisplay} zoom={starterBoard ? undefined : zoomControls}
           overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />}
@@ -780,10 +801,6 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             void import("../starterPrint").then(({ openPrintFile, printOne }) => openPrintFile(tab, buildUrl(build.print.pupil), (b) => printOne(b, side - 1), `${build.print.pupil.name.replace(/_pupil\.pdf$/, "")}_starter.pdf`))
               .catch((e: Error) => { tab?.close(); setPrintError(e.message || "The print file could not be made. Try again."); });
           }} printError={printError} />}
-        {!display && backOffer > 0 && <div className="present-back" role="status">
-          <span>You left Display.</span>
-          <button type="button" className="qb-button qb-primary" onClick={() => enterDisplay(true)}>Back to Display</button>
-        </div>}
         {!display && askSend && pins.some((p) => p.quick) && <div className="present-ask-send" role="status">
           <span>Send {pins.length} note{pins.length === 1 ? "" : "s"} as feedback?</span>
           <button type="button" className="qb-button qb-primary" disabled={sending || !!feedback?.off || !feedback} onClick={() => void sendPins()}>Send</button>
@@ -830,7 +847,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             {!ready ? <p className="present-hint">Looking for notes…</p> : !docs.answers ? <p className="present-hint">This booklet has no answers copy, so it has no teacher notes.</p>
               : !hasNotes(notes[side]) ? <p className="present-hint">None on page {side}.</p>
               : <>
-                {notes[side].links.filter((l) => isLiveTool(l.url)).map((l) => <div key={l.url + l.box.x + l.box.y} className="present-note-row"><span className="present-note-tick" aria-hidden="true" /><button type="button" className="present-note-link is-live" onClick={() => setLiveOpen({ url: l.url, side, box: l.box, label: l.label })}><span>{l.label ?? "Live tool"}</span> ▶</button></div>)}
+                {notes[side].links.filter((l) => isLiveTool(l.url)).map((l) => <div key={l.url + l.box.x + l.box.y} className="present-note-row"><span className="present-note-tick" aria-hidden="true" /><button type="button" className="present-note-link is-live" onClick={() => openLive({ url: l.url, side, box: l.box, label: l.label })}><span>{l.label ?? "Live tool"}</span> ▶</button></div>)}
                 {notes[side].links.filter((l) => !isLiveTool(l.url)).map((l, i) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{i === 0 ? tick("ncetm") : <span className="present-note-tick" aria-hidden="true" />}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
                 {notes[side].watch && <div className="present-note-row">{tick("watch")}<p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p></div>}
                 {notes[side].ask && <div className="present-note-row">{tick("ask")}<p className="present-note-ask"><b>Ask</b> {notes[side].ask}</p></div>}
@@ -931,7 +948,7 @@ function thumbSlot(job: () => Promise<unknown>): Promise<unknown> {
     .then(job).finally(() => { thumbBusy--; thumbWaiting.shift()?.(); });
 }
 
-function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint, off, models, onModel, onLive }: { /** Opens a live tool over the lesson. */ onLive: (url: string, box: { x: number; y: number; w: number; h: number }, label?: string) => void; /** The Worked example and Our turn cards on this side that open the Model board, each with a "Model" button on its heading. */ models?: { launch: number; spot: ModelSpot }[]; onModel?: (launch: number, start: "e" | "o") => void; pdf: PDFDocumentProxy; n: number; /** Not shown: the starter board shows one starter at a time. */ off?: boolean; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
+function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onCommit, notes, answers, show, pins, pinMode, onPin, onPoint, off, models, boards, onModel, onLive }: { /** The questions on this side with whiteboards, each with a "Whiteboards" button on its heading. */ boards?: LaunchSpot[]; /** Opens a live tool over the lesson. */ onLive: (url: string, box: { x: number; y: number; w: number; h: number }, label?: string) => void; /** The Worked example and Our turn cards on this side that open the Model board, each with a "Model" button on its heading. */ models?: { launch: number; spot: ModelSpot }[]; onModel?: (launch: number, start: ModelStart) => void; pdf: PDFDocumentProxy; n: number; /** Not shown: the starter board shows one starter at a time. */ off?: boolean; size: Size; scale: number; tint?: string; label: string; strokes: Stroke[]; active: boolean; settings: AnnotationSettings; onCommit: (s: Stroke[]) => void; notes?: SideNotes; answers: boolean; show?: NoteKinds; pins: Pin[]; pinMode: boolean; onPin: (x: number, y: number) => void; onPoint: (x: number, y: number) => void }) {
   const box = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(n <= 2);
   const [error, setError] = useState(false);
@@ -980,6 +997,12 @@ function Side({ pdf, n, size, scale, tint, label, strokes, active, settings, onC
           title={`Model the ${spot.title}`} aria-label={`Model the ${spot.title}`}
           style={{ right: (size.width - (spot.x + spot.w - MODEL_INSET) * MM_PT) * scale, top: (spot.y + MODEL_DOWN) * MM_PT * scale, height: MODEL_BUTTON * MM_PT * scale, fontSize: MODEL_BUTTON * 0.52 * MM_PT * scale }}>
           <Presentation size={MODEL_BUTTON * 0.55 * MM_PT * scale} aria-hidden="true" />Model</button>)}
+        {/* Whiteboards (Tim, 9 Dec 2026): on the heading of each question that has them, opening the board with the
+            whiteboards and Working paper alone. */}
+        {!pinMode && boards?.map((spot) => <button key={`wb${spot.launch}`} type="button" className="present-model-open" onClick={() => onModel?.(spot.launch, "y")}
+          title={`Whiteboards like ${spot.label}`} aria-label={`Whiteboards like ${spot.label}`}
+          style={{ right: (size.width - (spot.x + spot.w - MODEL_INSET) * MM_PT) * scale, top: (spot.y + MODEL_DOWN) * MM_PT * scale, height: MODEL_BUTTON * MM_PT * scale, fontSize: MODEL_BUTTON * 0.52 * MM_PT * scale }}>
+          <WhiteboardIcon size={MODEL_BUTTON * 0.7 * MM_PT * scale} />Whiteboards</button>)}
         {pins.map((p) => <span key={p.id} className={`present-pin${p.quick ? " is-quick" : ""}`} style={{ left: p.x * scale, top: p.y * scale }} aria-label={`Comment on page ${n}`} />)}
         {/* The NCETM chips open their page as in the side panel. With the pen up the whole chip is the link; while
             drawing, a small arrow at its end stays clickable so ink can still go over the chip. */}

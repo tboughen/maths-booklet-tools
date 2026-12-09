@@ -41,7 +41,7 @@
   width: 100%;
   border-radius: 12px;
 }
-.present-live-board .present-model-head {
+.present-live-board .present-model-sheet {
   position: relative;
 }
 .present-model-cards.is-live {
@@ -97,8 +97,8 @@
 /* Set up: a card under its button that closes on a click anywhere else, like the ribbon's clock card. */
 .live-setup {
   position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
+  right: clamp(30px, 5%, 95px);
+  top: 84px;
   z-index: 9;
   width: 340px;
   display: grid;

@@ -1,10 +1,14 @@
 /**
  * The Model board (Tim, 6 December 2026; docs/tools/PRESENT-BOOKLETS.md "Model board"). The "Model" button on a
- * lesson's Worked example or Our turn opens them side by side over the booklet, laid out like a Display page: the
- * section's own heading, then two equal cards. Each card builds up one step at a time (the worked example opens
- * blank), lighting the card's numbered steps, in colour on screen. Whiteboards swaps the right card for ten questions
- * like the Your turn's first question, one at a time, and the left card keeps the Worked example or Our turn.
- * - Back and Next step are pinned to the bottom of each card. A tall card scrolls inside itself, with a fade at the
+ * lesson's Worked example or Our turn opens them side by side over the booklet, as two equal cards (no heading: each
+ * card names itself, Tim 9 Dec 2026). Each card builds up one step at a time (the worked example opens blank),
+ * lighting the card's numbered steps, always in colour on screen. The Display ribbon holds the board's controls (Tim,
+ * 9 Dec 2026): Model and Whiteboards are two ticks, at least one on, and Back returns to the page.
+ * - Model alone: the Worked example beside Our turn.
+ * - Whiteboards alone (the "Whiteboards" button on the question opens this): a whiteboard like the Your turn's first
+ *   question beside a squared Working card, endless downwards, that zooms and scrolls like any card.
+ * - Both: the Worked example or Our turn beside the whiteboard.
+ * - Step back and Next step are pinned ("Back" alone is the ribbon's way up a level) to the bottom of each card. A tall card scrolls inside itself, with a fade at the
  *   top or bottom to show there is more; − and + zoom it when it needs scrolling.
  * - Each card's ink belongs to the card and is measured in the card's own units, so it scrolls and zooms with the
  *   question and never moves on it. The ink is the class's, saved with the booklet's.
@@ -16,7 +20,7 @@
  *   board: its ink is kept while the board is open and never saved (the class ink keeps the saved ten).
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, LogOut, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
 import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationLayer";
 import type { Stroke } from "../../bank/annotations";
 import type { ModelPictures, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
@@ -31,9 +35,14 @@ const BOARD = 1600;
 /** Zoom steps; 1 fits the whole card. */
 const ZOOMS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
 
-/** "e" the Worked example, "o" Our turn, "y1" to "y10" the whiteboards; "b" the board's own ink with the two cards
- * showing, "by1" to "by10" with that whiteboard showing. */
-export type ModelKey = "e" | "o" | `y${number}` | "b" | `by${number}`;
+/** "e" the Worked example, "o" Our turn, "y1" to "y10" the whiteboards, "w1" to "w10" the Working paper beside each
+ * whiteboard; "b" the board's own ink with the two model cards showing, "by1" to "by10" with a model card and that
+ * whiteboard, "bw1" to "bw10" with that whiteboard and its Working paper. */
+export type ModelKey = "e" | "o" | `y${number}` | `w${number}` | "b" | `by${number}` | `bw${number}`;
+/** How the board opens: from the Worked example, Our turn, or the question's Whiteboards button. */
+export type ModelStart = "e" | "o" | "y";
+/** Working paper: as wide as a booklet card, with 7 mm squares, measured in the pen's units (points). */
+const PAPER = 170 * PT, SQUARE = 7 * PT;
 /** The frames of one card, drawn on demand. */
 export type ModelDrawer = (key: ModelKey) => ModelPictures | null;
 /** A launch's question family, when the engine made its whiteboards: its levels and a maker for more. */
@@ -50,22 +59,20 @@ export type LocalInk = { hasInk: boolean; canUndo: boolean; undo: () => void; cl
 
 type Props = {
   title: string; cards: ModelSpot[]; whiteboards: number; /** The Your turn's first question, e.g. "Q1". */ like: string;
-  /** The side the Your turn's first question prints on. */ questionSide: number;
-  draw: ModelDrawer; start: "e" | "o"; engine?: ModelEngine;
+  draw: ModelDrawer; start: ModelStart; engine?: ModelEngine;
+  /** The ribbon's ticks: the model cards, the whiteboards; at least one is on. */ model: boolean; boards: boolean;
   inkKey: (card: ModelKey) => string; strokes: (key: string) => Stroke[]; onCommit: (key: string, strokes: Stroke[]) => void;
   active: boolean; settings: AnnotationSettings; tint?: string; cursor?: string;
-  /** Back to the booklet, at this side. */ onClose: (side: number) => void;
+  /** Back to the page (Escape with the pen down; the ribbon's Back does the same). */ onClose: () => void;
   /** The ink keys of the cards on the board now, so the pen bar's Clear clears what the teacher sees. */ onShowing?: (keys: string[]) => void;
   /** With a whiteboard made on the spot showing, its own ink for the pen bar's Undo and Clear; null otherwise. */ onLocalInk?: (local: LocalInk | null) => void;
 };
 
-const colourPreference = () => { try { return localStorage.getItem("present-model-colour") !== "off"; } catch { return true; } };
+/** Colour is always on (Tim, 9 Dec 2026). */
+const colour = true;
 
-export function ModelBoard({ title, cards, whiteboards: saved, like, questionSide, draw, start, engine, inkKey: savedInkKey, strokes: savedStrokes, onCommit: savedCommit, active, settings, tint, cursor, onClose, onShowing, onLocalInk }: Props) {
+export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start, engine, model: showModel, boards, inkKey: savedInkKey, strokes: savedStrokes, onCommit: savedCommit, active, settings, tint, cursor, onClose, onShowing, onLocalInk }: Props) {
   const example = cards.find((c) => c.card === 0), ourTurn = cards.find((c) => c.card === 1);
-  const [colour, setColour] = useState(colourPreference);
-  useEffect(() => { try { localStorage.setItem("present-model-colour", colour ? "on" : "off"); } catch { /* A device preference only. */ } }, [colour]);
-  const [boards, setBoards] = useState(false);
   const [wb, setWb] = useState(1);
   const [left, setLeft] = useState<"e" | "o">(start === "o" && ourTurn ? "o" : example ? "e" : "o");
   const pictures = useMemo(() => new Map<ModelKey, ModelPictures | null>(), []);
@@ -76,8 +83,8 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, questionSid
   const [localUndo, setLocalUndo] = useState<{ key: string; before: Stroke[] }[]>([]);
   const [madeError, setMadeError] = useState("");
   const whiteboards = saved + extras.length;
-  const extraOf = (k: ModelKey) => { const m = /^b?y(\d+)$/.exec(k); return m && Number(m[1]) > saved ? extras[Number(m[1]) - saved - 1] : undefined; };
-  const isLocal = (k: ModelKey) => { const m = /^b?y(\d+)$/.exec(k); return !!m && Number(m[1]) > saved; };
+  const extraOf = (k: ModelKey) => { const m = /^b?[yw](\d+)$/.exec(k); return m && Number(m[1]) > saved ? extras[Number(m[1]) - saved - 1] : undefined; };
+  const isLocal = (k: ModelKey) => { const m = /^b?[yw](\d+)$/.exec(k); return !!m && Number(m[1]) > saved; };
   const inkKey = (k: ModelKey) => (isLocal(k) ? `local|${k}|${extraOf(k)?.seed ?? ""}` : savedInkKey(k));
   const strokes = (key: string) => (key.startsWith("local|") ? localInk[key] ?? [] : savedStrokes(key));
   const setLocal = (key: string, s: Stroke[]) => {
@@ -86,6 +93,8 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, questionSid
   };
   const onCommit = (key: string, s: Stroke[]) => { if (key.startsWith("local|")) setLocal(key, s); else savedCommit(key, s); };
   const get = useCallback((k: ModelKey) => {
+    // Working paper has no drawing.
+    if (k.startsWith("w")) return null;
     const m = /^y(\d+)$/.exec(k);
     if (m && Number(m[1]) > saved) return extras[Number(m[1]) - saved - 1]?.pictures ?? null;
     if (!pictures.has(k)) pictures.set(k, draw(k));
@@ -93,9 +102,12 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, questionSid
   }, [draw, pictures, extras, saved]);
   // Opened from Our turn, the worked example shows in full beside it (it has been modelled already).
   const [steps, setSteps] = useState<Record<string, number>>(() => (start === "o" ? { e: Math.max(0, (get("e")?.frames.length ?? 1) - 1) } : {}) as Record<string, number>);
-  const [focus, setFocus] = useState<ModelKey>(start);
-  const shown: ModelKey[] = boards ? [left, `y${wb}`] : [example ? "e" : "o", ...(example && ourTurn ? ["o" as const] : [])];
-  const boardKey: ModelKey = boards ? `by${wb}` : "b";
+  const [focus, setFocus] = useState<ModelKey>(start === "y" ? "y1" : start);
+  const shown: ModelKey[] = boards ? (showModel ? [left, `y${wb}`] : [`y${wb}`, `w${wb}`]) : [example ? "e" : "o", ...(example && ourTurn ? ["o" as const] : [])];
+  const boardKey: ModelKey = boards ? (showModel ? `by${wb}` : `bw${wb}`) : "b";
+  // Ticking Whiteboards on puts the whiteboard in focus, so the clicker steps it.
+  const wasBoards = useRef(boards);
+  useEffect(() => { if (boards && !wasBoards.current) setFocus(`y${wb}`); wasBoards.current = boards; }, [boards, wb]);
   const showingKeys = [...shown, boardKey].filter((k) => !isLocal(k)).map(inkKey).join("\n");
   const localShowing = [...shown, boardKey].filter(isLocal).map(inkKey);
   const localLive = useRef({ localShowing, localInk, localUndo });
@@ -130,7 +142,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, questionSid
     setSteps((s) => ({ ...s, [k]: Math.max(0, Math.min(last, (s[k] ?? 0) + by)) }));
     setFocus(k);
   };
-  const close = useCallback(() => onClose(boards ? questionSide : (example ?? ourTurn)?.side ?? questionSide), [boards, example, ourTurn, onClose, questionSide]);
+  const close = onClose;
   const live = useRef({ focus, step, close, active });
   live.current = { focus: shown.includes(focus) ? focus : shown[0], step, close, active };
   // Space, the left and right arrows and the page keys step the chosen card, never the booklet behind (up and down
@@ -176,20 +188,13 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, questionSid
     </span>
   );
   const anotherButton = engine && levelNow != null && <button type="button" className="present-model-button" title="Another whiteboard at this level" disabled={!usable.includes(levelNow)} onClick={() => makeAnother(levelNow)}><RefreshCw size={16} aria-hidden="true" />Another one</button>;
-  const backLabel = boards ? "Back to Your turn" : `Back to page ${(example ?? ourTurn)?.side ?? questionSide}`;
 
   return (
-    <div ref={board.root} className="present-model" style={{ cursor }} role="dialog" aria-modal="true" aria-label={`Model: ${title}`}>
+    <div ref={board.root} className="present-model" style={{ cursor }} role="region" aria-label={`Model: ${title}`}>
       <div ref={board.sheet} className="present-model-sheet">
-        <div className="present-model-head">
-          <h2>{title}</h2>
-          <span className="present-launch-gap" />
-          <button type="button" className="present-model-button" aria-pressed={colour} onClick={() => setColour(!colour)}>{colour ? "Colour on" : "Colour off"}</button>
-          {whiteboards > 0 && <button type="button" className={`present-model-button${boards ? " is-on" : ""}`} aria-pressed={boards} onClick={() => { setBoards(!boards); if (!boards) setFocus(`y${wb}`); }}>{boards ? "Close whiteboards" : "Whiteboards"}</button>}
-          <button type="button" className="present-model-button is-exit" onClick={close} title={`${backLabel} · Esc`}><LogOut size={18} aria-hidden="true" />{backLabel}</button>
-        </div>
         <div className="present-model-cards">
           {shown.map((k, i) => {
+            if (k.startsWith("w")) return <WorkingCard key="w" cardKey={k} strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} onFocus={() => setFocus(k)} />;
             const isWb = k.startsWith("y");
             const n = isWb ? Number(k.slice(1)) : 0;
             const head = isWb
@@ -251,9 +256,9 @@ function useBoardHit() {
 }
 
 /** The MathsDock icon for a mini whiteboard: a landscape board with writing, and the marker pen as the accent. */
-function WhiteboardIcon() {
+export function WhiteboardIcon({ size = 30 }: { size?: number }) {
   return (
-    <svg className="md-icon present-model-wbicon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="md-icon present-model-wbicon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="1.5" y="5" width="17.5" height="12.5" rx="3" />
       <path d="M5 11c1.3-2.2 2.6 1.1 3.9-.6S11.5 9 12.8 8" />
       <path d="M5 14h5" />
@@ -331,7 +336,7 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
         </div>
       </div>
       <div className="present-model-foot">
-        <button type="button" className="present-model-button" disabled={now === 0} onClick={() => onStep(-1)}>Back</button>
+        <button type="button" className="present-model-button" disabled={now === 0} onClick={() => onStep(-1)}>Step back</button>
         <button type="button" className="present-model-button is-solid" disabled={now >= last} onClick={() => onStep(1)}>{next}</button>
         <span className="present-model-dots" role="img" aria-label={now === 0 ? "Not started" : `Step ${now} of ${last}`}>{Array.from({ length: last }, (_, i) => <i key={i} className={i < now ? "is-on" : undefined} />)}</span>
         <span className="present-launch-gap" />
@@ -345,6 +350,70 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
           <button type="button" className="present-model-button is-icon" aria-label="Previous whiteboard" disabled={pager.at <= 1} onClick={() => pager.go(pager.at - 1)}><ChevronLeft size={20} aria-hidden="true" /></button>
           <button type="button" className="present-model-button is-icon" aria-label="Next whiteboard" disabled={pager.at >= pager.of} onClick={() => pager.go(pager.at + 1)}><ChevronRight size={20} aria-hidden="true" /></button>
         </>}
+      </div>
+    </section>
+  );
+}
+
+type WorkingProps = { cardKey: ModelKey; strokes: Stroke[]; onCommit: (s: Stroke[]) => void; active: boolean; settings: AnnotationSettings; tint?: string; onFocus: () => void };
+
+/**
+ * Squared paper beside a whiteboard (Tim, 9 Dec 2026, after a colleague liked it in another tool), the same card as the
+ * others: − and + or a pinch zoom it, and it scrolls. It is endless downwards: there is always a screen of fresh
+ * squares below the lowest ink, and below as far as anyone has scrolled. Its ink is measured in the paper's own units,
+ * so it stays on the squares at any zoom; the squares are drawn at the same scale.
+ */
+function WorkingCard({ cardKey, strokes, onCommit, active, settings, tint, onFocus }: WorkingProps) {
+  const body = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState({ width: 0, height: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [reach, setReach] = useState(0);
+  const [fade, setFade] = useState(false);
+  useEffect(() => { setZoom(1); setReach(0); body.current?.scrollTo(0, 0); }, [cardKey]);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => setRoom({ width: el.clientWidth, height: el.clientHeight }));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  // Zoom 1 fits the paper's width to the card.
+  const scale = room.width > 0 ? (room.width / PAPER) * zoom : 1;
+  const view = room.height / scale;
+  const lowest = useMemo(() => strokes.reduce((m, s) => s.points.reduce((n, p) => Math.max(n, p[1]), m), 0), [strokes]);
+  const paper = { width: Math.max(PAPER, room.width / scale), height: Math.max(view, lowest + view, reach + view / 2) };
+  const scrolled = useCallback(() => {
+    const el = body.current;
+    if (!el) return;
+    setReach((r) => Math.max(r, (el.scrollTop + el.clientHeight) / scale));
+    setFade(el.scrollTop > 2);
+  }, [scale]);
+  const zoomTo = (to: number) => {
+    const el = body.current, ratio = to / zoom;
+    setZoom(to);
+    if (el) requestAnimationFrame(() => { el.scrollTop = (el.scrollTop + el.clientHeight / 2) * ratio - el.clientHeight / 2; el.scrollLeft = (el.scrollLeft + el.clientWidth / 2) * ratio - el.clientWidth / 2; });
+  };
+  const pinch = useCallback((ratio: number) => setZoom((z) => Math.min(ZOOMS[ZOOMS.length - 1], Math.max(ZOOMS[0], z * ratio))), []);
+  useTouchScroll(body, active, pinch);
+  const smaller = [...ZOOMS].reverse().find((z) => z < zoom - 0.001), bigger = ZOOMS.find((z) => z > zoom + 0.001);
+  const square = SQUARE * scale;
+  return (
+    <section className="present-model-card is-working" onPointerDown={onFocus} aria-label="Working">
+      <div className="present-model-card-head"><h3>Working</h3></div>
+      <div className={`present-model-bodywrap${fade ? " is-up" : ""}`}>
+        <div ref={body} className="present-model-body" onScroll={scrolled}>
+          <div className="present-model-content present-working-paper" style={{ width: paper.width * scale, height: paper.height * scale, backgroundSize: `${square}px ${square}px` }}>
+            {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
+            <div className="present-model-ink"><AnnotationLayer strokes={strokes} width={paper.width} height={paper.height} scale={scale} active={active} settings={settings} onCommit={onCommit} /></div>
+          </div>
+        </div>
+      </div>
+      <div className="present-model-foot">
+        <span className="present-launch-gap" />
+        <span className="present-model-zoom" role="group" aria-label="Zoom">
+          <button type="button" className="present-model-button is-icon" aria-label="Zoom out" title="Zoom out" disabled={smaller === undefined} onClick={() => smaller !== undefined && zoomTo(smaller)}><ZoomOut size={20} aria-hidden="true" /></button>
+          <button type="button" className="present-model-button is-icon" aria-label="Zoom in" title="Zoom in" disabled={bigger === undefined} onClick={() => bigger !== undefined && zoomTo(bigger)}><ZoomIn size={20} aria-hidden="true" /></button>
+        </span>
       </div>
     </section>
   );
