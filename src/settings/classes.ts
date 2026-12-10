@@ -23,6 +23,19 @@ export const classCode = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]
 
 export const thisYearsClasses = (classes: MyClass[] | undefined, now = new Date()) => (classes ?? []).filter((c) => c.year === schoolYear(now));
 
+/** The year group a class code starts with: 10 for "10T", 7 for "7AB3"; undefined when it starts with no number. */
+export const classYearGroup = (code: string) => { const m = classCode(code).match(/^(\d+)/); return m ? Number(m[1]) : undefined; };
+/**
+ * The teacher's only class in a year group, from their codes for this school year (Tim, 10 Dec 2026: "I only have one
+ * Year 10 class, so assume 10T"). None when they have no class in that year, or more than one, so Present still asks.
+ * Only GCSE Years 7 to 11 count; a course such as ELC Entry 1 is keyed from 100 and never matches.
+ */
+export function onlyClassInYear(codes: string[], year: number | undefined) {
+  if (year === undefined || year < 7 || year > 11) return undefined;
+  const matches = [...new Set(codes.map(classCode))].filter((c) => c && classYearGroup(c) === year);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 /** One shared class as the site lists it: where Present last stopped this school year (build and side null if never). */
 export type SharedPlace = { class: string; teacher: string; sharedAt: string; mine: boolean; build: string | null; side: number | null; at: string | null };
 

@@ -195,6 +195,34 @@ test("an earlier build opens from the history, and a missing booklet says so", a
   await expect(page.getByRole("alert")).toHaveText(/no longer in the library/);
 });
 
+test("a booklet opens with the teacher's only class in its year, and still asks when there are two", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  // Settings › My classes for this school year: one Year 9 class (9T), two Year 10 classes. A year starts on 1 September.
+  const now = new Date(), start = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  const year = `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+  await page.addInitScript((y) => {
+    if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("mathsdock.myClasses", JSON.stringify([{ code: "9T", year: y }, { code: "10T", year: y }, { code: "10K", year: y }])); }
+  }, year);
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(present.getByRole("button", { name: "Teaching 9T" })).toBeVisible();
+  // Still changeable: Change class asks again, with My classes first.
+  await present.locator(".present-class").getByRole("button", { name: "Change class" }).click();
+  await expect(present.locator(".present-class")).toContainText("Teaching which class?");
+  await present.locator(".present-class").getByRole("group", { name: "My classes" }).getByRole("button", { name: "10K" }).click();
+  await expect(present.getByRole("button", { name: "Teaching 10K" })).toBeVisible();
+  // A class chosen by hand is the one this booklet opens with next time.
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByRole("region", { name: /^Present A7\.04/ }).getByRole("button", { name: "Teaching 10K" })).toBeVisible();
+  // With two classes in the year, nothing is assumed.
+  await page.evaluate((y) => localStorage.setItem("mathsdock.myClasses", JSON.stringify([{ code: "9T", year: y }, { code: "9K", year: y }])), year);
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-03-lesson-booklet");
+  const other = page.getByRole("region", { name: /^Present A7\.03/ });
+  await expect(other.locator(".present-class")).toContainText("Teaching which class?");
+  await expect(other.getByRole("button", { name: "Choose a class" })).toBeVisible();
+});
+
 test("a class keeps its ink and where it stopped, and another class starts clean", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");

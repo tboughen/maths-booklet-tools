@@ -19,7 +19,7 @@ import { overlayColour, overlayPreference, type Overlay } from "../../bank/overl
 import { OverlaySquares } from "../../bank/OverlaySquares";
 import { starterNumbers, type Library, type LibraryFile, type Resource } from "../model";
 import { readSettings, useSettingsSync } from "../../site/siteSettings";
-import { thisYearsClasses } from "../../settings/classes";
+import { onlyClassInYear, thisYearsClasses } from "../../settings/classes";
 import { classRecord, className, dropDraft, lastBuildFor, lastClass, loadClass, loadClassSite, loadDraft, localBuilds, newerRecord, recentClasses, rememberClass, rememberLastClass, saveClass, saveClassSite, saveDraft, setTeacher, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
@@ -261,14 +261,17 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   useEffect(() => { if (who !== undefined) setRecent(recentClasses()); }, [who]);
   // Present opens with the class this teacher last taught from this booklet, so its ink is there at once (Tim, 8 Dec
   // 2026: ink written in Display was missing when the lesson was opened again).
+  // With none remembered, it opens with the teacher's only class in the booklet's year in Settings › My classes
+  // (Tim, 10 Dec 2026: an NP17 lesson is Year 10 and 10T is his only Year 10 class). Change class still picks another.
   const picked = useRef("");
   const resourceId = build?.resource.id;
+  const resourceYear = build?.resource.year;
   useEffect(() => {
     if (who === undefined || !resourceId || picked.current === resourceId) return;
     picked.current = resourceId;
-    const last = lastClass(resourceId);
+    const last = lastClass(resourceId) ?? onlyClassInYear(thisYearsClasses(readSettings().classes).map((c) => c.code), resourceYear);
     if (last) setCls((c) => c ?? last);
-  }, [who, resourceId]);
+  }, [who, resourceId, resourceYear]);
   // Whichever way a class is in use on a booklet (chosen, picked for it, or carried from its starter), it is the one
   // the booklet opens with next time.
   useEffect(() => { if (who !== undefined && cls && resourceId) rememberLastClass(resourceId, cls); }, [who, cls, resourceId]);

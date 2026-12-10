@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Library, Resource } from "../library/model";
-import { chipWords, classCode, lastSchoolYear, placeOf, placesOnUnit, schoolYear, sharedNotices, thisYearsClasses, type SharedPlace } from "./classes";
+import { chipWords, classCode, classYearGroup, onlyClassInYear, lastSchoolYear, placeOf, placesOnUnit, schoolYear, sharedNotices, thisYearsClasses, type SharedPlace } from "./classes";
 
 const res = (r: Partial<Resource>): Resource => ({ id: "x", year: 9, unit: "A7", version: "Main", title: "T", type: "lesson-booklet", status: "ready", updated: "2026-12-01", files: [], history: [], ...r });
 const list = { schema: "mathsdock-library-served/2", published: "", years: [], resources: [res({ id: "y9-a7-06", lesson: "A7.06", title: "Gradients" }), res({ id: "y9-a7-unit", type: "unit-booklet", part: "A7b" })] } as Library;
@@ -36,5 +36,17 @@ describe("My classes", () => {
     const [notice, ...rest] = sharedNotices(list, places);
     expect(rest).toEqual([]);
     expect(notice).toMatchObject({ key: "shared:9T:2026-12-05T07:00:00.000Z", year: 9, unit: "A7", words: "TB now shares where 9T is up to: A7 lesson 6, side 4" });
+  });
+  it("finds the teacher's only class in a year group", () => {
+    expect(classYearGroup("10T")).toBe(10);
+    expect(classYearGroup("7ab3")).toBe(7);
+    expect(classYearGroup("T10")).toBeUndefined();
+    expect(onlyClassInYear(["10T", "9T", "11K"], 10)).toBe("10T");
+    expect(onlyClassInYear(["1T", "10T"], 1)).toBeUndefined();
+    expect(onlyClassInYear(["10T", "10t"], 10)).toBe("10T");
+    expect(onlyClassInYear(["9T", "9E"], 9)).toBeUndefined();
+    expect(onlyClassInYear(["9T"], 10)).toBeUndefined();
+    expect(onlyClassInYear(["10T"], 110)).toBeUndefined();
+    expect(onlyClassInYear(["10T"], undefined)).toBeUndefined();
   });
 });
