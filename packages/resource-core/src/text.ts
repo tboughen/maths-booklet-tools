@@ -169,6 +169,8 @@ export const titleRuns = (source: string, maths: boolean, base: FontStyle = "bol
  */
 export const lineRuns = (source: string, maths: boolean, base: FontStyle = "bold"): Run[] =>
   maths ? parseRuns(source, base, true) : titleRuns(source, false, base);
+/** A line's stacked fractions written flat (3/4), so a reported fraction never spills out of its one-line row. */
+export const flatFractions = (runs: Run[]): Run[] => runs.map((r) => (r.frac ? { text: `${r.frac.num}/${r.frac.den}`, style: r.style } : r));
 
 const textWidth = (text: string, style: FontStyle, size: number) => [...text].reduce((w, c) => w + advance(c, style), 0) * size;
 /** Letters in a fraction print in italic, as maths letters do; digits and signs stay upright. */

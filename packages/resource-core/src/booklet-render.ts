@@ -2,7 +2,7 @@ import { typesetForPrint } from "./typeset";
 import { answerRule, at, card, countSpaces, fixedWidth, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, items, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
 import type { Card, Item, Leaf } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
-import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, lineRuns, textSvg, titleRuns, wrap, type Line } from "./text";
+import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, flatFractions, lineRuns, textSvg, titleRuns, wrap, type Line } from "./text";
 import type { FontStyle } from "./metrics";
 import { LESSON_WORDS, checkInWords, coverTagLines, endLabel, lessonLabel, lessonLabels, tileLines, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Front, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Revision, type Section, NCETM_LINKS_PER_LESSON, headingChip, type Misconception } from "./booklet";
 
@@ -1159,8 +1159,9 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
       out.push(rect(x0 + 0.17, y + 0.17, leftW - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
       out.push(rect(x0 + 2.4, y + (h - 5) / 2, cw, 5, `rx="1.2" fill="${st.tint}"`));
       out.push(textSvg([{ text: m.code, style: "bold" }], x0 + 2.4 + cw / 2, y + h / 2 + pt(9) * 0.36, pt(9), st.navy, "middle"));
-      const runs = lineRuns(m.text, !!ctx.maths, "regular");
-      if (runs.some((r) => r.frac)) issues.push({ lesson: 0, page: 1, message: `"${m.text}" has a fraction, which cannot stack on a "You have met" line: write it another way.` });
+      const parsed = lineRuns(m.text, !!ctx.maths, "regular");
+      const runs = flatFractions(parsed);
+      if (parsed.some((r) => r.frac)) issues.push({ lesson: 0, page: 1, message: `"${m.text}" has a fraction, which cannot stack on a "You have met" line: write it another way.` });
       if (lineWidth(runs, F.chip) > leftW - cw - 9) issues.push({ lesson: 0, page: 1, message: `"${m.text}" is too long for its "You have met" line: shorten it.` });
       out.push(textSvg(runs, x0 + cw + 5, y + h / 2 + F.chip * 0.36, F.chip, st.ink));
       y += h + 1.8;
@@ -1207,8 +1208,9 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
     const titleX = x0 + 9;
     const room = pageX - 12 - titleX;
     const smallW = r.small ? plainWidth(r.small, R.code) + 2.5 : 0;
-    const runs = lineRuns(r.title, !!ctx.maths);
-    if (runs.some((q) => q.frac)) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" has a fraction, which cannot stack on a route line: give it a short pupil title (front.routeTitles).` });
+    const parsed = lineRuns(r.title, !!ctx.maths);
+    const runs = flatFractions(parsed);
+    if (parsed.some((q) => q.frac)) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" has a fraction, which cannot stack on a route line: give it a short pupil title (front.routeTitles).` });
     if (lineWidth(runs, R.title) > room - smallW) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" is too long for one line: give it a short pupil title (front.routeTitles).` });
     out.push(textSvg(runs, titleX, cy + R.title * 0.36, R.title, st.ink));
     if (r.small) out.push(textSvg(parseRuns(r.small), titleX + lineWidth(runs, R.title) + 2.5, cy + R.title * 0.36, R.code, st.ink));
