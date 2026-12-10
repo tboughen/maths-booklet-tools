@@ -162,6 +162,14 @@ function mathsLetters(runs: Run[]): Run[] {
 export const titleRuns = (source: string, maths: boolean, base: FontStyle = "bold"): Run[] =>
   maths ? mathsLetters(parseRuns(source, base)) : parseRuns(source, base);
 
+/**
+ * One line of front-page text (a "You have met" line, a route title): typeset letters in the maths font and, with
+ * maths notation on, powers raised (10^4, x^n, 3.5 × 10^{−3}) as in the booklet's questions. A fraction would stack
+ * taller than the line, so callers report one rather than print it.
+ */
+export const lineRuns = (source: string, maths: boolean, base: FontStyle = "bold"): Run[] =>
+  maths ? parseRuns(source, base, true) : titleRuns(source, false, base);
+
 const textWidth = (text: string, style: FontStyle, size: number) => [...text].reduce((w, c) => w + advance(c, style), 0) * size;
 /** Letters in a fraction print in italic, as maths letters do; digits and signs stay upright. */
 export const fracStyle = (c: string): FontStyle => (/[A-Za-z]/.test(c) ? "maths" : "regular");

@@ -2,7 +2,7 @@ import { typesetForPrint } from "./typeset";
 import { answerRule, at, card, countSpaces, fixedWidth, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, items, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
 import type { Card, Item, Leaf } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
-import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
+import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, lineRuns, textSvg, titleRuns, wrap, type Line } from "./text";
 import type { FontStyle } from "./metrics";
 import { LESSON_WORDS, checkInWords, coverTagLines, endLabel, lessonLabel, lessonLabels, tileLines, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Front, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Revision, type Section, NCETM_LINKS_PER_LESSON, headingChip, type Misconception } from "./booklet";
 
@@ -1055,13 +1055,31 @@ export const FRONT = {
   nameRoom: 10,
   mid: { top: 66, h: 74, figW: 70, gap: 6 },
   goal: pt(13),
+  /** The line under the goal saying how. */
+  detail: A4.small,
   chip: pt(9.5),
+  /** One "You have met" line. */
+  chipH: 8.4,
   route: { gap: 5, row: 11.6, rowAnswers: 10, title: pt(11.5), code: pt(9), box: 6 },
   footBottom: 9,
   /** The ANSWERS letters on a front cover (N46 band, smaller so the route still fits): 16.5 mm type, about 12 mm capitals. */
   answersSize: 16.5,
   words: { title: pt(15), word: pt(11), meaning: pt(9.5), gap: 2, colGap: 3, pad: 1.2, minText: 28, maxPic: 60, tick: 5 },
-} as const;
+};
+/**
+ * The ELC profile's front pages (N48 with N50): larger goal, "You have met", route and word-card text, taller rows
+ * and tick boxes, as the profile's lessons print. Nothing is ever shrunk back to fit: use fewer words instead.
+ */
+export const FRONT_ELC: typeof FRONT = {
+  ...FRONT,
+  goal: pt(15),
+  detail: pt(12),
+  chip: pt(12),
+  chipH: 10,
+  route: { ...FRONT.route, row: 13, rowAnswers: 11.5, title: pt(13), code: pt(10), box: 7 },
+  words: { ...FRONT.words, word: pt(13), meaning: pt(12), minText: 34, tick: 6 },
+};
+const frontSizes = (doc: Booklet["document"]) => (doc.profile === "elc" ? FRONT_ELC : FRONT);
 
 /** The pupil title of each lesson on the route: the front's short title, else the lesson's own. */
 export function routeTitle(doc: Booklet["document"], i: number): string {
@@ -1073,7 +1091,7 @@ function tickBox(x: number, y: number, size: number, st: HouseStyle) {
 }
 
 function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; retrievalPage: number | null; revisionPage: number | null }, st: HouseStyle, ctx: BCtx, issues: BookletIssue[], view: "pupil" | "answers"): string {
-  const F = FRONT;
+  const F = frontSizes(doc);
   const front = doc.front!;
   const x0 = A4.marginX;
   const out: string[] = [];
@@ -1126,7 +1144,7 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
   {
     const pad = 3.2;
     const goal = para(front.goal, leftW - pad * 2 - 1.2, st, { size: F.goal, style: "bold", fill: st.ink, maths: ctx.maths });
-    const detail = front.goalDetail.trim() ? para(front.goalDetail, leftW - pad * 2 - 1.2, st, { size: A4.small, fill: st.muted, maths: ctx.maths }) : { h: 0, svg: "" };
+    const detail = front.goalDetail.trim() ? para(front.goalDetail, leftW - pad * 2 - 1.2, st, { size: F.detail, fill: st.muted, maths: ctx.maths }) : { h: 0, svg: "" };
     const h = goal.h + (detail.h ? 1 + detail.h : 0) + pad * 2;
     out.push(rect(x0, y, leftW, h, `rx="2" fill="${st.tint}"`), rect(x0, y, 1.2, h, `fill="${st.navy}"`), at(goal, x0 + 1.2 + pad, y + pad));
     if (detail.h) out.push(at(detail, x0 + 1.2 + pad, y + pad + goal.h + 1));
@@ -1136,12 +1154,13 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
     out.push(label("You have met", y));
     y += lh(S.body) + 1.6;
     for (const m of front.met) {
-      const h = 8.4;
+      const h = F.chipH;
       const cw = Math.max(11, plainWidth(m.code, pt(9), "bold") + 3);
       out.push(rect(x0 + 0.17, y + 0.17, leftW - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
       out.push(rect(x0 + 2.4, y + (h - 5) / 2, cw, 5, `rx="1.2" fill="${st.tint}"`));
       out.push(textSvg([{ text: m.code, style: "bold" }], x0 + 2.4 + cw / 2, y + h / 2 + pt(9) * 0.36, pt(9), st.navy, "middle"));
-      const runs = titleRuns(m.text, !!ctx.maths, "regular");
+      const runs = lineRuns(m.text, !!ctx.maths, "regular");
+      if (runs.some((r) => r.frac)) issues.push({ lesson: 0, page: 1, message: `"${m.text}" has a fraction, which cannot stack on a "You have met" line: write it another way.` });
       if (lineWidth(runs, F.chip) > leftW - cw - 9) issues.push({ lesson: 0, page: 1, message: `"${m.text}" is too long for its "You have met" line: shorten it.` });
       out.push(textSvg(runs, x0 + cw + 5, y + h / 2 + F.chip * 0.36, F.chip, st.ink));
       y += h + 1.8;
@@ -1173,7 +1192,7 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
   const row = view === "answers" ? R.rowAnswers : R.row;
   const rows: { num: string; title: string; small: string; page: number | null; boxes: boolean; review?: boolean }[] = doc.lessons.map((l, i) => ({ num: String(i + 1 + lessonShift(doc)), title: routeTitle(doc, i), small: l.code, page: plan.lessonPages[i] ?? null, boxes: true }));
   if (doc.retrieval && plan.retrievalPage) rows.push({ num: "", title: doc.retrieval.title, small: "test yourself", page: plan.retrievalPage, boxes: false, review: true });
-  if (doc.revision && plan.revisionPage) rows.push({ num: "", title: doc.revision.title, small: "revision page", page: plan.revisionPage, boxes: false, review: true });
+  if (doc.revision && plan.revisionPage) rows.push({ num: "", title: doc.revision.title, small: doc.revision.kind === "check" ? "end of topic check" : "revision page", page: plan.revisionPage, boxes: false, review: true });
   const spineTop = y + row / 2;
   out.push(rect(x0 + 3.2, spineTop, 0.6, (rows.length - 1) * row, `fill="${st.navy}"`));
   rows.forEach((r) => {
@@ -1188,7 +1207,8 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
     const titleX = x0 + 9;
     const room = pageX - 12 - titleX;
     const smallW = r.small ? plainWidth(r.small, R.code) + 2.5 : 0;
-    const runs = titleRuns(r.title, !!ctx.maths);
+    const runs = lineRuns(r.title, !!ctx.maths);
+    if (runs.some((q) => q.frac)) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" has a fraction, which cannot stack on a route line: give it a short pupil title (front.routeTitles).` });
     if (lineWidth(runs, R.title) > room - smallW) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" is too long for one line: give it a short pupil title (front.routeTitles).` });
     out.push(textSvg(runs, titleX, cy + R.title * 0.36, R.title, st.ink));
     if (r.small) out.push(textSvg(parseRuns(r.small), titleX + lineWidth(runs, R.title) + 2.5, cy + R.title * 0.36, R.code, st.ink));
@@ -1230,7 +1250,7 @@ function wordPictureWidth(word: Front["words"][number], ctx: BCtx): number {
 }
 
 function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: BookletIssue[], pageNo: number): string {
-  const F = FRONT.words;
+  const F = frontSizes(doc).words;
   const front = doc.front!;
   const x0 = A4.marginX;
   const out: string[] = [];
