@@ -197,3 +197,28 @@ describe("where each card is drawn, for editing on the page", () => {
     expect(n43(sketch, { year: 7 }).findings.some((f) => f.check === "N43")).toBe(false);
   });
 });
+
+describe("N51 Model boards ship with the lesson (Tim, 10 Dec 2026)", () => {
+  const lesson = {
+    sections: [
+      { kind: "check-in", title: "", endBanner: "End of check-in", cards: [] },
+      { kind: "worked", title: "Skill one", startBanner: "Stage 1", cards: [] },
+      { kind: "practice", title: "First steps", cards: [] },
+      { kind: "practice", title: "Your turn", cards: [] },
+      { kind: "diagnostic", title: "", endBanner: "End of stage 1", cards: [] },
+      { kind: "worked", title: "Skill two", startBanner: "Stage 2", cards: [] },
+      { kind: "practice", title: "Your turn", cards: [] },
+      { kind: "challenge", title: "", cards: [] },
+    ],
+  };
+  const n51 = (launches: unknown[], lessons = [lesson]) =>
+    scriptChecks({ source: { working: [], booklet: { document: { lessons } }, launches }, lesson, lessonNumber: 1, pages: {} }).findings.filter((f) => f.check === "N51");
+  it("fails each skill with no board, and passes once each has one (past First steps too)", () => {
+    expect(n51([]).map((f) => f.where)).toEqual(['"Skill one" (section 2)', '"Skill two" (section 6)']);
+    expect(n51([{ lesson: 0, section: 3, card: 0 }]).map((f) => f.where)).toEqual(['"Skill two" (section 6)']);
+    expect(n51([{ lesson: 0, section: 2, card: 0 }, { lesson: 0, section: 6, card: 0 }])).toEqual([]);
+  });
+  it("leaves unit booklets alone: they gather their lessons' boards", () => {
+    expect(n51([], [lesson, lesson])).toEqual([]);
+  });
+});

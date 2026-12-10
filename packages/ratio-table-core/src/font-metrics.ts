@@ -148,5 +148,6 @@ const italic: Record<string, number> = {
   "\u2212": 0.72,
 };
 export function glyphAdvance(character: string, useItalic = false): number {
-  return (useItalic ? italic : regular)[character] ?? 1;
+  // A no-break space (between thousands) is as wide as a space.
+  return (useItalic ? italic : regular)[character === "\u00a0" ? " " : character] ?? 1;
 }

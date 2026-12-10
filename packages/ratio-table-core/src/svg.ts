@@ -55,10 +55,22 @@ export function textWidth(text: string, size = FONT, italic = false): number {
 function printed(value: string) {
   return value.replaceAll("-", "−");
 }
+/**
+ * Numbers of five or more digits print with a space between thousands, as on exam papers: 40000 prints 40 000, 4500
+ * stays 4500 (Tim, 10 Dec 2026). A no-break space, so a number never splits. Digits after a decimal point are left.
+ */
+export function groupThousands(value: string): string {
+  return value.replace(/(^|[^\d.])(\d{5,})/g, (_, before: string, digits: string) => before + digits.replace(/\B(?=(\d{3})+$)/g, "\u00a0"));
+}
+/** A saved number split for printing (numberParts), each part grouped in thousands. */
+function printedParts(value: string) {
+  const { whole, top, bottom } = numberParts(printed(value));
+  return { whole: groupThousands(whole), top: top === undefined ? top : groupThousands(top), bottom: bottom === undefined ? bottom : groupThousands(bottom) };
+}
 /** The gap between a mixed number's whole part and its stacked fraction. */
 const MIXED_GAP = 4;
 export function numberWidth(value: string, size = FONT): number {
-  const { whole, top, bottom } = numberParts(printed(value));
+  const { whole, top, bottom } = printedParts(value);
   if (top === undefined || bottom === undefined) return textWidth(whole, size);
   const fraction = Math.max(textWidth(top, part(size)), textWidth(bottom, part(size))) + 10;
   return whole ? textWidth(whole, size) + MIXED_GAP + fraction : fraction;
@@ -193,7 +205,7 @@ function text(
   return `<text fill="${fill}" x="${x}" y="${baseline}" font-size="${size}" text-anchor="middle"${italic ? ' font-style="italic"' : ""}>${escape(value)}</text>`;
 }
 function number(value: string, x: number, y: number, size = FONT, fill = INK): string {
-  const { whole, top, bottom } = numberParts(printed(value));
+  const { whole, top, bottom } = printedParts(value);
   if (top === undefined || bottom === undefined) return text(whole, x, y + size * 0.31, size, false, fill);
   if (whole) {
     // A mixed number: the whole number at full size beside a stacked fraction, centred as one.
