@@ -71,7 +71,7 @@ export const notEvent: QuestionFamily<NotValues> = {
   // A second way: read the printed probability back as an exact fraction, take it from 1, write it the same way.
   check: (v) => write(sub(frac(1), read(printed(v.n, v.d, v.form))), v.d, v.form),
 
-  key: (v) => `${v.event}|${v.form}|${v.n}/${v.d}|${v.backwards ? "b" : ""}`,
+  key: (v) => `${v.form}|${v.n}/${v.d}|${v.backwards ? "b" : ""}`, // the maths only, never the event word
   features: (v) => ({ form: v.form, places: v.form === "fraction" ? "fraction" : v.n % 10 ? 2 : 1, d: v.form === "fraction" ? v.d : 100 }),
 
   card(v) {
@@ -160,7 +160,7 @@ export const sumToOne: QuestionFamily<SumValues> = {
     return write(div(restOf(known), frac(v.missing.length)), v.d, v.form);
   },
 
-  key: (v) => `${v.context}|${v.form}|${v.d}|${v.values.join(",")}|${v.missing.join("")}`,
+  key: (v) => `${v.form}|${v.d}|${v.values.join(",")}|${v.missing.join("")}`, // the maths only, never the labels
   features: (v) => ({ size: v.size, form: v.form, missing: v.missing.length, context: CONTEXTS[v.context].label }),
 
   card(v) {

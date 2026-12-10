@@ -124,7 +124,7 @@ export const frequencyTreeFamily: QuestionFamily<TreeValues> = {
     return list(hiddenOf(v).map((p) => known.get(p)!));
   },
 
-  key: (v) => `${v.ctx}|${ORDER.map((p) => v.tree[p]).join(",")}|${v.mode}|${v.shown.join("")}`,
+  key: (v) => `${ORDER.map((p) => v.tree[p]).join(",")}|${v.mode}|${v.shown.join("")}`, // the numbers only, never the context
   features: (v) => ({ mode: v.mode, first: v.shown.includes("a") ? "a" : v.shown.includes("b") ? "b" : "words", ends: v.shown.filter((p) => p.length === 2).join("") || "words", context: v.ctx }),
 
   card(v) {
@@ -209,7 +209,7 @@ export const treeProbability: QuestionFamily<TreeProbValues> = {
     return overDenominator(add(frac(total - others, total), frac(0)), total);
   },
 
-  key: (v) => `${v.ctx}|${ORDER.map((p) => v.tree[p]).join(",")}|${v.kind}|${v.first}${v.second}`,
+  key: (v) => `${ORDER.map((p) => v.tree[p]).join(",")}|${v.kind}|${v.first}${v.second}`, // the numbers only
   features: (v) => ({ kind: v.kind, first: v.kind === "ends" ? "both" : v.first, second: v.kind === "branch" ? "both" : v.second, context: v.ctx }),
 
   card(v) {

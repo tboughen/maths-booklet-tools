@@ -149,7 +149,7 @@ export const listOutcomes: QuestionFamily<ListValues> = {
     return list(walkOnce(labels.map((l) => word(l, colours))));
   },
 
-  key: (v) => (v.mode === "bag" ? `bag|${v.groups.map((g) => g.join("")).join(",")}` : v.mode === "event" ? `event|${v.object}|${v.n}|${v.rule}|${v.k}` : `${v.mode}|${v.labels.join("")}`),
+  key: (v) => (v.mode === "bag" ? `bag|${v.groups.map((g) => g.join("")).join(",")}` : v.mode === "event" ? `event|${v.n}|${v.rule}|${v.k}` : `${v.mode}|${v.labels.join("")}`),
   features: (v) => ({
     object: v.mode === "event" ? v.object : v.mode,
     outcomes: v.mode === "event" ? v.rule : v.mode === "bag" ? v.groups.length : new Set(v.labels).size,
@@ -354,7 +354,7 @@ function systematic(v: SystematicValues): string[] {
 
 export const systematicList: QuestionFamily<SystematicValues> = {
   id: "sp3.03-systematic-list",
-  version: 1,
+  version: 2, // 10 Dec review: four-card starts stay inside the letter list
   objective: "SP3.03",
   title: "List outcomes systematically",
   levels: [
@@ -372,7 +372,7 @@ export const systematicList: QuestionFamily<SystematicValues> = {
     if (kind === "race") return { kind, people: r.shuffle(NAMES.map((_, i) => i)).slice(0, 3).sort((a, b) => a - b) };
     if (kind === "captain") return { kind, people: r.shuffle(NAMES.map((_, i) => i)).slice(0, r.int(3, 4)).sort((a, b) => a - b) };
     if (kind === "start") {
-      const start = r.int(0, 22);
+      const start = r.int(0, 19); // four letters in a row from the 23-letter list
       return { kind, letters: Array.from({ length: 4 }, (_, i) => "ABCDEFGHJKMNPQRSTUVWXYZ"[start + i]) };
     }
     return { kind, digits: r.shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]).slice(0, 3).sort() };

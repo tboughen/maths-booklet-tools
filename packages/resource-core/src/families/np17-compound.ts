@@ -33,6 +33,11 @@ export function decimalText(f: Fraction): string {
   }
   throw new Error(`${f.n}/${f.d} is not a short decimal.`);
 }
+/** A printed decimal ("0.0025") read back digit by digit as an exact fraction. */
+function readDecimalText(s: string): Fraction {
+  const [w, d = ""] = s.split(".");
+  return frac(Number(w) * 10 ** d.length + (d ? Number(d) : 0), 10 ** d.length);
+}
 const isShort = (f: Fraction, dp: number) => mul(f, frac(10 ** dp)).d === 1;
 const dec = (f: Fraction) => num(Number(decimalText(f)));
 
@@ -54,7 +59,7 @@ const h = (x: string) => `[${x}]`;
 const FURNITURE = ["table", "bench", "cabinet", "chair", "cupboard", "desk", "stool", "bed"] as const;
 const BOXES = ["crate", "box", "block", "chest"] as const;
 // Leg ends and box faces (cm): sizes a booklet uses.
-const LEG_CM = [5, 10, 20, 25, 40, 50] as const;
+const LEG_CM = [5, 10, 15, 20, 25] as const; // table and chair leg ends are at most 25 cm across
 const BOX_M = [frac(1, 5), frac(2, 5), frac(1, 2), frac(1), frac(3, 2), frac(2), frac(5, 2), frac(3)] as const;
 const FACE_CM = [10, 20, 25, 30, 40, 50, 60, 80] as const;
 
@@ -87,7 +92,7 @@ const metres = (cm: number) => decimalText(frac(cm, 100));
 
 export const pressure: QuestionFamily<PressureValues> = {
   id: "np17.14-pressure",
-  version: 1,
+  version: 2, // 10 Dec review: no 1 m² areas, leg ends at most 25 cm
   objective: "NP17.14",
   title: "Pressure problems",
   levels: [
@@ -138,14 +143,22 @@ export const pressure: QuestionFamily<PressureValues> = {
     }
     if (v.mode === "cm" && v.sides[0] === v.sides[1]) out.push("The face is a rectangle, not a square, so both sides are read.");
     if (!isShort(areaM2(v), 4)) out.push("The area in m² is a short decimal.");
+    const area = areaM2(v);
+    if (area.n === area.d) out.push("The area is not exactly 1 m², so the ratio table never divides or multiplies by 1.");
     return out;
   },
 
   answer: (v) => (v.mode === "force" ? `${num(v.weight)} N` : `${num(pressureOf(v).n)} N/m²`),
 
-  // A second way: the area in cm² (whole numbers), the pressure in N/cm², then × 10 000 for N/m²; backwards, the
-  // force on each cm² times the cm² altogether.
+  // A second way: the area in cm² (whole numbers), the pressure in N/cm², then × 10 000 for N/m². Backwards, from
+  // the printed values only: the pressure printed × the leg area printed × the number of legs.
   check(v) {
+    if (v.mode === "force") {
+      const printedPressure = frac(Number(num(pressureOf(v).n).replace(/\D/g, "")));
+      const printedLeg = readDecimalText(decimalText(frac(v.sides[0] * v.sides[1], 10_000)));
+      const w = mul(mul(printedPressure, printedLeg), frac(v.legs ?? 1));
+      return w.d === 1 ? `${num(w.n)} N` : "not whole";
+    }
     let cm2: number;
     if (v.mode === "face") {
       const es = (v.edges ?? []).map((e) => (e[0] * 100) / e[1]).sort((a, b) => a - b);
@@ -153,7 +166,6 @@ export const pressure: QuestionFamily<PressureValues> = {
     } else cm2 = v.sides[0] * v.sides[1] * (v.mode === "cm" ? 1 : v.legs ?? 1);
     const perCm2 = frac(v.weight, cm2);
     const perM2 = mul(perCm2, frac(10_000));
-    if (v.mode === "force") return `${num(mul(div(perM2, frac(10_000)), frac(cm2)).n)} N`;
     return perM2.d === 1 ? `${num(perM2.n)} N/m²` : "not whole";
   },
 
@@ -307,7 +319,7 @@ export const speed: QuestionFamily<SpeedValues> = {
     return `${dec(div(frac(60 * (v.d[0] + v.d[1])), add(min1, min2)))} km/h`;
   },
 
-  key: (v) => `${v.mode}|${v.who}|${v.d.join(",")}|${v.s.join(",")}|${v.m.join(",")}`,
+  key: (v) => `${v.mode}|${v.d.join(",")}|${v.s.join(",")}|${v.m.join(",")}`, // the maths only, never who
   features: (v) => ({ mode: v.mode, mover: MOVERS[v.who][0], whole: asked(v).d === 1 ? "whole" : "decimal" }),
 
   card(v) {

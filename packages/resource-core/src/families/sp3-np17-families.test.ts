@@ -8,17 +8,18 @@ import { pressure, speed } from "./np17-compound";
 import { cardFit } from "./family-fit";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
-// [family, fewest distinct questions a level, highest share of one answer]
+// [family, fewest distinct questions a level (from 3,000 seeds; keys are the maths only, never context words),
+//  highest share of one answer]
 const FAMILIES: [QuestionFamily<unknown>, number[], number][] = [
-  [listOutcomes as QuestionFamily<unknown>, [600, 2000, 40], 0.25],
-  [oneEventTable as QuestionFamily<unknown>, [2000, 1500, 2500], 0.2],
-  [systematicList as QuestionFamily<unknown>, [150, 800], 0.05],
-  [notEvent as QuestionFamily<unknown>, [600, 500, 900], 0.1],
-  [sumToOne as QuestionFamily<unknown>, [1500, 2000, 600, 1200], 0.15],
-  [frequencyTreeFamily as QuestionFamily<unknown>, [2500, 2500, 2500], 0.05],
-  [treeProbability as QuestionFamily<unknown>, [2500, 2500, 2500], 0.05],
-  [pressure as QuestionFamily<unknown>, [800, 2000, 800, 500], 0.15],
-  [speed as QuestionFamily<unknown>, [2000, 2000, 2000], 0.1],
+  [listOutcomes as QuestionFamily<unknown>, [750, 2500, 40], 0.25],
+  [oneEventTable as QuestionFamily<unknown>, [2350, 1750, 2650], 0.2],
+  [systematicList as QuestionFamily<unknown>, [190, 950], 0.05],
+  [notEvent as QuestionFamily<unknown>, [90, 55, 140], 0.1],
+  [sumToOne as QuestionFamily<unknown>, [1050, 1450, 330, 650], 0.15],
+  [frequencyTreeFamily as QuestionFamily<unknown>, [2900, 2900, 2900], 0.05],
+  [treeProbability as QuestionFamily<unknown>, [2900, 2900, 2900], 0.05],
+  [pressure as QuestionFamily<unknown>, [600, 2250, 600, 600], 0.15],
+  [speed as QuestionFamily<unknown>, [2500, 2300, 2400], 0.1],
 ];
 
 /** Every hidden value a card holds: answer lines, hidden table cells and hidden diagram labels. */
@@ -109,5 +110,20 @@ describe("SP3 and NP17 values and wording", () => {
     expect(speed.answer(v)).toBe("50 km/h");
     expect(speed.check(v)).toBe("50 km/h");
     expect(pressure.answer({ mode: "legs", thing: 0, weight: 360, legs: 4, sides: [10, 10] })).toBe("9000 N/m²");
+  });
+
+  it("pressure never divides or multiplies by an area of 1 m² (review, 10 Dec)", () => {
+    for (const level of [1, 2, 3, 4]) {
+      for (let i = 0; i < 400; i++) {
+        const q = makeQuestion(pressure, level, `t${level}-${i}`);
+        expect(JSON.stringify(q.card)).not.toMatch(/[÷×] 1\]/);
+      }
+    }
+  });
+
+  it("keys are the maths only: the same numbers in another context are the same question", () => {
+    expect(notEvent.key({ event: 0, form: "decimal", n: 30, d: 100, backwards: false })).toBe(notEvent.key({ event: 3, form: "decimal", n: 30, d: 100, backwards: false }));
+    const s = { mode: "speeds" as const, d: [30, 120] as [number, number], s: [60, 48] as [number, number], m: [0, 0] as [number, number] };
+    expect(speed.key({ ...s, who: 0 })).toBe(speed.key({ ...s, who: 3 }));
   });
 });
