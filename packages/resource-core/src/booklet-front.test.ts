@@ -107,4 +107,42 @@ describe("N50 front pages", () => {
     expect(issues.some((i) => i.page === 1)).toBe(true);
     expect(issues.some((i) => i.page === 2)).toBe(true);
   });
+  it("raises powers on a You have met line and in a route title, and reports a fraction there", () => {
+    const f = { ...front(), met: [{ code: "NP10", text: "Standard form: 35 000 = 3.5 × 10^4" }], routeTitles: ["Powers of 10^n", ""] };
+    const r = renderBooklet(booklet(f));
+    expect(r.issues.filter((i) => i.page === 1)).toEqual([]);
+    // The power is a raised tspan, never the typed caret.
+    expect(r.pages[0]).not.toContain("10^4");
+    expect(r.pages[0]).toMatch(/<tspan[^>]*dy="-[^"]+"[^>]*>4<\/tspan>/);
+    expect(r.pages[0]).not.toContain("10^n");
+    const frac = renderBooklet(booklet({ ...front(), met: [{ code: "NP4", text: "Fractions like {3/4}" }] }));
+    expect(frac.issues.some((i) => i.page === 1 && /cannot stack/.test(i.message))).toBe(true);
+  });
+
+  it("prints the ELC profile's front pages larger, and names a Topic check on the route", () => {
+    const make = (profile: "elc" | null) =>
+      validateBooklet({
+        ...booklet(),
+        document: {
+          ...booklet().document,
+          profile: profile ?? undefined,
+          revision: { title: "Topic check", kind: "check", cards: [{ title: "One", items: [{ type: "text", text: "Count them." }] }] },
+        },
+      });
+    const plain = renderBooklet(make(null)).pages[0];
+    const elc = renderBooklet(make("elc")).pages[0];
+    const size = (svg: string, text: string) => Number(/font-size="([0-9.]+)"/.exec(svg.slice(svg.lastIndexOf("<text ", svg.indexOf(text))))?.[1]);
+    expect(size(elc, "Plot lines")).toBeGreaterThan(size(plain, "Plot lines"));
+    expect(elc).toContain("end of topic check");
+    expect(elc).not.toContain("revision page");
+  });
+  it("gives a word with a wide true-size picture a whole row, and still pairs the half cards", () => {
+    const wideGraph = { type: "diagram", diagram: { tool: "graph", spec: { axes: { x: { negativeSquares: 0, positiveSquares: 7, unitsPerSquare: 1 }, y: { negativeSquares: 0, positiveSquares: 2, unitsPerSquare: 1 } }, originLabel: "O", objects: [] } } };
+    const f = front(3);
+    f.words.splice(1, 0, { word: "wide word", meaning: "A wide picture.", picture: [wideGraph] });
+    const r = renderBooklet(booklet(f));
+    expect(r.issues.filter((i) => i.page === 2)).toEqual([]);
+    // Three half cards: two pair up around the wide row, the third sits beside the key.
+    expect(r.pages[1]).toContain("I can explain it");
+  });
 });

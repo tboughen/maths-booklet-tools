@@ -2,7 +2,7 @@ import { typesetForPrint } from "./typeset";
 import { answerRule, at, card, countSpaces, fixedWidth, GROW_MARGIN, growLastSpace, fractionBaseline, fractionLine, items, missingCharacterMessage, missingCharacters, type Ctx, type Frag, type View } from "./render";
 import type { Card, Item, Leaf } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
-import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
+import { esc, hasFraction, lineWidth, n, parseRuns, plainWidth, flatFractions, lineRuns, textSvg, titleRuns, wrap, type Line } from "./text";
 import type { FontStyle } from "./metrics";
 import { LESSON_WORDS, checkInWords, coverTagLines, endLabel, lessonLabel, lessonLabels, tileLines, lessonShift, lessonWords, sectionTitle, type LessonWords, type Booklet, type Front, type Intro, type Lesson, type QuestionLabel, type Retrieval, type Revision, type Section, NCETM_LINKS_PER_LESSON, headingChip, type Misconception } from "./booklet";
 
@@ -1055,13 +1055,33 @@ export const FRONT = {
   nameRoom: 10,
   mid: { top: 66, h: 74, figW: 70, gap: 6 },
   goal: pt(13),
+  /** The line under the goal saying how. */
+  detail: A4.small,
   chip: pt(9.5),
+  /** One "You have met" line. */
+  chipH: 8.4,
   route: { gap: 5, row: 11.6, rowAnswers: 10, title: pt(11.5), code: pt(9), box: 6 },
   footBottom: 9,
   /** The ANSWERS letters on a front cover (N46 band, smaller so the route still fits): 16.5 mm type, about 12 mm capitals. */
   answersSize: 16.5,
   words: { title: pt(15), word: pt(11), meaning: pt(9.5), gap: 2, colGap: 3, pad: 1.2, minText: 28, maxPic: 60, tick: 5 },
-} as const;
+};
+/**
+ * The ELC profile's front pages (N48 with N50): larger goal, "You have met", route and word-card text, taller rows
+ * and tick boxes, as the profile's lessons print. Nothing is ever shrunk back to fit: use fewer words instead.
+ */
+export const FRONT_ELC: typeof FRONT = {
+  ...FRONT,
+  // Early number pictures are drawn large (a ten frame is 77 mm): a wider picture box, never a smaller picture.
+  mid: { ...FRONT.mid, figW: 84 },
+  goal: pt(15),
+  detail: pt(12),
+  chip: pt(12),
+  chipH: 10,
+  route: { ...FRONT.route, row: 13, rowAnswers: 11.5, title: pt(13), code: pt(10), box: 7 },
+  words: { ...FRONT.words, word: pt(13), meaning: pt(12), minText: 34, tick: 6 },
+};
+const frontSizes = (doc: Booklet["document"]) => (doc.profile === "elc" ? FRONT_ELC : FRONT);
 
 /** The pupil title of each lesson on the route: the front's short title, else the lesson's own. */
 export function routeTitle(doc: Booklet["document"], i: number): string {
@@ -1073,7 +1093,7 @@ function tickBox(x: number, y: number, size: number, st: HouseStyle) {
 }
 
 function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; retrievalPage: number | null; revisionPage: number | null }, st: HouseStyle, ctx: BCtx, issues: BookletIssue[], view: "pupil" | "answers"): string {
-  const F = FRONT;
+  const F = frontSizes(doc);
   const front = doc.front!;
   const x0 = A4.marginX;
   const out: string[] = [];
@@ -1126,7 +1146,7 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
   {
     const pad = 3.2;
     const goal = para(front.goal, leftW - pad * 2 - 1.2, st, { size: F.goal, style: "bold", fill: st.ink, maths: ctx.maths });
-    const detail = front.goalDetail.trim() ? para(front.goalDetail, leftW - pad * 2 - 1.2, st, { size: A4.small, fill: st.muted, maths: ctx.maths }) : { h: 0, svg: "" };
+    const detail = front.goalDetail.trim() ? para(front.goalDetail, leftW - pad * 2 - 1.2, st, { size: F.detail, fill: st.muted, maths: ctx.maths }) : { h: 0, svg: "" };
     const h = goal.h + (detail.h ? 1 + detail.h : 0) + pad * 2;
     out.push(rect(x0, y, leftW, h, `rx="2" fill="${st.tint}"`), rect(x0, y, 1.2, h, `fill="${st.navy}"`), at(goal, x0 + 1.2 + pad, y + pad));
     if (detail.h) out.push(at(detail, x0 + 1.2 + pad, y + pad + goal.h + 1));
@@ -1136,12 +1156,14 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
     out.push(label("You have met", y));
     y += lh(S.body) + 1.6;
     for (const m of front.met) {
-      const h = 8.4;
+      const h = F.chipH;
       const cw = Math.max(11, plainWidth(m.code, pt(9), "bold") + 3);
       out.push(rect(x0 + 0.17, y + 0.17, leftW - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
       out.push(rect(x0 + 2.4, y + (h - 5) / 2, cw, 5, `rx="1.2" fill="${st.tint}"`));
       out.push(textSvg([{ text: m.code, style: "bold" }], x0 + 2.4 + cw / 2, y + h / 2 + pt(9) * 0.36, pt(9), st.navy, "middle"));
-      const runs = titleRuns(m.text, !!ctx.maths, "regular");
+      const parsed = lineRuns(m.text, !!ctx.maths, "regular");
+      const runs = flatFractions(parsed);
+      if (parsed.some((r) => r.frac)) issues.push({ lesson: 0, page: 1, message: `"${m.text}" has a fraction, which cannot stack on a "You have met" line: write it another way.` });
       if (lineWidth(runs, F.chip) > leftW - cw - 9) issues.push({ lesson: 0, page: 1, message: `"${m.text}" is too long for its "You have met" line: shorten it.` });
       out.push(textSvg(runs, x0 + cw + 5, y + h / 2 + F.chip * 0.36, F.chip, st.ink));
       y += h + 1.8;
@@ -1173,7 +1195,7 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
   const row = view === "answers" ? R.rowAnswers : R.row;
   const rows: { num: string; title: string; small: string; page: number | null; boxes: boolean; review?: boolean }[] = doc.lessons.map((l, i) => ({ num: String(i + 1 + lessonShift(doc)), title: routeTitle(doc, i), small: l.code, page: plan.lessonPages[i] ?? null, boxes: true }));
   if (doc.retrieval && plan.retrievalPage) rows.push({ num: "", title: doc.retrieval.title, small: "test yourself", page: plan.retrievalPage, boxes: false, review: true });
-  if (doc.revision && plan.revisionPage) rows.push({ num: "", title: doc.revision.title, small: "revision page", page: plan.revisionPage, boxes: false, review: true });
+  if (doc.revision && plan.revisionPage) rows.push({ num: "", title: doc.revision.title, small: doc.revision.kind === "check" ? "end of topic check" : "revision page", page: plan.revisionPage, boxes: false, review: true });
   const spineTop = y + row / 2;
   out.push(rect(x0 + 3.2, spineTop, 0.6, (rows.length - 1) * row, `fill="${st.navy}"`));
   rows.forEach((r) => {
@@ -1188,7 +1210,9 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
     const titleX = x0 + 9;
     const room = pageX - 12 - titleX;
     const smallW = r.small ? plainWidth(r.small, R.code) + 2.5 : 0;
-    const runs = titleRuns(r.title, !!ctx.maths);
+    const parsed = lineRuns(r.title, !!ctx.maths);
+    const runs = flatFractions(parsed);
+    if (parsed.some((q) => q.frac)) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" has a fraction, which cannot stack on a route line: give it a short pupil title (front.routeTitles).` });
     if (lineWidth(runs, R.title) > room - smallW) issues.push({ lesson: 0, page: 1, message: `The route title "${r.title}" is too long for one line: give it a short pupil title (front.routeTitles).` });
     out.push(textSvg(runs, titleX, cy + R.title * 0.36, R.title, st.ink));
     if (r.small) out.push(textSvg(parseRuns(r.small), titleX + lineWidth(runs, R.title) + 2.5, cy + R.title * 0.36, R.code, st.ink));
@@ -1230,7 +1254,7 @@ function wordPictureWidth(word: Front["words"][number], ctx: BCtx): number {
 }
 
 function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: BookletIssue[], pageNo: number): string {
-  const F = FRONT.words;
+  const F = frontSizes(doc).words;
   const front = doc.front!;
   const x0 = A4.marginX;
   const out: string[] = [];
@@ -1238,43 +1262,68 @@ function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: 
   out.push(textSvg(parseRuns("Words you need", "bold"), x0, y + base(F.title), F.title, st.navy));
   y += lh(F.title) + 2.5;
   const cw = (W - F.colGap) / 2;
+  // A word whose true-size picture leaves too little room in a half-width card (an ELC ten frame, a long track)
+  // takes the whole row instead: pictures are never shrunk.
+  const halfPic = cw - 2.4 - F.pad - 2.4 - F.minText;
   const cards = front.words.map((w) => {
-    const picW = Math.min(F.maxPic, wordPictureWidth(w, ctx));
-    const textW = cw - picW - 2.4 - F.pad - 2.4;
+    const natural = wordPictureWidth(w, ctx);
+    const wide = natural > halfPic;
+    const cardW = wide ? W : cw;
+    const picW = Math.min(wide ? W - 2.4 - F.pad - 2.4 - F.minText : F.maxPic, natural);
+    const textW = cardW - picW - 2.4 - F.pad - 2.4;
     if (textW < F.minText) issues.push({ lesson: 0, page: pageNo, message: `The picture for "${w.word}" is ${n(picW)} mm wide, leaving ${n(textW)} mm for its meaning: use a smaller grid (it is never shrunk).` });
     const pic = w.picture.length ? items(w.picture as Item[], picW, { ...ctx, where: { lesson: 0, page: pageNo }, tooWide: (_t, width, room) => `The picture for "${w.word}" is ${n(width)} mm wide; its card holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` }, 0) : { h: 0, svg: "" };
     if (!w.picture.length) issues.push({ lesson: 0, page: pageNo, message: `"${w.word}" has no picture: give every word a tool-drawn picture or a worked line (N50).` });
     const word = para(w.word, textW, st, { size: F.word, style: "bold", fill: st.navy, maths: ctx.maths });
     const meaning = para(w.meaning, textW, st, { size: F.meaning, maths: ctx.maths });
     const textH = word.h + 1.2 + meaning.h + F.tick + 2;
-    return { picW, textW, pic, word, meaning, h: Math.max(pic.h, textH) + 2 * F.pad };
+    return { wide, cardW, picW, textW, pic, word, meaning, h: Math.max(pic.h, textH) + 2 * F.pad };
   });
-  const key = cards.length % 2 === 1;
-  for (let i = 0; i < cards.length; i += 2) {
-    const pair = cards.slice(i, i + 2);
-    const h = Math.max(...pair.map((c) => c.h));
-    pair.forEach((c, j) => {
-      const x = x0 + j * (cw + F.colGap);
-      out.push(rect(x + 0.17, y + 0.17, cw - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
-      out.push(at(c.pic, x + F.pad, y + (h - c.pic.h) / 2));
-      const tx = x + F.pad + c.picW + 2.4;
-      const th = c.word.h + 1.2 + c.meaning.h;
-      const ty = y + Math.max(F.pad, (h - F.tick - 2 - th) / 2);
-      out.push(at(c.word, tx, ty), at(c.meaning, tx, ty + c.word.h + 1.2));
-      out.push(tickBox(x + cw - 2.4 - F.tick, y + h - F.pad - F.tick, F.tick, st));
-    });
-    if (pair.length === 1 && key) {
-      // An odd number of words: the last cell explains the box, so it is never left empty (N21).
-      const x = x0 + cw + F.colGap;
-      out.push(rect(x, y, cw, h, `rx="2" fill="${st.tint}"`));
+  // Rows: two half-width cards, or one wide card. A wide card waits until the half card before it has a partner, so
+  // half cards always pair up; only the last can be left alone, and the "I can explain it" key fills its other cell
+  // (never an empty cell, N21).
+  type Card = (typeof cards)[number];
+  const rows: { cards: Card[]; key: boolean }[] = [];
+  let pending: Card | null = null;
+  let waiting: Card[] = [];
+  for (const c of cards) {
+    if (c.wide && pending) waiting.push(c);
+    else if (c.wide) rows.push({ cards: [c], key: false });
+    else if (pending) {
+      rows.push({ cards: [pending, c], key: false });
+      pending = null;
+      for (const wc of waiting) rows.push({ cards: [wc], key: false });
+      waiting = [];
+    } else pending = c;
+  }
+  if (pending) rows.push({ cards: [pending], key: true });
+  for (const wc of waiting) rows.push({ cards: [wc], key: false });
+  const drawCard = (c: Card, x: number, w: number, h: number) => {
+    out.push(rect(x + 0.17, y + 0.17, w - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
+    out.push(at(c.pic, x + F.pad, y + (h - c.pic.h) / 2));
+    const tx = x + F.pad + c.picW + 2.4;
+    const th = c.word.h + 1.2 + c.meaning.h;
+    const ty = y + Math.max(F.pad, (h - F.tick - 2 - th) / 2);
+    out.push(at(c.word, tx, ty), at(c.meaning, tx, ty + c.word.h + 1.2));
+    out.push(tickBox(x + w - 2.4 - F.tick, y + h - F.pad - F.tick, F.tick, st));
+  };
+  for (const row of rows) {
+    let h = Math.max(...row.cards.map((c) => c.h));
+    if (row.cards.length === 2) row.cards.forEach((c, j) => drawCard(c, x0 + j * (cw + F.colGap), cw, h));
+    else if (row.key) {
+      // The lone half card's other cell explains the box, so it is never left empty (N21); the row grows to fit it.
       const pad = 4;
       const head = para("I can explain it", cw - pad * 2, st, { size: F.word, style: "bold", fill: st.navy });
       const body = para("Tick the box on a word when you can explain it to someone else, using its picture.", cw - pad * 2, st, { size: F.meaning });
       const hh = head.h + 1.6 + body.h + 1.6 + F.tick;
+      h = Math.max(h, hh + 2 * F.pad);
+      drawCard(row.cards[0], x0, cw, h);
+      const x = x0 + cw + F.colGap;
+      out.push(rect(x, y, cw, h, `rx="2" fill="${st.tint}"`));
       const ky = y + (h - hh) / 2;
       out.push(at(head, x + pad, ky), at(body, x + pad, ky + head.h + 1.6), tickBox(x + pad, ky + head.h + body.h + 3.2, F.tick, st));
       out.push(textSvg(parseRuns("= I can explain it"), x + pad + F.tick + 2, ky + head.h + body.h + 3.2 + F.tick / 2 + F.meaning * 0.36, F.meaning, st.ink));
-    }
+    } else drawCard(row.cards[0], x0, W, h);
     y += h + F.gap;
   }
   if (!cards.length) issues.push({ lesson: 0, page: pageNo, message: "Words you need is empty: list this booklet's words (N50)." });
