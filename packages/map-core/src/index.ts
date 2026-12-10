@@ -493,7 +493,7 @@ export function layout(e: Envelope, view: View = "pupil") {
   width = Math.ceil(width * 10) / 10;
   if (width > 180) notes.push(`The map is ${Math.round(width) / 10} cm wide, wider than an A4 page's 18 cm. Make it narrower for a booklet.`);
   for (const f of d.features) if (f.label.show !== "omit" && !f.label.text.trim() && f.label.show === "hidden") notes.push(`Type a name for ${f.id} before making it a pupil space.`);
-  return { width, height, dx: g.dx, dy: g.dy, frame: F, paths, featurePaths, marks, texts, boxes: extras.boxes, lines: extras.lines, issues, notes };
+  return { width, height, dx: g.dx, dy: g.dy, frame: F, shades: g.shades, paths, featurePaths, marks, texts, boxes: extras.boxes, lines: extras.lines, issues, notes };
 }
 export type Layout = ReturnType<typeof layout>;
 /** Where a feature's name prints until it is moved: the middle of an outline, or just above the middle of a line, kept inside the map. */
@@ -543,6 +543,8 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   const ink = (answer: boolean) => (answer ? ANSWER : "black");
   out.push(`<rect width="${n(g.width)}" height="${n(g.height)}" fill="white"/>`);
   const F = g.frame;
+  // Shaded regions (Edexcel's light grey) sit under the grid, the map features, lines, crosses and labels.
+  if (g.shades.length) out.push(`<g transform="translate(${n(g.dx)} ${n(g.dy)})">${g.shades.map((s) => `<path d="${s}" fill="${cn.SHADE}" stroke="none"/>`).join("")}</g>`);
   if (d.drawing.grid === "cm") {
     const lines: string[] = [];
     for (let x = 0; x <= F.width + 1e-6; x += 10) lines.push(`M${n(F.x + x)} ${n(F.y)}V${n(F.y + F.height)}`);
@@ -574,8 +576,9 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     else {
       const s = bold ? 1.35 : 1.1;
       const path = `M${n(m.x - s)} ${n(m.y - s)}L${n(m.x + s)} ${n(m.y + s)}M${n(m.x - s)} ${n(m.y + s)}L${n(m.x + s)} ${n(m.y - s)}`;
-      // A thin white edge keeps the cross readable on hatching, a grid or a coastline.
-      out.push(`<path d="${path}" stroke="white" stroke-width="${bold ? 1.1 : 0.9}" stroke-linecap="round"/><path d="${path}" stroke="${ink(m.answer)}" stroke-width="${bold ? 0.44 : 0.25}" stroke-linecap="round"/>`);
+      // A thin white edge keeps the cross readable on hatching, a grid or a coastline. On grey shading Edexcel prints
+      // the cross plain (Jun 2025 2H Q4), so a map with a shaded region leaves the edge off.
+      out.push(`${g.shades.length ? "" : `<path d="${path}" stroke="white" stroke-width="${bold ? 1.1 : 0.9}" stroke-linecap="round"/>`}<path d="${path}" stroke="${ink(m.answer)}" stroke-width="${bold ? 0.44 : 0.25}" stroke-linecap="round"/>`);
     }
   }
   for (const t of g.texts)

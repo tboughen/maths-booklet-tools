@@ -67,7 +67,7 @@ export const objectInput = z.discriminatedUnion("type", [
     .object({ type: z.literal("text"), ...common, x: num, y: num, text: text(40), hidden: z.boolean().optional(), italic: z.boolean().optional() })
     .strict(),
   z
-    .object({ type: z.literal("region"), ...common, rules: z.array(core.ruleSchema).min(1).max(core.MAX_RULES), pattern: z.enum(["hatch", "cross"]).optional() })
+    .object({ type: z.literal("region"), ...common, rules: z.array(core.ruleSchema).min(1).max(core.MAX_RULES), pattern: z.enum(["solid", "hatch", "cross"]).optional() })
     .strict(),
 ]);
 const helper = { group: z.string().regex(/^[A-Za-z][A-Za-z0-9_']{0,8}$/, "Use a group name of 1 to 9 letters or digits, such as pb1.").optional(), answer: z.boolean().optional() };
@@ -145,7 +145,7 @@ const objectFields = z
     hidden: z.boolean(),
     italic: z.boolean(),
     rules: z.array(core.ruleSchema).min(1).max(core.MAX_RULES),
-    pattern: z.enum(["hatch", "cross"]),
+    pattern: z.enum(["solid", "hatch", "cross"]),
     answer: z.boolean(),
   })
   .partial()
@@ -213,7 +213,7 @@ function object(d: core.ConstructionDocument, o: ObjectInput): core.Obj {
     case "text":
       return { id: oid, type: "text", x: o.x, y: o.y, label: lbl(o.text, o.hidden), italic: !!o.italic, role: r };
     case "region":
-      return { id: oid, type: "region", rules: o.rules, pattern: o.pattern ?? "hatch", role: r };
+      return { id: oid, type: "region", rules: o.rules, pattern: o.pattern ?? "solid", role: r };
   }
 }
 function measureItem(e: core.Envelope, oid: string, scale: { scaleCm?: number; represents?: number; unit?: string }) {
