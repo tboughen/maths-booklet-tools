@@ -379,7 +379,7 @@ hold a marker.
 Tim chose design B + C on 8 December 2026 (mock-up https://claude.ai/artifact/E2hqmVEYjFMGL3Lx8tYEo4), built 9 December:
 
 - A made lesson's state line ends with a **Model** pill when its Model board is ready, and an info button. Hovering
-  (or a tap, or Enter) opens the details card: Made, Last changed, Stages, Model board, New step. Nothing else on
+  (or a tap, or Enter) opens the details card: First version (the day the lesson was first made), This version (the current copy's date and number, as the row's "made"), Stages, Model board, New step. Nothing else on
   the row changes, so colleagues see nothing new unless they ask.
 - Editors (the `LIBRARY_EDITORS` list) also see a **Build** part on the card (booklet standard, Did you know,
   misconception notes, NCETM links) and a **List | Details** switch on each unit: one table of every made lesson and

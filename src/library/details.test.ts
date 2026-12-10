@@ -3,7 +3,7 @@ import { cardFacts, compareVersions, detailText, modelReady, newestStandard } fr
 import type { DetailField, Library, Resource } from "./model";
 
 const fields: DetailField[] = [
-  { key: "made", label: "Made", audience: "everyone", kind: "date" },
+  { key: "made", label: "Made", audience: "everyone", kind: "date" }, // as published before 9 Dec
   { key: "stages", label: "Stages", audience: "everyone", kind: "count" },
   { key: "model", label: "Model board", audience: "everyone", kind: "ready", flag: true },
   { key: "newStep", label: "New step", audience: "everyone", kind: "yesno" },
@@ -15,7 +15,7 @@ const list = (...resources: Resource[]): Library => ({ schema: "mathsdock-librar
 
 describe("lesson details", () => {
   it("words each kind of value, and marks what is missing", () => {
-    expect(detailText(fields[2], 3)).toEqual({ label: "Model board", text: "Ready (3 skills)", missing: false });
+    expect(detailText(fields[2], 3)).toEqual({ key: "model", label: "Model board", text: "Ready (3 skills)", missing: false });
     expect(detailText(fields[2], 1).text).toBe("Ready (1 skill)");
     expect(detailText(fields[2], 0)).toMatchObject({ text: "Not yet", missing: true });
     // A New step is optional (N38), so No is plain; a missing Model board or misconception note is amber.
@@ -39,8 +39,8 @@ describe("lesson details", () => {
   it("gives staff the everyone details only and editors the Build part too", () => {
     const r = lesson("a", { made: "2026-11-22", stages: 2, model: 3, newStep: false, standard: "0.4.11", misconceptions: 2 });
     const staff = cardFacts(list(r), r, false);
-    expect(staff.facts.map((f) => f.label)).toEqual(["Made", "Last changed", "Stages", "Model board", "New step"]);
-    expect(staff.facts[1].text).toBe("6 Dec (v6)");
+    expect(staff.facts.map((f) => f.label)).toEqual(["First version", "This version (v6)", "Stages", "Model board", "New step"]);
+    expect(staff.facts.slice(0, 2).map((f) => f.text)).toEqual(["22 Nov", "6 Dec"]);
     expect(staff.build).toEqual([]);
     expect(cardFacts(list(r), r, true).build.map((f) => `${f.label}: ${f.text}`)).toEqual(["Booklet standard: 0.4.11", "Misconception notes: 2"]);
     expect(modelReady(r)).toBe(true);
