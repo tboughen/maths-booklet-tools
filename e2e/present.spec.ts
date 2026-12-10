@@ -215,6 +215,14 @@ test("a booklet opens with the teacher's only class in its year, and still asks 
   await page.waitForTimeout(600);
   await page.reload();
   await expect(page.getByRole("region", { name: /^Present A7\.04/ }).getByRole("button", { name: "Teaching 10K" })).toBeVisible();
+  // Ink drawn with no class is never moved into a class nobody chose: with a draft on the booklet, Present asks.
+  await page.locator(".present-class").getByRole("button", { name: "Change class" }).click();
+  const draftPage = page.getByRole("region", { name: /^Present A7\.04/ });
+  await draftPage.getByRole("button", { name: "Annotate" }).click();
+  await drawOn(page, draftPage.locator('.present-side[data-side="1"]'));
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByRole("region", { name: /^Present A7\.04/ }).locator(".present-class")).toContainText("Teaching which class?");
   // With two classes in the year, nothing is assumed.
   await page.evaluate((y) => localStorage.setItem("mathsdock.myClasses", JSON.stringify([{ code: "9T", year: y }, { code: "9K", year: y }])), year);
   await page.goto("/library?year=9&unit=A7&present=y9-a7-03-lesson-booklet");

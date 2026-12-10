@@ -85,7 +85,8 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   so ink written in Display is there when the lesson is opened again. A class carried over from a starter (L and S)
   counts too. With none remembered, a Year 7 to 11 booklet opens with the teacher's only class in that year in
   Settings › My classes (`10T` for an NP17 lesson when it is their only Year 10 class; Tim, 10 Dec 2026); with two or
-  more there, Present still asks. **Change class** forgets it for that booklet. Opening a booklet on a class leaves its place alone until
+  more there, or ink in this browser's draft for the build, Present still asks. **Change class** forgets the booklet's
+  class, so next time it opens on the only class again (or asks); the class picked is remembered as before. Opening a booklet on a class leaves its place alone until
   the teacher moves to another page, so a quick look never moves where the class got to.
 - Without a class, ink is kept in this browser as the teacher's draft for that build (`present-draft|<teacher>|<build>`),
   shown again next time, and goes with the class when one is chosen (the draft is then removed). It is not on the site.
