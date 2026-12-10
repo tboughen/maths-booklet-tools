@@ -136,6 +136,9 @@ test("actual browser downloads retain multipart, crossover, writing space and ph
     }
   }
   // The worked solutions PDF follows the same order, one heading per question (more when one runs over a page).
+  const fit=dialog.getByRole("spinbutton",{name:/Fit on at most/});
+  await fit.fill("0");await expect(dialog.getByRole("button",{name:"Prepare worked solutions PDF",exact:true})).toBeDisabled();
+  await fit.fill("");
   await dialog.getByRole("button",{name:"Prepare worked solutions PDF",exact:true}).click();
   await expect(dialog.getByText("Worked solutions PDF is ready")).toBeVisible({timeout:30000});
   const pendingWorked=page.waitForEvent("download");await dialog.getByRole("button",{name:"Worked solutions PDF",exact:true}).click();

@@ -527,3 +527,6 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-ao-mix { margin: 0 0 8px; }
 @media print { .qb-ao-mix { display: none; } }
 .qb-grade-ao { color: #46306b; font-weight: 650; white-space: nowrap; }
+.qb-fit-sides { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
+.qb-fit-sides input { width: 5.5em; padding: 6px 8px; border: 1px solid #b8c4d1; border-radius: 6px; font: inherit; }
+.qb-fit-sides input[aria-invalid="true"] { border-color: #b42318; }

@@ -53,7 +53,11 @@ export async function workedImageBlob(question: BankQuestion, plan: WorkedPlan, 
 }
 
 /** One surface of a printed worked solution: the cut, the room added inside and below it, and the working as a PNG. */
-export interface WorkedPrintSurface { pdf: string; view: BankView; bands: Band[]; footer: number; png?: Uint8Array }
+export interface WorkedPrintSurface {
+  pdf: string; view: BankView; bands: Band[]; footer: number; png?: Uint8Array;
+  /** Runs of empty rows at least 30 pt tall (question and working together), in points from the top, for Fit on N sides. */
+  blank?: { from: number; to: number }[];
+}
 
 /** Whether the catalogue has a worked solution written for this revision of the question. */
 export const hasWorked = (question: BankQuestion) => !!question.workedSolution && question.workedSolution.basedOnQuestionRevision === question.revision;
