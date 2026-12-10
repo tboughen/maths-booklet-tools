@@ -142,17 +142,21 @@ export function ratioMetrics(document: RatioDocument) {
   // longer one, such as "Distance (km) ↑", widens every column to fit it with 2 mm clear each
   // side; the table never shrinks type to fit (Tim, 16 Nov 2026).
   const need = Math.max(...document.headings.map((h) => headingWidth(h) + (h.direction !== "none" ? 38 : 0)));
-  const cellWidth = need + 24 <= CELL_WIDTH ? CELL_WIDTH : Math.ceil(need + 40);
+  const headed = need + 24 <= CELL_WIDTH ? CELL_WIDTH : Math.ceil(need + 40);
   for (const row of document.rows)
     for (const cell of row.cells)
       if (
         (cell.kind === "number" || cell.kind === "hidden") &&
-        numberWidth(cell.value, FONT, false) > cellWidth - 24
+        numberWidth(cell.value, FONT, false) > headed - 24
       )
         throw new RatioError(
           "layout_overflow",
           `A value in ${row.id} is too wide for the table. Use a shorter value or fraction.`,
         );
+  // A number grouped in thousands (40 000) is a little wider than as saved: widen the columns to keep 12 units clear each
+  // side, never shrink (Tim, 10 Dec 2026). Tables with no five-digit numbers keep their width.
+  const grouped = Math.max(0, ...document.rows.flatMap((row) => row.cells.flatMap((cell) => (cell.kind === "number" || cell.kind === "hidden" ? [numberWidth(cell.value)] : []))));
+  const cellWidth = grouped > headed - 24 ? Math.ceil(grouped + 24) : headed;
   // Two-column documents retain their exact lesson layout. Three columns each
   // reserve a scaling lane, so the middle column's operation is explicit too.
   const columnWidth = cellWidth + (two ? 0 : gutter),

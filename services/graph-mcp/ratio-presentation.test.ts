@@ -140,7 +140,8 @@ describe("native ratio-table presentation", () => {
           { font },
         ).innerBBox()!;
         expect(measured.width).toBeLessThanOrEqual(textWidth(part, size) + 5);
-        expect(numberWidth(value)).toBeLessThanOrEqual(126);
+        // The overflow limit measures the value as saved; grouped thousands (99 999) widen the column instead.
+        expect(numberWidth(value, 12 / 72 * 2.54 * 100, false)).toBeLessThanOrEqual(126);
       }
     }
     const fraction = createRatioTable({
