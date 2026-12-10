@@ -211,14 +211,15 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   const goPaper=(paper:string,question="")=>{go({...emptyRoute,paper,question,view:0});requestAnimationFrame(()=>app.current?.querySelector<HTMLElement>(".qb-topic h1")?.focus());};
   const match=question&&listed?matchingParts(listed,route.code):undefined;
   const shadowLink=question?shadowFor(shadowFile,question.id,question.parts.map(p=>p.label),route.code&&match?match.labels:[]):null;
-  const shadowBusy=useRef(false);
+  // The latest request wins: a shadow that finishes loading after the teacher has moved on is dropped.
+  const madeNow=useRef(false);madeNow.current=!!made;
+  const shadowAsk=useRef(0),shownId=useRef("");shownId.current=question?.id??"";
   /** A new shadow question at a level (new numbers each time); the engine and card renderer load on first use. */
   const makeShadow=useCallback(async(level:number)=>{
-    if(!question||!shadowLink||shadowBusy.current)return;
-    shadowBusy.current=true;
-    try{const {makeShadow:make}=await import("../../packages/resource-core/src/bank-shadow");const next=make(shadowLink.family,level);if(next)setShadow({id:question.id,made:next});else setNotice("No shadow question could be made at that level.");}
-    catch{setNotice("The shadow question could not load. Check your connection and try again.");}
-    finally{shadowBusy.current=false;}
+    if(!question||!shadowLink)return;
+    const ask=++shadowAsk.current,id=question.id;
+    try{const {makeShadow:make}=await import("../../packages/resource-core/src/bank-shadow");if(ask!==shadowAsk.current||shownId.current!==id)return;const next=make(shadowLink.family,level);if(next){setShadow({id,made:next});setZooms(FIT);}else setNotice("No shadow question could be made at that level.");}
+    catch{if(ask===shadowAsk.current)setNotice("The shadow question could not load. Check your connection and try again.");}
   },[question,shadowLink]);
   const served=useMemo(()=>question&&(route.code||windowed)&&match?servedParts(question,match.labels):undefined,[question,route.code,windowed,match]);
   // Only the matching parts, where a topic is open and the question is cut into parts (never for a mark scheme).
@@ -264,14 +265,17 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   // Ink on any pane that is on screen.
   // A shadow question's ink is its own (one layer per pane and question made), never the exam item's.
   const shadowKey=(shown:ViewRole)=>made&&question?`shadow|${question.id}|${made.family}|${made.level}|${made.seed}|${shown}`:"";
-  const visibleKeys=on.flatMap(shown=>made&&shown!=="scheme"?[shadowKey(shown)]:panes[shown].visibleKeys);
+  const visibleKeys=on.flatMap(shown=>made?(shown==="scheme"?[]:[shadowKey(shown)]):panes[shown].visibleKeys);
   const suggestions=viewer?(search.trim()?rankSuggestions(viewer.topics,mightBeSchemeCode(search)?normalizeSchemeCode(search):search):viewer.topics.filter(t=>viewer.pilotCodes.includes(t.code))).slice(0,30):[];
   const reason=viewer?(windowed&&!results.length&&outsideWindow?"window":emptyReason(viewer,gradeRoute)):null;
   const previous=!!listed&&(questionIndex>0||viewIndex>0);
   const next=!!listed&&(questionIndex<results.length-1||viewIndex+visibleViews.length<views.length);
 
   const move=useCallback((direction:number)=>{
-    if(!listed)return;const newView=viewIndex+direction*(two?2:1);
+    if(!listed)return;
+    // A shadow question has no views of its own: the arrows go straight to the next or previous question.
+    if(madeNow.current){const target=results[questionIndex+direction];if(target)go({...route,question:target.id,view:0});return;}
+    const newView=viewIndex+direction*(two?2:1);
     if(question&&newView>=0&&newView<views.length){if(role!=="question")setMode({...showing,id:question.id,view:{...showing.view,[role]:newView}});else{const updated={...route,question:question.id,view:newView};history.pushState({},"",bankAddress(updated));window.dispatchEvent(new Event("maths-tools:route"));setRoute(updated);}}
     else{const target=results[questionIndex+direction];if(target)go({...route,question:target.id,view:direction<0?Math.max(0,(target.questionViewCount??1)-1):0});}
   },[listed,question,viewIndex,two,views.length,role,showing,route,results,questionIndex,go]);
@@ -303,6 +307,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
       if((e.target as HTMLElement)?.closest("input,select,textarea,dialog,[contenteditable=true]")||reviewOpen)return;
       if(handlePenKey(e,isVisibleKeyRef.current))return;
       if((e.target as HTMLElement)?.closest(".qb-annotate-bar")&&e.key.startsWith("Arrow")&&!e.shiftKey)return;
+      if(madeNow.current&&(e.shiftKey&&e.key.startsWith("Arrow")||["+","=","-","_","0"].includes(e.key)))return; // a shadow card stays at fit
       if(e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.key.startsWith("Arrow")){
         // Shift + arrows pan a zoomed view; plain arrows still change question (presentation clickers).
         e.preventDefault();panBy(e.key==="ArrowLeft"?-.15:e.key==="ArrowRight"?.15:0,e.key==="ArrowUp"?-.15:e.key==="ArrowDown"?.15:0);return;
@@ -361,7 +366,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   const shadowControls=question&&shadowLink&&<div className="qb-switches" role="group" aria-label="Shadow question">
       <button className="qb-button qb-switch" aria-pressed={!!made} title="A MathsDock question like this one, with new numbers" onClick={()=>{if(made){setShadow(null);if(on.includes("worked-solution")&&!question.workedSolution)setMode({...showing,id:question.id,on:on.includes("scheme")?["question","scheme"]:QUESTION_ONLY.on,active:"question"});}else void makeShadow(shadowLink.level);}}><span className="qb-toggle-track" aria-hidden="true"/>Shadow question</button>
       <span style={{display:"inline-flex",gap:8,visibility:made?"visible":"hidden"}} aria-hidden={!made}>
-        <span className="qb-segment" role="group" aria-label="Level"><button className="qb-button" aria-label="Easier" title="Easier" disabled={!made||shadowLevel<=1} onClick={()=>void makeShadow(shadowLevel-1)}><ChevronLeft size={16}/></button><span className="qb-button" style={{pointerEvents:"none"}} title={made?.levels.find(l=>l.level===shadowLevel)?.name}>Level {shadowLevel}</span><button className="qb-button" aria-label="Harder" title="Harder" disabled={!made||shadowLevel>=shadowLevels} onClick={()=>void makeShadow(shadowLevel+1)}><ChevronRight size={16}/></button></span>
+        <span className="qb-segment" role="group" aria-label="Level"><button className="qb-button" aria-label="Easier" title="Easier" disabled={!made||shadowLevel<=1} onClick={()=>void makeShadow(shadowLevel-1)}><ChevronLeft size={16}/></button><span className="qb-button" style={{pointerEvents:"none"}} aria-live="polite" title={made?.levels.find(l=>l.level===shadowLevel)?.name}>Level {shadowLevel}</span><button className="qb-button" aria-label="Harder" title="Harder" disabled={!made||shadowLevel>=shadowLevels} onClick={()=>void makeShadow(shadowLevel+1)}><ChevronRight size={16}/></button></span>
         <button className="qb-button" aria-label="New numbers" title="New numbers" disabled={!made} onClick={()=>void makeShadow(shadowLevel)}><Dices size={18}/></button>
       </span>
     </div>;
@@ -370,7 +375,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
     <div className="qb-switches">
       <div className="qb-solution-action">
         <div className="qb-segment" role="group" aria-label="Question or worked solution">{paneButton("question")}{paneButton("worked-solution")}</div>
-        {!question.workedSolution&&<small>Worked solution: <span>Not available yet</span></small>}
+        {!question.workedSolution&&!made&&<small>Worked solution: <span>Not available yet</span></small>}
       </div>
       {paneButton("scheme",<span className="qb-toggle-track" aria-hidden="true"/>)}
     </div>
@@ -389,11 +394,11 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   const renderPane=(shown:ViewRole)=>{
     const pane=panes[shown],{Icon,name}=PANES.find(item=>item.role===shown)!;
     return <div key={shown} role="group" aria-label={name} className={`qb-pane${many&&shown===role?" qb-pane-active":""}`} tabIndex={many?0:undefined} onPointerDownCapture={()=>activate(shown)} onFocusCapture={()=>activate(shown)} onWheelCapture={event=>{if(event.ctrlKey||event.metaKey)activate(shown);}}>
-      {(many||shown==="worked-solution")&&<div className="qb-pane-header"><Icon size={16}/><span>{name}</span>{pane.views.length>1&&<small>View {pane.viewIndex+1}{pane.two?`–${pane.viewIndex+2}`:""} of {pane.views.length}</small>}{shown==="worked-solution"&&workedOptions}</div>}
-      <div ref={pane.stage} data-scale={pane.scale} style={{backgroundColor:tint,cursor:pen.cursor(pane.scale)}} className={`qb-stage${shown==="scheme"?" qb-scheme-stage":""}${question&&pane.pannable?" qb-pannable":""}`}>
+      {(many||shown==="worked-solution")&&<div className="qb-pane-header"><Icon size={16}/><span>{name}</span>{!made&&pane.views.length>1&&<small>View {pane.viewIndex+1}{pane.two?`–${pane.viewIndex+2}`:""} of {pane.views.length}</small>}{shown==="worked-solution"&&workedOptions}</div>}
+      <div ref={pane.stage} data-scale={pane.scale} style={{backgroundColor:tint,cursor:pen.cursor(pane.scale)}} className={`qb-stage${shown==="scheme"?" qb-scheme-stage":""}${question&&pane.pannable&&!made?" qb-pannable":""}`}>
         {made&&question?(shown==="scheme"?<ShadowAnswer answer={made.answer}/>:<ShadowView key={shadowKey(shown)} picture={shown==="question"?made.question:made.answers} strokes={layerOf(ink,shadowKey(shown)).strokes} active={pen.annotating} settings={pen.settings} onCommit={strokes=>pen.commit(shadowKey(shown),strokes)}/>):loadError?<div className="qb-empty" role="alert"><h2>Could not load the question bank</h2><p>{loadError} Check your connection and try again.</p><button className="qb-button" onClick={()=>setReload(v=>v+1)}>Try again</button></div>:!catalogue||schemePending||gradesLoading?<p role="status">Loading questions…</p>:listed&&!question?(detailError?<div className="qb-empty" role="alert"><h2>Could not load this question</h2><p>{detailError}</p><button className="qb-button" onClick={()=>setReload(v=>v+1)}>Try again</button></div>:<p role="status">Loading question…</p>):question?<div className="qb-view-group" style={{minWidth:pane.visibleViews.reduce((n,v)=>n+v.width*pane.scale,0)+(pane.two?16:0),minHeight:pane.visibleViews.length?Math.max(...pane.visibleViews.map(v=>v.height*pane.scale)):0}}>{shown==="worked-solution"&&!workedShown?.shown&&(workedShown?.error?<div className="qb-empty" role="alert"><h2>Could not load the worked solution</h2><p>{workedShown.error}</p><button className="qb-button" onClick={()=>setWorkedRetry(v=>v+1)}>Try again</button></div>:<p role="status">Loading worked solution…</p>)}{pane.visibleViews.map(v=><div className="qb-view-stack" style={{gap:STACK_GAP*pane.scale}} key={v.items.map(i=>`${i.pdf}|${i.view.page}`).join("+")}>{v.items.map(item=>item.worked?<WorkedSurface key={`${question.id}|${question.revision}|${question.workedSolution?.revision||""}|${item.pdf}|${item.view.page}|${item.view.id}`} pdf={item.pdf} view={item.view} overlay={item.overlay} scale={pane.scale} retryKey={reload} colour={overlay} marks={workedMarks} upTo={upTo} only={only}/>:<PdfView key={`${question.id}|${question.revision}|${shown}|${item.pdf}|${item.view.page}`} path={item.pdf} label={pane.resource!.label} view={item.view} scale={pane.scale} retryKey={reload} overlay={overlay} annotation={{strokes:layerOf(ink,pane.inkKey(item)).strokes,active:pen.annotating,settings:pen.settings,onCommit:strokes=>pen.commit(pane.inkKey(item),strokes)}}/>)}</div>)}</div>:<div className="qb-empty"><BookOpen size={32}/><h2>{reason==="window"?"No questions on these units":reason==="unknown"?(SCHEME_CODE.test(route.code)?scheme===null?"The scheme tags could not load":"No question is tagged with that scheme code":"That Sparx code was not found"):reason==="unknown-paper"?"That paper was not found":reason==="filtered"?"No questions match these filters":reason==="revision"?"Only Year 11 revision papers have this topic":reason==="no-bank-match"?"No matching question in the bank":"This topic is not yet available"}</h2><p>{reason==="window"?`${windowLabel}: none of the ${formatCount(outsideWindow)} matching question${outsideWindow===1?"":"s"} fits. Choose more terms or units in Filters, or clear them.`:reason==="no-bank-match"?`${route.code} is a valid current topic. The agreed bank contains no mapped question for it.`:reason==="not-in-pilot"?`${formatCount(topic?.bankCount||0)} questions are mapped in the full bank. None is available for this topic yet; ${formatCount(catalogue.questions.length)} reviewed questions are available overall.`:reason==="filtered"?"Clear the filters to see the available questions for this topic.":reason==="revision"?"Its questions come from papers kept for the Year 11 revision programme, which are hidden. Include them only if pupils will not meet these questions later.":reason==="unknown-paper"?"The link names a paper that is not in the question bank. Search by Sparx code or topic instead.":SCHEME_CODE.test(route.code)&&scheme===null?"Check you are still signed in, then reload the page.":"Search by scheme code (such as A7 or A7.03), current Sparx code or topic title."}</p><button className="qb-button" onClick={()=>{if(reason==="filtered")go({...route,tier:"all",calculator:"all",collection:"all",crossover:"all",gradeMin:0,gradeMax:0,ao:0 as const,revision:"hide",units:undefined,anyTaught:undefined});else if(reason==="window")go({...route,units:undefined,anyTaught:undefined,question:"",view:0});else if(reason==="revision")go({...route,revision:"include",question:"",view:0});else{searchInput.current?.focus();searchInput.current?.select();}}}>{reason==="window"?"Clear terms and units":reason==="filtered"?"Clear filters":reason==="revision"?"Include Year 11 revision papers":"Search another topic"}</button></div>}
       </div>
-      {question&&<ZoomOverview stage={pane.stage} active={pane.pannable&&pane.zoom>1.001} redrawKey={`${question.id}|${shown}|${pane.viewIndex}|${pane.scale}|${overlay}|${pane.partMode}`}/>}
+      {question&&<ZoomOverview stage={pane.stage} active={!made&&pane.pannable&&pane.zoom>1.001} redrawKey={`${question.id}|${shown}|${pane.viewIndex}|${pane.scale}|${overlay}|${pane.partMode}`}/>}
     </div>;
   };
 
@@ -449,11 +454,11 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
           {question&&pen.annotating&&<AnnotationBar preferences={pen.prefs} onChange={pen.setPrefs} canUndo={pen.canUndo(isVisibleKey)} canRedo={pen.canRedo(isVisibleKey)} hasInk={viewHasInk} anyInk={hasInk(ink)} onUndo={()=>pen.undo(isVisibleKey)} onRedo={()=>pen.redo(isVisibleKey)} onClear={()=>pen.clear(visibleKeys)} onClearAll={()=>pen.clear(Object.keys(ink))} onClose={pen.close} movable={{place:pen.prefs.rail,onPlace:place=>pen.setPrefs(p=>({...p,rail:place}))}} mathsTools={{on:t=>t==="loupe"?pen.mathsTools.loupe:!!pen.mathsTools[t],onToggle:pen.toggleMathsTool}} spotlight={{spot:pen.spot,onToggle:pen.toggleSpot,onChange:pen.setSpot}}/>}
           {question&&pen.annotating&&pen.spot&&<Spotlight spot={pen.spot} onSpot={pen.setSpot} active={pen.prefs.tool==="spotlight"}/>}
           {question&&pen.annotating&&<MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={pen.settings} paperUndo={pen.paperUndo} loupeSettings={pen.prefs.loupe}/>}
-          {question&&display&&<div className="qb-display-dock">{annotateButton}<ZoomControls floating zoom={zoom} onStep={zoomStep} onFit={zoomFit}/></div>}
+          {question&&display&&<div className="qb-display-dock">{annotateButton}<ZoomControls floating disabled={!!made} zoom={zoom} onStep={zoomStep} onFit={zoomFit}/></div>}
           </div>
           <footer className="qb-footer">
           <nav className="qb-navigation" aria-label="Question navigation"><button className="qb-button" disabled={!previous} onClick={()=>move(-1)} title="Previous · Left arrow"><ArrowLeft size={18}/><span>Previous</span></button><div><strong>{listed?`Question ${formatCount(questionIndex+1)} of ${formatCount(results.length)}`:"0 questions"}</strong><span>{rangeText}</span></div><span style={{display:"flex",gap:8}}><button className="qb-button" disabled={!next} onClick={()=>move(1)} title="Next · Right arrow"><span>Next</span><ArrowRight size={18}/></button><button className="qb-button" disabled={results.length<2} title="A random question from these results" onClick={()=>{const others=results.filter(q=>q.id!==listed?.id);const target=others[Math.floor(Math.random()*others.length)];if(target)go({...route,question:target.id,view:0});}}><Shuffle size={18}/><span>Random</span></button></span></nav>
-          {question&&<div className="qb-controls"><ZoomControls zoom={zoom} onStep={zoomStep} onFit={()=>{if(fit==="page")zoomFit();else{setFit("page");setZooms(FIT);}}} fitMode={{value:fit,onChange:value=>{setFit(value);setZooms(FIT);}}}/><OverlayControls value={overlay} onChange={setOverlay} room={room} onRoomChange={setRoom}/><div className="qb-image-actions"><label><input type="checkbox" checked={wholeImage} onChange={e=>setWholeImage(e.target.checked)}/> Whole question</label><button className="qb-button" disabled={imageBusy||!!made} onClick={()=>void imageExport(true)}><Copy size={16}/>Copy image</button><button className="qb-button" disabled={imageBusy||!!made} onClick={()=>void imageExport(false)}><Download size={16}/>PNG</button></div>{annotateButton}</div>}
+          {question&&<div className="qb-controls"><ZoomControls disabled={!!made} zoom={zoom} onStep={zoomStep} onFit={()=>{if(fit==="page")zoomFit();else{setFit("page");setZooms(FIT);}}} fitMode={{value:fit,onChange:value=>{setFit(value);setZooms(FIT);}}}/><OverlayControls value={overlay} onChange={setOverlay} room={room} onRoomChange={setRoom}/><div className="qb-image-actions"><label><input type="checkbox" checked={wholeImage} onChange={e=>setWholeImage(e.target.checked)}/> Whole question</label><button className="qb-button" disabled={imageBusy||!!made} onClick={()=>void imageExport(true)}><Copy size={16}/>Copy image</button><button className="qb-button" disabled={imageBusy||!!made} onClick={()=>void imageExport(false)}><Download size={16}/>PNG</button></div>{annotateButton}</div>}
           </footer>
         </section>
       </div>}

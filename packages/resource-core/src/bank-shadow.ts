@@ -62,6 +62,8 @@ function picture(card: Card, columns: 1 | 2, view: "pupil" | "answers"): ShadowP
     .replace(/width="[\d.]+mm" height="[\d.]+mm" viewBox="[^"]*"/, `width="${width}mm" height="${height}mm" viewBox="${spot.x - pad} ${spot.y - pad + TITLE_ROW} ${width} ${height}"`)
     .replace(/<rect width="210" height="297" fill="white"\/>/, "")
     .replace(/(<rect [^>]*rx="2" fill="white") stroke="[^"]*" stroke-width="[^"]*"/, "$1");
+  // A page the crop did not catch would show the whole A4 sheet: better no card.
+  if (!svg.includes(`width="${width}mm"`)) return null;
   return { svg, width, height };
 }
 
