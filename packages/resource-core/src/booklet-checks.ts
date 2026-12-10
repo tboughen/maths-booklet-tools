@@ -11,6 +11,7 @@
  *   source = the saved lesson source ({ working: [...] , booklet }), lesson = one lesson of its booklet.
  */
 import { validateBooklet, type Booklet } from "./booklet";
+import { modelSection } from "./booklet-model";
 import { bookletGaps, issuePlace, lessonPagesOf, renderBooklet } from "./booklet-render";
 import { diagramEnvelope } from "./schema";
 import { measureProblem, measureSoft, measureTargets } from "../../diagram-core/src/measure-lines";
@@ -581,6 +582,22 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
     findings.push(...r.findings);
     warnings.push(...r.warnings);
   }
+  // N51 (Tim, 10 December 2026): an engine-first lesson file (one with `made`) ships its Model boards, one on the first
+  // question of each skill. Every worked section followed by its stage's questions needs a launch that Present ties to
+  // it (modelSection). Unit booklets gather their lessons' launches, so only a one-lesson source is checked; lessons
+  // built before N49 are left to their next engine-first rebuild.
+  const engineFirst = Array.isArray((source as J).made) ? (source as J).made.length > 0 : !!(source as J).made && Object.keys((source as J).made).length > 0;
+  if (engineFirst && saved?.document?.lessons?.length === 1 && li === 0) {
+    const sections: J[] = lesson.sections ?? [];
+    const launches: J[] = Array.isArray((source as J).launches) ? (source as J).launches : [];
+    const tied = new Set(launches.filter((l) => (l?.lesson ?? 0) === 0 && Number.isInteger(l?.section)).map((l) => modelSection(sections, l.section)));
+    sections.forEach((s, si) => {
+      if (s.kind !== "worked" || tied.has(si)) return;
+      const asks = sections.some((_, qi) => qi > si && sections[qi].kind !== "worked" && modelSection(sections, qi) === si);
+      if (asks)
+        fail("N51", `"${strip(s.title) || "Worked example"}" (section ${si + 1})`, "No Model board for this skill. Add a launch on its first question (launchlib.py engine_launch, or hand_launch where no family makes it), then run check-launches.mjs.");
+    });
+  }
   // Group repeated findings of one kind on one side into one line each.
   const seen = new Set<string>();
   const dedupe = (list: ScriptCheck[]) =>
@@ -689,6 +706,9 @@ export function lessonChecks(source: LessonSource, li: number, options: { pupilT
   if (/mini[\s-]*whiteboard/i.test(text)) fail("N14", "lesson", 'The pupil copy says "mini whiteboard"; the heading is "Multiple choice questions" (N14).');
   try {
     const sc = scriptChecks({ source, lesson, lessonNumber: (source.lessonNumber ?? 1) + li, pages });
+    // N51 needs the build tools (launchlib.py, check-launches.mjs): in the editor it is a warning, never a failing count.
+    for (const f of sc.findings.filter((x) => x.check === "N51")) sc.warnings.push(f);
+    sc.findings = sc.findings.filter((x) => x.check !== "N51");
     findings.push(...sc.findings);
     warnings.push(...sc.warnings);
   } catch (e) {

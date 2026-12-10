@@ -55,10 +55,24 @@ export function textWidth(text: string, size = FONT, italic = false): number {
 function printed(value: string) {
   return value.replaceAll("-", "−");
 }
+/**
+ * Numbers of five or more digits print with a space between thousands, as on exam papers: 40000 prints 40 000, 4500
+ * stays 4500 (Tim, 10 Dec 2026). A no-break space, so a number never splits. Digits after a decimal point are left.
+ */
+export function groupThousands(value: string): string {
+  return value.replace(/(^|[^\d.])(\d{5,})/g, (_, before: string, digits: string) => before + digits.replace(/\B(?=(\d{3})+$)/g, "\u00a0"));
+}
+/** A saved number split for printing (numberParts), each part grouped in thousands. */
+function printedParts(value: string) {
+  const { whole, top, bottom } = numberParts(printed(value));
+  return { whole: groupThousands(whole), top: top === undefined ? top : groupThousands(top), bottom: bottom === undefined ? bottom : groupThousands(bottom) };
+}
 /** The gap between a mixed number's whole part and its stacked fraction. */
 const MIXED_GAP = 4;
-export function numberWidth(value: string, size = FONT): number {
-  const { whole, top, bottom } = numberParts(printed(value));
+/** `grouped` false measures the value as saved (no thousands spaces): the overflow limit predates grouping, so a value that
+ * fitted before still fits (the space only eats into the 12-unit padding each side). */
+export function numberWidth(value: string, size = FONT, grouped = true): number {
+  const { whole, top, bottom } = grouped ? printedParts(value) : numberParts(printed(value));
   if (top === undefined || bottom === undefined) return textWidth(whole, size);
   const fraction = Math.max(textWidth(top, part(size)), textWidth(bottom, part(size))) + 10;
   return whole ? textWidth(whole, size) + MIXED_GAP + fraction : fraction;
@@ -128,17 +142,21 @@ export function ratioMetrics(document: RatioDocument) {
   // longer one, such as "Distance (km) ↑", widens every column to fit it with 2 mm clear each
   // side; the table never shrinks type to fit (Tim, 16 Nov 2026).
   const need = Math.max(...document.headings.map((h) => headingWidth(h) + (h.direction !== "none" ? 38 : 0)));
-  const cellWidth = need + 24 <= CELL_WIDTH ? CELL_WIDTH : Math.ceil(need + 40);
+  const headed = need + 24 <= CELL_WIDTH ? CELL_WIDTH : Math.ceil(need + 40);
   for (const row of document.rows)
     for (const cell of row.cells)
       if (
         (cell.kind === "number" || cell.kind === "hidden") &&
-        numberWidth(cell.value) > cellWidth - 24
+        numberWidth(cell.value, FONT, false) > headed - 24
       )
         throw new RatioError(
           "layout_overflow",
           `A value in ${row.id} is too wide for the table. Use a shorter value or fraction.`,
         );
+  // A number grouped in thousands (40 000) is a little wider than as saved: widen the columns to keep 12 units clear each
+  // side, never shrink (Tim, 10 Dec 2026). Tables with no five-digit numbers keep their width.
+  const grouped = Math.max(0, ...document.rows.flatMap((row) => row.cells.flatMap((cell) => (cell.kind === "number" || cell.kind === "hidden" ? [numberWidth(cell.value)] : []))));
+  const cellWidth = grouped > headed - 24 ? Math.ceil(grouped + 24) : headed;
   // Two-column documents retain their exact lesson layout. Three columns each
   // reserve a scaling lane, so the middle column's operation is explicit too.
   const columnWidth = cellWidth + (two ? 0 : gutter),
@@ -193,7 +211,7 @@ function text(
   return `<text fill="${fill}" x="${x}" y="${baseline}" font-size="${size}" text-anchor="middle"${italic ? ' font-style="italic"' : ""}>${escape(value)}</text>`;
 }
 function number(value: string, x: number, y: number, size = FONT, fill = INK): string {
-  const { whole, top, bottom } = numberParts(printed(value));
+  const { whole, top, bottom } = printedParts(value);
   if (top === undefined || bottom === undefined) return text(whole, x, y + size * 0.31, size, false, fill);
   if (whole) {
     // A mixed number: the whole number at full size beside a stacked fraction, centred as one.
