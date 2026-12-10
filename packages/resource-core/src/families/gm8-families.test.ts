@@ -12,7 +12,7 @@ import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // The fewest different questions each level must make (a level with few is a drill of lengths, not a bug).
 const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
-  [perpendicularBisector as QuestionFamily<unknown>, [40, 100]],
+  [perpendicularBisector as QuestionFamily<unknown>, [21, 100]],
   [angleBisector as QuestionFamily<unknown>, [50, 100]],
   [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
@@ -111,6 +111,9 @@ describe("GM8 wording and values", () => {
       expect(json).toContain(`"label":"${x}°"`);
       expect(json).toContain('"label":"x"');
       expect(json).toContain("Alternate angles are equal.");
+      const spec = (q.card.items.find((it) => it.type === "diagram") as unknown as { diagram: { spec: { heightCm: number } } }).diagram.spec;
+      expect(spec.heightCm).toBeGreaterThan(2);
+      expect(spec.heightCm).toBeLessThan(6.5); // a small sketch, as Q1's 3.8 cm
       expect(json).toContain(`"answer":"${q.answer.replace("°", "")}"`);
       expect(Math.min(q.values.bearing % 180, 180 - (q.values.bearing % 180))).toBeGreaterThanOrEqual(20);
       const fit = cardFit(q.card, 2);
@@ -118,6 +121,13 @@ describe("GM8 wording and values", () => {
     }
     // A text-only template keeps the plain card.
     expect(JSON.stringify(makeQuestion(backBearing, 1, "k0", { template: sketchTemplate }).card)).not.toContain('"diagram"');
+  });
+
+  it("perpendicular bisector midpoints are whole millimetres", () => {
+    for (let i = 0; i < 200; i++) {
+      const v = makeQuestion(perpendicularBisector, 1 + (i % 2), `mid${i}`).values;
+      expect(Math.abs(v.length * 20 - Math.round(v.length * 20))).toBeLessThan(1e-9);
+    }
   });
 
   it("a template printed full width keeps that: the family's own card is wide too", () => {

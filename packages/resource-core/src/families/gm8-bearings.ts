@@ -143,9 +143,11 @@ function backSketchCard(v: BackValues) {
   const back = threeFigure(v.bearing < 180 ? v.bearing + 180 : v.bearing - 180);
   const part = (t: string, items: unknown[]) => ({ type: "part", text: t, items }) as unknown as ReturnType<typeof text>;
   return card([
-    { ...text(`The bearing of *B* from *A* is ${threeFigure(v.bearing)}°.`) },
+    text(`The bearing of *B* from *A* is ${threeFigure(v.bearing)}°.`),
     { ...diagram("construction", {
-      widthCm: r2(Math.max(2.4, Math.max(...xs) - Math.min(...xs) + 2 * SKETCH.margin)), // a steep AB is narrow: the tool's least width is 2 cm heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2 * SKETCH.margin),
+      // A steep AB is narrow: the tool's least width is 2 cm.
+      widthCm: r2(Math.max(2.4, Math.max(...xs) - Math.min(...xs) + 2 * SKETCH.margin)),
+      heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2 * SKETCH.margin),
       grid: "none", border: false, notAccurate: true,
       points: [{ id: "A", ...at(pts.A) }, { id: "B", ...at(pts.B) }, { id: "sB", ...at(pts.sB), label: "", mark: "none" }],
       objects: [

@@ -22,7 +22,8 @@ A family is one skill written as a small, tested code file (never text the brows
 - `key`: what makes two questions the same question.
 - `features`: what a set varies and covers.
 - `card`: the booklet card for the values. Given a template (for example the booklet's own Q1) it keeps that card's
-  layout exactly and only changes values, as Tim's Model board rule needs (7 December 2026).
+  layout exactly and only changes values, as Tim's Model board rule needs (7 December 2026). Families that draw
+  true-size pictures make their own card; a template can still pick its form (gm8.11's sketch form).
 - `version`: goes up whenever a change could alter the question a seed makes.
 
 ## Seeds and saved questions
@@ -70,8 +71,8 @@ sheets).
 | --- | --- | --- | --- |
 | `a7.03-gradient-grid` | A7.03 | 1 Whole-number gradients · 2 Points away from O · 3 Fraction gradients · 4 Scaled axes | A7.03 Model board whiteboards (launches.py) |
 | `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
-| `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec); v2 10 Dec: lengths to the mm |
-| `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant | v3 10 Dec: even angles |
+| `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec); v2 10 Dec: lengths in 2 mm steps |
+| `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant | new; v3 10 Dec: even angles |
 | `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Measure the map · 3 Ratio scales · 4 Real to map | new |
 | `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
 | `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new; 10 Dec: a template with a sketch gets Q1's sketch form (angle *x*, reason, bearing back) |
@@ -94,7 +95,8 @@ The construction and bearing families draw at true size with the construction to
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
 whose own card is a big drawing says `columns: 1`, and its sample sheet prints one card across.
 
-A template printed full width (`wide`) keeps every card the family makes full width, so a family that draws its own card never comes out half width on a board (10 Dec 2026). A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
+A template printed full width (`wide`) keeps every card the family makes full width, on a board or in a
+booklet build, so a family that draws its own card never comes out half width (10 Dec 2026). A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
 layout is never squeezed to fit. One exception, chosen by Tim (9 Dec 2026): A7.03 levels 2 and 3 move a too-narrow
 grid to the wider Q9 form (6 squares, table below), because the Q1 grid (3 squares) holds only 9 level 2 and 4 level 3
 questions. Level 1 always keeps Q1's grid, and a question with a different y scale (the scaled-axes question) never

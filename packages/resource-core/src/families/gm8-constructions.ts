@@ -17,7 +17,7 @@ export type BisectorValues = { length: number; slope: number };
 
 export const perpendicularBisector: QuestionFamily<BisectorValues> = {
   id: "gm8.01-perpendicular-bisector",
-  version: 2, // 10 Dec: lengths to the millimetre (5 to 9 cm), so level 1 makes 41 questions, not 9
+  version: 2, // 10 Dec: lengths in 2 mm steps (5 to 9 cm), so level 1 makes 21 questions, not 9, and every midpoint is a whole mm
   objective: "GM8.01",
   title: "Construct a perpendicular bisector",
   columns: 1,
@@ -25,7 +25,7 @@ export const perpendicularBisector: QuestionFamily<BisectorValues> = {
     { level: 1, name: "Level line", adds: "AB runs straight across the page." },
     { level: 2, name: "Slanted line", adds: "AB is at a slant, so the bisector is not simply up the page." },
   ],
-  draw: (r, level) => ({ length: r.int(50, 90) / 10, slope: level === 1 ? 0 : r.pick([-1, 1]) * 5 * r.int(3, 12) }),
+  draw: (r, level) => ({ length: r.int(25, 45) / 5, slope: level === 1 ? 0 : r.pick([-1, 1]) * 5 * r.int(3, 12) }),
   problems(v, level) {
     const out: string[] = [];
     if ((level === 1) !== (v.slope === 0)) out.push(level === 1 ? "Level 1 lines are level." : "Level 2 lines slant.");
