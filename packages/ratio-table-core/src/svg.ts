@@ -69,8 +69,10 @@ function printedParts(value: string) {
 }
 /** The gap between a mixed number's whole part and its stacked fraction. */
 const MIXED_GAP = 4;
-export function numberWidth(value: string, size = FONT): number {
-  const { whole, top, bottom } = printedParts(value);
+/** `grouped` false measures the value as saved (no thousands spaces): the overflow limit predates grouping, so a value that
+ * fitted before still fits (the space only eats into the 12-unit padding each side). */
+export function numberWidth(value: string, size = FONT, grouped = true): number {
+  const { whole, top, bottom } = grouped ? printedParts(value) : numberParts(printed(value));
   if (top === undefined || bottom === undefined) return textWidth(whole, size);
   const fraction = Math.max(textWidth(top, part(size)), textWidth(bottom, part(size))) + 10;
   return whole ? textWidth(whole, size) + MIXED_GAP + fraction : fraction;
@@ -145,7 +147,7 @@ export function ratioMetrics(document: RatioDocument) {
     for (const cell of row.cells)
       if (
         (cell.kind === "number" || cell.kind === "hidden") &&
-        numberWidth(cell.value) > cellWidth - 24
+        numberWidth(cell.value, FONT, false) > cellWidth - 24
       )
         throw new RatioError(
           "layout_overflow",

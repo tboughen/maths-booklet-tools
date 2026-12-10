@@ -211,8 +211,8 @@ describe("N51 Model boards ship with the lesson (Tim, 10 Dec 2026)", () => {
       { kind: "challenge", title: "", cards: [] },
     ],
   };
-  const n51 = (launches: unknown[], lessons = [lesson]) =>
-    scriptChecks({ source: { working: [], booklet: { document: { lessons } }, launches }, lesson, lessonNumber: 1, pages: {} }).findings.filter((f) => f.check === "N51");
+  const n51 = (launches: unknown[], lessons = [lesson], made: unknown[] = [{ family: "x" }]) =>
+    scriptChecks({ source: { working: [], booklet: { document: { lessons } }, launches, made }, lesson, lessonNumber: 1, pages: {} }).findings.filter((f) => f.check === "N51");
   it("fails each skill with no board, and passes once each has one (past First steps too)", () => {
     expect(n51([]).map((f) => f.where)).toEqual(['"Skill one" (section 2)', '"Skill two" (section 6)']);
     expect(n51([{ lesson: 0, section: 3, card: 0 }]).map((f) => f.where)).toEqual(['"Skill two" (section 6)']);
@@ -220,5 +220,8 @@ describe("N51 Model boards ship with the lesson (Tim, 10 Dec 2026)", () => {
   });
   it("leaves unit booklets alone: they gather their lessons' boards", () => {
     expect(n51([], [lesson, lesson])).toEqual([]);
+  });
+  it("leaves lessons built before engine-first (no `made`) to their next rebuild", () => {
+    expect(n51([], [lesson], [])).toEqual([]);
   });
 });
