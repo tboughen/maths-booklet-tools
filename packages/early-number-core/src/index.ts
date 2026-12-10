@@ -847,7 +847,8 @@ export function layout(e: Envelope) {
     for (const i of row) {
       const s = itemSize(i),
         cell = cellWidth(i),
-        ix = x + (cell - s.w) / 2,
+        // Aligned left, each item starts at its cell's left edge (a wider label sits past it), so rows line up object by object.
+        ix = x + (d.align === "left" ? 0 : (cell - s.w) / 2),
         iy = y + (tall - s.h) / 2,
         letterY = y + tall + LETTER_ROW * 0.8,
         labelY = y + tall + (d.letters ? LETTER_ROW : 0) + LABEL_ROW * 0.75;
@@ -862,7 +863,7 @@ export function layout(e: Envelope) {
         if (i.word !== "omit") hits.push({ itemId: i.id, part: "word", x: ix + 3, y: iy + (i.digit === "omit" ? 3 : 31), width: CARD.w - 6, height: i.digit === "omit" ? CARD.h - 6 : 12 });
       }
       // A left-out label in a row with no label row has nowhere to be clicked: the item's own settings change it.
-      if (labelled || i.label.show !== "omit") hits.push({ itemId: i.id, part: "label", x: x + cell / 2 - labelWidth(i.label) / 2, y: labelY - LABEL_ROW * 0.7, width: labelWidth(i.label), height: LABEL_ROW });
+      if (labelled || i.label.show !== "omit") hits.push({ itemId: i.id, part: "label", x: (d.align === "left" ? ix + Math.max(s.w, labelWidth(i.label)) / 2 : x + cell / 2) - labelWidth(i.label) / 2, y: labelY - LABEL_ROW * 0.7, width: labelWidth(i.label), height: LABEL_ROW });
       x += cell + GAP;
     }
     y += tall + (d.letters ? LETTER_ROW : 0) + (labelled ? LABEL_ROW : 0) + (r < grouped.length - 1 ? ROW_GAP : 0);
@@ -918,7 +919,9 @@ export function renderSvg(e: Envelope): string {
     if (d.letters) out.push(`<text x="${num(cx)}" y="${num(p.letterY)}" font-family="${FAMILY}" font-style="italic" font-size="${num(FONT)}" text-anchor="middle" fill="black">${LETTERS[p.index]}</text>`);
     if (i.label.show !== "omit") {
       const t = printed(i.label);
-      out.push(t ? text(t, cx, p.labelY, FONT, ink(i.label)) : dotted(cx, p.labelY));
+      // Aligned left, a label wider than its item starts at the item's left edge instead of hanging past it.
+      const lx = d.align === "left" ? p.x + Math.max(p.w, labelWidth(i.label)) / 2 : cx;
+      out.push(t ? text(t, lx, p.labelY, FONT, ink(i.label)) : dotted(lx, p.labelY));
     }
   }
   const label = `Early number: ${d.items.map(describe).join(", ")}`;
