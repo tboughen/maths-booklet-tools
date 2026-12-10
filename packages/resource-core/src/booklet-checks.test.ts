@@ -15,6 +15,25 @@ describe("booklet build checks, shared by the build script and the Booklet build
     expect(r.findings.some((f) => f.check === "N13" && /From earlier/.test(f.message))).toBe(true);
   });
 
+  it("names a listed answer with only spaces between outcomes, and passes one with commas (N47)", () => {
+    const b = structuredClone(one());
+    const card = b.document.lessons[0].sections[1].cards[0] as { items: unknown[] };
+    const run = (answer: string) => {
+      card.items.push({ type: "answerLine", label: "", answer });
+      const r = scriptChecks({ source: { working: [] }, lesson: b.document.lessons[0], lessonNumber: 3, pages: {} });
+      card.items.pop();
+      return r.findings.filter((f) => f.check === "N47");
+    };
+    expect(run("CV CM CS CL")).toHaveLength(1);
+    expect(run("CV,   CM,   CS,   CL")).toHaveLength(0);
+    expect(run("CV, CM, CS, CL")).toHaveLength(1);
+    expect(run("258, 285, 528")).toHaveLength(1);
+    expect(run("1 000 000")).toHaveLength(0);
+    expect(run("1,000,000")).toHaveLength(0);
+    expect(run("4 + 3 + 2 + 1 = 10")).toHaveLength(0);
+    expect(run("She repeated yellow and pink.")).toHaveLength(0);
+  });
+
   it("reports printed questions with no stored working (M1)", () => {
     const b = one();
     const r = scriptChecks({ source: { working: [] }, lesson: b.document.lessons[0], lessonNumber: 1, pages: {} });

@@ -545,6 +545,32 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
           .join(", ")}).`,
       );
   }
+  // N47 (Tim, 9 December 2026): a listed answer separates its outcomes with a comma and a wide gap, never single spaces
+  // ("CV CM CS CL" read as one word). Plain dotted lines only: one slot per outcome would give the count away.
+  lesson.sections.forEach((s: J, si: number) =>
+    s.cards.forEach((c: J, ci: number) => {
+      const walk = (items: J[] | undefined): void => {
+        for (const i of items ?? []) {
+          if (i.type === "answerLine" && typeof i.answer === "string") {
+            // Codes need a letter somewhere, so a number spaced in thousands ("1 000 000") is never read as a list.
+            const raw = i.answer.trim();
+            const tokens = strip(i.answer).trim().split(/\s+/);
+            const codes = (list: string[]) => list.length >= 3 && list.every((t) => /^[A-Z0-9]{1,6}$/.test(t));
+            if (codes(tokens) && tokens.some((t: string) => /[A-Z]/.test(t)))
+              fail("N47", placeOf(si, ci), `The answer "${strip(i.answer)}" lists outcomes with only spaces between them. Write "${tokens.join(",   ")}" (a comma and a wide gap after each).`);
+            // Commas but a narrow gap ("CV, CM, CS"): at least one space after each comma marks a list (so "1,000,000" is not one).
+            const items = raw.split(/,(?=\s)/).map((t: string) => t.trim());
+            if (codes(items) && /,\s{1,2}(?=\S)/.test(raw))
+              fail("N47", placeOf(si, ci), `The answer "${raw}" needs a wider gap after each comma. Write "${items.join(",   ")}".`);
+          }
+          if (i.items) walk(i.items);
+        }
+      };
+      walk(c.items);
+    }),
+  );
+
+
   // N48 (Tim, 9 December 2026): the ELC profile's checks, for a booklet saved with profile "elc".
   const saved = (source as J).booklet;
   const li = saved?.document?.lessons?.indexOf(lesson) ?? -1;
