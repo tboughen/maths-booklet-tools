@@ -89,6 +89,15 @@ sheets).
 | `elc1.order` | ELC1.04 | 1 To 10 · 2 To 20 | new |
 | `elc1.one-more-less` | ELC1.05 | 1 To 10 · 2 To 20 | new |
 | `elc1.compare-rows` | ELC1.05 | 1 To 10 · 2 How many more | new |
+| `sp3.03-list-outcomes` | SP3.03 | 1 Cards and dice faces · 2 Spinners and bags · 3 Outcomes for an event | new (engine-first SP3, 10 Dec; pictures from the probability-objects tool) |
+| `sp3.03-outcome-table` | SP3.03 | 1 Outcomes given · 2 Make the whole table · 3 Missing count | new |
+| `sp3.03-systematic-list` | SP3.03 | 1 Two choices · 2 Orders and numbers | new |
+| `sp3.06-not-event` | SP3.06 | 1 Decimals · 2 Fractions · 3 Backwards | new (never simplified, N15) |
+| `sp3.06-sum-to-one` | SP3.06 | 1 One missing, decimals · 2 One missing, fractions · 3 Equal missing, decimals · 4 Equal missing, fractions | new |
+| `sp3.07-frequency-tree` | SP3.07 | 1 Fill the gaps · 2 From the words · 3 From a part total | new (frequency-tree tool, one column) |
+| `sp3.07-tree-probability` | SP3.07 | 1 One end · 2 One first group · 3 Two ends added | new |
+| `np17.14-pressure` | NP17.14 | 1 Under the legs · 2 A face of a cuboid · 3 Weight from pressure · 4 Areas in cm² | new (engine-first NP17, unit-headed ratio tables) |
+| `np17.15-speed` | NP17.15 | 1 Two parts, two speeds · 2 Times in minutes · 3 A part from the average | new |
 
 The construction and bearing families draw at true size with the construction tool's spec form; a construction's
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
