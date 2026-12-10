@@ -1308,17 +1308,18 @@ function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: 
     out.push(tickBox(x + w - 2.4 - F.tick, y + h - F.pad - F.tick, F.tick, st));
   };
   for (const row of rows) {
-    const h = Math.max(...row.cards.map((c) => c.h));
+    let h = Math.max(...row.cards.map((c) => c.h));
     if (row.cards.length === 2) row.cards.forEach((c, j) => drawCard(c, x0 + j * (cw + F.colGap), cw, h));
     else if (row.key) {
-      drawCard(row.cards[0], x0, cw, h);
-      // The last cell explains the box, so it is never left empty (N21).
-      const x = x0 + cw + F.colGap;
-      out.push(rect(x, y, cw, h, `rx="2" fill="${st.tint}"`));
+      // The lone half card's other cell explains the box, so it is never left empty (N21); the row grows to fit it.
       const pad = 4;
       const head = para("I can explain it", cw - pad * 2, st, { size: F.word, style: "bold", fill: st.navy });
       const body = para("Tick the box on a word when you can explain it to someone else, using its picture.", cw - pad * 2, st, { size: F.meaning });
       const hh = head.h + 1.6 + body.h + 1.6 + F.tick;
+      h = Math.max(h, hh + 2 * F.pad);
+      drawCard(row.cards[0], x0, cw, h);
+      const x = x0 + cw + F.colGap;
+      out.push(rect(x, y, cw, h, `rx="2" fill="${st.tint}"`));
       const ky = y + (h - hh) / 2;
       out.push(at(head, x + pad, ky), at(body, x + pad, ky + head.h + 1.6), tickBox(x + pad, ky + head.h + body.h + 3.2, F.tick, st));
       out.push(textSvg(parseRuns("= I can explain it"), x + pad + F.tick + 2, ky + head.h + body.h + 3.2 + F.tick / 2 + F.meaning * 0.36, F.meaning, st.ink));
