@@ -155,6 +155,21 @@ describe("construction drawings", () => {
     expect(Math.abs(q - (50 + 20.999))).toBeLessThan(0.05);
   });
 
+  it("leaves a hole's top and bottom unshaded where the region splits round it", () => {
+    const e = twoPoints();
+    // More than 2.0999 cm from A: the top of the hole (page y 50 - 20.999 mm) falls just past a scan row.
+    e.document.objects.push({ id: "r", type: "region", rules: [{ kind: "distance", from: "A", distance: 2.0999, side: "beyond" }], pattern: "solid", role: "given" });
+    const quads = c.layout(c.validate(e)).shades[0].split("Z").filter(Boolean).map((q) => [...q.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]));
+    const inside = (x: number, y: number) =>
+      quads.some(([p0, p1, p2, p3]) => {
+        if (y < p0[1] || y > p2[1]) return false;
+        const t = (y - p0[1]) / (p2[1] - p0[1] || 1);
+        return x >= p0[0] + (p3[0] - p0[0]) * t && x <= p1[0] + (p2[0] - p1[0]) * t;
+      });
+    for (const dy of [0.3, -0.3]) expect(inside(20, (dy > 0 ? 50 - 20.999 : 50 + 20.999) + dy)).toBe(false); // just inside the hole
+    expect(inside(20, 50 - 21.3)).toBe(true); // just outside it
+  });
+
   it("removes dependants with a point, and whole groups", () => {
     let e = c.perpendicularBisector(twoPoints(), { a: "A", b: "B" });
     expect(c.removeGroup(e, "pb1").document.objects.map((o) => o.id)).toEqual(["AB"]);

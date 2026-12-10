@@ -1386,10 +1386,12 @@ function shade(d: ConstructionDocument, o: Of<"region">, Wmm: number, Hmm: numbe
   const f = (v: number) => String(Math.round(v * 1000) / 1000);
   const parts: string[] = [];
   const overlaps = (r: [number, number], s: [number, number]) => s[0] <= r[1] && r[0] <= s[1];
-  // Where a run in one row has no partner in the other, the region starts, stops, splits or joins between them:
-  // halve the gap until it is under 0.01 mm, so flat and curved tops and bottoms are shaded right up to the line.
+  // Where the runs of two rows do not pair off one to one, halve the gap until it is under 0.01 mm, so flat and
+  // curved tops and bottoms (and a hole's) are shaded right up to the line and no further.
   const join = (y0: number, above: [number, number][], y1: number, below: [number, number][]) => {
-    const lone = above.some((r) => !below.some((s) => overlaps(r, s))) || below.some((s) => !above.some((r) => overlaps(r, s)));
+    // A run meeting no run, or more than one, in the other row: the region starts, stops, splits or joins here.
+    const odd = (xs: [number, number][], ys: [number, number][]) => xs.some((r) => ys.filter((s) => overlaps(r, s)).length !== 1);
+    const lone = odd(above, below) || odd(below, above);
     if (lone && y1 - y0 > 0.01) {
       const ym = (y0 + y1) / 2,
         mid = runsAt(ym);
