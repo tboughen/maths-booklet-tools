@@ -1397,6 +1397,69 @@ test("whiteboards from the question engine say their level and make another one 
   await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
 });
 
+test.describe("Model board on a high-resolution screen", () => {
+  test.use({ deviceScaleFactor: 1.5, viewport: { width: 1536, height: 864 } });
+  test("writing on Our turn and the Working paper never makes the card scroll, and the spotlight shows over the board (Tim, 10 Dec 2026)", async ({ page }) => {
+    const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+    const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+    const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+    const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+    const lesson = booklet.document.lessons[0];
+    const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+    const base = lesson.sections[section].cards[0];
+    const source = { code: "A7.04", booklet, launches: [{ section, card: 0, iDo: base, weDo: base, youDo: [base] }] };
+    const spot = launchSpots(readLaunchSource(source)!)[0];
+    const list = JSON.parse(fixture);
+    list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet").files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+    await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+    await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+      ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+      : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+    await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+    await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+    const open = page.getByRole("button", { name: "Model the Worked example" });
+    await open.scrollIntoViewIfNeeded();
+    await open.click();
+    const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
+    const cards = board.locator(".present-model-card");
+    await expect(cards.locator("h3")).toHaveText(["Worked example", "Our turn"]);
+    await expect(page.locator(".qb-annotate-bar")).toBeVisible();
+    // The live stroke's canvas once reached a pixel past the card, so the card grew scroll bars while the pen wrote,
+    // rescaled and flickered under it. Every pen move is checked, on both kinds of card.
+    const write = async (card: ReturnType<Page["locator"]>) => {
+      const body = card.locator(".present-model-body");
+      await body.evaluate((b) => {
+        const w = window as unknown as { overflow: string[] }; w.overflow = [];
+        const check = () => { if (b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight) w.overflow.push(`${b.scrollWidth}x${b.scrollHeight} in ${b.clientWidth}x${b.clientHeight}`); };
+        b.addEventListener("pointermove", check);
+        b.addEventListener("pointerup", () => b.removeEventListener("pointermove", check), { once: true });
+      });
+      const box = (await body.boundingBox())!;
+      await page.mouse.move(box.x + 60, box.y + 120);
+      await page.mouse.down();
+      for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + 60 + i * 20, box.y + 120 + i * 8);
+      await page.mouse.up();
+      await expect(card.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+      expect(await page.evaluate(() => (window as unknown as { overflow: string[] }).overflow)).toEqual([]);
+    };
+    await write(cards.nth(1));
+    const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+    await ticks.getByRole("button", { name: "Whiteboards" }).click();
+    await ticks.getByRole("button", { name: "Model" }).click();
+    await expect(cards.locator("h3")).toHaveText(["Whiteboard", "Working"]);
+    await write(cards.nth(1));
+    // The spotlight (and every pen tool) works on the board: it lies over the cards, not under the board.
+    await page.locator(".qb-annotate-bar").getByRole("button", { name: "Spotlight", exact: true }).click();
+    const b = (await board.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    const handle = page.getByRole("slider", { name: "Spotlight size" });
+    await expect(handle).toBeVisible();
+    const h = (await handle.boundingBox())!;
+    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".qb-spot"), [h.x + h.width / 2, h.y + h.height / 2])).toBe(true);
+  });
+});
+
 test.describe("Model board on a touch screen", () => {
   test.use({ hasTouch: true });
   test("a card zoomed past its space scrolls under one finger with the pen closed and two fingers with the pen out (Tim, 8 Dec 2026)", async ({ page, context }) => {

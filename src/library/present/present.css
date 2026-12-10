@@ -259,6 +259,8 @@
 .present-model-content { position: relative; }
 .present-model-flow { position: relative; }
 .present-model-ink { position: absolute; inset: 0; }
+/* The endless paper scrolls once it has ink: its gutter is kept from the start, so the squares never resize then. */
+.present-model-card.is-working .present-model-body { scrollbar-gutter: stable; }
 .present-working-paper { background-color: #fff; background-image: linear-gradient(#cfdcec 1px, transparent 1px), linear-gradient(90deg, #cfdcec 1px, transparent 1px); }
 .present-model-boardink { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .present-launch-picture.is-model { position: relative; }
@@ -269,6 +271,7 @@
 .present-model-dots i.is-on { background: #173c65; }
 .present-model-zoom { display: inline-flex; gap: 6px; }
 @media print { .present-model-open, .present-model { display: none !important; } }
-/* The maths tools lie over a board too (the Model board and Live board are z-index 8), so a ruler can be laid on the Working paper. */
-.present .qb-maths-tools { z-index: 9; }
+/* The maths tools and the spotlight lie over a board too (the Model board and Live board are z-index 8), so a ruler can be
+   laid on the Working paper and the spotlight shows on any card (Tim, 10 Dec 2026: it waited under the board). */
+.present .qb-maths-tools, .present-frame:has(.present-model) > .qb-spot { z-index: 9; }
 .present :is(.qb-maths-readout, .qb-maths-loupe) { z-index: 10; }

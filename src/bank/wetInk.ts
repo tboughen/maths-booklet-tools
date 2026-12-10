@@ -38,14 +38,20 @@ export function wetInk(canvas: HTMLCanvasElement, layer: SVGSVGElement, scale: (
     if (!context) return;
     const page = layer.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
     // The page area in view, margin included (ink may go off the page edge), but never more than the window: a page
-    // zoomed to 400% would otherwise need a canvas larger than browsers allow.
-    const area = (layer.closest(".qb-stage") ?? layer).getBoundingClientRect();
-    const left = Math.max(area.left, 0), top = Math.max(area.top, 0);
-    const right = Math.min(area.right, window.innerWidth), bottom = Math.min(area.bottom, window.innerHeight);
+    // zoomed to 400% would otherwise need a canvas larger than browsers allow. The area is the inside of the scrolling
+    // box the ink is in: the booklet's stage, or a Model or Live board card. The canvas never reaches past it, or it
+    // would make that box scroll while the pen writes (Tim, 10 Dec 2026: a card one pixel too big grew scroll bars, so
+    // the Working paper and Our turn rescaled and flickered under the pen).
+    const scroller = layer.closest<HTMLElement>(".qb-stage, .present-model-body");
+    const rect = scroller?.getBoundingClientRect() ?? page;
+    const inLeft = rect.left + (scroller?.clientLeft ?? 0), inTop = rect.top + (scroller?.clientTop ?? 0);
+    const left = Math.max(inLeft, 0), top = Math.max(inTop, 0);
+    const right = Math.min(scroller ? inLeft + scroller.clientWidth : rect.right, window.innerWidth);
+    const bottom = Math.min(scroller ? inTop + scroller.clientHeight : rect.bottom, window.innerHeight);
     // The canvas starts on a whole screen pixel, so the browser never shifts it to the pixel grid (which put the wet
-    // stroke up to a pixel away from where the finished stroke is drawn).
+    // stroke up to a pixel away from where the finished stroke is drawn), and ends on one inside the area.
     const sx = Math.floor(left * dpr) / dpr, sy = Math.floor(top * dpr) / dpr;
-    const w = Math.max(1, Math.ceil(right - sx)), h = Math.max(1, Math.ceil(bottom - sy));
+    const w = Math.max(1 / dpr, Math.floor((right - sx) * dpr) / dpr), h = Math.max(1 / dpr, Math.floor((bottom - sy) * dpr) / dpr);
     const x = sx - page.left, y = sy - page.top;
     canvas.style.left = `${x}px`; canvas.style.top = `${y}px`; canvas.style.width = `${w}px`; canvas.style.height = `${h}px`;
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
