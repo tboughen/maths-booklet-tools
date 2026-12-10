@@ -23,8 +23,10 @@ type Context = {
   xVerb: string;
   /** The sentence for the second split's other group. */
   rest: string;
-  /** "30 of the pupils walk altogether." */
-  part: (n: number) => string;
+  /** Level 2's second split in one sentence: "12 of the boys and 18 of the girls walk." (stems stay within 35 words) */
+  both: (x: number, y: number) => string;
+  /** Level 3's: one end and the part total. "12 of the boys walk. 30 pupils walk altogether." */
+  part: (x: number, total: number) => string;
   names: readonly [string, string, string, string];
   /** "this pupil" */
   one: string;
@@ -38,13 +40,13 @@ type Context = {
 };
 
 const CONTEXTS: readonly Context[] = [
-  { intro: (n) => `${n} pupils were asked if they walk to school.`, first: (a) => `${a} of the pupils are boys and the rest are girls.`, nouns: ["boys", "girls"], xVerb: "walk", rest: "The rest do not walk.", part: (n) => `${n} of the pupils walk altogether.`, names: ["Boys", "Girls", "Walk", "Not walk"], one: "pupil", singles: ["a boy", "a girl"], rel: ["who walks", "who does not walk"], xEvent: "walks", yEvent: "does not walk", pLabels: ["walks", "does not walk"] },
-  { intro: (n) => `${n} people chose tea or coffee.`, first: (a) => `${a} of them are adults and the rest are children.`, nouns: ["adults", "children"], xVerb: "chose tea", rest: "The rest chose coffee.", part: (n) => `${n} of the people chose tea altogether.`, names: ["Adults", "Children", "Tea", "Coffee"], one: "person", singles: ["an adult", "a child"], rel: ["who chose tea", "who chose coffee"], xEvent: "chose tea", yEvent: "chose coffee", pLabels: ["tea", "coffee"] },
-  { intro: (n) => `${n} people took a driving test.`, first: (a) => `${a} of them are women and the rest are men.`, nouns: ["women", "men"], xVerb: "passed", rest: "The rest failed.", part: (n) => `${n} of the people passed altogether.`, names: ["Women", "Men", "Pass", "Fail"], one: "person", singles: ["a woman", "a man"], rel: ["who passed", "who failed"], xEvent: "passed", yEvent: "failed", pLabels: ["pass", "fail"] },
-  { intro: (n) => `${n} students went on a trip.`, first: (a) => `${a} went to the museum and the rest went to the zoo.`, nouns: ["museum students", "zoo students"], xVerb: "are in Year 8", rest: "The rest are in Year 9.", part: (n) => `${n} of the students are in Year 8 altogether.`, names: ["Museum", "Zoo", "Year 8", "Year 9"], one: "student", singles: ["a museum student", "a zoo student"], rel: ["in Year 8", "in Year 9"], xEvent: "is in Year 8", yEvent: "is in Year 9", pLabels: ["Year 8", "Year 9"] },
-  { intro: (n) => `${n} pupils chose football or netball.`, first: (a) => `${a} chose football and the rest chose netball.`, nouns: ["football players", "netball players"], xVerb: "are boys", rest: "The rest are girls.", part: (n) => `${n} of the pupils are boys altogether.`, names: ["Football", "Netball", "Boys", "Girls"], one: "pupil", singles: ["a football player", "a netball player"], rel: ["who is a boy", "who is a girl"], xEvent: "is a boy", yEvent: "is a girl", pLabels: ["boy", "girl"] },
-  { intro: (n) => `${n} members of a gym were asked if they swim.`, first: (a) => `${a} of them are men and the rest are women.`, nouns: ["men", "women"], xVerb: "swim", rest: "The rest do not swim.", part: (n) => `${n} of the members swim altogether.`, names: ["Men", "Women", "Swim", "Not swim"], one: "member", singles: ["a man", "a woman"], rel: ["who swims", "who does not swim"], xEvent: "swims", yEvent: "does not swim", pLabels: ["swims", "does not swim"] },
-  { intro: (n) => `${n} pupils were asked if they have a pet.`, first: (a) => `${a} of the pupils are in Year 7 and the rest are in Year 8.`, nouns: ["Year 7 pupils", "Year 8 pupils"], xVerb: "have a pet", rest: "The rest do not have a pet.", part: (n) => `${n} of the pupils have a pet altogether.`, names: ["Year 7", "Year 8", "Pet", "No pet"], one: "pupil", singles: ["a Year 7 pupil", "a Year 8 pupil"], rel: ["who has a pet", "who has no pet"], xEvent: "has a pet", yEvent: "has no pet", pLabels: ["pet", "no pet"] },
+  { intro: (n) => `${n} pupils were asked if they walk to school.`, first: (a) => `${a} are boys; the rest are girls.`, nouns: ["boys", "girls"], xVerb: "walk", rest: "The rest do not walk.", both: (x, y) => `${x} of the boys and ${y} of the girls walk.`, part: (x, z) => `${x} of the boys walk. ${z} pupils walk altogether.`, names: ["Boys", "Girls", "Walk", "Not walk"], one: "pupil", singles: ["a boy", "a girl"], rel: ["who walks", "who does not walk"], xEvent: "walks", yEvent: "does not walk", pLabels: ["walks", "does not walk"] },
+  { intro: (n) => `${n} people chose tea or coffee.`, first: (a) => `${a} are adults; the rest are children.`, nouns: ["adults", "children"], xVerb: "chose tea", rest: "The rest chose coffee.", both: (x, y) => `${x} of the adults and ${y} of the children chose tea.`, part: (x, z) => `${x} of the adults chose tea. ${z} people chose tea altogether.`, names: ["Adults", "Children", "Tea", "Coffee"], one: "person", singles: ["an adult", "a child"], rel: ["who chose tea", "who chose coffee"], xEvent: "chose tea", yEvent: "chose coffee", pLabels: ["tea", "coffee"] },
+  { intro: (n) => `${n} people took a driving test.`, first: (a) => `${a} are women; the rest are men.`, nouns: ["women", "men"], xVerb: "passed", rest: "The rest failed.", both: (x, y) => `${x} of the women and ${y} of the men passed.`, part: (x, z) => `${x} of the women passed. ${z} people passed altogether.`, names: ["Women", "Men", "Pass", "Fail"], one: "person", singles: ["a woman", "a man"], rel: ["who passed", "who failed"], xEvent: "passed", yEvent: "failed", pLabels: ["pass", "fail"] },
+  { intro: (n) => `${n} people went on a trip.`, first: (a) => `${a} went to the museum, the rest to the zoo.`, nouns: ["museum visitors", "zoo visitors"], xVerb: "are children", rest: "The rest are adults.", both: (x, y) => `${x} museum and ${y} zoo visitors are children.`, part: (x, z) => `${x} museum visitors are children. ${z} people are children altogether.`, names: ["Museum", "Zoo", "Child", "Adult"], one: "person", singles: ["a museum visitor", "a zoo visitor"], rel: ["who is a child", "who is an adult"], xEvent: "is a child", yEvent: "is an adult", pLabels: ["child", "adult"] },
+  { intro: (n) => `${n} pupils chose football or netball.`, first: (a) => `${a} chose football; the rest chose netball.`, nouns: ["football players", "netball players"], xVerb: "are boys", rest: "The rest are girls.", both: (x, y) => `${x} football and ${y} netball players are boys.`, part: (x, z) => `${x} football players are boys. ${z} pupils are boys altogether.`, names: ["Football", "Netball", "Boys", "Girls"], one: "pupil", singles: ["a football player", "a netball player"], rel: ["who is a boy", "who is a girl"], xEvent: "is a boy", yEvent: "is a girl", pLabels: ["boy", "girl"] },
+  { intro: (n) => `${n} gym members were asked if they swim.`, first: (a) => `${a} are men; the rest are women.`, nouns: ["men", "women"], xVerb: "swim", rest: "The rest do not swim.", both: (x, y) => `${x} of the men and ${y} of the women swim.`, part: (x, z) => `${x} of the men swim. ${z} members swim altogether.`, names: ["Men", "Women", "Swim", "Not swim"], one: "member", singles: ["a man", "a woman"], rel: ["who swims", "who does not swim"], xEvent: "swims", yEvent: "does not swim", pLabels: ["swims", "does not swim"] },
+  { intro: (n) => `${n} people were asked if they cycle.`, first: (a) => `${a} live in a town; the rest in a village.`, nouns: ["town residents", "village residents"], xVerb: "cycle", rest: "The rest do not.", both: (x, y) => `${x} town and ${y} village residents cycle.`, part: (x, z) => `${x} town residents cycle. ${z} people cycle altogether.`, names: ["Town", "Village", "Cycle", "Not cycle"], one: "person", singles: ["a town resident", "a village resident"], rel: ["who cycles", "who does not cycle"], xEvent: "cycles", yEvent: "does not cycle", pLabels: ["cycles", "does not cycle"] },
 ];
 
 /** A tree's numbers from a total, the first group and one end on each branch. */
@@ -73,7 +75,7 @@ const hiddenOf = (v: TreeValues): Count[] => ORDER.filter((p) => !v.shown.includ
 
 export const frequencyTreeFamily: QuestionFamily<TreeValues> = {
   id: "sp3.07-frequency-tree",
-  version: 1,
+  version: 2, // 10 Dec: level 2 and 3 stems shortened to at most 35 words
   objective: "SP3.07",
   title: "Complete a frequency tree",
   columns: 1,
@@ -134,9 +136,7 @@ export const frequencyTreeFamily: QuestionFamily<TreeValues> = {
       return card([t(`${c.intro(tr.total)} Complete the frequency tree.`), frequencyTree(tr, hide), working(10)]);
     }
     const all = new Set<TreePlace>([...ORDER, "names"]);
-    const second = v.mode === "words"
-      ? `${tr.a1} of the ${c.nouns[0]} ${c.xVerb}. ${tr.b1} of the ${c.nouns[1]} ${c.xVerb}. ${c.rest}`
-      : `${tr.a1} of the ${c.nouns[0]} ${c.xVerb}. ${c.part(tr.a1 + tr.b1)} ${c.rest}`;
+    const second = v.mode === "words" ? `${c.both(tr.a1, tr.b1)} ${c.rest}` : `${c.part(tr.a1, tr.a1 + tr.b1)} ${c.rest}`;
     return card([t(`${c.intro(tr.total)} ${c.first(tr.a)} ${second} Complete the frequency tree.`), frequencyTree(tr, all), working(12)]);
   },
 };
@@ -172,7 +172,7 @@ function event(v: TreeProbValues): { words: string; label: string } {
 
 export const treeProbability: QuestionFamily<TreeProbValues> = {
   id: "sp3.07-tree-probability",
-  version: 1,
+  version: 2, // 10 Dec: shorter openings; the trip splits by child and adult, pets replaced by cycling
   objective: "SP3.07",
   title: "Probabilities from a frequency tree",
   columns: 1,
@@ -216,7 +216,7 @@ export const treeProbability: QuestionFamily<TreeProbValues> = {
     const c = CONTEXTS[v.ctx], tr = v.tree;
     const e = event(v);
     return card([
-      t(`${c.intro(tr.total)} One of these ${tr.total} is picked at random. Work out the probability that this ${c.one} ${e.words}.`),
+      t(`${c.intro(tr.total)} One of them is picked at random. Work out the probability that this ${c.one} ${e.words}.`),
       frequencyTree(tr),
       working(10),
       answerLine(over(top(v), tr.total), "", keepTogether(`P(${e.label}) =`)),

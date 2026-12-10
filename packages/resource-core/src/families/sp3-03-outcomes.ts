@@ -89,7 +89,7 @@ function listOutcomesOf(v: ListValues): string[] {
 
 export const listOutcomes: QuestionFamily<ListValues> = {
   id: "sp3.03-list-outcomes",
-  version: 1,
+  version: 2, // 10 Dec: N47 gaps in listed answers
   objective: "SP3.03",
   title: "List the outcomes of one event",
   levels: [
@@ -208,7 +208,7 @@ const isColourSpinner = (v: TableValues) => v.source === "spinner" && v.labels.e
 
 export const oneEventTable: QuestionFamily<TableValues> = {
   id: "sp3.03-outcome-table",
-  version: 1,
+  version: 2, // 10 Dec: answers as "red: 3" with N47 gaps
   objective: "SP3.03",
   title: "A table for one event",
   levels: [
@@ -253,7 +253,7 @@ export const oneEventTable: QuestionFamily<TableValues> = {
   answer(v) {
     const t = tally(v);
     if (v.missing !== undefined) return String(t[v.missing][1]);
-    return list(t.map(([o, n]) => `${tableWord(v, o)} ${n}`));
+    return list(t.map(([o, n]) => `${tableWord(v, o)}: ${n}`));
   },
 
   // A second way: sort every label, then count each run of equal labels; level 3 takes the others from the total.
@@ -265,7 +265,7 @@ export const oneEventTable: QuestionFamily<TableValues> = {
       const others = order.filter((_, i) => i !== v.missing).reduce((a, o) => a + (runs.get(o) ?? 0), 0);
       return String(v.labels.length - others);
     }
-    return list(order.map((o) => `${tableWord(v, o)} ${runs.get(o)}`));
+    return list(order.map((o) => `${tableWord(v, o)}: ${runs.get(o)}`));
   },
 
   key: (v) => `${v.source}|${v.labels.join("")}|${v.missing ?? ""}`,
@@ -304,18 +304,23 @@ export const oneEventTable: QuestionFamily<TableValues> = {
 /* sp3.03-systematic-list                                                                                       */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-// Two choices: [sentence start, what is chosen, first choices, second choices]. No letter is in both lists.
-const MENUS = [
-  ["A pizza has", "one base and one topping", [["thin", "T"], ["deep", "D"], ["stuffed", "S"]], [["ham", "H"], ["cheese", "C"], ["veg", "V"], ["mushroom", "M"]]],
-  ["A café sells", "one drink and one food", [["tea", "T"], ["juice", "J"], ["milk", "M"]], [["a sandwich", "S"], ["pasta", "P"], ["salad", "L"], ["a wrap", "W"]]],
-  ["A hat is", "one hat and one scarf", [["red", "R"], ["blue", "B"], ["black", "K"]], [["green", "G"], ["white", "W"], ["pink", "P"], ["yellow", "Y"]]],
-  ["An ice cream comes in", "one holder and one flavour", [["a cone", "C"], ["a tub", "T"], ["a wafer cup", "W"]], [["vanilla", "V"], ["mint", "M"], ["strawberry", "S"], ["lemon", "L"]]],
-  ["A lunch is", "one starter and one main course", [["soup", "S"], ["melon", "M"], ["bread", "B"]], [["fish", "F"], ["chicken", "C"], ["pie", "P"], ["lasagne", "L"]]],
-] as const;
+// Two choices: [first sentence, second sentence, what is chosen, first choices, second choices]. No letter is in both
+// lists. None is a context the SP3.03 booklet already uses (café, hat and scarf, pizza, ice cream, soup and melon).
+type Menu = readonly [(a: string) => string, (b: string) => string, string, readonly (readonly [string, string])[], readonly (readonly [string, string])[]];
+const MENUS: readonly Menu[] = [
+  [(a) => `A sandwich is made with ${a} bread.`, (b) => `The filling is ${b}.`, "one bread and one filling", [["white", "W"], ["brown", "B"], ["seeded", "S"]], [["cheese", "C"], ["egg", "E"], ["ham", "H"], ["tuna", "T"]]],
+  [(a) => `A phone case is ${a}.`, (b) => `Its pattern is ${b}.`, "one colour and one pattern", [["red", "R"], ["black", "K"], ["white", "W"]], [["stripes", "S"], ["dots", "D"], ["stars", "T"], ["plain", "P"]]],
+  [(a) => `A family can travel by ${a}.`, (b) => `They can stay in ${b}.`, "one way to travel and one place to stay", [["car", "C"], ["train", "T"], ["bus", "B"]], [["a hotel", "H"], ["a flat", "F"], ["a caravan", "V"], ["a lodge", "L"]]],
+  [(a) => `Breakfast is ${a}.`, (b) => `The drink is ${b}.`, "one food and one drink", [["cereal", "C"], ["toast", "T"], ["porridge", "P"]], [["orange juice", "O"], ["milk", "M"], ["water", "W"], ["apple juice", "A"]]],
+  [(a) => `An after-school club offers ${a}.`, (b) => `It runs on ${b}.`, "one sport and one day", [["tennis", "T"], ["hockey", "H"], ["golf", "G"]], [["Monday", "M"], ["Wednesday", "W"], ["Friday", "F"], ["Saturday", "S"]]],
+  [(a) => `A burger is ${a}.`, (b) => `It comes with ${b}.`, "one burger and one side", [["beef", "B"], ["chicken", "C"], ["veggie", "V"]], [["fries", "F"], ["salad", "S"], ["corn", "N"], ["rice", "R"]]],
+  [(a) => `A new car is ${a}.`, (b) => `Its engine is ${b}.`, "one colour and one engine", [["silver", "S"], ["blue", "B"], ["red", "R"]], [["petrol", "P"], ["diesel", "D"], ["electric", "E"], ["hybrid", "H"]]],
+];
+const CHOOSERS = ["Amir", "Leah", "Omar", "Ruby", "Tariq", "Isla", "Dan", "Mei", "Zoe", "Kofi"] as const;
 const NAMES = [["Asha", "A"], ["Ben", "B"], ["Cal", "C"], ["Dev", "D"], ["Ella", "E"], ["Finn", "F"], ["Gina", "G"], ["Hal", "H"], ["Jo", "J"], ["Kim", "K"], ["Mo", "M"], ["Nia", "N"], ["Priya", "P"], ["Raj", "R"], ["Sam", "S"], ["Tom", "T"]] as const;
 
 export type SystematicValues =
-  | { kind: "menu"; menu: number; firsts: number[]; seconds: number[] }
+  | { kind: "menu"; menu: number; firsts: number[]; seconds: number[]; who?: number }
   | { kind: "race"; people: number[] }
   | { kind: "captain"; people: number[] }
   | { kind: "digits3" | "digits2"; digits: number[] }
@@ -337,7 +342,7 @@ const places = (v: SystematicValues) => (v.kind === "race" || v.kind === "digits
 /** First way: fix the first choice, run through the rest (nested loops in the given order). */
 function systematic(v: SystematicValues): string[] {
   if (v.kind === "menu") {
-    const [, , A, B] = MENUS[v.menu];
+    const [, , , A, B] = MENUS[v.menu];
     return v.firsts.flatMap((i) => v.seconds.map((j) => A[i][1] + B[j][1]));
   }
   const xs = codes(v);
@@ -354,7 +359,7 @@ function systematic(v: SystematicValues): string[] {
 
 export const systematicList: QuestionFamily<SystematicValues> = {
   id: "sp3.03-systematic-list",
-  version: 2, // 10 Dec review: four-card starts stay inside the letter list
+  version: 3, // 10 Dec: new contexts and names, no helping labels, N47 gaps (v2: four-card starts inside the letter list)
   objective: "SP3.03",
   title: "List outcomes systematically",
   levels: [
@@ -366,7 +371,7 @@ export const systematicList: QuestionFamily<SystematicValues> = {
     if (level === 1) {
       const menu = r.int(0, MENUS.length - 1);
       const m = r.int(2, 3), n = r.int(2, 4);
-      return { kind: "menu", menu, firsts: r.shuffle([0, 1, 2]).slice(0, m).sort(), seconds: r.shuffle([0, 1, 2, 3]).slice(0, n).sort() };
+      return { kind: "menu", menu, firsts: r.shuffle([0, 1, 2]).slice(0, m).sort(), seconds: r.shuffle([0, 1, 2, 3]).slice(0, n).sort(), who: r.int(0, CHOOSERS.length - 1) };
     }
     const kind = r.pick(["race", "captain", "digits3", "digits2", "start"] as const);
     if (kind === "race") return { kind, people: r.shuffle(NAMES.map((_, i) => i)).slice(0, 3).sort((a, b) => a - b) };
@@ -392,7 +397,7 @@ export const systematicList: QuestionFamily<SystematicValues> = {
   // the order a systematic list gives (by each place's position in the list given).
   check(v) {
     if (v.kind === "menu") {
-      const [, , A, B] = MENUS[v.menu];
+      const [, , , A, B] = MENUS[v.menu];
       const n = v.seconds.length;
       return list(Array.from({ length: v.firsts.length * n }, (_, i) => A[v.firsts[Math.floor(i / n)]][1] + B[v.seconds[i % n]][1]));
     }
@@ -419,39 +424,34 @@ export const systematicList: QuestionFamily<SystematicValues> = {
   card(v) {
     const all = systematic(v);
     const count = String(all.length);
-    // One answer line for each first choice, as the booklet's Our turn writes them ("A first: ABC, ACB"); orders that
-    // all start with the same card are grouped by the second card.
-    const at = v.kind === "start" ? 1 : 0;
-    const groups = firstSeen(all.map((x) => x[at]));
-    const rows = (label: (c: string) => string) => groups.map((c) => listLine(label(c), list(all.filter((x) => x[at] === c))));
+    // N47: plain dotted lines, always three, the list shared out over them, so the layout never tells pupils how many
+    // outcomes or first choices there are; no helping labels (an aided version is a hand-written card).
+    const per = Math.ceil(all.length / 3);
+    const rows = () => [0, 1, 2].map((i) => listLine("", list(all.slice(i * per, (i + 1) * per))));
     if (v.kind === "menu") {
-      const [start, what, A, B] = MENUS[v.menu];
+      const [first, second, what, A, B] = MENUS[v.menu];
       const firsts = v.firsts.map((i) => A[i]), seconds = v.seconds.map((j) => B[j]);
-      const scarf = v.menu === 2 ? `A hat is ${named(firsts)}. A scarf is ${named(seconds)}.` : `${start} ${named(firsts)}, with ${named(seconds)}.`;
       return card([
-        text(`${scarf} Zoe chooses ${what}. List all the possible combinations.`),
-        ...rows((c) => {
-          const [, , A] = MENUS[v.menu];
-          return `Fix ${A.find((x) => x[1] === c)![0].replace(/^an? /, "")}:`;
-        }),
+        text(`${first(named(firsts))} ${second(named(seconds))} ${CHOOSERS[v.who ?? 0]} chooses ${what}. List all the possible combinations.`),
+        ...rows(),
         answerLine(count, "", "Number of combinations ="),
       ]);
     }
     if (v.kind === "race") {
       const ps = v.people.map((i) => NAMES[i]);
-      return card([text(`${ps[0][0]}, ${ps[1][0]} and ${ps[2][0]} run a race. ${ps.map((p) => p[1]).join(", ")} stand for their names. List all the possible finishing orders.`), ...rows((c) => `${c} first:`), answerLine(count, "", "Number of orders =")]);
+      return card([text(`${ps[0][0]}, ${ps[1][0]} and ${ps[2][0]} run a race. ${ps.map((p) => p[1]).join(", ")} stand for their names. List all the possible finishing orders.`), ...rows(), answerLine(count, "", "Number of orders =")]);
     }
     if (v.kind === "captain") {
       const ps = v.people.map((i) => NAMES[i]);
       const [a, b] = [ps[0][1], ps[1][1]];
-      return card([text(`Pick a captain and a vice-captain from ${join2(ps.map((p) => `${p[0]} (${p[1]})`)).replace(" or ", " and ")}. ${a}${b} means ${a} is captain and ${b} is vice-captain. List all the choices.`), ...rows((c) => `${c} captain:`), answerLine(count, "", "Number of choices =")]);
+      return card([text(`Pick a captain and a vice-captain from ${join2(ps.map((p) => `${p[0]} (${p[1]})`)).replace(" or ", " and ")}. ${a}${b} means ${a} is captain and ${b} is vice-captain. List all the choices.`), ...rows(), answerLine(count, "", "Number of choices =")]);
     }
     if (v.kind === "start") {
       const xs = v.letters;
-      return card([text(`Four cards, ${xs.slice(0, 3).join(", ")} and ${xs[3]}, are put in a row. List all the orders that start with ${xs[0]}.`), cardsRow(xs), ...rows((c) => `${xs[0]}${c}…:`)]);
+      return card([text(`Four cards, ${xs.slice(0, 3).join(", ")} and ${xs[3]}, are put in a row. List all the orders that start with ${xs[0]}.`), cardsRow(xs), ...rows()]);
     }
     const ds = v.digits.map(String);
     const ask = v.kind === "digits3" ? "Use each card once to make a three-digit number. List all the numbers you can make." : "Use two of the cards to make a two-digit number. List all the numbers you can make.";
-    return card([text(`Here are three digit cards. ${ask}`), cardsRow(ds), ...rows((c) => `${c} first:`)]);
+    return card([text(`Here are three digit cards. ${ask}`), cardsRow(ds), ...rows()]);
   },
 };

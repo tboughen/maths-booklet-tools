@@ -7,6 +7,8 @@
  * print upright: N/m², km/h. Answers are exact (worked in fractions), whole numbers or one decimal place.
  *
  * - np17.14-pressure: under the legs, on a face of a cuboid, the weight from the pressure, then areas in cm².
+ * Speed answers are whole numbers or exactly one decimal place on purpose (Higher, calculator: Edexcel accepts
+ *   1 dp); pin `where: { whole: "whole" }` for a non-calculator question.
  * - np17.15-speed: average speed over two parts at given speeds, then over parts timed in minutes, then a part's
  *   speed from the average.
  */
@@ -92,7 +94,7 @@ const metres = (cm: number) => decimalText(frac(cm, 100));
 
 export const pressure: QuestionFamily<PressureValues> = {
   id: "np17.14-pressure",
-  version: 2, // 10 Dec review: no 1 m² areas, leg ends at most 25 cm
+  version: 3, // 10 Dec: areas at most 2 decimal places in m² (v2: no 1 m² areas, leg ends at most 25 cm)
   objective: "NP17.14",
   title: "Pressure problems",
   levels: [
@@ -142,7 +144,8 @@ export const pressure: QuestionFamily<PressureValues> = {
       if (new Set(es.map((e) => `${e.n}/${e.d}`)).size !== 3) out.push("The three edges differ, so there is one smallest and one largest face.");
     }
     if (v.mode === "cm" && v.sides[0] === v.sides[1]) out.push("The face is a rectangle, not a square, so both sides are read.");
-    if (!isShort(areaM2(v), 4)) out.push("The area in m² is a short decimal.");
+    if (!isShort(areaM2(v), 2)) out.push("The area in m² has at most 2 decimal places, so Year 10 can divide by it.");
+    if ((v.mode === "legs" || v.mode === "force") && !isShort(frac(v.sides[0] * v.sides[1], 10_000), 2)) out.push("One leg's area has at most 2 decimal places in m².");
     const area = areaM2(v);
     if (area.n === area.d) out.push("The area is not exactly 1 m², so the ratio table never divides or multiplies by 1.");
     return out;
@@ -213,7 +216,8 @@ export const pressure: QuestionFamily<PressureValues> = {
 /* ------------------------------------------------------------------------------------------------------------ */
 
 // [who, verb (present for level 1 sentences), speed range km/h]
-const MOVERS = [["Ali", "drives", 30, 110], ["A train", "goes", 60, 150], ["Jess", "cycles", 8, 30], ["Sam", "runs", 6, 16], ["A bus", "travels", 20, 80], ["Kai", "drives", 30, 110]] as const;
+// Realistic speeds for each mover (km/h): every speed printed or asked for stays inside its mover's range.
+const MOVERS = [["Ali", "drives", 30, 120], ["A train", "goes", 60, 150], ["Jess", "cycles", 12, 35], ["Sam", "runs", 8, 20], ["A bus", "travels", 20, 80], ["Kai", "drives", 30, 120], ["Mia", "walks", 3, 6]] as const;
 
 export type SpeedValues = {
   mode: "speeds" | "minutes" | "backwards";
@@ -244,7 +248,7 @@ const minutesText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} hour${m >= 
 
 export const speed: QuestionFamily<SpeedValues> = {
   id: "np17.15-speed",
-  version: 1,
+  version: 2, // 10 Dec: realistic speeds for each mover (walkers too), level 3 times differ and are at least half an hour
   objective: "NP17.15",
   title: "Average speed problems",
   levels: [
@@ -257,10 +261,16 @@ export const speed: QuestionFamily<SpeedValues> = {
     const mode = SPEED_MODES[level - 1];
     const who = r.int(0, MOVERS.length - 1);
     const [, , lo, hi] = MOVERS[who];
-    const sp = () => 2 * r.int(Math.ceil(lo / 2), Math.floor(hi / 2));
+    const sp = () => r.int(lo, hi);
     if (mode === "minutes") {
       const m: [number, number] = [5 * r.int(2, 18), 5 * r.int(2, 18)];
-      const s1 = sp(), s2 = sp();
+      // A speed that makes a whole number of km in its time, so walkers and runners work as well as cars.
+      const fit = (mins: number) => {
+        const ok = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).filter((x) => (x * mins) % 60 === 0);
+        return ok.length ? r.pick(ok) : 0;
+      };
+      const s1 = fit(m[0]), s2 = fit(m[1]);
+      if (!s1 || !s2) return null;
       const d: [number, number] = [(s1 * m[0]) / 60, (s2 * m[1]) / 60];
       if (!d.every(Number.isInteger)) return null;
       return { mode, who, d, s: [s1, s2], m };
@@ -273,6 +283,9 @@ export const speed: QuestionFamily<SpeedValues> = {
     if (mode === "speeds") {
       const d2 = mul(t2, frac(s2));
       if (d2.d !== 1) return null;
+      // Whole-number answers about two times in three; the rest exactly one decimal place (Higher, calculator).
+      const avg = div(add(d1, d2), add(t1, t2));
+      if (avg.d !== 1 && r.chance(0.6)) return null;
       return { mode, who, d: [d1.n, d2.n], s: [s1, s2], m: [0, 0] };
     }
     // Backwards: s = [first speed, the average]; the second part's distance from its own speed and time.
@@ -285,6 +298,7 @@ export const speed: QuestionFamily<SpeedValues> = {
 
   problems(v, level) {
     const out: string[] = [];
+    const [, , lo, hi] = MOVERS[v.who];
     if (v.mode !== SPEED_MODES[level - 1]) out.push("The question type belongs to another level.");
     const [t1, t2] = times(v);
     if (t2.n <= 0) out.push("Both parts take some time.");
@@ -295,11 +309,13 @@ export const speed: QuestionFamily<SpeedValues> = {
     if (v.mode !== "minutes" && (!isShort(t1, 2) || !isShort(t2, 2))) out.push("Each part's time is a short decimal of hours.");
     const a = asked(v);
     if (!isShort(a, 1)) out.push("The speed asked for is a whole number or one decimal place.");
-    const [, , lo, hi] = MOVERS[v.who];
-    if (Number(decimalText(a)) < lo || Number(decimalText(a)) > hi) out.push("The speed asked for is believable for who is moving.");
+    if (isShort(a, 1) && (Number(decimalText(a)) < lo || Number(decimalText(a)) > hi)) out.push("The speed asked for is believable for who is moving.");
     if (v.mode !== "minutes" && v.s[0] === v.s[1]) out.push("The two speeds differ (otherwise the average is the speed).");
     if (v.mode === "speeds" && v.d[0] === v.d[1]) out.push("The two distances differ, so halving the two speeds is visibly wrong.");
     if (v.mode === "backwards" && decimalText(a) === String(v.s[0])) out.push("The second speed differs from the first.");
+    if (v.mode === "backwards" && t1.n * t2.d === t2.n * t1.d) out.push("The two parts take different times.");
+    if (v.mode !== "minutes" && (t1.n * 2 < t1.d || t2.n * 2 < t2.d)) out.push("Each part takes at least half an hour, so no time is trivial.");
+    if (v.s.some((x) => x < lo || x > hi)) out.push("Every speed given is realistic for who is moving.");
     if (v.mode === "minutes" && add(t1, t2).d === 1 && v.m[0] === v.m[1]) out.push("The two times differ.");
     if (v.d[0] < 1 || v.d[1] < 1 || v.d[0] + v.d[1] > 600) out.push("The distances are believable.");
     return out;
@@ -328,7 +344,7 @@ export const speed: QuestionFamily<SpeedValues> = {
     const a = asked(v);
     const total = add(t1, t2);
     const D = v.d[0] + v.d[1];
-    const subject = who.startsWith("A ") ? "it" : ["Jess", "Sam"].includes(who) ? "she" : "he";
+    const subject = who.startsWith("A ") ? "it" : ["Jess", "Sam", "Mia"].includes(who) ? "she" : "he";
     const Subject = subject[0].toUpperCase() + subject.slice(1);
     const whose = subject === "it" ? "its" : subject === "she" ? "her" : "his";
     const table = (time: Fraction, dist: number) => unitRatio(["Hours", "km"], [[decimalText(time), String(dist)], ["1", decimalText(a)]], [`÷ ${decimalText(time)}`], true);

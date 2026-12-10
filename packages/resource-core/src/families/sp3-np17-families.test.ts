@@ -6,6 +6,7 @@ import { notEvent, sumToOne } from "./sp3-06-sum-to-one";
 import { frequencyTreeFamily, treeProbability } from "./sp3-07-frequency-tree";
 import { pressure, speed } from "./np17-compound";
 import { cardFit } from "./family-fit";
+import { LIST_GAP } from "./sp3-helpers";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // [family, fewest distinct questions a level (from 3,000 seeds; keys are the maths only, never context words),
@@ -18,8 +19,8 @@ const FAMILIES: [QuestionFamily<unknown>, number[], number][] = [
   [sumToOne as QuestionFamily<unknown>, [1050, 1450, 330, 650], 0.15],
   [frequencyTreeFamily as QuestionFamily<unknown>, [2900, 2900, 2900], 0.05],
   [treeProbability as QuestionFamily<unknown>, [2900, 2900, 2900], 0.05],
-  [pressure as QuestionFamily<unknown>, [600, 2250, 600, 600], 0.15],
-  [speed as QuestionFamily<unknown>, [2500, 2300, 2400], 0.1],
+  [pressure as QuestionFamily<unknown>, [250, 2250, 250, 550], 0.15],
+  [speed as QuestionFamily<unknown>, [2500, 2000, 2400], 0.15],
 ];
 
 /** Every hidden value a card holds: answer lines, hidden table cells and hidden diagram labels. */
@@ -81,16 +82,16 @@ describe("SP3 and NP17 values and wording", () => {
     expect(d.diagram.tool).toBe("frequency-tree");
     expect(d.diagram.envelope.document.total.show).toBe("show");
     const hiddenCounts = d.diagram.envelope.document.nodes.filter((n) => n.count.show === "hidden").map((n) => n.count.text);
-    expect(hiddenCounts.join(", ")).toBe(q.answer);
+    expect(hiddenCounts.join(LIST_GAP)).toBe(q.answer);
   });
 
   it("SP3.03 lists each outcome once, in order, and systematic lists fix the first choice", () => {
-    expect(listOutcomes.answer({ mode: "cards", labels: [..."BANANA"] })).toBe("B, A, N");
-    expect(listOutcomes.answer({ mode: "event", object: "dice", n: 6, rule: "greater", k: 2 })).toBe("3, 4, 5, 6");
-    expect(systematicList.answer({ kind: "race", people: [0, 1, 2] })).toBe("ABC, ACB, BAC, BCA, CAB, CBA");
-    expect(systematicList.check({ kind: "race", people: [0, 1, 2] })).toBe("ABC, ACB, BAC, BCA, CAB, CBA");
-    expect(systematicList.answer({ kind: "start", letters: ["P", "Q", "R", "S"] })).toBe("PQRS, PQSR, PRQS, PRSQ, PSQR, PSRQ");
-    expect(systematicList.check({ kind: "captain", people: [0, 1, 2] })).toBe("AB, AC, BA, BC, CA, CB");
+    expect(listOutcomes.answer({ mode: "cards", labels: [..."BANANA"] })).toBe(["B", "A", "N"].join(LIST_GAP));
+    expect(listOutcomes.answer({ mode: "event", object: "dice", n: 6, rule: "greater", k: 2 })).toBe("3,   4,   5,   6");
+    expect(systematicList.answer({ kind: "race", people: [0, 1, 2] })).toBe(["ABC", "ACB", "BAC", "BCA", "CAB", "CBA"].join(LIST_GAP));
+    expect(systematicList.check({ kind: "race", people: [0, 1, 2] })).toBe(["ABC", "ACB", "BAC", "BCA", "CAB", "CBA"].join(LIST_GAP));
+    expect(systematicList.answer({ kind: "start", letters: ["P", "Q", "R", "S"] })).toBe(["PQRS", "PQSR", "PRQS", "PRSQ", "PSQR", "PSRQ"].join(LIST_GAP));
+    expect(systematicList.check({ kind: "captain", people: [0, 1, 2] })).toBe(["AB", "AC", "BA", "BC", "CA", "CB"].join(LIST_GAP));
   });
 
   it("compound units print upright: ratio-table unit headings are not italic, units stay with their numbers", () => {
@@ -125,5 +126,42 @@ describe("SP3 and NP17 values and wording", () => {
     expect(notEvent.key({ event: 0, form: "decimal", n: 30, d: 100, backwards: false })).toBe(notEvent.key({ event: 3, form: "decimal", n: 30, d: 100, backwards: false }));
     const s = { mode: "speeds" as const, d: [30, 120] as [number, number], s: [60, 48] as [number, number], m: [0, 0] as [number, number] };
     expect(speed.key({ ...s, who: 0 })).toBe(speed.key({ ...s, who: 3 }));
+  });
+
+  it("N47: listed answers use a comma and a wide gap; outcome tables read as pairs", () => {
+    for (const fam of [listOutcomes, oneEventTable, systematicList, frequencyTreeFamily] as QuestionFamily<unknown>[]) {
+      for (let i = 0; i < 60; i++) {
+        const a = makeQuestion(fam, 1 + (i % fam.levels.length), `g${i}`).answer;
+        if (a.includes(",")) expect(a).toMatch(/^[^,]+(, {3}[^,]+)+$/);
+      }
+    }
+    expect(oneEventTable.answer({ source: "bag", labels: ["R", "R", "B"] })).toBe("red: 2,   blue: 1");
+  });
+
+  it("systematic lists: three plain lines, no helping labels, varied names", () => {
+    const names = new Set<string>();
+    for (let i = 0; i < 80; i++) {
+      const q = makeQuestion(systematicList, 1 + (i % 2), `n${i}`);
+      const lines = q.card.items.filter((x) => x.type === "answerLine") as unknown as { prefix: string }[];
+      expect(lines.filter((l) => l.prefix === "").length).toBe(3);
+      expect(lines.every((l) => l.prefix === "" || /^Number of/.test(l.prefix))).toBe(true);
+      const t = (q.card.items[0] as { text: string }).text;
+      const m = t.match(/ ([A-Z][a-z]+) chooses/);
+      if (m) names.add(m[1]);
+      expect(t).not.toMatch(/café|scarf|pizza|ice cream/);
+    }
+    expect(names.size).toBeGreaterThan(4);
+  });
+
+  it("frequency tree and sum-to-one stems read naturally and stay within 35 words", () => {
+    for (const fam of [frequencyTreeFamily, treeProbability] as QuestionFamily<unknown>[]) {
+      for (let i = 0; i < 300; i++) {
+        const q = makeQuestion(fam, 1 + (i % 3), `w${i}`);
+        const t = (q.card.items[0] as { text: string }).text;
+        expect(t.split(/[\s\u00a0]+/).length).toBeLessThanOrEqual(35);
+      }
+    }
+    const bag = { context: 3, size: 3, form: "fraction" as const, d: 9, values: [2, 4, 3], missing: [2] };
+    expect(JSON.stringify(sumToOne.card(bag))).toContain("A bag contains only red, blue and green counters.");
   });
 });

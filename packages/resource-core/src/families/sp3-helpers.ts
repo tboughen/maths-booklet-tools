@@ -4,6 +4,8 @@
  */
 import type { Card } from "../schema";
 import { add, frac, sub, type Fraction } from "../engine/fraction";
+import { RENDERER_VERSION as OBJECTS_RENDERER } from "../../../probability-objects-core/src/index";
+import { RENDERER_VERSION as TREE_RENDERER } from "../../../frequency-tree-core/src/index";
 
 type Item = Card["items"][number];
 
@@ -64,7 +66,7 @@ export function objects(...objs: ProbObject[]): Item {
     diagram: {
       tool: "probability-objects",
       envelope: {
-        kind: "probability-objects", schemaVersion: 1, rendererVersion: "probability-objects-1",
+        kind: "probability-objects", schemaVersion: 1, rendererVersion: OBJECTS_RENDERER,
         document: { objects: objs.map((o, i) => ({ ...o, id: `o${i + 1}` })) },
       },
     },
@@ -94,15 +96,17 @@ export function frequencyTree(t: Tree, hide: ReadonlySet<TreePlace> = new Set())
     diagram: {
       tool: "frequency-tree",
       envelope: {
-        tool: "frequency-tree", schemaVersion: 1, rendererVersion: "frequency-tree-1",
+        tool: "frequency-tree", schemaVersion: 1, rendererVersion: TREE_RENDERER,
         document: { total: v(t.total, "total"), nodes, linkLabels: false, labelPlace: "branch", nodeShape: "oval", questions: [], branchMm: 24, gapMm: 14 },
       },
     },
   } as unknown as Item;
 }
 
-/** A list printed as the booklets print listed answers: "red, blue, green". */
-export const list = (xs: readonly (string | number)[]) => xs.map(String).join(", ");
+/** N47 (booklet standard 0.4.21): every listed item is followed by a comma and a wide gap (three spaces). */
+export const LIST_GAP = ",   ";
+/** A list printed as the booklets print listed answers: "red,   blue,   green". */
+export const list = (xs: readonly (string | number)[]) => xs.map(String).join(LIST_GAP);
 
 /** Hundredths as a decimal, never a float: 45 -> "0.45", 5 -> "0.05", 100 -> "1". */
 export function hundredths(n: number): string {

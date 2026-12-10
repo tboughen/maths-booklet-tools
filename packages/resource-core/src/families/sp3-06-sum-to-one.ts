@@ -110,7 +110,7 @@ const andList = (xs: readonly string[]) => (xs.length === 2 ? `${xs[0]} and ${xs
 
 export const sumToOne: QuestionFamily<SumValues> = {
   id: "sp3.06-sum-to-one",
-  version: 1,
+  version: 2, // 10 Dec: the bag stem reads "A bag contains only red, blue and green counters."
   objective: "SP3.06",
   title: "Probabilities add up to 1",
   levels: [
@@ -167,7 +167,7 @@ export const sumToOne: QuestionFamily<SumValues> = {
     const c = CONTEXTS[v.context];
     const outcomes = c.outcomes.slice(0, v.size);
     const cells = v.values.map((x, i) => (v.missing.includes(i) ? `[${printed(x, v.d, v.form)}]` : printed(x, v.d, v.form)));
-    const opening = c.stem === "A bag has" ? `A bag has ${orList(outcomes)} counters only. One is taken at random.` : `${c.stem} ${orList(outcomes)}.`;
+    const opening = c.stem === "A bag has" ? `A bag contains only ${andList(outcomes)} counters. One is taken at random.` : `${c.stem} ${orList(outcomes)}.`;
     const missingNames = v.missing.map((i) => outcomes[i]);
     const names = andList(missingNames);
     const equal = v.missing.length > 1 ? ` ${names[0].toUpperCase()}${names.slice(1)} are equally likely.` : "";
