@@ -57,7 +57,7 @@ export const twoLegRoute: QuestionFamily<RouteValues> = {
     return {
       b1: 5 * r.int(2, 70), d1: perCm * r.pick([4, 4.5, 5, 5.5]), b2: 5 * r.int(2, 70), d2: perCm * r.pick([3, 3.5, 4, 4.5]),
       perCm, story: r.int(0, 3),
-      m: [1 + 0.5 * r.int(0, 3), 1 + 0.5 * r.int(0, 3), 1 + 0.5 * r.int(0, 3), 1 + 0.5 * r.int(0, 3)],
+      m: [1 + 0.5 * r.int(0, 5), 1 + 0.5 * r.int(0, 5), 1 + 0.5 * r.int(0, 5), 1 + 0.5 * r.int(0, 5)],
     };
   },
   problems(v, level) {
@@ -68,6 +68,8 @@ export const twoLegRoute: QuestionFamily<RouteValues> = {
     if (v.b1 % 90 === 0 || v.b2 % 90 === 0) out.push("Bearings are not compass points.");
     const { dist } = back(v);
     if (dist < 3 * v.perCm) out.push("C is at least 3 cm (drawn) from A.");
+    const { bearing } = back(v);
+    if (bearing < 6 || bearing > 354) out.push("The bearing back is not within 6° of north, so a small misreading does not wrap past 360°.");
     const { widthCm, heightCm } = routeDrawing(v);
     if (widthCm > 16.5 || heightCm > 11) out.push("The drawing fits one card across (16.5 by 11 cm).");
     return out;
@@ -222,7 +224,7 @@ function angleDrawing(v: AngleFactValues) {
 
 /* ---------- GM8.13 Locate a point by two bearings ---------- */
 
-export type LocateValues = { ab: number; ba: number; fromA: number; fromB: number; who: number };
+export type LocateValues = { ab: number; ba: number; fromA: number; fromB: number; who: number; m: [number, number, number, number] };
 
 const LOOKOUTS = [
   ["Two coastguards at *A* and *B* see a ship *S*.", "S", "the ship"],
@@ -244,13 +246,14 @@ export const locateByBearings: QuestionFamily<LocateValues> = {
     const ab = r.pick([6, 6.5, 7, 7.5]);
     // fromA is the angle at A between AB (due east) and the line to the point; fromB the same at B.
     const fromA = 5 * r.int(5, 13), fromB = 5 * r.int(5, 13);
-    return { ab, ba: level === 1 ? 1 : -1, fromA, fromB, who: r.int(0, 2) };
+    return { ab, ba: level === 1 ? 1 : -1, fromA, fromB, who: r.int(0, 2), m: [1 + 0.5 * r.int(0, 2), 1 + 0.5 * r.int(0, 2), 1 + 0.5 * r.int(0, 4), 1 + 0.5 * r.int(0, 4)] };
   },
   problems(v) {
     const out: string[] = [];
     if (v.fromA + v.fromB > 140) out.push("The angles at A and B leave at least 40° at the point.");
     const { S } = locate(v);
     if (Math.abs(S.y) > 6.5) out.push("The point is at most 6.5 cm from AB, so it fits the card.");
+    if (locateDrawing(v, "S").heightCm > 11.5) out.push("The drawing is at most 11.5 cm tall.");
     return out;
   },
   answer: (v) => `${num(locate(v).AS)} cm`,
@@ -259,7 +262,7 @@ export const locateByBearings: QuestionFamily<LocateValues> = {
     const s = 180 - v.fromA - v.fromB;
     return `${num(r1((v.ab * Math.sin(rad(v.fromB))) / Math.sin(rad(s))))} cm`;
   },
-  key: (v) => `${v.ab}|${v.ba}|${v.fromA}|${v.fromB}`,
+  key: (v) => `${v.ab}|${v.ba}|${v.fromA}|${v.fromB}`, // margins are layout only
   features: (v) => ({ side: v.ba > 0 ? "north" : "south", who: v.who }),
   card(v) {
     const [intro, id, name] = LOOKOUTS[v.who];
@@ -284,8 +287,9 @@ function locate(v: LocateValues) {
 function locateDrawing(v: LocateValues, id: string) {
   const { S, bA } = locate(v);
   const B = { x: v.ab, y: 0 };
-  const extra = [S, { x: 0, y: NORTH }, { x: v.ab, y: NORTH }, { x: S.x, y: S.y + (v.ba > 0 ? 0.8 : -0.8) }];
-  const { at, widthCm, heightCm } = frame({ A: { x: 0, y: 0 }, B }, extra, [1.2, 1.2, 1, 1]);
+  // Seeded margins (up to 3 cm past the point), so the box edge never tells pupils how far the point is from AB.
+  const extra = [S, { x: 0, y: NORTH }, { x: v.ab, y: NORTH }];
+  const { at, widthCm, heightCm } = frame({ A: { x: 0, y: 0 }, B }, extra, v.m);
   return {
     widthCm, heightCm, grid: "none" as const, border: true,
     points: [{ id: "A", ...at.A, labelAt: "sw" as const }, { id: "B", ...at.B, labelAt: "se" as const }],

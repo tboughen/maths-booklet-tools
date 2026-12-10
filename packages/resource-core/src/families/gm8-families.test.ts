@@ -64,6 +64,11 @@ describe.each(FAMILIES)("%s", (fam, distinct) => {
 });
 
 describe("GM8 wording and values", () => {
+  it("plans and elevations: a column hidden behind a taller one is refused", () => {
+    expect(plansElevations.problems({ heights: [[3, 0], [0, 2]], view: "front" }, 1).join(" ")).toMatch(/Every column shows/);
+    expect(plansElevations.problems({ heights: [[1, 2], [2, 3]], view: "front" }, 1).join(" ")).not.toMatch(/Every column shows/);
+  });
+
   it("map scales: big-scale plans use street things, ratio scales print with spaces, units are words", () => {
     const q = makeQuestion(mapScale, 3, "x");
     const t = JSON.stringify(q.card);

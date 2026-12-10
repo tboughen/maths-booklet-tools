@@ -58,8 +58,8 @@ export const perpendicular: QuestionFamily<PerpValues> = {
     return out;
   },
   answer: (v) => (v.kind === "from" ? `${num(v.off)} cm` : `the line at 90° to AB through P, ${num(v.along)} cm from A`),
-  // A second way: from the drawing's own points, the distance from P to the line through A and B (cross product), or
-  // how far P is from A along the line.
+  // A second way: from the drawing's own points, the distance from P to the line through A and B (cross product). For
+  // "at", only a read-back of how far P is from A (the construction itself is the answer).
   check(v) {
     const spec = drawing(v);
     const pt = (id: string) => spec.points.find((p) => p.id === id)!;
@@ -151,8 +151,8 @@ export const locusDistance: QuestionFamily<LocusValues> = {
     return out;
   },
   answer: (v) => locusWords(v.from, v.way, v.cm, v.length),
-  // A second way: read the distance and the shading back from the card's own drawing, and (with a scale) change the
-  // real distance back by dividing by the metres a centimetre stands for.
+  // Mostly a read-back of the card's own drawing (distance, shading, segment length); with a scale, a real second step:
+  // the real distance divided by the metres a centimetre stands for.
   check(v) {
     const spec = locusDrawing(v);
     const c = spec.constructions[0];
@@ -249,9 +249,11 @@ export const lociRegions: QuestionFamily<RegionValues> = {
     return out;
   },
   answer: (v) => `shade the points inside the ${v.place} that are ${v.conditions.map(words).join(" and ")}`,
-  // A second way: read the conditions back from the card's region rules and say each again.
+  // A second way: test the card's own region rules (in the drawing's coordinates) on a grid of points and compare the
+  // share they shade with the share the conditions shade; then say the rules again.
   check(v) {
     const spec = regionDrawing(v);
+    if (Math.abs(ruleShare(spec, v) - shadedShare(v)) > 0.02) return "the drawn region does not match the conditions";
     const region = spec.objects.find((o) => o.type === "region") as { rules: Record<string, unknown>[] };
     const said = region.rules.filter((rule) => rule.kind !== "inside").map((rule) => {
       if (rule.kind === "closer") return `closer to ${rule.to} than to ${rule.than}`;
@@ -311,4 +313,34 @@ function holds(c: Condition, p: P, v: RegionValues): boolean {
   if (c.kind === "near") return c.side === "within" ? d(corner(c.corner, v.w, v.h)) < c.cm : d(corner(c.corner, v.w, v.h)) > c.cm;
   const dist = { AB: v.h - p.y, BC: v.w - p.x, CD: p.y, DA: p.x }[c.edge];
   return c.side === "within" ? dist < c.cm : dist > c.cm;
+}
+
+/** The share of the rectangle that the drawing's region rules shade, from their own points and sides. */
+function ruleShare(spec: ReturnType<typeof regionDrawing>, v: RegionValues): number {
+  const pt = (id: string) => spec.points.find((p) => p.id === id)!;
+  const region = spec.objects.find((o) => o.type === "region") as { rules: Record<string, unknown>[] };
+  const A = pt("A"), C = pt("C");
+  const segDist = (p: P, a: P, b: P) => {
+    const ab = { x: b.x - a.x, y: b.y - a.y }, t = Math.max(0, Math.min(1, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
+    return Math.hypot(p.x - a.x - t * ab.x, p.y - a.y - t * ab.y);
+  };
+  let hit = 0, all = 0;
+  for (let x = A.x + 0.13; x < C.x; x += 0.2)
+    for (let y = C.y + 0.13; y < A.y; y += 0.2) {
+      all++;
+      const p = { x, y };
+      const ok = region.rules.every((rule) => {
+        if (rule.kind === "inside") return true;
+        if (rule.kind === "closer") {
+          const a = pt(String(rule.to)), b = pt(String(rule.than));
+          return Math.hypot(p.x - a.x, p.y - a.y) < Math.hypot(p.x - b.x, p.y - b.y);
+        }
+        const from = String(rule.from);
+        const d = from.length === 1 ? Math.hypot(p.x - pt(from).x, p.y - pt(from).y) : segDist(p, pt(from[0]), pt(from[1]));
+        return rule.side === "within" ? d < (rule.distance as number) : d > (rule.distance as number);
+      });
+      if (ok) hit++;
+    }
+  void v;
+  return hit / all;
 }

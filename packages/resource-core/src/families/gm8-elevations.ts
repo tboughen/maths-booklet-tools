@@ -20,26 +20,28 @@ export const plansElevations: QuestionFamily<ElevationValues> = {
   title: "Draw the plan or an elevation of a solid of cubes",
   columns: 1,
   levels: [
-    { level: 1, name: "Front elevation", adds: "A solid of 4 to 9 cubes; pupils draw the view from the front." },
+    { level: 1, name: "Front elevation", adds: "A solid of 5 to 11 cubes; pupils draw the view from the front." },
     { level: 2, name: "Side elevation", adds: "The view from the left, so the back of the solid is on the left of the drawing." },
     { level: 3, name: "Plan", adds: "The view from above, with a line wherever the height changes." },
   ],
   draw: (r, level) => {
-    const rows = r.int(2, 3), cols = r.int(2, 4);
-    const heights = Array.from({ length: rows }, () => Array.from({ length: cols }, () => (r.chance(0.2) ? 0 : r.int(1, 3))));
-    return { heights, view: VIEW_OF[level - 1] };
+    // Most random stacks hide a column from the front-left view, so try a few here before giving up on this draw.
+    for (let k = 0; k < 40; k++) {
+      const rows = r.int(2, 3), cols = level === 3 ? r.int(3, 4) : r.int(2, 4);
+      const heights = Array.from({ length: rows }, () => Array.from({ length: cols }, () => (r.chance(level === 3 ? 0.4 : 0.25) ? 0 : r.int(1, 4))));
+      const cubes = heights.flat().reduce((a, b) => a + b, 0);
+      if (cubes >= 5 && cubes <= 11 && everyColumnShows(heights)) return { heights, view: VIEW_OF[level - 1] };
+    }
+    return null;
   },
   problems(v, level) {
     const out: string[] = [];
     const H = v.heights, cubes = H.flat().reduce((a, b) => a + b, 0);
     if (VIEW_OF[level - 1] !== v.view) out.push("The level sets the view.");
-    if (cubes < 4 || cubes > 9) out.push("The solid has 4 to 9 cubes, so every cube can be counted on the drawing.");
+    if (cubes < 5 || cubes > 11) out.push("The solid has 5 to 11 cubes, so every cube can be counted on the drawing.");
     if (H.some((row) => row.every((h) => h === 0)) || H[0].some((_, c) => H.every((row) => row[c] === 0))) out.push("No empty row or column.");
     if (H.flat().every((h) => h === H[0][0])) out.push("The heights are not all the same.");
-    // A cube hidden from the isometric view (behind and below taller cubes) would make the drawing ambiguous.
-    for (let rr = 1; rr < H.length; rr++)
-      for (let c = 0; c < H[0].length - 1; c++)
-        if (H[rr][c] > 0 && H[rr - 1][c] >= H[rr][c] && H[rr][c + 1] >= H[rr][c] && H[rr - 1][c + 1] >= H[rr][c]) out.push("Every cube shows on the isometric drawing.");
+    if (!everyColumnShows(H)) out.push("Every column shows on the isometric drawing: its top face and a side of its top cube.");
     const answer = describe(v.view, viewByHand(v));
     const others = (["front", "side", "plan"] as const).filter((x) => x !== v.view).map((x) => describe(v.view, viewByHand({ ...v, view: x })));
     if (others.includes(answer)) out.push("The asked view differs from the other two, so a pupil drawing the wrong view is marked wrong.");
@@ -86,4 +88,34 @@ function viewByHand(v: ElevationValues): number[] {
 function describe(view: "front" | "side" | "plan", parts: (number | string)[]): string {
   if (view === "plan") return `plan, rows from the back: ${parts.map((p) => String(p).replace(/1/g, "■").replace(/0/g, "□")).join(" / ")}`;
   return `${NAME[view]}: columns ${parts.join(", ")} squares tall, left to right`;
+}
+
+/**
+ * The elevations tool draws the solid from the front left (its iso(): x right, d back from the front, z up), so a
+ * point is seen if the line from it towards the viewer, (-1, -1, +1), meets no cube. A column reads clearly only if
+ * its top face and at least one side face (front or left) of its top cube are seen: a top face alone could be a
+ * shorter column one step further back.
+ */
+function everyColumnShows(H: number[][]): boolean {
+  // Cubes are grown by 0.03 cm here, so a face that only lines up with another cube's edge on the drawing (the same
+  // place on the page) counts as hidden.
+  const g = 0.03;
+  const filled = (x: number, d: number, z: number) =>
+    [Math.floor(x - g), Math.floor(x + g)].some((c) =>
+      [Math.floor(d - g), Math.floor(d + g)].some((r) => r >= 0 && r < H.length && c >= 0 && c < H[0].length && z >= -g && z < H[r][c] + g),
+    );
+  const seen = (p: [number, number, number]) => {
+    for (let t = 0.1; t < 12; t += 0.05) if (filled(p[0] - t, p[1] - t, p[2] + t)) return false;
+    return true;
+  };
+  for (let r = 0; r < H.length; r++)
+    for (let c = 0; c < H[0].length; c++) {
+      const h = H[r][c];
+      if (!h) continue;
+      const top = seen([c + 0.5, r + 0.5, h + 0.001]);
+      const front = (r === 0 || H[r - 1][c] < h) && seen([c + 0.5, r - 0.001, h - 0.5]);
+      const left = (c === 0 || H[r][c - 1] < h) && seen([c - 0.001, r + 0.5, h - 0.5]);
+      if (!top || !(front || left)) return false;
+    }
+  return true;
 }
