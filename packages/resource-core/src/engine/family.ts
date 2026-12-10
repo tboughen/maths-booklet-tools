@@ -103,6 +103,8 @@ const checkLevel = (family: QuestionFamily<unknown>, level: number) => {
   }
 };
 
+const keepWide = (card: Card, template?: Card): Card => (template?.wide && !card.wide ? { ...card, wide: true } : card);
+
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The values one draw makes, or every reason the draw was refused. A family's own code failing is a reason too. */
@@ -115,7 +117,9 @@ function tryDraw<V>(family: QuestionFamily<V>, random: Random, level: number, te
     if (answer !== check) reasons.push(`The two ways of working out the answer disagree (${answer} and ${check}).`);
     if (reasons.length) return { reasons };
     // A card that cannot hold these values (a template too narrow for them, say) is a reason to draw again.
-    try { return { values, answer, card: family.card(values, template, level) }; } catch (e) { return { reasons: [`The card cannot hold these values: ${message(e)}`] }; }
+    // A template printed full width across two columns (`wide`) keeps that on every card, so a family that draws its own
+    // card still fits where the template went (GM8 boards, 10 Dec 2026: half-width cards clipped long drawings).
+    try { return { values, answer, card: keepWide(family.card(values, template, level), template) }; } catch (e) { return { reasons: [`The card cannot hold these values: ${message(e)}`] }; }
   } catch (e) {
     return { reasons: [`The family's code failed: ${message(e)}`] };
   }

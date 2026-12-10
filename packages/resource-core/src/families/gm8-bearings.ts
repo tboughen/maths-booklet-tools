@@ -114,7 +114,10 @@ export const backBearing: QuestionFamily<BackValues> = {
   check: (v) => `${measured(toward(v.bearing, 5), { x: 0, y: 0 })}°`,
   key: (v) => String(v.bearing),
   features: (v) => ({ quarter: Math.floor(v.bearing / 90), tens: v.bearing % 10 === 0 ? "tens" : v.bearing % 5 === 0 ? "fives" : "other" }),
-  card(v) {
+  // A template with a sketch (GM8.11's Q1: alternate angles between the north lines) gets the sketch form: angle x at B,
+  // its reason, then the bearing back. A text-only template keeps the plain form.
+  card(v, template) {
+    if (template?.items.some((i) => i.type === "diagram")) return backSketchCard(v);
     return card([
       text(`The bearing of *B* from *A* is ${threeFigure(v.bearing)}°.`),
       text("Work out the bearing of *A* from *B*."),
@@ -123,6 +126,42 @@ export const backBearing: QuestionFamily<BackValues> = {
     ]);
   },
 };
+
+const SKETCH = { ab: 2.6, north: 1.5, south: 1.2, margin: 0.55 }; // cm: a small sketch beside the question, as GM8.11's Q1
+/** The sketch form of a back bearing: north lines at A and B, the angle at A marked, and x from south at B to A. */
+function backSketchCard(v: BackValues) {
+  // Within 20° of north or south the marked angles are slivers the labels cannot sit in: draw again.
+  const off = Math.min(v.bearing % 180, 180 - (v.bearing % 180));
+  if (off < 20) throw new Error("A bearing within 20° of north or south makes the sketch's angles too thin to label.");
+  const B = toward(v.bearing, SKETCH.ab);
+  const pts = { A: { x: 0, y: 0 }, B, sB: { x: B.x, y: B.y - SKETCH.south } };
+  const xs = Object.values(pts).map((p) => p.x), ys = [...Object.values(pts).map((p) => p.y), SKETCH.north, B.y + SKETCH.north];
+  const dx = SKETCH.margin - Math.min(...xs), dy = SKETCH.margin - Math.min(...ys);
+  const at = (p: { x: number; y: number }) => ({ x: r2(p.x + dx), y: r2(p.y + dy) });
+  // The angle between north at A and AB (the bearing, or 360° take away it), equal to x by alternate angles.
+  const x = v.bearing < 180 ? v.bearing : 360 - v.bearing;
+  const back = threeFigure(v.bearing < 180 ? v.bearing + 180 : v.bearing - 180);
+  const part = (t: string, items: unknown[]) => ({ type: "part", text: t, items }) as unknown as ReturnType<typeof text>;
+  return card([
+    { ...text(`The bearing of *B* from *A* is ${threeFigure(v.bearing)}°.`) },
+    { ...diagram("construction", {
+      widthCm: r2(Math.max(2.4, Math.max(...xs) - Math.min(...xs) + 2 * SKETCH.margin)), // a steep AB is narrow: the tool's least width is 2 cm heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2 * SKETCH.margin),
+      grid: "none", border: false, notAccurate: true,
+      points: [{ id: "A", ...at(pts.A) }, { id: "B", ...at(pts.B) }, { id: "sB", ...at(pts.sB), label: "", mark: "none" }],
+      objects: [
+        { type: "north", id: "nA", at: "A", length: SKETCH.north },
+        { type: "north", id: "nB", at: "B", length: SKETCH.north },
+        { type: "segment", from: "B", to: "sB", dash: true },
+        { type: "segment", from: "A", to: "B" },
+        { type: "angle", at: "A", from: "nA", to: "B", label: `${x}°` },
+        { type: "angle", at: "B", from: "sB", to: "A", label: "x" },
+      ],
+    }), beside: true } as ReturnType<typeof text>,
+    part("Write down the size of angle *x*.", [answerLine(String(x), "°", "*x* =")]),
+    part("Give a reason for your answer.", [{ type: "answerLine", prefix: "", suffix: "", answer: "Alternate angles are equal.", inline: false }]),
+    part("Work out the bearing of *A* from *B*.", [working(8), answerLine(back, "°")]),
+  ]);
+}
 
 /* ---------- GM8.12 Bearings scale drawing ---------- */
 

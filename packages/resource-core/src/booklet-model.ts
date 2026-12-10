@@ -218,14 +218,19 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
 }
 
 /**
- * Where the Model board starts for a launch: the worked section just before the launched question's section (notes may
- * sit between), or the launched question's own section when it is a worked one (its question is the Our turn).
+ * Where the Model board starts for a launch: the worked section of the launched question's stage. That is the question's
+ * own section when it is a worked one (its question is the Our turn), otherwise the nearest worked section before it,
+ * passing over the stage's other questions (First steps, Your turn, multiple choice, a mistake) and notes. A stage's
+ * end banner, a start banner on a section that is not worked, or any other kind of section (a Check in, a Challenge)
+ * ends the search: a question is never modelled with another stage's method.
  */
-export function modelSection(sections: { kind: string }[], launchSection: number): number | null {
+const PASS: ReadonlySet<string> = new Set(["practice", "diagnostic", "mistake", "notes"]);
+export function modelSection(sections: { kind: string; startBanner?: string; endBanner?: string }[], launchSection: number): number | null {
   if (sections[launchSection]?.kind === "worked") return launchSection;
+  if (sections[launchSection]?.startBanner) return null;
   for (let s = launchSection - 1; s >= 0; s--) {
     if (sections[s].kind === "worked") return s;
-    if (sections[s].kind === "practice") return null;
+    if (!PASS.has(sections[s].kind) || sections[s].endBanner || sections[s].startBanner) return null;
   }
   return null;
 }

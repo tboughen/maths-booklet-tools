@@ -12,8 +12,8 @@ import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // The fewest different questions each level must make (a level with few is a drill of lengths, not a bug).
 const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
-  [perpendicularBisector as QuestionFamily<unknown>, [9, 100]],
-  [angleBisector as QuestionFamily<unknown>, [10, 60]],
+  [perpendicularBisector as QuestionFamily<unknown>, [40, 100]],
+  [angleBisector as QuestionFamily<unknown>, [50, 100]],
   [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
@@ -97,6 +97,33 @@ describe("GM8 wording and values", () => {
     expect(backBearing.answer({ bearing: 200 })).toBe("020°");
     expect(backBearing.answer({ bearing: 70 })).toBe("250°");
     expect(measureBearing.answer({ bearing: 70, length: 4, from: "B" })).toBe("250°");
+  });
+
+  it("back bearings: a template with a sketch gets the sketch form (x, its reason, the bearing back), and it fits half width", () => {
+    const sketchTemplate = makeQuestion(backBearing, 1, "t").card;
+    const template = { ...sketchTemplate, items: [{ type: "diagram", diagram: { tool: "construction", spec: {} } }, ...sketchTemplate.items] } as never;
+    for (let i = 0; i < 40; i++) {
+      const level = 1 + (i % 2);
+      const q = makeQuestion(backBearing, level, `k${i}`, { template });
+      expect(cardSchema.safeParse(q.card).success).toBe(true);
+      const json = JSON.stringify(q.card);
+      const x = q.values.bearing < 180 ? q.values.bearing : 360 - q.values.bearing;
+      expect(json).toContain(`"label":"${x}°"`);
+      expect(json).toContain('"label":"x"');
+      expect(json).toContain("Alternate angles are equal.");
+      expect(json).toContain(`"answer":"${q.answer.replace("°", "")}"`);
+      expect(Math.min(q.values.bearing % 180, 180 - (q.values.bearing % 180))).toBeGreaterThanOrEqual(20);
+      const fit = cardFit(q.card, 2);
+      expect(fit.issues).toEqual([]);
+    }
+    // A text-only template keeps the plain card.
+    expect(JSON.stringify(makeQuestion(backBearing, 1, "k0", { template: sketchTemplate }).card)).not.toContain('"diagram"');
+  });
+
+  it("a template printed full width keeps that: the family's own card is wide too", () => {
+    const template = { ...makeQuestion(perpendicularBisector, 1, "t").card, wide: true as const };
+    expect(makeQuestion(perpendicularBisector, 1, "w", { template }).card.wide).toBe(true);
+    expect(makeQuestion(perpendicularBisector, 1, "w").card.wide).toBeUndefined();
   });
 
   it("the scale drawing's B is the hidden answer, the right length away", () => {

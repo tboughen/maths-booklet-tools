@@ -70,11 +70,11 @@ sheets).
 | --- | --- | --- | --- |
 | `a7.03-gradient-grid` | A7.03 | 1 Whole-number gradients · 2 Points away from O · 3 Fraction gradients · 4 Scaled axes | A7.03 Model board whiteboards (launches.py) |
 | `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
-| `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec) |
-| `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant | new |
+| `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec); v2 10 Dec: lengths to the mm |
+| `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant | v3 10 Dec: even angles |
 | `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Measure the map · 3 Ratio scales · 4 Real to map | new |
 | `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
-| `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new |
+| `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new; 10 Dec: a template with a sketch gets Q1's sketch form (angle *x*, reason, bearing back) |
 | `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
 | `gm8.03-perpendicular` | GM8.03 | 1 From a point, level line · 2 At a point on a line · 3 From a point, slanted line | new (GM8 gaps, 10 Dec) |
 | `gm8.04-locus-distance` | GM8.04, GM8.06 | 1 Exactly, from a point · 2 Less or more, from a point · 3 Exactly, from a line · 4 Less or more, slanted line · 5 With a scale | new |
@@ -94,7 +94,7 @@ The construction and bearing families draw at true size with the construction to
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
 whose own card is a big drawing says `columns: 1`, and its sample sheet prints one card across.
 
-A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
+A template printed full width (`wide`) keeps every card the family makes full width, so a family that draws its own card never comes out half width on a board (10 Dec 2026). A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
 layout is never squeezed to fit. One exception, chosen by Tim (9 Dec 2026): A7.03 levels 2 and 3 move a too-narrow
 grid to the wider Q9 form (6 squares, table below), because the Q1 grid (3 squares) holds only 9 level 2 and 4 level 3
 questions. Level 1 always keeps Q1's grid, and a question with a different y scale (the scaled-axes question) never
