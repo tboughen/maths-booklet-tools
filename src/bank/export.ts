@@ -7,11 +7,11 @@ import { auditPaperPdf } from "../../packages/resource-core/src/pdf-audit";
 export interface ExportProgress { done: number; total: number; message: string; }
 export interface ExportResult { questions: Blob; schemes: Blob; questionCount: number; marks: number; version: string; /** The question headings, in order, as printed. */ headings: string[]; }
 
-const plain = (text: string) => text.replace(/[–—]/g, "-").replace(/·/g, "|").replace(/[^\x20-\x7E]/g, " ");
-const A4: [number, number] = [595.276, 841.89];
+export const plain = (text: string) => text.replace(/[–—]/g, "-").replace(/·/g, "|").replace(/[^\x20-\x7E]/g, " ");
+export const A4: [number, number] = [595.276, 841.89];
 const LANDSCAPE: [number, number] = [841.89, 595.276];
 
-function footer(page: PDFPage, number: number, font: PDFFont, version: string) {
+export function footer(page: PDFPage, number: number, font: PDFFont, version: string) {
   page.drawText(`Maths question bank | ${plain(version)} | ${number}`, {x: 24, y: 12, font, size: 8, color: rgb(.35,.4,.46)});
 }
 
@@ -29,9 +29,9 @@ function noteLines(notes: {note:string}[] | undefined, font: PDFFont, width: num
   return lines;
 }
 
-function abortIfNeeded(signal?: AbortSignal) { if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError"); }
+export function abortIfNeeded(signal?: AbortSignal) { if (signal?.aborted) throw new DOMException("Export cancelled", "AbortError"); }
 
-async function fetchPdf(path: string, signal?: AbortSignal): Promise<Uint8Array> {
+export async function fetchPdf(path: string, signal?: AbortSignal): Promise<Uint8Array> {
   const response = await fetch(assetUrl(path), {signal});
   if (!response.ok) throw new Error("A question or mark scheme could not be loaded. No incomplete paper has been produced.");
   return new Uint8Array(await response.arrayBuffer());

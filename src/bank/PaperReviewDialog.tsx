@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { makePapers, type ExportProgress, type ExportResult } from "./export";
+import { makeWorkedPdf, type WorkedExportResult } from "./workedExport";
 import { assetUrl, downloadBlob } from "./pdf";
 import { PerformanceBadge } from "./PerformanceBadge";
 import { GradeMixBar, TypicalGradeBadge } from "./TypicalGradeBadge";
@@ -24,6 +25,10 @@ export function PaperReviewDialog({note,loadDetails,open,active,entries,version,
   const dialog=useRef<HTMLDialogElement>(null), abort=useRef<AbortController|undefined>(undefined),generation=useRef(0);
   const [preset,setPreset]=useState<"compact"|"writing">("compact"),[progress,setProgress]=useState<ExportProgress>(),[result,setResult]=useState<ExportResult>(),[error,setError]=useState("");
   const [busy,setBusy]=useState(false);
+  // The worked solutions PDF is prepared on its own: drawing the working takes longer than the papers.
+  const workedAbort=useRef<AbortController|undefined>(undefined),workedGeneration=useRef(0);
+  const [worked,setWorked]=useState<WorkedExportResult>(),[workedProgress,setWorkedProgress]=useState<ExportProgress>(),[workedBusy,setWorkedBusy]=useState(false),[workedError,setWorkedError]=useState(""),[fitSides,setFitSides]=useState("");
+  const fitValue=fitSides.trim()?Number(fitSides):undefined,fitInvalid=fitValue!==undefined&&(!Number.isInteger(fitValue)||fitValue<1||fitValue>200);
   // With "Only the matching parts", each question's cuts come from its paper file, so they load when the option is on.
   const [served,setServed]=useState<Record<string,ServedParts|undefined>|null>();
   const wanted=partsOnly?entryParts(entries):{};
@@ -45,7 +50,23 @@ export function PaperReviewDialog({note,loadDetails,open,active,entries,version,
     generation.current++;abort.current?.abort();setResult(undefined);setProgress(undefined);setBusy(false);setError("");
     if(open&&active)dialog.current?.showModal();else dialog.current?.close();
   },[open,active,entries,preset,version,partsOnly]);
-  useEffect(()=>()=>{generation.current++;abort.current?.abort();},[]);
+  // The worked solutions PDF ignores the page layout; the fit number changes only it.
+  useEffect(()=>{
+    workedGeneration.current++;workedAbort.current?.abort();setWorked(undefined);setWorkedProgress(undefined);setWorkedBusy(false);setWorkedError("");
+  },[open,active,entries,version,partsOnly,fitSides]);
+  useEffect(()=>()=>{generation.current++;abort.current?.abort();workedGeneration.current++;workedAbort.current?.abort();},[]);
+  function cancelWorked() {workedGeneration.current++;workedAbort.current?.abort();setWorkedBusy(false);setWorkedProgress(undefined);setWorked(undefined);setWorkedError("Worked solutions export cancelled. Your selection is unchanged.");}
+  async function prepareWorked() {
+    if(workedBusy||!entries.length)return;
+    const current=++workedGeneration.current,controller=new AbortController();workedAbort.current=controller;setWorkedBusy(true);setWorked(undefined);setWorkedError("");
+    try {
+      const questions=structuredClone(await loadDetails(entries.map(e=>e.question)));
+      if(current!==workedGeneration.current||controller.signal.aborted)return;
+      const next=await makeWorkedPdf(questions,version,p=>{if(current===workedGeneration.current)setWorkedProgress(p);},controller.signal,{parts:wanted,fitSides:fitValue});
+      if(current===workedGeneration.current&&!controller.signal.aborted)setWorked(next);
+    } catch(e) {if(current===workedGeneration.current)setWorkedError(controller.signal.aborted?"Worked solutions export cancelled. Your selection is unchanged.":e instanceof Error?e.message:"The worked solutions PDF could not be made. Try again.");}
+    finally {if(current===workedGeneration.current){setWorkedBusy(false);setWorkedProgress(undefined);}}
+  }
   function cancel() {generation.current++;abort.current?.abort();setBusy(false);setProgress(undefined);setResult(undefined);setError("Export cancelled. Your selection is unchanged.");}
   async function prepare() {
     if(busy||!entries.length)return;
@@ -61,7 +82,7 @@ export function PaperReviewDialog({note,loadDetails,open,active,entries,version,
   return <dialog ref={dialog} className="qb-dialog qb-paper-dialog" aria-labelledby="qb-paper-title" onCancel={e=>{e.preventDefault();onClose();}}>
     <div className="qb-dialog-heading"><h2 id="qb-paper-title">Review your paper</h2><button className="qb-button" aria-label="Close paper review" onClick={onClose}>Close</button></div>
     {note&&<p className="qb-review-note" role="note">{note}</p>}
-    <p><strong>{formatCount(entries.length)} {partsOnly?"":"complete "}{entries.length===1?"question":"questions"} · {formatCount(entries.reduce((n,e)=>n+marksOf(e),0))} marks</strong><br/>Both PDFs follow this order. {partsOnly?"Questions cut into parts print only their matching parts, with the stem and any earlier part they need; mark schemes print whole.":"Complete questions include parts mapped to other topics."}</p>
+    <p><strong>{formatCount(entries.length)} {partsOnly?"":"complete "}{entries.length===1?"question":"questions"} · {formatCount(entries.reduce((n,e)=>n+marksOf(e),0))} marks</strong><br/>The PDFs follow this order. {partsOnly?"Questions cut into parts print only their matching parts, with the stem and any earlier part they need; mark schemes print whole.":"Complete questions include parts mapped to other topics."}</p>
     {partsOnly&&served===null&&<p className="qb-export-error" role="alert">The parts of these questions could not be loaded, so the marks above are for whole questions. Preparing the PDFs tries again.</p>}
     {onPartsOnly&&<fieldset className="qb-parts-choice" disabled={busy}><legend>Questions</legend><label><input type="radio" name="paper-parts" checked={!partsOnly} onChange={()=>onPartsOnly(false)}/> Whole questions</label><label><input type="radio" name="paper-parts" checked={partsOnly} onChange={()=>onPartsOnly(true)}/> Only the matching parts</label></fieldset>}
     <div className="qb-performance-toggle-wrap"><label className="qb-performance-toggle"><input type="checkbox" aria-describedby="qb-review-performance-hint" checked={!!showPerformance} onChange={e=>onShowPerformance?.(e.target.checked)}/> Show national average score</label><small id="qb-review-performance-hint">Pearson exam results where they exist; mock samples and estimates are labelled</small></div>
@@ -70,6 +91,8 @@ export function PaperReviewDialog({note,loadDetails,open,active,entries,version,
     <div className="qb-paper-export-controls"><button className="qb-text-button" disabled={busy||!excluded} onClick={onRestore}>Restore individually removed questions ({excluded})</button><fieldset disabled={busy}><legend>Page layout</legend><label><input type="radio" name="paper-preset" checked={preset==="compact"} onChange={()=>setPreset("compact")}/> Compact practice</label><label><input type="radio" name="paper-preset" checked={preset==="writing"} onChange={()=>setPreset("writing")}/> Writing space</label></fieldset>
     {error&&<p className="qb-export-error" role="alert">{error}</p>}{progress&&<div role="status"><p>{progress.message}</p><progress value={progress.done} max={progress.total}/></div>}
     {result?<div className="qb-export-ready" role="status"><strong>Both PDFs are ready</strong><button className="qb-button qb-primary" onClick={()=>downloadBlob(result.questions,"practice-questions.pdf")}>Questions PDF</button><button className="qb-button" onClick={()=>downloadBlob(result.schemes,"practice-mark-schemes.pdf")}>Mark schemes PDF</button></div>:<div className="qb-dialog-actions">{busy&&<button className="qb-button" onClick={cancel}>Cancel export</button>}<button className="qb-button qb-primary" disabled={busy||!entries.length} onClick={()=>void prepare()}>Prepare both PDFs</button></div>}
+    {workedError&&<p className="qb-export-error" role="alert">{workedError}</p>}{workedProgress&&<div role="status"><p>{workedProgress.message}</p><progress value={workedProgress.done} max={workedProgress.total}/></div>}
+    {worked?<div className="qb-export-ready" role="status"><strong>Worked solutions PDF is ready</strong><span className="qb-small">{worked.pages} side{worked.pages===1?"":"s"} of A4{worked.fitted&&worked.fitted.scale<1?`, at ${Math.round(worked.fitted.scale*100)}% size`:""}{worked.fitted?.closed?", empty working space closed up":worked.fitted&&worked.fitted.scale===1&&!worked.reduced.length?", full size: it already fits":""}.{worked.reduced.length>0&&` Printed smaller to fit a page: ${worked.reduced.join(", ")}.`}</span>{worked.missing.length>0&&<span className="qb-small">No worked solution yet for {worked.missing.join(", ")}: the PDF says so under its heading.</span>}<button className="qb-button qb-primary" onClick={()=>downloadBlob(worked.pdf,"practice-worked-solutions.pdf")}>Worked solutions PDF</button></div>:<div className="qb-dialog-actions"><label className="qb-fit-sides">Fit on at most <input type="number" inputMode="numeric" min={1} max={200} step={1} placeholder="any" value={fitSides} disabled={workedBusy} aria-describedby="qb-fit-sides-hint" aria-invalid={fitInvalid||undefined} onChange={e=>setFitSides(e.target.value)}/> sides</label>{workedBusy&&<button className="qb-button" onClick={cancelWorked}>Cancel worked solutions</button>}<button className="qb-button" disabled={workedBusy||!entries.length||fitInvalid} onClick={()=>void prepareWorked()}>Prepare worked solutions PDF</button></div>}{!worked&&<small id="qb-fit-sides-hint" className="qb-small">{fitInvalid?"Enter a whole number of sides from 1 to 200, or leave it blank.":"Leave blank for full size. With a number, empty working space is closed up and, only if needed, everything prints a little smaller (never below 70%)."}</small>}
     <p className="qb-small">Original question numbers remain visible. This custom paper has no official grade boundaries.</p></div>
   </dialog>;
 }
