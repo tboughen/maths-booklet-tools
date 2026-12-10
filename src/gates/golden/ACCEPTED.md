@@ -1165,3 +1165,19 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - maps: map-lake-and-roads (worked): added
 - maps: map-treasure-island: added
 - maps: map-treasure-island (worked): added
+
+## 2026-12-10: Loci regions shade in Edexcel's solid light grey (25% black, under grid and labels, crosses without white edge) instead of hatching; Tim asked 10 Dec 2026
+
+- constructions: construction-loci-garden: json 5f641e675dba7cb7 -> ea97d3e3cf126e83
+- constructions: construction-loci-garden (worked): json 658df886a1210d26 -> a44328c3db8ee44e
+- constructions: construction-loci-garden (worked): svg 17497ca9601d70ea -> f5f19d7ee7935199
+- constructions: construction-loci-garden (worked): pixels 9c01fa3ac7b82e5d -> e339cbe879660122
+- constructions: construction-loci-pond: json 6ddf5000e03f0047 -> b0cbcdfadb64236f
+- constructions: construction-loci-pond (worked): json 036e959f5de16526 -> ca7b52837310d33e
+- constructions: construction-loci-pond (worked): svg 16a0aaa289ccefbe -> 0a4f519f320a9741
+- constructions: construction-loci-pond (worked): pixels 3df424f29244d898 -> cf90790a18407914
+- maps: map-coastguard: json 8b5e357558c70dc5 -> a3251b6399e816b9
+- maps: map-coastguard: svg 04d67f1f5a06ea85 -> e59973dd5014bff3
+- maps: map-coastguard (worked): json a00b7b8206531c27 -> f86a8fa302b89b09
+- maps: map-coastguard (worked): svg c702ee5d8fc32dca -> 63f0616dc687fa34
+- maps: map-coastguard (worked): pixels 25c85e8ce715f6ee -> 36c17bd6d129320e

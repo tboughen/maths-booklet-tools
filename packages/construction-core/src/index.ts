@@ -138,8 +138,11 @@ export const regionSchema = z
     ...base,
     type: z.literal("region"),
     rules: z.array(ruleSchema).min(1).max(MAX_RULES),
-    /** Diagonal hatching, or hatching both ways. Shading is never solid, so it prints in black and white. */
-    pattern: z.enum(["hatch", "cross"]),
+    /**
+     * "solid" is plain light grey, as Edexcel papers shade a region (25% black, no outline; Jun 2025 2H Q4, Nov 2022 2H
+     * Q16). "hatch" (diagonal lines) and "cross" (both ways) are kept for drawings that ask for them.
+     */
+    pattern: z.enum(["solid", "hatch", "cross"]),
   })
   .strict();
 export const objectSchema = z.discriminatedUnion("type", [
@@ -893,6 +896,8 @@ const typeset = (t: string) => t.trim().replace(/^-/, "−").replace(/(\s)-(\s)/
 type Box = { x1: number; y1: number; x2: number; y2: number };
 export type Placed = { text: string; x: number; y: number; italic: boolean; hidden: boolean; width: number };
 type Path = { d: string; width: number; dash: boolean; fill?: boolean };
+/** The grey of a shaded region: Edexcel's 25% black (CMYK 0 0 0 25), the same grey as bar charts. */
+export const SHADE = "#bfbfbf";
 
 const COMPASS: Record<Exclude<Point["labelAt"], "auto">, number> = { e: 0, ne: 45, n: 90, nw: 135, w: 180, sw: 225, s: 270, se: 315 };
 
@@ -988,7 +993,12 @@ function draw(e: Envelope, reserve?: Box) {
 
   // 1. Regions (drawn first, under everything).
   const objects = d.objects.filter((o) => visible(o.role));
-  for (const o of objects) if (o.type === "region") hatch(d, o, Wmm, Hmm, paths);
+  const shades: string[] = [];
+  for (const o of objects) {
+    if (o.type !== "region") continue;
+    if (o.pattern === "solid") shade(d, o, Wmm, Hmm, shades);
+    else hatch(d, o, Wmm, Hmm, paths);
+  }
 
   // 2. Lines, arcs and shapes.
   const incident = new Map<string, number[]>();
@@ -1208,6 +1218,8 @@ function draw(e: Envelope, reserve?: Box) {
     dx,
     dy,
     frame: { x: dx, y: dy, width: Wmm, height: Hmm },
+    /** Grey region fills (in the same frame as paths): drawn first, under the grid, lines, crosses and labels. */
+    shades,
     paths,
     texts: texts.map((t) => ({ ...t, x: t.x + dx, y: t.y + dy })),
     marks: marks.map((m) => ({ ...m, x: m.x + dx, y: m.y + dy })),
@@ -1310,8 +1322,8 @@ export const measureNotes = (e: Envelope): string[] =>
     return !note ? [] : shortNorth ? `${note} Draw a north line object at ${at} instead of the bearing's own north line: 5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level.` : note;
   });
 
-/** Hatching for a region: diagonal lines at 2.5 mm spacing, kept only where every rule holds. */
-function hatch(d: ConstructionDocument, o: Of<"region">, Wmm: number, Hmm: number, paths: Path[]) {
+/** Tests whether a point (in cm, y up) meets every rule of a region. */
+function regionTest(d: ConstructionDocument, o: Of<"region">) {
   const byId = new Map(d.points.map((p) => [p.id, p]));
   const segs = new Map(d.objects.filter((x): x is Of<"segment"> => x.type === "segment").map((s) => [s.id, s]));
   const polys = new Map(d.objects.filter((x): x is Of<"polygon"> => x.type === "polygon").map((s) => [s.id, s.points.map((q) => byId.get(q)!)]));
@@ -1332,7 +1344,65 @@ function hatch(d: ConstructionDocument, o: Of<"region">, Wmm: number, Hmm: numbe
     const inside = insidePolygon(v, polys.get(r.shape)!);
     return r.side === "within" ? inside : !inside;
   };
-  const holds = (v: Vec) => o.rules.every((r) => (r.kind === "either" ? r.rules.some((x) => one(x, v)) : one(r, v)));
+  return (v: Vec) => o.rules.every((r) => (r.kind === "either" ? r.rules.some((x) => one(x, v)) : one(r, v)));
+}
+
+/**
+ * Solid grey shading for a region, as one filled path. Each row 1 mm apart finds where the region starts and stops
+ * along it (to 0.001 mm), and neighbouring rows join into thin trapezoids that all wind the same way, so the one path
+ * fills without seams and its edges follow circles and slanted lines closely.
+ */
+function shade(d: ConstructionDocument, o: Of<"region">, Wmm: number, Hmm: number, shades: string[]) {
+  const holds = regionTest(d, o);
+  const ROW = 1,
+    STEP = 1;
+  const at = (x: number, y: number) => ({ x: x / 10, y: (Hmm - y) / 10 });
+  const runsAt = (y: number): [number, number][] => {
+    const runs: [number, number][] = [];
+    const edge = (a: number, b: number, inside: boolean) => {
+      for (let k = 0; k < 10; k++) {
+        const m = (a + b) / 2;
+        if (holds(at(m, y)) === inside) a = m;
+        else b = m;
+      }
+      return (a + b) / 2;
+    };
+    const n = Math.ceil(Wmm / STEP);
+    let prev = holds(at(0, y)),
+      start = prev ? 0 : NaN;
+    for (let k = 1; k <= n; k++) {
+      const x = Math.min(Wmm, k * STEP),
+        now = holds(at(x, y));
+      if (now !== prev) {
+        const xb = edge(x - STEP, x, prev);
+        if (now) start = xb;
+        else runs.push([start, xb]);
+        prev = now;
+      }
+    }
+    if (prev) runs.push([start, Wmm]);
+    return runs;
+  };
+  const f = (v: number) => String(Math.round(v * 1000) / 1000);
+  const parts: string[] = [];
+  const rows = Math.ceil(Hmm / ROW);
+  let y0 = 0,
+    above = runsAt(0);
+  for (let k = 1; k <= rows; k++) {
+    const y1 = Math.min(Hmm, k * ROW),
+      below = runsAt(y1);
+    for (const [a0, b0] of above)
+      for (const [a1, b1] of below)
+        if (a1 <= b0 && a0 <= b1) parts.push(`M${f(a0)} ${f(y0)}L${f(b0)} ${f(y0)}L${f(b1)} ${f(y1)}L${f(a1)} ${f(y1)}Z`);
+    above = below;
+    y0 = y1;
+  }
+  if (parts.length) shades.push(parts.join(""));
+}
+
+/** Hatching for a region: diagonal lines at 2.5 mm spacing, kept only where every rule holds. */
+function hatch(d: ConstructionDocument, o: Of<"region">, Wmm: number, Hmm: number, paths: Path[]) {
+  const holds = regionTest(d, o);
   const SPACING = 2.5,
     STEP = 0.25;
   const parts: string[] = [];
@@ -1393,6 +1463,8 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     out: string[] = [];
   out.push(`<rect width="${n(g.width)}" height="${n(g.height)}" fill="white"/>`);
   const F = g.frame;
+  // Shaded regions sit under the grid, as on Edexcel's grids, and under every line, cross and label.
+  if (g.shades.length) out.push(`<g transform="translate(${n(g.dx)} ${n(g.dy)})">${g.shades.map((s) => `<path d="${s}" fill="${SHADE}" stroke="none"/>`).join("")}</g>`);
   if (d.grid === "cm") {
     const lines: string[] = [];
     for (let x = 0; x <= F.width + 1e-6; x += 10) lines.push(`M${n(F.x + x)} ${n(F.y)}V${n(F.y + F.height)}`);
@@ -1413,8 +1485,9 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     else {
       const s = 1.1;
       const d = `M${n(m.x - s)} ${n(m.y - s)}L${n(m.x + s)} ${n(m.y + s)}M${n(m.x - s)} ${n(m.y + s)}L${n(m.x + s)} ${n(m.y - s)}`;
-      // A thin white edge keeps the cross readable on hatching or a grid.
-      out.push(`<path d="${d}" stroke="white" stroke-width="0.9" stroke-linecap="round"/><path d="${d}" stroke="black" stroke-width="${THIN}" stroke-linecap="round"/>`);
+      // A thin white edge keeps the cross readable on hatching or a grid. On grey shading Edexcel prints the cross
+      // plain (Jun 2025 2H Q4), so a drawing with a shaded region leaves the edge off.
+      out.push(`${g.shades.length ? "" : `<path d="${d}" stroke="white" stroke-width="0.9" stroke-linecap="round"/>`}<path d="${d}" stroke="black" stroke-width="${THIN}" stroke-linecap="round"/>`);
     }
   }
   for (const t of g.texts)

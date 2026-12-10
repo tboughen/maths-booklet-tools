@@ -202,7 +202,7 @@ function locusDrawing(v: LocusValues) {
   const { at, widthCm, heightCm } = place(pts, extra, 0);
   const points = Object.entries(at).map(([id, p]) => ({ id, ...p }));
   const objects: Record<string, unknown>[] = v.from === "segment" ? [{ type: "segment", id: "s", from: "A", to: "B" }] : [];
-  if (v.way !== "exactly") objects.push({ type: "region", rules: [{ kind: "distance", from: v.from === "point" ? "P" : "s", distance: v.cm, side: v.way }], pattern: "hatch", answer: true });
+  if (v.way !== "exactly") objects.push({ type: "region", rules: [{ kind: "distance", from: v.from === "point" ? "P" : "s", distance: v.cm, side: v.way }], pattern: "solid", answer: true });
   const locus = v.from === "point" ? { type: "locus-point" as const, point: "P", distance: v.cm, answer: true } : { type: "locus-segment" as const, a: "A", b: "B", distance: v.cm, answer: true };
   return { widthCm, heightCm, grid: "none" as const, border: true, points, objects, constructions: [locus] };
 }
@@ -298,7 +298,7 @@ function regionDrawing(v: RegionValues) {
     objects: [
       { type: "polygon", id: "g", points: ["A", "B", "C", "D"] },
       ...(["AB", "BC", "CD", "DA"] as const).map((e) => ({ type: "segment", id: e, from: e[0], to: e[1] })),
-      { type: "region", rules, pattern: "hatch", answer: true },
+      { type: "region", rules, pattern: "solid", answer: true },
     ] as Record<string, unknown>[],
   };
 }

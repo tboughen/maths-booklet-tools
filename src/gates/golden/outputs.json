@@ -2089,32 +2089,32 @@
    "pixels": "75be7e760a3cb6ae"
   },
   "constructions: construction-loci-garden": {
-   "json": "5f641e675dba7cb7",
+   "json": "ea97d3e3cf126e83",
    "svg": "ee87b982fd7a0953",
    "mm": "123x93.9",
    "png600": "2906x2218",
    "pixels": "c5c2cf5be889a6c1"
   },
   "constructions: construction-loci-garden (worked)": {
-   "json": "658df886a1210d26",
-   "svg": "17497ca9601d70ea",
+   "json": "a44328c3db8ee44e",
+   "svg": "f5f19d7ee7935199",
    "mm": "123x93.9",
    "png600": "2906x2218",
-   "pixels": "9c01fa3ac7b82e5d"
+   "pixels": "e339cbe879660122"
   },
   "constructions: construction-loci-pond": {
-   "json": "6ddf5000e03f0047",
+   "json": "b0cbcdfadb64236f",
    "svg": "39ae796f915e7761",
    "mm": "113x93.9",
    "png600": "2669x2218",
    "pixels": "1f56eeecc68f3d8e"
   },
   "constructions: construction-loci-pond (worked)": {
-   "json": "036e959f5de16526",
-   "svg": "16a0aaa289ccefbe",
+   "json": "ca7b52837310d33e",
+   "svg": "0a4f519f320a9741",
    "mm": "113x93.9",
    "png600": "2669x2218",
-   "pixels": "3df424f29244d898"
+   "pixels": "cf90790a18407914"
   },
   "constructions: construction-locus-segment": {
    "json": "1928b2f8528d991a",
@@ -3167,18 +3167,18 @@
    "pixels": "50d30fd452ce3bec"
   },
   "maps: map-coastguard": {
-   "json": "8b5e357558c70dc5",
-   "svg": "04d67f1f5a06ea85",
+   "json": "a3251b6399e816b9",
+   "svg": "e59973dd5014bff3",
    "mm": "133x108.1",
    "png600": "3142x2554",
    "pixels": "90f1d4c1e4effc57"
   },
   "maps: map-coastguard (worked)": {
-   "json": "a00b7b8206531c27",
-   "svg": "c702ee5d8fc32dca",
+   "json": "f86a8fa302b89b09",
+   "svg": "63f0616dc687fa34",
    "mm": "133x108.1",
    "png600": "3142x2554",
-   "pixels": "25c85e8ce715f6ee"
+   "pixels": "36c17bd6d129320e"
   },
   "maps: map-field-bearing": {
    "json": "49a5086ed650dc92",

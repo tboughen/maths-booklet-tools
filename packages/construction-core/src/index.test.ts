@@ -112,6 +112,32 @@ describe("construction drawings", () => {
     expect(g.issues).toEqual([]);
   });
 
+  it("shades a region in solid light grey, as Edexcel does, under the grid, lines, crosses and labels", () => {
+    const e = twoPoints();
+    e.document.grid = "cm";
+    e.document.objects.push({ id: "r", type: "region", rules: [{ kind: "distance", from: "A", distance: 1.5, side: "within" }], pattern: "solid", role: "given" });
+    const g = c.layout(c.validate(e));
+    expect(g.paths.some((p) => p.width === 0.2)).toBe(false); // no hatching
+    expect(g.shades).toHaveLength(1);
+    // The trapezoids add up to the circle's area (within 1%), so the edge follows the circle.
+    let area = 0;
+    for (const sub of g.shades[0].split("Z").filter(Boolean)) {
+      const pts = [...sub.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]);
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i],
+          [x2, y2] = pts[(i + 1) % pts.length];
+        area += (x1 * y2 - x2 * y1) / 2;
+      }
+    }
+    expect(Math.abs(Math.abs(area) - Math.PI * 15 * 15) / (Math.PI * 225)).toBeLessThan(0.01);
+    const svg = c.renderSvg(c.validate(e));
+    expect(svg).toContain(`fill="${c.SHADE}"`);
+    expect(c.SHADE).toBe("#bfbfbf");
+    // Drawn before the grid and before any label, so nothing is covered.
+    expect(svg.indexOf(c.SHADE)).toBeLessThan(svg.indexOf('stroke="#9a9a9a"'));
+    expect(svg.indexOf(c.SHADE)).toBeLessThan(svg.indexOf("<text"));
+  });
+
   it("removes dependants with a point, and whole groups", () => {
     let e = c.perpendicularBisector(twoPoints(), { a: "A", b: "B" });
     expect(c.removeGroup(e, "pb1").document.objects.map((o) => o.id)).toEqual(["AB"]);
