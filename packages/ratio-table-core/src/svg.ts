@@ -52,15 +52,8 @@ export function textWidth(text: string, size = FONT, italic = false): number {
     0,
   );
 }
-/**
- * A saved number as it prints: a true minus, and a space between thousands once the whole part has five or more
- * digits ("40 000", "12 500.5"), as the booklets and exam papers print numbers; "4000" stays as it is. Only the
- * print changes: the saved value is never grouped.
- */
-export function printed(value: string) {
-  const out = value.replaceAll("-", "−");
-  const plain = out.match(/^(−?)(\d{5,})(\.\d+)?$/);
-  return plain ? `${plain[1]}${plain[2].replace(/\B(?=(\d{3})+(?!\d))/g, " ")}${plain[3] ?? ""}` : out;
+function printed(value: string) {
+  return value.replaceAll("-", "−");
 }
 /** The gap between a mixed number's whole part and its stacked fraction. */
 const MIXED_GAP = 4;
