@@ -8,6 +8,9 @@ import { sectionRate } from "./a7-10-rate";
 import { mapScale } from "./gm8-05-map-scale";
 import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
+import { locusDistance, lociRegions, perpendicular } from "./gm8-loci";
+import { plansElevations } from "./gm8-elevations";
+import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 import { compareRows, countObjects, oneMoreLess, orderNumbers, readNumber, writeNumber } from "./elc1-numbers";
 import { listOutcomes, oneEventTable, systematicList } from "./sp3-03-outcomes";
 import { notEvent, sumToOne } from "./sp3-06-sum-to-one";
@@ -23,6 +26,13 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [measureBearing.id]: measureBearing as unknown as QuestionFamily<never>,
   [backBearing.id]: backBearing as unknown as QuestionFamily<never>,
   [bearingDrawing.id]: bearingDrawing as unknown as QuestionFamily<never>,
+  [perpendicular.id]: perpendicular as unknown as QuestionFamily<never>,
+  [locusDistance.id]: locusDistance as unknown as QuestionFamily<never>,
+  [lociRegions.id]: lociRegions as unknown as QuestionFamily<never>,
+  [plansElevations.id]: plansElevations as unknown as QuestionFamily<never>,
+  [twoLegRoute.id]: twoLegRoute as unknown as QuestionFamily<never>,
+  [bearingAngles.id]: bearingAngles as unknown as QuestionFamily<never>,
+  [locateByBearings.id]: locateByBearings as unknown as QuestionFamily<never>,
   [readNumber.id]: readNumber as unknown as QuestionFamily<never>,
   [writeNumber.id]: writeNumber as unknown as QuestionFamily<never>,
   [countObjects.id]: countObjects as unknown as QuestionFamily<never>,
@@ -43,4 +53,4 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
 /** A family by id, or undefined. */
 export const familyById = (id: string): QuestionFamily<unknown> | undefined => FAMILIES[id] as QuestionFamily<unknown> | undefined;
 
-export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows, listOutcomes, oneEventTable, systematicList, notEvent, sumToOne, frequencyTreeFamily, treeProbability, pressure, speed };
+export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, perpendicular, locusDistance, lociRegions, plansElevations, twoLegRoute, bearingAngles, locateByBearings, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows, listOutcomes, oneEventTable, systematicList, notEvent, sumToOne, frequencyTreeFamily, treeProbability, pressure, speed };

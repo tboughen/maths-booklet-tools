@@ -76,6 +76,13 @@ sheets).
 | `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
 | `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new |
 | `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
+| `gm8.03-perpendicular` | GM8.03 | 1 From a point, level line · 2 At a point on a line · 3 From a point, slanted line | new (GM8 gaps, 10 Dec) |
+| `gm8.04-locus-distance` | GM8.04, GM8.06 | 1 Exactly, from a point · 2 Less or more, from a point · 3 Exactly, from a line · 4 Less or more, slanted line · 5 With a scale | new |
+| `gm8.07-loci-regions` | GM8.07 | 1 Two conditions · 2 Three conditions | new |
+| `gm8.08-plans-elevations` | GM8.08 | 1 Front elevation · 2 Side elevation · 3 Plan | new (elevations tool) |
+| `gm8.12-two-leg-route` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
+| `gm8.13-bearing-angles` | GM8.13 (GM8.11) | 1 Bearing back · 2 Angle in a triangle · 3 Bearing from an angle | new |
+| `gm8.13-locate-by-bearings` | GM8.13 | 1 North of AB · 2 South of AB | new |
 | `elc1.read-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new (ELC1 engine-first, pictures from the early number tool) |
 | `elc1.write-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new |
 | `elc1.count` | ELC1.03 | 1 To 5, in a row · 2 To 10, in a row · 3 To 20, scattered | new |
@@ -144,3 +151,11 @@ question rather than luck. Within one request nothing repeats, and next-door que
 its ref, and `source["made"]` saves every ref beside the booklet, so a rebuild prints the same questions and the Model
 board can make more of the same kind. A family that Tim has not checked yet goes out with its sample sheet beside the
 booklet, which is still uploaded as waiting, so he checks both together.
+
+**A missing family is added, never hand-written** (Tim, 9 Dec 2026 23:36; N49 in booklet standard 0.4.21). When a
+booklet build (a lesson, a nightly library run or a unit booklet) needs a drill question type that has no family, the
+build adds the family here first: levels, a `check` by a second method, a version, tests over 3,000 seeds a level and
+a 40-a-level sample sheet, with every picture drawn by a Diagram Tool (a picture no tool draws gets a new tool first).
+The family goes in its own pull request; the lesson is built from that branch, delivered with the sample sheet, and
+rebuilt from main once the pull request is reviewed and merged. Worked examples, Our turns, mistake cards, multiple
+choice, Challenges and problem-solving questions stay hand-written.
