@@ -1170,8 +1170,8 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 
 - constructions: construction-loci-garden: json 5f641e675dba7cb7 -> ea97d3e3cf126e83
 - constructions: construction-loci-garden (worked): json 658df886a1210d26 -> a44328c3db8ee44e
-- constructions: construction-loci-garden (worked): svg 17497ca9601d70ea -> f5f19d7ee7935199
-- constructions: construction-loci-garden (worked): pixels 9c01fa3ac7b82e5d -> e339cbe879660122
+- constructions: construction-loci-garden (worked): svg 17497ca9601d70ea -> da50cde13e0d8b43
+- constructions: construction-loci-garden (worked): pixels 9c01fa3ac7b82e5d -> 3191de2a1394f831
 - constructions: construction-loci-pond: json 6ddf5000e03f0047 -> b0cbcdfadb64236f
 - constructions: construction-loci-pond (worked): json 036e959f5de16526 -> ca7b52837310d33e
 - constructions: construction-loci-pond (worked): svg 16a0aaa289ccefbe -> 0a4f519f320a9741

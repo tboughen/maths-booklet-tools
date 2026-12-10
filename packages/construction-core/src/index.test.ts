@@ -138,6 +138,23 @@ describe("construction drawings", () => {
     expect(svg.indexOf(c.SHADE)).toBeLessThan(svg.indexOf("<text"));
   });
 
+  it("shades right up to flat and curved edges that fall between scan rows", () => {
+    const top = (rule: object) => {
+      const e = twoPoints();
+      e.document.objects.push({ id: "r", type: "region", rules: [rule as never], pattern: "solid", role: "given" });
+      const ys = [...c.layout(c.validate(e)).shades[0].matchAll(/[ML][\d.-]+ ([\d.-]+)/g)].map((m) => +m[1]);
+      return [Math.min(...ys), Math.max(...ys)];
+    };
+    // A band 0.75 cm either side of AB (y = 3 cm on an 8 cm frame): page y 42.5 to 57.5 mm.
+    const [a, b] = top({ kind: "distance", from: "AB", distance: 0.75, side: "within" });
+    expect(Math.abs(a - 42.5)).toBeLessThan(0.02);
+    expect(Math.abs(b - 57.5)).toBeLessThan(0.02);
+    // A circle whose top and bottom fall just past whole millimetres.
+    const [p, q] = top({ kind: "distance", from: "A", distance: 2.0999, side: "within" });
+    expect(Math.abs(p - (50 - 20.999))).toBeLessThan(0.05);
+    expect(Math.abs(q - (50 + 20.999))).toBeLessThan(0.05);
+  });
+
   it("removes dependants with a point, and whole groups", () => {
     let e = c.perpendicularBisector(twoPoints(), { a: "A", b: "B" });
     expect(c.removeGroup(e, "pb1").document.objects.map((o) => o.id)).toEqual(["AB"]);

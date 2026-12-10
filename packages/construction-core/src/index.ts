@@ -1385,15 +1385,29 @@ function shade(d: ConstructionDocument, o: Of<"region">, Wmm: number, Hmm: numbe
   };
   const f = (v: number) => String(Math.round(v * 1000) / 1000);
   const parts: string[] = [];
+  const overlaps = (r: [number, number], s: [number, number]) => s[0] <= r[1] && r[0] <= s[1];
+  // Where a run in one row has no partner in the other, the region starts, stops, splits or joins between them:
+  // halve the gap until it is under 0.01 mm, so flat and curved tops and bottoms are shaded right up to the line.
+  const join = (y0: number, above: [number, number][], y1: number, below: [number, number][]) => {
+    const lone = above.some((r) => !below.some((s) => overlaps(r, s))) || below.some((s) => !above.some((r) => overlaps(r, s)));
+    if (lone && y1 - y0 > 0.01) {
+      const ym = (y0 + y1) / 2,
+        mid = runsAt(ym);
+      join(y0, above, ym, mid);
+      join(ym, mid, y1, below);
+      return;
+    }
+    for (const [a0, b0] of above)
+      for (const [a1, b1] of below)
+        if (overlaps([a0, b0], [a1, b1])) parts.push(`M${f(a0)} ${f(y0)}L${f(b0)} ${f(y0)}L${f(b1)} ${f(y1)}L${f(a1)} ${f(y1)}Z`);
+  };
   const rows = Math.ceil(Hmm / ROW);
   let y0 = 0,
     above = runsAt(0);
   for (let k = 1; k <= rows; k++) {
     const y1 = Math.min(Hmm, k * ROW),
       below = runsAt(y1);
-    for (const [a0, b0] of above)
-      for (const [a1, b1] of below)
-        if (a1 <= b0 && a0 <= b1) parts.push(`M${f(a0)} ${f(y0)}L${f(b0)} ${f(y0)}L${f(b1)} ${f(y1)}L${f(a1)} ${f(y1)}Z`);
+    join(y0, above, y1, below);
     above = below;
     y0 = y1;
   }
