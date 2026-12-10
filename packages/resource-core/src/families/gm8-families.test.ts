@@ -5,7 +5,8 @@ import { mapScale } from "./gm8-05-map-scale";
 import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { cardFit } from "./family-fit";
-import { locusDistance, lociRegions, perpendicular } from "./gm8-loci";
+import { MIN_RADIUS, locusDistance, lociRegions, perpendicular } from "./gm8-loci";
+import { create as createConstruction } from "../../../construction-core/src/interchange";
 import { plansElevations } from "./gm8-elevations";
 import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 
@@ -129,6 +130,23 @@ describe("GM8 wording and values", () => {
       expect(Math.abs(v.length * 20 - Math.round(v.length * 20))).toBeLessThan(1e-9);
     }
   });
+
+  it(`every compass arc, in the question or its answer, is at least ${MIN_RADIUS} cm (Edexcel's smallest; Tim, 10 Dec)`, () => {
+    for (const fam of FAMILIES.map(([f]) => f)) {
+      for (const l of fam.levels) {
+        for (let i = 0; i < 30; i++) {
+          const q = makeQuestion(fam, l.level, `arc${i}`);
+          for (const it of q.card.items) {
+            const d = (it as { diagram?: { tool: string; spec: { constructions?: { type: string; distance?: number }[] } } }).diagram;
+            if (it.type !== "diagram" || d?.tool !== "construction") continue;
+            const doc = createConstruction({ spec: d.spec }).document as unknown as { objects: { type: string; radius?: number; distance?: number }[] };
+            for (const o of doc.objects) if (o.type === "arc") expect(o.radius, `${fam.id} L${l.level} arc${i}`).toBeGreaterThanOrEqual(MIN_RADIUS);
+            for (const c of d.spec.constructions ?? []) if (c.type.startsWith("locus-")) expect(c.distance, `${fam.id} L${l.level} arc${i}`).toBeGreaterThanOrEqual(MIN_RADIUS);
+          }
+        }
+      }
+    }
+  }, 300_000);
 
   it("a template printed full width keeps that: the family's own card is wide too", () => {
     const template = { ...makeQuestion(perpendicularBisector, 1, "t").card, wide: true as const };

@@ -78,7 +78,7 @@ sheets).
 | `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new; 10 Dec: a template with a sketch gets Q1's sketch form (angle *x*, reason, bearing back) |
 | `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
 | `gm8.03-perpendicular` | GM8.03 | 1 From a point, level line · 2 At a point on a line · 3 From a point, slanted line | new (GM8 gaps, 10 Dec) |
-| `gm8.04-locus-distance` | GM8.04, GM8.06 | 1 Exactly, from a point · 2 Less or more, from a point · 3 Exactly, from a line · 4 Less or more, slanted line · 5 With a scale | new |
+| `gm8.04-locus-distance` | GM8.04, GM8.06 | 1 Exactly, from a point · 2 Less or more, from a point · 3 Exactly, from a line · 4 Less or more, slanted line · 5 With a scale | new; v2 10 Dec: radii 2.5 cm or more |
 | `gm8.07-loci-regions` | GM8.07 | 1 Two conditions · 2 Three conditions | new |
 | `gm8.08-plans-elevations` | GM8.08 | 1 Front elevation · 2 Side elevation · 3 Plan | new (elevations tool) |
 | `gm8.12-two-leg-route` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
@@ -95,7 +95,8 @@ The construction and bearing families draw at true size with the construction to
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
 whose own card is a big drawing says `columns: 1`, and its sample sheet prints one card across.
 
-A template printed full width (`wide`) keeps every card the family makes full width, on a board or in a
+Every compass arc a family draws, in the question or its answer, has a radius of at least 2.5 cm, Edexcel's smallest
+(June 2017 2F Q16; Tim, 10 Dec 2026). `gm8-families.test.ts` checks every arc. A template printed full width (`wide`) keeps every card the family makes full width, on a board or in a
 booklet build, so a family that draws its own card never comes out half width (10 Dec 2026). A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
 layout is never squeezed to fit. One exception, chosen by Tim (9 Dec 2026): A7.03 levels 2 and 3 move a too-narrow
 grid to the wider Q9 form (6 squares, table below), because the Q1 grid (3 squares) holds only 9 level 2 and 4 level 3

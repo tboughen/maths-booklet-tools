@@ -125,7 +125,8 @@ export const angleBisector: QuestionFamily<AngleValues> = {
           { id: "P", x: r2(P.x + dx), y: r2(P.y + dy), mark: "none" },
         ],
         objects: [{ type: "segment", from: "Q", to: "R" }, { type: "segment", from: "Q", to: "P" }],
-        constructions: [{ type: "angle-bisector", at: "Q", from: "R", to: "P", answer: true }],
+        // 3.2 cm keeps the crossing arcs (0.8 of it at least) over the 2.5 cm least radius (Tim, 10 Dec 2026).
+        constructions: [{ type: "angle-bisector", at: "Q", from: "R", to: "P", radius: 3.2, answer: true }],
       }),
       text("Check: measure one of your two angles."),
       answerLine(num(v.angle / 2), "°"),
