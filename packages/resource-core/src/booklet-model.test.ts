@@ -20,6 +20,16 @@ describe("Model board", () => {
     expect(modelSection(lesson.sections, PRACTICE)).toBe(WORKED);
     expect(modelSection(lesson.sections, WORKED)).toBe(WORKED);
     expect(modelSection([{ kind: "practice" }, { kind: "practice" }], 1)).toBeNull();
+    // GM8.12: First steps sits between the worked pair and Your turn; the Model board still finds its stage's method.
+    const gm812 = [{ kind: "check-in", endBanner: "End of check-in" }, { kind: "worked", startBanner: "Stage 1" }, { kind: "practice" }, { kind: "practice" },
+      { kind: "diagnostic", endBanner: "End of stage 1" }, { kind: "worked", startBanner: "Stage 2" }, { kind: "practice" }, { kind: "challenge" }, { kind: "practice" }];
+    expect([2, 3, 4].map((s) => modelSection(gm812, s))).toEqual([1, 1, 1]);
+    expect(modelSection(gm812, 6)).toBe(5);
+    // Never another stage's method: not past an end banner, a Check in, a Challenge or a stage starting without one.
+    expect(modelSection([{ kind: "worked" }, { kind: "diagnostic", endBanner: "End of stage 1" }, { kind: "practice" }], 2)).toBeNull();
+    expect(modelSection(gm812, 8)).toBeNull();
+    expect(modelSection([{ kind: "worked" }, { kind: "practice", startBanner: "Stage 2" }, { kind: "practice" }], 2)).toBeNull();
+    expect(modelSection([{ kind: "worked" }, { kind: "practice", startBanner: "Stage 2" }], 1)).toBeNull();
     const spot = launchSpots(source)[0];
     expect(spot.model).toMatchObject({ section: WORKED, title: "Worked example" });
     expect(spot.model?.cards.map((c) => c.title)).toEqual(["Worked example", "Our turn"]);

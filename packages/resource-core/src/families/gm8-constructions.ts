@@ -17,7 +17,7 @@ export type BisectorValues = { length: number; slope: number };
 
 export const perpendicularBisector: QuestionFamily<BisectorValues> = {
   id: "gm8.01-perpendicular-bisector",
-  version: 1,
+  version: 2, // 10 Dec: lengths in 2 mm steps (5 to 9 cm), so level 1 makes 21 questions, not 9, and every midpoint is a whole mm
   objective: "GM8.01",
   title: "Construct a perpendicular bisector",
   columns: 1,
@@ -25,7 +25,7 @@ export const perpendicularBisector: QuestionFamily<BisectorValues> = {
     { level: 1, name: "Level line", adds: "AB runs straight across the page." },
     { level: 2, name: "Slanted line", adds: "AB is at a slant, so the bisector is not simply up the page." },
   ],
-  draw: (r, level) => ({ length: r.pick([5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9]), slope: level === 1 ? 0 : r.pick([-1, 1]) * 5 * r.int(3, 12) }),
+  draw: (r, level) => ({ length: r.int(25, 45) / 5, slope: level === 1 ? 0 : r.pick([-1, 1]) * 5 * r.int(3, 12) }),
   problems(v, level) {
     const out: string[] = [];
     if ((level === 1) !== (v.slope === 0)) out.push(level === 1 ? "Level 1 lines are level." : "Level 2 lines slant.");
@@ -76,7 +76,7 @@ export type AngleValues = { angle: number; turn: number };
 
 export const angleBisector: QuestionFamily<AngleValues> = {
   id: "gm8.02-angle-bisector",
-  version: 2, // 9 Dec: angles are multiples of 10°, so the halves are whole degrees
+  version: 3, // 10 Dec: even angles (was multiples of 10°), so level 1 makes 55 questions, not 11; halves stay whole degrees
   objective: "GM8.02",
   title: "Bisect an angle",
   columns: 1,
@@ -85,12 +85,12 @@ export const angleBisector: QuestionFamily<AngleValues> = {
     { level: 2, name: "Both arms slant", adds: "The angle is turned, so neither arm runs across the page." },
   ],
   // Even angles only (30° to 140°), so each half is a whole number of degrees that a protractor reads.
-  draw: (r, level) => ({ angle: 10 * r.int(3, 14), turn: level === 1 ? 0 : 5 * r.int(2, 9) }),
+  draw: (r, level) => ({ angle: 2 * r.int(15, 70), turn: level === 1 ? 0 : 5 * r.int(2, 9) }),
   problems(v, level) {
     const out: string[] = [];
     if ((level === 1) !== (v.turn === 0)) out.push(level === 1 ? "Level 1 has one arm level." : "Level 2 turns the angle.");
     if (v.angle === 90) out.push("A right angle is GM8.03's job.");
-    if (v.angle % 10 !== 0) out.push("The angle is a multiple of 10°, so each half is whole degrees.");
+    if (v.angle % 2 !== 0) out.push("The angle is even, so each half is whole degrees.");
     if (v.turn + v.angle > 170) out.push("The angle stays in the top half of the drawing.");
     return out;
   },
@@ -125,7 +125,8 @@ export const angleBisector: QuestionFamily<AngleValues> = {
           { id: "P", x: r2(P.x + dx), y: r2(P.y + dy), mark: "none" },
         ],
         objects: [{ type: "segment", from: "Q", to: "R" }, { type: "segment", from: "Q", to: "P" }],
-        constructions: [{ type: "angle-bisector", at: "Q", from: "R", to: "P", answer: true }],
+        // 3.2 cm keeps the crossing arcs (0.8 of it at least) over the 2.5 cm least radius (Tim, 10 Dec 2026).
+        constructions: [{ type: "angle-bisector", at: "Q", from: "R", to: "P", radius: 3.2, answer: true }],
       }),
       text("Check: measure one of your two angles."),
       answerLine(num(v.angle / 2), "°"),

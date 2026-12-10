@@ -105,10 +105,13 @@ function drawing(v: PerpValues) {
     constructions: [
       v.kind === "from"
         ? { type: "perpendicular-from-point" as const, point: "P", a: "A", b: "B", answer: true }
-        : { type: "perpendicular-at-point" as const, point: "P", a: "A", b: "B", side: "left" as const, answer: true },
+        : { type: "perpendicular-at-point" as const, point: "P", a: "A", b: "B", side: "left" as const, radius: MIN_RADIUS, answer: true },
     ],
   };
 }
+
+/** The smallest compass radius in any question or answer drawing (Tim, 10 Dec 2026; Edexcel's smallest is 2.5 cm). */
+export const MIN_RADIUS = 2.5;
 
 /* ---------- GM8.04 and GM8.06 Locus a fixed distance from a point or a line ---------- */
 
@@ -118,7 +121,7 @@ const SCALES = [10, 20, 25, 50, 100] as const; // metres a centimetre represents
 
 export const locusDistance: QuestionFamily<LocusValues> = {
   id: "gm8.04-locus-distance",
-  version: 1,
+  version: 2, // 10 Dec: compass radii at least 2.5 cm (Tim), so seeds make other distances
   objective: "GM8.04",
   title: "Draw a locus a fixed distance from a point or a line",
   columns: 1,
@@ -134,7 +137,9 @@ export const locusDistance: QuestionFamily<LocusValues> = {
     const way = level === 1 || level === 3 ? "exactly" : r.pick(["within", "beyond"] as const);
     return {
       from, way,
-      cm: from === "point" ? 0.5 * r.int(3, 8) : 0.5 * r.int(2, 6),
+      // Every compass radius at least 2.5 cm, Edexcel's smallest (June 2017 2F Q16; Tim, 10 Dec 2026): 2.5 to 5 cm from a
+      // point, 2.5 to 3.5 cm from a segment (its end semicircles are compass arcs too).
+      cm: from === "point" ? 0.5 * r.int(5, 10) : 0.5 * r.int(5, 7),
       length: from === "segment" ? r.pick([4, 4.5, 5, 5.5, 6]) : 0,
       slope: from === "segment" && level !== 3 ? r.pick([0, -1, 1]) * 5 * r.int(3, 8) : 0,
       per: level === 5 ? r.pick(SCALES) : 0,

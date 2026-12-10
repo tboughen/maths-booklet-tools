@@ -251,8 +251,10 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
 (We do), and the whiteboards are the You do.
 
 - **Way in.** Present puts a navy outlined "Model" button on the heading row of the Worked example
-  and the Our turn of the worked section before the launched question (or the question's own section
-  when it is a worked one), from `renderBooklet`'s card places. Only when the PDF has as many sides as
+  and the Our turn of the launched question's stage: its own section when it is a worked one, otherwise
+  the nearest worked section before it, passing over that stage's First steps, Your turn, multiple choice
+  and mistake sections (10 Dec 2026, GM8.12); a stage's end banner, a start banner on a section that is
+  not worked, a Check in or a Challenge stops the search (`modelSection`), from `renderBooklet`'s card places. Only when the PDF has as many sides as
   the lesson; hidden in print. From Our turn the worked example opens in full beside it.
 - **Layout** (Tim, 9 Dec 2026; see "Getting around" below). Two equal cards, content at the top, and no
   heading or buttons above them: each card names itself. The board always opens in Display, and the ribbon

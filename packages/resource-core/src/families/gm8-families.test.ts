@@ -5,15 +5,16 @@ import { mapScale } from "./gm8-05-map-scale";
 import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { cardFit } from "./family-fit";
-import { locusDistance, lociRegions, perpendicular } from "./gm8-loci";
+import { MIN_RADIUS, locusDistance, lociRegions, perpendicular } from "./gm8-loci";
+import { create as createConstruction } from "../../../construction-core/src/interchange";
 import { plansElevations } from "./gm8-elevations";
 import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // The fewest different questions each level must make (a level with few is a drill of lengths, not a bug).
 const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
-  [perpendicularBisector as QuestionFamily<unknown>, [9, 100]],
-  [angleBisector as QuestionFamily<unknown>, [10, 60]],
+  [perpendicularBisector as QuestionFamily<unknown>, [21, 100]],
+  [angleBisector as QuestionFamily<unknown>, [50, 100]],
   [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
@@ -97,6 +98,60 @@ describe("GM8 wording and values", () => {
     expect(backBearing.answer({ bearing: 200 })).toBe("020°");
     expect(backBearing.answer({ bearing: 70 })).toBe("250°");
     expect(measureBearing.answer({ bearing: 70, length: 4, from: "B" })).toBe("250°");
+  });
+
+  it("back bearings: a template with a sketch gets the sketch form (x, its reason, the bearing back), and it fits half width", () => {
+    const sketchTemplate = makeQuestion(backBearing, 1, "t").card;
+    const template = { ...sketchTemplate, items: [{ type: "diagram", diagram: { tool: "construction", spec: {} } }, ...sketchTemplate.items] } as never;
+    for (let i = 0; i < 40; i++) {
+      const level = 1 + (i % 2);
+      const q = makeQuestion(backBearing, level, `k${i}`, { template });
+      expect(cardSchema.safeParse(q.card).success).toBe(true);
+      const json = JSON.stringify(q.card);
+      const x = q.values.bearing < 180 ? q.values.bearing : 360 - q.values.bearing;
+      expect(json).toContain(`"label":"${x}°"`);
+      expect(json).toContain('"label":"x"');
+      expect(json).toContain("Alternate angles are equal.");
+      const spec = (q.card.items.find((it) => it.type === "diagram") as unknown as { diagram: { spec: { heightCm: number } } }).diagram.spec;
+      expect(spec.heightCm).toBeGreaterThan(2);
+      expect(spec.heightCm).toBeLessThan(6.5); // a small sketch, as Q1's 3.8 cm
+      expect(json).toContain(`"answer":"${q.answer.replace("°", "")}"`);
+      expect(Math.min(q.values.bearing % 180, 180 - (q.values.bearing % 180))).toBeGreaterThanOrEqual(20);
+      const fit = cardFit(q.card, 2);
+      expect(fit.issues).toEqual([]);
+    }
+    // A text-only template keeps the plain card.
+    expect(JSON.stringify(makeQuestion(backBearing, 1, "k0", { template: sketchTemplate }).card)).not.toContain('"diagram"');
+  });
+
+  it("perpendicular bisector midpoints are whole millimetres", () => {
+    for (let i = 0; i < 200; i++) {
+      const v = makeQuestion(perpendicularBisector, 1 + (i % 2), `mid${i}`).values;
+      expect(Math.abs(v.length * 20 - Math.round(v.length * 20))).toBeLessThan(1e-9);
+    }
+  });
+
+  it(`every compass arc, in the question or its answer, is at least ${MIN_RADIUS} cm (Edexcel's smallest; Tim, 10 Dec)`, () => {
+    for (const fam of FAMILIES.map(([f]) => f)) {
+      for (const l of fam.levels) {
+        for (let i = 0; i < 30; i++) {
+          const q = makeQuestion(fam, l.level, `arc${i}`);
+          for (const it of q.card.items) {
+            const d = (it as { diagram?: { tool: string; spec: { constructions?: { type: string; distance?: number }[] } } }).diagram;
+            if (it.type !== "diagram" || d?.tool !== "construction") continue;
+            const doc = createConstruction({ spec: d.spec }).document as unknown as { objects: { type: string; radius?: number; distance?: number }[] };
+            for (const o of doc.objects) if (o.type === "arc") expect(o.radius, `${fam.id} L${l.level} arc${i}`).toBeGreaterThanOrEqual(MIN_RADIUS);
+            for (const c of d.spec.constructions ?? []) if (c.type.startsWith("locus-")) expect(c.distance, `${fam.id} L${l.level} arc${i}`).toBeGreaterThanOrEqual(MIN_RADIUS);
+          }
+        }
+      }
+    }
+  }, 300_000);
+
+  it("a template printed full width keeps that: the family's own card is wide too", () => {
+    const template = { ...makeQuestion(perpendicularBisector, 1, "t").card, wide: true as const };
+    expect(makeQuestion(perpendicularBisector, 1, "w", { template }).card.wide).toBe(true);
+    expect(makeQuestion(perpendicularBisector, 1, "w").card.wide).toBeUndefined();
   });
 
   it("the scale drawing's B is the hidden answer, the right length away", () => {
