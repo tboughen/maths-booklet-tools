@@ -13,6 +13,8 @@ import { auditPaperPdf } from "../../packages/resource-core/src/pdf-audit";
 export type WorkedRenderer = (question: BankQuestion, plan: WorkedPlan) => Promise<WorkedPrintSurface[]>;
 export interface WorkedExportResult {
   pdf: Blob; headings: string[]; missing: string[]; pages: number;
+  /** Questions with a surface printed below the size asked for, because it is taller than a page. */
+  reduced: string[];
   /** Set when the PDF was fitted on a number of sides: the size it prints at (1 = full size). */
   fitted?: { sides: number; scale: number; closed: boolean };
 }
@@ -37,6 +39,7 @@ type Placement =
   | { kind: "surface"; page: number; top: number; scale: number; surface: WorkedPrintSurface; keeps: Keep[] };
 
 const surfaceHeight = (s: WorkedPrintSurface) => s.view.height + s.bands.reduce((n, b) => n + b.size, 0) + s.footer;
+/** Scale drawings are never closed up: that would change their vertical distances only. */
 function keepsOf(surface: WorkedPrintSurface, close: boolean): Keep[] {
   const height = surfaceHeight(surface);
   if (!close || !surface.blank?.length) return [{ from: 0, to: height }];
@@ -48,9 +51,10 @@ function keepsOf(surface: WorkedPrintSurface, close: boolean): Keep[] {
 const keptHeight = (keeps: Keep[]) => keeps.reduce((n, k) => n + k.to - k.from, 0);
 
 /** Where everything goes at one spacing; cheap, so Fit on N sides can try many sizes. */
-function layout(items: Item[], sp: Spacing): { placements: Placement[]; pages: number } {
+function layout(items: Item[], sp: Spacing): { placements: Placement[]; pages: number; closed: boolean; reduced: string[] } {
   const placements: Placement[] = [];
-  let page = -1, y = 0;
+  let page = -1, y = 0, closed = false;
+  const reduced = new Set<string>();
   const addPage = () => { page++; y = A4[1] - 28; };
   const heading = (text: string) => { placements.push({ kind: "heading", page, y, text }); y -= sp.head; };
   for (const item of items) {
@@ -61,19 +65,23 @@ function layout(items: Item[], sp: Spacing): { placements: Placement[]; pages: n
       continue;
     }
     item.surfaces.forEach((surface, s) => {
-      const keeps = keepsOf(surface, sp.close), height = keptHeight(keeps);
+      const keeps = keepsOf(surface, sp.close && !item.q.scaleSensitive), height = keptHeight(keeps);
+      if (keeps.length > 1) closed = true;
       // Physical size: full size whenever the surface fits the page (unless fitting on N sides).
-      const scale = Math.min(sp.scale, (A4[0] - 48) / surface.view.width, (A4[1] - 28 - sp.head - sp.bottom) / height);
+      const fits = Math.min((A4[0] - 48) / surface.view.width, (A4[1] - 28 - sp.head - sp.bottom - (item.q.scaleSensitive ? 12 : 0)) / height);
+      const scale = Math.min(sp.scale, fits);
+      if (fits < sp.scale) reduced.add(item.q.source);
+      const note = item.q.scaleSensitive && scale < 1 ? 12 : 0;
       const h = height * scale;
-      const following = s > 0 && page >= 0 && y - h + 10 >= sp.bottom;
-      if (!following && (page < 0 || y - h - sp.head < sp.bottom)) addPage();
-      if (following) y += 10; else heading(item.label(s > 0));
-      if (item.q.scaleSensitive && scale < 1 && !following) { placements.push({ kind: "note", page, y: y - 2, text: "Reduced to fit: diagrams are not to scale." }); y -= 12; }
+      const following = s > 0 && page >= 0 && y - h - note + 10 >= sp.bottom;
+      if (!following && (page < 0 || y - h - note - sp.head < sp.bottom)) addPage();
+      if (following) { if (!note) y += 10; } else heading(item.label(s > 0));
+      if (note) { placements.push({ kind: "note", page, y: y - 2, text: "Reduced to fit: diagrams are not to scale." }); y -= note; }
       placements.push({ kind: "surface", page, top: y, scale, surface, keeps });
       y -= h + sp.gap;
     });
   }
-  return { placements, pages: page + 1 };
+  return { placements, pages: page + 1, closed, reduced: [...reduced] };
 }
 
 /**
@@ -103,7 +111,7 @@ export async function makeWorkedPdf(questions: BankQuestion[], version: string, 
     let found: ReturnType<typeof layout> | undefined, scale = 1;
     for (let s = 100; s >= MIN_FIT_SCALE * 100; s--) { const tried = layout(items, FITTED(s / 100)); if (tried.pages <= fitSides) { found = tried; scale = s / 100; break; } }
     if (!found) throw new Error(`These worked solutions need ${layout(items, FITTED(MIN_FIT_SCALE)).pages} sides even at ${Math.round(MIN_FIT_SCALE * 100)}% size, so they do not fit on ${fitSides}. Choose more sides or fewer questions.`);
-    plan = found; fitted = { sides: fitSides, scale, closed: true };
+    plan = found; fitted = { sides: fitSides, scale, closed: found.closed };
   } else if (fitSides !== undefined) fitted = { sides: fitSides, scale: 1, closed: false };
 
   const doc = await PDFDocument.create();
@@ -155,5 +163,5 @@ export async function makeWorkedPdf(questions: BankQuestion[], version: string, 
   const bytes = await doc.save();
   const problems = await auditPaperPdf(bytes, { pages: doc.getPageCount(), widthMm: 210, heightMm: 297, headings, allowImages: true });
   if (problems.length) throw new Error(`The worked solutions failed their print check. ${problems[0]} No incomplete PDF has been produced.`);
-  return { pdf: new Blob([new Uint8Array(bytes).buffer], { type: "application/pdf" }), headings, missing, pages: plan.pages, ...(fitted ? { fitted } : {}) };
+  return { pdf: new Blob([new Uint8Array(bytes).buffer], { type: "application/pdf" }), headings, missing, pages: plan.pages, reduced: plan.reduced, ...(fitted ? { fitted } : {}) };
 }

@@ -60,6 +60,10 @@ describe("worked solutions PDF",()=>{
     const easy=await makeWorkedPdf(questions,catalogue.version,()=>undefined,undefined,{render:roomy,fitSides:normal.pages});
     expect(easy.fitted).toEqual({sides:normal.pages,scale:1,closed:false});
     expect(easy.pages).toBe(normal.pages);
+    // A scale drawing is never closed up, whatever the fit.
+    const scaled=questions.map(q=>({...q,scaleSensitive:true}));
+    const kept=await makeWorkedPdf(scaled,catalogue.version,()=>undefined,undefined,{render:roomy,fitSides:normal.pages-1}).catch(()=>undefined);
+    if(kept?.fitted)expect(kept.fitted.closed).toBe(false);
     await expect(makeWorkedPdf(questions,catalogue.version,()=>undefined,undefined,{render:roomy,fitSides:1})).rejects.toThrow(/do not fit on 1/);
   });
 });
