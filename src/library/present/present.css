@@ -273,5 +273,5 @@
 @media print { .present-model-open, .present-model { display: none !important; } }
 /* The maths tools and the spotlight lie over a board too (the Model board and Live board are z-index 8), so a ruler can be
    laid on the Working paper and the spotlight shows on any card (Tim, 10 Dec 2026: it waited under the board). */
-.present :is(.qb-maths-tools, .qb-spot) { z-index: 9; }
+.present .qb-maths-tools, .present-frame:has(.present-model) > .qb-spot { z-index: 9; }
 .present :is(.qb-maths-readout, .qb-maths-loupe) { z-index: 10; }
