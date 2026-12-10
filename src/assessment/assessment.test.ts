@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { verifyCatalogue, questionIdentity } from "../bank/model";
 import { withPerformance } from "../bank/performance";
 import { importMappings, importPupils, paperMappings, parseDelimited, questionLabel, resultsCsv } from "./import";
-import { generateClass, preferredRange, prioritiesFor, accessibility, ratePercentage, CEILING_TOLERANCE } from "./select";
+import { generateClass, higherEquivalent, preferredRange, prioritiesFor, accessibility, ratePercentage, CEILING_TOLERANCE } from "./select";
 import { A4, BOTTOM, TOP, blockHeading, layoutPack } from "./layout";
 import { defaults, type AssessmentItem, type Pupil } from "./types";
 import { approvedPresets, assessmentPresets, fullHppPresets } from "./presets";
@@ -26,6 +26,20 @@ describe("assessment import and diagnostic boundaries", () => {
     expect(blankPupil.rows[2].identifier).toBe("S003");
     const questionLikeId = importPupils(parseDelimited("Q1\t0\nQ2\t1"), items.slice(0, 1));
     expect(questionLikeId.rows).toHaveLength(2); expect(questionLikeId.rows[0].identifier).toBe("Q1");
+  });
+  it("skips a class workbook sheet's header block and labels pupils P001 onwards in workbook order", () => {
+    const items = [{ label: "Q1", marks: 3, codes: ["U293"] }, { label: "Q2a", marks: 1, codes: ["U277"] }, { label: "Q2b", marks: 2, codes: ["U128"] }];
+    const sheet = ["1\t2a\t2b", "3\t1\t2", "U293\tU277\tU128", "Mock\tMock\tMock", "1.5\t0.5\t2.0", "50%\t50%\t100%", "\t\t", "0\t1\t2", "\t\t", "3\t0\t2", "\t\t", "\t\t"].join("\n");
+    const imported = importPupils(parseDelimited(sheet), items);
+    expect(imported.detection.workbook).toBe(true); expect(imported.warnings).toEqual([]);
+    expect(imported.rows.map(p => p.identifier)).toEqual(["P001", "P002", "P003"]);
+    expect(imported.rows[0].scores).toEqual({ Q1: 0, Q2A: 1, Q2B: 2 });
+    expect(imported.rows[1].scores).toEqual({ Q1: null, Q2A: null, Q2B: null });
+    // Marks that do not match the assessment are not a workbook header: normal import applies.
+    const other = importPupils(parseDelimited(sheet.replace("3\t1\t2", "2\t1\t2")), items);
+    expect(other.detection.workbook).toBeUndefined();
+    // An explicit import correction turns detection off.
+    expect(importPupils(parseDelimited(sheet), items, { headers: "yes" }).detection.workbook).toBeUndefined();
   });
   it("detects text and numeric identifiers with no header and preserves missing/invalid marks", () => {
     const items = [1, 2].map(i => ({ label: `Q${i}`, marks: 3, codes: ["U753"] }));
@@ -203,6 +217,24 @@ describe("deterministic class selection and print limits", () => {
   });
 });
 
+describe("Foundation questions for Higher groups", () => {
+  it("adds Foundation-only questions with an estimated Higher rate only when asked, and never KS2 from Year 9", () => {
+    const items = paperMappings(bank, "1MA1_JUN_2026_1H", true);
+    const pupil: Pupil = { identifier: "P001", key: "P001", profile: {}, scores: Object.fromEntries(items.map(i => [questionLabel(i.label), questionLabel(i.label) === "Q1" ? 0 : i.marks])) };
+    const settings = { ...defaults, year: 11 };
+    const higherOnly = generateClass(bank, items, [pupil], settings).packs[0].entries;
+    expect(higherOnly.every(e => e.question.tier === "H")).toBe(true);
+    const withFoundation = generateClass(bank, items, [pupil], { ...settings, foundation: "include" }).packs[0].entries;
+    expect(withFoundation.some(e => e.question.tier === "F")).toBe(true);
+    expect(withFoundation.every(e => e.question.collection !== "ks2")).toBe(true);
+    for (const e of withFoundation.filter(e => e.question.tier === "F")) {
+      expect(e.question.performance?.kind).toBe("estimated");
+      expect(e.reason).toContain("Foundation question");
+      expect(bank.questions.some(q => q.id === e.question.equivalentId && q.tier === "H")).toBe(false);
+    }
+    expect(higherEquivalent(30)).toBe(65); expect(higherEquivalent(100)).toBe(99);
+  });
+});
 describe("follow-up difficulty anchored on the failed question", () => {
   it("never gives a harder question than the one failed unless it warns", () => {
     // A strong pupil who drops marks on the early, accessible questions only.

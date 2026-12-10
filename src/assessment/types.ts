@@ -9,6 +9,8 @@ export interface Settings extends Profile {
   common: boolean;
   /** Questions from Year 11 revision programme papers are left out unless this is "include". */
   revision?: "hide" | "include";
+  /** "include" lets a Higher pack also use Foundation-only questions, ranked by their estimated Higher success rate. */
+  foundation?: "exclude" | "include";
   /** Whole assessment labels (e.g. Q17); their mapped topics are excluded. */
   excludedQuestions?: string[];
 }

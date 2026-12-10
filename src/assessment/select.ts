@@ -96,6 +96,20 @@ export function accessibility(q: BankQuestion, catalogue: BankCatalogue, profile
   // Estimated questions also use the pupil's support band.
   return performance.kind === "estimated" ? .6 * fit + .28 * early + progression : .55 * fit + .33 * early + progression;
 }
+/**
+ * Foundation rates are measured on Foundation candidates. For a Higher pupil, estimate the Higher
+ * rate from the 408 reviewed crossover pairs with both rates measured (Dec 2026 bank): least squares
+ * Higher ≈ 40.7 + 0.82 × Foundation (medians: F 10% → H 48%, F 30% → H 69%, F 50% → H 80%).
+ */
+export const higherEquivalent = (foundation: number): number => Math.min(99, Math.round(40.7 + .82 * foundation));
+/** A Foundation-only question offered to a Higher pupil carries its estimated Higher rate. */
+type Offered = BankQuestion & { foundationRate?: number };
+function forProfile(q: BankQuestion, catalogue: BankCatalogue, profile: Profile): Offered {
+  if (q.tier === profile.tier || profile.tier !== "H") return q;
+  const rate = ratePercentage(q, catalogue);
+  return { ...q, performance: rate === undefined ? undefined : { percentage: higherEquivalent(rate), kind: "estimated" }, foundationRate: rate };
+}
+const foundationNote = (q: Offered) => { const rate = q.foundationRate; return rate === undefined ? "" : `; Foundation question (${Math.round(rate)}% of Foundation candidates)`; };
 interface Candidate { practice: Practice; score: number }
 function candidates(catalogue: BankCatalogue, items: AssessmentItem[], priorities: Priority[], profile: Profile, settings: Settings): Candidate[] {
   const excluded = new Set(items.filter(i => settings.excludedQuestions?.includes(assessmentQuestion(i.label))).flatMap(i => i.codes));
@@ -104,8 +118,16 @@ function candidates(catalogue: BankCatalogue, items: AssessmentItem[], prioritie
     return [...(item.questionId ? [item.questionId] : []), ...(q ? [questionIdentity(q)] : [])];
   }));
   const groups = new Map<string, BankQuestion>();
-  for (const q of catalogue.questions) {
-    if (q.review !== "reviewed" || q.tier !== profile.tier || source.has(q.id) || source.has(q.equivalentId || "") || source.has(questionIdentity(q)) || (settings.calculator !== "all" && q.calculator !== (settings.calculator === "yes")) || (q.revisionUse && settings.revision !== "include")) continue;
+  const foundationToo = profile.tier === "H" && settings.foundation === "include";
+  const sameTier = new Set(foundationToo ? catalogue.questions.filter(q => q.tier === profile.tier && q.review === "reviewed").map(q => q.id) : []);
+  for (const original of catalogue.questions) {
+    if (original.review !== "reviewed" || (original.tier !== profile.tier && !(foundationToo && original.tier === "F"))) continue;
+    // KS2 SATs questions are Year 7 evidence (rule N27), never GCSE follow-up from Year 9 up.
+    if (original.collection === "ks2" && profile.year >= 9) continue;
+    // A crossover question keeps its Higher version and Higher rate.
+    if (original.tier !== profile.tier && original.equivalentId && sameTier.has(original.equivalentId)) continue;
+    const q = forProfile(original, catalogue, profile);
+    if (source.has(q.id) || source.has(q.equivalentId || "") || source.has(questionIdentity(q)) || (settings.calculator !== "all" && q.calculator !== (settings.calculator === "yes")) || (q.revisionUse && settings.revision !== "include")) continue;
     if (q.codes.some(code => excluded.has(code)) || !priorities.some(p => q.codes.includes(p.code))) continue;
     groups.set(questionIdentity(q), q);
   }
@@ -121,7 +143,7 @@ function candidates(catalogue: BankCatalogue, items: AssessmentItem[], prioritie
     const score = matching.reduce((sum, p) => sum + p.weight * accessibility(q, catalogue, profile, p.achieved, p.ceiling), 0) * (.35 + .65 * relevance);
     const ceilings = matching.map(p => p.ceiling).filter((c): c is number => c !== undefined), anchor = ceilings.length ? Math.max(...ceilings) : undefined;
     const anchorNote = anchor === undefined ? "" : `; failed question ${Math.round(anchor)}% nationally`;
-    return [{ score, practice: { question: q, codes: matching.map(p => p.code), references: [...new Set(matching.flatMap(p => p.references))], reason: `${Math.round(relevance * 100)}% of marks match priorities; ${q.performance ? `${Math.round(q.performance.percentage)}% ${q.performance.kind === "measured" ? "exam average" : "estimated accessibility"}` : "original paper position"}${anchorNote}` } }];
+    return [{ score, practice: { question: q, codes: matching.map(p => p.code), references: [...new Set(matching.flatMap(p => p.references))], reason: `${Math.round(relevance * 100)}% of marks match priorities; ${q.performance ? `${Math.round(q.performance.percentage)}% ${q.performance.kind === "measured" ? "exam average" : "estimated accessibility"}` : "original paper position"}${foundationNote(q)}${anchorNote}` } }];
   }).sort((a, b) => b.score - a.score || a.practice.question.order - b.practice.question.order || a.practice.question.id.localeCompare(b.practice.question.id));
 }
 function fits(entries: Practice[], settings: Settings): boolean {
