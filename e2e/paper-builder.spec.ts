@@ -135,6 +135,13 @@ test("actual browser downloads retain multipart, crossover, writing space and ph
       proof.push({preset,name,path,pages:pdf.getPageCount(),failure:await download.failure()});
     }
   }
+  // The worked solutions PDF follows the same order, one heading per question (more when one runs over a page).
+  await dialog.getByRole("button",{name:"Prepare worked solutions PDF",exact:true}).click();
+  await expect(dialog.getByText("Worked solutions PDF is ready")).toBeVisible({timeout:30000});
+  const pendingWorked=page.waitForEvent("download");await dialog.getByRole("button",{name:"Worked solutions PDF",exact:true}).click();
+  const workedPath=resolve(outputs,"worked-solutions.pdf");await (await pendingWorked).saveAs(workedPath);
+  const worked=await PDFDocument.load(await readFile(workedPath));expect(worked.getPageCount()).toBeGreaterThan(0);expect(worked.getTitle()).toBe("Maths question bank - Worked solutions");
+  proof.push({preset:"worked",name:"Worked solutions PDF",path:workedPath,pages:worked.getPageCount(),failure:null});
   await writeFile(resolve(report,"browser-export-checks.json"),JSON.stringify({order,questions:3,marks:11,downloads:proof},null,2));
   await page.screenshot({path:resolve(report,"paper-review.png")});
 });

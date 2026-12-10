@@ -6,7 +6,7 @@ import stixItalicFont from "../assets/fonts/STIXTwoText-Italic.woff2?url";
 import { HAND_FAMILY, layoutWorked, parseWorked, slices, type WorkedData } from "../../packages/worked-core/src/index";
 import type { BankQuestion } from "./model";
 import { assetUrl, renderPage, stackCanvases } from "./pdf";
-import type { WorkedOptions, WorkedPlan, WorkedShown } from "./worked";
+import type { WorkedOptions, WorkedPlan, WorkedPrintSurface, WorkedShown } from "./worked";
 
 let font: Promise<void> | undefined;
 /** The handwriting font, added to the page once. Working still lays out correctly without it. */
@@ -106,4 +106,28 @@ export async function workedImage(question: BankQuestion, plan: WorkedPlan, opti
     pages.push(canvas);
   }
   return stackCanvases(pages, caption);
+}
+
+/**
+ * For a printed worked solution: each surface's cut, its added room and its working as a 300 dpi
+ * transparent PNG. The cut itself stays vector; only the handwriting is a picture.
+ */
+export async function workedPrintSurfaces(question: BankQuestion, plan: WorkedPlan, options: WorkedOptions): Promise<WorkedPrintSurface[]> {
+  const shown = await layoutQuestionWorked(question, plan, options);
+  if (shown.issues.length) throw new Error(`The worked solution for ${question.source} could not be laid out. ${shown.issues[0]}`);
+  const k = 300 / 72;
+  const out: WorkedPrintSurface[] = [];
+  for (const item of shown.items) {
+    const overlay = item.overlay;
+    if (!overlay) { out.push({ pdf: item.pdf, view: item.view, bands: [], footer: 0 }); continue; }
+    const height = item.view.height + overlay.bands.reduce((n, b) => n + b.size, 0) + overlay.footer;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(item.view.width * k); canvas.height = Math.ceil(height * k);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("PDF export is unavailable in this browser.");
+    context.drawImage(await svgImage(overlay.svg, canvas.width, canvas.height), 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("The working could not be drawn.")), "image/png"));
+    out.push({ pdf: item.pdf, view: item.view, bands: overlay.bands, footer: overlay.footer, png: new Uint8Array(await blob.arrayBuffer()) });
+  }
+  return out;
 }

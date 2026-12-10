@@ -3,6 +3,7 @@
 import type { BankQuestion, BankView } from "./model";
 import type { ServedParts } from "./cuts";
 import type { SurfaceOverlay } from "../../packages/worked-core/src/index";
+import type { Band } from "../../packages/worked-core/src/slices";
 
 /** One cut (or question view, for an uncut question) the working is drawn over. */
 export interface WorkedItem { pdf: string; view: BankView }
@@ -49,4 +50,16 @@ export async function loadWorked(question: BankQuestion, plan: WorkedPlan, optio
 export async function workedImageBlob(question: BankQuestion, plan: WorkedPlan, options: WorkedOptions, caption: string): Promise<Blob> {
   const { workedImage } = await import("./workedRender");
   return workedImage(question, plan, options, caption);
+}
+
+/** One surface of a printed worked solution: the cut, the room added inside and below it, and the working as a PNG. */
+export interface WorkedPrintSurface { pdf: string; view: BankView; bands: Band[]; footer: number; png?: Uint8Array }
+
+/** Whether the catalogue has a worked solution written for this revision of the question. */
+export const hasWorked = (question: BankQuestion) => !!question.workedSolution && question.workedSolution.basedOnQuestionRevision === question.revision;
+
+/** The surfaces to print for a worked solution, with marks; loads the renderer if it is not loaded yet. */
+export async function workedPrintSurfaces(question: BankQuestion, plan: WorkedPlan): Promise<WorkedPrintSurface[]> {
+  const render = await import("./workedRender");
+  return render.workedPrintSurfaces(question, plan, { marks: true });
 }
