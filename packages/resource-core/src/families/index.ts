@@ -9,6 +9,10 @@ import { mapScale } from "./gm8-05-map-scale";
 import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { compareRows, countObjects, oneMoreLess, orderNumbers, readNumber, writeNumber } from "./elc1-numbers";
+import { listOutcomes, oneEventTable, systematicList } from "./sp3-03-outcomes";
+import { notEvent, sumToOne } from "./sp3-06-sum-to-one";
+import { frequencyTreeFamily, treeProbability } from "./sp3-07-frequency-tree";
+import { pressure, speed } from "./np17-compound";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [gradientGrid.id]: gradientGrid as unknown as QuestionFamily<never>,
@@ -25,9 +29,18 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [orderNumbers.id]: orderNumbers as unknown as QuestionFamily<never>,
   [oneMoreLess.id]: oneMoreLess as unknown as QuestionFamily<never>,
   [compareRows.id]: compareRows as unknown as QuestionFamily<never>,
+  [listOutcomes.id]: listOutcomes as unknown as QuestionFamily<never>,
+  [oneEventTable.id]: oneEventTable as unknown as QuestionFamily<never>,
+  [systematicList.id]: systematicList as unknown as QuestionFamily<never>,
+  [notEvent.id]: notEvent as unknown as QuestionFamily<never>,
+  [sumToOne.id]: sumToOne as unknown as QuestionFamily<never>,
+  [frequencyTreeFamily.id]: frequencyTreeFamily as unknown as QuestionFamily<never>,
+  [treeProbability.id]: treeProbability as unknown as QuestionFamily<never>,
+  [pressure.id]: pressure as unknown as QuestionFamily<never>,
+  [speed.id]: speed as unknown as QuestionFamily<never>,
 };
 
 /** A family by id, or undefined. */
 export const familyById = (id: string): QuestionFamily<unknown> | undefined => FAMILIES[id] as QuestionFamily<unknown> | undefined;
 
-export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows };
+export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows, listOutcomes, oneEventTable, systematicList, notEvent, sumToOne, frequencyTreeFamily, treeProbability, pressure, speed };
