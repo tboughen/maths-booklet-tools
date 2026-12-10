@@ -46,7 +46,7 @@ const dec = (f: Fraction) => num(Number(decimalText(f)));
 // Ratio-table cells hold exact numbers ("40000"); the ratio table tool prints them grouped ("40 000", Tim 10 Dec 2026).
 // Card text and answers use num(), which groups too.
 /** A ratio table whose headings are units, as booklib.unit_ratio draws it. "[x]" cells and steps are hidden. */
-function unitRatio(columns: readonly string[], rows: readonly string[][], steps: readonly string[], answerOnly = false): Item {
+export function unitRatio(columns: readonly string[], rows: readonly string[][], steps: readonly string[], answerOnly = false): Item {
   const headings = columns.map((c) => {
     const hide = c.startsWith("[") && c.endsWith("]");
     const txt = (hide ? c.slice(1, -1) : c).replace("²", "^2").replace("³", "^3");

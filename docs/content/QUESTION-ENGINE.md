@@ -99,6 +99,19 @@ sheets).
 | `sp3.07-tree-probability` | SP3.07 | 1 One end · 2 One first group · 3 Two ends added | new |
 | `np17.14-pressure` | NP17.14 | 1 Under the legs · 2 A face of a cuboid · 3 Weight from pressure · 4 Areas in cm² | new (engine-first NP17, unit-headed ratio tables) |
 | `np17.15-speed` | NP17.15 | 1 Two parts, two speeds · 2 Times in minutes · 3 A part from the average | new |
+| `np17.01-convert-units` | NP17.01 | 1 m/s to m/min · 2 m/s to km/h · 3 km/h to m/s · 4 km/h to m/min | new (NP17.01 to .06 engine-first, Year 10 review of NP12 and NP15, 10 Dec; unit-headed ratio tables) |
+| `np17.02-speed` | NP17.02 | 1 Find the speed · 2 Find the distance · 3 Find the time | new; speeds and times believable for each mover |
+| `np17.02-density` | NP17.02 | 1 Find the density · 2 Find the mass · 3 Find the volume | new; real materials' densities, pieces up to 6 kg |
+| `np17.02-pressure` | NP17.02 | 1 Find the pressure · 2 Find the force · 3 Find the area | new; weights and base areas believable for each object |
+| `np17.03-journey-time` | NP17.03 | 1 Arrival time · 2 Decimal hours · 3 Latest set-off time | new |
+| `np17.03-shape-measures` | NP17.03 | 1 Density of a cuboid · 2 Mass of a cuboid · 3 Pressure on a rectangle · 4 A missing length | new |
+| `np17.04-direct-graph` | NP17.04 | 1 Beyond the graph · 2 Work backwards | new (graph tool: a line through O and a grid crossing) |
+| `np17.04-inverse-graph` | NP17.04 | 1 Between the grid lines · 2 Work backwards | new (graph tool's reciprocal curve; x × y the same, never k) |
+| `np17.04-proportion-table` | NP17.04 | 1 Direct: find y · 2 Direct: find x · 3 Inverse: find y · 4 Inverse: find x | new |
+| `np17.05-scale-rate` | NP17.05 | 1 Rates of pay · 2 Costs of items · 3 Recipes · 4 Work backwards | new; pence headings when the pounds are not whole |
+| `np17.05-best-buy` | NP17.05 | 1 Packs of items · 2 Masses and volumes · 3 Different units | new; the smaller pack wins about half the time |
+| `np17.06-ratio-total` | NP17.06 | 1 Angles in a triangle · 2 Angles in a quadrilateral · 3 Rectangle perimeter · 4 Rectangle area | new |
+| `np17.06-similar-sides` | NP17.06 | 1 From a ratio · 2 From matching sides · 3 Work backwards | new (no picture: the similar-shape sketch stays in hand-written cards) |
 
 The construction and bearing families draw at true size with the construction tool's spec form; a construction's
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
