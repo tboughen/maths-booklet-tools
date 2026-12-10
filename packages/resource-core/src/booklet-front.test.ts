@@ -136,4 +136,13 @@ describe("N50 front pages", () => {
     expect(elc).toContain("end of topic check");
     expect(elc).not.toContain("revision page");
   });
+  it("gives a word with a wide true-size picture a whole row, and still pairs the half cards", () => {
+    const wideGraph = { type: "diagram", diagram: { tool: "graph", spec: { axes: { x: { negativeSquares: 0, positiveSquares: 7, unitsPerSquare: 1 }, y: { negativeSquares: 0, positiveSquares: 2, unitsPerSquare: 1 } }, originLabel: "O", objects: [] } } };
+    const f = front(3);
+    f.words.splice(1, 0, { word: "wide word", meaning: "A wide picture.", picture: [wideGraph] });
+    const r = renderBooklet(booklet(f));
+    expect(r.issues.filter((i) => i.page === 2)).toEqual([]);
+    // Three half cards: two pair up around the wide row, the third sits beside the key.
+    expect(r.pages[1]).toContain("I can explain it");
+  });
 });

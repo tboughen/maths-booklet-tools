@@ -1072,6 +1072,8 @@ export const FRONT = {
  */
 export const FRONT_ELC: typeof FRONT = {
   ...FRONT,
+  // Early number pictures are drawn large (a ten frame is 77 mm): a wider picture box, never a smaller picture.
+  mid: { ...FRONT.mid, figW: 84 },
   goal: pt(15),
   detail: pt(12),
   chip: pt(12),
@@ -1260,33 +1262,57 @@ function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: 
   out.push(textSvg(parseRuns("Words you need", "bold"), x0, y + base(F.title), F.title, st.navy));
   y += lh(F.title) + 2.5;
   const cw = (W - F.colGap) / 2;
+  // A word whose true-size picture leaves too little room in a half-width card (an ELC ten frame, a long track)
+  // takes the whole row instead: pictures are never shrunk.
+  const halfPic = cw - 2.4 - F.pad - 2.4 - F.minText;
   const cards = front.words.map((w) => {
-    const picW = Math.min(F.maxPic, wordPictureWidth(w, ctx));
-    const textW = cw - picW - 2.4 - F.pad - 2.4;
+    const natural = wordPictureWidth(w, ctx);
+    const wide = natural > halfPic;
+    const cardW = wide ? W : cw;
+    const picW = Math.min(wide ? W - 2.4 - F.pad - 2.4 - F.minText : F.maxPic, natural);
+    const textW = cardW - picW - 2.4 - F.pad - 2.4;
     if (textW < F.minText) issues.push({ lesson: 0, page: pageNo, message: `The picture for "${w.word}" is ${n(picW)} mm wide, leaving ${n(textW)} mm for its meaning: use a smaller grid (it is never shrunk).` });
     const pic = w.picture.length ? items(w.picture as Item[], picW, { ...ctx, where: { lesson: 0, page: pageNo }, tooWide: (_t, width, room) => `The picture for "${w.word}" is ${n(width)} mm wide; its card holds ${n(room)} mm. Use a smaller grid: it is never shrunk.` }, 0) : { h: 0, svg: "" };
     if (!w.picture.length) issues.push({ lesson: 0, page: pageNo, message: `"${w.word}" has no picture: give every word a tool-drawn picture or a worked line (N50).` });
     const word = para(w.word, textW, st, { size: F.word, style: "bold", fill: st.navy, maths: ctx.maths });
     const meaning = para(w.meaning, textW, st, { size: F.meaning, maths: ctx.maths });
     const textH = word.h + 1.2 + meaning.h + F.tick + 2;
-    return { picW, textW, pic, word, meaning, h: Math.max(pic.h, textH) + 2 * F.pad };
+    return { wide, cardW, picW, textW, pic, word, meaning, h: Math.max(pic.h, textH) + 2 * F.pad };
   });
-  const key = cards.length % 2 === 1;
-  for (let i = 0; i < cards.length; i += 2) {
-    const pair = cards.slice(i, i + 2);
-    const h = Math.max(...pair.map((c) => c.h));
-    pair.forEach((c, j) => {
-      const x = x0 + j * (cw + F.colGap);
-      out.push(rect(x + 0.17, y + 0.17, cw - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
-      out.push(at(c.pic, x + F.pad, y + (h - c.pic.h) / 2));
-      const tx = x + F.pad + c.picW + 2.4;
-      const th = c.word.h + 1.2 + c.meaning.h;
-      const ty = y + Math.max(F.pad, (h - F.tick - 2 - th) / 2);
-      out.push(at(c.word, tx, ty), at(c.meaning, tx, ty + c.word.h + 1.2));
-      out.push(tickBox(x + cw - 2.4 - F.tick, y + h - F.pad - F.tick, F.tick, st));
-    });
-    if (pair.length === 1 && key) {
-      // An odd number of words: the last cell explains the box, so it is never left empty (N21).
+  // Rows: two half-width cards, or one wide card. A wide card waits until the half card before it has a partner, so
+  // half cards always pair up; only the last can be left alone, and the "I can explain it" key fills its other cell
+  // (never an empty cell, N21).
+  type Card = (typeof cards)[number];
+  const rows: { cards: Card[]; key: boolean }[] = [];
+  let pending: Card | null = null;
+  let waiting: Card[] = [];
+  for (const c of cards) {
+    if (c.wide && pending) waiting.push(c);
+    else if (c.wide) rows.push({ cards: [c], key: false });
+    else if (pending) {
+      rows.push({ cards: [pending, c], key: false });
+      pending = null;
+      for (const wc of waiting) rows.push({ cards: [wc], key: false });
+      waiting = [];
+    } else pending = c;
+  }
+  if (pending) rows.push({ cards: [pending], key: true });
+  for (const wc of waiting) rows.push({ cards: [wc], key: false });
+  const drawCard = (c: Card, x: number, w: number, h: number) => {
+    out.push(rect(x + 0.17, y + 0.17, w - 0.35, h - 0.35, `rx="2" fill="white" stroke="${st.rule}" stroke-width="0.35"`));
+    out.push(at(c.pic, x + F.pad, y + (h - c.pic.h) / 2));
+    const tx = x + F.pad + c.picW + 2.4;
+    const th = c.word.h + 1.2 + c.meaning.h;
+    const ty = y + Math.max(F.pad, (h - F.tick - 2 - th) / 2);
+    out.push(at(c.word, tx, ty), at(c.meaning, tx, ty + c.word.h + 1.2));
+    out.push(tickBox(x + w - 2.4 - F.tick, y + h - F.pad - F.tick, F.tick, st));
+  };
+  for (const row of rows) {
+    const h = Math.max(...row.cards.map((c) => c.h));
+    if (row.cards.length === 2) row.cards.forEach((c, j) => drawCard(c, x0 + j * (cw + F.colGap), cw, h));
+    else if (row.key) {
+      drawCard(row.cards[0], x0, cw, h);
+      // The last cell explains the box, so it is never left empty (N21).
       const x = x0 + cw + F.colGap;
       out.push(rect(x, y, cw, h, `rx="2" fill="${st.tint}"`));
       const pad = 4;
@@ -1296,7 +1322,7 @@ function wordsPage(doc: Booklet["document"], st: HouseStyle, ctx: BCtx, issues: 
       const ky = y + (h - hh) / 2;
       out.push(at(head, x + pad, ky), at(body, x + pad, ky + head.h + 1.6), tickBox(x + pad, ky + head.h + body.h + 3.2, F.tick, st));
       out.push(textSvg(parseRuns("= I can explain it"), x + pad + F.tick + 2, ky + head.h + body.h + 3.2 + F.tick / 2 + F.meaning * 0.36, F.meaning, st.ink));
-    }
+    } else drawCard(row.cards[0], x0, W, h);
     y += h + F.gap;
   }
   if (!cards.length) issues.push({ lesson: 0, page: pageNo, message: "Words you need is empty: list this booklet's words (N50)." });
