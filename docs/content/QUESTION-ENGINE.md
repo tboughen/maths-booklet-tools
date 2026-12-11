@@ -112,6 +112,18 @@ sheets).
 | `np17.05-best-buy` | NP17.05 | 1 Packs of items · 2 Masses and volumes · 3 Different units | new; the smaller pack wins about half the time |
 | `np17.06-ratio-total` | NP17.06 | 1 Angles in a triangle · 2 Angles in a quadrilateral · 3 Rectangle perimeter · 4 Rectangle area | new |
 | `np17.06-similar-sides` | NP17.06 | 1 From a ratio · 2 Work backwards · 3 From matching sides | new (no picture: the similar-shape sketch stays in hand-written cards) |
+| `a4.00-negatives-powers` | A4.00 | 1 Powers with and without brackets · 2 Powers in the order of operations · 3 Add and subtract negatives · 4 Multiply with negatives · 5 Square a negative number | new (engine-first A4, 11 Dec 2026; A4 cards take `help` full/frame/none and `form` card/part, see `a4-helpers.ts`) |
+| `a4.01-index-form` | A4.01 | 1 One letter repeated · 2 Two letters · 3 Multiply the numbers · 4 Three letters | new |
+| `a4.01-squared-not-doubled` | A4.01 | 1 Squared or doubled · 2 A number in front | new |
+| `a4.01-division-fraction` | A4.01 | 1 Divide a letter · 2 Divide a bracket · 3 Decimal coefficients | new |
+| `a4.02-collect-terms` | A4.02 (A4.00) | 1 One letter · 2 Two letters and numbers · 3 ab and ba · 4 Squared terms · 5 a²b and ab² | new |
+| `a4.03-factorise` | A4.03 | 1 Take out a common factor · 2 Factorise fully · 3 Three terms | new (number HCF only, school ruling) |
+| `a4.04-multiply-powers` | A4.04 | 1 Powers of a number · 2 Powers of a letter · 3 Coefficients | new |
+| `a4.05-divide-powers` | A4.05 | 1 Powers of a number · 2 Powers of a letter · 3 Coefficients · 4 Every letter cancels | new (a⁰ = 1) |
+| `a4.06-power-of-power` | A4.06 | 1 A power of a power · 2 A number in the bracket · 3 Then multiply or divide | new |
+| `a4.07-substitute` | A4.07 | 1 Positive numbers · 2 Negative numbers · 3 Negative numbers squared | new |
+| `a4.08-change-subject` | A4.08 | 1 Add or subtract · 2 Multiply · 3 Divide | new (bubble method, house bubbles) |
+| `a4.09-change-subject-two-step` | A4.09 | 1 Multiply, then add · 2 Add, then divide · 3 Letters as well as numbers | new |
 
 **Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
 `eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
