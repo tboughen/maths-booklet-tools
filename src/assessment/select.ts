@@ -71,6 +71,9 @@ export function itemRate(item: AssessmentItem, catalogue?: BankCatalogue): numbe
 }
 /** Points of national success rate a follow-up may fall below its ceiling. */
 export const CEILING_TOLERANCE = 3;
+/** Even when a skill has nothing at or below the failed level, never more than this many points harder
+ * (e.g. never a 1% final question as follow-up to a 78% one). Fewer questions beat unreachable ones. */
+export const MAX_HARDER = 25;
 export const ratePercentage = (q: BankQuestion, catalogue: BankCatalogue): number | undefined =>
   (q.performance ?? performanceFor(q, catalogue.paperQuestionCounts?.[q.paperId] ?? originalPaperCount(q.paperId)))?.percentage;
 export const preferredRange = (profile: Profile, achieved: number): [number, number] => {
@@ -136,7 +139,8 @@ function candidates(catalogue: BankCatalogue, items: AssessmentItem[], prioritie
   const harder = (q: BankQuestion, p: Priority) => { const rate = ratePercentage(q, catalogue); return p.ceiling !== undefined && rate !== undefined && rate < p.ceiling - CEILING_TOLERANCE; };
   const atLevel = new Set(priorities.filter(p => p.ceiling !== undefined && [...groups.values()].some(q => q.codes.includes(p.code) && !harder(q, p) && fits([{ question: q, codes: [p.code], references: [], reason: "" }], settings))).map(p => p.code));
   return [...groups.values()].flatMap(q => {
-    const matching = priorities.filter(p => q.codes.includes(p.code) && !(atLevel.has(p.code) && harder(q, p)));
+    const tooHard = (p: Priority) => { const rate = ratePercentage(q, catalogue); return p.ceiling !== undefined && rate !== undefined && rate < p.ceiling - MAX_HARDER; };
+    const matching = priorities.filter(p => q.codes.includes(p.code) && !(atLevel.has(p.code) && harder(q, p)) && !tooHard(p));
     if (!matching.length) return [];
     const targetedMarks = q.parts.filter(p => p.codes.some(code => matching.some(priority => priority.code === code))).reduce((sum, p) => sum + p.marks, 0);
     const relevance = Math.min(1, targetedMarks / Math.max(1, q.marks));
@@ -190,7 +194,10 @@ export function generateClass(catalogue: BankCatalogue, items: AssessmentItem[],
   const packs: Pack[] = pupils.map(pupil => {
     const profile = { ...classProfile, ...pupil.profile }, hasScores = items.some(item => pupil.scores[questionLabel(item.label)] !== null && pupil.scores[questionLabel(item.label)] !== undefined);
     const priorities = prioritiesFor(activeItems, pupil, catalogue, items);
-    return { pupil, profile, fallback: !hasScores, warnings: [], entries: hasScores ? fill(focusedCandidates(catalogue, items, priorities, profile, settings), settings) : [] };
+    // The three focus skills first; when their questions run out (small pools, the harder cap), room
+    // left over goes to the pupil's next skills in priority order rather than staying blank.
+    const focused = hasScores ? fill(focusedCandidates(catalogue, items, priorities, profile, settings), settings) : [];
+    return { pupil, profile, fallback: !hasScores, warnings: [], entries: hasScores ? fill(candidates(catalogue, items, priorities, profile, settings), settings, focused) : [] };
   });
   const frequency = new Map<string, number>();
   for (const pack of packs.filter(p => !p.fallback)) for (const entry of pack.entries) frequency.set(questionIdentity(entry.question), (frequency.get(questionIdentity(entry.question)) || 0) + 1);
