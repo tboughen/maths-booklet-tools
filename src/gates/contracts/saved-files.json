@@ -5620,6 +5620,7 @@
                     "pattern": {
                       "type": "string",
                       "enum": [
+                        "solid",
                         "hatch",
                         "cross"
                       ]
@@ -14159,6 +14160,7 @@
                         "pattern": {
                           "type": "string",
                           "enum": [
+                            "solid",
                             "hatch",
                             "cross"
                           ]

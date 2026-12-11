@@ -65,7 +65,7 @@ export const examples: {
       let c = drawingEnvelope(validate(e));
       c = cn.locusFromPoint(c, { point: "L", distance: 2.5, role: "answer" });
       c = cn.perpendicularBisector(c, { a: "L", b: "P", role: "answer", extend: 0.4 });
-      c.document.objects.push({ id: "boat", type: "region", rules: [{ kind: "distance", from: "L", distance: 2.5, side: "within" }, { kind: "closer", to: "L", than: "P" }], pattern: "hatch", role: "answer" });
+      c.document.objects.push({ id: "boat", type: "region", rules: [{ kind: "distance", from: "L", distance: 2.5, side: "within" }, { kind: "closer", to: "L", than: "P" }], pattern: "solid", role: "answer" });
       return finish(withDrawing(e, c), worked);
     },
   },

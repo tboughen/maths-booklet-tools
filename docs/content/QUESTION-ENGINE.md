@@ -99,6 +99,27 @@ sheets).
 | `sp3.07-tree-probability` | SP3.07 | 1 One end · 2 One first group · 3 Two ends added | new |
 | `np17.14-pressure` | NP17.14 | 1 Under the legs · 2 A face of a cuboid · 3 Weight from pressure · 4 Areas in cm² | new (engine-first NP17, unit-headed ratio tables) |
 | `np17.15-speed` | NP17.15 | 1 Two parts, two speeds · 2 Times in minutes · 3 A part from the average | new |
+| `np17.01-convert-units` | NP17.01 | 1 m/s to m/min · 2 m/s to km/h · 3 km/h to m/s · 4 km/h to m/min | new (NP17.01 to .06 engine-first, Year 10 review of NP12 and NP15, 10 Dec; unit-headed ratio tables) |
+| `np17.02-speed` | NP17.02 | 1 Find the speed · 2 Find the distance · 3 Find the time | new; speeds and times believable for each mover |
+| `np17.02-density` | NP17.02 | 1 Find the density · 2 Find the mass · 3 Find the volume | new; real materials' densities, pieces up to 6 kg |
+| `np17.02-pressure` | NP17.02 | 1 Find the pressure · 2 Find the force · 3 Find the area | new; weights and base areas believable for each object |
+| `np17.03-journey-time` | NP17.03 | 1 Arrival time · 2 Decimal hours · 3 Latest set-off time | new |
+| `np17.03-shape-measures` | NP17.03 | 1 Density of a cuboid · 2 Mass of a cuboid · 3 Pressure on a rectangle · 4 A missing length | new |
+| `np17.04-direct-graph` | NP17.04 | 1 Beyond the graph · 2 Work backwards | new (graph tool: a line through O and a grid crossing) |
+| `np17.04-inverse-graph` | NP17.04 | 1 Between the grid lines · 2 Work backwards | new (graph tool's reciprocal curve; x × y the same, never k) |
+| `np17.04-proportion-table` | NP17.04 | 1 Direct: find y · 2 Direct: find x · 3 Inverse: find y · 4 Inverse: find x | new |
+| `np17.05-scale-rate` | NP17.05 | 1 Rates of pay · 2 Costs of items · 3 Recipes · 4 Work backwards | new; pence headings when the pounds are not whole |
+| `np17.05-best-buy` | NP17.05 | 1 Packs of items · 2 Masses and volumes · 3 Different units | new; the smaller pack wins about half the time |
+| `np17.06-ratio-total` | NP17.06 | 1 Angles in a triangle · 2 Angles in a quadrilateral · 3 Rectangle perimeter · 4 Rectangle area | new |
+| `np17.06-similar-sides` | NP17.06 | 1 From a ratio · 2 Work backwards · 3 From matching sides | new (no picture: the similar-shape sketch stays in hand-written cards) |
+
+**Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
+`eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
+what a card with no template prints) shows the headings, the numbers given and the steps; `"headings"` shows only the
+headings, every number and step left for the pupil; `"none"` leaves blank paper of the table's size and prints the
+whole table on the answers copy only, so the pupil draws their own. The values, key and answer of a seed never change,
+and the working space and answer line stay as they are. `np17.04-inverse-graph` has no table; `np17.05-best-buy`
+always has pupils draw their own tables.
 
 The construction and bearing families draw at true size with the construction tool's spec form; a construction's
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
@@ -134,6 +155,27 @@ seed). A board offers only levels taught so far in the lesson (Tim, 9 Dec 2026):
 taught by that point, so the Q1 board stops at level 2 and fraction gradients wait for the Q9 board. Sample sheets: `SAMPLE_SHEETS_OUT=<folder> npx vitest run
 packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
 showing, each card headed with its level and seed).
+
+## Shadow questions in the Question Bank
+
+Tim, 10 Dec 2026. A **Shadow question** switch sits first in the Question Bank's answer controls, in the same order on the
+normal screen and in Display: Shadow question (with ‹ Level n › and new numbers), Question | Worked solution, Mark scheme,
+then ⋯ or Exit Display. The level and new-numbers controls keep their place while hidden, so switching on moves no
+button. The switch shows only on a question the bank links to a family; nowhere else, never greyed out.
+
+- Links: the private bank's `schemes/shadow-families.json` (named `shadows` in `bank/schemes.json`), keyed by
+  `question-tags.json` part keys, each `{ family, level }`: the family that makes the same kind of question and the level
+  nearest the exam part. A matched part (topic search) wins, else the question's first linked part. The first 107 links
+  (91 questions: SP3.03/.06/.07, GM8 and three A7.03 gradients) were matched from each part's tag reason on 10 Dec 2026.
+- Switched on, the question pane shows the family's card (no template: the family's own card) at print size fitted to
+  the pane, with a green edge and a "Shadow question" tag; the worked solution pane shows the same card with its answers;
+  the mark scheme pane shows the answer. Easier, Harder and the dice make a new question (a new seed) each time.
+- Ink on a shadow is its own layer for that question made (`shadow|…` keys), never the exam item's. Copy image and PNG
+  are off while a shadow shows, and zoom leaves the card at fit.
+- Code: `packages/resource-core/src/bank-shadow.ts` (`makeShadow`, loaded on first use), `src/bank/shadows.ts`,
+  `src/bank/ShadowView.tsx`; tests `src/bank/shadows.test.ts`, `e2e/question-bank-shadow.spec.ts`.
+
+**Random** beside Next opens another question from the current results, never the one showing.
 
 ## Engine-first booklets
 

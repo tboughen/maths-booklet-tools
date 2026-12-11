@@ -18,6 +18,7 @@ describe("construction connector adapter", () => {
     expect(c.pointById(e.document, "T")!.label.text).toBe("Tree");
     expect(e.document.objects.filter((o) => o.group).every((o) => o.role === "answer")).toBe(true);
     expect(e.document.objects.find((o) => o.type === "region")!.role).toBe("answer");
+    expect(e.document.objects.find((o) => o.type === "region")).toMatchObject({ pattern: "solid" }); // Edexcel shades regions in light grey
   });
 
   it("draws the locus round a whole shape, either-or shading, a north-line angle and the not-to-scale note", async () => {

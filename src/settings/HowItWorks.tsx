@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Lightbulb } from "lucide-react";
 import { IDEA_TEXT_MAX, sendIdea } from "../library/ideas";
-import { comparison, lanes, stepName, type Lane, type Step } from "./howItWorks";
+import { comparison, engine, lanes, stepName, type Lane, type Step } from "./howItWorks";
 
 const kindWords: Record<Step["kind"], string> = { step: "", tim: "Tim decides", check: "Automatic check, must pass" };
 
@@ -17,6 +17,11 @@ export function HowItWorks() {
         <li><span className="how-swatch" aria-hidden="true" />A step</li>
       </ul>
       {lanes.map((lane) => <LaneView key={lane.id} lane={lane} />)}
+      <section className="how-engine" aria-labelledby="how-engine-title">
+        <h3 id="how-engine-title">The question engine</h3>
+        <p className="how-summary">{engine.summary}</p>
+        <dl>{engine.uses.map((u) => <div key={u.id}><dt>{u.title}</dt><dd>{u.text}</dd></div>)}</dl>
+      </section>
       <h3 className="how-table-title">Side by side</h3>
       <div className="how-table-wrap">
         <table className="how-table">

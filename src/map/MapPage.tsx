@@ -591,7 +591,7 @@ export default function MapPage({ active = true }: { active?: boolean }) {
       id: freshId(n.document, "r"),
       type: "region",
       rules: [rule.kind === "distance" ? { kind: "distance", from: rule.from, distance: parseNumber(rule.distance)!, side: rule.side } : { kind: "closer", to: rule.to, than: rule.than }],
-      pattern: "hatch",
+      pattern: "solid",
       role: rule.answer ? "answer" : "given",
     });
     commit(n, "add shaded region");
@@ -609,7 +609,7 @@ export default function MapPage({ active = true }: { active?: boolean }) {
       else r.rules[r.rules.length - 1] = { kind: "either", rules: [last, extra] };
     }, "widen region");
   }
-  /** Adds a second rule to the latest region, so it hatches only where both hold. */
+  /** Adds a second rule to the latest region, so it shades only where both hold. */
   function narrowRegion(id: string) {
     const ok = rule.kind === "distance" ? rule.from && parseNumber(rule.distance) !== null : rule.to && rule.than && rule.to !== rule.than;
     if (!ok) return setMessage("Set the extra condition first.");
