@@ -114,7 +114,7 @@ Each entry in `resources` is one booklet:
   printed mark (`lesson.version`) on lesson booklets; a unit booklet's lessons print no mark, since their
   numbers would not match the unit booklet's row. Unit and topic booklets (and each part) print their own row's
   number instead (`document.version`, Tim 11 December 2026), in the same size and grey-blue at the right of the
-  cover's title band; `build-unit.mjs` sets it the same way.
+  cover's title band (on an older contents cover, under the group pill); `build-unit.mjs` sets it the same way.
 - `builder` (optional, on the resource and on each `history` entry): `{ "standard": "0.4.8", "tools": "2245c14" }`,
   the booklet standard and tools commit that built that copy. It stays in this source list, BUILD.txt and the
   PDF file details (Subject and Keywords);

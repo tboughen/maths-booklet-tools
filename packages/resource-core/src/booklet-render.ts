@@ -988,7 +988,11 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
     tx = x0 + tw + 5;
   }
   const groupW = doc.group.trim() ? plainWidth(doc.group, A4.small, "bold") + 6 : 0;
-  const title = para(coverTitle(doc), x0 + W - tx - (groupW ? groupW + 4 : 0), st, { size: A4.coverTitle, fill: st.navy, style: "bold" });
+  // The booklet's version (Tim, 11 December 2026): right-aligned under the group pill, inside the tile's height.
+  const mark = bookletVersionMark(doc);
+  const markW = mark ? plainWidth(mark, VERSION_MARK.size) + 3 : 0;
+  if (mark) out.push(textSvg([{ text: mark, style: "regular" }], x0 + W, y + 12 + VERSION_MARK.size * 0.36, VERSION_MARK.size, VERSION_MARK.colour, "end"));
+  const title = para(coverTitle(doc), x0 + W - tx - Math.max(groupW ? groupW + 4 : 0, markW), st, { size: A4.coverTitle, fill: st.navy, style: "bold" });
   const ty = title.h < 18 ? y + (18 - title.h) / 2 : y - 1;
   out.push(at(title, tx, ty));
   if (groupW) {
