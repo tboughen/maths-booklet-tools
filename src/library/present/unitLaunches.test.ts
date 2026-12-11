@@ -37,4 +37,15 @@ describe("Model boards in a unit booklet", () => {
     one[model.cards[0].side + 5] += words(model.section, model.cards[0].card);
     expect(unitOffset(one, source, spots)).toBeNull();
   });
+  it("places a lesson whose cards open with the same words as other cards (\"What number is this?\")", () => {
+    const spot = spots[0], model = spot.model!;
+    const pages = Array.from({ length: 40 }, () => "other words");
+    const offset = 12;
+    pages[spot.side + offset - 1] += words(section, 0);
+    for (const c of model.cards) pages[c.side + offset - 1] += words(model.section, c.card);
+    // The same openings print again elsewhere in the unit, but only one place fits every card.
+    pages[spot.side + offset + 3] += words(section, 0);
+    pages[model.cards[0].side + offset + 9] += words(model.section, model.cards[0].card);
+    expect(unitOffset(pages, source, spots)).toBe(offset);
+  });
 });
