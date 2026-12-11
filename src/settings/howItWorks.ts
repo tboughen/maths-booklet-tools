@@ -3,8 +3,8 @@
  * reaches the Resource library, in staff words, for the Settings page's How it works section. Every step can be
  * pointed at with Suggest an improvement, which shares an idea tagged "How MathsDock works" naming the step.
  *
- * Keep this in step with docs/content/RESOURCE-LIBRARY.md, docs/content/COVER-REQUESTS.md and the booklet
- * builder skill: src/settings/howItWorks.test.tsx checks the facts that change most often.
+ * Keep this in step with docs/content/RESOURCE-LIBRARY.md, docs/content/COVER-REQUESTS.md,
+ * docs/content/QUESTION-ENGINE.md (engine-first booklets, Tim 9-10 Dec 2026) and the booklet builder skill: src/settings/howItWorks.test.tsx checks the facts that change most often.
  */
 export type StepKind = "step" | "tim" | "check";
 export type Step = { id: string; title: string; text: string; kind: StepKind };
@@ -21,12 +21,13 @@ export const lanes: Lane[] = [
       { id: "queue", kind: "step", title: "Tonight's queue", text: "The request goes straight into tonight's queue. You see it under My requests in the Noticeboard." },
       { id: "card", kind: "tim", title: "10 PM check", text: "At about 10 PM Tim is asked whether to run tonight. Nothing builds on its own." },
       { id: "plan", kind: "step", title: "Plan the lesson", text: "Built with the latest tools. A plan of stages and questions is read by a reviewer and a blind solver first." },
-      { id: "scripts", kind: "check", title: "Script checks", text: "Take seconds. Exact rules must pass: eight sides, no empty gaps, dotted answer lines, stacked fractions and more." },
+      { id: "engine", kind: "step", title: "Questions from the engine", text: "Drill questions come from the question engine. A drill it can't make yet is added to the engine first, never hand-written. Worked examples, Our turns, mistake cards, multiple choice, Challenges and problem solving are still written by hand." },
+      { id: "scripts", kind: "check", title: "Script checks", text: "Take seconds. Exact rules must pass: eight sides, no empty gaps, dotted answer lines, stacked fractions, a Model board on each skill's first question and more." },
       { id: "reviewers", kind: "check", title: "Two reviewers", text: "A blind solver works every question as a pupil would. One reviewer checks the standard, a struggling reader and how each page looks. Up to three rounds." },
-      { id: "waiting", kind: "step", title: "Library: Waiting", text: "The lesson appears amber in the Resource library and in your Noticeboard Inbox." },
+      { id: "waiting", kind: "step", title: "Library: Waiting", text: "The lesson appears amber in the Resource library and in your Noticeboard Inbox, with a Model pill when its Model boards are ready. A new kind of engine question comes with a sample sheet for Tim to check too." },
       { id: "checked", kind: "step", title: "Checked", text: "Any teacher who has looked it over taps Checked. The lesson turns green for everyone, with their name." },
     ],
-    detail: "Booklet builder skill on the latest main; build-booklet.mjs runs booklet-checks.mjs; packs from make-booklet-packs.py, collected by booklet-round.py. When a unit's lessons are all made, unit-plan.mjs reports UNIT BOOKLET DUE and build-unit.mjs builds the unit booklet the same night. After each unit, script-ledger.py turns the reviewers' repeated finds into new script checks.",
+    detail: "Booklet builder skill on the latest main; source.py asks scripts/engine/engine.mjs for cards (rule N49) and saves their refs in source made; a missing family goes in its own pull request with a 40-a-level sample sheet. build-booklet.mjs runs booklet-checks.mjs (N51: a Model board on each skill's first question); packs from make-booklet-packs.py, collected by booklet-round.py. When a unit's lessons are all made, unit-plan.mjs reports UNIT BOOKLET DUE and build-unit.mjs builds the unit booklet the same night. After each unit, script-ledger.py turns the reviewers' repeated finds into new script checks.",
   },
   {
     id: "change",
@@ -37,7 +38,7 @@ export const lanes: Lane[] = [
       { id: "feedback", kind: "step", title: "Feedback", text: "Anyone signed in comments on a lesson or a whole booklet in the Resource library." },
       { id: "queue", kind: "step", title: "Add to queue", text: "An editor (Tim, or a colleague he names) adds the comments to tonight's queue." },
       { id: "card", kind: "tim", title: "10 PM check", text: "Changes are listed apart from new lessons on Tim's 10 PM check." },
-      { id: "rebuild", kind: "check", title: "Rebuild and check", text: "Rebuilt from the comments to the booklet standard. The script checks must pass." },
+      { id: "rebuild", kind: "check", title: "Rebuild and check", text: "Rebuilt from the comments to the booklet standard, engine questions included. The script checks must pass." },
       { id: "version", kind: "step", title: "New version, Waiting", text: "The new version replaces the old one. The earlier version stays in History." },
       { id: "told", kind: "step", title: "Rebuilt from your feedback", text: "Everyone who commented sees an orange chip on the row and an item in their Inbox." },
     ],
@@ -71,6 +72,19 @@ export const lanes: Lane[] = [
     detail: "Issues labelled library-idea. The nightly run never reads them.",
   },
 ];
+
+/**
+ * The question engine (docs/content/QUESTION-ENGINE.md): one place every new-numbers question comes from, and where
+ * staff meet it. Only what is on main goes here; a use still in a pull request waits until it merges.
+ */
+export const engine: { summary: string; uses: { id: string; title: string; text: string }[] } = {
+  summary: "Each skill is a question family: a small tested piece of code with levels, easiest first, that never go past the skill's objective. Every question has exact answers, worked out two separate ways, and the same seed always makes the same question for that version of the family.",
+  uses: [
+    { id: "booklets", title: "Booklets", text: "New lessons take their drill questions from the engine, and a lesson never repeats one. A rebuild prints the same questions again." },
+    { id: "boards", title: "Model boards", text: "Each skill in a new lesson has a Model board in Present. Where the engine makes its questions, each whiteboard says its level, such as Level 2 of 3. Easier and Harder move a level; Another one makes a fresh whiteboard at the same level and won't repeat one until the level runs out. Whiteboards made in class are not saved." },
+    { id: "shadow", title: "Shadow questions", text: "In the Question Bank, and in its Display, the Shadow question switch shows a question like the exam question with new numbers, with its worked answer and level. It appears only on questions linked to a family." },
+  ],
+};
 
 /** The comparison under the diagrams: one row a question, one column a lane. */
 export const comparison: { label: string; values: Record<Lane["id"], string> }[] = [
