@@ -84,7 +84,7 @@ describe("A4.07 answers, as the booklet works them", () => {
     expect(texts("full")[1]).toBe("*y* = 5 × (3) + 2");
     expect(texts("frame")[1]).toBe("*y* = 5 × (     ) + 2");
     expect(texts("none")).toHaveLength(1);
-    expect(texts("full")[0]).toBe("*y* = 5*x* + 2  Find *y* when *x* = 3");
+    expect(texts("full")[0]).toBe("*y* = 5*x* + 2\u00a0 Find *y* when *x* = 3");
   });
 });
 
