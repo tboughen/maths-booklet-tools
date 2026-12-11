@@ -4,7 +4,7 @@ import { PageHeading } from "../site/PageHeading";
 import { rememberSetting, settingsKey } from "../site/siteSettings";
 import { pageHref, readPage } from "../site/routes";
 import {
-  adaptationPlan, applyChecks, BOOKLET_PAGES, withPages, requestable, requestWords, starterShelf, teachingSections, otherResources, shelfFor, STARTER_SHELF, OTHER_SHELF, REVIEW_UNIT, runName, starterNumbers, starterSpan, lessonPills, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, yearGroups, yearName, GCSE, qualificationOf, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
+  adaptationPlan, applyChecks, BOOKLET_PAGES, withPages, requestable, requestWords, starterShelf, teachingSections, courseSections, sectionOf, otherResources, shelfFor, STARTER_SHELF, OTHER_SHELF, REVIEW_UNIT, runName, starterNumbers, starterSpan, lessonPills, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, yearGroups, yearName, GCSE, qualificationOf, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
   summary, threadKey, threadMap, typeNames, unitBooklets, unitLabel, unitOf, versionsOf, writeState,
   type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Rebuilt, type Resource, type Thread,
   versionTag,
@@ -313,7 +313,8 @@ function Shelves({ list, state, setState, places }: { list: Library; state: Libr
   const unit = shelf && shelf !== STARTER_SHELF && shelf !== OTHER_SHELF ? unitOf(list, year.year, shelf) : undefined;
   const runs = starterShelf(list, year.year);
   const other = otherResources(list, year.year);
-  const sections = teachingSections(year);
+  const course = qualificationOf(year) !== GCSE;
+  const sections = course ? courseSections(year) : teachingSections(year);
   const pick = (code: string) => setState({ unit: code === shelf ? undefined : code, version: undefined }, true);
   // The two shelves made on the page (Tim, 2 Dec 2026): Silent starters above the first term, Other last. Each ring is its resources.
   const extraShelf = (code: string, title: string, label: string, items: Resource[], meta: string) => {
@@ -353,8 +354,9 @@ function Shelves({ list, state, setState, places }: { list: Library; state: Libr
           <div className="library-unit-grid">{extraShelf(STARTER_SHELF, "Silent starters", "SS", allRuns, `${allRuns.length} run${allRuns.length === 1 ? "" : "s"}`)}</div>
         </div>}
         {sections.map((section) => (
-          <div key={section.name} className="library-section">
+          <div key={section.name} className={`library-section${course ? " is-level" : ""}`}>
             <h3>{section.name}{section.estimate && <em> (estimate)</em>}</h3>
+            {course && !section.units.length && <p className="library-hint">Nothing for {section.name} yet.</p>}
             <div className="library-unit-grid">
               {section.units.map((u) => {
                 const rows = lessonPlan(list, year.year, u.code, "Main", fb.threads);
@@ -480,7 +482,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
   return (
     <>
       <h2>{scheme ? `${unit.code} ${unit.title}` : unit.title}</h2>
-      <p className="library-hint">{yearName(list, year)} · {rows.length} {scheme ? "lessons" : "booklets"} · {summary(rows)}</p>
+      <p className="library-hint">{yearName(list, year)}{(() => { const y = list.years.find((x) => x.year === year); const level = y && qualificationOf(y) !== GCSE ? sectionOf(list, year, unit.code) : undefined; return level ? ` · ${level}` : ""; })()} · {rows.length} {scheme ? "lessons" : "booklets"} · {summary(rows)}</p>
       {versions.length > 1 && (
         <>
           <div className="library-tabs" role="group" aria-label="Series">

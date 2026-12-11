@@ -74,7 +74,8 @@ addresses (`?year=101&unit=ELC4`) all use the key, so nothing else changes:
   "sections": [{ "name": "Booklets", "units": [{ "code": "ELC4", "title": "Money", "lessons": [{ "code": "ELC4.01", "title": "Recognise coins and notes" }] }] }] }
 ```
 
-Keys in use: 101 ELC Entry 1. Keep the next Entry Level courses at 102 (Entry 2) and 103 (Entry 3), and start
+Keys in use: 101 ELC. ELC is one page (Tim, 11 Dec 2026): its sections are the levels "Entry 1", "Entry 2" and "Entry 3",
+shown as clear bands, each even before it holds a unit, and a unit's panel names its level. Do not add a course per level. Keep the next Entry Level courses at 102 (Entry 2) and 103 (Entry 3), and start
 Core Maths and A level at 120 and 130. Groups show in the order their first course appears, GCSE always first.
 Cover requests stay GCSE-only (Years 7 to 11) for now. The Settings page offers ELC Entry 1 as an "Open on" choice.
 

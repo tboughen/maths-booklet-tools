@@ -1145,7 +1145,7 @@ test('an ELC adaptation request (course 101) is listed back for its unit and in 
   const { response, sent } = await adapt('POST', ask);
   assert.equal(response.status, 201);
   const issue = sent[0][2];
-  assert.equal(issue.title, 'Adapt ELC4.01 (course 101 (ELC Entry 1)): Easier, from Sam Jones');
+  assert.equal(issue.title, 'Adapt ELC4.01 (course 101 (ELC)): Easier, from Sam Jones');
   const mine = { number: 52, created_at: '2026-12-06T09:00:00Z', body: issue.body };
   const listed = await adapt('GET', undefined, { issues: [mine], query: '?year=101&unit=ELC4' });
   assert.equal(listed.response.status, 200);
