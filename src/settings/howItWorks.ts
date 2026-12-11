@@ -21,8 +21,8 @@ export const lanes: Lane[] = [
       { id: "queue", kind: "step", title: "Tonight's queue", text: "The request goes straight into tonight's queue. You see it under My requests in the Noticeboard." },
       { id: "card", kind: "tim", title: "10 PM check", text: "At about 10 PM Tim is asked whether to run tonight. Nothing builds on its own." },
       { id: "plan", kind: "step", title: "Plan the lesson", text: "Built with the latest tools. A plan of stages and questions is read by a reviewer and a blind solver first." },
-      { id: "engine", kind: "step", title: "Questions from the engine", text: "Practice and retrieval questions come from the question engine. A skill it can't make yet is added to the engine first, never hand-written. Worked examples, Our turns, Challenges and problem solving are still written by hand." },
-      { id: "scripts", kind: "check", title: "Script checks", text: "Take seconds. Exact rules must pass: eight sides, no empty gaps, dotted answer lines, stacked fractions, a Model board for every skill and more." },
+      { id: "engine", kind: "step", title: "Questions from the engine", text: "Drill questions come from the question engine. A drill it can't make yet is added to the engine first, never hand-written. Worked examples, Our turns, mistake cards, multiple choice, Challenges and problem solving are still written by hand." },
+      { id: "scripts", kind: "check", title: "Script checks", text: "Take seconds. Exact rules must pass: eight sides, no empty gaps, dotted answer lines, stacked fractions, a Model board on each skill's first question and more." },
       { id: "reviewers", kind: "check", title: "Two reviewers", text: "A blind solver works every question as a pupil would. One reviewer checks the standard, a struggling reader and how each page looks. Up to three rounds." },
       { id: "waiting", kind: "step", title: "Library: Waiting", text: "The lesson appears amber in the Resource library and in your Noticeboard Inbox, with a Model pill when its Model boards are ready. A new kind of engine question comes with a sample sheet for Tim to check too." },
       { id: "checked", kind: "step", title: "Checked", text: "Any teacher who has looked it over taps Checked. The lesson turns green for everyone, with their name." },
@@ -38,7 +38,7 @@ export const lanes: Lane[] = [
       { id: "feedback", kind: "step", title: "Feedback", text: "Anyone signed in comments on a lesson or a whole booklet in the Resource library." },
       { id: "queue", kind: "step", title: "Add to queue", text: "An editor (Tim, or a colleague he names) adds the comments to tonight's queue." },
       { id: "card", kind: "tim", title: "10 PM check", text: "Changes are listed apart from new lessons on Tim's 10 PM check." },
-      { id: "rebuild", kind: "check", title: "Rebuild and check", text: "Rebuilt from the comments to the booklet standard, so questions come from the engine where it can make them. The script checks must pass." },
+      { id: "rebuild", kind: "check", title: "Rebuild and check", text: "Rebuilt from the comments to the booklet standard, engine questions included. The script checks must pass." },
       { id: "version", kind: "step", title: "New version, Waiting", text: "The new version replaces the old one. The earlier version stays in History." },
       { id: "told", kind: "step", title: "Rebuilt from your feedback", text: "Everyone who commented sees an orange chip on the row and an item in their Inbox." },
     ],
@@ -78,10 +78,10 @@ export const lanes: Lane[] = [
  * staff meet it. Only what is on main goes here; a use still in a pull request waits until it merges.
  */
 export const engine: { summary: string; uses: { id: string; title: string; text: string }[] } = {
-  summary: "Each skill is a question family: a small tested piece of code with levels, easiest first, that never go past the skill's objective. Every question has exact answers, worked out two separate ways, and the same seed always makes the same question.",
+  summary: "Each skill is a question family: a small tested piece of code with levels, easiest first, that never go past the skill's objective. Every question has exact answers, worked out two separate ways, and the same seed always makes the same question for that version of the family.",
   uses: [
-    { id: "booklets", title: "Booklets", text: "New lessons and rebuilds take their practice and retrieval questions from the engine, so a lesson never repeats a question." },
-    { id: "boards", title: "Model boards", text: "Every skill in a new lesson has a Model board in Present. Each whiteboard says its level, such as Level 2 of 3. Easier, Harder and Another one make a fresh whiteboard at that level on the spot, and Another one won't repeat until the level runs out." },
+    { id: "booklets", title: "Booklets", text: "New lessons take their drill questions from the engine, and a lesson never repeats one. A rebuild prints the same questions again." },
+    { id: "boards", title: "Model boards", text: "Each skill in a new lesson has a Model board in Present. Where the engine makes its questions, each whiteboard says its level, such as Level 2 of 3. Easier and Harder move a level; Another one makes a fresh whiteboard at the same level and won't repeat one until the level runs out. Whiteboards made in class are not saved." },
     { id: "shadow", title: "Shadow questions", text: "In the Question Bank, and in its Display, the Shadow question switch shows a question like the exam question with new numbers, with its worked answer and level. It appears only on questions linked to a family." },
   ],
 };
