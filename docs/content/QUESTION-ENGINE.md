@@ -148,6 +148,27 @@ taught by that point, so the Q1 board stops at level 2 and fraction gradients wa
 packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
 showing, each card headed with its level and seed).
 
+## Shadow questions in the Question Bank
+
+Tim, 10 Dec 2026. A **Shadow question** switch sits first in the Question Bank's answer controls, in the same order on the
+normal screen and in Display: Shadow question (with ‹ Level n › and new numbers), Question | Worked solution, Mark scheme,
+then ⋯ or Exit Display. The level and new-numbers controls keep their place while hidden, so switching on moves no
+button. The switch shows only on a question the bank links to a family; nowhere else, never greyed out.
+
+- Links: the private bank's `schemes/shadow-families.json` (named `shadows` in `bank/schemes.json`), keyed by
+  `question-tags.json` part keys, each `{ family, level }`: the family that makes the same kind of question and the level
+  nearest the exam part. A matched part (topic search) wins, else the question's first linked part. The first 107 links
+  (91 questions: SP3.03/.06/.07, GM8 and three A7.03 gradients) were matched from each part's tag reason on 10 Dec 2026.
+- Switched on, the question pane shows the family's card (no template: the family's own card) at print size fitted to
+  the pane, with a green edge and a "Shadow question" tag; the worked solution pane shows the same card with its answers;
+  the mark scheme pane shows the answer. Easier, Harder and the dice make a new question (a new seed) each time.
+- Ink on a shadow is its own layer for that question made (`shadow|…` keys), never the exam item's. Copy image and PNG
+  are off while a shadow shows, and zoom leaves the card at fit.
+- Code: `packages/resource-core/src/bank-shadow.ts` (`makeShadow`, loaded on first use), `src/bank/shadows.ts`,
+  `src/bank/ShadowView.tsx`; tests `src/bank/shadows.test.ts`, `e2e/question-bank-shadow.spec.ts`.
+
+**Random** beside Next opens another question from the current results, never the one showing.
+
 ## Engine-first booklets
 
 Booklet rule N49 (Tim, 9 Dec 2026): where a family exists for a lesson's objective, the lesson's drill questions come

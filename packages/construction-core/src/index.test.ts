@@ -112,6 +112,64 @@ describe("construction drawings", () => {
     expect(g.issues).toEqual([]);
   });
 
+  it("shades a region in solid light grey, as Edexcel does, under the grid, lines, crosses and labels", () => {
+    const e = twoPoints();
+    e.document.grid = "cm";
+    e.document.objects.push({ id: "r", type: "region", rules: [{ kind: "distance", from: "A", distance: 1.5, side: "within" }], pattern: "solid", role: "given" });
+    const g = c.layout(c.validate(e));
+    expect(g.paths.some((p) => p.width === 0.2)).toBe(false); // no hatching
+    expect(g.shades).toHaveLength(1);
+    // The trapezoids add up to the circle's area (within 1%), so the edge follows the circle.
+    let area = 0;
+    for (const sub of g.shades[0].split("Z").filter(Boolean)) {
+      const pts = [...sub.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]);
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i],
+          [x2, y2] = pts[(i + 1) % pts.length];
+        area += (x1 * y2 - x2 * y1) / 2;
+      }
+    }
+    expect(Math.abs(Math.abs(area) - Math.PI * 15 * 15) / (Math.PI * 225)).toBeLessThan(0.01);
+    const svg = c.renderSvg(c.validate(e));
+    expect(svg).toContain(`fill="${c.SHADE}"`);
+    expect(c.SHADE).toBe("#bfbfbf");
+    // Drawn before the grid and before any label, so nothing is covered.
+    expect(svg.indexOf(c.SHADE)).toBeLessThan(svg.indexOf('stroke="#9a9a9a"'));
+    expect(svg.indexOf(c.SHADE)).toBeLessThan(svg.indexOf("<text"));
+  });
+
+  it("shades right up to flat and curved edges that fall between scan rows", () => {
+    const top = (rule: object) => {
+      const e = twoPoints();
+      e.document.objects.push({ id: "r", type: "region", rules: [rule as never], pattern: "solid", role: "given" });
+      const ys = [...c.layout(c.validate(e)).shades[0].matchAll(/[ML][\d.-]+ ([\d.-]+)/g)].map((m) => +m[1]);
+      return [Math.min(...ys), Math.max(...ys)];
+    };
+    // A band 0.75 cm either side of AB (y = 3 cm on an 8 cm frame): page y 42.5 to 57.5 mm.
+    const [a, b] = top({ kind: "distance", from: "AB", distance: 0.75, side: "within" });
+    expect(Math.abs(a - 42.5)).toBeLessThan(0.02);
+    expect(Math.abs(b - 57.5)).toBeLessThan(0.02);
+    // A circle whose top and bottom fall just past whole millimetres.
+    const [p, q] = top({ kind: "distance", from: "A", distance: 2.0999, side: "within" });
+    expect(Math.abs(p - (50 - 20.999))).toBeLessThan(0.05);
+    expect(Math.abs(q - (50 + 20.999))).toBeLessThan(0.05);
+  });
+
+  it("leaves a hole's top and bottom unshaded where the region splits round it", () => {
+    const e = twoPoints();
+    // More than 2.0999 cm from A: the top of the hole (page y 50 - 20.999 mm) falls just past a scan row.
+    e.document.objects.push({ id: "r", type: "region", rules: [{ kind: "distance", from: "A", distance: 2.0999, side: "beyond" }], pattern: "solid", role: "given" });
+    const quads = c.layout(c.validate(e)).shades[0].split("Z").filter(Boolean).map((q) => [...q.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]));
+    const inside = (x: number, y: number) =>
+      quads.some(([p0, p1, p2, p3]) => {
+        if (y < p0[1] || y > p2[1]) return false;
+        const t = (y - p0[1]) / (p2[1] - p0[1] || 1);
+        return x >= p0[0] + (p3[0] - p0[0]) * t && x <= p1[0] + (p2[0] - p1[0]) * t;
+      });
+    for (const dy of [0.3, -0.3]) expect(inside(20, (dy > 0 ? 50 - 20.999 : 50 + 20.999) + dy)).toBe(false); // just inside the hole
+    expect(inside(20, 50 - 21.3)).toBe(true); // just outside it
+  });
+
   it("removes dependants with a point, and whole groups", () => {
     let e = c.perpendicularBisector(twoPoints(), { a: "A", b: "B" });
     expect(c.removeGroup(e, "pb1").document.objects.map((o) => o.id)).toEqual(["AB"]);

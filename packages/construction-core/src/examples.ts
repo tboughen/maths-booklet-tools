@@ -158,7 +158,7 @@ export const examples: {
           { kind: "closer", to: "AB", than: "AD" },
           { kind: "inside", shape: "garden", side: "within" },
         ],
-        pattern: "hatch",
+        pattern: "solid",
         role: "answer",
       });
       return finish(n, worked);
@@ -183,7 +183,7 @@ export const examples: {
           { kind: "distance", from: "pond", distance: 1.5, side: "within" },
           { kind: "inside", shape: "pond", side: "beyond" },
         ],
-        pattern: "hatch",
+        pattern: "solid",
         role: "answer",
       });
       return finish(n, worked);
