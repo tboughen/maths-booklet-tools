@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSchema } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { cardFit } from "./family-fit";
-import { convertUnits, density, journeyTime, MATERIALS, MOVERS_KMH, MOVERS_MS, PRESSERS, pressure, shapeMeasures, speedDistanceTime } from "./np17-review-measures";
+import { convertUnits, density, journeyTime, longTripOk, MATERIALS, MOVERS_KMH, MOVERS_MS, PRESSERS, pressure, shapeMeasures, speedDistanceTime } from "./np17-review-measures";
 import { bestBuy, directGraph, INGREDIENTS, INVERSE, INVERSE_MOST, inverseGraph, proportionTable, ratioTotal, scaleRate, similarSides } from "./np17-review-proportion";
 import { step } from "./np17-review-helpers";
 import { frac } from "../engine/fraction";
@@ -88,17 +88,25 @@ describe("NP17.01 to NP17.06: believable numbers (review, 10 Dec 2026)", () => {
         expect(v.s).toBeGreaterThanOrEqual(lo);
         expect(v.s).toBeLessThanOrEqual(hi);
         expect(hours).toBeLessThanOrEqual(most);
-        if (MOVERS_KMH[v.who][0] === "Ali" && hours > 2) expect(v.s).toBeLessThanOrEqual(90);
-        if (MOVERS_KMH[v.who][0] === "Sam" && hours > 1) expect(v.s).toBeLessThanOrEqual(12);
+        if (MOVERS_KMH[v.who][0] === "Ali" && hours >= 2) expect(v.s).toBeLessThanOrEqual(90);
+        if (MOVERS_KMH[v.who][0] === "Ali") expect(v.s).toBeLessThanOrEqual(110);
+        if (MOVERS_KMH[v.who][0] === "Sam" && hours >= 1) expect(v.s).toBeLessThanOrEqual(12);
         if (MOVERS_KMH[v.who][0] === "Sam") expect(v.s * hours).toBeLessThanOrEqual(24);
       }
     }
     for (const level of [1, 2, 3]) {
       for (const v of values(journeyTime, level, 600)) {
         const hours = v.d / v.s;
-        if ([2, 6].includes(v.who) && hours > 2) expect(v.s).toBeLessThanOrEqual(90);
+        if ([2, 6].includes(v.who) && hours >= 2) expect(v.s).toBeLessThanOrEqual(90);
       }
     }
+  });
+
+  it("a drive of exactly 2 hours averages at most 90 km/h (board card: Ali at 107 km/h for 2 hours)", () => {
+    expect(longTripOk(3, 107, frac(2))).toBe(false);
+    expect(longTripOk(3, 90, frac(2))).toBe(true);
+    expect(longTripOk(3, 107, frac(7, 4))).toBe(true);
+    expect(longTripOk(1, 15, frac(1))).toBe(false);
   });
 
   it("convert-units speeds suit the mover at every level: a swimmer 1 to 1.5 m/s, a car 10 to 31 m/s", () => {
@@ -110,6 +118,8 @@ describe("NP17.01 to NP17.06: believable numbers (review, 10 Dec 2026)", () => {
         expect(ms).toBeLessThanOrEqual(hi + 1e-9);
         if (who === "A swimmer") expect(ms).toBeLessThanOrEqual(1.5);
         if (who === "A car") expect(ms).toBeLessThanOrEqual(31);
+        if (who === "A runner") expect(ms).toBeLessThanOrEqual(5);
+        if (who === "A cyclist") expect(ms).toBeLessThanOrEqual(10);
       }
     }
     const q = makeQuestion(convertUnits, 1, "verb");

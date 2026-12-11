@@ -33,7 +33,7 @@ function byHundredths(a: Fraction, b: Fraction): Fraction {
 
 // [mover, verb, slowest and fastest believable speed in m/s]
 export const MOVERS_MS = [
-  ["A runner", "runs", 3, 7], ["A cyclist", "rides", 4, 12], ["A car", "travels", 10, 31], ["A train", "travels", 20, 55],
+  ["A runner", "runs", 3, 5], ["A cyclist", "rides", 4, 10], ["A car", "travels", 10, 31], ["A train", "travels", 20, 55],
   ["A swimmer", "swims", 1, 1.5], ["A horse", "gallops", 10, 18], ["A boat", "sails", 3, 15], ["A lift", "moves", 1, 5],
 ] as const;
 // Real densities (g/cm³), as GCSE questions print them.
@@ -168,10 +168,10 @@ export const MOVERS_KMH = [
   ["Mia", "walks", 3, 6, 4, 4, 6], ["Sam", "runs", 8, 15, 2, 1, 12], ["Jess", "cycles", 12, 30, 4, 2, 22], ["Ali", "drives", 30, 110, 5, 2, 90],
   ["A train", "travels", 60, 200, 4, 4, 200], ["A bus", "travels", 20, 60, 3, 3, 60], ["A lorry", "travels", 40, 90, 5, 5, 90], ["A ferry", "sails", 20, 50, 4, 4, 50],
 ] as const;
-/** The rule a long trip keeps: over `after` hours, at most `cap` km/h. */
+/** The rule a long trip keeps: for `after` hours or more, at most `cap` km/h (a 2-hour drive averages at most 90). */
 export function longTripOk(who: number, s: number, hours: Fraction): boolean {
   const [, , , , , after, cap] = MOVERS_KMH[who];
-  return hours.n <= after * hours.d || s <= cap;
+  return hours.n < after * hours.d || s <= cap;
 }
 export type SpeedValues = { mode: "speed" | "distance" | "time"; who: number; s: number; /** quarter hours */ q: number };
 const SPEED_MODES = ["speed", "distance", "time"] as const;
@@ -481,7 +481,7 @@ export const journeyTime: QuestionFamily<JourneyValues> = {
     if (v.mode !== JOURNEY_MODES[level - 1]) out.push("The question type belongs to another level.");
     if (v.s < lo || v.s > hi) out.push("The speed is believable for the mover.");
     const hrs = tripHours(v);
-    if (["drives", "cycles"].includes(JOURNEYS[v.who][1]) && hrs.n > 2 * hrs.d && v.s > (JOURNEYS[v.who][1] === "drives" ? 90 : 22)) out.push("A long trip is at a speed the mover can keep up.");
+    if (["drives", "cycles"].includes(JOURNEYS[v.who][1]) && hrs.n >= 2 * hrs.d && v.s > (JOURNEYS[v.who][1] === "drives" ? 90 : 22)) out.push("A long trip is at a speed the mover can keep up.");
     const mins = mul(hrs, F(60));
     if (mins.d !== 1) out.push("The journey takes a whole number of minutes.");
     if (!isShort(hrs, 2)) out.push("The time in hours is a short decimal.");
