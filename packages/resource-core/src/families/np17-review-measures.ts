@@ -13,7 +13,7 @@
 import type { QuestionFamily } from "../engine/family";
 import { add, compare, div, frac, mul, type Fraction } from "../engine/fraction";
 import { answerLine, card, num, working } from "./gm8-helpers";
-import { cell, clock, dec, h, isShort, step, t, table } from "./np17-review-helpers";
+import { cell, clock, dec, h, isShort, step, t, table , withHelp } from "./np17-review-helpers";
 
 const F = (n: number, d = 1) => frac(n, d);
 /** A number as the card prints it ("1 192.8", "2.7") read back exactly, digit by digit. */
@@ -48,7 +48,7 @@ export type ConvertValues = { mode: "min" | "kmh" | "ms" | "kmin"; who: number; 
 const CONVERT_MODES = ["min", "kmh", "ms", "kmin"] as const;
 const msOf = (v: ConvertValues) => F(v.v, 10);
 
-export const convertUnits: QuestionFamily<ConvertValues> = {
+export const convertUnits: QuestionFamily<ConvertValues> = withHelp({
   id: "np17.01-convert-units",
   version: 1,
   objective: "NP17.01",
@@ -57,7 +57,7 @@ export const convertUnits: QuestionFamily<ConvertValues> = {
     { level: 1, name: "m/s to m/min", adds: "One step in the ratio table: 1 second to 60 seconds." },
     { level: 2, name: "m/s to km/h", adds: "Two steps, × 60 then × 60 to 3600 seconds, then metres into km." },
     { level: 3, name: "km/h to m/s", adds: "Backwards: km into metres first, then ÷ 60 and ÷ 60 down to 1 second." },
-    { level: 4, name: "km/h to m/min", adds: "Backwards in minutes: km into metres for 60 minutes, then ÷ 60 for 1 minute." },
+    { level: 4, name: "km/h to m/min", adds: "Backwards: km into metres in 3600 seconds, then ÷ 60 to 60 seconds, which is 1 minute." },
   ],
 
   draw(r, level) {
@@ -127,7 +127,8 @@ export const convertUnits: QuestionFamily<ConvertValues> = {
       return card([
         t(`${who} ${verb} at ${v.v} km/h. Convert this speed into m/min.`),
         working(8),
-        table(["Minutes", "Metres"], [["60", h(cell(m))], [h("1"), h(cell(perMin))]], [h("÷ 60")]),
+        // The same route as levels 1 to 3: seconds first, 3600 seconds in an hour, then ÷ 60 to 60 seconds (1 minute).
+        table(["Seconds", "Metres"], [["3600", h(cell(m))], [h("60"), h(cell(perMin))]], [h("÷ 60")]),
         answerLine(dec(perMin), " m/min", "Speed ="),
       ]);
     }
@@ -156,7 +157,7 @@ export const convertUnits: QuestionFamily<ConvertValues> = {
       answerLine(dec(ms), " m/s", "Speed ="),
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.02-speed                                                                                                */
@@ -179,7 +180,7 @@ const hoursOf = (v: { q: number }) => F(v.q, 4);
 const distOf = (v: SpeedValues) => mul(F(v.s), hoursOf(v));
 const hoursText = (f: Fraction) => `${dec(f)} hour${f.n === f.d ? "" : "s"}`;
 
-export const speedDistanceTime: QuestionFamily<SpeedValues> = {
+export const speedDistanceTime: QuestionFamily<SpeedValues> = withHelp({
   id: "np17.02-speed",
   version: 1,
   objective: "NP17.02",
@@ -258,7 +259,7 @@ export const speedDistanceTime: QuestionFamily<SpeedValues> = {
       answerLine(dec(hrs), " hours", "Time ="),
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.02-density                                                                                              */
@@ -269,7 +270,7 @@ export type DensityValues = { mode: "density" | "mass" | "volume"; mat: number; 
 const DENSITY_MODES = ["density", "mass", "volume"] as const;
 const massOf = (v: { mat: number; vol: number }) => mul(dens(v.mat), F(v.vol));
 
-export const density: QuestionFamily<DensityValues> = {
+export const density: QuestionFamily<DensityValues> = withHelp({
   id: "np17.02-density",
   version: 1,
   objective: "NP17.02",
@@ -342,7 +343,7 @@ export const density: QuestionFamily<DensityValues> = {
       answerLine(String(v.vol), " cm³", "Volume ="),
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.02-pressure                                                                                             */
@@ -360,7 +361,7 @@ const PRESSURE_MODES = ["pressure", "force", "area"] as const;
 const areaOf = (v: { a: number }) => F(v.a, 100);
 const pOf = (v: PressureValues) => div(F(v.force), areaOf(v));
 
-export const pressure: QuestionFamily<PressureValues> = {
+export const pressure: QuestionFamily<PressureValues> = withHelp({
   id: "np17.02-pressure",
   version: 1,
   objective: "NP17.02",
@@ -438,7 +439,7 @@ export const pressure: QuestionFamily<PressureValues> = {
       answerLine(dec(A), " m²", "Area ="),
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.03-journey-time                                                                                         */
@@ -452,7 +453,7 @@ export type JourneyValues = { mode: "arrive" | "minutes" | "leave"; who: number;
 const JOURNEY_MODES = ["arrive", "minutes", "leave"] as const;
 const tripHours = (v: JourneyValues) => F(v.d, v.s);
 
-export const journeyTime: QuestionFamily<JourneyValues> = {
+export const journeyTime: QuestionFamily<JourneyValues> = withHelp({
   id: "np17.03-journey-time",
   version: 1,
   objective: "NP17.03",
@@ -531,7 +532,7 @@ export const journeyTime: QuestionFamily<JourneyValues> = {
       working(10), tbl, ans,
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.03-shape-measures                                                                                       */
@@ -551,7 +552,7 @@ const SHAPE_MODES = ["density", "mass", "pressure", "length"] as const;
 const vol = (v: ShapeValues) => v.e[0] * v.e[1] * v.e[2];
 const rectArea = (v: ShapeValues) => F(v.e[0] * v.e[1], 10_000);
 
-export const shapeMeasures: QuestionFamily<ShapeValues> = {
+export const shapeMeasures: QuestionFamily<ShapeValues> = withHelp({
   id: "np17.03-shape-measures",
   version: 1,
   objective: "NP17.03",
@@ -658,4 +659,4 @@ export const shapeMeasures: QuestionFamily<ShapeValues> = {
       answerLine(b, " m", "Length ="),
     ]);
   },
-};
+});

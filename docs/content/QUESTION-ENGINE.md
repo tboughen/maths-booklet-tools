@@ -113,6 +113,14 @@ sheets).
 | `np17.06-ratio-total` | NP17.06 | 1 Angles in a triangle · 2 Angles in a quadrilateral · 3 Rectangle perimeter · 4 Rectangle area | new |
 | `np17.06-similar-sides` | NP17.06 | 1 From a ratio · 2 Work backwards · 3 From matching sides | new (no picture: the similar-shape sketch stays in hand-written cards) |
 
+**Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
+`eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
+what a card with no template prints) shows the headings, the numbers given and the steps; `"headings"` shows only the
+headings, every number and step left for the pupil; `"none"` leaves blank paper of the table's size and prints the
+whole table on the answers copy only, so the pupil draws their own. The values, key and answer of a seed never change,
+and the working space and answer line stay as they are. `np17.04-inverse-graph` has no table; `np17.05-best-buy`
+always has pupils draw their own tables.
+
 The construction and bearing families draw at true size with the construction tool's spec form; a construction's
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
 whose own card is a big drawing says `columns: 1`, and its sample sheet prints one card across.

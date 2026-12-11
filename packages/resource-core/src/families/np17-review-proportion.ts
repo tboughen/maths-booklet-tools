@@ -17,7 +17,7 @@ import type { QuestionFamily } from "../engine/family";
 import { compare, div, frac, mul, type Fraction } from "../engine/fraction";
 import type { Card } from "../schema";
 import { answerLine, card, num, working } from "./gm8-helpers";
-import { axis, cell, dec, graph, h, isShort, money, NB, price, step, t, table } from "./np17-review-helpers";
+import { axis, cell, dec, graph, h, isShort, money, NB, price, step, t, table , withHelp } from "./np17-review-helpers";
 
 type Item = Card["items"][number];
 const F = (n: number, d = 1) => frac(n, d);
@@ -51,7 +51,7 @@ const rateOf = (v: DirectValues) => F(v.ky * v.yPer, v.kx * v.xPer);
 const yUnit = (ctx: number, f: Fraction) => (DIRECT[ctx][4] === "£" ? money(f.n * 100 / f.d) : `${dec(f)} ${DIRECT[ctx][4]}`);
 const xUnit = (ctx: number, f: Fraction) => `${dec(f)} ${DIRECT[ctx][3]}`;
 
-export const directGraph: QuestionFamily<DirectValues> = {
+export const directGraph: QuestionFamily<DirectValues> = withHelp({
   id: "np17.04-direct-graph",
   version: 1,
   objective: "NP17.04",
@@ -129,7 +129,7 @@ export const directGraph: QuestionFamily<DirectValues> = {
       v.backwards ? answerLine(num(X), ` ${xw}`, "") : answerLine(num(Y), yWord, yk === "£" ? "£" : ""),
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.04-inverse-graph                                                                                        */
@@ -256,7 +256,7 @@ function tableAnswer(v: TableValues): Fraction {
   return div(F(v.x0 * v.y0), F(v.g));
 }
 
-export const proportionTable: QuestionFamily<TableValues> = {
+export const proportionTable: QuestionFamily<TableValues> = withHelp({
   id: "np17.04-proportion-table",
   version: 1,
   objective: "NP17.04",
@@ -325,7 +325,7 @@ export const proportionTable: QuestionFamily<TableValues> = {
     items.push(answerLine(dec(a), "", `${want}${NB}=`));
     return card(items);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.05-scale-rate                                                                                           */
@@ -350,7 +350,7 @@ export type RateValues = {
 };
 const totalFor = (v: RateValues, n: number) => v.rate * n; // pence
 
-export const scaleRate: QuestionFamily<RateValues> = {
+export const scaleRate: QuestionFamily<RateValues> = withHelp({
   id: "np17.05-scale-rate",
   version: 1,
   objective: "NP17.05",
@@ -484,7 +484,7 @@ export const scaleRate: QuestionFamily<RateValues> = {
       answerLine(String(v.b), " people", ""),
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.05-best-buy                                                                                             */
@@ -604,7 +604,7 @@ const rtTotal = (v: RatioTotalValues) => (v.mode === "triangle" ? 180 : v.mode =
 const rtParts = (v: RatioTotalValues) => (v.mode === "length" || v.mode === "area" ? 2 * (v.parts[0] + v.parts[1]) : v.parts.reduce((a, b) => a + b, 0));
 const askedParts = (v: RatioTotalValues) => (v.ask === "largest" || v.ask === "length" ? Math.max(...v.parts) : Math.min(...v.parts));
 
-export const ratioTotal: QuestionFamily<RatioTotalValues> = {
+export const ratioTotal: QuestionFamily<RatioTotalValues> = withHelp({
   id: "np17.06-ratio-total",
   version: 1,
   objective: "NP17.06",
@@ -687,7 +687,7 @@ export const ratioTotal: QuestionFamily<RatioTotalValues> = {
       working(12), rows3("cm"), answerLine(String(one * v.parts[0] * one * v.parts[1]), " cm²", ""),
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.06-similar-sides                                                                                        */
@@ -704,7 +704,7 @@ export type SimilarValues = {
 const SIM_MODES = ["ratio", "backwards", "matching"] as const;
 const simAnswer = (v: SimilarValues) => (v.mode === "backwards" ? mul(F(v.s), F(v.a, v.b)) : mul(F(v.s), F(v.b, v.a)));
 
-export const similarSides: QuestionFamily<SimilarValues> = {
+export const similarSides: QuestionFamily<SimilarValues> = withHelp({
   id: "np17.06-similar-sides",
   version: 1,
   objective: "NP17.06",
@@ -783,5 +783,5 @@ export const similarSides: QuestionFamily<SimilarValues> = {
       answerLine(dec(ans), " cm", ""),
     ]);
   },
-};
+});
 

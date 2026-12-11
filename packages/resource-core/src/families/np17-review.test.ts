@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardSchema } from "../schema";
+import { cardSchema, type Card } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { cardFit } from "./family-fit";
 import { convertUnits, density, journeyTime, longTripOk, MATERIALS, MOVERS_KMH, MOVERS_MS, PRESSERS, pressure, shapeMeasures, speedDistanceTime } from "./np17-review-measures";
@@ -290,5 +290,45 @@ describe("NP17.01 to NP17.06: believable numbers (review, 10 Dec 2026)", () => {
     expect(bestBuy.key({ ...b, product: 0 })).toBe(bestBuy.key({ ...b, product: 1 }));
     const s = { mode: "speed" as const, s: 60, q: 8 };
     expect(speedDistanceTime.key({ ...s, who: 3 })).toBe(speedDistanceTime.key({ ...s, who: 6 }));
+  });
+});
+
+describe("help fades through a run (B12): full, headings, none, asked for by the template", () => {
+  const faded = [convertUnits, speedDistanceTime, density, pressure, journeyTime, shapeMeasures, directGraph, proportionTable, scaleRate, ratioTotal, similarSides] as Fam[];
+  type Spec = { headings?: { hidden?: boolean }[]; table: string[][]; steps?: string[]; answerOnly?: boolean };
+  const tables = (card: { items: unknown[] }) => diagrams(card).filter((d) => d.diagram.tool === "ratio-table").map((d) => d.diagram.spec as unknown as Spec);
+  const as = (help: string) => ({ title: "", items: [], help }) as unknown as Card;
+  it.each(faded.map((f) => [f.id, f] as const))("%s: same question, answer and key; only the table's help changes", (_id, fam) => {
+    for (let i = 0; i < 40; i++) {
+      const level = 1 + (i % fam.levels.length);
+      const full = makeQuestion(fam, level, `h${i}`);
+      const plain = makeQuestion(fam, level, `h${i}`, { template: as("full") });
+      expect(plain.card).toEqual(full.card);
+      for (const help of ["headings", "none"]) {
+        const q = makeQuestion(fam, level, `h${i}`, { template: as(help) });
+        expect(fam.key(q.values)).toBe(fam.key(full.values));
+        expect(q.answer).toBe(full.answer);
+        expect(texts(q.card)).toBe(texts(full.card));
+        expect(cardFit(q.card, 2).issues).toEqual([]);
+        for (const t of tables(q.card)) {
+          if (help === "none") expect(t.answerOnly).toBe(true);
+          else {
+            expect(t.headings?.some((h) => h.hidden)).toBe(false);
+            for (const c of t.table.flat()) expect(c === "" || /^\[.*\]$/.test(c)).toBe(true);
+            for (const s of t.steps ?? []) expect(s === "" || /^\[.*\]$/.test(s)).toBe(true);
+          }
+        }
+      }
+    }
+  });
+  it("an unknown help is refused", () => {
+    expect(() => makeQuestion(density, 1, "x", { template: as("some") })).toThrow();
+  });
+  it("km/h to m/min goes through 3600 seconds, as levels 1 to 3 do", () => {
+    const q = makeQuestion(convertUnits, 4, "route");
+    const t = tables(q.card)[0] as unknown as { headings: { text: string }[]; table: string[][] };
+    expect(t.headings.map((h) => h.text)).toEqual(["Seconds", "Metres"]);
+    expect(t.table[0][0]).toBe("3600");
+    expect(t.table[1][0]).toBe("[60]");
   });
 });
