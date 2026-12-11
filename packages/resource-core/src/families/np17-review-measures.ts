@@ -13,7 +13,7 @@
 import type { QuestionFamily } from "../engine/family";
 import { add, compare, div, frac, mul, type Fraction } from "../engine/fraction";
 import { answerLine, card, num, working } from "./gm8-helpers";
-import { cell, clock, dec, h, isShort, step, t, table , withHelp } from "./np17-review-helpers";
+import { cell, clock, dec, h, isShort, step, t, table, withHelp } from "./np17-review-helpers";
 
 const F = (n: number, d = 1) => frac(n, d);
 /** A number as the card prints it ("1 192.8", "2.7") read back exactly, digit by digit. */

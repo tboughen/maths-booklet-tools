@@ -23,7 +23,7 @@ const FAMILIES: [Fam, number[], number][] = [
   [scaleRate as Fam, [2400, 2200, 2000, 2200], 0.05],
   [bestBuy as Fam, [2200, 1150, 1900], 0.6],
   [ratioTotal as Fam, [290, 1450, 190, 110], 0.2],
-  [similarSides as Fam, [300, 300, 1050], 0.1],
+  [similarSides as Fam, [300, 300, 850], 0.1],
 ];
 
 type Diagram = { type: "diagram"; diagram: { tool: string; spec: { headings?: { text: string; italic: boolean }[]; table?: string[][]; steps?: string[] } } };
@@ -330,5 +330,22 @@ describe("help fades through a run (B12): full, headings, none, asked for by the
     expect(t.headings.map((h) => h.text)).toEqual(["Seconds", "Metres"]);
     expect(t.table[0][0]).toBe("3600");
     expect(t.table[1][0]).toBe("[60]");
+  });
+});
+
+describe("np17.06-similar-sides on a Model board", () => {
+  it("scale factors stay between 1/4 and 4, and stems are 35 words or fewer", () => {
+    for (const level of [1, 2, 3]) {
+      for (let i = 0; i < 1500; i++) {
+        const q = makeQuestion(similarSides, level, `sf${level}-${i}`);
+        const { a, b } = q.values;
+        expect(b / a).toBeLessThanOrEqual(4);
+        expect(b / a).toBeGreaterThanOrEqual(0.25);
+        expect(texts(q.card).split(/[\s\u00a0]+/).filter(Boolean).length).toBeLessThanOrEqual(35);
+      }
+    }
+  });
+  it("an unknown help fails at once, before any draw, naming the allowed values", () => {
+    expect(() => makeQuestion(similarSides, 1, "x", { template: { title: "", items: [], help: "half" } as unknown as Card })).toThrow(/"full", "headings" or "none"/);
   });
 });

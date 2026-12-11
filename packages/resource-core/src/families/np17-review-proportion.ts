@@ -17,7 +17,7 @@ import type { QuestionFamily } from "../engine/family";
 import { compare, div, frac, mul, type Fraction } from "../engine/fraction";
 import type { Card } from "../schema";
 import { answerLine, card, num, working } from "./gm8-helpers";
-import { axis, cell, dec, graph, h, isShort, money, NB, price, step, t, table , withHelp } from "./np17-review-helpers";
+import { axis, cell, dec, graph, h, isShort, money, NB, price, step, t, table, withHelp } from "./np17-review-helpers";
 
 type Item = Card["items"][number];
 const F = (n: number, d = 1) => frac(n, d);
@@ -729,6 +729,8 @@ export const similarSides: QuestionFamily<SimilarValues> = withHelp({
     const out: string[] = [];
     if (v.mode !== SIM_MODES[level - 1]) out.push("The question type belongs to another level.");
     if (v.a === v.b) out.push("The shapes are different sizes.");
+    // A believable enlargement on a Model board: the scale factor B ÷ A is between 1/4 and 4 (no 8 : 1).
+    if (v.b > 4 * v.a || v.a > 4 * v.b) out.push("The scale factor is between 1/4 and 4.");
     if (g2(v.a, v.b) !== 1 && v.mode !== "matching") out.push("The ratio is in its simplest form.");
     const ans = simAnswer(v);
     if (!isShort(ans, 1)) out.push("The answer has at most 1 decimal place.");
@@ -759,10 +761,9 @@ export const similarSides: QuestionFamily<SimilarValues> = withHelp({
     const ans = simAnswer(v);
     const heads = ["A (cm)", "B (cm)"];
     if (v.mode === "matching") {
-      const kind = v.shape === "Rectangles" ? "rectangle" : "triangle";
       const one = F(v.b, v.a);
       return card([
-        t(`${v.shape} A and B are mathematically similar. A side of ${v.a} cm in ${kind} A matches a side of ${v.b} cm in ${kind} B. Another side of ${kind} A is ${v.s} cm. Work out the length of the matching side of B.`),
+        t(`${v.shape} A and B are mathematically similar. A ${v.a} cm side of A matches a ${v.b} cm side of B. Another side of A is ${v.s} cm. Work out the matching side of B.`),
         working(8),
         table(heads, [[String(v.a), String(v.b)], ["1", h(cell(one))], [String(v.s), h(cell(ans))]], [h(step(F(v.a), unitOne)), h(step(unitOne, F(v.s)))]),
         answerLine(dec(ans), " cm", ""),
@@ -771,13 +772,13 @@ export const similarSides: QuestionFamily<SimilarValues> = withHelp({
     const intro = `${v.shape} A and B are mathematically similar. The lengths in A and B are in the ratio ${v.a} : ${v.b}.`;
     if (v.mode === "ratio")
       return card([
-        t(`${intro} One side of A is ${v.s} cm. Work out the length of the matching side of B.`),
+        t(`${intro} One side of A is ${v.s} cm. Work out the matching side of B.`),
         working(8),
         table(heads, [[String(v.a), String(v.b)], [String(v.s), h(cell(ans))]], [h(step(F(v.a), F(v.s)))]),
         answerLine(dec(ans), " cm", ""),
       ]);
     return card([
-      t(`${intro} One side of B is ${v.s} cm. Work out the length of the matching side of A.`),
+      t(`${intro} One side of B is ${v.s} cm. Work out the matching side of A.`),
       working(8),
       table(heads, [[String(v.a), String(v.b)], [h(cell(ans)), String(v.s)]], [h(step(F(v.b), F(v.s)))]),
       answerLine(dec(ans), " cm", ""),

@@ -107,5 +107,9 @@ export function fadeCard(c: Card, help: Help): Card {
 }
 /** A family whose cards follow the template's `help` (full, headings or none). */
 export function withHelp<V>(family: QuestionFamily<V>): QuestionFamily<V> {
-  return { ...family, card: (values, template, level) => fadeCard(family.card(values, template, level), helpOf(template)) };
+  return {
+    ...family,
+    checkTemplate: (template) => void helpOf(template),
+    card: (values, template, level) => fadeCard(family.card(values, template, level), helpOf(template)),
+  };
 }
