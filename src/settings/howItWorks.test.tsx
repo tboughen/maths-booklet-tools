@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IDEA_STEP_MAX, ideaTags, pickableIdeaTags } from "../library/ideas";
 import { HowItWorks } from "./HowItWorks";
-import { comparison, lanes, stepName } from "./howItWorks";
+import { comparison, engine, lanes, stepName } from "./howItWorks";
 import { readSettingsSection } from "./sections";
 
 const doc = (path: string) => readFileSync(`docs/${path}`, "utf8");
@@ -31,6 +31,14 @@ describe("How MathsDock works", () => {
     expect(library).toMatch(/blind solver, merged reviewer/);
     expect(library).toMatch(/At about 10 PM/);
     expect(library).toMatch(/Ideas never go into the nightly build queue/);
+    // Engine-first booklets (N49, N51), Model board levels and Another one, and Shadow questions in the Question Bank.
+    const engineDoc = doc("content/QUESTION-ENGINE.md");
+    expect(engineDoc).toMatch(/A missing family is added, never hand-written/);
+    expect(engineDoc).toMatch(/Another one never\s+repeats/);
+    expect(engineDoc).toMatch(/\*\*Shadow question\*\* switch/);
+    expect(readFileSync("packages/resource-core/src/booklet-checks.ts", "utf8")).toMatch(/fail\("N51"/);
+    expect(lanes.find((l) => l.id === "lesson")!.steps.some((s) => s.id === "engine" && /never hand-written/.test(s.text))).toBe(true);
+    expect(engine.uses.map((u) => u.id)).toEqual(["booklets", "boards", "shadow"]);
     // Only editors queue changes.
     expect(library).toMatch(/`LIBRARY_EDITORS`[^.]*can queue/);
   });
