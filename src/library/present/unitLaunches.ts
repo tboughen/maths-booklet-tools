@@ -27,9 +27,10 @@ export function unitOffset(pages: string[], source: LaunchSource, spots: LaunchS
       ...(spot.model?.cards ?? []).map((c): [string | null, number] => [firstWords(l, spot.model!.section, c.card), c.side])];
     for (const [words, side] of marks) {
       if (!words) continue;
-      const allows = new Set(pages.flatMap((p, i) => (p.includes(words) && i + 1 - side >= 0 ? [i + 1 - side] : [])));
+      const allows = new Set<number>(pages.flatMap((p, i): number[] => (p.includes(words) && i + 1 - side >= 0 ? [i + 1 - side] : [])));
       if (!allows.size) continue;
-      fits = fits ? new Set([...fits].filter((o) => allows.has(o))) : allows;
+      const kept: Set<number> = fits ? new Set<number>([...fits].filter((o: number) => allows.has(o))) : allows;
+      fits = kept;
       marked++;
     }
   }
