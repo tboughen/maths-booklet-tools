@@ -353,6 +353,12 @@ export const bookletSchema = z
         intro: introSchema.nullable().default(null),
         /** The front pages (N50): a route cover and a "Words you need" page 2, in place of the contents cover and introduction. Null keeps the older pages. */
         front: frontSchema.nullable().default(null),
+        /**
+         * The unit or topic booklet's version in the Resource library (1 for v1), set by the build (Tim, 11 December
+         * 2026, N42): printed as the lesson booklets print theirs, small and quiet at the right of side 1's title band.
+         * Absent prints nothing. Lesson booklets keep theirs on the lesson (lesson.version).
+         */
+        version: z.number().int().min(1).max(999).optional(),
         /** The printed number of the first lesson: 0 when a unit opens with a "get ready" lesson 0 of earlier skills; higher in a booklet that holds one later lesson of a unit (topicLessonBooklet). */
         firstLessonNumber: z.number().int().min(0).max(20).default(1),
         lessons: z.array(lessonSchema).min(1).max(16),

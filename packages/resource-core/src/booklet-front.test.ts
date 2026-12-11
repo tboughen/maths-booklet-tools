@@ -146,3 +146,23 @@ describe("N50 front pages", () => {
     expect(r.pages[1]).toContain("I can explain it");
   });
 });
+
+// Unit and topic booklet versions (Tim, 11 December 2026): "v4" as the lesson booklets print theirs, at the right of side 1's title band.
+describe("booklet version mark", () => {
+  const withVersion = (v?: number) => validateBooklet({ ...booklet(), document: { ...booklet().document, version: v } });
+  it("prints v4 once, on the cover, in the lesson mark's size and colour", () => {
+    const r = renderBooklet(withVersion(4));
+    expect(r.pages[0]).toMatch(/fill="#9fb0cf"[^>]*>v4</);
+    expect(r.pages.slice(1).join("")).not.toContain(">v4<");
+    expect(renderBooklet(withVersion()).pages.join("")).not.toMatch(/>v\d+</);
+  });
+  it("is dropped by a part or a lesson taken out, which are library items of their own", () => {
+    const b = withVersion(4);
+    expect(topicPartBooklet(b, 0, 1, { n: 2, of: 2 }).document.version).toBeUndefined();
+    expect(topicLessonBooklet(b, 1).document.version).toBeUndefined();
+    expect(singleLessonBooklet(b, 0).booklet.document.version).toBeUndefined();
+  });
+  it("refuses a version that is not a whole number from 1", () => {
+    expect(() => withVersion(0)).toThrow();
+  });
+});

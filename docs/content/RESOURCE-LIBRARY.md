@@ -111,8 +111,10 @@ Each entry in `resources` is one booklet:
   replacement takes the next number; "Make current again" brings an old copy back as a new number (v2 returns as
   v4), so nothing is ever renumbered. The row shows `v3`, History numbers each copy, and the rebuilt notice says
   "v3 is ready". An adaptation counts its own versions. A one-off has none. The build sets the
-  printed mark (`lesson.version`) on lesson booklets only; a unit booklet's lessons print no mark, since their
-  numbers would not match the unit booklet's row.
+  printed mark (`lesson.version`) on lesson booklets; a unit booklet's lessons print no mark, since their
+  numbers would not match the unit booklet's row. Unit and topic booklets (and each part) print their own row's
+  number instead (`document.version`, Tim 11 December 2026), in the same size and grey-blue at the right of the
+  cover's title band; `build-unit.mjs` sets it the same way.
 - `builder` (optional, on the resource and on each `history` entry): `{ "standard": "0.4.8", "tools": "2245c14" }`,
   the booklet standard and tools commit that built that copy. It stays in this source list, BUILD.txt and the
   PDF file details (Subject and Keywords);
