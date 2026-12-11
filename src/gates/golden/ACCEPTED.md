@@ -1181,3 +1181,62 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - maps: map-coastguard (worked): json a00b7b8206531c27 -> f86a8fa302b89b09
 - maps: map-coastguard (worked): svg c702ee5d8fc32dca -> 63f0616dc687fa34
 - maps: map-coastguard (worked): pixels 25c85e8ce715f6ee -> 36c17bd6d129320e
+
+## 2026-12-11: Elevation front/side arrows redrawn in Edexcel exam style (Tim, 11 Dec 2026, PR 719)
+
+- plans and elevations: elevations-cylinder-views (worked): svg 77855c0c1e073479 -> 1e3e4072846c83fc
+- plans and elevations: elevations-cylinder-views (worked): pixels e579739a3c19ec86 -> 4d4343a9d3dabc30
+- plans and elevations: elevations-draw-solid (worked): svg e498d9ab3450bfe0 -> 5955c80ef7a3202b
+- plans and elevations: elevations-draw-solid (worked): pixels 56f317dd23d8990c -> 4bbba657c148a3f5
+- plans and elevations: elevations-draw-views: svg 0c7dec06f5b5ab0e -> b24220dfdbf1e565
+- plans and elevations: elevations-draw-views: pixels 2dfd660f8ed94e1d -> 22774b4d2b5b1c4f
+- plans and elevations: elevations-draw-views (worked): svg 34c8efda342a5d6f -> 11ce0352fb757a7a
+- plans and elevations: elevations-draw-views (worked): pixels e9f4fda2a07dffa5 -> fc8125b43462a27a
+- plans and elevations: elevations-plain-blank-views: svg 0c7dec06f5b5ab0e -> b24220dfdbf1e565
+- plans and elevations: elevations-plain-blank-views: pixels 2dfd660f8ed94e1d -> 22774b4d2b5b1c4f
+- plans and elevations: elevations-plain-blank-views (worked): svg 0c7dec06f5b5ab0e -> b24220dfdbf1e565
+- plans and elevations: elevations-plain-blank-views (worked): pixels 2dfd660f8ed94e1d -> 22774b4d2b5b1c4f
+- plans and elevations: elevations-plain-cone: svg e9d5a47ac0652195 -> 7eac0c6dcc3eafe1
+- plans and elevations: elevations-plain-cone: pixels b81a4a1eb821a2ec -> 5f831f35b12bec48
+- plans and elevations: elevations-plain-cone (worked): svg e9d5a47ac0652195 -> 7eac0c6dcc3eafe1
+- plans and elevations: elevations-plain-cone (worked): pixels b81a4a1eb821a2ec -> 5f831f35b12bec48
+- plans and elevations: elevations-plain-cylinder: svg 404b084ad61c348f -> f3c86ce63e8ef596
+- plans and elevations: elevations-plain-cylinder: pixels 2784356e4132221d -> 0a4e5f9486433b18
+- plans and elevations: elevations-plain-cylinder (worked): svg 404b084ad61c348f -> f3c86ce63e8ef596
+- plans and elevations: elevations-plain-cylinder (worked): pixels 2784356e4132221d -> 0a4e5f9486433b18
+- plans and elevations: elevations-plain-l-shape: svg 367420c1e8c79497 -> e0edd3a13d8be79c
+- plans and elevations: elevations-plain-l-shape: pixels 4001ae3915283c2c -> 652a790310cea6c6
+- plans and elevations: elevations-plain-l-shape (worked): svg 367420c1e8c79497 -> e0edd3a13d8be79c
+- plans and elevations: elevations-plain-l-shape (worked): pixels 4001ae3915283c2c -> 652a790310cea6c6
+- plans and elevations: elevations-plain-row: svg b01d8dea8109f407 -> 08bbe1de36de5a8f
+- plans and elevations: elevations-plain-row: pixels e04bddcbca0c4ac3 -> 86e28fb437fb1769
+- plans and elevations: elevations-plain-row (worked): svg b01d8dea8109f407 -> 08bbe1de36de5a8f
+- plans and elevations: elevations-plain-row (worked): pixels e04bddcbca0c4ac3 -> 86e28fb437fb1769
+- plans and elevations: elevations-plain-square-pyramid: svg 46ce44e13316b47b -> 31eddc0785a742d8
+- plans and elevations: elevations-plain-square-pyramid: pixels 70cfa752d0a7349a -> d16720177d5c7fc3
+- plans and elevations: elevations-plain-square-pyramid (worked): svg 46ce44e13316b47b -> 31eddc0785a742d8
+- plans and elevations: elevations-plain-square-pyramid (worked): pixels 70cfa752d0a7349a -> d16720177d5c7fc3
+- plans and elevations: elevations-plain-steps: svg bb0607ad582f34cf -> 62aab2e66635a8bc
+- plans and elevations: elevations-plain-steps: pixels 35311b852827fd4e -> 27ff668b799cbfe3
+- plans and elevations: elevations-plain-steps (worked): svg bb0607ad582f34cf -> 62aab2e66635a8bc
+- plans and elevations: elevations-plain-steps (worked): pixels 35311b852827fd4e -> 27ff668b799cbfe3
+- plans and elevations: elevations-plain-triangular-prism: svg 7410d3449d1cf7fb -> 925b695b2bf51fc3
+- plans and elevations: elevations-plain-triangular-prism: pixels aafb4cde5d28158d -> 6b05d162fd4fe24b
+- plans and elevations: elevations-plain-triangular-prism (worked): svg 7410d3449d1cf7fb -> 925b695b2bf51fc3
+- plans and elevations: elevations-plain-triangular-prism (worked): pixels aafb4cde5d28158d -> 6b05d162fd4fe24b
+- plans and elevations: elevations-prism-elevations: svg 092be7af95880daa -> 6f2659c4d0607ed1
+- plans and elevations: elevations-prism-elevations: pixels df7020874ae59e42 -> 85de6748736a65bd
+- plans and elevations: elevations-prism-elevations (worked): svg 553aa702ed5a835f -> b7f89967f80c995f
+- plans and elevations: elevations-prism-elevations (worked): pixels 98ec425ae8596ad3 -> 2cff95a6aec31d70
+- plans and elevations: elevations-pyramid-roof-plan: svg 3e6451615cbfc5b5 -> 747b60e42cc505d0
+- plans and elevations: elevations-pyramid-roof-plan: pixels 5b79b5c45fc691ab -> fc33c9158244c63c
+- plans and elevations: elevations-pyramid-roof-plan (worked): svg 0b4fd9513227e682 -> 8ade793e1f3c9e9d
+- plans and elevations: elevations-pyramid-roof-plan (worked): pixels 8d06baad0cda7f87 -> dcd9e5466806259f
+- plans and elevations: elevations-scale-2cm: svg e5804258968990b9 -> fb6c0bea7fdd7ca9
+- plans and elevations: elevations-scale-2cm: pixels b4659bc65bb9d4ed -> 1fc1a8318397ef9a
+- plans and elevations: elevations-scale-2cm (worked): svg 2e084ed604cd58a9 -> 3ffb63b0818cdecb
+- plans and elevations: elevations-scale-2cm (worked): pixels b2747dd64f6780e9 -> a36669d6024c4b85
+- plans and elevations: elevations-steps: svg 29df4aedfb336f83 -> 58e631b9295f3f3f
+- plans and elevations: elevations-steps: pixels 7b4123497879504c -> 6a20ed9045149cce
+- plans and elevations: elevations-steps (worked): svg 80a2323266c44440 -> 73d735dc5dc4266f
+- plans and elevations: elevations-steps (worked): pixels e8b10384232473d8 -> a932cd5e3754fc5d
