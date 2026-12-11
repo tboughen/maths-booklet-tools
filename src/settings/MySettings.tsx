@@ -11,7 +11,7 @@ import { useSettings, type Undo } from "./useSettings";
 
 const TEACHER_CODE = /^[A-Z]{2,4}$/;
 // GCSE years, then the library's other courses by key (docs/content/RESOURCE-LIBRARY.md, "Courses outside GCSE").
-const YEARS: [number, string][] = [[7, "Year 7"], [8, "Year 8"], [9, "Year 9"], [10, "Year 10"], [11, "Year 11"], [101, "ELC Entry 1"]];
+const YEARS: [number, string][] = [[7, "Year 7"], [8, "Year 8"], [9, "Year 9"], [10, "Year 10"], [11, "Year 11"], [101, "ELC (Entry Level)"]];
 const VIEWS = [{ id: "pictures", name: "Pictures" }, { id: "compact", name: "Compact" }, { id: "topics", name: "Topics" }] as const;
 
 export function MeSection() {

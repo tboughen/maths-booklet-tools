@@ -26,6 +26,10 @@
 .library-years button[aria-pressed="true"] small { color: var(--md-bar-ink-2); }
 /* Qualification groups (Tim, 6 Dec 2026): GCSE Years 7 to 11, then Entry Level and later courses. */
 .library-year-group { display: grid; gap: 6px; }
+/* A course's levels (Tim, 11 Dec 2026: Entry 1, Entry 2, Entry 3 on one ELC page) read more clearly than term headings. */
+.library-section.is-level { margin-top: 14px; padding: 0 12px 12px; border: 1px solid var(--md-line); border-left: 6px solid var(--md-navy); border-radius: var(--md-radius-card); background: var(--md-paper); }
+.library-section.is-level h3 { margin: 0 -12px 10px; padding: 9px 12px; border: 0; border-radius: 0 var(--md-radius-card) 0 0; background: var(--md-navy); color: #fff; font-size: var(--md-text-sm); letter-spacing: 0.04em; }
+.library-section.is-level > .library-hint { margin: 0; }
 .library-year-group + .library-year-group { margin-top: 10px; }
 .library-year-group h3 { margin: 0; padding: 0 2px; border: 0; font-size: var(--md-text-2xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--md-ink-3); }
 .library-years button > span { display: grid; text-align: left; line-height: 1.2; }

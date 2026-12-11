@@ -27,8 +27,8 @@ const nameOf = email => String(email || '').split('@')[0].split(/[._-]+/).filter
 
 // Years 7 to 11, or 100 to 199 for another course such as ELC Entry 1 (library-feedback.mjs isCourseKey).
 const isCourseKey = n => Number.isInteger(n) && ((n >= 7 && n <= 11) || (n >= 100 && n <= 199));
-// A course's key names it in docs/content/RESOURCE-LIBRARY.md ("Courses outside GCSE"): 101 is ELC Entry 1.
-const yearWords = n => (n >= 100 ? `course ${n}${n === 101 ? ' (ELC Entry 1)' : ''}` : `Year ${n}`);
+// A course's key names it in docs/content/RESOURCE-LIBRARY.md ("Courses outside GCSE"): 101 is ELC (Entry 1, 2 and 3 on one page).
+const yearWords = n => (n >= 100 ? `course ${n}${n === 101 ? ' (ELC)' : ''}` : `Year ${n}`);
 /** The request as the build reads it, or a message saying what to fix. */
 export function adaptRequest(body) {
   const year = Number(body?.year);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyChecks, isSchemeUnit, yearGroups, yearName, yearShort, BOOKLET_PAGES, withPages, foldDay, lessonPills, lessonPlan, otherResources, runName, shelfFor, starterShelf, starterSpan, teachingSections, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
+import { applyChecks, courseSections, sectionOf, isSchemeUnit, yearGroups, yearName, yearShort, BOOKLET_PAGES, withPages, foldDay, lessonPills, lessonPlan, otherResources, runName, shelfFor, starterShelf, starterSpan, teachingSections, requestable, requestWords, oneOffs, predictFeedback, loadFeedback, loadLibrary, partRanges, readState, searchLibrary, summary, threadMap, unitOf, versionsOf, writeState, type Feedback, type Library, type Resource, type Thread } from "./model";
 
 const file = (role: "pupil" | "answers", format: "pdf" | "docx" = "pdf") => ({ role, format, name: `x_${role}.${format}`, bytes: 1, href: `library-data/files/${"a".repeat(64)}/x_${role}.${format}` });
 const res = (over: Partial<Resource>): Resource => ({ id: "r", year: 9, unit: "A7", version: "Main", title: "Gradient", type: "lesson-booklet", status: "ready", updated: "2026-11-22", files: [file("pupil")], history: [], ...over });
@@ -212,5 +212,18 @@ describe("Qualification groups (Tim, 6 Dec 2026)", () => {
   });
   it("shows an ELC unit by its code, like a scheme unit", () => {
     expect(isSchemeUnit("ELC4")).toBe(true);
+  });
+});
+
+describe("One ELC page with Entry 1, 2 and 3 (Tim, 11 Dec 2026)", () => {
+  const elc = { year: 101, name: "ELC", qualification: "Entry Level", sections: [
+    { name: "Entry 1", units: [{ code: "ELC4", title: "Money" }] }, { name: "Entry 2", units: [] }, { name: "Entry 3", units: [] },
+    { name: "One-offs", units: [{ code: "ONEOFFS", title: "One-offs" }] },
+  ] };
+  it("keeps every level, even an empty one, and leaves One-offs to Other", () => {
+    expect(courseSections(elc).map((s) => [s.name, s.units.length])).toEqual([["Entry 1", 1], ["Entry 2", 0], ["Entry 3", 0]]);
+  });
+  it("finds a unit's level", () => {
+    expect(sectionOf({ ...list, years: [...list.years, elc] }, 101, "ELC4")).toBe("Entry 1");
   });
 });
