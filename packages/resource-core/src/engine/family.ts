@@ -56,6 +56,8 @@ export interface QuestionFamily<V> {
   features(values: V): Features;
   /** The card for these values: the template's layout with the values put in, or the family's own card. */
   card(values: V, template?: Card, level?: number): Card;
+  /** Refuses a template the family cannot use (an unknown option), once, before any draw. */
+  checkTemplate?(template?: Card): void;
 }
 
 /** A question the engine made. */
@@ -132,6 +134,7 @@ function tryDraw<V>(family: QuestionFamily<V>, random: Random, level: number, te
  */
 export function makeQuestion<V>(family: QuestionFamily<V>, level: number, seed: string, options: MakeOptions = {}): MadeQuestion<V> {
   checkLevel(family, level);
+  family.checkTemplate?.(options.template);
   const random = seededRandom(JSON.stringify([family.id, family.version, level, seed]));
   const seen = new Map<string, number>();
   for (let i = 0; i < MAX_DRAWS; i++) {

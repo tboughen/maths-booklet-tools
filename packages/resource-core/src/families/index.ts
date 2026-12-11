@@ -16,6 +16,8 @@ import { listOutcomes, oneEventTable, systematicList } from "./sp3-03-outcomes";
 import { notEvent, sumToOne } from "./sp3-06-sum-to-one";
 import { frequencyTreeFamily, treeProbability } from "./sp3-07-frequency-tree";
 import { pressure, speed } from "./np17-compound";
+import { convertUnits, speedDistanceTime, density, pressure as reviewPressure, journeyTime, shapeMeasures } from "./np17-review-measures";
+import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [gradientGrid.id]: gradientGrid as unknown as QuestionFamily<never>,
@@ -48,9 +50,22 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [treeProbability.id]: treeProbability as unknown as QuestionFamily<never>,
   [pressure.id]: pressure as unknown as QuestionFamily<never>,
   [speed.id]: speed as unknown as QuestionFamily<never>,
+  [convertUnits.id]: convertUnits as unknown as QuestionFamily<never>,
+  [speedDistanceTime.id]: speedDistanceTime as unknown as QuestionFamily<never>,
+  [density.id]: density as unknown as QuestionFamily<never>,
+  [reviewPressure.id]: reviewPressure as unknown as QuestionFamily<never>,
+  [journeyTime.id]: journeyTime as unknown as QuestionFamily<never>,
+  [shapeMeasures.id]: shapeMeasures as unknown as QuestionFamily<never>,
+  [directGraph.id]: directGraph as unknown as QuestionFamily<never>,
+  [inverseGraph.id]: inverseGraph as unknown as QuestionFamily<never>,
+  [proportionTable.id]: proportionTable as unknown as QuestionFamily<never>,
+  [scaleRate.id]: scaleRate as unknown as QuestionFamily<never>,
+  [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
+  [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
+  [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
 };
 
 /** A family by id, or undefined. */
 export const familyById = (id: string): QuestionFamily<unknown> | undefined => FAMILIES[id] as QuestionFamily<unknown> | undefined;
 
-export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, perpendicular, locusDistance, lociRegions, plansElevations, twoLegRoute, bearingAngles, locateByBearings, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows, listOutcomes, oneEventTable, systematicList, notEvent, sumToOne, frequencyTreeFamily, treeProbability, pressure, speed };
+export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, perpendicular, locusDistance, lociRegions, plansElevations, twoLegRoute, bearingAngles, locateByBearings, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows, listOutcomes, oneEventTable, systematicList, notEvent, sumToOne, frequencyTreeFamily, treeProbability, pressure, speed, convertUnits, speedDistanceTime, density, reviewPressure, journeyTime, shapeMeasures, directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides };
