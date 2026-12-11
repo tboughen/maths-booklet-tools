@@ -33,7 +33,7 @@ Physical size is fixed: ten frame cells 15 mm, counters 11.2 mm, objects 7.6 mm 
 items for the width is an export issue, never a shrink.
 
 `print: "grey"` (default) prints counters dark grey and the second colour white with a dark edge; `print: "colour"`
-prints red and yellow counters for the board and the ELC colour booklets (rule N44).
+prints dark blue and amber counters (colour-blind safe, chosen 11 Dec 2026) for the board and the ELC colour booklets (rule N44).
 
 ## Editor
 

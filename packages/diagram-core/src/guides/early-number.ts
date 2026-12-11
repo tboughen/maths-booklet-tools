@@ -29,7 +29,7 @@ export const earlyNumberConfig = {
     outputView: "pupil (default) or explicitly requested answer; source JSON and hash keep saved pupil visibility",
     fixedSize: "Ten frame cells 15 mm, objects 7.6 mm on an 8.6 mm pitch, track squares 12 mm, number cards 36 x 46 mm, part-whole circles 22 and 20 mm. Never scale the artwork.",
     hiddenAnswers: "Hidden counters, objects, squares, card parts, circles and labels are blank for pupils and print in red on the answers copy. A blank (empty text, blank square or blank card part) holds no answer and is blank on both copies. A left-out label prints nothing.",
-    colour: "print grey (default, black and white: dark and white counters) or colour (red and yellow counters) for colour booklets such as ELC and the board.",
+    colour: "print grey (default, black and white: dark and white counters) or colour (dark blue and amber counters, colour-blind safe) for colour booklets such as ELC and the board.",
     creation: "spec or envelope; omit both for a ten frame with seven counters and a blank label",
   },
   createDescription:

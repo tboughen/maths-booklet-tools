@@ -533,10 +533,10 @@ const dotted = (cx: number, y: number, w = BLANK_MM) =>
   `<line x1="${num(cx - w / 2)}" y1="${num(y)}" x2="${num(cx + w / 2)}" y2="${num(y)}" stroke="black" stroke-width="0.35" stroke-dasharray="0.1 0.9" stroke-linecap="round"/>`;
 
 type Tones = { a: string; b: string; edge: string; light: string };
-/** Two-colour counters: red and yellow on the board and in colour booklets; dark grey and white in black and white. */
+/** Two-colour counters: dark blue and amber (colour-blind safe) on the board and in colour booklets; dark grey and white in black and white. */
 export const TONES: Record<EarlyDocument["print"], Tones> = {
   grey: { a: "#3d3d3d", b: "#ffffff", edge: "#1a1a1a", light: "#9a9a9a" },
-  colour: { a: "#d62828", b: "#f7c815", edge: "#2b2b2b", light: "#7a7a7a" },
+  colour: { a: "#004c8c", b: "#f5b400", edge: "#2b2b2b", light: "#7a7a7a" },
 };
 
 /* ---------- Objects (each centred on 0, 0, about `s` mm across) ---------- */

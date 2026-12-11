@@ -39,7 +39,7 @@ export const examples: { id: string; title: string; note: string; make: (worked:
   {
     id: "bond-to-ten",
     title: "Number bond to 10",
-    note: "Seven red and three yellow counters beside a part-whole model with one part to fill in.",
+    note: "Seven blue and three amber counters beside a part-whole model with one part to fill in.",
     make: (worked) =>
       finish(doc([{ ...newFrame("n1"), cells: "aaaaaaabbb" }, { ...newPartWhole("n2"), whole: v("10"), parts: [v("7"), v("?3")] }]), worked),
   },
@@ -76,7 +76,7 @@ export const examples: { id: string; title: string; note: string; make: (worked:
   {
     id: "two-groups",
     title: "Add two groups",
-    note: "Four red and three yellow balls, with the first four ringed. Pupils write the total.",
+    note: "Four blue and three amber balls, with the first four ringed. Pupils write the total.",
     make: (worked) => finish(doc([{ ...newObjects("n1", 7, "ball"), second: 3, ring: 4, label: v("?7") }]), worked),
   },
   {
