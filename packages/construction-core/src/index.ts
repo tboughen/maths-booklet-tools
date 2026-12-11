@@ -2,7 +2,7 @@ import { aboutShape } from "../../envelope-core/src/about";
 import { z } from "zod";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 import { defineEnvelope } from "../../envelope-core/src/index";
-import { ARM_LIMITS_MM, armNote } from "../../envelope-core/src/measure-lines";
+import { armNote, NORTH_LINE_MIN_MM } from "../../envelope-core/src/measure-lines";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
 export const RENDERER_VERSION = "construction-1" as const;
@@ -1245,7 +1245,7 @@ export function warnings(e: Envelope, view: View = "pupil") {
  * the arm's point (pupils join the points of a bearing themselves). A bearing's north line is its
  * own, or the longest north object at its first point.
  */
-export function measureArms(d: ConstructionDocument): { id: string; what: string; arms: [number, number]; ownNorth?: boolean }[] {
+export function measureArms(d: ConstructionDocument): { id: string; what: string; arms: [number, number]; ownNorth?: boolean; north?: boolean }[] {
   if (d.notAccurate) return [];
   const mm = (p: Vec): Vec => ({ x: p.x * 10, y: p.y * 10 });
   const lines: [Vec, Vec][] = [];
@@ -1289,7 +1289,7 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
       ),
     );
   const named = (ref: string) => pointById(d, ref)?.label.text.trim() || ref;
-  const out: { id: string; what: string; arms: [number, number]; ownNorth?: boolean }[] = [];
+  const out: { id: string; what: string; arms: [number, number]; ownNorth?: boolean; north?: boolean }[] = [];
   // A size printed beside the angle ("64°", "070°") is given, not measured.
   const sized = (l: { text: string; show: string }) => l.show === "show" && /\d/.test(l.text);
   for (const o of d.objects) {
@@ -1305,7 +1305,7 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
       const north = northAt(o.from);
       // ownNorth: the north arm is the bearing's own north line, drawn 15 to 24 mm long with no length setting.
       const own = o.northLine && ownNorth(o) >= north;
-      out.push({ id: o.id, what: `The bearing of ${named(o.to)} from ${named(o.from)}`, arms: [north, reachTo(mm(a), mm(b))], ownNorth: own || undefined });
+      out.push({ id: o.id, what: `The bearing of ${named(o.to)} from ${named(o.from)}`, arms: [north, reachTo(mm(a), mm(b))], ownNorth: own || undefined, north: true });
     }
   }
   return out.map((t) => ({ ...t, arms: t.arms.map((v) => Math.round(v * 10) / 10) as [number, number] }));
@@ -1313,11 +1313,11 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
 
 /** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure (rule N43). */
 export const measureNotes = (e: Envelope): string[] =>
-  measureArms(e.document).flatMap(({ id, what, arms, ownNorth }) => {
-    const note = armNote(what, arms),
+  measureArms(e.document).flatMap(({ id, what, arms, ownNorth, north }) => {
+    const note = armNote(what, arms, north),
       o = objectById(e.document, id);
     // A bearing's own north line is drawn 15 to 24 mm long; a north line object sets its own length.
-    const shortNorth = ownNorth && o?.type === "bearing" && arms[0] < ARM_LIMITS_MM.supported.shorter && arms[0] <= arms[1];
+    const shortNorth = ownNorth && o?.type === "bearing" && arms[0] < NORTH_LINE_MIN_MM.supported && arms[0] <= arms[1];
     const at = o?.type === "bearing" ? pointById(e.document, o.from)?.label.text.trim() || o.from : "";
     return !note ? [] : shortNorth ? `${note} Draw a north line object at ${at} instead of the bearing's own north line: 5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level.` : note;
   });

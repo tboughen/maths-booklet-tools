@@ -14,7 +14,7 @@ function bearings(apart: number, northCm?: number): Envelope {
 
 describe("bearing line lengths for measuring (rule N43)", () => {
   it("takes the north line and the distance between the points", () => {
-    expect(measureArms(bearings(7, 4).document)).toEqual([{ id: "bAB", what: "The bearing of B from A", arms: [40, 70] }]);
+    expect(measureArms(bearings(7, 4).document)).toEqual([{ id: "bAB", what: "The bearing of B from A", arms: [40, 70], north: true }]);
   });
   it("notes a bearing's own short north line, and passes a long one", () => {
     expect(warnings(bearings(7))).toContainEqual(expect.stringMatching(/^The bearing of B from A has arms of 70 mm and \d+(\.\d)? mm: too short/));
