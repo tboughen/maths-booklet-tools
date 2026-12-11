@@ -13,7 +13,7 @@
  * - a4.03-factorise (A4.03): number common factors only (Tim, 16 Nov: never a letter), on the school's factorising
  *   grid: × row with the bracket's terms, then the HCF row with the expression's terms.
  */
-import type { QuestionFamily } from "../engine/family";
+import type { Features, QuestionFamily } from "../engine/family";
 import type { Random } from "../engine/random";
 import { frac } from "../engine/fraction";
 import type { Card } from "../schema";
@@ -210,7 +210,7 @@ export const negativesPowers: QuestionFamily<NegPowValues> = {
     return `square:${v.n}`;
   },
 
-  features(v) {
+  features(v): Features {
     if (v.kind === "pair") return { type: "pair", big: v.a * v.b > 12 ? "yes" : "no" };
     if (v.kind === "order") return { type: "order", form: v.form };
     if (v.kind === "add") return { type: "add", form: v.form, sign: addValue(v.form, v.a, v.b) < 0 ? "negative" : "positive" };
