@@ -278,7 +278,7 @@ export const substitute: QuestionFamily<SubValues> = {
     const help = helpOf(template);
     const formula = mt(SHAPES[v.shape].formula(v));
     const items: Item[] = [
-      formOf(template) === "part" ? text(`${formula}  when ${givens(v)}`) : text(`${formula}  Find ${mt(v.letters[0])} when ${givens(v)}`),
+      formOf(template) === "part" ? text(`${formula}\u00a0 when ${givens(v)}`) : text(`${formula}\u00a0 Find ${mt(v.letters[0])} when ${givens(v)}`),
     ];
     if (help !== "none") items.push(text(mt(help === "full" ? fullLine(v) : frameLine(v))));
     items.push(working(10), answerLine(n(subValue(v)), "", `${mt(v.letters[0])} =`));
