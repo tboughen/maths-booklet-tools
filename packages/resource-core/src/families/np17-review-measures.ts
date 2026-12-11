@@ -5,26 +5,36 @@
  * the mover, densities of real materials, forces and areas of real objects (review of 10 Dec 2026, which found a 30 N
  * block and a runner at 20 km/h for 30 km). Each family's `problems` holds those ranges and the tests sample them.
  *
- * - np17.01-convert-units: m/s to m/min, m/s to km/h, km/h to m/s, density g/cm³ to kg/m³.
+ * - np17.01-convert-units: m/s to m/min, m/s to km/h, km/h to m/s, km/h to m/min.
  * - np17.02-speed, np17.02-density, np17.02-pressure: find the rate, then the amount, then the time (volume, area).
  * - np17.03-journey-time: the time a journey takes as a clock time (arrival, minutes, latest set-off).
  * - np17.03-shape-measures: a cuboid's volume or a rectangle's area first, then density, mass, pressure or a length.
  */
 import type { QuestionFamily } from "../engine/family";
-import { div, frac, mul, type Fraction } from "../engine/fraction";
+import { add, compare, div, frac, mul, type Fraction } from "../engine/fraction";
 import { answerLine, card, num, working } from "./gm8-helpers";
 import { cell, clock, dec, h, isShort, step, t, table } from "./np17-review-helpers";
 
 const F = (n: number, d = 1) => frac(n, d);
+/** A number as the card prints it ("1 192.8", "2.7") read back exactly, digit by digit. */
+export function printed(s: string): Fraction {
+  const [w, d = ""] = s.replace(/[^\d.]/g, "").split(".");
+  return F(Number(w + d), 10 ** d.length);
+}
+/** a ÷ b found by counting up in hundredths until k/100 × b reaches a (refuses an answer past 2 decimal places). */
+function byHundredths(a: Fraction, b: Fraction): Fraction {
+  for (let k = 1; k <= 100_000; k++) { const c = compare(mul(F(k, 100), b), a); if (c === 0) return F(k, 100); if (c > 0) break; }
+  return F(-1);
+}
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.01-convert-units                                                                                        */
 /* ------------------------------------------------------------------------------------------------------------ */
 
 // [mover, verb, slowest and fastest believable speed in m/s]
-const MOVERS_MS = [
-  ["A runner", "runs", 3, 7], ["A cyclist", "rides", 4, 12], ["A car", "travels", 10, 35], ["A train", "travels", 20, 55],
-  ["A swimmer", "swims", 1, 2], ["A horse", "gallops", 10, 18], ["A boat", "sails", 3, 15], ["A lift", "moves", 1, 5],
+export const MOVERS_MS = [
+  ["A runner", "runs", 3, 7], ["A cyclist", "rides", 4, 12], ["A car", "travels", 10, 31], ["A train", "travels", 20, 55],
+  ["A swimmer", "swims", 1, 1.5], ["A horse", "gallops", 10, 18], ["A boat", "sails", 3, 15], ["A lift", "moves", 1, 5],
 ] as const;
 // Real densities (g/cm³), as GCSE questions print them.
 export const MATERIALS = [
@@ -103,7 +113,8 @@ export const convertUnits: QuestionFamily<ConvertValues> = {
       return `${dec(total)} m/min`;
     }
     if (v.mode === "kmh") return `${dec(mul(ms, F(36, 10)))} km/h`;
-    return `${dec(mul(mul(ms, F(36, 10)), F(5, 18)))} m/s`;
+    // From the printed km/h (read back digit by digit): × 5/18, the rule 1 km/h = 5/18 m/s.
+    return `${dec(mul(printed(dec(mul(ms, F(18, 5)))), F(5, 18)))} m/s`;
   },
 
   key: (v) => `${v.mode}|${v.v}`,
@@ -111,35 +122,35 @@ export const convertUnits: QuestionFamily<ConvertValues> = {
 
   card(v) {
     if (v.mode === "kmin") {
-      const [who] = MOVERS_MS[v.who];
+      const [who, verb] = MOVERS_MS[v.who];
       const m = F(v.v * 1000), perMin = div(m, F(60));
       return card([
-        t(`${who} moves at ${v.v} km/h. Convert this speed into m/min.`),
+        t(`${who} ${verb} at ${v.v} km/h. Convert this speed into m/min.`),
         working(8),
         table(["Minutes", "Metres"], [["60", h(cell(m))], [h("1"), h(cell(perMin))]], [h("÷ 60")]),
         answerLine(dec(perMin), " m/min", "Speed ="),
       ]);
     }
-    const [who] = MOVERS_MS[v.who];
+    const [who, verb] = MOVERS_MS[v.who];
     const ms = msOf(v);
     const m60 = mul(ms, F(60)), m3600 = mul(ms, F(3600));
     if (v.mode === "min")
       return card([
-        t(`${who} moves at ${dec(ms)} m/s. Convert this speed into m/min.`),
+        t(`${who} ${verb} at ${dec(ms)} m/s. Convert this speed into m/min.`),
         working(8),
         table(["Seconds", "Metres"], [["1", cell(ms)], [h("60"), h(cell(m60))]], [h("× 60")]),
         answerLine(dec(m60), " m/min", "Speed ="),
       ]);
     if (v.mode === "kmh")
       return card([
-        t(`${who} moves at ${dec(ms)} m/s. Convert this speed into km/h.`),
+        t(`${who} ${verb} at ${dec(ms)} m/s. Convert this speed into km/h.`),
         working(8),
         table(["Seconds", "Metres"], [["1", cell(ms)], [h("60"), h(cell(m60))], [h("3600"), h(cell(m3600))]], [h("× 60"), h("× 60")]),
         answerLine(dec(div(m3600, F(1000))), " km/h", "Speed ="),
       ]);
     const kmh = mul(ms, F(18, 5));
     return card([
-      t(`${who} moves at ${dec(kmh)} km/h. Convert this speed into m/s.`),
+      t(`${who} ${verb} at ${dec(kmh)} km/h. Convert this speed into m/s.`),
       working(8),
       table(["Seconds", "Metres"], [["3600", h(cell(m3600))], [h("60"), h(cell(m60))], [h("1"), h(cell(ms))]], [h("÷ 60"), h("÷ 60")]),
       answerLine(dec(ms), " m/s", "Speed ="),
@@ -151,11 +162,17 @@ export const convertUnits: QuestionFamily<ConvertValues> = {
 /* np17.02-speed                                                                                                */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-// [mover, verb, km/h range, longest believable time in hours]
-const MOVERS_KMH = [
-  ["Mia", "walks", 3, 6, 4], ["Sam", "runs", 8, 15, 2], ["Jess", "cycles", 12, 30, 4], ["Ali", "drives", 30, 110, 5],
-  ["A train", "travels", 60, 200, 4], ["A bus", "travels", 20, 60, 3], ["A lorry", "travels", 40, 90, 5], ["A ferry", "sails", 20, 50, 4],
+// [mover, verb, km/h range, longest believable time in hours, after how many hours the speed is capped, that cap]:
+// nobody drives at 110 km/h for 5 hours or runs at 15 km/h for 2 hours (review, 10 Dec 2026).
+export const MOVERS_KMH = [
+  ["Mia", "walks", 3, 6, 4, 4, 6], ["Sam", "runs", 8, 15, 2, 1, 12], ["Jess", "cycles", 12, 30, 4, 2, 22], ["Ali", "drives", 30, 110, 5, 2, 90],
+  ["A train", "travels", 60, 200, 4, 4, 200], ["A bus", "travels", 20, 60, 3, 3, 60], ["A lorry", "travels", 40, 90, 5, 5, 90], ["A ferry", "sails", 20, 50, 4, 4, 50],
 ] as const;
+/** The rule a long trip keeps: over `after` hours, at most `cap` km/h. */
+export function longTripOk(who: number, s: number, hours: Fraction): boolean {
+  const [, , , , , after, cap] = MOVERS_KMH[who];
+  return hours.n <= after * hours.d || s <= cap;
+}
 export type SpeedValues = { mode: "speed" | "distance" | "time"; who: number; s: number; /** quarter hours */ q: number };
 const SPEED_MODES = ["speed", "distance", "time"] as const;
 const hoursOf = (v: { q: number }) => F(v.q, 4);
@@ -187,6 +204,7 @@ export const speedDistanceTime: QuestionFamily<SpeedValues> = {
     if (v.mode !== SPEED_MODES[level - 1]) out.push("The question type belongs to another level.");
     if (v.s < lo || v.s > hi) out.push("The speed is believable for the mover.");
     if (v.q < 2 || v.q > most * 4) out.push("The time is at least half an hour and believable for the mover.");
+    if (!longTripOk(v.who, v.s, hoursOf(v))) out.push("A long trip is at a speed the mover can keep up.");
     if (v.q === 4) out.push("The time is not 1 hour, so the ratio table never divides or multiplies by 1.");
     const d = distOf(v);
     if (!isShort(d, 1)) out.push("The distance has at most 1 decimal place.");
@@ -287,14 +305,12 @@ export const density: QuestionFamily<DensityValues> = {
   // A second way, from the printed numbers only: the density is the material's (× volume gives the mass back), the
   // mass by hundredths of a gram, the volume by counting up in 1 cm³ pieces until the mass is reached.
   check(v) {
-    const m = massOf(v), d = dens(v.mat);
-    if (v.mode === "density") {
-      const back = mul(d, F(v.vol));
-      return back.n === m.n && back.d === m.d ? `${dec(d)} g/cm³` : "no";
-    }
-    if (v.mode === "mass") return `${dec(F(Math.round(MATERIALS[v.mat][1] * 100) * v.vol, 100))} g`;
+    // Only what the card prints: the mass and density read back from their printed text.
+    const m = printed(dec(massOf(v))), d = printed(dec(dens(v.mat)));
+    if (v.mode === "density") return `${dec(byHundredths(m, F(v.vol)))} g/cm³`;
+    if (v.mode === "mass") { let acc = F(0); for (let i = 0; i < v.vol; i++) acc = add(acc, d); return `${dec(acc)} g`; }
     let k = 0, acc = F(0);
-    while (acc.n * m.d < m.n * acc.d && k < 10_000) { k++; acc = mul(d, F(k)); }
+    while (compare(acc, m) < 0 && k < 10_000) { k++; acc = add(acc, d); }
     return `${k} cm³`;
   },
 
@@ -332,10 +348,12 @@ export const density: QuestionFamily<DensityValues> = {
 /* np17.02-pressure                                                                                             */
 /* ------------------------------------------------------------------------------------------------------------ */
 
-// [thing, weight range (N), base area range (m², as hundredths)]: a person stands at about 700 N on about 0.05 m².
-const PRESSERS = [
-  ["A box", 50, 800, 4, 100], ["A crate", 200, 3000, 25, 250], ["A wardrobe", 400, 1500, 30, 150], ["A fridge", 500, 1200, 25, 60],
-  ["A sofa", 300, 1000, 50, 200], ["A statue", 1000, 5000, 20, 200], ["A washing machine", 600, 900, 30, 40], ["A person", 400, 1000, 4, 8],
+// [thing, weight range (N), base area range (m², as hundredths), pressure range (N/m²)]: a person stands at about
+// 700 N on about 0.05 m²; a box's weight goes with the size of its base (no 800 N box on 0.04 m²).
+export const PRESSERS = [
+  ["A box", 50, 800, 4, 100, 1000, 5000], ["A crate", 200, 3000, 25, 250, 500, 6000], ["A wardrobe", 400, 1500, 30, 70, 800, 4000],
+  ["A fridge", 500, 1200, 25, 60, 1000, 4000], ["A sofa", 300, 1000, 50, 120, 300, 2000], ["A statue", 1000, 5000, 20, 200, 2000, 25000],
+  ["A washing machine", 600, 900, 30, 40, 1500, 3000], ["A person", 400, 1000, 4, 8, 5000, 25000],
 ] as const;
 export type PressureValues = { mode: "pressure" | "force" | "area"; thing: number; force: number; /** m² × 100 */ a: number };
 const PRESSURE_MODES = ["pressure", "force", "area"] as const;
@@ -370,6 +388,8 @@ export const pressure: QuestionFamily<PressureValues> = {
     if (v.a < alo || v.a > ahi) out.push("The area is believable for the object.");
     if (v.a === 100) out.push("The area is not 1 m², so the ratio table never divides or multiplies by 1.");
     const p = pOf(v);
+    const [, , , , , plo, phi] = PRESSERS[v.thing];
+    if (compare(p, F(plo)) < 0 || compare(p, F(phi)) > 0) out.push("The weight goes with the size of the base: the pressure is believable for the object.");
     if (p.d !== 1) out.push("The pressure is a whole number of N/m².");
     if (v.mode === "area" && !isShort(areaOf(v), 2)) out.push("The area has at most 2 decimal places.");
     return out;
@@ -461,6 +481,7 @@ export const journeyTime: QuestionFamily<JourneyValues> = {
     if (v.mode !== JOURNEY_MODES[level - 1]) out.push("The question type belongs to another level.");
     if (v.s < lo || v.s > hi) out.push("The speed is believable for the mover.");
     const hrs = tripHours(v);
+    if (["drives", "cycles"].includes(JOURNEYS[v.who][1]) && hrs.n > 2 * hrs.d && v.s > (JOURNEYS[v.who][1] === "drives" ? 90 : 22)) out.push("A long trip is at a speed the mover can keep up.");
     const mins = mul(hrs, F(60));
     if (mins.d !== 1) out.push("The journey takes a whole number of minutes.");
     if (!isShort(hrs, 2)) out.push("The time in hours is a short decimal.");
@@ -586,9 +607,11 @@ export const shapeMeasures: QuestionFamily<ShapeValues> = {
   // in cm²; the missing length back from force ÷ pressure ÷ the side given, worked in cm.
   check(v) {
     if (v.mode === "density" || v.mode === "mass") {
-      const m = mul(dens(v.mat), F(vol(v)));
-      if (v.mode === "mass") return `${dec(mul(mul(F(v.e[0] * v.e[1]), F(v.e[2])), dens(v.mat)))} g`;
-      return `${dec(div(div(m, F(v.e[0] * v.e[1])), F(v.e[2])))} g/cm³`;
+      // From the printed edges, mass and density: the volume layer by layer, the density by hundredths of a gram.
+      let V = 0;
+      for (let layer = 0; layer < v.e[2]; layer++) V += v.e[0] * v.e[1];
+      if (v.mode === "mass") { const d = printed(dec(dens(v.mat))); let acc = F(0); for (let i = 0; i < V; i++) acc = add(acc, d); return `${dec(acc)} g`; }
+      return `${dec(byHundredths(printed(dec(mul(dens(v.mat), F(vol(v))))), F(V)))} g/cm³`;
     }
     const cm2 = v.e[0] * v.e[1];
     const p = mul(F(v.force, cm2), F(10_000));

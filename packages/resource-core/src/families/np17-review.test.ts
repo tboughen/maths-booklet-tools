@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cardSchema } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { cardFit } from "./family-fit";
-import { convertUnits, density, journeyTime, MATERIALS, pressure, shapeMeasures, speedDistanceTime } from "./np17-review-measures";
-import { bestBuy, directGraph, inverseGraph, proportionTable, ratioTotal, scaleRate, similarSides } from "./np17-review-proportion";
+import { convertUnits, density, journeyTime, MATERIALS, MOVERS_KMH, MOVERS_MS, PRESSERS, pressure, shapeMeasures, speedDistanceTime } from "./np17-review-measures";
+import { bestBuy, directGraph, INGREDIENTS, INVERSE, INVERSE_MOST, inverseGraph, proportionTable, ratioTotal, scaleRate, similarSides } from "./np17-review-proportion";
 import { step } from "./np17-review-helpers";
 import { frac } from "../engine/fraction";
 
@@ -14,16 +14,16 @@ const FAMILIES: [Fam, number[], number][] = [
   [convertUnits as Fam, [90, 90, 55, 55], 0.2],
   [speedDistanceTime as Fam, [600, 1000, 780], 0.22],
   [density as Fam, [380, 380, 380], 0.15],
-  [pressure as Fam, [1100, 1100, 1100], 0.25],
+  [pressure as Fam, [900, 900, 900], 0.25],
   [journeyTime as Fam, [2500, 2500, 2500], 0.05],
   [shapeMeasures as Fam, [2200, 2200, 1050, 1050], 0.15],
   [directGraph as Fam, [1100, 1100], 0.1],
-  [inverseGraph as Fam, [120, 65], 0.16],
+  [inverseGraph as Fam, [270, 160], 0.14],
   [proportionTable as Fam, [2000, 1750, 1700, 1700], 0.08],
   [scaleRate as Fam, [2400, 2200, 2000, 2200], 0.05],
-  [bestBuy as Fam, [2200, 2100, 1900], 0.6],
+  [bestBuy as Fam, [2200, 1150, 1900], 0.6],
   [ratioTotal as Fam, [290, 1450, 190, 110], 0.2],
-  [similarSides as Fam, [300, 1050, 300], 0.1],
+  [similarSides as Fam, [300, 300, 1050], 0.1],
 ];
 
 type Diagram = { type: "diagram"; diagram: { tool: string; spec: { headings?: { text: string; italic: boolean }[]; table?: string[][]; steps?: string[] } } };
@@ -80,16 +80,40 @@ describe.each(FAMILIES.map(([f, d, s]) => [f.id, f, d, s] as const))("%s", (_id,
 const values = <V>(fam: QuestionFamily<V>, level: number, n = 600) => Array.from({ length: n }, (_, i) => makeQuestion(fam, level, `v${level}-${i}`).values);
 
 describe("NP17.01 to NP17.06: believable numbers (review, 10 Dec 2026)", () => {
-  it("speeds suit the mover; nobody runs 30 km at 20 km/h", () => {
+  it("speeds suit the mover; long trips are kept up: no 110 km/h for 5 hours, no 15 km/h run for 2 hours", () => {
     for (const level of [1, 2, 3]) {
-      for (const v of values(speedDistanceTime, level)) {
-        const d = (v.s * v.q) / 4;
-        if (v.who === 1) { expect(v.s).toBeLessThanOrEqual(15); expect(d).toBeLessThanOrEqual(30); expect(v.q).toBeLessThanOrEqual(8); }
-        if (v.who === 0) expect(v.s).toBeLessThanOrEqual(6);
-        if (v.who === 3) expect(v.s).toBeLessThanOrEqual(110);
+      for (const v of values(speedDistanceTime, level, 1500)) {
+        const [, , lo, hi, most] = MOVERS_KMH[v.who];
+        const hours = v.q / 4;
+        expect(v.s).toBeGreaterThanOrEqual(lo);
+        expect(v.s).toBeLessThanOrEqual(hi);
+        expect(hours).toBeLessThanOrEqual(most);
+        if (MOVERS_KMH[v.who][0] === "Ali" && hours > 2) expect(v.s).toBeLessThanOrEqual(90);
+        if (MOVERS_KMH[v.who][0] === "Sam" && hours > 1) expect(v.s).toBeLessThanOrEqual(12);
+        if (MOVERS_KMH[v.who][0] === "Sam") expect(v.s * hours).toBeLessThanOrEqual(24);
       }
     }
-    for (const level of [1, 2, 3]) for (const v of values(convertUnits, level)) expect(v.v).toBeLessThanOrEqual(550); // 55 m/s at most
+    for (const level of [1, 2, 3]) {
+      for (const v of values(journeyTime, level, 600)) {
+        const hours = v.d / v.s;
+        if ([2, 6].includes(v.who) && hours > 2) expect(v.s).toBeLessThanOrEqual(90);
+      }
+    }
+  });
+
+  it("convert-units speeds suit the mover at every level: a swimmer 1 to 1.5 m/s, a car 10 to 31 m/s", () => {
+    for (const level of [1, 2, 3, 4]) {
+      for (const v of values(convertUnits, level, 1000)) {
+        const [who, , lo, hi] = MOVERS_MS[v.who];
+        const ms = level === 4 ? v.v / 3.6 : v.v / 10;
+        expect(ms).toBeGreaterThanOrEqual(lo - 1e-9);
+        expect(ms).toBeLessThanOrEqual(hi + 1e-9);
+        if (who === "A swimmer") expect(ms).toBeLessThanOrEqual(1.5);
+        if (who === "A car") expect(ms).toBeLessThanOrEqual(31);
+      }
+    }
+    const q = makeQuestion(convertUnits, 1, "verb");
+    expect(texts(q.card)).toMatch(/ (runs|rides|travels|swims|gallops|sails|moves) at /);
   });
 
   it("densities are real materials' and pieces weigh at most 6 kg; cuboids at most 8 kg", () => {
@@ -115,11 +139,36 @@ describe("NP17.01 to NP17.06: believable numbers (review, 10 Dec 2026)", () => {
       }
     }
     for (const level of [3, 4]) for (const v of values(shapeMeasures, level)) { expect(v.force).toBeGreaterThanOrEqual(100); expect(v.force).toBeLessThanOrEqual(3000); }
+    // Base areas and weights per object: a wardrobe 0.3 to 0.7 m², a sofa 0.5 to 1.2 m², a box's weight tied to its base.
+    for (const level of [1, 2, 3]) {
+      for (const v of values(pressure, level, 1500)) {
+        const [thing, flo, fhi, alo, ahi, plo, phi] = PRESSERS[v.thing];
+        expect(v.force).toBeGreaterThanOrEqual(flo);
+        expect(v.force).toBeLessThanOrEqual(fhi);
+        expect(v.a).toBeGreaterThanOrEqual(alo);
+        expect(v.a).toBeLessThanOrEqual(ahi);
+        const p = (v.force * 100) / v.a;
+        expect(p).toBeGreaterThanOrEqual(plo);
+        expect(p).toBeLessThanOrEqual(phi);
+        if (thing === "A wardrobe") expect(v.a).toBeLessThanOrEqual(70);
+        if (thing === "A sofa") expect(v.a).toBeLessThanOrEqual(120);
+        if (thing === "A box") expect(p).toBeLessThanOrEqual(5000);
+      }
+    }
   });
 
   it("pay is £9 to £18 an hour; recipe amounts for one person suit the ingredient; prices suit the product", () => {
     for (const level of [1, 4]) for (const v of values(scaleRate, level)) if (v.mode === "pay" || v.mode === "hours") { expect(v.rate).toBeGreaterThanOrEqual(900); expect(v.rate).toBeLessThanOrEqual(1800); }
-    for (const v of values(scaleRate, 3)) { const per = v.rate / v.a; expect(per).toBeGreaterThanOrEqual(10); expect(per).toBeLessThanOrEqual(250); }
+    for (const level of [3, 4]) {
+      for (const v of values(scaleRate, level, 1000)) {
+        if (v.mode !== "recipe" && v.mode !== "people") continue;
+        const [, , lo, hi] = INGREDIENTS[v.thing];
+        expect(v.rate / v.a).toBeGreaterThanOrEqual(lo);
+        expect(v.rate / v.a).toBeLessThanOrEqual(hi);
+      }
+    }
+    // Costs under £1 print in pence ("2 pens cost 80p"), never £0.80.
+    for (let i = 0; i < 600; i++) expect(JSON.stringify(makeQuestion(scaleRate, 2, `p${i}`).card)).not.toMatch(/£0\./);
     for (const level of [1, 2, 3]) {
       const winners = new Set<string>();
       for (const v of values(bestBuy, level)) {
@@ -129,6 +178,46 @@ describe("NP17.01 to NP17.06: believable numbers (review, 10 Dec 2026)", () => {
       }
       expect(winners).toEqual(new Set(["smaller", "larger"])); // the bigger pack is not always the better buy
     }
+  });
+
+  it("inverse graphs: believable counts at both levels (no 32-person minibus, no 25 hoses)", () => {
+    for (const level of [1, 2]) {
+      for (const v of values(inverseGraph, level, 1500)) {
+        const most = INVERSE_MOST[INVERSE[v.ctx][9]];
+        expect(4 * v.xPer).toBeLessThanOrEqual(most);
+        const along = level === 1 ? v.g : (v.kx * v.xPer * v.ky * v.yPer) / v.g;
+        expect(along).toBeLessThanOrEqual(most);
+      }
+    }
+  });
+
+  it("ratio and a total: the angle asked for is never a tie (3 : 4 : 5 : 3 has no single smallest)", () => {
+    for (const level of [1, 2]) {
+      for (const v of values(ratioTotal, level, 2000)) {
+        const asked = v.ask === "largest" ? Math.max(...v.parts) : Math.min(...v.parts);
+        expect(v.parts.filter((p) => p === asked).length).toBe(1);
+      }
+    }
+  });
+
+  it("best buy: level 2 packs are under 1000 g (ml); 1000 or more only at level 3, in kg or litres", () => {
+    for (let i = 0; i < 600; i++) {
+      const two = makeQuestion(bestBuy, 2, `b${i}`);
+      expect(two.values.a1).toBeLessThan(1000);
+      expect(two.values.a2).toBeLessThan(1000);
+      const three = makeQuestion(bestBuy, 3, `b${i}`);
+      expect(texts(three.card)).not.toMatch(/\d{4}\s?(g|ml)\b/);
+      expect(texts(three.card)).toMatch(/kg|litre/);
+    }
+    expect(texts(makeQuestion(proportionTable, 1, "dot").card)).toMatch(/\*y\*\u00a0=\u00a0\d+\./);
+  });
+
+  it("checks work from the printed numbers: a wrong density in the card is caught", () => {
+    // The density check reads the printed mass back and divides by hundredths, so it agrees only when the card does.
+    const v = { mode: "density" as const, mat: 0, vol: 20 };
+    expect(density.check(v)).toBe(density.answer(v));
+    expect(convertUnits.check({ mode: "ms", who: 3, v: 400 })).toBe("40 m/s");
+    expect(shapeMeasures.check({ mode: "density", mat: 0, e: [5, 4, 2], force: 0 })).toBe("2.7 g/cm³");
   });
 
   it("journeys run between 05:00 and 23:00 and take whole minutes", () => {
@@ -173,6 +262,7 @@ describe("NP17.01 to NP17.06: believable numbers (review, 10 Dec 2026)", () => {
     expect(ratioTotal.answer({ mode: "triangle", parts: [3, 4, 5], total: 180, ask: "largest" })).toBe("75°");
     expect(ratioTotal.answer({ mode: "area", parts: [3, 5].reverse(), total: 48, ask: "length" })).toBe("135 cm²");
     expect(similarSides.answer({ mode: "matching", shape: "Rectangles", a: 4, b: 10, s: 6 })).toBe("15 cm");
+    expect(similarSides.levels.map((l) => l.name)).toEqual(["From a ratio", "Work backwards", "From matching sides"]);
     expect(proportionTable.answer({ kind: "inverse", findX: false, x0: 3, y0: 12, g: 4 })).toBe("9");
   });
 

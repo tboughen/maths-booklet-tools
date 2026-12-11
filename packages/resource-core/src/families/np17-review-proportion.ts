@@ -136,13 +136,15 @@ export const directGraph: QuestionFamily<DirectValues> = {
 /* ------------------------------------------------------------------------------------------------------------ */
 
 // [stem, x title, y title, x counts (whole numbers only), product range, ask forwards, ask backwards, y unit]
-const INVERSE = [
+export const INVERSE = [
   ["The graph shows the number of days a job takes for different numbers of workers.", "Workers", "Days", true, 12, 60, "Work out how many days {x} workers take.", "Work out how many workers are needed to do the job in {y} days.", "days", "workers"],
   ["The time a journey takes is inversely proportional to the speed.", "Speed (km/h)", "Time (hours)", false, 30, 240, "Work out the time the journey takes at {x} km/h.", "Work out the speed needed to make the journey in {y} hours.", "hours", "km/h"],
   ["A group of friends share the cost of a minibus equally.", "People", "Cost each (£)", true, 60, 300, "Work out the cost for each person when {x} people go.", "Work out how many people go when the cost for each person is £{y}.", "£", "people"],
   ["The graph shows the time it takes to fill a pool with different numbers of hoses.", "Hoses", "Time (hours)", true, 6, 48, "Work out how long {x} hoses take.", "Work out how many hoses fill the pool in {y} hours.", "hours", "hoses"],
 ] as const;
 
+/** The most workers, people, hoses or km/h a question ever uses (review, 10 Dec 2026). */
+export const INVERSE_MOST: Record<string, number> = { workers: 30, people: 16, hoses: 12, "km/h": 130 };
 export type InverseValues = { backwards: boolean; ctx: number; xPer: number; yPer: number; kx: number; ky: number; /** the value given (x forwards, y backwards) */ g: number };
 const productOf = (v: InverseValues) => v.kx * v.xPer * v.ky * v.yPer;
 
@@ -158,7 +160,7 @@ export const inverseGraph: QuestionFamily<InverseValues> = {
 
   draw(r, level) {
     const ctx = r.int(0, INVERSE.length - 1);
-    const xPer = r.pick([1, 2, 5, 10, 20]), yPer = r.pick([1, 2, 4, 5, 10, 20, 25]);
+    const xPer = r.pick([1, 2, 3, 4, 5, 10, 20]), yPer = r.pick([1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 25, 50]);
     const kx = r.int(1, 4), ky = r.int(1, 4);
     const base = { backwards: level === 2, ctx, xPer, yPer, kx, ky, g: 0 };
     const k = kx * xPer * ky * yPer;
@@ -192,10 +194,12 @@ export const inverseGraph: QuestionFamily<InverseValues> = {
       if (!isShort(ans, 1)) out.push("The answer has at most 1 decimal place.");
       if (compare(ans, F(xMax)) <= 0) out.push("The answer is past the end of the graph.");
       if (isMoney && v.g < 5) out.push("A share of the cost is at least £5.");
-      // Believable answers: a minibus seats at most 16, a job takes at most 30 workers, a pool at most 12 hoses.
-      const most = { workers: 30, people: 16, hoses: 12, "km/h": 130 }[INVERSE[v.ctx][9]];
-      if (compare(ans, F(most)) > 0) out.push("The answer is believable for the context.");
     }
+    // Believable counts at both levels: a minibus seats at most 16, a job takes at most 30 workers, a pool at most 12
+    // hoses, nobody drives over 130 km/h. That holds for the x axis drawn, the value given and the answer.
+    const most = INVERSE_MOST[INVERSE[v.ctx][9]];
+    const xAsked = v.backwards ? ans : F(v.g);
+    if (xMax > most || compare(xAsked, F(most)) > 0) out.push("The numbers along are believable for the context.");
     if (counts && !v.backwards && !Number.isInteger(v.g)) out.push("A count is whole.");
     if (INVERSE[v.ctx][9] === "km/h" && (v.backwards ? compare(ans, F(130)) > 0 : v.g < 10)) out.push("The speed is believable.");
     // A journey graph shows real road speeds (10 km/h or more a square) and at most 8 hours; a minibus carries 2 or more a square.
@@ -308,7 +312,7 @@ export const proportionTable: QuestionFamily<TableValues> = {
     const given = v.findX ? `*y*${NB}=${NB}${v.g}` : `*x*${NB}=${NB}${v.g}`;
     const items: Item[] = [
       t(`*y* is ${v.kind === "direct" ? "directly" : "inversely"} proportional to *x*.`),
-      t(`When *x*${NB}=${NB}${v.x0}, *y*${NB}=${NB}${v.y0}`),
+      t(`When *x*${NB}=${NB}${v.x0}, *y*${NB}=${NB}${v.y0}.`),
       t(`Work out the value of ${want} when ${given}.`),
     ];
     if (v.kind === "direct") {
@@ -332,7 +336,7 @@ const SHE = new Set(["Mia", "Beth", "Noor", "Ella"]);
 // [plural, heading, price range for one in pence]
 const ITEMS = [["pens", "Pens", 30, 150], ["notebooks", "Notebooks", 100, 350], ["cinema tickets", "Tickets", 500, 1500], ["cans of drink", "Cans", 45, 120], ["bread rolls", "Rolls", 20, 60], ["bus tickets", "Tickets", 150, 450], ["metres of ribbon", "Metres", 40, 200]] as const;
 // [ingredient, unit, amount for one person: lowest and highest]
-const INGREDIENTS = [["flour", "g", 25, 100], ["butter", "g", 10, 50], ["sugar", "g", 10, 40], ["milk", "ml", 25, 150], ["oats", "g", 20, 60], ["rice", "g", 50, 90], ["pasta", "g", 75, 125], ["stock", "ml", 100, 250]] as const;
+export const INGREDIENTS = [["flour", "g", 25, 100], ["butter", "g", 10, 50], ["sugar", "g", 10, 40], ["milk", "ml", 25, 150], ["oats", "g", 20, 60], ["rice", "g", 50, 90], ["pasta", "g", 75, 125], ["stock", "ml", 100, 250]] as const;
 
 export type RateValues = {
   mode: "pay" | "items" | "recipe" | "hours" | "people";
@@ -411,7 +415,7 @@ export const scaleRate: QuestionFamily<RateValues> = {
   },
 
   answer(v) {
-    if (v.mode === "pay" || v.mode === "items") return money(totalFor(v, v.b));
+    if (v.mode === "pay" || v.mode === "items") return money(totalFor(v, v.b), v.mode === "items");
     if (v.mode === "hours") return `${v.a} hours`;
     if (v.mode === "recipe") return `${dec(mul(F(v.rate, v.a), F(v.b)))} ${INGREDIENTS[v.thing][1]}`;
     return `${v.b} people`;
@@ -422,7 +426,7 @@ export const scaleRate: QuestionFamily<RateValues> = {
   check(v) {
     if (v.mode === "pay" || v.mode === "items") {
       const p = mul(F(v.rate * v.a), F(v.b, v.a));
-      return p.d === 1 ? money(p.n) : "not whole";
+      return p.d === 1 ? money(p.n, v.mode === "items") : "not whole";
     }
     if (v.mode === "recipe") return `${dec(mul(F(v.rate), F(v.b, v.a)))} ${INGREDIENTS[v.thing][1]}`;
     if (v.mode === "hours") {
@@ -454,11 +458,11 @@ export const scaleRate: QuestionFamily<RateValues> = {
       const [what, heading] = v.mode === "pay" ? ["hours", "Hours"] : [ITEMS[v.thing][0], ITEMS[v.thing][1]];
       const stem = v.mode === "pay"
         ? `${name} is paid ${money(totalFor(v, v.a))} for ${v.a} hours of work. ${she === "she" ? "She" : "He"} is paid the same amount for each hour. Work out how much ${she} is paid for ${v.b} hours.`
-        : `${v.a} ${what} cost ${money(totalFor(v, v.a))}. Work out the cost of ${v.b} ${what}.`;
+        : `${v.a} ${what} cost ${money(totalFor(v, v.a), true)}. Work out the cost of ${v.b} ${what}.`;
       return card([
         t(stem), working(8),
         table([heading, head], [[String(v.a), m(totalFor(v, v.a))], ["1", h(m(v.rate))], [String(v.b), h(m(totalFor(v, v.b)))]], [h(step(F(v.a), unitOne)), h(step(unitOne, F(v.b)))]),
-        answerLine(money(totalFor(v, v.b)).slice(1), "", "£"),
+        totalFor(v, v.b) < 100 && v.mode === "items" ? answerLine(String(totalFor(v, v.b)), "p", "") : answerLine(money(totalFor(v, v.b)).slice(1), "", "£"),
       ]);
     }
     const [ing, unit] = INGREDIENTS[v.thing];
@@ -528,7 +532,10 @@ export const bestBuy: QuestionFamily<BuyValues> = {
     const mode = BUY_MODES[level - 1];
     const options = PRODUCTS.map((p, i) => [p, i] as const).filter(([p]) => (mode === "count" ? p[1] === "count" : p[1] !== "count"));
     const [p, product] = r.pick(options);
-    const sizes = r.shuffle(p[3]).slice(0, 2).sort((x, y) => x - y);
+    // Level 2: both packs under 1000 (g or ml). Level 3: one pack of 1000 or more, printed in kg or litres.
+    const small = p[3].filter((a) => a < 1000), big = p[3].filter((a) => a >= 1000);
+    if ((mode === "mass" && small.length < 2) || (mode === "units" && (!small.length || !big.length))) return null;
+    const sizes = (mode === "count" ? r.shuffle(p[3]).slice(0, 2) : mode === "mass" ? r.shuffle(small).slice(0, 2) : [r.pick(small), r.pick(big)]).sort((x, y) => x - y);
     const [a1, a2] = r.chance(0.5) ? sizes : [sizes[1], sizes[0]];
     const [, kind, , , lo, hi] = p;
     const scale = kind === "count" ? 1 : 1000;
@@ -543,6 +550,7 @@ export const bestBuy: QuestionFamily<BuyValues> = {
     if ((v.mode === "count") !== (kind === "count")) out.push("The product suits the level.");
     if (!(sizes as readonly number[]).includes(v.a1) || !(sizes as readonly number[]).includes(v.a2) || v.a1 === v.a2) out.push("Two different real pack sizes.");
     if (v.mode === "units" && !(v.a1 >= 1000 ? v.a2 < 1000 : v.a2 >= 1000)) out.push("Exactly one pack is in kg or litres.");
+    if (v.mode === "mass" && (v.a1 >= 1000 || v.a2 >= 1000)) out.push("Level 2 packs are both under 1000 g (ml), printed in g (ml).");
     const scale = kind === "count" ? 1 : 1000;
     for (const [a, p] of [[v.a1, v.p1], [v.a2, v.p2]]) {
       const one = F(p * scale, a);
@@ -626,7 +634,8 @@ export const ratioTotal: QuestionFamily<RatioTotalValues> = {
     const one = total / n;
     if (v.mode === "triangle" || v.mode === "quadrilateral") {
       if (v.parts.some((p) => p * one >= 180)) out.push("Every angle is less than 180°.");
-      if (v.parts.filter((p) => p === Math.max(...v.parts)).length > 1 && v.ask === "largest" && v.mode === "triangle") out.push("The largest angle is one angle.");
+      const asked = v.ask === "largest" ? Math.max(...v.parts) : Math.min(...v.parts);
+      if (v.parts.filter((p) => p === asked).length > 1) out.push(`The ${v.ask} angle is one angle, not a tie.`);
     } else {
       if (v.total < 12 || v.total > 120) out.push("The perimeter is 12 cm to 120 cm.");
       if (v.parts[0] <= v.parts[1]) out.push("The length is longer than the width.");
@@ -692,7 +701,7 @@ export type SimilarValues = {
   /** the side given: of A (ratio, matching), of B (backwards) */
   s: number;
 };
-const SIM_MODES = ["ratio", "matching", "backwards"] as const;
+const SIM_MODES = ["ratio", "backwards", "matching"] as const;
 const simAnswer = (v: SimilarValues) => (v.mode === "backwards" ? mul(F(v.s), F(v.a, v.b)) : mul(F(v.s), F(v.b, v.a)));
 
 export const similarSides: QuestionFamily<SimilarValues> = {
@@ -702,8 +711,8 @@ export const similarSides: QuestionFamily<SimilarValues> = {
   title: "Similar shapes: missing lengths",
   levels: [
     { level: 1, name: "From a ratio", adds: "The lengths in A and B are in a ratio: the ratio is the first row, then scale up." },
-    { level: 2, name: "From matching sides", adds: "A pair of matching sides is given: scale it to 1 cm in A, then to the side asked." },
-    { level: 3, name: "Work backwards", adds: "A side of B is given: scale the B column to find the matching side of A." },
+    { level: 2, name: "Work backwards", adds: "A side of B is given: scale the B column by a whole number to find the matching side of A." },
+    { level: 3, name: "From matching sides", adds: "A pair of matching sides is given: scale it to 1 cm in A (a decimal), then to the side asked." },
   ],
 
   draw(r, level) {

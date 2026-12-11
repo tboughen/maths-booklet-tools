@@ -111,7 +111,7 @@ sheets).
 | `np17.05-scale-rate` | NP17.05 | 1 Rates of pay · 2 Costs of items · 3 Recipes · 4 Work backwards | new; pence headings when the pounds are not whole |
 | `np17.05-best-buy` | NP17.05 | 1 Packs of items · 2 Masses and volumes · 3 Different units | new; the smaller pack wins about half the time |
 | `np17.06-ratio-total` | NP17.06 | 1 Angles in a triangle · 2 Angles in a quadrilateral · 3 Rectangle perimeter · 4 Rectangle area | new |
-| `np17.06-similar-sides` | NP17.06 | 1 From a ratio · 2 From matching sides · 3 Work backwards | new (no picture: the similar-shape sketch stays in hand-written cards) |
+| `np17.06-similar-sides` | NP17.06 | 1 From a ratio · 2 Work backwards · 3 From matching sides | new (no picture: the similar-shape sketch stays in hand-written cards) |
 
 The construction and bearing families draw at true size with the construction tool's spec form; a construction's
 arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
