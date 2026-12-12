@@ -9,7 +9,7 @@ import { z } from "zod";
 import { cardSchema, type Card } from "./schema";
 import { lessonLabels, sectionTitle, validateBooklet, type Booklet } from "./booklet";
 import { renderBooklet, type BookletRenderOptions } from "./booklet-render";
-import { modelCard, modelSection, quietScaling, type ModelStage, type ModelStep } from "./booklet-model";
+import { modelCard, modelSection, quietScaling, type ModelFrame, type ModelStage, type ModelStep } from "./booklet-model";
 
 /** Most You do questions a launch holds (Tim, 5 December 2026: ten). */
 export const LAUNCH_YOU_DO = 10;
@@ -204,7 +204,7 @@ function oneCardBooklet(source: LaunchSource, lessonIndex: number, sectionIndex:
 }
 
 /** One frame of a Model board card, drawn: every frame of a card has the same size, so ink never moves. */
-export type ModelPicture = LaunchCardPicture & { stage: ModelStage; step: number };
+export type ModelPicture = LaunchCardPicture & { stage: ModelStage; step: number; moves?: ModelFrame["moves"] };
 export type ModelPictures = { steps: ModelStep[]; frames: ModelPicture[] };
 
 /**
@@ -216,8 +216,10 @@ export function modelPictures(source: LaunchSource, lessonIndex: number, section
   if (!normal) return null;
   const model = modelCard(normal, blank);
   const frames: ModelPicture[] = [];
+  // A construction built up part by part is marked in every frame, so the board finds its parts and centimetres.
+  const built = model.frames.some((f) => f.moves);
   for (const f of model.frames) {
-    const marks = !!(f.hide?.length || f.show?.length);
+    const marks = built || !!(f.hide?.length || f.show?.length);
     const p = cardPicture(source, lessonIndex, sectionIndex, f.card, "pupil", marks);
     if (!p) return null;
     let svg = p.svg;
@@ -226,8 +228,8 @@ export function modelPictures(source: LaunchSource, lessonIndex: number, section
       if (!answers) return null;
       for (const k of f.show) { const from = itemGroup(answers.svg, k); if (from) svg = swapItem(svg, k, answers.svg.slice(from[0], from[1])); }
     }
-    for (const k of f.hide ?? []) svg = swapItem(svg, k, `<g data-item="${k}"></g>`);
-    frames.push({ ...boardCard(f.quiet ? quietScaling(svg) : svg, p), stage: f.stage, step: f.step });
+    for (const k of f.hide ?? []) svg = k.includes("#") ? withoutPart(svg, k) : swapItem(svg, k, `<g data-item="${k}"></g>`);
+    frames.push({ ...boardCard(f.quiet ? quietScaling(svg) : svg, p), stage: f.stage, step: f.step, ...(f.moves ? { moves: f.moves } : {}) });
   }
   return { steps: model.steps, frames };
 }
@@ -244,6 +246,15 @@ export function itemGroup(svg: string, path: string): [number, number] | null {
     if (!depth) return [start, m.index + 4];
   }
   return null;
+}
+/** A drawing with one part of an item's construction ("3#pb1-arc1") left off: its marks, as the construction marks them. */
+function withoutPart(svg: string, key: string): string {
+  const [item, part] = key.split("#");
+  const at = itemGroup(svg, item);
+  if (!at) return svg;
+  const id = part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const marks = new RegExp(`<(path|circle)[^>]* data-part="${id}"[^>]*/>|<text data-part="${id}"[^>]*>[\\s\\S]*?</text>`, "g");
+  return svg.slice(0, at[0]) + svg.slice(at[0], at[1]).replace(marks, "") + svg.slice(at[1]);
 }
 /** A drawing with one item's group replaced. */
 function swapItem(svg: string, path: string, group: string): string {

@@ -27,6 +27,8 @@ import type { ModelPictures, ModelSpot } from "../../../packages/resource-core/s
 import { prefixSvgIds } from "../../../packages/resource-core/src/svg-ids";
 import { colourFrames } from "./modelColour";
 import { useTouchScroll } from "./touchScroll";
+import { drawingFrame, readySegments, stepSegments, useConstructionTools, type PenTools } from "./constructionTools";
+import { ToolsOverlay } from "./ToolsOverlay";
 
 /** Millimetres to the PDF points the pen measures in. */
 const PT = 72 / 25.4;
@@ -67,12 +69,13 @@ type Props = {
   /** Back to the page (Escape with the pen down; the ribbon's Back does the same). */ onClose: () => void;
   /** The ink keys of the cards on the board now, so the pen bar's Clear clears what the teacher sees. */ onShowing?: (keys: string[]) => void;
   /** With a whiteboard made on the spot showing, its own ink for the pen bar's Undo and Clear; null otherwise. */ onLocalInk?: (local: LocalInk | null) => void;
+  /** The pen's ruler and compasses, while the pen is out: a construction's steps move them (constructionTools.ts). */ tools?: PenTools;
 };
 
 /** Colour is always on (Tim, 9 Dec 2026). */
 const colour = true;
 
-export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start, engine, model: showModel, boards, inkKey: savedInkKey, strokes: savedStrokes, onCommit: savedCommit, active, settings, tint, cursor, onClose, onShowing, onLocalInk }: Props) {
+export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start, engine, model: showModel, boards, inkKey: savedInkKey, strokes: savedStrokes, onCommit: savedCommit, active, settings, tint, cursor, onClose, onShowing, onLocalInk, tools }: Props) {
   const example = cards.find((c) => c.card === 0), ourTurn = cards.find((c) => c.card === 1);
   const [wb, setWb] = useState(1);
   const [left, setLeft] = useState<"e" | "o">(start === "o" && ourTurn ? "o" : example ? "e" : "o");
@@ -200,6 +203,11 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
       <button type="button" className="present-model-button is-icon" aria-label="Harder: a new whiteboard one level up" title="Harder" disabled={harder === undefined} onClick={() => harder !== undefined && makeAnother(harder)}><ChevronRight size={18} aria-hidden="true" /></button>
     </span>
   );
+  // Tools ready (Tim, 12 Dec 2026): on a construction whiteboard, the ruler and compasses set up for its first arcs
+  // (compasses on the point, opened against the ruler), then stop: the class does the construction with the teacher.
+  const [readyTick, setReadyTick] = useState(0);
+  const canReady = boards && !!get(`y${wb}`)?.frames.some((f) => f.moves?.moves.some((m) => m.kind === "measure"));
+  const readyButton = canReady && <button type="button" className="present-model-button" title="Put the ruler and compasses ready for this question's first arcs" onClick={() => setReadyTick((t) => t + 1)}>Tools ready</button>;
   const anotherButton = engine && levelNow != null && <button type="button" className="present-model-button" title="Another whiteboard at this level" disabled={!usable.includes(levelNow)} onClick={() => makeAnother(levelNow)}><RefreshCw size={16} aria-hidden="true" />Another one</button>;
 
   return (
@@ -224,8 +232,8 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
               <ModelCardView key={isWb ? "y" : k} cardKey={k} head={head} pictures={get(k)} at={steps[k] ?? 0} colour={colour} next={isWb ? "Show next" : "Next step"}
                 onStep={(by) => step(k, by)} onFocus={() => setFocus(k)}
                 pager={isWb ? { at: n, of: whiteboards, go: (to) => { setWb(to); setFocus(`y${to}`); setMadeError(""); } } : undefined}
-                extra={isWb && (anotherButton || madeError) ? <>{anotherButton}{madeError && <span className="present-model-note" role="status">{madeError}</span>}</> : undefined}
-                strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} />
+                extra={isWb && (anotherButton || madeError || readyButton) ? <>{readyButton}{anotherButton}{madeError && <span className="present-model-note" role="status">{madeError}</span>}</> : undefined}
+                strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} tools={tools} ready={isWb ? readyTick : 0} />
             );
           })}
         </div>
@@ -285,9 +293,10 @@ type CardProps = {
   onStep: (by: number) => void; onFocus: () => void; pager?: { at: number; of: number; go: (n: number) => void };
   /** More controls for the foot, before the pager (a whiteboard's level, Another one). */ extra?: React.ReactNode;
   strokes: Stroke[]; onCommit: (s: Stroke[]) => void; active: boolean; settings: AnnotationSettings; tint?: string;
+  /** The pen's tools, and a count that goes up each time Tools ready is pressed for this card. */ tools?: PenTools; ready?: number;
 };
 
-function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFocus, pager, extra, strokes, onCommit, active, settings, tint }: CardProps) {
+function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFocus, pager, extra, strokes, onCommit, active, settings, tint, tools, ready = 0 }: CardProps) {
   const body = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
@@ -305,15 +314,42 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
   const prefix = `model${useId().replace(/[^a-zA-Z0-9]/g, "")}-`;
   const frames = useMemo(() => pictures?.frames ?? [], [pictures]);
   const drawn = useMemo(() => (colour ? colourFrames(frames) : frames.map((f) => f.svg)), [frames, colour]);
-  const last = Math.max(0, frames.length - 1), now = Math.min(at, last), frame = frames[now];
+  const last = Math.max(0, frames.length - 1), now = Math.min(at, last);
+  // While the tools draw a construction step, the frame before it shows; the step's own frame follows.
+  const [held, setHeld] = useState<number | null>(null);
+  const showing = held ?? now, frame = frames[showing];
   const width = frame ? frame.width * PT : 1, height = frame ? Math.max(...frames.map((f) => f.height)) * PT : 1;
   // Zoom 1 fits the whole card in its space, as the booklet laid it out (it is condensed to fit); − and + go from there.
   const scale = room.width > 0 && room.height > 0 ? Math.min(room.width / width, room.height / height) * zoom : 1;
-  const lit = frame?.step ?? -1;
+  const lit = frames[now]?.step ?? -1;
   const picture = useRef<HTMLDivElement>(null);
+  const player = useConstructionTools(tools);
+  const was = useRef({ now, key: cardKey, ready });
+  useLayoutEffect(() => {
+    const before = was.current;
+    was.current = { now, key: cardKey, ready };
+    if (before.key !== cardKey) { player.finish(); player.drop(); setHeld(null); return; }
+    const f = frames[now];
+    if (before.ready !== ready && ready && picture.current) {
+      const first = frames.find((x) => x.moves?.moves.some((m) => m.kind === "measure"));
+      const place = first?.moves && drawingFrame(picture.current, first.moves.item);
+      if (place && first?.moves) player.play(readySegments(first.moves.moves, place), place, () => {});
+      return;
+    }
+    if (before.now === now) return;
+    const place = now === before.now + 1 && f?.moves && picture.current ? drawingFrame(picture.current, f.moves.item) : null;
+    // A step still playing hands on to the next one where it stands (play does that); otherwise it ends here.
+    if (!place || !f?.moves) { player.finish(); return; }
+    {
+      const lastStep = !frames.slice(now + 1).some((x) => x.moves);
+      setHeld(now - 1);
+      player.play(stepSegments(f.moves.moves, place, lastStep), place, () => setHeld(null));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [now, cardKey, ready]);
   const labels = useMemo(() => (pictures?.steps ?? []).map((s, i) => `${s.label.trim() || `Step ${i + 1}`}:`), [pictures]);
   // The steps light where the booklet prints them: steps still to come are grey, the step now is highlighted.
-  useLayoutEffect(() => { if (picture.current) lightSteps(picture.current, labels, lit); }, [labels, lit, drawn, now, scale]);
+  useLayoutEffect(() => { if (picture.current) lightSteps(picture.current, labels, lit); }, [labels, lit, drawn, showing, scale]);
   const over = tall > room.height + 2 || width * scale > room.width + 2;
   const fades = useCallback(() => {
     const el = body.current;
@@ -337,17 +373,19 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
     <section className={`present-model-card${cardKey.startsWith("y") ? " is-whiteboard" : ""}`} onPointerDown={onFocus}>
       <div className="present-model-card-head">{head}</div>
       <div className={`present-model-bodywrap${fade.up ? " is-up" : ""}${fade.down ? " is-down" : ""}`}>
-        <div ref={body} className="present-model-body" onScroll={fades}>
+        {/* The card's scale tells the pen's maths tools the true size of its drawing (as the Working paper does). */}
+        <div ref={body} className="present-model-body" data-tool-scale={scale} onScroll={fades}>
           <div className="present-model-content" style={{ width: Math.max(room.width, width * scale), height: Math.max(room.height, tall) }}>
             <div ref={content} className="present-model-flow" style={{ width: width * scale }}>
               {!frame ? <p className="present-warning" role="alert">This card could not be drawn.</p>
-                : <div ref={picture} className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={{ __html: prefixSvgIds(drawn[now], prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${height * scale}"`) }} />}
+                : <div ref={picture} className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={{ __html: prefixSvgIds(drawn[showing], prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${height * scale}"`) }} />}
             </div>
             {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
             <div className="present-model-ink"><AnnotationLayer strokes={strokes} width={ink.width} height={ink.height} scale={scale} active={active} settings={settings} onCommit={onCommit} /></div>
           </div>
         </div>
       </div>
+      {player.scene && <ToolsOverlay scene={player.scene} />}
       <div className="present-model-foot">
         <button type="button" className="present-model-button" disabled={now === 0} onClick={() => onStep(-1)}>Step back</button>
         <button type="button" className="present-model-button is-solid" disabled={now >= last} onClick={() => onStep(1)}>{next}</button>

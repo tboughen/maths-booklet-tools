@@ -118,3 +118,54 @@ describe("Model board", () => {
     expect(itemGroup(svg, "3")).toBeNull();
   });
 });
+
+describe("Model board constructions (Tim, 12 Dec 2026)", () => {
+  const question = (worked: boolean) => ({ type: "diagram", diagram: { tool: "construction", spec: { widthCm: 8.2, heightCm: 8.5, grid: "none",
+    points: [{ id: "A", x: 0.6, y: 4.2, labelAt: "w" }, { id: "B", x: 7.6, y: 4.2, labelAt: "e" }, { id: "M", x: 4.1, y: 4.2, labelAt: "se", answer: !worked }],
+    objects: [{ type: "segment", from: "A", to: "B" }],
+    constructions: [{ type: "perpendicular-bisector", a: "A", b: "B", radius: 4.5, answer: !worked }], ...(worked ? { worked: true } : {}) } } });
+  const steps = { type: "steps", steps: ["Compasses: more than half of *AB*.", "Arcs from *A*.", "Same radius: arcs from *B*.", "Join the crossings.", "Mark *M*."].map((text, i) => ({ label: `${i + 1}`, text })) };
+  const consBooklet = (() => {
+    const b = structuredClone(booklet);
+    const sec = b.document.lessons[0].sections[WORKED];
+    const [e, o] = sec.cards;
+    sec.cards = [{ ...e, items: [{ type: "text", text: "*AB* = 7 cm. Construct the perpendicular bisector of *AB*." }, question(true), steps] },
+      { ...o, items: [{ type: "text", text: "*AB* = 7 cm. Construct the perpendicular bisector of *AB*." }, question(false), steps] }] as never;
+    return validateBooklet(b);
+  })();
+  const consSource = readLaunchSource({ booklet: consBooklet, launches: [{ section: PRACTICE, card: 0, iDo: base, weDo: base, youDo: [base, base] }] })!;
+  const consCard = (c: number) => normalCard(consSource, 0, WORKED, consBooklet.document.lessons[0].sections[WORKED].cards[c])!;
+
+  it("builds a worked example's construction a pupil's step at a time, with the tools' moves", () => {
+    const m = modelCard(consCard(0), true);
+    const built = m.frames.filter((f) => f.moves);
+    // Arcs from A, arcs from B, the line.
+    expect(built.map((f) => f.moves!.moves.map((x) => x.kind)[0])).toEqual(["measure", "swing", "rule"]);
+    expect(m.frames[0].hide?.filter((k) => k.startsWith("1#")).length).toBeGreaterThan(4);
+    expect(m.frames.at(-1)!.hide ?? []).toEqual([]);
+    // The steps light in turn, the compasses' step with the first arcs.
+    expect(built.map((f) => f.step)).toEqual([1, 2, 3]);
+  });
+
+  it("draws the parts on the board, left off until their step", () => {
+    const pictures = modelPictures(consSource, 0, WORKED, consCard(0), true)!;
+    const arcs = (svg: string) => (svg.match(/data-part="[^"]*-arc\d"/g) ?? []).length;
+    expect(arcs(pictures.frames[0].svg)).toBe(0);
+    expect(arcs(pictures.frames[1].svg)).toBeGreaterThan(0);
+    expect(arcs(pictures.frames[2].svg)).toBeGreaterThan(arcs(pictures.frames[1].svg));
+    expect(pictures.frames.every((f) => /data-cframe=/.test(f.svg))).toBe(true);
+    expect(pictures.frames[1].moves?.item).toBe("1");
+    // Every frame is the same size, so ink never moves.
+    expect(new Set(pictures.frames.map((f) => `${f.width}x${f.height}`)).size).toBe(1);
+  });
+
+  it("writes Our turn's construction in from the answers copy, a step at a time, M last", () => {
+    const m = modelCard(consCard(1), false);
+    const built = m.frames.filter((f) => f.moves);
+    expect(built.at(-1)!.moves!.moves[0].kind).toBe("mark");
+    expect(built[0].show).toContain("1");
+    const pictures = modelPictures(consSource, 0, WORKED, consCard(1), false)!;
+    expect(pictures.frames[0].svg).not.toMatch(/-arc1"/);
+    expect(pictures.frames.at(-1)!.svg).toMatch(/-line"/);
+  });
+});

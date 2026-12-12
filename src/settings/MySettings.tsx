@@ -50,6 +50,9 @@ export function MeSection() {
   );
 }
 
+const MODEL_AFTER = [{ id: "stay", name: "Stay put" }, { id: "hide", name: "Hide" }] as const;
+const MODEL_SPEED = [{ id: "normal", name: "Normal" }, { id: "slow", name: "Slow" }, { id: "off", name: "No motion" }] as const;
+
 export function PreferencesSection() {
   const [settings, refresh] = useSettings();
   const house = useHousePreference();
@@ -57,6 +60,8 @@ export function PreferencesSection() {
   const [undo, setUndo] = useState<Undo | null>(null);
   const year = settings.libraryYear ?? 7;
   const view = settings.toolsView ?? "pictures";
+  const after = settings.modelTools?.after ?? "stay";
+  const speed = settings.modelTools?.speed ?? "normal";
   function change<K extends keyof SiteSettings>(name: K, value: SiteSettings[K], words: string) {
     const before = readSettings()[name];
     rememberSetting(name, value);
@@ -103,6 +108,17 @@ export function PreferencesSection() {
             ))}
           </ul>
         ) : <span className="settings-value">None yet</span>}
+      </Row>
+      <h3>Present</h3>
+      <Row label="Construction tools after each step" note="On Model boards for constructions. Drag the tools away at any time.">
+        <span className="settings-choices" role="group" aria-label="Construction tools after each step">
+          {MODEL_AFTER.map((v) => <button key={v.id} type="button" aria-pressed={after === v.id} onClick={() => after !== v.id && change("modelTools", { ...settings.modelTools, after: v.id }, "construction tools")}>{v.name}</button>)}
+        </span>
+      </Row>
+      <Row label="Tool speed">
+        <span className="settings-choices" role="group" aria-label="Tool speed">
+          {MODEL_SPEED.map((v) => <button key={v.id} type="button" aria-pressed={speed === v.id} onClick={() => speed !== v.id && change("modelTools", { ...settings.modelTools, speed: v.id }, "tool speed")}>{v.name}</button>)}
+        </span>
       </Row>
       <h3>Pens</h3>
       <Row label="Pens and highlighters"><span className="settings-value">Already saved on the site: the pens you set up in the Question bank or Present follow you to any computer.</span></Row>

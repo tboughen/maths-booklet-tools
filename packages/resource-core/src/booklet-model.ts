@@ -16,14 +16,18 @@
  * written in, in the answer colour, part by part (`show`: the item drawn from the answers copy, which has the same
  * layout as the pupil copy, so nothing moves).
  */
-import type { Card } from "./schema";
+import { diagramEnvelope, type Card } from "./schema";
+import type { Envelope as ConstructionEnvelope } from "../../construction-core/src/index";
+import { steppedParts, toolSteps, type ToolMove } from "../../construction-core/src/tool-moves";
 
 /** What a frame adds, so the board can light the right step and colour it on screen (blue right, green up…). */
-export type ModelStage = "start" | "points" | "right" | "up" | "segment" | "row" | "scale" | "line" | "reveal" | "answer";
+export type ModelStage = "start" | "points" | "right" | "up" | "segment" | "row" | "scale" | "line" | "reveal" | "answer" | "construct";
 export type ModelFrame = { card: Card; stage: ModelStage; /** The card's step to light (0-based), or -1 for none. */ step: number;
   /** A worked example's scaling not yet shown: its arrows and operation slots are left off the drawing. */ quiet?: boolean;
   /** Items left off the drawing ("3", or "4.0" for a part's first item), as the renderer marks them. */ hide?: string[];
-  /** Items drawn from the answers copy (their answers written in). */ show?: string[] };
+  /** Items drawn from the answers copy (their answers written in). */ show?: string[];
+  /** A construction step (Tim, 12 Dec 2026): what the maths tools do to draw the parts this frame adds, on the item drawn
+   *  at `item` (tool-moves.ts). */ moves?: { item: string; moves: ToolMove[] } };
 export type ModelStep = { label: string; text: string };
 export type ModelCard = { steps: ModelStep[]; frames: ModelFrame[] };
 
@@ -35,8 +39,8 @@ type Json = Record<string, unknown>;
  * scale): Our turn ticks off the first two and fills the table. A card with fewer steps lights them in the order its
  * stages come.
  */
-const STEP_OF: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, line: -1, reveal: -1, answer: 3 };
-const GROUP: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, line: 5, reveal: 5, answer: 4 };
+const STEP_OF: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, line: -1, reveal: -1, answer: 3, construct: -1 };
+const GROUP: Record<ModelStage, number> = { start: -1, points: 0, right: 1, up: 1, segment: 1, row: 2, scale: 3, line: 5, reveal: 5, answer: 4, construct: 5 };
 /** Stages that write in or put back lines and parts: they leave the lit step as it is. */
 const FREE = new Set<ModelStage>(["line", "reveal"]);
 
@@ -44,6 +48,12 @@ const clone = <T>(x: T): T => structuredClone(x);
 const graphDoc = (item: Item): Json | null => {
   const d = (item as { diagram?: { tool?: string; envelope?: { document?: Json } } }).diagram;
   return item.type === "diagram" && d?.tool === "graph" && d.envelope?.document ? d.envelope.document : null;
+};
+/** A construction drawing's envelope (from its spec), or null. */
+const constructionOf = (item: Item): ConstructionEnvelope | null => {
+  const d = (item as { diagram?: { tool?: string; envelope?: unknown; spec?: unknown } }).diagram;
+  if (item.type !== "diagram" || d?.tool !== "construction") return null;
+  try { return diagramEnvelope(d as Parameters<typeof diagramEnvelope>[0]) as ConstructionEnvelope; } catch { return null; }
 };
 const tableDoc = (item: Item): Json | null => {
   const d = (item as { diagram?: { tool?: string; envelope?: { document?: Json } } }).diagram;
@@ -73,7 +83,8 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
   // The card keeps the booklet's own layout (Tim, 7 Dec 2026): its steps stay where they print, lit on the board.
   for (const item of base.items) if (item.type === "steps") for (const s of (item as { steps: ModelStep[] }).steps) steps.push({ label: s.label, text: s.text });
   // Every change a frame can make, in order, each as an edit of a card.
-  type Change = { stage: ModelStage; apply: (c: Card) => void; /** Hidden items it puts back. */ back?: string[]; show?: string[] };
+  type Change = { stage: ModelStage; apply: (c: Card) => void; /** Hidden items it puts back. */ back?: string[]; show?: string[];
+    moves?: ModelFrame["moves"]; /** A construction's step number (0-based), to light the card's own steps in turn. */ build?: number };
   const changes: Change[] = [];
   const blanks: ((c: Card) => void)[] = [];
   const hidden = new Set<string>();
@@ -91,6 +102,24 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
     return false;
   };
   base.items.forEach((item, i) => {
+    // A construction is drawn part by part, as a pupil draws it (Tim, 12 Dec 2026): a worked example's whole
+    // construction, a question's answers. Its parts stay on the drawing, left off (`hide` "item#part") until their step.
+    const cons = constructionOf(item);
+    if (cons) {
+      const parts = blank ? new Set([...steppedParts(cons, true), ...steppedParts(cons, false)]) : steppedParts(cons, false);
+      const built = toolSteps(cons, parts);
+      if (built.length) {
+        const answers = [...cons.document.points, ...cons.document.objects].some((x) => parts.has(x.id) && x.role === "answer");
+        for (const s of built) for (const p of s.parts) hidden.add(`${i}#${p}`);
+        built.forEach((s, k) => changes.push({
+          stage: "construct", apply: nothing, back: s.parts.map((p) => `${i}#${p}`),
+          // Answers are drawn only on the answers copy: from the first step the item is drawn from it, its parts still to come left off.
+          ...(answers && k === 0 ? { show: [`${i}`] } : {}),
+          moves: { item: `${i}`, moves: s.moves }, build: k,
+        }));
+        return;
+      }
+    }
     const graph = graphDoc(item);
     if (graph && blank) {
       const objects = graph.objects as GraphObject[];
@@ -206,13 +235,18 @@ export function modelCard(card: Card, blank: boolean): ModelCard {
   // The gradient method's four steps only where its graph is built up; any other card lights its steps in stage order.
   const gradient = steps.length >= 4 && ordered.some((c) => ["points", "right", "up", "segment"].includes(c.stage));
   const stepOf = (stage: ModelStage) => (gradient ? STEP_OF[stage] : stage === "answer" ? (groups.length ? steps.length - 1 : -1) : groups.indexOf(GROUP[stage]));
+  // A construction lights the card's steps one a step; a first step that only sets the compasses ("Compasses: more than
+  // half of AB") is lit with the first arcs, which open them.
+  const builds = ordered.filter((c) => c.build !== undefined).length;
+  const opener = builds > 0 && steps.length > builds && /compass|radius|width/i.test(steps[0]?.text ?? "") ? 1 : 0;
   for (const change of ordered) {
     card2 = clone(card2);
     change.apply(card2);
     change.back?.forEach((k) => off.delete(k));
     change.show?.forEach((k) => on.add(k));
-    if (!FREE.has(change.stage)) lit = Math.max(lit, Math.min(stepOf(change.stage), steps.length - 1));
-    frames.push({ card: card2, stage: change.stage, step: steps.length ? lit : -1, quiet: quiet(card2), ...sets() });
+    if (change.build !== undefined) lit = Math.max(lit, Math.min(change.build + opener, steps.length - 1));
+    else if (!FREE.has(change.stage)) lit = Math.max(lit, Math.min(stepOf(change.stage), steps.length - 1));
+    frames.push({ card: card2, stage: change.stage, step: steps.length ? lit : -1, quiet: quiet(card2), ...sets(), ...(change.moves ? { moves: change.moves } : {}) });
   }
   return { steps, frames };
 }

@@ -11,6 +11,9 @@ import { siteBase } from "./routes";
 export type HouseStyleSetting = { style?: "standard" | "large"; lines?: "normal" | "bold" };
 /** A class a teacher teaches in one school year ("2026-27"), and whether colleagues may see where it is up to. */
 export type MyClass = { code: string; year: string; share?: boolean; sharedAt?: string };
+/** The maths tools on a construction's Model board (Tim, 12 Dec 2026): after a step they stay put (default) or hide;
+ *  they move at normal speed (default), slowly, or not at all. */
+export type ModelToolsSetting = { after?: "stay" | "hide"; speed?: "normal" | "slow" | "off" };
 export type SiteSettings = {
   teacherCode?: string;
   libraryYear?: number;
@@ -18,6 +21,7 @@ export type SiteSettings = {
   favouriteTools?: string[];
   houseStyle?: HouseStyleSetting;
   classes?: MyClass[];
+  modelTools?: ModelToolsSetting;
 };
 type Name = keyof SiteSettings;
 type Saved = SiteSettings & { schema: 1; updated: string };
@@ -30,6 +34,7 @@ const stored: { [K in Name]-?: { key: string; raw?: true } } = {
   favouriteTools: { key: "mathsdock.favouriteTools" },
   houseStyle: { key: "mathsdock.houseStyle" },
   classes: { key: "mathsdock.myClasses" },
+  modelTools: { key: "mathsdock.modelTools" },
 };
 const names = Object.keys(stored) as Name[];
 /** The site copy this browser last matched: the time the site stamped on it, never this computer's own clock. */
@@ -48,6 +53,7 @@ const valid: { [K in Name]-?: (v: unknown) => boolean } = {
   houseStyle: (v) => !!v && typeof v === "object" && !Array.isArray(v),
   classes: (v) => Array.isArray(v) && v.length <= 40 && v.every((c) => !!c && typeof c === "object" && /^[A-Z0-9]{1,12}$/.test(c.code) && /^\d{4}-\d{2}$/.test(c.year)
     && (c.share === undefined || typeof c.share === "boolean") && (c.sharedAt === undefined || typeof c.sharedAt === "string")),
+  modelTools: (v) => !!v && typeof v === "object" && !Array.isArray(v) && [undefined, "stay", "hide"].includes((v as ModelToolsSetting).after) && [undefined, "normal", "slow", "off"].includes((v as ModelToolsSetting).speed),
 };
 
 function readOne(name: Name): unknown {
