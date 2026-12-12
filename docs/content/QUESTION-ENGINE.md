@@ -58,14 +58,56 @@ answers that cluster) and how often each feature value comes up. Each family's t
 2. Hidden cues: the most common answer stays a small share; every feature value appears.
 3. Fit: the card renders at printed size, with nothing shrunk, on the longest wording and widest numbers each level
    allows, plus 200 samples (the full 10,000 nightly).
-4. A sheet of 40 samples per level, which Tim checks before the family goes live.
+4. The automated sign-off below, recorded in `signoffs.json`. Tim no longer checks sample sheets (12 Dec 2026).
 
 Pull requests run only the tests a change affects, so these run when a family or the engine changes.
 
+## Sign-off (automated, replaces Tim's sample-sheet check)
+
+Tim, 12 Dec 2026: "don't actually think it's sustainable for me to check a sample sheet". A new family, or a family
+whose `version` goes up, goes live once its sign-off is recorded. Nobody asks Tim to look at a sheet; only what the
+reviewer cannot settle reaches him. Code: `packages/resource-core/src/families/signoff.ts`.
+
+```
+node scripts/engine/engine.mjs signoff <family> <dir> --year 9      # 1. free checks + the two sheets (~5 s)
+#   then a cheap model answers <dir>/solver/questions.pdf blind      # 2. blind solver
+node scripts/engine/engine.mjs signoff-compare <dir>                 #    compares with the hidden key
+#   then one reviewer reads report.md + review-sheet.pdf             # 3. review
+node scripts/engine/engine.mjs signoff-record <dir>                  #    writes signoffs.json, or says what blocks it
+```
+
+1. **Free checks** (`signOffChecks`, no model): 3,000 samples a level (no failures, the two answers agree);
+   the same seed makes the same card twice; variety (fewer than 20 different questions a level, an answer that
+   clusters, a feature value that almost never comes up: flags); every printed string (NaN, undefined, floating-point
+   leftovers: failures; 1*x*, 0*x*, powers of 1, minus zero, long decimals: flags); every compass arc and locus at
+   least 2.5 cm; the 40-a-level sheet rendered at printed size in both copies with no renderer issue (overflow,
+   clipping, shrinking); and the booklet script checks that judge one card (N43 line lengths at `--year`, P9, N47,
+   M9; P10 as a flag). Writes `report.md`, `report.json`, `solver/questions.pdf` (5 a level, pupil copy, numbered Q1
+   to Qn with no level, seed or answer), `solver-key.json` (kept out of `solver/`) and `review-sheet.pdf` (10 a
+   level, answers showing). A failure stops here: fix the family and run it again.
+2. **Blind solver**: one Sonnet subagent, given only the `solver/` folder (copy it somewhere on its own) and
+   `solver/PROMPT.md`, writes `answers.json`. `signoff-compare` matches it with the engine's answers (spaces, minus
+   signs, `{3/4}` against 3/4, units and degree signs forgiven) and adds every mismatch to `report.md`.
+3. **One reviewer**: one Opus subagent with `REVIEW-PROMPT.md` reads `report.md` and `review-sheet.pdf` and judges
+   correctness, the objective and Edexcel style, the level ramp, the teaching rules and the flags; it settles every
+   solver mismatch by seed and writes `review.json` with `pass`, `fix` or `tim`. `fix` means change the family and
+   start again. `tim` only for a teaching decision no scheme, exam board or maths can settle: those items go in the
+   record's `forTim`, and the thread asks Tim them in one line each. Nothing else is sent to Tim.
+
+`signoff-record` refuses a failed check, a missing solver result or review, a `fix` verdict and any mismatch the
+review leaves unsettled. `signoff.test.ts` fails when a family has no record or its record is for an older version,
+so a version bump without a new sign-off cannot merge. The 55 families on main on 12 Dec 2026 were recorded with the
+free checks only (all passed; `note` says so); each gets the solver and review at its next version.
+
+Cost, measured on `gm8.13-bearing-angles` (3 levels): checks about 5 seconds; solver about 70k subagent tokens
+(Sonnet, 15 questions, 15 agreed); reviewer about 95k (Opus, 30 cards). It found six real problems on a family
+already live (labels on the north line, a level that never needs subtracting 180, a level name that does not match).
+`signoff all <dir> --no-pdf` runs the free checks on every family in about 2 minutes.
+
 ## Families so far (pilot, A7)
 
-Code: `packages/resource-core/src/families/` (registry `index.ts`; nothing is live for staff until Tim checks the
-sheets).
+Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is live once its sign-off is recorded in
+`signoffs.json`, below).
 
 | Family | Objective | Levels | Replaces |
 | --- | --- | --- | --- |
@@ -230,13 +272,13 @@ where?, template?}). `where` pins features (for example `{"from": "B"}`), so a s
 question rather than luck. Within one request nothing repeats, and next-door questions in a set never share an answer;
 `engine.py` carries the keys from call to call, so a whole lesson never repeats a question. Each card comes back with
 its ref, and `source["made"]` saves every ref beside the booklet, so a rebuild prints the same questions and the Model
-board can make more of the same kind. A family that Tim has not checked yet goes out with its sample sheet beside the
-booklet, which is still uploaded as waiting, so he checks both together.
+board can make more of the same kind. A family without a sign-off record for its version is signed off (above) before the
+lesson is delivered; no sample sheet goes to Tim.
 
 **A missing family is added, never hand-written** (Tim, 9 Dec 2026 23:36; N49 in booklet standard 0.4.21). When a
 booklet build (a lesson, a nightly library run or a unit booklet) needs a drill question type that has no family, the
 build adds the family here first: levels, a `check` by a second method, a version, tests over 3,000 seeds a level and
-a 40-a-level sample sheet, with every picture drawn by a Diagram Tool (a picture no tool draws gets a new tool first).
-The family goes in its own pull request; the lesson is built from that branch, delivered with the sample sheet, and
+the automated sign-off, with every picture drawn by a Diagram Tool (a picture no tool draws gets a new tool first).
+The family goes in its own pull request with its sign-off record; the lesson is built from that branch, delivered, and
 rebuilt from main once the pull request is reviewed and merged. Worked examples, Our turns, mistake cards, multiple
 choice, Challenges and problem-solving questions stay hand-written.

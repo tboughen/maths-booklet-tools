@@ -29,6 +29,7 @@ const scale = (k: number): M4 => [k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, 0, 0, 0, 1
 const FOLD_MS = 700;
 
 type View = { ax: number; ay: number };
+const REST: View = { ax: 24, ay: -14 };
 export const NETS_STAGE = { w: 960, h: 720 } as const;
 const netName = (e: Envelope, i: number) => {
   const c = e.document.nets[i].caption;
@@ -132,9 +133,8 @@ export function LiveNets({
   const mm = px / (envelope.document.unitCm * 10);
 
   const shown = model.faces.map((f, i) => Math.min(folds[i] ?? 0, f.limit));
-  const progress = model.faces.length > 1 ? Math.max(0, ...shown) : 0;
-  // Until someone turns it, the board tilts a little as the net folds so the faces can be seen rising.
-  const v = drag_ ?? view.turn ?? { ax: 28 * progress, ay: -18 * progress };
+  // The board sits at one gentle angle so faces can be seen rising; only a drag turns it (double-click puts it back).
+  const v = drag_ ?? view.turn ?? REST;
   const placed = placeFaces(model, folds);
   const deg = Math.PI / 180;
   const turn = mul(rotX(v.ax * deg), rotY(v.ay * deg));
@@ -252,7 +252,7 @@ export function LiveNets({
     steps,
     stage: (
       <div className="live-nets" style={{ width: size.w, height: size.h }}>
-        <div className="live-nets-scene" onPointerDown={down_} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <div className="live-nets-scene" onDoubleClick={() => view.turn && onView({ ...view, turn: null })} onPointerDown={down_} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
           <div className="live-nets-stage" style={{ width: across * px, height: down * px, transform: `rotateX(${v.ax}deg) rotateY(${v.ay}deg)` }}>
             <svg className="live-nets-board" width={across * px} height={down * px} aria-hidden="true">
               <path d={gridPath.join("")} stroke={GRID_COLOUR} strokeWidth={GRID_STROKE * mm} fill="none" />

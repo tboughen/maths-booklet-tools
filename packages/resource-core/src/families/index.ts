@@ -1,6 +1,6 @@
 /**
  * Every question family the engine knows (docs/content/QUESTION-ENGINE.md), by id. A family is added here only once
- * its tests pass; it goes live for staff only after Tim checks its sample sheets.
+ * its tests pass; it goes live once its automated sign-off is recorded in signoffs.json (signoff.ts).
  */
 import type { QuestionFamily } from "../engine/family";
 import { gradientGrid } from "./a7-03-gradient";
