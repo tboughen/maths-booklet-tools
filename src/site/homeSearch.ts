@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import { normalizeCode } from "../bank/model";
+import { normalizeCode } from "../bank/normalizeCode";
 import { bookletTools, pageHref, siteSection, siteSections } from "./registry";
 import { searchTool } from "./toolCatalogue";
 
