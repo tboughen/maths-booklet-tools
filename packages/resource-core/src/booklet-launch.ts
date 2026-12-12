@@ -28,6 +28,13 @@ export const launchSchema = z
     weDo: cardSchema,
     youDo: z.array(cardSchema).min(1).max(LAUNCH_YOU_DO),
     /**
+     * Whiteboards only (Tim, 12 Dec 2026; docs/content/QUESTION-ENGINE.md "Whiteboards on every engine question"): the
+     * build gave this engine question a board of its own (engine-boards.ts). It shows Whiteboards and Another one, with
+     * no Model button: the hand-chosen launch on the skill's first question keeps the Model. An app from before this
+     * flag drops such a launch, as it drops any launch it cannot read.
+     */
+    whiteboards: z.literal(true).optional(),
+    /**
      * The question family the whiteboards come from (docs/content/QUESTION-ENGINE.md), when the engine made them: the
      * family's id and version, the level the launch's question is at, and each whiteboard's level and seed, in order.
      * With it the Model board says "Level n of N" and can make another whiteboard on the spot.
@@ -96,7 +103,7 @@ export function launchSpots(source: LaunchSource, options: Pick<BookletRenderOpt
     const number = lessonLabels(source.booklet.document.lessons[l.lesson])[l.section]?.[l.card];
     const sides = (rendered.lessonPages[l.lesson + 1] ?? rendered.retrievalPage ?? rendered.revisionPage ?? rendered.pages.length + 1) - first;
     const lesson = source.booklet.document.lessons[l.lesson];
-    const ms = modelSection(lesson.sections, l.section);
+    const ms = l.whiteboards ? null : modelSection(lesson.sections, l.section);
     const model = ms == null ? undefined : {
       section: ms, title: lesson.sections[ms].title,
       cards: lesson.sections[ms].cards.slice(0, 2).flatMap((c, ci) => {

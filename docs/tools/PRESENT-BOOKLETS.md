@@ -286,7 +286,14 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   and finds each lesson's sides in the unit PDF by the first printed words of its Worked example, Our turn and
   launched question (`unitLaunches.ts`): at least two must be found, each on one page, all the same distance in.
   A unit printed from another version of a lesson gets no Model buttons for that lesson. Ink keys use
-  `L<lesson number × 5 + launch>`, so a lesson gaining launches never moves another lesson's ink.
+  `L<lesson number × 5 + launch>`, so a lesson gaining launches never moves another lesson's ink; whiteboards-only
+  launches use `L<1000 + lesson number × 60 + launch>` (`unitInk`), and the lesson's place is found from its own
+  launches first, since check in and retrieval questions can repeat elsewhere in the unit.
+- **Whiteboards on every engine question** (Tim, 12 Dec 2026): a launch with `whiteboards: true` is one the build
+  added to an engine-made question (`engine-boards.ts`, docs/content/QUESTION-ENGINE.md). Its question carries the
+  navy "Whiteboards" button and its board offers Easier, Harder and Another one; it puts no Model button anywhere
+  (`launchSpots` gives it no `model`), so the worked section's Model still opens the skill's own launch. The library's
+  Model board count leaves these out.
 - **Parts and working lines** (Tim, 8 Dec 2026, every lesson): in print order. A worked example's
   opening text up to the one that asks is the question; every later text line is working, left off the
   drawing until its step, and a part's working comes back part by part; the last line is the answer

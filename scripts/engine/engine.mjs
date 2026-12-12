@@ -11,6 +11,10 @@
 //                                                              review sheets; see docs/content/QUESTION-ENGINE.md
 //   node scripts/engine/engine.mjs signoff-compare <outDir>    stage 2: solver-answers.json against the hidden key
 //   node scripts/engine/engine.mjs signoff-record <outDir>     stage 3: review.json in, signoffs.json record out
+//   node scripts/engine/engine.mjs boards <source.json> [out.json]
+//                                                              Whiteboards on every engine question: adds a launch for
+//                                                              each card holding one (engine-boards.ts), writes the
+//                                                              source back (or to out.json), prints a summary
 //
 // request.json: { "questions": [ { "family", "level", "seed", "where"?: {feature: value}, "template"?: Card,
 //                                  "avoid"?: [key] } ... ],
@@ -35,6 +39,8 @@ await build({
       'export { sampleSheet } from "./packages/resource-core/src/families/sample-sheet.ts";',
       'export * from "./packages/resource-core/src/families/signoff.ts";',
       'export { renderBooklet } from "./packages/resource-core/src/booklet-render.ts";',
+      'export { engineBoards } from "./packages/resource-core/src/engine-boards.ts";',
+      'export { validateBooklet } from "./packages/resource-core/src/booklet.ts";',
       'export { worksheetPdf } from "./services/graph-mcp/worksheet-pdf.ts";',
     ].join("\n"),
     resolveDir: root,
@@ -173,7 +179,7 @@ if (cmd === "list") {
   process.stdout.write(JSON.stringify({ agreed: result.agreed, compared: result.compared, mismatches: result.mismatches }, null, 2) + "\n");
 } else if (cmd === "signoff-record") {
   const [dir] = args;
-  if (!dir) throw new Error("Usage: engine.mjs signoff-record <outDir>");
+  if (!dir) throw new Error("Usage: engine.mjs signoff-record <outDir> | boards <source.json> [out.json]");
   const read = (name) => { try { return JSON.parse(readFileSync(join(dir, name), "utf8")); } catch { return null; } };
   const report = read("report.json");
   if (!report) throw new Error(`No report.json in ${dir}: run "signoff" first.`);
@@ -188,7 +194,18 @@ if (cmd === "list") {
     writeFileSync(path, JSON.stringify(Object.fromEntries(Object.entries(all).sort(([a], [b]) => a.localeCompare(b))), null, 2) + "\n");
     process.stdout.write(JSON.stringify({ recorded: true, family: report.family, record }, null, 2) + "\n");
   }
+} else if (cmd === "boards") {
+  const [src, dest] = args;
+  if (!src) throw new Error("Usage: engine.mjs boards <source.json> [out.json]");
+  const source = JSON.parse(readFileSync(src, "utf8"));
+  const booklet = e.validateBooklet(source.booklet);
+  const r = e.engineBoards({ booklet, made: Array.isArray(source.made) ? source.made : [], launches: Array.isArray(source.launches) ? source.launches : [] });
+  if (r.added) { source.launches = r.launches; writeFileSync(dest ?? src, JSON.stringify(source, null, 1) + "\n"); }
+  else if (dest) writeFileSync(dest, JSON.stringify(source, null, 1) + "\n");
+  const found = r.placed.filter(Boolean).length;
+  process.stdout.write(JSON.stringify({ engineQuestions: r.placed.length, found, boardsAdded: r.added, launches: r.launches.length,
+    missing: r.missing.map((m) => ({ family: m.ref.family, level: m.ref.level, seed: m.ref.seed, answer: m.ref.answer, reason: m.reason })) }, null, 1) + "\n");
 } else {
-  console.error("Usage: engine.mjs list | make < request.json | sheet <family> <out.pdf> [perLevel] [templates.json] | signoff <family|all> <outDir> | signoff-compare <outDir> | signoff-record <outDir>");
+  console.error("Usage: engine.mjs list | make < request.json | sheet <family> <out.pdf> [perLevel] [templates.json] | signoff <family|all> <outDir> | signoff-compare <outDir> | signoff-record <outDir> | boards <source.json> [out.json]");
   process.exit(2);
 }
