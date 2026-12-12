@@ -168,6 +168,30 @@ taught by that point, so the Q1 board stops at level 2 and fraction gradients wa
 packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
 showing, each card headed with its level and seed).
 
+## Whiteboards on every engine question
+
+Tim, 12 Dec 2026: every question the engine made in a booklet opens Whiteboards in Present, not only the first question
+of each skill (N51), and this is the standard for every engine-first lesson, past and future. A lesson's `made` refs say
+which questions the engine made but not where they printed, so `engine-boards.ts` finds each one and adds a
+**whiteboards-only launch** (`whiteboards: true`) to every card holding one that has no launch yet:
+
+    node scripts/engine/engine.mjs boards <source.json> [out.json]
+
+- **Finding a question.** The ref is made again and matched to a card, or a part a), b) ... of a card, by its hidden
+  answers; else its words with its answer (a part whose instruction moved to the card, help that adds or drops steps);
+  else its layout with the card as its own template; else its words item for item (drawings laid out for their place).
+  A question changed by hand past all four is reported under `missing` and gets no board. Refs from a family version
+  the app no longer has are reported too.
+- **The board.** Twelve cards from the question's family at its level (the card itself is the layout when the question is
+  the whole card; a part's board uses the family's own card), never repeating a booklet question or another board's
+  whiteboard; a level with few questions (numbers to 5) gets fewer cards, then may repeat the other boards' ones.
+  `maxLevel` is the highest level of that family printed so far in the lesson (levels taught so far). A card with a
+  hand-chosen launch keeps it; running the command again adds nothing.
+- **No Model.** These launches put no Model button on any worked section, so the Model on a Worked example still opens
+  the skill's own launch. A Present from before 12 Dec 2026 cannot read the flag and leaves these launches out.
+- **Builds.** `build-booklet.mjs` runs the command on the lesson's `source.json` before its checks and lists what it
+  could not place as a warning, so every lesson built from now on gets the boards with nothing more to write.
+
 ## Shadow questions in the Question Bank
 
 Tim, 10 Dec 2026. A **Shadow question** switch sits first in the Question Bank's answer controls, in the same order on the

@@ -37,3 +37,14 @@ export function unitOffset(pages: string[], source: LaunchSource, spots: LaunchS
   // Two cards at least, and one place that fits them all.
   return fits?.size === 1 && marked >= 2 ? [...fits][0] : null;
 }
+
+/**
+ * A unit board's number in its ink keys (`L<n>`), stable while lessons gain launches. Hand launches keep the numbers
+ * they have had since 8 Dec 2026 (lesson n's launch k is 5n + k + 1); whiteboards-only launches (12 Dec 2026) count
+ * from 1000 + 60 per lesson, so the two never meet.
+ */
+export function unitInk(lessonNumber: number, launch: number, whiteboards: boolean, at: number): number {
+  if (whiteboards) return 1000 + lessonNumber * 60 + launch;
+  const n = lessonNumber * 5 + launch + 1;
+  return n <= 99 ? n : at + 1;
+}

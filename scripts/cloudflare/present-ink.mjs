@@ -23,7 +23,7 @@ export function soundRecord(record) {
     // A side number, or a launch card's (L1e, L1o, L1y1 to L1y10, Working paper L1w1 to L1w10, the board's own L1b,
     // L1by1 to L1by10 and L1bw1 to L1bw10; the old L1i and L1w: docs/tools/PRESENT-BOOKLETS.md "Model board"), or a
     // live tool's (live-…, docs/tools/LIVE-TOOLS.md).
-    if (!/^(\d{1,3}|L[1-9]\d?(e|o|i|w|b?[wy]([1-9]|10)|b)|live-[0-9a-z]{1,8})$/.test(side) || !Array.isArray(strokes)) return false;
+    if (!/^(\d{1,3}|L[1-9]\d{0,3}(e|o|i|w|b?[wy]([1-9]|10)|b)|live-[0-9a-z]{1,8})$/.test(side) || !Array.isArray(strokes)) return false;
     for (const s of strokes) if (!s || typeof s.id !== 'string' || !Array.isArray(s.points) || (s.kind !== 'pen' && s.kind !== 'highlighter')) return false;
   }
   // What the class saw on each live tool (its address and step): small plain objects under the tool's ink key.

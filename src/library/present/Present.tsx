@@ -35,7 +35,7 @@ import { useDisplayClock } from "./useDisplayClock";
 
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
 import { useTouchScroll } from "./touchScroll";
-import { plain, unitOffset } from "./unitLaunches";
+import { plain, unitInk, unitOffset } from "./unitLaunches";
 import { ModelBoard, WhiteboardIcon, type LocalInk, type ModelDrawer, type ModelEngine, type ModelKey, type ModelStart } from "./ModelBoard";
 import type { Launch, LaunchSource, LaunchSpot, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
 import "./present.css";
@@ -165,12 +165,15 @@ function useLaunches(list: Library, build?: PresentBuild, pupil?: PDFDocumentPro
       const eng = read.some((x) => x.source?.launches.some((l) => l.made)) ? await import("../../../packages/resource-core/src/engine-launch") : undefined;
       read.forEach(({ r, source }, li) => {
         if (!source?.launches.length) return;
-        const one = lessonLaunches(core, source, eng), offset = unitOffset(pages, source, one.spots);
+        // Whiteboards-only launches (one on every engine question) can sit on check in and retrieval cards whose words
+        // repeat elsewhere in the unit: the lesson's place is found from its own launches first.
+        const one = lessonLaunches(core, source, eng), own = one.spots.filter((s) => !source.launches[s.launch]?.whiteboards);
+        const offset = (own.length ? unitOffset(pages, source, own) : null) ?? unitOffset(pages, source, one.spots);
         if (offset == null) return;
         const n = Number(/\.(\d+)/.exec(r.lesson ?? "")?.[1] ?? li + 1);
         one.spots.forEach((spot) => {
           const at = parts.length;
-          parts.push({ launch: source.launches[spot.launch], draw: one.draw(spot.launch), engine: () => one.engine(spot.launch), ink: n * 5 + spot.launch + 1 <= 99 ? n * 5 + spot.launch + 1 : at + 1 });
+          parts.push({ launch: source.launches[spot.launch], draw: one.draw(spot.launch), engine: () => one.engine(spot.launch), ink: unitInk(n, spot.launch, !!source.launches[spot.launch]?.whiteboards, at) });
           spots.push({ ...spot, launch: at, side: spot.side + offset, sides: pupil.numPages, ...(spot.model ? { model: { ...spot.model, cards: spot.model.cards.map((c) => ({ ...c, side: c.side + offset })) } } : {}) });
         });
       });

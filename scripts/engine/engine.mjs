@@ -6,6 +6,10 @@
 //   node scripts/engine/engine.mjs make < request.json         cards for a request (below), as JSON on stdout
 //   node scripts/engine/engine.mjs sheet <family> <out.pdf> [perLevel] [templates.json]
 //                                                              a family's sample sheet (answers showing) for Tim
+//   node scripts/engine/engine.mjs boards <source.json> [out.json]
+//                                                              Whiteboards on every engine question: adds a launch for
+//                                                              each card holding one (engine-boards.ts), writes the
+//                                                              source back (or to out.json), prints a summary
 //
 // request.json: { "questions": [ { "family", "level", "seed", "where"?: {feature: value}, "template"?: Card,
 //                                  "avoid"?: [key] } ... ],
@@ -29,6 +33,8 @@ await build({
       'export { FAMILIES, familyById } from "./packages/resource-core/src/families/index.ts";',
       'export { sampleSheet } from "./packages/resource-core/src/families/sample-sheet.ts";',
       'export { renderBooklet } from "./packages/resource-core/src/booklet-render.ts";',
+      'export { engineBoards } from "./packages/resource-core/src/engine-boards.ts";',
+      'export { validateBooklet } from "./packages/resource-core/src/booklet.ts";',
       'export { worksheetPdf } from "./services/graph-mcp/worksheet-pdf.ts";',
     ].join("\n"),
     resolveDir: root,
@@ -116,7 +122,18 @@ if (cmd === "list") {
   const issues = rendered.issues.filter((i) => !/photocopier/.test(i.message));
   process.stdout.write(JSON.stringify({ pdf: resolve(out), pages: rendered.pages.length, issues }) + "\n");
   if (issues.length) process.exitCode = 1;
+} else if (cmd === "boards") {
+  const [src, dest] = args;
+  if (!src) throw new Error("Usage: engine.mjs boards <source.json> [out.json]");
+  const source = JSON.parse(readFileSync(src, "utf8"));
+  const booklet = e.validateBooklet(source.booklet);
+  const r = e.engineBoards({ booklet, made: Array.isArray(source.made) ? source.made : [], launches: Array.isArray(source.launches) ? source.launches : [] });
+  if (r.added) { source.launches = r.launches; writeFileSync(dest ?? src, JSON.stringify(source, null, 1) + "\n"); }
+  else if (dest) writeFileSync(dest, JSON.stringify(source, null, 1) + "\n");
+  const found = r.placed.filter(Boolean).length;
+  process.stdout.write(JSON.stringify({ engineQuestions: r.placed.length, found, boardsAdded: r.added, launches: r.launches.length,
+    missing: r.missing.map((m) => ({ family: m.ref.family, level: m.ref.level, seed: m.ref.seed, answer: m.ref.answer, reason: m.reason })) }, null, 1) + "\n");
 } else {
-  console.error("Usage: engine.mjs list | make < request.json | sheet <family> <out.pdf> [perLevel] [templates.json]");
+  console.error("Usage: engine.mjs list | make < request.json | sheet <family> <out.pdf> [perLevel] [templates.json] | boards <source.json> [out.json]");
   process.exit(2);
 }

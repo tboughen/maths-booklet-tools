@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { a7Booklet } from "./booklet-fixtures";
+import { launchSpots, readLaunchSource, type Launch } from "./booklet-launch";
+import { validateBooklet, type Booklet } from "./booklet";
+import { engineBoards, placeEngineQuestions, type MadeRef } from "./engine-boards";
+import { makeQuestion } from "./engine/family";
+import { familyById } from "./families";
+import type { Card } from "./schema";
+
+const FAMILY = "a4.04-multiply-powers";
+const family = familyById(FAMILY)!;
+const SECTION = a7Booklet.document.lessons[0].sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+
+/** The A7 fixture with its first Your turn replaced by engine questions: whole cards, then one card of parts a) b). */
+function lesson() {
+  const booklet = JSON.parse(JSON.stringify(a7Booklet)) as Booklet;
+  const made: MadeRef[] = [];
+  const note = (level: number, seed: string, template?: unknown) => {
+    const q = makeQuestion(family, level, seed, template ? { template: template as Card } : {});
+    made.push({ lesson: booklet.document.lessons[0].code, ...q.ref, key: family.key(q.values), answer: q.answer });
+    return q.card;
+  };
+  const whole = [note(1, "T-1"), note(2, "T-2"), note(3, "T-3")];
+  const parts = [note(1, "T-4", { title: "", items: [], form: "part" }), note(2, "T-5", { title: "", items: [], form: "part" })];
+  const partCard = { title: "", items: [{ type: "text", text: "Simplify." }, ...parts.map((c) => ({ type: "part", text: (c.items[0] as { text: string }).text, items: c.items.slice(1) }))] } as unknown as Card;
+  booklet.document.lessons[0].sections[SECTION].cards = [...whole, partCard];
+  return { booklet: validateBooklet(booklet), made };
+}
+
+describe("whiteboards on every engine question", () => {
+  it("finds every engine question on the page: whole cards and parts", () => {
+    const { booklet, made } = lesson();
+    expect(placeEngineQuestions(booklet, made)).toEqual([
+      { lesson: 0, section: SECTION, card: 0 }, { lesson: 0, section: SECTION, card: 1 }, { lesson: 0, section: SECTION, card: 2 },
+      { lesson: 0, section: SECTION, card: 3, part: 1 }, { lesson: 0, section: SECTION, card: 3, part: 2 },
+    ]);
+  });
+
+  it("gives each card a whiteboards-only launch at its question's level, offering only levels taught so far", () => {
+    const { booklet, made } = lesson();
+    const r = engineBoards({ booklet, made });
+    expect(r.missing).toEqual([]);
+    expect(r.added).toBe(4);
+    expect(r.launches.map((l) => [l.card, l.made?.level, l.made?.maxLevel, l.whiteboards])).toEqual([[0, 1, 1, true], [1, 2, 2, true], [2, 3, 3, true], [3, 1, 3, true]]);
+    for (const l of r.launches) expect(l.youDo).toHaveLength(10);
+    // No whiteboard repeats a booklet question or another board's.
+    const keys = r.launches.flatMap((l) => l.made!.youDo!.map((w) => family.key(makeQuestion(family, w.level, w.seed!, l.card === 3 ? {} : { template: booklet.document.lessons[0].sections[SECTION].cards[l.card] }).values)));
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const m of made) expect(keys).not.toContain(m.key!);
+  });
+
+  it("keeps a hand-chosen launch on its card, and adds nothing when run again", () => {
+    const { booklet, made } = lesson();
+    const card = booklet.document.lessons[0].sections[SECTION].cards[0];
+    const own: Launch = { lesson: 0, section: SECTION, card: 0, skill: "Own", instruction: "", iDo: card, weDo: card, youDo: [card] };
+    const first = engineBoards({ booklet, made, launches: [own] });
+    expect(first.launches[0]).toBe(own);
+    expect(first.added).toBe(3);
+    const again = engineBoards({ booklet, made, launches: first.launches });
+    expect(again.added).toBe(0);
+    expect(again.launches).toEqual(first.launches);
+  });
+
+  it("reports a question it cannot find, and one from a family version the app no longer has", () => {
+    const { booklet, made } = lesson();
+    const r = engineBoards({ booklet, made: [...made, { ...made[0], seed: "NOT-ON-THE-PAGE" }, { ...made[1], version: 99 }] });
+    expect(r.missing.map((m) => m.ref.seed)).toEqual(["NOT-ON-THE-PAGE", "T-2"]);
+  });
+
+  it("puts Whiteboards on the question but no Model button: the skill's own launch keeps the Model", () => {
+    const { booklet, made } = lesson();
+    const source = readLaunchSource({ booklet, launches: engineBoards({ booklet, made }).launches })!;
+    expect(source.launches).toHaveLength(4);
+    const spots = launchSpots(source);
+    expect(spots).toHaveLength(4);
+    for (const s of spots) expect(s.model).toBeUndefined();
+  });
+});
