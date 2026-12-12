@@ -23,6 +23,9 @@ import { A4_FORMULAE } from "./a4-formulae";
 import { GM2_PLANE } from "./gm2-plane";
 import { GM2_SOLIDS } from "./gm2-solids";
 import { GM2_PROPERTIES } from "./gm2-properties";
+import { NP3_ORDER } from "./np3-order";
+import { NP3_DECIMALS } from "./np3-decimals";
+import { NP3_ROUNDING } from "./np3-rounding";
 import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
@@ -69,7 +72,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */

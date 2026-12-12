@@ -198,6 +198,42 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `gm2.10-quadrilateral-from-facts` | GM2.10 | 1 Sides and angles · 2 Diagonals · 3 Sides and diagonals · 4 Two possible shapes | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
 | `gm2.10-true-false` | GM2.10 | 1 Sides and angles · 2 Diagonals | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
 | `gm2.10-quadrilateral-lengths` | GM2.10 | 1 Perimeter from the name · 2 Diagonals · 3 Side from the perimeter | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `np3.01-digit-value` | NP3.01 | 1 Integers to a million · 2 Integers to ten million · 3 Decimals · 4 Name the place | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.01-partition` | NP3.01 | 1 Parts of an integer · 2 Place-value words · 3 Parts of a decimal · 4 The missing part | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.01-wrong-step` | NP3.01 | 1 Integers · 2 Decimals · 3 Missing zeros | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.02-number-line` | NP3.02 | 1 Read the arrows · 2 Mark the numbers · 3 Use symmetry about 0 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.02-order-integers` | NP3.02 | 1 Positive numbers · 2 Mixed signs · 3 All negative · 4 Find the mistake | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.02-symmetry` | NP3.02 | 1 The number opposite · 2 Further from 0 · 3 Work backwards | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.03-number-line` | NP3.03 | 1 Read tenths · 2 Read hundredths · 3 Mark the numbers · 4 Other intervals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.03-order-decimals` | NP3.03 | 1 One decimal place · 2 Two decimal places · 3 The same digits | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.04-compare` | NP3.04 | 1 Whole numbers · 2 Negative numbers · 3 Decimals · 4 Fractions (extension) | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.04-correct-sign` | NP3.04 | 1 Negative numbers · 2 Decimals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.04-signs` | NP3.04 | 1 Not equal to · 2 Or equal to · 3 At least, at most | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.05-chain` | NP3.05 | 1 Three whole numbers · 2 With negatives · 3 With decimals · 4 Four numbers | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.05-missing` | NP3.05 | 1 The integer in the gap · 2 The decimal in the gap · 3 Every integer in the gap · 4 Find the mistake | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.06-correct-order` | NP3.06 | 1 Same whole number · 2 Up to 3 dp · 3 Different whole numbers | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.06-largest-smallest` | NP3.06 | 1 Tenths and hundredths · 2 Up to 3 dp · 3 Zeros as place holders | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.06-order-decimals` | NP3.06 | 1 Same whole number · 2 Different whole numbers · 3 Zeros in the number · 4 3 dp against 1 dp | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.07-largest-smallest` | NP3.07 | 1 Positive integers and decimals · 2 Negative decimals · 3 Both signs | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.07-missing-number` | NP3.07 | 1 Integer missing, positive · 2 Integer missing, negative · 3 One decimal place missing | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.07-order-mixed` | NP3.07 | 1 Positive integers and decimals · 2 Negative decimals · 3 Both signs | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.08-round` | NP3.08 | 1 Nearest 10 · 2 Nearest 100 · 3 Nearest 1000 · 4 Halfway and across a boundary · 5 Decimals to the nearest 10 or 100 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.08-rounds-to` | NP3.08 | 1 Nearest 10 · 2 Nearest 100 · 3 Nearest 1000 · 4 Halfway numbers | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.08-wrong-step` | NP3.08 | 1 Lost zeros or the wrong place · 2 The wrong way or rounded twice · 3 Halfway and across a boundary | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.09-round` | NP3.09 | 1 One decimal place · 2 Two decimal places · 3 Halfway and up to the next ten | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.09-rounds-to` | NP3.09 | 1 Which numbers round to it · 2 Two decimal places and halfway · 3 The missing digit | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.10-midpoint` | NP3.10 | 1 Even gap · 2 Odd gap · 3 Decimals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.10-midpoint-line` | NP3.10 | 1 Ones · 2 Steps of 2, 5 or 10 · 3 Tenths | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.10-other-end` | NP3.10 | 1 Other number larger · 2 Other number smaller · 3 Decimals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.11-round` | NP3.11 | 1 One decimal place · 2 Two decimal places · 3 Keep the zero · 4 Three decimal places | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.11-rounds-to` | NP3.11 | 1 One decimal place · 2 Two decimal places · 3 The missing digit | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.11-wrong-step` | NP3.11 | 1 The wrong way or the wrong place · 2 Rounded twice · 3 Keep the zero | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.12-round` | NP3.12 | 1 Whole numbers · 2 Decimals over 1 · 3 Decimals under 1 · 4 Up to the next power of ten | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.12-rounds-to` | NP3.12 | 1 Whole numbers · 2 Decimals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.12-wrong-step` | NP3.12 | 1 Whole numbers · 2 Rounded twice · 3 Decimals under 1 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.13-check-answer` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.13-estimate` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps · 4 A number under 1 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.13-wrong-step` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
 
 **Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
 `eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
