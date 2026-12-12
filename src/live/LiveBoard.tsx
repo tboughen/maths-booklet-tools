@@ -13,7 +13,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { AnnotationLayer, type AnnotationSettings } from "../bank/AnnotationLayer";
 import type { Stroke } from "../bank/annotations";
-import { CUBE_NET_NAMES, makeNet, type Envelope } from "../../packages/net-core/src/index";
+import { addSquare, CUBE_NET_NAMES, makeNet, type Envelope } from "../../packages/net-core/src/index";
 import { LiveGraph } from "./graph/LiveGraph";
 import { axesFor, fitGraphView, readSetup, type GraphSetup, type GraphView } from "./graph/liveGraph";
 import { LiveNets } from "./nets/LiveNets";
@@ -57,6 +57,8 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
   const [build, setBuild] = useState(false);
   const [setup, setSetup] = useState(false);
   const [zoom, setZoom] = useState(1);
+  /** What the lesson's link opens: its nets lead the picker, so the board's link to the page is plain. */
+  const origin = useMemo(() => stateOf(url), [url]);
 
   const href = liveStateHref(state);
   const report = useRef(onView);
@@ -91,6 +93,9 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
 
   // Set up closes on a click anywhere else, as the ribbon's cards do.
   const setupBox = useRef<HTMLDivElement>(null);
+  const setupButtonRef = useRef<HTMLButtonElement>(null);
+  /** After a choice, focus goes back to the button, so the clicker's keys still reach the board. */
+  const closeSetup = () => { setSetup(false); requestAnimationFrame(() => setupButtonRef.current?.focus()); };
   useEffect(() => {
     if (!setup) return;
     const away = (e: PointerEvent) => {
@@ -104,15 +109,16 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
 
   const card = (frame: LiveFrame) => {
     steps.current = frame.steps;
-    const setupButton = <button type="button" className={`present-model-button${setup ? " is-on" : ""}`} data-popup="setup" aria-expanded={setup} onClick={() => setSetup(!setup)}>Set up</button>;
+    const setupButton = <button ref={setupButtonRef} type="button" className={`present-model-button${setup ? " is-on" : ""}`} data-popup="setup" aria-expanded={setup} onClick={() => setSetup(!setup)}>{state.tool === "nets" ? "Choose net" : "Set up"}</button>;
     return <ToolCard frame={frame} zoom={zoom} setZoom={setZoom} ink={ink} tint={tint} setup={setupButton} />;
   };
 
   return (
     <div className={`present-model present-live-board is-colour${inPage ? " is-in-page" : ""}`} style={{ cursor }} role="region" onKeyDown={inPage ? stepKey : undefined} aria-label={`Live tool: ${title}`}>
       <div className="present-model-sheet">
-        {setup && <div ref={setupBox} className="live-setup" role="group" aria-label="Set up">
-          {state.tool === "graph" ? <GraphSetupCard setup={state.setup} onSetup={changeGraph} /> : <NetsSetupCard envelope={state.envelope} netIndex={nets.net} build={build} setBuild={setBuild} onEnvelope={changeNets} />}
+        {setup && <div ref={setupBox} className={`live-setup${state.tool === "nets" ? " is-nets" : ""}`} role="group" aria-label={state.tool === "nets" ? "Choose net" : "Set up"}>
+          {state.tool === "graph" ? <GraphSetupCard setup={state.setup} onSetup={changeGraph} /> : <NetsPicker envelope={state.envelope} netIndex={nets.net} lesson={question && origin.tool === "nets" ? origin.envelope : null} build={build}
+            onPick={(e, net = 0, drawing = false) => { setBuild(drawing); changeNets(e); setNets(netsStart(net)); closeSetup(); }} onBuild={(b) => { setBuild(b); closeSetup(); }} />}
         </div>}
         <div className={`present-model-cards is-live${question ? "" : " is-alone"}`}>
           {question && <section className="present-model-card">
@@ -195,22 +201,80 @@ function GraphSetupCard({ setup, onSetup }: { setup: GraphSetup; onSetup: (s: Gr
   </>;
 }
 
-function NetsSetupCard({ envelope, netIndex, build, setBuild, onEnvelope }: { envelope: Envelope; netIndex: number; build: boolean; setBuild: (b: boolean) => void; onEnvelope: (e: Envelope, fresh?: boolean) => void }) {
-  const net = envelope.document.nets[netIndex] ?? envelope.document.nets[0];
+/** Nets that are not nets of a cube, for "will it fold?": each folds and stops short on the board. */
+const NOT_NETS: [number, number][][] = [
+  [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [3, 1]],
+  [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+  [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [2, 1]],
+];
+
+/** One net of an envelope drawn small, from its faces' corners, so every kind of net has a picture. */
+function NetPicture({ envelope, index }: { envelope: Envelope; index: number }) {
+  const faces = (envelope.document.nets[index] ?? envelope.document.nets[0]).faces.filter((f) => f.show === "show");
+  const pts = faces.flatMap((f) => f.points);
+  if (!pts.length) return <svg viewBox="0 0 80 56" aria-hidden="true" />;
+  const xs = pts.map((p) => p[0]),
+    ys = pts.map((p) => p[1]);
+  const x0 = Math.min(...xs),
+    y0 = Math.min(...ys),
+    w = Math.max(...xs) - x0 || 1,
+    h = Math.max(...ys) - y0 || 1;
+  const u = Math.min(76 / w, 52 / h),
+    ox = (80 - w * u) / 2,
+    oy = (56 - h * u) / 2;
+  return (
+    <svg viewBox="0 0 80 56" aria-hidden="true">
+      {faces.map((f) => <polygon key={f.id} points={f.points.map(([x, y]) => `${(ox + (x - x0) * u).toFixed(1)},${(oy + (y - y0) * u).toFixed(1)}`).join(" ")} />)}
+    </svg>
+  );
+}
+
+function cellsNet(e: Envelope, netIndex: number, cells: readonly (readonly [number, number])[]): Envelope {
+  let n = oneSquare(e, netIndex);
+  const id = n.document.nets[netIndex].id;
+  for (const [x, y] of cells.slice(1)) n = addSquare(n, id, 1 + x - cells[0][0], 1 + y - cells[0][1]);
+  return n;
+}
+
+/**
+ * Choose net (Tim, 12 Dec 2026: the old Set up was "quite obtuse"): pictures, never names. A lesson's own nets come
+ * first, then the eleven cube nets and a cuboid, some that are not nets, and drawing one from a single square.
+ */
+function NetsPicker({ envelope, netIndex, lesson, build, onPick, onBuild }: { envelope: Envelope; netIndex: number; lesson: Envelope | null; build: boolean; onPick: (e: Envelope, net?: number, drawing?: boolean) => void; onBuild: (b: boolean) => void }) {
+  const at = envelope.document.nets[netIndex] ? netIndex : 0;
+  const id = envelope.document.nets[at].id;
+  const presets = useMemo(
+    () => [
+      ...CUBE_NET_NAMES.map((name, i) => ({ name, label: i === 4 ? "Cross" : i === 9 ? "Staircase" : name.split(",")[0], e: makeNet(envelope, id, { type: "cube", net: i + 1, side: 1 }) })),
+      { name: "Cuboid", label: "Cuboid", e: makeNet(envelope, id, { type: "cuboid", length: 3, width: 1, height: 2 }) },
+    ],
+    [envelope, id],
+  );
+  const notNets = useMemo(() => NOT_NETS.flatMap((c) => {
+    try {
+      return [cellsNet(envelope, at, c)];
+    } catch {
+      return [];
+    }
+  }), [envelope, at]);
+  const pick = (key: string, label: string, name: string, e: Envelope, index: number, onClick: () => void, not = false) => (
+    <button key={key} type="button" className={`live-pick${not ? " is-not" : ""}`} aria-label={name} onClick={onClick}>
+      <NetPicture envelope={e} index={index} />
+      <small>{label}</small>
+    </button>
+  );
   return <>
-    <label className="live-setup-row">Net
-      <select value="" onChange={(e) => {
-        const v = e.target.value;
-        if (!v) return;
-        setBuild(false);
-        onEnvelope(v === "cuboid" ? makeNet(envelope, net.id, { type: "cuboid", length: 3, width: 1, height: 2 }) : makeNet(envelope, net.id, { type: "cube", net: +v, side: 1 }), true);
-      }}>
-        <option value="">Choose a net…</option>
-        <optgroup label="Cube">{CUBE_NET_NAMES.map((n, i) => <option key={n} value={i + 1}>{n}</option>)}</optgroup>
-        <option value="cuboid">Cuboid</option>
-      </select>
-    </label>
-    <button type="button" aria-pressed={build} onClick={() => setBuild(!build)}>Build your own</button>
-    {build && <button type="button" onClick={() => onEnvelope(oneSquare(envelope, netIndex), true)}>Start from one square</button>}
+    {lesson && <>
+      <h4>This question</h4>
+      <div className="live-picks">{lesson.document.nets.map((n, i) => pick(n.id, String.fromCharCode(65 + i), `This question's net ${String.fromCharCode(65 + i)}`, lesson, i, () => onPick(lesson, i)))}</div>
+    </>}
+    <h4>Cube nets</h4>
+    <div className="live-picks">{presets.map((o) => pick(o.name, o.label, o.name, o.e, at, () => onPick(o.e, at)))}</div>
+    <h4>Not nets</h4>
+    <div className="live-picks">{notNets.map((e, i) => pick(`not${i}`, "Not a net", `Not a net ${i + 1}`, e, at, () => onPick(e, at), true))}</div>
+    <div className="live-setup-row">
+      <button type="button" onClick={() => onPick(oneSquare(envelope, at), at, true)}>Draw your own</button>
+      <button type="button" aria-pressed={build} onClick={() => onBuild(!build)}>Add or take away squares</button>
+    </div>
   </>;
 }

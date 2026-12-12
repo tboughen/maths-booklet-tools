@@ -24,11 +24,14 @@ same tool set up for its question, over the booklet in Present.
 
 ## Folding nets
 
-- Opens with the cross net of a cube. In Set up, `Net` chooses any of the 11 cube nets or a cuboid; `Build your own`
-  adds a square where you tap the grid and takes one away when you tap it.
+- Opens with the cross net of a cube. `Choose net` (Tim, 12 Dec 2026: pictures, never names) shows the lesson
+  question's own nets first (opened from a lesson), then the 11 cube nets and a cuboid, three that are not nets, and
+  `Draw your own` (one square; tap the grid to add squares, tap a square to take it away). `Add or take away squares`
+  edits the net on the board the same way. It still writes only the address's `#nets=` value.
 - The steps fold one face each (`Next fold`), and `Back` lays the last one flat. The slider beside the dots folds
   every face together. Drag to turn the net (with the pen out, the rail's Move hand turns it, so a pen stroke never
-  does). Tap a face to put a dot on it (tap again to take it off).
+  does). The board rests at one gentle angle and never turns by itself as the net folds (Tim, 12 Dec 2026);
+  double-click puts a turned board back. Tap a face to put a dot on it (tap again to take it off).
 - Faces must be the net's printed rectangles (cubes and cuboids). Prism, pyramid and curved nets are shown flat,
   exactly as printed.
 - Links: `/live-tools?live=nets#nets=…`, the same envelope the Nets tool saves (`packages/net-core`). A link with
