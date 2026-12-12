@@ -93,6 +93,9 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
 
   // Set up closes on a click anywhere else, as the ribbon's cards do.
   const setupBox = useRef<HTMLDivElement>(null);
+  const setupButtonRef = useRef<HTMLButtonElement>(null);
+  /** After a choice, focus goes back to the button, so the clicker's keys still reach the board. */
+  const closeSetup = () => { setSetup(false); requestAnimationFrame(() => setupButtonRef.current?.focus()); };
   useEffect(() => {
     if (!setup) return;
     const away = (e: PointerEvent) => {
@@ -106,7 +109,7 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
 
   const card = (frame: LiveFrame) => {
     steps.current = frame.steps;
-    const setupButton = <button type="button" className={`present-model-button${setup ? " is-on" : ""}`} data-popup="setup" aria-expanded={setup} onClick={() => setSetup(!setup)}>{state.tool === "nets" ? "Choose net" : "Set up"}</button>;
+    const setupButton = <button ref={setupButtonRef} type="button" className={`present-model-button${setup ? " is-on" : ""}`} data-popup="setup" aria-expanded={setup} onClick={() => setSetup(!setup)}>{state.tool === "nets" ? "Choose net" : "Set up"}</button>;
     return <ToolCard frame={frame} zoom={zoom} setZoom={setZoom} ink={ink} tint={tint} setup={setupButton} />;
   };
 
@@ -115,7 +118,7 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
       <div className="present-model-sheet">
         {setup && <div ref={setupBox} className={`live-setup${state.tool === "nets" ? " is-nets" : ""}`} role="group" aria-label={state.tool === "nets" ? "Choose net" : "Set up"}>
           {state.tool === "graph" ? <GraphSetupCard setup={state.setup} onSetup={changeGraph} /> : <NetsPicker envelope={state.envelope} netIndex={nets.net} lesson={question && origin.tool === "nets" ? origin.envelope : null} build={build}
-            onPick={(e, net = 0, drawing = false) => { setBuild(drawing); changeNets(e); setNets(netsStart(net)); setSetup(false); }} onBuild={(b) => { setBuild(b); setSetup(false); }} />}
+            onPick={(e, net = 0, drawing = false) => { setBuild(drawing); changeNets(e); setNets(netsStart(net)); closeSetup(); }} onBuild={(b) => { setBuild(b); closeSetup(); }} />}
         </div>}
         <div className={`present-model-cards is-live${question ? "" : " is-alone"}`}>
           {question && <section className="present-model-card">
@@ -247,7 +250,13 @@ function NetsPicker({ envelope, netIndex, lesson, build, onPick, onBuild }: { en
     ],
     [envelope, id],
   );
-  const notNets = useMemo(() => NOT_NETS.map((c) => cellsNet(envelope, at, c)), [envelope, at]);
+  const notNets = useMemo(() => NOT_NETS.flatMap((c) => {
+    try {
+      return [cellsNet(envelope, at, c)];
+    } catch {
+      return [];
+    }
+  }), [envelope, at]);
   const pick = (key: string, label: string, name: string, e: Envelope, index: number, onClick: () => void, not = false) => (
     <button key={key} type="button" className={`live-pick${not ? " is-not" : ""}`} aria-label={name} onClick={onClick}>
       <NetPicture envelope={e} index={index} />
