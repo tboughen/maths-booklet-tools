@@ -28,7 +28,8 @@ same tool set up for its question, over the booklet in Present.
   adds a square where you tap the grid and takes one away when you tap it.
 - The steps fold one face each (`Next fold`), and `Back` lays the last one flat. The slider beside the dots folds
   every face together. Drag to turn the net (with the pen out, the rail's Move hand turns it, so a pen stroke never
-  does). Tap a face to put a dot on it (tap again to take it off).
+  does). The board rests at one gentle angle and never turns by itself as the net folds (Tim, 12 Dec 2026);
+  double-click puts a turned board back. Tap a face to put a dot on it (tap again to take it off).
 - Faces must be the net's printed rectangles (cubes and cuboids). Prism, pyramid and curved nets are shown flat,
   exactly as printed.
 - Links: `/live-tools?live=nets#nets=…`, the same envelope the Nets tool saves (`packages/net-core`). A link with
