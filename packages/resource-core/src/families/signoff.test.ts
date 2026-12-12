@@ -83,6 +83,8 @@ describe("automated family sign-off: blind solver", () => {
     expect(one("−5", "5")).toBe(false);
     expect(one("(2, 300)", "(2300)")).toBe(false);
     expect(one("4.5 km", "4.5")).toBe(true);
+    expect(one("057°", "57°")).toBe(true);
+    expect(one("0.5", ".5")).toBe(true);
     expect(one("£2.40", "2.40")).toBe(true);
     expect(one("3*x* + 2", "3x+2")).toBe(true);
   });

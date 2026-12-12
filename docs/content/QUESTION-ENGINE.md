@@ -102,6 +102,8 @@ free checks only (all passed; `note` says so); each gets the solver and review a
 Cost, measured on `gm8.13-bearing-angles` (3 levels): checks about 5 seconds; solver about 70k subagent tokens
 (Sonnet, 15 questions, 15 agreed); reviewer about 95k (Opus, 30 cards). It found six real problems on a family
 already live (labels on the north line, a level that never needs subtracting 180, a level name that does not match).
+The v2 fix took three solver and reviewer rounds (each round about 170k tokens) before the reviewer passed it. The
+solver prompt now gives the number of questions: a first solver read only 10 of 15 pages.
 `signoff all <dir> --no-pdf` runs the free checks on every family in about 2 minutes.
 
 ## Families so far (pilot, A7)
@@ -124,7 +126,7 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `gm8.07-loci-regions` | GM8.07 | 1 Two conditions · 2 Three conditions | new |
 | `gm8.08-plans-elevations` | GM8.08 | 1 Front elevation · 2 Side elevation · 3 Plan | new (elevations tool) |
 | `gm8.12-two-leg-route` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
-| `gm8.13-bearing-angles` | GM8.13 (GM8.11) | 1 Bearing back · 2 Angle in a triangle · 3 Bearing from an angle | new |
+| `gm8.13-bearing-angles` | GM8.13 (GM8.11) | 1 Bearing back · 2 Angle between two bearings · 3 Bearing from an angle | new; v2 12 Dec (first full automated sign-off): level 1 bearings over 180° too, labels clear of lines and arcs, plain angle labels |
 | `gm8.13-locate-by-bearings` | GM8.13 | 1 North of AB · 2 South of AB | new |
 | `elc1.read-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new (ELC1 engine-first, pictures from the early number tool) |
 | `elc1.write-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new |
