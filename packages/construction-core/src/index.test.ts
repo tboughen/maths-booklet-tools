@@ -89,8 +89,13 @@ describe("construction drawings", () => {
     expect(pupil).toContain(">X<");
     e = c.perpendicularAtPoint(e, { point: "M", a: "A", b: "B", firstStep: true });
     expect(role("pa1-arc1")).toBe("given");
-    expect(role("pa1-arc2")).toBe("given");
+    // One long arc from P through X and Y by default (Tim, 12 Dec 2026); "two" keeps two short arcs.
+    const long = e.document.objects.find((o) => o.id === "pa1-arc1") as { sweep: number };
+    expect(Math.abs(long.sweep)).toBeGreaterThan(180);
+    expect(role("pa1-arc2")).toBeUndefined();
     expect(role("pa1-arc3")).toBe("answer");
+    const two = c.perpendicularAtPoint(c.validate(e0), { point: "M", a: "A", b: "B", firstStep: true, firstArc: "two" });
+    expect(two.document.objects.filter((o) => o.group === "pa1" && o.type === "arc" && o.role === "given")).toHaveLength(2);
     // Without the option nothing of the construction is on the pupil copy.
     const plain = c.perpendicularFromPoint(c.validate(e0), { point: "P", a: "A", b: "B" });
     expect([...plain.document.points, ...plain.document.objects].filter((x) => x.group === "pf1" && x.role === "given")).toHaveLength(0);

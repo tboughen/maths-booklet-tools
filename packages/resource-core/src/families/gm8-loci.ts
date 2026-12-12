@@ -107,7 +107,7 @@ export const perpendicular: QuestionFamily<PerpValues> = {
       v.kind === "from"
         ? "Use a ruler and compasses to construct the perpendicular from *P* to the line *AB*."
         : "*P* is a point on the line *AB*. Use a ruler and compasses to construct the line through *P* that is perpendicular to *AB*.";
-    const aided = help === "aided" ? [text(v.kind === "from" ? "The first arc and *X* and *Y* are drawn." : "The first arcs and *X* and *Y* are drawn.")] : [];
+    const aided = help === "aided" ? [text("The first arc and *X* and *Y* are drawn.")] : [];
     return card([
       text(ask),
       ...aided,

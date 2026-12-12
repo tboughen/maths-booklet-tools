@@ -76,7 +76,7 @@ export const constructionInput = z.discriminatedUnion("type", [
   z.object({ type: z.literal("angle-bisector"), ...helper, at: id, from: id, to: id, radius: num.optional(), extend: num.min(0).max(30).optional(), reach: id.optional() }).strict(),
   z.object({ type: z.literal("perpendicular-from-point"), ...helper, point: id, a: id, b: id, radius: num.optional(), firstStep: z.boolean().optional() }).strict(),
   z
-    .object({ type: z.literal("perpendicular-at-point"), ...helper, point: id, a: id, b: id, radius: num.optional(), side: z.enum(["left", "right"]).optional(), firstStep: z.boolean().optional() })
+    .object({ type: z.literal("perpendicular-at-point"), ...helper, point: id, a: id, b: id, radius: num.optional(), side: z.enum(["left", "right"]).optional(), firstStep: z.boolean().optional(), firstArc: z.enum(["one", "two"]).optional() })
     .strict(),
   z.object({ type: z.literal("locus-point"), ...helper, point: id, distance: num.positive(), dash: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("locus-segment"), ...helper, a: id, b: id, distance: num.positive(), dash: z.boolean().optional() }).strict(),
@@ -246,7 +246,7 @@ function construct(e: core.Envelope, c: ConstructionInput): core.Envelope {
     case "perpendicular-from-point":
       return core.perpendicularFromPoint(e, { ...base, point: c.point, a: c.a, b: c.b, radius: c.radius, firstStep: c.firstStep });
     case "perpendicular-at-point":
-      return core.perpendicularAtPoint(e, { ...base, point: c.point, a: c.a, b: c.b, radius: c.radius, side: c.side, firstStep: c.firstStep });
+      return core.perpendicularAtPoint(e, { ...base, point: c.point, a: c.a, b: c.b, radius: c.radius, side: c.side, firstStep: c.firstStep, firstArc: c.firstArc });
     case "locus-point":
       return core.locusFromPoint(e, { ...base, point: c.point, distance: c.distance, dash: c.dash });
     case "locus-segment":

@@ -631,7 +631,7 @@ export function perpendicularFromPoint(e: Envelope, o: HelperOptions & FirstStep
 /** Perpendicular to the line AB at the point P on it, on the left of A→B (side "left") or the right. */
 export function perpendicularAtPoint(
   e: Envelope,
-  o: HelperOptions & FirstStepOption & { point: string; a: string; b: string; radius?: number; side?: "left" | "right" },
+  o: HelperOptions & FirstStepOption & { point: string; a: string; b: string; radius?: number; side?: "left" | "right"; firstArc?: "one" | "two" },
 ): Envelope {
   const dr = draft(e, "pa", o);
   const P = requirePoint(dr.d, o.point),
@@ -645,10 +645,17 @@ export function perpendicularAtPoint(
     Y = add(P, mul(u, r));
   const Xp = hiddenPoint(dr, "x", X),
     Yp = hiddenPoint(dr, "y", Y);
-  crossingArc(dr, "arc1", P, r, X);
-  crossingArc(dr, "arc2", P, r, Y);
-  const r2 = round(r * 1.5, 1);
   const n = o.side === "right" ? { x: u.y, y: -u.x } : { x: -u.y, y: u.x };
+  // The first step: one long arc from X round through the perpendicular's side to Y (Tim, 12 Dec 2026, the default),
+  // or two short arcs that only cut the line ("two").
+  if ((o.firstArc ?? "one") === "one") {
+    const s = o.side === "right" ? 1 : -1;
+    addArc(dr, "arc1", P.id, r, angleOf(P, X) - s * 8, s * 196);
+  } else {
+    crossingArc(dr, "arc1", P, r, X);
+    crossingArc(dr, "arc2", P, r, Y);
+  }
+  const r2 = round(r * 1.5, 1);
   const Z = add(P, mul(n, Math.sqrt(r2 * r2 - r * r)));
   crossingArc(dr, "arc3", { ...X, id: Xp }, r2, Z);
   crossingArc(dr, "arc4", { ...Y, id: Yp }, r2, Z);
