@@ -92,15 +92,21 @@ export function fitsSlot(run: StarterRun, slot: number): (card: Card) => boolean
   };
 }
 
-/** Puts one card in each starter's slot, in run order (a question engine set: the same family, numbers moving on). */
-export function setSlotCards(run: StarterRun, slot: number, cards: readonly Card[]): StarterRun | string {
+/**
+ * Puts one card in each starter's slot, in run order (a question engine set: the same family, numbers moving on).
+ * A null leaves that starter's question as it is.
+ */
+export function setSlotCards(run: StarterRun, slot: number, cards: readonly (Card | null)[]): StarterRun | string {
   if (cards.length !== run.document.starters.length) return `The engine made ${cards.length} questions for ${run.document.starters.length} starters.`;
   const next = structuredClone(run);
-  next.document.starters.forEach((s, i) => (s.cards[slot] = structuredClone(cards[i])));
+  next.document.starters.forEach((s, i) => {
+    const card = cards[i];
+    if (card) s.cards[slot] = structuredClone(card);
+  });
   return next;
 }
 
-/** The engine levels for a slot across the run: each starter's own when its card has one, else `level`. */
-export function slotLevels(run: StarterRun, slot: number, family: string, level: number): number[] {
-  return run.document.starters.map((s) => (s.cards[slot].made?.family === family ? s.cards[slot].made!.level : level));
+/** The starters whose question in `slot` this family made, with each one's level: New numbers in every starter changes only these. */
+export function familyPlaces(run: StarterRun, slot: number, family: string): { starter: number; level: number }[] {
+  return run.document.starters.flatMap((s, i) => (s.cards[slot].made?.family === family ? [{ starter: i, level: s.cards[slot].made!.level }] : []));
 }

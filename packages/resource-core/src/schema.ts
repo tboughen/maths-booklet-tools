@@ -304,6 +304,10 @@ export const cardSchema = z
         version: z.number().int().min(1).max(999),
         level: z.number().int().min(1).max(20),
         seed: z.string().min(1).max(40),
+        /** What makes two questions the same (the family's key), so New numbers never repeats it. */
+        key: z.string().max(300).optional(),
+        /** The help the card was asked for (silent starters ask for the least), asked for again by New numbers. */
+        help: z.enum(["none", "frame"]).optional(),
       })
       .strict()
       .optional(),

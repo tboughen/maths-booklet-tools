@@ -31,7 +31,7 @@ type Props = {
  */
 export function EngineQuestion({ card, name, disabled, onCard, onMessage, fits, compact, avoid, every }: Props) {
   const [picking, setPicking] = useState(false);
-  const { core, error } = useEngineCards(picking || !!card.made);
+  const { core, error, retry } = useEngineCards(picking || !!card.made);
   const [search, setSearch] = useState("");
   const [family, setFamily] = useState("");
   const [level, setLevel] = useState(1);
@@ -51,7 +51,12 @@ export function EngineQuestion({ card, name, disabled, onCard, onMessage, fits, 
 
   return (
     <div className="eng-question" role="group" aria-label={`Question engine, ${name}`}>
-      {error && <p className="ws-hint">{error}</p>}
+      {error && (
+        <p className="ws-hint">
+          {error}{" "}
+          <button type="button" className="tool-button ws-small" onClick={retry}>Try again</button>
+        </p>
+      )}
       {card.made && !info && core && <p className="ws-hint">Made by the question engine ({card.made.family}), a family this version of MathsDock does not have.</p>}
       {info && (
         <>

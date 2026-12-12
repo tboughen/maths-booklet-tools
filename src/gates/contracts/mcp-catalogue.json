@@ -1776,6 +1776,17 @@
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 40
+                                      },
+                                      "key": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      },
+                                      "help": {
+                                        "type": "string",
+                                        "enum": [
+                                          "none",
+                                          "frame"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -3826,6 +3837,17 @@
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 40
+                                      },
+                                      "key": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      },
+                                      "help": {
+                                        "type": "string",
+                                        "enum": [
+                                          "none",
+                                          "frame"
+                                        ]
                                       }
                                     },
                                     "required": [
@@ -5179,6 +5201,17 @@
                                         "type": "string",
                                         "minLength": 1,
                                         "maxLength": 40
+                                      },
+                                      "key": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      },
+                                      "help": {
+                                        "type": "string",
+                                        "enum": [
+                                          "none",
+                                          "frame"
+                                        ]
                                       }
                                     },
                                     "required": [

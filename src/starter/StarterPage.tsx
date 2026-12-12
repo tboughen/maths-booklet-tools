@@ -6,11 +6,11 @@ import { EditorDownloadMenu } from "../site/EditorDownloadMenu";
 import { AnswerPreviewToggle } from "../site/AnswerPreviewToggle";
 import { copyStorageKey } from "../site/copyDocument";
 import { downloadBlob } from "../export/clipboard";
-import { STARTER, STARTER_ICONS, STARTER_TEMPLATES, isExtensionSlot, renderStarterRun, validateStarterRun, type Item, type StarterIcon, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
+import { STARTER, STARTER_ICONS, STARTER_TEMPLATES, isExtensionSlot, renderStarterRun, validateStarterRun, type Card, type Item, type StarterIcon, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
 import { year9Run } from "../../packages/resource-core/src/starter-fixtures";
 import { BesideToggle, Field, LeafEditor, type Leaf } from "../worksheet/fields";
 import { withBeside } from "../worksheet/edit";
-import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, fitsSlot, moveStarter, readLogo, removeStarter, setSlotCards, setTemplate, slotLevels } from "./edit";
+import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, fitsSlot, moveStarter, readLogo, removeStarter, setSlotCards, setTemplate, familyPlaces } from "./edit";
 import { EngineQuestion } from "../engine/EngineQuestion";
 import { StarterBoard } from "./StarterBoard";
 import { downloadEditable, downloadStarterPdf, downloadStarterWord, editableName } from "./export";
@@ -510,10 +510,13 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                           else if (step(() => setSlotCards(run, i, cards))) setMessage(`Question ${i + 1} is now from the question engine in every starter, with no repeats. You can undo it.`);
                         },
                         onNew: (core) => {
-                          const family = card.made!.family;
-                          const cards = core.engineSet(family, slotLevels(run, i, family, card.made!.level), { fits: fitsSlot(run, i), compact: true });
-                          if (typeof cards === "string") setMessage(cards);
-                          else if (step(() => setSlotCards(run, i, cards))) setMessage(`New numbers for question ${i + 1} in every starter. You can undo it.`);
+                          // Only the starters whose question here is from this family; hand-written questions stay.
+                          const places = familyPlaces(run, i, card.made!.family);
+                          const cards = core.engineSet(card.made!.family, places.map((p) => p.level), { fits: fitsSlot(run, i), compact: true });
+                          if (typeof cards === "string") return setMessage(cards);
+                          const all: (Card | null)[] = d.starters.map(() => null);
+                          places.forEach((p, k) => (all[p.starter] = cards[k]));
+                          if (step(() => setSlotCards(run, i, all))) setMessage(`New numbers for question ${i + 1} in ${places.length === d.starters.length ? "every starter" : `the ${places.length} starters with this family`}. You can undo it.`);
                         },
                       }}
                     />

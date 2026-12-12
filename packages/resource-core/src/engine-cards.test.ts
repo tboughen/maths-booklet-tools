@@ -24,6 +24,7 @@ describe("question-engine cards in the builders", () => {
     const b = made(engineCard("a4.05-divide-powers", 2, { seed: "SEED7" }));
     expect(a).toEqual(b);
     expect(a.made).toMatchObject({ family: "a4.05-divide-powers", level: 2, seed: "SEED7" });
+    expect(a.made?.key).toBeTruthy();
     expect(cardSchema.parse(a)).toEqual(a);
     expect(levelText(cardFamily(a)!.levels, 2)).toMatch(/^Level 2 of \d: /);
   });
@@ -73,5 +74,33 @@ describe("question-engine cards in the builders", () => {
   it("reports an unknown family", () => {
     expect(engineCard("no-such-family", 1)).toMatch(/no family/);
     expect(cardFamily({ title: "", items: [{ type: "text", text: "x" }], made: { family: "no-such", version: 1, level: 1, seed: "S" } })).toBeNull();
+  });
+
+  it("keeps a card's own key even when its template changed the draw, so New numbers never repeats it", () => {
+    // A layout template can refuse draws the family's own card would take, so the seed alone is not the question.
+    const base = made(engineCard("a7.03-gradient-grid", 1, { seed: "K8" }));
+    for (let i = 0; i < 20; i++) {
+      const next = made(rerollCard(base, 0));
+      expect(next.made!.key).not.toBe(base.made!.key);
+      expect(cardKey(next)).toBe(next.made!.key);
+    }
+  });
+
+  it("asks for the same help again: a no-help starter card never comes back with the full frame", () => {
+    const fits = () => true;
+    const compact = made(engineCard("a4.05-divide-powers", 1, { compact: true, fits }));
+    expect(compact.made!.help).toBe("none");
+    for (let i = 0; i < 10; i++) expect(made(rerollCard(compact, 0, { compact: true, fits })).made!.help).toBe("none");
+    // A family with no help option goes straight to its own card, quickly, after its first refusal.
+    const t = Date.now();
+    for (let i = 0; i < 5; i++) made(engineCard("a7.03-gradient-grid", 1, { compact: true }));
+    expect(Date.now() - t).toBeLessThan(1500);
+  });
+
+  it("re-draws a place that does not fit without sharing an answer with its neighbours", () => {
+    let n = 0;
+    const cards = engineSet("a4.04-multiply-powers", [1, 1, 1, 1, 1, 1], { seed: "R2", compact: true, fits: (_c, p) => p !== 2 || ++n > 1 });
+    if (typeof cards === "string") throw new Error(cards);
+    expect(new Set(cards.map((c) => cardKey(c))).size).toBe(6);
   });
 });

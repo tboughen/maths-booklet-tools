@@ -45,54 +45,85 @@ export function levelText(levels: readonly FamilyLevel[], level: number): string
   return `Level ${level} of ${levels.length}${levels[level - 1] ? `: ${levels[level - 1].name}` : ""}`;
 }
 
-const withMade = (q: MadeQuestion<unknown>): Card => ({ ...q.card, made: { ...q.ref } });
+type Help = "none" | "frame";
+/** A template to try, and the help it asks for (saved on the card so New numbers asks for the same help). */
+type Try = { template?: Card; help?: Help };
 
-const reason = (e: unknown) => (e instanceof EngineError ? `${e.message} ${e.reasons.slice(0, 2).join("; ")}` : e instanceof Error ? e.message : String(e));
+const helpTemplate = (help: Help) => ({ title: "", items: [], help }) as unknown as Card;
 
-/**
- * A card from a family at a level: the family's own card (no template), with `made` saved. `fits` can refuse a card
- * (too big for its slot, say): the engine then tries other seeds, and says so when none fits. A message on failure.
- */
 /**
  * Templates that ask a family for its least help (steps, tables and frames left for the pupil), most compact first,
  * then the family's own card. Families without a `help` option ignore or refuse them. A silent starter's small slots
  * use these: retrieval, not a first lesson, so no worked frame is needed.
  */
-export const COMPACT: readonly (Card | undefined)[] = [
-  { title: "", items: [], help: "none" } as unknown as Card,
-  { title: "", items: [], help: "frame" } as unknown as Card,
-  undefined,
-];
+const COMPACT: readonly Try[] = [{ template: helpTemplate("none"), help: "none" }, { template: helpTemplate("frame"), help: "frame" }, {}];
 
-export function engineCard(familyId: string, level: number, options: { seed?: string; avoid?: Iterable<string>; template?: Card; compact?: boolean; fits?: (card: Card) => boolean } = {}): Card | string {
-  const family = familyById(familyId);
-  if (!family) return `The question engine has no family "${familyId}".`;
+/** Help templates a family has refused (it has no `help` option and needs a layout), so they are not tried again. */
+const refused = new Map<string, Set<Help>>();
+/** A failure that says the family cannot use the template at all (not that it ran out of new questions). */
+const templateRefused = (e: unknown) => !(e instanceof EngineError) || /cannot hold|code failed/.test(`${e.message} ${e.reasons.join(" ")}`);
+const refuse = (family: string, help: Help) => refused.set(family, new Set([...(refused.get(family) ?? []), help]));
+
+function withMade(family: QuestionFamily<unknown>, q: MadeQuestion<unknown>, help?: Help): Card {
+  return { ...q.card, made: { ...q.ref, key: family.key(q.values).slice(0, 300), ...(help ? { help } : {}) } };
+}
+
+const reason = (e: unknown) => (e instanceof EngineError ? `${e.message} ${e.reasons.slice(0, 2).join("; ")}` : e instanceof Error ? e.message : String(e));
+
+type CardOptions = {
+  seed?: string;
+  /** Question keys not to make. */
+  avoid?: Iterable<string>;
+  /** Answers not to make (next-door questions in a set). */
+  avoidAnswers?: Iterable<string>;
+  /** Ask for the least help first (silent starters). */
+  compact?: boolean;
+  /** False when a card is too big for where it goes: other seeds are tried. */
+  fits?: (card: Card) => boolean;
+};
+
+function make(family: QuestionFamily<unknown>, level: number, tries: readonly Try[], options: CardOptions): Card | string {
   const seed = options.seed ?? newSeed();
-  const tries = options.fits ? 8 : 1;
-  const templates = options.compact ? COMPACT : [options.template];
+  const seeds = options.fits ? 8 : 1;
+  const answers = new Set(options.avoidAnswers ?? []);
   let last = "";
-  for (let i = 0; i < tries; i++) {
-    for (const template of templates) {
+  for (let i = 0; i < seeds; i++) {
+    for (const t of tries) {
+      if (t.help && refused.get(family.id)?.has(t.help)) continue;
       try {
-        const q = makeQuestionAvoiding(family, level, i ? `${seed}.f${i}` : seed, { template, avoid: options.avoid });
-        const card = withMade(q);
+        const q = makeQuestionAvoiding(family, level, i ? `${seed}.f${i}` : seed, { template: t.template, avoid: options.avoid });
+        if (answers.has(q.answer)) { last = "same answer"; continue; }
+        const card = withMade(family, q, t.help);
         if (!options.fits || options.fits(card)) return card;
         last = "too big";
       } catch (e) {
+        // A help template the family cannot use at all is remembered; running out of new questions is not.
+        if (t.help && templateRefused(e)) refuse(family.id, t.help);
         last = reason(e);
       }
     }
   }
-  return last === "too big" ? `${family.title}: ${tries} questions tried at level ${level} and none fits here. Try another level or family.` : `${family.title}: ${last}`;
+  return last === "too big" ? `${family.title}: ${seeds} questions tried at level ${level} and none fits here. Try another level or family.` : `${family.title}: ${last === "same answer" ? "every question tried shares an answer with the one next to it." : last}`;
 }
 
-/** The key of the question a card holds, when its ref still makes it (for avoiding repeats). */
+/**
+ * A card from a family at a level: the family's own card, or with `compact` the least help that fits, with `made`
+ * saved (its ref, key and help). `fits` can refuse a card (too big for its slot, say): the engine then tries other
+ * seeds, and says so when none fits. A message on failure.
+ */
+export function engineCard(familyId: string, level: number, options: CardOptions & { template?: Card } = {}): Card | string {
+  const family = familyById(familyId);
+  if (!family) return `The question engine has no family "${familyId}".`;
+  return make(family, level, options.compact ? COMPACT : [{ template: options.template }], options);
+}
+
+/** The key of the question a card holds (for avoiding repeats): saved on the card, else made again from its ref. */
 export function cardKey(card: Card): string | null {
   const got = cardFamily(card);
   if (!got || !got.current) return null;
+  if (card.made!.key) return card.made!.key;
   try {
-    const q = makeQuestion(got.family, card.made!.level, card.made!.seed);
-    return got.family.key(q.values);
+    return got.family.key(makeQuestion(got.family, card.made!.level, card.made!.seed).values).slice(0, 300);
   } catch {
     return null;
   }
@@ -100,8 +131,9 @@ export function cardKey(card: Card): string | null {
 
 /**
  * New numbers for a card the engine made: a new seed at the same level (`by` 0), one level easier (-1) or harder (+1).
- * The card is its own template, so a card made from a booklet's Q1 keeps that layout; a template the family refuses
- * falls back to the family's own card (or, with `compact`, its least help first). `avoid` holds questions not to repeat (the card's own is always avoided).
+ * A card made with a help option asks for the same help again. Otherwise the card is its own template, so a card made
+ * from a booklet's Q1 keeps that layout; a template the family refuses falls back to the family's own card (or, with
+ * `compact`, its least help first). `avoid` holds questions not to repeat (the card's own is always avoided).
  */
 export function rerollCard(card: Card, by: -1 | 0 | 1, options: { avoid?: Iterable<string>; compact?: boolean; fits?: (card: Card) => boolean } = {}): Card | string {
   const got = cardFamily(card);
@@ -112,9 +144,10 @@ export function rerollCard(card: Card, by: -1 | 0 | 1, options: { avoid?: Iterab
   const avoid = new Set(options.avoid ?? []);
   const own = cardKey(card);
   if (own) avoid.add(own);
-  const template: Card = { title: card.title, items: card.items, ...(card.wide ? { wide: true as const } : {}) };
-  let made = engineCard(got.family.id, level, { avoid, template, fits: options.fits });
-  if (typeof made === "string") made = engineCard(got.family.id, level, { avoid, fits: options.fits, compact: options.compact });
+  const help = card.made!.help;
+  const first: Try = help ? { template: helpTemplate(help), help } : { template: { title: card.title, items: card.items, ...(card.wide ? { wide: true as const } : {}) } };
+  let made = make(got.family, level, [first], { avoid, fits: options.fits });
+  if (typeof made === "string") made = make(got.family, level, options.compact ? COMPACT : [{}], { avoid, fits: options.fits });
   if (typeof made === "string") return made;
   // A card's place on the page (its stage band, tall layout) is the teacher's, not the family's.
   const { stage, tall, tallSide, newStep } = card;
@@ -132,25 +165,36 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
   const seed = options.seed ?? newSeed();
   let last = "";
   for (let i = 0; i < (options.fits ? 6 : 1); i++) {
-    for (const template of options.compact ? COMPACT : [undefined]) {
+    for (const t of options.compact ? COMPACT : [{}]) {
+      if (t.help && refused.get(family.id)?.has(t.help)) continue;
       try {
-        const set = makeSet(family, { levels, seed: i ? `${seed}.f${i}` : seed, avoid: options.avoid, template });
-        const cards = set.map(withMade);
+        const set = makeSet(family, { levels, seed: i ? `${seed}.f${i}` : seed, avoid: options.avoid, template: t.template });
+        const cards = set.map((q) => withMade(family, q, t.help));
         const fits = options.fits;
         if (!fits) return cards;
-        // A place whose card does not fit is drawn again on its own, never repeating another question in the set.
-        const keys = set.map((q) => family.key(q.values));
+        // A place whose card does not fit is drawn again on its own: never repeating another question in the set, and
+        // never sharing an answer with the questions next to it.
+        const keys = set.map((q) => family.key(q.values).slice(0, 300));
+        const answers = set.map((q) => q.answer);
         let all = true;
-        cards.forEach((c, p) => {
-          if (!all || fits(c, p)) return;
-          const again = engineCard(familyId, levels[p], { seed: `${seed}.p${p + 1}.${i}`, avoid: [...(options.avoid ?? []), ...keys], compact: options.compact, fits: (x) => fits(x, p) });
-          if (typeof again === "string") { all = false; return; }
+        for (let p = 0; p < cards.length && all; p++) {
+          if (fits(cards[p], p)) continue;
+          const again = make(family, levels[p], options.compact ? COMPACT : [{}], {
+            seed: `${seed}.p${p + 1}.${i}`,
+            avoid: [...(options.avoid ?? []), ...keys],
+            avoidAnswers: [answers[p - 1], answers[p + 1]].filter((x): x is string => x !== undefined),
+            fits: (x) => fits(x, p),
+          });
+          if (typeof again === "string") { all = false; break; }
+          const answer = makeQuestion(family, again.made!.level, again.made!.seed, { template: again.made!.help ? helpTemplate(again.made!.help) : undefined }).answer;
           cards[p] = again;
-          keys[p] = cardKey(again) ?? keys[p];
-        });
+          keys[p] = again.made!.key ?? keys[p];
+          answers[p] = answer;
+        }
         if (all) return cards;
         last = "too big";
       } catch (e) {
+        if (t.help && templateRefused(e)) refuse(family.id, t.help);
         last = reason(e);
       }
     }
