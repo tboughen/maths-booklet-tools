@@ -166,6 +166,36 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `a4.07-substitute` | A4.07 | 1 Positive numbers · 2 Negative numbers · 3 Negative numbers squared | new |
 | `a4.08-change-subject` | A4.08 | 1 Add or subtract · 2 Multiply · 3 Divide | new (bubble method, house bubbles) |
 | `a4.09-change-subject-two-step` | A4.09 | 1 Multiply, then add · 2 Add, then divide · 3 Letters as well as numbers | new |
+| `gm2.01-name-triangle` | GM2.01 | 1 Equal-side marks · 2 Side lengths · 3 Right angles | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.01-mark-triangle` | GM2.01 | 1 One fact · 2 Two facts or three equal sides | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.01-triangle-notation` | GM2.01 | 1 Equal sides · 2 The right angle · 3 The angle at a vertex | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.01-measure-triangle` | GM2.01 | 1 Whole centimetres · 2 Half centimetres | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-name-quadrilateral` | GM2.02 | 1 Right angles · 2 Parallel sides · 3 Equal sides · 4 Any of the six, turned | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-mark-quadrilateral` | GM2.02 | 1 Square and rectangle · 2 Kite and trapezium · 3 Rhombus and parallelogram | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-quadrilateral-notation` | GM2.02 | 1 Parallel sides · 2 Equal sides · 3 Both | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-quadrilateral-words` | GM2.02 | 1 In words · 2 In notation | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-measure-kite` | GM2.02 | 1 Whole centimetres · 2 Half centimetres | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.03-parallel-perpendicular-lines` | GM2.03 | 1 Straight across and up · 2 Slanting lines · 3 Near misses and doubles | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.03-parallel-perpendicular-sides` | GM2.03 | 1 Four sides, square on · 2 Five sides, square on · 3 Tilted shapes | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.03-draw-parallel` | GM2.03 | 1 Straight across or up · 2 Slanting up · 3 Slanting down | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.04-name-solid` | GM2.04 | 1 Standing as usual · 2 Lying down or tall | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.04-name-prism-pyramid` | GM2.04 | 1 Prisms · 2 Pyramids · 3 Prism or pyramid | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.04-name-from-words` | GM2.04 | 1 What am I? · 2 End or base named · 3 Sides counted | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.05-vertex-edge-face` | GM2.05 | 1 Cubes and cuboids · 2 Prisms and pyramids | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.05-count-faces-edges-vertices` | GM2.05 | 1 Cuboids and triangular prisms · 2 Other prisms · 3 Pyramids | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.06-check-euler` | GM2.06 | 1 Prisms · 2 Pyramids · 3 Prisms with new ends | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.06-euler-missing` | GM2.06 | 1 Find E · 2 Find V · 3 Find F | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.06-prism-pyramid-counts` | GM2.06 | 1 Prism from its end · 2 Pyramid from its base · 3 Work backwards from the edges | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.07-name-net` | GM2.07 | 1 Boxes and prisms · 2 Pyramids and cylinders | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.07-cube-net` | GM2.07 | 1 Which is a net · 2 Which is not a net | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.07-opposite-face` | GM2.07 | 1 A long row · 2 Other nets · 3 No straight line · 4 Opposite pairs | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.08-triangle-lengths` | GM2.08 | 1 Missing side · 2 Perimeter · 3 Side from the perimeter · 4 Two possible perimeters | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.08-name-triangle` | GM2.08 | 1 Three lengths · 2 Mixed units · 3 From notation · 4 From a quadrilateral | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.09-polygon-name` | GM2.09 | 1 Five, six or eight sides · 2 Seven, nine or ten sides · 3 Concave polygons | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.09-regular-perimeter` | GM2.09 | 1 Perimeter · 2 Side from the perimeter · 3 Name from the perimeter | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.10-quadrilateral-from-facts` | GM2.10 | 1 Sides and angles · 2 Diagonals · 3 Sides and diagonals · 4 Two possible shapes | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.10-true-false` | GM2.10 | 1 Sides and angles · 2 Diagonals | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.10-quadrilateral-lengths` | GM2.10 | 1 Perimeter from the name · 2 Diagonals · 3 Side from the perimeter | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
 
 **Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
 `eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
