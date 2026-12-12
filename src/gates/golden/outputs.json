@@ -2145,18 +2145,18 @@
    "pixels": "568e0f0e0d50b2cd"
   },
   "constructions: construction-perpendicular-at-point": {
-   "json": "b0d5d8198609e092",
+   "json": "231ec24bec371736",
    "svg": "065294ff8b6fc315",
    "mm": "133x73",
    "png600": "3142x1724",
    "pixels": "27bf257356395f6d"
   },
   "constructions: construction-perpendicular-at-point (worked)": {
-   "json": "ba16ab2f81697f4b",
-   "svg": "06c2e785a0a4755c",
+   "json": "9bded361b40a3f5a",
+   "svg": "c018d21291dfb214",
    "mm": "133x73",
    "png600": "3142x1724",
-   "pixels": "9ef338691b749fd7"
+   "pixels": "03a95fb0148e8f1f"
   },
   "constructions: construction-perpendicular-bisector": {
    "json": "4842deaa40530f79",
