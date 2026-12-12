@@ -20,6 +20,9 @@ import { convertUnits, speedDistanceTime, density, pressure as reviewPressure, j
 import { A4_NUMBER_TERMS } from "./a4-number-terms";
 import { A4_INDEX_LAWS } from "./a4-index-laws";
 import { A4_FORMULAE } from "./a4-formulae";
+import { GM2_PLANE } from "./gm2-plane";
+import { GM2_SOLIDS } from "./gm2-solids";
+import { GM2_PROPERTIES } from "./gm2-properties";
 import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
@@ -66,7 +69,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */
