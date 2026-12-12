@@ -136,5 +136,7 @@ describe("skill sheets", () => {
     expect(fitSheet(s, "Student 01", plan, engine).problems).toEqual([]);
     const bad = structuredClone(withEngine); (bad.sets[0].skills[1].cards[0] as unknown as { engine: unknown }).engine = { family: "x" };
     expect(() => parseSkillSets(bad)).toThrow(/engine card needs a family and a level/);
+    const scaffolded = structuredClone(withEngine); (scaffolded.sets[0].skills[1].cards[0] as unknown as { scaffold: unknown }).scaffold = card("help");
+    expect(() => parseSkillSets(scaffolded)).toThrow(/cannot have a scaffold/);
   });
 });

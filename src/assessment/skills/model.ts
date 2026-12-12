@@ -87,7 +87,7 @@ export function parseSkillSets(value: unknown): SkillSet[] {
         const e = c.engine as { family?: unknown; level?: unknown } | undefined;
         if (e !== undefined && (!e || typeof e.family !== "string" || !Number.isInteger(e.level) || (e.level as number) < 1)) fail(`${s.title}: an engine card needs a family and a level.`);
         if (e === undefined && (!c.card || typeof c.card !== "object")) fail(`${s.title}: a card has no question.`);
-        if (e !== undefined && !c.card) c.card = {};
+        if (e !== undefined && c.scaffold !== undefined) fail(`${s.title}: an engine card cannot have a scaffold (fixed help would not match the student's numbers).`);
       }
       if (s.cards.some((c) => c.scaffold !== undefined && (!c.scaffold || typeof c.scaffold !== "object"))) fail(`${s.title}: a scaffolded card is not a card.`);
     }
