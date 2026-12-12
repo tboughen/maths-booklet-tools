@@ -250,3 +250,19 @@ test("sets layout, score box, stage band, grid paper and hidden working from the
   await question(page, 2).getByRole("button", { name: "Remove grid paper" }).click();
   expect((await saved(page)).document.sides[0].columns[0].cards[1].items).toHaveLength(before);
 });
+
+test("puts a question engine family on a question, gives it new numbers and undoes it", async ({ page }) => {
+  await boot(page);
+  await question(page, 1).locator(":scope > summary").click();
+  const engine = page.getByRole("group", { name: "Question engine, question 1" });
+  await engine.getByRole("button", { name: "Question from the engine…" }).click();
+  await engine.getByRole("searchbox", { name: "Find a question family" }).fill("A4.04");
+  await engine.getByRole("button", { name: "Put it here" }).click();
+  await expect.poll(async () => (await saved(page)).document.sides[0].columns[0].cards[0].made?.family).toBe("a4.04-multiply-powers");
+  const first = (await saved(page)).document.sides[0].columns[0].cards[0].made!.seed;
+  await engine.getByRole("button", { name: "New numbers" }).click();
+  await expect.poll(async () => (await saved(page)).document.sides[0].columns[0].cards[0].made?.seed).not.toBe(first);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(async () => (await saved(page)).document.sides[0].columns[0].cards[0].made).toBeUndefined();
+});

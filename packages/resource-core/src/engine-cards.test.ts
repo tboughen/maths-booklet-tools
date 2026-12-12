@@ -104,3 +104,30 @@ describe("question-engine cards in the builders", () => {
     expect(new Set(cards.map((c) => cardKey(c))).size).toBe(6);
   });
 });
+
+describe("engine refs in a lesson source (Booklet builder)", () => {
+  it("finds the saved refs on their cards and keeps the made list in step with New numbers", async () => {
+    const { a7Booklet } = await import("./booklet-fixtures");
+    const { validateBooklet } = await import("./booklet");
+    const { placedCards, syncMade, spotKey } = await import("./engine-cards");
+    const card = made(engineCard("a4.04-multiply-powers", 2, { seed: "LIB1" }));
+    const { made: ref, ...plain } = card;
+    const booklet = structuredClone(a7Booklet);
+    const lesson = booklet.document.lessons[0];
+    const si = lesson.sections.findIndex((s) => s.cards.length > 0);
+    lesson.sections[si].cards[0] = plain;
+    const b = validateBooklet(booklet);
+    const saved = [{ lesson: lesson.code, family: ref!.family, version: ref!.version, level: ref!.level, seed: ref!.seed, key: ref!.key }];
+    const placed = placedCards(b, saved);
+    expect(placed.get(spotKey(0, si, 0))).toMatchObject({ family: "a4.04-multiply-powers", seed: "LIB1" });
+    expect(syncMade(b, saved)).toEqual(saved);
+    // New numbers on that card: the old ref no longer prints, the card's own ref takes its place.
+    const next = made(rerollCard({ ...plain, made: placed.get(spotKey(0, si, 0)) }, 0));
+    const after = structuredClone(b);
+    after.document.lessons[0].sections[si].cards[0] = next;
+    const synced = syncMade(validateBooklet(after), saved);
+    expect(synced).toHaveLength(1);
+    expect(synced[0]).toMatchObject({ family: "a4.04-multiply-powers", seed: next.made!.seed, lesson: lesson.code });
+    expect(placedCards(validateBooklet(after), saved).size).toBe(0);
+  });
+});

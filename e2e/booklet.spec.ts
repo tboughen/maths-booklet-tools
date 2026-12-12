@@ -328,3 +328,28 @@ test("full editing on the page: add, move and remove items, add a question and a
   // The live checks name empty space and the 60-side limit.
   await expect(page.getByRole("region", { name: "Checks" })).toContainText(/of at most 60 sides|sides: a booklet is at most 60/);
 });
+
+test("offers New numbers on a lesson source's engine questions and saves the made list in step", async ({ page }) => {
+  await boot(page);
+  const { engineCard } = await import("../packages/resource-core/src/engine-cards");
+  const made = engineCard("a4.04-multiply-powers", 2, { seed: "E2E1" });
+  if (typeof made === "string") throw Error(made);
+  const { made: ref, ...plain } = made;
+  const lesson = structuredClone(singleLessonBooklet(a7Booklet, 0).booklet);
+  lesson.document.lessons[0].sections[0].cards[0] = { ...plain, title: "Engine question" };
+  const source = { code: "A7.01", sides: 6, lessonNumber: 1, working: [], booklet: lesson, made: [{ lesson: lesson.document.lessons[0].code, ...ref }] };
+  await page.getByRole("button", { name: "File" }).click();
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Open booklet file" }).click()]);
+  await chooser.setFiles({ name: "source.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(source)) });
+  await page.getByRole("alertdialog").getByRole("button", { name: "Open" }).click();
+  await page.getByTestId("booklet-pages").getByRole("button", { name: /^Edit question A, lesson 1/ }).click();
+  const engine = page.getByRole("group", { name: "Question engine, Engine question" });
+  await expect(engine.getByText(/^Level 2 of 3: /)).toBeVisible();
+  await engine.getByRole("button", { name: "New numbers" }).click();
+  await expect.poll(async () => (await saved(page)).document.lessons[0].sections[0].cards[0].made?.seed ?? "").not.toBe("");
+  const seed = (await saved(page)).document.lessons[0].sections[0].cards[0].made!.seed;
+  await page.getByRole("button", { name: "File" }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Save lesson source file" }).click()]);
+  const written = JSON.parse(readFileSync(await download.path(), "utf8"));
+  expect(written.made).toEqual([expect.objectContaining({ family: "a4.04-multiply-powers", seed })]);
+});

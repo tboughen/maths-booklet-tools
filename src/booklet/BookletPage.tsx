@@ -7,6 +7,8 @@ import { EditorDownloadMenu } from "../site/EditorDownloadMenu";
 import { AnswerPreviewToggle } from "../site/AnswerPreviewToggle";
 import { copyStorageKey } from "../site/copyDocument";
 import { downloadBlob } from "../export/clipboard";
+import { EngineQuestion } from "../engine/EngineQuestion";
+import { loadEngineCards, useEngineCards } from "../engine/useEngineCards";
 import {
   A4,
   bookletFileName,
@@ -25,6 +27,7 @@ import {
   lessonChecks,
   bookletGaps,
   type Booklet,
+  type Card,
   type CardSpot,
   type LessonSource,
   type Item,
@@ -89,6 +92,13 @@ const writeExtras = (extras: SourceExtras | null) => {
   }
 };
 type Spot = Pick<CardSpot, "lesson" | "section" | "card">;
+/** Where a card is, as engine-cards.ts keys it (kept here so the page loads the engine only when it is needed). */
+const spotKey = (lesson: number, section: number, card: number) => `${lesson}|${section}|${card}`;
+/** A lesson source's saved engine refs, the well-formed ones only. */
+function madeRefs(made: unknown): { lesson?: string; family: string; version: number; level: number; seed: string; key?: string }[] {
+  if (!Array.isArray(made)) return [];
+  return made.filter((m): m is { family: string; version: number; level: number; seed: string } => !!m && typeof m === "object" && typeof (m as { family?: unknown }).family === "string" && Number.isInteger((m as { version?: unknown }).version) && Number.isInteger((m as { level?: unknown }).level) && typeof (m as { seed?: unknown }).seed === "string");
+}
 const withoutMatch = ({ library: _library, ...rest }: SourceExtras & { lessons?: unknown }): Omit<LessonSource, "booklet"> => rest;
 /** A file's parsed JSON as a booklet and the rest of its lesson source (null for a plain booklet file). */
 function readBookletFile(parsed: unknown): { b: Booklet; rest: Omit<LessonSource, "booklet"> | null } {
@@ -434,6 +444,19 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   // The build's own lesson checks (booklet-checks.ts), live on the lesson being edited, for a lesson source file.
   const source = extras && !(opened.current && history.future.includes(opened.current)) ? extras : null;
   const later = useDeferredValue(b);
+  // Question engine refs (docs/content/QUESTION-ENGINE.md, "Questions in the builders"): a lesson source's saved refs
+  // (`made`, engine.py) are found on their cards, so those cards offer New numbers like a card that saves its own.
+  const sourceMade = useMemo(() => madeRefs(source?.made), [source]);
+  const engineWanted = sourceMade.length > 0 || d.lessons.some((l) => l.sections.some((s) => s.cards.some((c) => c.made)));
+  const { core: engine } = useEngineCards(engineWanted);
+  const placed = useMemo(() => (engine && sourceMade.length ? engine.placedCards(later, sourceMade) : new Map<string, NonNullable<Card["made"]>>()), [engine, later, sourceMade]);
+  /** The lesson source as it is saved: its `made` list follows the edits (refs still on the page, then each card's own). */
+  const sourceToSave = async (): Promise<Record<string, unknown>> => {
+    const rest = withoutMatch(source!);
+    if (!engineWanted) return { ...rest, booklet: b };
+    const core = engine ?? (await loadEngineCards());
+    return { ...rest, booklet: b, made: core.syncMade(b, sourceMade) };
+  };
   const checkLesson = Math.min(focus, d.lessons.length - 1);
   const build = useMemo(() => {
     if (!source || later.document.lessons.length <= checkLesson) return null;
@@ -527,7 +550,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     const response = await fetch(`${siteBase()}api/library/edit`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...fromLibrary, note, failing: failingNow(), source: JSON.stringify({ ...withoutMatch(source), booklet: b }) }),
+      body: JSON.stringify({ ...fromLibrary, note, failing: failingNow(), source: JSON.stringify(await sourceToSave()) }),
     });
     const reply = (await response.json().catch(() => ({}))) as { error?: string; alerted?: boolean };
     if (!response.ok) throw Error(reply.error ?? "The booklet could not be saved to the library. Save the file and send it to Tim.");
@@ -699,6 +722,14 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                         <Trash2 size={15} aria-hidden="true" />
                       </button>
                     </div>
+                    <EngineQuestion
+                      card={!card.made && placed.has(spotKey(li, si, ci)) ? { ...card, made: placed.get(spotKey(li, si, ci)) } : card}
+                      name={card.title || "this card"}
+                      disabled={blocked}
+                      onMessage={setMessage}
+                      avoid={(core) => lesson.sections.flatMap((x, xs) => x.cards.map((c, xc) => (xs === si && xc === ci ? null : core.cardKey(c.made || !placed.has(spotKey(li, xs, xc)) ? c : { ...c, made: placed.get(spotKey(li, xs, xc)) })))).filter((k): k is string => !!k)}
+                      onCard={(next, label) => setLesson((l) => void (l.sections[si].cards[ci] = { ...next, ...("example" in card && card.example ? { example: true as const } : {}) })) && setMessage(`${card.title || "Card"}: ${label}. You can undo it.`)}
+                    />
                     <Field label="Card title" value={card.title} max={60} disabled={blocked} onCommit={(v) => setLesson((l) => void (l.sections[si].cards[ci].title = v))} />
                     {(section.columns === 2 || card.wide || card.tall) && (
                       <label className="ws-field">
@@ -1114,7 +1145,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
               actions={[
                 { label: "Download pupil PDF", action: () => downloadPdf("pupil"), disabled: blocked || issues.length > 0, success: "Pupil booklet download started." },
                 { label: "Download answers PDF", action: () => downloadPdf("answers"), disabled: blocked || issues.length > 0, success: "Answers booklet download started. Keep it away from pupils." },
-                { label: source ? "Save lesson source file" : "Save editable file", action: () => downloadBlob(new Blob([JSON.stringify(source ? { ...withoutMatch(source), booklet: b } : b, null, 2)], { type: "application/json" }), editableName()), disabled: blocked, success: `Saved ${editableName()}.`, separator: true },
+                { label: source ? "Save lesson source file" : "Save editable file", action: async () => downloadBlob(new Blob([JSON.stringify(source ? await sourceToSave() : b, null, 2)], { type: "application/json" }), editableName()), disabled: blocked, success: `Saved ${editableName()}.`, separator: true },
                 { label: "Open booklet file", action: () => file.current?.click(), disabled: blocked, success: "", picker: true },
               ]}
             />

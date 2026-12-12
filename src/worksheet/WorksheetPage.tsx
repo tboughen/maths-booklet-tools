@@ -17,6 +17,7 @@ import "./worksheet.css";
 import { HistoryButtons } from "../site/HistoryButtons";
 import { usePrintSize } from "../site/usePrintSize";
 import { handleUndoKeys, pushHistory, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, openDraft, STORAGE_UNAVAILABLE, useDraftAutosave } from "../editor-kit";
+import { EngineQuestion } from "../engine/EngineQuestion";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:worksheet:v1");
 const MAX_FILE = 400_000;
@@ -435,6 +436,16 @@ export default function WorksheetPage({ active = true }: { active?: boolean }) {
                                 <ArrowRight size={16} aria-hidden="true" />
                               </button>
                             </div>
+                            {q !== null && (
+                              <EngineQuestion
+                                card={card}
+                                name={qName}
+                                disabled={blocked}
+                                onMessage={setMessage}
+                                avoid={(core) => d.sides.flatMap((sd) => sd.columns.flatMap((cl) => cl.cards)).filter((x) => x !== card).map((x) => core.cardKey(x)).filter((x): x is string => !!x)}
+                                onCard={(next, label) => patch((x) => void (x.sides[s].columns[c].cards[k] = next)) && setMessage(`${QName}: ${label}. You can undo it.`)}
+                              />
+                            )}
                             <Field label={`${QName} title`} value={card.title} max={60} disabled={blocked} onCommit={(v) => patch((x) => void (x.sides[s].columns[c].cards[k].title = v))} />
                             <Field label={stageLetter ? `Stage ${stageLetter} band above ${qName}` : `Stage band above ${qName} (empty for none)`} value={card.stage ?? ""} max={40} disabled={blocked} onCommit={(v) => setCard((cd) => (v.trim() ? (cd.stage = v) : delete cd.stage))} />
                             {k === 0 && card.stage ? <p className="ws-hint problem">The first question sits under the column heading, so this band is not printed. Use the column heading instead.</p> : null}

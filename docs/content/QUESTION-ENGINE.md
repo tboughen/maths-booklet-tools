@@ -325,6 +325,13 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   New numbers changes only the starters whose question there is from that family).
   On 12 Dec 2026 about a third of family levels fit a six-question slot (all of A4, most of NP3); true-size drawings
   (GM8 constructions, number lines 8 cm long, ratio tables) are booklet-sized and do not.
+- **Worksheet builder.** Every question (not reminder cards) has the same controls; New numbers never repeats another
+  engine question on the sheet.
+- **Booklet builder.** Every card has them. A lesson source's saved refs (`made`, engine.py) are found on their cards
+  with `placeEngineQuestions` (as `engine.mjs boards` does), so an engine-first library lesson opened with Edit offers
+  New numbers, Easier and Harder on its engine cards; the card is its own template, so it keeps the lesson's layout.
+  Saving (Save lesson source file, Save to library) writes `made` in step with the edits: the saved refs still found on
+  the page, then each card's own `made`, so a rebuild's Whiteboards follow the new numbers.
 
 ## Shadow questions in the Question Bank
 

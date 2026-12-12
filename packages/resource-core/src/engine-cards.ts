@@ -7,6 +7,8 @@
 import { EngineError, familyLevels, makeQuestion, makeQuestionAvoiding, makeSet, type FamilyLevel, type MadeQuestion, type QuestionFamily } from "./engine/family";
 import { newSeed } from "./engine/random";
 import { FAMILIES, familyById } from "./families";
+import type { Booklet } from "./booklet";
+import { placeEngineQuestions, type MadeRef } from "./engine-boards";
 import type { Card } from "./schema";
 
 export type Made = NonNullable<Card["made"]>;
@@ -213,4 +215,43 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
     }
   }
   return last === "too big" ? `${family.title}: no set of these questions fits every place. Try another level or family.` : `${family.title}: ${last}`;
+}
+
+/** Where a card is in a booklet: lesson, section and card (0-based), as `l|s|c`. */
+export const spotKey = (lesson: number, section: number, card: number) => `${lesson}|${section}|${card}`;
+
+/**
+ * Engine refs a lesson source saves beside its booklet (`source.made`, engine.py), placed on the cards that hold them
+ * as whole cards (engine-boards.ts finds them). The Booklet builder offers New numbers on these cards too; a card that
+ * saves its own `made` is not looked up.
+ */
+export function placedCards(booklet: Booklet, made: readonly MadeRef[]): Map<string, Made> {
+  const out = new Map<string, Made>();
+  placeEngineQuestions(booklet, made).forEach((at, i) => {
+    if (!at || at.part != null) return;
+    const card = booklet.document.lessons[at.lesson]?.sections[at.section]?.cards[at.card];
+    if (!card || card.made) return;
+    const { family, version, level, seed, key } = made[i];
+    out.set(spotKey(at.lesson, at.section, at.card), { family, version, level, seed, ...(key && key.length <= 300 ? { key } : {}) });
+  });
+  return out;
+}
+
+/**
+ * The source's `made` list for the booklet as it is now, so a rebuild and its Whiteboards follow the edits: the saved
+ * refs still found on the page, then every card's own `made` (New numbers, Question from the engine), each once.
+ */
+export function syncMade(booklet: Booklet, made: readonly MadeRef[]): MadeRef[] {
+  const placed = placeEngineQuestions(booklet, made);
+  const out: MadeRef[] = made.filter((_, i) => placed[i]);
+  const seen = new Set(out.map((m) => `${m.family}|${m.version}|${m.level}|${m.seed}`));
+  booklet.document.lessons.forEach((lesson) => lesson.sections.forEach((section) => section.cards.forEach((card) => {
+    const m = card.made;
+    if (!m) return;
+    const id = `${m.family}|${m.version}|${m.level}|${m.seed}`;
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push({ ...(lesson.code ? { lesson: lesson.code } : {}), family: m.family, version: m.version, level: m.level, seed: m.seed, ...(m.key ? { key: m.key } : {}) });
+  })));
+  return out;
 }
