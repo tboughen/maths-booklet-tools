@@ -89,14 +89,15 @@ function badNumbers(card: unknown, path = "card", out: string[] = []): string[] 
 
 /** Text a pupil should never see. Hard: a broken value. Soft: maths a teacher would not write (the reviewer decides). */
 const TEXT_RULES: { kind: "fail" | "flag"; re: RegExp; why: string }[] = [
-  { kind: "fail", re: /\bNaN\b|\bundefined\b|\bInfinity\b|\[object |\bnull\b/, why: "a broken value prints" },
-  { kind: "fail", re: /\d\.\d*(?:0{6,}[1-9]|9{6,})\d*/, why: "a floating-point leftover prints (round or use exact fractions)" },
+  { kind: "fail", re: /\bNaN\b|\bInfinity\b|\[object |^(undefined|null)$|\b(undefined|null)\s*[,;:)]|[=(]\s*(undefined|null)\b/, why: "a broken value prints" },
+  { kind: "fail", re: /\d\.\d*(?:0{6,}[1-9]|9{6,})\d*|(^|[^\w#])\d(?:\.\d+)?e[+-]\d+/, why: "a floating-point leftover prints (round or use exact fractions)" },
   { kind: "flag", re: /(^|[^\d.,\w])1\*?[a-z]\*?(?![a-z\d])/, why: "a coefficient of 1 is written (1x rather than x)" },
   { kind: "flag", re: /(^|[^\d.,\w])0\*?[a-z]\*?(?![a-z\d])/, why: "a coefficient of 0 is written" },
   { kind: "flag", re: /[a-z]\*?(\^1(?!\d)|¹)/, why: "a power of 1 is written" },
-  { kind: "flag", re: /(^|[^\d.])-0(?![.\d])|−0(?![.\d])/, why: "minus zero prints" },
+  { kind: "flag", re: /(^|[^\d.])[-−]0(?:\.0+)?(?![.\d])/, why: "minus zero prints" },
   { kind: "flag", re: /[-−]\s*[-−]\s*\d/, why: "two minus signs in a row" },
   { kind: "flag", re: /\d\.\d{4,}/, why: "a long decimal prints (is it meant to be exact?)" },
+  { kind: "flag", re: /\b(undefined|null)\b/, why: "the word undefined or null prints (a broken value, or meant?)" },
 ];
 
 /** A layout that renders nothing but this one family's samples is not a booklet: these renderer messages are about
@@ -119,14 +120,29 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
     } else findings.push(f);
   };
 
+  /** The hard checks on one card: broken numbers and text, short arcs. Run on every sample. */
+  const hardChecks = (level: number, seed: string, card: Card, answer: string, arcs: boolean) => {
+    if (!answer.trim()) add({ kind: "fail", check: "answers", level, seed, message: "The answer is empty." });
+    for (const b of badNumbers(card)) add({ kind: "fail", check: "text", level, seed, message: `A number is not finite (${b})` });
+    for (const s of [...cardStrings(card), { path: "answer", text: answer }])
+      for (const rule of TEXT_RULES) if (rule.kind === "fail" && rule.re.test(s.text)) add({ kind: "fail", check: "text", level, seed, message: `${rule.why} (e.g. "${s.text.trim().slice(0, 60)}" at ${s.path})` });
+    if (arcs) for (const a of arcProblems(card)) add({ kind: "fail", check: "arcs", level, seed, message: a });
+  };
+
   const levels: LevelSummary[] = family.levels.map((l) => {
-    const r = sampleFamily(family, l.level, samples, { template: options.templates?.[l.level], seedPrefix: "signoff" });
+    const template = options.templates?.[l.level];
+    const r = sampleFamily(family, l.level, samples, { template, seedPrefix: "signoff" });
     for (const f of r.failed.slice(0, 3)) add({ kind: "fail", check: "samples", level: l.level, seed: f.seed, message: `No question made: ${f.reason}` });
     if (r.failed.length > 3) add({ kind: "fail", check: "samples", level: l.level, message: `${r.failed.length} of ${samples} seeds made no question.` });
-    // Distinct answers, for the clustering flag.
+    // Every sample again (same seeds as sampleFamily): hard checks, and distinct answers for the clustering flag.
+    // Arcs need the construction drawn, so they are checked on the first 600 samples a level.
     const answers = new Set<string>();
-    for (let i = 0; i < Math.min(samples, 600); i++) {
-      try { answers.add(makeQuestion(family, l.level, `signoff-${i}`, { template: options.templates?.[l.level] }).answer); } catch { /* counted above */ }
+    for (let i = 0; i < samples; i++) {
+      const seed = `signoff-${i}`;
+      let q;
+      try { q = makeQuestion(family, l.level, seed, { template }); } catch { continue; /* counted above */ }
+      answers.add(q.answer);
+      hardChecks(l.level, seed, q.card, q.answer, i < 600);
     }
     if (r.distinct < 20)
       add({ kind: "flag", check: "variety", level: l.level, message: `Only ${r.distinct} different questions in ${samples} seeds: a board's "Another one" repeats soon. Fine for a small skill (numbers to 5); otherwise widen the values.` });
@@ -142,27 +158,35 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
     return { level: l.level, name: l.name, samples, failed: r.failed.length, distinct: r.distinct, distinctAnswers: answers.size, topAnswer: r.topAnswer, features: r.features };
   });
 
-  // Determinism, answers, text and pictures over the sheet's cards (the same seeds the sheet prints).
+  // Determinism and the soft text flags over the sheet's cards (the same seeds the sheet prints).
+  let sheetFails = false;
   for (const l of family.levels) {
+    const template = options.templates?.[l.level];
     for (let i = 1; i <= sheetPerLevel; i++) {
       const seed = `sheet-${l.level}-${i}`;
-      let q;
+      let q, again;
       try {
-        q = makeQuestion(family, l.level, seed, { template: options.templates?.[l.level] });
-      } catch {
-        continue; // reported by the samples
+        q = makeQuestion(family, l.level, seed, { template });
+      } catch (e) {
+        sheetFails = true;
+        add({ kind: "fail", check: "samples", level: l.level, seed, message: `No question made: ${String(e).slice(0, 160)}` });
+        continue;
       }
-      const again = makeQuestion(family, l.level, seed, { template: options.templates?.[l.level] });
-      if (JSON.stringify(again.card) !== JSON.stringify(q.card) || again.answer !== q.answer)
+      try {
+        again = makeQuestion(family, l.level, seed, { template });
+      } catch {
+        again = undefined;
+      }
+      if (!again || JSON.stringify(again.card) !== JSON.stringify(q.card) || again.answer !== q.answer)
         add({ kind: "fail", check: "determinism", level: l.level, seed, message: "The same seed made a different question the second time (Math.random or shared state?)." });
-      if (!q.answer.trim()) add({ kind: "fail", check: "answers", level: l.level, seed, message: "The answer is empty." });
-      for (const b of badNumbers(q.card)) add({ kind: "fail", check: "text", level: l.level, seed, message: `A number is not finite: ${b}.` });
+      hardChecks(l.level, seed, q.card, q.answer, true);
       for (const s of [...cardStrings(q.card), { path: "answer", text: q.answer }])
         for (const rule of TEXT_RULES)
-          if (rule.re.test(s.text)) add({ kind: rule.kind, check: "text", level: l.level, seed, message: `${rule.why}: "${s.text.trim().slice(0, 60)}" at ${s.path}.` });
-      for (const a of arcProblems(q.card)) add({ kind: "fail", check: "arcs", level: l.level, seed, message: a });
+          if (rule.kind === "flag" && rule.re.test(s.text)) add({ kind: "flag", check: "text", level: l.level, seed, message: `${rule.why} (e.g. "${s.text.trim().slice(0, 60)}" at ${s.path})` });
     }
   }
+  // A sheet seed that makes no question cannot be drawn: the failures above say why.
+  if (sheetFails) return { family: family.id, version: family.version, objective: family.objective, title: family.title, samplesPerLevel: samples, sheetPerLevel, levels, findings, passed: false };
 
   // The rendered sheet: renderer issues (overflow, clipping, shrinking) and the card-level booklet script checks.
   const sheet = sampleSheet(family, { perLevel: sheetPerLevel, templates: options.templates, seedPrefix: "sheet" });
@@ -274,15 +298,33 @@ export function normaliseAnswer(a: string): string {
     .toLowerCase()
     .replace(/[−–—]/g, "-")
     .replace(/[×]/g, "x")
-    .replace(/[{}*$\\]/g, "")
+    .replace(/\*([a-z])\*/g, "$1")
+    .replace(/[{}$\\]/g, "")
     .replace(/\bfrac\b/g, "")
     .replace(/\s+/g, "")
     .replace(/(^|[^\d])\.(\d)/g, "$10.$2")
-    .replace(/,(?=\d{3}\b)/g, "")
+    .replace(/^(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?)(?=\D*$)/, (m) => m.replace(/,/g, ""))
     .replace(/[.]$/, "");
 }
 
-export type SolverResult = { agreed: number; compared: number; mismatches: { q: string; level: number; seed: string; engine: string; solver: string }[] };
+/** Units a solver may leave off (or the engine may): forgiven only when the rest is the same plain number and the
+ * other side has the same unit or none. Never letters in general, so 3x and 3, or 5 km and 5 m, still differ. */
+const UNITS = ["°", "%", "mm", "cm", "m", "km", "g", "kg", "ml", "l", "s", "min", "minutes", "h", "hours", "km/h", "m/s", "m/min", "mph", "n/m²", "n/cm²", "g/cm³", "kg/m³", "cm²", "m²", "cm³", "m³", "£", "p"];
+function splitUnit(a: string): { n: string; u: string } {
+  const m = a.match(/^£?(-?\d+(?:\.\d+)?(?:\/\d+)?)(.*)$/);
+  if (!m) return { n: "", u: a };
+  return { n: m[1], u: a.startsWith("£") ? "£" : m[2] };
+}
+function sameNumberUnitsForgiven(a: string, b: string): boolean {
+  const x = splitUnit(a), y = splitUnit(b);
+  if (!x.n || x.n !== y.n) return false;
+  const known = (u: string) => u === "" || UNITS.includes(u);
+  return known(x.u) && known(y.u) && (x.u === y.u || x.u === "" || y.u === "");
+}
+
+export type SolverResult = {
+  /** The family version the key was made for, when known. */
+  version?: number; agreed: number; compared: number; mismatches: { q: string; level: number; seed: string; engine: string; solver: string }[] };
 
 /** Matches the solver's answers ({ "Q1": "3/4", ... }) with the key. A missing answer counts as a mismatch. */
 export function compareSolver(key: SolverKey, answers: Record<string, string>): SolverResult {
@@ -291,7 +333,7 @@ export function compareSolver(key: SolverKey, answers: Record<string, string>): 
   for (const [q, k] of Object.entries(key)) {
     const s = String(answers[q] ?? "");
     const a = normaliseAnswer(k.answer), b = normaliseAnswer(s);
-    if (a === b || (a.length > 0 && b.length > 0 && (a.replace(/[°a-z%£]+$/g, "") === b.replace(/[°a-z%£]+$/g, "")) && /\d/.test(a))) agreed++;
+    if (a === b || sameNumberUnitsForgiven(a, b)) agreed++;
     else mismatches.push({ q, level: k.level, seed: k.seed, engine: k.answer, solver: s });
   }
   return { agreed, compared: Object.keys(key).length, mismatches };
@@ -324,12 +366,15 @@ export type SignoffRecord = {
 export function signoffRecord(report: SignoffReport, solver: SolverResult | null, review: ReviewVerdict | null, date: string): { record?: SignoffRecord; blocked: string[] } {
   const blocked: string[] = [];
   if (!report.passed) blocked.push(`${report.findings.filter((f) => f.kind === "fail").length} check(s) failed: fix the family and run the sign-off again.`);
-  if (review?.verdict === "fix") blocked.push(`The reviewer asked for fixes: ${review.items.map((i) => i.problem).join("; ")}`);
+  if (review && (!["pass", "fix", "tim"].includes(review.verdict) || !Array.isArray(review.items)))
+    blocked.push(`review.json needs "verdict" of "pass", "fix" or "tim" and an "items" list (got verdict ${JSON.stringify(review.verdict)}).`);
+  else if (review?.verdict === "fix") blocked.push(`The reviewer asked for fixes: ${review.items.map((i) => i.problem).join("; ")}`);
+  if (solver && solver.version !== undefined && solver.version !== report.version) blocked.push(`The solver result is for v${solver.version}, the report for v${report.version}: run the solver again.`);
   if (!solver) blocked.push("No blind solver result: run the solver on the blind sheet and compare.");
   if (!review) blocked.push("No review: run the one reviewer and save review.json.");
   if (solver && review) {
     // Every mismatch is settled by the reviewer: an item naming its seed (the engine is right and why, or a fix).
-    const unexplained = solver.mismatches.filter((m) => !review.items.some((i) => i.seed === m.seed));
+    const unexplained = solver.mismatches.filter((m) => !(Array.isArray(review.items) ? review.items : []).some((i) => i.seed === m.seed));
     if (unexplained.length) blocked.push(`${unexplained.length} solver mismatch(es) the review does not settle: ${unexplained.map((m) => m.q).join(", ")}.`);
   }
   if (blocked.length) return { blocked };

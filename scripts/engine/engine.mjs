@@ -20,7 +20,7 @@
 // Output: { "questions": [Made], "sets": [[Made]] } where Made = { ref, key, answer, features, card }.
 import { build } from "esbuild";
 import { createRequire } from "node:module";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -124,7 +124,12 @@ if (cmd === "list") {
   if (issues.length) process.exitCode = 1;
 } else if (cmd === "signoff") {
   const flags = {}, rest = [];
-  for (let i = 0; i < args.length; i++) args[i].startsWith("--") ? (flags[args[i].slice(2)] = args[++i]) : rest.push(args[i]);
+  const BOOLEAN = new Set(["no-pdf"]);
+  for (let i = 0; i < args.length; i++) {
+    if (!args[i].startsWith("--")) { rest.push(args[i]); continue; }
+    const name = args[i].slice(2);
+    flags[name] = BOOLEAN.has(name) ? true : args[++i];
+  }
   const [id, outDir, templatesPath] = rest;
   if (!id || !outDir) throw new Error("Usage: engine.mjs signoff <family|all> <outDir> [--year N] [--samples N] [templates.json]");
   const templates = templatesPath ? JSON.parse(readFileSync(templatesPath, "utf8")) : undefined;
@@ -135,6 +140,8 @@ if (cmd === "list") {
     const f = family(fid);
     const dir = ids.length > 1 ? join(outDir, fid) : outDir;
     mkdirSync(dir, { recursive: true });
+    // A new run starts clean: an earlier run's key, solver answers or review never count for this one.
+    for (const old of ["solver-key.json", "solver-result.json", "review.json", "solver/answers.json"]) rmSync(join(dir, old), { force: true });
     const report = e.signOffChecks(f, { samples: flags.samples ? Number(flags.samples) : undefined, year: flags.year ? Number(flags.year) : undefined, templates });
     writeFileSync(join(dir, "report.json"), JSON.stringify(report, null, 2) + "\n");
     writeFileSync(join(dir, "report.md"), e.reportMarkdown(report) + "\n");
@@ -143,7 +150,7 @@ if (cmd === "list") {
       const blind = e.blindSheet(f, { perLevel: flags.blind ? Number(flags.blind) : 5, templates });
       mkdirSync(join(dir, "solver"), { recursive: true });
       writeFileSync(join(dir, "solver", "questions.pdf"), await e.worksheetPdf(e.renderBooklet(blind.booklet, { view: "pupil", style: "mathsdock" }).pages, "Questions", fonts));
-      writeFileSync(join(dir, "solver-key.json"), JSON.stringify(blind.key, null, 2) + "\n");
+      writeFileSync(join(dir, "solver-key.json"), JSON.stringify({ family: f.id, version: f.version, questions: blind.key }, null, 2) + "\n");
       // Review sheet: 10 a level, answers showing, headed with level and seed.
       const review = e.renderBooklet(e.sampleSheet(f, { perLevel: flags.review ? Number(flags.review) : 10, templates, seedPrefix: "sheet" }), { view: "answers", style: "mathsdock" });
       writeFileSync(join(dir, "review-sheet.pdf"), await e.worksheetPdf(review.pages, `${f.title} samples`, fonts));
@@ -159,7 +166,7 @@ if (cmd === "list") {
   if (!dir) throw new Error("Usage: engine.mjs signoff-compare <outDir>");
   const key = JSON.parse(readFileSync(join(dir, "solver-key.json"), "utf8"));
   const answers = JSON.parse(readFileSync(join(dir, "solver", "answers.json"), "utf8"));
-  const result = e.compareSolver(key, answers);
+  const result = { version: key.version, ...e.compareSolver(key.questions, answers) };
   writeFileSync(join(dir, "solver-result.json"), JSON.stringify(result, null, 2) + "\n");
   const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
   writeFileSync(join(dir, "report.md"), e.reportMarkdown(report, result) + "\n");

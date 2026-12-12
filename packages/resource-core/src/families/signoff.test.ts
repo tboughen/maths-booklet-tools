@@ -73,6 +73,19 @@ describe("automated family sign-off: blind solver", () => {
     expect(r.agreed).toBe(2);
     expect(r.mismatches.map((m) => m.q)).toEqual(["Q3"]);
   });
+
+  it("never forgives a different unit, a letter or a sign", () => {
+    const one = (engine: string, solver: string) => compareSolver({ Q1: { level: 1, seed: "s", answer: engine } }, { Q1: solver }).agreed === 1;
+    expect(one("5 km", "5 m")).toBe(false);
+    expect(one("3x", "3")).toBe(false);
+    expect(one("2a", "2b")).toBe(false);
+    expect(one("12", "1.2")).toBe(false);
+    expect(one("−5", "5")).toBe(false);
+    expect(one("(2, 300)", "(2300)")).toBe(false);
+    expect(one("4.5 km", "4.5")).toBe(true);
+    expect(one("£2.40", "2.40")).toBe(true);
+    expect(one("3*x* + 2", "3x+2")).toBe(true);
+  });
 });
 
 describe("automated family sign-off: the record", () => {
@@ -88,6 +101,11 @@ describe("automated family sign-off: the record", () => {
     expect(ok.record?.forTim).toEqual([]);
   });
 
+  it("refuses a verdict that is not pass, fix or tim, and a solver result for another version", () => {
+    expect(signoffRecord(report, solver, review("fail" as never, [{ seed: "s1", problem: "x" }]), "2026-12-12").record).toBeUndefined();
+    expect(signoffRecord(report, { ...solver, version: 99 }, review("pass", [{ seed: "s1", problem: "fine" }]), "2026-12-12").record).toBeUndefined();
+  });
+
   it("refuses a review that asks for fixes and passes on only what is for Tim", () => {
     expect(signoffRecord(report, solver, review("fix", [{ seed: "s1", problem: "The answer is wrong." }]), "2026-12-12").record).toBeUndefined();
     const tim = signoffRecord(report, solver, review("tim", [{ seed: "s1", level: 1, problem: "Is 7 + 1 inside the objective?", forTim: true }]), "2026-12-12");
@@ -96,9 +114,18 @@ describe("automated family sign-off: the record", () => {
 });
 
 describe("every family is signed off at its current version", () => {
-  const records = signoffs as Record<string, { version: number }>;
+  type Rec = { version: number; date: string; checks: { passed: boolean }; solver: unknown; review: { verdict: string } | null; note?: string };
+  const records = signoffs as Record<string, Rec>;
   it.each(Object.values(FAMILIES).map((f) => [f.id, f.version] as const))("%s", (id, version) => {
-    expect(records[id], `${id} has no sign-off record: run node scripts/engine/engine.mjs signoff ${id} <dir> (docs/content/QUESTION-ENGINE.md, "Sign-off")`).toBeDefined();
-    expect(records[id].version, `${id} changed to v${version} since its sign-off: sign it off again`).toBe(version);
+    const r = records[id];
+    expect(r, `${id} has no sign-off record: run node scripts/engine/engine.mjs signoff ${id} <dir> (docs/content/QUESTION-ENGINE.md, "Sign-off")`).toBeDefined();
+    expect(r.version, `${id} changed to v${version} since its sign-off: sign it off again`).toBe(version);
+    expect(r.checks.passed).toBe(true);
+    // Only the families recorded when sign-off began (12 Dec 2026, checks only) may lack the solver and review.
+    const legacy = r.date === "2026-12-12" && /before automated sign-off/.test(r.note ?? "");
+    if (!legacy) {
+      expect(r.solver, `${id}: no blind solver result in its sign-off`).toBeTruthy();
+      expect(["pass", "tim"], `${id}: its review verdict is ${r.review?.verdict}`).toContain(r.review?.verdict);
+    }
   });
 });

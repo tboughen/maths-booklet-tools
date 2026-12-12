@@ -102,7 +102,7 @@ free checks only (all passed; `note` says so); each gets the solver and review a
 Cost, measured on `gm8.13-bearing-angles` (3 levels): checks about 5 seconds; solver about 70k subagent tokens
 (Sonnet, 15 questions, 15 agreed); reviewer about 95k (Opus, 30 cards). It found six real problems on a family
 already live (labels on the north line, a level that never needs subtracting 180, a level name that does not match).
-`signoff all <dir> --no-pdf 1` runs the free checks on every family in about 2 minutes.
+`signoff all <dir> --no-pdf` runs the free checks on every family in about 2 minutes.
 
 ## Families so far (pilot, A7)
 
