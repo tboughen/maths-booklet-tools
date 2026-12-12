@@ -156,6 +156,13 @@ export const OTHER_SHELF = "OTHER";
 export const REVIEW_UNIT = "REVIEW";
 export const OTHER_UNITS = [REVIEW_UNIT, ONE_OFF_SHELF];
 /** The units a year shows in teaching order: every scheme unit, without the Review and One-offs units Other holds. */
+/**
+ * A course outside GCSE (Tim, 11 Dec 2026: one ELC page with Entry 1, Entry 2 and Entry 3) shows every level section,
+ * even one with nothing yet, so the levels read as the page's structure. Its One-offs section is still left to Other.
+ */
+export const courseSections = (year: LibraryYear) => year.sections.filter((s) => !s.units.length || s.units.some((u) => !OTHER_UNITS.includes(u.code))).map((s) => ({ ...s, units: s.units.filter((u) => !OTHER_UNITS.includes(u.code)) }));
+/** The section (term, or a course's level such as "Entry 1") that holds a unit. */
+export const sectionOf = (list: Library, year: number, code: string) => list.years.find((y) => y.year === year)?.sections.find((s) => s.units.some((u) => u.code === code))?.name;
 export const teachingSections = (year: LibraryYear) => year.sections.map((s) => ({ ...s, units: s.units.filter((u) => !OTHER_UNITS.includes(u.code)) })).filter((s) => s.units.length);
 /** An address made before 2 Dec (unit=ONEOFFS or REVIEW) opens Other. */
 export const shelfFor = (unit?: string) => (unit && OTHER_UNITS.includes(unit) ? OTHER_SHELF : unit);

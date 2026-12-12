@@ -27,7 +27,7 @@ describe("shared paper draft",()=>{
     }
   },30000);
   it("derives series and papers from component IDs",()=>{
-    expect([all.examSeries,all.examPapers,all.mockSeries,all.mockPapers,all.groups.size]).toEqual([18,105,8,48,3269]);
+    expect([all.examSeries,all.examPapers,all.mockSeries,all.mockPapers,all.groups.size]).toEqual([18,105,8,48,3267]);
   });
   it("combines overlapping codes and both crossover mappings, retaining an eligible source",()=>{
     const state=draftReducer(draftReducer(emptyDraft(),tick("U1")),tick("U2"));

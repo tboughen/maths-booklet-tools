@@ -5,7 +5,16 @@
 //   node scripts/engine/engine.mjs list                       families, versions and levels as JSON
 //   node scripts/engine/engine.mjs make < request.json         cards for a request (below), as JSON on stdout
 //   node scripts/engine/engine.mjs sheet <family> <out.pdf> [perLevel] [templates.json]
-//                                                              a family's sample sheet (answers showing) for Tim
+//                                                              a family's sample sheet (answers showing)
+//   node scripts/engine/engine.mjs signoff <family|all> <outDir> [--year N] [--samples N] [templates.json]
+//                                                              automated sign-off, stage 1 (checks) + the blind and
+//                                                              review sheets; see docs/content/QUESTION-ENGINE.md
+//   node scripts/engine/engine.mjs signoff-compare <outDir>    stage 2: solver-answers.json against the hidden key
+//   node scripts/engine/engine.mjs signoff-record <outDir>     stage 3: review.json in, signoffs.json record out
+//   node scripts/engine/engine.mjs boards <source.json> [out.json]
+//                                                              Whiteboards on every engine question: adds a launch for
+//                                                              each card holding one (engine-boards.ts), writes the
+//                                                              source back (or to out.json), prints a summary
 //
 // request.json: { "questions": [ { "family", "level", "seed", "where"?: {feature: value}, "template"?: Card,
 //                                  "avoid"?: [key] } ... ],
@@ -15,7 +24,7 @@
 // Output: { "questions": [Made], "sets": [[Made]] } where Made = { ref, key, answer, features, card }.
 import { build } from "esbuild";
 import { createRequire } from "node:module";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,7 +37,10 @@ await build({
       'export * from "./packages/resource-core/src/engine/index.ts";',
       'export { FAMILIES, familyById } from "./packages/resource-core/src/families/index.ts";',
       'export { sampleSheet } from "./packages/resource-core/src/families/sample-sheet.ts";',
+      'export * from "./packages/resource-core/src/families/signoff.ts";',
       'export { renderBooklet } from "./packages/resource-core/src/booklet-render.ts";',
+      'export { engineBoards } from "./packages/resource-core/src/engine-boards.ts";',
+      'export { validateBooklet } from "./packages/resource-core/src/booklet.ts";',
       'export { worksheetPdf } from "./services/graph-mcp/worksheet-pdf.ts";',
     ].join("\n"),
     resolveDir: root,
@@ -116,7 +128,86 @@ if (cmd === "list") {
   const issues = rendered.issues.filter((i) => !/photocopier/.test(i.message));
   process.stdout.write(JSON.stringify({ pdf: resolve(out), pages: rendered.pages.length, issues }) + "\n");
   if (issues.length) process.exitCode = 1;
+} else if (cmd === "signoff") {
+  const flags = {}, rest = [];
+  const BOOLEAN = new Set(["no-pdf"]);
+  for (let i = 0; i < args.length; i++) {
+    if (!args[i].startsWith("--")) { rest.push(args[i]); continue; }
+    const name = args[i].slice(2);
+    flags[name] = BOOLEAN.has(name) ? true : args[++i];
+  }
+  const [id, outDir, templatesPath] = rest;
+  if (!id || !outDir) throw new Error("Usage: engine.mjs signoff <family|all> <outDir> [--year N] [--samples N] [templates.json]");
+  const templates = templatesPath ? JSON.parse(readFileSync(templatesPath, "utf8")) : undefined;
+  const ids = id === "all" ? Object.keys(e.FAMILIES) : [id];
+  const fonts = { text: join(root, "assets/resource-fonts"), diagrams: join(root, "assets/graph-fonts") };
+  const summary = [];
+  for (const fid of ids) {
+    const f = family(fid);
+    const dir = ids.length > 1 ? join(outDir, fid) : outDir;
+    mkdirSync(dir, { recursive: true });
+    // A new run starts clean: an earlier run's key, solver answers or review never count for this one.
+    for (const old of ["solver-key.json", "solver-result.json", "review.json", "solver/answers.json"]) rmSync(join(dir, old), { force: true });
+    const report = e.signOffChecks(f, { samples: flags.samples ? Number(flags.samples) : undefined, year: flags.year ? Number(flags.year) : undefined, templates });
+    writeFileSync(join(dir, "report.json"), JSON.stringify(report, null, 2) + "\n");
+    writeFileSync(join(dir, "report.md"), e.reportMarkdown(report) + "\n");
+    if (!flags["no-pdf"]) {
+      // Blind sheet (pupil copy, Q1..Qn, no levels or seeds) for the solver; the key stays out of its folder.
+      const blind = e.blindSheet(f, { perLevel: flags.blind ? Number(flags.blind) : 5, templates });
+      mkdirSync(join(dir, "solver"), { recursive: true });
+      writeFileSync(join(dir, "solver", "questions.pdf"), await e.worksheetPdf(e.renderBooklet(blind.booklet, { view: "pupil", style: "mathsdock" }).pages, "Questions", fonts));
+      writeFileSync(join(dir, "solver-key.json"), JSON.stringify({ family: f.id, version: f.version, questions: blind.key }, null, 2) + "\n");
+      // Review sheet: 10 a level, answers showing, headed with level and seed.
+      const review = e.renderBooklet(e.sampleSheet(f, { perLevel: flags.review ? Number(flags.review) : 10, templates, seedPrefix: "sheet" }), { view: "answers", style: "mathsdock" });
+      writeFileSync(join(dir, "review-sheet.pdf"), await e.worksheetPdf(review.pages, `${f.title} samples`, fonts));
+      const count = Object.keys(blind.key).length;
+      writeFileSync(join(dir, "solver", "PROMPT.md"), readFileSync(join(root, "scripts/engine/prompts/solver.md"), "utf8") +
+        `\nThere are ${count} questions, Q1 to Q${count}. Read every page of the PDF (at most 10 pages per read, then the next 10) and answer all ${count}.\n`);
+      writeFileSync(join(dir, "REVIEW-PROMPT.md"), readFileSync(join(root, "scripts/engine/prompts/reviewer.md")));
+    }
+    summary.push({ family: fid, version: f.version, passed: report.passed, fails: report.findings.filter((x) => x.kind === "fail").length, flags: report.findings.filter((x) => x.kind === "flag").length });
+  }
+  process.stdout.write(JSON.stringify(ids.length > 1 ? summary : { ...summary[0], dir: resolve(outDir) }, null, 2) + "\n");
+  if (summary.some((s) => !s.passed)) process.exitCode = 1;
+} else if (cmd === "signoff-compare") {
+  const [dir] = args;
+  if (!dir) throw new Error("Usage: engine.mjs signoff-compare <outDir>");
+  const key = JSON.parse(readFileSync(join(dir, "solver-key.json"), "utf8"));
+  const answers = JSON.parse(readFileSync(join(dir, "solver", "answers.json"), "utf8"));
+  const result = { version: key.version, ...e.compareSolver(key.questions, answers) };
+  writeFileSync(join(dir, "solver-result.json"), JSON.stringify(result, null, 2) + "\n");
+  const report = JSON.parse(readFileSync(join(dir, "report.json"), "utf8"));
+  writeFileSync(join(dir, "report.md"), e.reportMarkdown(report, result) + "\n");
+  process.stdout.write(JSON.stringify({ agreed: result.agreed, compared: result.compared, mismatches: result.mismatches }, null, 2) + "\n");
+} else if (cmd === "signoff-record") {
+  const [dir] = args;
+  if (!dir) throw new Error("Usage: engine.mjs signoff-record <outDir> | boards <source.json> [out.json]");
+  const read = (name) => { try { return JSON.parse(readFileSync(join(dir, name), "utf8")); } catch { return null; } };
+  const report = read("report.json");
+  if (!report) throw new Error(`No report.json in ${dir}: run "signoff" first.`);
+  const f = family(report.family);
+  if (f.version !== report.version) throw new Error(`report.json is for ${report.family} v${report.version}, but the family is now v${f.version}: run "signoff" again.`);
+  const { record, blocked } = e.signoffRecord(report, read("solver-result.json"), read("review.json"), new Date().toISOString().slice(0, 10));
+  if (!record) { process.stdout.write(JSON.stringify({ recorded: false, blocked }, null, 2) + "\n"); process.exitCode = 1; }
+  else {
+    const path = join(root, "packages/resource-core/src/families/signoffs.json");
+    const all = JSON.parse(readFileSync(path, "utf8"));
+    all[report.family] = record;
+    writeFileSync(path, JSON.stringify(Object.fromEntries(Object.entries(all).sort(([a], [b]) => a.localeCompare(b))), null, 2) + "\n");
+    process.stdout.write(JSON.stringify({ recorded: true, family: report.family, record }, null, 2) + "\n");
+  }
+} else if (cmd === "boards") {
+  const [src, dest] = args;
+  if (!src) throw new Error("Usage: engine.mjs boards <source.json> [out.json]");
+  const source = JSON.parse(readFileSync(src, "utf8"));
+  const booklet = e.validateBooklet(source.booklet);
+  const r = e.engineBoards({ booklet, made: Array.isArray(source.made) ? source.made : [], launches: Array.isArray(source.launches) ? source.launches : [] });
+  if (r.added) { source.launches = r.launches; writeFileSync(dest ?? src, JSON.stringify(source, null, 1) + "\n"); }
+  else if (dest) writeFileSync(dest, JSON.stringify(source, null, 1) + "\n");
+  const found = r.placed.filter(Boolean).length;
+  process.stdout.write(JSON.stringify({ engineQuestions: r.placed.length, found, boardsAdded: r.added, launches: r.launches.length,
+    missing: r.missing.map((m) => ({ family: m.ref.family, level: m.ref.level, seed: m.ref.seed, answer: m.ref.answer, reason: m.reason })) }, null, 1) + "\n");
 } else {
-  console.error("Usage: engine.mjs list | make < request.json | sheet <family> <out.pdf> [perLevel] [templates.json]");
+  console.error("Usage: engine.mjs list | make < request.json | sheet <family> <out.pdf> [perLevel] [templates.json] | signoff <family|all> <outDir> | signoff-compare <outDir> | signoff-record <outDir> | boards <source.json> [out.json]");
   process.exit(2);
 }

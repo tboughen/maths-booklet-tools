@@ -28,8 +28,9 @@ export const detailFields = [
   { key: 'made', label: 'First version', audience: 'everyone', kind: 'date', read: (_, r) => [r.updated, ...(r.history ?? []).map(old => old.updated)].filter(Boolean).sort()[0] },
   // Stages begin with a "Stage 1", "Stage 2"… banner (N11, N37). The Challenge is not a stage.
   { key: 'stages', label: 'Stages', audience: 'everyone', kind: 'count', read: withSource(source => sectionsOf(source).filter(s => /^Stage\s*\d/i.test(s?.startBanner ?? '')).length) },
-  // A Model board is one launch for each skill (the lesson source's `launches`, shown by Present's Model button).
-  { key: 'model', label: 'Model board', short: 'Model', audience: 'everyone', kind: 'ready', flag: true, read: withSource(source => (Array.isArray(source.launches) ? source.launches.length : 0)) },
+  // A Model board is one launch for each skill (the lesson source's `launches`, shown by Present's Model button). The
+  // whiteboards-only launches on every other engine question (12 Dec 2026) have no Model, so they are not counted.
+  { key: 'model', label: 'Model board', short: 'Model', audience: 'everyone', kind: 'ready', flag: true, read: withSource(source => (Array.isArray(source.launches) ? source.launches.filter(l => l?.whiteboards !== true).length : 0)) },
   // N38: a New step worked example inside a long stage 2.
   { key: 'newStep', label: 'New step', audience: 'everyone', kind: 'yesno', read: withSource(source => cardsOf(source).some(card => card?.newStep === true)) },
   // N42: the booklet standard the copy was built to, from the library entry's builder (lessons built since 1 December).

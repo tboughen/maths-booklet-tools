@@ -9,10 +9,10 @@ const identity = (q: BankQuestion) => q.equivalentId ? [q.id, q.equivalentId].so
 const shared = catalogue.questions.filter(q => q.tier === "F" && q.equivalentId);
 
 describe("reviewed Foundation/Higher crossover catalogue", () => {
-  it("retains all paper appearances with 540 reciprocal reviewed pairs across all 75 Foundation components", () => {
+  it("retains all paper appearances with 542 reciprocal reviewed pairs across all 75 Foundation components", () => {
     expect(catalogue.questions).toHaveLength(3809);
     expect(new Set(catalogue.questions.map(q => q.paperId)).size).toBe(153);
-    expect(shared).toHaveLength(540);
+    expect(shared).toHaveLength(542);
     expect(new Set(shared.map(q => q.paperId)).size).toBe(75);
     expect(filterQuestions(catalogue, emptyRoute)).toHaveLength(3809);
   });
@@ -55,7 +55,7 @@ describe("reviewed Foundation/Higher crossover catalogue", () => {
       }
     }
     const all = exportSelection(catalogue, catalogue.questions.map(q => q.id));
-    expect(all.questions).toHaveLength(3269);
+    expect(all.questions).toHaveLength(3267);
     expect(all.marks).toBe(catalogue.questions.reduce((sum, q) => sum + q.marks, 0) - shared.reduce((sum, q) => sum + q.marks, 0));
   });
 

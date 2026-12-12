@@ -1,0 +1,667 @@
+{
+  "a4.00-negatives-powers": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 2
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.01-division-fraction": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.01-index-form": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.01-squared-not-doubled": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 2
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.02-collect-terms": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 15
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.03-factorise": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.04-multiply-powers": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.05-divide-powers": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.06-power-of-power": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.07-substitute": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 7
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.08-change-subject": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a4.09-change-subject-two-step": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a7.03-gradient-grid": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a7.10-section-rate": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "elc1.compare-rows": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "elc1.count": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "elc1.one-more-less": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "elc1.order": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "elc1.read-number": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 2
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "elc1.write-number": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.01-perpendicular-bisector": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.02-angle-bisector": {
+    "version": 3,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.03-perpendicular": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.04-locus-distance": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 3
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.05-map-scale": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 2
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.07-loci-regions": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 11
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.08-plans-elevations": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.10-measure-bearing": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.11-back-bearing": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.12-bearing-drawing": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.12-two-leg-route": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 20
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "gm8.13-bearing-angles": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": []
+  },
+  "gm8.13-locate-by-bearings": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.01-convert-units": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.02-density": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.02-pressure": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.02-speed": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.03-journey-time": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.03-shape-measures": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.04-direct-graph": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.04-inverse-graph": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 2
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.04-proportion-table": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.05-best-buy": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.05-scale-rate": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.06-ratio-total": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.06-similar-sides": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.14-pressure": {
+    "version": 3,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "np17.15-speed": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "sp3.03-list-outcomes": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "sp3.03-outcome-table": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "sp3.03-systematic-list": {
+    "version": 3,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "sp3.06-not-event": {
+    "version": 1,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "sp3.06-sum-to-one": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "sp3.07-frequency-tree": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "sp3.07-tree-probability": {
+    "version": 2,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": null,
+    "review": null,
+    "forTim": [],
+    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  }
+}

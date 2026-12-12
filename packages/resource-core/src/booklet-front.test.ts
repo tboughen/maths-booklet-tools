@@ -146,3 +146,39 @@ describe("N50 front pages", () => {
     expect(r.pages[1]).toContain("I can explain it");
   });
 });
+
+// Unit and topic booklet versions (Tim, 11 December 2026): "v4" as the lesson booklets print theirs, at the right of side 1's title band.
+describe("booklet version mark", () => {
+  const withVersion = (v?: number) => validateBooklet({ ...booklet(), document: { ...booklet().document, version: v } });
+  it("prints v4 once, on the cover, in the lesson mark's size and colour", () => {
+    const r = renderBooklet(withVersion(4));
+    expect(r.pages[0]).toMatch(/fill="#9fb0cf"[^>]*>v4</);
+    expect(r.pages.slice(1).join("")).not.toContain(">v4<");
+    expect(renderBooklet(withVersion()).pages.join("")).not.toMatch(/>v\d+</);
+  });
+  it("prints on the answers cover too, and on the older contents cover", () => {
+    expect(renderBooklet(withVersion(4), { view: "answers" }).pages[0]).toMatch(/fill="#9fb0cf"[^>]*>v4</);
+    const old = validateBooklet({ ...booklet(null), document: { ...booklet(null).document, version: 7 } });
+    const r = renderBooklet(old);
+    expect(r.pages[0]).toContain("Inside this booklet");
+    expect(r.pages[0]).toMatch(/fill="#9fb0cf"[^>]*>v7</);
+    expect(r.pages.slice(1).join("")).not.toContain(">v7<");
+  });
+  it("keeps a long title clear of the mark", () => {
+    const long = validateBooklet({ ...booklet(), document: { ...booklet().document, title: "Straight line graphs and gradients of lines and more", version: 12 } });
+    const plain = validateBooklet({ ...booklet(), document: { ...booklet().document, title: "Straight line graphs and gradients of lines and more" } });
+    expect(renderBooklet(long).issues).toEqual(renderBooklet(plain).issues);
+  });
+  it("is dropped by a part or a lesson taken out, which are library items of their own", () => {
+    const b = withVersion(4);
+    expect(topicPartBooklet(b, 0, 1, { n: 2, of: 2 }).document.version).toBeUndefined();
+    expect(topicLessonBooklet(b, 1).document.version).toBeUndefined();
+    expect(singleLessonBooklet(b, 0).booklet.document.version).toBeUndefined();
+  });
+  it("refuses a version that is not a whole number from 1", () => {
+    expect(() => withVersion(0)).toThrow();
+    expect(() => withVersion(1.5)).toThrow();
+    expect(() => withVersion(1000)).toThrow();
+    expect(withVersion().document.version).toBeUndefined();
+  });
+});

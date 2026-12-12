@@ -439,6 +439,11 @@
                     }
                   ]
                 },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 999
+                },
                 "firstLessonNumber": {
                   "default": 1,
                   "type": "integer",

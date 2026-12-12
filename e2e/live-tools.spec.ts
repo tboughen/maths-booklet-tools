@@ -81,3 +81,25 @@ test("with the pen out, the Move hand handles the net and a pen draws over it", 
   await shown.locator(".live-nets-face").first().click();
   await expect(shown.getByRole("button", { name: "Take the dot off this face" })).toHaveCount(1);
 });
+
+test("Choose net shows pictures: a cube net, a net that is not one, and drawing your own", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/live-tools");
+  const board = page.getByRole("region", { name: "Live tool: Folding nets" });
+  await board.getByRole("button", { name: "Choose net" }).click();
+  const picker = board.getByRole("group", { name: "Choose net" });
+  await expect(picker.locator(".live-pick")).toHaveCount(15);
+  await picker.getByRole("button", { name: "3-3" }).click();
+  await expect(picker).toHaveCount(0);
+  await expect(board.locator(".live-nets-face")).toHaveCount(6);
+  await expect(page).toHaveURL(/#nets=/);
+  await board.getByRole("button", { name: "Choose net" }).click();
+  await picker.getByRole("button", { name: "Not a net 3" }).click();
+  await board.getByRole("slider", { name: "Fold" }).fill("100");
+  await expect(board.locator(".live-nets-face")).toHaveCount(6);
+  await board.getByRole("button", { name: "Choose net" }).click();
+  await picker.getByRole("button", { name: "Draw your own" }).click();
+  await expect(board.locator(".live-nets-face")).toHaveCount(1);
+  await board.getByRole("button", { name: /^Add a square/ }).first().click();
+  await expect(board.locator(".live-nets-face")).toHaveCount(2);
+});

@@ -434,41 +434,44 @@ function isoPanel(d: ElevationDocument, p: Panel): Built {
       for (const q of places) if (q.show === "show") out.push(text(q.text, X(q.x / s), Y(-q.y / s) + FONT * 0.34));
     }
     if (arrows) {
-      // Front arrow points at the middle of the front face; side arrow at the middle of the left face.
+      // Exam style (Edexcel, e.g. June 2017 2H Q3, June 2024 3F Q24; Tim, 11 Dec 2026): each arrow lies along the
+      // direction of view, square on to its face (30 degrees from level in this drawing), clear of the solid, about
+      // 14 mm long with a filled head, and its word ("front", "side") in lower case beyond the tail.
+      // Front arrow points at the middle of the front face's bottom edge; side arrow at the middle of the left face's.
       let front: { u: number; v: number }, side: { u: number; v: number };
       if (d.shapes) {
         const b = meshBounds(meshOf(d));
-        const z = b.min.z + Math.min(0.5, (b.max.z - b.min.z) / 2);
         // With lengths on the drawing, the arrows move three quarters along, clear of a length in the middle of an edge.
         // Hidden lengths count too, so the arrows sit in the same place on both copies.
         const k = (d.lengths ?? []).some((l) => l.text.trim()) ? 0.75 : 0.5;
-        front = iso(b.min.x + (b.max.x - b.min.x) * k, b.min.y, z);
-        side = iso(b.min.x, b.min.y + (b.max.y - b.min.y) * k, z);
+        front = iso(b.min.x + (b.max.x - b.min.x) * k, b.min.y, b.min.z);
+        side = iso(b.min.x, b.min.y + (b.max.y - b.min.y) * k, b.min.z);
       } else {
         const H = d.heights!;
-        front = iso(H[0].length / 2, 0, 0.5);
-        side = iso(0, H.length / 2, 0.5);
+        front = iso(H[0].length / 2, 0, 0);
+        side = iso(0, H.length / 2, 0);
       }
+      const GAP = 2.5, LEN = 14, HEAD = 2.6, HALF = 1;
       const arrow = (q: { u: number; v: number }, du: number, dv: number, word: string) => {
-        const tip = { x: X(q.u) + du * 1.5, y: Y(q.v) + dv * 1.5 },
-          tail = { x: tip.x + du * 9, y: tip.y + dv * 9 };
-        const back = { x: tip.x + du * 2.2, y: tip.y + dv * 2.2 },
-          side1 = { x: back.x - dv * 1, y: back.y + du * 1 },
-          side2 = { x: back.x + dv * 1, y: back.y - du * 1 };
+        const tip = { x: X(q.u) + du * GAP, y: Y(q.v) + dv * GAP },
+          tail = { x: tip.x + du * LEN, y: tip.y + dv * LEN };
+        const back = { x: tip.x + du * HEAD, y: tip.y + dv * HEAD },
+          side1 = { x: back.x - dv * HALF, y: back.y + du * HALF },
+          side2 = { x: back.x + dv * HALF, y: back.y - du * HALF };
         if (!ghost) {
-          out.push(`<path d="M${n(tail.x)} ${n(tail.y)}L${n(back.x)} ${n(back.y)}" stroke="black" stroke-width="0.3"/>`);
+          out.push(`<path d="M${n(tail.x)} ${n(tail.y)}L${n(back.x)} ${n(back.y)}" stroke="black" stroke-width="0.35"/>`);
           out.push(`<path d="M${n(tip.x)} ${n(tip.y)}L${n(side1.x)} ${n(side1.y)}L${n(side2.x)} ${n(side2.y)}Z" fill="black"/>`);
         }
-        return { tail, word };
+        // The word sits just beyond the tail, on the far side from the solid.
+        const w = textWidth(word), x = du > 0 ? tail.x + 1 + w / 2 : tail.x - 1 - w / 2;
+        return { tail, word, x, y: tail.y + FONT * 0.6, w };
       };
-      const a1 = arrow(front, Math.cos(Math.PI / 6) * 0.6, 0.8, "Front");
-      const a2 = arrow(side, -0.6, 0.8, "Side");
-      const extra: string[] = [];
-      if (!ghost) for (const a of [a1, a2]) extra.push(text(a.word, a.tail.x, a.tail.y + FONT * 1.05));
-      out.push(...extra);
-      const lowest = Math.max(a1.tail.y, a2.tail.y) + FONT * 1.3;
-      const left = Math.min(0, a2.tail.x - textWidth("Side") / 2 - 1),
-        right = Math.max(W, a1.tail.x + textWidth("Front") / 2 + 1);
+      const a1 = arrow(front, C, 0.5, "front");
+      const a2 = arrow(side, -C, 0.5, "side");
+      if (!ghost) for (const a of [a1, a2]) out.push(text(a.word, a.x, a.y));
+      const lowest = Math.max(a1.y, a2.y) + FONT * 0.4;
+      const left = Math.min(0, a2.x - a2.w / 2 - 1, a1.x - a1.w / 2 - 1),
+        right = Math.max(W, a1.x + a1.w / 2 + 1, a2.x + a2.w / 2 + 1);
       return { width: right - left, height: Math.max(Hh, lowest), svg: `<g transform="translate(${n(-left)} 0)">${out.join("")}</g>` };
     }
   }

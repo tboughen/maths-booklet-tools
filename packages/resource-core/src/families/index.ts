@@ -1,6 +1,6 @@
 /**
  * Every question family the engine knows (docs/content/QUESTION-ENGINE.md), by id. A family is added here only once
- * its tests pass; it goes live for staff only after Tim checks its sample sheets.
+ * its tests pass; it goes live once its automated sign-off is recorded in signoffs.json (signoff.ts).
  */
 import type { QuestionFamily } from "../engine/family";
 import { gradientGrid } from "./a7-03-gradient";
@@ -17,6 +17,9 @@ import { notEvent, sumToOne } from "./sp3-06-sum-to-one";
 import { frequencyTreeFamily, treeProbability } from "./sp3-07-frequency-tree";
 import { pressure, speed } from "./np17-compound";
 import { convertUnits, speedDistanceTime, density, pressure as reviewPressure, journeyTime, shapeMeasures } from "./np17-review-measures";
+import { A4_NUMBER_TERMS } from "./a4-number-terms";
+import { A4_INDEX_LAWS } from "./a4-index-laws";
+import { A4_FORMULAE } from "./a4-formulae";
 import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
@@ -63,6 +66,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
+  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */

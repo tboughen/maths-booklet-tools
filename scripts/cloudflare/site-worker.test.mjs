@@ -871,9 +871,9 @@ test('Present ink refuses what it should', async () => {
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { x: [] } } }, env })).response.status, 400);
   // Model board cards are L1e (worked example), L1o (Our turn), L1y1 to L1y10, the Working paper L1w1 to L1w10, and the
   // board's own ink L1b, L1by1 to L1by10 and L1bw1 to L1bw10; the old launch board's L1i and L1w still save; other names
-  // are refused.
+  // are refused. Board numbers run to four digits (unit whiteboards-only boards from 1000, 12 Dec 2026).
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { L1q: [] } } }, env })).response.status, 400);
-  for (const bad of ['L0e', 'L1y0', 'L1y11', 'L100o', 'L1x', 'L1by0', 'L1by11', 'L1bb', 'L1w0', 'L1w11', 'L1bw0', 'L1bw11', 'L1bw']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
+  for (const bad of ['L0e', 'L1y0', 'L1y11', 'L10000o', 'L0100o', 'L1x', 'L1by0', 'L1by11', 'L1bb', 'L1w0', 'L1w11', 'L1bw0', 'L1bw11', 'L1bw']) assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { [bad]: [] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, sides: { 1: [{ id: 'a', kind: 'eraser', points: [] }] } } }, env })).response.status, 400);
   assert.equal((await ink('PUT', { body: { class: '9X', build, record: { ...inkRecord, pad: 'x'.repeat(1_500_001) } }, env })).response.status, 413);
   assert.equal((await ink('DELETE', { env })).response.status, 405);
@@ -1145,7 +1145,7 @@ test('an ELC adaptation request (course 101) is listed back for its unit and in 
   const { response, sent } = await adapt('POST', ask);
   assert.equal(response.status, 201);
   const issue = sent[0][2];
-  assert.equal(issue.title, 'Adapt ELC4.01 (course 101 (ELC Entry 1)): Easier, from Sam Jones');
+  assert.equal(issue.title, 'Adapt ELC4.01 (course 101 (ELC)): Easier, from Sam Jones');
   const mine = { number: 52, created_at: '2026-12-06T09:00:00Z', body: issue.body };
   const listed = await adapt('GET', undefined, { issues: [mine], query: '?year=101&unit=ELC4' });
   assert.equal(listed.response.status, 200);
@@ -1189,4 +1189,9 @@ test('shared classes list only classes turned on this school year, with their pl
 test('Present ink keeps the Model board\'s cards, Working paper and board ink', () => {
   for (const good of ['1', 'L1e', 'L1o', 'L1y10', 'L1w1', 'L1w10', 'L1bw1', 'L12bw10', 'L1by3', 'L1b', 'L1w', 'L1i'])
     assert.equal(soundRecord({ schema: 1, updated: '2026-12-09T12:00:00Z', sides: { [good]: [] } }), true, good);
+  // Whiteboards on every engine question (12 Dec 2026): unit boards number from 1000, so up to four digits.
+  for (const good of ['L1060y1', 'L2259by10', 'L999b'])
+    assert.equal(soundRecord({ schema: 1, updated: '2026-12-12T06:00:00Z', sides: { [good]: [] } }), true, good);
+  for (const bad of ['L0y1', 'L10000y1', 'L01y1'])
+    assert.equal(soundRecord({ schema: 1, updated: '2026-12-12T06:00:00Z', sides: { [bad]: [] } }), false, bad);
 });

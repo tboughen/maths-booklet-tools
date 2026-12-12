@@ -74,7 +74,8 @@ addresses (`?year=101&unit=ELC4`) all use the key, so nothing else changes:
   "sections": [{ "name": "Booklets", "units": [{ "code": "ELC4", "title": "Money", "lessons": [{ "code": "ELC4.01", "title": "Recognise coins and notes" }] }] }] }
 ```
 
-Keys in use: 101 ELC Entry 1. Keep the next Entry Level courses at 102 (Entry 2) and 103 (Entry 3), and start
+Keys in use: 101 ELC. ELC is one page (Tim, 11 Dec 2026): its sections are the levels "Entry 1", "Entry 2" and "Entry 3",
+shown as clear bands, each even before it holds a unit, and a unit's panel names its level. Do not add a course per level. Keep the next Entry Level courses at 102 (Entry 2) and 103 (Entry 3), and start
 Core Maths and A level at 120 and 130. Groups show in the order their first course appears, GCSE always first.
 Cover requests stay GCSE-only (Years 7 to 11) for now. The Settings page offers ELC Entry 1 as an "Open on" choice.
 
@@ -111,8 +112,10 @@ Each entry in `resources` is one booklet:
   replacement takes the next number; "Make current again" brings an old copy back as a new number (v2 returns as
   v4), so nothing is ever renumbered. The row shows `v3`, History numbers each copy, and the rebuilt notice says
   "v3 is ready". An adaptation counts its own versions. A one-off has none. The build sets the
-  printed mark (`lesson.version`) on lesson booklets only; a unit booklet's lessons print no mark, since their
-  numbers would not match the unit booklet's row.
+  printed mark (`lesson.version`) on lesson booklets; a unit booklet's lessons print no mark, since their
+  numbers would not match the unit booklet's row. Unit and topic booklets (and each part) print their own row's
+  number instead (`document.version`, Tim 11 December 2026), in the same size and grey-blue at the right of the
+  cover's title band (on an older contents cover, under the group pill); `build-unit.mjs` sets it the same way.
 - `builder` (optional, on the resource and on each `history` entry): `{ "standard": "0.4.8", "tools": "2245c14" }`,
   the booklet standard and tools commit that built that copy. It stays in this source list, BUILD.txt and the
   PDF file details (Subject and Keywords);

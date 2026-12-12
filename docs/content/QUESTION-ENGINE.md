@@ -58,14 +58,58 @@ answers that cluster) and how often each feature value comes up. Each family's t
 2. Hidden cues: the most common answer stays a small share; every feature value appears.
 3. Fit: the card renders at printed size, with nothing shrunk, on the longest wording and widest numbers each level
    allows, plus 200 samples (the full 10,000 nightly).
-4. A sheet of 40 samples per level, which Tim checks before the family goes live.
+4. The automated sign-off below, recorded in `signoffs.json`. Tim no longer checks sample sheets (12 Dec 2026).
 
 Pull requests run only the tests a change affects, so these run when a family or the engine changes.
 
+## Sign-off (automated, replaces Tim's sample-sheet check)
+
+Tim, 12 Dec 2026: "don't actually think it's sustainable for me to check a sample sheet". A new family, or a family
+whose `version` goes up, goes live once its sign-off is recorded. Nobody asks Tim to look at a sheet; only what the
+reviewer cannot settle reaches him. Code: `packages/resource-core/src/families/signoff.ts`.
+
+```
+node scripts/engine/engine.mjs signoff <family> <dir> --year 9      # 1. free checks + the two sheets (~5 s)
+#   then a cheap model answers <dir>/solver/questions.pdf blind      # 2. blind solver
+node scripts/engine/engine.mjs signoff-compare <dir>                 #    compares with the hidden key
+#   then one reviewer reads report.md + review-sheet.pdf             # 3. review
+node scripts/engine/engine.mjs signoff-record <dir>                  #    writes signoffs.json, or says what blocks it
+```
+
+1. **Free checks** (`signOffChecks`, no model): 3,000 samples a level (no failures, the two answers agree);
+   the same seed makes the same card twice; variety (fewer than 20 different questions a level, an answer that
+   clusters, a feature value that almost never comes up: flags); every printed string (NaN, undefined, floating-point
+   leftovers: failures; 1*x*, 0*x*, powers of 1, minus zero, long decimals: flags); every compass arc and locus at
+   least 2.5 cm; the 40-a-level sheet rendered at printed size in both copies with no renderer issue (overflow,
+   clipping, shrinking); and the booklet script checks that judge one card (N43 line lengths at `--year`, P9, N47,
+   M9; P10 as a flag). Writes `report.md`, `report.json`, `solver/questions.pdf` (5 a level, pupil copy, numbered Q1
+   to Qn with no level, seed or answer), `solver-key.json` (kept out of `solver/`) and `review-sheet.pdf` (10 a
+   level, answers showing). A failure stops here: fix the family and run it again.
+2. **Blind solver**: one Sonnet subagent, given only the `solver/` folder (copy it somewhere on its own) and
+   `solver/PROMPT.md`, writes `answers.json`. `signoff-compare` matches it with the engine's answers (spaces, minus
+   signs, `{3/4}` against 3/4, units and degree signs forgiven) and adds every mismatch to `report.md`.
+3. **One reviewer**: one Opus subagent with `REVIEW-PROMPT.md` reads `report.md` and `review-sheet.pdf` and judges
+   correctness, the objective and Edexcel style, the level ramp, the teaching rules and the flags; it settles every
+   solver mismatch by seed and writes `review.json` with `pass`, `fix` or `tim`. `fix` means change the family and
+   start again. `tim` only for a teaching decision no scheme, exam board or maths can settle: those items go in the
+   record's `forTim`, and the thread asks Tim them in one line each. Nothing else is sent to Tim.
+
+`signoff-record` refuses a failed check, a missing solver result or review, a `fix` verdict and any mismatch the
+review leaves unsettled. `signoff.test.ts` fails when a family has no record or its record is for an older version,
+so a version bump without a new sign-off cannot merge. The 55 families on main on 12 Dec 2026 were recorded with the
+free checks only (all passed; `note` says so); each gets the solver and review at its next version.
+
+Cost, measured on `gm8.13-bearing-angles` (3 levels): checks about 5 seconds; solver about 70k subagent tokens
+(Sonnet, 15 questions, 15 agreed); reviewer about 95k (Opus, 30 cards). It found six real problems on a family
+already live (labels on the north line, a level that never needs subtracting 180, a level name that does not match).
+The v2 fix took three solver and reviewer rounds (each round about 170k tokens) before the reviewer passed it. The
+solver prompt now gives the number of questions: a first solver read only 10 of 15 pages.
+`signoff all <dir> --no-pdf` runs the free checks on every family in about 2 minutes.
+
 ## Families so far (pilot, A7)
 
-Code: `packages/resource-core/src/families/` (registry `index.ts`; nothing is live for staff until Tim checks the
-sheets).
+Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is live once its sign-off is recorded in
+`signoffs.json`, below).
 
 | Family | Objective | Levels | Replaces |
 | --- | --- | --- | --- |
@@ -82,7 +126,7 @@ sheets).
 | `gm8.07-loci-regions` | GM8.07 | 1 Two conditions · 2 Three conditions | new |
 | `gm8.08-plans-elevations` | GM8.08 | 1 Front elevation · 2 Side elevation · 3 Plan | new (elevations tool) |
 | `gm8.12-two-leg-route` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
-| `gm8.13-bearing-angles` | GM8.13 (GM8.11) | 1 Bearing back · 2 Angle in a triangle · 3 Bearing from an angle | new |
+| `gm8.13-bearing-angles` | GM8.13 (GM8.11) | 1 Bearing back · 2 Angle between two bearings · 3 Bearing from an angle | new; v2 12 Dec (first full automated sign-off): level 1 bearings over 180° too, labels clear of lines and arcs, plain angle labels |
 | `gm8.13-locate-by-bearings` | GM8.13 | 1 North of AB · 2 South of AB | new |
 | `elc1.read-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new (ELC1 engine-first, pictures from the early number tool) |
 | `elc1.write-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new |
@@ -112,6 +156,18 @@ sheets).
 | `np17.05-best-buy` | NP17.05 | 1 Packs of items · 2 Masses and volumes · 3 Different units | new; the smaller pack wins about half the time |
 | `np17.06-ratio-total` | NP17.06 | 1 Angles in a triangle · 2 Angles in a quadrilateral · 3 Rectangle perimeter · 4 Rectangle area | new |
 | `np17.06-similar-sides` | NP17.06 | 1 From a ratio · 2 Work backwards · 3 From matching sides | new (no picture: the similar-shape sketch stays in hand-written cards) |
+| `a4.00-negatives-powers` | A4.00 | 1 Powers with and without brackets · 2 Powers in the order of operations · 3 Add and subtract negatives · 4 Multiply with negatives · 5 Square a negative number | new (engine-first A4, 11 Dec 2026; A4 cards take `help` full/frame/none and `form` card/part, see `a4-helpers.ts`) |
+| `a4.01-index-form` | A4.01 | 1 One letter repeated · 2 Two letters · 3 Multiply the numbers · 4 Three letters | new |
+| `a4.01-squared-not-doubled` | A4.01 | 1 Squared or doubled · 2 A number in front | new |
+| `a4.01-division-fraction` | A4.01 | 1 Divide a letter · 2 Divide a bracket · 3 Decimal coefficients | new |
+| `a4.02-collect-terms` | A4.02 (A4.00) | 1 One letter · 2 Two letters and numbers · 3 ab and ba · 4 Squared terms · 5 a²b and ab² | new |
+| `a4.03-factorise` | A4.03 | 1 Take out a common factor · 2 Factorise fully · 3 Three terms | new (number HCF only, school ruling) |
+| `a4.04-multiply-powers` | A4.04 | 1 Powers of a number · 2 Powers of a letter · 3 Coefficients | new |
+| `a4.05-divide-powers` | A4.05 | 1 Powers of a number · 2 Powers of a letter · 3 Coefficients · 4 Every letter cancels | new (a⁰ = 1) |
+| `a4.06-power-of-power` | A4.06 | 1 A power of a power · 2 A number in the bracket · 3 Then multiply or divide | new |
+| `a4.07-substitute` | A4.07 | 1 Positive numbers · 2 Negative numbers · 3 Negative numbers squared | new |
+| `a4.08-change-subject` | A4.08 | 1 Add or subtract · 2 Multiply · 3 Divide | new (bubble method, house bubbles) |
+| `a4.09-change-subject-two-step` | A4.09 | 1 Multiply, then add · 2 Add, then divide · 3 Letters as well as numbers | new |
 
 **Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
 `eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
@@ -156,6 +212,30 @@ taught by that point, so the Q1 board stops at level 2 and fraction gradients wa
 packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
 showing, each card headed with its level and seed).
 
+## Whiteboards on every engine question
+
+Tim, 12 Dec 2026: every question the engine made in a booklet opens Whiteboards in Present, not only the first question
+of each skill (N51), and this is the standard for every engine-first lesson, past and future. A lesson's `made` refs say
+which questions the engine made but not where they printed, so `engine-boards.ts` finds each one and adds a
+**whiteboards-only launch** (`whiteboards: true`) to every card holding one that has no launch yet:
+
+    node scripts/engine/engine.mjs boards <source.json> [out.json]
+
+- **Finding a question.** The ref is made again and matched to a card, or a part a), b) ... of a card, by its hidden
+  answers; else its words with its answer (a part whose instruction moved to the card, help that adds or drops steps);
+  else its layout with the card as its own template; else its words item for item (drawings laid out for their place).
+  A question changed by hand past all four is reported under `missing` and gets no board. Refs from a family version
+  the app no longer has are reported too.
+- **The board.** Twelve cards from the question's family at its level (the card itself is the layout when the question is
+  the whole card; a part's board uses the family's own card), never repeating a booklet question or another board's
+  whiteboard; a level with few questions (numbers to 5) gets fewer cards, then may repeat the other boards' ones.
+  `maxLevel` is the highest level of that family printed so far in the lesson (levels taught so far). A card with a
+  hand-chosen launch keeps it; running the command again adds nothing.
+- **No Model.** These launches put no Model button on any worked section, so the Model on a Worked example still opens
+  the skill's own launch. A Present from before 12 Dec 2026 cannot read the flag and leaves these launches out.
+- **Builds.** `build-booklet.mjs` runs the command on the lesson's `source.json` before its checks and lists what it
+  could not place as a warning, so every lesson built from now on gets the boards with nothing more to write.
+
 ## Shadow questions in the Question Bank
 
 Tim, 10 Dec 2026. A **Shadow question** switch sits first in the Question Bank's answer controls, in the same order on the
@@ -194,13 +274,13 @@ where?, template?}). `where` pins features (for example `{"from": "B"}`), so a s
 question rather than luck. Within one request nothing repeats, and next-door questions in a set never share an answer;
 `engine.py` carries the keys from call to call, so a whole lesson never repeats a question. Each card comes back with
 its ref, and `source["made"]` saves every ref beside the booklet, so a rebuild prints the same questions and the Model
-board can make more of the same kind. A family that Tim has not checked yet goes out with its sample sheet beside the
-booklet, which is still uploaded as waiting, so he checks both together.
+board can make more of the same kind. A family without a sign-off record for its version is signed off (above) before the
+lesson is delivered; no sample sheet goes to Tim.
 
 **A missing family is added, never hand-written** (Tim, 9 Dec 2026 23:36; N49 in booklet standard 0.4.21). When a
 booklet build (a lesson, a nightly library run or a unit booklet) needs a drill question type that has no family, the
 build adds the family here first: levels, a `check` by a second method, a version, tests over 3,000 seeds a level and
-a 40-a-level sample sheet, with every picture drawn by a Diagram Tool (a picture no tool draws gets a new tool first).
-The family goes in its own pull request; the lesson is built from that branch, delivered with the sample sheet, and
+the automated sign-off, with every picture drawn by a Diagram Tool (a picture no tool draws gets a new tool first).
+The family goes in its own pull request with its sign-off record; the lesson is built from that branch, delivered, and
 rebuilt from main once the pull request is reviewed and merged. Worked examples, Our turns, mistake cards, multiple
 choice, Challenges and problem-solving questions stay hand-written.

@@ -24,8 +24,8 @@ describe("cut-out card sheets", () => {
     const pages = cutOutPages(s);
     expect(pages).toHaveLength(2);
     expect(pages[0]).toContain('width="210mm" height="297mm"');
-    expect(pages[0]).toContain("#d62828");
-    expect(pages[1]).not.toContain("#d62828");
+    expect(pages[0]).toContain("#004c8c");
+    expect(pages[1]).not.toContain("#004c8c");
     expect(pages[1]).toContain("Ten frame cards (black and white spare)");
     expect(pages[0]).toContain(">seven<");
     expect(pages[0]).toContain("How to use");

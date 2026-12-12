@@ -184,6 +184,8 @@ export function coverTagWidth(lesson?: Pick<Lesson, "cover">): number {
  */
 export const VERSION_MARK = { size: pt(8), colour: "#9fb0cf" } as const;
 export const versionMark = (lesson: Pick<Lesson, "version" | "cover">) => (lesson.version && !lesson.cover ? `v${lesson.version}` : "");
+/** A unit or topic booklet's version (Tim, 11 December 2026): the same mark, at the right of side 1's title band. */
+export const bookletVersionMark = (doc: Pick<Booklet["document"], "version">) => (doc.version ? `v${doc.version}` : "");
 
 /** The start block's unit and title sizes, and its height, shared with Word. */
 export const START_SIZES = { unit: pt(11), title: pt(14), gap: 0.6 } as const;
@@ -986,7 +988,11 @@ function cover(doc: Booklet["document"], contents: { label: string; title: strin
     tx = x0 + tw + 5;
   }
   const groupW = doc.group.trim() ? plainWidth(doc.group, A4.small, "bold") + 6 : 0;
-  const title = para(coverTitle(doc), x0 + W - tx - (groupW ? groupW + 4 : 0), st, { size: A4.coverTitle, fill: st.navy, style: "bold" });
+  // The booklet's version (Tim, 11 December 2026): right-aligned under the group pill, inside the tile's height.
+  const mark = bookletVersionMark(doc);
+  const markW = mark ? plainWidth(mark, VERSION_MARK.size) + 3 : 0;
+  if (mark) out.push(textSvg([{ text: mark, style: "regular" }], x0 + W, y + 12 + VERSION_MARK.size * 0.36, VERSION_MARK.size, VERSION_MARK.colour, "end"));
+  const title = para(coverTitle(doc), x0 + W - tx - Math.max(groupW ? groupW + 4 : 0, markW), st, { size: A4.coverTitle, fill: st.navy, style: "bold" });
   const ty = title.h < 18 ? y + (18 - title.h) / 2 : y - 1;
   out.push(at(title, tx, ty));
   if (groupW) {
@@ -1107,7 +1113,11 @@ function frontCover(doc: Booklet["document"], plan: { lessonPages: number[]; ret
     if (plainWidth(code, T.size, "bold") > T.w - 4) issues.push({ lesson: 0, page: 1, message: `The code "${code}" is too wide for the cover tile.` });
   }
   const tx = code.trim() ? F.title.x : x0 + 4;
-  const titleW = B.x + B.w - 8 - tx;
+  // The version sits at the band's right, centred on its height, as on a lesson's start block; the title leaves it room.
+  const mark = bookletVersionMark(doc);
+  const markW = mark ? plainWidth(mark, VERSION_MARK.size) + 3 : 0;
+  if (mark) out.push(textSvg([{ text: mark, style: "regular" }], B.x + B.w - 4, B.y + B.h / 2 + VERSION_MARK.size * 0.36, VERSION_MARK.size, VERSION_MARK.colour, "end"));
+  const titleW = B.x + B.w - 8 - tx - markW;
   const title = para(coverTitle(doc), titleW, st, { size: F.title.size, fill: st.navy, style: "bold" });
   const sub = doc.group.trim() ? para(doc.group, titleW, st, { size: F.sub, fill: st.navy }) : { h: 0, svg: "" };
   const block = title.h + (sub.h ? 2 + sub.h : 0);
@@ -2071,7 +2081,7 @@ export function singleLessonBooklet(booklet: Booklet, lesson: number): { booklet
   const full = renderBooklet(booklet);
   const doc = booklet.document;
   return {
-    booklet: { ...booklet, document: { ...doc, intro: null, front: null, retrieval: null, revision: null, part: null, lessons: [doc.lessons[lesson]] } },
+    booklet: { ...booklet, document: { ...doc, version: undefined, intro: null, front: null, retrieval: null, revision: null, part: null, lessons: [doc.lessons[lesson]] } },
     numbering: { lessonOffset: lesson, pageOffset: full.lessonPages[lesson] - 2 },
   };
 }
@@ -2085,7 +2095,7 @@ export function topicLessonBooklet(booklet: Booklet, lesson: number, o: { coverN
   const doc = booklet.document;
   // The topic introduction still lists every lesson of the topic, with this one highlighted.
   const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight: [lesson] } : null;
-  return { ...booklet, document: { ...doc, intro, part: null, front: doc.front ? { ...doc.front, routeTitles: [doc.front.routeTitles[lesson] ?? ""] } : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + lesson, lessons: [doc.lessons[lesson]] } };
+  return { ...booklet, document: { ...doc, version: undefined, intro, part: null, front: doc.front ? { ...doc.front, routeTitles: [doc.front.routeTitles[lesson] ?? ""] } : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + lesson, lessons: [doc.lessons[lesson]] } };
 }
 
 /**
@@ -2094,6 +2104,7 @@ export function topicLessonBooklet(booklet: Booklet, lesson: number, o: { coverN
  * "Part n of m" and lists only this part's lessons; the topic introduction lists the whole unit
  * with this part's lessons highlighted. Under N33 Know it and Do it in an earlier part cover only
  * that part's lessons, so they must be passed in o; only the last part may leave them out and keep the unit's own.
+ * A part, like one lesson taken out, is its own library item, so it drops the unit's version: the build gives it its own.
  */
 export function topicPartBooklet(booklet: Booklet, from: number, to: number, part: { n: number; of: number }, o: { coverNote?: string; retrieval?: Booklet["document"]["retrieval"]; revision?: Booklet["document"]["revision"]; front?: Booklet["document"]["front"] } = {}): Booklet {
   const doc = booklet.document;
@@ -2102,7 +2113,7 @@ export function topicPartBooklet(booklet: Booklet, from: number, to: number, par
   if (part.n < part.of && (o.retrieval === undefined || o.revision === undefined)) throw new Error(`Part ${part.n} of ${part.of} is an earlier part: pass its own Know it and Do it pages, covering lessons ${doc.firstLessonNumber + from} to ${doc.firstLessonNumber + to} only (N33).`);
   const highlight = Array.from({ length: to - from + 1 }, (_, i) => from + i);
   const intro = doc.intro ? { ...doc.intro, lessons: introLessons(doc, doc.intro), highlight } : null;
-  return { ...booklet, document: { ...doc, intro, part, retrieval: o.retrieval === undefined ? doc.retrieval : o.retrieval, revision: o.revision === undefined ? doc.revision : o.revision, front: o.front !== undefined ? o.front : part.n === part.of && doc.front ? { ...doc.front, routeTitles: doc.front.routeTitles.slice(from, to + 1) } : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + from, lessons: doc.lessons.slice(from, to + 1) } };
+  return { ...booklet, document: { ...doc, version: undefined, intro, part, retrieval: o.retrieval === undefined ? doc.retrieval : o.retrieval, revision: o.revision === undefined ? doc.revision : o.revision, front: o.front !== undefined ? o.front : part.n === part.of && doc.front ? { ...doc.front, routeTitles: doc.front.routeTitles.slice(from, to + 1) } : null, coverNote: o.coverNote ?? doc.coverNote, firstLessonNumber: doc.firstLessonNumber + from, lessons: doc.lessons.slice(from, to + 1) } };
 }
 
 /**

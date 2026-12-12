@@ -6,8 +6,12 @@
  * longer arm is read against the scale.
  *
  * Three levels, easiest first. Year 7 is Supported, Years 8 and 9 Standard, Years 10 and 11
- * Exam (true exam style, the hardest allowed). Pie charts pupils measure have a radius of at
- * least 50 mm at every level. These apply only to accurately drawn diagrams.
+ * Exam (true exam style, the hardest allowed). Since 11 December 2026 (Tim) both arms are at least
+ * 50 mm at every level (Supported 55 mm): Edexcel's shortest measured arm is 45 mm once (June 2023
+ * 2F Q7), every other 50 mm or more, and 50 mm is the protractor's radius. A bearing's north line is
+ * only lined up, never read, and Edexcel prints them 23 to 46 mm, so it keeps its own shorter limits
+ * (NORTH_LINE_MIN_MM). Pie charts pupils measure have a radius of at least 50 mm at every level.
+ * These apply only to accurately drawn diagrams.
  */
 export const MEASURE_LEVELS = ["supported", "standard", "exam"] as const;
 export type MeasureLevel = (typeof MEASURE_LEVELS)[number];
@@ -16,9 +20,11 @@ export const MEASURE_LEVEL_NAMES: Record<MeasureLevel, string> = { supported: "S
 /** The shortest the longer and the shorter arm may be, in mm. */
 export const ARM_LIMITS_MM: Record<MeasureLevel, { longer: number; shorter: number }> = {
   supported: { longer: 55, shorter: 55 },
-  standard: { longer: 55, shorter: 40 },
-  exam: { longer: 50, shorter: 30 },
+  standard: { longer: 55, shorter: 50 },
+  exam: { longer: 50, shorter: 50 },
 };
+/** The shortest a bearing's north line may be (it is only lined up): the 5 December 2026 shorter-arm limits. */
+export const NORTH_LINE_MIN_MM: Record<MeasureLevel, number> = { supported: 55, standard: 40, exam: 30 };
 /** The smallest radius of a pie chart pupils measure, at every level. */
 export const PIE_RADIUS_MIN_MM = 50;
 
@@ -35,23 +41,29 @@ const sorted = (arms: readonly [number, number]): [number, number] => {
   return a >= b ? [a, b] : [b, a];
 };
 
-/** Whether an angle with these two arm lengths (mm) can be measured at this level. */
-export function armsMeet(arms: readonly [number, number], level: MeasureLevel): boolean {
-  const [longer, shorter] = sorted(arms),
-    limit = ARM_LIMITS_MM[level];
+/**
+ * Whether an angle with these two arm lengths (mm) can be measured at this level. With `north`, the angle is a
+ * bearing and arms[0] is its north line: the north line needs NORTH_LINE_MIN_MM and the line to the point the
+ * longer-arm limit.
+ */
+export function armsMeet(arms: readonly [number, number], level: MeasureLevel, north = false): boolean {
+  const limit = ARM_LIMITS_MM[level];
+  if (north) return tenth(arms[0]) >= NORTH_LINE_MIN_MM[level] && tenth(arms[1]) >= limit.longer;
+  const [longer, shorter] = sorted(arms);
   return longer >= limit.longer && shorter >= limit.shorter;
 }
 
 /** The easiest level these arms suit, or null when even Exam level would need the lines extended. */
-export function easiestLevel(arms: readonly [number, number]): MeasureLevel | null {
-  return MEASURE_LEVELS.find((level) => armsMeet(arms, level)) ?? null;
+export function easiestLevel(arms: readonly [number, number], north = false): MeasureLevel | null {
+  return MEASURE_LEVELS.find((level) => armsMeet(arms, level, north)) ?? null;
 }
 
 const mm = (v: number) => `${String(tenth(v))} mm`;
 
 /** What a level asks of the arms, for messages: "both arms at least 55 mm". */
-export function armRule(level: MeasureLevel): string {
+export function armRule(level: MeasureLevel, north = false): string {
   const { longer, shorter } = ARM_LIMITS_MM[level];
+  if (north) return `the north line at least ${NORTH_LINE_MIN_MM[level]} mm and the other line at least ${longer} mm`;
   return longer === shorter ? `both arms at least ${longer} mm` : `the longer arm at least ${longer} mm and the shorter at least ${shorter} mm`;
 }
 
@@ -59,14 +71,14 @@ export function armRule(level: MeasureLevel): string {
  * A teacher-facing note for an accurately drawn angle whose arms are too short for some level,
  * or null when they suit every level. `what` names the angle: "Angle x", "The bearing of B from A".
  */
-export function armNote(what: string, arms: readonly [number, number]): string | null {
-  const best = easiestLevel(arms);
+export function armNote(what: string, arms: readonly [number, number], north = false): string | null {
+  const best = easiestLevel(arms, north);
   if (best === "supported") return null;
   const [longer, shorter] = sorted(arms);
   if (!best)
-    return `${what} has arms of ${mm(longer)} and ${mm(shorter)}: too short for pupils to measure with a protractor without extending the lines. Exam level needs ${armRule("exam")}; Supported level needs ${armRule("supported")} (rule N43).`;
+    return `${what} has arms of ${mm(longer)} and ${mm(shorter)}: too short for pupils to measure with a protractor without extending the lines. Exam level needs ${armRule("exam", north)}; Supported level needs ${armRule("supported", north)} (rule N43).`;
   const levels = MEASURE_LEVELS.slice(MEASURE_LEVELS.indexOf(best)).map((l) => MEASURE_LEVEL_NAMES[l]);
-  return `${what} has arms of ${mm(longer)} and ${mm(shorter)}: fine at ${levels.join(" and ")} level, but too short for Supported level (Year 7), which needs ${armRule("supported")} (rule N43).`;
+  return `${what} has arms of ${mm(longer)} and ${mm(shorter)}: fine at ${levels.join(" and ")} level, but too short for Supported level (Year 7), which needs ${armRule("supported", north)} (rule N43).`;
 }
 
 /** A teacher-facing note for a pie chart pupils measure or draw whose radius is under the minimum, or null. */

@@ -19,7 +19,7 @@ export const startNet = (): Envelope => create({ type: "cube", net: 5, side: 1 }
 export function oneSquare(e: Envelope, netIndex = 0): Envelope {
   const n = structuredClone(e);
   const net = n.document.nets[netIndex];
-  Object.assign(net, { faces: [newFace("f1", [[1, 1], [2, 1], [2, 2], [1, 2]])], vertices: [], edges: [] });
+  Object.assign(net, { faces: [newFace("f1", [[1, 1], [2, 1], [2, 2], [1, 2]])], vertices: [], edges: [], size: { across: 0, down: 0 } });
   return validate(n);
 }
 

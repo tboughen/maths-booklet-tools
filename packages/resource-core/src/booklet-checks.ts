@@ -590,7 +590,8 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
   if (engineFirst && saved?.document?.lessons?.length === 1 && li === 0) {
     const sections: J[] = lesson.sections ?? [];
     const launches: J[] = Array.isArray((source as J).launches) ? (source as J).launches : [];
-    const tied = new Set(launches.filter((l) => (l?.lesson ?? 0) === 0 && Number.isInteger(l?.section)).map((l) => modelSection(sections, l.section)));
+    // A whiteboards-only launch (one on every engine question, 12 Dec 2026) has no Model, so it ties no worked section.
+    const tied = new Set(launches.filter((l) => (l?.lesson ?? 0) === 0 && Number.isInteger(l?.section) && l?.whiteboards !== true).map((l) => modelSection(sections, l.section)));
     sections.forEach((s, si) => {
       if (s.kind !== "worked" || tied.has(si)) return;
       const asks = sections.some((_, qi) => qi > si && sections[qi].kind !== "worked" && modelSection(sections, qi) === si);

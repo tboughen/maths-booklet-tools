@@ -2552,7 +2552,7 @@
  {
   "id": "early-number-bond-to-ten",
   "title": "Number bond to 10",
-  "description": "Seven red and three yellow counters beside a part-whole model with one part to fill in.",
+  "description": "Seven blue and three amber counters beside a part-whole model with one part to fill in.",
   "tool": "early-number"
  },
  {
@@ -2588,7 +2588,7 @@
  {
   "id": "early-number-two-groups",
   "title": "Add two groups",
-  "description": "Four red and three yellow balls, with the first four ringed. Pupils write the total.",
+  "description": "Four blue and three amber balls, with the first four ringed. Pupils write the total.",
   "tool": "early-number"
  },
  {
