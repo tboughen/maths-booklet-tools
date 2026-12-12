@@ -8235,6 +8235,14 @@
                   "arrow",
                   "plain"
                 ]
+              },
+              "labelDecimals": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 6
+              },
+              "groupThousands": {
+                "type": "boolean"
               }
             },
             "additionalProperties": false
