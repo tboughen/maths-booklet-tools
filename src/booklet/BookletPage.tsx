@@ -92,8 +92,6 @@ const writeExtras = (extras: SourceExtras | null) => {
   }
 };
 type Spot = Pick<CardSpot, "lesson" | "section" | "card">;
-/** Where a card is, as engine-cards.ts keys it (kept here so the page loads the engine only when it is needed). */
-const spotKey = (lesson: number, section: number, card: number) => `${lesson}|${section}|${card}`;
 /** A lesson source's saved engine refs, the well-formed ones only. */
 function madeRefs(made: unknown): { lesson?: string; family: string; version: number; level: number; seed: string; key?: string }[] {
   if (!Array.isArray(made)) return [];
@@ -449,13 +447,15 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   const sourceMade = useMemo(() => madeRefs(source?.made), [source]);
   const engineWanted = sourceMade.length > 0 || d.lessons.some((l) => l.sections.some((s) => s.cards.some((c) => c.made)));
   const { core: engine } = useEngineCards(engineWanted);
-  const placed = useMemo(() => (engine && sourceMade.length ? engine.placedCards(later, sourceMade) : new Map<string, NonNullable<Card["made"]>>()), [engine, later, sourceMade]);
+  // Found once, on the booklet the source was opened with; a card is then known by its items (see placeRefs).
+  const placed = useMemo(() => (engine && sourceMade.length && opened.current ? engine.placeRefs(opened.current, sourceMade) : null), [engine, sourceMade]);
+  const placedOn = (card: Card): Card => (card.made || !placed ? card : ((m) => (m ? { ...card, made: m } : card))(placed.cards.get(JSON.stringify(card.items))));
   /** The lesson source as it is saved: its `made` list follows the edits (refs still on the page, then each card's own). */
   const sourceToSave = async (): Promise<Record<string, unknown>> => {
     const rest = withoutMatch(source!);
     if (!engineWanted) return { ...rest, booklet: b };
     const core = engine ?? (await loadEngineCards());
-    return { ...rest, booklet: b, made: core.syncMade(b, sourceMade) };
+    return { ...rest, booklet: b, made: core.syncMade(b, sourceMade, placed ?? (opened.current ? core.placeRefs(opened.current, sourceMade) : { cards: new Map(), whole: new Map() })) };
   };
   const checkLesson = Math.min(focus, d.lessons.length - 1);
   const build = useMemo(() => {
@@ -723,11 +723,11 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                       </button>
                     </div>
                     <EngineQuestion
-                      card={!card.made && placed.has(spotKey(li, si, ci)) ? { ...card, made: placed.get(spotKey(li, si, ci)) } : card}
+                      card={placedOn(card)}
                       name={card.title || "this card"}
                       disabled={blocked}
                       onMessage={setMessage}
-                      avoid={(core) => lesson.sections.flatMap((x, xs) => x.cards.map((c, xc) => (xs === si && xc === ci ? null : core.cardKey(c.made || !placed.has(spotKey(li, xs, xc)) ? c : { ...c, made: placed.get(spotKey(li, xs, xc)) })))).filter((k): k is string => !!k)}
+                      avoid={(core) => lesson.sections.flatMap((x, xs) => x.cards.map((c, xc) => (xs === si && xc === ci ? null : core.cardKey(placedOn(c))))).filter((k): k is string => !!k)}
                       onCard={(next, label) => setLesson((l) => void (l.sections[si].cards[ci] = { ...next, ...("example" in card && card.example ? { example: true as const } : {}) })) && setMessage(`${card.title || "Card"}: ${label}. You can undo it.`)}
                     />
                     <Field label="Card title" value={card.title} max={60} disabled={blocked} onCommit={(v) => setLesson((l) => void (l.sections[si].cards[ci].title = v))} />

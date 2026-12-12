@@ -162,8 +162,9 @@ export function rerollCard(card: Card, by: -1 | 0 | 1, options: { avoid?: Iterab
   if (typeof made === "string") made = make(got.family, level, options.compact ? COMPACT : [{}], { avoid, fits: options.fits });
   if (typeof made === "string") return made;
   // A card's place on the page (its stage band, tall layout) is the teacher's, not the family's.
-  const { stage, tall, tallSide, newStep } = card;
-  return { ...made, ...(stage ? { stage } : {}), ...(tall ? { tall } : {}), ...(tallSide ? { tallSide } : {}), ...(newStep ? { newStep } : {}) };
+  // Hidden worked notes belong to the old numbers, so they go.
+  const { stage, tall, tallSide, newStep, wide } = card;
+  return { ...made, ...(stage ? { stage } : {}), ...(tall ? { tall } : {}), ...(tallSide ? { tallSide } : {}), ...(newStep ? { newStep } : {}), ...(wide ? { wide } : {}) };
 }
 
 /**
@@ -217,33 +218,47 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
   return last === "too big" ? `${family.title}: no set of these questions fits every place. Try another level or family.` : `${family.title}: ${last}`;
 }
 
-/** Where a card is in a booklet: lesson, section and card (0-based), as `l|s|c`. */
-export const spotKey = (lesson: number, section: number, card: number) => `${lesson}|${section}|${card}`;
+/** A card's question as a key: its items. A card the teacher has edited by hand no longer matches its saved ref. */
+export const itemsKey = (card: Card) => JSON.stringify(card.items);
+
+/** Where a lesson source's saved refs were found when it was opened. */
+export type PlacedRefs = {
+  /** Whole cards holding a ref, by their items: the ref offered on that card. */
+  cards: Map<string, Made>;
+  /** Each ref found as a whole card, by its index in `made`: that card's items key. */
+  whole: Map<number, string>;
+};
 
 /**
- * Engine refs a lesson source saves beside its booklet (`source.made`, engine.py), placed on the cards that hold them
- * as whole cards (engine-boards.ts finds them). The Booklet builder offers New numbers on these cards too; a card that
- * saves its own `made` is not looked up.
+ * Engine refs a lesson source saves beside its booklet (`source.made`, engine.py), found on the cards that hold them as
+ * whole cards (engine-boards.ts). Run once, on the booklet the source was opened with: a card is then known by its
+ * items, so moving cards never mixes their refs up and nothing is searched again on each edit. The Booklet builder
+ * offers New numbers on these cards too.
  */
-export function placedCards(booklet: Booklet, made: readonly MadeRef[]): Map<string, Made> {
-  const out = new Map<string, Made>();
+export function placeRefs(booklet: Booklet, made: readonly MadeRef[]): PlacedRefs {
+  const cards = new Map<string, Made>(), whole = new Map<number, string>();
   placeEngineQuestions(booklet, made).forEach((at, i) => {
     if (!at || at.part != null) return;
     const card = booklet.document.lessons[at.lesson]?.sections[at.section]?.cards[at.card];
     if (!card || card.made) return;
     const { family, version, level, seed, key } = made[i];
-    out.set(spotKey(at.lesson, at.section, at.card), { family, version, level, seed, ...(key && key.length <= 300 ? { key } : {}) });
+    const k = itemsKey(card);
+    cards.set(k, { family, version, level, seed, ...(key && key.length <= 300 ? { key } : {}) });
+    whole.set(i, k);
   });
-  return out;
+  return { cards, whole };
 }
 
 /**
- * The source's `made` list for the booklet as it is now, so a rebuild and its Whiteboards follow the edits: the saved
- * refs still found on the page, then every card's own `made` (New numbers, Question from the engine), each once.
+ * The source's `made` list for the booklet as it is now, so a rebuild and its Whiteboards follow the edits. A saved ref
+ * is kept unless it was found on a whole card that no longer prints (New numbers replaced it, or the card was deleted
+ * or rewritten); refs never found (an older family version, a part of a card) are kept as they were. Then every card's
+ * own `made` (New numbers, Question from the engine), each once.
  */
-export function syncMade(booklet: Booklet, made: readonly MadeRef[]): MadeRef[] {
-  const placed = placeEngineQuestions(booklet, made);
-  const out: MadeRef[] = made.filter((_, i) => placed[i]);
+export function syncMade(booklet: Booklet, made: readonly MadeRef[], placed: PlacedRefs): MadeRef[] {
+  const printed = new Set<string>();
+  booklet.document.lessons.forEach((l) => l.sections.forEach((s) => s.cards.forEach((c) => { if (!c.made) printed.add(itemsKey(c)); })));
+  const out: MadeRef[] = made.filter((_, i) => !placed.whole.has(i) || printed.has(placed.whole.get(i)!));
   const seen = new Set(out.map((m) => `${m.family}|${m.version}|${m.level}|${m.seed}`));
   booklet.document.lessons.forEach((lesson) => lesson.sections.forEach((section) => section.cards.forEach((card) => {
     const m = card.made;

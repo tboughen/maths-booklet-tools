@@ -328,10 +328,12 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
 - **Worksheet builder.** Every question (not reminder cards) has the same controls; New numbers never repeats another
   engine question on the sheet.
 - **Booklet builder.** Every card has them. A lesson source's saved refs (`made`, engine.py) are found on their cards
-  with `placeEngineQuestions` (as `engine.mjs boards` does), so an engine-first library lesson opened with Edit offers
+  with `placeEngineQuestions` (as `engine.mjs boards` does), once, on the booklet as opened (a card is then known by
+  its items, so moving cards keeps their refs), so an engine-first library lesson opened with Edit offers
   New numbers, Easier and Harder on its engine cards; the card is its own template, so it keeps the lesson's layout.
   Saving (Save lesson source file, Save to library) writes `made` in step with the edits: the saved refs still found on
-  the page, then each card's own `made`, so a rebuild's Whiteboards follow the new numbers.
+  the page or never found there (an older family version, a part), then each card's own `made`, so a rebuild's
+  Whiteboards follow the new numbers. A card edited by hand no longer offers its saved ref.
 
 ## Shadow questions in the Question Bank
 
