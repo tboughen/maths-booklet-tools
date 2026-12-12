@@ -77,7 +77,13 @@ export const setSchema = z.discriminatedUnion("kind", [
 ]);
 export const axisSchema = z.object({ minimum: num.default("-5"), maximum: num.default("5"), step: num.default("1"), labelEvery: z.number().int().min(1).max(MAX_INTERVALS).default(1), variable: z.string().regex(/^[a-zA-Z]?$/).default("x"), numberFormat: z.enum(["decimal", "fraction", "mixed"]).default("decimal"), variableBelow: z.boolean().default(false), minorTicks: z.boolean().optional(),
     /** plain: the line stops at the first and last ticks with no arrow, as a probability scale does. Left out: an arrow. */
-    ends: z.enum(["arrow", "plain"]).optional() }).strict();
+    ends: z.enum(["arrow", "plain"]).optional(),
+    /** Decimal tick labels keep at least this many decimal places (22 prints as 22.0 with 1, 24.3 as 24.30 with 2), so a
+     * rounding point to a given accuracy is written to that accuracy. Left out or 0: trailing zeros are dropped. */
+    labelDecimals: z.number().int().min(0).max(6).optional(),
+    /** Decimal tick labels of five or more whole digits print a no-break space between thousands (40 000), as the
+     * site's text does. Left out: no gap (40000). */
+    groupThousands: z.boolean().optional() }).strict();
 export const teachingSchema = z.object({ solutionVisible: z.boolean().default(true), labels: z.record(z.string(), z.enum(["value", "hidden", "answer-line"])).default({}), prompt: z.string().max(160).default(""), answer: z.string().max(160).default(""), answerVisible: z.boolean().default(false), responseLines: z.number().int().min(0).max(3).default(0) }).strict();
 /**
  * A second scale on the same ticks (U109): a double number line, or a percentage bar when style is
@@ -116,7 +122,8 @@ export function secondaryTicks(d: LineDocument): string[] {
 /** A second-scale label with its unit: "£12" or "25%". Values print as decimals where they terminate. */
 export function secondaryText(d: LineDocument, v: string) {
     const s = d.secondary!;
-    let text = displayNumber({ ...d, axis: { ...d.axis, numberFormat: "decimal" } }, v);
+    // The main scale's label options (fixed places, thousands gaps) are not the second scale's.
+    let text = displayNumber({ ...d, axis: { ...d.axis, numberFormat: "decimal", labelDecimals: undefined, groupThousands: undefined } }, v);
     // Money keeps pence: £1.6 prints as £1.60.
     if (/^[£$€]$/.test(s.unit) && /^-?\d+\.\d$/.test(text)) text += "0";
     return s.unitPlace === "before" ? (text.startsWith("-") ? `-${s.unit}${text.slice(1)}` : s.unit + text) : text + s.unit;
@@ -328,6 +335,10 @@ export function apply(e: Envelope, raw: unknown): Envelope {
                 delete d.axis.minorTicks;
             if (d.axis.ends !== "plain")
                 delete d.axis.ends;
+            if (!d.axis.labelDecimals)
+                delete d.axis.labelDecimals;
+            if (!d.axis.groupThousands)
+                delete d.axis.groupThousands;
         }
         if (o.op === "add_marker")
             d.markers = [...(d.markers ?? []), o.marker];
@@ -471,7 +482,23 @@ export function displayNumber(d: LineDocument, s: string) {
         divisor /= 5n;
     if (divisor !== 1n)
         return fractionString(q);
-    return String(Number((Number(q.n) / Number(q.d)).toFixed(6)));
+    let text = String(Number((Number(q.n) / Number(q.d)).toFixed(6)));
+    const places = d.axis.labelDecimals ?? 0;
+    if (places) {
+        const [whole, part = ""] = text.split(".");
+        if (part.length < places)
+            text = `${whole}.${part.padEnd(places, "0")}`;
+    }
+    if (d.axis.groupThousands)
+        text = groupThousands(text);
+    return text;
+}
+/** A no-break space between thousands in a whole part of five or more digits: 40000 → 40 000, 12345.6 → 12 345.6. */
+function groupThousands(text: string) {
+    const [, sign, whole, rest] = /^(-?)(\d+)(.*)$/.exec(text) ?? [];
+    if (whole === undefined || whole.length < 5)
+        return text;
+    return sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") + rest;
 }
 function esc(s: string) { return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;"); }
 /** Fraction parts print at 11 pt, the same size as whole numbers (Tim, 23 Nov 2026: no type below 11 pt on a number line). */
