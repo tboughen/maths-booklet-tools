@@ -80,6 +80,11 @@ change is one undo step; the run autosaves on the device like the worksheet. Dow
 Word, and the same three as PDF; a download is refused while a question does not fit. Steps are
 in `src/starter/edit.ts`; browser checks in `e2e/starters.spec.ts` (`--project=starters`).
 
+**Questions from the engine** (Tim, 12 Dec 2026): each question has **Question from the engine…** (find a family by
+objective or words, pick a level, put it here or in every starter) and, on a card the engine made, its level with
+Easier, New numbers, Harder and New numbers in every starter. A card goes in only when it fits its slot in both copies,
+with the family's least help first; docs/content/QUESTION-ENGINE.md "Questions in the builders".
+
 ## Save to my library
 
 File > **Save to my library…** (Tim, 29 Nov 2026) sends the run, with the classes it is for and an optional note, to
@@ -99,4 +104,5 @@ closes and returns to the Board button. The board never changes the run.
 
 ## Still to build
 
-A connector tool to draft a run; optional AI suggestions for a row's numbers.
+A connector tool to draft a run. Compact starter forms for families whose cards are booklet-sized (true-size
+drawings, 8 cm number lines, ratio tables).

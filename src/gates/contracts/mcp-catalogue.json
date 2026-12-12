@@ -1754,6 +1754,49 @@
                                       "right"
                                     ]
                                   },
+                                  "made": {
+                                    "type": "object",
+                                    "properties": {
+                                      "family": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 80
+                                      },
+                                      "version": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 999
+                                      },
+                                      "level": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 20
+                                      },
+                                      "seed": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 40
+                                      },
+                                      "key": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      },
+                                      "help": {
+                                        "type": "string",
+                                        "enum": [
+                                          "none",
+                                          "frame"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "family",
+                                      "version",
+                                      "level",
+                                      "seed"
+                                    ],
+                                    "additionalProperties": false
+                                  },
                                   "example": {
                                     "type": "boolean",
                                     "const": true
@@ -3771,6 +3814,49 @@
                                       "left",
                                       "right"
                                     ]
+                                  },
+                                  "made": {
+                                    "type": "object",
+                                    "properties": {
+                                      "family": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 80
+                                      },
+                                      "version": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 999
+                                      },
+                                      "level": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 20
+                                      },
+                                      "seed": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 40
+                                      },
+                                      "key": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      },
+                                      "help": {
+                                        "type": "string",
+                                        "enum": [
+                                          "none",
+                                          "frame"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "family",
+                                      "version",
+                                      "level",
+                                      "seed"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [
@@ -5092,6 +5178,49 @@
                                       "left",
                                       "right"
                                     ]
+                                  },
+                                  "made": {
+                                    "type": "object",
+                                    "properties": {
+                                      "family": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 80
+                                      },
+                                      "version": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 999
+                                      },
+                                      "level": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 20
+                                      },
+                                      "seed": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 40
+                                      },
+                                      "key": {
+                                        "type": "string",
+                                        "maxLength": 300
+                                      },
+                                      "help": {
+                                        "type": "string",
+                                        "enum": [
+                                          "none",
+                                          "frame"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "family",
+                                      "version",
+                                      "level",
+                                      "seed"
+                                    ],
+                                    "additionalProperties": false
                                   }
                                 },
                                 "required": [

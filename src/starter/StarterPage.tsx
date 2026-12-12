@@ -6,11 +6,12 @@ import { EditorDownloadMenu } from "../site/EditorDownloadMenu";
 import { AnswerPreviewToggle } from "../site/AnswerPreviewToggle";
 import { copyStorageKey } from "../site/copyDocument";
 import { downloadBlob } from "../export/clipboard";
-import { STARTER, STARTER_ICONS, STARTER_TEMPLATES, isExtensionSlot, renderStarterRun, validateStarterRun, type Item, type StarterIcon, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
+import { STARTER, STARTER_ICONS, STARTER_TEMPLATES, isExtensionSlot, renderStarterRun, validateStarterRun, type Card, type Item, type StarterIcon, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
 import { year9Run } from "../../packages/resource-core/src/starter-fixtures";
 import { BesideToggle, Field, LeafEditor, type Leaf } from "../worksheet/fields";
 import { withBeside } from "../worksheet/edit";
-import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, moveStarter, readLogo, removeStarter, setTemplate } from "./edit";
+import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, fitsSlot, moveStarter, readLogo, removeStarter, setSlotCards, setTemplate, familyPlaces } from "./edit";
+import { EngineQuestion } from "../engine/EngineQuestion";
 import { StarterBoard } from "./StarterBoard";
 import { downloadEditable, downloadStarterPdf, downloadStarterWord, editableName } from "./export";
 import { saveStarterToLibrary } from "./library";
@@ -492,6 +493,33 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                         </button>
                       )}
                     </div>
+                    <EngineQuestion
+                      card={card}
+                      name={name}
+                      disabled={blocked}
+                      fits={fitsSlot(run, i)}
+                      compact
+                      avoid={(core) => d.starters.flatMap((s, k) => (k === current ? [] : [core.cardKey(s.cards[i])])).filter((k): k is string => !!k)}
+                      onMessage={setMessage}
+                      onCard={(next, label) => step(() => { const r = structuredClone(run); r.document.starters[current].cards[i] = next; return r; }) && setMessage(`Question ${i + 1}: ${label}. You can undo it.`)}
+                      every={d.starters.length < 2 ? undefined : {
+                        label: "in every starter",
+                        onPick: (core, family, level) => {
+                          const cards = core.engineSet(family, d.starters.map(() => level), { fits: fitsSlot(run, i), compact: true });
+                          if (typeof cards === "string") setMessage(cards);
+                          else if (step(() => setSlotCards(run, i, cards))) setMessage(`Question ${i + 1} is now from the question engine in every starter, with no repeats. You can undo it.`);
+                        },
+                        onNew: (core) => {
+                          // Only the starters whose question here is from this family; hand-written questions stay.
+                          const places = familyPlaces(run, i, card.made!.family);
+                          const cards = core.engineSet(card.made!.family, places.map((p) => p.level), { fits: fitsSlot(run, i), compact: true });
+                          if (typeof cards === "string") return setMessage(cards);
+                          const all: (Card | null)[] = d.starters.map(() => null);
+                          places.forEach((p, k) => (all[p.starter] = cards[k]));
+                          if (step(() => setSlotCards(run, i, all))) setMessage(`New numbers for question ${i + 1} in ${places.length === d.starters.length ? "every starter" : `the ${places.length} starters with this family`}. You can undo it.`);
+                        },
+                      }}
+                    />
                     <Field label={`Question ${i + 1} instruction`} value={card.title} max={60} disabled={blocked} onCommit={(v) => setCard((c) => void (c.title = v))} />
                     {card.items.map((item, k) =>
                       item.type === "part" ? (

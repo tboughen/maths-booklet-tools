@@ -1,0 +1,5 @@
+/* Question engine controls on a card (EngineQuestion.tsx). */
+.eng-question { display: grid; gap: 6px; margin: 6px 0 8px; }
+.eng-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.eng-level { font-size: 0.85rem; font-weight: 600; color: var(--navy, #1d3557); }
+.eng-pick { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line, #d0d7e2); border-radius: 6px; }

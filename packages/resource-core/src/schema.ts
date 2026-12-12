@@ -293,6 +293,24 @@ export const cardSchema = z
     tall: z.number().int().min(2).max(6).optional(),
     /** The column a tall card stands in; left unless set. */
     tallSide: z.enum(["left", "right"]).optional(),
+    /**
+     * Where the question engine made this card (docs/content/QUESTION-ENGINE.md, "Questions in the builders"): its
+     * family, family version, level and seed. Never printed. The builders offer New numbers, Easier and Harder on a card
+     * that has it; opening a saved card never makes it again.
+     */
+    made: z
+      .object({
+        family: z.string().min(1).max(80),
+        version: z.number().int().min(1).max(999),
+        level: z.number().int().min(1).max(20),
+        seed: z.string().min(1).max(40),
+        /** What makes two questions the same (the family's key), so New numbers never repeats it. */
+        key: z.string().max(300).optional(),
+        /** The help the card was asked for (silent starters ask for the least), asked for again by New numbers. */
+        help: z.enum(["none", "frame"]).optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

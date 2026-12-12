@@ -1,4 +1,4 @@
-import { defaultSlots, RUN_LENGTH, SLOT_COUNT, type Card, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
+import { defaultSlots, renderStarterRun, RUN_LENGTH, SLOT_COUNT, type Card, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
 
 /** Run editing steps for the Starter builder. Each returns a new run (or a message when it cannot apply); the page validates and records one undo step. */
 export const TEMPLATE_NAMES: Record<StarterTemplate, string> = {
@@ -78,4 +78,35 @@ export async function readLogo(file: File): Promise<string> {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   return `data:${file.type};base64,${btoa(bin)}`;
+}
+
+/**
+ * Whether a card fits question `slot` of this run's cards, in both copies (question engine cards, which are drawn for a
+ * booklet column, can be too big for an A5 slot). Text and diagrams are never shrunk to fit.
+ */
+export function fitsSlot(run: StarterRun, slot: number): (card: Card) => boolean {
+  return (card) => {
+    const one = structuredClone(run);
+    one.document.starters = [{ cards: one.document.starters[0].cards.map((c, i) => (i === slot ? card : c)) }];
+    return (["pupil", "answers"] as const).every((view) => !renderStarterRun(one, { view }).issues.some((i) => i.question === slot + 1));
+  };
+}
+
+/**
+ * Puts one card in each starter's slot, in run order (a question engine set: the same family, numbers moving on).
+ * A null leaves that starter's question as it is.
+ */
+export function setSlotCards(run: StarterRun, slot: number, cards: readonly (Card | null)[]): StarterRun | string {
+  if (cards.length !== run.document.starters.length) return `The engine made ${cards.length} questions for ${run.document.starters.length} starters.`;
+  const next = structuredClone(run);
+  next.document.starters.forEach((s, i) => {
+    const card = cards[i];
+    if (card) s.cards[slot] = structuredClone(card);
+  });
+  return next;
+}
+
+/** The starters whose question in `slot` this family made, with each one's level: New numbers in every starter changes only these. */
+export function familyPlaces(run: StarterRun, slot: number, family: string): { starter: number; level: number }[] {
+  return run.document.starters.flatMap((s, i) => (s.cards[slot].made?.family === family ? [{ starter: i, level: s.cards[slot].made!.level }] : []));
 }

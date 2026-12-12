@@ -93,3 +93,21 @@ test("shows a starter big on the board with a timer, changes starter and shows a
   await expect(page.getByRole("button", { name: "Show this starter on the board" })).toBeFocused();
   await expect(page.getByTestId("starter-card").locator("figcaption")).toHaveText("Starter 5 of 6");
 });
+
+test("puts a question engine family in every starter, changes its level and undoes it", async ({ page }) => {
+  await boot(page);
+  const engine = page.getByRole("group", { name: "Question engine, question 1" });
+  await engine.getByRole("button", { name: "Question from the engine…" }).click();
+  await engine.getByRole("searchbox", { name: "Find a question family" }).fill("A4.06");
+  await expect(engine.getByRole("combobox", { name: "Question family" })).toHaveValue("a4.06-power-of-power");
+  await engine.getByRole("button", { name: "Put it in every starter" }).click();
+  await expect(page.getByRole("status")).toContainText("now from the question engine in every starter");
+  await expect.poll(async () => (await saved(page)).document.starters.map((s) => s.cards[0].made?.family)).toEqual(Array(6).fill("a4.06-power-of-power"));
+  await expect(engine.getByText(/^Level 1 of 3: /)).toBeVisible();
+  await engine.getByRole("button", { name: "Harder: question 1 one level up" }).click();
+  await expect.poll(async () => (await saved(page)).document.starters[0].cards[0].made?.level).toBe(2);
+  await expect(page.getByText(/layout problem/)).toHaveCount(0);
+  await page.keyboard.press("Control+z");
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await saved(page)).document.starters[0].cards[0].made).toBeUndefined();
+});
