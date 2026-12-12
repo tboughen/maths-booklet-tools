@@ -7,6 +7,9 @@ export type Level = 1 | 2 | 3 | 4 | "P" | "S";
 export const LEVELS: readonly Level[] = [1, 2, 3, 4, "P", "S"];
 /** The start levels a teacher can choose; "P" (back to the paper) is only ever a next step. */
 export const START_LEVELS: readonly Level[] = [1, 2, 3, 4, "S"];
+/** Whether a set has any question engine cards (the page then loads the engine before it makes sheets). */
+export const usesEngine = (set: SkillSet) => set.skills.some((s) => s.cards.some((c) => c.engine));
+
 export const LEVEL_NAMES: Record<string, string> = { 1: "Level 1", 2: "Level 2", 3: "Level 3", 4: "Paper level", P: "Back to the paper", S: "Stretch" };
 
 /** A test on one paper part: marks below `below`. */
@@ -15,8 +18,16 @@ export type Test = [part: string, below: number];
 export interface StartRule { level: Level; all?: Test[]; any?: Test[] }
 export interface SkillCard {
   level: Level;
-  /** A worksheet card (packages/resource-core card schema). */
+  /**
+   * A worksheet card (packages/resource-core card schema). With `engine`, the family's card is made for each pupil
+   * instead (new numbers on every sheet), and `card` is optional.
+   */
   card: Record<string, unknown>;
+  /**
+   * A question engine family and level (docs/content/QUESTION-ENGINE.md, "Questions in the builders"): each pupil gets
+   * the family's question with numbers of their own, the same on every export of that class (seeded by pupil and skill).
+   */
+  engine?: { family: string; level: number };
   /**
    * The same question with extra help (steps, a started answer, a word bank). Printed instead of the card only when it
    * is the first question of a skill on a sheet, so each skill gets the help once (Tim, 7 Dec 2026).
@@ -71,7 +82,13 @@ export function parseSkillSets(value: unknown): SkillSet[] {
         if (!isLevel(r.level) || r.level === "P") fail(`${s.title}: a start rule has an unknown level.`);
         for (const [p, n] of [...(r.all ?? []), ...(r.any ?? [])]) if (!parts.has(p) || typeof n !== "number") fail(`${s.title}: a start rule tests ${p}.`);
       }
-      if (!Array.isArray(s.cards) || s.cards.some((c) => !isLevel(c.level) || !c.card || typeof c.card !== "object")) fail(`${s.title}: a card has no level.`);
+      if (!Array.isArray(s.cards) || s.cards.some((c) => !isLevel(c.level))) fail(`${s.title}: a card has no level.`);
+      for (const c of s.cards) {
+        const e = c.engine as { family?: unknown; level?: unknown } | undefined;
+        if (e !== undefined && (!e || typeof e.family !== "string" || !Number.isInteger(e.level) || (e.level as number) < 1)) fail(`${s.title}: an engine card needs a family and a level.`);
+        if (e === undefined && (!c.card || typeof c.card !== "object")) fail(`${s.title}: a card has no question.`);
+        if (e !== undefined && !c.card) c.card = {};
+      }
       if (s.cards.some((c) => c.scaffold !== undefined && (!c.scaffold || typeof c.scaffold !== "object"))) fail(`${s.title}: a scaffolded card is not a card.`);
     }
   }

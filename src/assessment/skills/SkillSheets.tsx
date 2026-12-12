@@ -5,7 +5,8 @@ import { Panel } from "../../site/PageHeading";
 import { downloadBlob } from "../../bank/pdf";
 import { pagesPdf } from "../../worksheet/export";
 import { Preview } from "../Preview";
-import { LEVEL_NAMES, START_LEVELS, type Level, type SkillSet } from "./model";
+import { LEVEL_NAMES, START_LEVELS, usesEngine, type Level, type SkillSet } from "./model";
+import { loadEngineCards } from "../../engine/useEngineCards";
 import { defaultPlan, fitSheet, isAbsent, startLevel, withExclusions, type PlanEntry, type SkillPupil } from "./compose";
 
 
@@ -52,11 +53,15 @@ export function SkillSheets({ set, pupils, disabled }: { set: SkillSet; pupils: 
     const pages: Record<"pupil" | "answers", string[]> = { pupil: [], answers: [] }, found: string[] = [];
     try {
       const present = rows.filter((r) => !r.absent && r.plan.length);
+      // Engine cards (new numbers for each student) need the question engine, loaded only for a bank that uses it.
+      if (usesEngine(set)) setStatus("Loading the question engine…");
+      const engine = usesEngine(set) ? await loadEngineCards() : undefined;
+      if (token !== run.current) return;
       for (const [i, r] of present.entries()) {
         setStatus(`Laying out ${r.label} (${i + 1} of ${present.length})…`);
         await new Promise((resolve) => window.setTimeout(resolve, 0));
         if (token !== run.current) return;
-        const { resource, problems: left } = fitSheet(set, r.label, r.plan);
+        const { resource, problems: left } = fitSheet(set, r.label, r.plan, engine);
         found.push(...left.map((m) => `${r.label}: ${m}`));
         for (const v of ["pupil", "answers"] as const) pages[v].push(...renderResource(resource, { view: v }).pages);
       }

@@ -1,6 +1,7 @@
 import { renderResource, validate, type Resource } from "../../../packages/resource-core/src/index";
 import { questionLabel } from "../import";
 import type { Pupil } from "../types";
+import type { EngineCards } from "../../engine/useEngineCards";
 import { LEVEL_NAMES, LEVELS, type Level, type Skill, type SkillCard, type SkillSet } from "./model";
 
 export type Scores = Record<string, number | null>;
@@ -68,16 +69,41 @@ export function pick(skill: Skill, level: Level, side1: number, side2: number): 
 const levelName = (cards: SkillCard[], fallback: Level) => LEVEL_NAMES[cards[0]?.level ?? fallback];
 const LAYOUT = { 1: "one", 2: "two", 3: "three" } as const;
 
+/** A short seed from a long name (FNV-1a, two rounds), so long set ids and labels never collide by truncation. */
+function seedOf(name: string): string {
+  let a = 0x811c9dc5, b = 0x01000193;
+  for (let i = 0; i < name.length; i++) {
+    a = Math.imul(a ^ name.charCodeAt(i), 0x01000193) >>> 0;
+    b = Math.imul(b ^ name.charCodeAt(name.length - 1 - i), 0x811c9dc5) >>> 0;
+  }
+  return `AF${a.toString(36)}${b.toString(36)}`.toUpperCase();
+}
+
+/**
+ * The printed card for a skill card: its own card, or for an engine card the family's question with this pupil's
+ * numbers. The seed comes from the set, the pupil's label, the skill and the card's place, so every export of the class
+ * prints the same sheet; questions already on the sheet are never repeated.
+ */
+function printed(c: SkillCard, place: string, label: string, set: SkillSet, engine: EngineCards | undefined, used: Set<string>): unknown {
+  if (!c.engine) return c.card;
+  if (!engine) throw new Error("The question engine has not loaded yet, so the skill sheets cannot be made. Try again in a moment.");
+  const card = engine.engineCard(c.engine.family, c.engine.level, { seed: seedOf(`${set.id}|${label}|${place}`), avoid: used });
+  if (typeof card === "string") throw new Error(`${label}: ${card}`);
+  if (card.made?.key) used.add(card.made.key);
+  return card;
+}
+
 /** One pupil's sheet: a two-sided A3 worksheet with a column per skill. Budgets are cards per column on each side. */
-export function sheetResource(set: SkillSet, label: string, plan: PlanEntry[], budgets: [number[], number[]]): Resource {
+export function sheetResource(set: SkillSet, label: string, plan: PlanEntry[], budgets: [number[], number[]], engine?: EngineCards): Resource {
   const skills = plan.map((e) => set.skills.find((s) => s.code === e.code)!);
   const sides = [[], []] as { heading: string; cards: unknown[] }[][];
+  const used = new Set<string>();
   plan.forEach((entry, i) => {
     const skill = skills[i], [one, two] = pick(skill, entry.level, budgets[0][i], budgets[1][i]);
     [one, two].forEach((cards, side) => {
       const name = levelName(cards, entry.level);
       const heading = `${skill.title}: ${name}`;
-      sides[side].push({ heading: heading.length <= 40 ? heading : skill.title.slice(0, 40), cards: cards.map((c) => c.card) });
+      sides[side].push({ heading: heading.length <= 40 ? heading : skill.title.slice(0, 40), cards: cards.map((c, k) => printed(c, `${skill.code}.${side}.${k}`, label, set, engine, used)) });
     });
   });
   const objective = `${set.title}. Your Sparx codes: ${skills.map((s) => `${s.title} ${s.pupilCodes}`).join("; ")}`;
@@ -104,10 +130,10 @@ export interface FittedSheet { resource: Resource; problems: string[] }
  * Starts at six cards a column and, wherever a column runs out of room, takes one card off that skill on that
  * side and tries again. Text and working space are never shrunk. Problems that remain are reported.
  */
-export function fitSheet(set: SkillSet, label: string, plan: PlanEntry[]): FittedSheet {
+export function fitSheet(set: SkillSet, label: string, plan: PlanEntry[], engine?: EngineCards): FittedSheet {
   if (plan.length < 1 || plan.length > 3) throw new Error(`${label}: a sheet needs one to three skills; this plan has ${plan.length}.`);
   const budgets: [number[], number[]] = [plan.map(() => 6), plan.map(() => 6)];
-  let resource = sheetResource(set, label, plan, budgets), problems: string[] = [];
+  let resource = sheetResource(set, label, plan, budgets, engine), problems: string[] = [];
   for (let attempt = 0; attempt < 12; attempt++) {
     const { issues } = renderResource(resource, { view: "pupil" });
     problems = issues.map((i) => i.message);
@@ -120,7 +146,7 @@ export function fitSheet(set: SkillSet, label: string, plan: PlanEntry[]): Fitte
       if (b[i.column - 1] > 1) { b[i.column - 1]--; changed = true; }
     }
     if (!changed) break;
-    resource = sheetResource(set, label, plan, budgets);
+    resource = sheetResource(set, label, plan, budgets, engine);
   }
   return { resource, problems };
 }
