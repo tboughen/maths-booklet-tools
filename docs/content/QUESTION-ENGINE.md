@@ -121,7 +121,7 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
 | `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new; 10 Dec: a template with a sketch gets Q1's sketch form (angle *x*, reason, bearing back) |
 | `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
-| `gm8.03-perpendicular` | GM8.03 | 1 From a point, level line · 2 At a point on a line · 3 From a point, slanted line | new (GM8 gaps, 10 Dec) |
+| `gm8.03-perpendicular` | GM8.03 | 1 From a point, level line · 2 At a point on a line · 3 From a point, slanted line | new (GM8 gaps, 10 Dec); v2 12 Dec: fits a booklet column (6 to 7.5 cm lines), P above or below, template `help: "aided"` prints the first arc and X, Y (construction tool `firstStep`) |
 | `gm8.04-locus-distance` | GM8.04, GM8.06 | 1 Exactly, from a point · 2 Less or more, from a point · 3 Exactly, from a line · 4 Less or more, slanted line · 5 With a scale | new; v2 10 Dec: radii 2.5 cm or more |
 | `gm8.07-loci-regions` | GM8.07 | 1 Two conditions · 2 Three conditions | new |
 | `gm8.08-plans-elevations` | GM8.08 | 1 Front elevation · 2 Side elevation · 3 Plan | new (elevations tool) |

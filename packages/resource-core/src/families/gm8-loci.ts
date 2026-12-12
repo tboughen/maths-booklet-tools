@@ -2,13 +2,16 @@
  * Question families for perpendiculars and loci (GM8.03, GM8.04, GM8.06, GM8.07). Every drawing is the construction
  * tool's, at true size; constructions and shading marked answer print only on the answers copy.
  *
- * gm8.03-perpendicular     1 from a point to a level line, 2 at a point on a line, 3 from a point to a slanted line.
+ * gm8.03-perpendicular     1 from a point to a level line, 2 at a point on a line, 3 from a point to a slanted line;
+ *                          P above or below; help "aided" prints the first arc and X, Y.
  * gm8.04-locus-distance    1 exactly from a point, 2 less or more than from a point (shade), 3 exactly from a level
  *                          segment, 4 less or more than from a slanted segment, 5 a real distance with a scale (GM8.06).
  * gm8.07-loci-regions      Inside a rectangle: 1 two conditions, 2 three conditions (shade the region).
  */
 import type { QuestionFamily } from "../engine/family";
 import { answerLine, card, diagram, num, text } from "./gm8-helpers";
+import { create as createConstruction } from "../../../construction-core/src/interchange";
+import { layout as constructionLayout } from "../../../construction-core/src/index";
 
 const rad = (d: number) => (d * Math.PI) / 180;
 const r2 = (x: number) => Math.round(x * 100) / 100;
@@ -25,27 +28,47 @@ function place(points: Record<string, P>, extra: P[], pad: number) {
 
 /* ---------- GM8.03 Perpendicular from a point and at a point ---------- */
 
-export type PerpValues = { kind: "from" | "at"; length: number; slope: number; along: number; off: number };
+/** side: P above the line (left of A→B) or below it; for "at", the side the perpendicular goes. */
+export type PerpValues = { kind: "from" | "at"; length: number; slope: number; along: number; off: number; side: "above" | "below" };
+
+/**
+ * The help a template asks for (`{ "title": "", "items": [], "help": "aided" }`): "aided" prints the construction's
+ * first step (the arc from P and the crossings X and Y) on the pupil copy, as the booklets' first question of a stage
+ * does. The values, key and answer of a seed never change with it.
+ */
+type PerpHelp = "none" | "aided";
+function perpHelp(template?: unknown): PerpHelp {
+  const help = (template as { help?: unknown } | undefined)?.help ?? "none";
+  if (help !== "none" && help !== "aided") throw new Error(`help is "none" or "aided", not ${JSON.stringify(help)}.`);
+  return help;
+}
+/** A booklet column is 89 mm; a drawing stays 3 mm inside it on both copies. */
+export const COLUMN_DRAWING_MM = 86;
 
 export const perpendicular: QuestionFamily<PerpValues> = {
   id: "gm8.03-perpendicular",
-  version: 1,
+  // v2 (12 Dec 2026, GM8 gaps): 6 to 7.5 cm lines, 2 to 3.5 cm from P and a compass radius 8 mm more than that, so every drawing fits a booklet column
+  // on both copies (v1 drew 9.2 cm or wider); P below the line as well as above; the "aided" help prints the first arc
+  // and X, Y (construction tool's firstStep).
+  version: 2,
   objective: "GM8.03",
   title: "Construct a perpendicular from or at a point",
-  columns: 1,
+  columns: 2,
   levels: [
-    { level: 1, name: "From a point, level line", adds: "P is above a line that runs across the page; pupils construct the perpendicular from P and measure the shortest distance." },
+    { level: 1, name: "From a point, level line", adds: "P is above or below a line that runs across the page; pupils construct the perpendicular from P and measure the shortest distance." },
     { level: 2, name: "At a point on a line", adds: "P is on the line: pupils construct the line at 90° to it through P." },
     { level: 3, name: "From a point, slanted line", adds: "The line slants, so the perpendicular is not simply up the page." },
   ],
   draw: (r, level) => {
-    const length = r.pick([8, 8.5, 9]);
+    // 6 to 7 cm (level 3's slant leaves room for 7.5 cm), so the drawing fits a column with the arcs on both copies.
+    const length = r.pick(level === 3 ? [6.5, 7, 7.5] : level === 2 ? [6.5, 7] : [6, 6.5, 7]);
     return {
       kind: level === 2 ? "at" : "from",
       length,
       slope: level === 1 ? 0 : level === 2 ? r.pick([0, 0, 1, -1]) * 5 * r.int(2, 6) : r.pick([-1, 1]) * 5 * r.int(3, 7),
-      along: level === 2 ? r.int(25, 10 * length - 25) / 10 : 0.5 * r.int(5, 2 * length - 5),
-      off: level === 2 ? 0 : r.int(25, 50) / 10, // to the mm: pupils measure it
+      along: r.int(25, 10 * length - 25) / 10, // where the foot (or P) is: not measured, so any mm
+      off: level === 2 ? 0 : r.int(20, 35) / 10, // to the mm: pupils measure it
+      side: r.chance(level === 2 ? 0.25 : 0.35) ? "below" : "above",
     };
   },
   problems(v, level) {
@@ -53,15 +76,21 @@ export const perpendicular: QuestionFamily<PerpValues> = {
     if ((level === 2) !== (v.kind === "at")) out.push(level === 2 ? "Level 2 has P on the line." : "Levels 1 and 3 have P off the line.");
     if (level === 1 && v.slope !== 0) out.push("Level 1 lines are level.");
     if (level === 3 && v.slope === 0) out.push("Level 3 lines slant.");
-    if (v.along < 2.5 || v.along > v.length - 2.5) out.push("P sits at least 2.5 cm from each end, so the arcs land on the line.");
-    if (Math.abs(v.along - v.length / 2) < 0.6) out.push("P is not over the middle (that is a perpendicular bisector).");
+    if (v.kind === "from" && Math.abs(v.along - v.length / 2) < 0.4) out.push("P is not over the middle (that is a perpendicular bisector).");
+    // The first arc cuts the line at X and Y, half each side of the foot: both at least 6 mm inside A and B, so the
+    // arcs land on the line and X and Y never sit on A or B.
+    const half = v.kind === "at" ? MIN_RADIUS : Math.sqrt(fromRadius(v.off) ** 2 - v.off ** 2);
+    if (v.along - half < 0.6 || v.along + half > v.length - 0.6) out.push("X and Y (where the first arc cuts the line) are at least 6 mm inside A and B.");
+    const { width, radius } = printedSize(v);
+    if (width > COLUMN_DRAWING_MM) out.push(`The drawing fits a booklet column on both copies (at most ${COLUMN_DRAWING_MM} mm wide).`);
+    if (radius < MIN_RADIUS) out.push("Every compass arc is at least 2.5 cm.");
     return out;
   },
   answer: (v) => (v.kind === "from" ? `${num(v.off)} cm` : `the line at 90° to AB through P, ${num(v.along)} cm from A`),
   // A second way: from the drawing's own points, the distance from P to the line through A and B (cross product). For
   // "at", only a read-back of how far P is from A (the construction itself is the answer).
   check(v) {
-    const spec = drawing(v);
+    const spec = drawing(v, "none");
     const pt = (id: string) => spec.points.find((p) => p.id === id)!;
     const A = pt("A"), B = pt("B"), Pp = pt("P");
     const ab = { x: B.x - A.x, y: B.y - A.y }, ap = { x: Pp.x - A.x, y: Pp.y - A.y };
@@ -69,43 +98,61 @@ export const perpendicular: QuestionFamily<PerpValues> = {
     if (v.kind === "from") return `${num(Math.round((Math.abs(ab.x * ap.y - ab.y * ap.x) / len) * 10) / 10)} cm`;
     return `the line at 90° to AB through P, ${num(Math.round(Math.hypot(ap.x, ap.y) * 10) / 10)} cm from A`;
   },
-  key: (v) => `${v.kind}|${v.length}|${v.slope}|${v.along}|${v.off}`,
-  features: (v) => ({ kind: v.kind, way: v.slope === 0 ? "level" : v.slope > 0 ? "up" : "down", off: v.off }),
-  card(v) {
+  key: (v) => `${v.kind}|${v.length}|${v.slope}|${v.along}|${v.off}|${v.side}`,
+  features: (v) => ({ kind: v.kind, way: v.slope === 0 ? "level" : v.slope > 0 ? "up" : "down", off: v.off, side: v.side }),
+  checkTemplate: (template) => void perpHelp(template),
+  card(v, template) {
+    const help = perpHelp(template);
     const ask =
       v.kind === "from"
         ? "Use a ruler and compasses to construct the perpendicular from *P* to the line *AB*."
         : "*P* is a point on the line *AB*. Use a ruler and compasses to construct the line through *P* that is perpendicular to *AB*.";
+    const aided = help === "aided" ? [text(v.kind === "from" ? "The first arc and *X* and *Y* are drawn." : "The first arcs and *X* and *Y* are drawn.")] : [];
     return card([
       text(ask),
+      ...aided,
       text("You must show all your construction lines."),
-      diagram("construction", drawing(v)),
+      diagram("construction", drawing(v, help)),
       ...(v.kind === "from" ? [text("Measure the shortest distance from *P* to the line *AB*."), answerLine(answerFor(v), " cm")] : []),
     ]);
   },
 };
 const answerFor = (v: PerpValues) => num(v.off);
-function drawing(v: PerpValues) {
-  const u = { x: Math.cos(rad(v.slope)), y: Math.sin(rad(v.slope)) }, n = { x: -u.y, y: u.x };
+/** The drawing's printed width in mm (the larger copy) and its smallest compass radius, from the construction tool. */
+function printedSize(v: PerpValues) {
+  const e = createConstruction({ spec: drawing(v, "none") });
+  const radius = Math.min(...e.document.objects.filter((o) => o.type === "arc").map((o) => (o as { radius: number }).radius));
+  return { width: Math.max(constructionLayout(e, "pupil").width, constructionLayout(e, "answer").width), radius };
+}
+/** The compass radius from P: 8 mm more than P's distance from the line (at least 2.5 cm), so X and Y sit close enough
+ * to the foot for the drawing to fit a column, yet far enough apart for the arcs from them to cross cleanly. */
+const fromRadius = (off: number) => Math.max(MIN_RADIUS, Math.round((off + 0.8) * 10) / 10);
+function drawing(v: PerpValues, help: PerpHelp) {
+  const u = { x: Math.cos(rad(v.slope)), y: Math.sin(rad(v.slope)) };
+  // n points to P's side (left of A→B when P is above the line); for "at" it is the side the perpendicular goes.
+  const s = v.side === "above" ? 1 : -1;
+  const n = { x: -u.y * s, y: u.x * s };
   const B = { x: v.length * u.x, y: v.length * u.y };
   const foot = { x: v.along * u.x, y: v.along * u.y };
   const P = { x: foot.x + v.off * n.x, y: foot.y + v.off * n.y };
-  // Room for the arcs: below the line for "from" (the second pair of arcs), and up to 3 cm either side for "at".
-  // The tool's arcs centred on P cut the line about off + 1 cm either side of the foot, then cross again below it.
-  const side = v.off + 1.4, below = v.off * 0.9 + 1.2;
+  // Room for the arcs: past the line for "from" (the second pair of arcs), and up to 3.2 cm on the perpendicular's
+  // side for "at" (2.5 cm arcs from P, then 3.75 cm arcs from X and Y crossing 2.8 cm out).
+  const rFrom = fromRadius(v.off);
+  const half = Math.sqrt(rFrom * rFrom - v.off * v.off);
   const reach =
     v.kind === "from"
-      ? [{ x: foot.x - side * u.x, y: foot.y - side * u.y }, { x: foot.x + side * u.x, y: foot.y + side * u.y }, { x: foot.x - below * n.x, y: foot.y - below * n.y }]
-      : [{ x: foot.x + 3.2 * n.x, y: foot.y + 3.2 * n.y }, { x: foot.x - 1.6 * n.x, y: foot.y - 1.6 * n.y }];
+      ? [{ x: foot.x - (half + 0.4) * u.x, y: foot.y - (half + 0.4) * u.y }, { x: foot.x + (half + 0.4) * u.x, y: foot.y + (half + 0.4) * u.y }, { x: foot.x - (v.off + 0.9) * n.x, y: foot.y - (v.off + 0.9) * n.y }, { x: P.x + 0.5 * n.x, y: P.y + 0.5 * n.y }]
+      : [{ x: foot.x + 3.2 * n.x, y: foot.y + 3.2 * n.y }, { x: foot.x - 0.8 * n.x, y: foot.y - 0.8 * n.y }];
   const { at, widthCm, heightCm } = place({ A: { x: 0, y: 0 }, B, P }, reach, 0.6);
+  const pLabel = v.kind === "at" ? (v.side === "above" ? ("s" as const) : ("n" as const)) : v.side === "above" ? ("n" as const) : ("s" as const);
   return {
     widthCm, heightCm, grid: "none" as const, border: false,
-    points: [{ id: "A", ...at.A }, { id: "B", ...at.B }, { id: "P", ...at.P, labelAt: "n" as const }],
+    points: [{ id: "A", ...at.A }, { id: "B", ...at.B }, { id: "P", ...at.P, labelAt: pLabel }],
     objects: [{ type: "segment" as const, from: "A", to: "B" }],
     constructions: [
       v.kind === "from"
-        ? { type: "perpendicular-from-point" as const, point: "P", a: "A", b: "B", answer: true }
-        : { type: "perpendicular-at-point" as const, point: "P", a: "A", b: "B", side: "left" as const, radius: MIN_RADIUS, answer: true },
+        ? { type: "perpendicular-from-point" as const, point: "P", a: "A", b: "B", radius: fromRadius(v.off), answer: true, ...(help === "aided" ? { firstStep: true } : {}) }
+        : { type: "perpendicular-at-point" as const, point: "P", a: "A", b: "B", side: v.side === "above" ? ("left" as const) : ("right" as const), radius: MIN_RADIUS, answer: true, ...(help === "aided" ? { firstStep: true } : {}) },
     ],
   };
 }

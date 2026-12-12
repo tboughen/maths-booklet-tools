@@ -73,6 +73,29 @@ describe("construction drawings", () => {
     expect(() => c.perpendicularAtPoint(e, { point: "P", a: "A", b: "B" })).toThrow(/from the line/);
   });
 
+  it("prints a perpendicular's first step (the arc from P and X, Y) on the pupil copy when asked (GM8.03 aided form)", () => {
+    const e0 = twoPoints();
+    e0.document.points.push(c.newPoint("P", 4, 6), c.newPoint("M", 6, 3));
+    let e = c.perpendicularFromPoint(c.validate(e0), { point: "P", a: "A", b: "B", firstStep: true });
+    const role = (id: string) => [...e.document.points, ...e.document.objects].find((x) => x.id === id)?.role;
+    expect(role("pf1-arc1")).toBe("given");
+    expect(role("pf1-arc2")).toBe("answer");
+    expect(role("pf1-line")).toBe("answer");
+    const X = at(e, "pf1-x"), Y = at(e, "pf1-y");
+    expect([X.label.text, Y.label.text, X.mark, X.role]).toEqual(["X", "Y", "dot", "given"]);
+    expect(X.x).toBeLessThan(Y.x);
+    expect(X.labelAt).toMatch(/s/); // below the line, away from P
+    const pupil = c.renderSvg(e, "pupil");
+    expect(pupil).toContain(">X<");
+    e = c.perpendicularAtPoint(e, { point: "M", a: "A", b: "B", firstStep: true });
+    expect(role("pa1-arc1")).toBe("given");
+    expect(role("pa1-arc2")).toBe("given");
+    expect(role("pa1-arc3")).toBe("answer");
+    // Without the option nothing of the construction is on the pupil copy.
+    const plain = c.perpendicularFromPoint(c.validate(e0), { point: "P", a: "A", b: "B" });
+    expect([...plain.document.points, ...plain.document.objects].filter((x) => x.group === "pf1" && x.role === "given")).toHaveLength(0);
+  });
+
   it("draws loci around a point and a segment", () => {
     let e = c.locusFromPoint(twoPoints(), { point: "A", distance: 1.5 });
     e = c.locusFromSegment(e, { a: "A", b: "B", distance: 2 });

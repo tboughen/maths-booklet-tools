@@ -453,6 +453,12 @@ export function create(): Envelope {
 /* ---------- Explicit construction helpers (never automatic) ---------- */
 
 export type HelperOptions = { role?: Role; group?: string };
+/**
+ * The aided form of a construction (GM8.03): its first step printed on both copies, the rest still the answer. For a
+ * perpendicular from or at a point, step 1 is the compass arc (or arcs) from P that cut the line, and the two crossings
+ * print as dots labelled X and Y, as in the booklets' "The first arc and X and Y are drawn" questions.
+ */
+export type FirstStepOption = { firstStep?: boolean };
 const ARC_MM = 14; // printed length of each short compass arc
 const arcHalf = (radiusCm: number) => deg(ARC_MM / 2 / (radiusCm * 10));
 
@@ -480,6 +486,24 @@ const crossingArc = (dr: Draft, name: string, center: Point | Vec & { id: string
   const h = arcHalf(radius);
   addArc(dr, name, center.id, radius, angleOf(center, at) - h, 2 * h);
 };
+/** The compass point (n, ne, ...) nearest a direction, for a label. */
+function compassOf(v: Vec): Exclude<Point["labelAt"], "auto"> {
+  const a = norm360(deg(Math.atan2(v.y, v.x)));
+  const names = ["e", "ne", "n", "nw", "w", "sw", "s", "se"] as const;
+  return names[Math.round(a / 45) % 8];
+}
+/**
+ * Prints a construction's first step: `parts` (its arcs) and its crossing points become given, the points shown as
+ * dots labelled X and Y, each label pushed away from P (`away`) and outwards along the line.
+ */
+function giveFirstStep(dr: Draft, parts: string[], crossings: [string, string], away: Vec, along: Vec) {
+  for (const o of dr.d.objects) if (parts.includes(o.id)) o.role = "given";
+  crossings.forEach((pid, k) => {
+    const p = dr.d.points.find((q) => q.id === pid)!;
+    const out = k === 0 ? mul(along, -1) : along;
+    Object.assign(p, { role: "given", label: label(k === 0 ? "X" : "Y"), mark: "dot", labelAt: compassOf(add(unit(away), out)) });
+  });
+}
 const finish = (dr: Draft) => {
   if (dr.d.points.length > MAX_POINTS || dr.d.objects.length > MAX_OBJECTS)
     throw Error(`This construction would pass ${MAX_POINTS} points or ${MAX_OBJECTS} objects. Remove something first.`);
@@ -574,7 +598,7 @@ export function angleBisector(e: Envelope, o: HelperOptions & { at: string; from
 }
 
 /** Perpendicular from point P to the line through A and B (P not on the line). */
-export function perpendicularFromPoint(e: Envelope, o: HelperOptions & { point: string; a: string; b: string; radius?: number }): Envelope {
+export function perpendicularFromPoint(e: Envelope, o: HelperOptions & FirstStepOption & { point: string; a: string; b: string; radius?: number }): Envelope {
   const dr = draft(e, "pf", o);
   const P = requirePoint(dr.d, o.point),
     A = requirePoint(dr.d, o.a),
@@ -600,13 +624,14 @@ export function perpendicularFromPoint(e: Envelope, o: HelperOptions & { point: 
   crossingArc(dr, "arc3", { ...Y, id: Yp }, r, Pp);
   const Zp = hiddenPoint(dr, "z", Pp);
   dr.d.objects.push(segment(`${dr.group}-line`, P.id, Zp, { extend: [0, 0.6], role: dr.role, group: dr.group }));
+  if (o.firstStep) giveFirstStep(dr, [`${dr.group}-arc1`], [Xp, Yp], sub(foot, P), u);
   return finish(dr);
 }
 
 /** Perpendicular to the line AB at the point P on it, on the left of A→B (side "left") or the right. */
 export function perpendicularAtPoint(
   e: Envelope,
-  o: HelperOptions & { point: string; a: string; b: string; radius?: number; side?: "left" | "right" },
+  o: HelperOptions & FirstStepOption & { point: string; a: string; b: string; radius?: number; side?: "left" | "right" },
 ): Envelope {
   const dr = draft(e, "pa", o);
   const P = requirePoint(dr.d, o.point),
@@ -629,6 +654,7 @@ export function perpendicularAtPoint(
   crossingArc(dr, "arc4", { ...Y, id: Yp }, r2, Z);
   const Zp = hiddenPoint(dr, "z", Z);
   dr.d.objects.push(segment(`${dr.group}-line`, P.id, Zp, { extend: [0, 1], role: dr.role, group: dr.group }));
+  if (o.firstStep) giveFirstStep(dr, [`${dr.group}-arc1`, `${dr.group}-arc2`], [Xp, Yp], mul(n, -1), u);
   return finish(dr);
 }
 
