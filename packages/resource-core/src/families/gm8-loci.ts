@@ -293,10 +293,10 @@ const edgesOf = (v: Pick<RegionValues, "shape">) => {
 };
 /** Two sides that meet at a corner (the walls rule bisects the angle there): the corner. */
 const sharedCorner = (e1: string, e2: string) => [...e1].find((c) => e2.includes(c));
-const segDist = (p: P, a: P, b: P) => {
+function segDist(p: P, a: P, b: P) {
   const ab = { x: b.x - a.x, y: b.y - a.y }, t = Math.max(0, Math.min(1, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
   return Math.hypot(p.x - a.x - t * ab.x, p.y - a.y - t * ab.y);
-};
+}
 function insidePolygon(p: P, poly: P[]) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -359,17 +359,15 @@ export const lociRegions: QuestionFamily<RegionValues> = {
       if (c.kind === "near" && c.cm < MIN_RADIUS) out.push("Every compass arc is at least 2.5 cm.");
       if (c.kind === "side" && !parallelInside(v, c.edge, c.cm)) out.push("A line a set distance from a side crosses the plot.");
     }
-    if (out.length === 0) {
-      const { widthCm, heightCm } = regionDrawing(v);
-      if (widthCm > 16 || heightCm > 12) out.push("The drawing, with every construction arc, fits one card across (16 by 12 cm).");
-    }
-    const share = shadedShare(v);
+    const { all: share, without } = shares(v);
     if (share < 0.06) out.push("The region is big enough to shade clearly (at least 6% of the plot).");
     if (share > 0.6) out.push("The region is at most 60% of the plot, so each condition matters.");
     // Every condition must cut something off: dropping it makes the region bigger.
-    for (let i = 0; i < v.conditions.length; i++) {
-      const without = { ...v, conditions: v.conditions.filter((_, k) => k !== i) };
-      if (shadedShare(without) - share < 0.03) out.push("Each condition cuts off part of the region.");
+    if (without.some((w) => w - share < 0.03)) out.push("Each condition cuts off part of the region.");
+    // Last, as it is the slow check: the construction tool lays out every locus.
+    if (out.length === 0) {
+      const { widthCm, heightCm } = regionDrawing(v);
+      if (widthCm > 16 || heightCm > 12) out.push("The drawing, with every construction arc, fits one card across (16 by 12 cm).");
     }
     return [...new Set(out)];
   },
@@ -377,7 +375,7 @@ export const lociRegions: QuestionFamily<RegionValues> = {
   // A second way: test the card's own region rules (in the drawing's coordinates) on a grid of points and compare the
   // share they shade with the share the conditions shade; then say the rules again, from the drawing.
   check(v) {
-    const spec = regionDrawing(v);
+    const spec = makeRegionDrawing(v, false); // the rules and points only: the share does not need the fitted frame
     if (Math.abs(ruleShare(spec) - shadedShare(v)) > 0.02) return "the drawn region does not match the conditions";
     const region = spec.objects.find((o) => o.type === "region") as { rules: Record<string, unknown>[] };
     const word = PLACES[v.place][1];
@@ -442,7 +440,19 @@ const parallelInside = (v: RegionValues, edge: string, cm: number) => {
   const ends = parallelEnds(v, edge, cm);
   return !!ends && Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y) >= 2;
 };
+/** The drawing for these values, kept for the last few values (problems, check and card each ask for it). */
+const drawn = new Map<string, ReturnType<typeof makeRegionDrawing>>();
 function regionDrawing(v: RegionValues) {
+  const k = lociRegions.key(v) + `|${v.place}`;
+  let d = drawn.get(k);
+  if (!d) {
+    if (drawn.size > 200) drawn.clear();
+    d = makeRegionDrawing(v);
+    drawn.set(k, d);
+  }
+  return structuredClone(d);
+}
+function makeRegionDrawing(v: RegionValues, fit = true) {
   const pad = 1;
   const at0 = cornersOf(v), names = namesOf(v), edges = edgesOf(v);
   const shift = (p: P) => ({ x: r2(p.x + pad), y: r2(p.y + pad) });
@@ -498,7 +508,7 @@ function regionDrawing(v: RegionValues) {
       loci.push({ type: "segment", id: `L${k}`, from: `p${k}a`, to: `p${k}b`, answer: true });
     }
   });
-  return fitToConstructions({
+  return (fit ? fitToConstructions : <S,>(x: S) => x)({
     widthCm: r2(Math.max(...names.map((c) => at0[c].x)) + 2 * pad), heightCm: r2(Math.max(...names.map((c) => at0[c].y)) + 2 * pad), grid: "none" as const, border: false,
     points,
     objects: [
@@ -523,48 +533,73 @@ function fitToConstructions<S extends { widthCm: number; heightCm: number; point
   const x2 = Math.max(spec.widthCm, ...xs.map((x) => x + pad)), y2 = Math.max(spec.heightCm, ...ys.map((y) => y + pad));
   return { ...spec, widthCm: r2(x2 - x1), heightCm: r2(y2 - y1), points: moved(-x1, -y1) };
 }
-/** The share of the plot a region covers, from a 2 mm grid of test points. */
-function shadedShare(v: RegionValues): number {
+/** The share of the plot a region covers, from a 2 mm grid of test points. Plain loops: it runs thousands of times. */
+const shadedShare = (v: RegionValues) => shares(v).all;
+/**
+ * In one pass over the grid: the share the region covers (`all`), and for each condition the share covered without it
+ * (`without[i]`), so problems() can tell that every condition cuts something off.
+ */
+function shares(v: RegionValues): { all: number; without: number[] } {
   const at = cornersOf(v), poly = namesOf(v).map((c) => at[c]);
-  const W = Math.max(...poly.map((p) => p.x)), H = Math.max(...poly.map((p) => p.y));
-  let hit = 0, all = 0;
+  let W = 0, H = 0;
+  for (const p of poly) (W = Math.max(W, p.x), H = Math.max(H, p.y));
+  const conds = v.conditions, n = conds.length;
+  const without = new Array<number>(n).fill(0);
+  let hit = 0, inside = 0;
   for (let x = 0.1; x < W; x += 0.2)
     for (let y = 0.1; y < H; y += 0.2) {
-      if (!insidePolygon({ x, y }, poly)) continue;
-      all++;
-      if (v.conditions.every((c) => holds(c, { x, y }, v))) hit++;
+      const p = { x, y };
+      if (!insidePolygon(p, poly)) continue;
+      inside++;
+      let fails = 0, failed = -1;
+      for (let i = 0; i < n && fails < 2; i++) if (!holds(conds[i], p, at)) (fails++, (failed = i));
+      if (fails === 0) {
+        hit++;
+        for (let i = 0; i < n; i++) without[i]++;
+      } else if (fails === 1) without[failed]++;
     }
-  return hit / all;
+  return { all: hit / inside, without: without.map((k) => k / inside) };
 }
-function holds(c: Condition, p: P, v: RegionValues): boolean {
-  const at = cornersOf(v);
-  const d = (q: P) => Math.hypot(p.x - q.x, p.y - q.y);
-  const de = (e: string) => segDist(p, at[e[0]], at[e[1]]);
-  if (c.kind === "closer") return d(at[c.to]) < d(at[c.than]);
-  if (c.kind === "walls") return de(c.to) < de(c.than);
-  if (c.kind === "near") return c.side === "within" ? d(at[c.corner]) < c.cm : d(at[c.corner]) > c.cm;
-  return c.side === "within" ? de(c.edge) < c.cm : de(c.edge) > c.cm;
+function holds(c: Condition, p: P, at: Record<string, P>): boolean {
+  if (c.kind === "closer") return Math.hypot(p.x - at[c.to].x, p.y - at[c.to].y) < Math.hypot(p.x - at[c.than].x, p.y - at[c.than].y);
+  if (c.kind === "walls") return segDist(p, at[c.to[0]], at[c.to[1]]) < segDist(p, at[c.than[0]], at[c.than[1]]);
+  if (c.kind === "near") {
+    const d = Math.hypot(p.x - at[c.corner].x, p.y - at[c.corner].y);
+    return c.side === "within" ? d < c.cm : d > c.cm;
+  }
+  const d = segDist(p, at[c.edge[0]], at[c.edge[1]]);
+  return c.side === "within" ? d < c.cm : d > c.cm;
 }
 
-/** The share of the plot that the drawing's region rules shade, from their own points and sides. */
-function ruleShare(spec: ReturnType<typeof regionDrawing>): number {
-  const pt = (id: string) => spec.points.find((p) => p.id === id) as unknown as P;
+/** The share of the plot that the drawing's region rules shade, from their own points and sides (plain loops: fast). */
+function ruleShare(spec: ReturnType<typeof makeRegionDrawing>): number {
+  const byId = new Map(spec.points.map((p) => [p.id as string, p as unknown as P]));
   const region = spec.objects.find((o) => o.type === "region") as { rules: Record<string, unknown>[] };
-  const poly = (spec.objects.find((o) => o.type === "polygon") as { points: string[] }).points.map(pt);
-  const distTo = (id: string, p: P) => (id.length === 1 ? Math.hypot(p.x - pt(id).x, p.y - pt(id).y) : segDist(p, pt(id[0]), pt(id[1])));
-  const x1 = Math.min(...poly.map((p) => p.x)), x2 = Math.max(...poly.map((p) => p.x)), y1 = Math.min(...poly.map((p) => p.y)), y2 = Math.max(...poly.map((p) => p.y));
+  const poly = (spec.objects.find((o) => o.type === "polygon") as { points: string[] }).points.map((id) => byId.get(id)!);
+  // Each rule as [point or segment A, its B or null, compare-to A, its B or null, distance or -1, within?].
+  type Ref = [P, P | null];
+  const ref = (id: string): Ref => (id.length === 1 ? [byId.get(id)!, null] : [byId.get(id[0])!, byId.get(id[1])!]);
+  const dist = (r: Ref, p: P) => (r[1] ? segDist(p, r[0], r[1]) : Math.hypot(p.x - r[0].x, p.y - r[0].y));
+  const rules = region.rules.filter((r) => r.kind !== "inside").map((r) =>
+    r.kind === "closer" ? { a: ref(String(r.to)), b: ref(String(r.than)), d: -1, within: true } : { a: ref(String(r.from)), b: null, d: r.distance as number, within: r.side === "within" },
+  );
+  let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity;
+  for (const p of poly) (x1 = Math.min(x1, p.x), x2 = Math.max(x2, p.x), y1 = Math.min(y1, p.y), y2 = Math.max(y2, p.y));
   let hit = 0, all = 0;
   for (let x = x1 + 0.13; x < x2; x += 0.2)
     for (let y = y1 + 0.13; y < y2; y += 0.2) {
       const p = { x, y };
       if (!insidePolygon(p, poly)) continue;
       all++;
-      const ok = region.rules.every((rule) => {
-        if (rule.kind === "inside") return true;
-        if (rule.kind === "closer") return distTo(String(rule.to), p) < distTo(String(rule.than), p);
-        const dd = distTo(String(rule.from), p);
-        return rule.side === "within" ? dd < (rule.distance as number) : dd > (rule.distance as number);
-      });
+      let ok = true;
+      for (let i = 0; i < rules.length && ok; i++) {
+        const r = rules[i];
+        if (r.b) ok = dist(r.a, p) < dist(r.b, p);
+        else {
+          const dd = dist(r.a, p);
+          ok = r.within ? dd < r.d : dd > r.d;
+        }
+      }
       if (ok) hit++;
     }
   return hit / all;
