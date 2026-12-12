@@ -3,7 +3,7 @@ import { originalPaperCount, performanceFor } from "../bank/performance";
 import { partRecord } from "../bank/partPerformance";
 import { layoutPack } from "./layout";
 import { questionLabel } from "./import";
-import { validateSettings, type AssessmentItem, type ClassPlan, type Pack, type Practice, type Priority, type Profile, type Pupil, type Settings } from "./types";
+import { packStyle, validateSettings, type AssessmentItem, type ClassPlan, type Pack, type Practice, type Priority, type Profile, type Pupil, type Settings } from "./types";
 
 export const assessmentQuestion = (label: string): string => questionLabel(label).match(/^Q\d+/)?.[0] || questionLabel(label);
 
@@ -151,7 +151,7 @@ function candidates(catalogue: BankCatalogue, items: AssessmentItem[], prioritie
   }).sort((a, b) => b.score - a.score || a.practice.question.order - b.practice.question.order || a.practice.question.id.localeCompare(b.practice.question.id));
 }
 function fits(entries: Practice[], settings: Settings): boolean {
-  return (settings.marksLimit === null || entries.reduce((sum, entry) => sum + entry.question.marks, 0) <= settings.marksLimit) && layoutPack(entries, settings.pageLimit).valid;
+  return (settings.marksLimit === null || entries.reduce((sum, entry) => sum + entry.question.marks, 0) <= settings.marksLimit) && layoutPack(entries, settings.pageLimit, packStyle(settings)).valid;
 }
 function focusedCandidates(catalogue: BankCatalogue, items: AssessmentItem[], priorities: Priority[], profile: Profile, settings: Settings): Candidate[] {
   const available = candidates(catalogue, items, priorities, profile, settings).filter(c => fits([c.practice], settings));
@@ -159,13 +159,17 @@ function focusedCandidates(catalogue: BankCatalogue, items: AssessmentItem[], pr
   return candidates(catalogue, items, focus, profile, settings);
 }
 /** Within each skill, easier questions first so practice builds up to the failed level. Topics keep their first-appearance order. */
-function ladder(entries: Practice[], catalogue: BankCatalogue, settings: Settings): Practice[] {
+function bySkill(entries: Practice[], catalogue: BankCatalogue): Practice[] {
   const firstSeen = new Map<string, number>();
   entries.forEach((entry, i) => { const code = entry.codes[0] ?? ""; if (!firstSeen.has(code)) firstSeen.set(code, i); });
-  const ordered = entries.map((entry, i) => ({ entry, i })).sort((a, b) =>
+  return entries.map((entry, i) => ({ entry, i })).sort((a, b) =>
     firstSeen.get(a.entry.codes[0] ?? "")! - firstSeen.get(b.entry.codes[0] ?? "")! ||
     (ratePercentage(b.entry.question, catalogue) ?? -1) - (ratePercentage(a.entry.question, catalogue) ?? -1) || a.i - b.i).map(x => x.entry);
-  return fits(ordered, settings) ? ordered : entries;
+}
+function ladder(entries: Practice[], catalogue: BankCatalogue, settings: Settings): Practice[] {
+  // Skill order matters more than the last question added: drop from the end until the skill-ordered pack fits.
+  for (let keep = entries.length; keep > 0; keep--) { const ordered = bySkill(entries.slice(0, keep), catalogue); if (fits(ordered, settings)) return ordered; }
+  return entries;
 }
 function fill(ranked: Candidate[], settings: Settings, initial: Practice[] = [], diversify = true): Practice[] {
   const result = [...initial], identities = new Set(result.map(p => questionIdentity(p.question))), coverage = new Map<string, number>();
@@ -238,5 +242,5 @@ export function generateClass(catalogue: BankCatalogue, items: AssessmentItem[],
     const marks = pack.entries.reduce((sum, entry) => sum + entry.question.marks, 0);
     if (settings.marksLimit !== null && marks < settings.marksLimit) pack.warnings.push(`Selected ${marks} of at most ${settings.marksLimit} marks.`);
   }
-  return { packs, commonEntries, warnings: [] };
+  return { packs, commonEntries, warnings: [], topicTitles: Object.fromEntries((catalogue.topics || []).map(t => [t.code, t.title])), maxMarks: items.reduce((n, i) => n + i.marks, 0) };
 }

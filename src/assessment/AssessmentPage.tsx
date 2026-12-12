@@ -7,7 +7,7 @@ import { verifyPartPerformance } from "../bank/partPerformance";
 import { assetUrl, downloadBlob } from "../bank/pdf";
 import { importMappings, importPupils, mappingsCsv, paperMappings, parseDelimited, readSpreadsheet, resultsCsv, type Detection, type ResultOptions } from "./import";
 import { assessmentPresets } from "./presets";
-import { defaults, type AssessmentItem, type ClassPlan, type Pupil, type Settings, type TableSheet } from "./types";
+import { defaults, packStyle, type AssessmentItem, type ClassPlan, type Pupil, type Settings, type TableSheet } from "./types";
 import { assessmentQuestion, generateClass } from "./select";
 import { exportClass } from "./export";
 import { layoutPack } from "./layout";
@@ -102,7 +102,7 @@ export default function AssessmentPage({ active = true }: { active?: boolean }) 
       exampleItems.map(() => "")].map(row => row.join("\t")).join("\n");
     setSettings(defaults); setPaper(paperId); setPartScores(true); setMappingText(mapping); setMappingRows(parseDelimited(mapping)); setResultText(results); setResultRows(parseDelimited(results)); setResultOptions({}); setResetKey(k => k + 1);
   }
-  const pageCounts = plan?.packs.map(pack => layoutPack(pack.entries, settings.pageLimit).pages) || [], totalPages = pageCounts.reduce((n, pages) => n + pages, 0);
+  const pageCounts = plan?.packs.map(pack => layoutPack(pack.entries, settings.pageLimit, packStyle(settings)).pages) || [], totalPages = pageCounts.reduce((n, pages) => n + pages, 0);
   const range = (values: number[], unit: string) => { const minimum = Math.min(...values), maximum = Math.max(...values); return `${minimum === maximum ? minimum : `${minimum}–${maximum}`} ${unit}${minimum === maximum && maximum === 1 ? "" : "s"}`; };
   const starts = pageCounts.map((_, i) => 1 + pageCounts.slice(0, i).reduce((n, p) => n + p, 0));
   let previewPupil = 0; starts.forEach((start, index) => { if (start <= previewPage) previewPupil = index; });
@@ -159,6 +159,8 @@ export default function AssessmentPage({ active = true }: { active?: boolean }) 
       <label>Class strength<select aria-label="Class strength" value={settings.strength} onChange={e => updateSettings({ strength: e.target.value as Settings["strength"] })}><option value="developing">Developing</option><option value="secure">Secure</option><option value="strong">Strong</option></select></label>
       {settings.pageLimit !== null ? <label>Pages per student<select aria-label="Pages per student" value={settings.pageLimit} onChange={e => updateSettings({ pageLimit: Number(e.target.value) as Settings["pageLimit"] })}>{[1, 2, 4, 8].map(n => <option key={n}>{n}</option>)}</select><span className="af-help">A4 · Answers included</span></label> : <p className="af-help">No page limit</p>}
       <label className="af-check"><input type="checkbox" checked={settings.common} onChange={e => updateSettings({ common: e.target.checked })} />Same questions for everyone</label>
+      <label className="af-check"><input type="checkbox" checked={!!settings.booklet} onChange={e => updateSettings({ booklet: e.target.checked })} />Booklet style (cover, stages, cards)</label>
+      <label>At the back<select aria-label="At the back" value={settings.answers ?? "schemes"} onChange={e => updateSettings({ answers: e.target.value as NonNullable<Settings["answers"]> })}><option value="schemes">Mark schemes</option><option value="worked">Worked solutions, 4 to a side</option></select></label>
       <details><summary>More options</summary>
         <label>Calculator<select value={settings.calculator} onChange={e => updateSettings({ calculator: e.target.value as Settings["calculator"] })}><option value="all">Either</option><option value="yes">Calculator</option><option value="no">Non-calculator</option></select></label>
         {settings.tier === "H" && <label>Foundation questions<select aria-label="Foundation questions" value={settings.foundation ?? "exclude"} onChange={e => updateSettings({ foundation: e.target.value as NonNullable<Settings["foundation"]> })}><option value="exclude">Higher questions only</option><option value="include">Also use easier Foundation questions</option></select></label>}

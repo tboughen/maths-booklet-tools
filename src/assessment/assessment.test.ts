@@ -4,8 +4,8 @@ import { verifyCatalogue, questionIdentity } from "../bank/model";
 import { withPerformance } from "../bank/performance";
 import { importMappings, importPupils, paperMappings, parseDelimited, questionLabel, resultsCsv } from "./import";
 import { generateClass, higherEquivalent, preferredRange, prioritiesFor, accessibility, ratePercentage, CEILING_TOLERANCE } from "./select";
-import { A4, BOTTOM, TOP, blockHeading, layoutPack } from "./layout";
-import { defaults, type AssessmentItem, type Pupil } from "./types";
+import { A4, BOTTOM, CARD_PAD, TOP, WIDTH, blockHeading, layoutPack, workedSides } from "./layout";
+import { defaults, packStyle, type AssessmentItem, type Pupil } from "./types";
 import { approvedPresets, assessmentPresets, fullHppPresets } from "./presets";
 
 const bank = withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8"))));
@@ -217,6 +217,28 @@ describe("deterministic class selection and print limits", () => {
   });
 });
 
+describe("booklet style", () => {
+  it("opens with a cover, gives each skill a stage with START and STOP, ends with Check yourself and can reserve worked sides", () => {
+    const items = paperMappings(bank, "1MA1_NOV_2019_1H");
+    const pupil: Pupil = { identifier: "P001", key: "P001", profile: {}, scores: Object.fromEntries(items.map(i => [questionLabel(i.label), 0])) };
+    const settings = { ...defaults, pageLimit: 8 as const };
+    const pack = generateClass(bank, items, [pupil], settings).packs[0];
+    const plain = layoutPack(pack.entries, 8), booklet = layoutPack(pack.entries, 8, { booklet: true });
+    expect(plain.placements.some(p => p.kind === "cover")).toBe(false);
+    expect(booklet.placements[0].kind).toBe("cover");
+    const stages = booklet.placements.filter(p => p.kind === "stage"), ends = booklet.placements.filter(p => p.kind === "end");
+    expect(stages.length).toBeGreaterThan(0); expect(ends.length).toBe(stages.length);
+    expect(booklet.placements.filter(p => p.kind === "check")).toHaveLength(1);
+    expect(booklet.placements.filter(p => p.kind === "question").every(p => p.stage !== undefined && p.width * p.scale <= WIDTH - 2 * CARD_PAD + .01)).toBe(true);
+    const worked = layoutPack(pack.entries, 8, { booklet: true, worked: true });
+    expect(worked.placements.some(p => p.kind === "scheme")).toBe(false);
+    const sides = worked.placements.filter(p => p.kind === "worked");
+    expect(sides).toHaveLength(workedSides(pack.entries));
+    expect(new Set(sides.map(p => p.page)).size).toBe(sides.length);
+    expect(Math.min(...sides.map(p => p.page))).toBeGreaterThan(Math.max(...worked.placements.filter(p => p.kind === "question").map(p => p.page)));
+    expect(booklet.valid && worked.valid).toBe(true);
+  });
+});
 describe("Foundation questions for Higher groups", () => {
   it("adds Foundation-only questions with an estimated Higher rate only when asked, and never KS2 from Year 9", () => {
     const items = paperMappings(bank, "1MA1_JUN_2026_1H", true);
@@ -262,7 +284,7 @@ describe("follow-up difficulty anchored on the failed question", () => {
       for (const entry of pack.entries) for (const code of entry.codes) {
         const ceiling = ceilings.get(code), rate = ratePercentage(entry.question, bank);
         if (ceiling === undefined || rate === undefined || rate >= ceiling - CEILING_TOLERANCE) continue;
-        const alternative = bank.questions.some(q => q.tier === "H" && q.review === "reviewed" && !q.revisionUse && q.codes.includes(code) && (ratePercentage(q, bank) ?? -1) >= ceiling - CEILING_TOLERANCE && !higher.some(i => i.questionId === q.id || i.questionId === q.equivalentId) && layoutPack([{ question: q, codes: [code], references: [], reason: "" }], defaults.pageLimit).valid);
+        const alternative = bank.questions.some(q => q.tier === "H" && q.review === "reviewed" && !q.revisionUse && q.codes.includes(code) && (ratePercentage(q, bank) ?? -1) >= ceiling - CEILING_TOLERANCE && !higher.some(i => i.questionId === q.id || i.questionId === q.equivalentId) && layoutPack([{ question: q, codes: [code], references: [], reason: "" }], defaults.pageLimit, packStyle(defaults)).valid);
         expect(alternative, `${failed.label} ${entry.question.id} ${code}`).toBe(false);
       }
     }
