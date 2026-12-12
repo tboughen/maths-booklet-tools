@@ -5,8 +5,8 @@
  * gm8.03-perpendicular     1 from a point to a level line, 2 at a point on a line, 3 from a point to a slanted line;
  *                          P above or below; help "aided" prints the first arc and X, Y.
  * gm8.04-locus-distance    1 exactly from a point, 2 less or more than from a point (shade), 3 exactly from a level
- *                          segment, 4 less or more than from a slanted segment, 5 a real distance with a scale (GM8.06).
- * gm8.07-loci-regions      Inside a rectangle: 1 two conditions, 2 three conditions (shade the region).
+ *                          segment, 4 less or more than from a segment (level or slanted), 5 a real distance with a scale (GM8.06).
+ * gm8.07-loci-regions      Inside a rectangle or triangle: 1 two conditions, 2 three conditions, 3 other scales.
  */
 import type { QuestionFamily } from "../engine/family";
 import { answerLine, card, diagram, num, text } from "./gm8-helpers";
@@ -168,7 +168,10 @@ const SCALES = [10, 20, 25, 50, 100] as const; // metres a centimetre represents
 
 export const locusDistance: QuestionFamily<LocusValues> = {
   id: "gm8.04-locus-distance",
-  version: 2, // 10 Dec: compass radii at least 2.5 cm (Tim), so seeds make other distances
+  // v2 10 Dec: compass radii at least 2.5 cm (Tim), so seeds make other distances. v3 12 Dec (GM8 gaps): "more than"
+  // leaves a 6 mm band of shading, not 1.5 cm, so more drawings fit a column; level 4 also makes level segments
+  // (less than a level segment); feature `fit` says whether the drawing fits a booklet column.
+  version: 3,
   objective: "GM8.04",
   title: "Draw a locus a fixed distance from a point or a line",
   columns: 1,
@@ -176,7 +179,7 @@ export const locusDistance: QuestionFamily<LocusValues> = {
     { level: 1, name: "Exactly, from a point", adds: "The points exactly a distance from P: a circle." },
     { level: 2, name: "Less or more, from a point", adds: "Shade the points less than (or more than) a distance from P." },
     { level: 3, name: "Exactly, from a line", adds: "The points exactly a distance from a line segment across the page: two parallel lines joined by semicircles." },
-    { level: 4, name: "Less or more, slanted line", adds: "Shade the points less than (or more than) a distance from a slanted line segment." },
+    { level: 4, name: "Less or more, from a line", adds: "Shade the points less than (or more than) a distance from a line segment, level or slanted." },
     { level: 5, name: "With a scale", adds: "A real distance and a scale: pupils change metres to centimetres first, then draw and shade (GM8.06)." },
   ],
   draw: (r, level) => {
@@ -188,7 +191,7 @@ export const locusDistance: QuestionFamily<LocusValues> = {
       // point, 2.5 to 3.5 cm from a segment (its end semicircles are compass arcs too).
       cm: from === "point" ? 0.5 * r.int(5, 10) : 0.5 * r.int(5, 7),
       length: from === "segment" ? r.pick([4, 4.5, 5, 5.5, 6]) : 0,
-      slope: from === "segment" && level !== 3 ? r.pick([0, -1, 1]) * 5 * r.int(3, 8) : 0,
+      slope: from === "segment" && level !== 3 ? r.pick([0, 0, -1, 1]) * 5 * r.int(3, 8) : 0,
       per: level === 5 ? r.pick(SCALES) : 0,
     };
   },
@@ -199,7 +202,6 @@ export const locusDistance: QuestionFamily<LocusValues> = {
     if ((level === 3 || level === 4) && v.from !== "segment") out.push("Levels 3 and 4 use a line segment.");
     if ((level === 1 || level === 3) !== (v.way === "exactly")) out.push(level === 1 || level === 3 ? "Levels 1 and 3 ask for exactly." : "This level shades less than or more than.");
     if (level === 3 && v.slope !== 0) out.push("Level 3 segments are level.");
-    if (level === 4 && v.slope === 0) out.push("Level 4 segments slant.");
     return out;
   },
   answer: (v) => locusWords(v.from, v.way, v.cm, v.length),
@@ -216,7 +218,7 @@ export const locusDistance: QuestionFamily<LocusValues> = {
     return locusWords(c.type === "locus-point" ? "point" : "segment", shade ? shade.rules[0].side : "exactly", cm, length);
   },
   key: (v) => `${v.from}|${v.way}|${v.cm}|${v.length}|${v.slope}|${v.per}`,
-  features: (v) => ({ from: v.from, way: v.way, scaled: v.per ? "scale" : "cm" }),
+  features: (v) => ({ from: v.from, way: v.way, scaled: v.per ? "scale" : "cm", tilt: v.slope === 0 ? "level" : "slanted", fit: locusDrawing(v).widthCm * 10 <= COLUMN_DRAWING_MM ? "column" : "wide" }),
   card(v) {
     const what = v.from === "point" ? "the point *P*" : "the line segment *AB*";
     const dist = v.per ? `${num(realOf(v))} m` : `${num(v.cm)} cm`;
@@ -243,8 +245,8 @@ function locusWords(from: "point" | "segment", way: "exactly" | "within" | "beyo
 function locusDrawing(v: LocusValues) {
   const u = { x: Math.cos(rad(v.slope)), y: Math.sin(rad(v.slope)) };
   const pts: Record<string, P> = v.from === "point" ? { P: { x: 0, y: 0 } } : { A: { x: 0, y: 0 }, B: { x: v.length * u.x, y: v.length * u.y } };
-  // Room for the locus and, for "more than", a band of shading outside it.
-  const room = v.cm + (v.way === "beyond" ? 1.5 : 0.8);
+  // Room for the locus and, for "more than", a 6 mm band of shading outside it (v2 left 1.5 cm: too big for a column).
+  const room = v.cm + (v.way === "beyond" ? 0.6 : 0.8);
   const extra = Object.values(pts).flatMap((p) => [{ x: p.x - room, y: p.y - room }, { x: p.x + room, y: p.y + room }]);
   const { at, widthCm, heightCm } = place(pts, extra, 0);
   const points = Object.entries(at).map(([id, p]) => ({ id, ...p }));
@@ -256,143 +258,314 @@ function locusDrawing(v: LocusValues) {
 
 /* ---------- GM8.07 Regions from two or three loci ---------- */
 
+type Corner = "A" | "B" | "C" | "D";
 type Condition =
-  | { kind: "near"; corner: "A" | "B" | "C" | "D"; cm: number; side: "within" | "beyond" }
-  | { kind: "closer"; to: "A" | "B" | "C" | "D"; than: "A" | "B" | "C" | "D" }
-  | { kind: "side"; edge: "AB" | "BC" | "CD" | "DA"; cm: number; side: "within" | "beyond" };
-export type RegionValues = { w: number; h: number; place: string; conditions: Condition[] };
+  | { kind: "near"; corner: Corner; cm: number; side: "within" | "beyond" }
+  | { kind: "closer"; to: Corner; than: Corner }
+  | { kind: "side"; edge: string; cm: number; side: "within" | "beyond" }
+  | { kind: "walls"; to: string; than: string };
+/**
+ * shape: a rectangle ABCD (A top left, clockwise) or a triangle ABC (A bottom left, B bottom right, C the top); w, h
+ * and apex (C's distance from A across) in cm on the plan; per: metres a centimetre represents.
+ */
+export type RegionValues = { shape: "rectangle" | "triangle"; w: number; h: number; apex: number; per: number; place: number; conditions: Condition[] };
 
-const PLACES = ["garden", "field", "park", "playground", "yard"] as const;
-const corner = (c: string, w: number, h: number): P => ({ A: { x: 0, y: h }, B: { x: w, y: h }, C: { x: w, y: 0 }, D: { x: 0, y: 0 } })[c as "A"]!;
+/** The plot, what its sides are, and the word for them ("the fence AB"). */
+const PLACES = [
+  ["garden", "fence"],
+  ["field", "hedge"],
+  ["park", "fence"],
+  ["playground", "wall"],
+  ["yard", "wall"],
+] as const;
+const REGION_SCALES = [2, 4, 5, 10] as const; // level 3: metres a centimetre represents
+
+function cornersOf(v: Pick<RegionValues, "shape" | "w" | "h" | "apex">): Record<string, P> {
+  return v.shape === "rectangle"
+    ? { A: { x: 0, y: v.h }, B: { x: v.w, y: v.h }, C: { x: v.w, y: 0 }, D: { x: 0, y: 0 } }
+    : { A: { x: 0, y: 0 }, B: { x: v.w, y: 0 }, C: { x: v.apex, y: v.h } };
+}
+const namesOf = (v: Pick<RegionValues, "shape">) => (v.shape === "rectangle" ? (["A", "B", "C", "D"] as Corner[]) : (["A", "B", "C"] as Corner[]));
+const edgesOf = (v: Pick<RegionValues, "shape">) => {
+  const n = namesOf(v);
+  // Named in letter order, as exam papers do ("AD", not "DA").
+  return n.map((c, i) => [c, n[(i + 1) % n.length]].sort().join(""));
+};
+/** Two sides that meet at a corner (the walls rule bisects the angle there): the corner. */
+const sharedCorner = (e1: string, e2: string) => [...e1].find((c) => e2.includes(c));
+const segDist = (p: P, a: P, b: P) => {
+  const ab = { x: b.x - a.x, y: b.y - a.y }, t = Math.max(0, Math.min(1, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
+  return Math.hypot(p.x - a.x - t * ab.x, p.y - a.y - t * ab.y);
+};
+function insidePolygon(p: P, poly: P[]) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i], b = poly[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+/** The interior angle at a corner, in degrees. */
+function cornerAngle(v: RegionValues, c: string) {
+  const at = cornersOf(v), n = namesOf(v), i = n.indexOf(c as Corner);
+  const p = at[c], a = at[n[(i + n.length - 1) % n.length]], b = at[n[(i + 1) % n.length]];
+  const u = { x: a.x - p.x, y: a.y - p.y }, w = { x: b.x - p.x, y: b.y - p.y };
+  return (Math.acos((u.x * w.x + u.y * w.y) / (Math.hypot(u.x, u.y) * Math.hypot(w.x, w.y))) * 180) / Math.PI;
+}
 
 export const lociRegions: QuestionFamily<RegionValues> = {
   id: "gm8.07-loci-regions",
-  version: 1,
+  // v2 (12 Dec 2026, GM8 gaps): triangular plots as well as rectangles; "closer to one side than another" (the angle
+  // bisector where they meet); a level with other scales (1 cm to 2, 4, 5 or 10 m), so pupils change metres to cm
+  // first; the answers copy draws every locus (arcs, bisectors with their construction arcs, lines parallel to a
+  // side), not only the shading.
+  version: 2,
   objective: "GM8.07",
   title: "Shade a region from two or three loci",
   columns: 1,
   levels: [
-    { level: 1, name: "Two conditions", adds: "A rectangle drawn to scale (1 cm to 1 m) and two conditions, such as within a distance of a corner and closer to one corner than another." },
-    { level: 2, name: "Three conditions", adds: "Three conditions: a distance from a corner or a side, plus closer to one corner than another." },
+    { level: 1, name: "Two conditions", adds: "A rectangle or triangle drawn to scale (1 cm to 1 m) and two conditions, such as within a distance of a corner and closer to one corner than another." },
+    { level: 2, name: "Three conditions", adds: "Three conditions from: a distance from a corner or a side, closer to one corner than another, closer to one side than another." },
+    { level: 3, name: "Other scales", adds: "Two or three conditions on a plan at 1 cm to 2, 4, 5 or 10 m: pupils change each distance to centimetres first." },
   ],
   draw: (r, level) => {
-    const w = r.pick([7, 7.5, 8, 8.5, 9]), h = r.pick([5, 5.5, 6]);
-    const corners = r.shuffle(["A", "B", "C", "D"] as const);
-    const edges = ["AB", "BC", "CD", "DA"] as const;
+    const shape = r.chance(0.35) ? "triangle" : "rectangle";
+    const w = shape === "rectangle" ? r.pick([7, 7.5, 8, 8.5, 9]) : r.pick([8, 8.5, 9]);
+    const h = shape === "rectangle" ? r.pick([5, 5.5, 6]) : r.pick([5.5, 6, 6.5]);
+    const v = { shape, w, h, apex: shape === "triangle" ? 0.5 * r.int(Math.round(w * 0.6), Math.round(w * 1.4)) : 0 } as RegionValues;
+    const names = namesOf(v), edges = edgesOf(v);
+    const corners = r.shuffle([...names]);
+    const pick2 = r.shuffle([...edges]);
+    const wallPair = edges.map((e, i) => [e, edges[(i + 1) % edges.length]] as const)[r.int(0, edges.length - 1)];
+    const per = level === 3 ? r.pick(REGION_SCALES) : 1;
     const pool: Condition[] = [
-      { kind: "near", corner: corners[0], cm: 0.5 * r.int(6, 10), side: r.chance(0.7) ? "within" : "beyond" },
+      { kind: "near", corner: corners[0], cm: 0.5 * r.int(5, 9), side: r.chance(0.7) ? "within" : "beyond" },
       { kind: "closer", to: corners[1], than: r.pick(corners.filter((c) => c !== corners[1])) },
-      { kind: "side", edge: r.pick(edges), cm: 0.5 * r.int(2, 5), side: r.chance(0.5) ? "within" : "beyond" },
+      { kind: "side", edge: pick2[0], cm: 0.5 * r.int(2, 5), side: r.chance(0.5) ? "within" : "beyond" },
+      { kind: "walls", ...(r.chance(0.5) ? { to: wallPair[0], than: wallPair[1] } : { to: wallPair[1], than: wallPair[0] }) },
     ];
-    const conditions = level === 1 ? r.shuffle(pool).slice(0, 2) : pool;
-    return { w, h, place: r.pick(PLACES), conditions };
+    const count = level === 1 ? 2 : level === 2 ? 3 : r.pick([2, 3]);
+    return { ...v, per, place: r.int(0, PLACES.length - 1), conditions: r.shuffle(pool).slice(0, count) };
   },
   problems(v, level) {
     const out: string[] = [];
-    if (v.conditions.length !== level + 1) out.push(`Level ${level} has ${level + 1} conditions.`);
+    if (level <= 2 && v.conditions.length !== level + 1) out.push(`Level ${level} has ${level + 1} conditions.`);
+    if ((level === 3) !== (v.per > 1)) out.push(level === 3 ? "Level 3 uses another scale." : "Levels 1 and 2 use 1 cm to 1 m.");
+    if (v.shape === "triangle") {
+      for (const c of namesOf(v)) if (cornerAngle(v, c) < 40) out.push("Every corner of the triangle is at least 40°, so its loci are easy to draw.");
+    }
+    // A side condition's line parallel to the side stays inside the plot for most of its length.
+    for (const c of v.conditions) {
+      if (c.kind === "near" && c.cm < MIN_RADIUS) out.push("Every compass arc is at least 2.5 cm.");
+      if (c.kind === "side" && !parallelInside(v, c.edge, c.cm)) out.push("A line a set distance from a side crosses the plot.");
+    }
+    if (out.length === 0) {
+      const { widthCm, heightCm } = regionDrawing(v);
+      if (widthCm > 16 || heightCm > 12) out.push("The drawing, with every construction arc, fits one card across (16 by 12 cm).");
+    }
     const share = shadedShare(v);
-    if (share < 0.06) out.push("The region is big enough to shade clearly (at least 6% of the rectangle).");
-    if (share > 0.6) out.push("The region is at most 60% of the rectangle, so each condition matters.");
+    if (share < 0.06) out.push("The region is big enough to shade clearly (at least 6% of the plot).");
+    if (share > 0.6) out.push("The region is at most 60% of the plot, so each condition matters.");
     // Every condition must cut something off: dropping it makes the region bigger.
     for (let i = 0; i < v.conditions.length; i++) {
       const without = { ...v, conditions: v.conditions.filter((_, k) => k !== i) };
       if (shadedShare(without) - share < 0.03) out.push("Each condition cuts off part of the region.");
     }
-    return out;
+    return [...new Set(out)];
   },
-  answer: (v) => `shade the points inside the ${v.place} that are ${v.conditions.map(words).join(" and ")}`,
+  answer: (v) => `shade the points inside the ${PLACES[v.place][0]} that are ${v.conditions.map((c) => words(v, c)).join(" and ")}`,
   // A second way: test the card's own region rules (in the drawing's coordinates) on a grid of points and compare the
-  // share they shade with the share the conditions shade; then say the rules again.
+  // share they shade with the share the conditions shade; then say the rules again, from the drawing.
   check(v) {
     const spec = regionDrawing(v);
-    if (Math.abs(ruleShare(spec, v) - shadedShare(v)) > 0.02) return "the drawn region does not match the conditions";
+    if (Math.abs(ruleShare(spec) - shadedShare(v)) > 0.02) return "the drawn region does not match the conditions";
     const region = spec.objects.find((o) => o.type === "region") as { rules: Record<string, unknown>[] };
+    const word = PLACES[v.place][1];
     const said = region.rules.filter((rule) => rule.kind !== "inside").map((rule) => {
-      if (rule.kind === "closer") return `closer to ${rule.to} than to ${rule.than}`;
+      const m = (cm: number) => `${num(Math.round(cm * v.per * 100) / 100)} m`;
+      if (rule.kind === "closer") {
+        const to = String(rule.to), than = String(rule.than);
+        return to.length === 1 ? `closer to ${to} than to ${than}` : `closer to the ${word} ${to} than to the ${word} ${than}`;
+      }
       const from = String(rule.from);
       const near = rule.side === "within" ? "less than" : "more than";
-      return from.length === 1 ? `${near} ${num(rule.distance as number)} m from ${from}` : `${near} ${num(rule.distance as number)} m from the side ${from}`;
+      return from.length === 1 ? `${near} ${m(rule.distance as number)} from ${from}` : `${near} ${m(rule.distance as number)} from the ${word} ${from}`;
     });
-    return `shade the points inside the ${v.place} that are ${said.join(" and ")}`;
+    return `shade the points inside the ${PLACES[v.place][0]} that are ${said.join(" and ")}`;
   },
-  key: (v) => `${v.w}|${v.h}|${JSON.stringify(v.conditions)}`,
-  features: (v) => ({ conditions: v.conditions.length, kinds: v.conditions.map((c) => c.kind).sort().join("+") }),
+  key: (v) => `${v.shape}|${v.w}|${v.h}|${v.apex}|${v.per}|${JSON.stringify(v.conditions)}`,
+  features: (v) => ({ shape: v.shape, conditions: v.conditions.length, kinds: v.conditions.map((c) => c.kind).sort().join("+"), per: v.per }),
   card(v) {
+    const [place] = PLACES[v.place];
+    const what = v.shape === "rectangle" ? `The rectangle *ABCD* is a plan of a ${place}.` : `The triangle *ABC* is a plan of a ${place}.`;
     return card([
-      text(`The rectangle *ABCD* is a plan of a ${v.place}. Scale: 1 cm represents 1 m.`),
-      text(`Shade the region of points inside the ${v.place} that are ${v.conditions.map(words).join(" and ")}.`),
+      text(`${what} Scale: 1 cm represents ${num(v.per)} m.`),
+      text(`Shade the region of points inside the ${place} that are ${v.conditions.map((c) => words(v, c)).join(" and ")}.`),
       text("Use a ruler and compasses. Show all your construction lines."),
       diagram("construction", regionDrawing(v)),
     ]);
   },
 };
-function words(c: Condition): string {
+function words(v: RegionValues, c: Condition): string {
+  const word = PLACES[v.place][1];
+  const m = (cm: number) => `${num(Math.round(cm * v.per * 100) / 100)} m`;
   if (c.kind === "closer") return `closer to ${c.to} than to ${c.than}`;
+  if (c.kind === "walls") return `closer to the ${word} ${c.to} than to the ${word} ${c.than}`;
   const near = c.side === "within" ? "less than" : "more than";
-  return c.kind === "near" ? `${near} ${num(c.cm)} m from ${c.corner}` : `${near} ${num(c.cm)} m from the side ${c.edge}`;
+  return c.kind === "near" ? `${near} ${m(c.cm)} from ${c.corner}` : `${near} ${m(c.cm)} from the ${word} ${c.edge}`;
 }
+/** The two ends, inside the plot, of the line `cm` from side `edge` (on the plot's side of it), or null. */
+function parallelEnds(v: RegionValues, edge: string, cm: number): [P, P] | null {
+  const at = cornersOf(v), poly = namesOf(v).map((c) => at[c]);
+  const a = at[edge[0]], b = at[edge[1]];
+  const u = { x: (b.x - a.x) / Math.hypot(b.x - a.x, b.y - a.y), y: (b.y - a.y) / Math.hypot(b.x - a.x, b.y - a.y) };
+  // Corners go round clockwise for the rectangle and anticlockwise for the triangle: inward is the side the plot is on.
+  const cen = { x: poly.reduce((s, p) => s + p.x, 0) / poly.length, y: poly.reduce((s, p) => s + p.y, 0) / poly.length };
+  let n = { x: -u.y, y: u.x };
+  if ((cen.x - a.x) * n.x + (cen.y - a.y) * n.y < 0) n = { x: u.y, y: -u.x };
+  const o = { x: a.x + cm * n.x, y: a.y + cm * n.y };
+  // Where the line o + t·u meets the plot's other sides.
+  const ts: number[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i], q = poly[(i + 1) % poly.length], d = { x: q.x - p.x, y: q.y - p.y };
+    const den = u.x * d.y - u.y * d.x;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((p.x - o.x) * d.y - (p.y - o.y) * d.x) / den, s2 = ((p.x - o.x) * u.y - (p.y - o.y) * u.x) / den;
+    if (s2 >= -1e-9 && s2 <= 1 + 1e-9) ts.push(t);
+  }
+  if (ts.length < 2) return null;
+  const t1 = Math.min(...ts), t2 = Math.max(...ts);
+  if (t2 - t1 < 1) return null;
+  return [{ x: o.x + t1 * u.x, y: o.y + t1 * u.y }, { x: o.x + t2 * u.x, y: o.y + t2 * u.y }];
+}
+const parallelInside = (v: RegionValues, edge: string, cm: number) => {
+  const ends = parallelEnds(v, edge, cm);
+  return !!ends && Math.hypot(ends[1].x - ends[0].x, ends[1].y - ends[0].y) >= 2;
+};
 function regionDrawing(v: RegionValues) {
   const pad = 1;
-  const at = Object.fromEntries((["A", "B", "C", "D"] as const).map((c) => [c, { x: r2(corner(c, v.w, v.h).x + pad), y: r2(corner(c, v.w, v.h).y + pad) }]));
+  const at0 = cornersOf(v), names = namesOf(v), edges = edgesOf(v);
+  const shift = (p: P) => ({ x: r2(p.x + pad), y: r2(p.y + pad) });
+  const at = Object.fromEntries(names.map((c) => [c, shift(at0[c])]));
+  const labelAt = (c: string) => {
+    const cen = { x: names.reduce((s, k) => s + at0[k].x, 0) / names.length, y: names.reduce((s, k) => s + at0[k].y, 0) / names.length };
+    const d = { x: at0[c].x - cen.x, y: at0[c].y - cen.y };
+    return ((d.y >= 0 ? "n" : "s") + (Math.abs(d.x) < 0.5 ? "" : d.x > 0 ? "e" : "w")) as "nw";
+  };
   const rules: Record<string, unknown>[] = [{ kind: "inside", shape: "g", side: "within" }];
-  for (const c of v.conditions) {
-    if (c.kind === "closer") rules.push({ kind: "closer", to: c.to, than: c.than });
-    else rules.push({ kind: "distance", from: c.kind === "near" ? c.corner : c.edge, distance: c.cm, side: c.side });
-  }
-  return {
-    widthCm: r2(v.w + 2 * pad), heightCm: r2(v.h + 2 * pad), grid: "none" as const, border: false,
-    points: (["A", "B", "C", "D"] as const).map((c) => ({ id: c, ...at[c], labelAt: (c === "A" ? "nw" : c === "B" ? "ne" : c === "C" ? "se" : "sw") as "nw" })),
+  const points: Record<string, unknown>[] = names.map((c) => ({ id: c, ...at[c], labelAt: labelAt(c) }));
+  const loci: Record<string, unknown>[] = [];
+  const constructions: Record<string, unknown>[] = [];
+  v.conditions.forEach((c, k) => {
+    if (c.kind === "closer") {
+      rules.push({ kind: "closer", to: c.to, than: c.than });
+      constructions.push({ type: "perpendicular-bisector", a: c.to, b: c.than, answer: true, extend: 0.3 });
+    } else if (c.kind === "walls") {
+      rules.push({ kind: "closer", to: c.to, than: c.than });
+      const V = sharedCorner(c.to, c.than)!;
+      const other = (e: string) => [...e].find((x) => x !== V)!;
+      // Run the bisector on to the side it meets first (the plot's far side).
+      const bis = (() => {
+        const p = at0[V], a = at0[other(c.to)], b = at0[other(c.than)];
+        const ua = { x: (a.x - p.x) / Math.hypot(a.x - p.x, a.y - p.y), y: (a.y - p.y) / Math.hypot(a.x - p.x, a.y - p.y) };
+        const ub = { x: (b.x - p.x) / Math.hypot(b.x - p.x, b.y - p.y), y: (b.y - p.y) / Math.hypot(b.x - p.x, b.y - p.y) };
+        return { p, d: { x: ua.x + ub.x, y: ua.y + ub.y } };
+      })();
+      const hit = (e: string) => {
+        const q = at0[e[0]], dq = { x: at0[e[1]].x - q.x, y: at0[e[1]].y - q.y };
+        const den = bis.d.x * dq.y - bis.d.y * dq.x;
+        if (Math.abs(den) < 1e-9) return Infinity;
+        const t = ((q.x - bis.p.x) * dq.y - (q.y - bis.p.y) * dq.x) / den, s2 = ((q.x - bis.p.x) * bis.d.y - (q.y - bis.p.y) * bis.d.x) / den;
+        return t > 1e-6 && s2 >= -1e-6 && s2 <= 1 + 1e-6 ? t : Infinity;
+      };
+      const far = edges.filter((e) => !e.includes(V)).sort((e1, e2) => hit(e1) - hit(e2))[0];
+      constructions.push({ type: "angle-bisector", at: V, from: other(c.to), to: other(c.than), radius: 3.2, answer: true, reach: far });
+    } else if (c.kind === "near") {
+      rules.push({ kind: "distance", from: c.corner, distance: c.cm, side: c.side });
+      // The arc inside the plot's corner, a little past each side (as a compass arc is drawn).
+      const i = names.indexOf(c.corner), p = at0[c.corner];
+      const a = at0[names[(i + names.length - 1) % names.length]], b = at0[names[(i + 1) % names.length]];
+      const ang = (q: P) => (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
+      let s1 = ang(a), sweep = ang(b) - s1;
+      while (sweep > 180) sweep -= 360;
+      while (sweep < -180) sweep += 360;
+      const pad2 = Math.sign(sweep) * 8;
+      loci.push({ type: "arc", id: `L${k}`, center: c.corner, radius: c.cm, start: r2(s1 - pad2), sweep: r2(sweep + 2 * pad2), answer: true });
+    } else {
+      rules.push({ kind: "distance", from: c.edge, distance: c.cm, side: c.side });
+      const ends = parallelEnds(v, c.edge, c.cm)!;
+      points.push({ id: `p${k}a`, ...shift(ends[0]), label: "", mark: "none", answer: true }, { id: `p${k}b`, ...shift(ends[1]), label: "", mark: "none", answer: true });
+      loci.push({ type: "segment", id: `L${k}`, from: `p${k}a`, to: `p${k}b`, answer: true });
+    }
+  });
+  return fitToConstructions({
+    widthCm: r2(Math.max(...names.map((c) => at0[c].x)) + 2 * pad), heightCm: r2(Math.max(...names.map((c) => at0[c].y)) + 2 * pad), grid: "none" as const, border: false,
+    points,
     objects: [
-      { type: "polygon", id: "g", points: ["A", "B", "C", "D"] },
-      ...(["AB", "BC", "CD", "DA"] as const).map((e) => ({ type: "segment", id: e, from: e[0], to: e[1] })),
+      { type: "polygon", id: "g", points: names },
+      ...edges.map((e) => ({ type: "segment", id: e, from: e[0], to: e[1] })),
+      ...loci,
       { type: "region", rules, pattern: "solid", answer: true },
     ] as Record<string, unknown>[],
-  };
+    constructions,
+  });
 }
-/** The share of the rectangle a region covers, from a 2 mm grid of test points. */
+/**
+ * Grows the drawing (and moves its points) so every construction's own points, such as where a bisector's arcs cross
+ * outside the plot, sit inside it with `pad` cm to spare: the construction tool refuses a point outside the drawing.
+ */
+function fitToConstructions<S extends { widthCm: number; heightCm: number; points: Record<string, unknown>[] }>(spec: S, pad = 0.5): S {
+  const far = 7; // the tool's drawings are at most 26 cm
+  const moved = (dx: number, dy: number) => spec.points.map((p) => ({ ...p, x: r2((p.x as number) + dx), y: r2((p.y as number) + dy) }));
+  const e = createConstruction({ spec: { ...spec, widthCm: spec.widthCm + 2 * far, heightCm: spec.heightCm + 2 * far, points: moved(far, far) } });
+  const xs = e.document.points.map((p) => p.x - far), ys = e.document.points.map((p) => p.y - far);
+  const x1 = Math.min(0, ...xs.map((x) => x - pad)), y1 = Math.min(0, ...ys.map((y) => y - pad));
+  const x2 = Math.max(spec.widthCm, ...xs.map((x) => x + pad)), y2 = Math.max(spec.heightCm, ...ys.map((y) => y + pad));
+  return { ...spec, widthCm: r2(x2 - x1), heightCm: r2(y2 - y1), points: moved(-x1, -y1) };
+}
+/** The share of the plot a region covers, from a 2 mm grid of test points. */
 function shadedShare(v: RegionValues): number {
+  const at = cornersOf(v), poly = namesOf(v).map((c) => at[c]);
+  const W = Math.max(...poly.map((p) => p.x)), H = Math.max(...poly.map((p) => p.y));
   let hit = 0, all = 0;
-  for (let x = 0.1; x < v.w; x += 0.2)
-    for (let y = 0.1; y < v.h; y += 0.2) {
+  for (let x = 0.1; x < W; x += 0.2)
+    for (let y = 0.1; y < H; y += 0.2) {
+      if (!insidePolygon({ x, y }, poly)) continue;
       all++;
       if (v.conditions.every((c) => holds(c, { x, y }, v))) hit++;
     }
   return hit / all;
 }
 function holds(c: Condition, p: P, v: RegionValues): boolean {
+  const at = cornersOf(v);
   const d = (q: P) => Math.hypot(p.x - q.x, p.y - q.y);
-  if (c.kind === "closer") return d(corner(c.to, v.w, v.h)) < d(corner(c.than, v.w, v.h));
-  if (c.kind === "near") return c.side === "within" ? d(corner(c.corner, v.w, v.h)) < c.cm : d(corner(c.corner, v.w, v.h)) > c.cm;
-  const dist = { AB: v.h - p.y, BC: v.w - p.x, CD: p.y, DA: p.x }[c.edge];
-  return c.side === "within" ? dist < c.cm : dist > c.cm;
+  const de = (e: string) => segDist(p, at[e[0]], at[e[1]]);
+  if (c.kind === "closer") return d(at[c.to]) < d(at[c.than]);
+  if (c.kind === "walls") return de(c.to) < de(c.than);
+  if (c.kind === "near") return c.side === "within" ? d(at[c.corner]) < c.cm : d(at[c.corner]) > c.cm;
+  return c.side === "within" ? de(c.edge) < c.cm : de(c.edge) > c.cm;
 }
 
-/** The share of the rectangle that the drawing's region rules shade, from their own points and sides. */
-function ruleShare(spec: ReturnType<typeof regionDrawing>, v: RegionValues): number {
-  const pt = (id: string) => spec.points.find((p) => p.id === id)!;
+/** The share of the plot that the drawing's region rules shade, from their own points and sides. */
+function ruleShare(spec: ReturnType<typeof regionDrawing>): number {
+  const pt = (id: string) => spec.points.find((p) => p.id === id) as unknown as P;
   const region = spec.objects.find((o) => o.type === "region") as { rules: Record<string, unknown>[] };
-  const A = pt("A"), C = pt("C");
-  const segDist = (p: P, a: P, b: P) => {
-    const ab = { x: b.x - a.x, y: b.y - a.y }, t = Math.max(0, Math.min(1, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / (ab.x * ab.x + ab.y * ab.y)));
-    return Math.hypot(p.x - a.x - t * ab.x, p.y - a.y - t * ab.y);
-  };
+  const poly = (spec.objects.find((o) => o.type === "polygon") as { points: string[] }).points.map(pt);
+  const distTo = (id: string, p: P) => (id.length === 1 ? Math.hypot(p.x - pt(id).x, p.y - pt(id).y) : segDist(p, pt(id[0]), pt(id[1])));
+  const x1 = Math.min(...poly.map((p) => p.x)), x2 = Math.max(...poly.map((p) => p.x)), y1 = Math.min(...poly.map((p) => p.y)), y2 = Math.max(...poly.map((p) => p.y));
   let hit = 0, all = 0;
-  for (let x = A.x + 0.13; x < C.x; x += 0.2)
-    for (let y = C.y + 0.13; y < A.y; y += 0.2) {
-      all++;
+  for (let x = x1 + 0.13; x < x2; x += 0.2)
+    for (let y = y1 + 0.13; y < y2; y += 0.2) {
       const p = { x, y };
+      if (!insidePolygon(p, poly)) continue;
+      all++;
       const ok = region.rules.every((rule) => {
         if (rule.kind === "inside") return true;
-        if (rule.kind === "closer") {
-          const a = pt(String(rule.to)), b = pt(String(rule.than));
-          return Math.hypot(p.x - a.x, p.y - a.y) < Math.hypot(p.x - b.x, p.y - b.y);
-        }
-        const from = String(rule.from);
-        const d = from.length === 1 ? Math.hypot(p.x - pt(from).x, p.y - pt(from).y) : segDist(p, pt(from[0]), pt(from[1]));
-        return rule.side === "within" ? d < (rule.distance as number) : d > (rule.distance as number);
+        if (rule.kind === "closer") return distTo(String(rule.to), p) < distTo(String(rule.than), p);
+        const dd = distTo(String(rule.from), p);
+        return rule.side === "within" ? dd < (rule.distance as number) : dd > (rule.distance as number);
       });
       if (ok) hit++;
     }
-  void v;
   return hit / all;
 }

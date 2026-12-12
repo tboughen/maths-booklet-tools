@@ -61,7 +61,10 @@ const ratioText = (per: number) => `1${"\u00a0"}:${"\u00a0"}${num(per)}`;
 
 export const mapScale: QuestionFamily<MapScaleValues> = {
   id: "gm8.05-map-scale",
-  version: 2, // 9 Dec: values a seed makes changed (N43 lengths, level 4 scales)
+  // v2 9 Dec: values a seed makes changed (N43 lengths, level 4 scales). v3 12 Dec (GM8 gaps): level 2's map is the
+  // Map tool's (an island round the two places, bold place crosses, the scale and "accurately drawn" printed under the
+  // map, as Edexcel's maps), not a bare construction box.
+  version: 3,
   objective: "GM8.05",
   title: "Use map and plan scales",
   levels: LEVELS,
@@ -90,7 +93,7 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
     const x = real(v);
     if (level <= 2 && !nice(x, 1)) out.push("The real length is a whole number or one decimal place.");
     if (level === 2 && (v.turn === undefined || Math.abs(v.turn) > 60)) out.push("The line from A to B leans at most 60°.");
-    if (level === 2 && Math.abs(v.mapCm * Math.cos(((v.turn ?? 0) * Math.PI) / 180)) > 6.2) out.push("The two places are at most 6.2 cm apart across the page, so the map fits a two-column card at true size.");
+    if (level === 2 && (measureMap(v).widthCm > 8.6 || measureMap(v).heightCm > 7.5)) out.push("The map is at most 8.6 cm wide and 7.5 cm tall, so it fits a two-column card at true size.");
     if (level === 3 && !nice(x, v.unit === "m" ? 0 : 1)) out.push("The real length is whole metres, or km to one decimal place.");
     if (level === 4) {
       if (!nice(x, v.unit === "m" ? 0 : 2)) out.push("The real length given is whole metres, or km to at most two decimal places.");
@@ -131,19 +134,13 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
       ]);
     }
     if (mode === "measure") {
-      // A and B at true size, the line between them left for the pupil to measure (no line drawn, as on the papers).
-      const a = (v.turn ?? 0) * Math.PI / 180, B = { x: v.mapCm * Math.cos(a), y: v.mapCm * Math.sin(a) };
-      const xs = [0, B.x], ys = [0, B.y], m = 1.2;
-      const r2 = (x: number) => Math.round(x * 100) / 100;
+      // A and B at true size on an island, the line between them left for the pupil to measure (no line drawn, as on
+      // the papers); the scale under the map.
       const [p, q] = PLACES[v.what];
       return card([
-        text(`The map shows two ${p}s, *${q[0]}* and *${q[1]}*. It is drawn accurately.`),
-        text(`Scale: 1 cm represents ${num(v.per / 100_000)} km. Work out the real distance from *${q[0]}* to *${q[1]}*.`),
-        diagram("construction", {
-          widthCm: r2(Math.max(...xs) - Math.min(...xs) + 2 * m), heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2 * m), grid: "none", border: true,
-          points: [{ id: q[0], x: r2(m - Math.min(...xs)), y: r2(m - Math.min(...ys)) }, { id: q[1], x: r2(B.x + m - Math.min(...xs)), y: r2(B.y + m - Math.min(...ys)) }],
-          objects: [],
-        }),
+        text(`The map shows two ${p}s, *${q[0]}* and *${q[1]}*, on an island.`),
+        text(`Work out the real distance from *${q[0]}* to *${q[1]}*.`),
+        diagram("map", measureMap(v)),
         working(10),
         answerLine(num(real(v)), " km"),
       ]);
@@ -174,3 +171,33 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
     ]);
   },
 };
+
+/**
+ * Level 2's map: the two places at true size inside an island (the Map tool's island, its coast drawn from the values,
+ * so the same question always has the same island), framed, with the scale and "Diagram accurately drawn" under it.
+ */
+function measureMap(v: MapScaleValues) {
+  const a = ((v.turn ?? 0) * Math.PI) / 180;
+  const u = { x: Math.cos(a), y: Math.sin(a) }, n = { x: -u.y, y: u.x };
+  const half = v.mapCm / 2, along = half + 1.1, across = 1.7, pad = 0.6; // the coast's roughness reaches about 3 mm past its points
+  // Eight coast points round an ellipse about the middle of AB, each pushed in or out a little (from the values).
+  const wobble = [0.12, -0.1, 0.18, 0.02, -0.08, 0.15, -0.04, 0.1].map((w, i) => w * (((v.what + i + Math.round(v.mapCm * 2)) % 3) - 1 + 0.4));
+  const coast = Array.from({ length: 8 }, (_, i) => {
+    const t = (i / 8) * 2 * Math.PI, k = 1 + wobble[i];
+    return { x: half * u.x + k * (along * Math.cos(t) * u.x + across * Math.sin(t) * n.x), y: half * u.y + k * (along * Math.cos(t) * u.y + across * Math.sin(t) * n.y) };
+  });
+  const xs = coast.map((c) => c.x), ys = coast.map((c) => c.y);
+  const dx = pad - Math.min(...xs), dy = pad - Math.min(...ys);
+  const r2 = (x: number) => Math.round(x * 100) / 100;
+  const [, q] = PLACES[v.what];
+  return {
+    widthCm: r2(Math.max(...xs) - Math.min(...xs) + 2 * pad), heightCm: r2(Math.max(...ys) - Math.min(...ys) + 2 * pad), grid: "none", frame: true,
+    accuracy: "accurate", crosses: "bold",
+    scale: { style: "represents", value: `${num(v.per / 100_000)} km` },
+    features: [{ type: "island", points: coast.map((c) => [r2(c.x + dx), r2(c.y + dy)]), seed: 1 + ((Math.round(v.mapCm * 10) * 37 + ((v.turn ?? 0) + 90) * 11 + v.what * 7) % 9999) }],
+    points: [
+      { id: q[0], x: r2(dx), y: r2(dy), labelAt: "auto" },
+      { id: q[1], x: r2(half * 2 * u.x + dx), y: r2(half * 2 * u.y + dy), labelAt: "auto" },
+    ],
+  };
+}

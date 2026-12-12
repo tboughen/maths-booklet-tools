@@ -15,7 +15,10 @@ const NAME = { front: "front elevation", side: "side elevation", plan: "plan" } 
 
 export const plansElevations: QuestionFamily<ElevationValues> = {
   id: "gm8.08-plans-elevations",
-  version: 1,
+  // v2 (12 Dec 2026, GM8 gaps): every cube joins the solid face to face (v1 let cubes meet only along an edge); the
+  // front and side arrows show on plan questions too, so pupils know which face is the front; the grid is one square
+  // taller than the solid (at least 3), not always 5.
+  version: 2,
   objective: "GM8.08",
   title: "Draw the plan or an elevation of a solid of cubes",
   columns: 1,
@@ -42,6 +45,7 @@ export const plansElevations: QuestionFamily<ElevationValues> = {
     if (H.some((row) => row.every((h) => h === 0)) || H[0].some((_, c) => H.every((row) => row[c] === 0))) out.push("No empty row or column.");
     if (H.flat().every((h) => h === H[0][0])) out.push("The heights are not all the same.");
     if (!everyColumnShows(H)) out.push("Every column shows on the isometric drawing: its top face and a side of its top cube.");
+    if (!faceJoined(H)) out.push("Every column joins the solid face to face, not only along an edge or at a corner.");
     const answer = describe(v.view, viewByHand(v));
     const others = (["front", "side", "plan"] as const).filter((x) => x !== v.view).map((x) => describe(v.view, viewByHand({ ...v, view: x })));
     if (others.includes(answer)) out.push("The asked view differs from the other two, so a pupil drawing the wrong view is marked wrong.");
@@ -67,15 +71,30 @@ export const plansElevations: QuestionFamily<ElevationValues> = {
         heights: v.heights,
         panels: [
           { view: "isometric", state: "drawn", label: "", labelHidden: true },
-          { view: v.view, state: "answer", across: Math.max(v.heights.length, v.heights[0].length) + 2, up: v.view === "plan" ? v.heights.length + 2 : 5 },
+          { view: v.view, state: "answer", across: Math.max(v.heights.length, v.heights[0].length) + 2, up: v.view === "plan" ? v.heights.length + 2 : Math.max(3, Math.max(...v.heights.flat()) + 1) },
         ],
-        settings: { unitCm: 1, arrows: v.view !== "plan" },
+        // The arrows show which face is the front and which the side, on plan questions too (GM8 build flag, 10 Dec).
+        settings: { unitCm: 1, arrows: true },
       }),
     ]);
   },
 };
 function doc(v: ElevationValues): ElevationDocument {
   return { heights: v.heights, panels: [], unitCm: 1, arrows: true, isoDots: false, maxWidthCm: 26 } as unknown as ElevationDocument;
+}
+/** The columns (plan squares with cubes) are one piece when squares sharing a side are joined: a flood fill from one. */
+function faceJoined(H: number[][]): boolean {
+  const cells = H.flatMap((row, r) => row.map((h, c) => (h > 0 ? `${r},${c}` : ""))).filter(Boolean);
+  if (cells.length === 0) return false;
+  const seen = new Set([cells[0]]), todo = [cells[0]];
+  while (todo.length) {
+    const [r, c] = todo.pop()!.split(",").map(Number);
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = `${r + dr},${c + dc}`;
+      if (cells.includes(k) && !seen.has(k)) (seen.add(k), todo.push(k));
+    }
+  }
+  return seen.size === cells.length;
 }
 /** The view worked out by hand: the tallest cube in each column seen, or the plan's filled squares row by row from the back. */
 function viewByHand(v: ElevationValues): number[] {

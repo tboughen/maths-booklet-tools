@@ -22,10 +22,10 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [bearingDrawing as QuestionFamily<unknown>, [100, 300]],
   [perpendicular as QuestionFamily<unknown>, [40, 40, 60]],
   [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20]],
-  [lociRegions as QuestionFamily<unknown>, [100, 100]],
+  [lociRegions as QuestionFamily<unknown>, [100, 100, 100]],
   [plansElevations as QuestionFamily<unknown>, [40, 40, 40]],
   [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
-  [bearingAngles as QuestionFamily<unknown>, [100, 100, 100]],
+  [bearingAngles as QuestionFamily<unknown>, [100, 90, 90, 100, 100]],
   [locateByBearings as QuestionFamily<unknown>, [60, 60]],
 ];
 
@@ -71,6 +71,15 @@ describe("GM8 wording and values", () => {
     expect(plansElevations.problems({ heights: [[1, 2], [2, 3]], view: "front" }, 1).join(" ")).not.toMatch(/Every column shows/);
   });
 
+  it("plans and elevations (v2): cubes meeting only along an edge are refused, and plan questions show the arrows", () => {
+    expect(plansElevations.problems({ heights: [[2, 0, 2], [0, 3, 0]], view: "plan" }, 3).join(" ")).toMatch(/face to face/);
+    expect(plansElevations.problems({ heights: [[2, 1, 2], [0, 3, 0]], view: "plan" }, 3).join(" ")).not.toMatch(/face to face/);
+    for (let i = 0; i < 30; i++) {
+      const q = makeQuestion(plansElevations, 3, `arr${i}`);
+      expect(JSON.stringify(q.card)).toContain('"arrows":true');
+    }
+  });
+
   it("map scales: big-scale plans use street things, ratio scales print with spaces, units are words", () => {
     const q = makeQuestion(mapScale, 3, "x");
     const t = JSON.stringify(q.card);
@@ -89,7 +98,7 @@ describe("GM8 wording and values", () => {
       const spec = (q.card.items.find((x) => x.type === "diagram") as unknown as { diagram: { spec: { points: { x: number; y: number }[]; objects: unknown[] } } }).diagram.spec;
       const [a, b] = spec.points;
       expect(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - q.values.mapCm)).toBeLessThan(0.02);
-      expect(spec.objects).toEqual([]);
+      expect(spec.objects ?? []).toEqual([]);
       expect(JSON.stringify(q.card)).not.toContain(`${q.values.mapCm} cm`);
     }
   });
