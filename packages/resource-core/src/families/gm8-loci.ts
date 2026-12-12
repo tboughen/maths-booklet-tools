@@ -291,6 +291,91 @@ const edgesOf = (v: Pick<RegionValues, "shape">) => {
   // Named in letter order, as exam papers do ("AD", not "DA").
   return n.map((c, i) => [c, n[(i + 1) % n.length]].sort().join(""));
 };
+type Walls = Extract<Condition, { kind: "walls" }>;
+type Closer = Extract<Condition, { kind: "closer" }>;
+/** How far p is from a condition's locus line or arc (lines taken as unending: a safe overestimate of crowding). */
+function locusGap(v: RegionValues, c: Condition, p: P): number {
+  const at = cornersOf(v);
+  const lineGap = (a: P, d: P) => Math.abs((p.x - a.x) * d.y - (p.y - a.y) * d.x) / Math.hypot(d.x, d.y);
+  if (c.kind === "near") return Math.abs(Math.hypot(p.x - at[c.corner].x, p.y - at[c.corner].y) - c.cm);
+  if (c.kind === "side") {
+    const a = at[c.edge[0]], b = at[c.edge[1]];
+    return Math.abs(lineGap(a, { x: b.x - a.x, y: b.y - a.y }) - c.cm);
+  }
+  if (c.kind === "closer") {
+    const a = at[c.to], b = at[c.than];
+    return lineGap({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, { x: -(b.y - a.y), y: b.x - a.x });
+  }
+  const { V, bu } = wallsFrame(v, c);
+  return lineGap(at[V], bu);
+}
+function wallsFrame(v: RegionValues, c: Walls) {
+  const at = cornersOf(v), V = sharedCorner(c.to, c.than)!;
+  const unitTo = (e: string) => { const o = at[[...e].find((x) => x !== V)!], d = Math.hypot(o.x - at[V].x, o.y - at[V].y); return { x: (o.x - at[V].x) / d, y: (o.y - at[V].y) / d, d }; };
+  const ua = unitTo(c.to), ub = unitTo(c.than), bl = Math.hypot(ua.x + ub.x, ua.y + ub.y);
+  return { at, V, ua, ub, arm: Math.min(ua.d, ub.d), bu: { x: (ua.x + ub.x) / bl, y: (ua.y + ub.y) / bl } };
+}
+/** The angle bisector's three crossing marks for compass radius r, as the construction tool places them. */
+function wallsMarks(v: RegionValues, c: Walls, r: number): P[] {
+  const { at, V, ua, ub, bu } = wallsFrame(v, c);
+  const X = { x: at[V].x + r * ua.x, y: at[V].y + r * ua.y }, Y = { x: at[V].x + r * ub.x, y: at[V].y + r * ub.y };
+  const xy = Math.hypot(X.x - Y.x, X.y - Y.y), r2 = Math.round(Math.max(xy * 0.75, r * 0.8, xy / 2 + 0.5) * 10) / 10;
+  const h = Math.sqrt(Math.max(0, r2 * r2 - (xy / 2) ** 2));
+  return [X, Y, { x: (X.x + Y.x) / 2 + h * bu.x, y: (X.y + Y.y) / 2 + h * bu.y }];
+}
+/** The angle bisector's marks at least 6 mm from the plot's sides: X and Y sit on their own walls, so not those. */
+function marksOffSides(v: RegionValues, w: Walls, [X, Y, Z]: P[]): boolean {
+  const at = cornersOf(v), edges = edgesOf(v);
+  const off = (q: P, own?: string) => edges.every((e) => e === own || segDist(q, at[e[0]], at[e[1]]) >= 0.6);
+  return off(X, w.to) && off(Y, w.than) && off(Z);
+}
+/** Each mark at least 6 mm from every other condition's locus, so no crossing lands on a region's edge or corner. */
+const marksClear = (v: RegionValues, own: Condition, marks: P[]) => v.conditions.every((k) => k === own || marks.every((q) => locusGap(v, k, q) >= 0.6));
+/**
+ * The compass radius for a walls rule's angle bisector (sign-off reviews): at least 3.2 cm (its crossing arcs are 0.8
+ * of it, so 2.5 cm or more), shorter than both walls, 1 cm or more from a distance arc about the same corner, and
+ * with all three crossing marks clear of every other locus and of the plot's sides. Null: none fits.
+ */
+function bisectorRadius(v: RegionValues, c: { to: string; than: string }): number | null {
+  const w = v.conditions.find((k): k is Walls => k.kind === "walls" && k.to === c.to && k.than === c.than);
+  if (!w || !sharedCorner(c.to, c.than)) return null;
+  const { V, arm } = wallsFrame(v, w);
+  const arcs = v.conditions.filter((k): k is Extract<Condition, { kind: "near" }> => k.kind === "near" && k.corner === V).map((k) => k.cm);
+  for (const r of [3.2, 4.2, 3.6, 4.6, 5, 3.4, 3.8, 4.4, 4.8])
+    if (r <= arm - 0.5 && arcs.every((a) => Math.abs(a - r) >= 1) && marksClear(v, w, wallsMarks(v, w, r)) && marksOffSides(v, w, wallsMarks(v, w, r))) return r;
+  return null;
+}
+/**
+ * The compass radius for a closer rule's perpendicular bisector (sign-off reviews): both crossing marks at least 6 mm
+ * from every other locus, the plot's sides and an angle bisector's compass arcs, and 1 cm from its marks, so the answers copy never crowds two constructions
+ * on one spot or puts a mark on a region's corner. Null: none fits.
+ */
+function crossingRadius(v: RegionValues, c: { to: string; than: string }): number | null {
+  const own = v.conditions.find((k): k is Closer => k.kind === "closer" && k.to === c.to && k.than === c.than)!;
+  const walls = v.conditions.find((k): k is Walls => k.kind === "walls");
+  const rb = walls ? bisectorRadius(v, walls) : null;
+  const marks = walls && rb ? wallsMarks(v, walls, rb) : [];
+  const at = cornersOf(v), A = at[c.to], B = at[c.than], ab = Math.hypot(B.x - A.x, B.y - A.y);
+  const m = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 }, nrm = { x: -(B.y - A.y) / ab, y: (B.x - A.x) / ab };
+  const first = Math.round(Math.max(ab * 0.7, ab / 2 + 0.8) * 10) / 10;
+  // Clear of the plot's sides (a mark on a side is a region's corner) and of the angle bisector's compass arcs.
+  const names = namesOf(v);
+  const clearOfShape = (q: P) => names.every((n, i) => segDist(q, at[n], at[names[(i + 1) % names.length]]) >= 0.6);
+  const arcs: [P, number][] = walls && rb ? (() => {
+    const [X, Y] = marks, xy = Math.hypot(X.x - Y.x, X.y - Y.y), r2 = Math.round(Math.max(xy * 0.75, rb * 0.8, xy / 2 + 0.5) * 10) / 10;
+    return [[at[sharedCorner(walls.to, walls.than)!], rb], [X, r2], [Y, r2]];
+  })() : [];
+  const clearOfArcs = (q: P) => arcs.every(([o, rr]) => Math.abs(Math.hypot(q.x - o.x, q.y - o.y) - rr) >= 0.6);
+  for (let k = 0; k <= 24; k++) {
+    for (const r of k ? [first + 0.2 * k, first - 0.2 * k] : [first]) {
+      if (r < Math.max(MIN_RADIUS, ab / 2 + 0.5) || r > ab / 2 + 6) continue;
+      const d = Math.sqrt(r * r - (ab / 2) ** 2);
+      const cross = [1, -1].map((sgn) => ({ x: m.x + sgn * d * nrm.x, y: m.y + sgn * d * nrm.y }));
+      if (marksClear(v, own, cross) && cross.every((q) => marks.every((mk) => Math.hypot(q.x - mk.x, q.y - mk.y) >= 1) && clearOfShape(q) && clearOfArcs(q))) return Math.round(r * 10) / 10;
+    }
+  }
+  return null;
+}
 /** Two sides that meet at a corner (the walls rule bisects the angle there): the corner. */
 const sharedCorner = (e1: string, e2: string) => [...e1].find((c) => e2.includes(c));
 function segDist(p: P, a: P, b: P) {
@@ -345,12 +430,29 @@ export const lociRegions: QuestionFamily<RegionValues> = {
       { kind: "walls", ...(r.chance(0.5) ? { to: wallPair[0], than: wallPair[1] } : { to: wallPair[1], than: wallPair[0] }) },
     ];
     const count = level === 1 ? 2 : level === 2 ? 3 : r.pick([2, 3]);
-    return { ...v, per, place: r.int(0, PLACES.length - 1), conditions: r.shuffle(pool).slice(0, count) };
+    // Level 3 always has a distance (a corner or a side), so the scale is used.
+    const mixed = r.shuffle(pool);
+    if (level === 3) {
+      const d = mixed.findIndex((c) => c.kind === "near" || c.kind === "side");
+      if (d >= count) [mixed[0], mixed[d]] = [mixed[d], mixed[0]];
+    }
+    // A field or park only on a big plot (problems() says why); smaller plots pick a garden, yard or playground.
+    const big = Math.max(w, h) * per >= 25;
+    const places = PLACES.map((_, i) => i).filter((i) => big || (PLACES[i][0] !== "field" && PLACES[i][0] !== "park"));
+    return { ...v, per, place: r.pick(places), conditions: r.shuffle(mixed.slice(0, count)) };
   },
   problems(v, level) {
     const out: string[] = [];
     if (level <= 2 && v.conditions.length !== level + 1) out.push(`Level ${level} has ${level + 1} conditions.`);
     if ((level === 3) !== (v.per > 1)) out.push(level === 3 ? "Level 3 uses another scale." : "Levels 1 and 2 use 1 cm to 1 m.");
+    if (level === 3 && !v.conditions.some((c) => c.kind === "near" || c.kind === "side")) out.push("Level 3 has a distance, so pupils use the scale.");
+    for (const c of v.conditions) if (c.kind === "closer" && crossingRadius(v, c) === null) out.push("The perpendicular bisector's crossing marks are clear of every other locus and of the angle bisector's marks.");
+    // A field or park is believable only when the plan is at least about 25 m across (sign-off review).
+    if (PLACES[v.place][0] === "field" || PLACES[v.place][0] === "park") {
+      const at = cornersOf(v), xs = Object.values(at).map((p) => p.x), ys = Object.values(at).map((p) => p.y);
+      if (Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) * v.per < 25) out.push("A field or park is at least 25 m across; smaller plots are gardens, yards or playgrounds.");
+    }
+    for (const c of v.conditions) if (c.kind === "walls" && bisectorRadius(v, c) === null) out.push("The angle bisector's arcs and crossing marks are clear of the distance arc at that corner and of every other locus.");
     if (v.shape === "triangle") {
       for (const c of namesOf(v)) if (cornerAngle(v, c) < 40) out.push("Every corner of the triangle is at least 40°, so its loci are easy to draw.");
     }
@@ -469,7 +571,8 @@ function makeRegionDrawing(v: RegionValues, fit = true) {
   v.conditions.forEach((c, k) => {
     if (c.kind === "closer") {
       rules.push({ kind: "closer", to: c.to, than: c.than });
-      constructions.push({ type: "perpendicular-bisector", a: c.to, b: c.than, answer: true, extend: 0.3 });
+      // Right across the plot, so the region's edge is drawn in full even when a crossing falls inside it.
+      constructions.push({ type: "perpendicular-bisector", a: c.to, b: c.than, answer: true, extend: 0.3, across: "g", radius: crossingRadius(v, c) ?? undefined });
     } else if (c.kind === "walls") {
       rules.push({ kind: "closer", to: c.to, than: c.than });
       const V = sharedCorner(c.to, c.than)!;
@@ -489,14 +592,15 @@ function makeRegionDrawing(v: RegionValues, fit = true) {
         return t > 1e-6 && s2 >= -1e-6 && s2 <= 1 + 1e-6 ? t : Infinity;
       };
       const far = edges.filter((e) => !e.includes(V)).sort((e1, e2) => hit(e1) - hit(e2))[0];
-      constructions.push({ type: "angle-bisector", at: V, from: other(c.to), to: other(c.than), radius: 3.2, answer: true, reach: far });
+      constructions.push({ type: "angle-bisector", at: V, from: other(c.to), to: other(c.than), radius: bisectorRadius(v, c) ?? 3.2, answer: true, reach: far });
     } else if (c.kind === "near") {
       rules.push({ kind: "distance", from: c.corner, distance: c.cm, side: c.side });
       // The arc inside the plot's corner, a little past each side (as a compass arc is drawn).
       const i = names.indexOf(c.corner), p = at0[c.corner];
       const a = at0[names[(i + names.length - 1) % names.length]], b = at0[names[(i + 1) % names.length]];
       const ang = (q: P) => (Math.atan2(q.y - p.y, q.x - p.x) * 180) / Math.PI;
-      let s1 = ang(a), sweep = ang(b) - s1;
+      const s1 = ang(a);
+      let sweep = ang(b) - s1;
       while (sweep > 180) sweep -= 360;
       while (sweep < -180) sweep += 360;
       const pad2 = Math.sign(sweep) * 8;
@@ -542,7 +646,10 @@ const shadedShare = (v: RegionValues) => shares(v).all;
 function shares(v: RegionValues): { all: number; without: number[] } {
   const at = cornersOf(v), poly = namesOf(v).map((c) => at[c]);
   let W = 0, H = 0;
-  for (const p of poly) (W = Math.max(W, p.x), H = Math.max(H, p.y));
+  for (const p of poly) {
+    W = Math.max(W, p.x);
+    H = Math.max(H, p.y);
+  }
   const conds = v.conditions, n = conds.length;
   const without = new Array<number>(n).fill(0);
   let hit = 0, inside = 0;
@@ -552,7 +659,11 @@ function shares(v: RegionValues): { all: number; without: number[] } {
       if (!insidePolygon(p, poly)) continue;
       inside++;
       let fails = 0, failed = -1;
-      for (let i = 0; i < n && fails < 2; i++) if (!holds(conds[i], p, at)) (fails++, (failed = i));
+      for (let i = 0; i < n && fails < 2; i++)
+        if (!holds(conds[i], p, at)) {
+          fails++;
+          failed = i;
+        }
       if (fails === 0) {
         hit++;
         for (let i = 0; i < n; i++) without[i]++;
@@ -584,7 +695,12 @@ function ruleShare(spec: ReturnType<typeof makeRegionDrawing>): number {
     r.kind === "closer" ? { a: ref(String(r.to)), b: ref(String(r.than)), d: -1, within: true } : { a: ref(String(r.from)), b: null, d: r.distance as number, within: r.side === "within" },
   );
   let x1 = Infinity, x2 = -Infinity, y1 = Infinity, y2 = -Infinity;
-  for (const p of poly) (x1 = Math.min(x1, p.x), x2 = Math.max(x2, p.x), y1 = Math.min(y1, p.y), y2 = Math.max(y2, p.y));
+  for (const p of poly) {
+    x1 = Math.min(x1, p.x);
+    x2 = Math.max(x2, p.x);
+    y1 = Math.min(y1, p.y);
+    y2 = Math.max(y2, p.y);
+  }
   let hit = 0, all = 0;
   for (let x = x1 + 0.13; x < x2; x += 0.2)
     for (let y = y1 + 0.13; y < y2; y += 0.2) {

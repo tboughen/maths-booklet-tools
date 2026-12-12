@@ -2265,7 +2265,7 @@
   "schemaVersion": 1,
   "contentHash": "73b70e0e63abe81fcd7b5bbee21c777ce2972de93c2b3d76774038e6c549fae4",
   "pupilSvg": "b24220dfdbf1e565b48fba0a44323a02a87472a9aa580608f2fa6186765fd893",
-  "answerSvg": "11ce0352fb757a7a0aa5235f8dc6eca6707c675cd46527d9d976c7fa56ce0c67"
+  "answerSvg": "e6d9a573e7a42c4266dd71ea417d1922a845157bcf6a2884251d3abf43df529c"
  },
  "elevations/example-draw-solid-worked": {
   "schemaVersion": 1,
@@ -2277,7 +2277,7 @@
   "schemaVersion": 1,
   "contentHash": "90ca12da5c1afb12eeae367342726506ba3b54e88d86730c099cab09b5663fd0",
   "pupilSvg": "f6f88264beff9e7da7981e5bb98fce30055dac169424d424bfb5679dc7dcd7b0",
-  "answerSvg": "5955c80ef7a3202b08d5f58f9c5cf1cb3d7023ce45b7901f68925985c9704db1"
+  "answerSvg": "cf42bd4e2591f65d1da71175567c078c3bf44aa095b2a0db00813478b94971ed"
  },
  "elevations/example-draw-views-worked": {
   "schemaVersion": 1,
@@ -2295,7 +2295,7 @@
   "schemaVersion": 1,
   "contentHash": "da897b5e4269ae319080aa5486b9b8838f04983c00a827882c0fdd52a7438911",
   "pupilSvg": "fb6c0bea7fdd7ca9a158a02517f639a6b11f0076dcb252d145a642ac1db02a80",
-  "answerSvg": "3ffb63b0818cdecb84e34e852fbf37655525fe22d3993d7967f3af9ddefbec11"
+  "answerSvg": "9cf3072177462be1953e1ff1de4a45788e3a30a17f1b6a8cb95c2a2f1355bd35"
  },
  "elevations/example-steps-worked": {
   "schemaVersion": 1,
@@ -2307,7 +2307,7 @@
   "schemaVersion": 1,
   "contentHash": "044ced7aec4f7a6c316a35ec05e1d91c9408952d23014777ef215dd85fecc896",
   "pupilSvg": "58e631b9295f3f3f595198dc1e2d3ca183e977cefd9b77030a5cdd6c835f183e",
-  "answerSvg": "73d735dc5dc4266fb573cbaff9e10f58562c5a1948426a914d20ac1d866565a7"
+  "answerSvg": "280e0432e52507deccd971dea9fc62deb2f523f23f9655393e3d86cc7080d9b2"
  },
  "angles/default": {
   "schemaVersion": 1,

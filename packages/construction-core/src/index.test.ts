@@ -476,6 +476,22 @@ describe("locus round a shape: awkward outlines (review findings)", () => {
     expect(() => c.locusFromPolygon(shape([["A", 4, 4], ["B", 12, 4], ["C", 5, 10], ["D", 12, 10]]), { shape: "s", distance: 0.5 })).toThrow(/cross/);
     expect(() => c.locusFromPolygon(shape([["A", 4, 4], ["B", 4, 4], ["C", 12, 10], ["D", 4, 10]]), { shape: "s", distance: 0.5 })).toThrow(/same place/);
   });
+  it("runs a perpendicular bisector right across a polygon with across", () => {
+    const e = c.blank(12, 10);
+    for (const [k, x, y] of [["A", 2, 3], ["B", 10, 3], ["C", 10, 8], ["D", 2, 8]] as const) e.document.points.push(c.newPoint(k, x, y));
+    e.document.objects.push({ id: "g", type: "polygon", points: ["A", "B", "C", "D"], dash: false, role: "given" });
+    const reachOf = (across?: string) => {
+      const d = c.perpendicularBisector(c.validate(structuredClone(e)), { a: "A", b: "B", radius: 4.5, extend: 0.3, across }).document;
+      const s = d.objects.find((o): o is Extract<c.Obj, { type: "segment" }> => o.type === "segment" && o.id.endsWith("-line"))!;
+      const p = d.points.find((q) => q.id === s.from)!, q = d.points.find((q) => q.id === s.to)!;
+      const L = Math.hypot(q.x - p.x, q.y - p.y), u = { x: (q.x - p.x) / L, y: (q.y - p.y) / L };
+      const ends = [{ x: p.x - u.x * s.extend[0], y: p.y - u.y * s.extend[0] }, { x: q.x + u.x * s.extend[1], y: q.y + u.y * s.extend[1] }];
+      return Math.max(...ends.map((t) => t.y));
+    };
+    // The crossings are 2.06 cm either side of AB, so without across the line stops at y = 5.36; across runs it to DC.
+    expect(reachOf()).toBeCloseTo(5.36, 1);
+    expect(reachOf("g")).toBeCloseTo(8, 2);
+  });
   it("keeps the not-to-scale note in one place on both copies when the caption is hidden", () => {
     const e = c.blank(8, 6);
     e.document.caption = c.label("Scale: 1 cm represents 4 km.", "hidden");

@@ -526,8 +526,35 @@ function reachExtend(d: ConstructionDocument, from: Vec, through: Vec, reach: st
   return round((t - 1) * len(u), 3);
 }
 
-/** `extend` is how far (cm) the bisector runs past each pair of crossing arcs (default 0.8); `reach` runs it on to meet a segment's line. */
-export function perpendicularBisector(e: Envelope, o: HelperOptions & { a: string; b: string; radius?: number; extend?: number; reach?: string }): Envelope {
+/**
+ * How far a line through `from` and `through` must run past each of them (before `from`, after `through`) to cross
+ * the whole of a polygon: its two furthest meetings with the outline. Undefined when the line misses the polygon.
+ */
+function acrossExtend(d: ConstructionDocument, from: Vec, through: Vec, shape: string): [number, number] | undefined {
+  const g = d.objects.find((o) => o.id === shape);
+  if (g?.type !== "polygon") throw Error(`across needs a polygon; ${shape} is not one.`);
+  const pts = g.points.map((id) => requirePoint(d, id));
+  const u = sub(through, from);
+  const ts: number[] = [];
+  pts.forEach((a, i) => {
+    const b = pts[(i + 1) % pts.length], v = sub(b, a);
+    const den = u.x * v.y - u.y * v.x;
+    if (Math.abs(den) < 1e-9) return;
+    const t = ((a.x - from.x) * v.y - (a.y - from.y) * v.x) / den,
+      s = ((a.x - from.x) * u.y - (a.y - from.y) * u.x) / den;
+    if (s >= -1e-9 && s <= 1 + 1e-9) ts.push(t);
+  });
+  if (ts.length < 2) return undefined;
+  const L = len(u);
+  return [round(Math.max(0, -Math.min(...ts)) * L, 3), round(Math.max(0, Math.max(...ts) - 1) * L, 3)];
+}
+
+/**
+ * `extend` is how far (cm) the bisector runs past each pair of crossing arcs (default 0.8); `reach` runs it on to meet
+ * a segment's line; `across` (a polygon) runs it both ways to the polygon's outline, so a region's edge is drawn in
+ * full even when a crossing falls inside the shape (never shorter than `extend` past the crossings).
+ */
+export function perpendicularBisector(e: Envelope, o: HelperOptions & { a: string; b: string; radius?: number; extend?: number; reach?: string; across?: string }): Envelope {
   const dr = draft(e, "pb", o);
   const A = requirePoint(dr.d, o.a),
     B = requirePoint(dr.d, o.b);
@@ -561,6 +588,10 @@ export function perpendicularBisector(e: Envelope, o: HelperOptions & { a: strin
       pastP = tryReach(q, p);
     if (pastQ === undefined && pastP === undefined) reachExtend(dr.d, p, q, o.reach); // throws the reason
     ends = [pastP ?? ext, pastQ ?? ext];
+  }
+  if (o.across) {
+    const across = acrossExtend(dr.d, p, q, o.across);
+    if (across) ends = [Math.max(ends[0], across[0]), Math.max(ends[1], across[1])];
   }
   dr.d.objects.push(segment(`${dr.group}-line`, P, Q, { extend: ends, role: dr.role, group: dr.group }));
   return finish(dr);

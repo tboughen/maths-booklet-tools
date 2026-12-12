@@ -68,6 +68,8 @@ export const twoLegRoute: QuestionFamily<RouteValues> = {
   problems(v, level) {
     const out: string[] = [];
     if ((level === 1) !== (v.perCm === 1)) out.push(level === 1 ? "Level 1 uses 1 cm to 1 km." : "Level 2 uses another scale.");
+    // Believable distances (sign-off review): legs of 15 km or more are for ships and boats, not hikers or drones.
+    if (v.perCm === 5 && ROUTES[v.story][2] !== "ship" && ROUTES[v.story][2] !== "boat") out.push("Hikers and drones go at most 3 km to the centimetre.");
     const turn = Math.abs(norm(v.b2 - v.b1 + 180) - 180);
     if (turn < 40 || turn > 150) out.push("The route turns by 40° to 150°, so C is clearly off the first line and not back near A.");
     if (v.b1 % 90 === 0 || v.b2 % 90 === 0) out.push("Bearings are not compass points.");
@@ -98,16 +100,21 @@ export const twoLegRoute: QuestionFamily<RouteValues> = {
   key: (v) => `${v.b1}|${v.d1}|${v.b2}|${v.d2}|${v.perCm}|${v.back}`,
   features: (v) => ({ perCm: v.perCm, turn: norm(v.b2 - v.b1) < 180 ? "right" : "left", story: v.story, back: v.back }),
   card(v) {
-    const [who, where] = ROUTES[v.story];
+    const [who, where, noun] = ROUTES[v.story];
+    const verb = who.split(" ").pop();
     const scale = `1 cm represents ${num(v.perCm)} km`;
     const { dist, bearing } = back(v);
+    const asked = v.back === "toA" ? bearing + 180 : bearing;
+    // The mark-scheme range (sign-off review): 2 mm on the drawing, scaled, and 2° on the bearing.
+    const lo = r1(dist - 0.2 * v.perCm), hi = r1(dist + 0.2 * v.perCm);
+    const turns = [-2, 2].map((d) => threeFigure(asked + d));
     return card([
-      text(`${who} ${num(v.d1)} km ${where} on a bearing of ${threeFigure(v.b1)}° to *B*. Then it goes ${num(v.d2)} km on a bearing of ${threeFigure(v.b2)}° to *C*.`),
+      text(`${who} ${num(v.d1)} km ${where} on a bearing of ${threeFigure(v.b1)}° to *B*. Then the ${noun} ${verb} ${num(v.d2)} km on a bearing of ${threeFigure(v.b2)}° to *C*.${v.back === "toA" ? ` Finally the ${noun} ${verb} straight back to *A*.` : ""}`),
       text(`Scale: ${scale}. Mark *B* and *C* with crosses.`),
       diagram("construction", routeDrawing(v)),
-      text(v.back === "toA" ? "Then it goes straight back to *A*. Measure the distance and the bearing of *A* from *C*." : "Measure the distance and the bearing of *C* from *A*."),
-      answerLine(num(dist), " km", "Distance"),
-      answerLine(threeFigure(v.back === "toA" ? bearing + 180 : bearing), "°", "Bearing"),
+      text(v.back === "toA" ? "Measure the distance and the bearing of *A* from *C*." : "Measure the distance and the bearing of *C* from *A*."),
+      answerLine(`${num(dist)} (${num(lo)} to ${num(hi)})`, " km", "Distance"),
+      answerLine(`${threeFigure(asked)} (${turns[0]} to ${turns[1]})`, "°", "Bearing"),
     ]);
   },
 };
@@ -149,7 +156,7 @@ function routeDrawing(v: RouteValues) {
  * ABC; "bearing" the bearing of C from B.
  */
 export type AngleFactValues = { ask: "back" | "anti" | "atB" | "angle" | "bearing"; b1: number; b2: number };
-const ASKS = ["back", "anti", "atB", "angle", "bearing"] as const;
+const ASKS = ["anti", "back", "atB", "angle", "bearing"] as const;
 
 export const bearingAngles: QuestionFamily<AngleFactValues> = {
   id: "gm8.13-bearing-angles",
@@ -157,14 +164,14 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
   // 180°), labels at least 35° from every line and out of the arcs, marked angles printed plain (54°, not 054°).
   // v3 (12 Dec 2026, GM8 gaps): a compact sketch (north lines 2 cm, AB 3.4 cm) that fits a booklet column; two new
   // levels for GM8.11's stage 2: the angle marked anticlockwise from north at A, and the angle at B between north and
-  // BA (co-interior). Levels renumbered easiest first: v2's levels 2 and 3 are now 4 and 5.
+  // BA (co-interior). Levels renumbered easiest first (sign-off review): 1 anticlockwise, 2 bearing back (v2's level 1), v2's levels 2 and 3 are now 4 and 5.
   version: 3,
   objective: "GM8.13",
   title: "Work out bearings and angles from a diagram",
   columns: 2,
   levels: [
-    { level: 1, name: "Bearing back", adds: "The bearing of B from A (under or over 180°) is marked; pupils find the bearing of A from B, adding or subtracting 180° (GM8.11)." },
-    { level: 2, name: "Angle anticlockwise from north", adds: "The angle from north anticlockwise to AB is marked at A; pupils find the bearing of B from A, 360° take away the angle (GM8.11)." },
+    { level: 1, name: "Angle anticlockwise from north", adds: "The angle from north anticlockwise to AB is marked at A; pupils find the bearing of B from A, 360° take away the angle (GM8.11)." },
+    { level: 2, name: "Bearing back", adds: "The bearing of B from A (under or over 180°) is marked; pupils find the bearing of A from B, adding or subtracting 180° (GM8.11)." },
     { level: 3, name: "Angle at B", adds: "The angle at B between north and BA is marked; pupils find the bearing of B from A with co-interior angles (GM8.11)." },
     { level: 4, name: "Angle between two bearings", adds: "Two bearings are marked (B from A at A, C from B at B); pupils find the angle ABC." },
     { level: 5, name: "Bearing from an angle", adds: "The bearing of B from A and the angle ABC are marked; pupils find the bearing of C from B." },
@@ -222,9 +229,11 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
       angle: "The bearing of *B* from *A* and the bearing of *C* from *B* are marked. Work out the size of angle *ABC*.",
       bearing: "The bearing of *B* from *A* and the size of angle *ABC* are marked. Work out the bearing of *C* from *B*.",
     }[v.ask];
+    // Each sentence on its own line, so a half-width card never ends a line on a short "from A." (P10).
+    const [given, ...rest] = ask.split(/(?<=\.) /);
     return card([
-      text(ask),
-      text(v.ask === "back" || v.ask === "anti" ? "Give a reason." : "Give a reason for each step."),
+      text(given),
+      text(`${rest.join(" ")} ${v.ask === "back" || v.ask === "anti" ? "Give a reason." : "Give a reason for each step."}`),
       diagram("construction", angleDrawing(v)),
       working(10),
       answerLine(bearingAngles.answer(v).replace("°", ""), "°"),

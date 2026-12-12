@@ -127,12 +127,20 @@ export function parseFile(text: string) {
   if (text.length > 30_000) throw Error("This editable file is too large.");
   return validate(JSON.parse(text));
 }
-/** The answer copy draws every "answer" panel; the pupil copy leaves its grid empty. */
+/** Answer ink (house answer style), as in the other diagram tools. */
+export const ANSWER_COLOUR = "#cc0000";
+/** Panels drawn only because the answers copy reveals them: their view prints in the answer colour. */
+const REVEALED = new WeakSet<object>();
+const ink = (p: Panel) => (REVEALED.has(p) ? ANSWER_COLOUR : "black");
+/** The answer copy draws every "answer" panel, in the answer colour; the pupil copy leaves its grid empty. */
 export function forView(e: Envelope, view: View): Envelope {
   if (view === "pupil") return e;
   const n = structuredClone(e);
   for (const p of n.document.panels) {
-    if (p.state === "answer") p.state = "drawn";
+    if (p.state === "answer") {
+      p.state = "drawn";
+      REVEALED.add(p);
+    }
     p.label.show = "show";
   }
   for (const l of n.document.lengths ?? []) l.show = "show";
@@ -310,13 +318,13 @@ const text = (t: string, x: number, y: number, anchor = "middle") =>
 type Built = { width: number; height: number; svg: string };
 
 /** The strokes of a shapes solid's view as SVG: visible lines, hidden lines dashed when asked, cone apex dots. */
-function shapeStrokes(d: ElevationDocument, l: Lines, X: (a: number) => number, Y: (b: number) => number, width: number): string {
+function shapeStrokes(d: ElevationDocument, l: Lines, X: (a: number) => number, Y: (b: number) => number, width: number, colour = "black"): string {
   const path = (pts: { x: number; y: number }[]) => `M${pts.map((q) => `${n(X(q.x))} ${n(Y(q.y))}`).join("L")}`;
   const out: string[] = [];
   const shown = l.strokes.filter((st) => !st.hidden);
-  if (shown.length) out.push(`<path d="${shown.map((st) => path(st.pts)).join("")}" fill="none" stroke="black" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  if (shown.length) out.push(`<path d="${shown.map((st) => path(st.pts)).join("")}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`);
   const hidden = d.hiddenLines === "dashed" ? l.strokes.filter((st) => st.hidden) : [];
-  if (hidden.length) out.push(`<path d="${hidden.map((st) => path(st.pts)).join("")}" fill="none" stroke="black" stroke-width="${n(width * 0.8)}" stroke-dasharray="1.5 1" stroke-linejoin="round"/>`);
+  if (hidden.length) out.push(`<path d="${hidden.map((st) => path(st.pts)).join("")}" fill="none" stroke="${colour}" stroke-width="${n(width * 0.8)}" stroke-dasharray="1.5 1" stroke-linejoin="round"/>`);
   for (const q of l.dots) out.push(`<circle cx="${n(X(q.x))}" cy="${n(Y(q.y))}" r="0.7" fill="black"/>`);
   return out.join("");
 }
@@ -352,7 +360,7 @@ function gridPanel(d: ElevationDocument, p: Panel): Built {
     const X = (a: number) => (ox + a) * u,
       Y = (b: number) => H - (oy + b) * u;
     out.push(
-      `<path d="${f.edges.map((e) => `M${n(X(e.x1))} ${n(Y(e.y1))}L${n(X(e.x2))} ${n(Y(e.y2))}`).join("")}" fill="none" stroke="black" stroke-width="0.5" stroke-linecap="square"/>`,
+      `<path d="${f.edges.map((e) => `M${n(X(e.x1))} ${n(Y(e.y1))}L${n(X(e.x2))} ${n(Y(e.y2))}`).join("")}" fill="none" stroke="${ink(p)}" stroke-width="0.5" stroke-linecap="square"/>`,
     );
   }
   return { width: W, height: H, svg: out.join("") };
@@ -373,7 +381,7 @@ function gridShapesPanel(d: ElevationDocument, p: Panel): Built {
   if (p.state === "drawn") {
     const ox = Math.floor((across - span.across) / 2) - span.x0,
       oy = Math.floor((up - span.up) / 2) - span.y0;
-    out.push(shapeStrokes(d, shapeLines(d, view), (a) => (ox + a) * u, (b) => H - (oy + b) * u, 0.5));
+    out.push(shapeStrokes(d, shapeLines(d, view), (a) => (ox + a) * u, (b) => H - (oy + b) * u, 0.5, ink(p)));
   }
   return { width: W, height: H, svg: out.join("") };
 }
@@ -428,9 +436,9 @@ function isoPanel(d: ElevationDocument, p: Panel): Built {
   }
   if (p.state === "drawn") {
     for (const f of ghost ? [] : faces)
-      out.push(`<path d="M${f.pts.map((q) => `${n(X(q.u))} ${n(Y(q.v))}`).join("L")}Z" fill="white" stroke="black" stroke-width="0.35" stroke-linejoin="round"/>`);
+      out.push(`<path d="M${f.pts.map((q) => `${n(X(q.u))} ${n(Y(q.v))}`).join("L")}Z" fill="white" stroke="${ink(p)}" stroke-width="0.35" stroke-linejoin="round"/>`);
     if (lines && !ghost) {
-      out.push(shapeStrokes(d, lines, X, Y, 0.35));
+      out.push(shapeStrokes(d, lines, X, Y, 0.35, ink(p)));
       for (const q of places) if (q.show === "show") out.push(text(q.text, X(q.x / s), Y(-q.y / s) + FONT * 0.34));
     }
     if (arrows) {

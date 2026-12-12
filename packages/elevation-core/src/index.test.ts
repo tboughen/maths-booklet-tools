@@ -44,6 +44,9 @@ describe("plans and elevations", () => {
       answer = c.renderSvg(c.forView(e, "answer"));
     expect(pupil).not.toContain('stroke-width="0.5"');
     expect(answer).toContain('stroke-width="0.5"');
+    // The revealed views print in the answer colour; the given isometric drawing stays black.
+    expect(c.renderSvg(e, "answer")).toContain(`stroke="${c.ANSWER_COLOUR}" stroke-width="0.5"`);
+    expect(c.renderSvg(e, "answer")).toContain('fill="white" stroke="black"');
     const two = c.validate({ ...e, document: { ...e.document, unitCm: 2, panels: [c.panel("front", "blank")] } });
     expect(c.layout(two).placed[0].b.width).toBe(2 * 10 * (3 + 2)); // 3 columns plus a spare square each side, 2 cm each
   });

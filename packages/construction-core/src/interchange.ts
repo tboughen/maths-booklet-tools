@@ -72,7 +72,7 @@ export const objectInput = z.discriminatedUnion("type", [
 ]);
 const helper = { group: z.string().regex(/^[A-Za-z][A-Za-z0-9_']{0,8}$/, "Use a group name of 1 to 9 letters or digits, such as pb1.").optional(), answer: z.boolean().optional() };
 export const constructionInput = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("perpendicular-bisector"), ...helper, a: id, b: id, radius: num.optional(), extend: num.min(0).max(30).optional(), reach: id.optional() }).strict(),
+  z.object({ type: z.literal("perpendicular-bisector"), ...helper, a: id, b: id, radius: num.optional(), extend: num.min(0).max(30).optional(), reach: id.optional(), across: id.optional() }).strict(),
   z.object({ type: z.literal("angle-bisector"), ...helper, at: id, from: id, to: id, radius: num.optional(), extend: num.min(0).max(30).optional(), reach: id.optional() }).strict(),
   z.object({ type: z.literal("perpendicular-from-point"), ...helper, point: id, a: id, b: id, radius: num.optional(), firstStep: z.boolean().optional() }).strict(),
   z
@@ -240,7 +240,7 @@ function construct(e: core.Envelope, c: ConstructionInput): core.Envelope {
   const base = { group: "group" in c ? c.group : undefined, role: role(c.answer, "answer") };
   switch (c.type) {
     case "perpendicular-bisector":
-      return core.perpendicularBisector(e, { ...base, a: c.a, b: c.b, radius: c.radius, extend: c.extend, reach: c.reach });
+      return core.perpendicularBisector(e, { ...base, a: c.a, b: c.b, radius: c.radius, extend: c.extend, reach: c.reach, across: c.across });
     case "angle-bisector":
       return core.angleBisector(e, { ...base, at: c.at, from: c.from, to: c.to, radius: c.radius, extend: c.extend, reach: c.reach });
     case "perpendicular-from-point":

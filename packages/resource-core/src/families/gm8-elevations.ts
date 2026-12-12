@@ -63,10 +63,11 @@ export const plansElevations: QuestionFamily<ElevationValues> = {
   key: (v) => `${v.view}|${JSON.stringify(v.heights)}`,
   features: (v) => ({ view: v.view, rows: v.heights.length, cols: v.heights[0].length, cubes: v.heights.flat().reduce((a, b) => a + b, 0) }),
   card(v) {
-    const side = v.view === "side" ? " Draw the side elevation as seen from the left." : "";
+    // One instruction, Edexcel style (sign-off review): the arrow names the direction for an elevation.
+    const from = v.view === "plan" ? "" : ` from the direction of the arrow marked ${v.view}`;
     return card([
-      text(`The drawing shows a solid made from centimetre cubes.${side}`),
-      text(`On the centimetre grid, draw the ${NAME[v.view]} of the solid.`),
+      text("The drawing shows a solid made from centimetre cubes."),
+      text(`On the centimetre grid, draw the ${NAME[v.view]} of the solid${from}.`),
       diagram("elevations", {
         heights: v.heights,
         panels: [
@@ -91,7 +92,10 @@ function faceJoined(H: number[][]): boolean {
     const [r, c] = todo.pop()!.split(",").map(Number);
     for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const k = `${r + dr},${c + dc}`;
-      if (cells.includes(k) && !seen.has(k)) (seen.add(k), todo.push(k));
+      if (cells.includes(k) && !seen.has(k)) {
+        seen.add(k);
+        todo.push(k);
+      }
     }
   }
   return seen.size === cells.length;
