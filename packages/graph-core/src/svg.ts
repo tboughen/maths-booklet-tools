@@ -17,9 +17,10 @@ import {
   mathsDigits,
   mathsLetter,
   nameParts,
+  originLabelSlot,
   sharedOriginLabel,
 } from "./axes";
-import { equationForObject } from "./equations";
+import { equationForObject, equationRuns } from "./equations";
 import {
   AXIS_ARROW_EXTRA_SHAFT_CENTIMETRES,
   AXIS_LABEL_FONT_POINTS,
@@ -77,7 +78,7 @@ const FIXED_PADDING = { right: 75, top: 70 };
 const EXPORT_CONTENT_MARGIN = 18;
 const POINT_MARK_HALF_SIZE = 14;
 /** The answers copy's colour for hidden answers, shared with ratio tables. */
-export const GRAPH_ANSWER_COLOUR = "#b0125b";
+export const GRAPH_ANSWER_COLOUR = "#cc0000";
 /** Region shading: light grey on the pupil copy, so grid lines and B/W print stay clear. */
 export const REGION_SHADE = "#d4d4d4";
 const REGION_ANSWER_OPACITY = 0.22;
@@ -301,7 +302,13 @@ function exportLeftPadding(document: DiagramDocumentV1): number {
   }
 
   if (sharedOriginLabel(document)) {
-    const originLabelX = originFromPlotLeft - AXIS_LABEL_FONT_SIZE * 0.38;
+    const slot = originLabelSlot(document);
+    const originLabelX =
+      slot === "x"
+        ? originFromPlotLeft + axisLabelBoxWidth("0", AXIS_LABEL_FONT_SIZE) / 2
+        : slot === "y"
+          ? yNumberFromPlotLeft
+          : originFromPlotLeft - AXIS_LABEL_FONT_SIZE * 0.38;
     contentLeft = Math.min(
       contentLeft,
       originLabelX - axisLabelBoxWidth("0", AXIS_LABEL_FONT_SIZE),
@@ -435,11 +442,17 @@ function axisTickLabelMarkup(
  */
 function equationLabelMarkup(equation: string, x: number, baseline: number): string {
   const size = EQUATION_FONT_SIZE;
+  // Letters are italic and digits and signs upright (the group is italic), so widths use the
+  // matching metrics.
   const width = (text: string, fontSize: number) =>
-    Array.from(text).reduce((sum, c) => sum + glyphAdvance(c, true) * fontSize, 0);
+    Array.from(text).reduce((sum, c) => sum + glyphAdvance(c, /\p{L}/u.test(c)) * fontSize, 0);
+  const runs = (text: string) =>
+    equationRuns(text)
+      .map((r) => (r.italic ? escapeXml(r.text) : `<tspan font-style="normal">${escapeXml(r.text)}</tspan>`))
+      .join("");
   const parts = equation.split(/(\d+\/\d+)/);
   if (parts.length === 1)
-    return `<text x="${n(x)}" y="${n(baseline)}">${escapeXml(equation)}</text>`;
+    return `<text x="${n(x)}" y="${n(baseline)}" xml:space="preserve">${runs(equation)}</text>`;
   const small = size * 0.8;
   const axis = baseline - size * 0.31;
   const out: string[] = [];
@@ -448,7 +461,7 @@ function equationLabelMarkup(equation: string, x: number, baseline: number): str
     if (!part) continue;
     const fraction = part.match(/^(\d+)\/(\d+)$/);
     if (!fraction) {
-      out.push(`<text x="${n(left)}" y="${n(baseline)}" xml:space="preserve">${escapeXml(part)}</text>`);
+      out.push(`<text x="${n(left)}" y="${n(baseline)}" xml:space="preserve">${runs(part)}</text>`);
       left += width(part, size);
       continue;
     }
@@ -456,10 +469,10 @@ function equationLabelMarkup(equation: string, x: number, baseline: number): str
     const bar = Math.max(width(top, small), width(bottom, small)) + size * 0.2;
     const centre = left + size * 0.08 + bar / 2;
     out.push(
-      `<text x="${n(centre)}" y="${n(axis - size * 0.15)}" font-size="${n(small)}" text-anchor="middle">${top}</text>`,
+      `<text x="${n(centre)}" y="${n(axis - size * 0.15)}" font-size="${n(small)}" font-style="normal" text-anchor="middle">${top}</text>`,
       // A filled bar, so it takes the label's own colour (black, or the answer colour).
       `<rect x="${n(centre - bar / 2)}" y="${n(axis - size * 0.03)}" width="${n(bar)}" height="${n(size * 0.06)}"/>`,
-      `<text x="${n(centre)}" y="${n(axis + size * 0.78)}" font-size="${n(small)}" text-anchor="middle">${bottom}</text>`,
+      `<text x="${n(centre)}" y="${n(axis + size * 0.78)}" font-size="${n(small)}" font-style="normal" text-anchor="middle">${bottom}</text>`,
     );
     left = centre + bar / 2 + size * 0.08;
   }
@@ -516,14 +529,15 @@ function gridMarkup(document: DiagramDocumentV1, layout: SvgLayout): string {
     .join("\n  ");
 }
 
-function originMarkup(document: DiagramDocumentV1, x: number, baseline: number): string {
+function originMarkup(document: DiagramDocumentV1, x: number, baseline: number, anchor: "end" | "middle" = "end"): string {
   if (!sharedOriginLabel(document)) return "";
   if (document.originLabel === "0")
-    return axisTickLabelMarkup("0", x, baseline, "end", true, gridDivisions(document) > 1);
+    return axisTickLabelMarkup("0", x, baseline, anchor, true, gridDivisions(document) > 1);
   const label = mathsLetter("O", "italic");
   const tight = gridDivisions(document) > 1;
   const width = axisLabelBoxWidth("O", AXIS_LABEL_FONT_SIZE) - (tight ? AXIS_LABEL_FONT_SIZE * 0.22 : 0);
-  return `<g class="axis-number axis-number-origin"><rect x="${n(x - width)}" y="${n(baseline - AXIS_LABEL_FONT_SIZE * (tight ? 0.74 : 0.82))}" width="${n(width)}" height="${n(tight ? AXIS_LABEL_FONT_SIZE * 0.82 : axisLabelBoxHeight(AXIS_LABEL_FONT_SIZE))}" rx="${n(AXIS_LABEL_FONT_SIZE * 0.05)}" fill="#ffffff"/><text x="${n(x)}" y="${n(baseline)}" text-anchor="end">${label}</text></g>`;
+  const left = anchor === "middle" ? x - width / 2 : x - width;
+  return `<g class="axis-number axis-number-origin"><rect x="${n(left)}" y="${n(baseline - AXIS_LABEL_FONT_SIZE * (tight ? 0.74 : 0.82))}" width="${n(width)}" height="${n(tight ? AXIS_LABEL_FONT_SIZE * 0.82 : axisLabelBoxHeight(AXIS_LABEL_FONT_SIZE))}" rx="${n(AXIS_LABEL_FONT_SIZE * 0.05)}" fill="#ffffff"/><text x="${n(x)}" y="${n(baseline)}" text-anchor="${anchor}">${label}</text></g>`;
 }
 
 function axisTitlesMarkup(document: DiagramDocumentV1, layout: SvgLayout): string {
@@ -627,7 +641,14 @@ function axesMarkup(document: DiagramDocumentV1, layout: SvgLayout): { lines: st
     ? ""
     : `
       <text class="axis-name axis-name-y" x="${n(Math.min(origin.x - UNITS_PER_CM * axisNameYGapCentimetres(document), origin.x - headHalfWidthAt(30, yArrowExtension, arrowSize)))}" y="${n(layout.plotTop - 30)}" text-anchor="end" font-family="${svgFontFamily(document)}">${yLetter}</text>`;
-  const originLabel = originMarkup(document, originX, xNumberBaseline);
+  // Edexcel puts the O in the 0's place on the axis that runs both ways (originLabelSlot).
+  const slot = originLabelSlot(document);
+  const originLabel =
+    slot === "x"
+      ? originMarkup(document, origin.x, xNumberBaseline, "middle")
+      : slot === "y"
+        ? originMarkup(document, yNumberX, origin.y + AXIS_LABEL_FONT_SIZE * 0.34)
+        : originMarkup(document, originX, xNumberBaseline);
   const lines = `
     <defs>
       <marker id="axis-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerUnits="userSpaceOnUse" markerWidth="${arrowSize}" markerHeight="${arrowSize}" orient="auto">
@@ -1037,6 +1058,43 @@ export function gradientTriangleMarkup(document: DiagramDocumentV1, object: Stra
     : { legs, labels: labels(GRADIENT_BLANK, GRADIENT_BLANK), answerLabels: "" };
 }
 
+/** How much wider than the axis the cut under a dashed step on it is, so no axis ink shows in its gaps. */
+export const AXIS_BREAK_WIDTH_FACTOR = 1.2;
+
+/**
+ * Whether a dashed movement step lies along an axis (Tim, 5 December 2026). Booklets print in black and
+ * white, so such a step would vanish into the axis: the axis is broken (cut away in white) under it and
+ * the step is drawn in its true place, from perfect point to perfect point. Lines, solid segments and
+ * vectors are left alone.
+ */
+export function onAxisStep(
+  document: DiagramDocumentV1,
+  object: { start: Coordinate; end: Coordinate; display?: string; strokeStyle?: string; arrow?: string },
+): boolean {
+  if (object.display !== "segment" || object.strokeStyle !== "dashed" || object.arrow) return false;
+  const o = axisOrigin(document);
+  return (object.start.y === o.y && object.end.y === o.y && object.start.x !== object.end.x) || (object.start.x === o.x && object.end.x === o.x && object.start.y !== object.end.y);
+}
+
+/** The ends of an axis break in SVG units: an end that sits on the other axis moves in by `inset`. */
+export function axisBreakEnds(
+  document: DiagramDocumentV1,
+  object: { start: Coordinate; end: Coordinate },
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+  inset: number,
+): [{ x: number; y: number }, { x: number; y: number }] {
+  const o = axisOrigin(document);
+  const horizontal = object.start.y === object.end.y;
+  const len = Math.hypot(end.x - start.x, end.y - start.y) || 1;
+  const ux = (end.x - start.x) / len,
+    uy = (end.y - start.y) / len;
+  const onOther = (c: Coordinate) => (horizontal ? c.x === o.x : c.y === o.y);
+  const a = onOther(object.start) ? { x: start.x + ux * inset, y: start.y + uy * inset } : start;
+  const b = onOther(object.end) ? { x: end.x - ux * inset, y: end.y - uy * inset } : end;
+  return [a, b];
+}
+
 function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: GraphView = "pupil"): { fills: string; lines: string; marks: string } {
   // Shape fills sit under the grid and axes so they show through; outlines go before the lines, as in the editor.
   const fills: string[] = [];
@@ -1050,6 +1108,9 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
   const answerStraight: string[] = [];
   const answerPoints: string[] = [];
   const answerLabels: string[] = [];
+  // Axis breaks go under every plotted line, pupil and answer layers alike, so the white cut never covers another
+  // line where it crosses. Answer-only steps reach here only in the answers view (documentForView drops them).
+  const breaks: string[] = [];
   for (const object of document.objects) {
     const [straightOut, pointsOut, labelsOut] = object.answerOnly
       ? [answerStraight, answerPoints, answerLabels]
@@ -1126,6 +1187,14 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
         object.strokeStyle === "dashed"
           ? ` stroke-dasharray="${n(UNITS_PER_CM * STRAIGHT_DASH_LENGTH_CENTIMETRES)} ${n(UNITS_PER_CM * STRAIGHT_DASH_GAP_CENTIMETRES)}"`
           : "";
+      if (onAxisStep(document, object)) {
+        // The axis is cut away in white under the step, so its dashes show (an axis break). An end on the
+        // other axis stops half an axis width short, so the other axis keeps its full stroke.
+        const [a, b] = axisBreakEnds(document, object, start, end, AXIS_STROKE_WIDTH / 2);
+        breaks.push(
+          `<line class="graph-axis-break" x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(b.x)}" y2="${n(b.y)}" stroke="#ffffff" stroke-width="${n(AXIS_STROKE_WIDTH * AXIS_BREAK_WIDTH_FACTOR)}" stroke-linecap="butt"/>`,
+        );
+      }
       straightOut.push(
         `<line x1="${n(start.x)}" y1="${n(start.y)}" x2="${n(end.x)}" y2="${n(end.y)}"${dash}/>`,
       );
@@ -1150,7 +1219,7 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
   const pupilLabels = pointLabelsMarkup(document, layout, straightObjects(false));
   const answerPointLabels = pointLabelsMarkup(document, layout, straightObjects(true));
   const lines = `
-    <g stroke="#202224" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${shapes.join("")}${straight.join("")}</g>${
+    <g stroke="#202224" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${breaks.join("")}${shapes.join("")}${straight.join("")}</g>${
       answerStraight.length || answerShapes.length
         ? `
     <g class="graph-answers" stroke="${GRAPH_ANSWER_COLOUR}" stroke-width="${n(GRID_STROKE_WIDTH)}" stroke-linecap="round" fill="none" clip-path="url(#plot-clip)">${answerShapes.join("")}${answerStraight.join("")}</g>`

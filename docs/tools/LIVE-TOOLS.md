@@ -1,0 +1,96 @@
+# Live tools
+
+Live tools are for working in front of a class, not for printing: a net that folds up off the board, a
+straight-line graph that grows from its table. The page is `/live-tools` (`src/live/`). It is not a home card or a top-bar link: the home cards and the bar
+stay as they are (Tim), and a ninth link made the bar overflow at 1366 × 768. Lessons open it, or type the address. A lesson opens the
+same tool set up for its question, over the booklet in Present.
+
+## Rules every live tool follows (Tim, 5 Dec 2026)
+
+1. **Look like the exam.** Start from the diagram tools' drawing: nets use the Nets tool's line weights and
+   grey 1 cm squares, graphs are drawn by graph-core exactly as the Graph tool draws them (italic STIX letters,
+   crosses, O at the origin, true minus signs).
+2. **No extraneous writing or buttons.** No explainer text, no hints, no Clear ink button on the board. Pen and
+   eraser are Present's own.
+3. **Things behave as expected.** A net folds the way a piece of card would. Nothing jumps.
+4. **Only true nets fold.** A fold line inside a loop of faces (the middle of a 2 × 2 block) cannot bend, so
+   that part stays flat; faces hanging off it still fold. A face that would close onto a place another face
+   already covers stops short (at 0.88 of a right angle) and anything beyond it stays flat against it.
+5. **Nets fold towards the class**, so pupils watch the box rise off the board.
+6. **Nothing reveals an answer by itself.** Hidden faces and labels never show. Table values, points, the
+   line, the gradient triangle and the equation appear only when the teacher asks, one value per click.
+7. **Live tool colour is bright blue `#0a72c9`.** Purple means feedback.
+8. **Every tool is checked by Tim by hand before it is linked from lessons.** He has preferences.
+
+## Folding nets
+
+- Opens with the cross net of a cube. `Choose net` (Tim, 12 Dec 2026: pictures, never names) shows the lesson
+  question's own nets first (opened from a lesson), then the 11 cube nets and a cuboid, three that are not nets, and
+  `Draw your own` (one square; tap the grid to add squares, tap a square to take it away). `Add or take away squares`
+  edits the net on the board the same way. It still writes only the address's `#nets=` value.
+- The steps fold one face each (`Next fold`), and `Back` lays the last one flat. The slider beside the dots folds
+  every face together. Drag to turn the net (with the pen out, the rail's Move hand turns it, so a pen stroke never
+  does). The board rests at one gentle angle and never turns by itself as the net folds (Tim, 12 Dec 2026);
+  double-click puts a turned board back. Tap a face to put a dot on it (tap again to take it off).
+- Faces must be the net's printed rectangles (cubes and cuboids). Prism, pyramid and curved nets are shown flat,
+  exactly as printed.
+- Links: `/live-tools?live=nets#nets=…`, the same envelope the Nets tool saves (`packages/net-core`). A link with
+  several nets shows a button for each, named by its caption.
+- Code: `src/live/nets/foldModel.ts` decides how far each face may turn (tested in `foldModel.test.ts`);
+  `LiveNets.tsx` draws the faces as CSS 3D planes.
+
+## Straight-line graphs
+
+- `y = mx + c` with a table that runs along the page, above the graph. The steps are each value in turn, then
+  `Plot`, `Draw line`, `Gradient` (not for a flat line) and `Equation`; `Back` undoes one. Tapping a cell fills or
+  empties that cell; the points and line wait for the whole table.
+- Set up has `m` and `c` sliders, the table's range and Fit the y-axis; moving a slider keeps what the class has seen,
+  so the line moves while they watch. Set up only changes the address's own values (below), never a new format, so a
+  question family can link to the tool set up to match (shadow questions thread, 8 Dec 2026).
+- Links: `/live-tools?live=graph&m=2&c=1&from=-2&to=3&ymin=-4&ymax=8`. Anything missing or out of range falls
+  back to y = 2x + 1 from −2 to 3, with a y-axis that fits the table (at most 26 squares).
+- The query key is `live`, never `tool`: `?tool=` is the old diagram-tool link form and is upgraded to
+  `/tools/<id>`.
+
+## On the board (Tim, 9 December 2026)
+
+A live tool is shown on the **Live board** (`src/live/LiveBoard.tsx`), built on the Model board's frame so a teacher
+learns one set of controls:
+
+- No heading (Tim, 9 Dec 2026, docs/tools/PRESENT-BOOKLETS.md "Getting around"): always in colour, `Set up` on the
+  tool card's heading, and the way back is the Display ribbon's Back (`Back to page n`) from a lesson. Card feet say
+  `Step back`.
+- From a lesson, the printed question is a card on the left (as printed, with the class's ink, from the pupil copy)
+  and the tool's card, edged in live blue, on the right. The question is the section's cards on the side where its
+  heading prints, from the lesson's own plan (`liveToolSpots`); for a unit booklet it runs from the heading to the
+  foot of the side.
+- The tool's card has `Back`, the next step's name and a dot a step pinned at its foot, and `−` `+` zoom. The arrow
+  keys and Page Up/Down step too, so a presenter's clicker works (Space stays with the clock and a focused button, and
+  the pen rail keeps its own arrows). On the Live tools page the board takes keys only while it has focus.
+- Colour on the board (screen only): the gradient triangle's run blue, its rise green, the equation red.
+- Set up is a small card under its button that closes on a click anywhere else, like the ribbon's clock card.
+- The tool is laid out at a fixed size for its setup and scaled to the card, and its ink is measured in the same
+  units, so the ink stays on the same value or face at any zoom and on any screen.
+- With the pen out, the pen draws over everything on the board; the foot's buttons still work. The rail's Move hand
+  lets the board be touched (turn a net, tap a cell) without putting the pen away.
+
+The Live tools page shows the same board. Its `Display` button puts it full screen with the pen rail and the Display
+ribbon's clock (no pages, no answers); Exit or Escape (pen down) comes back. That ink is kept on the device, one layer
+a tool.
+
+## From a lesson
+
+- A booklet section may carry `liveTool: { label, url }` (`packages/resource-core/src/booklet.ts`), a
+  `https://mathsdock.co.uk/live-tools?…` address. It prints as a blue "Live tool" chip where the NCETM chip goes, in the
+  answers copy only (PDF and Word); the pupil copy never shows it. A heading has one chip: if a section has both, the
+  NCETM chip prints and the build reports an issue.
+- Present reads the chip from the answers PDF like the NCETM chips. On the pupil copy it is drawn in blue and always
+  marked on the question, in Display too (not tied to the NCETM tick). Tapping it opens the Live board over the
+  pages, always in Display; the pen rail and Display ribbon stay. The ribbon's Back (`Back to page n`) or Escape (with
+  the pen down) returns to the same place.
+- The pen draws over the tool. That ink is kept with the class's ink for the build under its own key (`live-…`,
+  `liveInkSide` in `src/library/present/teacherNotes.ts`) and saved to the site like page ink
+  (`scripts/cloudflare/present-ink.mjs` accepts those keys). What the class saw (the board's address and step) is
+  saved in the same record under `live` (`{ "live-…": { href, graph | nets } }`), so the tool reopens where the class
+  left it. A view whose address is over 20,000 characters (a huge built net) is left out of the save. Changing the
+  table's range keeps each value with its own x.

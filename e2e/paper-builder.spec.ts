@@ -3,6 +3,7 @@ import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { collectionKind } from "../src/bank/model";
+import { mainSections, navLink } from "./site-nav";
 
 const report=resolve("../../reports/sparx-paper-builder-integration-2026-10-11");
 const outputs=resolve("../../output/pdf/sparx-paper-builder-integration");
@@ -68,10 +69,10 @@ test("shared code/manual selection survives navigation, excludes once, restores 
   await page.getByRole("button",{name:"Select question",exact:true}).click();
   await summary.getByRole("button",{name:"Untick U538"}).click();await summary.getByRole("button",{name:"Untick U793"}).click();
   await expect(summary).toContainText("0 selected codes · 1 distinct question · 4 marks");
-  await page.getByRole("navigation",{name:"Main sections"}).getByRole("link",{name:"Paper builder",exact:true}).click();
+  await (await navLink(page,"Paper builder")).click();
   await expect(search).toHaveValue("U793");
-  await page.getByRole("navigation",{name:"Main sections"}).getByRole("link",{name:"Diagram builder",exact:true}).click();
-  await page.getByRole("navigation",{name:"Main sections"}).getByRole("link",{name:"Paper builder",exact:true}).click();
+  await (await navLink(page,"Diagram builder")).click();
+  await (await navLink(page,"Paper builder")).click();
   await expect(summary).toContainText("1 distinct question");
   await page.getByRole("region",{name:"Build a paper by topic",exact:true}).getByRole("combobox",{name:"Paper type",exact:true}).selectOption("mock");
   await expect(summary.getByRole("button",{name:"Review paper",exact:true})).toBeDisabled();
@@ -79,7 +80,9 @@ test("shared code/manual selection survives navigation, excludes once, restores 
   await page.goto("/question-bank?code=U793&collection=mock");
   await expect(page.getByRole("button",{name:"Review paper (0)",exact:true})).toBeDisabled();
   await page.goBack();
-  await expect(page.getByRole("navigation",{name:"Main sections"}).getByRole("link",{name:"Paper builder",exact:true})).toHaveAttribute("aria-current","page");
+  await expect(await navLink(page,"Paper builder")).toHaveAttribute("aria-current","page");
+  // Close the menu that showed the Paper builder link, so it does not cover the page.
+  await mainSections(page).getByRole("button",{name:"More in Question bank",exact:true}).click();
   await page.getByRole("region",{name:"Build a paper by topic",exact:true}).getByRole("combobox",{name:"Paper type",exact:true}).selectOption("all");
   await summary.getByRole("button",{name:"Review paper",exact:true}).click();
   const dialog=page.getByRole("dialog");await dialog.getByRole("button",{name:"Remove question 1",exact:true}).click();
@@ -108,9 +111,9 @@ test("actual browser downloads retain multipart, crossover, writing space and ph
   test.setTimeout(90000);
   await page.goto("/question-bank?code=U945&question=1MA1_JUN_2018_3H_Q3");
   await page.getByRole("button",{name:"Select question",exact:true}).click();
-  await page.getByRole("combobox",{name:"Sparx code, topic or paper"}).fill("U350");
+  await page.getByRole("combobox",{name:"Scheme code, Sparx code, topic or paper"}).fill("U350");
   await page.getByRole("button",{name:"Find",exact:true}).click();await page.getByRole("button",{name:"Select question",exact:true}).click();
-  await page.getByRole("navigation",{name:"Main sections"}).getByRole("link",{name:"Paper builder",exact:true}).click();
+  await (await navLink(page,"Paper builder")).click();
   await page.getByRole("searchbox",{name:"Search codes or topics"}).fill("U538");
   await page.getByRole("checkbox",{name:"Include questions for U538",exact:true}).check();
   await page.getByRole("region",{name:"Your paper",exact:true}).getByRole("button",{name:"Review paper",exact:true}).click();
@@ -132,6 +135,16 @@ test("actual browser downloads retain multipart, crossover, writing space and ph
       proof.push({preset,name,path,pages:pdf.getPageCount(),failure:await download.failure()});
     }
   }
+  // The worked solutions PDF follows the same order, one heading per question (more when one runs over a page).
+  const fit=dialog.getByRole("spinbutton",{name:/Fit on at most/});
+  await fit.fill("0");await expect(dialog.getByRole("button",{name:"Prepare worked solutions PDF",exact:true})).toBeDisabled();
+  await fit.fill("");
+  await dialog.getByRole("button",{name:"Prepare worked solutions PDF",exact:true}).click();
+  await expect(dialog.getByText("Worked solutions PDF is ready")).toBeVisible({timeout:30000});
+  const pendingWorked=page.waitForEvent("download");await dialog.getByRole("button",{name:"Worked solutions PDF",exact:true}).click();
+  const workedPath=resolve(outputs,"worked-solutions.pdf");await (await pendingWorked).saveAs(workedPath);
+  const worked=await PDFDocument.load(await readFile(workedPath));expect(worked.getPageCount()).toBeGreaterThan(0);expect(worked.getTitle()).toBe("Maths question bank - Worked solutions");
+  proof.push({preset:"worked",name:"Worked solutions PDF",path:workedPath,pages:worked.getPageCount(),failure:null});
   await writeFile(resolve(report,"browser-export-checks.json"),JSON.stringify({order,questions:3,marks:11,downloads:proof},null,2));
   await page.screenshot({path:resolve(report,"paper-review.png")});
 });

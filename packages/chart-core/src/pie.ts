@@ -1,4 +1,5 @@
 import { boldLines } from "../../envelope-core/src/house-style";
+import { pieNote } from "../../envelope-core/src/measure-lines";
 import {
   CHART_ANSWER_COLOUR,
   esc,
@@ -83,6 +84,11 @@ export function pieLayout(e: Envelope) {
     notes: string[] = [];
   if (d.series.length > 1)
     notes.push(singleSetNote("Pie chart"));
+  // Rule N43: a pie chart pupils measure or draw needs a radius the protractor's scale reaches.
+  // The 40 mm default is fine for pie charts pupils only read (Tim, 5 Dec 06:58), so the editor notes only a sector
+  // pupils draw; the booklet check warns about one pupils may measure.
+  const small = s.values.some((v) => v.show === "hidden") ? pieNote(r) : null;
+  if (small) notes.push(small);
   const values = s.values.map((c, ci) => {
     const where = d.categories[ci] || `Category ${ci + 1}`;
     if (!c.value.trim()) {

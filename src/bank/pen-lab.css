@@ -1,0 +1,11 @@
+/* Pen lab (docs/tools/PEN-LATENCY.md): a blank page with faint tracing guides and the numbers beside it. */
+.pen-lab { max-width: 1520px; margin: 0 auto; padding: 20px 24px 40px; color: var(--md-ink); font-family: var(--md-font); }
+.pen-lab-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.pen-lab-bar button { min-height: var(--md-control); padding: 4px 12px; border: 1px solid var(--md-line-strong); border-radius: var(--md-radius); background: var(--md-paper); color: var(--md-ink); font: inherit; cursor: pointer; }
+.pen-lab-bar button[aria-pressed="true"] { border-color: var(--md-ink); font-weight: 600; }
+.pen-lab-main { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.pen-lab-page { position: relative; flex: none; overflow: hidden; border: 1px solid var(--md-line-strong); background: #fff; touch-action: none; }
+.pen-lab-guides { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #c9d3dd; stroke-width: 2; stroke-dasharray: 6 6; pointer-events: none; }
+.pen-lab-numbers { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; min-width: 300px; max-width: 360px; margin: 0; font-size: var(--md-text-md); }
+.pen-lab-numbers dt { color: var(--md-ink-2); }
+.pen-lab-numbers dd { margin: 0; font-variant-numeric: tabular-nums; }

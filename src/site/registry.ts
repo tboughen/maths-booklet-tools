@@ -6,7 +6,7 @@ import algebraPreview from "../assets/tool-previews/expanding-factorising.svg";
 import trianglePreview from "../assets/tool-previews/triangles.svg";
 import vennPreview from "../assets/tool-previews/venn.svg";
 import numberLinePreview from "../assets/tool-previews/number-lines.svg";
-import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon } from "./MathsDockIcons";
+import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, MapIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, MoneyIcon, EarlyNumberIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon, LiveToolsIcon } from "./MathsDockIcons";
 import cuboidPreview from "../assets/tool-previews/cuboids.svg";
 import graphPreview from "../assets/tool-previews/graph-tool.svg";
 import ratioPreview from "../assets/tool-previews/ratio-tables.svg";
@@ -23,6 +23,9 @@ import functionMachinePreview from "../assets/tool-previews/function-machines.sv
 import bubbleMethodPreview from "../assets/tool-previews/bubble-method.svg?no-inline";
 import netsPreview from "../assets/tool-previews/nets.svg?no-inline";
 import probabilityObjectsPreview from "../assets/tool-previews/spinners-dice-bags.svg?no-inline";
+import moneyPreview from "../assets/tool-previews/coins-and-notes.svg?no-inline";
+import earlyNumberPreview from "../assets/tool-previews/early-number.svg?no-inline";
+import mapPreview from "../assets/tool-previews/map.svg?no-inline";
 import algebraTilesPreview from "../assets/tool-previews/algebra-tiles.svg?no-inline";
 import sampleSpacePreview from "../assets/tool-previews/sample-space-diagrams.svg";
 import valueGraphPreview from "../assets/tool-previews/table-of-values-and-graphs.svg";
@@ -37,7 +40,7 @@ export const bookletTools = [
   { id: "expanding-factorising", name: "Expanding and factorising", description: "Make multiplication grids with blank writing cells for expanding and factorising.", icon: ExpandingFactorisingIcon, component: toolPage(() => import("../algebra-grid/AlgebraGridPage")), preview: { src: algebraPreview, alt: "Multiplication grid with x and signed number headings and blank product cells for pupil working." } },
   { id: "triangle", name: "Triangles", description: "Create triangle diagrams for Pythagoras, trigonometry, sine rule, cosine rule and area.", icon: TriangleIcon, component: toolPage(() => import("../triangle/TrianglePage")), preview: { src: trianglePreview, alt: "Right-angled triangle with 6 cm and 8 cm sides and an unknown hypotenuse labelled x." } },
   { id: "venn", name: "Venn diagrams", description: "Build blank, populated and shaded diagrams with one, two or three sets.", icon: VennIcon, component: toolPage(() => import("../venn/VennPage")), preview: { src: vennPreview, alt: "Two overlapping sets with member lists, an intersection and a pupil answer line." } },
-  { id: "graph", name: "Graph tool", description: "Draw points, segments and lines on a 1 cm coordinate grid.", icon: GraphIcon, component: toolPage(() => import("../App")), preview: { src: graphPreview, alt: "Example coordinate grid with a straight line and three plotted points." } },
+  { id: "graph", name: "Graph tool", description: "Draw points, segments and lines on a 1 cm coordinate grid, or type a journey for a distance–time or speed–time graph.", icon: GraphIcon, component: toolPage(() => import("../App")), preview: { src: graphPreview, alt: "Example coordinate grid with a straight line and three plotted points." } },
   { id: "ratio-table", name: "Ratio tables", description: "Build tables with values, answer spaces and scaling arrows.", icon: RatioTableIcon, component: toolPage(() => import("../ratio-table/RatioTablePage")), preview: { src: ratioPreview, alt: "Example ratio table with multiplication arrows and a blank answer space." } },
   { id: "value-table-graph", name: "Plotting quadratics", description: "Make exam-style tables, graph paper and quadratic plotting examples.", icon: ValueTableGraphIcon, component: toolPage(() => import("../value-graph/ValueGraphPage")), preview: { src: valueGraphPreview, alt: "Example table of values with plotted points and a quadratic curve." } },
   { id: "cuboids", name: "Cuboids", description: "Draw and label cuboids, show their cubes, and reveal each layer.", icon: CuboidsIcon, component: toolPage(() => import("../cuboid/CuboidPage")), preview: { src: cuboidPreview, alt: "Cuboid divided into equal cubes, with two dimensions labelled and one answer space." } },
@@ -46,6 +49,7 @@ export const bookletTools = [
   { id: "probability-tree", name: "Probability trees", description: "Draw exam-style probability tree diagrams, including unequal trees and given-that questions.", icon: ProbabilityTreeIcon, component: toolPage(() => import("../probability-tree/ProbabilityTreePage")), preview: { src: probabilityTreePreview, alt: "Two-stage probability tree for two bags of red and green balls, with three probabilities left for pupils." } },
   { id: "frequency-tree", name: "Frequency trees", description: "Draw exam-style frequency trees with a total, groups and counts left for pupils.", icon: FrequencyTreeIcon, component: toolPage(() => import("../frequency-tree/FrequencyTreePage")), preview: { src: frequencyTreePreview, alt: "Frequency tree of 80 people split into men and women and whether they like coffee, with the women's counts left for pupils." } },
   { id: "construction", name: "Constructions and loci", description: "Draw true-size constructions, loci, scale drawings and bearings, with compass arcs saved as answers.", icon: ConstructionIcon, component: toolPage(() => import("../construction/ConstructionPage")), preview: { src: constructionPreview, alt: "Line AB with two pairs of compass arcs and its perpendicular bisector." } },
+  { id: "map", name: "Maps", description: "Draw exam-style maps with coastlines, islands, lakes, rivers and roads, at true size with a scale, places, bearings and loci.", icon: MapIcon, component: toolPage(() => import("../map/MapPage")), preview: { src: mapPreview, alt: "An island with two villages marked with crosses, north lines and a scale of 1 cm to 1 km." } },
   { id: "elevations", name: "Plans and elevations", description: "Draw solids made of cubes on isometric paper with their plan, front and side elevations.", icon: ElevationsIcon, component: toolPage(() => import("../elevations/ElevationsPage")), preview: { src: elevationsPreview, alt: "Isometric drawing of a solid made of cubes, with empty grids for its plan, front elevation and side elevation." } },
   { id: "two-way-table", name: "Two-way tables", description: "Make exam-style two-way tables with totals, and cells left blank or hidden for pupils.", icon: TwoWayTableIcon, component: toolPage(() => import("../two-way-table/TwoWayTablePage")), preview: { src: twoWayTablePreview, alt: "Two-way table of how Year 7 and Year 8 travel to school, with five cells left for pupils." } },
   { id: "angles", name: "Angle diagrams", description: "Draw angles on straight lines, round a point, on parallel lines and in polygons, with sizes given or left for pupils.", icon: AnglesIcon, component: toolPage(() => import("../angles/AnglesPage")), preview: { src: anglesPreview, alt: "Two parallel lines with arrow marks cut by a transversal: one angle is 58° and two angles marked x and y are left for pupils." } },
@@ -60,6 +64,8 @@ export const bookletTools = [
   { id: "algebra-tiles", name: "Algebra tiles", description: "Draw algebra tiles for collecting like terms, including a²b and ab² blocks and negative tiles, with the answer left blank or hidden.", icon: AlgebraTilesIcon, component: toolPage(() => import("../algebra-tiles/AlgebraTilesPage")), preview: { src: algebraTilesPreview, alt: "Algebra tiles for 2a²b + ab² − a²b + 2ab²: a by a by b blocks and a by b by b blocks, one negative, above an answer line." } },
   { id: "sample-space", name: "Sample space diagrams", description: "Make sample space diagrams for two dice, spinners and coins, with outcomes left blank, hidden or circled.", icon: SampleSpaceIcon, component: toolPage(() => import("../sample-space/SampleSpacePage")), preview: { src: sampleSpacePreview, alt: "Sample space diagram for the totals of two dice, with four totals given and the rest left for pupils." } },
   { id: "probability-objects", name: "Spinners, dice and bags", description: "Draw spinners with equal or unequal sectors, dice and bags of counters, with labels left blank or hidden for pupils.", icon: ProbabilityObjectsIcon, component: toolPage(() => import("../probability-objects/ProbabilityObjectsPage")), preview: { src: probabilityObjectsPreview, alt: "An ordinary dice showing 3 beside a fair 8-sided spinner numbered 1 to 8 on its stick." } },
+  { id: "money", name: "Coins and notes", description: "Draw UK coins at actual size and notes, value side or heads, with labels and totals left blank or hidden for pupils.", icon: MoneyIcon, component: toolPage(() => import("../money/MoneyPage")), preview: { src: moneyPreview, alt: "A 20p, 50p, £1 and £2 coin at actual size, value side up, each with a space to write its value." } },
+  { id: "early-number", name: "Early number", description: "Draw ten frames, counters and objects to 20, part-whole models, number tracks and number cards, with counters, numbers and words left blank or hidden for pupils.", icon: EarlyNumberIcon, component: toolPage(() => import("../early-number/EarlyNumberPage")), preview: { src: earlyNumberPreview, alt: "A ten frame with six red and four yellow counters beside a part-whole model of 10, 6 and a blank." } },
 ] as const;
 
 /** Site pages outside the booklet tools, loaded the same way. */
@@ -69,6 +75,13 @@ export const WorksheetPage = lazyPage(() => import("../worksheet/WorksheetPage")
 export const StarterPage = lazyPage(() => import("../starter/StarterPage"));
 export const BookletPage = lazyPage(() => import("../booklet/BookletPage"));
 export const LibraryPage = lazyPage(() => import("../library/ResourceLibrary"));
+/** Settings: each teacher's own settings and How MathsDock works (docs/tools/SETTINGS-PAGE.md). Not in the main list. */
+export const SettingsPage = lazyPage(() => import("../settings/SettingsPage"));
+export const LiveToolsPage = lazyPage(() => import("../live/LiveToolsPage"));
+/** For a guest teacher on a school-only page (StaffOnly.tsx); loaded only when one opens. */
+export const StaffOnlyPage = lazyPage(() => import("./StaffOnly"));
+/** Pen latency lab (Tim, 8 Dec 2026): not linked from any menu; see docs/tools/PEN-LATENCY.md. */
+export const PenLabPage = lazyPage(() => import("../bank/PenLab"));
 /** Home is a page like the rest: its code loads when it is the page opened, not with every tool. */
 export const HomePage = lazyPage(() => import("./Home"));
 /** The Diagram builder page loads on first visit, so Home stays light. */
@@ -81,24 +94,57 @@ void _toolsHavePaths;
 // Each tool's page comes from toolPage(), which loads the tool switcher with it; a plain lazyPage() fails to compile here.
 const _toolsHaveSwitcher: readonly { component: { withToolSwitcher: true } }[] = bookletTools;
 void _toolsHaveSwitcher;
-/** Home and the main navigation describe the same teacher destinations. */
+/** Every teacher destination, for search and the page-not-found list. Home and the top bar group them
+ * into four hubs (`siteHubs`). `short` is the line shown under a page's name inside a hub or menu. */
 export const siteSections = [
-  { id: "question-bank", name: "Question bank", href: pageHref("question-bank"), icon: QuestionBankIcon, description: "Find reviewed exam questions by topic, display them in class and export question papers with mark schemes." },
-  { id: "paper-builder", name: "Paper builder", href: `${pageHref("question-bank")}?bankView=topics`, icon: PaperBuilderIcon, description: "Tick Sparx codes, review your questions and download a paper with its mark scheme." },
-  { id: "assessment-follow-up", name: "Assessment follow-up", href: pageHref("assessment-follow-up"), icon: AssessmentIcon, description: "Turn question-level assessment results into personalised practice for each pupil." },
-  { id: "booklet-tools", name: "Diagram builder", href: pageHref("booklet-tools"), icon: DiagramBuilderIcon, description: "Create graphs, ratio tables and diagrams for your teaching resources." },
-  { id: "worksheets", name: "Worksheet builder", href: pageHref("worksheets"), icon: WorksheetBuilderIcon, description: "Make a two-sided A3 worksheet from a scheme of work objective with AI, edit it, and download the pupil and answers PDFs." },
-  { id: "starters", name: "Starter builder", href: pageHref("starters"), icon: StarterBuilderIcon, description: "Make a run of six silent starters whose questions keep their type while the numbers change, and print two A5 copies on each A4 sheet." },
-  { id: "booklets", name: "Booklet builder", href: pageHref("booklets"), icon: BookletBuilderIcon, description: "Make an A4 unit booklet from a scheme of work unit with AI: a check-in, worked examples, practice and diagnostics for every lesson." },
-  { id: "library", name: "Resource library", href: pageHref("library"), icon: ResourceLibraryIcon, description: "Find every booklet, A3 worksheet, starter and skill sheet we have made, by year and unit, and send a colleague the link." },
+  { id: "question-bank", name: "Question bank", href: pageHref("question-bank"), icon: QuestionBankIcon, short: "Exam questions by topic, code or paper", description: "Find reviewed exam questions by topic, display them in class and export question papers with mark schemes." },
+  { id: "paper-builder", name: "Paper builder", href: `${pageHref("question-bank")}?bankView=topics`, icon: PaperBuilderIcon, short: "Build a paper with its mark scheme", description: "Tick Sparx codes, review your questions and download a paper with its mark scheme." },
+  { id: "assessment-follow-up", name: "Assessment follow-up", href: pageHref("assessment-follow-up"), icon: AssessmentIcon, short: "Practice from assessment results", description: "Turn question-level assessment results into personalised practice for each pupil." },
+  { id: "booklet-tools", name: "Diagram builder", href: pageHref("booklet-tools"), icon: DiagramBuilderIcon, short: `${bookletTools.length} diagram tools for your resources`, description: "Create graphs, ratio tables and diagrams for your teaching resources." },
+  { id: "worksheets", name: "Worksheet builder", href: pageHref("worksheets"), icon: WorksheetBuilderIcon, short: "Two-sided A3 worksheet", description: "Make a two-sided A3 worksheet from a scheme of work objective with AI, edit it, and download the pupil and answers PDFs." },
+  { id: "starters", name: "Starter builder", href: pageHref("starters"), icon: StarterBuilderIcon, short: "Run of six silent starters", description: "Make a run of six silent starters whose questions keep their type while the numbers change, and print two A5 copies on each A4 sheet." },
+  { id: "booklets", name: "Booklet builder", href: pageHref("booklets"), icon: BookletBuilderIcon, short: "Unit or lesson booklet", description: "Make an A4 unit booklet from a scheme of work unit with AI: a check-in, worked examples, practice and diagnostics for every lesson." },
+  { id: "library", name: "Resource library", href: pageHref("library"), icon: ResourceLibraryIcon, short: "Every lesson by year and unit", description: "Find every booklet, A3 worksheet, starter and skill sheet we have made, by year and unit, and send a colleague the link." },
+  { id: "live-tools", name: "Live tools", href: pageHref("live-tools"), icon: LiveToolsIcon, short: "Model maths live in front of the class", description: "Fold nets and build straight-line graphs in front of the class, opened from a lesson or on their own." },
 ] as const;
+type SiteSectionId = (typeof siteSections)[number]["id"];
+/** The live tools, as the Live tools page names them (src/live/liveLinks.ts LIVE_TOOLS; a test keeps them equal).
+ * Written out here so Home and the top bar do not load the tools' code. */
+export const liveToolLinks = [
+  { id: "nets", name: "Folding nets", href: `${pageHref("live-tools")}?live=nets`, short: "Fold a net and see if it makes the solid" },
+  { id: "graph", name: "Straight-line graphs", href: `${pageHref("live-tools")}?live=graph`, short: "y = mx + c with sliders and a table" },
+] as const;
+/**
+ * The four hubs of Home and the top bar (Tim, 5 Dec 2026): the pages used most, each holding the quieter
+ * pages that belong with it. Paper builder and Assessment follow-up sit with the Question bank; the three
+ * builders sit with the Resource library as "Make your own", because what they make ends up there. The
+ * Diagram builder hub holds the teacher's favourite tools, and Live tools holds its tools.
+ */
+export const siteHubs: readonly { id: SiteSectionId; groups: readonly { heading: string; items: readonly SiteSectionId[] }[] }[] = [
+  { id: "question-bank", groups: [{ heading: "Also here", items: ["paper-builder", "assessment-follow-up"] }] },
+  { id: "library", groups: [{ heading: "Make your own", items: ["booklets", "worksheets", "starters"] }] },
+  { id: "booklet-tools", groups: [] },
+  { id: "live-tools", groups: [] },
+];
+/**
+ * Pages for school staff only: the exam papers are licensed to the school (docs/release/STAFF-SIGN-IN.md, Guests). A
+ * guest teacher does not see them in the menus, and opening one shows a short note instead.
+ */
+export const staffOnlySections: readonly SectionId[] = ["question-bank", "paper-builder", "assessment-follow-up"];
+/** The hubs, without the question bank for a guest. */
+export const hubsFor = (guest: boolean) => (guest ? siteHubs.filter((hub) => !staffOnlySections.includes(hub.id)) : siteHubs);
+/** Which hub a section belongs to: a diagram tool belongs to the Diagram builder. */
+export function hubOf(section: SectionId): SiteSectionId | null {
+  for (const hub of siteHubs) if (hub.id === section || hub.groups.some((g) => g.items.includes(section as SiteSectionId))) return hub.id;
+  return bookletTools.some((tool) => tool.id === section) ? "booklet-tools" : null;
+}
 export type SectionId = PageId | "paper-builder";
 export function readSection(where: { pathname: string; search: string } = location): SectionId {
   const page = readPage(where);
   return page === "question-bank" && new URLSearchParams(where.search).get("bankView") === "topics" ? "paper-builder" : page;
 }
 /** One of the site pages, by id. */
-export const siteSection = (id: (typeof siteSections)[number]["id"]) => siteSections.find((s) => s.id === id)!;
+export const siteSection = (id: SiteSectionId) => siteSections.find((s) => s.id === id)!;
 export function sectionName(section: SectionId): string {
   return section === "paper-builder" ? "Paper builder" : pageName(section);
 }
@@ -110,7 +156,10 @@ export function pageName(id: PageId): string {
   if (id === "worksheets") return "Worksheet builder";
   if (id === "starters") return "Starter builder";
   if (id === "library") return "Resource library";
+  if (id === "live-tools") return "Live tools";
   if (id === "booklets") return "Booklet builder";
+  if (id === "settings") return "Settings";
+  if (id === "pen-lab") return "Pen lab";
   if (id === "not-found") return "Page not found";
   return bookletTools.find(tool => tool.id === id)!.name;
 }
@@ -123,6 +172,9 @@ export function preloadPage(id: PageId) {
   if (id === "starters") return StarterPage.preload();
   if (id === "booklets") return BookletPage.preload();
   if (id === "library") return LibraryPage.preload();
+  if (id === "settings") return SettingsPage.preload();
+  if (id === "live-tools") return LiveToolsPage.preload();
+  if (id === "pen-lab") return PenLabPage.preload();
   if (id === "booklet-tools") return DiagramBuilderPage.preload();
   return bookletTools.find((tool) => tool.id === id)?.component.preload();
 }

@@ -1,0 +1,33 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "part-whole",
+    "whole": {
+     "text": "9",
+     "show": "show"
+    },
+    "parts": [
+     {
+      "text": "5",
+      "show": "show"
+     },
+     {
+      "text": "4",
+      "show": "hidden"
+     }
+    ],
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": false
+ }
+}

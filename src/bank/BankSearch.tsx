@@ -6,7 +6,7 @@ import { formatCount } from "./format";
 interface Option { id: string; kind: "paper" | "topic"; key: string; name: string; detail: string }
 
 /**
- * The Question bank's one search box: Sparx codes, topics and papers. Typing a paper ("nov 23 2h")
+ * The Question bank's one search box: school scheme codes (A7, A7.03), Sparx codes, topics and papers. Typing a paper ("nov 23 2h")
  * lists matching papers first; "Browse all papers" shows every paper as a grid of series by paper.
  */
 export function BankSearch({catalogue, value, onChange, topics, input, onTopic, onPaper, onFind}: {
@@ -38,8 +38,8 @@ export function BankSearch({catalogue, value, onChange, topics, input, onTopic, 
   const sets = [...new Set(papers.map(p => p.set))];
   const head = (label: string) => <li role="presentation" className="qb-suggest-head">{label}</li>;
   return <form onSubmit={submit} className="qb-search-form" onKeyDown={keys} onBlur={e => {if (!e.currentTarget.contains(e.relatedTarget as Node | null)) close();}}>
-    <label className="qb-search"><Search size={18}/><input ref={input} role="combobox" aria-label="Sparx code, topic or paper" aria-expanded={open && !browse && options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={open && options[active] ? options[active].id : undefined}
-      value={value} placeholder="Sparx code, topic or paper" autoComplete="off" onFocus={() => setOpen(true)}
+    <label className="qb-search"><Search size={18}/><input ref={input} role="combobox" aria-label="Scheme code, Sparx code, topic or paper" aria-expanded={open && !browse && options.length > 0} aria-controls={`${id}-list`} aria-autocomplete="list" aria-activedescendant={open && options[active] ? options[active].id : undefined}
+      value={value} placeholder="A7, Sparx code, topic or paper" autoComplete="off" onFocus={() => setOpen(true)}
       onChange={e => {onChange(e.target.value); setOpen(true); setBrowse(false); setActive(-1);}}/></label>
     <button className="qb-button qb-primary" type="submit">Find</button>
     {open && !browse && <div className="qb-suggest">

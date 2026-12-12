@@ -3,9 +3,10 @@ import { zipSync, strToU8 } from "fflate";
 import { MATHS_FONT, MATHS_SCALE } from "./metrics";
 import { drawDiagram } from "../../diagram-core/src/registry";
 import { answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, BESIDE_GAP, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, partLabel, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View } from "./render";
+import { tallyColumnRoom, tallyCount, tallyPicture, tallyWidth } from "./tally";
 import { diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
 import { SIZE, styles, type HouseStyle } from "./style";
-import { fracPieces, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
+import { fracPieces, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
 
 /**
  * Word (.docx) output for the A3 worksheet, built from the same source and the same layout as the
@@ -127,9 +128,13 @@ function rPr(o: RunStyle): string {
   if (o.bold || o.maths) p.push(`<w:rFonts w:ascii="${font}" w:hAnsi="${font}" w:cs="${font}" w:eastAsia="${font}"/>`);
   if (o.italic || o.maths) p.push("<w:i/><w:iCs/>");
   if (o.color) p.push(`<w:color w:val="${hex(o.color)}"/>`);
+  // A saved answer (answer colour) prints bold and ANSWER_SCALE larger, as on the PDF pages.
+  const answer = o.color?.toLowerCase() === ANSWER_INK;
+  if (answer) p.push("<w:b/><w:bCs/>");
   if (o.sup) p.push(`<w:vertAlign w:val="superscript"/>`);
   if (o.spacingMm) p.push(`<w:spacing w:val="${Math.round(o.spacingMm * 56.693)}"/>`);
-  const size = o.maths ? (o.sizeMm ?? S.body) * MATHS_SCALE : o.sizeMm;
+  const base = answer ? (o.sizeMm ?? S.body) * ANSWER_SCALE : o.sizeMm;
+  const size = o.maths ? (base ?? S.body) * MATHS_SCALE : base;
   if (size !== undefined) p.push(`<w:sz w:val="${hp(size)}"/><w:szCs w:val="${hp(size)}"/>`);
   // Only answers on an answer line are underlined, so the underline is Edexcel's dotted line.
   if (o.underline) p.push(`<w:u w:val="dotted" w:color="${hex(o.color ?? "#000000")}"/>`);
@@ -313,6 +318,7 @@ export function picture(d: Diagram, w: number, indent: number, ctx: WordCtx): st
   let drawn: ReturnType<typeof drawDiagram>;
   try {
     drawn = drawDiagram(d.tool, diagramEnvelope(d), ctx.view === "answers" ? "answer" : "pupil");
+    if (ctx.view === "answers") drawn = { ...drawn, svg: emboldenAnswerText(drawn.svg) };
   } catch (error) {
     ctx.issues.push({ ...ctx.where, message: `A diagram could not be drawn: ${error instanceof Error ? error.message : "unknown problem"}` });
     return gap(END_MM, indent);
@@ -330,6 +336,13 @@ function paper(item: Extract<Leaf, { type: "paper" }>, w: number, indent: number
 }
 /** An SVG as a picture at its printed size (outlined SVG with a PNG fallback), centred in `w`. */
 export function drawing(drawn: { svg: string; widthMm: number; heightMm: number }, w: number, indent: number, ctx: WordCtx): string {
+  const pic = drawingRun(drawn, ctx);
+  // A diagram may use the card's padding, like the SVG page: negative indents widen the paragraph.
+  const spill = Math.max(0, (drawn.widthMm - w) / 2);
+  return para(pic, { atLeast: true, align: "center", markMm: 0.36, left: indent - spill, right: -spill });
+}
+/** An SVG as one inline picture run at its printed size (outlined SVG with a PNG fallback). */
+export function drawingRun(drawn: { svg: string; widthMm: number; heightMm: number }, ctx: WordCtx): string {
   const id = ctx.pictures.length + 1;
   const png = `rIdImg${id}p`,
     vector = `rIdImg${id}s`;
@@ -343,9 +356,7 @@ export function drawing(drawn: { svg: string; widthMm: number; heightMm: number 
     `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${id}" name="diagram${id}.png" descr="${x(alt)}"/><pic:cNvPicPr><a:picLocks noChangeAspect="1" noChangeArrowheads="1"/></pic:cNvPicPr></pic:nvPicPr>` +
     `<pic:blipFill><a:blip r:embed="${png}"><a:extLst><a:ext uri="{96DAC541-7B7A-43D3-8B79-37D633B846F1}"><asvg:svgBlip r:embed="${vector}"/></a:ext></a:extLst></a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
     `<pic:spPr bwMode="auto"><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
-  // A diagram may use the card's padding, like the SVG page: negative indents widen the paragraph.
-  const spill = Math.max(0, (drawn.widthMm - w) / 2);
-  return para(pic, { atLeast: true, align: "center", markMm: 0.36, left: indent - spill, right: -spill });
+  return pic;
 }
 
 // ---------------------------------------------------------------- items
@@ -372,7 +383,7 @@ function answerCells(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, 
   const slot = one?.blanks
     ? Math.min(w, answerNeed(one, maths))
     : one
-    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) : 0, w)
+    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w)
     : (w - (lines.length - 1) * ANSWER_SLOT_GAP) / lines.length;
   lines.forEach((l, i) => {
     if (i) {
@@ -460,7 +471,10 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
     maths ? lineWidth(parseRuns(shown(t), bold ? "bold" : "regular", true), size) : plainWidth(t, size, bold ? "bold" : "regular");
   const tall = (texts: string[]) => texts.some((t) => answerHasFraction(t, maths));
   const { head, body } = tableRows(item);
-  const natural = head.map((h, j) => Math.max(cellWidth(h.text, true), ...body.map((r) => cellWidth(r[j]?.text ?? ""))) + 5);
+  // A tally cell's text is its count: its room is the marks' width, as on the SVG page.
+  const markWidth = (c: Cell | undefined, bold = false) => (!c ? 0 : c.tally ? tallyWidth(tallyCount(c.text) ?? 0, size) : cellWidth(c.text, bold));
+  // A tally column keeps room for its widest marks, and at least TALLY_ROOM strokes where pupils draw, as on the SVG page.
+  const natural = head.map((h, j) => Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5);
   const total = natural.reduce((a, b) => a + b, 0);
   if (total > w + 0.01) ctx.issues.push({ ...ctx.where, message: `A table needs ${Math.round((total - w) * 100) / 100} mm more width than the column has.` });
   // A table keeps its natural width (cells at least 14 mm), every cell centred, as the SVG layout
@@ -470,10 +484,24 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
   const widths = compact ? roomy : natural.map((v) => (v * w) / total);
   const rule = { color: st.rule, width: 0.35 };
   const border = { top: rule, left: rule, bottom: rule, right: rule };
-  const rowXml = (texts: { text: string; bold?: boolean; color?: string }[], h: number, head: boolean) =>
+  const rowXml = (texts: { text: string; bold?: boolean; color?: string; tally?: boolean; hidden?: boolean }[], h: number, head: boolean) =>
     row(
       texts.map((t, j) =>
-        cell(
+        t.tally
+          ? // Tally marks: the page's own strokes as a small inline picture, left-aligned 2.5 mm in.
+            // A hidden count of 0 has no marks: the answers copy writes 0 in the answer style, as on the page.
+            cell(
+              tallyCount(t.text) === 0 && t.hidden
+                ? para(soleRuns("0", { color: t.color ?? st.answer }, "regular", maths, "left"), {})
+                : para(t.text && tallyCount(t.text) ? drawingRun(tallyPicture(tallyCount(t.text)!, size, t.color ?? st.ink), ctx) : "", { atLeast: true, markMm: 0.36 }),
+              {
+              width: widths[j],
+              borders: border,
+              shade: head ? st.tableHead : undefined,
+              vAlign: "center",
+              margin: { left: 2.5, right: 0.5 },
+            })
+          : cell(
           para(t.text ? soleRuns(shown(t.text), { bold: t.bold, color: t.color }, "regular", maths, j === 0 && !compact ? "left" : "center") : "", {
             align: j === 0 && !compact ? "left" : "center",
             // A stacked fraction needs the whole row as its line.
@@ -493,11 +521,11 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
     );
   const rowH = (r: Cell[]) => {
     const h = r.some((c) => c.state !== "supplied") ? S.tableAnswerRow : S.tableRow;
-    return tall(r.map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
+    return tall(r.filter((c) => !c.tally).map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
   };
   // The heading row is bold; a hidden answer in it prints like any other, in the answer colour.
-  const rows = [rowXml(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", color: c.state === "hidden" ? st.answer : undefined })), rowH(head), true)];
-  for (const r of body) rows.push(rowXml(r.map((c) => ({ text: cellText(c), color: c.state === "hidden" ? st.answer : undefined })), rowH(r), false));
+  const rows = [rowXml(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", color: c.state === "hidden" ? st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), rowH(head), true)];
+  for (const r of body) rows.push(rowXml(r.map((c) => ({ text: cellText(c), color: c.state === "hidden" ? st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), rowH(r), false));
   return table(widths, rows, indent);
 }
 
@@ -683,7 +711,7 @@ export function items(list: Item[], w: number, indent: number, ctx: WordCtx, ext
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
       const head = { left: indent + S.partIndent, hanging: S.partIndent };
-      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits(textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0), only.answer, S.body, !!ctx.maths)) {
+      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits((textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0)) / (only.given ? 1 : ANSWER_SCALE), only.answer, S.body, !!ctx.maths)) {
         // A short answer goes on the question's last line, which grows to a full answer row.
         const lift = S.answerRow - lineBox(S.body);
         const post = only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0;

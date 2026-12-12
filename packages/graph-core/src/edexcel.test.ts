@@ -152,10 +152,10 @@ describe("answer-only objects", () => {
     expect(d.objects.map((o) => o.answerOnly)).toEqual([undefined, true, true]);
     const pupil = renderDiagramSvg(d);
     const answer = renderDiagramSvg(d, "answer");
-    expect(pupil).not.toContain("#b0125b");
+    expect(pupil).not.toContain("#cc0000");
     expect(pupil).not.toContain("𝐋");
     expect(pupil).toContain("𝐴");
-    expect(answer).toContain('class="graph-answers" stroke="#b0125b"');
+    expect(answer).toContain('class="graph-answers" stroke="#cc0000"');
     expect(answer).toContain("object-name-answer");
     const size = (svg: string) => svg.match(/width="[\d.]+cm" height="[\d.]+cm"/)![0];
     expect(size(answer)).toBe(size(pupil));
@@ -212,9 +212,9 @@ describe("sketch axes", () => {
     expect(texts(pupil).filter((t) => /[0-9]/.test(t))).toEqual([]);
     expect(texts(pupil)).toContain("𝑂");
     expect(pupil).not.toContain("point-labels");
-    expect(pupil).not.toContain("#b0125b");
+    expect(pupil).not.toContain("#cc0000");
     expect(pupil).toContain("Sketch axes with no grid or numbers");
-    expect(answer).toContain('class="point-labels point-labels-answer" fill="#b0125b"');
+    expect(answer).toContain('class="point-labels point-labels-answer" fill="#cc0000"');
     // Each label prints once in ink, over a white outline that keeps the line clear of it.
     expect(texts(answer).filter((t) => t === "3")).toHaveLength(2);
     expect(texts(answer)).toContain("(4, −3)");
@@ -319,7 +319,7 @@ describe("point coordinates", () => {
     expect(pupil).toContain("( ……… , ……… )");
     expect(pupil).not.toContain("(−1, 4)");
     expect(answer).toContain("(−1, 4)");
-    expect(answer).toContain('point-coordinates-answer" fill="#b0125b"');
+    expect(answer).toContain('point-coordinates-answer" fill="#cc0000"');
     expect(answer).not.toContain("……");
     const size = (svg: string) => svg.match(/width="[\d.]+cm" height="[\d.]+cm"/)![0];
     expect(size(answer)).toBe(size(pupil));

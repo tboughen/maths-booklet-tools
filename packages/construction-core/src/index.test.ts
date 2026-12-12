@@ -73,6 +73,34 @@ describe("construction drawings", () => {
     expect(() => c.perpendicularAtPoint(e, { point: "P", a: "A", b: "B" })).toThrow(/from the line/);
   });
 
+  it("prints a perpendicular's first step (the arc from P and X, Y) on the pupil copy when asked (GM8.03 aided form)", () => {
+    const e0 = twoPoints();
+    e0.document.points.push(c.newPoint("P", 4, 6), c.newPoint("M", 6, 3));
+    let e = c.perpendicularFromPoint(c.validate(e0), { point: "P", a: "A", b: "B", firstStep: true });
+    const role = (id: string) => [...e.document.points, ...e.document.objects].find((x) => x.id === id)?.role;
+    expect(role("pf1-arc1")).toBe("given");
+    expect(role("pf1-arc2")).toBe("answer");
+    expect(role("pf1-line")).toBe("answer");
+    const X = at(e, "pf1-x"), Y = at(e, "pf1-y");
+    expect([X.label.text, Y.label.text, X.mark, X.role]).toEqual(["X", "Y", "dot", "given"]);
+    expect(X.x).toBeLessThan(Y.x);
+    expect(X.labelAt).toMatch(/s/); // below the line, away from P
+    const pupil = c.renderSvg(e, "pupil");
+    expect(pupil).toContain(">X<");
+    e = c.perpendicularAtPoint(e, { point: "M", a: "A", b: "B", firstStep: true });
+    expect(role("pa1-arc1")).toBe("given");
+    // One long arc from P through X and Y by default (Tim, 12 Dec 2026); "two" keeps two short arcs.
+    const long = e.document.objects.find((o) => o.id === "pa1-arc1") as { sweep: number };
+    expect(Math.abs(long.sweep)).toBeGreaterThan(180);
+    expect(role("pa1-arc2")).toBeUndefined();
+    expect(role("pa1-arc3")).toBe("answer");
+    const two = c.perpendicularAtPoint(c.validate(e0), { point: "M", a: "A", b: "B", firstStep: true, firstArc: "two" });
+    expect(two.document.objects.filter((o) => o.group === "pa1" && o.type === "arc" && o.role === "given")).toHaveLength(2);
+    // Without the option nothing of the construction is on the pupil copy.
+    const plain = c.perpendicularFromPoint(c.validate(e0), { point: "P", a: "A", b: "B" });
+    expect([...plain.document.points, ...plain.document.objects].filter((x) => x.group === "pf1" && x.role === "given")).toHaveLength(0);
+  });
+
   it("draws loci around a point and a segment", () => {
     let e = c.locusFromPoint(twoPoints(), { point: "A", distance: 1.5 });
     e = c.locusFromSegment(e, { a: "A", b: "B", distance: 2 });
@@ -110,6 +138,64 @@ describe("construction drawings", () => {
       expect(c.distanceToSegment(doc, { x: 2, y: 3 }, { x: 9, y: 3 })).toBeLessThan(1.02);
     }
     expect(g.issues).toEqual([]);
+  });
+
+  it("shades a region in solid light grey, as Edexcel does, under the grid, lines, crosses and labels", () => {
+    const e = twoPoints();
+    e.document.grid = "cm";
+    e.document.objects.push({ id: "r", type: "region", rules: [{ kind: "distance", from: "A", distance: 1.5, side: "within" }], pattern: "solid", role: "given" });
+    const g = c.layout(c.validate(e));
+    expect(g.paths.some((p) => p.width === 0.2)).toBe(false); // no hatching
+    expect(g.shades).toHaveLength(1);
+    // The trapezoids add up to the circle's area (within 1%), so the edge follows the circle.
+    let area = 0;
+    for (const sub of g.shades[0].split("Z").filter(Boolean)) {
+      const pts = [...sub.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]);
+      for (let i = 0; i < pts.length; i++) {
+        const [x1, y1] = pts[i],
+          [x2, y2] = pts[(i + 1) % pts.length];
+        area += (x1 * y2 - x2 * y1) / 2;
+      }
+    }
+    expect(Math.abs(Math.abs(area) - Math.PI * 15 * 15) / (Math.PI * 225)).toBeLessThan(0.01);
+    const svg = c.renderSvg(c.validate(e));
+    expect(svg).toContain(`fill="${c.SHADE}"`);
+    expect(c.SHADE).toBe("#bfbfbf");
+    // Drawn before the grid and before any label, so nothing is covered.
+    expect(svg.indexOf(c.SHADE)).toBeLessThan(svg.indexOf('stroke="#9a9a9a"'));
+    expect(svg.indexOf(c.SHADE)).toBeLessThan(svg.indexOf("<text"));
+  });
+
+  it("shades right up to flat and curved edges that fall between scan rows", () => {
+    const top = (rule: object) => {
+      const e = twoPoints();
+      e.document.objects.push({ id: "r", type: "region", rules: [rule as never], pattern: "solid", role: "given" });
+      const ys = [...c.layout(c.validate(e)).shades[0].matchAll(/[ML][\d.-]+ ([\d.-]+)/g)].map((m) => +m[1]);
+      return [Math.min(...ys), Math.max(...ys)];
+    };
+    // A band 0.75 cm either side of AB (y = 3 cm on an 8 cm frame): page y 42.5 to 57.5 mm.
+    const [a, b] = top({ kind: "distance", from: "AB", distance: 0.75, side: "within" });
+    expect(Math.abs(a - 42.5)).toBeLessThan(0.02);
+    expect(Math.abs(b - 57.5)).toBeLessThan(0.02);
+    // A circle whose top and bottom fall just past whole millimetres.
+    const [p, q] = top({ kind: "distance", from: "A", distance: 2.0999, side: "within" });
+    expect(Math.abs(p - (50 - 20.999))).toBeLessThan(0.05);
+    expect(Math.abs(q - (50 + 20.999))).toBeLessThan(0.05);
+  });
+
+  it("leaves a hole's top and bottom unshaded where the region splits round it", () => {
+    const e = twoPoints();
+    // More than 2.0999 cm from A: the top of the hole (page y 50 - 20.999 mm) falls just past a scan row.
+    e.document.objects.push({ id: "r", type: "region", rules: [{ kind: "distance", from: "A", distance: 2.0999, side: "beyond" }], pattern: "solid", role: "given" });
+    const quads = c.layout(c.validate(e)).shades[0].split("Z").filter(Boolean).map((q) => [...q.matchAll(/[ML]([\d.-]+) ([\d.-]+)/g)].map((m) => [+m[1], +m[2]]));
+    const inside = (x: number, y: number) =>
+      quads.some(([p0, p1, p2, p3]) => {
+        if (y < p0[1] || y > p2[1]) return false;
+        const t = (y - p0[1]) / (p2[1] - p0[1] || 1);
+        return x >= p0[0] + (p3[0] - p0[0]) * t && x <= p1[0] + (p2[0] - p1[0]) * t;
+      });
+    for (const dy of [0.3, -0.3]) expect(inside(20, (dy > 0 ? 50 - 20.999 : 50 + 20.999) + dy)).toBe(false); // just inside the hole
+    expect(inside(20, 50 - 21.3)).toBe(true); // just outside it
   });
 
   it("removes dependants with a point, and whole groups", () => {
@@ -389,6 +475,22 @@ describe("locus round a shape: awkward outlines (review findings)", () => {
   it("refuses crossing sides and repeated corners with a clear reason", () => {
     expect(() => c.locusFromPolygon(shape([["A", 4, 4], ["B", 12, 4], ["C", 5, 10], ["D", 12, 10]]), { shape: "s", distance: 0.5 })).toThrow(/cross/);
     expect(() => c.locusFromPolygon(shape([["A", 4, 4], ["B", 4, 4], ["C", 12, 10], ["D", 4, 10]]), { shape: "s", distance: 0.5 })).toThrow(/same place/);
+  });
+  it("runs a perpendicular bisector right across a polygon with across", () => {
+    const e = c.blank(12, 10);
+    for (const [k, x, y] of [["A", 2, 3], ["B", 10, 3], ["C", 10, 8], ["D", 2, 8]] as const) e.document.points.push(c.newPoint(k, x, y));
+    e.document.objects.push({ id: "g", type: "polygon", points: ["A", "B", "C", "D"], dash: false, role: "given" });
+    const reachOf = (across?: string) => {
+      const d = c.perpendicularBisector(c.validate(structuredClone(e)), { a: "A", b: "B", radius: 4.5, extend: 0.3, across }).document;
+      const s = d.objects.find((o): o is Extract<c.Obj, { type: "segment" }> => o.type === "segment" && o.id.endsWith("-line"))!;
+      const p = d.points.find((q) => q.id === s.from)!, q = d.points.find((q) => q.id === s.to)!;
+      const L = Math.hypot(q.x - p.x, q.y - p.y), u = { x: (q.x - p.x) / L, y: (q.y - p.y) / L };
+      const ends = [{ x: p.x - u.x * s.extend[0], y: p.y - u.y * s.extend[0] }, { x: q.x + u.x * s.extend[1], y: q.y + u.y * s.extend[1] }];
+      return Math.max(...ends.map((t) => t.y));
+    };
+    // The crossings are 2.06 cm either side of AB, so without across the line stops at y = 5.36; across runs it to DC.
+    expect(reachOf()).toBeCloseTo(5.36, 1);
+    expect(reachOf("g")).toBeCloseTo(8, 2);
   });
   it("keeps the not-to-scale note in one place on both copies when the caption is hidden", () => {
     const e = c.blank(8, 6);

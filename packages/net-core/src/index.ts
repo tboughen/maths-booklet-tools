@@ -34,14 +34,14 @@ export const MAX_POINTS = 8;
 export const MAX_LABELS = 24;
 export const MAX_TEXT = 24;
 export const MAX_SQUARES = 30;
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 /** 11 pt, the house body size. */
 export const FONT = (11 * 25.4) / 72;
-const FAMILY = "STIX Two Text,STIX Two Math,serif";
+export const FAMILY = "STIX Two Text,STIX Two Math,serif";
 /** Exam parity (packages/graph-core/src/graphStyle.ts): a 1 cm grid on its own is 1 pt grey; shapes are 1.5 pt. */
-const GRID_STROKE = 25.4 / 72;
-const GRID_COLOUR = "#a9abaa";
-const NET_STROKE = (1.5 * 25.4) / 72;
+export const GRID_STROKE = 25.4 / 72;
+export const GRID_COLOUR = "#a9abaa";
+export const NET_STROKE = (1.5 * 25.4) / 72;
 const SHADE = "#c6c6c6";
 
 export const SOLIDS = ["cube", "cuboid", "triangular-prism", "square-pyramid", "tetrahedron", "cylinder", "cone", "other"] as const;

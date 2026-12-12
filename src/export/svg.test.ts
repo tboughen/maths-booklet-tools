@@ -74,7 +74,7 @@ describe("print SVG export", () => {
     expect(svg).toContain('width="11.24cm"');
     expect(svg).toContain('height="11.12cm"');
     expect(svg).toContain("containing 3 plotted objects");
-    expect(svg).toContain("y = x + 1");
+    expect(svg.replace(/<\/?tspan[^>]*>/g, "")).toContain("y = x + 1");
     expect(svg.match(/<g stroke="#202224"/g)).toHaveLength(2);
     expect(svg.match(/stroke-dasharray="18 12"/g)).toHaveLength(1);
     expect(svg).not.toMatch(/selected|handle|#2563eb|#2f6fed/i);

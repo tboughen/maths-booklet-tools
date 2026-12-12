@@ -229,7 +229,8 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
     [cDistance, setCDistance] = useState("3"),
     [cBearing, setCBearing] = useState("070"),
     [cNewId, setCNewId] = useState(""),
-    [cShown, setCShown] = useState(false);
+    [cShown, setCShown] = useState(false),
+    [cFirstStep, setCFirstStep] = useState(false);
   const [oType, setOType] = useState<ObjectType>("segment"),
     [oPoints, setOPoints] = useState<string[]>([]),
     [oRadius, setORadius] = useState("3"),
@@ -474,9 +475,9 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
         case "angle-bisector":
           return angleBisector(e, { at: pts[0], from: pts[1], to: pts[2], role });
         case "perpendicular-from-point":
-          return perpendicularFromPoint(e, { point: pts[0], a: pts[1], b: pts[2], role });
+          return perpendicularFromPoint(e, { point: pts[0], a: pts[1], b: pts[2], role, firstStep: cFirstStep && !cShown });
         case "perpendicular-at-point":
-          return perpendicularAtPoint(e, { point: pts[0], a: pts[1], b: pts[2], role });
+          return perpendicularAtPoint(e, { point: pts[0], a: pts[1], b: pts[2], role, firstStep: cFirstStep && !cShown });
         case "locus-point":
           return locusFromPoint(e, { point: pts[0], distance: distance!, role });
         case "locus-segment":
@@ -505,7 +506,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
       id: freshId(n.document, "r"),
       type: "region",
       rules: [rule.kind === "distance" ? { kind: "distance", from: rule.from, distance: parseNumber(rule.distance)!, side: rule.side } : { kind: "closer", to: rule.to, than: rule.than }],
-      pattern: "hatch",
+      pattern: "solid",
       role: rule.answer ? "answer" : "given",
     });
     commit(n, "add shaded region");
@@ -523,7 +524,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
       else r.rules[r.rules.length - 1] = { kind: "either", rules: [last, extra] };
     }, "widen region");
   }
-  /** Adds a second rule to the latest region, so it hatches only where both hold. */
+  /** Adds a second rule to the latest region, so it shades only where both hold. */
   function narrowRegion(id: string) {
     const ok = rule.kind === "distance" ? rule.from && parseNumber(rule.distance) !== null : rule.to && rule.than && rule.to !== rule.than;
     if (!ok) return setMessage("Set the extra condition first.");
@@ -1011,6 +1012,12 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                 <input type="checkbox" disabled={blocked} checked={cShown} onChange={(ev) => setCShown(ev.target.checked)} />
                 Show on the pupil copy (worked example)
               </label>
+              {(cType === "perpendicular-from-point" || cType === "perpendicular-at-point") && !cShown && (
+                <label className="pt-hide">
+                  <input type="checkbox" disabled={blocked} checked={cFirstStep} onChange={(ev) => setCFirstStep(ev.target.checked)} />
+                  Print the first arc and X, Y for pupils (help)
+                </label>
+              )}
               <div className="pt-row">
                 <button type="button" disabled={blocked} onClick={addConstruction}>
                   Add construction

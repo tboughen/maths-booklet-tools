@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addPoint, annotationReducer, hasInk, isStylusEraser, layerOf, readAnnotationPreferences, saveAnnotationPreferences, localPensUpdated, pensFrom, samePens, defaultAnnotationPreferences, withTool, sizeWidth, penName, withRecent, strokePath, toolCursor, touchesStroke, type AnnotationState, type Stroke } from "./annotations";
+import { addPoint, movePen, annotationReducer, hasInk, isStylusEraser, layerOf, readAnnotationPreferences, saveAnnotationPreferences, localPensUpdated, pensFrom, samePens, defaultAnnotationPreferences, withTool, sizeWidth, penName, withRecent, strokePath, toolCursor, touchesStroke, type AnnotationState, type Stroke } from "./annotations";
 
 const stroke = (id: string, points: [number, number][], size = 2): Stroke => ({ id, kind: "pen", colour: "#000", size, scale: 1, points });
 
@@ -77,6 +77,33 @@ describe("screen-only annotations", () => {
     expect(site.tool).toBe("eraser");
     expect(samePens(site, { ...site, tool: "laser", straight: true })).toBe(true);
     expect(samePens(site, { ...site, pen: 0, pens: [{ colour: "#e8343a", size: 3 }] })).toBe(false);
+  });
+  it("keeps the rail's place and the shapes' line with the pens, so the pen is set up the same everywhere", () => {
+    // The old separate places are read once: Present's rail first, then the Question Bank's, and the shapes' line.
+    localStorage.setItem("present-rail", JSON.stringify({ x: 40, y: 90 }));
+    localStorage.setItem("qb-rail", JSON.stringify("left"));
+    localStorage.setItem("qb-shape-pen", JSON.stringify({ colour: "#e8343a", size: 4 }));
+    expect(readAnnotationPreferences()).toMatchObject({ rail: { x: 40, y: 90 }, shapeLine: { colour: "#e8343a", size: 4 } });
+    saveAnnotationPreferences({ ...defaultAnnotationPreferences, rail: "top", shapeLine: { colour: "#1e6fe8", size: 1 } }, "2026-11-30T10:00:00.000Z");
+    expect(readAnnotationPreferences()).toMatchObject({ rail: "top", shapeLine: { colour: "#1e6fe8", size: 1 } });
+    // A site copy saved before these were kept leaves this device's as they are; a spoilt one is ignored.
+    const base = { ...defaultAnnotationPreferences, rail: "bottom" as const };
+    expect(pensFrom({ pens: [{ colour: "#e8343a", size: 2 }] }, base).rail).toBe("bottom");
+    expect(pensFrom({ rail: "middle", shapeLine: { colour: "#ffffff", size: 2 } }, base)).toMatchObject({ rail: "bottom", shapeLine: defaultAnnotationPreferences.shapeLine });
+    expect(samePens(base, { ...base, rail: "left" })).toBe(false);
+    for (const key of ["present-rail", "qb-rail", "qb-shape-pen", "qb-pens"]) localStorage.removeItem(key);
+  });
+  it("moves a pen to another place in its row and keeps the chosen one chosen", () => {
+    const p = { ...defaultAnnotationPreferences, pen: 2 }, names = (q: typeof p) => q.pens.map(t => t.colour);
+    const moved = movePen(p, "pen", 0, 3);
+    expect(names(moved).slice(0, 4)).toEqual([p.pens[1], p.pens[2], p.pens[3], p.pens[0]].map(t => t.colour));
+    expect(moved.pens[moved.pen]).toEqual(p.pens[2]);
+    expect(movePen(p, "pen", 2, 0).pen).toBe(0);
+    expect(movePen(p, "pen", 4, 1).pen).toBe(3);
+    expect(movePen(p, "pen", 0, 99)).toBe(p);
+    const h = movePen({ ...p, highlighter: 1 }, "highlighter", 1, 0);
+    expect(h.highlighter).toBe(0);
+    expect(h.highlighters[0]).toEqual(p.highlighters[1]);
   });
   it("keeps sparkle pens only as pens, never as highlighters", () => {
     localStorage.setItem("qb-pens", JSON.stringify({ pens: [{ colour: "rainbow", size: 2 }, { colour: "toString", size: 2 }], highlighters: [{ colour: "galaxy", size: 2 }], recentHighlighters: ["rainbow", "#00f900"] }));

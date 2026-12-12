@@ -731,7 +731,7 @@ export const textWidth = (s: string) =>
     0,
   );
 /** Saved answers revealed on an answers copy print in the house answer colour. */
-export const ALGEBRA_ANSWER_COLOUR = "#b0125b";
+export const ALGEBRA_ANSWER_COLOUR = "#cc0000";
 function textSvg(
   s: string,
   x: number,

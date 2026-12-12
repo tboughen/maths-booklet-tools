@@ -1,0 +1,291 @@
+{
+ "title": "Ten frame cards 0 to 10",
+ "note": "Cut along the dashed lines. Match each ten frame to its number.",
+ "columns": 2,
+ "cell": {
+  "width": 90,
+  "height": 62
+ },
+ "howTo": [
+  "Cut out each card.",
+  "Count the counters.",
+  "Put the cards in order, smallest first."
+ ],
+ "cards": [
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "..........",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "0",
+   "words": "zero"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "a.........",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "1",
+   "words": "one"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aa........",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "2",
+   "words": "two"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aaa.......",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "3",
+   "words": "three"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aaaa......",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "4",
+   "words": "four"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aaaaa.....",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "5",
+   "words": "five"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aaaaaa....",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "6",
+   "words": "six"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aaaaaaa...",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "7",
+   "words": "seven"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aaaaaaaa..",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "8",
+   "words": "eight"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aaaaaaaaa.",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "9",
+   "words": "nine"
+  },
+  {
+   "envelope": {
+    "kind": "early-number",
+    "schemaVersion": 1,
+    "rendererVersion": "early-number-1",
+    "document": {
+     "items": [
+      {
+       "id": "n1",
+       "type": "frame",
+       "size": 10,
+       "cells": "aaaaaaaaaa",
+       "label": {
+        "text": "",
+        "show": "omit"
+       }
+      }
+     ],
+     "print": "colour",
+     "letters": false
+    }
+   },
+   "value": "10",
+   "words": "ten"
+  }
+ ]
+}

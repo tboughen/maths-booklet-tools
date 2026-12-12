@@ -67,7 +67,7 @@ it("creates two dice with hidden totals, fills only on request and prints verifi
   verifyPrintBytes(png, r.printRaster.width, r.printRaster.height);
   const svg = await (await fetch(r.downloads.svg.url)).text();
   expect(svg).toContain("<svg");
-  expect(svg).not.toContain("#b0125b");
+  expect(svg).not.toContain("#cc0000");
 
   const done = await call(client, "revise_diagram", {
     kind: "sample-space",
@@ -80,7 +80,7 @@ it("creates two dice with hidden totals, fills only on request and prints verifi
   expect(t.rows[0].cells[1]).toEqual({ text: "3", show: "hidden" });
   expect(done.warnings).toContain("The cell for 6 and 6 holds 13; the sum is 12.");
   const answers = await call(client, "revise_diagram", { kind: "sample-space", envelope: done.envelope, baseHash: done.contentHash, operations: [], outputView: "answer" });
-  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#b0125b");
+  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#cc0000");
 
   const stale = await client.callTool({ name: "revise_diagram", arguments: { kind: "sample-space", envelope: r.envelope, baseHash: "0".repeat(64), operations: [{ op: "add_row" }] } });
   expect(stale.isError).toBe(true);

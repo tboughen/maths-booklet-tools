@@ -127,7 +127,12 @@ export function parseFile(text: string) {
   if (text.length > 30_000) throw Error("This editable file is too large.");
   return validate(JSON.parse(text));
 }
-/** The answer copy draws every "answer" panel; the pupil copy leaves its grid empty. */
+/** Answer ink (house answer style), as in the other diagram tools. */
+export const ANSWER_COLOUR = "#cc0000";
+/**
+ * The answer copy draws every "answer" panel; the pupil copy leaves its grid empty. layout() prints the views it reveals
+ * in the answer colour, worked out from the saved file, so a file prints the same however it reached the renderer.
+ */
 export function forView(e: Envelope, view: View): Envelope {
   if (view === "pupil") return e;
   const n = structuredClone(e);
@@ -310,13 +315,13 @@ const text = (t: string, x: number, y: number, anchor = "middle") =>
 type Built = { width: number; height: number; svg: string };
 
 /** The strokes of a shapes solid's view as SVG: visible lines, hidden lines dashed when asked, cone apex dots. */
-function shapeStrokes(d: ElevationDocument, l: Lines, X: (a: number) => number, Y: (b: number) => number, width: number): string {
+function shapeStrokes(d: ElevationDocument, l: Lines, X: (a: number) => number, Y: (b: number) => number, width: number, colour = "black"): string {
   const path = (pts: { x: number; y: number }[]) => `M${pts.map((q) => `${n(X(q.x))} ${n(Y(q.y))}`).join("L")}`;
   const out: string[] = [];
   const shown = l.strokes.filter((st) => !st.hidden);
-  if (shown.length) out.push(`<path d="${shown.map((st) => path(st.pts)).join("")}" fill="none" stroke="black" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  if (shown.length) out.push(`<path d="${shown.map((st) => path(st.pts)).join("")}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`);
   const hidden = d.hiddenLines === "dashed" ? l.strokes.filter((st) => st.hidden) : [];
-  if (hidden.length) out.push(`<path d="${hidden.map((st) => path(st.pts)).join("")}" fill="none" stroke="black" stroke-width="${n(width * 0.8)}" stroke-dasharray="1.5 1" stroke-linejoin="round"/>`);
+  if (hidden.length) out.push(`<path d="${hidden.map((st) => path(st.pts)).join("")}" fill="none" stroke="${colour}" stroke-width="${n(width * 0.8)}" stroke-dasharray="1.5 1" stroke-linejoin="round"/>`);
   for (const q of l.dots) out.push(`<circle cx="${n(X(q.x))}" cy="${n(Y(q.y))}" r="0.7" fill="black"/>`);
   return out.join("");
 }
@@ -332,8 +337,8 @@ export function viewSpan(d: ElevationDocument, view: Exclude<ViewKind, "isometri
   return { x0, y0, across: Math.ceil(l.max.x - 1e-9) - x0, up: Math.ceil(l.max.y - 1e-9) - y0 };
 }
 
-function gridPanel(d: ElevationDocument, p: Panel): Built {
-  if (d.shapes) return gridShapesPanel(d, p);
+function gridPanel(d: ElevationDocument, p: Panel, ink = "black"): Built {
+  if (d.shapes) return gridShapesPanel(d, p, ink);
   const f = flatView(d, p.view as Exclude<ViewKind, "isometric">);
   const u = d.unitCm * 10;
   const across = p.squares.across || f.across + 2,
@@ -352,13 +357,13 @@ function gridPanel(d: ElevationDocument, p: Panel): Built {
     const X = (a: number) => (ox + a) * u,
       Y = (b: number) => H - (oy + b) * u;
     out.push(
-      `<path d="${f.edges.map((e) => `M${n(X(e.x1))} ${n(Y(e.y1))}L${n(X(e.x2))} ${n(Y(e.y2))}`).join("")}" fill="none" stroke="black" stroke-width="0.5" stroke-linecap="square"/>`,
+      `<path d="${f.edges.map((e) => `M${n(X(e.x1))} ${n(Y(e.y1))}L${n(X(e.x2))} ${n(Y(e.y2))}`).join("")}" fill="none" stroke="${ink}" stroke-width="0.5" stroke-linecap="square"/>`,
     );
   }
   return { width: W, height: H, svg: out.join("") };
 }
 
-function gridShapesPanel(d: ElevationDocument, p: Panel): Built {
+function gridShapesPanel(d: ElevationDocument, p: Panel, ink = "black"): Built {
   const view = p.view as Exclude<ViewKind, "isometric">;
   const span = viewSpan(d, view);
   const u = d.unitCm * 10;
@@ -373,12 +378,12 @@ function gridShapesPanel(d: ElevationDocument, p: Panel): Built {
   if (p.state === "drawn") {
     const ox = Math.floor((across - span.across) / 2) - span.x0,
       oy = Math.floor((up - span.up) / 2) - span.y0;
-    out.push(shapeStrokes(d, shapeLines(d, view), (a) => (ox + a) * u, (b) => H - (oy + b) * u, 0.5));
+    out.push(shapeStrokes(d, shapeLines(d, view), (a) => (ox + a) * u, (b) => H - (oy + b) * u, 0.5, ink));
   }
   return { width: W, height: H, svg: out.join("") };
 }
 
-function isoPanel(d: ElevationDocument, p: Panel): Built {
+function isoPanel(d: ElevationDocument, p: Panel, ink = "black"): Built {
   // An answer panel is laid out exactly as its drawing on the answers copy (same box, same dot
   // paper), with the solid and its arrows left out, so both copies match.
   const ghost = p.state === "answer";
@@ -428,47 +433,50 @@ function isoPanel(d: ElevationDocument, p: Panel): Built {
   }
   if (p.state === "drawn") {
     for (const f of ghost ? [] : faces)
-      out.push(`<path d="M${f.pts.map((q) => `${n(X(q.u))} ${n(Y(q.v))}`).join("L")}Z" fill="white" stroke="black" stroke-width="0.35" stroke-linejoin="round"/>`);
+      out.push(`<path d="M${f.pts.map((q) => `${n(X(q.u))} ${n(Y(q.v))}`).join("L")}Z" fill="white" stroke="${ink}" stroke-width="0.35" stroke-linejoin="round"/>`);
     if (lines && !ghost) {
-      out.push(shapeStrokes(d, lines, X, Y, 0.35));
+      out.push(shapeStrokes(d, lines, X, Y, 0.35, ink));
       for (const q of places) if (q.show === "show") out.push(text(q.text, X(q.x / s), Y(-q.y / s) + FONT * 0.34));
     }
     if (arrows) {
-      // Front arrow points at the middle of the front face; side arrow at the middle of the left face.
+      // Exam style (Edexcel, e.g. June 2017 2H Q3, June 2024 3F Q24; Tim, 11 Dec 2026): each arrow lies along the
+      // direction of view, square on to its face (30 degrees from level in this drawing), clear of the solid, about
+      // 14 mm long with a filled head, and its word ("front", "side") in lower case beyond the tail.
+      // Front arrow points at the middle of the front face's bottom edge; side arrow at the middle of the left face's.
       let front: { u: number; v: number }, side: { u: number; v: number };
       if (d.shapes) {
         const b = meshBounds(meshOf(d));
-        const z = b.min.z + Math.min(0.5, (b.max.z - b.min.z) / 2);
         // With lengths on the drawing, the arrows move three quarters along, clear of a length in the middle of an edge.
         // Hidden lengths count too, so the arrows sit in the same place on both copies.
         const k = (d.lengths ?? []).some((l) => l.text.trim()) ? 0.75 : 0.5;
-        front = iso(b.min.x + (b.max.x - b.min.x) * k, b.min.y, z);
-        side = iso(b.min.x, b.min.y + (b.max.y - b.min.y) * k, z);
+        front = iso(b.min.x + (b.max.x - b.min.x) * k, b.min.y, b.min.z);
+        side = iso(b.min.x, b.min.y + (b.max.y - b.min.y) * k, b.min.z);
       } else {
         const H = d.heights!;
-        front = iso(H[0].length / 2, 0, 0.5);
-        side = iso(0, H.length / 2, 0.5);
+        front = iso(H[0].length / 2, 0, 0);
+        side = iso(0, H.length / 2, 0);
       }
+      const GAP = 2.5, LEN = 14, HEAD = 2.6, HALF = 1;
       const arrow = (q: { u: number; v: number }, du: number, dv: number, word: string) => {
-        const tip = { x: X(q.u) + du * 1.5, y: Y(q.v) + dv * 1.5 },
-          tail = { x: tip.x + du * 9, y: tip.y + dv * 9 };
-        const back = { x: tip.x + du * 2.2, y: tip.y + dv * 2.2 },
-          side1 = { x: back.x - dv * 1, y: back.y + du * 1 },
-          side2 = { x: back.x + dv * 1, y: back.y - du * 1 };
+        const tip = { x: X(q.u) + du * GAP, y: Y(q.v) + dv * GAP },
+          tail = { x: tip.x + du * LEN, y: tip.y + dv * LEN };
+        const back = { x: tip.x + du * HEAD, y: tip.y + dv * HEAD },
+          side1 = { x: back.x - dv * HALF, y: back.y + du * HALF },
+          side2 = { x: back.x + dv * HALF, y: back.y - du * HALF };
         if (!ghost) {
-          out.push(`<path d="M${n(tail.x)} ${n(tail.y)}L${n(back.x)} ${n(back.y)}" stroke="black" stroke-width="0.3"/>`);
+          out.push(`<path d="M${n(tail.x)} ${n(tail.y)}L${n(back.x)} ${n(back.y)}" stroke="black" stroke-width="0.35"/>`);
           out.push(`<path d="M${n(tip.x)} ${n(tip.y)}L${n(side1.x)} ${n(side1.y)}L${n(side2.x)} ${n(side2.y)}Z" fill="black"/>`);
         }
-        return { tail, word };
+        // The word sits just beyond the tail, on the far side from the solid.
+        const w = textWidth(word), x = du > 0 ? tail.x + 1 + w / 2 : tail.x - 1 - w / 2;
+        return { tail, word, x, y: tail.y + FONT * 0.6, w };
       };
-      const a1 = arrow(front, Math.cos(Math.PI / 6) * 0.6, 0.8, "Front");
-      const a2 = arrow(side, -0.6, 0.8, "Side");
-      const extra: string[] = [];
-      if (!ghost) for (const a of [a1, a2]) extra.push(text(a.word, a.tail.x, a.tail.y + FONT * 1.05));
-      out.push(...extra);
-      const lowest = Math.max(a1.tail.y, a2.tail.y) + FONT * 1.3;
-      const left = Math.min(0, a2.tail.x - textWidth("Side") / 2 - 1),
-        right = Math.max(W, a1.tail.x + textWidth("Front") / 2 + 1);
+      const a1 = arrow(front, C, 0.5, "front");
+      const a2 = arrow(side, -C, 0.5, "side");
+      if (!ghost) for (const a of [a1, a2]) out.push(text(a.word, a.x, a.y));
+      const lowest = Math.max(a1.y, a2.y) + FONT * 0.4;
+      const left = Math.min(0, a2.x - a2.w / 2 - 1, a1.x - a1.w / 2 - 1),
+        right = Math.max(W, a1.x + a1.w / 2 + 1, a2.x + a2.w / 2 + 1);
       return { width: right - left, height: Math.max(Hh, lowest), svg: `<g transform="translate(${n(-left)} 0)">${out.join("")}</g>` };
     }
   }
@@ -539,7 +547,9 @@ export function layout(saved: Envelope, view: View = "pupil") {
     d = e.document,
     issues: string[] = [],
     notes: string[] = [];
-  const built = d.panels.map((p) => ({ p, b: p.view === "isometric" ? isoPanel(d, p) : gridPanel(d, p) }));
+  // Views the answers copy reveals (saved as "answer") print in the answer colour.
+  const ink = (i: number) => (view === "answer" && saved.document.panels[i]?.state === "answer" ? ANSWER_COLOUR : "black");
+  const built = d.panels.map((p, i) => ({ p, b: p.view === "isometric" ? isoPanel(d, p, ink(i)) : gridPanel(d, p, ink(i)) }));
   const max = d.maxWidthCm * 10;
   const placed: { x: number; y: number; p: Panel; b: Built }[] = [];
   let x = 0,

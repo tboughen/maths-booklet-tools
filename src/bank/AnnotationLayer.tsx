@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { addPoint, isStylusEraser, polylinePath, PT_PER_MM, sizeWidth, strokePath, touchesStroke, type AnnotationTool, type Stroke, type StrokeKind } from "./annotations";
 import { highlighterChisel, penOutline } from "./inkShape";
 import { SparkleInk } from "./sparkle";
@@ -7,6 +7,8 @@ import { guideFor, INK_ADD, type GuideMemo, type InkAddDetail } from "./inkGuide
 import { HOLD_MS, HOLD_PX, isRoughlyStraight, recogniseShape, snapLevel } from "./inkSnap";
 import { boxOf, chosenShape, NO_CHANGE, reshape, sizeFactor, strokeAt, strokesIn, transformStrokes, turnAngle, turnLabel, withGroups, type Box, type Change, type Point } from "./inkSelect";
 import { dragCorner, shapeById, SHAPE_EVENT, type ShapeDrop } from "./inkShapes";
+import { penProbe } from "./penProbe";
+import { wetInk, type WetInk } from "./wetInk";
 
 export interface AnnotationSettings {
   tool: AnnotationTool;
@@ -26,6 +28,10 @@ interface Props {
   active: boolean;
   settings: AnnotationSettings;
   onCommit: (strokes: Stroke[]) => void;
+  /** Only this region (an SVG path in the layer's units) takes the pen; the ink still draws everywhere. */
+  hit?: string;
+  /** The pen lab turns wet ink off to compare with and without it. */
+  dryOnly?: boolean;
 }
 
 /** Marks a pointerdown the layer has taken, so the stage's pan gesture leaves it alone. */
@@ -49,8 +55,8 @@ let strokeCount = 0;
 const touchDrops = new Set<() => void>();
 
 type Draft =
-  | { tool: "draw"; kind: StrokeKind; id: number; type: string; points: [number, number][]; start: [number, number]; ruled: boolean; predicted: [number, number][]; snapped?: "line" | "shape"; anchor: [number, number] }
-  | { tool: "erase"; id: number; type: string; radius: number; erased: Set<string> }
+  | { tool: "draw"; kind: StrokeKind; id: number; type: string; points: [number, number][]; start: [number, number]; ruled: boolean; predicted: [number, number][]; snapped?: "line" | "shape"; anchor: [number, number]; /** Drawn on the wet ink canvas. */ wet?: boolean }
+  | { tool: "erase"; id: number; type: string; radius: number; erased: Set<string>; at?: Point }
   | { tool: "laser"; id: number; type: string }
   | { tool: "marquee"; id: number; type: string; start: Point; end: Point; add: boolean }
   | { tool: "change"; id: number; type: string; mode: "move" | "turn" | "size"; from: Point; change: Change }
@@ -58,10 +64,11 @@ type Draft =
 
 /** One layer at a time holds a selection: choosing ink on one page lets go of the others'. */
 const SELECT_EVENT = "qb-ink-select";
+// Screen pixels at any zoom.
 const SELECT_PAD = 6, HANDLE_GAP = 26, HANDLE_HIT = 16, STROKE_HIT = 8;
 /** Where the selection's turn and resize handles are, in page units at this zoom. */
 function handlesOf(b: Box, scale: number, page: { width: number; height: number }) {
-  const pad = SELECT_PAD / scale, edge = 10 / scale, inside = (x: number, y: number): Point => [Math.max(edge, Math.min(page.width - edge, x)), Math.max(edge, Math.min(page.height - edge, y))];
+  const pad = SELECT_PAD / scale, edge = (HANDLE_HIT + 2) / scale, inside = (x: number, y: number): Point => [Math.max(edge, Math.min(page.width - edge, x)), Math.max(edge, Math.min(page.height - edge, y))];
   // Handles stay on the page, so the press reaches this page and not its neighbour: near the top the turn handle
   // goes below the ink instead.
   const above = b.y - pad - HANDLE_GAP / scale, turnY = above >= edge ? above : b.y + b.h + pad + HANDLE_GAP / scale;
@@ -69,10 +76,13 @@ function handlesOf(b: Box, scale: number, page: { width: number; height: number 
 }
 const near = (a: Point, b: Point, r: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= r;
 
-export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit }: Props) {
+export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit, hit, dryOnly }: Props) {
   const svg = useRef<SVGSVGElement>(null);
+  const wetCanvas = useRef<HTMLCanvasElement>(null);
   const sparkleId = `qb-sparkle-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [draft, setDraft] = useState<Draft>();
+  // The pen lab times the moment the live stroke reaches the page.
+  useLayoutEffect(() => { if (draft?.tool === "draw" && !onWet(draft)) penProbe()?.drawn(); }, [draft]);
   const [trails, setTrails] = useState<{ id: number; points: [number, number, number][] }[]>([]);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   // Only ink still on the page stays chosen (undo or clear can take it away).
@@ -104,7 +114,26 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     if (!el || !active) return;
     let current: Draft | undefined;
     let settle = 0, hold = 0;
+    const canvas = wetCanvas.current, wet: WetInk | undefined = canvas ? wetInk(canvas, el, () => live.current.scale) : undefined;
+    // The live freehand stroke goes straight onto the wet ink canvas, with no re-render of the page's ink layer.
+    const pendingStroke = (d: Extract<Draft, { tool: "draw" }>): Stroke => {
+      const s = live.current.settings, highlighter = d.kind === "highlighter";
+      return { id: "pending", kind: d.kind, colour: highlighter ? s.highlighterColour : s.penColour, size: highlighter ? s.highlighterSize : s.penSize, scale: live.current.scale || 1, points: d.predicted.length ? [...d.points, ...d.predicted] : d.points, ruled: d.ruled };
+    };
+    // The first pen event of a frame is drawn at once, so it is painted in that frame; any more before the frame (a fast
+    // stylus sends two or more) are drawn once, together, at the start of the frame, so a slow laptop never draws the
+    // stroke more often than the screen can show it.
+    let wetFrame = 0, wetDirty = false;
+    const paintWet = () => { if (current?.tool === "draw" && onWet(current)) { wet?.draw(pendingStroke(current)); penProbe()?.drawn(); } };
+    const drawWet = (d: Extract<Draft, { tool: "draw" }>) => {
+      current = d;
+      if (wetFrame) { wetDirty = true; return; }
+      paintWet();
+      wetFrame = requestAnimationFrame(() => { wetFrame = 0; if (wetDirty) { wetDirty = false; paintWet(); } });
+    };
     const set = (next: Draft | undefined) => { current = next; setDraft(next ? { ...next } as Draft : undefined); };
+    // The live stroke goes on the wet ink canvas when it can, or else re-renders the page's ink layer.
+    const put = (next: Extract<Draft, { tool: "draw" }>) => { if (next.wet) drawWet(next); else set(next); };
     const choose = (ids: Set<string>) => { live.current.selected = ids; setChosen(ids); if (ids.size) window.dispatchEvent(new CustomEvent(SELECT_EVENT, { detail: sparkleId })); };
     // Select: grab the turn or resize handle, or inside the chosen ink to move it; tap a stroke to choose it (Shift adds);
     // or drag a box from empty page to choose every stroke it reaches.
@@ -153,9 +182,18 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     };
     // A compasses arc arrives as client points and is drawn exactly through them with the chosen pen.
     const added = (event: Event) => {
-      const { points } = (event as CustomEvent<InkAddDetail>).detail, { strokes: existing, settings: s, onCommit: commit } = live.current;
-      if (points.length < 2) return;
-      commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: s.penColour, size: s.penSize, scale: live.current.scale || 1, points: points.map(([x, y]) => toView(x, y)), ruled: true }]);
+      const { points, strokes: given } = (event as CustomEvent<InkAddDetail>).detail, { strokes: existing, settings: s, onCommit: commit } = live.current, scale = live.current.scale || 1;
+      if (given) {
+        // The tracing paper's ink, each stroke exactly as it lay on the paper, in its own pen.
+        const added = given.filter(g => g.points.length).map((g): Stroke => {
+          const view = g.points.map(([x, y]) => toView(x, y));
+          return { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: g.kind, colour: g.colour, size: g.size, scale, points: view.length === 1 ? [view[0], view[0]] : view, ruled: true };
+        });
+        if (added.length) commit([...existing, ...added]);
+        return;
+      }
+      if (!points || points.length < 2) return;
+      commit([...existing, { id: `s${Date.now().toString(36)}-${strokeCount++}`, kind: "pen", colour: s.penColour, size: s.penSize, scale, points: points.map(([x, y]) => toView(x, y)), ruled: true }]);
     };
     el.addEventListener(INK_ADD, added);
     // The shape tool drops a shape at printed size in the middle of the view, on the page nearest the middle, chosen
@@ -168,6 +206,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       let nearest: Element = el, best = Infinity;
       for (const layer of document.querySelectorAll(".qb-annotations.qb-annotating")) {
         const r = layer.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - cx, 0, cx - r.right), Math.max(r.top - cy, 0, cy - r.bottom));
+        if (!r.width && !r.height) continue; // A hidden page (Present's starter board shows one at a time) takes nothing.
         if (d < best) { best = d; nearest = layer; }
       }
       if (nearest !== el) return;
@@ -195,6 +234,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // Abandons a stroke without committing it: no ink, no undo step.
     // A pinch keeps the finger's capture, so the stage zoom still follows it off the stage.
     const drop = (draft: Draft, release = true) => {
+      if (draft.tool === "draw") penProbe()?.lifted();
       if (draft.tool === "laser") setTrails(t => t.filter(trail => trail.id !== draft.id));
       clearTimeout(hold);
       if (release) try { el.releasePointerCapture(draft.id); } catch { /* Capture is optional. */ }
@@ -210,7 +250,8 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (device.space && event.pointerType === "mouse") return;
       const tool = stylusEraser ? "eraser" : s.tool;
-      if (tool === "hand") return;
+      // The spotlight takes its own presses (Spotlight.tsx); none ever reach the page.
+      if (tool === "hand" || tool === "spotlight") return;
       if (event.pointerType === "touch") {
         // Palm rejection: once a stylus is in use, fingers pan and pinch.
         if (device.stylus) return;
@@ -225,13 +266,15 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const point = at(event, tool === "pen" || tool === "highlighter");
       if (tool === "select") startSelect(event, point);
       else if (tool === "eraser") {
-        const draft: Draft = { tool: "erase", id: event.pointerId, type: event.pointerType, radius: ERASER_RADIUS, erased: new Set() };
+        const draft: Draft = { tool: "erase", id: event.pointerId, type: event.pointerType, radius: ERASER_RADIUS, erased: new Set(), at: point };
         set(draft); eraseAt(draft, point);
       } else if (tool === "laser") {
         set({ tool: "laser", id: event.pointerId, type: event.pointerType });
         setTrails(t => [...t, { id: event.pointerId, points: [[point[0], point[1], performance.now()]] }]);
       } else {
-        set({ tool: "draw", kind: tool, id: event.pointerId, type: event.pointerType, points: [point], start: point, ruled: false, predicted: [], anchor: point });
+        const start: Draft = { tool: "draw", kind: tool, id: event.pointerId, type: event.pointerType, points: [point], start: point, ruled: false, predicted: [], anchor: point, wet: !!wet };
+        set(start);
+        if (start.wet) { wet!.begin(); drawWet(start); }
         holdStill();
       }
     };
@@ -240,15 +283,20 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     const snap = () => {
       if (current?.tool !== "draw" || current.ruled) return;
       const scale = live.current.scale || 1, shape = recogniseShape(current.points, scale);
-      if (shape) { set({ ...current, points: shape.points, ruled: true, predicted: [], snapped: "shape" }); return; }
-      if (isRoughlyStraight(current.points, scale)) set({ ...current, points: [current.start, snapLevel(current.start, current.points[current.points.length - 1])], ruled: true, predicted: [], snapped: "line" });
+      if (shape) { put({ ...current, points: shape.points, ruled: true, predicted: [], snapped: "shape" }); return; }
+      if (isRoughlyStraight(current.points, scale)) put({ ...current, points: [current.start, snapLevel(current.start, current.points[current.points.length - 1])], ruled: true, predicted: [], snapped: "line" });
     };
     const holdStill = () => { clearTimeout(hold); hold = window.setTimeout(snap, HOLD_MS); };
     const move = (event: PointerEvent) => {
       if (!current || event.pointerId !== current.id) return;
       const events = event.getCoalescedEvents?.() ?? [];
       const points = (events.length ? events : [event]).map(e => at(e));
-      if (current.tool === "erase") { for (const p of points) eraseAt(current, p); return; }
+      if (current.tool === "erase") {
+        for (const p of points) eraseAt(current, p);
+        // A finger or stylus shows no pointer while it touches, so the eraser is drawn under it (Tim, 30 Nov 2026).
+        if (current.type !== "mouse") { current.at = points[points.length - 1]; set(current); }
+        return;
+      }
       if (current.tool === "marquee") { set({ ...current, end: points[points.length - 1] }); return; }
       if (current.tool === "corner") {
         const end = points[points.length - 1], shape = chosenShape(live.current.strokes, live.current.selected);
@@ -272,22 +320,35 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       const end = points[points.length - 1];
       // A snapped shape stays put until the pen lifts; a snapped or ruled line follows the pen, level when nearly level.
       if (current.snapped === "shape") return;
-      if (current.snapped === "line" || live.current.settings.straight || event.shiftKey) { set({ ...current, points: [current.start, snapLevel(current.start, end)], ruled: true, predicted: [] }); return; }
+      if (current.snapped === "line" || live.current.settings.straight || event.shiftKey) {
+        penProbe()?.moved(event, events.length ? events : [event], []);
+        put({ ...current, points: [current.start, snapLevel(current.start, end)], ruled: true, predicted: [] });
+        return;
+      }
       const scale = live.current.scale || 1;
       if (Math.hypot(end[0] - current.anchor[0], end[1] - current.anchor[1]) * scale > HOLD_PX) { current = { ...current, anchor: end }; holdStill(); }
       let next = current.points;
       for (const p of points) next = addPoint(next, p, CAPTURE_SPACING / Math.max(live.current.scale, 0.01));
       // The browser's guess at where the pen goes next is drawn on the end of the live stroke to hide lag, and is
       // replaced by each new reading, so it is never kept.
-      const predicted = (event.getPredictedEvents?.() ?? []).slice(0, 2).map(e => at(e));
-      if (next !== current.points || predicted.length || current.predicted.length || current.ruled) set({ ...current, points: next, ruled: false, predicted });
+      const ahead = (event.getPredictedEvents?.() ?? []).slice(0, 2), predicted = ahead.map(e => at(e));
+      const changed = next !== current.points || predicted.length > 0 || current.predicted.length > 0;
+      // After a held Shift the stroke goes back to freehand.
+      if (changed || current.ruled) {
+        penProbe()?.moved(event, events.length ? events : [event], ahead);
+        put({ ...current, points: next, ruled: false, predicted });
+      }
       // If the pen comes to rest, take the guess away rather than leave it overshooting until the pen lifts.
       clearTimeout(settle);
-      if (predicted.length) settle = window.setTimeout(() => { if (current?.tool === "draw" && current.predicted.length) set({ ...current, predicted: [] }); }, 60);
+      if (predicted.length) settle = window.setTimeout(() => {
+        if (current?.tool !== "draw" || !current.predicted.length) return;
+        put({ ...current, predicted: [] });
+      }, 60);
     };
     const up = (event: PointerEvent) => {
       if (!current || event.pointerId !== current.id) return;
       const done = current; set(undefined);
+      if (done.tool === "draw") penProbe()?.lifted();
       clearTimeout(hold);
       try { el.releasePointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
       if (event.type === "pointercancel") return;
@@ -318,6 +379,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       let nearest: Element | undefined, best = Infinity;
       for (const layer of stage.querySelectorAll(".qb-annotations.qb-annotating")) {
         const r = layer.getBoundingClientRect();
+        if (!r.width && !r.height) continue; // A hidden page takes no margin strokes.
         const d = Math.hypot(Math.max(r.left - event.clientX, 0, event.clientX - r.right), Math.max(r.top - event.clientY, 0, event.clientY - r.bottom));
         if (d < best) { best = d; nearest = layer; }
       }
@@ -345,8 +407,13 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       el.removeEventListener(INK_ADD, added);
       window.removeEventListener(SHAPE_EVENT, dropShape);
       setDraft(undefined);
+      cancelAnimationFrame(wetFrame);
+      clearWet(canvas);
     };
-  }, [active, sparkleId]);
+  }, [active, sparkleId, dryOnly]);
+  // The wet ink comes off as soon as the page shows the stroke some other way: the finished stroke (in the same render
+  // that commits it), a snapped shape or line, or nothing at all when the stroke is dropped.
+  useLayoutEffect(() => { if (!(draft?.tool === "draw" && onWet(draft))) clearWet(wetCanvas.current); }, [draft, strokes]);
 
   // The laser trail fades out behind the pointer.
   useEffect(() => {
@@ -364,15 +431,41 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   const visible = draft?.tool === "change" ? transformStrokes(kept, selected, draft.change) : draft?.tool === "corner" ? reshape(kept, draft.group, draft.v) : kept;
   if (!active && !visible.length && !trails.length) return null;
   const s = settings;
-  const pending: Stroke | undefined = draft?.tool === "draw" ? { id: "pending", kind: draft.kind, colour: draft.kind === "highlighter" ? s.highlighterColour : s.penColour, size: draft.kind === "highlighter" ? s.highlighterSize : s.penSize, scale: scale || 1, points: draft.predicted.length ? [...draft.points, ...draft.predicted] : draft.points, ruled: draft.ruled } : undefined;
+  const pending: Stroke | undefined = draft?.tool === "draw" && !onWet(draft) ? { id: "pending", kind: draft.kind, colour: draft.kind === "highlighter" ? s.highlighterColour : s.penColour, size: draft.kind === "highlighter" ? s.highlighterSize : s.penSize, scale: scale || 1, points: draft.predicted.length ? [...draft.points, ...draft.predicted] : draft.points, ruled: draft.ruled } : undefined;
   const path = (stroke: Stroke, key: string) => <InkPath key={key} stroke={stroke}/>;
-  return <svg ref={svg} className={`qb-annotations${active ? ` qb-annotating qb-tool-${s.tool}` : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" data-strokes={visible.length}>
+  // The page's ink and the wet ink canvas share one group, which multiplies with the page as a whole: inside it the wet
+  // stroke paints over earlier ink just as the finished stroke will (Tim, 9 Dec 2026: dry ink showed through wet ink).
+  return <div className="qb-ink-stack"><svg ref={svg} className={`qb-annotations${active ? ` qb-annotating qb-tool-${s.tool}` : ""}`} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true" data-strokes={visible.length} style={hit !== undefined ? { pointerEvents: "none" } : undefined}>
+    {hit !== undefined && active && <path className="qb-ink-hit" d={hit} fill="transparent" fillRule="evenodd" style={{ pointerEvents: "all" }}/>}
     <g className="qb-ink-highlighter">{visible.filter(stroke => stroke.kind === "highlighter").map(stroke => path(stroke, stroke.id))}{pending?.kind === "highlighter" && path(pending, "pending")}</g>
     <g className="qb-ink-pen">{visible.filter(stroke => stroke.kind === "pen" && !isSparkle(stroke.colour)).map(stroke => path(stroke, stroke.id))}{pending?.kind === "pen" && !isSparkle(pending.colour) && path(pending, "pending")}</g>
     <SparkleInk strokes={pending?.kind === "pen" && isSparkle(pending.colour) ? [...visible, pending] : visible} width={width} height={height} id={sparkleId}/>
     {selecting && <Selection strokes={visible} selected={selected} draft={draft} scale={scale || 1} page={{ width, height }}/>}
+    {draft?.tool === "erase" && draft.at && draft.type !== "mouse" && <EraserMark at={draft.at} scale={scale || 1}/>}
     <g className="qb-ink-laser">{trails.map(trail => <path key={trail.id} d={strokePath(trail.points.map(p => [p[0], p[1]]))} stroke="#ff2a2a" strokeWidth={5 / Math.max(scale, 0.01)} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}</g>
-  </svg>;
+  </svg>{active && !dryOnly && <canvas ref={wetCanvas} className="qb-wet-ink" aria-hidden="true"/>}</div>;
+}
+
+/** The live stroke is on the wet ink canvas from start to lift, whenever the layer has one. */
+const onWet = (d: Extract<Draft, { tool: "draw" }>) => !!d.wet;
+/** Empties the canvas and gives back its memory (every page has one); the next stroke sizes it again. */
+function clearWet(canvas: HTMLCanvasElement | null) {
+  if (canvas && canvas.width) { canvas.width = 0; canvas.height = 0; }
+}
+
+/**
+ * The eraser drawn where a finger or stylus is rubbing out, at the size of the eraser pointer a mouse shows: its dotted
+ * target marks the point that rubs out. Screen only, like all ink tools.
+ */
+function EraserMark({ at, scale }: { at: Point; scale: number }) {
+  return <g className="qb-eraser-mark" transform={`translate(${at[0]} ${at[1]}) scale(${1 / scale}) translate(-6.5 -6.5)`} pointerEvents="none" data-eraser="true">
+    <g transform="translate(-3.7 -3.86) rotate(35 20 20)">
+      <rect x="11" y="14" width="18" height="11" rx="1.5" fill="#f4b3cb"/><rect x="11.6" y="20.6" width="16.8" height="3.8" rx="1" fill="#de86a9"/>
+      <rect x="11" y="14" width="18" height="11" rx="1.5" fill="none" stroke="#33415c" strokeWidth="1.3"/>
+    </g>
+    <g stroke="#33415c" strokeWidth="1" strokeDasharray="1.5 1.5"><line x1="1" y1="6.5" x2="12" y2="6.5"/><line x1="6.5" y1="1" x2="6.5" y2="12"/></g>
+    <circle cx="6.5" cy="6.5" r="1.6" fill="#33415c"/>
+  </g>;
 }
 
 /** The chosen ink's dashed box with its turn handle (top) and resize handle (corner), and the box being dragged. */

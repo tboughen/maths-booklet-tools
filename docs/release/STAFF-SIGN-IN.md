@@ -15,13 +15,77 @@ each Access application needs its own token: a request to the second app is
 redirected to the team sign-in page, which a background request cannot follow,
 so the bank fails with "network error". This happened on 31 October.
 
-Named guests (rule group `MathsDock guests`) therefore cannot sign in for now.
-Letting guests use the tools but not the bank needs a check in the Worker (the
-Access token's email), not a second path-based application.
+Guest teachers from other schools are let in by a second policy on the same
+application (see Guests below), and the Worker, not a second path-based
+application, keeps them out of the question bank.
 
 `preview.mathsdock.co.uk` is added back to the application once the preview
 Worker has been deployed to that custom domain; until then the name does not
 resolve and Access would redirect to it after sign-in.
+
+## Guests
+
+Tim decided on 9 December 2026 that teachers from other schools may have
+temporary access: the diagram tools, Live tools, the Worksheet, Starter and
+Booklet builders, and the Resource library to view, download and Present. Exam
+papers stay school-only, except for a guest marked "Exam papers" (a teacher at
+another Edexcel school, Tim 9 December 2026), who may also read `/bank/*`.
+Problem reports, library feedback and requests, and the list of shared classes
+stay school-only for every guest.
+
+- **Who is who.** `STAFF_DOMAINS` (in `wrangler.jsonc`, `hanleycastlehs.org.uk`)
+  names the school's email domains. Anyone else is a guest only while they are on
+  the guest list and not past their last day. Without `STAFF_DOMAINS` the Worker
+  answers 503 (fails closed), and the promoter refuses to deploy.
+- **The guest list** is `site-access/guests.json` in the `BANK` bucket. Tim (and
+  anyone in the Worker secret `GUEST_ADMINS`, comma-separated emails) edits it in
+  Settings > Guests through `GET`, `POST` and `DELETE /api/guests`. A guest has an
+  email, a last day (default 30 days, at most a year), an optional note and an
+  optional `papers: true`.
+- **Access.** The application has an Allow policy for the Access group `MathsDock
+  guests`. Every change to the list rewrites that group through the Cloudflare
+  API, so adding a guest needs no dashboard visit; ending a guest also revokes
+  their Access sessions. This needs three Worker secrets: `CF_API_TOKEN` (an API
+  token with Account > Access: Organizations, Identity Providers, and Groups >
+  Edit), `CF_ACCOUNT_ID` and `ACCESS_GUEST_GROUP_ID`. Without them the list is
+  still kept, but guests cannot sign in, and Settings says so.
+- **The Worker check.** `route()` in `site-worker.mjs` decides who is asking
+  (`guest-access.mjs`, `whoIsIt`) before each handler. A guest reaches only the
+  paths `guestMay()` allows; a guest past their last day, or anyone else Access
+  let in, is refused. `run_worker_first` covers all of `/bank/*`, so the static
+  catalogue files go through the same check. Staff and the release service token
+  are unaffected. A token without an email counts as the release service token only
+  when it carries a `common_name` (and, if the Worker secret
+  `RELEASE_SERVICE_TOKEN_ID` is set, only when that is its client ID).
+- **Every night** at 03:15 UTC (the Worker's cron trigger) guests past their
+  last day leave the list and the group and are signed out, and the group is
+  rewritten from the list, undoing any hand edits.
+
+### One-off dashboard setup (Tim)
+
+Do this only after the release that contains the Worker check is live. Before
+then, a guest let in by Access could reach the question bank.
+
+1. Zero Trust > Access > Access groups (Reusable components > Groups): create or
+   edit `MathsDock guests`. Include rule: Emails, add the first guest. Save, and
+   copy the group ID from its address or details.
+2. Access > Applications > `MathsDock question bank` > Policies: add an Allow
+   policy `MathsDock guests` whose Include is the group `MathsDock guests`. Keep
+   `School staff only` and `Release checks` as they are.
+3. My Profile > API Tokens > Create token > Custom token, named `MathsDock site
+   guests`: Account > Access: Organizations, Identity Providers, and Groups >
+   Edit, for this account only. Copy the token.
+4. Workers & Pages > `mathsdock` > Settings > Variables and Secrets: add three
+   **Secrets** (secrets survive deploys; plain variables do not): `CF_API_TOKEN`
+   (the token), `CF_ACCOUNT_ID` (Account ID, shown on the account home page) and
+   `ACCESS_GUEST_GROUP_ID` (from step 1). Add the secret `GUEST_ADMINS` with
+   Tim's school email.
+5. Open Settings > Guests on the site: it should say guest sign-in is set up.
+6. Optional, tighter: add the secret `RELEASE_SERVICE_TOKEN_ID` with the release
+   service token's Client ID, so no other email-less token counts as it.
+7. After adding the first guest, check from the guest's sign-in that
+   `https://mathsdock.co.uk/bank/catalogue-index.json` and
+   `https://mathsdock.co.uk//bank/catalogue-index.json` do not show the catalogue.
 
 ## How bank files are served
 
@@ -29,7 +93,7 @@ resolve and Access would redirect to it after sign-in.
   immutable keys `bank/assets/sha256/<sha256>.<pdf|png>`.
 - The website Worker (`scripts/cloudflare/site-worker.mjs`, `main` in
   `wrangler.jsonc`) reads them through the `BANK` R2 binding. `run_worker_first`
-  limits the script to `/bank/assets/*`, `/library-data/*` (Resource library), `/api/report` and the `/api/library/*` routes (feedback, cover, edit), `/api/present/ink` and `/api/pens`; every other path is plain Workers Static
+  limits the script to `/bank/*` (static except `/bank/assets/*`; run first so guests stay out), `/library-data/*` (Resource library), `/api/report`, `/api/guests` and the `/api/library/*` routes (feedback, cover, edit), `/api/present/ink`, `/api/pens`, `/api/settings` and `/api/settings/classes`; every other path is plain Workers Static
   Assets.
 - The browser fetches them from the same origin (`/bank/assets/...`), so the
   Access cookie covers them. There is no public asset origin and no CORS policy
@@ -58,6 +122,11 @@ resolve and Access would redirect to it after sign-in.
   records in the `BANK` bucket under `present-ink/<hash of their email>/` (`docs/tools/PRESENT-BOOKLETS.md`).
 - `GET` and `PUT /api/pens` (the screen pen's pens and highlighters) check the same token and keep one small
   object for each teacher in the `BANK` bucket at `pen-settings/<hash of their email>.json` (under 8 KB).
+- `GET` and `PUT /api/settings` (each teacher's Settings: teacher code and preferences, `docs/tools/SETTINGS-PAGE.md`)
+  check the same token and keep one small object for each teacher at `teacher-settings/<hash of their email>.json`
+  (under 16 KB). GET also returns the teacher's own sign-in email and display name, for the Settings page.
+- `GET /api/settings/classes` checks the same token and lists the classes teachers have chosen to share this school year,
+  with the booklet and side Present last stopped at: place only, never ink or email addresses (`docs/tools/SETTINGS-PAGE.md`, My classes).
 - Responses use `Cache-Control: private, max-age=31536000, immutable`, support
   `Range` (PDF.js) and `HEAD`, and carry `X-Robots-Tag: noindex`.
 
@@ -94,5 +163,5 @@ downloads keep working. Its "open in editor" links point at
 address (such as `/tools/venn`), and a teacher signs in once when they follow one.
 Page addresses are served as the site's `index.html` by the assets
 `single-page-application` fallback, so the one Access application covering the
-whole domain gates them; only `/bank/assets/*`, `/library-data/*`, `/api/report` and the `/api/library/*`, `/api/present/ink` and `/api/pens` routes run the Worker script.
-Guests cannot follow them until the Worker-side guest split exists.
+whole domain gates them; only `/bank/*`, `/library-data/*`, `/api/report`, `/api/guests` and the `/api/library/*`, `/api/present/ink`, `/api/pens`, `/api/settings` and `/api/settings/classes` routes run the Worker script.
+Guests can follow them once they are on the guest list.

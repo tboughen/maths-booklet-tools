@@ -46,7 +46,7 @@ test("the tool switcher lists every tool, marks the current one and fits a phone
   await page.goto("/tools/number-line");
   await current(page).locator(".tool-switcher-button").click();
   const panel = page.getByRole("dialog", { name: "Switch diagram tool" });
-  await expect(panel.locator(".tool-switcher-groups").getByRole("link")).toHaveCount(27);
+  await expect(panel.locator(".tool-switcher-groups").getByRole("link")).toHaveCount(30);
   await expect(panel.locator('[aria-current="page"]')).toHaveText("Number lines");
   const [box, view] = [(await panel.boundingBox())!, page.viewportSize()!];
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -67,7 +67,7 @@ test("home and overview keep the two sections distinct; bare and existing URLs s
     page.getByRole("main", { name: "Home", exact: true }),
   ).toBeVisible();
   await current(page)
-    .getByRole("link", { name: /^Diagram builder Create/ })
+    .getByRole("link", { name: "Open diagram builder", exact: true })
     .click();
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
@@ -81,7 +81,7 @@ test("home and overview keep the two sections distinct; bare and existing URLs s
     page.getByRole("main", { name: "Home", exact: true }),
   ).toBeVisible();
   await current(page)
-    .getByRole("link", { name: /^Diagram builder Create/ })
+    .getByRole("link", { name: "Open diagram builder", exact: true })
     .click();
   await expect(
     page.getByRole("heading", { name: "Diagram builder", exact: true }),

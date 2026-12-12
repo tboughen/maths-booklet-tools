@@ -71,9 +71,9 @@ it("creates a machine with a blank output, works it out only on request and prin
   expect(done.envelope.document.machines[0].end).toEqual({ text: "10", show: "hidden" });
   expect(done.envelope.document.machines[1].steps.map((s) => s.op.text)).toEqual(["+ 8", "÷ 3"]);
   const pupil = await (await fetch(done.downloads.svg.url)).text();
-  expect(pupil).not.toContain("#b0125b");
+  expect(pupil).not.toContain("#cc0000");
   const answers = await call(client, "revise_diagram", { kind: "function-machine", envelope: done.envelope, baseHash: done.contentHash, operations: [], outputView: "answer" });
-  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#b0125b");
+  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#cc0000");
 
   const wrong = await call(client, "revise_diagram", {
     kind: "function-machine",

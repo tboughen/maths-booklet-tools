@@ -16,6 +16,7 @@ import { ToolPageContext } from "./toolPage";
 import { DocumentChangeContext } from "../editor-kit/documentChange";
 import type { WorkPlace } from "./recentWork";
 import { upgradeLegacyLink } from "./routes";
+import { syncSettings, useIsGuest } from "./siteSettings";
 import {
   AssessmentPage,
   bookletTools,
@@ -24,6 +25,10 @@ import {
   StarterPage,
   BookletPage,
   LibraryPage,
+  SettingsPage,
+  LiveToolsPage,
+  StaffOnlyPage,
+  PenLabPage,
   DiagramBuilderPage,
   HomePage,
   sectionName,
@@ -100,6 +105,8 @@ const here = () => location.pathname + location.search + location.hash;
 export default function SiteApp() {
   const [section, setSection] = useState(() => readSection());
   const page: PageId = section === "paper-builder" ? "question-bank" : section;
+  // A guest teacher from another school sees a short note on the school-only pages instead (StaffOnly.tsx).
+  const guest = useIsGuest();
   const [visited, setVisited] = useState<PageId[]>([page]);
   const remembered = useRef<Partial<Record<SectionId, string>>>({});
   const host = useRef<HTMLDivElement>(null);
@@ -116,6 +123,10 @@ export default function SiteApp() {
     )
       return;
     focusPending.current = !focusVisiblePage(host.current);
+  }, []);
+  // Each teacher's settings follow them between computers (siteSettings.ts); once, when the site opens.
+  useEffect(() => {
+    if (!embeddedInBooklet) void syncSettings();
   }, []);
   useEffect(() => {
     const back = () => {
@@ -248,7 +259,7 @@ export default function SiteApp() {
       {visited.includes("question-bank") && (
         <div className="site-page" hidden={page !== "question-bank"}>
           <LazyPage onReady={pageReady}>
-            <QuestionBank active={page === "question-bank"} />
+            {guest ? <StaffOnlyPage active={page === "question-bank"} /> : <QuestionBank active={page === "question-bank"} />}
           </LazyPage>
         </div>
       )}
@@ -286,10 +297,31 @@ export default function SiteApp() {
           </LazyPage>
         </div>
       )}
+      {visited.includes("settings") && (
+        <div className="site-page" hidden={page !== "settings"}>
+          <LazyPage onReady={pageReady}>
+            <SettingsPage active={page === "settings"} />
+          </LazyPage>
+        </div>
+      )}
+      {visited.includes("live-tools") && (
+        <div className="site-page" hidden={page !== "live-tools"}>
+          <LazyPage onReady={pageReady}>
+            <LiveToolsPage active={page === "live-tools"} />
+          </LazyPage>
+        </div>
+      )}
+      {visited.includes("pen-lab") && (
+        <div className="site-page" hidden={page !== "pen-lab"}>
+          <LazyPage onReady={pageReady}>
+            <PenLabPage active={page === "pen-lab"} />
+          </LazyPage>
+        </div>
+      )}
       {visited.includes("assessment-follow-up") && (
         <div className="site-page" hidden={page !== "assessment-follow-up"}>
           <LazyPage onReady={pageReady}>
-            <AssessmentPage active={page === "assessment-follow-up"} />
+            {guest ? <StaffOnlyPage active={page === "assessment-follow-up"} /> : <AssessmentPage active={page === "assessment-follow-up"} />}
           </LazyPage>
         </div>
       )}

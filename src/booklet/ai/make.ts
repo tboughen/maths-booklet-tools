@@ -116,14 +116,16 @@ export async function makeBooklet(o: MakeOptions, brief: BookletBrief, onProgres
       lessonName: "",
       lessonBadge: "",
       lessonNumbered: true,
+      profile: "standard",
       notation: "maths",
       intro: plan.intro,
+      front: null,
       firstLessonNumber: 1,
       lessons,
       retrieval: null,
       revision: null,
       part: null,
-      maxSides: 64,
+      maxSides: 60,
     },
   };
   return { booklet, plan, flags, usage, failed, model };

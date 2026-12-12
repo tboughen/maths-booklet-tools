@@ -176,7 +176,7 @@ test("pictograms: rows edit from the chart, the key can be hidden and hidden row
   await expect(symbols()).toHaveCount(7);
   await page.getByLabel("Teacher copy: show answers").check();
   await expect(art.locator("line[stroke-dasharray]")).toHaveCount(0);
-  await expect(art.locator("[stroke='#b0125b']")).toHaveCount(6);
+  await expect(art.locator("[stroke='#cc0000']")).toHaveCount(6);
   await page.getByLabel("Teacher copy: show answers").uncheck();
   await page.getByRole("button", { name: "Edit row: Tuesday" }).click();
   const field = page.getByLabel("Value for Tuesday");
@@ -206,8 +206,8 @@ test("scatter graphs: points edit from the graph, hidden answers stay saved and 
   await expect(crosses("black")).toHaveCount(11);
   await expect(art.locator("line")).toHaveCount(0);
   await page.getByLabel("Teacher copy: show answers").check();
-  await expect(crosses("#b0125b")).toHaveCount(1);
-  await expect(art.locator("line[stroke='#b0125b']")).toHaveCount(1);
+  await expect(crosses("#cc0000")).toHaveCount(1);
+  await expect(art.locator("line[stroke='#cc0000']")).toHaveCount(1);
   await page.getByLabel("Teacher copy: show answers").uncheck();
   await page.getByRole("button", { name: "Edit point 1: (2, 1)" }).click();
   const x = page.getByLabel("Point 1 x");
@@ -258,7 +258,7 @@ test("histograms, frequency polygons and cumulative frequency share one class ta
   const outlines = (ink: string) => art.locator(`rect[fill='none'][stroke='${ink}']`);
   await expect(outlines("black")).toHaveCount(4);
   await page.getByLabel("Teacher copy: show answers").check();
-  await expect(outlines("#b0125b")).toHaveCount(1);
+  await expect(outlines("#cc0000")).toHaveCount(1);
   await page.getByLabel("Teacher copy: show answers").uncheck();
   // A bar opens its frequency; a density above the axis is a specific error that blocks export.
   await page.getByRole("button", { name: /Edit class 1: 0 to 2.5/ }).click();
@@ -303,7 +303,7 @@ test("box plots: values edit from the plot, hidden values stay answers and an em
   // Year 11 is hidden for pupils; Year 7 prints its five 1 cm lines.
   await expect(ends("black")).toHaveCount(5);
   await page.getByLabel("Teacher copy: show answers").check();
-  await expect(ends("#b0125b")).toHaveCount(5);
+  await expect(ends("#cc0000")).toHaveCount(5);
   await page.getByLabel("Teacher copy: show answers").uncheck();
   // A plot opens its median; a value out of order is a specific error that blocks export.
   await page.getByRole("button", { name: /Edit box plot 2/ }).click();
@@ -336,7 +336,7 @@ test("stem-and-leaf diagrams: rows edit from the diagram, hidden leaves and an e
   // Pupils see three empty ruled rows and an empty key box.
   await expect(ink("black")).toHaveText(["Key:"]);
   await page.getByLabel("Teacher copy: show answers").check();
-  await expect(ink("#b0125b")).toHaveCount(3 + 12 + 2);
+  await expect(ink("#cc0000")).toHaveCount(3 + 12 + 2);
   await page.getByLabel("Teacher copy: show answers").uncheck();
   // A row opens its leaves; a two-digit leaf is a specific error that blocks export.
   await page.getByRole("button", { name: "Edit row 2: stem 14" }).click();
@@ -368,7 +368,7 @@ test("time series graphs: values edit from the graph, hidden values stay answers
   // Pupils see a labelled blank grid: twelve hidden values, so twelve crosses and eleven lines are answers.
   await expect(ink("black")).toHaveCount(0);
   await page.getByLabel("Teacher copy: show answers").check();
-  await expect(ink("#b0125b")).toHaveCount(12 + 11);
+  await expect(ink("#cc0000")).toHaveCount(12 + 11);
   await page.getByLabel("Teacher copy: show answers").uncheck();
   // A time opens its value; a word is a specific error that blocks export.
   await page.getByRole("button", { name: "Edit time 1: 1 2023" }).click();

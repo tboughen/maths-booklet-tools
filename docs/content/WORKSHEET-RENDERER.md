@@ -32,7 +32,17 @@ The MCP tool (step 2), a small browser editor (step 3) and A4 booklets (step 4) 
   (cells supplied, blank or hidden; omit `columns` and the first row becomes the shaded heading
   row with the same cell states, for a table of values along the page whose x row has blanks or
   hidden answers, P11, 16 Nov 2026; a table keeps its natural width with cells at least 14 mm,
-  every cell centred, as in booklets, and only stretches to the column when it needs the room), `choice` (circle one or tick one), `answerLine` (prefix,
+  every cell centred, as in booklets, and only stretches to the column when it needs the room; a
+  cell with `tally: true` holds its count, a whole number from 0 to 40, and prints it as tally
+  marks: Edexcel five-bar gates (four strokes crossed by a fifth from bottom left to top right),
+  a gap, then the strokes left over, in the table's ink, sized from the table's text and
+  left-aligned 2.5 mm into the cell. Supplied prints the marks on both copies, blank leaves the
+  usual answer-row space for the pupil's tallies (its count may be left empty), hidden prints the
+  marks in the answer colour on the answers copy only. A tally column keeps room for the largest
+  count saved in it, or for 25 strokes when none of its cells has a count, so pupils have room to
+  draw. A count of 0 has no marks: a given 0 stays empty, and a hidden 0 is written as 0 in the
+  answer style on the answers copy, so it never looks like a blank. Word draws the same strokes as
+  a small inline picture. A tally wider than its column is reported, never shrunk (SP1.07, Dec 2026)), `choice` (circle one or tick one), `answerLine` (prefix,
   suffix, inline groups, and a saved answer of up to 160 characters, printed only on the answers copy;
   raised from 60 on 14 November 2026 at Tim's choice, R27. An answer wider than its line is still
   reported, so the maker shortens it or gives it a longer line rather than letting it run past;
@@ -78,6 +88,10 @@ The Worksheets page edits a sheet without the AI or the JSON. Every change is on
   (answer lines, choices, and blank or hidden table cells); the teacher can change it.
 - **Stage band** (each question): a label starts a new band above the question; empty removes it.
   A band on a column's first question is flagged, since that question sits under the heading.
+- **Tally marks** (each table cell): a tick box beside the cell's state makes its text a tally
+  count, printed as five-bar gates in the preview and every export. One undoable step; a cell whose
+  text is not a whole number from 0 to 40 is refused with that message. A first row holding a tally
+  cannot become printed headings.
 - **Hidden working** (each question and part): several lines, closed until used. Never printed.
 - **Grid paper**: Add grid paper puts squared paper as wide as the card (whole centimetres) and
   60 mm tall before the card's closing answer lines. Style, width, height and blank axes (origin and

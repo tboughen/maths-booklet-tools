@@ -59,3 +59,4 @@
   .qb-paper-list li > span:nth-child(2) { flex-basis: 150px; }
   .qb-paper-panel > .qb-small { display: none; }
 }
+.qb-review-note { margin: 0 0 12px; padding: 8px 12px; border-left: 4px solid #b26a00; background: #fff6e5; color: #4a3200; font-size: 14px; }

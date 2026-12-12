@@ -18,7 +18,7 @@ export const ANSWER_STATES = ["supplied", "zero", "blank", "answerLine", "hidden
 export type AnswerState = (typeof ANSWER_STATES)[number];
 
 /** The house answer colour for saved answers revealed on answers copies (dark pink, B/W safe). */
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 
 export interface AnswerSlot {
   /** Where the slot lives in the saved document, e.g. "document.regions.3". */

@@ -5,30 +5,88 @@ export interface MathsToolsState {
   /** `c` is the point it turns about, in mm from its middle along and across it (the middle when absent). */
   ruler?: { x: number; y: number; t: number; c?: P };
   protractor?: { x: number; y: number; t: number };
-  compasses?: { x: number; y: number; r: number; a: number };
+  /** `flip` -1: mirrored left to right (the flip button also mirrors `a`), so the hinge stays on top (Tim, 30 Nov 2026). */
+  compasses?: { x: number; y: number; r: number; a: number; flip?: 1 | -1 };
   trace?: TracingPaper;
   loupe: boolean;
 }
 export type MathsTool = "ruler" | "protractor" | "compasses" | "trace";
 
 /** Ink on the tracing paper, in mm on the paper (its middle is 0, 0), so it moves, turns and flips with it. */
-export interface PaperStroke { kind: "pen" | "highlighter"; colour: string; size: number; points: P[] }
+/** `ruled`: a straight line or shape, drawn with sharp corners rather than smoothed. */
+export interface PaperStroke { kind: "pen" | "highlighter"; colour: string; size: number; points: P[]; ruled?: boolean }
 /** What was under the paper when copied: a picture placed in mm about the paper's middle at that moment. */
 export interface PaperCopy { src: string; at: P; w: number; h: number; t: number; flip: 1 | -1 }
+/** The sheet's left, top, right and bottom edges in mm on the paper (as its ink), so resizing never moves the ink. */
+export type PaperBox = [number, number, number, number];
 /**
- * The tracing paper: its middle (frame pixels), turn (radians) and whether it is flipped over. A centre of rotation
- * (frame pixels) pins it to the page; `tPin` is its turn when pinned, so the readout says how far it has turned since.
+ * The tracing paper: where its ink's 0, 0 lies (frame pixels), turn (radians), whether it is flipped over and the
+ * sheet's edges about that point. A centre of rotation (frame pixels) pins it to the page; `tPin` is its turn when
+ * pinned, so the readout says how far it has turned since.
  */
-export interface TracingPaper { x: number; y: number; t: number; flip: 1 | -1; centre?: P; tPin: number; pinning?: boolean; ink: PaperStroke[]; copy?: PaperCopy }
+export interface TracingPaper { x: number; y: number; t: number; flip: 1 | -1; box: PaperBox; centre?: P; tPin: number; pinning?: boolean; ink: PaperStroke[]; copy?: PaperCopy }
 export const PAPER_W = 120, PAPER_H = 90, PAPER_SNAP = 2.5;
-export const newTracingPaper = (): TracingPaper => ({ x: NaN, y: NaN, t: 0, flip: 1, tPin: 0, ink: [] });
+/** The smallest sheet still holds its five buttons at a usual zoom; the largest is an A3 sheet. */
+export const PAPER_MIN: P = [80, 40], PAPER_MAX: P = [420, 297];
+/**
+ * The tools are drawn at printed size, so they grow and shrink with the page; their buttons and handles do not (Tim,
+ * 29 Nov 2026). Handles are drawn in "handle mm" and shown at `UI_PX` screen pixels each at any zoom: a turn handle is
+ * about 36 px across, halfway between the first size at 100% and the smaller one (Tim, 30 Nov 2026). `k` is pixels per printed mm; this is the scale that turns
+ * handle mm into printed mm.
+ */
+export const UI_PX = 3.1;
+export const handleScale = (k: number) => UI_PX / k;
+export const newTracingPaper = (): TracingPaper => ({ x: NaN, y: NaN, t: 0, flip: 1, box: [-PAPER_W / 2, -PAPER_H / 2, PAPER_W / 2, PAPER_H / 2], tPin: 0, ink: [] });
+/** The sheet's edges as drawn the right way up (unflipped), for the tab, buttons and turn handle. */
+export const paperSides = ({ box: [l, t, r, b], flip }: TracingPaper) => flip === 1 ? { l, t, r, b } : { l: -r, t, r: -l, b };
+/** The middle of the sheet in mm on the paper (as its ink). */
+export const paperMiddle = ({ box: [l, t, r, b] }: TracingPaper): P => [(l + r) / 2, (t + b) / 2];
+/**
+ * The sheet with the edges on side `sx` (-1 left, 1 right, 0 neither) and `sy` (-1 top, 1 bottom, 0 neither) taken to
+ * a paper point, the other edges staying still; never smaller than `PAPER_MIN` or larger than `PAPER_MAX`, and never
+ * pulled off a centre of rotation (`pin`, paper mm) that holds it to the page.
+ */
+export function resizePaperBox([l, t, r, b]: PaperBox, sx: number, sy: number, [px, py]: P, pin?: P): PaperBox {
+  const [minW, minH] = PAPER_MIN, [maxW, maxH] = PAPER_MAX, clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  if (sx < 0) l = Math.min(clamp(px, r - maxW, r - minW), pin?.[0] ?? Infinity);
+  if (sx > 0) r = Math.max(clamp(px, l + minW, l + maxW), pin?.[0] ?? -Infinity);
+  if (sy < 0) t = Math.min(clamp(py, b - maxH, b - minH), pin?.[1] ?? Infinity);
+  if (sy > 0) b = Math.max(clamp(py, t + minH, t + maxH), pin?.[1] ?? -Infinity);
+  return [l, t, r, b];
+}
 /** A frame point (pixels) on the paper, in paper mm; `k` is pixels per mm. */
 export const paperLocal = (p: TracingPaper, [x, y]: P, k: number): P => { const [lx, ly] = rot([(x - p.x) / k, (y - p.y) / k], -p.t); return [lx * p.flip, ly]; };
 /** A paper point (mm) back in frame pixels. */
 export const paperWorld = (p: TracingPaper, [lx, ly]: P, k: number): P => { const [wx, wy] = rot([lx * p.flip, ly], p.t); return [p.x + wx * k, p.y + wy * k]; };
-export const onPaper = ([lx, ly]: P) => Math.abs(lx) <= PAPER_W / 2 && Math.abs(ly) <= PAPER_H / 2;
+export const onPaper = ([l, t, r, b]: PaperBox, [lx, ly]: P) => lx >= l && lx <= r && ly >= t && ly <= b;
+/**
+ * The parts of a line of paper points that lie on the sheet, cut exactly where it crosses an edge, so ink put down
+ * from a smaller sheet ends where the sheet's edge hid it.
+ */
+export function clipToBox(points: P[], box: PaperBox): P[][] {
+  const [l, t, r, b] = box, runs: P[][] = [];
+  if (points.length === 1) return onPaper(box, points[0]) ? [[points[0]]] : [];
+  let run: P[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, ay] = points[i - 1], dx = points[i][0] - ax, dy = points[i][1] - ay;
+    // Liang–Barsky: the part of this segment inside the box, as t0..t1 along it.
+    let t0 = 0, t1 = 1, seen = true;
+    for (const [pp, q] of [[-dx, ax - l], [dx, r - ax], [-dy, ay - t], [dy, b - ay]]) {
+      if (pp === 0) { if (q < 0) seen = false; continue; }
+      const u = q / pp;
+      if (pp < 0) t0 = Math.max(t0, u); else t1 = Math.min(t1, u);
+    }
+    if (!seen || t0 > t1) { if (run.length) runs.push(run); run = []; continue; }
+    const from: P = [ax + dx * t0, ay + dy * t0], to: P = [ax + dx * t1, ay + dy * t1];
+    if (!run.length || t0 > 0) { if (run.length) runs.push(run); run = [from]; }
+    run.push(to);
+    if (t1 < 1) { runs.push(run); run = []; }
+  }
+  if (run.length) runs.push(run);
+  return runs;
+}
 /** A paper point (mm) kept on the paper: dragged past an edge, it slides along that edge. */
-export const keepOnPaper = ([lx, ly]: P): P => [Math.max(-PAPER_W / 2, Math.min(PAPER_W / 2, lx)), Math.max(-PAPER_H / 2, Math.min(PAPER_H / 2, ly))];
+export const keepOnPaper = ([l, t, r, b]: PaperBox, [lx, ly]: P): P => [Math.max(l, Math.min(r, lx)), Math.max(t, Math.min(b, ly))];
 /** How far the paper has turned since it was pinned (or since it came out), as a teacher says it. */
 export function turnedText(p: TracingPaper) {
   const d = Math.round(((deg(p.t - (p.centre ? p.tPin : 0)) % 360) + 360) % 360);
@@ -73,7 +131,12 @@ export function turnRulerAbout(r: { x: number; y: number; t: number; c?: P }, t:
   const c = r.c ?? [0, 0], was = rot(c, r.t), now = rot(c, t);
   return { ...r, t, x: r.x + (was[0] - now[0]) * k, y: r.y + (was[1] - now[1]) * k };
 }
-export const PROT_R = 60, PROT_BASE = 7;
+/**
+ * The protractor at the real size of the school's 10 cm protractor (Tim, 5 Dec 2026): 50 mm from the centre to the
+ * outside of the arc (0 to 180 is 100 mm along the base line), on a 4.6 mm base strip, so it matches a pupil's
+ * protractor on a page printed at 100%.
+ */
+export const PROT_R = 50, PROT_BASE = 4.6;
 export const COMP_MIN = 2, COMP_MAX = 180;
 export const deg = (r: number) => r * 180 / Math.PI, rad = (d: number) => d * Math.PI / 180;
 export const rot = ([x, y]: P, t: number): P => [x * Math.cos(t) - y * Math.sin(t), x * Math.sin(t) + y * Math.cos(t)];
@@ -82,11 +145,12 @@ export const snapAngle = (t: number) => { const d = ((deg(t) % 360) + 360) % 360
 export const angleText = (t: number) => `${Math.round(((deg(t) % 360) + 360) % 360)}°`;
 
 /** Where the compasses' parts are, in mm from the needle: pencil point, hinge, and the swing handle above it. */
-export function compassesShape(r: number, a: number) {
+export function compassesShape(r: number, a: number, flip: 1 | -1 = 1) {
   r = Math.max(COMP_MIN, Math.min(COMP_MAX, r));
   const p: P = [r * Math.cos(a), r * Math.sin(a)], L = r / 2 + 16, mid: P = [p[0] / 2, p[1] / 2];
-  // The hinge stays on the same side of the legs as they swing, so the handles never jump to the mirror side.
-  const perp: P = [Math.sin(a), -Math.cos(a)];
+  // The hinge stays on the same side of the legs as they swing, so the handles never jump to the mirror side; flipped
+  // over, it is on the other side.
+  const perp: P = [flip * Math.sin(a), -flip * Math.cos(a)];
   const h = Math.sqrt(Math.max(9, L * L - (r / 2) ** 2));
   const hinge: P = [mid[0] + perp[0] * h, mid[1] + perp[1] * h], top: P = [hinge[0] + perp[0] * 9, hinge[1] + perp[1] * 9];
   return { p, hinge, top, r };
@@ -108,7 +172,7 @@ export function pushOutRuler([x, y]: P, edge?: number): PushedOut | undefined {
   return choose([[y - top, [x, top]], [bottom - y, [x, bottom]], [x - left, [left, y]], [right - x, [right, y]]], edge);
 }
 export function pushOutProtractor([x, y]: P, edge?: number): PushedOut | undefined {
-  const R = PROT_R + 4, d = Math.hypot(x, y);
+  const R = PROT_R, d = Math.hypot(x, y);
   if (!((y <= 0 && d < R) || (y > 0 && y < PROT_BASE && Math.abs(x) < R))) return undefined;
   // Edges: 0 the base, 1 the arc (or the ends of the base strip, beside the arc).
   const around: P = y <= 0 ? (d ? [x * R / d, y * R / d] : [0, -R]) : [Math.sign(x || 1) * R, y];

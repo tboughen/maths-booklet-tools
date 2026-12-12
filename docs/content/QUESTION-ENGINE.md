@@ -1,0 +1,352 @@
+# Question engine
+
+Plan: [Plan: shadow questions in MathsDock](https://claude.ai/artifact/PtdBASQQ9amGuUFmuVMcp9) (Tim accepted every
+recommendation on 8 December 2026). Code: `packages/resource-core/src/engine/`.
+
+Every new-numbers question MathsDock makes should come from one engine: Question Bank shadows, Model board
+whiteboards, booklet practice and retrieval, silent starter slots and the "Another one" button. Claude writes a
+**question family** once; code makes every question after that.
+
+## Question families
+
+A family is one skill written as a small, tested code file (never text the browser runs from the bank). It holds:
+
+- `levels`: numbered 1, 2, 3 ... easiest first. Each level is a named mix of features that make the maths harder
+  (sign, fractions, axis scale, more steps), not just bigger numbers. **Every level stays inside the family's
+  objective** (no later objectives): A7.03 is positive gradients only, so no A7.03 level has a negative gradient.
+  Claude drafts levels from the scheme objective; Tim agrees them. They are a first guess until pupils' results check them.
+- `draw`: values for a level from a seeded random source. Never `Math.random`.
+- `problems`: every value rule the values break, in plain words (not neat, out of range, a hidden cue).
+- `answer` and `check`: the answer worked out two separate ways. The engine refuses any draw where they disagree.
+  Answers are exact (`engine/fraction.ts`): stacked fractions as `{3/4}`, never rounded decimals.
+- `key`: what makes two questions the same question.
+- `features`: what a set varies and covers.
+- `card`: the booklet card for the values. Given a template (for example the booklet's own Q1) it keeps that card's
+  layout exactly and only changes values, as Tim's Model board rule needs (7 December 2026). Families that draw
+  true-size pictures make their own card; a template can still pick its form (gm8.11's sketch form).
+- `version`: goes up whenever a change could alter the question a seed makes.
+
+## Seeds and saved questions
+
+`makeQuestion(family, level, seed)` always makes the same question for the same family version, level and seed.
+A saved question keeps its full card, as now, plus its reference (`{ family, version, level, seed }`). Opening a
+saved booklet, starter or Model board never makes a question again; editing a family makes a new version and old
+questions keep their saved cards (`remakeQuestion` refuses another version). Seed codes (`newSeed`) avoid 0/O and
+1/I/L so they can be read off a board.
+
+## Planned sets
+
+`makeSet(family, { levels, seed, avoid, locked })` builds whiteboards, a starter run or a practice stage as a set:
+
+- `levels` is the ramp, one level per question (for example `[1, 1, 2, 2, 2, 3]` for a starter run's core slots);
+- no repeats, nothing from `avoid` (the booklet's own questions, the original exam question);
+- next-door questions never share an answer and change as few features as they can;
+- feature values not used yet are preferred, so the set covers the cases its levels allow;
+- `locked` questions (Lock) stay exactly where they are.
+
+Each question in a set records its own seed, so Re-roll and Lock work on one question at a time. A question that
+had to avoid another (`makeQuestionAvoiding`) records the seed it moved to, so its ref alone always makes it again.
+
+## Checks every family passes before it goes live
+
+The engine enforces the value rules, the two answers and the set rules. The rest below is each family's own tests:
+
+`sampleFamily` makes samples and reports failures, distinct questions, the most common answer's share (to catch
+answers that cluster) and how often each feature value comes up. Each family's tests run, at least:
+
+1. 10,000 samples per level: no failures, the value rules kept, the two answers agree.
+2. Hidden cues: the most common answer stays a small share; every feature value appears.
+3. Fit: the card renders at printed size, with nothing shrunk, on the longest wording and widest numbers each level
+   allows, plus 200 samples (the full 10,000 nightly).
+4. The automated sign-off below, recorded in `signoffs.json`. Tim no longer checks sample sheets (12 Dec 2026).
+
+Pull requests run only the tests a change affects, so these run when a family or the engine changes.
+
+## Sign-off (automated, replaces Tim's sample-sheet check)
+
+Tim, 12 Dec 2026: "don't actually think it's sustainable for me to check a sample sheet". A new family, or a family
+whose `version` goes up, goes live once its sign-off is recorded. Nobody asks Tim to look at a sheet; only what the
+reviewer cannot settle reaches him. Code: `packages/resource-core/src/families/signoff.ts`.
+
+```
+node scripts/engine/engine.mjs signoff <family> <dir> --year 9      # 1. free checks + the two sheets (~5 s)
+#   then a cheap model answers <dir>/solver/questions.pdf blind      # 2. blind solver
+node scripts/engine/engine.mjs signoff-compare <dir>                 #    compares with the hidden key
+#   then one reviewer reads report.md + review-sheet.pdf             # 3. review
+node scripts/engine/engine.mjs signoff-record <dir>                  #    writes signoffs.json, or says what blocks it
+```
+
+1. **Free checks** (`signOffChecks`, no model): 3,000 samples a level (no failures, the two answers agree);
+   the same seed makes the same card twice; variety (fewer than 20 different questions a level, an answer that
+   clusters, a feature value that almost never comes up: flags); every printed string (NaN, undefined, floating-point
+   leftovers: failures; 1*x*, 0*x*, powers of 1, minus zero, long decimals: flags); every compass arc and locus at
+   least 2.5 cm; the 40-a-level sheet rendered at printed size in both copies with no renderer issue (overflow,
+   clipping, shrinking); and the booklet script checks that judge one card (N43 line lengths at `--year`, P9, N47,
+   M9; P10 as a flag). Writes `report.md`, `report.json`, `solver/questions.pdf` (5 a level, pupil copy, numbered Q1
+   to Qn with no level, seed or answer), `solver-key.json` (kept out of `solver/`) and `review-sheet.pdf` (10 a
+   level, answers showing). A failure stops here: fix the family and run it again.
+2. **Blind solver**: one Sonnet subagent, given only the `solver/` folder (copy it somewhere on its own) and
+   `solver/PROMPT.md`, writes `answers.json`. `signoff-compare` matches it with the engine's answers (spaces, minus
+   signs, `{3/4}` against 3/4, units and degree signs forgiven) and adds every mismatch to `report.md`.
+3. **One reviewer**: one Opus subagent with `REVIEW-PROMPT.md` reads `report.md` and `review-sheet.pdf` and judges
+   correctness, the objective and Edexcel style, the level ramp, the teaching rules and the flags; it settles every
+   solver mismatch by seed and writes `review.json` with `pass`, `fix` or `tim`. `fix` means change the family and
+   start again. `tim` only for a teaching decision no scheme, exam board or maths can settle: those items go in the
+   record's `forTim`, and the thread asks Tim them in one line each. Nothing else is sent to Tim.
+
+`signoff-record` refuses a failed check, a missing solver result or review, a `fix` verdict and any mismatch the
+review leaves unsettled. `signoff.test.ts` fails when a family has no record or its record is for an older version,
+so a version bump without a new sign-off cannot merge. The 55 families on main on 12 Dec 2026 were recorded with the
+free checks only (all passed; `note` says so); each gets the solver and review at its next version.
+
+Cost, measured on `gm8.13-bearing-angles` (3 levels): checks about 5 seconds; solver about 70k subagent tokens
+(Sonnet, 15 questions, 15 agreed); reviewer about 95k (Opus, 30 cards). It found six real problems on a family
+already live (labels on the north line, a level that never needs subtracting 180, a level name that does not match).
+The v2 fix took three solver and reviewer rounds (each round about 170k tokens) before the reviewer passed it. The
+solver prompt now gives the number of questions: a first solver read only 10 of 15 pages.
+`signoff all <dir> --no-pdf` runs the free checks on every family in about 2 minutes.
+
+## Families so far (pilot, A7)
+
+Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is live once its sign-off is recorded in
+`signoffs.json`, below).
+
+| Family | Objective | Levels | Replaces |
+| --- | --- | --- | --- |
+| `a7.03-gradient-grid` | A7.03 | 1 Whole-number gradients · 2 Points away from O · 3 Fraction gradients · 4 Scaled axes | A7.03 Model board whiteboards (launches.py) |
+| `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
+| `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec); v2 10 Dec: lengths in 2 mm steps |
+| `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant | new; v3 10 Dec: even angles |
+| `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Measure the map · 3 Ratio scales · 4 Real to map | new; v3 12 Dec: level 2 draws on the Map tool (island, bold place crosses, scale and accuracy note under the map) |
+| `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
+| `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new; 10 Dec: a template with a sketch gets Q1's sketch form (angle *x*, reason, bearing back) |
+| `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
+| `gm8.03-perpendicular` | GM8.03 | 1 From a point, level line · 2 At a point on a line · 3 From a point, slanted line | new (GM8 gaps, 10 Dec); v2 12 Dec: fits a booklet column (6 to 7.5 cm lines), P above or below, template `help: "aided"` prints the first arc and X, Y (construction tool `firstStep`) |
+| `gm8.04-locus-distance` | GM8.04, GM8.06 | 1 Exactly, from a point · 2 Less or more, from a point · 3 Exactly, from a line · 4 Less or more, from a line · 5 With a scale | new; v2 10 Dec: radii 2.5 cm or more; v3 12 Dec: "more than" leaves a 6 mm band (not 1.5 cm), level 4 makes level segments too (`where tilt`), feature `fit` = column or wide |
+| `gm8.07-loci-regions` | GM8.07 | 1 Two conditions · 2 Three conditions · 3 Other scales | new; v2 12 Dec: triangles too (`where shape`), closer to one side (wall, hedge, fence) than another, 1 cm to 2, 4, 5 or 10 m at level 3, answers copy draws every locus with its construction arcs |
+| `gm8.08-plans-elevations` | GM8.08 | 1 Front elevation · 2 Side elevation · 3 Plan | new (elevations tool); v2 12 Dec: cubes joined face to face, front/side arrows on plans, grids one square taller than the solid |
+| `gm8.12-two-leg-route` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new; v2 12 Dec: some ask the way back (bearing of A from C, `where back: toA`), answers copy draws the north lines at B (and C) |
+| `gm8.13-bearing-angles` | GM8.13 (GM8.11) | 1 Angle anticlockwise from north · 2 Bearing back · 3 Angle at B · 4 Angle between two bearings · 5 Bearing from an angle | new; v2 12 Dec (first full automated sign-off): level 1 bearings over 180° too, labels clear of lines and arcs, plain angle labels; v3 12 Dec: compact sketch that fits a column, two GM8.11 levels; **v2 level 1 is now 2, levels 2 and 3 are now 4 and 5** |
+| `gm8.13-locate-by-bearings` | GM8.13 | 1 North of AB · 2 South of AB | new |
+| `elc1.read-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new (ELC1 engine-first, pictures from the early number tool) |
+| `elc1.write-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new |
+| `elc1.count` | ELC1.03 | 1 To 5, in a row · 2 To 10, in a row · 3 To 20, scattered | new |
+| `elc1.order` | ELC1.04 | 1 To 10 · 2 To 20 | new |
+| `elc1.one-more-less` | ELC1.05 | 1 To 10 · 2 To 20 | new |
+| `elc1.compare-rows` | ELC1.05 | 1 To 10 · 2 How many more | new |
+| `sp3.03-list-outcomes` | SP3.03 | 1 Cards and dice faces · 2 Spinners and bags · 3 Outcomes for an event | new (engine-first SP3, 10 Dec; pictures from the probability-objects tool) |
+| `sp3.03-outcome-table` | SP3.03 | 1 Outcomes given · 2 Make the whole table · 3 Missing count | new |
+| `sp3.03-systematic-list` | SP3.03 | 1 Two choices · 2 Orders and numbers | new |
+| `sp3.06-not-event` | SP3.06 | 1 Decimals · 2 Fractions · 3 Backwards | new (never simplified, N15) |
+| `sp3.06-sum-to-one` | SP3.06 | 1 One missing, decimals · 2 One missing, fractions · 3 Equal missing, decimals · 4 Equal missing, fractions | new |
+| `sp3.07-frequency-tree` | SP3.07 | 1 Fill the gaps · 2 From the words · 3 From a part total | new (frequency-tree tool, one column) |
+| `sp3.07-tree-probability` | SP3.07 | 1 One end · 2 One first group · 3 Two ends added | new |
+| `np17.14-pressure` | NP17.14 | 1 Under the legs · 2 A face of a cuboid · 3 Weight from pressure · 4 Areas in cm² | new (engine-first NP17, unit-headed ratio tables) |
+| `np17.15-speed` | NP17.15 | 1 Two parts, two speeds · 2 Times in minutes · 3 A part from the average | new |
+| `np17.01-convert-units` | NP17.01 | 1 m/s to m/min · 2 m/s to km/h · 3 km/h to m/s · 4 km/h to m/min | new (NP17.01 to .06 engine-first, Year 10 review of NP12 and NP15, 10 Dec; unit-headed ratio tables) |
+| `np17.02-speed` | NP17.02 | 1 Find the speed · 2 Find the distance · 3 Find the time | new; speeds and times believable for each mover |
+| `np17.02-density` | NP17.02 | 1 Find the density · 2 Find the mass · 3 Find the volume | new; real materials' densities, pieces up to 6 kg |
+| `np17.02-pressure` | NP17.02 | 1 Find the pressure · 2 Find the force · 3 Find the area | new; weights and base areas believable for each object |
+| `np17.03-journey-time` | NP17.03 | 1 Arrival time · 2 Decimal hours · 3 Latest set-off time | new |
+| `np17.03-shape-measures` | NP17.03 | 1 Density of a cuboid · 2 Mass of a cuboid · 3 Pressure on a rectangle · 4 A missing length | new |
+| `np17.04-direct-graph` | NP17.04 | 1 Beyond the graph · 2 Work backwards | new (graph tool: a line through O and a grid crossing) |
+| `np17.04-inverse-graph` | NP17.04 | 1 Between the grid lines · 2 Work backwards | new (graph tool's reciprocal curve; x × y the same, never k) |
+| `np17.04-proportion-table` | NP17.04 | 1 Direct: find y · 2 Direct: find x · 3 Inverse: find y · 4 Inverse: find x | new |
+| `np17.05-scale-rate` | NP17.05 | 1 Rates of pay · 2 Costs of items · 3 Recipes · 4 Work backwards | new; pence headings when the pounds are not whole |
+| `np17.05-best-buy` | NP17.05 | 1 Packs of items · 2 Masses and volumes · 3 Different units | new; the smaller pack wins about half the time |
+| `np17.06-ratio-total` | NP17.06 | 1 Angles in a triangle · 2 Angles in a quadrilateral · 3 Rectangle perimeter · 4 Rectangle area | new |
+| `np17.06-similar-sides` | NP17.06 | 1 From a ratio · 2 Work backwards · 3 From matching sides | new (no picture: the similar-shape sketch stays in hand-written cards) |
+| `a4.00-negatives-powers` | A4.00 | 1 Powers with and without brackets · 2 Powers in the order of operations · 3 Add and subtract negatives · 4 Multiply with negatives · 5 Square a negative number | new (engine-first A4, 11 Dec 2026; A4 cards take `help` full/frame/none and `form` card/part, see `a4-helpers.ts`) |
+| `a4.01-index-form` | A4.01 | 1 One letter repeated · 2 Two letters · 3 Multiply the numbers · 4 Three letters | new |
+| `a4.01-squared-not-doubled` | A4.01 | 1 Squared or doubled · 2 A number in front | new |
+| `a4.01-division-fraction` | A4.01 | 1 Divide a letter · 2 Divide a bracket · 3 Decimal coefficients | new |
+| `a4.02-collect-terms` | A4.02 (A4.00) | 1 One letter · 2 Two letters and numbers · 3 ab and ba · 4 Squared terms · 5 a²b and ab² | new |
+| `a4.03-factorise` | A4.03 | 1 Take out a common factor · 2 Factorise fully · 3 Three terms | new (number HCF only, school ruling) |
+| `a4.04-multiply-powers` | A4.04 | 1 Powers of a number · 2 Powers of a letter · 3 Coefficients | new |
+| `a4.05-divide-powers` | A4.05 | 1 Powers of a number · 2 Powers of a letter · 3 Coefficients · 4 Every letter cancels | new (a⁰ = 1) |
+| `a4.06-power-of-power` | A4.06 | 1 A power of a power · 2 A number in the bracket · 3 Then multiply or divide | new |
+| `a4.07-substitute` | A4.07 | 1 Positive numbers · 2 Negative numbers · 3 Negative numbers squared | new |
+| `a4.08-change-subject` | A4.08 | 1 Add or subtract · 2 Multiply · 3 Divide | new (bubble method, house bubbles) |
+| `a4.09-change-subject-two-step` | A4.09 | 1 Multiply, then add · 2 Add, then divide · 3 Letters as well as numbers | new |
+| `gm2.01-name-triangle` | GM2.01 | 1 Equal-side marks · 2 Side lengths · 3 Right angles | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.01-mark-triangle` | GM2.01 | 1 One fact · 2 Two facts or three equal sides | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.01-triangle-notation` | GM2.01 | 1 Equal sides · 2 The right angle · 3 The angle at a vertex | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.01-measure-triangle` | GM2.01 | 1 Whole centimetres · 2 Half centimetres | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-name-quadrilateral` | GM2.02 | 1 Right angles · 2 Parallel sides · 3 Equal sides · 4 Any of the six, turned | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-mark-quadrilateral` | GM2.02 | 1 Square and rectangle · 2 Kite and trapezium · 3 Rhombus and parallelogram | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-quadrilateral-notation` | GM2.02 | 1 Parallel sides · 2 Equal sides · 3 Both | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-quadrilateral-words` | GM2.02 | 1 In words · 2 In notation | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.02-measure-kite` | GM2.02 | 1 Whole centimetres · 2 Half centimetres | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.03-parallel-perpendicular-lines` | GM2.03 | 1 Straight across and up · 2 Slanting lines · 3 Near misses and doubles | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.03-parallel-perpendicular-sides` | GM2.03 | 1 Four sides, square on · 2 Five sides, square on · 3 Tilted shapes | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.03-draw-parallel` | GM2.03 | 1 Straight across or up · 2 Slanting up · 3 Slanting down | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.04-name-solid` | GM2.04 | 1 Standing as usual · 2 Lying down or tall | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.04-name-prism-pyramid` | GM2.04 | 1 Prisms · 2 Pyramids · 3 Prism or pyramid | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.04-name-from-words` | GM2.04 | 1 What am I? · 2 End or base named · 3 Sides counted | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.05-vertex-edge-face` | GM2.05 | 1 Cubes and cuboids · 2 Prisms and pyramids | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.05-count-faces-edges-vertices` | GM2.05 | 1 Cuboids and triangular prisms · 2 Other prisms · 3 Pyramids | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.06-check-euler` | GM2.06 | 1 Prisms · 2 Pyramids · 3 Prisms with new ends | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.06-euler-missing` | GM2.06 | 1 Find E · 2 Find V · 3 Find F | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.06-prism-pyramid-counts` | GM2.06 | 1 Prism from its end · 2 Pyramid from its base · 3 Work backwards from the edges | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.07-name-net` | GM2.07 | 1 Boxes and prisms · 2 Pyramids and cylinders | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.07-cube-net` | GM2.07 | 1 Which is a net · 2 Which is not a net | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.07-opposite-face` | GM2.07 | 1 A long row · 2 Other nets · 3 No straight line · 4 Opposite pairs | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.08-triangle-lengths` | GM2.08 | 1 Missing side · 2 Perimeter · 3 Side from the perimeter · 4 Two possible perimeters | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.08-name-triangle` | GM2.08 | 1 Three lengths · 2 Mixed units · 3 From notation · 4 From a quadrilateral | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.09-polygon-name` | GM2.09 | 1 Five, six or eight sides · 2 Seven, nine or ten sides · 3 Concave polygons | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.09-regular-perimeter` | GM2.09 | 1 Perimeter · 2 Side from the perimeter · 3 Name from the perimeter | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.10-quadrilateral-from-facts` | GM2.10 | 1 Sides and angles · 2 Diagonals · 3 Sides and diagonals · 4 Two possible shapes | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.10-true-false` | GM2.10 | 1 Sides and angles · 2 Diagonals | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `gm2.10-quadrilateral-lengths` | GM2.10 | 1 Perimeter from the name · 2 Diagonals · 3 Side from the perimeter | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
+| `np3.01-digit-value` | NP3.01 | 1 Integers to a million · 2 Integers to ten million · 3 Decimals · 4 Name the place | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.01-partition` | NP3.01 | 1 Parts of an integer · 2 Place-value words · 3 Parts of a decimal · 4 The missing part | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.01-wrong-step` | NP3.01 | 1 Integers · 2 Decimals · 3 Missing zeros | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.02-number-line` | NP3.02 | 1 Read the arrows · 2 Mark the numbers · 3 Use symmetry about 0 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.02-order-integers` | NP3.02 | 1 Positive numbers · 2 Mixed signs · 3 All negative · 4 Find the mistake | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.02-symmetry` | NP3.02 | 1 The number opposite · 2 Further from 0 · 3 Work backwards | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.03-number-line` | NP3.03 | 1 Read tenths · 2 Read hundredths · 3 Mark the numbers · 4 Other intervals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.03-order-decimals` | NP3.03 | 1 One decimal place · 2 Two decimal places · 3 The same digits | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.04-compare` | NP3.04 | 1 Whole numbers · 2 Negative numbers · 3 Decimals · 4 Fractions (extension) | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.04-correct-sign` | NP3.04 | 1 Negative numbers · 2 Decimals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.04-signs` | NP3.04 | 1 Not equal to · 2 Or equal to · 3 At least, at most | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.05-chain` | NP3.05 | 1 Three whole numbers · 2 With negatives · 3 With decimals · 4 Four numbers | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.05-missing` | NP3.05 | 1 The integer in the gap · 2 The decimal in the gap · 3 Every integer in the gap · 4 Find the mistake | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.06-correct-order` | NP3.06 | 1 Same whole number · 2 Up to 3 dp · 3 Different whole numbers | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.06-largest-smallest` | NP3.06 | 1 Tenths and hundredths · 2 Up to 3 dp · 3 Zeros as place holders | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.06-order-decimals` | NP3.06 | 1 Same whole number · 2 Different whole numbers · 3 Zeros in the number · 4 3 dp against 1 dp | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.07-largest-smallest` | NP3.07 | 1 Positive integers and decimals · 2 Negative decimals · 3 Both signs | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.07-missing-number` | NP3.07 | 1 Integer missing, positive · 2 Integer missing, negative · 3 One decimal place missing | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.07-order-mixed` | NP3.07 | 1 Positive integers and decimals · 2 Negative decimals · 3 Both signs | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.08-round` | NP3.08 | 1 Nearest 10 · 2 Nearest 100 · 3 Nearest 1000 · 4 Halfway and across a boundary · 5 Decimals to the nearest 10 or 100 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.08-rounds-to` | NP3.08 | 1 Nearest 10 · 2 Nearest 100 · 3 Nearest 1000 · 4 Halfway numbers | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.08-wrong-step` | NP3.08 | 1 Lost zeros or the wrong place · 2 The wrong way or rounded twice · 3 Halfway and across a boundary | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.09-round` | NP3.09 | 1 One decimal place · 2 Two decimal places · 3 Halfway and up to the next ten | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.09-rounds-to` | NP3.09 | 1 Which numbers round to it · 2 Two decimal places and halfway · 3 The missing digit | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.10-midpoint` | NP3.10 | 1 Even gap · 2 Odd gap · 3 Decimals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.10-midpoint-line` | NP3.10 | 1 Ones · 2 Steps of 2, 5 or 10 · 3 Tenths | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.10-other-end` | NP3.10 | 1 Other number larger · 2 Other number smaller · 3 Decimals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.11-round` | NP3.11 | 1 One decimal place · 2 Two decimal places · 3 Keep the zero · 4 Three decimal places | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.11-rounds-to` | NP3.11 | 1 One decimal place · 2 Two decimal places · 3 The missing digit | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.11-wrong-step` | NP3.11 | 1 The wrong way or the wrong place · 2 Rounded twice · 3 Keep the zero | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.12-round` | NP3.12 | 1 Whole numbers · 2 Decimals over 1 · 3 Decimals under 1 · 4 Up to the next power of ten | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.12-rounds-to` | NP3.12 | 1 Whole numbers · 2 Decimals | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.12-wrong-step` | NP3.12 | 1 Whole numbers · 2 Rounded twice · 3 Decimals under 1 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.13-check-answer` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.13-estimate` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps · 4 A number under 1 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np3.13-wrong-step` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+
+**Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
+`eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
+what a card with no template prints) shows the headings, the numbers given and the steps; `"headings"` shows only the
+headings, every number and step left for the pupil; `"none"` leaves blank paper of the table's size and prints the
+whole table on the answers copy only, so the pupil draws their own. The values, key and answer of a seed never change,
+and the working space and answer line stay as they are. `np17.04-inverse-graph` has no table; `np17.05-best-buy`
+always has pupils draw their own tables.
+
+The construction and bearing families draw at true size with the construction tool's spec form; a construction's
+arcs and line, or the point B a pupil marks, are the drawing's answer and print only on the answers copy. A family
+whose own card is a big drawing says `columns: 1`, and its sample sheet prints one card across.
+
+Every compass arc a family draws, in the question or its answer, has a radius of at least 2.5 cm, Edexcel's smallest
+(June 2017 2F Q16; Tim, 10 Dec 2026). `gm8-families.test.ts` checks every arc. A template printed full width (`wide`) keeps every card the family makes full width, on a board or in a
+booklet build, so a family that draws its own card never comes out half width (10 Dec 2026). A card that cannot hold a draw's values (a template too narrow, say) is a reason to draw again, so a template's own
+layout is never squeezed to fit. One exception, chosen by Tim (9 Dec 2026): A7.03 levels 2 and 3 move a too-narrow
+grid to the wider Q9 form (6 squares, table below), because the Q1 grid (3 squares) holds only 9 level 2 and 4 level 3
+questions. Level 1 always keeps Q1's grid, and a question with a different y scale (the scaled-axes question) never
+changes.
+
+## Levels on a Model board
+
+Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only
+the levels its question's layout can make (Tim, 9 Dec 2026), so the numbers are the board's own: "Level 2 of 3". The
+family's level number and name are in the tooltip. Easier and Harder move between those levels. Another one never
+repeats a whiteboard made on the board until every question that level can make has been shown; then they come round
+again and the board says "All used: starting again".
+
+Levels each live board offers (distinct questions in brackets, counted from 3,000 seeds):
+
+| Lesson | Board (launch) | Board levels | Family levels |
+| --- | --- | --- | --- |
+| A7.03 | Q1 Whole-number gradients | 2 (taught so far) | 1 (42), 2 (28, Q9 grid) |
+| A7.03 | Q9 Fraction gradients | 3 | 1 (52), 2 (28), 3 (80) |
+| A7.03 | Q17 Scaled axes | 1 | 4 (57) |
+| A7.10 | The rate of a section | 2 | 1 Going up (1,128), 2 Going down (1,121) |
+
+The saved ten whiteboards keep their hand-written cards, so only their level is recorded (`made.youDo[].level`, no
+seed). A board offers only levels taught so far in the lesson (Tim, 9 Dec 2026): `made.maxLevel` is the highest level
+taught by that point, so the Q1 board stops at level 2 and fraction gradients wait for the Q9 board. Sample sheets: `SAMPLE_SHEETS_OUT=<folder> npx vitest run
+packages/resource-core/src/families/sample-sheets.test.ts` writes one PDF a family (40 samples a level, answers
+showing, each card headed with its level and seed).
+
+## Whiteboards on every engine question
+
+Tim, 12 Dec 2026: every question the engine made in a booklet opens Whiteboards in Present, not only the first question
+of each skill (N51), and this is the standard for every engine-first lesson, past and future. A lesson's `made` refs say
+which questions the engine made but not where they printed, so `engine-boards.ts` finds each one and adds a
+**whiteboards-only launch** (`whiteboards: true`) to every card holding one that has no launch yet:
+
+    node scripts/engine/engine.mjs boards <source.json> [out.json]
+
+- **Finding a question.** The ref is made again and matched to a card, or a part a), b) ... of a card, by its hidden
+  answers; else its words with its answer (a part whose instruction moved to the card, help that adds or drops steps);
+  else its layout with the card as its own template; else its words item for item (drawings laid out for their place).
+  A question changed by hand past all four is reported under `missing` and gets no board. Refs from a family version
+  the app no longer has are reported too.
+- **The board.** Twelve cards from the question's family at its level (the card itself is the layout when the question is
+  the whole card; a part's board uses the family's own card), never repeating a booklet question or another board's
+  whiteboard; a level with few questions (numbers to 5) gets fewer cards, then may repeat the other boards' ones.
+  `maxLevel` is the highest level of that family printed so far in the lesson (levels taught so far). A card with a
+  hand-chosen launch keeps it; running the command again adds nothing.
+- **No Model.** These launches put no Model button on any worked section, so the Model on a Worked example still opens
+  the skill's own launch. A Present from before 12 Dec 2026 cannot read the flag and leaves these launches out.
+- **Builds.** `build-booklet.mjs` runs the command on the lesson's `source.json` before its checks and lists what it
+  could not place as a warning, so every lesson built from now on gets the boards with nothing more to write.
+
+## Shadow questions in the Question Bank
+
+Tim, 10 Dec 2026. A **Shadow question** switch sits first in the Question Bank's answer controls, in the same order on the
+normal screen and in Display: Shadow question (with ‹ Level n › and new numbers), Question | Worked solution, Mark scheme,
+then ⋯ or Exit Display. The level and new-numbers controls keep their place while hidden, so switching on moves no
+button. The switch shows only on a question the bank links to a family; nowhere else, never greyed out.
+
+- Links: the private bank's `schemes/shadow-families.json` (named `shadows` in `bank/schemes.json`), keyed by
+  `question-tags.json` part keys, each `{ family, level }`: the family that makes the same kind of question and the level
+  nearest the exam part. A matched part (topic search) wins, else the question's first linked part. The first 107 links
+  (91 questions: SP3.03/.06/.07, GM8 and three A7.03 gradients) were matched from each part's tag reason on 10 Dec 2026.
+- Switched on, the question pane shows the family's card (no template: the family's own card) at print size fitted to
+  the pane, with a green edge and a "Shadow question" tag; the worked solution pane shows the same card with its answers;
+  the mark scheme pane shows the answer. Easier, Harder and the dice make a new question (a new seed) each time.
+- Ink on a shadow is its own layer for that question made (`shadow|…` keys), never the exam item's. Copy image and PNG
+  are off while a shadow shows, and zoom leaves the card at fit.
+- Code: `packages/resource-core/src/bank-shadow.ts` (`makeShadow`, loaded on first use), `src/bank/shadows.ts`,
+  `src/bank/ShadowView.tsx`; tests `src/bank/shadows.test.ts`, `e2e/question-bank-shadow.spec.ts`.
+
+**Random** beside Next opens another question from the current results, never the one showing.
+
+## Engine-first booklets
+
+Booklet rule N49 (Tim, 9 Dec 2026): where a family exists for a lesson's objective, the lesson's drill questions come
+from the engine. The writer's `source.py` asks for cards instead of typing them, through
+`/mnt/project-files/a3-worksheets/tools/engine.py`, which runs this repo's command line:
+
+```
+node scripts/engine/engine.mjs list                      # families, versions and levels
+node scripts/engine/engine.mjs make < request.json        # cards for questions and sets
+node scripts/engine/engine.mjs sheet <family> <out.pdf> [perLevel] [templates.json]
+```
+
+A request holds `questions` ({family, level, seed, where?, template?, avoid?}) and `sets` ({family, levels, seed,
+where?, template?}). `where` pins features (for example `{"from": "B"}`), so a spine's "include zero once" is a pinned
+question rather than luck. Within one request nothing repeats, and next-door questions in a set never share an answer;
+`engine.py` carries the keys from call to call, so a whole lesson never repeats a question. Each card comes back with
+its ref, and `source["made"]` saves every ref beside the booklet, so a rebuild prints the same questions and the Model
+board can make more of the same kind. A family without a sign-off record for its version is signed off (above) before the
+lesson is delivered; no sample sheet goes to Tim.
+
+**A missing family is added, never hand-written** (Tim, 9 Dec 2026 23:36; N49 in booklet standard 0.4.21). When a
+booklet build (a lesson, a nightly library run or a unit booklet) needs a drill question type that has no family, the
+build adds the family here first: levels, a `check` by a second method, a version, tests over 3,000 seeds a level and
+the automated sign-off, with every picture drawn by a Diagram Tool (a picture no tool draws gets a new tool first).
+The family goes in its own pull request with its sign-off record; the lesson is built from that branch, delivered, and
+rebuilt from main once the pull request is reviewed and merged. Worked examples, Our turns, mistake cards, multiple
+choice, Challenges and problem-solving questions stay hand-written.

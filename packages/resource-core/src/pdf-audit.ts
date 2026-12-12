@@ -171,6 +171,8 @@ export interface PaperAuditExpectation {
   heightMm: number;
   /** The question headings drawn, in order; each must be in the text layer, in this order. */
   headings: string[];
+  /** Worked solutions draw the handwritten working as a picture over the vector question. */
+  allowImages?: boolean;
 }
 
 /**
@@ -202,7 +204,7 @@ export async function auditPaperPdf(bytes: Uint8Array, want: PaperAuditExpectati
     if (xobjects instanceof PDFDict)
       for (const [, ref] of xobjects.entries()) {
         const x = lookup(doc, ref);
-        if (x instanceof PDFRawStream && x.dict.get(PDFName.of("Subtype")) === PDFName.of("Image"))
+        if (!want.allowImages && x instanceof PDFRawStream && x.dict.get(PDFName.of("Subtype")) === PDFName.of("Image"))
           problems.push(`Page ${i + 1} has a raster image drawn on it; questions and schemes must stay vector pages.`);
       }
     // The paper's own lettering: fonts on the page itself. Source pages keep their own fonts

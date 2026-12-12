@@ -2,12 +2,16 @@ import { libraryFeedback } from './library-feedback.mjs';
 import { coverRequests } from './cover-requests.mjs';
 import { libraryEdits } from './library-edits.mjs';
 import { adaptRequests } from './adapt-requests.mjs';
+import { libraryIdeas } from './library-ideas.mjs';
 import { presentInk } from './present-ink.mjs';
 import { penSettings } from './pen-settings.mjs';
+import { sharedClasses, teacherSettings } from './teacher-settings.mjs';
+import { endExpiredGuests, guestAdmin, guestMay, staffDomains, whoIsIt } from './guest-access.mjs';
 // MathsDock website Worker.
 //
 // Static assets are served directly by Workers Static Assets. Only
-// /bank/assets/*, /library-data/*, /api/report and the /api/library/* routes reach this script (see run_worker_first in wrangler.jsonc).
+// /bank/*, /library-data/*, /api/report, /api/guests, /api/settings (and /api/settings/classes) and the /api/library/* routes reach this script (see run_worker_first in wrangler.jsonc).
+// Guest teachers from other schools are let through Access too; route() keeps them to the paths guest-access.mjs allows.
 // Question-bank PDFs and PNGs, and schemes of work (JSON), are read from the private R2 bucket through the
 // BANK binding, so they sit behind the same Cloudflare Access rule as the rest
 // of /bank instead of on a public R2 custom domain.
@@ -29,6 +33,8 @@ export function accessSettings(env) {
   const team = String(env.ACCESS_TEAM_DOMAIN || '').trim().replace(/\/$/, '');
   const aud = String(env.ACCESS_AUD || '').trim();
   if (!/^https:\/\/[a-z0-9-]+\.cloudflareaccess\.com$/.test(team) || !/^[a-f0-9]{64}$/.test(aud)) return null;
+  // Without the school's email domains nobody can be told from a guest, so the site fails closed.
+  if (!staffDomains(env).length) return null;
   return { team, aud };
 }
 
@@ -117,8 +123,8 @@ export async function serveBankAsset(request, env, options = {}) {
 // sits under its own SHA-256, so it never changes.
 export const libraryListKey = 'library/library.json';
 // Edited lesson sources saved from the Booklet builder sit beside the files under library/edits/<sha256>/ (library-edits.mjs).
-export const libraryFileKey = /^library\/(?:files|edits)\/[a-f0-9]{64}\/([a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json))$/;
-const libraryTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json; charset=utf-8' };
+export const libraryFileKey = /^library\/(?:files|edits)\/[a-f0-9]{64}\/([a-z0-9][a-z0-9._-]{0,150}\.(pdf|docx|json|xlsx))$/;
+const libraryTypes = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', json: 'application/json; charset=utf-8', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
 
 export async function serveLibrary(request, env, options = {}) {
   if (request.method !== 'GET' && request.method !== 'HEAD') return text(405, 'Method not allowed', { Allow: 'GET, HEAD' });
@@ -134,7 +140,7 @@ export async function serveLibrary(request, env, options = {}) {
   if (file) {
     headers.set('Content-Type', libraryTypes[file[2]]);
     headers.set('Cache-Control', gatedCache);
-    // PDFs open in the browser; Word files and lesson sources download. Either way the file keeps its readable name.
+    // PDFs open in the browser; Word files, spreadsheets and lesson sources download. Either way the file keeps its readable name.
     headers.set('Content-Disposition', `${file[2] === 'pdf' ? 'inline' : 'attachment'}; filename="${file[1]}"`);
   } else {
     headers.set('Content-Type', libraryTypes.json);
@@ -215,6 +221,15 @@ export async function serveAdaptRequests(request, env, { fetcher = fetch, ...opt
   return adaptRequests(request, env, claims, fetcher);
 }
 
+// Ideas for the booklets or the library (library-ideas.mjs), behind the same sign-in.
+export async function serveLibraryIdeas(request, env, { fetcher = fetch, ...options } = {}) {
+  const settings = accessSettings(env);
+  if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
+  const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options });
+  if (!claims) return json(403, { error: 'Sign in again to share an idea.' });
+  return libraryIdeas(request, env, claims, fetcher);
+}
+
 // Present's saved ink and place for each class (present-ink.mjs), behind the same sign-in.
 export async function servePresentInk(request, env, { fetcher = fetch, ...options } = {}) {
   const settings = accessSettings(env);
@@ -233,19 +248,61 @@ export async function servePenSettings(request, env, { fetcher = fetch, ...optio
   return penSettings(request, env, claims);
 }
 
+// Each teacher's own settings (teacher-settings.mjs), behind the same sign-in.
+export async function serveTeacherSettings(request, env, { fetcher = fetch, now, who = null, ...options } = {}) {
+  const settings = accessSettings(env);
+  if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
+  const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options });
+  if (!claims) return json(403, { error: 'Sign in again to keep your settings.' });
+  return new URL(request.url).pathname === '/api/settings/classes' ? sharedClasses(request, env, claims, now) : teacherSettings(request, env, claims, who ?? await whoIsIt(claims, env));
+}
+
+// Settings > Guests (guest-access.mjs): the site admins add and end guest teachers' access.
+export async function serveGuests(request, env, { fetcher = fetch, now, ...options } = {}) {
+  const settings = accessSettings(env);
+  if (!settings) return json(503, { error: 'Staff sign-in is not configured.' });
+  const claims = await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, { fetcher, ...options, ...(now === undefined ? {} : { now }) });
+  if (!claims) return json(403, { error: 'Sign in again to change guests.' });
+  return guestAdmin(request, env, await whoIsIt(claims, env, now), { fetcher, now });
+}
+
+const refused = (pathname, message) => pathname.startsWith('/api/') ? json(403, { error: message }) : text(403, message);
+
+/**
+ * Every request the Worker sees. Before the path's own handler runs (which checks the Access token again), a signed-in
+ * guest is kept to the paths guestMay() allows, and a guest whose access has ended, or anyone Access let in who is
+ * neither staff nor a guest, is refused. Static files under /bank (the catalogue) are served from the assets only to staff.
+ */
+export async function route(request, env, options = {}) {
+  const { pathname } = new URL(request.url);
+  const settings = accessSettings(env);
+  const claims = settings ? await verifyAccessToken(request.headers.get('Cf-Access-Jwt-Assertion'), settings, options) : null;
+  const who = claims ? await whoIsIt(claims, env, options.now) : null;
+  if (who) {
+    if (who.role === 'ended') return refused(pathname, 'Your guest access to MathsDock has ended. Ask the teacher who invited you.');
+    if (who.role === 'none') return refused(pathname, 'MathsDock is for school staff and invited guests.');
+    if (who.role === 'guest' && !guestMay(pathname, request.method, who.papers === true)) return refused(pathname, 'This part of MathsDock is for school staff only.');
+  }
+  if (pathname.startsWith('/bank/assets/')) return serveBankAsset(request, env, options);
+  if (pathname.startsWith('/library-data/')) return serveLibrary(request, env, options);
+  if (pathname === '/api/report') return submitReport(request, env, options);
+  if (pathname === '/api/guests') return serveGuests(request, env, options);
+  if (pathname === '/api/library/feedback') return serveLibraryFeedback(request, env, options);
+  if (pathname === '/api/library/cover') return serveCoverRequests(request, env, options);
+  if (pathname === '/api/library/edit') return serveLibraryEdits(request, env, options);
+  if (pathname === '/api/library/adapt') return serveAdaptRequests(request, env, options);
+  if (pathname === '/api/library/ideas') return serveLibraryIdeas(request, env, options);
+  if (pathname === '/api/present/ink') return servePresentInk(request, env, options);
+  if (pathname === '/api/pens') return servePenSettings(request, env, options);
+  if (pathname === '/api/settings' || pathname === '/api/settings/classes') return serveTeacherSettings(request, env, { ...options, who });
+  // The rest of /bank (catalogue, schemes, PDF.js) is static, but runs this script first so guests stay out of it.
+  if (pathname.startsWith('/bank/') && !who) return text(settings ? 403 : 503, settings ? 'Staff sign-in is required for the question bank.' : 'Staff sign-in is not configured for the question bank.');
+  // run_worker_first limits this script to these paths; anything else is static.
+  return env.ASSETS ? env.ASSETS.fetch(request) : text(404, 'Not found');
+}
+
 export default {
-  async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (pathname.startsWith('/bank/assets/')) return serveBankAsset(request, env);
-    if (pathname.startsWith('/library-data/')) return serveLibrary(request, env);
-    if (pathname === '/api/report') return submitReport(request, env);
-    if (pathname === '/api/library/feedback') return serveLibraryFeedback(request, env);
-    if (pathname === '/api/library/cover') return serveCoverRequests(request, env);
-    if (pathname === '/api/library/edit') return serveLibraryEdits(request, env);
-    if (pathname === '/api/library/adapt') return serveAdaptRequests(request, env);
-    if (pathname === '/api/present/ink') return servePresentInk(request, env);
-    if (pathname === '/api/pens') return servePenSettings(request, env);
-    // run_worker_first limits this script to these paths; anything else is static.
-    return env.ASSETS ? env.ASSETS.fetch(request) : text(404, 'Not found');
-  },
+  fetch(request, env) { return route(request, env); },
+  // Daily (wrangler.jsonc triggers): guests past their last day leave the Access group and are signed out.
+  async scheduled(_event, env, ctx) { ctx.waitUntil(endExpiredGuests(env)); },
 };

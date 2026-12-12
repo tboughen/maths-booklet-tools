@@ -32,6 +32,7 @@ import { GraphCanvas } from "./components/GraphCanvas";
 import { ObjectInspector } from "./components/ObjectInspector";
 import { ObjectsPanel } from "./components/ObjectsPanel";
 import { GraphTools } from "./components/GraphTools";
+import { TravelGraphDialog } from "./components/TravelGraphDialog";
 import { EditorToolbar } from "./site/EditorToolbar";
 import "./site/settings-kit.css";
 import "./graph-settings.css";
@@ -113,6 +114,33 @@ export default function App({ active = true }: { active?: boolean }) {
   const cancelReset = useCallback(() => setPendingReset(false), []);
   const [pendingExample, setPendingExample] =
     useState<DiagramDocumentV1 | null>(null);
+  const [pendingTravel, setPendingTravel] =
+    useState<DiagramDocumentV1 | null>(null);
+  // A link to the distance–time and speed–time mode (?mode=travel) opens its dialog, whether the
+  // Graph tool is opening for the first time or was already open earlier in the visit.
+  const [travelOpen, setTravelOpen] = useState(false);
+  const closeTravel = useCallback(() => setTravelOpen(false), []);
+  useEffect(() => {
+    if (!active) return;
+    const follow = () => {
+      try {
+        const url = new URL(window.location.href);
+        if (url.searchParams.get("mode") !== "travel") return;
+        url.searchParams.delete("mode");
+        window.history.replaceState(window.history.state, "", url);
+        setTravelOpen(true);
+      } catch {
+        /* Without a readable address the card stays as the teacher left it. */
+      }
+    };
+    follow();
+    window.addEventListener("popstate", follow);
+    window.addEventListener("maths-tools:route", follow);
+    return () => {
+      window.removeEventListener("popstate", follow);
+      window.removeEventListener("maths-tools:route", follow);
+    };
+  }, [active]);
   const [tool, setTool] = useState<DrawingTool>("select");
   const [equationOpen, setEquationOpen] = useState(false);
   // The control that opened the equation form, so closing it can return focus there.
@@ -583,6 +611,23 @@ export default function App({ active = true }: { active?: boolean }) {
     }
   }
 
+  function drawTravel(graph: DiagramDocumentV1) {
+    if (locked()) return;
+    commit(
+      {
+        ...graph,
+        styleProfile: document.styleProfile ?? "portable-v1",
+        ...(document.lines ? { lines: document.lines } : {}),
+        selectedObjectId: null,
+      },
+      "draw travel graph",
+    );
+    setPendingTravel(null);
+    setTool("select");
+    setEquationOpen(false);
+    setEditingEquationId(null);
+  }
+
   function resetDiagram() {
     if (locked()) return;
     const meaningfulDocument = { ...document, selectedObjectId: null };
@@ -882,6 +927,7 @@ export default function App({ active = true }: { active?: boolean }) {
                 onReading={addReading}
                 onCircle={addCircle}
                 onFunction={addFunction}
+                onTravel={() => setTravelOpen(true)}
               />
             </fieldset>
             </div>
@@ -977,6 +1023,32 @@ export default function App({ active = true }: { active?: boolean }) {
         >
           Your current graph stays unchanged until you confirm. Replacing it is
           undoable.
+        </RatioDialog>
+      )}
+
+      {active && travelOpen && (
+        <TravelGraphDialog
+          disabled={blocked}
+          onClose={closeTravel}
+          onDraw={(graph) => {
+            setTravelOpen(false);
+            // Ask first whenever there is anything to lose, axes included, as Start again does.
+            if (sameDocument({ ...document, selectedObjectId: null }, newBrowserGraph())) drawTravel(graph);
+            else setPendingTravel(graph);
+          }}
+        />
+      )}
+
+      {active && pendingTravel && (
+        <RatioDialog
+          title="Replace this graph with the journey?"
+          confirmLabel="Draw graph"
+          onCancel={() => setPendingTravel(null)}
+          disabled={blocked}
+          onConfirm={() => drawTravel(pendingTravel)}
+        >
+          Drawing the journey replaces the axes and everything on this graph.
+          You can undo it.
         </RatioDialog>
       )}
 

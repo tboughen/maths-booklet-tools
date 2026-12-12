@@ -12,6 +12,7 @@ import { hash as barHash } from "../../packages/bar-model-core/src/versioned";
 import { hash as treeHash } from "../../packages/probability-tree-core/src/index";
 import { hash as frequencyTreeHash } from "../../packages/frequency-tree-core/src/index";
 import { hash as constructionHash } from "../../packages/construction-core/src/index";
+import { hash as mapHash } from "../../packages/map-core/src/index";
 import { hash as elevationsHash } from "../../packages/elevation-core/src/index";
 import { hash as twoWayTableHash } from "../../packages/two-way-table-core/src/index";
 import { hash as anglesHash } from "../../packages/angle-core/src/index";
@@ -23,6 +24,8 @@ import { hash as wmHash } from "../../packages/written-method-core/src/index";
 import { hash as fmHash } from "../../packages/function-machine-core/src/index";
 import { hash as bmHash } from "../../packages/bubble-method-core/src/index";
 import { hash as poHash } from "../../packages/probability-objects-core/src/index";
+import { hash as moneyHash } from "../../packages/money-core/src/index";
+import { hash as earlyNumberHash } from "../../packages/early-number-core/src/index";
 import { hash as netsHash } from "../../packages/net-core/src/index";
 import { hash as atHash } from "../../packages/algebra-tile-core/src/index";
 import { hash as ssHash } from "../../packages/sample-space-core/src/index";
@@ -97,6 +100,7 @@ async function sourceHash(source: DiagramSource) {
     case "probability-tree": return treeHash(source.envelope);
     case "frequency-tree": return frequencyTreeHash(source.envelope);
     case "construction": return constructionHash(source.envelope);
+    case "map": return mapHash(source.envelope);
     case "elevations": return elevationsHash(source.envelope);
     case "two-way-table": return twoWayTableHash(source.envelope);
     case "angles": return anglesHash(source.envelope);
@@ -108,6 +112,8 @@ async function sourceHash(source: DiagramSource) {
     case "function-machine": return fmHash(source.envelope);
     case "bubble-method": return bmHash(source.envelope);
     case "probability-objects": return poHash(source.envelope);
+    case "money": return moneyHash(source.envelope);
+    case "early-number": return earlyNumberHash(source.envelope);
     case "nets": return netsHash(source.envelope);
     case "algebra-tiles": return atHash(source.envelope);
     case "sample-space": return ssHash(source.envelope);
@@ -141,7 +147,7 @@ export function registerSvgDelivery(server: McpServer, connection: AbortSignal, 
       const info = await prepareDiagram(source, raster, signal);
       const data: SvgDelivery = { kind: source.kind, filename: "diagram.svg", mimeType: "image/svg+xml", encoding: "utf-8",
         rendererVersion: source.envelope.rendererVersion, sourceContentHash: await sourceHash(source),
-        physicalSizeCm: info.physicalSizeCm, ...(source.kind === "venn" || source.kind === "probability-tree" || source.kind === "frequency-tree" || source.kind === "construction" || source.kind === "elevations" || source.kind === "two-way-table" || source.kind === "sample-space" || source.kind === "factor-tree" || source.kind === "function-machine" || source.kind === "bubble-method" || source.kind === "probability-objects" || source.kind === "algebra-tiles" || source.kind === "nets" || source.kind === "written-method" || source.kind === "angles" || source.kind === "area" || source.kind === "figures" || source.kind === "solids" ? { outputView: source.outputView ?? "pupil" } : source.kind === "charts" ? { outputView: source.outputView ?? "pupil" } : {}), ...chunk };
+        physicalSizeCm: info.physicalSizeCm, ...(source.kind === "venn" || source.kind === "probability-tree" || source.kind === "frequency-tree" || source.kind === "construction" || source.kind === "map" || source.kind === "elevations" || source.kind === "two-way-table" || source.kind === "sample-space" || source.kind === "factor-tree" || source.kind === "function-machine" || source.kind === "bubble-method" || source.kind === "probability-objects" || source.kind === "money" || source.kind === "early-number" || source.kind === "algebra-tiles" || source.kind === "nets" || source.kind === "written-method" || source.kind === "angles" || source.kind === "area" || source.kind === "figures" || source.kind === "solids" ? { outputView: source.outputView ?? "pupil" } : source.kind === "charts" ? { outputView: source.outputView ?? "pupil" } : {}), ...chunk };
       // Mirror the exact JSON for clients that do not expose structuredContent.
       const { result, responseBytes } = svgDeliveryResult(data);
       limits.output(responseBytes);

@@ -10,8 +10,12 @@
  * Usage: scriptChecks({ source, lesson, lessonNumber, pages: { pupil: [svg] } })
  *   source = the saved lesson source ({ working: [...] , booklet }), lesson = one lesson of its booklet.
  */
-import type { Booklet } from "./booklet";
+import { validateBooklet, type Booklet } from "./booklet";
+import { modelSection } from "./booklet-model";
 import { bookletGaps, issuePlace, lessonPagesOf, renderBooklet } from "./booklet-render";
+import { diagramEnvelope } from "./schema";
+import { measureProblem, measureSoft, measureTargets } from "../../diagram-core/src/measure-lines";
+import { levelForYear, MEASURE_LEVEL_NAMES, MEASURE_LEVELS, type MeasureLevel } from "../../envelope-core/src/measure-lines";
 
 type J = any;
 
@@ -70,6 +74,11 @@ function labels(lesson: J): Label[] {
     if (s.kind !== "check-in" && !(s.kind === "practice" && /^From /i.test(s.title ?? ""))) opening = false;
     if (lesson.cover && !opening && s.numbering === "restart") num = 0;
     s.cards.forEach((c: J, ci: number) => {
+      if (c.example || s.kind === "notes") {
+        // A teaching card among the questions (card.example) or a notes card: printed unnumbered, read like a worked example.
+        out.push({ si, ci, label: "Example", kind: "we" });
+        return;
+      }
       if (s.kind === "worked" && (ci === 0 || !s.cards[0]?.newStep)) {
         out.push({ si, ci, label: ci === 0 ? "Worked example" : "Our turn", kind: ci === 0 ? "we" : "ot" });
         return;
@@ -294,6 +303,51 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
     }),
   );
 
+  // N43 (Tim, 5 December 2026): lines pupils measure with a protractor are long enough that they never extend them.
+  // The lesson's level comes from source.measureLevel, else source.year (7 or "Y7"), else a "Y7..." source.code
+  // (Y7 Supported, Y8-9 Standard, Y10-11 Exam);
+  // the Challenge is always allowed Exam level, the hardest. Unknown year: Exam level, with a warning to give it.
+  {
+    const asked = String((source as J).measureLevel ?? "").trim().toLowerCase(),
+      yearOf = (v: unknown) => Number((String(v ?? "").trim().match(/^(?:Y|Year\s*)?(\d+)$/i) ?? [])[1]) || undefined,
+      year = yearOf((source as J).year) ?? yearOf((String((source as J).code ?? "").match(/^Y\d+/i) ?? [])[0]);
+    const given: MeasureLevel | undefined = (MEASURE_LEVELS as readonly string[]).includes(asked) ? (asked as MeasureLevel) : levelForYear(year);
+    let unknownLevel = false;
+    const diagrams = (items: J[] | undefined, out: J[] = []): J[] => {
+      for (const i of items ?? []) {
+        if (i.type === "diagram" && i.diagram?.tool) out.push(i.diagram);
+        if (i.items) diagrams(i.items, out);
+      }
+      return out;
+    };
+    lesson.sections.forEach((s: J, si: number) => {
+      const challenge = s.kind === "challenge" || /Challenge/i.test(s.title ?? "");
+      (s.cards ?? []).forEach((c: J, ci: number) => {
+        for (const d of diagrams(c.items)) {
+          let targets;
+          try {
+            targets = measureTargets(d.tool, diagramEnvelope(d));
+          } catch {
+            continue; // An invalid diagram is reported by the build itself.
+          }
+          if (!targets.length) continue;
+          if (!given && !challenge) unknownLevel = true;
+          const level: MeasureLevel = challenge || !given ? "exam" : given;
+          for (const t of targets) {
+            const problem = measureProblem(t, level);
+            if (!problem) continue;
+            const message = `${problem.charAt(0).toUpperCase()}${problem.slice(1)} Lengthen the lines, or mark the diagram "not accurately drawn" if pupils do not measure it.`;
+            // A soft target may not be measured at all (a triangle whose angle is calculated, a pie chart only read): warn.
+            (measureSoft(t, level) ? warn : fail)("N43", placeOf(si, ci), message);
+          }
+        }
+      });
+    });
+    if (asked && !(MEASURE_LEVELS as readonly string[]).includes(asked))
+      warn("N43", "lesson", `source.measureLevel "${String((source as J).measureLevel)}" is not supported, standard or exam, so it was ignored.`);
+    if (unknownLevel) warn("N43", "lesson", `Pupils measure angles in this lesson, but the source gives no year or measureLevel, so the lines were checked at ${MEASURE_LEVEL_NAMES.exam} level only. Give source.year as 7 or "Y7" (or source.measureLevel: supported, standard or exam).`);
+  }
+
   // N35 (Tim, 28 November 2026): every stage has one "spot the mistake" or "explain why" card, from the lesson's
   // misconception list. A stage runs from a START banner to the next one; the Challenge is not a stage. Cover lessons are exempt.
   if (!lesson.cover) {
@@ -320,7 +374,7 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
 
   // M1: stored working uses the printed labels, in order, with the same answers.
   const want = L.filter((l) => l.kind === "q").map((l) => l.label + (l.part ? " " + l.part : ""));
-  const stored = (source.working ?? []).filter((w: J) => !/^Our turn|^Worked/i.test(String(w.q))).map((w: J) => String(w.q) + (w.part ? " " + w.part : ""));
+  const stored = (source.working ?? []).filter((w: J) => !/^Our turn|^Worked|^Example/i.test(String(w.q))).map((w: J) => String(w.q) + (w.part ? " " + w.part : ""));
   const missing = want.filter((x) => !stored.includes(x)),
     extra = stored.filter((x: string) => !want.includes(x));
   if (missing.length) fail("M1", "stored working", `No stored working for printed ${missing.join(", ")}.`);
@@ -386,7 +440,7 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
       .filter(([k]) => k)
       .sort((a, b) => b[1] - a[1])[0]?.[0];
     const turns = s.cards
-      .map((c: J, ci: number) => ({ ci, sh: shape(c), named: /\bsays\b|’s (table|line|graph)/i.test(cardText(c)), same: prefix(c) === common }))
+      .map((c: J, ci: number) => ({ ci, sh: !c.example && shape(c), named: /\bsays\b|’s (table|line|graph)/i.test(cardText(c)), same: prefix(c) === common }))
       .filter((x: J) => x.sh && !x.named && x.same);
     if (turns.length < 2) return;
     turnGroups.push({ si, title: s.title, labels: turns.map((t: J) => L.find((l) => l.si === si && l.ci === t.ci)?.label) });
@@ -492,6 +546,59 @@ export function scriptChecks({ source, lesson, lessonNumber, pages }: ScriptChec
           .join(", ")}).`,
       );
   }
+  // N47 (Tim, 9 December 2026): a listed answer separates its outcomes with a comma and a wide gap, never single spaces
+  // ("CV CM CS CL" read as one word). Plain dotted lines only: one slot per outcome would give the count away.
+  lesson.sections.forEach((s: J, si: number) =>
+    s.cards.forEach((c: J, ci: number) => {
+      const walk = (items: J[] | undefined): void => {
+        for (const i of items ?? []) {
+          if (i.type === "answerLine" && typeof i.answer === "string") {
+            // Codes need a letter somewhere, so a number spaced in thousands ("1 000 000") is never read as a list.
+            const raw = i.answer.trim();
+            const tokens = strip(i.answer).trim().split(/\s+/);
+            const codes = (list: string[]) => list.length >= 3 && list.every((t) => /^[A-Z0-9]{1,6}$/.test(t));
+            if (codes(tokens) && tokens.some((t: string) => /[A-Z]/.test(t)))
+              fail("N47", placeOf(si, ci), `The answer "${strip(i.answer)}" lists outcomes with only spaces between them. Write "${tokens.join(",   ")}" (a comma and a wide gap after each).`);
+            // Commas but a narrow gap ("CV, CM, CS"): at least one space after each comma marks a list (so "1,000,000" is not one).
+            const items = raw.split(/,(?=\s)/).map((t: string) => t.trim());
+            if (codes(items) && /,\s{1,2}(?=\S)/.test(raw))
+              fail("N47", placeOf(si, ci), `The answer "${raw}" needs a wider gap after each comma. Write "${items.join(",   ")}".`);
+          }
+          if (i.items) walk(i.items);
+        }
+      };
+      walk(c.items);
+    }),
+  );
+
+
+  // N48 (Tim, 9 December 2026): the ELC profile's checks, for a booklet saved with profile "elc".
+  const saved = (source as J).booklet;
+  const li = saved?.document?.lessons?.indexOf(lesson) ?? -1;
+  if (saved?.document?.profile === "elc" && li >= 0) {
+    const whole = renderBooklet(validateBooklet(saved), { view: "pupil", style: "mathsdock" });
+    const first = whole.lessonPages[li];
+    const r = elcChecks(lesson, whole.cards.filter((c) => c.lesson === li + 1).map((c) => ({ ...c, page: c.page - first + 1 })));
+    findings.push(...r.findings);
+    warnings.push(...r.warnings);
+  }
+  // N51 (Tim, 10 December 2026): an engine-first lesson file (one with `made`) ships its Model boards, one on the first
+  // question of each skill. Every worked section followed by its stage's questions needs a launch that Present ties to
+  // it (modelSection). Unit booklets gather their lessons' launches, so only a one-lesson source is checked; lessons
+  // built before N49 are left to their next engine-first rebuild.
+  const engineFirst = Array.isArray((source as J).made) ? (source as J).made.length > 0 : !!(source as J).made && Object.keys((source as J).made).length > 0;
+  if (engineFirst && saved?.document?.lessons?.length === 1 && li === 0) {
+    const sections: J[] = lesson.sections ?? [];
+    const launches: J[] = Array.isArray((source as J).launches) ? (source as J).launches : [];
+    // A whiteboards-only launch (one on every engine question, 12 Dec 2026) has no Model, so it ties no worked section.
+    const tied = new Set(launches.filter((l) => (l?.lesson ?? 0) === 0 && Number.isInteger(l?.section) && l?.whiteboards !== true).map((l) => modelSection(sections, l.section)));
+    sections.forEach((s, si) => {
+      if (s.kind !== "worked" || tied.has(si)) return;
+      const asks = sections.some((_, qi) => qi > si && sections[qi].kind !== "worked" && modelSection(sections, qi) === si);
+      if (asks)
+        fail("N51", `"${strip(s.title) || "Worked example"}" (section ${si + 1})`, "No Model board for this skill. Add a launch on its first question (launchlib.py engine_launch, or hand_launch where no family makes it), then run check-launches.mjs.");
+    });
+  }
   // Group repeated findings of one kind on one side into one line each.
   const seen = new Set<string>();
   const dedupe = (list: ScriptCheck[]) =>
@@ -591,16 +698,89 @@ export function lessonChecks(source: LessonSource, li: number, options: { pupilT
       if (s.kind === "check-in" && s.numbering === "letters") fail("B11", `section ${si + 1}`, 'A cover lesson numbers its Silent starter 1 to 8: use numbering "restart", not letters.');
     });
   if (!kinds["check-in"]) fail("B7", "lesson", "The lesson has no check in section.");
-  if ((kinds.diagnostic ?? 0) < 1) fail("B14", "lesson", "The lesson has no mini whiteboard (diagnostic) section.");
+  // B14: multiple choice in the lesson, as its own section or (Tim, 5 December 2026) as an A to D card among the your turns.
+  const letters = (items: J[] = []): boolean => items.some((i) => (i.type === "choice" && i.mode === "letters") || letters(i.items));
+  const lettersCard = lesson.sections.some((s: J) => s.cards.some((c: J) => letters(c.items)));
+  if ((kinds.diagnostic ?? 0) < 1 && !lettersCard) fail("B14", "lesson", "The lesson has no multiple choice questions (a diagnostic section or an A to D card).");
   const text = options.pupilText ?? svgPlainText(pages.pupil);
   if (/\bacross\b/i.test(text)) fail("L14", "lesson", 'The pupil copy says "across"; the school says "right".');
   if (/mini[\s-]*whiteboard/i.test(text)) fail("N14", "lesson", 'The pupil copy says "mini whiteboard"; the heading is "Multiple choice questions" (N14).');
   try {
     const sc = scriptChecks({ source, lesson, lessonNumber: (source.lessonNumber ?? 1) + li, pages });
+    // N51 needs the build tools (launchlib.py, check-launches.mjs): in the editor it is a warning, never a failing count.
+    for (const f of sc.findings.filter((x) => x.check === "N51")) sc.warnings.push(f);
+    sc.findings = sc.findings.filter((x) => x.check !== "N51");
     findings.push(...sc.findings);
     warnings.push(...sc.warnings);
   } catch (e) {
     fail("SC", "lesson", `The script checks could not run: ${e instanceof Error ? e.message : String(e)}`);
   }
   return { findings, warnings, pages };
+}
+
+/** Words an Entry Level reader may meet in instructions however long they are (ELC easy-reading check). */
+const ELC_LONG_WORDS = new Set(["something", "different", "everything", "yourself", "together", "underline", "partner", "sentence", "multiple", "questions", "question", "challenge", "explain", "numbers", "number"]);
+/** Most numbered questions on one pupil side of an ELC booklet ("fewer questions a side"). */
+export const ELC_MAX_QUESTIONS = 6;
+/** Most words in one sentence of an ELC instruction or question. */
+export const ELC_MAX_WORDS = 12;
+
+/**
+ * The ELC profile's script checks (Tim, 9 December 2026, rule N48), for a booklet with document.profile "elc":
+ * E1 every stage 1 question has a picture; E2 the lesson has a Do it box; E3 easy reading (warning); E4 no letters for
+ * numbers; E5 at most ELC_MAX_QUESTIONS numbered questions a side (warning). `cards` are the lesson's printed card spots,
+ * with page counted from the lesson's first side.
+ */
+export function elcChecks(lesson: J, cards: { page: number; section: number; card: number }[]): ScriptCheckResult {
+  const findings: ScriptCheck[] = [],
+    warnings: ScriptCheck[] = [];
+  const L = labels(lesson);
+  const label = (si: number, ci: number) => L.find((x) => x.si === si && x.ci === ci);
+  const hasPicture = (items: J[] | undefined): boolean => (items ?? []).some((i: J) => i.type === "diagram" || hasPicture(i.items));
+  // E1: stage 1 runs from the first START banner to the next; every numbered question in it has a picture.
+  let stage = 0;
+  lesson.sections.forEach((s: J, si: number) => {
+    if (strip(s.startBanner)) stage++;
+    if (s.kind === "challenge" || /Challenge/i.test(s.title ?? "")) stage = 99;
+    if (stage !== 1 || s.kind === "worked") return;
+    s.cards.forEach((c: J, ci: number) => {
+      const l = label(si, ci);
+      if (l?.kind === "q" && !hasPicture(c.items)) findings.push({ check: "E1", where: `question ${l.label}`, message: "Every stage 1 question in an ELC booklet has a picture (N48): add the coins, objects or number track it is about." });
+    });
+  });
+  // E2: at least one Do it box, a card titled "Do it", where pupils handle real things.
+  if (!lesson.sections.some((s: J) => s.cards.some((c: J) => /^Do it\b/i.test(strip(c.title))))) findings.push({ check: "E2", where: "lesson", message: 'An ELC lesson has at least one "Do it" box, a practical task with real things (N48).' });
+  lesson.sections.forEach((s: J, si: number) =>
+    s.cards.forEach((c: J, ci: number) => {
+      const l = label(si, ci);
+      const where = l?.kind === "q" ? `question ${l.label}` : `${strip(s.title) || `section ${si + 1}`}, ${l?.label ?? `card ${ci + 1}`}`;
+      // Each printed piece apart (cardText runs them together), with amounts such as 5p and £20 taken out.
+      const pieces: string[] = [s.instruction ?? "", c.title ?? ""];
+      const walk = (items: J[] | undefined) => {
+        for (const i of items ?? []) {
+          if (i.type === "text" || i.type === "part") pieces.push(i.text ?? "");
+          if (i.type === "steps") pieces.push(...(i.steps ?? []).map((x: J) => x.text ?? ""));
+          if (i.items) walk(i.items);
+        }
+      };
+      walk(c.items);
+      const text = pieces.map((x) => strip(String(x).replace(/\n/g, " | ")).replace(/£?\d+(?:\.\d+)?p?\b/g, " ")).join("\n");
+      // E3: short sentences and short everyday words (a word printed in bold is taught, so it is allowed).
+      const raw = JSON.stringify(c.items ?? []) + " " + String(c.title ?? "");
+      const taught = new Set((raw.match(/\*\*([^*]+)\*\*/g) ?? []).map((w) => w.replace(/\*/g, "").toLowerCase()));
+      for (const sentence of text.split(/(?<=[.?!:])\s+|\n|\s\|\s/)) {
+        const words = sentence.match(/[A-Za-z][A-Za-z']*/g) ?? [];
+        if (words.length > ELC_MAX_WORDS) warnings.push({ check: "E3", where, message: `"${sentence.slice(0, 60)}..." has ${words.length} words; keep ELC sentences to ${ELC_MAX_WORDS} words or fewer (N48).` });
+        for (const w of words) if (w.length >= 10 && !ELC_LONG_WORDS.has(w.toLowerCase()) && !taught.has(w.toLowerCase())) warnings.push({ check: "E3", where, message: `"${w}" is a long word for an Entry Level reader: use a shorter one, or teach it as a key word (N48).` });
+      }
+      // E4: no letters standing for numbers (maths letters such as *x*, or "n = 4"); "p" after a number is pence.
+      if (/(^|[^*])\*[a-z]\*(?!\*)/.test(raw) || /(^|[^A-Za-z0-9£])(?!p\b)[a-z]\s*[=+×÷]\s*\d/.test(strip(cardText(c))))
+        findings.push({ check: "E4", where, message: "ELC booklets use no letters for numbers (N48): write the number, or use a box for a missing number." });
+    }),
+  );
+  // E5: fewer questions a side.
+  const perPage = new Map<number, number>();
+  for (const c of cards) if (label(c.section, c.card)?.kind === "q") perPage.set(c.page, (perPage.get(c.page) ?? 0) + 1);
+  for (const [page, k] of perPage) if (k > ELC_MAX_QUESTIONS) warnings.push({ check: "E5", where: `side ${page}`, message: `${k} numbered questions on one side; an ELC side holds at most ${ELC_MAX_QUESTIONS} (N48).` });
+  return { findings, warnings };
 }

@@ -1,0 +1,81 @@
+/**
+ * Every question family the engine knows (docs/content/QUESTION-ENGINE.md), by id. A family is added here only once
+ * its tests pass; it goes live once its automated sign-off is recorded in signoffs.json (signoff.ts).
+ */
+import type { QuestionFamily } from "../engine/family";
+import { gradientGrid } from "./a7-03-gradient";
+import { sectionRate } from "./a7-10-rate";
+import { mapScale } from "./gm8-05-map-scale";
+import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
+import { angleBisector, perpendicularBisector } from "./gm8-constructions";
+import { locusDistance, lociRegions, perpendicular } from "./gm8-loci";
+import { plansElevations } from "./gm8-elevations";
+import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
+import { compareRows, countObjects, oneMoreLess, orderNumbers, readNumber, writeNumber } from "./elc1-numbers";
+import { listOutcomes, oneEventTable, systematicList } from "./sp3-03-outcomes";
+import { notEvent, sumToOne } from "./sp3-06-sum-to-one";
+import { frequencyTreeFamily, treeProbability } from "./sp3-07-frequency-tree";
+import { pressure, speed } from "./np17-compound";
+import { convertUnits, speedDistanceTime, density, pressure as reviewPressure, journeyTime, shapeMeasures } from "./np17-review-measures";
+import { A4_NUMBER_TERMS } from "./a4-number-terms";
+import { A4_INDEX_LAWS } from "./a4-index-laws";
+import { A4_FORMULAE } from "./a4-formulae";
+import { GM2_PLANE } from "./gm2-plane";
+import { GM2_SOLIDS } from "./gm2-solids";
+import { GM2_PROPERTIES } from "./gm2-properties";
+import { NP3_ORDER } from "./np3-order";
+import { NP3_DECIMALS } from "./np3-decimals";
+import { NP3_ROUNDING } from "./np3-rounding";
+import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
+
+export const FAMILIES: Record<string, QuestionFamily<never>> = {
+  [gradientGrid.id]: gradientGrid as unknown as QuestionFamily<never>,
+  [sectionRate.id]: sectionRate as unknown as QuestionFamily<never>,
+  [perpendicularBisector.id]: perpendicularBisector as unknown as QuestionFamily<never>,
+  [angleBisector.id]: angleBisector as unknown as QuestionFamily<never>,
+  [mapScale.id]: mapScale as unknown as QuestionFamily<never>,
+  [measureBearing.id]: measureBearing as unknown as QuestionFamily<never>,
+  [backBearing.id]: backBearing as unknown as QuestionFamily<never>,
+  [bearingDrawing.id]: bearingDrawing as unknown as QuestionFamily<never>,
+  [perpendicular.id]: perpendicular as unknown as QuestionFamily<never>,
+  [locusDistance.id]: locusDistance as unknown as QuestionFamily<never>,
+  [lociRegions.id]: lociRegions as unknown as QuestionFamily<never>,
+  [plansElevations.id]: plansElevations as unknown as QuestionFamily<never>,
+  [twoLegRoute.id]: twoLegRoute as unknown as QuestionFamily<never>,
+  [bearingAngles.id]: bearingAngles as unknown as QuestionFamily<never>,
+  [locateByBearings.id]: locateByBearings as unknown as QuestionFamily<never>,
+  [readNumber.id]: readNumber as unknown as QuestionFamily<never>,
+  [writeNumber.id]: writeNumber as unknown as QuestionFamily<never>,
+  [countObjects.id]: countObjects as unknown as QuestionFamily<never>,
+  [orderNumbers.id]: orderNumbers as unknown as QuestionFamily<never>,
+  [oneMoreLess.id]: oneMoreLess as unknown as QuestionFamily<never>,
+  [compareRows.id]: compareRows as unknown as QuestionFamily<never>,
+  [listOutcomes.id]: listOutcomes as unknown as QuestionFamily<never>,
+  [oneEventTable.id]: oneEventTable as unknown as QuestionFamily<never>,
+  [systematicList.id]: systematicList as unknown as QuestionFamily<never>,
+  [notEvent.id]: notEvent as unknown as QuestionFamily<never>,
+  [sumToOne.id]: sumToOne as unknown as QuestionFamily<never>,
+  [frequencyTreeFamily.id]: frequencyTreeFamily as unknown as QuestionFamily<never>,
+  [treeProbability.id]: treeProbability as unknown as QuestionFamily<never>,
+  [pressure.id]: pressure as unknown as QuestionFamily<never>,
+  [speed.id]: speed as unknown as QuestionFamily<never>,
+  [convertUnits.id]: convertUnits as unknown as QuestionFamily<never>,
+  [speedDistanceTime.id]: speedDistanceTime as unknown as QuestionFamily<never>,
+  [density.id]: density as unknown as QuestionFamily<never>,
+  [reviewPressure.id]: reviewPressure as unknown as QuestionFamily<never>,
+  [journeyTime.id]: journeyTime as unknown as QuestionFamily<never>,
+  [shapeMeasures.id]: shapeMeasures as unknown as QuestionFamily<never>,
+  [directGraph.id]: directGraph as unknown as QuestionFamily<never>,
+  [inverseGraph.id]: inverseGraph as unknown as QuestionFamily<never>,
+  [proportionTable.id]: proportionTable as unknown as QuestionFamily<never>,
+  [scaleRate.id]: scaleRate as unknown as QuestionFamily<never>,
+  [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
+  [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
+  [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
+  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING].map((f) => [f.id, f])),
+};
+
+/** A family by id, or undefined. */
+export const familyById = (id: string): QuestionFamily<unknown> | undefined => FAMILIES[id] as QuestionFamily<unknown> | undefined;
+
+export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, perpendicular, locusDistance, lociRegions, plansElevations, twoLegRoute, bearingAngles, locateByBearings, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows, listOutcomes, oneEventTable, systematicList, notEvent, sumToOne, frequencyTreeFamily, treeProbability, pressure, speed, convertUnits, speedDistanceTime, density, reviewPressure, journeyTime, shapeMeasures, directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides };

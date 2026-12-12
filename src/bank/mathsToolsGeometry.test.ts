@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
+import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, clipToBox, paperSides, resizePaperBox, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
 
 describe("maths tools geometry", () => {
   it("snaps level and upright within 5° only", () => {
@@ -21,9 +21,9 @@ describe("maths tools geometry", () => {
   });
 
   it("pushes a point inside the protractor out to the arc or the base", () => {
-    const [x, y] = pushOutProtractor([0, -PROT_R])!.point;
+    const [x, y] = pushOutProtractor([0, 4 - PROT_R])!.point;
     expect(x).toBeCloseTo(0);
-    expect(y).toBeCloseTo(-(PROT_R + 4));
+    expect(y).toBeCloseTo(-PROT_R);
     expect(pushOutProtractor([5, PROT_BASE - 1])?.point).toEqual([5, PROT_BASE]);
     expect(pushOutProtractor([0, -PROT_R - 10])).toBeUndefined();
   });
@@ -38,6 +38,15 @@ describe("maths tools geometry", () => {
     expect(Math.hypot(before.hinge[0] - after.hinge[0], before.hinge[1] - after.hinge[1])).toBeLessThan(2);
     expect(compassesShape(500, 0).r).toBe(180);
     expect(compassesShape(0, 0).r).toBe(2);
+  });
+
+  it("flips the compasses left to right about the needle, the hinge staying on top", () => {
+    const a = rad(-20), s = compassesShape(50, a), m = compassesShape(50, Math.PI - a, -1);
+    for (const k of ["p", "hinge", "top"] as const) {
+      expect(m[k][0]).toBeCloseTo(-s[k][0]);
+      expect(m[k][1]).toBeCloseTo(s[k][1]);
+    }
+    expect(m.hinge[1]).toBeLessThan(0);
   });
 });
 
@@ -66,9 +75,33 @@ describe("tracing paper geometry", () => {
   });
 
   it("keeps a centre of rotation on the paper, sliding along an edge when dragged past it", () => {
-    expect(keepOnPaper([90, 10])).toEqual([60, 10]);
-    expect(keepOnPaper([-20, -70])).toEqual([-20, -45]);
-    expect(keepOnPaper([100, 100])).toEqual([60, 45]);
+    expect(keepOnPaper(paper.box, [90, 10])).toEqual([60, 10]);
+    expect(keepOnPaper(paper.box, [-20, -70])).toEqual([-20, -45]);
+    expect(keepOnPaper(paper.box, [100, 100])).toEqual([60, 45]);
+    expect(keepOnPaper([-60, -45, 100, 45], [90, 10])).toEqual([90, 10]);
+  });
+
+  it("cuts ink exactly at the sheet's edges for putting it down", () => {
+    const box: [number, number, number, number] = [-10, -10, 10, 10];
+    expect(clipToBox([[0, 0], [20, 0]], box)).toEqual([[[0, 0], [10, 0]]]);
+    // In, out and back in: two parts, each cut at the edge.
+    expect(clipToBox([[-5, 0], [20, 0], [20, 5], [5, 5]], box)).toEqual([[[-5, 0], [10, 0]], [[10, 5], [5, 5]]]);
+    // Both ends hidden but crossing the sheet; a hidden dot; a dot on the sheet.
+    expect(clipToBox([[-20, 0], [20, 0]], box)).toEqual([[[-10, 0], [10, 0]]]);
+    expect(clipToBox([[30, 30]], box)).toEqual([]);
+    expect(clipToBox([[1, 1]], box)).toEqual([[[1, 1]]]);
+  });
+
+  it("resizes from an edge or corner, keeping the other edges still, between its smallest and A3", () => {
+    expect(resizePaperBox(paper.box, 1, 0, [100, 0])).toEqual([-60, -45, 100, 45]);
+    expect(resizePaperBox(paper.box, -1, -1, [-80, -60])).toEqual([-80, -60, 60, 45]);
+    // Never smaller than 80 × 40 mm, never larger than A3.
+    expect(resizePaperBox(paper.box, 1, 1, [-100, -100])).toEqual([-60, -45, 20, -5]);
+    expect(resizePaperBox(paper.box, -1, 0, [-1000, 0])).toEqual([-360, -45, 60, 45]);
+    // A centre of rotation stays on the sheet.
+    expect(resizePaperBox(paper.box, 1, 0, [-10, 0], [20, 0])).toEqual([-60, -45, 20, 45]);
+    // Flipped over, the sheet's left edge as drawn is its right edge as inked.
+    expect(paperSides({ ...paper, box: [-60, -45, 100, 45], flip: -1 })).toEqual({ l: -100, t: -45, r: 60, b: 45 });
   });
 
   it("keeps the ruler's centre of rotation on the ruler, on whole millimetres, catching on its edge and middle", () => {

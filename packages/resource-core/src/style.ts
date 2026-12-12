@@ -33,7 +33,7 @@ export const styles: Record<StyleId, HouseStyle> = {
     tint: "#dde7f3",
     tableHead: "#e4e9ef",
     rule: "#7f8a98",
-    answer: "#b0125b",
+    answer: "#cc0000",
   },
 };
 

@@ -25,8 +25,10 @@ Per-tool records:
 - Plotting quadratics: [VALUE-GRAPH-TOOL.md](tools/VALUE-GRAPH-TOOL.md).
 - Expanding and factorising: [editor](tools/EXPANDING-FACTORISING.md), [MCP](tools/ALGEBRA-GRID-MCP.md).
 - Bar modelling: [brief](tools/BAR-MODEL-BRIEF.md), [MCP](tools/BAR-MODEL-MCP.md), [saved format](tools/BAR-MODEL-V3.md).
-- [Statistical charts](tools/CHARTS-TOOL.md), [Cuboids](tools/CUBOID-TOOL.md), [Number lines](tools/NUMBER-LINE-TOOL.md), [Factor trees](tools/FACTOR-TREE-TOOL.md), [Function machines](tools/FUNCTION-MACHINE-TOOL.md), [Bubble method](tools/BUBBLE-METHOD-TOOL.md), [Spinners, dice and bags](tools/PROBABILITY-OBJECTS-TOOL.md), [Algebra tiles](tools/ALGEBRA-TILES-TOOL.md), [Nets of 3D shapes](tools/NETS-TOOL.md), [Written methods](tools/WRITTEN-METHOD-TOOL.md), [Frequency trees](tools/FREQUENCY-TREE-TOOL.md), [Sample space diagrams](tools/SAMPLE-SPACE-TOOL.md), [Constructions, loci and bearings](tools/CONSTRUCTION-TOOL.md), [Plans and elevations](tools/ELEVATIONS-TOOL.md), [Angle diagrams](tools/ANGLE-TOOL.md), [Area and perimeter](tools/AREA-TOOL.md), [Geometry figures](tools/FIGURES-TOOL.md), [3D solids](tools/SOLIDS-TOOL.md), [Probability trees](tools/PROBABILITY-TREE-TOOL.md), [Triangles](tools/TRIANGLE-TOOL.md), [Venn](tools/VENN-TOOL.md), [Assessment follow-up](tools/ASSESSMENT-FOLLOW-UP.md).
+- [Statistical charts](tools/CHARTS-TOOL.md), [Cuboids](tools/CUBOID-TOOL.md), [Number lines](tools/NUMBER-LINE-TOOL.md), [Factor trees](tools/FACTOR-TREE-TOOL.md), [Function machines](tools/FUNCTION-MACHINE-TOOL.md), [Bubble method](tools/BUBBLE-METHOD-TOOL.md), [Spinners, dice and bags](tools/PROBABILITY-OBJECTS-TOOL.md), [Coins and notes](tools/MONEY-TOOL.md), [Early number](tools/EARLY-NUMBER-TOOL.md), [Maps](tools/MAP-TOOL.md), [Algebra tiles](tools/ALGEBRA-TILES-TOOL.md), [Nets of 3D shapes](tools/NETS-TOOL.md), [Written methods](tools/WRITTEN-METHOD-TOOL.md), [Frequency trees](tools/FREQUENCY-TREE-TOOL.md), [Sample space diagrams](tools/SAMPLE-SPACE-TOOL.md), [Constructions, loci and bearings](tools/CONSTRUCTION-TOOL.md), [Plans and elevations](tools/ELEVATIONS-TOOL.md), [Angle diagrams](tools/ANGLE-TOOL.md), [Area and perimeter](tools/AREA-TOOL.md), [Geometry figures](tools/FIGURES-TOOL.md), [3D solids](tools/SOLIDS-TOOL.md), [Probability trees](tools/PROBABILITY-TREE-TOOL.md), [Triangles](tools/TRIANGLE-TOOL.md), [Venn](tools/VENN-TOOL.md), [Assessment follow-up](tools/ASSESSMENT-FOLLOW-UP.md).
+- [Settings and How MathsDock works](tools/SETTINGS-PAGE.md): each teacher's settings and classes, and the diagrams of how lessons, changes, Cover and ideas are built and checked.
 - [Present a booklet](tools/PRESENT-BOOKLETS.md): teach from a Resource library booklet on the board with the Question Bank's pen, zoom and overlays.
+- [Live tools](tools/LIVE-TOOLS.md): fold nets and build straight-line graphs in front of the class, and the rules every live tool follows (Tim, 5 Dec 2026).
 
 ## release/ — website and MCP publication
 
@@ -47,6 +49,8 @@ Per-tool records:
 - [Silent starter tool](tools/SILENT-STARTER-TOOL.md): runs of six silent starters, A5 cards printed two per A4, and the board view.
 - [Worked solutions: the standard](content/WORKED-SOLUTIONS.md) and [their files and registration](content/WORKED-SOLUTION-REGISTRATION.md).
 - [Automatic question accessibility](content/ACCESSIBILITY-TESTING.md).
+- [Question engine](content/QUESTION-ENGINE.md): question families, difficulty levels, seeds and planned sets, the shared way MathsDock makes new-numbers questions (shadows, Model board whiteboards, starters, practice).
+- [Typical grade](content/TYPICAL-GRADE.md): the cohort-free difficulty and Pearson's assessment objective of each question part, and how to use them when choosing questions.
 - [Past-paper examples in Graph tool and Ratio tables](content/TOOL-SOURCE-EXAMPLES.md).
 - [Mock set 1](mock-set-01/README.md).
 

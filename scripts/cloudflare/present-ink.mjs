@@ -20,8 +20,17 @@ const objectKey = (folder, cls, build) => `${inkPrefix}${folder}/${cls}/${encode
 export function soundRecord(record) {
   if (!record || record.schema !== 1 || typeof record.updated !== 'string' || !record.sides || typeof record.sides !== 'object' || Array.isArray(record.sides)) return false;
   for (const [side, strokes] of Object.entries(record.sides)) {
-    if (!/^\d{1,3}$/.test(side) || !Array.isArray(strokes)) return false;
+    // A side number, or a launch card's (L1e, L1o, L1y1 to L1y10, Working paper L1w1 to L1w10, the board's own L1b,
+    // L1by1 to L1by10 and L1bw1 to L1bw10; the old L1i and L1w: docs/tools/PRESENT-BOOKLETS.md "Model board"), or a
+    // live tool's (live-…, docs/tools/LIVE-TOOLS.md).
+    if (!/^(\d{1,3}|L[1-9]\d{0,3}(e|o|i|w|b?[wy]([1-9]|10)|b)|live-[0-9a-z]{1,8})$/.test(side) || !Array.isArray(strokes)) return false;
     for (const s of strokes) if (!s || typeof s.id !== 'string' || !Array.isArray(s.points) || (s.kind !== 'pen' && s.kind !== 'highlighter')) return false;
+  }
+  // What the class saw on each live tool (its address and step): small plain objects under the tool's ink key.
+  if (record.live !== undefined) {
+    if (!record.live || typeof record.live !== 'object' || Array.isArray(record.live) || Object.keys(record.live).length > 50) return false;
+    for (const [key, view] of Object.entries(record.live))
+      if (!/^live-[0-9a-z]{1,8}$/.test(key) || !view || typeof view !== 'object' || Array.isArray(view) || typeof view.href !== 'string' || view.href.length > 20000) return false;
   }
   const st = record.stopped;
   return st === undefined || (Number.isInteger(st?.side) && st.side > 0 && typeof st.at === 'string' && typeof st.flag === 'boolean');

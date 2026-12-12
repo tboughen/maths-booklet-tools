@@ -7,20 +7,22 @@ const fixture = readFileSync(new URL("./fixtures/library.json", import.meta.url)
 
 /**
  * A plain A4 PDF of `sides` pages, each with one line of text, with a correct cross-reference table. The answers copy's
- * side 1 also has an NCETM-style link at the top right and a Watch for / Ask band in the footer, as booklets print them.
+ * side 1 also has an NCETM-style link at the top right and a Watch for / Ask band in the footer, as booklets print them;
+ * side 3 has a live tool chip in the same place.
  */
-function pdf(label: string, sides = 3) {
+function pdf(label: string, sides = 3, size: [number, number] = [595, 842]) {
   const answers = label === "Answers";
   const objects: string[] = ["", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
   const kids: number[] = [];
   for (let i = 0; i < sides; i++) {
-    const notes = answers && i === 0;
-    const text = `BT /F1 28 Tf 72 760 Td (${label} side ${i + 1}) Tj ET` + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
+    const notes = answers && i === 0, live = answers && i === 2;
+    const text = `BT /F1 28 Tf 72 ${size[1] - 82} Td (${label} side ${i + 1}) Tj ET` + (live ? " 0.86 0.92 0.99 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (Live tool y = 2x + 1) Tj ET" : "") + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
     const page = objects.length + 1, content = page + 1;
     kids.push(page);
-    const annots = notes ? ` /Annots [${content + 1} 0 R]` : "";
-    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots} >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+    const annots = notes || live ? ` /Annots [${content + 1} 0 R]` : "";
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${size[0]} ${size[1]}] /Resources << /Font << /F1 3 0 R >> >> /Contents ${content} 0 R${annots} >>`, `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
     if (notes) objects.push("<< /Type /Annot /Subtype /Link /Rect [450 780 560 795] /Border [0 0 0] /A << /S /URI /URI (https://www.ncetm.org.uk/test-gradient) >> >>");
+    if (live) objects.push("<< /Type /Annot /Subtype /Link /Rect [450 780 560 795] /Border [0 0 0] /A << /S /URI /URI (https://mathsdock.co.uk/live-tools?live=graph&m=2&c=1&from=-2&to=3) >> >>");
 
   }
   objects[0] = "<< /Type /Catalog /Pages 2 0 R >>";
@@ -124,13 +126,50 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("present.png") });
 
-  // Display keeps only the sides and a small dock; Escape leaves it.
+  // Display keeps only the sides and the navy ribbon, and opens with the pen tools out; the ribbon's Exit leaves it.
+  const annotate = present.getByRole("button", { name: "Annotate" }).first();
+  if ((await annotate.getAttribute("aria-pressed")) === "true") await annotate.click();
+  await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toHaveCount(0);
   await present.getByRole("button", { name: "Display" }).click();
+  await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toBeVisible();
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await expect(ribbon.getByRole("button", { name: "Annotate" })).toHaveAttribute("aria-pressed", "true");
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeHidden();
-  await expect(present.getByRole("button", { name: /Exit Display/ })).toBeVisible();
-  await expect(present.locator(".present-dock")).toContainText("Page 2 of 3");
+  await expect(present.locator(".present-dock")).toHaveCount(0);
+  // The ribbon names the lesson at its top (Tim, 9 Dec 2026), and no longer counts the pages.
+  await expect(ribbon.locator(".present-ribbon-code")).toHaveText("A7.04");
+  await expect(ribbon).not.toContainText(" of 3");
+  // The Page wheel (Tim, 6 Dec 2026): the booklet's real page numbers, the current one in the middle, labelled PAGE;
+  // a tap moves at once, the mouse wheel moves once the wheel settles.
+  const wheel = ribbon.getByRole("group", { name: "Page" });
+  await expect(wheel.locator(".present-wheel-name")).toHaveText("Page");
+  await expect(wheel.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-pressed", "true");
   await page.screenshot({ path: test.info().outputPath("present-display.png") });
-  await present.getByRole("button", { name: /Exit Display/ }).click();
+  const pill = (await wheel.getByRole("button", { name: "Page 2" }).boundingBox())!;
+  await page.mouse.move(pill.x + pill.width / 2, pill.y + pill.height / 2);
+  await page.mouse.wheel(0, 100);
+  await expect(wheel.getByRole("button", { name: "Page 3" })).toHaveAttribute("aria-pressed", "true");
+  await wheel.getByRole("button", { name: "Page 1" }).click();
+  await expect(wheel.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-pressed", "true");
+  // Exit sits alone at the very bottom, well clear of Show answers above it.
+  const exitBox = (await ribbon.getByRole("button", { name: "Exit Display" }).boundingBox())!;
+  const eyeBox = (await ribbon.getByRole("button", { name: /^(Show|Hide) answers$/ }).boundingBox())!;
+  const barBox = (await ribbon.boundingBox())!;
+  expect(exitBox.y - (eyeBox.y + eyeBox.height)).toBeGreaterThan(48);
+  expect(barBox.y + barBox.height - (exitBox.y + exitBox.height)).toBeLessThan(20);
+  // Folded, the page number stays; a tap on it opens the wheel beside the ribbon.
+  await ribbon.getByRole("button", { name: "Fold the ribbon" }).click();
+  await ribbon.getByRole("button", { name: /^Page 1\. Choose a page/ }).click();
+  await ribbon.getByRole("group", { name: "Lesson and page" }).getByRole("button", { name: "Page 2" }).click();
+  await expect(ribbon.getByRole("button", { name: /^Page 2\. Choose a page/ })).toBeVisible();
+  await ribbon.getByRole("button", { name: "Show the ribbon" }).click();
+  await ribbon.getByRole("button", { name: "Exit Display" }).click();
+  await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
+  // An accidental Exit costs one tap: the Display button returns to the same page (no "Back to Display" offer).
+  await expect(present.getByRole("button", { name: "Back to Display" })).toHaveCount(0);
+  await present.getByRole("button", { name: "Display" }).click();
+  await expect(wheel.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-pressed", "true");
+  await ribbon.getByRole("button", { name: "Exit Display" }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
 
   // Back to the library, as the browser's Back does; Forward opens Present again and Back closes it.
@@ -156,6 +195,42 @@ test("an earlier build opens from the history, and a missing booklet says so", a
   await expect(page.getByRole("alert")).toHaveText(/no longer in the library/);
 });
 
+test("a booklet opens with the teacher's only class in its year, and still asks when there are two", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  // Settings › My classes for this school year: one Year 9 class (9T), two Year 10 classes. A year starts on 1 September.
+  const now = new Date(), start = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  const year = `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+  await page.addInitScript((y) => {
+    if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("mathsdock.myClasses", JSON.stringify([{ code: "9T", year: y }, { code: "10T", year: y }, { code: "10K", year: y }])); }
+  }, year);
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(present.getByRole("button", { name: "Teaching 9T" })).toBeVisible();
+  // Still changeable: Change class asks again, with My classes first.
+  await present.locator(".present-class").getByRole("button", { name: "Change class" }).click();
+  await expect(present.locator(".present-class")).toContainText("Teaching which class?");
+  await present.locator(".present-class").getByRole("group", { name: "My classes" }).getByRole("button", { name: "10K" }).click();
+  await expect(present.getByRole("button", { name: "Teaching 10K" })).toBeVisible();
+  // A class chosen by hand is the one this booklet opens with next time.
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByRole("region", { name: /^Present A7\.04/ }).getByRole("button", { name: "Teaching 10K" })).toBeVisible();
+  // Ink drawn with no class is never moved into a class nobody chose: with a draft on the booklet, Present asks.
+  await page.locator(".present-class").getByRole("button", { name: "Change class" }).click();
+  const draftPage = page.getByRole("region", { name: /^Present A7\.04/ });
+  await draftPage.getByRole("button", { name: "Annotate" }).click();
+  await drawOn(page, draftPage.locator('.present-side[data-side="1"]'));
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByRole("region", { name: /^Present A7\.04/ }).locator(".present-class")).toContainText("Teaching which class?");
+  // With two classes in the year, nothing is assumed.
+  await page.evaluate((y) => localStorage.setItem("mathsdock.myClasses", JSON.stringify([{ code: "9T", year: y }, { code: "9K", year: y }])), year);
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-03-lesson-booklet");
+  const other = page.getByRole("region", { name: /^Present A7\.03/ });
+  await expect(other.locator(".present-class")).toContainText("Teaching which class?");
+  await expect(other.getByRole("button", { name: "Choose a class" })).toBeVisible();
+});
+
 test("a class keeps its ink and where it stopped, and another class starts clean", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
@@ -176,10 +251,10 @@ test("a class keeps its ink and where it stopped, and another class starts clean
   await expect(card.locator("summary")).toContainText("stopped at page 2");
   await page.waitForTimeout(600);
 
-  // Next lesson: the class is offered, its ink is back and it can go to where it stopped.
+  // Next lesson: the class last taught from this booklet opens with it, its ink is back and it can go to where it stopped.
   await page.reload();
   const again = page.getByRole("region", { name: /^Present A7\.04/ });
-  await again.locator(".present-recent").getByRole("button", { name: "9X" }).click();
+  await expect(again.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
   await expect(again.locator(".present-resume")).toContainText("You stopped at page 2");
   await page.screenshot({ path: test.info().outputPath("present-class.png") });
   await again.getByRole("button", { name: "Go to where we stopped" }).click();
@@ -245,10 +320,91 @@ test("ink drawn before choosing a class goes with the class, and ink drawn just 
   await present.getByRole("button", { name: "Library" }).click();
   await expect(present).toHaveCount(0);
   await expect(page).not.toHaveURL(/present=/);
-  // Back to the same lesson: both strokes are there for the class.
+  // Back to the same lesson: it opens on the class, with both strokes.
   await page.locator(".library-file.is-present").first().click();
-  await page.locator(".present-recent").getByRole("button", { name: "10XMA" }).click();
+  await expect(page.getByRole("button", { name: "Teaching 10XMA" })).toBeVisible();
   await expect(page.locator('.present-side[data-side="1"] svg.qb-annotations')).toHaveAttribute("data-strokes", "2");
+});
+
+test("ink written in Display without a class is there when the lesson opens again, and the class taught opens with it", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7");
+  await page.locator(".library-file.is-present").first().click();
+  const present = page.getByRole("region", { name: /^Present / });
+  const strokes = (n: number) => page.locator(`.present-side[data-side="${n}"] svg.qb-annotations`);
+  await present.getByRole("button", { name: "Display", exact: true }).click();
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await page.waitForTimeout(600);
+  await drawOn(page, present.locator('.present-side[data-side="1"]'));
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
+  await ribbon.getByRole("button", { name: "Exit Display" }).click();
+  await page.waitForTimeout(600);
+  await present.getByRole("button", { name: "Library" }).click();
+  await expect(present).toHaveCount(0);
+  // Opened again with no class chosen: the ink is back, kept in this browser.
+  await page.locator(".library-file.is-present").first().click();
+  const again = page.getByRole("region", { name: /^Present / });
+  await expect(again.locator(".present-class")).toContainText("Without a class, ink is kept in this browser only");
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
+  // Choosing a class takes the ink with it; next time the lesson opens on that class with its ink.
+  await again.locator(".present-class").getByPlaceholder("For example 9X").fill("9X");
+  await again.locator(".present-class").getByRole("button", { name: "Teach" }).click();
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
+  await page.waitForTimeout(600);
+  await again.getByRole("button", { name: "Library" }).click();
+  await expect(again).toHaveCount(0);
+  await page.reload();
+  await page.locator(".library-file.is-present").first().click();
+  await expect(page.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
+  // Change class forgets it: the next opening asks again, with no draft left behind.
+  await page.getByRole("button", { name: "Change class" }).click();
+  await expect(strokes(1)).toHaveCount(0);
+  await again.getByRole("button", { name: "Library" }).click();
+  await expect(again).toHaveCount(0);
+  await page.reload();
+  await page.locator(".library-file.is-present").first().click();
+  await expect(page.getByRole("button", { name: "Choose a class" })).toBeVisible();
+  await expect(strokes(1)).toHaveCount(0);
+});
+
+test("two teachers sharing a browser never see each other's ink, classes or drafts", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  let email = "a@school.example";
+  await page.route("**/api/settings", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(route.request().method() === "PUT" ? { updated: "2026-12-08T09:00:00Z" } : { me: "Teacher", email, settings: null, version: null }) }));
+  await open(page, "/library?year=9&unit=A7");
+  await page.locator(".library-file.is-present").first().click();
+  const present = page.getByRole("region", { name: /^Present / });
+  const strokes = (n: number) => page.locator(`.present-side[data-side="${n}"] svg.qb-annotations`);
+  await present.locator(".present-class").getByPlaceholder("For example 9X").fill("9X");
+  await present.locator(".present-class").getByRole("button", { name: "Teach" }).click();
+  await present.getByRole("button", { name: "Annotate" }).click();
+  await drawOn(page, present.locator('.present-side[data-side="1"]'));
+  await page.waitForTimeout(600);
+  await drawOn(page, present.locator('.present-side[data-side="1"]'));
+  await present.getByRole("button", { name: "Library" }).click();
+  await expect(present).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("present-")).some((k) => k.includes("school.example")))).toBe(false);
+
+  // Another teacher signs in on the same browser: no class is chosen for them, and 9X has none of the first teacher's ink.
+  email = "b@school.example";
+  await page.reload();
+  await page.locator(".library-file.is-present").first().click();
+  await expect(page.getByRole("button", { name: "Choose a class" })).toBeVisible();
+  await expect(page.locator(".present-recent")).toHaveCount(0);
+  await page.locator(".present-class").getByPlaceholder("For example 9X").fill("9X");
+  await page.locator(".present-class").getByRole("button", { name: "Teach" }).click();
+  await expect(page.locator(".present-saved")).toBeVisible();
+  await expect(strokes(1)).toHaveCount(0);
+  await page.getByRole("region", { name: /^Present / }).getByRole("button", { name: "Library" }).click();
+  await expect(page.getByRole("region", { name: /^Present / })).toHaveCount(0);
+
+  // The first teacher's ink is still theirs.
+  email = "a@school.example";
+  await page.reload();
+  await page.locator(".library-file.is-present").first().click();
+  await expect(page.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await expect(strokes(1)).toHaveAttribute("data-strokes", "2");
 });
 
 test("teacher notes from the answers copy show on the pupil copy on screen only, each with its own tick, and T hides them", async ({ page }) => {
@@ -318,17 +474,31 @@ test("a pinned comment and a quick note from Display go to the lesson's library 
   expect(sent[0].text).toMatch(/^From Present \(Main · 22 Nov 2026\):\nPage 1 \(40% across, 20% down\): Q3 too hard straight after Q2$/);
   await expect(side1.locator(".present-pin")).toHaveCount(0);
 
+  // With the pen up, Pin a comment still pins: the tap goes to the pin, not the ink.
+  await present.getByRole("button", { name: "Annotate" }).click();
+  await card.getByRole("button", { name: "Pin a comment" }).click();
+  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.3);
+  await expect(side1.locator(".present-pin")).toHaveCount(1);
+  await expect(side1.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await card.getByPlaceholder("What should change here?").fill("Pinned with the pen up");
+  await card.getByRole("button", { name: "Send 1 comment" }).click();
+  await expect(card.getByRole("status")).toHaveText("Sent 1 comment to the library feedback.");
+  await present.getByRole("button", { name: "Annotate" }).click();
+
   // In Display, N drops a quick note and nothing is asked until Display ends.
   await present.getByRole("button", { name: "Display" }).click();
   await page.keyboard.press("n");
   await expect(side1.locator(".present-pin.is-quick")).toHaveCount(1);
+  await expect(present.locator(".present-ask-send")).toHaveCount(0);
+  // Display opens with the pen out: the first Escape puts it down, the second leaves Display.
+  await page.keyboard.press("Escape");
   await expect(present.locator(".present-ask-send")).toHaveCount(0);
   await page.keyboard.press("Escape");
   const ask = present.locator(".present-ask-send");
   await expect(ask).toContainText("Send 1 note as feedback?");
   await ask.getByRole("button", { name: "Send" }).click();
   await expect(ask).toHaveCount(0);
-  expect(sent[1].text).toMatch(/Page 1 .*flagged during a lesson, no words added$/);
+  expect(sent[2].text).toMatch(/Page 1 .*flagged during a lesson, no words added$/);
 });
 
 test("the pen rail moves by its grip, docks at an edge, is remembered and double-click puts it back", async ({ page }) => {
@@ -617,7 +787,9 @@ test("zoomed in, an overview map shows where you are on the page, and Display ha
   await page.screenshot({ path: test.info().outputPath("present-overview.png") });
   // Display keeps the zoom: in, out, back to fit, Fit width and Fit page.
   await present.getByRole("button", { name: "Display" }).click();
-  const dock = present.locator(".present-dock").getByRole("group", { name: "Zoom" });
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await ribbon.getByRole("button", { name: "More", exact: true }).click();
+  const dock = ribbon.getByRole("group", { name: "Zoom" });
   await expect(dock.getByRole("button", { name: /^Zoom \d+%/ })).toBeVisible();
   await dock.getByRole("button", { name: /^Zoom \d+%/ }).click();
   await expect(dock.getByRole("button", { name: "Zoom 100%. Back to fit" })).toBeVisible();
@@ -627,6 +799,38 @@ test("zoomed in, an overview map shows where you are on the page, and Display ha
   await dock.getByRole("button", { name: "Zoom in" }).click();
   await expect(present.getByRole("group", { name: /^Overview map of page/ })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("present-display-zoom.png") });
+});
+
+test("folding or opening the Display ribbon, or zooming, keeps the same spot of the same side in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+  await present.getByRole("button", { name: "Display" }).click();
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  const stage = present.locator(".present-stage");
+  // The side under the middle of the stage, and how far down it the middle is.
+  const spot = () => stage.evaluate((el) => {
+    const s = el.getBoundingClientRect(), middle = s.top + el.clientHeight / 2;
+    for (const p of el.querySelectorAll<HTMLElement>("[data-side]")) { const r = p.getBoundingClientRect(); if (middle >= r.top && middle <= r.bottom) return { side: p.dataset.side, at: (middle - r.top) / r.height }; }
+    return { side: "gap", at: 0 };
+  });
+  await page.waitForTimeout(600); // Past the settle after going into Display.
+  await stage.evaluate((el) => { const p = el.querySelector<HTMLElement>('[data-side="2"]')!; el.scrollTop = p.offsetTop + p.offsetHeight * 0.4 - el.clientHeight / 2; });
+  await expect.poll(async () => (await spot()).side).toBe("2");
+  const start = await spot();
+  const width = await stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth);
+  const same = async () => { const now = await spot(); expect(now.side).toBe(start.side); expect(Math.abs(now.at - start.at)).toBeLessThan(0.02); };
+  await ribbon.getByRole("button", { name: "Fold the ribbon" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).not.toBe(width);
+  await same();
+  await ribbon.getByRole("button", { name: "Show the ribbon" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).toBe(width);
+  await same();
+  await ribbon.getByRole("button", { name: "More", exact: true }).click();
+  await ribbon.getByRole("group", { name: "Zoom" }).getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(() => stage.evaluate((el) => el.querySelector<HTMLElement>('[data-side="2"]')!.offsetWidth)).toBeGreaterThan(width);
+  await same();
 });
 
 test("a silent starter run shows its board copy, opens the class on its starter, and L and S move between it and the lesson", async ({ page }) => {
@@ -680,7 +884,766 @@ test("a silent starter run shows its board copy, opens the class on its starter,
   run.updated = "2026-11-30"; run.files = [file("pupil", "e"), file("board", "f")];
   await page.reload();
   const rebuilt = page.getByRole("region", { name: /^Present Run 2/ });
-  await rebuilt.locator(".present-recent").getByRole("button", { name: "9X" }).click();
+  await expect(rebuilt.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
   await expect(rebuilt.getByText("Page 3 of 6", { exact: true })).toBeVisible();
   await expect(rebuilt.locator(".present-warning")).toHaveCount(0);
+});
+
+test("Display shows a starter run as the starter board: card fitted to the screen, the navy strip, no dock, and the strip folds away", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const list = JSON.parse(fixture);
+  const file = (role: string, tag: string) => ({ role, format: "pdf", name: `y9-run-3-silent-starters_${role}.pdf`, bytes: 1000, href: `library-data/files/${tag.repeat(64)}/y9-run-3-silent-starters_${role}.pdf` });
+  list.resources.push({ id: "y9-run-3-silent-starters", year: 9, unit: "ONEOFFS", type: "one-off", title: "Run 3 silent starters", topic: "Straight lines", starters: [4, 5, 6], version: "Main", status: "waiting", updated: "2026-11-30", kept: true, starter: true, history: [], files: [file("pupil", "c"), file("board", "d")] });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  // A5 landscape board pages, one card a page, as the real board copies.
+  await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: pdf("Starter", 3, [595, 420]) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  // Opened from the library row's number 5: page 2 of the file.
+  await page.goto("/library?year=9&present=y9-run-3-silent-starters&page=2");
+  const present = page.getByRole("region", { name: /^Present Run 3 silent starters/ });
+  await present.getByPlaceholder("For example 9X").fill("9X");
+  await present.getByRole("button", { name: "Teach" }).click();
+  await expect(present.getByText("Page 2 of 3", { exact: true })).toBeVisible();
+  await present.getByRole("button", { name: "Display" }).click();
+  const strip = present.getByRole("complementary", { name: "Display controls" });
+  await expect(strip).toBeVisible();
+  await expect(present.locator(".present-dock")).toHaveCount(0);
+  // One starter at a time, no scrolling; pupils see the clock and the numbers 1 to 6 down the ribbon.
+  await expect(present.locator(".present-side:visible")).toHaveCount(1);
+  await expect(strip.getByRole("button", { name: "Starter 5" })).toHaveAttribute("aria-pressed", "true");
+  await expect(strip.getByRole("button", { name: /^Timer 5:00/ })).toBeVisible();
+  const n4 = (await strip.getByRole("button", { name: "Starter 4" }).boundingBox())!, n5 = (await strip.getByRole("button", { name: "Starter 5" }).boundingBox())!;
+  expect(n5.y).toBeGreaterThan(n4.y);
+  // The card fills the height: within a few per cent of the screen, and the ribbon beside it, not over it.
+  const side = present.locator(".present-side").nth(1);
+  const card = (await side.boundingBox())!, bar = (await strip.boundingBox())!;
+  expect(card.height).toBeGreaterThan(1080 * 0.9);
+  expect(card.x + card.width).toBeLessThanOrEqual(bar.x + 1);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board.png") });
+  // The ribbon shows only the time; tapping it opens the clock card beside the ribbon (Tim, 6 Dec 2026), with quick
+  // lengths, ± a minute, Timer | Stopwatch, Start and Reset. The ribbon keeps its width, its right-hand buttons stay put.
+  const width = bar.width;
+  const eye = (await strip.getByRole("button", { name: "Show answers" }).boundingBox())!;
+  await strip.getByRole("button", { name: /^Timer 5:00/ }).click();
+  const clockCard = strip.getByRole("group", { name: "Clock" });
+  await expect(clockCard.getByRole("button", { name: "5 min" })).toHaveAttribute("aria-pressed", "true");
+  await clockCard.getByRole("button", { name: "10 min" }).click();
+  await clockCard.getByRole("button", { name: "+ 1 min" }).click();
+  await clockCard.getByRole("button", { name: "+ 1 min" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 12:00/ })).toBeVisible();
+  expect((await strip.boundingBox())!.width).toBeCloseTo(width, 0);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board-setting.png") });
+  await clockCard.getByRole("button", { name: "Stopwatch" }).click();
+  await expect(strip.getByRole("button", { name: /^Stopwatch 0:00/ })).toBeVisible();
+  await expect(clockCard.getByRole("button", { name: "+ 1 min" })).toHaveCount(0);
+  await clockCard.getByRole("button", { name: "Timer" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 12:00/ })).toBeVisible();
+  // The clock runs on space, or Start in the card.
+  await page.keyboard.press(" ");
+  await expect(clockCard.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  // ± a minute changes a running timer in place and keeps it running (Tim, 8 Dec 2026).
+  await expect(strip.getByRole("button", { name: /^Timer 11:5\d/ })).toBeVisible();
+  await clockCard.getByRole("button", { name: "+ 1 min" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 12:5\d/ })).toBeVisible();
+  await expect(clockCard.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  await clockCard.getByRole("button", { name: "− 1 min" }).click();
+  await expect(strip.getByRole("button", { name: /^Timer 11:[45]\d/ })).toBeVisible();
+  await expect(clockCard.getByRole("button", { name: "Pause", exact: true })).toBeVisible();
+  // A tap anywhere else closes the card; the numbers change starter.
+  await strip.getByRole("button", { name: "Starter 6" }).click();
+  await expect(clockCard).toHaveCount(0);
+  await expect(present.locator('.present-side[data-side="3"]')).toBeVisible();
+  await expect(present.locator(".present-side:visible")).toHaveCount(1);
+  // A clicked ribbon button keeps no focus, so Space pauses the clock rather than pressing that button again.
+  await page.keyboard.press(" ");
+  await strip.getByRole("button", { name: /^Timer \d+:\d+\. Set the clock/ }).click();
+  await expect(clockCard.getByRole("button", { name: "Start", exact: true })).toBeVisible();
+  // A big clock on the board: one clock only, moved by its dots, tapped to set, taken off by its cross.
+  await clockCard.getByRole("button", { name: "Put a big clock on the board" }).click();
+  const board = present.locator(".present-board-clock");
+  await expect(board).toBeVisible();
+  await expect(strip.locator(".present-ribbon-clock")).toHaveCount(0);
+  await expect(strip.getByRole("button", { name: "Clock on the board" })).toBeVisible();
+  await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
+  await expect(clockCard).toHaveCount(0);
+  const before = (await board.boundingBox())!, grip = (await board.getByRole("button", { name: "Move the clock" }).boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 300, grip.y + 200, { steps: 5 });
+  await page.mouse.up();
+  const after = (await board.boundingBox())!;
+  expect(after.x - before.x).toBeGreaterThan(250);
+  expect(after.y - before.y).toBeGreaterThan(100);
+  expect(await page.evaluate(() => localStorage.getItem("present-board-clock"))).toContain(`"x":${Math.round(after.x)}`);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board-clock.png") });
+  await board.getByRole("button", { name: /^Timer \d+:\d+\. Set the clock/ }).click();
+  await expect(clockCard).toBeVisible();
+  await board.getByRole("button", { name: "Take the clock off the board" }).click();
+  await expect(board).toHaveCount(0);
+  await expect(strip.locator(".present-ribbon-clock")).toHaveCount(1);
+  // Esc closes the card first, leaving the pen and Display as they were.
+  await strip.locator(".present-ribbon-clock").click();
+  await expect(clockCard).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(clockCard).toHaveCount(0);
+  await expect(strip.getByRole("button", { name: "Annotate" })).toHaveAttribute("aria-pressed", "true");
+  await expect(strip.getByRole("button", { name: "Starter 6" })).toHaveAttribute("aria-pressed", "true");
+  // ⋯ opens the tray beside the ribbon: the overlays and print. A click anywhere else closes it.
+  await strip.getByRole("button", { name: "More", exact: true }).click();
+  const tray = strip.getByRole("group", { name: "More" });
+  await expect(tray.getByRole("button", { name: /Print, twice on A4/ })).toBeVisible();
+  await expect(tray.getByRole("radiogroup", { name: "Coloured overlay" })).toBeVisible();
+  expect((await strip.boundingBox())!.width).toBeCloseTo(width, 0);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board-tray.png") });
+  await strip.getByRole("button", { name: "Starter 5" }).click();
+  await expect(tray).toHaveCount(0);
+  await strip.getByRole("button", { name: "More", exact: true }).click();
+  const inked = await present.locator(".present-side:visible svg.qb-annotations").getAttribute("data-strokes");
+  await page.mouse.click(card.x + card.width / 2, card.y + 40);
+  await expect(tray).toHaveCount(0);
+  // The click that closed the tray leaves no ink on the page.
+  await expect(present.locator(".present-side:visible svg.qb-annotations")).toHaveAttribute("data-strokes", inked ?? "0");
+  // Folding leaves the right-hand column with the clock and the starter; Show answers stays where it was.
+  await strip.getByRole("button", { name: "Fold the ribbon" }).click();
+  expect((await strip.boundingBox())!.width).toBeLessThan(70);
+  await expect(strip.getByLabel("Starter 5")).toHaveText("5");
+  const folded = (await strip.getByRole("button", { name: "Show answers" }).boundingBox())!;
+  expect(Math.abs(folded.x - eye.x)).toBeLessThan(2);
+  expect(Math.abs(folded.y - eye.y)).toBeLessThan(2);
+  await page.screenshot({ path: test.info().outputPath("present-starter-board-folded.png") });
+  await strip.getByRole("button", { name: "Show the ribbon" }).click();
+  await strip.getByRole("button", { name: "Exit Display" }).click();
+  await expect(strip).toHaveCount(0);
+});
+
+test.describe("Present on a touch screen", () => {
+  test.use({ hasTouch: true });
+  test("one finger scrolls and two pinch with the pen closed; with the pen up, two fingers scroll and pinch, one finger draws and the eraser shows under it", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+    const present = page.getByRole("region", { name: /^Present A7\.04/ });
+    const stage = present.locator(".present-stage");
+    await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+    const cdp = await context.newCDPSession(page);
+    const box = (await stage.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height * 0.7;
+    // A flick glides on (momentum), so each swipe waits for the booklet to come to rest.
+    const rest = () => expect.poll(async () => { const a = await stage.evaluate(e => e.scrollTop); await page.waitForTimeout(100); return a === await stage.evaluate(e => e.scrollTop); }).toBe(true);
+    const swipe = async (fingers: number) => {
+      await rest();
+      await stage.evaluate(e => { e.scrollTop = 0; });
+      const at = (dy: number) => Array.from({ length: fingers }, (_, i) => ({ x: x + i * 80, y: y - dy, id: i }));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0).slice(0, 1) });
+      if (fingers > 1) await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+      for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i * 30) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(300);
+      await rest();
+      return stage.evaluate(e => e.scrollTop);
+    };
+    expect(await swipe(1)).toBeGreaterThan(200);
+    // Two fingers pinch to zoom, with the pen closed and with it up.
+    const zoom = () => stage.getAttribute("data-scale").then(Number);
+    const pinch = async (outward: boolean) => {
+      const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, gap = (i: number) => outward ? 40 + i * 8 : 120 - i * 8;
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x - gap(0), y: c.y, id: 0 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x - gap(0), y: c.y, id: 0 }, { x: c.x + gap(0), y: c.y, id: 1 }] });
+      for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: c.x - gap(i), y: c.y, id: 0 }, { x: c.x + gap(i), y: c.y, id: 1 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(300);
+    };
+    const fit = await zoom();
+    await pinch(true);
+    const wide = await zoom();
+    expect(wide).toBeGreaterThan(fit * 1.5);
+    await pinch(false);
+    expect(await zoom()).toBeLessThan(wide * 0.7);
+    await present.getByRole("button", { name: "Annotate" }).click();
+    const before = await zoom();
+    await pinch(true);
+    expect(await zoom()).toBeGreaterThan(before * 1.5);
+    await pinch(false);
+    const layer = present.locator(".present-side").first().locator("svg.qb-annotations");
+    // Two fingers scroll the booklet and leave no ink.
+    expect(await swipe(2)).toBeGreaterThan(200);
+    await expect(layer).toHaveAttribute("data-strokes", "0");
+    // One finger still draws.
+    expect(await swipe(1)).toBeLessThan(5);
+    await expect(layer).toHaveAttribute("data-strokes", "1");
+    // A finger shows no pointer, so the eraser is drawn under it while it rubs out, and goes when it lifts.
+    await page.keyboard.press("e");
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y - 150 }] });
+    for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y - 150 + i * 20 }] });
+    await expect(layer.locator(".qb-eraser-mark")).toHaveCount(1);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect(layer.locator(".qb-eraser-mark")).toHaveCount(0);
+    await expect(layer).toHaveAttribute("data-strokes", "0");
+  });
+
+  test("a two-finger flick keeps the booklet gliding, a held stop does not, and a touch stops the glide", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+    const present = page.getByRole("region", { name: /^Present A7\.04/ });
+    const stage = present.locator(".present-stage");
+    await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
+    const cdp = await context.newCDPSession(page);
+    const box = (await stage.boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height * 0.7;
+    const top = () => stage.evaluate(e => e.scrollTop);
+    const at = (dy: number) => [0, 1].map(i => ({ x: x + i * 80, y: y - dy, id: i }));
+    const flick = async (holdMs: number) => {
+      await stage.evaluate(e => { e.scrollTop = 0; });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+      for (let i = 1; i <= 6; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i * 25) }); await page.waitForTimeout(16); }
+      if (holdMs) await page.waitForTimeout(holdMs);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      return top();
+    };
+    await present.getByRole("button", { name: "Annotate" }).click();
+    const lifted = await flick(0);
+    await page.waitForTimeout(150);
+    const gliding = await top();
+    expect(gliding).toBeGreaterThan(lifted + 20);
+    // A finger touching down stops the glide where it is.
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 5 }] });
+    const caught = await top();
+    await page.waitForTimeout(300);
+    expect(Math.abs((await top()) - caught)).toBeLessThan(2);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    // Fingers held still before lifting do not glide.
+    const held = await flick(250);
+    await page.waitForTimeout(400);
+    expect(Math.abs((await top()) - held)).toBeLessThan(2);
+    // With the pen closed, a two-finger flick glides too.
+    await present.getByRole("button", { name: "Annotate" }).click();
+    const closed = await flick(0);
+    await page.waitForTimeout(150);
+    expect(await top()).toBeGreaterThan(closed + 20);
+  });
+});
+
+
+test("a live tool chip opens the Live board over the lesson in Display, with the question beside it; the ribbon's Back returns", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  const side3 = present.locator('.present-side[data-side="3"]');
+  await side3.scrollIntoViewIfNeeded();
+  // Blue, and shown even with the NCETM links ticked off.
+  await expect(side3.locator(".present-page-chip.is-live")).toHaveText("Live tool y = 2x + 1");
+  await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
+  const live = present.getByRole("region", { name: /^Live tool/ });
+  // A board always opens in Display (Tim, 9 Dec 2026): the ribbon names the lesson and holds Back, just above the pen.
+  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await expect(ribbon.locator(".present-ribbon-code")).toHaveText("A7.04");
+  const back = ribbon.getByRole("button", { name: "Back to page 3" });
+  const penBox = (await ribbon.getByRole("button", { name: "Annotate" }).boundingBox())!, backBox = (await back.boundingBox())!;
+  expect(backBox.y).toBeLessThan(penBox.y);
+  expect(penBox.y - (backBox.y + backBox.height)).toBeLessThan(20);
+  // The wheels rest while the board is open; the board has no heading, Colour button or exit of its own.
+  await expect(ribbon.getByRole("group", { name: "Page" })).toHaveCount(0);
+  await expect(live.locator(".present-model-head")).toHaveCount(0);
+  await expect(live.getByRole("button", { name: /^Colour|^Back to/ })).toHaveCount(0);
+  // The printed question beside the tool, and the tool with no settings showing until Set up.
+  await expect(live.locator(".live-question-crop canvas")).toHaveCount(1);
+  await expect(live.locator(".live-graph-table td")).toHaveCount(12);
+  await expect(live.getByRole("slider")).toHaveCount(0);
+  await live.getByRole("button", { name: "Set up" }).click();
+  await expect(live.getByRole("slider")).toHaveCount(2);
+  await live.locator(".present-model-card-head h3").first().click();
+  await expect(live.getByRole("slider")).toHaveCount(0);
+  // One step at a time, with Back; the arrow keys step too.
+  await live.getByRole("button", { name: "Next value" }).click();
+  await expect(live.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(live.getByRole("button", { name: "y is −1 when x is −1" })).toBeVisible();
+  await live.getByRole("button", { name: "Step back", exact: true }).click();
+  await expect(live.getByRole("button", { name: "Fill in y when x is −1" })).toBeVisible();
+  await back.click();
+  await expect(live).toHaveCount(0);
+  await expect(ribbon.getByRole("group", { name: "Page" })).toBeVisible();
+  // Display keeps the badge on the question; the board opens where the class left it. Escape with the pen down leaves
+  // the tool first, and only the tool: Display stays.
+  await side3.scrollIntoViewIfNeeded();
+  await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
+  await expect(live).toBeVisible();
+  await expect(present.locator(".qb-annotate-bar")).toBeVisible();
+  await expect(live.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
+  // The foot's buttons work with the pen out.
+  await live.getByRole("button", { name: "Next value" }).click();
+  await expect(live.getByRole("button", { name: "y is −1 when x is −1" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(live).toHaveCount(0);
+  await expect(ribbon).toBeVisible();
+});
+
+test("a Model button on the Worked example and Our turn opens the Model board in Display: steps, colour, zoom, the ribbon's ticks and Back, ink on each card", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+  const lesson = booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, skill: "Whole-number gradients", instruction: "Find the gradient of the line.", iDo: base, weDo: base, youDo: [base, base, base] }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const example = spot.model!.cards[0];
+  const list = JSON.parse(fixture);
+  const a704 = list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet");
+  a704.files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  // One "Model" button on the heading of the Worked example and one on Our turn, on the side where they print.
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await expect(open).toHaveCount(1);
+  await expect(page.locator(`.present-side[data-side="${example.side}"] .present-model-open`)).toHaveCount(2);
+  await expect(open).toHaveText("Model");
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
+  await expect(board).toBeVisible();
+  // It opens in Display, with no heading or buttons of its own above the cards: the ribbon holds the board's ticks,
+  // indented under the lesson's code, and Back.
+  const ribbon = page.getByRole("complementary", { name: "Display controls" });
+  await expect(board.locator(".present-model-head")).toHaveCount(0);
+  const ticks = ribbon.getByRole("group", { name: "Board" });
+  const tickModel = ticks.getByRole("button", { name: "Model" }), tickBoards = ticks.getByRole("button", { name: "Whiteboards" });
+  await expect(tickModel).toHaveAttribute("aria-pressed", "true");
+  await expect(tickModel).toBeDisabled();
+  await expect(tickBoards).toHaveAttribute("aria-pressed", "false");
+  await expect(ribbon.getByRole("group", { name: "Page" })).toHaveCount(0);
+  const cards = board.locator(".present-model-card");
+  await expect(cards.locator("h3")).toHaveText(["Worked example", "Our turn"]);
+  // The worked example opens blank: no steps lit, the first dot not filled; each step lights its numbered step.
+  const we = cards.first();
+  // The card keeps the booklet's own layout: its steps light in their printed place.
+  const lit = () => we.locator("[data-model-light]").evaluate((r) => r.nextElementSibling?.textContent ?? "");
+  await expect(we.locator("[data-model-light]")).toHaveCount(0);
+  await expect(we.getByRole("button", { name: "Step back" })).toBeDisabled();
+  const blank = await we.locator(".present-launch-picture").innerHTML();
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(we.locator("[data-model-light]")).toHaveCount(1);
+  expect(await lit()).toMatch(/^Mark two/);
+  expect(await we.locator(".present-launch-picture").innerHTML()).not.toBe(blank);
+  // Always in colour (Tim, 9 Dec 2026): the perfect points are pink, and there is no Colour button.
+  expect(await we.locator(".present-launch-picture").innerHTML()).toContain("#b0125b");
+  await expect(page.getByRole("button", { name: /^Colour/ })).toHaveCount(0);
+  // The right arrow steps the card last used, never the booklet behind (a focused button keeps Space).
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(lit).toMatch(/^From the left/);
+  // Ink on a card stays the same size on the question when the card zooms. Display opened with the pen out.
+  await expect(page.locator(".qb-annotate-bar")).toBeVisible();
+  await drawOn(page, we.locator(".present-model-body"));
+  await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  const zoomIn = we.getByRole("button", { name: "Zoom in" });
+  if (await zoomIn.count()) {
+    const before = (await we.locator(".present-launch-picture").boundingBox())!;
+    await zoomIn.click();
+    const after = (await we.locator(".present-launch-picture").boundingBox())!;
+    expect(after.width).toBeGreaterThan(before.width * 1.2);
+    await we.getByRole("button", { name: "Zoom out" }).click();
+  }
+  // Both ticks: the left card keeps the Worked example (switch to Our turn), the right card is a whiteboard like Q1.
+  await tickBoards.click();
+  await expect(tickModel).toBeEnabled();
+  await expect(board.getByRole("group", { name: "Worked example or Our turn" }).getByRole("button", { name: "Worked example" })).toHaveAttribute("aria-pressed", "true");
+  const wb = cards.nth(1);
+  await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · 1 of 3`);
+  await wb.getByRole("button", { name: "Next whiteboard" }).click();
+  await wb.getByRole("button", { name: "Next whiteboard" }).click();
+  await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · 3 of 3`);
+  await expect(wb.getByRole("button", { name: "Next whiteboard" })).toBeDisabled();
+  // Whiteboards alone: the whiteboard beside squared Working paper, which takes ink, zooms and is endless downwards.
+  await tickModel.click();
+  await expect(tickBoards).toBeDisabled();
+  await expect(cards.locator("h3")).toHaveText(["Whiteboard", "Working"]);
+  const working = cards.nth(1);
+  await expect(working.locator(".present-working-paper")).toBeVisible();
+  await drawOn(page, working.locator(".present-model-body"));
+  await expect(working.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  // Writing on the paper leaves the clicker with the whiteboard.
+  await page.keyboard.press("ArrowRight");
+  await expect(cards.nth(0).locator(".present-model-dots")).toHaveAttribute("aria-label", /^Step 1 of/);
+  const paperBefore = (await working.locator(".present-working-paper").boundingBox())!;
+  await working.getByRole("button", { name: "Zoom in" }).click();
+  expect((await working.locator(".present-working-paper").boundingBox())!.width).toBeGreaterThan(paperBefore.width * 1.2);
+  await working.getByRole("button", { name: "Zoom out" }).click();
+  const tall = await working.locator(".present-working-paper").evaluate((e) => e.offsetHeight);
+  await working.locator(".present-model-body").evaluate((e) => { e.scrollTop = e.scrollHeight; e.dispatchEvent(new Event("scroll")); });
+  await expect.poll(() => working.locator(".present-working-paper").evaluate((e) => e.offsetHeight)).toBeGreaterThan(tall);
+  // Centimetre squares (Tim, 9 Dec 2026): the ruler laid on the paper measures 1 cm a square.
+  await page.locator(".qb-annotate-bar").getByRole("button", { name: "Ruler", exact: true }).click();
+  const ruler = page.locator('[aria-label="Move the ruler"]');
+  const rb = (await ruler.boundingBox())!, wbox = (await working.locator(".present-model-body").boundingBox())!;
+  // Dragged by its left end (its middle holds the centre of rotation) until its middle is on the paper.
+  await page.mouse.move(rb.x + 30, rb.y + rb.height / 2); await page.mouse.down();
+  await page.mouse.move(wbox.x + wbox.width / 2 - rb.width / 2 + 30, wbox.y + 200, { steps: 8 }); await page.mouse.up();
+  const square = parseFloat(await working.locator(".present-working-paper").evaluate((e) => getComputedStyle(e).backgroundSize));
+  await expect.poll(async () => Math.abs((await ruler.boundingBox())!.width - 16.2 * square)).toBeLessThan(3);
+  await page.screenshot({ path: test.info().outputPath("model-board-working.png") });
+  await page.locator(".qb-annotate-bar").getByRole("button", { name: "Ruler", exact: true }).click();
+  // Back to the model alone; the pen bar's Clear clears the cards on the board.
+  await tickModel.click();
+  await tickBoards.click();
+  await expect(cards.locator("h3")).toHaveText(["Worked example", "Our turn"]);
+  await page.getByRole("button", { name: "Clear this view" }).click();
+  await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await page.screenshot({ path: test.info().outputPath("model-board.png") });
+  // Back, in the ribbon, returns to the page and Display stays; the wheels come back.
+  await ribbon.getByRole("button", { name: `Back to page ${example.side}` }).click();
+  await expect(board).toBeHidden();
+  await expect(ribbon.getByRole("group", { name: "Page" })).toBeVisible();
+  // Opened from Our turn, the worked example shows in full beside it.
+  await page.getByRole("button", { name: "Model the Our turn" }).click();
+  await expect(board.locator(".present-model-card").first().getByRole("button", { name: "Next step" })).toBeDisabled();
+  // Escape (pen down) is Back: up one level, to the page, and Display stays.
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(board).toBeHidden();
+  await expect(ribbon).toBeVisible();
+  // The question's own Whiteboards button opens the whiteboards alone, beside the Working paper.
+  const wbOpen = page.getByRole("button", { name: `Whiteboards like ${spot.label}` });
+  await wbOpen.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath("whiteboards-button.png") });
+  await wbOpen.click();
+  await expect(cards.locator("h3")).toHaveText(["Whiteboard", "Working"]);
+  await expect(tickModel).toHaveAttribute("aria-pressed", "false");
+  await expect(tickBoards).toHaveAttribute("aria-pressed", "true");
+  await expect(ribbon.getByRole("button", { name: `Back to page ${spot.side}` })).toBeVisible();
+});
+
+test("whiteboards from the question engine say their level and make another one on the spot, kept off the class ink", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const { q1Template } = await import("../packages/resource-core/src/families/a7-03-fixtures");
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+  const lesson = booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const made = { family: "a7.03-gradient-grid", version: 1, level: 1, youDo: [{ level: 1, seed: "AAAA" }, { level: 2, seed: "BBBB" }] };
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, iDo: base, weDo: base, youDo: [q1Template, q1Template], made }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const list = JSON.parse(fixture);
+  const a704 = list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet");
+  a704.files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
+  const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+  await ticks.getByRole("button", { name: "Whiteboards" }).click();
+  const wb = board.locator(".present-model-card").nth(1);
+  const level = wb.locator(".present-model-leveltext");
+  // The saved whiteboards say the level the engine made them at.
+  await expect(level).toHaveText("Level 1 of 3");
+  await expect(wb.getByRole("button", { name: /^Easier/ })).toBeDisabled();
+  await wb.getByRole("button", { name: "Next whiteboard" }).click();
+  await expect(level).toHaveText("Level 2 of 3");
+  const saved = await wb.locator(".present-launch-picture").innerHTML();
+  // Another one: a new whiteboard at the same level, after the saved two.
+  await wb.getByRole("button", { name: "Another one" }).click();
+  await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 1`);
+  await expect(level).toHaveText("Level 2 of 3");
+  expect(await wb.locator(".present-launch-picture").innerHTML()).not.toBe(saved);
+  await expect(wb.getByRole("button", { name: "Next whiteboard" })).toBeDisabled();
+  // Harder: level 3 (the Q1 layout cannot hold level 4's scaled axes, so the board counts 3 levels and Harder stops there).
+  await wb.getByRole("button", { name: /^Harder/ }).click();
+  await expect(level).toHaveText("Level 3 of 3");
+  await expect(wb.locator(".present-model-from")).toHaveText(`like ${spot.label} · new 2`);
+  await expect(wb.getByRole("button", { name: /^Harder/ })).toBeDisabled();
+  // Level 3 needs more room than Q1's grid: it moves to the wider Q9 grid (Tim, 9 Dec 2026).
+  // Easier goes back down a level at a time.
+  await wb.getByRole("button", { name: /^Easier/ }).click();
+  await expect(level).toHaveText("Level 2 of 3");
+  await wb.getByRole("button", { name: /^Easier/ }).click();
+  await expect(level).toHaveText("Level 1 of 3");
+  await expect(wb.getByRole("button", { name: /^Easier/ })).toBeDisabled();
+  // Ink on a new whiteboard stays on the board only; the saved whiteboards keep the class ink. Undo and Clear on the
+  // pen bar take back the new whiteboard's ink, never the class ink on the card beside it. Display opened with the pen out.
+  await expect(page.locator(".qb-annotate-bar")).toBeVisible();
+  const left = board.locator(".present-model-card").first();
+  await drawOn(page, left.locator(".present-model-body"));
+  await expect(left.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await drawOn(page, wb.locator(".present-model-body"));
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await page.getByRole("button", { name: "Undo annotation" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await expect(left.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await drawOn(page, wb.locator(".present-model-body"));
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  const saved_ = await page.evaluate(() => JSON.stringify(localStorage));
+  expect(saved_).not.toMatch(/local\||L1y3|L1by3/);
+  await page.getByRole("button", { name: "Clear this view" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await page.getByRole("button", { name: "Undo annotation" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+  await wb.getByRole("button", { name: "Previous whiteboard" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  await wb.getByRole("button", { name: "Next whiteboard" }).click();
+  await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+});
+
+test.describe("Model board on a high-resolution screen", () => {
+  test.use({ deviceScaleFactor: 1.5, viewport: { width: 1536, height: 864 } });
+  test("writing on Our turn and the Working paper never makes the card scroll, and the spotlight shows over the board (Tim, 10 Dec 2026)", async ({ page }) => {
+    const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+    const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+    const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+    const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+    const lesson = booklet.document.lessons[0];
+    const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+    const base = lesson.sections[section].cards[0];
+    const source = { code: "A7.04", booklet, launches: [{ section, card: 0, iDo: base, weDo: base, youDo: [base] }] };
+    const spot = launchSpots(readLaunchSource(source)!)[0];
+    const list = JSON.parse(fixture);
+    list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet").files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+    await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+    await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+      ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+      : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+    await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+    await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+    const open = page.getByRole("button", { name: "Model the Worked example" });
+    await open.scrollIntoViewIfNeeded();
+    await open.click();
+    const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
+    const cards = board.locator(".present-model-card");
+    await expect(cards.locator("h3")).toHaveText(["Worked example", "Our turn"]);
+    await expect(page.locator(".qb-annotate-bar")).toBeVisible();
+    // The live stroke's canvas once reached a pixel past the card, so the card grew scroll bars while the pen wrote,
+    // rescaled and flickered under it. Every pen move is checked, on both kinds of card.
+    const write = async (card: ReturnType<Page["locator"]>) => {
+      const body = card.locator(".present-model-body");
+      await body.evaluate((b) => {
+        const w = window as unknown as { overflow: string[] }; w.overflow = [];
+        const check = () => { if (b.scrollWidth > b.clientWidth || b.scrollHeight > b.clientHeight) w.overflow.push(`${b.scrollWidth}x${b.scrollHeight} in ${b.clientWidth}x${b.clientHeight}`); };
+        b.addEventListener("pointermove", check);
+        b.addEventListener("pointerup", () => b.removeEventListener("pointermove", check), { once: true });
+      });
+      const box = (await body.boundingBox())!;
+      await page.mouse.move(box.x + 60, box.y + 120);
+      await page.mouse.down();
+      for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + 60 + i * 20, box.y + 120 + i * 8);
+      await page.mouse.up();
+      await expect(card.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+      expect(await page.evaluate(() => (window as unknown as { overflow: string[] }).overflow)).toEqual([]);
+    };
+    await write(cards.nth(1));
+    const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+    await ticks.getByRole("button", { name: "Whiteboards" }).click();
+    await ticks.getByRole("button", { name: "Model" }).click();
+    await expect(cards.locator("h3")).toHaveText(["Whiteboard", "Working"]);
+    await write(cards.nth(1));
+    // The spotlight (and every pen tool) works on the board: it lies over the cards, not under the board.
+    await page.locator(".qb-annotate-bar").getByRole("button", { name: "Spotlight", exact: true }).click();
+    const b = (await board.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+    const handle = page.getByRole("slider", { name: "Spotlight size" });
+    await expect(handle).toBeVisible();
+    const h = (await handle.boundingBox())!;
+    expect(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest(".qb-spot"), [h.x + h.width / 2, h.y + h.height / 2])).toBe(true);
+  });
+});
+
+test.describe("Model board on a touch screen", () => {
+  test.use({ hasTouch: true });
+  test("a card zoomed past its space scrolls under one finger with the pen closed and two fingers with the pen out (Tim, 8 Dec 2026)", async ({ page, context }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+    const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+    const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+    const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+    const lesson = booklet.document.lessons[0];
+    const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+    const base = lesson.sections[section].cards[0];
+    const source = { code: "A7.04", booklet, launches: [{ section, card: 0, iDo: base, weDo: base, youDo: [base] }] };
+    const spot = launchSpots(readLaunchSource(source)!)[0];
+    const list = JSON.parse(fixture);
+    list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet").files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+    await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+    await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+      ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+      : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+    await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+    await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+    const open = page.getByRole("button", { name: "Model the Worked example" });
+    await open.scrollIntoViewIfNeeded();
+    await open.click();
+    const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
+    const card = board.locator(".present-model-card").first(), body = card.locator(".present-model-body");
+    await expect(card.locator(".present-launch-picture")).toBeVisible();
+    const cdp = await context.newCDPSession(page);
+    const box = (await body.boundingBox())!;
+    // Two fingers spreading zoom the card in, until it no longer fits its space.
+    const c = { x: box.x + box.width / 2, y: box.y + box.height / 2 }, gap = (i: number) => 40 + i * 10;
+    for (let k = 0; k < 2; k++) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x - gap(0), y: c.y, id: 0 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: c.x - gap(0), y: c.y, id: 0 }, { x: c.x + gap(0), y: c.y, id: 1 }] });
+      for (let i = 1; i <= 8; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: c.x - gap(i), y: c.y, id: 0 }, { x: c.x + gap(i), y: c.y, id: 1 }] });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(200);
+    }
+    await expect.poll(() => body.evaluate((e) => e.scrollHeight - e.clientHeight)).toBeGreaterThan(200);
+    await expect(card.getByRole("button", { name: "Zoom out" })).toBeEnabled();
+    const x = box.x + box.width / 2 - 60, y = box.y + box.height * 0.75;
+    const rest = () => expect.poll(async () => { const a = await body.evaluate((e) => e.scrollTop); await page.waitForTimeout(100); return a === await body.evaluate((e) => e.scrollTop); }).toBe(true);
+    const swipe = async (fingers: number) => {
+      await rest();
+      await body.evaluate((e) => { e.scrollTop = 0; });
+      const at = (dy: number) => Array.from({ length: fingers }, (_, i) => ({ x: x + i * 80, y: y - dy, id: i }));
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0).slice(0, 1) });
+      if (fingers > 1) await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(0) });
+      for (let i = 1; i <= 10; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(i * 25) });
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await page.waitForTimeout(300);
+      await rest();
+      return body.evaluate((e) => e.scrollTop);
+    };
+    const pen = page.getByRole("region", { name: /^Present A7\.04/ }).getByRole("button", { name: "Annotate" });
+    if (await pen.getAttribute("aria-pressed") === "true") await page.keyboard.press("p");
+    expect(await swipe(1)).toBeGreaterThan(100);
+    await page.keyboard.press("p");
+    expect(await swipe(2)).toBeGreaterThan(100);
+    const layer = card.locator("svg.qb-annotations");
+    await expect(layer).toHaveAttribute("data-strokes", "0");
+    // One finger still writes.
+    expect(await swipe(1)).toBeLessThan(5);
+    await expect(layer).toHaveAttribute("data-strokes", "1");
+  });
+});
+
+test("the pen writes anywhere on the Model board: a stroke belongs where it starts (Tim, 8 Dec 2026)", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+  const lesson = booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, iDo: base, weDo: base, youDo: [base, base] }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const list = JSON.parse(fixture);
+  list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet").files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
+  const cards = board.locator(".present-model-card");
+  await expect(cards.first().locator(".present-launch-picture")).toBeVisible();
+  const pen = page.getByRole("region", { name: /^Present A7\.04/ }).getByRole("button", { name: "Annotate" });
+  if (await pen.getAttribute("aria-pressed") !== "true") await page.keyboard.press("p");
+  const boardInk = board.locator(".present-model-boardink svg.qb-annotations"), cardInk = (i: number) => cards.nth(i).locator(".present-model-ink svg.qb-annotations");
+  await expect(boardInk).toHaveAttribute("data-strokes", "0");
+  const line = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y); await page.mouse.down();
+    for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8);
+    await page.mouse.up();
+  };
+  // Started in the gap between the cards, the stroke is the board's, even where it runs on over a card.
+  const a = (await cards.nth(0).boundingBox())!, b = (await cards.nth(1).boundingBox())!;
+  const gapX = (a.x + a.width + b.x) / 2, midY = b.y + b.height / 2;
+  await line({ x: gapX, y: midY }, { x: b.x + 120, y: midY + 20 });
+  await expect(boardInk).toHaveAttribute("data-strokes", "1");
+  await expect(cardInk(1)).toHaveAttribute("data-strokes", "0");
+  // Started on a card's question, it is the card's, and moves with it.
+  const body = (await cards.nth(0).locator(".present-model-body").boundingBox())!;
+  await line({ x: body.x + 40, y: body.y + 60 }, { x: body.x + 140, y: body.y + 80 });
+  await expect(cardInk(0)).toHaveAttribute("data-strokes", "1");
+  await expect(boardInk).toHaveAttribute("data-strokes", "1");
+  // The buttons still press with the pen out.
+  await cards.nth(0).getByRole("button", { name: "Next step" }).click();
+  await expect(cards.nth(0).locator(".present-model-dots")).toHaveAttribute("aria-label", "Step 1 of " + (await cards.nth(0).locator(".present-model-dots i").count()));
+  await expect(boardInk).toHaveAttribute("data-strokes", "1");
+  // The board's ink is kept for the board as it is: a whiteboard has a clean board, and the two cards get theirs back.
+  const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+  await ticks.getByRole("button", { name: "Whiteboards" }).click();
+  await expect(boardInk).toHaveAttribute("data-strokes", "0");
+  await ticks.getByRole("button", { name: "Whiteboards" }).click();
+  await expect(boardInk).toHaveAttribute("data-strokes", "1");
+});
+
+test("a booklet without launches shows no Model buttons", async ({ page }) => {
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  await expect(page.locator(".present-side").first()).toBeVisible();
+  await expect(page.locator(".present-model-open")).toHaveCount(0);
+});
+
+test("a construction's Model board steps the drawing a pupil's step at a time, and the ruler and compasses walk through each step (Tim, 12 Dec 2026)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const lessonSource = structuredClone(exampleLessonSource);
+  const worked = lessonSource.sections.findIndex((s) => s.kind === "worked");
+  const question = (w: boolean) => ({ type: "diagram", diagram: { tool: "construction", spec: { widthCm: 8.2, heightCm: 8.5, grid: "none",
+    points: [{ id: "A", x: 0.6, y: 4.2, labelAt: "w" }, { id: "B", x: 7.6, y: 4.2, labelAt: "e" }, { id: "M", x: 4.1, y: 4.2, labelAt: "se", answer: !w }],
+    objects: [{ type: "segment", from: "A", to: "B" }],
+    constructions: [{ type: "perpendicular-bisector", a: "A", b: "B", radius: 4.5, answer: !w }], ...(w ? { worked: true } : {}) } } });
+  const steps = { type: "steps", steps: ["Compasses: more than half of *AB*.", "Arcs from *A*.", "Same radius: arcs from *B*.", "Join the crossings.", "Mark *M*."].map((text, i) => ({ label: `${i + 1}`, text })) };
+  const [e, o] = lessonSource.sections[worked].cards;
+  lessonSource.sections[worked].cards = [{ ...e, items: [{ type: "text", text: "*AB* = 7 cm. Construct the perpendicular bisector of *AB*." }, question(true), steps] },
+    { ...o, items: [{ type: "text", text: "*AB* = 7 cm. Construct the perpendicular bisector of *AB*." }, question(false), steps] }] as never;
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [lessonSource] } });
+  const lesson = booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, skill: "Bisect", instruction: "Find the gradient of the line.", iDo: base, weDo: base, youDo: [base, base, base] }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const list = JSON.parse(fixture);
+  const a704 = list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet");
+  a704.files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const we = page.locator(".present-model-card").first();
+  const arcs = () => we.locator('.present-launch-picture [data-part$="-arc1"], .present-launch-picture [data-part$="-arc2"]').count();
+  await expect.poll(arcs).toBe(0);
+  const tools = page.locator("svg.present-construction-tools");
+  // Step 1 sets the compasses against the ruler; the arcs from A come in as the compasses swing.
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(tools).toHaveCount(1);
+  await expect(tools.locator("text", { hasText: / cm$/ })).toHaveText(/^\d\.\d cm$/);
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: test.info().outputPath("construction-measure.png") });
+  await expect.poll(arcs, { timeout: 10_000 }).toBeGreaterThan(0);
+  await we.getByRole("button", { name: "Next step" }).click();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: test.info().outputPath("construction-swing.png") });
+  await we.getByRole("button", { name: "Next step" }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: test.info().outputPath("construction-rule.png") });
+  // Step back never animates: the drawing goes straight back.
+  await we.getByRole("button", { name: "Step back" }).click();
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: test.info().outputPath("construction-after.png") });
+  // Nothing reaches the page's ink.
+  await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
 });

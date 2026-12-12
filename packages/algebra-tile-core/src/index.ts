@@ -28,7 +28,7 @@ export const MAX_COUNT = 12;
 export const MAX_TILES = 60;
 export const MAX_DEGREE = 3;
 export const MAX_TEXT = 80;
-export const ANSWER_COLOUR = "#b0125b";
+export const ANSWER_COLOUR = "#cc0000";
 /** Letters a pupil could confuse with a number (o, l) or an operation (x is fine; it is italic) are refused. */
 const LETTER = /^[a-km-np-z]$/;
 

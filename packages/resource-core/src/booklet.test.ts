@@ -13,7 +13,7 @@ describe("A4 booklet renderer", () => {
     // retaken when the example's fractions became stacked, and when maths notation began typesetting
     // typed maths: the objective's y = mx ± c now prints with italic letters, and when ratio-table
     // fraction parts and operation labels rose to the 10 pt house minimum, U111, and when graph axes and grids took the
-    // Edexcel line weights for exam parity, and when short equations, ranges and a short last word began keeping together on one line, and when the graph plot clip began reaching half a line width past the grid, and when a hidden ratio-table operation got a 13 mm answer line (16 Nov 2026), and when graph lines began printing straight through the axis numbers, 16 Nov 2026, and when Tim's marking of the A7.03 pilot gave one run of question numbers, lettered sections, one title line and a two-cell key idea box, 17 Nov 2026, and when lessons took a start block, an end band and a corner lesson badge with stage squares, N11, 18 Nov 2026, and when a maths letter began keeping its movement arrow, "x →", 20 Nov 2026, and when answer lines became Edexcel dotted lines, 20 Nov 2026, and when the glossary and fold-over began reading maths notation, so powers print raised and typeset letters such as the y in y-intercept print in the maths serif, 23 Nov 2026, and when START moved from the start block to a "Check in" banner with an "End of check in" STOP, N28, 25 Nov 2026). The PDF pages and the Word files are
+    // Edexcel line weights for exam parity, and when short equations, ranges and a short last word began keeping together on one line, and when the graph plot clip began reaching half a line width past the grid, and when a hidden ratio-table operation got a 13 mm answer line (16 Nov 2026), and when graph lines began printing straight through the axis numbers, 16 Nov 2026, and when Tim's marking of the A7.03 pilot gave one run of question numbers, lettered sections, one title line and a two-cell key idea box, 17 Nov 2026, and when lessons took a start block, an end band and a corner lesson badge with stage squares, N11, 18 Nov 2026, and when a maths letter began keeping its movement arrow, "x →", 20 Nov 2026, and when answer lines became Edexcel dotted lines, 20 Nov 2026, and when the glossary and fold-over began reading maths notation, so powers print raised and typeset letters such as the y in y-intercept print in the maths serif, 23 Nov 2026, and when START moved from the start block to a "Check in" banner with an "End of check in" STOP, N28, 25 Nov 2026, and (answers copies only) when answers became red, bolder and 8% larger, 30 Nov 2026). The PDF pages and the Word files are
     // both made from the plan, so any change here moves printed pages: update these only for a
     // deliberate change to the printed booklet.
     const sha = (pages: string[]) => createHash("sha256").update(pages.join("\n")).digest("hex");
@@ -21,18 +21,18 @@ describe("A4 booklet renderer", () => {
     const [a, b] = a7Booklet.document.lessons;
     unit.document.lessons = Array.from({ length: 12 }, (_, i) => ({ ...structuredClone(i % 2 ? b : a), title: `${(i % 2 ? b : a).title} (${i + 1})`, code: `A7.${String(i + 1).padStart(2, "0")}` }));
     const one = singleLessonBooklet(a7Booklet, 1);
-    expect(sha(renderBooklet(a7Booklet).pages)).toBe("87c8673cb9b5ca7c132e7e5fc9b95e00722b70b148cadc34ca8704139e57831a");
-    expect(sha(renderBooklet(a7Booklet, { view: "answers" }).pages)).toBe("b80df354848f80d76945649b3c8c1e07f99b56396bc5177d2d0da99df9f0f5a8");
-    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("ed36d50a50744ae8478e350e23b028a34ee123ef545fc8166f8f5dcec3129df5");
+    expect(sha(renderBooklet(a7Booklet).pages)).toBe("c16c704577e3f75f8c57847406950c79d69fab004518bd5baf7a5758d28d64e5");
+    expect(sha(renderBooklet(a7Booklet, { view: "answers" }).pages)).toBe("00f71314d1f5d09b705fc12e7cfbc5e63ea2c8ce0e5d4e58ff1b4e688496311f");
+    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("675cabde791c38c7f1c109e5dcd2c1f9da4dd005545837c206d385f984c02c62");
     const whole = renderBooklet(unit);
     expect(whole.pages.length).toBe(62);
-    expect(sha(whole.pages)).toBe("ff4ceacb37c29834aad7bf68556482a984a577a5537965a7aa34523ef45e59c8");
+    expect(sha(whole.pages)).toBe("44f8eda2a4fb5383916b16dbbc6239deff4cc046f48b0c5a0e103385d4f3a608");
   });
 
   it("prints a booklet saved before notation existed exactly as before, flagging only the characters the font lacks", () => {
     // The example booklet as main saved it on 14 November 2026 (no notation field, ⅓ and ⅔ typed
     // as single characters). These are the hashes main pinned for it (retaken when ratio-table small text rose to
-    // 10 pt, U111, for the Edexcel graph line weights, and when flowing text began keeping short last words, ranges and short equations together, and for the graph plot clip, 15 Nov 2026, and for graph lines printing through the axis numbers, 16 Nov 2026, and for the lesson start block, end band and corner badge, N11, 18 Nov 2026, and for a maths letter keeping its movement arrow, 20 Nov 2026, and for the check-in START and STOP banners, N28, 25 Nov 2026), so plain booklets are otherwise unchanged; the only difference is that ⅓ and ⅔, which printed as gaps, are now reported.
+    // 10 pt, U111, for the Edexcel graph line weights, and when flowing text began keeping short last words, ranges and short equations together, and for the graph plot clip, 15 Nov 2026, and for graph lines printing through the axis numbers, 16 Nov 2026, and for the lesson start block, end band and corner badge, N11, 18 Nov 2026, and for a maths letter keeping its movement arrow, 20 Nov 2026, and for the check-in START and STOP banners, N28, 25 Nov 2026, and (answers only) for red, bolder, 8% larger answers, 30 Nov 2026, and for the ANSWERS cover band, N46, 8 Dec 2026), so plain booklets are otherwise unchanged; the only difference is that ⅓ and ⅔, which printed as gaps, are now reported.
     const sha = (pages: string[]) => createHash("sha256").update(pages.join("\n")).digest("hex");
     const old = validateBooklet(structuredClone(savedBeforeNotation));
     expect(old.document.notation).toBe("plain");
@@ -41,12 +41,12 @@ describe("A4 booklet renderer", () => {
     unit.document.lessons = Array.from({ length: 12 }, (_, i) => ({ ...structuredClone(i % 2 ? b : a), title: `${(i % 2 ? b : a).title} (${i + 1})`, code: `A7.${String(i + 1).padStart(2, "0")}` }));
     const one = singleLessonBooklet(old, 1);
     const pupil = renderBooklet(old);
-    expect(sha(pupil.pages)).toBe("ff615492b01bcb0bc3677cd0b3265e4d5a123cacd4907c9650b9ef383e8080d3");
-    expect(sha(renderBooklet(old, { view: "answers" }).pages)).toBe("b8a6d0aa20d1b43faf4eb8263ee13221776699a9fb756ba97845f842d8704bbd");
-    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("b2e0b3650a2a295c2749f0db651e63bb2e592f5ecfb8025dcd8ebae8dfe0618c");
+    expect(sha(pupil.pages)).toBe("ef691aef246c35fc2118cf80a52a0c03bf0606946843b52cce6258211f373ddc");
+    expect(sha(renderBooklet(old, { view: "answers" }).pages)).toBe("f6333bfd92304d16b804aaccb8b90879b0a7155a617a73d599b12d20e420ac6c");
+    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("2c3e292750f47e97d5cd47faf797bcda6aba060929e0a3bf3a4f44e5975c4749");
     const whole = renderBooklet(unit);
     expect(whole.pages.length).toBe(56);
-    expect(sha(whole.pages)).toBe("c53b3cf8b0f7200a97adbab114a9e9ed47c2831c6b15a2725e382d5709171efa");
+    expect(sha(whole.pages)).toBe("6c6bdf2d7c9dbcd5fad63b4f7c2ecf71651b09323d2877ce0a88aa253c4bfe61");
     expect(pupil.issues.length).toBeGreaterThan(0);
     for (const i of pupil.issues) expect(i.message).toMatch(/^Lesson 2, [A-Za-z ]+, question \d+ uses "[⅓⅔]" \(U\+215[34]\)/);
   });
@@ -104,7 +104,7 @@ describe("A4 booklet renderer", () => {
     b.document.lessons[0].keyIdea += " ⅔";
     const issues = renderBooklet(b).issues.map((i) => i.message);
     // Numbers run on through the lesson (N1), so the first diagnostic question is not question 1.
-    expect(issues.some((m) => /^Lesson 2, Multiple choice questions, question \d+ uses "⅓" \(U\+2153\)/.test(m) && m.includes("{1/3}"))).toBe(true);
+    expect(issues.some((m) => /^Lesson 2, Diagnostic questions, question \d+ uses "⅓" \(U\+2153\)/.test(m) && m.includes("{1/3}"))).toBe(true);
     expect(issues.some((m) => m.startsWith('Lesson 1 uses "⅔"'))).toBe(true);
   });
 

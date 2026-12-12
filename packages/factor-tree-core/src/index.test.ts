@@ -121,7 +121,7 @@ describe("factor trees (N-5)", () => {
     expect(f.renderSvg(e)).not.toContain("<circle");
     const answers = f.renderSvg(f.forView(e, "answer", true));
     expect(answers.match(/<circle/g)).toHaveLength(2);
-    expect(answers).toContain('stroke="#b0125b"');
+    expect(answers).toContain('stroke="#cc0000"');
     expect(() => f.completeTree(e, "t9", true)).toThrow(/t9/);
     // A hidden number at the top stays hidden in the added tree.
     const hiddenTop = f.setNode(f.create("360"), "t1", "n1", { show: "hidden" });

@@ -55,6 +55,18 @@ export const WORD_TEXT = /^(?=.{1,16}$)[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
 export const wordSchema = z.object({ value: num, text: z.string().regex(WORD_TEXT, "Use up to 16 letters and spaces for a word under the line, such as Even chance.") }).strict();
 const widthCm = z.number().min(MIN_WIDTH_CM).max(MAX_WIDTH_CM);
 export const markerSchema = z.object({ id, value: num, label: markerLabel.optional() }).strict();
+/** Most jumps on one line. */
+export const MAX_JUMPS = 12;
+/** A jump label, up to 8 characters: +3, −1, +0.5, +10 or a short word such as "add 2". */
+export const JUMP_LABEL = /^(?=.{1,8}$)[+−-]?[0-9A-Za-z.]+(?: [0-9A-Za-z.]+)*$/;
+export const JUMP_LABEL_HELP = "Use up to 8 characters for a jump label, such as +3, −1, +0.5 or add 2.";
+/**
+ * A labelled hop above the line from one value to another (ELC Entry 1, 9 Dec 2026): counting on, counting back,
+ * one more and one less. The label prints over the hop; "answer-line" leaves a dotted line for pupils (the answers
+ * copy prints a saved label in red); "hidden" prints no label in either copy. Nothing is worked out.
+ */
+export const jumpSchema = z.object({ id, from: num, to: num, label: z.string().regex(JUMP_LABEL, JUMP_LABEL_HELP).optional(), state: z.enum(["answer-line", "hidden"]).optional() }).strict();
+export type Jump = z.infer<typeof jumpSchema>;
 export const connectionSchema = z.object({id, from: id, to: id}).strict();
 /** A ray from one of the points to the end of the line, for "x < −1 or x ≥ 2". */
 export const pointRaySchema = z.object({ id, from: id, direction: z.enum(["left", "right"]) }).strict();
@@ -65,7 +77,13 @@ export const setSchema = z.discriminatedUnion("kind", [
 ]);
 export const axisSchema = z.object({ minimum: num.default("-5"), maximum: num.default("5"), step: num.default("1"), labelEvery: z.number().int().min(1).max(MAX_INTERVALS).default(1), variable: z.string().regex(/^[a-zA-Z]?$/).default("x"), numberFormat: z.enum(["decimal", "fraction", "mixed"]).default("decimal"), variableBelow: z.boolean().default(false), minorTicks: z.boolean().optional(),
     /** plain: the line stops at the first and last ticks with no arrow, as a probability scale does. Left out: an arrow. */
-    ends: z.enum(["arrow", "plain"]).optional() }).strict();
+    ends: z.enum(["arrow", "plain"]).optional(),
+    /** Decimal tick labels keep at least this many decimal places (22 prints as 22.0 with 1, 24.3 as 24.30 with 2), so a
+     * rounding point to a given accuracy is written to that accuracy. Left out or 0: trailing zeros are dropped. */
+    labelDecimals: z.number().int().min(0).max(6).optional(),
+    /** Decimal tick labels of five or more whole digits print a no-break space between thousands (40 000), as the
+     * site's text does. Left out: no gap (40000). */
+    groupThousands: z.boolean().optional() }).strict();
 export const teachingSchema = z.object({ solutionVisible: z.boolean().default(true), labels: z.record(z.string(), z.enum(["value", "hidden", "answer-line"])).default({}), prompt: z.string().max(160).default(""), answer: z.string().max(160).default(""), answerVisible: z.boolean().default(false), responseLines: z.number().int().min(0).max(3).default(0) }).strict();
 /**
  * A second scale on the same ticks (U109): a double number line, or a percentage bar when style is
@@ -74,14 +92,14 @@ export const teachingSchema = z.object({ solutionVisible: z.boolean().default(tr
  */
 export const secondarySchema = z.object({ minimum: num, maximum: num, unit: z.string().max(4).regex(/^[^<>&"0-9/\s]*$/).default(""), unitPlace: z.enum(["before", "after"]).default("after"), style: z.enum(["line", "bar"]).default("line"), labels: z.record(z.string(), z.enum(["value", "hidden", "answer-line"])).default({}) }).strict();
 export type Secondary = z.infer<typeof secondarySchema>;
-export const documentSchema = z.object({ axis: axisSchema.default({ minimum: "-5", maximum: "5", step: "1", labelEvery: 1, variable: "x", numberFormat: "decimal", variableBelow: false }), solution: setSchema.nullable().default(null), teaching: teachingSchema.default({ solutionVisible: true, labels: {}, prompt: "", answer: "", answerVisible: false, responseLines: 0 }), widthCm: widthCm.default(14), markers: z.array(markerSchema).min(1).max(MAX_MARKERS).optional(), words: z.array(wordSchema).min(1).max(MAX_WORDS).optional(), secondary: secondarySchema.optional(),
+export const documentSchema = z.object({ axis: axisSchema.default({ minimum: "-5", maximum: "5", step: "1", labelEvery: 1, variable: "x", numberFormat: "decimal", variableBelow: false }), solution: setSchema.nullable().default(null), teaching: teachingSchema.default({ solutionVisible: true, labels: {}, prompt: "", answer: "", answerVisible: false, responseLines: 0 }), widthCm: widthCm.default(14), markers: z.array(markerSchema).min(1).max(MAX_MARKERS).optional(), jumps: z.array(jumpSchema).min(1).max(MAX_JUMPS).optional(), words: z.array(wordSchema).min(1).max(MAX_WORDS).optional(), secondary: secondarySchema.optional(),
     /** Bold lines (U111). Normal lines are the default and are never saved. */
     lines: z.enum(LINE_WEIGHTS).transform(v => v === "bold" ? v : undefined).optional() }).strict();
 export const envelopeSchema = z.object({ schemaVersion: z.literal(1), rendererVersion: z.literal(RENDERER_VERSION), styleProfile: z.literal("examination-v1"), kind: z.literal("number-line"), document: documentSchema, ...aboutShape }).strict();
 export type Envelope = z.infer<typeof envelopeSchema>;
 export type LineDocument = z.infer<typeof documentSchema>;
 export type Solution = z.infer<typeof setSchema>;
-export const specSchema = z.object({ axis: patchSchema(axisSchema).optional(), solution: setSchema.nullable().optional(), teaching: patchSchema(teachingSchema).optional(), widthCm: widthCm.optional(), markers: z.array(markerSchema).min(1).max(MAX_MARKERS).optional(), words: z.array(wordSchema).min(1).max(MAX_WORDS).optional(), secondary: secondarySchema.optional(), lines: z.enum(LINE_WEIGHTS).optional() }).strict();
+export const specSchema = z.object({ axis: patchSchema(axisSchema).optional(), solution: setSchema.nullable().optional(), teaching: patchSchema(teachingSchema).optional(), widthCm: widthCm.optional(), markers: z.array(markerSchema).min(1).max(MAX_MARKERS).optional(), jumps: z.array(jumpSchema).min(1).max(MAX_JUMPS).optional(), words: z.array(wordSchema).min(1).max(MAX_WORDS).optional(), secondary: secondarySchema.optional(), lines: z.enum(LINE_WEIGHTS).optional() }).strict();
 export const FONT = 11 * 25.4 / 72;
 export const compare = (a: string, b: string) => { const x = parseNumber(a), y = parseNumber(b); const v = x.n * y.d - y.n * x.d; return v < 0n ? -1 : v > 0n ? 1 : 0; };
 export function add(a: string, b: string, sign = 1) { const x = parseNumber(a), y = parseNumber(b); return fractionString(rational(x.n * y.d + BigInt(sign) * y.n * x.d, x.d * y.d)); }
@@ -104,7 +122,8 @@ export function secondaryTicks(d: LineDocument): string[] {
 /** A second-scale label with its unit: "£12" or "25%". Values print as decimals where they terminate. */
 export function secondaryText(d: LineDocument, v: string) {
     const s = d.secondary!;
-    let text = displayNumber({ ...d, axis: { ...d.axis, numberFormat: "decimal" } }, v);
+    // The main scale's label options (fixed places, thousands gaps) are not the second scale's.
+    let text = displayNumber({ ...d, axis: { ...d.axis, numberFormat: "decimal", labelDecimals: undefined, groupThousands: undefined } }, v);
     // Money keeps pence: £1.6 prints as £1.60.
     if (/^[£$€]$/.test(s.unit) && /^-?\d+\.\d$/.test(text)) text += "0";
     return s.unitPlace === "before" ? (text.startsWith("-") ? `-${s.unit}${text.slice(1)}` : s.unit + text) : text + s.unit;
@@ -118,12 +137,20 @@ function secondaryRoom(d: LineDocument) {
 }
 /** Height of a percentage bar (mm). */
 export const BAR_HEIGHT = 8;
+/** Room above the highest hop for its label (mm). */
+const JUMP_LABEL_ROOM = 5.5;
+/** How high a hop rises above the line (mm): with its length, between 4 and 9 mm. */
+export const hopHeight = (span: number) => Math.min(9, Math.max(4, Math.abs(span) * 0.3));
+/** The hop's horizontal extent at this width, from metrics that never depend on the hops themselves. */
+function jumpSpan(d: LineDocument, j: Jump) { const plain = d.axis.ends === "plain", width = d.widthCm * 10, left = 7, right = width - (plain && !d.axis.variable ? 7 : 12), at = (v: string) => left + (valueOf(v) - valueOf(d.axis.minimum)) / (valueOf(d.axis.maximum) - valueOf(d.axis.minimum)) * (right - left); return { x1: at(j.from), x2: at(j.to) }; }
+function jumpRise(d: LineDocument) { return Math.max(0, ...(d.jumps ?? []).map(j => { const s = jumpSpan(d, j); return hopHeight(s.x2 - s.x1); })); }
+const jumpLabelText = (label: string) => label.replace(/^-/, "−");
 /** Extra room above the line when an arrow label is a stacked fraction (mm). */
 const FRACTION_MARKER_ROOM = 4;
 /** Room under the tick labels for a row of words (mm). */
 const WORD_ROOM = 5.5;
 export const isFractionLabel = (label: string) => label.includes("/");
-export function metrics(d: LineDocument) { const width = d.widthCm * 10, axisY = d.secondary ? (d.teaching.prompt ? 9 : 3) + secondaryRoom(d) + 3 : d.teaching.prompt ? 22 + (d.markers?.some(k => k.label && isFractionLabel(k.label)) ? FRACTION_MARKER_ROOM : 0) : d.markers ? MARKER_AXIS_Y + (d.markers.some(k => k.label && isFractionLabel(k.label)) ? FRACTION_MARKER_ROOM : 0) : 12; const fraction = ticks(d).some(v => labelled(d, v) && displayNumber(d, v).includes("/") && d.teaching.labels[labelKey(v)] !== "hidden"); const numbersBottom = axisY + (fraction ? 10.5 : 7), wordY = numbersBottom + 3.6, labelBottom = numbersBottom + (d.words ? WORD_ROOM : 0), answerY = labelBottom + 9; const height = labelBottom + 4 + (d.teaching.answerVisible && d.teaching.answer ? 8 : 0) + d.teaching.responseLines * 8; const plain = d.axis.ends === "plain"; return { width, height, widthCm: d.widthCm, heightCm: height / 10, axisY, solutionY: axisY - 5, answerY, wordY, left: 7, right: width - (plain && !d.axis.variable ? 7 : 12), barTop: axisY - (d.secondary?.style === "bar" ? BAR_HEIGHT : 0) }; }
+export function metrics(d: LineDocument) { const width = d.widthCm * 10, axisY = d.jumps ? (d.teaching.prompt ? 9 : 1) + JUMP_LABEL_ROOM + jumpRise(d) : d.secondary ? (d.teaching.prompt ? 9 : 3) + secondaryRoom(d) + 3 : d.teaching.prompt ? 22 + (d.markers?.some(k => k.label && isFractionLabel(k.label)) ? FRACTION_MARKER_ROOM : 0) : d.markers ? MARKER_AXIS_Y + (d.markers.some(k => k.label && isFractionLabel(k.label)) ? FRACTION_MARKER_ROOM : 0) : 12; const fraction = ticks(d).some(v => labelled(d, v) && displayNumber(d, v).includes("/") && d.teaching.labels[labelKey(v)] !== "hidden"); const numbersBottom = axisY + (fraction ? 10.5 : 7), wordY = numbersBottom + 3.6, labelBottom = numbersBottom + (d.words ? WORD_ROOM : 0), answerY = labelBottom + 9; const height = labelBottom + 4 + (d.teaching.answerVisible && d.teaching.answer ? 8 : 0) + d.teaching.responseLines * 8; const plain = d.axis.ends === "plain"; return { width, height, widthCm: d.widthCm, heightCm: height / 10, axisY, solutionY: axisY - 5, answerY, wordY, left: 7, right: width - (plain && !d.axis.variable ? 7 : 12), barTop: axisY - (d.secondary?.style === "bar" ? BAR_HEIGHT : 0) }; }
 export function position(d: LineDocument, v: string) { const m = metrics(d); return m.left + (valueOf(v) - valueOf(d.axis.minimum)) / (valueOf(d.axis.maximum) - valueOf(d.axis.minimum)) * (m.right - m.left); }
 export function validate(raw: unknown): Envelope {
     const e = envelopeSchema.parse(raw), d = e.document;
@@ -180,6 +207,27 @@ export function validate(raw: unknown): Envelope {
             if (placed[i].x - placed[i - 1].x < (placed[i].w + placed[i - 1].w) / 2 + 1.3)
                 throw Error(`Arrow markers ${placed[i - 1].k.label ?? placed[i - 1].k.id} and ${placed[i].k.label ?? placed[i].k.id} are too close at this print width. Move one or widen the line.`);
         required.push(...d.markers.map(k => k.value));
+    }
+    if (d.jumps) {
+        if (d.markers || d.secondary || d.solution)
+            throw Error("Use jumps on their own line: not with arrow markers, a second scale or an inequality.");
+        if (new Set(d.jumps.map(j => j.id)).size !== d.jumps.length)
+            throw Error("Jumps need unique IDs.");
+        const m = metrics(d);
+        const placedJumps = d.jumps.map(j => {
+            if (compare(j.from, j.to) === 0) throw Error("A jump goes from one value to a different value.");
+            const s = jumpSpan(d, j), text = j.label ? textWidth(jumpLabelText(j.label), FONT) : 0,
+              // The answers copy prints a hidden label too, and a pupil line is at least 8 mm wide.
+              w = j.state === "answer-line" ? Math.max(8, text) : text;
+            return { j, x: (s.x1 + s.x2) / 2, y: m.axisY - hopHeight(s.x2 - s.x1), w };
+        }).filter(p => p.w > 0);
+        for (let a = 0; a < placedJumps.length; a++)
+            for (let b = a + 1; b < placedJumps.length; b++) {
+                const p = placedJumps[a], q = placedJumps[b];
+                if (Math.abs(p.x - q.x) < (p.w + q.w) / 2 + 1 && Math.abs(p.y - q.y) < 4.5)
+                    throw Error(`The labels of jumps ${p.j.label ?? p.j.id} and ${q.j.label ?? q.j.id} overlap at this print width. Widen the line or make the jumps different lengths.`);
+            }
+        required.push(...d.jumps.flatMap(j => [j.from, j.to]));
     }
     if (d.axis.ends === "plain" && d.secondary?.style === "bar")
         throw Error("A percentage bar is closed already, so plain ends don't apply. Turn plain ends off.");
@@ -269,6 +317,9 @@ export const operationSchema = z.discriminatedUnion("op", [
     z.object({ op: z.literal("add_marker"), marker: markerSchema }).strict(),
     z.object({ op: z.literal("set_marker"), id, value: num.optional(), label: z.union([z.literal(""), markerLabel]).optional() }).strict(),
     z.object({ op: z.literal("remove_marker"), id }).strict(),
+    z.object({ op: z.literal("add_jump"), jump: jumpSchema }).strict().describe("A labelled hop above the line from one value to another, for counting on and back."),
+    z.object({ op: z.literal("set_jump"), id, from: num.optional(), to: num.optional(), label: z.union([z.literal(""), z.string().regex(JUMP_LABEL, JUMP_LABEL_HELP)]).optional(), state: z.enum(["show", "answer-line", "hidden"]).optional() }).strict().describe('Change a jump; label "" removes it; state show prints the label, answer-line a pupil line (saved label on the answers copy), hidden no label.'),
+    z.object({ op: z.literal("remove_jump"), id }).strict(),
     z.object({ op: z.literal("set_words"), words: z.array(wordSchema).max(MAX_WORDS).nullable() }).strict().describe("Words under the line; null removes them."),
     z.object({ op: z.literal("set_secondary"), secondary: secondarySchema.nullable() }).strict().describe("Add, change or remove (null) the second scale above the line: a double number line, or a percentage bar with style bar."),
     z.object({ op: z.literal("set_secondary_label"), value: num, state: z.enum(["value", "hidden", "answer-line"]) }).strict().describe("Show, hide or leave an answer line for one second-scale label, by its exact value."),
@@ -284,6 +335,10 @@ export function apply(e: Envelope, raw: unknown): Envelope {
                 delete d.axis.minorTicks;
             if (d.axis.ends !== "plain")
                 delete d.axis.ends;
+            if (!d.axis.labelDecimals)
+                delete d.axis.labelDecimals;
+            if (!d.axis.groupThousands)
+                delete d.axis.groupThousands;
         }
         if (o.op === "add_marker")
             d.markers = [...(d.markers ?? []), o.marker];
@@ -303,6 +358,26 @@ export function apply(e: Envelope, raw: unknown): Envelope {
                     delete marker.label;
                 else if (o.label !== undefined)
                     marker.label = o.label;
+            }
+        }
+        if (o.op === "add_jump")
+            d.jumps = [...(d.jumps ?? []), o.jump];
+        if (o.op === "set_jump" || o.op === "remove_jump") {
+            const jump = d.jumps?.find(j => j.id === o.id);
+            if (!jump)
+                throw Error("Jump not found.");
+            if (o.op === "remove_jump") {
+                d.jumps = d.jumps!.filter(j => j.id !== o.id);
+                if (!d.jumps.length)
+                    delete d.jumps;
+            }
+            else {
+                if (o.from !== undefined) jump.from = o.from;
+                if (o.to !== undefined) jump.to = o.to;
+                if (o.label === "") delete jump.label;
+                else if (o.label !== undefined) jump.label = o.label;
+                if (o.state === "show") delete jump.state;
+                else if (o.state !== undefined) jump.state = o.state;
             }
         }
         if (o.op === "set_solution")
@@ -391,8 +466,8 @@ export function apply(e: Envelope, raw: unknown): Envelope {
 export async function revise(raw: unknown) { const v = revisionSchema.parse(raw); if (await hash(v.envelope) !== v.baseHash)
     throw Error("stale_hash: The baseHash does not match this definition. Use the last returned envelope and hash."); return apply(v.envelope, v.operations); }
 export const warnings = (e: Envelope) => e.document.solution?.kind === "ray" && e.document.solution.intentional ? ["This drawing intentionally disagrees with the completed ray for an error-spotting task."] : [];
-export const describe = (e: Envelope) => `Number line from ${e.document.axis.minimum} to ${e.document.axis.maximum}; step ${e.document.axis.step}; ${e.document.teaching.solutionVisible ? (e.document.solution?.kind ?? "blank") : "solution hidden"}${e.document.markers ? `; ${e.document.markers.length} arrow marker${e.document.markers.length > 1 ? "s" : ""}` : ""}${e.document.axis.ends === "plain" ? "; plain ends" : ""}${e.document.words ? `; words ${e.document.words.map(w => w.text).join(", ")}` : ""}.`;
-export function printFacts(d: LineDocument) { return { recommendedScale: 1 as const, preserveAspectRatio: true as const, referenceFeatures: { textSizesPt: ticks(d).some(v => labelled(d, v) && d.teaching.labels[labelKey(v)] !== "hidden") || d.axis.variable || d.markers?.some(k => k.label) || d.words || d.teaching.prompt || d.teaching.answerVisible ? [11] : [], gridPitchMm: [], answerLineLengthsMm: [...(d.teaching.responseLines ? [d.widthCm * 10 - 14] : []), ...(Object.values(d.teaching.labels).includes("answer-line") ? [5] : [])], tableRowHeightsMm: [] } }; }
+export const describe = (e: Envelope) => `Number line from ${e.document.axis.minimum} to ${e.document.axis.maximum}; step ${e.document.axis.step}; ${e.document.teaching.solutionVisible ? (e.document.solution?.kind ?? "blank") : "solution hidden"}${e.document.markers ? `; ${e.document.markers.length} arrow marker${e.document.markers.length > 1 ? "s" : ""}` : ""}${e.document.jumps ? `; ${e.document.jumps.length} jump${e.document.jumps.length > 1 ? "s" : ""}` : ""}${e.document.axis.ends === "plain" ? "; plain ends" : ""}${e.document.words ? `; words ${e.document.words.map(w => w.text).join(", ")}` : ""}.`;
+export function printFacts(d: LineDocument) { return { recommendedScale: 1 as const, preserveAspectRatio: true as const, referenceFeatures: { textSizesPt: ticks(d).some(v => labelled(d, v) && d.teaching.labels[labelKey(v)] !== "hidden") || d.axis.variable || d.markers?.some(k => k.label) || d.jumps?.some(j => j.label && j.state !== "hidden") || d.words || d.teaching.prompt || d.teaching.answerVisible ? [11] : [], gridPitchMm: [], answerLineLengthsMm: [...(d.teaching.responseLines ? [d.widthCm * 10 - 14] : []), ...(Object.values(d.teaching.labels).includes("answer-line") || d.jumps?.some(j => j.state === "answer-line") ? [5] : [])], tableRowHeightsMm: [] } }; }
 export function displayNumber(d: LineDocument, s: string) {
     if (d.axis.numberFormat === "fraction")
         return fractionString(parseNumber(s));
@@ -407,7 +482,23 @@ export function displayNumber(d: LineDocument, s: string) {
         divisor /= 5n;
     if (divisor !== 1n)
         return fractionString(q);
-    return String(Number((Number(q.n) / Number(q.d)).toFixed(6)));
+    let text = String(Number((Number(q.n) / Number(q.d)).toFixed(6)));
+    const places = d.axis.labelDecimals ?? 0;
+    if (places) {
+        const [whole, part = ""] = text.split(".");
+        if (part.length < places)
+            text = `${whole}.${part.padEnd(places, "0")}`;
+    }
+    if (d.axis.groupThousands)
+        text = groupThousands(text);
+    return text;
+}
+/** A no-break space between thousands in a whole part of five or more digits: 40000 → 40 000, 12345.6 → 12 345.6. */
+function groupThousands(text: string) {
+    const [, sign, whole, rest] = /^(-?)(\d+)(.*)$/.exec(text) ?? [];
+    if (whole === undefined || whole.length < 5)
+        return text;
+    return sign + whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") + rest;
 }
 function esc(s: string) { return s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;"); }
 /** Fraction parts print at 11 pt, the same size as whole numbers (Tim, 23 Nov 2026: no type below 11 pt on a number line). */
@@ -444,7 +535,7 @@ function numberSvg(s: string, x: number, y: number): string { if (s.includes(" "
     const sign = negative ? `<text x="${x - w / 2 - .3}" y="${y + .85}" text-anchor="end">−</text>` : "";
     return `${sign}<g font-size="${PART}"><text x="${x}" y="${y - 1.3}" text-anchor="middle">${n}</text><path d="M${x - w / 2} ${y - .2}h${w}"/><text x="${x}" y="${y + 3.8}" text-anchor="middle">${b}</text></g>`; }
 /** Saved answers revealed on an answers copy print in the house answer colour. */
-export const NUMBER_LINE_ANSWER_COLOUR = "#b0125b";
+export const NUMBER_LINE_ANSWER_COLOUR = "#cc0000";
 /** What an answers copy reveals: answer-line tick values, a hidden solution and a hidden saved answer. Hidden tick labels stay hidden. */
 export function revealedAnswers(e: Envelope) {
     const t = e.document.teaching;
@@ -453,6 +544,7 @@ export function revealedAnswers(e: Envelope) {
         secondary: secondaryTicks(e.document).filter((v, i) => labelled(e.document, ticks(e.document)[i]) && e.document.secondary!.labels[v] === "answer-line"),
         solution: !t.solutionVisible && !!e.document.solution,
         answer: !t.answerVisible && !!t.answer.trim(),
+        jumps: (e.document.jumps ?? []).filter(j => j.state === "answer-line" && !!j.label).map(j => j.id),
     };
 }
 /** The answers copy: answer-line ticks print their value, a hidden solution and saved answer show. Nothing is calculated. */
@@ -462,12 +554,13 @@ export function forView(e: Envelope, view: "pupil" | "answer"): Envelope {
     const shown = revealedAnswers(e);
     for (const key of shown.ticks) t.labels[key] = "value";
     for (const key of shown.secondary) n.document.secondary!.labels[key] = "value";
+    for (const j of n.document.jumps ?? []) if (shown.jumps.includes(j.id)) delete j.state;
     if (n.document.solution) t.solutionVisible = true;
     if (t.answer.trim()) t.answerVisible = true;
     return validate(n);
 }
 export function renderSvg(e: Envelope, showAnswers = false) {
-    const revealed = showAnswers ? revealedAnswers(validate(e)) : { ticks: [] as string[], secondary: [] as string[], solution: false, answer: false };
+    const revealed = showAnswers ? revealedAnswers(validate(e)) : { ticks: [] as string[], secondary: [] as string[], solution: false, answer: false, jumps: [] as string[] };
     const d = validate(showAnswers ? forView(e, "answer") : e).document, m = metrics(d), r = 1.3;
     const ink = (svg: string, on: boolean) => on ? `<g fill="${NUMBER_LINE_ANSWER_COLOUR}" stroke="${NUMBER_LINE_ANSWER_COLOUR}">${svg.replaceAll("#111", NUMBER_LINE_ANSWER_COLOUR)}</g>` : svg;
     let art = "";
@@ -497,6 +590,17 @@ export function renderSvg(e: Envelope, showAnswers = false) {
     for (const k of d.markers ?? []) {
         const x = position(d, k.value);
         art += `<g data-marker="${esc(k.id)}"><path d="M${x} ${m.axisY - 8.4}V${m.axisY - 2.6}"/><path d="M${x} ${m.axisY - .5}l-1.1 -2.5h2.2Z" fill="#111" stroke="none"/>${k.label ? isFractionLabel(k.label) ? numberSvg(k.label.replace("−", "-"), markerLabelX(d, k), m.axisY - 12.8) : `<text x="${markerLabelX(d, k)}" y="${m.axisY - 9.6}" text-anchor="middle">${esc(markerLabelText(k.label))}</text>` : ""}</g>`;
+    }
+    for (const j of d.jumps ?? []) {
+        const s = jumpSpan(d, j), h = hopHeight(s.x2 - s.x1), mid = (s.x1 + s.x2) / 2, top = m.axisY - 2 * h, end = m.axisY - .4;
+        // The tangent at the landing end points from the curve's control point; the arrowhead follows it.
+        const dx = s.x2 - mid, dy = end - top, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len, a = 1.9, b = .8;
+        const head = `M${s.x2} ${end}L${s.x2 - ux * a - uy * b} ${end - uy * a + ux * b}L${s.x2 - ux * a + uy * b} ${end - uy * a - ux * b}Z`;
+        let label = "";
+        const y = m.axisY - h - 1.6;
+        if (j.label && !j.state) label = ink(`<text x="${mid}" y="${y}" text-anchor="middle">${esc(jumpLabelText(j.label))}</text>`, revealed.jumps.includes(j.id));
+        if (j.state === "answer-line") label = `<path d="M${mid - 4} ${y}h8" stroke-dasharray=".4 .7"/>`;
+        art += `<g data-jump="${esc(j.id)}"><path d="M${s.x1} ${m.axisY - .4}Q${mid} ${top} ${s.x2} ${end}" fill="none"/><path d="${head}" fill="#111" stroke="none"/>${label}</g>`;
     }
     for (const w of d.words ?? []) {
         art += `<text data-word="" x="${wordX(d, w)}" y="${m.wordY}" text-anchor="middle">${esc(w.text)}</text>`;

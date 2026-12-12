@@ -46,12 +46,6 @@ export class RasterQueue {
     if (!result.docx) throw new GraphError("render_failed", "No Word file was generated.");
     return result.docx;
   }
-  /** Word file of one view of a booklet, or of one lesson of it printed with the full booklet's numbering. */
-  async bookletDocx(booklet: unknown, view: "pupil" | "answers", numbering?: { lessonOffset: number; pageOffset: number }, signal?: AbortSignal): Promise<Uint8Array> {
-    const result = await this.run({ bookletDocx: { booklet, view, ...(numbering ? { numbering } : {}) }, fontRoot: this.fontRoot, textFontRoot: this.textFontRoot }, signal);
-    if (!result.docx) throw new GraphError("render_failed", "No Word file was generated.");
-    return result.docx;
-  }
   async render(
     svg: string,
     width: number,
@@ -59,7 +53,7 @@ export class RasterQueue {
     print = false,
     outlined = false,
     signal?: AbortSignal,
-    artifactKind: "graph" | "ratio-table" | "value-graph" | "cuboids" | "number-line" | "venn" | "algebra-grid" | "bar-model" | "charts" | "probability-tree" | "frequency-tree" | "two-way-table" | "factor-tree" | "function-machine" | "bubble-method" | "probability-objects" | "algebra-tiles" | "nets" | "written-method" | "sample-space" | "triangle" | "construction" | "elevations" | "angles" | "area" | "figures" | "solids" = "graph",
+    artifactKind: "graph" | "ratio-table" | "value-graph" | "cuboids" | "number-line" | "venn" | "algebra-grid" | "bar-model" | "charts" | "probability-tree" | "frequency-tree" | "two-way-table" | "factor-tree" | "function-machine" | "bubble-method" | "probability-objects" | "money" | "early-number" | "algebra-tiles" | "nets" | "written-method" | "sample-space" | "triangle" | "construction" | "map" | "elevations" | "angles" | "area" | "figures" | "solids" = "graph",
   ): Promise<{ png?: Uint8Array; svg?: string }> {
     if (
       !Number.isSafeInteger(width) ||

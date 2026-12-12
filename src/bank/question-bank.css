@@ -38,6 +38,9 @@
 .qb-filters summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; padding: 8px 12px; color: #334e6c; font-size: 14px; }
 .qb-filters > div { position: absolute; top: 48px; left: 0; display: grid; gap: 16px; min-width: 275px; background: #fff; padding: 24px; border: 1px solid #b5c4d3; box-shadow: 0 6px 30px #173c6522; border-radius: 4px; }
 .qb-filters label { display: grid; gap: 6px; font-size: 14px; }
+.qb-grade-range { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.qb-grade-range legend { padding: 0; margin-bottom: 6px; font-size: 14px; }
+.qb-grade-range small { grid-column: 1 / -1; color: #617186; font-size: 11px; line-height: 1.35; }
 .qb-text-button { display: inline-flex; gap: 5px; align-items: center; padding: 6px; border: 0; background: transparent; color: #0755bd; font-size: 14px !important; min-height: 32px; cursor: pointer; }
 .qb-text-button:hover { text-decoration: underline; }
 .qb-workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -298,7 +301,8 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-segment { display: inline-flex; }
 .qb-segment > .qb-switch { border-radius: 0; }
 .qb-segment > .qb-switch:first-child { border-radius: 4px 0 0 4px; }
-.qb-segment > .qb-switch:last-child { margin-left: -1px; border-radius: 0 4px 4px 0; }
+.qb-segment > .qb-switch:last-child { border-radius: 0 4px 4px 0; }
+.qb-segment > .qb-switch + .qb-switch { margin-left: -1px; }
 .qb-segment > .qb-switch[aria-pressed=true] { position: relative; z-index: 1; border-color: var(--md-navy); background: var(--md-navy); color: #fff; }
 .qb-segment > .qb-switch:hover:not(:disabled) { position: relative; z-index: 2; }
 .qb-segment > .qb-switch:focus-visible { position: relative; z-index: 3; }
@@ -316,10 +320,24 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 }
 @media (max-width: 1100px) {
   .qb-source { flex-wrap: wrap; gap: 8px; }
-  .qb-source > div.qb-source-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .qb-source > div.qb-source-actions { flex-wrap: wrap; justify-content: flex-end; flex-shrink: 1; min-width: 0; max-width: 100%; }
 }
 .qb-results .qb-performance-group { display: flex; }
-@media print { .qb-performance-group, .qb-performance-toggle-wrap { display: none; } }
+/* Typical grade (typicalGrade.ts): navy, so it never reads as the red/green national-average colours. */
+.qb-grade { display: inline-block; align-self: flex-start; justify-self: start; width: fit-content; margin: 4px 0 0; padding: 2px 8px; border-radius: 6px; background: #e4ecf6; color: #1f3a5f; font-size: 12px; font-weight: 650; line-height: 1.4; white-space: nowrap; }
+.qb-grade.qb-grade-box { display: flex; flex-direction: column; margin: 0; padding: 2px 10px; font-weight: 400; line-height: 1.3; white-space: normal; max-width: 300px; border: 1px solid #1f3a5f24; }
+.qb-grade-figure { font-size: 12px; }
+.qb-grade-figure b { font-size: 16px; font-weight: 700; margin-right: 4px; }
+.qb-grade-part { color: #4b5b6b; }
+.qb-grade-source { color: #4b5b6b; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qb-grade-none { background: #eceff2; color: #4b5b6b; }
+.qb-grade-mix { margin: 0 0 8px; }
+.qb-grade-mix figcaption { font-size: 13px; font-weight: 650; color: #1f3a5f; margin-bottom: 4px; }
+.qb-grade-mix-bar { display: flex; height: 24px; border-radius: 5px; overflow: hidden; font-size: 12px; font-weight: 650; }
+.qb-grade-mix-bar > span { display: flex; align-items: center; justify-content: center; min-width: 18px; flex-basis: 0; overflow: hidden; white-space: nowrap; }
+.qb-grade-mix-none { background: #eceff2; color: #4b5b6b; }
+.qb-grade-mix p { margin: 4px 0 0; }
+@media print { .qb-performance-group, .qb-performance-toggle-wrap, .qb-grade { display: none; } }
 
 .qb-display-actions { flex: 0 0 auto; display: flex; align-items: center; gap: 8px 16px; padding: 8px 12px; border-bottom: 1px solid #dce4ec; background: #f7f9fc; }
 .qb-display-views { flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
@@ -370,10 +388,16 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 @media (max-width: 700px), (max-height: 520px) { .qb-overview, .qb-overview-toggle { display: none; } }
 
 /* Screen-only annotations. The ink sits above the page and its tint; it is hidden when printing. */
-/* The whole layer multiplies with the page, so printed black text stays black under a highlight (crisp on projectors). */
-.qb-annotations { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; overflow: visible; pointer-events: none; touch-action: none; mix-blend-mode: multiply; }
+/* The ink (and the wet ink canvas) multiplies with the page as one group, so printed black text stays black under a
+   highlight (crisp on projectors) and the stroke being written covers earlier ink as the finished one will. */
+.qb-ink-stack { position: absolute; inset: 0; z-index: 1; pointer-events: none; mix-blend-mode: multiply; }
+.qb-annotations { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; touch-action: none; }
 .qb-annotations.qb-annotating { pointer-events: auto; cursor: inherit; }
 .qb-ink-highlighter { opacity: .9; }
+/* Wet ink (wetInk.ts): the stroke being written, over the visible part of the page until the pen lifts. A highlighter
+   stroke goes under the page's ink, as finished highlighter sits under pen ink. */
+.qb-wet-ink { position: absolute; z-index: 1; pointer-events: none; }
+.qb-wet-ink.qb-wet-under { z-index: -1; }
 .qb-ink-laser { filter: drop-shadow(0 0 3px #ff2a2a); }
 .qb-annotate-toggle { position: relative; }
 .qb-ink-dot { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #c81e1e; }
@@ -410,7 +434,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-annotate-text { min-height: 40px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: #253e59; font: inherit; font-size: 13px; cursor: pointer; }
 .qb-annotate-text:hover:not(:disabled) { background: #edf4ff; }
 .qb-annotate-text:disabled { opacity: .4; cursor: default; }
-@media print { .qb-annotations, .qb-annotate-bar, .qb-display-dock { display: none !important; } }
+@media print { .qb-ink-stack, .qb-annotations, .qb-wet-ink, .qb-annotate-bar, .qb-display-dock { display: none !important; } }
 @media (max-width: 600px) { .qb-display-dock { left: 12px; right: 12px; justify-content: flex-end; flex-wrap: wrap; } }
 .qb-annotate-spare { visibility: hidden; }
 /* Present's movable rail: a grip on top, docked left or floating over the sides with a shadow. */
@@ -484,7 +508,7 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-button[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 
 /* The maths tools lie over the stages (placed by script), screen only; only their parts take the pointer. */
-.qb-maths-tools { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; overflow: hidden; pointer-events: none; touch-action: none; user-select: none; }
+.qb-maths-tools { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 6; overflow: hidden; pointer-events: none; touch-action: none; user-select: none; will-change: transform; }
 .qb-maths-tool .qb-tool-grip { pointer-events: auto; cursor: grab; }
 .qb-maths-tool .qb-tool-grip:active { cursor: grabbing; }
 .qb-maths-readout { position: absolute; z-index: 8; padding: 4px 9px; border: 1px solid #cad4df; border-radius: 6px; background: #fff; color: #253e59; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -493,3 +517,16 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 .qb-maths-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px solid #1e6fe8; border-radius: 50%; }
 .qb-annotate-maths svg { display: block; }
 @media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe { display: none !important; } }
+/* Filters: terms and units; the picker's own styles load with it (scheme-unit-picker.css). */
+.qb-units-filter { display: grid; gap: 6px; font-size: 14px; }
+.qb-units-filter > span { color: #4a6078; font-size: 13px; }
+.qb-units-unavailable { position: fixed; inset: auto 16px 16px; z-index: 20; margin: 0 auto; max-width: 480px; padding: 10px 14px; border-left: 4px solid #b26a00; background: #fff6e5; color: #4a3200; }
+.qb-window-note { display: block; }
+.qb-chips, .qb-result .qb-chips { display: flex; flex-wrap: wrap; gap: 0 6px; margin-top: 0; }
+.qb-ao { background: #eee8f6; color: #46306b; }
+.qb-ao-mix { margin: 0 0 8px; }
+@media print { .qb-ao-mix { display: none; } }
+.qb-grade-ao { color: #46306b; font-weight: 650; white-space: nowrap; }
+.qb-fit-sides { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; }
+.qb-fit-sides input { width: 5.5em; padding: 6px 8px; border: 1px solid #b8c4d1; border-radius: 6px; font: inherit; }
+.qb-fit-sides input[aria-invalid="true"] { border-color: #b42318; }

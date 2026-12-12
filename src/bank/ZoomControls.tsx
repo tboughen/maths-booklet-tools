@@ -9,19 +9,21 @@ interface ZoomProps {
   /** The footer adds the fit-mode choice; the floating Display bar leaves it out. */
   fitMode?: { value: "page" | "width"; onChange: (value: "page" | "width") => void };
   floating?: boolean;
+  /** Every control off (a shadow question's card stays at fit). */
+  disabled?: boolean;
 }
 
 /** Zoom buttons shared by the footer and the floating bar in Display mode. */
-export function ZoomControls({ zoom, onStep, onFit, fitMode, floating }: ZoomProps) {
+export function ZoomControls({ zoom, onStep, onFit, fitMode, floating, disabled = false }: ZoomProps) {
   const percent = `${Math.round(zoom * 100)}%`;
   return <div className={floating ? "qb-zoom qb-display-zoom" : "qb-zoom"} role="group" aria-label="Zoom">
-    <button className="qb-button qb-icon" aria-label="Zoom out" title="Zoom out · minus key" disabled={zoom <= MIN_ZOOM + 0.001} onClick={() => onStep(-1)}><Minus size={16}/></button>
-    <button className="qb-zoom-level" title="Fit to screen · 0 key" aria-label={`Zoom ${percent}. Fit to screen`} onClick={onFit}><output aria-live="polite">{percent}</output></button>
-    <button className="qb-button qb-icon" aria-label="Zoom in" title="Zoom in · plus key" disabled={zoom >= MAX_ZOOM - 0.001} onClick={() => onStep(1)}><Plus size={16}/></button>
+    <button className="qb-button qb-icon" aria-label="Zoom out" title="Zoom out · minus key" disabled={disabled || zoom <= MIN_ZOOM + 0.001} onClick={() => onStep(-1)}><Minus size={16}/></button>
+    <button className="qb-zoom-level" title="Fit to screen · 0 key" aria-label={`Zoom ${percent}. Fit to screen`} disabled={disabled} onClick={onFit}><output aria-live="polite">{percent}</output></button>
+    <button className="qb-button qb-icon" aria-label="Zoom in" title="Zoom in · plus key" disabled={disabled || zoom >= MAX_ZOOM - 0.001} onClick={() => onStep(1)}><Plus size={16}/></button>
     {fitMode ? <>
-      <select aria-label="Fit mode" value={fitMode.value} onChange={event => fitMode.onChange(event.target.value as "page" | "width")}><option value="page">Fit view</option><option value="width">Fit width</option></select>
-      <button className="qb-text-button" onClick={onFit}>Reset</button>
-    </> : <button className="qb-button" onClick={onFit} title="Fit to screen · 0 key"><Scan size={16}/> Fit</button>}
+      <select aria-label="Fit mode" disabled={disabled} value={fitMode.value} onChange={event => fitMode.onChange(event.target.value as "page" | "width")}><option value="page">Fit view</option><option value="width">Fit width</option></select>
+      <button className="qb-text-button" disabled={disabled} onClick={onFit}>Reset</button>
+    </> : <button className="qb-button" disabled={disabled} onClick={onFit} title="Fit to screen · 0 key"><Scan size={16}/> Fit</button>}
   </div>;
 }
 
@@ -45,9 +47,11 @@ export function ZoomOverview({ stage, active, redrawKey }: { stage: RefObject<HT
     if (!el) return;
     const overflowing = el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
     setNeeded(overflowing);
-    if (!overflowing || !map || !frame) return;
+    if (!overflowing) return;
+    // The scale is known before the map is first drawn, so a click in that first frame never scrolls to the top.
     const r = Math.min(OVERVIEW_SIZE / el.scrollWidth, OVERVIEW_SIZE / el.scrollHeight);
     ratio.current = r;
+    if (!map || !frame) return;
     frame.style.left = `${el.scrollLeft * r}px`; frame.style.top = `${el.scrollTop * r}px`;
     frame.style.width = `${el.clientWidth * r}px`; frame.style.height = `${el.clientHeight * r}px`;
     if (!full) return;

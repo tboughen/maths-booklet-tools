@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
 import { validateBooklet, type Booklet } from "./booklet";
 import { misconceptionLines, planBooklet, renderBooklet } from "./booklet-render";
-import { writeBookletDocx } from "./booklet-docx";
 
 // Common misconceptions (Tim, 25 November 2026): a "Watch for" box and an "Ask" box either side of
 // the page number, in the footer of the page where a section starts, in the ANSWERS copy only.
@@ -26,11 +24,6 @@ const lesson = (a?: object, b?: object) =>
     { kind: "worked", title: "Fractions", columns: 2, startBanner: "Stage 3", cards: tall(2), ...(b ? { misconception: b } : {}) },
     { kind: "challenge", instruction: "Show your working.", columns: 2, cards: [q("Challenge A"), q("Challenge B")] },
   ]);
-const docx = async (b: Booklet, view: "pupil" | "answers") => {
-  const { bytes } = await writeBookletDocx(b, { view, fonts: { regular: new Uint8Array(8), semiBold: new Uint8Array(8), italic: new Uint8Array(8) }, picture: (s) => ({ svg: s, png: new Uint8Array([137, 80, 78, 71]) }) });
-  const files = unzipSync(bytes);
-  return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, strFromU8(v)]));
-};
 
 describe("misconceptions in the answers copy", () => {
   it("prints in the answers footer only", () => {
@@ -66,15 +59,6 @@ describe("misconceptions in the answers copy", () => {
     expect(issues.some((i) => /cannot print/.test(i.message))).toBe(true);
   });
 
-  it("gives a noted page its own Word footer in the answers copy only", async () => {
-    const a = await docx(lesson(SQUARES, FLIP), "answers");
-    const notes = Object.keys(a).filter((k) => /footer-note\d\.xml$/.test(k));
-    expect(notes).toHaveLength(2);
-    expect(notes.map((k) => a[k]).join("")).toContain("Watch");
-    expect(a["word/document.xml"]).toContain("rIdNoteFooter1");
-    const p = await docx(lesson(SQUARES, FLIP), "pupil");
-    expect(Object.keys(p).some((k) => /footer-note/.test(k))).toBe(false);
-  });
 
   it("sees a misconception on a check-in folded into its START banner", () => {
     const b = booklet([

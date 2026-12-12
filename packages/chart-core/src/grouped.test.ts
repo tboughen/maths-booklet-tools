@@ -5,7 +5,7 @@ import { GROUPED_DEFAULTS, blankGroupedClass, n, type GroupedSettings } from "./
 import { examples } from "./examples";
 import * as io from "./interchange";
 
-const PINK = "#b0125b";
+const PINK = "#cc0000";
 function grouped(kind: Kind, change: (g: GroupedSettings) => void = () => {}): Envelope {
   const e = create();
   e.document.kind = kind;

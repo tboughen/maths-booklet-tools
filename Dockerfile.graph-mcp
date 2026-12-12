@@ -26,6 +26,9 @@ COPY packages/written-method-core packages/written-method-core
 COPY packages/function-machine-core packages/function-machine-core
 COPY packages/bubble-method-core packages/bubble-method-core
 COPY packages/probability-objects-core packages/probability-objects-core
+COPY packages/money-core packages/money-core
+COPY packages/early-number-core packages/early-number-core
+COPY packages/map-core packages/map-core
 COPY packages/net-core packages/net-core
 COPY packages/algebra-tile-core packages/algebra-tile-core
 COPY packages/sample-space-core packages/sample-space-core

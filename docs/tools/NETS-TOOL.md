@@ -27,7 +27,7 @@ another, click empty squares to add square faces, and set the paper. The connect
 ## Pupil and answer copies
 
 A hidden face prints nothing for pupils, so "draw the net" leaves an empty grid and "complete the net" leaves gaps;
-the answers copy draws it in the answer colour (#b0125b) with its label and mark. Hidden labels, marks, corner
+the answers copy draws it in the answer colour (#cc0000) with its label and mark. Hidden labels, marks, corner
 letters, lengths and captions work the same way. Both copies have the same size, because the panel is sized from
 every face, shown or hidden.
 

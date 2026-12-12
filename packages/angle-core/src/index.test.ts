@@ -354,3 +354,36 @@ describe("dragging review fixes", () => {
     }
   });
 });
+
+describe("line lengths for measuring (rule N43)", () => {
+  const accurate = (sizeMm: number) => {
+    const e = c.blank({ type: "straight-line", rays: [62] });
+    e.document.sizeMm = sizeMm;
+    e.document.notToScale = false;
+    e.document.angles = [c.angle("s1", c.label("x", "symbol"))];
+    return e;
+  };
+  it("measures the arms of the unknown angles in an accurately drawn figure", () => {
+    expect(c.measureArms(accurate(120).document)).toEqual([{ id: "s1", name: "angle 1", arms: [60, 60] }]);
+    expect(c.measureArms(accurate(70).document)[0].arms.map(Math.round)).toEqual([35, 35]);
+  });
+  it("notes arms too short to measure, but never on a diagram not accurately drawn", () => {
+    expect(c.warnings(accurate(120))).not.toContainEqual(expect.stringMatching(/N43/));
+    expect(c.warnings(accurate(70))).toContainEqual(expect.stringMatching(/^Angle x has arms of 35 mm and 35 mm: too short/));
+    const sketch = accurate(70);
+    sketch.document.notToScale = true;
+    expect(c.measureArms(sketch.document)).toEqual([]);
+  });
+  it("skips given sizes, right angles and figures with no unknown angle", () => {
+    const given = accurate(70);
+    given.document.angles = [c.angle("s1", c.label("62", "value"))];
+    expect(c.measureArms(given.document)).toEqual([]);
+    const bare = accurate(70);
+    bare.document.angles = [];
+    expect(c.measureArms(bare.document)).toEqual([]);
+    const square = accurate(70);
+    square.document.figure = { type: "straight-line", rays: [90] };
+    square.document.angles = [c.angle("s1", c.label(), "right")];
+    expect(c.measureArms(square.document)).toEqual([]);
+  });
+});

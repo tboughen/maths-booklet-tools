@@ -128,14 +128,14 @@ export function LeafEditor({ item, set, label, disabled: blocked, editDiagram }:
               >
                 {/* Back to printed headings only when every first-row cell is printed: a blank or
                     hidden answer must never become a printed heading. */}
-                <option value="headings" disabled={!item.columns && (item.rows.length < 2 || item.rows[0].some((c) => c.state !== "supplied"))}>
+                <option value="headings" disabled={!item.columns && (item.rows.length < 2 || item.rows[0].some((c) => c.state !== "supplied" || c.tally))}>
                   Printed headings
                 </option>
                 <option value="cells" disabled={!!item.columns && item.rows.length >= 12}>
                   Cells that can be blank or hidden
                 </option>
               </select>
-              {!item.columns && item.rows[0].some((c) => c.state !== "supplied") && <small>Printed headings need every first-row cell printed.</small>}
+              {!item.columns && item.rows[0].some((c) => c.state !== "supplied" || c.tally) && <small>Printed headings need every first-row cell printed as text.</small>}
               {item.columns && item.rows.length >= 12 && <small>A table has at most 12 rows, so remove a row first.</small>}
             </label>
             {item.columns && (
@@ -151,7 +151,7 @@ export function LeafEditor({ item, set, label, disabled: blocked, editDiagram }:
                   const put = (c: Cell) => set({ ...item, rows: item.rows.map((rr, i) => (i === ri ? rr.map((x, j) => (j === ci ? c : x)) : rr)) });
                   return (
                     <div className={`ws-cell ws-cell--${cell.state}`} key={ci}>
-                      <Field label={`Row ${ri + 1} cell ${ci + 1}${cell.state === "hidden" ? " (saved answer)" : ""}`} value={cell.text} max={40} disabled={blocked} onCommit={(text) => put({ ...cell, text })} />
+                      <Field label={`Row ${ri + 1} cell ${ci + 1}${cell.tally ? " tally count" : ""}${cell.state === "hidden" ? " (saved answer)" : ""}`} value={cell.text} max={40} disabled={blocked} onCommit={(text) => put({ ...cell, text })} />
                       <select aria-label={`Row ${ri + 1} cell ${ci + 1} shows`} value={cell.state} disabled={blocked} onChange={(e) => put({ ...cell, state: e.target.value as Cell["state"] })}>
                         {CELL_STATES.map(([v, t]) => (
                           <option key={v} value={v}>
@@ -159,6 +159,20 @@ export function LeafEditor({ item, set, label, disabled: blocked, editDiagram }:
                           </option>
                         ))}
                       </select>
+                      {/* Tally marks (SP1.07): the text is the count, printed as five-bar gates. One undoable change; a count that is not a whole number 0 to 40 is refused with the page's message. */}
+                      <label className="ws-cell-tally">
+                        <input
+                          type="checkbox"
+                          aria-label={`Row ${ri + 1} cell ${ci + 1} tally marks`}
+                          checked={!!cell.tally}
+                          disabled={blocked}
+                          onChange={(e) => {
+                            const plain: Cell = { text: cell.text, state: cell.state };
+                            put(e.target.checked ? { ...plain, tally: true } : plain);
+                          }}
+                        />
+                        Tally marks
+                      </label>
                     </div>
                   );
                 })}

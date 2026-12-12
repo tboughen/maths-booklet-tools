@@ -1,6 +1,7 @@
 import { test, expect } from "./release-fixtures";
 import { readFile, mkdir } from "node:fs/promises";
 import { PDFDocument } from "pdf-lib";
+import { navLink } from "./site-nav";
 test.describe.configure({ timeout: 90000 });
 
 for (const pair of ["1-2", "3-4", "5-6"]) for (const tier of ["H", "F"]) {
@@ -79,7 +80,7 @@ test("generates and downloads one real class PDF, preserves navigation, and clea
   const pdf = await PDFDocument.load(await readFile("coverage/assessment/browser-class.pdf")); expect(pdf.getPageCount()).toBe(12);
   await page.screenshot({ path: "coverage/assessment/desktop.png", fullPage: true });
   await page.getByRole("link", { name: "Question bank", exact: true }).first().click();
-  await page.getByRole("link", { name: "Assessment follow-up", exact: true }).first().click();
+  await (await navLink(page, "Assessment follow-up")).click();
   await expect(page.getByRole("button", { name: "Download class PDF" }).first()).toBeEnabled();
   await expect(page.getByRole("button", { name: "Generate class pack", exact: true })).not.toHaveClass(/af-primary/);
   expect(requests.every(r => !r.url.includes("ANON-") && !r.body?.includes("ANON-"))).toBe(true);

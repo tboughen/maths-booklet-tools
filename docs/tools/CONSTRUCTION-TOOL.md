@@ -32,11 +32,16 @@ area; `caption` prints in a box underneath ("Scale: 1 cm represents 4 km."), as 
   mark with a label; one arm can be a `north` object at the vertex, for the angle from north in parallel-lines bearings
   questions, GM8.11 and GM8.13; a single-letter label such as x prints in italic), `north` (north line with arrow and N), `bearing` (clockwise arc from north with a label such
   as "070°", optionally with its own north line), `polygon`, `text` and `region`.
-- A `region` hatches (or cross-hatches) the points meeting every rule: within or beyond a distance of a point,
+- A `region` shades the points meeting every rule: within or beyond a distance of a point,
   segment or polygon (a polygon measures from its whole outline, so "within 2 m of the fence" round a garden is one
   rule); closer to one point (or segment) than another; inside or outside a polygon; or `either` of 2 to 4 of those
-  rules ("within 3 km of A or within 2 km of B"). Hatching is computed line by
-  line at 2.5 mm spacing and is never solid fill, so it prints in black and white and needs no SVG clipping.
+  rules ("within 3 km of A or within 2 km of B"). `pattern` is `solid` by default: plain light grey `#bfbfbf`, no
+  outline, drawn under the grid, lines, crosses and labels, so it never covers a label. That is how Edexcel 1MA1 papers
+  print a shaded region (bank check 10 Dec 2026: 25% black fill with no stroke, under the grid and the cross label, in
+  Jun 2025 2F Q23/2H Q4, Nov 2022 2H Q16, Nov 2025 2H Q15); mark schemes accept "any consistent shading" (Mock set 3
+  3H Q3). Crosses drop their white edge on a shaded drawing, as on the papers. The fill is one path of thin trapezoids
+  built row by row at 1 mm, so it needs no SVG clipping. `hatch` (diagonal lines at 2.5 mm) and `cross` remain for
+  drawings that ask for them.
 - Every point and object has `role`: `given` prints on both copies; `answer` is a saved answer printed only on the
   answers copy. Labels also have `show`/`hidden`, so a given segment can keep its length as a hidden answer. Blank
   (empty shown label) and hidden stay distinct.

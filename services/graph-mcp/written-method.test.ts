@@ -67,10 +67,10 @@ it("creates a long multiplication with pupil space, works it out only on request
   expect(done.envelope.document.answer).toEqual({ text: "23478", show: "hidden" });
   expect(done.envelope.document.working.map((w) => w.value.text)).toEqual(["1638", "21840"]);
   const pupil = await (await fetch(done.downloads.svg.url)).text();
-  expect(pupil).not.toContain("#b0125b");
+  expect(pupil).not.toContain("#cc0000");
   expect(pupil).not.toContain(">8<");
   const answers = await call(client, "revise_diagram", { kind: "written-method", envelope: done.envelope, baseHash: done.contentHash, operations: [], outputView: "answer" });
-  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#b0125b");
+  expect(await (await fetch(answers.downloads.svg.url)).text()).toContain("#cc0000");
 
   const wrong = await call(client, "revise_diagram", {
     kind: "written-method",

@@ -67,16 +67,16 @@ export const objectInput = z.discriminatedUnion("type", [
     .object({ type: z.literal("text"), ...common, x: num, y: num, text: text(40), hidden: z.boolean().optional(), italic: z.boolean().optional() })
     .strict(),
   z
-    .object({ type: z.literal("region"), ...common, rules: z.array(core.ruleSchema).min(1).max(core.MAX_RULES), pattern: z.enum(["hatch", "cross"]).optional() })
+    .object({ type: z.literal("region"), ...common, rules: z.array(core.ruleSchema).min(1).max(core.MAX_RULES), pattern: z.enum(["solid", "hatch", "cross"]).optional() })
     .strict(),
 ]);
 const helper = { group: z.string().regex(/^[A-Za-z][A-Za-z0-9_']{0,8}$/, "Use a group name of 1 to 9 letters or digits, such as pb1.").optional(), answer: z.boolean().optional() };
 export const constructionInput = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("perpendicular-bisector"), ...helper, a: id, b: id, radius: num.optional(), extend: num.min(0).max(30).optional(), reach: id.optional() }).strict(),
+  z.object({ type: z.literal("perpendicular-bisector"), ...helper, a: id, b: id, radius: num.optional(), extend: num.min(0).max(30).optional(), reach: id.optional(), across: id.optional() }).strict(),
   z.object({ type: z.literal("angle-bisector"), ...helper, at: id, from: id, to: id, radius: num.optional(), extend: num.min(0).max(30).optional(), reach: id.optional() }).strict(),
-  z.object({ type: z.literal("perpendicular-from-point"), ...helper, point: id, a: id, b: id, radius: num.optional() }).strict(),
+  z.object({ type: z.literal("perpendicular-from-point"), ...helper, point: id, a: id, b: id, radius: num.optional(), firstStep: z.boolean().optional() }).strict(),
   z
-    .object({ type: z.literal("perpendicular-at-point"), ...helper, point: id, a: id, b: id, radius: num.optional(), side: z.enum(["left", "right"]).optional() })
+    .object({ type: z.literal("perpendicular-at-point"), ...helper, point: id, a: id, b: id, radius: num.optional(), side: z.enum(["left", "right"]).optional(), firstStep: z.boolean().optional(), firstArc: z.enum(["one", "two"]).optional() })
     .strict(),
   z.object({ type: z.literal("locus-point"), ...helper, point: id, distance: num.positive(), dash: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("locus-segment"), ...helper, a: id, b: id, distance: num.positive(), dash: z.boolean().optional() }).strict(),
@@ -145,7 +145,7 @@ const objectFields = z
     hidden: z.boolean(),
     italic: z.boolean(),
     rules: z.array(core.ruleSchema).min(1).max(core.MAX_RULES),
-    pattern: z.enum(["hatch", "cross"]),
+    pattern: z.enum(["solid", "hatch", "cross"]),
     answer: z.boolean(),
   })
   .partial()
@@ -213,7 +213,7 @@ function object(d: core.ConstructionDocument, o: ObjectInput): core.Obj {
     case "text":
       return { id: oid, type: "text", x: o.x, y: o.y, label: lbl(o.text, o.hidden), italic: !!o.italic, role: r };
     case "region":
-      return { id: oid, type: "region", rules: o.rules, pattern: o.pattern ?? "hatch", role: r };
+      return { id: oid, type: "region", rules: o.rules, pattern: o.pattern ?? "solid", role: r };
   }
 }
 function measureItem(e: core.Envelope, oid: string, scale: { scaleCm?: number; represents?: number; unit?: string }) {
@@ -240,13 +240,13 @@ function construct(e: core.Envelope, c: ConstructionInput): core.Envelope {
   const base = { group: "group" in c ? c.group : undefined, role: role(c.answer, "answer") };
   switch (c.type) {
     case "perpendicular-bisector":
-      return core.perpendicularBisector(e, { ...base, a: c.a, b: c.b, radius: c.radius, extend: c.extend, reach: c.reach });
+      return core.perpendicularBisector(e, { ...base, a: c.a, b: c.b, radius: c.radius, extend: c.extend, reach: c.reach, across: c.across });
     case "angle-bisector":
       return core.angleBisector(e, { ...base, at: c.at, from: c.from, to: c.to, radius: c.radius, extend: c.extend, reach: c.reach });
     case "perpendicular-from-point":
-      return core.perpendicularFromPoint(e, { ...base, point: c.point, a: c.a, b: c.b, radius: c.radius });
+      return core.perpendicularFromPoint(e, { ...base, point: c.point, a: c.a, b: c.b, radius: c.radius, firstStep: c.firstStep });
     case "perpendicular-at-point":
-      return core.perpendicularAtPoint(e, { ...base, point: c.point, a: c.a, b: c.b, radius: c.radius, side: c.side });
+      return core.perpendicularAtPoint(e, { ...base, point: c.point, a: c.a, b: c.b, radius: c.radius, side: c.side, firstStep: c.firstStep, firstArc: c.firstArc });
     case "locus-point":
       return core.locusFromPoint(e, { ...base, point: c.point, distance: c.distance, dash: c.dash });
     case "locus-segment":

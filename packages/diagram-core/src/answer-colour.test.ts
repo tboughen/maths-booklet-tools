@@ -6,7 +6,7 @@ import { drawDiagram } from "./registry";
 import { createVenn } from "../../venn-core/src/interchange";
 import { create as createChart } from "../../chart-core/src/interchange";
 
-const ANSWER = "#b0125b";
+const ANSWER = "#cc0000";
 
 describe("answers copies print revealed answers pink", () => {
   it("Venn: hidden and answer-line regions and labels turn pink; shown ones stay black", () => {

@@ -20,5 +20,8 @@ import "../written-method/written-method.css";
 import "../function-machine/function-machine.css";
 import "../bubble-method/bubble-method.css";
 import "../probability-objects/probability-objects.css";
+import "../money/money.css";
+import "../early-number/early-number.css";
+import "../map/map.css";
 import "../nets/nets.css";
 import "../sample-space/sample-space.css";

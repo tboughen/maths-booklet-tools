@@ -1,0 +1,43 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "frame",
+    "size": 10,
+    "cells": "aaaaaaabbb",
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   },
+   {
+    "id": "n2",
+    "type": "part-whole",
+    "whole": {
+     "text": "10",
+     "show": "show"
+    },
+    "parts": [
+     {
+      "text": "7",
+      "show": "show"
+     },
+     {
+      "text": "3",
+      "show": "hidden"
+     }
+    ],
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": false
+ }
+}

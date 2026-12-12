@@ -160,9 +160,10 @@ it("hides newly plotted equations by default and removes only a requested label"
     ...spec,
     objects: [{ ...spec.objects[0], equationVisible: true }],
   });
-  expect(renderDiagramSvg(documentFromEnvelope(labelled))).toContain(
-    "y = 2x + 1",
-  );
+  // Digits and signs print upright in their own tspans, so compare the text alone.
+  expect(
+    renderDiagramSvg(documentFromEnvelope(labelled)).replace(/<\/?tspan[^>]*>/g, ""),
+  ).toContain("y = 2x + 1");
   const hidden = await reviseGraph({
     envelope: labelled,
     baseHash: await graphHash(labelled),

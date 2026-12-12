@@ -19,6 +19,7 @@ export const galleries: Record<string, Entry[]> = {
   "frequency trees": gallery.frequencyTreeGallery as Entry[],
   constructions: gallery.constructionGallery as Entry[],
   "plans and elevations": gallery.elevationsGallery as Entry[],
+  maps: gallery.mapGallery as Entry[],
   "two-way tables": gallery.twoWayTableGallery as Entry[],
   "angle diagrams": gallery.anglesGallery as Entry[],
   "area and perimeter": gallery.areaGallery as Entry[],

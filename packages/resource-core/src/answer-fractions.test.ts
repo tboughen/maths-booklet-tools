@@ -176,18 +176,19 @@ describe("Word fraction size when an equation is alone in its paragraph (R25)", 
   const partSizes = (xml: string) => [...xml.matchAll(/<m:num>[^]*?<w:sz w:val="(\d+)"\/>/g)].map((m) => Number(m[1]));
   // Body text is 11 pt = 22 half-points; Word prints an in-line fraction's parts at 8/11, so in-line
   // parts are written at 30 half-points. A lone equation is display maths, printed at full size.
+  // A saved answer prints 8% larger than body text (30 Nov 2026), so its parts are 24 (lone) or 33.
   it("keeps a fraction alone on an answer line at body size", async () => {
-    expect(partSizes(await word(sheet("maths", "10/36")))).toEqual([22]);
+    expect(partSizes(await word(sheet("maths", "10/36")))).toEqual([24]);
   });
   it("still enlarges a fraction that shares its line with text", async () => {
-    expect(partSizes(await word(sheet("maths", "2 1/2")))).toEqual([30]);
-    expect(partSizes(await word(sheet("maths", "6/25 = 12/25")))).toEqual([30, 30]);
+    expect(partSizes(await word(sheet("maths", "2 1/2")))).toEqual([33]);
+    expect(partSizes(await word(sheet("maths", "6/25 = 12/25")))).toEqual([33, 33]);
   });
   it("centres a lone fraction in a table cell (tables keep their natural width, every cell centred)", async () => {
     const xml = await word(withItems("maths", [{ type: "table", columns: ["P(first)", "P(both)"], rows: [[{ text: "1/5", state: "supplied" }, { text: "1/25", state: "hidden" }]] }]));
     expect(xml).not.toContain('<m:jc m:val="left"/>');
     expect(xml.match(/<m:oMathPara><m:oMathParaPr><m:jc m:val="center"\/><\/m:oMathParaPr><m:oMath>/g)).toHaveLength(2);
-    expect(partSizes(xml)).toEqual([22, 22]);
+    expect(partSizes(xml)).toEqual([22, 24]);
   });
   it("justifies a lone fraction left in the first cell of a table stretched to the column", async () => {
     const long = "Probability of the first";

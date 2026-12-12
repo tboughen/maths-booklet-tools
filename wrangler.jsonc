@@ -10,11 +10,13 @@
     "directory": "./dist-cloudflare",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/bank/assets/*", "/library-data/*", "/api/report", "/api/library/feedback", "/api/library/cover", "/api/library/edit", "/api/library/adapt", "/api/present/ink", "/api/pens"]
+    "run_worker_first": ["/bank/*", "/library-data/*", "/api/report", "/api/guests", "/api/library/feedback", "/api/library/cover", "/api/library/edit", "/api/library/adapt", "/api/library/ideas", "/api/present/ink", "/api/pens", "/api/settings", "/api/settings/classes"]
   },
+  "triggers": { "crons": ["15 3 * * *"] },
   "r2_buckets": [{ "binding": "BANK", "bucket_name": "maths-booklet-assets" }],
   "vars": {
     "ACCESS_TEAM_DOMAIN": "https://restless-thunder-6cb2.cloudflareaccess.com",
-    "ACCESS_AUD": "3fcd636718982e910abda19f21ac678c1dfebefe43594389448f5b293dc42e3e"
+    "ACCESS_AUD": "3fcd636718982e910abda19f21ac678c1dfebefe43594389448f5b293dc42e3e",
+    "STAFF_DOMAINS": "hanleycastlehs.org.uk"
   }
 }

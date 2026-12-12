@@ -103,4 +103,18 @@ describe("skill sheets", () => {
     const pupils = [{ key: "a", identifier: "S001", scores: { Q1: 1, Q2A: 2, Q2B: 0 }, profile: {} }];
     expect(skillLabels(s, pupils, true)[0].scores).toEqual({ Q1: 1, "Q2(a)": 2, Q2b: 0, Q3: null });
   });
+  it("prints the scaffolded version of a skill's first question only, once a skill", () => {
+    const s = set(), b = s.skills[1];
+    const help = { title: "B 1.0 with help", items: [{ type: "steps", steps: [{ label: "", text: "Start here." }] }] };
+    b.cards[0] = { ...b.cards[0], scaffold: help };
+    b.cards[1] = { ...b.cards[1], scaffold: { title: "never used", items: [] } };
+    const t = (x: { card: Record<string, unknown> }[]) => x.map((c) => c.card.title);
+    expect(pick(b, 1, 6, 6).map(t)).toEqual([["B 1.0 with help", "B 1.1"], ["B 2.2", "B 2.3", "B 3.4", "B 3.5", "B 4.6", "B P.7"]]);
+    // A later start level whose first card has no scaffold prints as it is; the bank card itself is unchanged.
+    expect(pick(b, 2, 6, 1).map(t)).toEqual([["B 2.2", "B 2.3"], ["B 3.4"]]);
+    expect(b.cards[0].card.title).toBe("B 1.0");
+    const bad = structuredClone(file) as { sets: { skills: { cards: Record<string, unknown>[] }[] }[] };
+    bad.sets[0].skills[0].cards[0].scaffold = "help";
+    expect(() => parseSkillSets(bad)).toThrow(/scaffolded card is not a card/);
+  });
 });

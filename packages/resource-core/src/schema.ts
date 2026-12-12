@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { FAMILIES, describeIssues, diagramKindSchema, type DiagramKind } from "../../diagram-core/src/registry";
 import { withFields } from "../../envelope-core/src/errors";
+import { tallyIssue } from "./tally";
 
 /** The longest saved answer on an answer line (R27, Tim 14 Nov 2026). */
 export const ANSWER_MAX = 160;
@@ -12,7 +13,8 @@ export const ANSWER_MAX = 160;
  * Text is plain Unicode with two marks only: **bold** and *italic*. Nothing is evaluated. The
  * signs < and > are ordinary text (inequalities need them); every renderer escapes them.
  * Answer states stay distinct: a table cell is supplied (printed), blank (an empty box for the
- * pupil) or hidden (an empty box whose saved answer prints only in the answers view).
+ * pupil) or hidden (an empty box whose saved answer prints only in the answers view). A tally cell
+ * (tally: true) holds a count that prints as tally marks, with the same three states.
  */
 export const text = (max: number) =>
   z
@@ -24,8 +26,18 @@ export const cellSchema = z
   .object({
     text: text(40),
     state: z.enum(["supplied", "blank", "hidden"]),
+    /**
+     * Tally marks (SP1.07 frequency tables): text holds the count, a whole number from 0 to 40, and
+     * prints as five-bar gates. supplied prints the marks; blank leaves the cell empty for the pupil
+     * (text may be empty); hidden prints them in the answer colour on the answers copy only.
+     */
+    tally: z.literal(true).optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((c, ctx) => {
+    const problem = c.tally ? tallyIssue(c.text, c.state) : null;
+    if (problem) ctx.addIssue({ code: "custom", path: ["text"], message: problem });
+  });
 
 /**
  * A diagram from any registered family (packages/diagram-core). Supply the family's envelope (a
@@ -383,6 +395,11 @@ export function validate(input: unknown): Resource {
 }
 
 /** A card with every diagram given as a spec built into its envelope. */
+/** Builds every diagram spec in a list of leaf items into its envelope, as saved worksheets hold them. */
+export function resolveLeaves<T extends { type: string }>(items: T[]): T[] {
+  return resolveCard({ items } as unknown as Card).items as unknown as T[];
+}
+
 export function resolveCard(card: Card): Card {
   const fix = <T extends { type: string }>(item: T): T => {
     if (item.type === "diagram") {

@@ -4,7 +4,6 @@ import { resolve } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { a7Booklet } from "../packages/resource-core/src/booklet-fixtures";
 import { singleLessonBooklet, type Booklet } from "../packages/resource-core/src/index";
-import { bookletDocx } from "../services/graph-mcp/worksheet-docx";
 import { FAMILIES } from "../packages/diagram-core/src/registry";
 
 const key = "maths-booklet-tools:booklet:v1";
@@ -53,7 +52,7 @@ test("shows the example booklet with a contents page, edits a lesson title and u
   // Answers appear only in the teacher preview.
   // The check-in's ratio tables hold their answers as hidden cells and hidden ÷ 4 steps.
   const hiddenOnPage5 = page.locator("#bk-page-5 .ratio-hidden-answer");
-  const answerInk = page.locator('#bk-page-5 [fill="#b0125b"]');
+  const answerInk = page.locator('#bk-page-5 [fill="#cc0000"]');
   await expect(hiddenOnPage5).toHaveCount(0);
   await expect(answerInk).toHaveCount(0);
   await expect(page.locator("#bk-page-5")).not.toContainText("÷");
@@ -87,30 +86,16 @@ test("downloads the A4 booklet and one lesson as vector PDFs", async ({ page }) 
   expect((await PDFDocument.load(readFileSync(resolve(out, "lesson.pdf")))).getPageCount()).toBe(8);
 });
 
-test("downloads the booklet and one lesson as Word files identical to the connector's", async ({ page }) => {
-  // The page writes Word files with the connector's writer and the same resvg version (as WebAssembly),
-  // so a teacher gets the same bytes from the website as from a chat.
-  test.setTimeout(90_000);
+test("offers no Word files for a booklet (Tim, 8 December 2026: PDF only, Edit replaces Word)", async ({ page }) => {
   await boot(page, a7Booklet);
-  const roots = { text: resolve("assets/resource-fonts"), diagrams: resolve("assets/graph-fonts") };
-  const version = "MathsDock booklet renderer, Word output 1";
   await page.getByRole("button", { name: "File" }).click();
-  const [answers] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name: "Download answers Word file" }).click()]);
-  expect(answers.suggestedFilename()).toBe("A7_Algebraic proficiency visualising_Booklet_Answers_A4.docx");
-  await answers.saveAs(resolve(out, "answers.docx"));
-  const expected = await bookletDocx(a7Booklet, "answers", roots, version);
-  expect(Buffer.compare(readFileSync(resolve(out, "answers.docx")), Buffer.from(expected.bytes))).toBe(0);
-  expect(expected.pages).toBe(12);
-
+  await expect(page.getByRole("menuitem", { name: "Download answers PDF" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Word/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.locator("details.bk-lesson").nth(1).locator(":scope > summary").click();
-  const lessonWord = page.getByRole("group", { name: "Lesson 2" }).getByRole("button", { name: "Lesson Word" });
-  const [lesson] = await Promise.all([page.waitForEvent("download"), lessonWord.click()]);
-  expect(lesson.suggestedFilename()).toBe("A7_Algebraic proficiency visualising_Lesson 2_A4.docx");
-  await lesson.saveAs(resolve(out, "lesson.docx"));
-  const one = singleLessonBooklet(a7Booklet, 1);
-  const lessonExpected = await bookletDocx(one.booklet, "pupil", roots, version, one.numbering);
-  expect(Buffer.compare(readFileSync(resolve(out, "lesson.docx")), Buffer.from(lessonExpected.bytes))).toBe(0);
-  expect(lessonExpected.pages).toBe(8);
+  const lesson = page.getByRole("group", { name: "Lesson 2" });
+  await expect(lesson.getByRole("button", { name: "Lesson PDF" })).toBeVisible();
+  await expect(lesson.getByRole("button", { name: /Word/ })).toHaveCount(0);
 });
 
 test("plans a unit and writes each lesson with the teacher's own Claude key, then undoes it", async ({ page }) => {
@@ -340,6 +325,6 @@ test("full editing on the page: add, move and remove items, add a question and a
   const after = (await saved(page)).document.lessons[0].sections;
   expect(after.length).toBe(sections + 1);
   expect(after[1]).toMatchObject({ kind: "practice", cards: [{ title: "New question" }] });
-  // The live checks name empty space and the 64-side limit.
-  await expect(page.getByRole("region", { name: "Checks" })).toContainText(/of at most 64 sides|sides: a booklet is at most 64/);
+  // The live checks name empty space and the 60-side limit.
+  await expect(page.getByRole("region", { name: "Checks" })).toContainText(/of at most 60 sides|sides: a booklet is at most 60/);
 });

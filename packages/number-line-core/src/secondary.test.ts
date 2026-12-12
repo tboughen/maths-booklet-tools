@@ -27,7 +27,7 @@ describe("second scale and percentage bar (U109)", () => {
     expect(renderSvg(e)).not.toContain(">30%<");
     expect(renderSvg(e)).not.toContain(">70%<");
     const answers = renderSvg(e, true);
-    expect(answers).toMatch(/#b0125b[^]*>30%</);
+    expect(answers).toMatch(/#cc0000[^]*>30%</);
     expect(answers).not.toContain(">70%<");
     expect(forView(e, "pupil")).toBe(e);
   });

@@ -11,6 +11,8 @@ export type PresentBuild = {
   pupil: LibraryFile; answers?: LibraryFile;
   /** The files to download and print, as delivered. */
   print: { pupil: LibraryFile; answers?: LibraryFile };
+  /** The lesson's source file, which holds its launches (docs/tools/PRESENT-BOOKLETS.md "Launches"), when it has one. */
+  source?: LibraryFile;
 };
 
 const pdf = (files: LibraryFile[], role: LibraryFile["role"]) => files.find((f) => f.role === role && f.format === "pdf");
@@ -21,7 +23,8 @@ function filesOf(files: LibraryFile[]) {
   const pupil = pdf(files, "pupil");
   if (!pupil) return undefined;
   const answers = pdf(files, "answers"), board = pdf(files, "board");
-  return { pupil: board ?? pupil, answers: board ? pdf(files, "board-answers") ?? answers : answers, print: { pupil, answers } };
+  const source = files.find((f) => f.role === "source" && f.format === "json");
+  return { pupil: board ?? pupil, answers: board ? pdf(files, "board-answers") ?? answers : answers, print: { pupil, answers }, source };
 }
 
 /** The same booklet in every version: the same lesson, or the same unit booklet part. */
@@ -114,4 +117,28 @@ export const ZOOM_STEPS = [0.5, 0.67, 0.8, 1, 1.25, 1.5, 2, 2.5, 3, 4];
 export function stepZoom(zoom: number, direction: 1 | -1) {
   if (direction > 0) return ZOOM_STEPS.find((z) => z > zoom + 0.001) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
   return [...ZOOM_STEPS].reverse().find((z) => z < zoom - 0.001) ?? ZOOM_STEPS[0];
+}
+
+/** One part of a unit booklet on the Display ribbon: Start (cover, introduction), a lesson, or End (Know it, Do it). */
+export type BookletSection = { label: string; title: string; from: number; pages: number };
+/**
+ * A unit booklet's parts from the words at the top of each page (Tim, 3 Dec 2026): every lesson side carries its
+ * "Lesson N" badge, so consecutive pages with the same N are one lesson; pages before the first lesson are Start and
+ * pages after the last are End. Null when fewer than two lessons are found, so the ribbon lists plain page numbers.
+ */
+export function bookletSections(tops: string[]): BookletSection[] | null {
+  const lesson = tops.map((t) => /^\s*Lesson\s*(\d{1,2})(?!\d)/.exec(t)?.[1] ?? null);
+  const out: BookletSection[] = [];
+  lesson.forEach((n, i) => {
+    const last = out[out.length - 1];
+    const label = n === null ? (out.some((s) => s.label.startsWith("L")) ? "End" : "Start") : `L${n}`;
+    if (last && last.label === label && last.from + last.pages === i + 1) last.pages++;
+    else out.push({ label, title: n === null ? (label === "Start" ? "Start of the booklet" : "End of the booklet") : `Lesson ${n}`, from: i + 1, pages: 1 });
+  });
+  const lessons = out.filter((s) => s.label.startsWith("L"));
+  const end = out.findIndex((s) => s.label === "End");
+  if (end >= 0 && out.slice(end).some((s) => s.label.startsWith("L"))) return null;
+  // A page with no badge between lessons, or the same lesson twice, means the guess is wrong: list pages instead.
+  if (lessons.length < 2 || new Set(lessons.map((s) => s.label)).size !== lessons.length || out.filter((s) => s.label === "End").length > 1 || out.filter((s) => s.label === "Start").length > 1) return null;
+  return out;
 }

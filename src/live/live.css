@@ -1,0 +1,338 @@
+/* Live tools (docs/tools/LIVE-TOOLS.md). Live tool colour: bright blue #0a72c9 (Tim, 5 Dec 2026; purple is feedback). */
+.live-tools {
+  --live: #0a72c9;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 24px 24px;
+  min-height: calc(100vh - 120px);
+}
+.live-tabs {
+  display: flex;
+  gap: 6px;
+}
+.live-tabs button {
+  font: inherit;
+  padding: 6px 14px;
+  border: 1px solid #c8ced6;
+  border-radius: 8px;
+  background: white;
+  color: #1d2733;
+  cursor: pointer;
+}
+.live-tabs button[aria-selected="true"] {
+  background: var(--live, #0a72c9);
+  border-color: var(--live, #0a72c9);
+  color: white;
+}
+
+/* The board (LiveBoard.tsx): the Model board's frame, with the tool's card in live blue. */
+.live-page-board {
+  position: relative;
+  flex: 1 1 auto;
+  height: calc(100vh - 190px);
+  min-height: 600px;
+}
+.present-live-board.is-in-page {
+  padding: 0;
+  background: transparent;
+}
+.present-live-board.is-in-page .present-model-sheet {
+  width: 100%;
+  border-radius: 12px;
+}
+.present-live-board .present-model-sheet {
+  position: relative;
+}
+.present-model-cards.is-live {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+}
+.present-model-cards.is-live.is-alone {
+  grid-template-columns: minmax(0, 1fr);
+}
+.present-model-card.is-live {
+  border-color: #0a72c9;
+}
+.present-model-card.is-live .present-model-card-head h3 {
+  color: #0a72c9;
+}
+.live-body {
+  display: flex;
+}
+.live-scaled {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+.live-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  background: white;
+}
+.live-question {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.live-question-crop {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+}
+.live-question-page {
+  position: absolute;
+}
+.live-question-ink {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.live-fold-slider {
+  accent-color: #173c65;
+  width: 170px;
+}
+
+/* Set up: a card under its button that closes on a click anywhere else, like the ribbon's clock card. */
+.live-setup {
+  position: absolute;
+  right: clamp(30px, 5%, 95px);
+  top: 84px;
+  z-index: 9;
+  width: 340px;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  background: white;
+  border: 2px solid #173c65;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(11, 32, 58, 0.25);
+  font-size: 17px;
+  color: #17212e;
+}
+.live-setup-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.live-setup-row i {
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  font-size: 1.25em;
+  width: 1em;
+}
+.live-setup-row input[type="range"] {
+  flex: 1;
+  accent-color: #173c65;
+}
+.live-setup-row output {
+  min-width: 2.2em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.live-setup-row input[type="number"] {
+  font: inherit;
+  width: 4em;
+  padding: 4px 6px;
+}
+.live-setup select {
+  font: inherit;
+  flex: 1;
+  padding: 4px 6px;
+}
+.live-setup button {
+  font: inherit;
+  font-weight: 700;
+  border: 2px solid #173c65;
+  border-radius: 10px;
+  background: white;
+  color: #173c65;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.live-setup button[aria-pressed="true"] {
+  background: #173c65;
+  color: white;
+}
+
+/* Colour on the board (screen only, shared with the Model board): the run blue, the rise green, the equation red. */
+.present-live-board.is-colour .live-run {
+  stroke: #1565c0;
+}
+.present-live-board.is-colour .live-rise {
+  stroke: #2e7d32;
+}
+.present-live-board.is-colour .gradient-triangle-labels text:not([aria-hidden]):nth-of-type(2) {
+  fill: #1565c0;
+}
+.present-live-board.is-colour .gradient-triangle-labels text:not([aria-hidden]):nth-of-type(4) {
+  fill: #2e7d32;
+}
+.present-live-board.is-colour .equation-label text:not([aria-hidden]) {
+  fill: #cc0000;
+}
+
+/* Nets */
+.live-nets {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+.live-nets-scene {
+  perspective: 1800px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+.live-nets-stage {
+  position: relative;
+  transform-style: preserve-3d;
+  /* The stage's own box sits in the board's plane and would catch taps meant for faces and squares. */
+  pointer-events: none;
+}
+.live-nets-board {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(-1px);
+}
+.live-nets-cell {
+  position: absolute;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: copy;
+  pointer-events: auto;
+  transform: translateZ(0.5px);
+}
+.live-nets-cell:hover {
+  background: #0a72c91f;
+}
+.live-nets-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transform-style: preserve-3d;
+  cursor: pointer;
+  outline: none;
+  pointer-events: auto;
+}
+.live-nets-face:focus-visible .live-nets-side.front {
+  box-shadow: 0 0 0 3px var(--live, #0a72c9);
+}
+.live-nets-side {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+.live-nets-side svg {
+  display: block;
+}
+.live-nets-side.back {
+  transform: rotateY(180deg);
+}
+.live-nets-shade {
+  position: absolute;
+  inset: 0;
+  background: black;
+  pointer-events: none;
+}
+.live-nets-flat {
+  display: flex;
+  justify-content: center;
+}
+
+/* Straight-line graph */
+.live-graph {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 16px;
+  box-sizing: border-box;
+}
+.live-graph-plot {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+}
+.live-graph-svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+}
+.live-graph-table {
+  border-collapse: collapse;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  flex: none;
+}
+.live-graph-table th,
+.live-graph-table td {
+  border: 2px solid black;
+  text-align: center;
+  padding: 0;
+  font-weight: normal;
+}
+.live-graph-cell {
+  font: inherit;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: transparent;
+  cursor: pointer;
+}
+.live-graph-cell:hover {
+  background: #0a72c914;
+}
+
+/* Choose net: pictures of nets, never names. */
+.live-setup.is-nets {
+  width: min(640px, calc(100% - 40px));
+  max-height: calc(100% - 110px);
+  overflow: auto;
+  gap: 8px;
+}
+.live-setup h4 {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: #4a5b70;
+}
+.live-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+.live-setup .live-pick {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  font-weight: 600;
+}
+.live-pick svg {
+  width: 80px;
+  height: 56px;
+}
+.live-pick polygon {
+  fill: white;
+  stroke: #111;
+  stroke-width: 1.5;
+}
+.live-pick.is-not polygon {
+  fill: #f6dede;
+}
+.live-pick small {
+  font-size: 14px;
+}

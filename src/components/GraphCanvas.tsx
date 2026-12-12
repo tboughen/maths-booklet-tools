@@ -14,7 +14,7 @@ import {
   pointLabelPlacement,
 } from "../export/svg";
 import { polygonVisible } from "../../packages/graph-core/src/polygon";
-import { headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
+import { axisBreakEnds, onAxisStep, headHalfWidthAt, plotClipBleed } from "../../packages/graph-core/src/svg";
 import { arrowheadPath } from "../../packages/graph-core/src/arrow";
 import { axesCrossing, circleVisible, readingLegs, smoothCurvePath } from "../../packages/graph-core/src/curve";
 import { functionNameAnchor, functionPathData, functionRuns } from "../../packages/graph-core/src/function";
@@ -32,6 +32,7 @@ import {
   mathsDigits,
   mathsLetter,
   nameParts,
+  originLabelSlot,
   sharedOriginLabel,
 } from "../../packages/graph-core/src/axes";
 import {
@@ -54,7 +55,7 @@ import {
   updateObject,
   visibleStraightPoints,
 } from "../domain/diagram";
-import { equationForObject } from "../domain/equations";
+import { equationForObject, equationRuns } from "../domain/equations";
 import { gradientTriangleCorners, gradientTriangleValues } from "../../packages/graph-core/src/gradient-triangle";
 import {
   AXIS_ARROW_EXTRA_SHAFT_CENTIMETRES,
@@ -840,9 +841,12 @@ export function GraphCanvas({
             {sharedOriginLabel(document) && (
               <AxisTickLabel
                 text={document.originLabel === "0" ? "0" : "𝑂"}
-                x={origin.x - AXIS_LABEL_FONT_SIZE * 0.38}
-                baseline={xNumberBaseline}
-                textAnchor="end"
+                // Edexcel puts the O in the 0's place on the axis that runs both ways.
+                {...(originLabelSlot(document) === "x"
+                  ? { x: origin.x, baseline: xNumberBaseline, textAnchor: "middle" as const }
+                  : originLabelSlot(document) === "y"
+                    ? { x: yNumberX, baseline: origin.y + AXIS_LABEL_FONT_SIZE * 0.34, textAnchor: "end" as const }
+                    : { x: origin.x - AXIS_LABEL_FONT_SIZE * 0.38, baseline: xNumberBaseline, textAnchor: "end" as const })}
                 origin={document.originLabel === "0"}
               />
             )}
@@ -918,6 +922,15 @@ export function GraphCanvas({
             )}
           </g>
           <g clipPath="url(#editor-line-clip)">
+            {/* Axis breaks first, under every plotted line, as in the exports. */}
+            {visibleDocument.objects
+              .filter((object): object is StraightObject => object.kind === "straight" && onAxisStep(visibleDocument, object))
+              .map((object) => {
+                const visible = visibleStraightPoints(object, layout.bounds);
+                if (!visible) return null;
+                const [a, b] = axisBreakEnds(visibleDocument, object, coordinateToSvg(visible[0], layout), coordinateToSvg(visible[1], layout), 1.6);
+                return <line key={`break-${object.id}`} className="graph-axis-break" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+              })}
             {visibleDocument.objects.flatMap((object) =>
               object.kind === "region" && object.boundaries
                 ? regionBoundaries(regionHalfPlanes(object), layout.bounds).map((b, i) => {
@@ -965,10 +978,11 @@ export function GraphCanvas({
                 const start = coordinateToSvg(visible[0], layout);
                 const end = coordinateToSvg(visible[1], layout);
                 const selected = object.id === visibleDocument.selectedObjectId;
-                const line = (
+                const className = `graph-straight${object.answerOnly ? " graph-straight--answer" : ""}${selected ? " graph-straight--selected" : ""}`;
+                const plain = (
                   <line
                     key={object.id}
-                    className={`graph-straight${object.answerOnly ? " graph-straight--answer" : ""}${selected ? " graph-straight--selected" : ""}`}
+                    className={className}
                     x1={start.x}
                     y1={start.y}
                     x2={end.x}
@@ -980,6 +994,7 @@ export function GraphCanvas({
                     }
                   />
                 );
+                const line = plain;
                 const arrowEnds = vectorArrowEnds(object, layout.bounds);
                 if (!arrowEnds) return line;
                 const scale = document.lines === "bold" ? 1.5 : 1;
@@ -1114,7 +1129,9 @@ export function GraphCanvas({
                       startObjectDrag(event, "label", object.id)
                     }
                   >
-                    {equationForObject(object)}
+                    {equationRuns(equationForObject(object)).map((run, index) =>
+                      run.italic ? run.text : <tspan key={index} fontStyle="normal">{run.text}</tspan>,
+                    )}
                   </text>
                 );
               })}

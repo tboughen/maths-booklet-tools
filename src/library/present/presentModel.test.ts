@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { downloads, readState, starterRuns, writeState, type Library, type LibraryFile, type Resource } from "../model";
+import { downloads, readState, starterShelf, writeState, type Library, type LibraryFile, type Resource } from "../model";
 import { buildLabel, canPresent, classNext, findBuild, fitScale, starterPage, stepZoom } from "./presentModel";
 
 const file = (role: LibraryFile["role"], format: LibraryFile["format"] = "pdf", tag = "a"): LibraryFile => ({ role, format, name: `x_${role}.${format}`, bytes: 1, href: `library-data/files/${tag.repeat(64)}/x_${role}.${format}` });
@@ -93,9 +93,27 @@ describe("Silent starters in Present", () => {
     expect(classNext(l, saved, "starter")?.resource.id).toBe(run.id);
     expect(classNext(l, [], "lesson")).toBeUndefined();
   });
-  it("lists a teacher's own runs, and runs with no owner, as theirs", () => {
-    expect(starterRuns(l, 9, "Me@School.example").mine.map((r) => r.id)).toEqual([run.id]);
-    expect(starterRuns(l, 9, "someone@school.example").mine.map((r) => r.id)).toEqual([plain.id, run.id]);
-    expect(starterRuns(l, 9, "").others.map((r) => r.id)).toEqual([plain.id]);
+  it("shows every teacher's runs to everyone (Tim, 1 Dec 2026)", () => {
+    expect(starterShelf(l, 9, new Date(2026, 10, 30)).current.map((r) => r.id).sort()).toEqual([plain.id, run.id].sort());
+  });
+});
+
+describe("unit booklet parts on the Display ribbon", () => {
+  it("groups the pages by their Lesson badge, with Start and End around them", async () => {
+    const { bookletSections } = await import("./presentModel");
+    const tops = ["A7b Straight", "Topic introduction", ...Array.from({ length: 16 }, (_, i) => `Lesson ${i < 8 ? 7 : 10}`), "Know it", "Do it: A7b revision"];
+    expect(bookletSections(tops)).toEqual([
+      { label: "Start", title: "Start of the booklet", from: 1, pages: 2 },
+      { label: "L7", title: "Lesson 7", from: 3, pages: 8 },
+      { label: "L10", title: "Lesson 10", from: 11, pages: 8 },
+      { label: "End", title: "End of the booklet", from: 19, pages: 2 },
+    ]);
+  });
+  it("lists plain pages when the badges do not make sense", async () => {
+    const { bookletSections } = await import("./presentModel");
+    expect(bookletSections(["Cover", "Lesson 1", "Lesson 1"])).toBeNull();
+    expect(bookletSections(["Lesson 1", "Notes", "Lesson 2", "Lesson 2", "Notes"])).toBeNull();
+    expect(bookletSections(["Lesson 1", "Lesson 2", "Lesson 1"])).toBeNull();
+    expect(bookletSections(["Lesson 1", "Lesson 1", "Diagram", "Lesson 2", "Lesson 2"])).toBeNull();
   });
 });

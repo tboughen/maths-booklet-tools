@@ -72,6 +72,8 @@ test.describe("question viewer zoom and pan", () => {
     await expect(level(page)).toHaveText("200%");
     const map = page.locator(".qb-overview-map");
     await expect(map).toBeVisible();
+    // Wait until the map is drawn at its own size (a fresh canvas is 300 by 150 until then).
+    await expect.poll(() => map.locator("canvas").evaluate(c => (c as HTMLCanvasElement).style.height !== "")).toBe(true);
     const before = await scroll(page);
     const m = (await map.boundingBox())!;
     await page.mouse.click(m.x + m.width / 2, m.y + m.height - 4);
@@ -185,7 +187,7 @@ test("the question sits at the top of the viewer, the search shows one focus rin
   });
   expect(Math.abs(top.gap - top.padding)).toBeLessThan(2);
 
-  const search = page.getByRole("combobox", { name: "Sparx code, topic or paper" });
+  const search = page.getByRole("combobox", { name: "Scheme code, Sparx code, topic or paper" });
   await search.focus();
   expect(await search.evaluate(el => getComputedStyle(el).outlineStyle)).toBe("none");
   expect(await page.locator(".qb-search").evaluate(el => getComputedStyle(el).boxShadow)).not.toBe("none");

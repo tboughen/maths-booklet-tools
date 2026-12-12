@@ -5,7 +5,7 @@ import { TIMESERIES_DEFAULTS, blankTimePoint, type TimeseriesSettings } from "./
 import { examples } from "./examples";
 import * as io from "./interchange";
 
-const PINK = "#b0125b";
+const PINK = "#cc0000";
 function times(values: string[] = ["20", "35", "30", "45"], change: (s: TimeseriesSettings) => void = () => {}): Envelope {
   const e = create();
   e.document.kind = "timeseries";

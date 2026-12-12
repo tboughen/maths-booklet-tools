@@ -15,7 +15,6 @@ import {
   lessonPagesOf,
   renderLessonNotes,
   issuePlace,
-  singleLessonBooklet,
   renderBooklet,
   SECTION_KINDS,
   SECTION_TITLES,
@@ -41,7 +40,6 @@ import { DIAGRAM_KINDS, FAMILIES } from "../../packages/diagram-core/src/registr
 import { BesideToggle, Field, LeafEditor, WorkingField, type Leaf } from "../worksheet/fields";
 import { withBeside } from "../worksheet/edit";
 import { pagesPdf } from "../worksheet/export";
-import { DOCX_TYPE, wordKit } from "../export/word";
 import { BookletAiPanel } from "./ai/BookletAiPanel";
 import { isPlaceholder } from "./ai/make";
 import * as edit from "./edit";
@@ -405,27 +403,11 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
     const pages = r.pages;
     downloadBlob(await pagesPdf(pages, d.title, "Page"), pdfName(b, view, lesson));
   }
-  /** The Word file: the same pages as the PDF, written here with the connector's own writer. */
-  async function downloadWord(view: "pupil" | "answers", lesson?: number) {
-    const one = lesson === undefined ? null : singleLessonBooklet(b, lesson);
-    const [{ writeBookletDocx }, kit] = await Promise.all([import("../../packages/resource-core/src/booklet-docx"), wordKit()]);
-    const r = await writeBookletDocx(one ? one.booklet : b, { view, numbering: one?.numbering, fonts: kit.fonts, picture: kit.picture, version: "MathsDock booklet renderer, Word output 1" });
-    if (r.issues.length) throw Error("Fix the layout checks before downloading.");
-    downloadBlob(new Blob([r.bytes as BlobPart], { type: DOCX_TYPE }), pdfName(b, view, lesson).replace(/\.pdf$/, ".docx"));
-  }
-  /** A lesson's teaching notes as their own PDF or Word file; the booklet copies never print them. */
-  async function downloadNotes(lesson: number, format: "pdf" | "docx") {
-    const name = lessonNotesFileName(b, lesson);
-    if (format === "pdf") {
-      const r = renderLessonNotes(b, lesson);
-      if (r.issues.length) throw Error(r.issues[0].message);
-      downloadBlob(await pagesPdf(r.pages, `${d.title} teaching notes`, "Page"), name);
-      return;
-    }
-    const [{ writeLessonNotesDocx }, kit] = await Promise.all([import("../../packages/resource-core/src/booklet-docx"), wordKit()]);
-    const r = await writeLessonNotesDocx(b, lesson, { fonts: kit.fonts, picture: kit.picture, version: "MathsDock booklet renderer, Word output 1" });
+  /** A lesson's teaching notes as their own PDF; the booklet copies never print them. Booklets have no Word files (Tim, 8 December 2026). */
+  async function downloadNotes(lesson: number) {
+    const r = renderLessonNotes(b, lesson);
     if (r.issues.length) throw Error(r.issues[0].message);
-    downloadBlob(new Blob([r.bytes as BlobPart], { type: DOCX_TYPE }), name.replace(/\.pdf$/, ".docx"));
+    downloadBlob(await pagesPdf(r.pages, `${d.title} teaching notes`, "Page"), lessonNotesFileName(b, lesson));
   }
   const editableName = () => bookletFileName(b).replace(/_A4\.pdf$/, ".json");
   // A one-lesson booklet (as the library keeps them) is edited from its lesson's first page: the cover is not part of it.
@@ -554,7 +536,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   }
 
   const placeholders = d.lessons.filter(isPlaceholder).length;
-  // Live while editing (stage 5): empty space on a side (N21) and the 64-side limit for one booklet (N33).
+  // Live while editing (stage 5): empty space on a side (N21) and the 60-side limit for one booklet (N33).
   const gaps = useMemo((): { gaps: ReturnType<typeof bookletGaps>; error: string } => {
     try {
       return { gaps: bookletGaps(later, { view: "pupil" }), error: "" };
@@ -575,10 +557,10 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
           ? `Empty space (N21): ${gaps.gaps.length} place${gaps.gaps.length > 1 ? "s" : ""} leave more than 20 mm without a card. ${gaps.gaps.slice(0, 3).map((g) => `Lesson ${g.lesson + lessonShift(d)}: ${g.message}`).join(" ")}`
           : "No side leaves more than 20 mm without a card.",
     },
-    { ok: shown.pages.length <= 64, text: shown.pages.length <= 64 ? `${shown.pages.length} of at most 64 sides.` : `${shown.pages.length} sides: a booklet is at most 64 sides (N33). Split the unit into parts at a topic break.` },
+    { ok: shown.pages.length <= 60, text: shown.pages.length <= 60 ? `${shown.pages.length} of at most 60 sides.` : `${shown.pages.length} sides: a booklet is at most 60 sides (N33). Split the unit into parts at a topic break.` },
     { ok: placeholders === 0, text: placeholders ? `${placeholders} lesson${placeholders > 1 ? "s" : ""} not made yet: rebuild under Change a lesson.` : "Every lesson is made." },
     { ok: true, text: "Text is 11 pt with nothing below 10 pt; nothing is shrunk to fit." },
-    { ok: true, text: "Saved answers print only in the answers PDF and Word file." },
+    { ok: true, text: "Saved answers print only in the answers PDF." },
   ];
 
   /** The leaf's diagram in its own tool; Done puts the envelope back at the same place in the card. */
@@ -869,9 +851,6 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
           <button className="tool-button bk-small" disabled={blocked || issues.length > 0} onClick={() => void run(() => downloadPdf("pupil", li), `Lesson ${li + 1 + shift} PDF download started.`)}>
             <Download size={15} aria-hidden="true" /> Lesson PDF
           </button>
-          <button className="tool-button bk-small" disabled={blocked || issues.length > 0} onClick={() => void run(() => downloadWord("pupil", li), `Lesson ${li + 1 + shift} Word file download started.`)}>
-            <Download size={15} aria-hidden="true" /> Lesson Word
-          </button>
         </div>
         <Field label={`Lesson ${li + 1 + shift} title`} value={lesson.title} max={80} disabled={blocked} onCommit={(v) => setLesson((l) => void (l.title = v))} />
         <div className="ws-line-edit">
@@ -895,11 +874,8 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
           </label>
           <p className="ws-hint">Start a line with "- " for a bullet; a blank line leaves a gap.</p>
           <div className="bk-notes-actions">
-            <button className="tool-button bk-small" disabled={blocked || !lesson.teacherNotes.trim()} onClick={() => void run(() => downloadNotes(li, "pdf"), `Lesson ${li + 1 + shift} teaching notes PDF download started.`)}>
+            <button className="tool-button bk-small" disabled={blocked || !lesson.teacherNotes.trim()} onClick={() => void run(() => downloadNotes(li), `Lesson ${li + 1 + shift} teaching notes PDF download started.`)}>
               <Download size={15} aria-hidden="true" /> Notes PDF
-            </button>
-            <button className="tool-button bk-small" disabled={blocked || !lesson.teacherNotes.trim()} onClick={() => void run(() => downloadNotes(li, "docx"), `Lesson ${li + 1 + shift} teaching notes Word file download started.`)}>
-              <Download size={15} aria-hidden="true" /> Notes Word
             </button>
           </div>
         </details>
@@ -1045,7 +1021,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
   return (
     <div className="app-shell booklet-editor ws-editor bk-editor">
       <main className="main-content" id={active ? "main-content" : undefined} tabIndex={-1}>
-        {!light && <PageHeading title="Booklet builder" description="Make an A4 unit booklet from a scheme of work unit with your own AI key: a check-in, worked examples, practice and diagnostics for every lesson. Edit any question and download the pupil and answers PDFs or Word files.">
+        {!light && <PageHeading title="Booklet builder" description="Make an A4 unit booklet from a scheme of work unit with your own AI key: a check-in, worked examples, practice and diagnostics for every lesson. Edit any question and download the pupil and answers PDFs.">
           <ResourceSaveStatus text={saveState} />
         </PageHeading>}
         <section className={`workspace${light ? " bk-light" : ""}`}>
@@ -1138,8 +1114,6 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
               actions={[
                 { label: "Download pupil PDF", action: () => downloadPdf("pupil"), disabled: blocked || issues.length > 0, success: "Pupil booklet download started." },
                 { label: "Download answers PDF", action: () => downloadPdf("answers"), disabled: blocked || issues.length > 0, success: "Answers booklet download started. Keep it away from pupils." },
-                { label: "Download pupil Word file", action: () => downloadWord("pupil"), disabled: blocked || issues.length > 0, success: "Pupil Word file download started: laid out page for page like the PDF, for small edits in Word.", separator: true },
-                { label: "Download answers Word file", action: () => downloadWord("answers"), disabled: blocked || issues.length > 0, success: "Answers Word file download started. Keep it away from pupils. Editing it does not change the pupil file." },
                 { label: source ? "Save lesson source file" : "Save editable file", action: () => downloadBlob(new Blob([JSON.stringify(source ? { ...withoutMatch(source), booklet: b } : b, null, 2)], { type: "application/json" }), editableName()), disabled: blocked, success: `Saved ${editableName()}.`, separator: true },
                 { label: "Open booklet file", action: () => file.current?.click(), disabled: blocked, success: "", picker: true },
               ]}
@@ -1323,7 +1297,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
                     <div className="ws-art" dangerouslySetInnerHTML={{ __html: svg.replace('font-family="Inter, sans-serif"', 'font-family="MathsDock Worksheet, Inter, sans-serif"') }} />
                     {light && pageView !== "all" && editing && (spotsByPage.get(i + 1) ?? []).filter((c) => sameSpot(editing, c)).map((c) => <div key="tools">{pageToolbar(c)}</div>)}
                     {typing && typing.page === i + 1 && <TypeOnPage key={typing.path} field={typing.field} box={typing.box} fontPx={typing.fontPx} onCommit={typeIn} onCancel={() => setTyping(null)} />}
-                    {/* Click a card to edit it here. These are page controls only: the SVG, PDF and Word files never hold them. */}
+                    {/* Click a card to edit it here. These are page controls only: the SVG and PDF files never hold them. */}
                     {(spotsByPage.get(i + 1) ?? []).map((c) => {
                       const on = sameSpot(editing, c);
                       const label = lessonLabels(d.lessons[c.lesson])[c.section][c.card];

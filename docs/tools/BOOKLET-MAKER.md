@@ -2,8 +2,8 @@
 
 The Booklets page (`/booklets`, its own section of the site) makes an A4 portrait unit booklet, one
 lesson per scheme-of-work objective, with the teacher's own AI key. Every question stays editable,
-and the page downloads pupil and answers PDFs and Word files for the whole booklet or one lesson
-(Word files: `docs/content/WORD-OUTPUT.md`). Code:
+and the page downloads pupil and answers PDFs for the whole booklet or one lesson. Booklets have no
+Word files (Tim, 8 December 2026: Word output did not work, and editing on the page replaces it). Code:
 `src/booklet/` (page, editor, AI) and `packages/resource-core/src/booklet*.ts` (schema, layout).
 
 ## The booklet document
@@ -14,13 +14,12 @@ and the page downloads pupil and answers PDFs and Word files for the whole bookl
   key words) and 1 to 12 lessons.
 - `notation`: `"maths"` (new booklets, the example and every AI-made booklet) prints `{3/4}` as a
   stacked fraction, `2{1/2}` as a mixed number, and stacks `1/3` in answer lines, table cells and
-  circle-one options, as on worksheets; Word files hold them as equations. `"plain"` (the default,
+  circle-one options, as on worksheets. `"plain"` (the default,
   so booklets saved before 14 November 2026 print exactly as before) prints text as typed. Card,
   section and lesson titles and key ideas never stack. Every route that starts a booklet (the
   example, the AI maker, the connector's guidance) sets `"maths"`; the "Stacked fractions" tick box
   under the cover fields switches an older booklet over, as one undoable edit.
-- A character the worksheet font does not have (for example ⅓) would print as a gap in the PDF and
-  in another font in Word, so it is reported as an issue naming the lesson and question, and no
+- A character the worksheet font does not have (for example ⅓) would print as a gap in the PDF, so it is reported as an issue naming the lesson and question, and no
   files are made until it is rewritten. A booklet saved earlier with ⅓ or ⅔ typed in it printed a
   gap there; it now reports those characters and makes no files until they are rewritten (for
   example as `{1/3}` with the tick box on). Everything else in it prints exactly as before.
@@ -47,6 +46,10 @@ and the page downloads pupil and answers PDFs and Word files for the whole bookl
   and drawing spaces, up to 40 mm extra each.
 - The cover's contents list and the footer page numbers come from the real layout. The pupil and
   answers copies place every card identically; answers print only in the answers copy.
+- The answers copy's cover says ANSWERS across the page under the title (N46, Tim 8 December 2026):
+  about 25 mm tall, light red `#ff6a6a` letters with a 1.8 mm black outline between two thin black
+  rules. The light red prints mid-grey on the greyscale copiers, so the outline still shows, and the
+  outline letters use about as much toner as the rest of the cover. The pupil cover is unchanged.
 - File names follow `[code]_[title]_Booklet_A4.pdf` and `..._Booklet_Answers_A4.pdf`.
 
 ## The AI maker
@@ -113,13 +116,8 @@ The outline beside the preview edits everything: cover and introduction, each le
 teacher notes, sections (kind, cards per row, heading, instruction, order) and cards (order, move
 between sections, duplicate, delete, every item field). Edits are undoable (60 steps), the booklet
 is saved on the device, and the File menu saves and opens editable `.json` files. Layout problems
-show in the Checks panel with the lesson and card they belong to, and PDFs and Word files are refused
+show in the Checks panel with the lesson and card they belong to, and PDFs are refused
 until they are fixed.
-
-The File menu also downloads the pupil and answers Word files, and each lesson has a Lesson Word
-button beside Lesson PDF. The page writes them with the connector's own writer and the same resvg
-version compiled to WebAssembly (`src/export/word.ts`, loaded only when a Word file is first asked
-for), so the website and a chat give byte-identical files.
 
 ### Editing on the page (28 Nov 2026)
 
@@ -127,7 +125,7 @@ Each card drawn on the preview is a button. Clicking it outlines the card and op
 the right-hand column (the same fields as the outline); every change redraws the page at once and is one
 undo step. Escape outside a field, or the close button, puts the editor away. `renderBooklet` returns
 `cards` (each card's page and box in millimetres) for this; the buttons are page controls and never reach
-the SVG, PDF or Word files.
+the SVG or PDF files.
 
 ### The edit view (29 Nov 2026)
 
@@ -182,7 +180,7 @@ box, an answer line, working or drawing space, a table, multiple choice, squared
 any family, which opens in its tool first and goes in the card on Done. New answer lines, tables and choices
 start blank: nothing is filled in. **Add a question after this** puts a new card straight after the one being
 edited and moves the editor to it; each section in the outline has **Add a section after this**. The Checks
-panel shows empty space (N21) and the 64-side limit (N33) live as the booklet changes.
+panel shows empty space (N21) and the 60-side limit (N33) live as the booklet changes.
 
 ### Lesson source files and the build checks
 
@@ -190,9 +188,23 @@ File > Open also takes a lesson source as booklet builds write it (`source.json`
 `booklet`, beside `working`, `sides`, `lessonNumber` and the plan). The page keeps those fields, saves
 them back with **Save lesson source file**, and runs the build's own lesson checks live on the lesson in
 focus: layout (P1), empty space (N21), sides (B2), cycles (B9), cover lessons (B11), check in (B7),
-multiple choice (B14), wording (L14, N14) and the script checks (M1, N13, L13, P9, B12, T10, N18, P10, M9).
+multiple choice (B14), wording (L14, N14) and the script checks (M1, N13, L13, P9, B12, T10, N18, P10, M9, N43).
 They live in `packages/resource-core/src/booklet-checks.ts`, the one copy for the site and the build
 script; change checks there, not in a copy beside the build.
+
+**N43, lines long enough to measure** (Tim, 5 December 2026). In an accurately drawn angle figure,
+triangle, construction (angles and bearings) or pie chart whose angles are not printed, pupils must be
+able to measure every angle with a protractor (radius about 50 mm) without extending the lines. Levels,
+in `packages/envelope-core/src/measure-lines.ts`: Supported (Year 7) both arms at least 55 mm; Standard
+(Years 8 and 9) the longer arm 55 mm and the shorter 40 mm; Exam (Years 10 and 11, true exam style)
+50 mm and 30 mm. Pie charts pupils measure or draw have a radius of at least 50 mm at every level. The
+lesson's level is `source.measureLevel`, else `source.year` (7 or "Y7"), else a source code starting
+"Y7"; a Challenge section is always checked at Exam level; with none of these, the lesson is checked at
+Exam level and warned. Angle figures and constructions fail the build; triangles (accurate by default,
+their unknown angles often calculated) and pie charts pupils may only read are warnings; a pie chart with
+a sector for pupils to draw fails. Edexcel's own lengths (45 to
+95 mm, mostly 60 mm; bearings' north lines 23 to 46 mm) were measured from the bank on 5 December 2026.
+The angle, triangle and construction tools show the same limits as notes while editing; the chart tool notes a pie chart under 50 mm only when it has a sector for pupils to draw, as the 40 mm default is fine for pie charts pupils only read (Tim, 5 December 2026).
 
 ## Tests
 
@@ -200,10 +212,8 @@ script; change checks there, not in a copy beside the build.
 `src/booklet/ai/booklet-ai.test.ts` checks the prompts stay stable, the lesson checks (schema
 paths, layout problems in millimetres, no answers on pupil diagrams), placeholders and structural
 edits. `e2e/booklet.spec.ts` (`npx playwright test --project=booklet`) edits and undoes the example,
-downloads the booklet and one lesson as vector PDFs and as Word files (checked byte for byte against
-the connector's writer), plans and writes a unit against a mocked Claude stream, and refuses a
-worksheet file. `packages/resource-core/src/docx.test.ts` checks the booklet Word files' pages,
-page numbers, pinned rows and footers, and its answer canary covers the example booklet.
+downloads the booklet and one lesson as vector PDFs, offers no Word file, plans and writes a unit against a mocked Claude stream, and refuses a
+worksheet file.
 
 ## Connector tool
 
@@ -216,7 +226,7 @@ about 88 KB for 11 lessons.
 cover and the first page of up to three lessons, the layout issues (lesson, section, question and
 page), and, only when the booklet fits:
 
-- whole-booklet pupil PDF, answers PDF, pupil and answers Word files and editable JSON as signed
+- whole-booklet pupil PDF, answers PDF and editable JSON as signed
   seven-day links. A small
   booklet travels inside its link; a whole unit is too big for that, so the service keeps it for
   eight days in Cloudflare Workers KV (the namespace the daily byte counter uses, keys
@@ -226,10 +236,10 @@ page), and, only when the booklet fits:
 - a pupil and an answers PDF link for every lesson. Each carries a one-lesson booklet plus
   numbering offsets, so the lesson prints exactly as it does in the full booklet, with the same
   lesson and page numbers. A lesson too large for a link is named in the reply;
-- a pupil and an answers Word link for every lesson, numbered the same way. When the whole booklet
-  is kept in the store, a lesson's Word link names the stored booklet and the lesson (about 400
-  characters), so twelve lessons add little to the reply; the service saves the booklet once per
-  reply.
+- no Word files (8 December 2026); a Word download link for a booklet is refused. When the whole
+  booklet is kept in the store, a lesson's PDF link names the stored booklet and the lesson (about
+  400 characters), so twelve lessons add little to the reply; the service saves the booklet once
+  per reply.
 
 The output schema gives the returned booklet as a plain object rather than repeating its schema,
 which keeps the tool list about 12 KB smaller.

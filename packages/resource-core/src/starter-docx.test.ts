@@ -63,8 +63,8 @@ describe("Word output for silent starters", () => {
     const choice = run.document.starters[0].cards[0].items[1];
     if (choice.type !== "choice") throw Error("fixture changed");
     choice.answer = 3;
-    expect((await open(run)).document).not.toContain("B0125B");
-    expect((await open(run, "answers")).document).toContain("B0125B");
+    expect((await open(run)).document).not.toContain("CC0000");
+    expect((await open(run, "answers")).document).toContain("CC0000");
   });
 
   it("puts six questions into the table across, 1 2 3 then 4 5 6, as on the PDF", async () => {

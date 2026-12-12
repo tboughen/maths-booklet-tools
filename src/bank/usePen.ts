@@ -4,10 +4,12 @@
  * pointer and the pen's keyboard shortcuts. Each page keeps its own ink store and its own Escape and arrow keys;
  * everything a teacher touches on the pen behaves the same in both places.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
+import { PAPER_KEY, type PaperUndo } from "./inkGuide";
 import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { loadPensSite, savePensSite } from "./penSync";
+import type { SpotState } from "./Spotlight";
 import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type SavedPens, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
 const PENS_CHANGED = "qb-pens-changed";
@@ -18,6 +20,8 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const [prefs, setPrefs] = useState<AnnotationPreferences>(readAnnotationPreferences);
   // The maths tools lie where they were put while the pen is up; they come out near the middle of the view.
   const [mathsTools, setMathsTools] = useState<MathsToolsState>(noMathsTools);
+  // The spotlight, while it is on; it is turned off with the pen.
+  const [spot, setSpot] = useState<SpotState>();
   const toggleMathsTool = useCallback((tool: MathsTool | "loupe") => setMathsTools(m => {
     if (tool === "loupe") return { ...m, loupe: !m.loupe };
     if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
@@ -66,21 +70,39 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const undoKeys = useRef<string[]>([]), redoKeys = useRef<string[]>([]);
   const inkRef = useRef(ink); inkRef.current = ink;
   const commit = useCallback((key: string, strokes: Stroke[]) => { undoKeys.current.push(key); redoKeys.current = []; dispatch({ type: "set", key, strokes }); }, [dispatch]);
+  // The tracing paper keeps its own steps but joins this order, so Undo takes the latest change of the page or paper.
+  const [, repaint] = useReducer((n: number) => n + 1, 0);
+  // Each pen has its own link, handed to its maths tools, so a second page keeping its pen never takes the paper's steps.
+  const [paperUndo] = useState<PaperUndo>(() => ({
+    changed: gone => {
+      if (gone) { undoKeys.current = undoKeys.current.filter(k => k !== PAPER_KEY); redoKeys.current = redoKeys.current.filter(k => k !== PAPER_KEY); }
+      else { undoKeys.current.push(PAPER_KEY); redoKeys.current = []; }
+      repaint();
+    },
+  }));
+  const can = (key: string, type: "undo" | "redo", visible?: (key: string) => boolean, state = inkRef.current) => {
+    if (key === PAPER_KEY) { const paper = paperUndo.current; return !!paper && (type === "undo" ? paper.canUndo() : paper.canRedo()); }
+    return (!visible || visible(key)) && (type === "undo" ? layerOf(state, key).past : layerOf(state, key).future).length > 0;
+  };
   const step = useCallback((from: React.MutableRefObject<string[]>, to: React.MutableRefObject<string[]>, type: "undo" | "redo", visible?: (key: string) => boolean) => {
     const keys = from.current;
     for (let i = keys.length - 1; i >= 0; i--) {
-      const key = keys[i], layer = layerOf(inkRef.current, key);
-      if ((!visible || visible(key)) && (type === "undo" ? layer.past : layer.future).length) { keys.splice(i, 1); to.current.push(key); dispatch({ type, key }); return; }
+      const key = keys[i];
+      if (!can(key, type, visible)) continue;
+      keys.splice(i, 1); to.current.push(key);
+      if (key === PAPER_KEY) { paperUndo.current![type](); repaint(); } else dispatch({ type, key });
+      return;
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `can` reads refs and the stable paper link only
   }, [dispatch]);
   const undo = useCallback((visible?: (key: string) => boolean) => step(undoKeys, redoKeys, "undo", visible), [step]);
   const redo = useCallback((visible?: (key: string) => boolean) => step(redoKeys, undoKeys, "redo", visible), [step]);
-  const canUndo = (visible: (key: string) => boolean) => undoKeys.current.some(key => visible(key) && layerOf(ink, key).past.length > 0);
-  const canRedo = (visible: (key: string) => boolean) => redoKeys.current.some(key => visible(key) && layerOf(ink, key).future.length > 0);
+  const canUndo = (visible: (key: string) => boolean) => undoKeys.current.some(key => can(key, "undo", visible, ink));
+  const canRedo = (visible: (key: string) => boolean) => redoKeys.current.some(key => can(key, "redo", visible, ink));
   /** Clears each of these views that has ink: one undoable step in each. */
   const clear = useCallback((keys: Iterable<string>) => { for (const key of keys) if (layerOf(inkRef.current, key).strokes.length) commit(key, []); }, [commit]);
-  /** Forgets undo history, when a whole new set of ink is loaded. */
-  const resetHistory = useCallback(() => { undoKeys.current = []; redoKeys.current = []; }, []);
+  /** Forgets the pages' undo history, when a whole new set of ink is loaded: the tracing paper's ink stays, and so do its steps. */
+  const resetHistory = useCallback(() => { undoKeys.current = undoKeys.current.filter(k => k === PAPER_KEY); redoKeys.current = redoKeys.current.filter(k => k === PAPER_KEY); }, []);
 
   const settings = useMemo<AnnotationSettings>(() => {
     const pen = currentPen(prefs, "pen"), highlighter = currentPen(prefs, "highlighter");
@@ -90,7 +112,21 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   const cursor = (scale: number) => annotating ? toolCursor(prefs.tool, highlighter ? settings.highlighterColour : settings.penColour, highlighter ? settings.highlighterSize : settings.penSize, scale) : undefined;
 
   const chooseTool = useCallback((tool: AnnotationTool) => { now.current = { annotating: true, tool }; setPrefs(p => withTool(p, tool)); setAnnotating(true); }, []);
-  const close = useCallback(() => { now.current = { ...now.current, annotating: false }; setAnnotating(false); }, []);
+  const close = useCallback(() => { now.current = { ...now.current, annotating: false }; setAnnotating(false); setSpot(undefined); setPrefs(p => p.tool === "spotlight" ? withTool(p, "pen") : p); }, []);
+  /**
+   * The rail's Spotlight button: turns it on (held to follow a mouse; put down in the middle for a finger or stylus) and
+   * makes it the tool in use; pressed again while it is the tool in use, turns it off and picks the pen back up.
+   */
+  const toggleSpot = useCallback((pointer: string) => {
+    if (!spot) {
+      const d = prefsRef.current.spot;
+      setSpot({ held: pointer === "mouse", fx: 0.5, fy: 0.4, size: d.size, shape: d.shape, black: d.black });
+      chooseTool("spotlight");
+    } else if (prefsRef.current.tool === "spotlight") { setSpot(undefined); chooseTool("pen"); }
+    else chooseTool("spotlight");
+  }, [spot, chooseTool]);
+  /** Escape or the ×: off, and the pen back in hand if the spotlight was the tool in use. */
+  const changeSpot = useCallback((next: SpotState | undefined) => { setSpot(next); if (!next && prefsRef.current.tool === "spotlight") chooseTool("pen"); }, [chooseTool]);
   /** The Annotate button: opens on the last drawing tool, or puts the pen down. */
   const toggle = () => (annotating ? close() : chooseTool(prefs.tool === "hand" ? "pen" : prefs.tool));
 
@@ -114,5 +150,5 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     return true;
   }, [undo, redo, close, chooseTool]);
 
-  return { annotating, now, prefs, setPrefs, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, drawing: annotating && prefs.tool !== "hand" };
+  return { annotating, now, prefs, setPrefs, spot, setSpot: changeSpot, toggleSpot, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, paperUndo, drawing: annotating && prefs.tool !== "hand" };
 }

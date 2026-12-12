@@ -1,16 +1,18 @@
 // The bank shows a link's invalid view as its notice once the catalogue has loaded (A94), keeps the
 // reconciled-paper warning beside it, and does not repeat the report on later route changes.
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BankIndex } from "./catalogueLoader";
 import { PAPER_STORAGE_KEY } from "./paper-storage";
 
-const mocks = vi.hoisted(() => ({index: undefined as unknown, loaded: false}));
+const mocks = vi.hoisted(() => ({index: undefined as unknown, loaded: false, detail: undefined as Record<string, unknown> | undefined, tagsFail: false}));
 vi.mock("./catalogueLoader", () => ({
   fetchCatalogueIndex: () => Promise.resolve(mocks.index).then(index => { mocks.loaded = true; return index; }),
-  createDetailLoader: () => ({load: () => new Promise(() => undefined)}),
+  createDetailLoader: () => ({load: (questions: Record<string, unknown>[]) => mocks.detail ? Promise.resolve(questions.map(q => ({...q, ...mocks.detail}))) : new Promise(() => undefined)}),
 }));
 vi.mock("./PdfView", () => ({PdfView: () => null}));
+vi.mock("./readiness", async original => ({...await original<typeof import("./readiness")>(), loadQuestionTags: async () => mocks.tagsFail ? null : ({kind: "question-scheme-tags", objectives: {"NP1.01": {year: 7, term: 1, text: "Understand the term multiple"}, "A7.03": {year: 9, term: 1, text: "Find the gradient of a line"}}, parts: {"q1#1": {on: ["A7.03"], readyAfter: "A7.03"}}})}));
+vi.mock("../worksheet/ai/scheme", () => ({loadSchoolScheme: async () => ({units: [{code: "A7", title: "Straight line graphs"}]})}));
 vi.mock("./pdf", () => ({assetUrl: (p: string) => p, downloadBlob: vi.fn(), preloadQuestion: vi.fn(), questionImage: vi.fn(), stackImage: vi.fn()}));
 
 import QuestionBank from "./QuestionBank";
@@ -37,7 +39,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 });
-afterEach(() => { localStorage.clear(); mocks.loaded = false; });
+afterEach(() => { localStorage.clear(); mocks.loaded = false; mocks.detail = undefined; mocks.tagsFail = false; });
 
 describe("question bank: a link's invalid view", () => {
   it("reports a badly written view after the catalogue loads and writes back the corrected address", async () => {
@@ -77,11 +79,90 @@ describe("question bank: a link's invalid view", () => {
   });
 });
 
+describe("question bank: scheme codes", () => {
+  it("opens a scheme unit from a link once the question tags load", async () => {
+    mocks.index = index();
+    await loaded("?code=A7");
+    expect(await screen.findByRole("heading", {level: 1, name: "Straight line graphs"})).toBeInTheDocument();
+    expect(location.search).toBe("?code=A7");
+  });
+
+  it("matches a question's parts by scheme code even when its details loaded before the tags", async () => {
+    mocks.index = index();
+    const view = {id: "question-1", label: "Question 1", page: 1, width: 500, height: 100, description: "", repeatedContext: "", sourcePages: [1], preview: "q.png"};
+    mocks.detail = {questionViews: [view], schemeViews: [{...view, id: "scheme-1"}], questionPdf: "q.pdf", printPdf: "p.pdf", schemePdf: "s.pdf", printPages: [{width: 500, height: 100}]};
+    await loaded("?code=U1&question=q1");
+    await screen.findByText(/Matched parts: 1/);
+    const box = screen.getByRole("combobox", {name: "Scheme code, Sparx code, topic or paper"});
+    await act(async () => fireEvent.change(box, {target: {value: "A7"}}));
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Find"})));
+    expect(await screen.findByRole("heading", {level: 1, name: "Straight line graphs"})).toBeInTheDocument();
+    expect(await screen.findByText(/Matched parts: 1 · 2 of 2 marks/)).toBeInTheDocument();
+  });
+
+  it("finds a typed objective code and suggests its unit first", async () => {
+    mocks.index = index();
+    await loaded("");
+    const box = screen.getByRole("combobox", {name: "Scheme code, Sparx code, topic or paper"});
+    await act(async () => fireEvent.change(box, {target: {value: "a7"}}));
+    await waitFor(() => expect(within(screen.getByRole("listbox", {name: "Suggestions"})).getAllByRole("option").map(o => o.querySelector("b")?.textContent)).toEqual(["A7 Straight line graphs", "A7.03 Find the gradient of a line"]));
+    await act(async () => fireEvent.change(box, {target: {value: "a7.3"}}));
+    await waitFor(() => expect(within(screen.getByRole("listbox", {name: "Suggestions"})).getAllByRole("option").map(o => o.querySelector("b")?.textContent)).toEqual(["A7.03 Find the gradient of a line"]));
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Find"})));
+    expect(location.search).toBe("?code=A7.03");
+    expect(screen.getByRole("heading", {level: 1, name: "Find the gradient of a line"})).toBeInTheDocument();
+  });
+});
+
+describe("question bank: terms and units", () => {
+  it("opens a link with chosen units, says how many questions are in range, and clears it from the empty state", async () => {
+    mocks.index = index();
+    await loaded("?units=A7");
+    expect(await screen.findByText("Y9 all · 1 unit: 1 question in range")).toBeInTheDocument();
+    await act(async () => { history.pushState({}, "", "/question-bank?units=NP1"); window.dispatchEvent(new PopStateEvent("popstate")); });
+    expect(await screen.findByRole("heading", {name: "No questions on these units"})).toBeInTheDocument();
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Clear terms and units"})));
+    expect(location.search).toBe("");
+  });
+
+  it("says when a linked unit is not in the scheme", async () => {
+    mocks.index = index();
+    await loaded("?units=A7,GM99");
+    expect(await screen.findByText("Filters: GM99 is not in the scheme, so left out.")).toBeInTheDocument();
+  });
+
+  it("says so when the scheme cannot load, and asks again on the next click", async () => {
+    mocks.index = index();
+    mocks.tagsFail = true;
+    await loaded("");
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Choose terms and units"})));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The scheme could not load.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    mocks.tagsFail = false;
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Choose terms and units"})));
+    expect(await screen.findByRole("dialog", {name: "Choose terms and units"})).toBeInTheDocument();
+  });
+
+  it("chooses a term by its tick, counts live, and puts the choice in the address", async () => {
+    mocks.index = index();
+    await loaded("");
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Choose terms and units"})));
+    const dialog = await screen.findByRole("dialog", {name: "Choose terms and units"});
+    await act(async () => fireEvent.click(within(dialog).getByRole("checkbox", {name: "Year 9 autumn"})));
+    expect(within(dialog).getByRole("button", {name: /A7/})).toHaveAttribute("aria-pressed", "true");
+    expect(within(dialog).getByText("1")).toHaveClass("qb-units-count");
+    await act(async () => fireEvent.click(within(dialog).getByRole("checkbox", {name: "Only what's been taught"})));
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", {name: "Show questions"})));
+    expect(location.search).toBe("?units=A7&taught=any");
+    expect(await screen.findByText("Y9 all · 1 unit (all parts): 1 question in range")).toBeInTheDocument();
+  });
+});
+
 describe("question bank: clearing the search", () => {
   it("shows every question when the search box is emptied and Enter is pressed", async () => {
     mocks.index = {...index(), pilotCodes: ["U1"]};
     await loaded("?code=U1&tier=F");
-    const box = screen.getByRole("combobox", {name: "Sparx code, topic or paper"});
+    const box = screen.getByRole("combobox", {name: "Scheme code, Sparx code, topic or paper"});
     fireEvent.change(box, {target: {value: "  "}});
     await act(async () => fireEvent.submit(box.closest("form")!));
     expect(location.search, "no topic is chosen; other filters stay").toBe("?tier=F");

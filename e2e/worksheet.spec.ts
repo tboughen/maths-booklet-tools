@@ -41,12 +41,35 @@ test("switches a table cell between given, blank and hidden answer without losin
   // Pupils see an empty box; the teacher preview shows the saved answer.
   const side1 = page.getByTestId("worksheet-pages").locator(".ws-art > svg").first();
   await page.getByLabel("Teacher preview: show answers").check();
-  await expect(side1.locator('text[fill="#b0125b"]', { hasText: /^6$/ })).toHaveCount(1);
+  await expect(side1.locator('text[fill="#cc0000"]', { hasText: /^6$/ })).toHaveCount(1);
   await page.getByLabel("Teacher preview: show answers").uncheck();
-  await expect(side1.locator('text[fill="#b0125b"]')).toHaveCount(0);
+  await expect(side1.locator('text[fill="#cc0000"]')).toHaveCount(0);
   await state.selectOption("blank");
   cell = (await saved(page)).document.sides[0].columns[1].cards[0].items.find((i) => i.type === "table");
   expect(cell && cell.type === "table" && cell.rows[0][1]).toEqual({ text: "6", state: "blank" });
+});
+
+test("marks a table cell as tally marks, prints the count as gates, and undoes", async ({ page }) => {
+  await boot(page, comparativeBarCharts);
+  await question(page, 3).locator(":scope > summary").click();
+  const table = async () => (await saved(page)).document.sides[0].columns[1].cards[0].items.find((i) => i.type === "table");
+  const tally = page.getByRole("checkbox", { name: "Row 1 cell 2 tally marks" }).first();
+  await tally.check();
+  let t = await table();
+  expect(t && t.type === "table" && t.rows[0][1]).toEqual({ text: "6", state: "supplied", tally: true });
+  const side1 = page.getByTestId("worksheet-pages").locator(".ws-art > svg").first();
+  await expect(side1.locator('path[aria-label="Tally 6"]')).toHaveCount(1);
+  // A count that is not a whole number from 0 to 40 is refused with the reason; the typed text stays.
+  const count = page.getByRole("textbox", { name: "Row 1 cell 2 tally count" }).first();
+  await count.fill("six");
+  await count.press("Enter");
+  await expect(count).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText(/A tally cell holds its count as a whole number from 0 to 40/).first()).toBeVisible();
+  await count.press("Escape");
+  await page.getByRole("button", { name: "Undo" }).click();
+  t = await table();
+  expect(t && t.type === "table" && t.rows[0][1]).toEqual({ text: "6", state: "supplied" });
+  await expect(side1.locator('path[aria-label="Tally 6"]')).toHaveCount(0);
 });
 
 test("reports overflow, blocks the PDF and recovers when a question moves", async ({ page }) => {

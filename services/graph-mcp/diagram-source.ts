@@ -23,6 +23,8 @@ import * as ftree from "../../packages/frequency-tree-core/src/index";
 import { printFacts as ftreePrintFacts } from "../../packages/frequency-tree-core/src/interchange";
 import * as construction from "../../packages/construction-core/src/index";
 import { printFacts as constructionPrintFacts } from "../../packages/construction-core/src/interchange";
+import * as map from "../../packages/map-core/src/index";
+import { printFacts as mapPrintFacts } from "../../packages/map-core/src/interchange";
 import * as elevations from "../../packages/elevation-core/src/index";
 import { printFacts as elevationsPrintFacts } from "../../packages/elevation-core/src/interchange";
 import * as twt from "../../packages/two-way-table-core/src/index";
@@ -45,6 +47,10 @@ import * as bm from "../../packages/bubble-method-core/src/index";
 import { printFacts as bmPrintFacts } from "../../packages/bubble-method-core/src/interchange";
 import * as po from "../../packages/probability-objects-core/src/index";
 import { printFacts as poPrintFacts } from "../../packages/probability-objects-core/src/interchange";
+import * as money from "../../packages/money-core/src/index";
+import * as earlyNumber from "../../packages/early-number-core/src/index";
+import { printFacts as earlyNumberPrintFacts } from "../../packages/early-number-core/src/interchange";
+import { printFacts as moneyPrintFacts } from "../../packages/money-core/src/interchange";
 import * as nets from "../../packages/net-core/src/index";
 import { printFacts as netsPrintFacts } from "../../packages/net-core/src/interchange";
 import * as at from "../../packages/algebra-tile-core/src/index";
@@ -83,6 +89,7 @@ export type DiagramSource =
   | { kind: "probability-tree"; envelope: tree.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "frequency-tree"; envelope: ftree.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "construction"; envelope: construction.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "map"; envelope: map.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "elevations"; envelope: elevations.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "two-way-table"; envelope: twt.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "angles"; envelope: angles.Envelope; outputView?: "pupil" | "answer" }
@@ -94,6 +101,8 @@ export type DiagramSource =
   | { kind: "function-machine"; envelope: fm.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "bubble-method"; envelope: bm.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "probability-objects"; envelope: po.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "money"; envelope: money.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "early-number"; envelope: earlyNumber.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "nets"; envelope: nets.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "algebra-tiles"; envelope: at.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "sample-space"; envelope: ss.Envelope; outputView?: "pupil" | "answer" }
@@ -135,6 +144,10 @@ function familyPrintInfo(source: DiagramSource, crop?: Crop) {
     const view = source.outputView ?? "pupil", g = ftree.layout(ftree.forView(source.envelope, view));
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: ftreePrintFacts(source.envelope, view) };
   }
+  if (source.kind === "map") {
+    const view = source.outputView ?? "pupil", g = map.layout(source.envelope, view);
+    return { physicalSizeCm: { width: +(g.width / 10).toFixed(2), height: +(g.height / 10).toFixed(2) }, printGuidance: mapPrintFacts(source.envelope, view) };
+  }
   if (source.kind === "construction") {
     const view = source.outputView ?? "pupil", g = construction.layout(source.envelope, view);
     return { physicalSizeCm: { width: +(g.width / 10).toFixed(2), height: +(g.height / 10).toFixed(2) }, printGuidance: constructionPrintFacts(source.envelope, view) };
@@ -170,6 +183,14 @@ function familyPrintInfo(source: DiagramSource, crop?: Crop) {
   if (source.kind === "written-method") {
     const view = source.outputView ?? "pupil", g = wm.layout(wm.forView(source.envelope, view));
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: wmPrintFacts(source.envelope, view) };
+  }
+  if (source.kind === "early-number") {
+    const view = source.outputView ?? "pupil", g = earlyNumber.layout(earlyNumber.forView(source.envelope, view));
+    return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: earlyNumberPrintFacts(source.envelope, view) };
+  }
+  if (source.kind === "money") {
+    const view = source.outputView ?? "pupil", g = money.layout(money.forView(source.envelope, view));
+    return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: moneyPrintFacts(source.envelope, view) };
   }
   if (source.kind === "probability-objects") {
     const view = source.outputView ?? "pupil", g = po.layout(po.forView(source.envelope, view));

@@ -1,36 +1,54 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CalendarPlus, MonitorPlay, Check, Clock, Copy, Download, Hand, History, Moon, LayoutGrid, Map as MapIcon, MessageSquare, PencilLine, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { BookOpen, CalendarPlus, Plus, MonitorPlay, Printer, Check, Clock, Copy, Download, Hand, History, Moon, LayoutGrid, RotateCcw, Map as MapIcon, MessageSquare, PencilLine, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { PageHeading } from "../site/PageHeading";
+import { rememberSetting, settingsKey } from "../site/siteSettings";
 import { pageHref, readPage } from "../site/routes";
 import {
-  adaptationPlan, applyChecks, starterRuns, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
+  adaptationPlan, applyChecks, BOOKLET_PAGES, withPages, requestable, requestWords, starterShelf, teachingSections, courseSections, sectionOf, otherResources, shelfFor, STARTER_SHELF, OTHER_SHELF, REVIEW_UNIT, runName, starterNumbers, starterSpan, lessonPills, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, yearGroups, yearName, GCSE, qualificationOf, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
   summary, threadKey, threadMap, typeNames, unitBooklets, unitLabel, unitOf, versionsOf, writeState,
-  type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Resource, type Thread,
+  type Feedback, type FeedbackAction, type LessonRow, type LessonState, type Library, type LibraryFile, type LibraryState, type LibraryUnit, type Rebuilt, type Resource, type Thread,
+  versionTag,
 } from "./model";
+import { announceRebuilt } from "../site/rebuiltCount";
 import "./library.css";
 import CoverRequest from "./CoverRequest";
 import { isCoverWork, loadCoverRemoved, removeCoverLesson } from "./cover";
 import AdaptForm from "./AdaptForm";
-import { loadAdaptRequests, type AdaptAsked, type AdaptKind } from "./adapt";
+import RequestForm from "./RequestForm";
+import { loadAdaptRequests, loadAllAdaptRequests, type AdaptAsked, type AdaptKind } from "./adapt";
 import { buildAt, canPresent } from "./present/presentModel";
+import Noticeboard from "./Noticeboard";
+import { boardGroups, boardItems, day, dismiss, forYou as forYouNotices, isNew, isNewIdea, itemName, loadMarks, markOpened, myWaiting, noticeState, pruneMarks, saveMarks, type Notice, type NoticeMarks, type ShownNotice } from "./notices";
+import { loadIdeas, type Ideas } from "./ideas";
+import { DetailsButton, DetailsGrid, ModelPill } from "./LessonDetails";
+import { chipWords, loadSharedPlaces, placesOnUnit, sharedNotices, type SharedPlace } from "../settings/classes";
 
 // Present (docs/tools/PRESENT-BOOKLETS.md) loads only when a teacher opens it, with pdf.js.
 const Present = lazy(() => import("./present/Present"));
 /** Opens a booklet in Present: its id, and the date of an earlier build. */
-const PresentContext = createContext<(id: string, at?: string) => void>(() => undefined);
+const PresentContext = createContext<(id: string, at?: string, page?: number) => void>(() => undefined);
 
-const YEAR_KEY = "mathsdock.libraryYear";
+const YEAR_KEY = settingsKey("libraryYear");
+// The Noticeboard (Tim, 2 Dec 2026): when this person last opened it, so New marks what has come in since.
+const SEEN_KEY = "mathsdock.queueSeen";
+const SERIES_SENT = "mathsdock:series-sent";
+const savedSeen = () => { try { return localStorage.getItem(SEEN_KEY) ?? ""; } catch { return ""; } };
+const saveSeen = (iso: string) => { try { localStorage.setItem(SEEN_KEY, iso); } catch { /* Only a convenience. */ } };
 const savedYear = () => { try { return Number(localStorage.getItem(YEAR_KEY)) || 7; } catch { return 7; } };
-const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 /** M, F, or what is in brackets: "Extra challenge (9X)" is 9X. */
 const shortVersion = (v: string) => /\(([^)]+)\)/.exec(v)?.[1] ?? v.split(/\s+/).map((w) => w[0]).join("").toUpperCase().slice(0, 3);
-const stateNames: Record<LessonState, string> = { none: "Not made yet", waiting: "Waiting for check", feedback: "Feedback to act on", ready: "Ready" };
+const stateNames: Record<LessonState, string> = { none: "Not made yet", requested: "Requested, to be built", waiting: "Waiting for check", feedback: "Feedback to act on", ready: "Ready" };
 
-type FeedbackTools = { threads: Map<string, Thread>; all: Thread[]; canAct: boolean; off?: string; act: (a: FeedbackAction) => Promise<string> };
-const FeedbackContext = createContext<FeedbackTools>({ threads: new Map(), all: [], canAct: false, off: "Loading feedback…", act: async () => "" });
+type FeedbackTools = { threads: Map<string, Thread>; all: Thread[]; rebuilt: Map<string, Rebuilt>; canAct: boolean; off?: string; act: (a: FeedbackAction) => Promise<string>; reload: () => void };
+const FeedbackContext = createContext<FeedbackTools>({ threads: new Map(), all: [], rebuilt: new Map(), canAct: false, off: "Loading feedback…", act: async () => "", reload: () => undefined });
+const rebuiltKey = (x: Rebuilt) => threadKey(x.year, x.unit, x.version, x.lesson, x.booklet);
+/** The notices still to show: that version not checked, not replaced and no new comments since. */
+const stillRebuilt = (fb: Pick<FeedbackTools, "rebuilt" | "threads">, list: Library) => [...fb.rebuilt.values()].filter((x) => !x.checked && !fb.threads.has(rebuiltKey(x)) && list.resources.some((r) => r.id === x.id && r.updated === x.updated && !r.checked));
 /** Deleting a one-off (its owner or a library editor): it leaves the list, its files stay in the private store. */
 type DeleteTools = { canDelete: boolean; me: string; remove: (id: string) => Promise<void> };
 const DeleteContext = createContext<DeleteTools>({ canDelete: false, me: "", remove: async () => undefined });
+/** The library list, for the lesson details on each row (LessonDetails.tsx). */
+const ListContext = createContext<Library | null>(null);
 
 /**
  * Resource library (docs/content/RESOURCE-LIBRARY.md): pick a year, then a unit. Each unit card has a
@@ -47,6 +65,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const [removed, setRemoved] = useState<{ ids: Set<string>; canDelete: boolean; me: string }>({ ids: new Set(), canDelete: false, me: "" });
   const [state, setStateValue] = useState<LibraryState>(() => readState(location.search, savedYear()));
   const box = useRef<HTMLInputElement>(null);
+  const boardButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let live = true;
@@ -66,7 +85,12 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   useEffect(() => {
     if (!active) return;
     function key(event: KeyboardEvent) {
-      if (event.key === "Escape") { setDrawer(false); return; }
+      if (event.key === "Escape") {
+        // A half-written idea or reply is not thrown away by Escape.
+        if ((event.target as HTMLElement).closest?.(".notice-board textarea")) return;
+        if (document.querySelector(".notice-board")) boardButton.current?.focus();
+        setDrawer(false); return;
+      }
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
       if (document.querySelector(".present")) return; // Present has its own keys.
       if ((event.target as HTMLElement).closest("input, textarea, select, [contenteditable='true']")) return;
@@ -97,7 +121,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
     reload();
     return warning;
   }, [reload]);
-  // A booklet an editor has ticked ✓ Checked at its current version shows green everywhere. Cover work lives only in
+  // A booklet a teacher has ticked ✓ Checked at its current version shows green everywhere. Cover work lives only in
   // the Cover library on the Create cover booklet page (Tim, 27 Nov), never on the shelves, search or Map.
   // A deleted one-off leaves the shelves, search and Map; its files stay in the private store.
   const list = useMemo(() => (raw ? applyChecks({ ...raw, resources: raw.resources.filter((r) => !isCoverWork(r) && !(r.type === "one-off" && removed.ids.has(r.id))) }, "off" in feedback ? {} : feedback.checks) : null), [raw, feedback, removed.ids]);
@@ -105,27 +129,85 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const removeCover = useCallback(async (id: string) => { const ids = await removeCoverLesson(id); setRemoved((old) => ({ ...old, ids: new Set([...ids, id]) })); }, []);
   const deleting = useMemo<DeleteTools>(() => ({ canDelete: removed.canDelete, me: removed.me, remove: removeCover }), [removed.canDelete, removed.me, removeCover]);
   const tools = useMemo<FeedbackTools>(() => ("off" in feedback
-    ? { threads: new Map(), all: [], canAct: false, off: feedback.off, act }
-    : { threads: threadMap(feedback.threads), all: feedback.threads, canAct: feedback.canAct, act }), [feedback, act]);
+    ? { threads: new Map(), all: [], rebuilt: new Map(), canAct: false, off: feedback.off, act, reload: () => reload() }
+    : { threads: threadMap(feedback.threads), all: feedback.threads, rebuilt: new Map(feedback.rebuilt.map((x) => [rebuiltKey(x), x])), canAct: feedback.canAct, act, reload: () => reload() }), [feedback, act, reload]);
+  // The top bar's teal count follows what this page holds, including a check or comment made here.
+  const forYou = useMemo(() => (list ? stillRebuilt(tools, list) : []), [tools, list]);
+  const [series, setSeries] = useState<AdaptAsked[]>([]);
+  const [seen, setSeen] = useState(savedSeen);
+  const [drawerSeen, setDrawerSeen] = useState("");
+  const loadSeries = useCallback(() => { loadAllAdaptRequests().then(setSeries, () => { /* The series list is only a help. */ }); }, []);
+  useEffect(() => { if (!tools.off) loadSeries(); }, [tools.off, loadSeries]);
+  // A series asked for in a unit's Adapt form shows on the Noticeboard at once.
+  useEffect(() => { window.addEventListener(SERIES_SENT, loadSeries); return () => window.removeEventListener(SERIES_SENT, loadSeries); }, [loadSeries]);
+  const [ideas, setIdeas] = useState<Ideas | null>(null);
+  const [ideasError, setIdeasError] = useState("");
+  const loadAllIdeas = useCallback(() => { loadIdeas().then((i) => { setIdeas(i); setIdeasError(""); }, (e: Error) => setIdeasError(e.message)); }, []);
+  useEffect(() => { if (!tools.off) loadAllIdeas(); }, [tools.off, loadAllIdeas]);
+  // Classes colleagues share (Settings, My classes): a chip on their unit and one Inbox line when first shared.
+  const [places, setPlaces] = useState<SharedPlace[]>([]);
+  useEffect(() => { if (!tools.off) loadSharedPlaces().then(setPlaces); }, [tools.off]);
+  // The Noticeboard (Tim, 2 Dec 2026): For you items stay until opened, then drop off 7 school days later (notices.ts).
+  const [marks, setMarksValue] = useState<NoticeMarks>(loadMarks);
+  const setMarks = (next: NoticeMarks) => { setMarksValue(next); saveMarks(next); };
+  const [focusIdea, setFocusIdea] = useState<number | null>(null);
+  const notices = useMemo<ShownNotice[]>(() => {
+    if (!list) return [];
+    const now = new Date();
+    // Rebuilt for you while the library still holds that version, even once checked, until you have seen it.
+    const rebuilt = [...tools.rebuilt.values()].filter((x) => !tools.threads.has(rebuiltKey(x)) && list.resources.some((r) => r.id === x.id && r.updated === x.updated));
+    return [...forYouNotices(rebuilt, tools.all, ideas?.ideas ?? [], (t) => itemName(list, t)), ...sharedNotices(list, places)]
+      .sort((a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0))
+      .map((n) => ({ ...n, state: noticeState(n.key, marks, now, list.terms) }))
+      .filter((n): n is ShownNotice => n.state !== "gone");
+  }, [list, tools, ideas, marks, places]);
+  // Once everything has loaded, forget marks for items no longer listed (kept 120 days, notices.ts).
+  const allKeys = useMemo(() => (list && ideas && !tools.off ? [...forYouNotices([...tools.rebuilt.values()], tools.all, ideas.ideas, () => "").map((n) => n.key), ...sharedNotices(list, places).map((n) => n.key)] : null), [list, ideas, tools, places]);
+  useEffect(() => {
+    if (!allKeys) return;
+    setMarksValue((old) => { const next = pruneMarks(old, new Date(), new Set(allKeys)); if (Object.keys(next).length !== Object.keys(old).length) saveMarks(next); return next; });
+  }, [allKeys]);
+  const groups = useMemo(() => (list ? boardGroups(list, tools.all, series) : null), [list, tools.all, series]);
+  const waiting = myWaiting(tools.all, series);
+  const fresh = notices.filter((n) => n.state === "new").length
+    + (ideas?.ideas ?? []).filter((i) => isNewIdea(i, seen)).length
+    + (groups && tools.canAct ? boardItems(groups).filter((x) => isNew(x, seen)).length : 0);
+  function openBoard() {
+    if (drawer) { setDrawer(false); return; }
+    setDrawerSeen(seen);
+    const now = new Date().toISOString();
+    saveSeen(now); setSeen(now); setDrawer(true); setFocusIdea(null); loadSeries(); loadAllIdeas();
+  }
+  function openNotice(n: Notice) {
+    setMarks(markOpened(marks, n.key, new Date()));
+    if (n.idea) { setFocusIdea(null); window.setTimeout(() => setFocusIdea(n.idea ?? null)); }
+    else if (n.year && n.unit) openUnit(n.year, n.unit, n.version, n.booklet);
+  }
+  useEffect(() => { if (list && !tools.off) announceRebuilt(forYou.length); }, [forYou, list, tools.off]);
 
   function setState(next: Partial<LibraryState>, push = false) {
     const value = { ...state, ...next };
     setStateValue(value);
-    try { localStorage.setItem(YEAR_KEY, String(value.year)); } catch { /* The year is only a convenience. */ }
     const address = pageHref("library") + writeState(value);
     if (push) history.pushState({}, "", address); else history.replaceState({}, "", address);
     window.dispatchEvent(new Event("maths-tools:route"));
   }
-  const openUnit = (year: number, unit: string, version?: string) => { setDrawer(false); setState({ year, unit, version, view: "shelves", q: "" }, true); };
+  // A starter run's notices and threads still name the one-offs unit: they open the Silent starters shelf.
+  const openUnit = (year: number, unit: string, version?: string, booklet?: string | null) => {
+    const starter = booklet && list?.resources.some((r) => r.id === booklet && r.starter);
+    setDrawer(false); setState({ year, unit: starter ? STARTER_SHELF : unit, version: starter ? undefined : version, view: "shelves", q: "" }, true);
+  };
   const found = useMemo(() => (list ? searchLibrary(list, state.q) : []), [list, state.q]);
   // Opening Present adds one history entry, so closing it (or Back) returns to the same library page.
-  const present = (id: string, at?: string) => { pushedPresent.current = true; setState({ present: id, at }, true); };
-  const closePresent = () => { if (pushedPresent.current) { pushedPresent.current = false; history.back(); } else setState({ present: undefined, at: undefined }); };
+  const present = (id: string, at?: string, page?: number) => { pushedPresent.current = true; setState({ present: id, at, page }, true); };
+  const clearPage = () => setState({ page: undefined });
+  const closePresent = () => { if (pushedPresent.current) { pushedPresent.current = false; history.back(); } else setState({ present: undefined, at: undefined, page: undefined }); };
 
   return (
     <FeedbackContext.Provider value={tools}>
     <PresentContext.Provider value={present}>
       <DeleteContext.Provider value={deleting}>
+      <ListContext.Provider value={list}>
       <main className="resource-library" id="main-content" tabIndex={-1}>
         <PageHeading title="Resource library" description="Every booklet we have made, by year and unit, at its newest version. Send a colleague a unit's link: they sign in with their school email.">
           {/* Its own colour and place, apart from the Shelves and Map switch (Tim, 27 Nov). */}
@@ -138,9 +220,11 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
             <input ref={box} type="search" value={state.q} placeholder="Search a code, title or topic: A7.03, gradient, pie charts…" onChange={(e) => setState({ q: e.target.value })} />
             {!state.q && <kbd aria-hidden="true">/</kbd>}
           </label>
-          {!tools.off && (
-            <button type="button" className="library-inbox" aria-expanded={drawer} onClick={() => setDrawer(true)}>
-              <MessageSquare size={16} aria-hidden="true" />Feedback to act on<b>{tools.all.length}</b>
+          {!tools.off && groups && (
+            <button ref={boardButton} type="button" className="library-noticeboard" aria-expanded={drawer} onClick={openBoard}>
+              <MessageSquare size={16} aria-hidden="true" />Noticeboard
+              {fresh > 0 && <><b>{fresh}</b><span className="library-dot is-new"><span className="sr-only"> new since you last looked</span></span></>}
+              {fresh === 0 && waiting.lessons.length + waiting.series.length > 0 && <b>{waiting.lessons.length + waiting.series.length}<span className="sr-only"> of your requests waiting</span></b>}
             </button>
           )}
           <div className="library-views" role="group" aria-label="View">
@@ -148,18 +232,20 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
             <button type="button" aria-pressed={state.view === "map"} onClick={() => setState({ view: "map", q: "" })}><MapIcon size={16} aria-hidden="true" />Map</button>
           </div>
         </div>
+        {drawer && list && groups && <Noticeboard list={list} threads={tools.all} series={series} canAct={tools.canAct} act={act} notices={notices} seen={drawerSeen} ideas={ideas} ideasError={ideasError} reloadIdeas={loadAllIdeas}
+          openNotice={openNotice} dismissNotice={(n) => setMarks(dismiss(marks, n.key, new Date()))} focusIdea={focusIdea} open={openUnit} close={() => { setDrawer(false); boardButton.current?.focus(); }} />}
         <Key />
         {error ? <p className="library-message" role="alert">{error}</p>
           : !list ? <p className="library-message" role="status">Loading the library…</p>
           : state.q ? <Results list={list} found={found} query={state.q} open={openUnit} />
           : state.view === "map" ? <LibraryMap list={list} open={openUnit} />
           : state.view === "cover" ? <CoverRequest list={list} covers={covers} removed={removed.ids} canDelete={removed.canDelete} remove={removeCover} />
-          : <Shelves list={list} state={state} setState={setState} />}
-        {drawer && list && <Drawer list={list} close={() => setDrawer(false)} open={openUnit} />}
+          : <Shelves list={list} state={state} setState={setState} places={places} />}
         {active && list && state.present && <Suspense fallback={<p className="library-message" role="status">Opening Present…</p>}>
-          <Present list={list} id={state.present} at={state.at} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPick={(id, at) => setState({ present: id, at })} />
+          <Present list={list} id={state.present} at={state.at} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPageUsed={clearPage} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
         </Suspense>}
       </main>
+      </ListContext.Provider>
       </DeleteContext.Provider>
     </PresentContext.Provider>
     </FeedbackContext.Provider>
@@ -169,26 +255,38 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
 function Key() {
   return (
     <p className="library-legend">
-      {(["none", "waiting", "feedback", "ready"] as LessonState[]).map((s) => <span key={s}><i className={`library-sq is-${s}`} aria-hidden="true" />{stateNames[s]}</span>)}
+      {(["none", "requested", "waiting", "feedback", "ready"] as LessonState[]).map((s) => <span key={s}><i className={`library-sq is-${s}`} aria-hidden="true" />{stateNames[s]}</span>)}
     </p>
   );
 }
 
-/** One segment per lesson, with a gap where each later part starts. */
+/**
+ * One segment per lesson, with a navy tick across the ring where each later piece of a split unit starts
+ * (Tim, 29 November 2026, option B), and one at 12 o'clock where the first piece starts (Tim, 30 November 2026).
+ */
 function Ring({ rows, starts, label }: { rows: LessonRow[]; starts: number[]; label: string }) {
-  const n = Math.max(rows.length, 1), r = 22, c = 2 * Math.PI * r, partGap = 7, gap = n > 14 ? 1.4 : 2.2;
-  const seg = (c - starts.length * partGap) / n;
+  const n = Math.max(rows.length, 1), r = 22, c = 2 * Math.PI * r, partGap = 4, gap = n > 14 ? 1.4 : 2.2;
+  const split = starts.some((i) => i > 0 && i < rows.length);
+  // A split unit has one more break, at the top: its gap is shared either side of 12 o'clock.
+  const seg = (c - (starts.length + (split ? 1 : 0)) * partGap) / n;
   const segments: { state: LessonState; at: number }[] = [];
-  let at = 0;
+  let at = split ? (partGap + gap) / 2 : 0;
   (rows.length ? rows : [{ state: "none" as LessonState }]).forEach((row, i) => {
     if (starts.includes(i)) at += partGap;
     segments.push({ state: row.state, at });
     at += seg;
   });
   const dash = rows.length ? `${Math.max(seg - gap, 0.5)} ${c - seg + gap}` : `${c} 0`;
+  // Each tick sits in the middle of its gap: the ring starts at the top and runs clockwise.
+  const ticks = starts.filter((i) => i > 0 && i < segments.length).map((i) => {
+    const a = (segments[i].at - partGap / 2 - gap / 2) / r - Math.PI / 2;
+    return { x1: 28 + (r - 5.5) * Math.cos(a), y1: 28 + (r - 5.5) * Math.sin(a), x2: 28 + (r + 5.5) * Math.cos(a), y2: 28 + (r + 5.5) * Math.sin(a) };
+  });
+  if (split) ticks.unshift({ x1: 28, y1: 28 - r + 5.5, x2: 28, y2: 28 - r - 5.5 });
   return (
     <svg className="library-ring" viewBox="0 0 56 56" aria-hidden="true">
       {segments.map((s, i) => <circle key={i} cx="28" cy="28" r={r} className={`is-${s.state}`} strokeDasharray={dash} strokeDashoffset={-s.at} transform="rotate(-90 28 28)" />)}
+      {ticks.map((t, i) => <line key={`t${i}`} className="library-ring-tick" {...t} />)}
       <text x="28" y="32" textAnchor="middle" className={label.length > 3 ? "is-long" : undefined}>{label}</text>
     </svg>
   );
@@ -202,35 +300,74 @@ function Squares({ rows, starts = [] }: { rows: LessonRow[]; starts?: number[] }
 }
 const partStarts = (unit: LibraryUnit | undefined, rows: LessonRow[]) => (partRanges(unit, rows) ?? []).slice(1).map((p) => p.start);
 
-function Shelves({ list, state, setState }: { list: Library; state: LibraryState; setState: (s: Partial<LibraryState>, push?: boolean) => void }) {
+/** A made resource as a ring segment: its status, or violet with open feedback. */
+const madeRow = (r: Resource, threads: Map<string, Thread>): LessonRow => {
+  const thread = threads.get(threadKey(r.year, r.unit, r.version, r.type === "one-off" ? null : r.lesson ?? null, r.type === "one-off" ? r.id : null));
+  return { code: r.lesson ?? "", title: r.title, resource: r, state: thread ? "feedback" : r.status, thread };
+};
+
+function Shelves({ list, state, setState, places }: { list: Library; state: LibraryState; setState: (s: Partial<LibraryState>, push?: boolean) => void; places: SharedPlace[] }) {
   const fb = useContext(FeedbackContext);
   const year = list.years.find((y) => y.year === state.year) ?? list.years[0];
-  const unit = state.unit ? unitOf(list, year.year, state.unit) : undefined;
+  const shelf = shelfFor(state.unit);
+  const unit = shelf && shelf !== STARTER_SHELF && shelf !== OTHER_SHELF ? unitOf(list, year.year, shelf) : undefined;
+  const runs = starterShelf(list, year.year);
+  const other = otherResources(list, year.year);
+  const course = qualificationOf(year) !== GCSE;
+  const sections = course ? courseSections(year) : teachingSections(year);
+  const pick = (code: string) => setState({ unit: code === shelf ? undefined : code, version: undefined }, true);
+  // The two shelves made on the page (Tim, 2 Dec 2026): Silent starters above the first term, Other last. Each ring is its resources.
+  const extraShelf = (code: string, title: string, label: string, items: Resource[], meta: string) => {
+    const rows = items.map((r) => madeRow(r, fb.threads));
+    const waiting = items.filter((r) => r.status === "waiting").length, feedback = rows.filter((r) => r.state === "feedback").length;
+    return (
+      <button key={code} type="button" className={`library-unit library-extra-shelf${items.length ? "" : " is-empty"}`} aria-pressed={shelf === code} onClick={() => pick(code)}>
+        <Ring rows={rows} starts={[]} label={label} />
+        <span className="library-unit-text">
+          <span className="library-unit-code">{title}</span>
+          <span className="library-unit-meta">{items.length ? meta : "Nothing yet"}{waiting > 0 && ` · ${waiting} waiting`}{feedback > 0 && <> · <span className="library-fb">{feedback} feedback</span></>}</span>
+        </span>
+      </button>
+    );
+  };
+  const allRuns = [...runs.current, ...runs.older];
   return (
     <div className="library-shelves">
+      {/* Grouped by qualification (Tim, 6 Dec 2026): GCSE Years 7 to 11 first, then Entry Level and any later course. */}
       <nav className="library-years" aria-label="Years">
-        {list.years.map((y) => {
-          const units = new Set(list.resources.filter((r) => r.year === y.year).map((r) => r.unit)).size;
-          return <button key={y.year} type="button" aria-pressed={y.year === year.year} onClick={() => setState({ year: y.year, unit: undefined, version: undefined }, true)}>Year {y.year}<small>{units} {units === 1 ? "unit" : "units"}</small></button>;
-        })}
+        {yearGroups(list).map((g) => (
+          <div key={g.qualification} className="library-year-group" role="group" aria-label={g.qualification}>
+            <h3>{g.qualification}</h3>
+            {g.years.map((y) => {
+              const units = new Set(list.resources.filter((r) => r.year === y.year).map((r) => r.unit)).size;
+              return <button key={y.year} type="button" aria-pressed={y.year === year.year} onClick={() => { if (savedYear() !== y.year) rememberSetting("libraryYear", y.year); setState({ year: y.year, unit: undefined, version: undefined }, true); }}><span>{yearName(list, y.year)}{y.pupils && <small className="library-year-pupils">{y.pupils}</small>}</span><small>{units} {units === 1 ? "unit" : "units"}</small></button>;
+            })}
+          </div>
+        ))}
       </nav>
       {/* Clicking the open unit again, or empty space among the units, closes it (Tim, 26 Nov). */}
-      <section className="library-units" aria-label={`Year ${year.year} units`} onClick={(e) => { if (unit && !(e.target as HTMLElement).closest("button, a, input") && !window.getSelection()?.toString()) setState({ unit: undefined, version: undefined }, true); }}>
-        <h2>Year {year.year}</h2>
-        <p className="library-hint">Units in teaching order. {year.sections.some((s) => s.estimate) ? "The term headings are estimates from where classes are now." : "This year group follows its own list of units."}</p>
-        {year.sections.map((section) => (
-          <div key={section.name} className="library-section">
+      <section className="library-units" aria-label={`${yearName(list, year.year)} units`} onClick={(e) => { if (shelf && !(e.target as HTMLElement).closest("button, a, input") && !window.getSelection()?.toString()) setState({ unit: undefined, version: undefined }, true); }}>
+        <h2>{yearName(list, year.year)}{year.pupils && <small className="library-year-for"> · {qualificationOf(year)} · for {year.pupils}</small>}</h2>
+        {/* Silent starters sit on their own between the year and its first term, with no heading (Tim, 3 Dec 2026). A course
+            outside GCSE shows the shelf only once it has a run. */}
+        {(qualificationOf(year) === GCSE || allRuns.length > 0) && <div className="library-section library-starter-section">
+          <div className="library-unit-grid">{extraShelf(STARTER_SHELF, "Silent starters", "SS", allRuns, `${allRuns.length} run${allRuns.length === 1 ? "" : "s"}`)}</div>
+        </div>}
+        {sections.map((section) => (
+          <div key={section.name} className={`library-section${course ? " is-level" : ""}`}>
             <h3>{section.name}{section.estimate && <em> (estimate)</em>}</h3>
+            {course && !section.units.length && <p className="library-hint">Nothing for {section.name} yet.</p>}
             <div className="library-unit-grid">
               {section.units.map((u) => {
                 const rows = lessonPlan(list, year.year, u.code, "Main", fb.threads);
                 const empty = !resourcesFor(list, year.year, u.code).length;
                 const versions = versionsOf(list, year.year, u.code).slice(1);
-                const lessonFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "lesson").length;
+                const asked = countState(rows, "requested");
+                const lessonFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "lesson").length - asked;
                 const unitFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "unit").length;
                 const now = year.now === u.code;
                 return (
-                  <button key={u.code} type="button" className={`library-unit${empty ? " is-empty" : ""}${now ? " has-now" : ""}`} aria-pressed={u.code === unit?.code} onClick={() => setState({ unit: u.code === unit?.code ? undefined : u.code, version: undefined }, true)}>
+                  <button key={u.code} type="button" className={`library-unit${empty ? " is-empty" : ""}${now ? " has-now" : ""}`} aria-pressed={u.code === unit?.code} onClick={() => pick(u.code)}>
                     {now && <span className="library-now">Now</span>}
                     <Ring rows={rows} starts={partStarts(u, rows)} label={ringLabel(u)} />
                     <span className="library-unit-text">
@@ -239,9 +376,11 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
                       <span className="library-unit-meta">
                         {summary(rows)}
                         {lessonFb > 0 && <> · <span className="library-fb">{lessonFb} feedback</span></>}
+                        {asked > 0 && <> · <span className="library-asked-count">{asked} requested</span></>}
                         {unitFb > 0 && <> · <span className="library-fb">{unitFb} unit comment{unitFb === 1 ? "" : "s"}</span></>}
                       </span>
                       {versions.length > 0 && <span className="library-pills">{versions.map((v) => <span key={v}>{v}</span>)}</span>}
+                      {(() => { const shared = placesOnUnit(list, places, year.year, u.code); return shared.length > 0 && <span className="library-class-chips">{shared.map(({ p, place }) => <span key={`${p.teacher}|${p.class}`} className="library-class-chip">{chipWords(p, place)}</span>)}</span>; })()}
                     </span>
                   </button>
                 );
@@ -249,9 +388,14 @@ function Shelves({ list, state, setState }: { list: Library; state: LibraryState
             </div>
           </div>
         ))}
+        <div className="library-section">
+          <h3>Other</h3>
+          <div className="library-unit-grid">{extraShelf(OTHER_SHELF, "Other", "OTH", other, "revision, boosters and one-offs")}</div>
+        </div>
       </section>
       <aside className="library-detail" aria-label="Unit resources">
-        {unit?.code === ONE_OFF_SHELF ? <OneOffDetail key={`${year.year}/oneoffs`} list={list} year={year.year} unit={unit} />
+        {shelf === STARTER_SHELF ? <StarterShelfDetail key={`${year.year}/starters`} list={list} year={year.year} open={(y, u) => setState({ year: y, unit: u, version: undefined }, true)} />
+          : shelf === OTHER_SHELF ? <OtherDetail key={`${year.year}/other`} list={list} year={year.year} setVersion={(v) => setState({ version: v })} version={state.version} openStarters={allRuns.length ? () => setState({ unit: STARTER_SHELF, version: undefined }, true) : undefined} />
           : unit ? <UnitDetail key={`${year.year}/${unit.code}`} list={list} year={year.year} unit={unit} version={state.version} setVersion={(v) => setState({ version: v })} />
           : <p className="library-hint">Choose a unit to see its booklets, answers and feedback here.</p>}
       </aside>
@@ -267,7 +411,7 @@ function FileLinks({ files, resource, present, at }: { files: LibraryFile[]; res
       {present && canPresent(files) && <a href={pageHref("library") + `?present=${encodeURIComponent(present)}${at ? `&at=${encodeURIComponent(at)}` : ""}`} className="library-file is-present" onClick={(e) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(present, at); }}><MonitorPlay size={14} aria-hidden="true" />Present</a>}
       {edit && <a href={edit} className="library-file is-edit" aria-label={`Edit ${resource!.title} in the Booklet builder`}><PencilLine size={13} aria-hidden="true" /> Edit</a>}
       {downloads(files).map((f) => (
-        <a key={f.href} href={fileHref(f)} className={`library-file${f.role === "answers" ? " is-answers" : ""}`} target={f.format === "pdf" ? "_blank" : undefined} rel="noreferrer" download={f.format === "docx" ? f.name : undefined}>{fileLabel(f)}</a>
+        <a key={f.href} href={fileHref(f)} className={`library-file${f.role === "answers" ? " is-answers" : ""}`} target={f.format === "pdf" ? "_blank" : undefined} rel="noreferrer" download={f.format === "docx" || f.format === "xlsx" ? f.name : undefined}>{fileLabel(f)}</a>
       ))}
     </span>
   );
@@ -284,10 +428,15 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
   const unitThread = fb.threads.get(threadKey(year, unit.code, version, null));
   const [message, setMessage] = useState("");
   const [unitBox, setUnitBox] = useState<boolean | null>(null);
-  // Adaptations (Tim, 28 Nov): which lesson's form is open (null is the whole unit), and the open requests.
+  // Series (Tim, 28 Nov and 1 Dec): which lesson's form is open (null is the whole unit), and the open requests.
   const [adapt, setAdapt] = useState<{ lesson: string | null } | null>(null);
   const [requests, setRequests] = useState<AdaptAsked[]>([]);
-  useEffect(() => { setMessage(""); setAdapt(null); }, [version]);
+  // New lessons (Tim, 1 Dec 2026): the lessons ticked to request, or null when the form is shut.
+  const [picking, setPicking] = useState<string[] | null>(null);
+  // The editors' Details grid (Tim, 9 Dec 2026): every lesson's details in one table, in place of the rows.
+  const [grid, setGrid] = useState(false);
+  const canGrid = fb.canAct && !!list.detailFields?.length && rows.some((r) => r.resource?.details);
+  useEffect(() => { setMessage(""); setAdapt(null); setPicking(null); }, [version]);
   useEffect(() => {
     if (!isSchemeUnit(unit.code)) return;
     let live = true;
@@ -298,7 +447,7 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
   const kinds = Object.fromEntries(others.map((v) => [v, resourcesFor(list, year, unit.code).find((r) => r.version === v && r.adaptation)?.adaptation?.kind as AdaptKind | undefined]));
   const form = (lesson: string | null, title: string) => (
     <AdaptForm key={lesson ?? "unit"} year={year} unit={unit.code} lesson={lesson} title={title} existing={others} current={version} kinds={kinds}
-      onCancel={() => setAdapt(null)} onSent={(a, words) => { setRequests((old) => [...old, a]); setAdapt(null); setMessage(words); }} />
+      onCancel={() => setAdapt(null)} onSent={(a, words) => { setRequests((old) => [...old, a]); setAdapt(null); setMessage(words); window.dispatchEvent(new Event(SERIES_SENT)); }} />
   );
   async function copyLink() {
     const link = new URL(pageHref("library") + writeState({ year, unit: unit.code, version, view: "shelves", q: "" }), location.origin).href;
@@ -320,26 +469,29 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
       }
       const url = URL.createObjectURL(new Blob([zipSync(entries, { level: 0 }) as BlobPart], { type: "application/zip" }));
       const a = document.createElement("a");
-      a.href = url; a.download = `Year-${year}-${unit.code}${version === "Main" ? "" : `-${version.replace(/\W+/g, "-")}`}-booklets.zip`; a.click();
+      a.href = url; a.download = `${yearName(list, year).replace(/\W+/g, "-")}-${unit.code}${version === "Main" ? "" : `-${version.replace(/\W+/g, "-")}`}-booklets.zip`; a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       setMessage("Download started.");
     } catch (e) { setMessage(`A file could not be downloaded (${(e as Error).message}). Try again, or open the files one at a time.`); }
   }
   const scheme = isSchemeUnit(unit.code);
+  const open = scheme && version === "Main" && !fb.off ? requestable(rows).map((r) => r.code) : [];
+  // Up to ten at a time, as the Worker takes (docs/content/RESOURCE-LIBRARY.md).
+  const toggle = (code: string) => setPicking((p) => (p?.includes(code) ? p.filter((c) => c !== code) : (p?.length ?? 0) >= 10 ? p : [...(p ?? []), code].sort((a, b) => a.localeCompare(b, "en", { numeric: true }))));
   const showUnitBox = scheme && !fb.off && (unitBox ?? !!unitThread);
   return (
     <>
       <h2>{scheme ? `${unit.code} ${unit.title}` : unit.title}</h2>
-      <p className="library-hint">Year {year} · {rows.length} {scheme ? "lessons" : "booklets"} · {summary(rows)}</p>
+      <p className="library-hint">{yearName(list, year)}{(() => { const y = list.years.find((x) => x.year === year); const level = y && qualificationOf(y) !== GCSE ? sectionOf(list, year, unit.code) : undefined; return level ? ` · ${level}` : ""; })()} · {rows.length} {scheme ? "lessons" : "booklets"} · {summary(rows)}</p>
       {versions.length > 1 && (
         <>
-          <div className="library-tabs" role="group" aria-label="Adaptations">
+          <div className="library-tabs" role="group" aria-label="Series">
             {versions.map((v) => {
               const flagged = lessonPlan(list, year, unit.code, v, fb.threads).some((r) => r.state === "feedback");
               return <button key={v} type="button" aria-pressed={v === version} onClick={() => setVersion(v)}>{v}{flagged && <i className="library-dot" aria-label="has feedback" />}</button>;
             })}
           </div>
-          <p className="library-hint">{version === "Main" ? "Each adaptation sits beside Main and is checked on its own." : "Each adaptation sits beside Main and is checked on its own. Lessons it leaves as they are show Main, greyed."}</p>
+          <p className="library-hint">{version === "Main" ? "Each series sits beside Main and is checked on its own." : "Each series sits beside Main and is checked on its own. Lessons it leaves as they are show Main, greyed."}</p>
         </>
       )}
       <div className="library-actions">
@@ -353,68 +505,169 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
       {adapt?.lesson === null && form(null, unit.title)}
       {requests.length > 0 && (
         <div className="library-asked">
-          <p className="library-adapt-label">Adaptations asked for</p>
+          <p className="library-adapt-label">Series asked for</p>
           <ul>{requests.map((a) => <li key={`${a.number}-${a.name}-${a.lesson}`}><b>{a.name}</b> · {a.lesson ?? "whole unit"} · {a.mine ? "you" : a.who}, {day(a.when)}</li>)}</ul>
         </div>
       )}
       {showUnitBox && <ThreadView target={{ year, unit: unit.code, version, lesson: null }} thread={unitThread} />}
+      {open.length > 0 && (
+        <div className="library-request-bar">
+          <Plus size={16} aria-hidden="true" />
+          <span><b>{open.length} lesson{open.length === 1 ? "" : "s"} not made yet.</b> {picking ? "Tick the ones a class needs." : "A teacher can ask for them to be built."}</span>
+          {picking ? <span className="library-hint">{picking.length} ticked{picking.length >= 10 ? " (up to 10 at a time)" : ""}</span> : <button type="button" className="library-chip is-blue" onClick={() => setPicking([])}>Request lessons</button>}
+        </div>
+      )}
+      {picking && <RequestForm year={year} yearLabel={yearName(list, year)} unit={unit.code} picked={picking.filter((c) => open.includes(c))} onCancel={() => setPicking(null)}
+        onSent={(_, words) => { setPicking(null); setMessage(words); fb.reload(); }} onPartly={(done) => { setPicking((p) => p?.filter((c) => !done.includes(c)) ?? null); fb.reload(); }} />}
       {(ranges ?? [{ name: "", start: 0, end: rows.length - 1, from: "", to: "" }]).map((p) => {
         const booklet = booklets.find((b) => (p.name ? b.part === p.name : !b.part)) ?? (ranges ? undefined : booklets[0]);
         if (!booklet) return null;
         return (
           <div key={p.name || "whole"} className="library-part">
             <div className="library-part-head"><span>{p.name ? `${p.name} · ${p.from} to ${p.to}` : "Unit booklet"}</span><Squares rows={rows.slice(p.start, p.end + 1)} /></div>
-            <BookletLine booklet={booklet} year={year} unit={unit.code} version={version} heading={p.name ? "" : unit.title} />
+            <BookletLine booklet={booklet} year={year} unit={unit.code} version={version} heading={p.name || unit.title} />
           </div>
         );
       })}
-      {!items.length && <p className="library-hint">Nothing made yet for this {version === "Main" ? "unit" : "adaptation"}. Its lessons are listed below.</p>}
-      <ul className="library-rows">
+      {!items.length && <p className="library-hint">Nothing made yet for this {version === "Main" ? "unit" : "series"}. Its lessons are listed below.</p>}
+      {canGrid && (
+        <div className="library-rows-view" role="group" aria-label="Show lessons as">
+          <button type="button" aria-pressed={!grid} onClick={() => setGrid(false)}>List</button>
+          <button type="button" aria-pressed={grid} onClick={() => setGrid(true)}>Details</button>
+        </div>
+      )}
+      {canGrid && grid ? <DetailsGrid list={list} rows={rows} /> : <ul className="library-rows">
         {rows.map((row, i) => {
           const canAdapt = scheme && !!row.code && !!(row.resource || row.main);
-          return <LessonLine key={row.code || row.resource?.id} row={row} year={year} unit={unit.code} version={version} part={ranges?.find((p) => p.start === i)?.name}
+          const pick = open.includes(row.code) ? { on: !!picking?.includes(row.code), picking: !!picking, toggle: () => (picking ? toggle(row.code) : setPicking([row.code])) } : undefined;
+          return <LessonLine key={row.code || row.resource?.id} row={row} year={year} unit={unit.code} version={version} part={ranges?.find((p) => p.start === i)?.name} pick={pick}
             onAdapt={canAdapt ? () => setAdapt(adapt?.lesson === row.code ? null : { lesson: row.code }) : undefined} adapting={canAdapt && adapt?.lesson === row.code ? form(row.code, row.title) : null} />;
         })}
-      </ul>
+      </ul>}
     </>
   );
 }
 
 /**
- * The One-offs shelf (Tim, 28 Nov): mock revision, follow-up sheets, silent starters and other material that is not a unit
- * lesson. Each shows its class, the day it is used and who asked; no versions. It folds into Past one-offs 7 days after
- * that day, unless it is Kept. Keep as booklet asks for it to be rebuilt as a real booklet in a unit, with versions.
+ * Other (Tim, 2 Dec 2026): everything that is neither a unit lesson nor a starter run, at the bottom of each year until
+ * formats settle: one-offs for one class and one day (mock revision, follow-up sheets), then the Review unit's
+ * revision lessons, boosters and cover lessons. Cover is still reached mainly through the Cover button.
  */
-function OneOffDetail({ list, year, unit }: { list: Library; year: number; unit: LibraryUnit }) {
-  const del = useContext(DeleteContext);
+function OtherDetail({ list, year, version, setVersion, openStarters }: { list: Library; year: number; version?: string; setVersion: (v: string) => void; openStarters?: () => void }) {
   const { current, kept, past } = oneOffs(list, year);
-  const { mine, others } = starterRuns(list, year, del.me);
-  const isRun = (r: Resource) => !!r.starter;
+  const plain = (rs: Resource[]) => rs.filter((r) => !r.starter);
   const card = (r: Resource) => <OneOffCard key={r.id} r={r} year={year} />;
+  const review = unitOf(list, year, REVIEW_UNIT);
+  const nothing = !plain([...current, ...kept, ...past]).length && !(review && resourcesFor(list, year, REVIEW_UNIT).length);
   return (
     <>
-      <h2>{unit.title}</h2>
-      {mine.length > 0 && <>
-        <h3 className="library-oneoff-head">My silent starters</h3>
-        <p className="library-hint">One file a run: page n is starter n. Present opens each class on its starter for today, and L goes on to the lesson.</p>
-        <ul className="library-rows">{mine.map(card)}</ul>
-      </>}
-      {del.canDelete && others.length > 0 && (
+      <h2>Other</h2>
+      <p className="library-hint">{yearName(list, year)} · revision, boosters, mock revision and material for one class and one day. Cover lessons are also in Cover, at the top of the page.</p>
+      {/* Notices and older links for a starter run still name the one-offs shelf, which now opens here. */}
+      {openStarters && <p className="library-hint">Silent starter runs have their own shelf: <button type="button" className="library-link" onClick={openStarters}>Silent starters</button></p>}
+      {nothing && <p className="library-hint">Nothing here yet.</p>}
+      {plain(current).length > 0 && <ul className="library-rows">{plain(current).map(card)}</ul>}
+      {plain(kept).length > 0 && <><h3 className="library-oneoff-head">Kept</h3><ul className="library-rows">{plain(kept).map(card)}</ul></>}
+      {plain(past).length > 0 && (
         <details className="library-oneoff-past">
-          <summary>Other teachers' silent starters ({others.length}), shown to library editors only</summary>
-          <ul className="library-rows">{others.map(card)}</ul>
+          <summary>Past one-offs ({plain(past).length})</summary>
+          <ul className="library-rows">{plain(past).map(card)}</ul>
         </details>
       )}
-      <p className="library-hint">Year {year} · material for one class and one day: mock revision, follow-up sheets. Each folds into Past one-offs 7 days after it is used, unless it is kept.</p>
-      {current.some((r) => !isRun(r)) ? <ul className="library-rows">{current.filter((r) => !isRun(r)).map(card)}</ul> : <p className="library-hint">Nothing for the coming days.</p>}
-      {kept.some((r) => !isRun(r)) && <><h3 className="library-oneoff-head">Kept</h3><ul className="library-rows">{kept.filter((r) => !isRun(r)).map(card)}</ul></>}
-      {past.some((r) => !isRun(r)) && (
+      {review && resourcesFor(list, year, REVIEW_UNIT).length > 0 && <div className="library-other-review"><UnitDetail list={list} year={year} unit={review} version={version} setVersion={setVersion} /></div>}
+    </>
+  );
+}
+
+/**
+ * Silent starters (Tim, 2 Dec 2026): each year's first shelf, shared with all maths staff, laid out like a unit's lessons.
+ * Newest runs first, named by their maths; a run not added to for three weeks folds into Older runs.
+ */
+function StarterShelfDetail({ list, year, open }: { list: Library; year: number; open: (year: number, unit: string) => void }) {
+  const { current, older } = starterShelf(list, year);
+  const all = [...current, ...older];
+  const ready = all.filter((r) => r.status === "ready").length, waiting = all.length - ready;
+  const row = (r: Resource) => <StarterRunRow key={r.id} r={r} list={list} open={open} />;
+  return (
+    <>
+      <h2>Silent starters</h2>
+      <p className="library-hint">{yearName(list, year)} · {all.length} run{all.length === 1 ? "" : "s"} · newest first{all.length > 0 && ` · ${ready} of ${all.length} ready${waiting ? ` · ${waiting} waiting` : ""}`}</p>
+      <p className="library-hint">Present opens each class on its starter for today, and L goes on to the lesson. The numbers open one starter. Print one gives that starter twice on A4; Print all gives every starter, two different ones a sheet (print with Collate off, then cut once).</p>
+      {!all.length && <p className="library-hint">No silent starters for {yearName(list, year)} yet. Make a run in the Starter tool and save it to the library.</p>}
+      {current.length > 0 && <ul className="library-rows">{current.map(row)}</ul>}
+      {older.length > 0 && (
         <details className="library-oneoff-past">
-          <summary>Past one-offs ({past.filter((r) => !isRun(r)).length})</summary>
-          <ul className="library-rows">{past.filter((r) => !isRun(r)).map(card)}</ul>
+          <summary>Older runs ({older.length})</summary>
+          <ul className="library-rows">{older.map(row)}</ul>
         </details>
       )}
     </>
+  );
+}
+
+/** One starter run, like a lesson row: status and feedback, then Present, a button per starter, the print files and the lessons it draws on. */
+function StarterRunRow({ r, list, open }: { r: Resource; list: Library; open: (year: number, unit: string) => void }) {
+  const fb = useContext(FeedbackContext);
+  const del = useContext(DeleteContext);
+  const present = useContext(PresentContext);
+  const t: Target = { year: r.year, unit: ONE_OFF_SHELF, version: "Main", lesson: null, booklet: r.id };
+  const thread = fb.threads.get(threadKey(r.year, ONE_OFF_SHELF, "Main", null, r.id));
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const mayDelete = del.canDelete || (!!r.owner && !!del.me && r.owner.toLowerCase() === del.me);
+  const numbers = starterNumbers(r);
+  const pupil = r.files.find((f) => f.role === "pupil" && f.format === "pdf");
+  const answers = r.files.filter((f) => f.role === "answers");
+  const pills = lessonPills(list, r);
+  const name = runName(r);
+  async function remove() {
+    setBusy(true); setMessage("");
+    try { await del.remove(r.id); } catch (e) { setMessage((e as Error).message); setBusy(false); setSure(false); }
+  }
+  async function print(which: "one" | "all", index = 0) {
+    if (!pupil) return;
+    setMessage("");
+    const tab = window.open("", "_blank"); // Inside the click, before anything loads, so a pop-up blocker lets it through.
+    try {
+      const { openPrintFile, printAll, printOne } = await import("./starterPrint");
+      const stem = pupil.name.replace(/_pupil\.pdf$/, "");
+      await openPrintFile(tab, fileHref(pupil), (bytes) => (which === "one" ? printOne(bytes, index) : printAll(bytes)), which === "one" ? `${stem}_starter-${numbers[index]}.pdf` : `${stem}_all.pdf`);
+    } catch (e) { tab?.close(); setMessage((e as Error).message); }
+  }
+  const meta = [starterSpan(r), r.classes?.length && `for ${r.classes.join(", ")}`, r.askedBy && `by ${r.askedBy}`].filter(Boolean).join(" · ");
+  const title = <><b>{name}</b> <span className="library-oneoff-meta">{meta}</span></>;
+  const openStarter = (page: number) => (e: React.MouseEvent<HTMLAnchorElement>) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); present(r.id, undefined, page); };
+  const href = (page?: number) => pageHref("library") + `?present=${encodeURIComponent(r.id)}${page ? `&page=${page}` : ""}`;
+  const files = (
+    <span className="library-files library-starter-files">
+      {canPresent(r.files) && <a href={href()} className="library-file is-present" onClick={openStarter(0)}><MonitorPlay size={14} aria-hidden="true" />Present</a>}
+      {canPresent(r.files) && <span className="library-starter-numbers" role="group" aria-label={`Open one starter of ${name}`}>
+        {[1, 2, 3, 4, 5, 6].map((n) => { const page = numbers.indexOf(n) + 1; return page ? <a key={n} href={href(page)} className="library-starter-number" title={`Open starter ${n}`} aria-label={`Open starter ${n}`} onClick={openStarter(page)}>{n}</a> : <span key={n} className="library-starter-number is-missing" title={`Starter ${n} is not in the library`}>{n}</span>; })}
+      </span>}
+      {pupil && <details className="library-print-menu">
+        <summary className="library-file"><Printer size={13} aria-hidden="true" />Print one</summary>
+        <span className="library-print-list">{numbers.map((n, i) => <button key={n} type="button" onClick={(e) => { (e.currentTarget.closest("details") as HTMLDetailsElement).open = false; void print("one", i); }}>Starter {n}<small>twice on A4</small></button>)}</span>
+      </details>}
+      {pupil && numbers.length > 1 && <button type="button" className="library-file" onClick={() => void print("all")} title="Two different starters a sheet. Print with Collate off, then cut once."><Printer size={13} aria-hidden="true" />Print all {numbers.length}</button>}
+      {answers.map((f) => <a key={f.href} href={fileHref(f)} className="library-file is-answers" target="_blank" rel="noreferrer">Answers</a>)}
+    </span>
+  );
+  return (
+    <li className={`library-row is-${thread ? "feedback" : r.status} library-starter-run`}>
+      {fb.off ? <><div className="library-row-main"><i className={`library-sq is-${r.status}`} aria-hidden="true" /><span className="library-row-text"><span className="library-row-title">{title}</span><span className="library-row-state">{stateNames[r.status]} · {day(r.updated)}</span></span></div>{files}</>
+        : <MadeRow t={t} r={r} thread={thread} title={title} files={files} />}
+      {pills.length > 0 && <span className="library-lesson-pills" aria-label="Lessons the questions draw on">
+        {pills.map((p, i) => p.code && p.year && p.unit
+          ? <button key={p.code} type="button" className="library-lesson-pill" title={`${p.code} ${p.title ?? ""}`.trim()} onClick={() => open(p.year!, p.unit!)}><b>{p.code}</b> {p.name}</button>
+          : <span key={`${p.code ?? ""}${i}`} className="library-lesson-pill is-untagged" title="No scheme lesson linked yet">{p.code ? <><b>{p.code}</b> {p.name}</> : `${p.name}: no lesson yet`}</span>)}
+      </span>}
+      {mayDelete && <span className="library-actions">
+        {!sure ? <button type="button" className="library-chip" disabled={busy} onClick={() => setSure(true)}><Trash2 size={13} aria-hidden="true" />Delete</button>
+          : <><span className="library-hint">Delete it from the library? Its files are kept.</span><button type="button" className="library-chip" disabled={busy} onClick={() => void remove()}>Yes, delete it</button><button type="button" className="library-chip" disabled={busy} onClick={() => setSure(false)}>Keep it</button></>}
+      </span>}
+      {message && <p className="library-status" role="status">{message}</p>}
+    </li>
   );
 }
 
@@ -460,19 +713,16 @@ type Ask = null | "waiting" | "checked";
 
 /**
  * The status switch (Tim, 25 Nov): Waiting (clock) · Feedback (speech bubble, a moon when queued) · Checked (tick), the lit part always in the row's
- * colour. Editors tap a part to set it; colleagues see the lit part as a label. Feedback lights at once and opens the comment
- * box and sticks once a comment is sent; Waiting is the undo. On narrow screens only the lit part keeps its word.
+ * colour. Any teacher taps a part to set it (Tim, 8 Dec 2026: anyone may check a lesson; closing comments stays with
+ * editors). Feedback lights at once and opens the comment box and sticks once a comment is sent; Waiting is the undo.
+ * On narrow screens only the lit part keeps its word.
  */
-function StatusSwitch({ status, queued, canAct, busy, label, onPick }: { status: "waiting" | "feedback" | "ready"; queued: boolean; canAct: boolean; busy: boolean; label: string; onPick: (to: "waiting" | "feedback" | "ready") => void }) {
+function StatusSwitch({ status, queued, busy, label, onPick }: { status: "waiting" | "feedback" | "ready"; queued: boolean; busy: boolean; label: string; onPick: (to: "waiting" | "feedback" | "ready") => void }) {
   const parts = [
     { to: "waiting", Icon: Clock, word: "Waiting" },
     { to: "feedback", Icon: queued ? Moon : MessageSquare, word: "Feedback" },
     { to: "ready", Icon: Check, word: "Checked" },
   ] as const;
-  if (!canAct) {
-    const on = parts.find((p) => p.to === status)!;
-    return <span className={`library-switch is-label is-${status}`}><span className="on"><on.Icon size={14} aria-hidden="true" />{on.word}</span></span>;
-  }
   return (
     <span className={`library-switch is-${status}`} role="group" aria-label={`Status of ${label}`}>
       {parts.map((p) => (
@@ -505,12 +755,15 @@ function useStatus(t: Target, r: Resource, thread: Thread | undefined) {
   }
   const base = { year: t.year, unit: t.unit, version: t.version, lesson: t.lesson, booklet: t.booklet ?? null, id: r.id, updated: r.updated };
   const toChecked = (cancelQueued = false) => run({ action: "check", ...base, close: !!thread, cancelQueued });
+  // Open comments are closed only by an editor; a colleague says it is fine now in a comment.
+  const editorCloses = "This has open comments, so an editor closes them. Add a comment if it is fine now.";
   const toWaiting = () => run(...[thread && { action: "no-change", ...base } as FeedbackAction, r.checked && { action: "uncheck", ...base } as FeedbackAction].filter((a): a is FeedbackAction => !!a));
   function pick(to: "waiting" | "feedback" | "ready") {
     // While unsent feedback is being written, Waiting cancels it and Checked replaces it.
     if (draft && !thread && to !== "feedback") { setDraft(false); setOpen(false); if (to === "waiting") return; }
     if (to === status) { if (to === "feedback") setOpen(true); return; }
     if (to === "feedback") { setDraft(true); setOpen(true); setMessage(""); return; }
+    if (thread && !fb.canAct) { setMessage(editorCloses); return; }
     if (to === "ready") { if (thread?.queued) setAsk("checked"); else void toChecked(); return; }
     if (thread) setAsk("waiting");
     else if (r.checked) void toWaiting();
@@ -543,16 +796,17 @@ function CommentCount({ thread, open, setOpen }: { thread?: Thread; open: boolea
   return <button type="button" className="library-count" aria-expanded={open} aria-label={`${n} comment${n === 1 ? "" : "s"}`} onClick={() => setOpen(!open)}><MessageSquare size={14} aria-hidden="true" />{n}</button>;
 }
 
-function LessonLine({ row, year, unit, version, part, onAdapt, adapting }: { row: LessonRow; year: number; unit: string; version: string; part?: string; onAdapt?: () => void; adapting?: React.ReactNode }) {
+type RowPick = { on: boolean; picking: boolean; toggle: () => void };
+function LessonLine({ row, year, unit, version, part, onAdapt, adapting, pick }: { row: LessonRow; year: number; unit: string; version: string; part?: string; onAdapt?: () => void; adapting?: React.ReactNode; pick?: RowPick }) {
   const fb = useContext(FeedbackContext);
   const r = row.resource;
   const [history, setHistory] = useState(false);
   return (
-    <li className={`library-row is-${row.main ? "main" : row.state}`}>
+    <li className={`library-row is-${row.main ? "main" : row.state}${pick?.on ? " is-picked" : ""}`}>
       {part && <p className="library-part-label">{part}</p>}
       {row.main ? <MainRow row={row} main={row.main} onAdapt={onAdapt} />
         : r && row.code && !fb.off ? <MadeRow t={{ year, unit, version, lesson: row.code }} r={r} thread={row.thread} title={<><b>{row.code}</b> {row.title}</>} history={history} setHistory={setHistory} onAdapt={onAdapt} />
-        : <PlainRow row={row} t={{ year, unit, version, lesson: row.code || null }} history={history} setHistory={setHistory} onAdapt={onAdapt} />}
+        : <PlainRow row={row} t={{ year, unit, version, lesson: row.code || null }} history={history} setHistory={setHistory} onAdapt={onAdapt} pick={pick} />}
       {adapting}
     </li>
   );
@@ -560,7 +814,15 @@ function LessonLine({ row, year, unit, version, part, onAdapt, adapting }: { row
 
 const AdaptLink = ({ onAdapt }: { onAdapt?: () => void }) => (onAdapt ? <>{" · "}<button type="button" className="library-link" onClick={onAdapt}><SlidersHorizontal size={13} aria-hidden="true" />Adapt</button></> : null);
 
-/** A lesson an adaptation leaves as it is: Main's booklet, greyed, so the whole unit reads in one list. */
+/** The Model pill and the lesson details button at the end of a made lesson's state line (Tim, 9 Dec 2026). */
+function LessonExtras({ r, label }: { r: Resource; label: string }) {
+  const list = useContext(ListContext);
+  const fb = useContext(FeedbackContext);
+  if (!list || !r.details) return null;
+  return <span className="library-extras"><ModelPill r={r} /><DetailsButton list={list} r={r} label={label} editor={fb.canAct} /></span>;
+}
+
+/** A lesson a series leaves as it is: Main's booklet, greyed, so the whole unit reads in one list. */
 function MainRow({ row, main, onAdapt }: { row: LessonRow; main: Resource; onAdapt?: () => void }) {
   return (
     <>
@@ -576,22 +838,41 @@ function MainRow({ row, main, onAdapt }: { row: LessonRow; main: Resource; onAda
   );
 }
 
-function MadeRow({ t, r, thread, title, history, setHistory, onAdapt }: { t: Target; r: Resource; thread?: Thread; title: React.ReactNode; history?: boolean; setHistory?: (v: boolean) => void; onAdapt?: () => void }) {
+function MadeRow({ t, r, thread, title, history, setHistory, onAdapt, files }: { t: Target; r: Resource; thread?: Thread; title: React.ReactNode; history?: boolean; setHistory?: (v: boolean) => void; onAdapt?: () => void; files?: React.ReactNode }) {
   const fb = useContext(FeedbackContext);
   const s = useStatus(t, r, thread);
   const label = t.lesson ?? t.booklet ?? r.title;
+  // Shown only to those who commented, until the version is checked, commented on again or replaced.
+  const found = fb.rebuilt.get(threadKey(t.year, t.unit, t.version, t.lesson, t.booklet));
+  const rebuilt = found && !found.checked && !thread && !r.checked && found.updated === r.updated ? found : undefined;
+  const [changed, setChanged] = useState(false);
   return (
     <>
       <div className="library-row-main">
         <i className={`library-sq is-${s.status}`} aria-hidden="true" />
         <span className="library-row-text">
           <span className="library-row-title">{title}</span>
-          <span className={`library-row-state is-${s.status}`}>{s.who}{setHistory && <>{" · "}<button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button></>}<AdaptLink onAdapt={onAdapt} /></span>
+          <span className={`library-row-state is-${s.status}`}>{versionTag(r) && <span className="library-vtag">{versionTag(r)}</span>}{s.who}{setHistory && <>{" · "}<button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button></>}<AdaptLink onAdapt={onAdapt} />{t.lesson && <LessonExtras r={r} label={t.lesson} />}</span>
         </span>
-        <StatusSwitch status={s.status} queued={!!thread?.queued} canAct={fb.canAct} busy={s.busy} label={label} onPick={s.pick} />
+        <StatusSwitch status={s.status} queued={!!thread?.queued} busy={s.busy} label={label} onPick={s.pick} />
         <CommentCount thread={thread} open={s.open} setOpen={s.setOpen} />
       </div>
-      <FileLinks files={r.files} resource={r} present={r.id} />
+      {rebuilt && (
+        <div className="library-rebuilt">
+          <span className="library-rebuilt-chip"><RotateCcw size={13} aria-hidden="true" />{rebuilt.built ? "Built from your request" : "Rebuilt from your feedback"}</span>
+          <span className="library-row-state">{versionTag(r) ? `${versionTag(r)} is ready` : `${day(rebuilt.updated)} · ready for you to look at`}</span>
+          <button type="button" className="library-link is-teal" aria-expanded={changed} onClick={() => setChanged(!changed)}>What changed</button>
+          {changed && (
+            <div className="library-rebuilt-changed">
+              {rebuilt.note && <p>{rebuilt.note}</p>}
+              {rebuilt.mine.length > 0 && <span className="library-who">Your comment{rebuilt.mine.length === 1 ? "" : "s"}, {day(rebuilt.mine[0].when)}</span>}
+              {rebuilt.mine.map((c, i) => <q key={i}>{c.text}</q>)}
+              <p className="library-hint">Tap Checked if it is right now, or Feedback to ask for more. The earlier version is in History.</p>
+            </div>
+          )}
+        </div>
+      )}
+      {files ?? <FileLinks files={r.files} resource={r} present={r.id} />}
       {history && <HistoryList resource={r} year={t.year} unit={t.unit} version={t.version} />}
       {s.confirm}
       {s.message && <p className="library-status" role="status">{s.message}</p>}
@@ -601,22 +882,28 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt }: { t: Tar
 }
 
 /** A lesson not made yet (anyone can ask for it), or a row when feedback is off. */
-function PlainRow({ row, t, history, setHistory, onAdapt }: { row: LessonRow; t: Target; history: boolean; setHistory: (v: boolean) => void; onAdapt?: () => void }) {
+function PlainRow({ row, t, history, setHistory, onAdapt, pick }: { row: LessonRow; t: Target; history: boolean; setHistory: (v: boolean) => void; onAdapt?: () => void; pick?: RowPick }) {
   const fb = useContext(FeedbackContext);
   const r = row.resource;
   const [open, setOpen] = useState<boolean | null>(null);
   const canAsk = !r && !!row.code && !fb.off;
-  const shown = canAsk && (open ?? !!row.thread);
+  const asked = row.thread;
+  // A requested lesson's thread opens on demand; an older "Ask for this" thread opens by itself, as before.
+  const shown = canAsk && (open ?? (!!asked && !asked.newLesson));
   return (
     <>
-      <div className="library-row-main">
+      <div className={`library-row-main${pick?.picking ? " has-tick" : ""}`}>
+        {pick?.picking && <input type="checkbox" className="library-tick" checked={pick.on} onChange={pick.toggle} aria-label={`Request ${row.code}`} />}
         <i className={`library-sq is-${row.state}`} aria-hidden="true" />
         <span className="library-row-text">
           <span className="library-row-title">{row.code && <b>{row.code}</b>} {row.title}</span>
-          {r && <span className="library-row-state">{stateNames[r.status]} · {day(r.updated)} <button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button><AdaptLink onAdapt={onAdapt} /></span>}
-          {!r && row.thread && <span className="library-row-state"><Hand size={13} aria-hidden="true" />Asked for by {row.thread.comments[0]?.who ?? "a colleague"}</span>}
+          {r && <span className="library-row-state">{versionTag(r) && <span className="library-vtag">{versionTag(r)}</span>}{stateNames[r.status]} · {day(r.updated)} <button type="button" className="library-link" aria-expanded={history} onClick={() => setHistory(!history)}><History size={13} aria-hidden="true" />{r.history.length ? `${r.history.length} earlier version${r.history.length === 1 ? "" : "s"}` : "History"}</button><AdaptLink onAdapt={onAdapt} /><LessonExtras r={r} label={row.code || r.title} /></span>}
+          {!r && asked?.newLesson && <span className="library-row-state is-requested">{asked.queued && <span className="library-request-chip"><Moon size={13} aria-hidden="true" />New build tonight</span>}{requestWords(asked, day)} · {asked.queued ? "in tonight's build queue" : "waiting to be queued"}</span>}
+          {!r && asked && !asked.newLesson && <span className="library-row-state"><Hand size={13} aria-hidden="true" />Asked for by {asked.comments[0]?.who ?? "a colleague"}</span>}
+          {!r && !asked && pick && !pick.picking && <span className="library-row-state">Not made yet</span>}
         </span>
-        {canAsk && (row.thread ? <CommentCount thread={row.thread} open={!!shown} setOpen={setOpen} /> : <button type="button" className="library-chip" aria-expanded={!!shown} onClick={() => setOpen(!shown)}><Hand size={14} aria-hidden="true" />Ask for this</button>)}
+        {canAsk && pick && !pick.picking && <button type="button" className="library-chip is-blue" onClick={pick.toggle}><Plus size={14} aria-hidden="true" />Request</button>}
+        {canAsk && asked && <CommentCount thread={asked} open={!!shown} setOpen={setOpen} />}
       </div>
       {r && <FileLinks files={r.files} resource={r} present={r.id} />}
       {r && history && <HistoryList resource={r} year={t.year} unit={t.unit} version={t.version} />}
@@ -630,10 +917,11 @@ function BookletLine({ booklet, year, unit, version, heading }: { booklet: Resou
   const fb = useContext(FeedbackContext);
   const name = bookletName(booklet);
   const thread = fb.threads.get(threadKey(year, unit, version, null, name));
+  const [history, setHistory] = useState(false);
   if (fb.off) return <FileLinks files={booklet.files} resource={booklet} present={booklet.id} />;
   return (
     <div className={`library-row is-booklet is-${thread ? "feedback" : booklet.status}`}>
-      <MadeRow t={{ year, unit, version, lesson: null, booklet: name }} r={booklet} thread={thread} title={<><BookOpen size={15} aria-hidden="true" /> <b>Unit booklet</b> {heading}</>} />
+      <MadeRow t={{ year, unit, version, lesson: null, booklet: name }} r={booklet} thread={thread} title={<><BookOpen size={15} aria-hidden="true" /> <b>Whole booklet</b> {heading}</>} history={history} setHistory={setHistory} />
     </div>
   );
 }
@@ -648,10 +936,10 @@ function HistoryList({ resource: r, year, unit, version }: { resource: Resource;
   }
   return (
     <div className="library-history">
-      <div className="library-history-row"><span><b>{day(r.updated)}</b> <span className="library-current">Current</span>{r.note && <small>{r.note}</small>}</span></div>
+      <div className="library-history-row"><span>{versionTag(r) && <b className="library-vnum">{versionTag(r)}</b>}<b>{day(r.updated)}</b> <span className="library-current">Current</span>{r.note && <small>{r.note}</small>}</span></div>
       {r.history.map((old) => (
         <div key={old.updated + (old.files[0]?.href ?? "")} className="library-history-row">
-          <span><b>{day(old.updated)}</b>{old.note && <small>{old.note}</small>}</span>
+          <span>{versionTag(old) && <b className="library-vnum">{versionTag(old)}</b>}<b>{day(old.updated)}</b>{old.note && <small>{old.note}</small>}</span>
           <FileLinks files={old.files} present={r.id} at={buildAt(old.updated, old.files)} />
           {fb.canAct && r.lesson && <button type="button" className="library-chip" onClick={() => restore(old.updated)}>Make current again</button>}
         </div>
@@ -667,6 +955,8 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
   const { year, unit, version, lesson } = target;
   const booklet = target.booklet ?? null;
   const [text, setText] = useState("");
+  // Whole-booklet comments may name the pages they are about (Tim, 1 Dec 2026); sent as a first line.
+  const [pages, setPages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   // A deleted comment hides at once and is only sent after a few seconds, so Undo is instant.
@@ -677,7 +967,7 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
   useEffect(() => () => { for (const [id, t] of timers.current) { window.clearTimeout(t); pending.current.get(id)?.(); } }, []);
   async function run(action: FeedbackAction["action"], done: string) {
     setBusy(true); setMessage("");
-    try { await fb.act({ action, year, unit, version, lesson, booklet, text: action === "comment" ? text : undefined }); if (action === "comment") { setText(""); onSent?.(); } setMessage(done); }
+    try { await fb.act({ action, year, unit, version, lesson, booklet, text: action === "comment" ? withPages(pages, text) : undefined }); if (action === "comment") { setText(""); setPages([]); onSent?.(); } setMessage(done); }
     catch (e) { setMessage((e as Error).message); }
     finally { setBusy(false); }
   }
@@ -692,85 +982,36 @@ function ThreadView({ target, thread, onSent, onClose, ask = false }: { target: 
   }
   function undo(id: number) { window.clearTimeout(timers.current.get(id)); timers.current.delete(id); pending.current.delete(id); setGone((g) => g.filter((x) => x !== id)); }
   const forUnit = lesson === null && !booklet;
-  const name = forUnit ? "this unit" : booklet ? `the unit booklet${booklet === "Unit booklet" ? "" : ` (${booklet})`}` : lesson;
+  const name = forUnit ? "this unit" : booklet ? `the whole booklet${booklet === "Unit booklet" ? "" : ` ${booklet}`}` : lesson;
   return (
     <div className={`library-thread${forUnit ? " is-unit" : ""}`} role="group" aria-label={forUnit ? "Feedback on this unit" : booklet ? `Feedback on ${name}` : `Feedback on ${lesson}`}>
       {forUnit && <p className="library-thread-label">Unit structure: objectives, lesson order, combining or splitting lessons, where the unit sits</p>}
-      {booklet && <p className="library-thread-label">The unit booklet's own pages: cover, contents, topic introduction, Know it, Do it, and how the lessons are put together</p>}
+      {booklet && <p className="library-thread-label">The whole booklet: cover, contents, topic introduction, Know it, Do it, and how the lessons fit together. Comments about one lesson's pages go on that lesson's row.</p>}
       {thread?.comments.length ? thread.comments.map((c, i) => c.id !== undefined && gone.includes(c.id)
         ? <div key={c.id} className="library-comment is-gone"><span className="library-who">Comment deleted · <button type="button" className="library-link" onClick={() => undo(c.id!)}>Undo</button></span></div>
         : <div key={c.id ?? i} className="library-comment"><span className="library-who"><b>{c.who}</b> · {day(c.when)}{c.mine && c.id !== undefined && <button type="button" className="library-link library-delete" onClick={() => remove(c.id!)} aria-label={`Delete your comment from ${day(c.when)}`}><Trash2 size={12} aria-hidden="true" />Delete</button>}</span><p>{c.text}</p></div>
       ) : <p className="library-hint">{ask ? "Ask for this lesson to be made: say which class needs it, and by when." : `No comments on ${name} yet. Anyone signed in can read them.`}</p>}
+      {booklet && <div className="library-pages" role="group" aria-label="Which pages is this about? (optional)">
+        {BOOKLET_PAGES.map((p) => <button key={p} type="button" className={`library-chip${pages.includes(p) ? " is-on" : ""}`} aria-pressed={pages.includes(p)} onClick={() => setPages((old) => old.includes(p) ? old.filter((x) => x !== p) : BOOKLET_PAGES.filter((x) => x === p || old.includes(x)))}>{p}</button>)}
+      </div>}
       <label className="library-say">
         <span className="sr-only">Add a comment</span>
-        <textarea rows={2} value={text} maxLength={2000} autoFocus={!thread} placeholder={forUnit ? "Suggest a change to how this unit is put together…" : ask ? "Which class needs it, and by when?" : "Add a comment: what to change, and where (page, question)…"} onChange={(e) => setText(e.target.value)} />
+        <textarea rows={2} value={text} maxLength={2000 - withPages(pages, "").length} autoFocus={!thread} placeholder={forUnit ? "Suggest a change to how this unit is put together…" : booklet ? "What should change on these pages?" : ask ? "Which class needs it, and by when?" : "Add a comment: what to change, and where (page, question)…"} onChange={(e) => setText(e.target.value)} />
       </label>
       <div className="library-actions">
         <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => run("comment", ask && !thread ? "Asked. It shows in Feedback to act on." : "Comment added.")}>Send</button>
         {onClose && <button type="button" disabled={busy} onClick={onClose}>{thread ? "Close" : "Cancel"}</button>}
-        {fb.canAct && thread && !forUnit && !thread.queued && <button type="button" className="violet-fill" disabled={busy} onClick={() => run("queue", "Queued for tonight's run.")}><Moon size={14} aria-hidden="true" />Queue for tonight</button>}
+        {fb.canAct && thread && !forUnit && !thread.queued && !(ask && !thread.newLesson) && <button type="button" className="violet-fill" disabled={busy} onClick={() => run("queue", "Queued for tonight's run.")}><Moon size={14} aria-hidden="true" />Add to queue</button>}
         {fb.canAct && thread && !forUnit && thread.queued && <button type="button" disabled={busy} onClick={() => run("unqueue", "Taken out of the queue.")}>Take out of the queue</button>}
         {fb.canAct && thread && ask && <button type="button" disabled={busy} onClick={() => run("no-change", "Closed.")}>Close the request</button>}
+        {!fb.canAct && thread?.newLesson && !!thread.requests?.length && thread.requests.every((r) => r.mine) && thread.comments.every((c) => c.mine) && <button type="button" disabled={busy} onClick={() => run("no-change", "Your request is cancelled.")}>Cancel my request</button>}
         {fb.canAct && thread && forUnit && !thread.agreed && <button type="button" disabled={busy} onClick={() => run("agree", "Agreed. Plan the change in a thread with Claude.")}>Agree: plan the change</button>}
         {fb.canAct && thread && forUnit && <button type="button" disabled={busy} onClick={() => run("keep", "Closed: the unit stays as it is.")}>Keep as it is</button>}
       </div>
-      {thread?.queued && <p className="library-toast">Queued for tonight's run. At 10 PM Claude asks Tim whether to run it; if he says yes, it is rebuilt from these comments, comes back here amber, waiting for a check, and the comments are closed.</p>}
+      {thread?.queued && thread.newLesson && <p className="library-toast">In tonight's build queue. At 10 PM Claude asks Tim whether to run it; if he says yes, this lesson is built new from the scheme objective and comes back here amber, waiting for a check.</p>}
+      {thread?.queued && !thread.newLesson && <p className="library-toast">Queued for tonight's run. At 10 PM Claude asks Tim whether to run it; if he says yes, it is rebuilt from these comments, comes back here amber, waiting for a check, and the comments are closed.</p>}
       {forUnit && <p className="library-hint">{thread?.agreed ? "Agreed: waiting to be planned. " : ""}Unit comments never go in the nightly queue: they wait for a decision.</p>}
       {message && <p className="library-status" role="status">{message}</p>}
-    </div>
-  );
-}
-
-function Drawer({ list, close, open }: { list: Library; close: () => void; open: (year: number, unit: string, version?: string) => void }) {
-  const fb = useContext(FeedbackContext);
-  const [message, setMessage] = useState("");
-  const made = (t: Thread) => t.kind === "booklet" || list.resources.some((r) => r.year === t.year && r.unit === t.unit && r.version === t.version && r.lesson === t.lesson);
-  const lessons = fb.all.filter((t) => t.kind !== "unit" && made(t)), asks = fb.all.filter((t) => t.kind === "lesson" && !made(t)), units = fb.all.filter((t) => t.kind === "unit");
-  const queued = lessons.filter((t) => t.queued).length;
-  const title = (t: Thread) => {
-    const u = unitOf(list, t.year, t.unit);
-    const name = t.lesson ? u?.lessons?.find((l) => l.code === t.lesson)?.title ?? list.resources.find((r) => r.year === t.year && r.unit === t.unit && r.lesson === t.lesson)?.title ?? "" : u?.title ?? "";
-    if (t.booklet) return `Y${t.year} · ${t.unit} unit booklet${t.booklet === "Unit booklet" ? "" : ` · ${t.booklet}`}${t.version === "Main" ? "" : ` · ${t.version}`}`;
-    return `Y${t.year} · ${t.lesson ?? t.unit} ${name}${t.version === "Main" ? "" : ` · ${t.version}`}`;
-  };
-  const queue = (t: Thread) => fb.act({ action: "queue", year: t.year, unit: t.unit, version: t.version, lesson: t.lesson, booklet: t.booklet ?? null });
-  async function queueAll() {
-    setMessage("Queueing…");
-    try { for (const t of lessons.filter((x) => !x.queued)) await queue(t); setMessage("All lesson feedback is queued for tonight."); }
-    catch (e) { setMessage((e as Error).message); }
-  }
-  const item = (t: Thread) => {
-    const last = t.comments.at(-1);
-    return (
-      <li key={t.number} className="library-item">
-        <span className="library-where">{title(t)}</span>
-        {last && <span className="library-what">{last.who}, {day(last.when)}: {last.text}</span>}
-        {t.queued && <span className="library-toast">Queued for tonight</span>}
-        {t.agreed && <span className="library-toast">Agreed: to plan</span>}
-        <span className="library-actions">
-          <button type="button" onClick={() => open(t.year, t.unit, t.version)}>Open {t.kind === "lesson" ? "lesson" : "unit"}</button>
-          {fb.canAct && t.kind !== "unit" && made(t) && !t.queued && <button type="button" className="violet-fill" onClick={() => queue(t).catch((e: Error) => setMessage(e.message))}>Queue for tonight</button>}
-        </span>
-      </li>
-    );
-  };
-  return (
-    <div className="library-drawer-shade" onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-      <div className="library-drawer" role="dialog" aria-modal="true" aria-label="Feedback to act on">
-        <div className="library-drawer-head"><h2>Feedback to act on · {fb.all.length}</h2><button type="button" className="library-chip" onClick={close} autoFocus><X size={15} aria-hidden="true" />Close</button></div>
-        <p className="library-hint">Open comments across the whole library, newest first. Anyone signed in can read them.</p>
-        <h3>Lessons · {lessons.length}</h3>
-        {lessons.length ? <ul className="library-items">{lessons.map(item)}</ul> : <p className="library-hint">No lesson feedback is open.</p>}
-        {fb.canAct && lessons.some((t) => !t.queued) && <div className="library-actions"><button type="button" className="violet-fill" onClick={queueAll}>Queue all lesson feedback for tonight</button></div>}
-        <h3>Asked for · {asks.length}</h3>
-        <p className="library-hint">Lessons colleagues have asked to be made.</p>
-        {asks.length ? <ul className="library-items">{asks.map(item)}</ul> : <p className="library-hint">Nobody has asked for a lesson.</p>}
-        <h3>Unit structure · {units.length}</h3>
-        <p className="library-hint">Questions about objectives, order and where units sit. These wait for a decision.</p>
-        {units.length ? <ul className="library-items">{units.map(item)}</ul> : <p className="library-hint">No unit comments are open.</p>}
-        <p className="library-hint">Tonight's queue: {queued} lesson{queued === 1 ? "" : "s"}. At 10 PM Claude asks Tim whether to run it; the run publishes each rebuilt lesson as a new version waiting for a check. Earlier versions are kept.</p>
-        {message && <p className="library-status" role="status">{message}</p>}
-      </div>
     </div>
   );
 }
@@ -784,10 +1025,10 @@ function Results({ list, found, query, open }: { list: Library; found: Resource[
         {found.map((r) => (
           <li key={r.id} className={`library-row is-${r.status}`}>
             <p className="library-row-title">
-              <button type="button" className="library-link" onClick={() => open(r.year, r.unit, r.version)}>Year {r.year} · {isSchemeUnit(r.unit) ? `${r.unit} ${unitOf(list, r.year, r.unit)?.title ?? ""}` : unitOf(list, r.year, r.unit)?.title ?? r.unit}</button>
-              {r.lesson && <b> {r.lesson}</b>} {r.title}
+              <button type="button" className="library-link" onClick={() => open(r.year, r.starter ? STARTER_SHELF : shelfFor(r.unit)!, r.version)}>{yearName(list, r.year)} · {r.starter ? "Silent starters" : isSchemeUnit(r.unit) ? `${r.unit} ${unitOf(list, r.year, r.unit)?.title ?? ""}` : "Other"}</button>
+              {r.lesson && <b> {r.lesson}</b>} {r.starter ? runName(r) : r.title}
             </p>
-            <span className="library-row-state">{typeNames[r.type]}{r.version !== "Main" ? ` · ${r.version}` : ""} · {r.status === "ready" ? "Ready" : "Waiting for check"} · {day(r.updated)}</span>
+            <span className="library-row-state">{r.starter ? "Silent starter run" : typeNames[r.type]}{r.version !== "Main" ? ` · ${r.version}` : ""} · {r.status === "ready" ? "Ready" : "Waiting for check"} · {day(r.updated)}</span>
             <FileLinks files={r.files} resource={r} present={r.id} />
           </li>
         ))}
@@ -803,7 +1044,7 @@ function LibraryMap({ list, open }: { list: Library; open: (year: number, unit: 
       <p className="library-hint">Every unit's lessons as squares, one row per version, in teaching order.</p>
       {list.years.map((y) => (
         <div key={y.year} className="library-map-year">
-          <h2>Year {y.year}</h2>
+          <h2>{yearName(list, y.year)}{y.pupils && <small className="library-year-pupils">{qualificationOf(y)} · {y.pupils}</small>}</h2>
           <div className="library-map-units">
             {y.sections.map((section) => (
               <div key={section.name} className="library-map-section">

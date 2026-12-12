@@ -109,7 +109,7 @@ One two-sided A3 landscape worksheet in the MathsDock house style. The page rend
 - With notation "maths" the page also typesets maths you type plainly: x^2 prints as x², -3 and x - 2 with a true minus, <= as ≤, sqrt 16 as √16, pi as π, 3 x 4 as 3 × 4, and letters used as maths in italic. Unicode you write yourself prints as written.
 
 # Answers and blanks
-- Pupil blanks, answer lines and hidden answers are different states. A table cell is "supplied" (printed), "blank" (an empty box) or "hidden" (an empty box whose saved answer prints only on the teacher's answers copy).
+- Pupil blanks, answer lines and hidden answers are different states. A table cell is "supplied" (printed), "blank" (an empty box) or "hidden" (an empty box whose saved answer prints only on the teacher's answers copy); a cell with "tally": true holds a count (a whole number 0 to 40) that prints as tally marks, in the same three states.
 - Put the correct answer in hidden cells, answerLine.answer (or each answer in answerLine.blanks: 2-4 short blanks on one line, e.g. prefix "(", blanks [{answer:"3"},{before:",",answer:"-2"}], suffix ")" for coordinates, or prefix "y =", blanks [{answer:"2"},{before:"x +",answer:"-9"}]) and choice.answer wherever the answer is a single definite value, so the teacher's answers copy is useful. Check each answer carefully. Leave them empty for open questions.
 - Never put an answer where pupils will see it, except deliberately supplied worked examples or scaffold entries.
 

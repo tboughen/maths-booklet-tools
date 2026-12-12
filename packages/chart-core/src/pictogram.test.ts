@@ -4,7 +4,7 @@ import { pictogramLayout } from "./pictogram";
 import { examples } from "./examples";
 import * as io from "./interchange";
 
-const PINK = "#b0125b";
+const PINK = "#cc0000";
 function pictogram(values: [string, "show" | "hidden"][], symbol: "circle" | "square" = "square", key = "8", keyShow: "show" | "hidden" = "show"): Envelope {
   const e = create();
   e.document.kind = "pictogram";

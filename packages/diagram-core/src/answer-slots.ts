@@ -99,6 +99,19 @@ const visitors: Record<DiagramKind, (doc: Node, out: AnswerSlot[]) => void> = {
       else if (state === "answer-line") out.push(slot(at, "answerLine", value));
       else out.push(slot(at, "supplied", value));
     }
+    // A jump's label is the step pupils write: hidden or an answer line keeps it as an answer.
+    const jumps = Array.isArray(doc.jumps) ? doc.jumps : [];
+    jumps.forEach((j, i) => {
+      if (!isNode(j)) return;
+      const at = `document.jumps.${i}.label`;
+      if (!str(j.label)) {
+        if (j.state === "answer-line") out.push(slot(at, "answerLine"));
+        return;
+      }
+      if (j.state === "hidden") out.push(slot(at, "hidden", str(j.label)));
+      else if (j.state === "answer-line") out.push(slot(at, "answerLine", str(j.label)));
+      else out.push(slot(at, "supplied", str(j.label)));
+    });
     if (doc.solution) out.push({ path: "document.solution", state: t.solutionVisible === false ? "hidden" : "supplied", text: str((doc.solution as Node).kind) });
     const answer = str(t.answer);
     if (answer && t.answerVisible === true) out.push(slot("document.teaching.answer", "supplied", answer));
@@ -157,6 +170,20 @@ const visitors: Record<DiagramKind, (doc: Node, out: AnswerSlot[]) => void> = {
       });
     }
     if (isNode(doc.caption) && str(doc.caption.text)) shown(doc.caption, "document.caption", out);
+  },
+  map(doc, out) {
+    // The places and constructions read as a construction drawing; features and the scale value add their own.
+    const drawing = isNode(doc.drawing) ? doc.drawing : {};
+    const own: AnswerSlot[] = [];
+    visitors.construction(drawing as Node, own);
+    for (const s of own) out.push({ ...s, path: s.path.replace(/^document\./, "document.drawing.") });
+    const features = Array.isArray(doc.features) ? (doc.features as Node[]) : [];
+    features.forEach((f, i) => {
+      const path = `document.features.${i}`;
+      if (f.role === "answer") out.push(slot(path, "hidden", str(f.id) || str(f.type)));
+      else if (isNode(f.label) && str(f.label.text)) shown(f.label, `${path}.label`, out);
+    });
+    if (isNode(doc.scale) && isNode(doc.scale.value) && str(doc.scale.value.text)) shown(doc.scale.value, "document.scale.value", out);
   },
   elevations(doc, out) {
     // An answer panel is an empty grid for the pupil and the drawn view on the answers copy.
@@ -249,6 +276,25 @@ const visitors: Record<DiagramKind, (doc: Node, out: AnswerSlot[]) => void> = {
     walk(doc, "document", (n, path) => shown(n, path, out));
   },
   "probability-objects"(doc, out) {
+    walk(doc, "document", (n, path) => shown(n, path, out));
+  },
+  "early-number"(doc, out) {
+    const items = Array.isArray(doc.items) ? (doc.items as Node[]) : [];
+    items.forEach((i, k) => {
+      const at = `document.items.${k}`;
+      walk(i, at, (n, path) => shown(n, path, out));
+      // Hidden counters, objects, squares and card parts: answers the teacher drew, not typed.
+      if (typeof i.cells === "string") [...i.cells].forEach((c, j) => c === "?" && out.push(slot(`${at}.cells.${j}`, "hidden", "counter")));
+      if (typeof i.answer === "number" && i.answer > 0) out.push(slot(`${at}.answer`, "hidden", `${i.answer} more`));
+      if (Array.isArray(i.hidden)) (i.hidden as number[]).forEach((n, j) => out.push(slot(`${at}.hidden.${j}`, "hidden", String(n))));
+      if (Array.isArray(i.blank)) (i.blank as number[]).forEach((_, j) => out.push(slot(`${at}.blank.${j}`, "blank")));
+      for (const p of ["digit", "word"] as const) {
+        if (i[p] === "hidden") out.push(slot(`${at}.${p}`, "hidden", `${p} of ${String(i.number)}`));
+        if (i[p] === "blank") out.push(slot(`${at}.${p}`, "blank"));
+      }
+    });
+  },
+  money(doc, out) {
     walk(doc, "document", (n, path) => shown(n, path, out));
   },
   nets(doc, out) {

@@ -18,6 +18,7 @@ export const galleryTools = {
   chartGallery: "charts",
   treeGallery: "probability-tree",
   constructionGallery: "construction",
+  mapGallery: "map",
   elevationsGallery: "elevations",
   frequencyTreeGallery: "frequency-tree",
   twoWayTableGallery: "two-way-table",
@@ -31,6 +32,8 @@ export const galleryTools = {
   netsGallery: "nets",
   writtenMethodGallery: "written-method",
   probabilityObjectsGallery: "probability-objects",
+  moneyGallery: "money",
+  earlyNumberGallery: "early-number",
   bubbleMethodGallery: "bubble-method",
   algebraTilesGallery: "algebra-tiles",
 } satisfies Record<string, ToolId>;

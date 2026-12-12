@@ -135,3 +135,18 @@ export function pointsForEquation(
         ];
   return clipInfiniteLine(anchors[0], anchors[1], bounds) ?? anchors;
 }
+
+/**
+ * An equation split into runs for printing: letters in maths italic, digits, signs and spaces
+ * upright, as on exam papers ("y = 3x − 1" prints y and x italic, 3 and 1 upright).
+ */
+export function equationRuns(equation: string): { text: string; italic: boolean }[] {
+  const runs: { text: string; italic: boolean }[] = [];
+  for (const c of Array.from(equation)) {
+    const italic = /\p{L}/u.test(c);
+    const last = runs[runs.length - 1];
+    if (last && last.italic === italic) last.text += c;
+    else runs.push({ text: c, italic });
+  }
+  return runs;
+}

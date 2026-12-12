@@ -1,0 +1,27 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "objects",
+    "object": "star",
+    "count": 8,
+    "second": 0,
+    "answer": 0,
+    "arrange": "scatter",
+    "box": true,
+    "ring": 0,
+    "seed": 7,
+    "label": {
+     "text": "8",
+     "show": "show"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": false
+ }
+}

@@ -48,7 +48,7 @@ the same answer states as the plain table item:
 
 - **Hidden answer** (`{kind:"hidden", value}`) is a saved answer. The pupil copy leaves the
   cell blank; with `line: true` it shows an answer line instead. The answers copy prints the
-  value in the answer colour (#b0125b). The tool never fills or calculates it, and
+  value in the answer colour (#cc0000). The tool never fills or calculates it, and
   Fill next row asks before replacing one.
 - **Hidden operation** (`hidden: true` on a transition) draws the curved arrows in both copies;
   the pupil copy has an answer line where the operation label goes and the answers copy prints

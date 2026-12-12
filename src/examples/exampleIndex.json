@@ -1287,6 +1287,63 @@
   "tool": "construction"
  },
  {
+  "id": "map-plain-island",
+  "title": "Island",
+  "description": "An island coastline, 14 by 10 cm, ready for places.",
+  "tool": "map",
+  "plain": true
+ },
+ {
+  "id": "map-plain-coastline",
+  "title": "Coastline and sea",
+  "description": "A coastline across the map with the sea above it.",
+  "tool": "map",
+  "plain": true
+ },
+ {
+  "id": "map-plain-box",
+  "title": "Map in a box",
+  "description": "A 12 by 7 cm box with a scale under it, as on many papers.",
+  "tool": "map",
+  "plain": true
+ },
+ {
+  "id": "map-island-villages",
+  "title": "Island with two villages",
+  "description": "A road joins Backley and Cremford on an island. Pupils measure the road and the bearing of Cremford from Backley; both are saved answers.",
+  "tool": "map"
+ },
+ {
+  "id": "map-field-bearing",
+  "title": "Mark a point on a bearing",
+  "description": "Three points in a field, 1 cm to 150 m. D is 660 m from A on a bearing of 065°: the cross, line and arc are the saved answer.",
+  "tool": "map"
+ },
+ {
+  "id": "map-coastguard",
+  "title": "Where can the boat be?",
+  "description": "A coastline, a lighthouse L and a port P, 1 cm to 1 km. The boat is within 2.5 km of L and closer to L than to P: the circle, bisector and shading are the saved answer.",
+  "tool": "map"
+ },
+ {
+  "id": "map-towns-in-a-box",
+  "title": "Two towns: real distance",
+  "description": "Shelton and Trilby in a box, 1 cm to 20 km. Pupils measure and use the scale; the line and its real length are the saved answer.",
+  "tool": "map"
+ },
+ {
+  "id": "map-lake-and-roads",
+  "title": "Lake, river and roads",
+  "description": "Ashby and Treford with a lake, a river, a main road and a footpath, and a scale bar. Pupils find the scale; 1 cm represents 2 km is the saved answer.",
+  "tool": "map"
+ },
+ {
+  "id": "map-treasure-island",
+  "title": "Treasure on an island",
+  "description": "A and B on an island, 1 cm to 8 km. C is 35 km from A on a bearing of 300° from B: the arc, bearing line and cross are the saved answer.",
+  "tool": "map"
+ },
+ {
   "id": "elevations-plain-triangular-prism",
   "title": "Triangular prism: plan and elevations",
   "description": "A triangular prism, with the plan, front and side elevations drawn.",
@@ -2389,6 +2446,168 @@
   "title": "Faces of a dice",
   "description": "The six faces of a dice numbered 1, 1, 2, 3, 3, 3, in a row. The last face is a hidden answer.",
   "tool": "probability-objects"
+ },
+ {
+  "id": "money-plain-all-coins",
+  "title": "All eight coins",
+  "description": "1p to £2 at actual size, value side up, each value printed underneath.",
+  "tool": "money",
+  "plain": true
+ },
+ {
+  "id": "money-plain-all-coins-heads",
+  "title": "All eight coins, heads up",
+  "description": "The same eight coins heads up, for sorting by size, shape and colour.",
+  "tool": "money",
+  "plain": true
+ },
+ {
+  "id": "money-plain-one-note",
+  "title": "A £5 note",
+  "description": "One £5 note at actual size.",
+  "tool": "money",
+  "plain": true
+ },
+ {
+  "id": "money-name-the-coins",
+  "title": "Name the coins",
+  "description": "1p, 2p, 5p and 10p at actual size, value side up. Pupils write each value; the answers copy shows them.",
+  "tool": "money"
+ },
+ {
+  "id": "money-silver-and-gold",
+  "title": "20p, 50p, £1 and £2",
+  "description": "The seven-sided 20p and 50p, the twelve-sided £1 and the £2 with its gold ring. Pupils write each value.",
+  "tool": "money"
+ },
+ {
+  "id": "money-how-much",
+  "title": "How much money?",
+  "description": "Four coins and a total line. Pupils add up the coins; the total is the teacher's hidden answer.",
+  "tool": "money"
+ },
+ {
+  "id": "money-make-an-amount",
+  "title": "Make 15p",
+  "description": "A 10p and a space to draw the coin that makes 15p. The answers copy writes 5p in the space.",
+  "tool": "money"
+ },
+ {
+  "id": "money-heads-or-tails",
+  "title": "Heads and tails",
+  "description": "The same coin heads up and value side up. Heads shows no value, so pupils use size, shape and colour.",
+  "tool": "money"
+ },
+ {
+  "id": "money-mixed-purse",
+  "title": "A purse of mixed coins",
+  "description": "Five coins, some heads up. Pupils name each coin and find the total; values and total are hidden answers.",
+  "tool": "money"
+ },
+ {
+  "id": "money-which-note",
+  "title": "Which note?",
+  "description": "A £10 and a £20 note in our own plain design at actual size. Pupils write each value.",
+  "tool": "money"
+ },
+ {
+  "id": "money-all-notes-small",
+  "title": "All four notes, smaller",
+  "description": "£5, £10, £20 and £50 at 60% of actual size, marked Not actual size, values printed.",
+  "tool": "money"
+ },
+ {
+  "id": "early-number-plain-empty-ten-frame",
+  "title": "Empty ten frame",
+  "description": "A ten frame with every cell empty. Click a cell to add a counter.",
+  "tool": "early-number",
+  "plain": true
+ },
+ {
+  "id": "early-number-plain-number-track",
+  "title": "Number track 0 to 20",
+  "description": "Every number shown, eleven to a line. Click a square to make it blank or hidden.",
+  "tool": "early-number",
+  "plain": true
+ },
+ {
+  "id": "early-number-plain-number-cards",
+  "title": "Number cards 1 to 4",
+  "description": "Digit and word on each card.",
+  "tool": "early-number",
+  "plain": true
+ },
+ {
+  "id": "early-number-how-many",
+  "title": "How many counters?",
+  "description": "A ten frame with seven counters and a blank to write how many. The answers copy writes 7.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-make-ten",
+  "title": "Make 10",
+  "description": "Six counters and four empty cells. Pupils draw the counters that make 10; the answers copy rings them in red.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-bond-to-ten",
+  "title": "Number bond to 10",
+  "description": "Seven blue and three amber counters beside a part-whole model with one part to fill in.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-teen-number",
+  "title": "Thirteen on a double ten frame",
+  "description": "Ten and three more. Pupils write the number; the answers copy writes 13.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-five-frame",
+  "title": "Five frame",
+  "description": "Three counters on a five frame, with a part-whole model for the bond to 5.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-count-the-stars",
+  "title": "Count the stars",
+  "description": "Eight stars scattered in a box. Pupils count them; the answers copy writes 8.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-groups-of-five",
+  "title": "Counting in fives",
+  "description": "Seventeen counters in rows of ten, in groups of five, so they can be counted in fives and ones.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-one-more",
+  "title": "One more",
+  "description": "Five cubes and room to draw one more. The answers copy draws the sixth cube and writes 6.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-two-groups",
+  "title": "Add two groups",
+  "description": "Four blue and three amber balls, with the first four ringed. Pupils write the total.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-part-whole",
+  "title": "Part-whole model",
+  "description": "The whole is 9 and one part is 5. The other part is a hidden answer.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-missing-numbers",
+  "title": "Missing numbers to 20",
+  "description": "A number track from 0 to 20 with four numbers missing. The answers copy fills them in.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-number-words",
+  "title": "Write the word",
+  "description": "Number cards for 11, 12 and 15 with a line for the word. The answers copy writes the words.",
+  "tool": "early-number"
  },
  {
   "id": "bm-plain-one-step",

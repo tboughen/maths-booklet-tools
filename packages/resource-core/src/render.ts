@@ -1,11 +1,13 @@
 import { typesetForPrint } from "./typeset";
 import { drawDiagram, svgSizeMm } from "../../diagram-core/src/registry";
+import { renderSvg as constructionSvg, type Envelope as ConstructionEnvelope } from "../../construction-core/src/index";
 import { answerLeaks } from "../../diagram-core/src/answer-leaks";
 import { diagramEnvelope, LAYOUTS, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource, type Side } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
-import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
+import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import { measuredWidths, type FontStyle } from "./metrics";
 import { ratioBottomBaselineMm } from "../../ratio-table-core/src/svg";
+import { tallyColumnRoom, tallyCount, tallyHeight, tallySvg, tallyWidth } from "./tally";
 
 export type View = "pupil" | "answers";
 export interface Issue {
@@ -93,7 +95,8 @@ function noteInline(source: string, ctx: AnyCtx) {
 function para(source: string, width: number, ctx: AnyCtx, opts: { size?: number; fill?: string; base?: FontStyle; x?: number } = {}): Frag {
   noteInline(source, ctx);
   const size = opts.size ?? S.body;
-  const lines = wrap(source, size, width, opts.base, ctx.maths);
+  // Answer-coloured text prints ANSWER_SCALE larger, so it wraps to a narrower measure to fit.
+  const lines = wrap(source, size, opts.fill?.toLowerCase() === ANSWER_INK ? width / ANSWER_SCALE : width, opts.base, ctx.maths);
   const lh = lineBox(size);
   // W12: with maths notation on, fraction markup that did not parse is reported even when the text
   // has no stacked fraction: an unmatched brace, or braces round a slash that is not a fraction.
@@ -124,13 +127,16 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     maths ? lineWidth(parseRuns(shown(t), bold ? "bold" : "regular", true), size) : plainWidth(t, size, bold ? "bold" : "regular");
   const tall = (texts: string[]) => texts.some((t) => answerHasFraction(t, maths));
   const { head, body } = tableRows(item);
+  // A tally cell's text is its count, never printed as text: its room is the marks' width.
+  const markWidth = (c: Cell | undefined, bold = false) => (!c ? 0 : c.tally ? tallyWidth(tallyCount(c.text) ?? 0, size) : cellWidth(c.text, bold));
   const rowH = (r: Cell[]) => {
     const h = r.some((c) => c.state !== "supplied") ? S.tableAnswerRow : S.tableRow;
-    return tall(r.map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
+    return tall(r.filter((c) => !c.tally).map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
   };
   const headH = rowH(head);
+  // A tally column keeps room for its widest marks, and at least TALLY_ROOM strokes where pupils draw tallies.
   const natural = head.map((h, j) =>
-    Math.max(cellWidth(h.text, true), ...body.map((r) => cellWidth(r[j]?.text ?? ""))) + 5,
+    Math.max(markWidth(h, true), ...body.map((r) => markWidth(r[j])), tallyColumnRoom([h, ...body.map((r) => r[j])], size)) + 5,
   );
   const total = natural.reduce((a, b) => a + b, 0);
   if (total > w + 0.01) issue(ctx, `A table needs ${n(total - w)} mm more width than the column has.`);
@@ -141,12 +147,27 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
   const widths = compact ? roomy : natural.map((v) => (v * w) / total);
   w = compact ? roomy.reduce((a, b) => a + b, 0) : w;
   const xs = widths.map((_, j) => widths.slice(0, j).reduce((a, b) => a + b, 0));
+  // Tally marks are never squeezed: a column stretched narrower than its marks is reported.
+  [head, ...body].forEach((r) =>
+    r.forEach((c, j) => {
+      const need = c.tally ? tallyWidth(tallyCount(c.text) ?? 0, size) + 3 : 0;
+      if (need && widths[j] !== undefined && widths[j] + 0.01 < need) issue(ctx, `A tally of ${c.text.trim()} needs ${n(need)} mm, but its table column is ${n(widths[j])} mm wide. Give the table more room (a wider card or a narrower column beside it); tally marks are never shrunk.`);
+    }),
+  );
   const out: string[] = [];
   let y = 0;
-  const row = (cells: { text: string; bold?: boolean; fill?: string }[], h: number, header: boolean) => {
+  const row = (cells: { text: string; bold?: boolean; fill?: string; tally?: boolean; hidden?: boolean }[], h: number, header: boolean) => {
     if (header) out.push(`<rect x="0" y="${n(y)}" width="${n(w)}" height="${n(h)}" fill="${ctx.st.tableHead}"/>`);
     cells.forEach((c, j) => {
       if (!c.text) return;
+      if (c.tally) {
+        // Left-aligned in its cell, as Edexcel prints a tally column, and centred on the row.
+        const count = tallyCount(c.text);
+        if (count) out.push(tallySvg(count, size, c.fill ?? ctx.st.ink, xs[j] + 2.5, y + (h - tallyHeight(size)) / 2));
+        // A hidden count of 0 has no marks: the answers copy writes 0, so it never looks like a blank. A given 0 stays empty.
+        else if (count === 0 && c.hidden) out.push(textSvg(parseRuns("0", "regular", maths), xs[j] + 2.5, y + h / 2 + size * 0.34, size, c.fill ?? ctx.st.answer, "start"));
+        return;
+      }
       const line: Line = parseRuns(shown(c.text), c.bold ? "bold" : "regular", maths);
       const left = j === 0 && !compact;
       const cx = left ? xs[j] + 2 : xs[j] + widths[j] / 2;
@@ -155,10 +176,10 @@ function table(item: Extract<Leaf, { type: "table" }>, w: number, ctx: AnyCtx): 
     y += h;
   };
   // The heading row is bold; a hidden answer in it prints like any other, in the answer colour.
-  row(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", fill: c.state === "hidden" ? ctx.st.answer : undefined })), headH, true);
+  row(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), headH, true);
   for (const r of body)
     row(
-      r.map((c) => ({ text: cellText(c), fill: c.state === "hidden" ? ctx.st.answer : undefined })),
+      r.map((c) => ({ text: cellText(c), fill: c.state === "hidden" ? ctx.st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })),
       rowH(r),
       false,
     );
@@ -195,6 +216,12 @@ function diagram(d: Diagram, w: number, ctx: AnyCtx): Frag {
   try {
     const envelope = diagramEnvelope(d);
     drawn = drawDiagram(d.tool, envelope, ctx.view === "answers" ? "answer" : "pupil");
+    // On screen (the Model board) a construction's parts are marked, so the board can step it part by part.
+    if (ctx.marks && d.tool === "construction") {
+      const v = ctx.view === "answers" ? "answer" : "pupil", e = envelope as ConstructionEnvelope;
+      if (drawn.svg === constructionSvg(e, v)) drawn = { ...drawn, svg: constructionSvg(e, v, { marks: true }) };
+    }
+    if (ctx.view === "answers") drawn = { ...drawn, svg: emboldenAnswerText(drawn.svg) };
     // W90: a pupil copy never shows a saved answer.
     if (ctx.view !== "answers") for (const leak of answerLeaks(d.tool, envelope, drawn.svg)) issue(ctx, leak.message);
   } catch (error) {
@@ -224,7 +251,7 @@ export function answerNeed(l: Extract<Leaf, { type: "answerLine" }>, maths: bool
   if (l.blanks) return answerFrame(widthOf, l.prefix, l.blanks, l.suffix).width;
   const pre = l.prefix ? widthOf(l.prefix) + 1.8 : 0;
   const post = l.suffix ? widthOf(l.suffix) + 1.8 : 0;
-  return pre + post + Math.max(ANSWER_LINE_MIN, l.answer ? widthOf(l.answer) + 2 : 0);
+  return pre + post + Math.max(ANSWER_LINE_MIN, l.answer ? widthOf(l.answer) * (l.given ? 1 : ANSWER_SCALE) + 2 : 0);
 }
 /** Inset of model working inside a working space (answers copy). */
 export const SPACE_WORKING = { x: 2, top: 1.5 } as const;
@@ -276,7 +303,7 @@ function answerRow(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, ct
   const slot = one?.blanks
     ? Math.min(w, answerNeed(one, maths))
     : one
-    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) : 0, w)
+    ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w)
     : (w - (lines.length - 1) * ANSWER_SLOT_GAP) / lines.length;
   const out: string[] = [];
   lines.forEach((l, i) => {
@@ -293,7 +320,7 @@ function answerRow(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, ct
       x2 = x0 + slot - post;
     if (x2 - x1 < ANSWER_LINE_MIN) issue(ctx, "An answer line is shorter than 18 mm.");
     // The saved answer is written on the line in the answers copy; it must not run past it.
-    const answerW = l.answer ? widthOf(l.answer) : 0;
+    const answerW = l.answer ? widthOf(l.answer) * (l.given ? 1 : ANSWER_SCALE) : 0;
     if (l.answer && answerW + 2 > x2 - x1 + 0.01)
       issue(ctx, `A saved answer is ${n(answerW + 2 - (x2 - x1))} mm wider than its answer line, so it would run past the line in the answers copy. Shorten it or give it a longer line.`);
     out.push(answerRule(x1, x2, base + 0.8, ctx.st.ink));
@@ -519,7 +546,7 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number): Frag
       const textW = w - S.partIndent;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
-      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits(textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0), only.answer, S.body, !!ctx.maths)) {
+      if (only && !only.prefix && !wrapped.some(hasFraction) && ![only.suffix, only.answer].some((t) => answerHasFraction(t, !!ctx.maths)) && stubFits((textW - lastW - 3 - (only.suffix ? plainWidth(only.suffix, S.body) + 1.8 : 0)) / (only.given ? 1 : ANSWER_SCALE), only.answer, S.body, !!ctx.maths)) {
         // A short answer goes on the question's last line, which grows to a full answer row.
         const lift = S.answerRow - lineBox(S.body);
         const head = para(it.text, textW, ctx, { x: S.partIndent });

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readSettings } from "../site/siteSettings";
+import { thisYearsClasses } from "../settings/classes";
 import { FileText, Info, Paperclip, Trash2 } from "lucide-react";
 import { fileHref, type Library, type Resource } from "./model";
 import { buildProgress, COVER_ATTACHMENT_MAX, COVER_FIELD_MAX, COVER_FILE_MAX_BYTES, COVER_TEXT_MAX, coverLibrary, coverPlan, coverSuggestions, lastCoverDate, loadCoverLog, localToday, nextSchoolDay, officeText, planSentence, sendCoverRequest, ukDay, yearUnits, type CoverEntry, type CoverLogEntry } from "./cover";
@@ -110,7 +112,8 @@ export default function CoverRequest({ list, covers, removed, canDelete, remove 
           )}
         </div>
         <div className="cover-row cover-where">
-          <label>Class<input type="text" required maxLength={COVER_FIELD_MAX} placeholder="e.g. 10X2" value={className} onChange={(e) => edit(() => setClassName(e.target.value))} /></label>
+          <label>Class<input type="text" required maxLength={COVER_FIELD_MAX} placeholder="e.g. 10X2" list="cover-my-classes" value={className} onChange={(e) => edit(() => setClassName(e.target.value))} /></label>
+          <datalist id="cover-my-classes">{thisYearsClasses(readSettings().classes).map((c) => <option key={c.code} value={c.code} />)}</datalist>
           <label>Room<input type="text" required maxLength={COVER_FIELD_MAX} placeholder="e.g. M4" value={room} onChange={(e) => edit(() => setRoom(e.target.value))} /></label>
           <label>Cover for (date)<input type="date" required min={today} max={lastCoverDate()} value={date} onChange={(e) => edit(() => setDate(e.target.value))} /></label>
         </div>
@@ -205,6 +208,8 @@ function CoverItem({ entry: e, canDelete, remove }: { entry: CoverEntry; canDele
           {pdfs.map((f) => <a key={f.href} href={fileHref(f)} target="_blank" rel="noreferrer"><FileText size={14} aria-hidden="true" />{f.role === "answers" ? "Answers PDF" : "Pupil PDF"}</a>)}
         </span>
       )}
+      {/* The teacher who asked is its check, not Tim (Tim, 8 Dec 2026). */}
+      {r && e.mine && <span className="library-hint">Please look it over before the lesson: you are its check.</span>}
       {r && canDelete && (
         <span className="library-actions">
           {!sure ? <button type="button" className="library-chip" onClick={() => setSure(true)}><Trash2 size={13} aria-hidden="true" />Delete cover booklet</button>

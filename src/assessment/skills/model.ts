@@ -13,7 +13,16 @@ export const LEVEL_NAMES: Record<string, string> = { 1: "Level 1", 2: "Level 2",
 export type Test = [part: string, below: number];
 /** The first rule that passes gives the start level; no rule passing means full marks, so stretch. */
 export interface StartRule { level: Level; all?: Test[]; any?: Test[] }
-export interface SkillCard { level: Level; /** A worksheet card (packages/resource-core card schema). */ card: Record<string, unknown> }
+export interface SkillCard {
+  level: Level;
+  /** A worksheet card (packages/resource-core card schema). */
+  card: Record<string, unknown>;
+  /**
+   * The same question with extra help (steps, a started answer, a word bank). Printed instead of the card only when it
+   * is the first question of a skill on a sheet, so each skill gets the help once (Tim, 7 Dec 2026).
+   */
+  scaffold?: Record<string, unknown>;
+}
 export interface Skill {
   code: string;
   title: string;
@@ -63,6 +72,7 @@ export function parseSkillSets(value: unknown): SkillSet[] {
         for (const [p, n] of [...(r.all ?? []), ...(r.any ?? [])]) if (!parts.has(p) || typeof n !== "number") fail(`${s.title}: a start rule tests ${p}.`);
       }
       if (!Array.isArray(s.cards) || s.cards.some((c) => !isLevel(c.level) || !c.card || typeof c.card !== "object")) fail(`${s.title}: a card has no level.`);
+      if (s.cards.some((c) => c.scaffold !== undefined && (!c.scaffold || typeof c.scaffold !== "object"))) fail(`${s.title}: a scaffolded card is not a card.`);
     }
   }
   return sets;

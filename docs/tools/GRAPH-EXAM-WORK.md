@@ -125,3 +125,29 @@ Plotting quadratics.
   strokeStyle?, name?, answerOnly?}`. Omitted terms are 0, and amplitude, multiplier and
   coefficient are 1. `tangent` and `strips` take an equation curve as `of`. The graph
   capabilities budget rose to 43,200 bytes (measured 41,132).
+
+## Distance–time and speed–time mode (7 Dec 2026)
+
+Tim asked for travel graphs to be easier than setting the axes by hand. The Graph tool's
+**Distance–time or speed–time** button in the Drawing tools card opens a dialog. It replaced that
+card's note (which repeated the hint under the graph), so the settings column still fits 1920 × 1080
+and the shared action bar keeps its standard buttons (release checks, 8 Dec). The dialog takes the kind of graph, the time unit (seconds, minutes,
+hours or clock times from a start time), the units, and the journey as stages: each stage's time
+taken and the distance from the start, or the speed, at its end. **Draw graph** builds the graph
+with `buildTravelGraph` (`packages/graph-core/src/travel.ts`):
+
+- Edexcel axes: titles such as "Distance from home (km)", "Speed (m/s)" or "Velocity (m/s)",
+  "Time (minutes)" or "Time" for clock times, origin O, a 2 mm grid, and the smallest scale from a
+  fixed list of exam scales that fits 16 by 10 squares. A clock axis starts on the half hour at or
+  before the start time and numbers every half hour or hour; it stops before midnight.
+- One segment per stage, so each stays editable. **Pupils draw** makes the stage answer-only.
+  **Speed triangle** (distance–time) adds a gradient triangle with blank sides; **Shade area**
+  (speed–time) adds a grey shape under the stage, drawn before the lines.
+- Nothing is calculated for pupils. A drawn graph is replaced only after a confirmation, as one
+  undo step whenever the graph differs from a new one (axes included). The form is kept on the
+  device when changed, read back field by field; it is a starting point, not a live link.
+- `/tools/graph?mode=travel` opens the Graph tool with the dialog open, also when the tool is
+  already mounted from earlier in the visit. The form is saved only once the teacher changes it. The Diagram builder finds
+  the Graph tool for "distance-time", "speed-time", "velocity" and "travel".
+- The connector already draws these graphs from `axes`, `grid` and segments (see the graph
+  createGuide's travel example); it has no separate journey request.

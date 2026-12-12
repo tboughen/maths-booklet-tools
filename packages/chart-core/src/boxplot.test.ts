@@ -5,7 +5,7 @@ import { BOXPLOT_DEFAULTS, boxValueNames, type BoxplotSettings } from "./shared"
 import { examples } from "./examples";
 import * as io from "./interchange";
 
-const PINK = "#b0125b";
+const PINK = "#cc0000";
 function box(change: (b: BoxplotSettings) => void = () => {}): Envelope {
   const e = create();
   e.document.kind = "boxplot";

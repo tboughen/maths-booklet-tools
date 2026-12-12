@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { cardSchema, resolveCard, text, type Card } from "./schema";
+import { cardSchema, leafSchema, resolveCard, resolveLeaves, text, type Card } from "./schema";
 import { withFields } from "../../envelope-core/src/errors";
 
 /**
@@ -69,6 +69,32 @@ export const ncetmSchema = z
 export const ncetmTag = (link: { kind?: "explain" | "diagnose" | "extend" }) => (link.kind ? `NCETM ${link.kind[0].toUpperCase()}${link.kind.slice(1)}` : "NCETM");
 export type NcetmLink = z.infer<typeof ncetmSchema>;
 
+/** A link to a MathsDock live tool set up for this section's questions (docs/tools/LIVE-TOOLS.md; Tim, 5 December 2026). */
+export const liveToolSchema = z
+  .object({
+    /** A few words naming what the tool shows, e.g. "Fold nets A to D". */
+    label: text(60),
+    url: z
+      .string()
+      .max(2000)
+      .refine((u) => {
+        try {
+          const url = new URL(u);
+          return url.protocol === "https:" && url.hostname === "mathsdock.co.uk" && url.pathname === "/live-tools" && url.href === u;
+        } catch {
+          return false;
+        }
+      }, "Use an https://mathsdock.co.uk/live-tools address, written in full."),
+  })
+  .strict();
+export type LiveToolLink = z.infer<typeof liveToolSchema>;
+/** The chip at the end of a section's heading line in the answers copy: its NCETM link or, failing that, its live tool. */
+export function headingChip(section: { ncetm?: NcetmLink; liveTool?: LiveToolLink }): { label: string; url: string; tag: string; live: boolean } | undefined {
+  if (section.ncetm) return { label: section.ncetm.label, url: section.ncetm.url, tag: ncetmTag(section.ncetm), live: false };
+  if (section.liveTool) return { label: section.liveTool.label, url: section.liveTool.url, tag: "Live tool", live: true };
+  return undefined;
+}
+
 /** A common misconception for teachers (Tim, 25 November 2026): what to watch for, one question to ask, and where the evidence comes from. Paraphrased, never copied. */
 export const misconceptionSchema = z
   .object({
@@ -81,6 +107,13 @@ export const misconceptionSchema = z
   })
   .strict();
 export type Misconception = z.infer<typeof misconceptionSchema>;
+
+/**
+ * A lesson card. example (Tim, 5 December 2026, from his OneNote worked examples): a short teaching card among
+ * the questions, such as "Any triangle on the line works" beside a your turn. It is printed with no number or
+ * letter, and the run of question labels carries on round it. Booklet lessons only.
+ */
+export const lessonCardSchema = cardSchema.extend({ example: z.literal(true).optional() }).strict();
 
 export const sectionSchema = z
   .object({
@@ -101,9 +134,11 @@ export const sectionSchema = z
     numbering: z.enum(NUMBERING).default("continue"),
     /** An optional NCETM link for teachers (Tim, 25 November 2026): a small clickable chip at the right-hand end of the heading line, printed in the ANSWERS copy only (PDF and Word), never in the pupil copy. Used on a stage's first section or the Challenge, one to three a lesson. */
     ncetm: ncetmSchema.optional(),
+    /** An optional link to a live tool set up for this section (Tim, 5 December 2026): a blue chip in the same place as the NCETM chip, answers copy only (PDF and Word). Present opens it over the lesson. A section has one chip: its NCETM link wins if it has both. */
+    liveTool: liveToolSchema.optional(),
     /** An optional common misconception (Tim, 25 November 2026): a "Watch for" box and an "Ask" box either side of the page number, in the footer of the page where the section starts, printed in the ANSWERS copy only (PDF and Word). Used on a stage's first section, one a stage. */
     misconception: misconceptionSchema.optional(),
-    cards: z.array(cardSchema).min(1).max(16),
+    cards: z.array(lessonCardSchema).min(1).max(16),
   })
   .strict();
 
@@ -148,6 +183,11 @@ export const lessonSchema = z
     sections: z.array(sectionSchema).min(1).max(20),
     /** A cover lesson's class, room and date; absent for every other lesson (lessonCoverSchema). */
     cover: lessonCoverSchema.optional(),
+    /**
+     * The lesson's version in the Resource library (1 for v1), set by the build so a printed copy can be matched to
+     * the library (Tim, 1 December 2026). Printed small and quiet at the start block's right ("v3"); absent prints nothing.
+     */
+    version: z.number().int().min(1).max(999).optional(),
     /** Teacher-facing plan: purpose, misconceptions, how support fades. Never printed. */
     teacherNotes: z.string().max(6000).default(""),
   })
@@ -170,6 +210,46 @@ export const introSchema = z
     highlight: z.array(z.number().int().min(0).max(19)).max(20).default([]),
   })
   .strict();
+
+/**
+ * The front pages (N50, Tim 9 December 2026, option C of the cover mock-ups): page 1 is the booklet's
+ * identity and route, page 2 its picture glossary. Nothing is printed on both. With front set, the
+ * cover prints a title band, the goal of the booklet, what pupils have met before, ONE true-size
+ * picture from the booklet, the route of lessons (pages and Got it / Help boxes) and what comes next;
+ * page 2 prints "Words you need": only this booklet's words, each with its meaning, a tool-drawn
+ * picture or worked line, and an "I can explain it" box. The introduction page is not printed.
+ */
+const frontWord = z
+  .object({
+    word: text(40),
+    meaning: text(160),
+    /** The word's picture: a diagram drawn by its tool at true size, a small table, or a line of maths. Never hand-drawn. */
+    picture: z.array(leafSchema).max(3).default([]),
+  })
+  .strict();
+export const frontSchema = z
+  .object({
+    /** One sentence: what pupils can do at the end of the booklet, e.g. "Find the equation of a straight line from its graph." */
+    goal: text(90),
+    /** A line under the goal that says how, in pupils' words. */
+    goalDetail: text(160).default(""),
+    /** Earlier units pupils have met, each with an example, e.g. { code: "A6", text: "Solving equations like 2x + 5 = 11" }. */
+    met: z.array(z.object({ code: text(8), text: text(60) }).strict()).max(4).default([]),
+    /** The cover's one picture: a worked example from the booklet, drawn by its tool at true size (at most 70 mm by 74 mm). */
+    picture: z.array(leafSchema).max(2).default([]),
+    /** A short pupil title for each lesson, in order; an empty entry uses the lesson's own title. */
+    routeTitles: z.array(text(48)).max(16).default([]),
+    /** What comes after this booklet, e.g. "Part 1 of 2 in unit A7. Next: A7b, parallel lines and real-life graphs." */
+    next: text(120).default(""),
+    /** What to bring, e.g. "You need a pencil and a ruler." */
+    need: text(60).default(""),
+    /** A small line at the cover's foot, e.g. the school and department. Never the MathsDock name. */
+    school: text(60).default(""),
+    /** Page 2: only the words this booklet teaches or uses, at most 11 so the page fits one side. */
+    words: z.array(frontWord).max(11).default([]),
+  })
+  .strict();
+export type Front = z.infer<typeof frontSchema>;
 
 const retrievalItem = z
   .object({
@@ -203,15 +283,28 @@ const revisionAnswer = z.object({ label: text(8), answer: text(60) }).strict();
  * lines, a "Watch out" and a "Try it" question like the example. The try-it answers print small and
  * upside down at the foot in BOTH copies, so pupils check themselves: that is the page's purpose.
  */
-export const revisionSchema = z
+const revisionObject = z
   .object({
     title: text(60).default("Revision"),
     instruction: text(160).default("Read each example, then try the question below it. The answers are upside down at the bottom."),
     cards: z.array(cardSchema).min(1).max(12),
     /** The try-it answers, e.g. { label: "1", answer: "m^2 n^3" }, printed upside down at the foot. */
     answers: z.array(revisionAnswer).max(16).default([]),
+    /**
+     * do-it: the Do it revision page (N30). check: a Topic check in its place (ELC topic booklets, Tim 9 December
+     * 2026): short marked questions and a practical task the adult watches and ticks; answers only in the answers copy.
+     */
+    kind: z.enum(["do-it", "check"]).default("do-it"),
+    /** A Topic check's aids strip under the title, e.g. "You may use: counters, drawing, real money." */
+    aids: text(200).default(""),
+    /** A Topic check's total marks, printed at the foot as "Total ___ out of N". Typed, never added up. */
+    totalMarks: z.number().int().min(1).max(40).optional(),
   })
   .strict();
+export const revisionSchema = revisionObject.superRefine((r, ctx) => {
+  if (r.kind === "check" && r.answers.length) ctx.addIssue({ code: "custom", path: ["answers"], message: "A Topic check prints no upside-down answers: put each answer on its answer line, which only the answers copy shows." });
+  if (r.kind !== "check" && (r.aids || r.totalMarks)) ctx.addIssue({ code: "custom", path: ["kind"], message: "Aids and total marks belong to a Topic check: set kind to check." });
+});
 export type Revision = z.infer<typeof revisionSchema>;
 
 export const bookletSchema = z
@@ -243,6 +336,11 @@ export const bookletSchema = z
          */
         lessonNumbered: z.boolean().default(true),
         /**
+         * standard, or elc for Entry Level booklets (Tim, 9 December 2026, N48): larger text and answer rows, and the
+         * ELC script checks (a picture with every stage 1 question, a Do it box, easy words, no letters for numbers).
+         */
+        profile: z.enum(["standard", "elc"]).default("standard"),
+        /**
          * plain (saved booklets from before, and the default): text prints as typed. maths: {3/4}
          * prints as a stacked fraction, and as a native equation in Word, as on worksheets.
          * Typed maths also prints as a paper prints it (typeset.ts).
@@ -253,6 +351,14 @@ export const bookletSchema = z
           .describe("maths (every new booklet): {3/4} prints as a stacked fraction, and typed maths prints as on a paper (x^2 as x², a true minus, <= as ≤, sqrt as √, pi as π, letters used as maths in italic). plain: text prints as typed."),
         /** The unit introduction page, or null for none. Its key words are the unit's glossary (N12). */
         intro: introSchema.nullable().default(null),
+        /** The front pages (N50): a route cover and a "Words you need" page 2, in place of the contents cover and introduction. Null keeps the older pages. */
+        front: frontSchema.nullable().default(null),
+        /**
+         * The unit or topic booklet's version in the Resource library (1 for v1), set by the build (Tim, 11 December
+         * 2026, N42): printed as the lesson booklets print theirs, small and quiet at the right of side 1's title band.
+         * Absent prints nothing. Lesson booklets keep theirs on the lesson (lesson.version).
+         */
+        version: z.number().int().min(1).max(999).optional(),
         /** The printed number of the first lesson: 0 when a unit opens with a "get ready" lesson 0 of earlier skills; higher in a booklet that holds one later lesson of a unit (topicLessonBooklet). */
         firstLessonNumber: z.number().int().min(0).max(20).default(1),
         lessons: z.array(lessonSchema).min(1).max(16),
@@ -266,12 +372,12 @@ export const bookletSchema = z
         revision: revisionSchema.nullable().default(null),
         /**
          * Which part of a split unit this booklet is, or null for a whole unit (N33, Tim 25 November
-         * 2026: the photocopiers take at most 64 sides, so a long unit prints as parts). The cover
-         * title then reads "A4 title: Part 1 of 2"; topicPartBooklet makes a part.
+         * 2026: the school copier finishers staple at most 60 sides, so a long unit prints as parts). The cover
+         * code then prints lettered, A4a, A4b (Tim, 29 November 2026); topicPartBooklet makes a part.
          */
         part: z.object({ n: z.number().int().min(1).max(9), of: z.number().int().min(2).max(9) }).strict().nullable().default(null),
-        /** The most sides the photocopier can staple (default 64); a longer booklet is reported, and should be split into parts. */
-        maxSides: z.number().int().min(4).max(400).default(64),
+        /** The most sides the photocopier can staple (default 60: the school copier finishers, Tim 6 Dec 2026); a longer booklet is reported, and should be split into parts. */
+        maxSides: z.number().int().min(4).max(400).default(60),
       })
       .strict()
       .describe("The booklet: cover fields, an optional unit introduction and the lessons in order."),
@@ -285,10 +391,11 @@ export const bookletSchema = z
  */
 export const bookletToolSchema = bookletSchema.extend({
   document: bookletSchema.shape.document.extend({
-    revision: revisionSchema
+    revision: revisionObject
       .extend({ cards: z.array(z.record(z.string(), z.unknown())).min(1).max(12).describe("Booklet cards, exactly as in a lesson section's cards.") })
       .nullable()
       .default(null),
+    front: z.record(z.string(), z.unknown()).nullable().default(null).describe("Front pages (N50): goal, met, picture, routeTitles, next, need, school, words [{word, meaning, picture}]; pictures are card items."),
   }),
 });
 
@@ -346,11 +453,11 @@ export function lessonLabels(lesson: Pick<Lesson, "sections">): QuestionLabel[][
     letter = 0;
   return lesson.sections.map((s) => {
     // N38: a New step's worked example is unnumbered; the helped question beside it is numbered in the run.
-    if (s.kind === "worked" && s.cards[0]?.newStep) return s.cards.map((_, i) => (i === 0 ? null : ++number));
+    if (s.kind === "worked" && s.cards[0]?.newStep) return s.cards.map((c, i) => (i === 0 || c.example ? null : ++number));
     if (UNNUMBERED.has(s.kind)) return s.cards.map(() => null);
-    if (s.numbering === "letters") return s.cards.map(() => questionLetter(letter++));
+    if (s.numbering === "letters") return s.cards.map((c) => (c.example ? null : questionLetter(letter++)));
     if (s.numbering === "restart") number = 0;
-    return s.cards.map(() => ++number);
+    return s.cards.map((c) => (c.example ? null : ++number));
   });
 }
 
@@ -392,7 +499,10 @@ export const resolveLesson = (lesson: Lesson): Lesson => ({ ...lesson, sections:
 
 export function resolveBookletDiagrams(b: Booklet): Booklet {
   const r = b.document.revision;
-  return { ...b, document: { ...b.document, lessons: b.document.lessons.map(resolveLesson), revision: r ? { ...r, cards: r.cards.map(resolveCard) } : r } };
+  const f = b.document.front;
+  // N50 front pictures are saved as envelopes too, so a tool's later defaults never change a saved cover.
+  const front = f ? { ...f, picture: resolveLeaves(f.picture), words: f.words.map((w) => ({ ...w, picture: resolveLeaves(w.picture) })) } : f;
+  return { ...b, document: { ...b.document, lessons: b.document.lessons.map(resolveLesson), revision: r ? { ...r, cards: r.cards.map(resolveCard) } : r, front } };
 }
 
 /** Every card of a lesson with its section, for editors and checks. */

@@ -72,7 +72,7 @@ it("creates a table with hidden answers, completes totals only on request and pr
   verifyPrintBytes(png, r.printRaster.width, r.printRaster.height);
   const svg = await (await fetch(r.downloads.svg.url)).text();
   expect(svg).toContain("<svg");
-  expect(svg).not.toContain("#b0125b");
+  expect(svg).not.toContain("#cc0000");
 
   const done = await call(client, "revise_diagram", {
     kind: "two-way-table",

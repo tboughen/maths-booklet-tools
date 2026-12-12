@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import { writeWorksheetDocx, type DocxFonts, type DocxPicture, type RenderedDocx } from "../../packages/resource-core/src/docx";
-import { writeBookletDocx, type RenderedBookletDocx } from "../../packages/resource-core/src/booklet-docx";
 import { writeStarterDocx, type RenderedStarterDocx } from "../../packages/resource-core/src/starter-docx";
-import type { Booklet, Resource, StarterRun, View } from "../../packages/resource-core/src/index";
+import type { Resource, StarterRun, View } from "../../packages/resource-core/src/index";
 
 /** Worksheet text fonts (assets/resource-fonts) and diagram fonts (assets/graph-fonts). */
 export type DocxFontRoots = { text: string; diagrams: string };
@@ -38,17 +37,6 @@ function fonts(roots: DocxFontRoots): DocxFonts {
 /** The Word file for one view of a worksheet, with the fonts read from disk. */
 export function worksheetDocx(resource: Resource, view: View, roots: DocxFontRoots, version?: string): Promise<RenderedDocx> {
   return writeWorksheetDocx(resource, { view, version, fonts: fonts(roots), picture: (svg, w, h) => wordPicture(svg, w, h, roots) });
-}
-
-/** The Word file for one view of a booklet (or of one lesson, with `numbering`), with the fonts read from disk. */
-export function bookletDocx(
-  booklet: Booklet,
-  view: View,
-  roots: DocxFontRoots,
-  version?: string,
-  numbering?: { lessonOffset: number; pageOffset: number },
-): Promise<RenderedBookletDocx> {
-  return writeBookletDocx(booklet, { view, version, numbering, fonts: fonts(roots), picture: (svg, w, h) => wordPicture(svg, w, h, roots) });
 }
 
 /** The Word file for one view of a run of silent starters (or of one starter, 1-based `only`), with the fonts read from disk. */

@@ -3,16 +3,37 @@
  * side it stopped at, and the teacher's recent classes. Each record is kept in this browser at once and on the site
  * (scripts/cloudflare/present-ink.mjs, behind staff sign-in) a few seconds later, so it follows the teacher between
  * computers; the newer copy wins. A class is only a short label the teacher types, such as 9X: no pupil data.
+ *
+ * This browser's copies are labelled with the signed-in teacher (setTeacher), so two teachers who share a browser on
+ * a classroom computer never see, or save over, each other's ink, recent classes or remembered class (Tim, 8 Dec 2026).
+ * Ink drawn before a class is chosen is kept in this browser as the teacher's draft for that build, and goes with the
+ * class when one is chosen; the class last taught from each booklet opens with it next time.
  */
 import type { Stroke } from "../../bank/annotations";
 import { siteBase } from "../../site/routes";
 
 export type Stopped = { side: number; at: string; flag: boolean };
-export type ClassRecord = { schema: 1; sides: Record<string, Stroke[]>; stopped?: Stopped; updated: string };
+/** What the class saw on a live tool, by its ink key (`live-…`): the board's own record (src/live/LiveBoard.tsx). */
+export type LiveViews = Record<string, { href: string; [k: string]: unknown }>;
+export type ClassRecord = { schema: 1; sides: Record<string, Stroke[]>; stopped?: Stopped; live?: LiveViews; updated: string };
 export type RecentClass = { name: string; last: string };
 
-const RECENT = "present-classes";
-const recordKey = (className: string, buildKey: string) => `present-ink|${className}|${buildKey}`;
+let teacher = "";
+/**
+ * The signed-in teacher, from the site's settings answer: the email is stored only as a short hash. An empty label
+ * (no sign-in, as on the dev server) is a label of its own.
+ */
+export function setTeacher(email: string | undefined) {
+  const text = String(email ?? "").trim().toLowerCase();
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  teacher = text ? (h >>> 0).toString(16).padStart(8, "0") : "";
+}
+const recentKey = () => `present-classes|${teacher}`;
+const inkPrefix = (className: string) => `present-ink|${teacher}|${className}|`;
+const recordKey = (className: string, buildKey: string) => inkPrefix(className) + buildKey;
+const draftKey = (buildKey: string) => `present-draft|${teacher}|${buildKey}`;
+const lastClassKey = (resourceId: string) => `present-last-class|${teacher}|${resourceId}`;
 const MAX_RECENT = 8;
 
 /** "9 x", "9X " and "9-x" are the same class: letters and digits only, as the site keeps them. */
@@ -28,12 +49,12 @@ function write(key: string, value: unknown) {
 }
 
 export function recentClasses(): RecentClass[] {
-  const list = read<RecentClass[]>(RECENT);
+  const list = read<RecentClass[]>(recentKey());
   return Array.isArray(list) ? list.filter((c) => typeof c?.name === "string" && c.name).slice(0, MAX_RECENT) : [];
 }
 export function rememberClass(name: string, now = new Date().toISOString()) {
   const next = [{ name, last: now }, ...recentClasses().filter((c) => c.name !== name)].slice(0, MAX_RECENT);
-  write(RECENT, next);
+  write(recentKey(), next);
   return next;
 }
 
@@ -42,14 +63,39 @@ export function loadClass(name: string, buildKey: string): ClassRecord | undefin
   return record?.schema === 1 && record.sides && typeof record.sides === "object" ? record : undefined;
 }
 
+/** Ink drawn on a build before a class was chosen, kept in this browser until a class takes it. */
+export function loadDraft(buildKey: string): ClassRecord | undefined {
+  const record = read<ClassRecord>(draftKey(buildKey));
+  return record?.schema === 1 && record.sides && typeof record.sides === "object" ? record : undefined;
+}
+/** Keeps the draft (an empty one is removed). Returns false when the browser refuses. */
+export function saveDraft(buildKey: string, record: ClassRecord) {
+  if (!Object.keys(record.sides).length) { dropDraft(buildKey); return true; }
+  return write(draftKey(buildKey), record);
+}
+export function dropDraft(buildKey: string) {
+  try { localStorage.removeItem(draftKey(buildKey)); } catch { /* Storage blocked: nothing was kept. */ }
+}
+
+/** The class this teacher last taught from a booklet (any of its builds), which Present opens with next time. */
+export function lastClass(resourceId: string) {
+  const name = read<string>(lastClassKey(resourceId));
+  return typeof name === "string" && className(name) === name && name ? name : undefined;
+}
+export function rememberLastClass(resourceId: string, name: string | undefined) {
+  if (name) write(lastClassKey(resourceId), name);
+  else try { localStorage.removeItem(lastClassKey(resourceId)); } catch { /* as above */ }
+}
+
 /** Points to a tenth of a PDF point: plenty for ink, and a booklet's ink stays small. */
 const tidy = (strokes: Stroke[]) => strokes.map((s) => ({ ...s, points: s.points.map(([x, y]) => [Math.round(x * 10) / 10, Math.round(y * 10) / 10] as [number, number]) }));
 
 /** The record Present saves: empty sides left out, points tidied. */
-export function classRecord(sides: Record<string, Stroke[]>, stopped: Stopped | undefined, now = new Date().toISOString()): ClassRecord {
+export function classRecord(sides: Record<string, Stroke[]>, stopped: Stopped | undefined, now = new Date().toISOString(), live?: LiveViews): ClassRecord {
   const kept: Record<string, Stroke[]> = {};
   for (const [side, strokes] of Object.entries(sides)) if (strokes.length) kept[side] = tidy(strokes);
-  return { schema: 1, sides: kept, stopped, updated: now };
+  const views = live && Object.keys(live).length ? { live } : {};
+  return { schema: 1, sides: kept, stopped, ...views, updated: now };
 }
 
 /** Saves a class's ink and place for one build in this browser. Returns false when the browser refuses (storage full or blocked). */
@@ -66,7 +112,7 @@ export function newerRecord(a: ClassRecord | undefined, b: ClassRecord | undefin
 export function localBuilds(name: string): { build: string; updated: string }[] {
   const out: { build: string; updated: string }[] = [];
   try {
-    const prefix = `present-ink|${name}|`;
+    const prefix = inkPrefix(name);
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
       if (!key?.startsWith(prefix)) continue;
