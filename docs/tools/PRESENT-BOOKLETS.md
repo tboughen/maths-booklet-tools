@@ -318,6 +318,32 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   them. While the board is open, the pen bar's Clear clears the cards on the board;
   Clear all clears sides and board cards. Escape puts the pen away, then closes the board (Display stays).
 
+### Construction tools (Tim, 12 Dec 2026)
+
+A construction drawn with the Construction tool steps the way a pupil draws it, and the maths tools draw each step.
+
+- **Stepping**: the drawing is marked part by part (`renderSvg(…, { marks: true })` in construction-core: `data-part`
+  on every arc, line, point and label, and `data-cframe` giving the drawing's frame). `modelCard` (booklet-model.ts)
+  adds one frame per step from `toolSteps()` (construction-core `tool-moves.ts`): arcs grouped by centre and radius in
+  drawing order, then the lines, then the marked points. A worked example's construction (`worked: true`) builds from
+  nothing; an Our turn writes the answers copy's construction in. Frames hide parts with keys `<item>#<part>`.
+  The step text lights with the frame (the "compasses" or "radius" step lights with the first arcs).
+- **The tools**: between two frames the ruler, compasses and a pencil do what the step needs
+  (`src/library/present/constructionTools.ts`, drawn by `ToolsOverlay.tsx` over the board in Present's own
+  element): the ruler is laid with 0 on the centre and the compasses opened against it to the width (with a cm
+  label), each arc is swung with the needle on its centre, the compasses always upright (turned over as the pen's
+  flip does), the ruler laid through a line's ends and the pencil drawn along it, and points marked. The ruler slides
+  off the drawing after setting the width and after the last step, so the construction shows. Everything is at the
+  drawing's size on screen. Screen only: nothing reaches ink, prints or exports.
+- **After a step** the tools stay put by default: with the pen out they become the pen's own ruler and compasses
+  (drag them, draw with them), otherwise they stay over the board until the next step. Settings > Preferences >
+  Present: "Construction tools after each step" Stay put / Hide, and "Tool speed" Normal / Slow / No motion
+  (`modelTools`). Step back never animates; the system's reduce-motion setting means No motion. Next step during a
+  step carries on from where the tools are.
+- **Tools ready** on a whiteboard with a construction sets the compasses to the first width against the ruler and
+  turns them to the first arc, then leaves the drawing to the teacher.
+- Arc style (one long arc or two short ones) comes from the drawing; GM8 is moving to one long arc (Tim, 12 Dec).
+
 ## Getting around (Tim, 9 Dec 2026)
 
 One way round every level of Present, Display, the Model board and the Live board. Plan, audit and the clickable

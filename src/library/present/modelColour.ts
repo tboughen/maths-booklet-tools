@@ -3,11 +3,11 @@
  * by default). Each frame of a card only adds marks to the frame before it, so what a step added is exactly the marks
  * that first appear in its frame. Those marks are painted in the step's colour and keep it in every later frame:
  * perfect points pink, the step right blue, the step up green, the x column blue and the y column green, the scaling
- * pink, the answer red. Screen only; the printed booklet never changes.
+ * pink, the answer red, a construction's arcs and lines blue. Screen only; the printed booklet never changes.
  */
 import type { ModelStage } from "../../../packages/resource-core/src/booklet-model";
 
-export const MODEL_COLOUR = { points: "#b0125b", right: "#1565c0", up: "#2e7d32", scale: "#b0125b", answer: "#cc0000" } as const;
+export const MODEL_COLOUR = { points: "#b0125b", right: "#1565c0", up: "#2e7d32", scale: "#b0125b", answer: "#cc0000", construct: "#1565c0" } as const;
 const COLUMN = [MODEL_COLOUR.right, MODEL_COLOUR.up];
 
 type Frame = { svg: string; stage: ModelStage };
@@ -26,13 +26,13 @@ function marks(root: Element): Element[] {
 }
 
 function colourFor(el: Element, stage: ModelStage): string | null {
-  if (el.getAttribute("stroke") === "#ffffff" || el.getAttribute("fill") === "white" || el.getAttribute("fill") === "#ffffff") return null;
+  if (el.getAttribute("stroke") === "#ffffff" || el.getAttribute("stroke") === "white" || el.getAttribute("fill") === "white" || el.getAttribute("fill") === "#ffffff") return null;
   const cell = el.closest(".ratio-cell");
   if (cell) return COLUMN[Number(cell.getAttribute("data-column"))] ?? null;
   if (el.closest(".ratio-operation, .ratio-scaling-arrow")) return MODEL_COLOUR.scale;
   // A table redrawn for its new row adds nothing of its own: only its cells and scaling are the step's.
   if (el.closest("svg[aria-label='Ratio table']")) return null;
-  if (stage === "points" || stage === "right" || stage === "up" || stage === "answer") return MODEL_COLOUR[stage];
+  if (stage === "points" || stage === "right" || stage === "up" || stage === "answer" || stage === "construct") return MODEL_COLOUR[stage];
   return null;
 }
 

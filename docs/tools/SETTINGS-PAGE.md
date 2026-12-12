@@ -40,11 +40,12 @@ the 10 PM card, ideas never queued, only editors queue changes).
 **Me** shows who is signed in (the Cloudflare Access email and the name made from it) and the teacher code
 (two to four capital letters; an invalid code stays in the box with a specific error and is not saved). **Preferences**
 holds the Resource library year, the tool view (pictures, compact, topics), the house style for new worksheets,
-favourite tools (remove only; add them with the star on the tools page) and notes on pens and the print-size check.
+favourite tools (remove only; add them with the star on the tools page), the Present construction tools (stay put or hide
+after each step, and Normal / Slow / No motion; PRESENT-BOOKLETS.md "Construction tools") and notes on pens and the print-size check.
 Every change shows **Saving… / Saved** and offers **Undo**.
 
 These settings are the existing browser keys (`mathsdock.teacherCode`, `libraryYear`, `toolsView`, `favouriteTools`,
-`houseStyle`); each page still reads them there. `src/site/siteSettings.ts` is the one place that writes them.
+`houseStyle`, `modelTools`); each page still reads them there. `src/site/siteSettings.ts` is the one place that writes them.
 `rememberSetting()` writes the key and marks that setting changed (`mathsdock.settingsChanged`). When the site opens,
 and 600 ms after each change once the site has answered, it reads `GET /api/settings`, keeps the settings changed on
 this computer, takes every other one from the site and saves the result with `PUT /api/settings`. So a tab left open

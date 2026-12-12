@@ -275,3 +275,6 @@
    laid on the Working paper and the spotlight shows on any card (Tim, 10 Dec 2026: it waited under the board). */
 .present .qb-maths-tools, .present-frame:has(.present-model) > .qb-spot { z-index: 9; }
 .present :is(.qb-maths-readout, .qb-maths-loupe) { z-index: 10; }
+/* Construction tools walking through a Model board step (constructionTools.ts, ToolsOverlay.tsx): over everything, never in the way. */
+.present-construction-tools { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; overflow: visible; }
+@media print { .present-construction-tools { display: none !important; } }
