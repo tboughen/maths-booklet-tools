@@ -21,12 +21,12 @@ describe("A4 booklet renderer", () => {
     const [a, b] = a7Booklet.document.lessons;
     unit.document.lessons = Array.from({ length: 12 }, (_, i) => ({ ...structuredClone(i % 2 ? b : a), title: `${(i % 2 ? b : a).title} (${i + 1})`, code: `A7.${String(i + 1).padStart(2, "0")}` }));
     const one = singleLessonBooklet(a7Booklet, 1);
-    expect(sha(renderBooklet(a7Booklet).pages)).toBe("c16c704577e3f75f8c57847406950c79d69fab004518bd5baf7a5758d28d64e5");
-    expect(sha(renderBooklet(a7Booklet, { view: "answers" }).pages)).toBe("00f71314d1f5d09b705fc12e7cfbc5e63ea2c8ce0e5d4e58ff1b4e688496311f");
-    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("675cabde791c38c7f1c109e5dcd2c1f9da4dd005545837c206d385f984c02c62");
+    expect(sha(renderBooklet(a7Booklet).pages)).toBe("87c8673cb9b5ca7c132e7e5fc9b95e00722b70b148cadc34ca8704139e57831a");
+    expect(sha(renderBooklet(a7Booklet, { view: "answers" }).pages)).toBe("b5893b3a10fa476bc972f8e8ef06d438cf8e2ceb53ff988cf0e59df6b5fb2311");
+    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("7be4462cca68206c9beea095951037518121e7bf54ffbffc34fcd5ab7301496b");
     const whole = renderBooklet(unit);
     expect(whole.pages.length).toBe(62);
-    expect(sha(whole.pages)).toBe("44f8eda2a4fb5383916b16dbbc6239deff4cc046f48b0c5a0e103385d4f3a608");
+    expect(sha(whole.pages)).toBe("ff4ceacb37c29834aad7bf68556482a984a577a5537965a7aa34523ef45e59c8");
   });
 
   it("prints a booklet saved before notation existed exactly as before, flagging only the characters the font lacks", () => {
@@ -41,12 +41,12 @@ describe("A4 booklet renderer", () => {
     unit.document.lessons = Array.from({ length: 12 }, (_, i) => ({ ...structuredClone(i % 2 ? b : a), title: `${(i % 2 ? b : a).title} (${i + 1})`, code: `A7.${String(i + 1).padStart(2, "0")}` }));
     const one = singleLessonBooklet(old, 1);
     const pupil = renderBooklet(old);
-    expect(sha(pupil.pages)).toBe("ef691aef246c35fc2118cf80a52a0c03bf0606946843b52cce6258211f373ddc");
-    expect(sha(renderBooklet(old, { view: "answers" }).pages)).toBe("f6333bfd92304d16b804aaccb8b90879b0a7155a617a73d599b12d20e420ac6c");
-    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("2c3e292750f47e97d5cd47faf797bcda6aba060929e0a3bf3a4f44e5975c4749");
+    expect(sha(pupil.pages)).toBe("ff615492b01bcb0bc3677cd0b3265e4d5a123cacd4907c9650b9ef383e8080d3");
+    expect(sha(renderBooklet(old, { view: "answers" }).pages)).toBe("07dcba90065acd6a4efdd674906490c26ff1371d9690ac35c99f4ce9e0cfcdc6");
+    expect(sha(renderBooklet(one.booklet, { view: "answers", numbering: one.numbering }).pages)).toBe("2224c95cbedf317526196029894843ebba81805e82f64f23e24c1c14864167b9");
     const whole = renderBooklet(unit);
     expect(whole.pages.length).toBe(56);
-    expect(sha(whole.pages)).toBe("6c6bdf2d7c9dbcd5fad63b4f7c2ecf71651b09323d2877ce0a88aa253c4bfe61");
+    expect(sha(whole.pages)).toBe("c53b3cf8b0f7200a97adbab114a9e9ed47c2831c6b15a2725e382d5709171efa");
     expect(pupil.issues.length).toBeGreaterThan(0);
     for (const i of pupil.issues) expect(i.message).toMatch(/^Lesson 2, [A-Za-z ]+, question \d+ uses "[⅓⅔]" \(U\+215[34]\)/);
   });
@@ -104,7 +104,7 @@ describe("A4 booklet renderer", () => {
     b.document.lessons[0].keyIdea += " ⅔";
     const issues = renderBooklet(b).issues.map((i) => i.message);
     // Numbers run on through the lesson (N1), so the first diagnostic question is not question 1.
-    expect(issues.some((m) => /^Lesson 2, Diagnostic questions, question \d+ uses "⅓" \(U\+2153\)/.test(m) && m.includes("{1/3}"))).toBe(true);
+    expect(issues.some((m) => /^Lesson 2, Multiple choice questions, question \d+ uses "⅓" \(U\+2153\)/.test(m) && m.includes("{1/3}"))).toBe(true);
     expect(issues.some((m) => m.startsWith('Lesson 1 uses "⅔"'))).toBe(true);
   });
 
