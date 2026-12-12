@@ -20,10 +20,13 @@ describe("nativeRectClips", () => {
     expect(out.match(/<\/svg>/g)).toHaveLength(2);
   });
 
-  it("leaves transformed groups, other clip shapes and repeated ids alone", () => {
+  it("leaves transformed groups, groups with ids, other clip shapes, repeated ids and broken nesting alone", () => {
     const transformed = `${clip("a")}<g transform="translate(5 5)" clip-path="url(#a)"><path d="M0 0"/></g>`;
     const circle = `<clipPath id="c"><circle cx="1" cy="1" r="1"/></clipPath><g clip-path="url(#c)"><path d="M0 0"/></g>`;
     const repeated = `${clip("a")}${clip("a")}<g clip-path="url(#a)"><path d="M0 0"/></g>`;
-    for (const svg of [transformed, circle, repeated]) expect(nativeRectClips(svg)).toBe(svg);
+    const withId = `${clip("a")}<g id="plot" clip-path="url(#a)"><path d="M0 0"/></g>`;
+    const dataAttr = `${clip("a")}<g data-clip-path="url(#a)"><path d="M0 0"/></g>`;
+    const unbalanced = `${clip("a")}<g clip-path="url(#a)"><path d="M0 0"/>`;
+    for (const svg of [transformed, circle, repeated, withId, dataAttr, unbalanced]) expect(nativeRectClips(svg)).toBe(svg);
   });
 });

@@ -89,7 +89,8 @@ export function strokeOnlySegments(svg: string): string {
  * that pixel by pixel (pdf.js on the main thread: about 0.1 s a graph on a slow laptop, in Present and every
  * thumbnail), and printers rasterise it. A group clipped to a plain rectangle (each graph's plot area) is drawn
  * the same with a native clip instead: it is wrapped in a nested <svg> exactly over that rectangle, with
- * overflow hidden. Only an untransformed <g> whose clip is one untransformed <rect>, defined once, is changed.
+ * overflow hidden. Only an untransformed <g> without an id (so no <use> copies it) whose clip is one untransformed
+ * <rect>, defined once, is changed; a string whose groups do not balance is left as it was.
  */
 export function nativeRectClips(svg: string): string {
   const rects = new Map<string, string>();
@@ -120,13 +121,14 @@ export function nativeRectClips(svg: string): string {
     }
     if (selfClosing) continue;
     depth++;
-    const id = attrs.match(/\bclip-path="url\(#([^)]+)\)"/)?.[1];
+    const id = attrs.match(/(?:^|\s)clip-path="url\(#([^)]+)\)"/)?.[1];
     const wrapper = id && rects.get(id);
-    if (!wrapper || /\btransform\s*=|\bstyle\s*=[^>]*clip-path/.test(attrs)) continue;
-    out.push(svg.slice(last, m.index), wrapper, `<g${attrs.replace(/\s*\bclip-path="url\(#[^)]+\)"/, "")}>`);
+    if (!wrapper || /(?:^|\s)(?:transform|id)\s*=|(?:^|\s)style\s*=[^>]*clip-path/.test(attrs)) continue;
+    out.push(svg.slice(last, m.index), wrapper, `<g${attrs.replace(/\s+clip-path="url\(#[^)]+\)"/, "")}>`);
     last = m.index + whole.length;
     closeAt.push(depth);
   }
+  if (depth !== 0 || closeAt.length) return svg;
   out.push(svg.slice(last));
   return out.join("");
 }
