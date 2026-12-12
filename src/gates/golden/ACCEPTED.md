@@ -1240,3 +1240,10 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - plans and elevations: elevations-steps: pixels 7b4123497879504c -> 6a20ed9045149cce
 - plans and elevations: elevations-steps (worked): svg 80a2323266c44440 -> 73d735dc5dc4266f
 - plans and elevations: elevations-steps (worked): pixels e8b10384232473d8 -> a932cd5e3754fc5d
+
+## 2026-12-12: Perpendicular at a point now draws one long first arc by default (Tim's standard, 12 Dec 2026, PR 734); firstArc: two keeps the old pair
+
+- constructions: construction-perpendicular-at-point: json b0d5d8198609e092 -> 231ec24bec371736
+- constructions: construction-perpendicular-at-point (worked): json ba16ab2f81697f4b -> 9bded361b40a3f5a
+- constructions: construction-perpendicular-at-point (worked): svg 06c2e785a0a4755c -> c018d21291dfb214
+- constructions: construction-perpendicular-at-point (worked): pixels 9ef338691b749fd7 -> 03a95fb0148e8f1f

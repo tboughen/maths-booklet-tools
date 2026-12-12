@@ -5,8 +5,9 @@ import { mapScale } from "./gm8-05-map-scale";
 import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { cardFit } from "./family-fit";
-import { MIN_RADIUS, locusDistance, lociRegions, perpendicular } from "./gm8-loci";
+import { COLUMN_DRAWING_MM, MIN_RADIUS, locusDistance, lociRegions, perpendicular } from "./gm8-loci";
 import { create as createConstruction } from "../../../construction-core/src/interchange";
+import { layout as constructionLayout, renderSvg as renderConstruction } from "../../../construction-core/src/index";
 import { plansElevations } from "./gm8-elevations";
 import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 
@@ -21,10 +22,10 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [bearingDrawing as QuestionFamily<unknown>, [100, 300]],
   [perpendicular as QuestionFamily<unknown>, [40, 40, 60]],
   [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20]],
-  [lociRegions as QuestionFamily<unknown>, [100, 100]],
+  [lociRegions as QuestionFamily<unknown>, [100, 100, 100]],
   [plansElevations as QuestionFamily<unknown>, [40, 40, 40]],
   [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
-  [bearingAngles as QuestionFamily<unknown>, [100, 100, 100]],
+  [bearingAngles as QuestionFamily<unknown>, [90, 100, 90, 100, 100]],
   [locateByBearings as QuestionFamily<unknown>, [60, 60]],
 ];
 
@@ -70,6 +71,15 @@ describe("GM8 wording and values", () => {
     expect(plansElevations.problems({ heights: [[1, 2], [2, 3]], view: "front" }, 1).join(" ")).not.toMatch(/Every column shows/);
   });
 
+  it("plans and elevations (v2): cubes meeting only along an edge are refused, and plan questions show the arrows", () => {
+    expect(plansElevations.problems({ heights: [[2, 0, 2], [0, 3, 0]], view: "plan" }, 3).join(" ")).toMatch(/face to face/);
+    expect(plansElevations.problems({ heights: [[2, 1, 2], [0, 3, 0]], view: "plan" }, 3).join(" ")).not.toMatch(/face to face/);
+    for (let i = 0; i < 30; i++) {
+      const q = makeQuestion(plansElevations, 3, `arr${i}`);
+      expect(JSON.stringify(q.card)).toContain('"arrows":true');
+    }
+  });
+
   it("map scales: big-scale plans use street things, ratio scales print with spaces, units are words", () => {
     const q = makeQuestion(mapScale, 3, "x");
     const t = JSON.stringify(q.card);
@@ -88,7 +98,7 @@ describe("GM8 wording and values", () => {
       const spec = (q.card.items.find((x) => x.type === "diagram") as unknown as { diagram: { spec: { points: { x: number; y: number }[]; objects: unknown[] } } }).diagram.spec;
       const [a, b] = spec.points;
       expect(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - q.values.mapCm)).toBeLessThan(0.02);
-      expect(spec.objects).toEqual([]);
+      expect(spec.objects ?? []).toEqual([]);
       expect(JSON.stringify(q.card)).not.toContain(`${q.values.mapCm} cm`);
     }
   });
@@ -153,6 +163,39 @@ describe("GM8 wording and values", () => {
     expect(makeQuestion(perpendicularBisector, 1, "w", { template }).card.wide).toBe(true);
     expect(makeQuestion(perpendicularBisector, 1, "w").card.wide).toBeUndefined();
   });
+
+  it("perpendiculars (v2): every drawing fits a booklet column on both copies, P sits above or below, and aided prints the first arc", () => {
+    const widest = { mm: 0 };
+    const sides = new Set<string>();
+    for (let i = 0; i < 90; i++) {
+      const level = 1 + (i % 3);
+      const q = makeQuestion(perpendicular, level, `col${i}`);
+      sides.add(`${level}${q.values.side}`);
+      const spec = (q.card.items.find((x) => x.type === "diagram") as unknown as { diagram: { spec: unknown } }).diagram.spec;
+      const e = createConstruction({ spec });
+      for (const view of ["pupil", "answer"] as const) widest.mm = Math.max(widest.mm, constructionLayout(e, view).width);
+      expect(cardFit(q.card, 2).issues).toEqual([]);
+    }
+    expect(widest.mm).toBeLessThanOrEqual(COLUMN_DRAWING_MM);
+    expect([...sides]).toEqual(expect.arrayContaining(["1above", "1below", "3above", "3below"]));
+    for (const level of [1, 2]) {
+      const plain = makeQuestion(perpendicular, level, "aid");
+      const aided = makeQuestion(perpendicular, level, "aid", { template: { title: "", items: [], help: "aided" } as never });
+      expect(aided.values).toEqual(plain.values);
+      expect(JSON.stringify(aided.card)).toContain('"firstStep":true');
+      expect(JSON.stringify(aided.card)).toMatch(/first arcs? and \*X\* and \*Y\* are[\s\u00a0]drawn/);
+      const pupil = renderConstruction(createConstruction({ spec: (aided.card.items.find((x) => x.type === "diagram") as unknown as { diagram: { spec: unknown } }).diagram.spec }), "pupil");
+      expect(pupil).toContain(">X<");
+      expect(JSON.stringify(plain.card)).not.toContain("firstStep");
+    }
+    // The aided card (its extra sentence and the X, Y labels) fits a column too (independent review).
+    for (const level of [1, 2, 3])
+      for (let k = 0; k < 150; k++) {
+        const aided = makeQuestion(perpendicular, level, `fit-${k}`, { template: { title: "", items: [], help: "aided" } as never });
+        expect(cardFit(aided.card, 2).issues, `level ${level} fit-${k}`).toEqual([]);
+      }
+    expect(() => makeQuestion(perpendicular, 1, "aid", { template: { title: "", items: [], help: "lots" } as never })).toThrow(/help is/);
+  }, 120_000);
 
   it("the scale drawing's B is the hidden answer, the right length away", () => {
     const q = makeQuestion(bearingDrawing, 2, "b");

@@ -774,64 +774,92 @@
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
   },
   "gm8.03-perpendicular": {
-    "version": 1,
+    "version": 2,
     "date": "2026-12-12",
     "checks": {
       "passed": true,
       "flags": 0
     },
-    "solver": null,
-    "review": null,
-    "forTim": [],
-    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+    "solver": {
+      "agreed": 7,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": []
   },
   "gm8.04-locus-distance": {
-    "version": 2,
+    "version": 3,
     "date": "2026-12-12",
     "checks": {
       "passed": true,
       "flags": 3
     },
-    "solver": null,
-    "review": null,
-    "forTim": [],
-    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+    "solver": {
+      "agreed": 0,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "tim",
+      "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": [
+      "Level 5 (sheet-5-1): Level 5 'With a scale' needs a scale conversion, and its own level note tags this GM8.06. The rule says no level may use a later objective. The maths and the drawings are right (checked sheet-5-1 to 5-10: 40/10 = 4 cm, 225/50 = 4.5 cm, 300/100 = 3 cm and so on, all drawn true size). Should level 5 stay in GM8.04 as a scaled level, or move to GM8.06?"
+    ],
+    "note": "Tim settled the forTim item on 12 Dec 2026: keep scaled loci as level 5 of this family."
   },
   "gm8.05-map-scale": {
-    "version": 2,
+    "version": 3,
     "date": "2026-12-12",
     "checks": {
       "passed": true,
       "flags": 2
     },
-    "solver": null,
-    "review": null,
-    "forTim": [],
-    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": []
   },
   "gm8.07-loci-regions": {
-    "version": 1,
+    "version": 2,
     "date": "2026-12-12",
     "checks": {
       "passed": true,
-      "flags": 11
+      "flags": 1
     },
-    "solver": null,
-    "review": null,
-    "forTim": [],
-    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": []
   },
   "gm8.08-plans-elevations": {
-    "version": 1,
+    "version": 2,
     "date": "2026-12-12",
     "checks": {
       "passed": true,
-      "flags": 0
+      "flags": 1
     },
-    "solver": null,
-    "review": null,
-    "forTim": [],
-    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": []
   },
   "gm8.10-measure-bearing": {
     "version": 2,
@@ -870,18 +898,6 @@
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
   },
   "gm8.12-two-leg-route": {
-    "version": 1,
-    "date": "2026-12-12",
-    "checks": {
-      "passed": true,
-      "flags": 20
-    },
-    "solver": null,
-    "review": null,
-    "forTim": [],
-    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
-  },
-  "gm8.13-bearing-angles": {
     "version": 2,
     "date": "2026-12-12",
     "checks": {
@@ -889,8 +905,25 @@
       "flags": 0
     },
     "solver": {
-      "agreed": 15,
-      "compared": 15
+      "agreed": 0,
+      "compared": 10
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": []
+  },
+  "gm8.13-bearing-angles": {
+    "version": 3,
+    "date": "2026-12-12",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 25,
+      "compared": 25
     },
     "review": {
       "verdict": "pass",

@@ -117,16 +117,16 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
 | `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec); v2 10 Dec: lengths in 2 mm steps |
 | `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant | new; v3 10 Dec: even angles |
-| `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Measure the map · 3 Ratio scales · 4 Real to map | new |
+| `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Measure the map · 3 Ratio scales · 4 Real to map | new; v3 12 Dec: level 2 draws on the Map tool (island, bold place crosses, scale and accuracy note under the map) |
 | `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
 | `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new; 10 Dec: a template with a sketch gets Q1's sketch form (angle *x*, reason, bearing back) |
 | `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
-| `gm8.03-perpendicular` | GM8.03 | 1 From a point, level line · 2 At a point on a line · 3 From a point, slanted line | new (GM8 gaps, 10 Dec) |
-| `gm8.04-locus-distance` | GM8.04, GM8.06 | 1 Exactly, from a point · 2 Less or more, from a point · 3 Exactly, from a line · 4 Less or more, slanted line · 5 With a scale | new; v2 10 Dec: radii 2.5 cm or more |
-| `gm8.07-loci-regions` | GM8.07 | 1 Two conditions · 2 Three conditions | new |
-| `gm8.08-plans-elevations` | GM8.08 | 1 Front elevation · 2 Side elevation · 3 Plan | new (elevations tool) |
-| `gm8.12-two-leg-route` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new |
-| `gm8.13-bearing-angles` | GM8.13 (GM8.11) | 1 Bearing back · 2 Angle between two bearings · 3 Bearing from an angle | new; v2 12 Dec (first full automated sign-off): level 1 bearings over 180° too, labels clear of lines and arcs, plain angle labels |
+| `gm8.03-perpendicular` | GM8.03 | 1 From a point, level line · 2 At a point on a line · 3 From a point, slanted line | new (GM8 gaps, 10 Dec); v2 12 Dec: fits a booklet column (6 to 7.5 cm lines), P above or below, template `help: "aided"` prints the first arc and X, Y (construction tool `firstStep`) |
+| `gm8.04-locus-distance` | GM8.04, GM8.06 | 1 Exactly, from a point · 2 Less or more, from a point · 3 Exactly, from a line · 4 Less or more, from a line · 5 With a scale | new; v2 10 Dec: radii 2.5 cm or more; v3 12 Dec: "more than" leaves a 6 mm band (not 1.5 cm), level 4 makes level segments too (`where tilt`), feature `fit` = column or wide |
+| `gm8.07-loci-regions` | GM8.07 | 1 Two conditions · 2 Three conditions · 3 Other scales | new; v2 12 Dec: triangles too (`where shape`), closer to one side (wall, hedge, fence) than another, 1 cm to 2, 4, 5 or 10 m at level 3, answers copy draws every locus with its construction arcs |
+| `gm8.08-plans-elevations` | GM8.08 | 1 Front elevation · 2 Side elevation · 3 Plan | new (elevations tool); v2 12 Dec: cubes joined face to face, front/side arrows on plans, grids one square taller than the solid |
+| `gm8.12-two-leg-route` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new; v2 12 Dec: some ask the way back (bearing of A from C, `where back: toA`), answers copy draws the north lines at B (and C) |
+| `gm8.13-bearing-angles` | GM8.13 (GM8.11) | 1 Angle anticlockwise from north · 2 Bearing back · 3 Angle at B · 4 Angle between two bearings · 5 Bearing from an angle | new; v2 12 Dec (first full automated sign-off): level 1 bearings over 180° too, labels clear of lines and arcs, plain angle labels; v3 12 Dec: compact sketch that fits a column, two GM8.11 levels; **v2 level 1 is now 2, levels 2 and 3 are now 4 and 5** |
 | `gm8.13-locate-by-bearings` | GM8.13 | 1 North of AB · 2 South of AB | new |
 | `elc1.read-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new (ELC1 engine-first, pictures from the early number tool) |
 | `elc1.write-number` | ELC1.01 | 1 To 5 · 2 To 10 · 3 To 20 | new |

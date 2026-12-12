@@ -127,7 +127,12 @@ export function parseFile(text: string) {
   if (text.length > 30_000) throw Error("This editable file is too large.");
   return validate(JSON.parse(text));
 }
-/** The answer copy draws every "answer" panel; the pupil copy leaves its grid empty. */
+/** Answer ink (house answer style), as in the other diagram tools. */
+export const ANSWER_COLOUR = "#cc0000";
+/**
+ * The answer copy draws every "answer" panel; the pupil copy leaves its grid empty. layout() prints the views it reveals
+ * in the answer colour, worked out from the saved file, so a file prints the same however it reached the renderer.
+ */
 export function forView(e: Envelope, view: View): Envelope {
   if (view === "pupil") return e;
   const n = structuredClone(e);
@@ -310,13 +315,13 @@ const text = (t: string, x: number, y: number, anchor = "middle") =>
 type Built = { width: number; height: number; svg: string };
 
 /** The strokes of a shapes solid's view as SVG: visible lines, hidden lines dashed when asked, cone apex dots. */
-function shapeStrokes(d: ElevationDocument, l: Lines, X: (a: number) => number, Y: (b: number) => number, width: number): string {
+function shapeStrokes(d: ElevationDocument, l: Lines, X: (a: number) => number, Y: (b: number) => number, width: number, colour = "black"): string {
   const path = (pts: { x: number; y: number }[]) => `M${pts.map((q) => `${n(X(q.x))} ${n(Y(q.y))}`).join("L")}`;
   const out: string[] = [];
   const shown = l.strokes.filter((st) => !st.hidden);
-  if (shown.length) out.push(`<path d="${shown.map((st) => path(st.pts)).join("")}" fill="none" stroke="black" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  if (shown.length) out.push(`<path d="${shown.map((st) => path(st.pts)).join("")}" fill="none" stroke="${colour}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`);
   const hidden = d.hiddenLines === "dashed" ? l.strokes.filter((st) => st.hidden) : [];
-  if (hidden.length) out.push(`<path d="${hidden.map((st) => path(st.pts)).join("")}" fill="none" stroke="black" stroke-width="${n(width * 0.8)}" stroke-dasharray="1.5 1" stroke-linejoin="round"/>`);
+  if (hidden.length) out.push(`<path d="${hidden.map((st) => path(st.pts)).join("")}" fill="none" stroke="${colour}" stroke-width="${n(width * 0.8)}" stroke-dasharray="1.5 1" stroke-linejoin="round"/>`);
   for (const q of l.dots) out.push(`<circle cx="${n(X(q.x))}" cy="${n(Y(q.y))}" r="0.7" fill="black"/>`);
   return out.join("");
 }
@@ -332,8 +337,8 @@ export function viewSpan(d: ElevationDocument, view: Exclude<ViewKind, "isometri
   return { x0, y0, across: Math.ceil(l.max.x - 1e-9) - x0, up: Math.ceil(l.max.y - 1e-9) - y0 };
 }
 
-function gridPanel(d: ElevationDocument, p: Panel): Built {
-  if (d.shapes) return gridShapesPanel(d, p);
+function gridPanel(d: ElevationDocument, p: Panel, ink = "black"): Built {
+  if (d.shapes) return gridShapesPanel(d, p, ink);
   const f = flatView(d, p.view as Exclude<ViewKind, "isometric">);
   const u = d.unitCm * 10;
   const across = p.squares.across || f.across + 2,
@@ -352,13 +357,13 @@ function gridPanel(d: ElevationDocument, p: Panel): Built {
     const X = (a: number) => (ox + a) * u,
       Y = (b: number) => H - (oy + b) * u;
     out.push(
-      `<path d="${f.edges.map((e) => `M${n(X(e.x1))} ${n(Y(e.y1))}L${n(X(e.x2))} ${n(Y(e.y2))}`).join("")}" fill="none" stroke="black" stroke-width="0.5" stroke-linecap="square"/>`,
+      `<path d="${f.edges.map((e) => `M${n(X(e.x1))} ${n(Y(e.y1))}L${n(X(e.x2))} ${n(Y(e.y2))}`).join("")}" fill="none" stroke="${ink}" stroke-width="0.5" stroke-linecap="square"/>`,
     );
   }
   return { width: W, height: H, svg: out.join("") };
 }
 
-function gridShapesPanel(d: ElevationDocument, p: Panel): Built {
+function gridShapesPanel(d: ElevationDocument, p: Panel, ink = "black"): Built {
   const view = p.view as Exclude<ViewKind, "isometric">;
   const span = viewSpan(d, view);
   const u = d.unitCm * 10;
@@ -373,12 +378,12 @@ function gridShapesPanel(d: ElevationDocument, p: Panel): Built {
   if (p.state === "drawn") {
     const ox = Math.floor((across - span.across) / 2) - span.x0,
       oy = Math.floor((up - span.up) / 2) - span.y0;
-    out.push(shapeStrokes(d, shapeLines(d, view), (a) => (ox + a) * u, (b) => H - (oy + b) * u, 0.5));
+    out.push(shapeStrokes(d, shapeLines(d, view), (a) => (ox + a) * u, (b) => H - (oy + b) * u, 0.5, ink));
   }
   return { width: W, height: H, svg: out.join("") };
 }
 
-function isoPanel(d: ElevationDocument, p: Panel): Built {
+function isoPanel(d: ElevationDocument, p: Panel, ink = "black"): Built {
   // An answer panel is laid out exactly as its drawing on the answers copy (same box, same dot
   // paper), with the solid and its arrows left out, so both copies match.
   const ghost = p.state === "answer";
@@ -428,9 +433,9 @@ function isoPanel(d: ElevationDocument, p: Panel): Built {
   }
   if (p.state === "drawn") {
     for (const f of ghost ? [] : faces)
-      out.push(`<path d="M${f.pts.map((q) => `${n(X(q.u))} ${n(Y(q.v))}`).join("L")}Z" fill="white" stroke="black" stroke-width="0.35" stroke-linejoin="round"/>`);
+      out.push(`<path d="M${f.pts.map((q) => `${n(X(q.u))} ${n(Y(q.v))}`).join("L")}Z" fill="white" stroke="${ink}" stroke-width="0.35" stroke-linejoin="round"/>`);
     if (lines && !ghost) {
-      out.push(shapeStrokes(d, lines, X, Y, 0.35));
+      out.push(shapeStrokes(d, lines, X, Y, 0.35, ink));
       for (const q of places) if (q.show === "show") out.push(text(q.text, X(q.x / s), Y(-q.y / s) + FONT * 0.34));
     }
     if (arrows) {
@@ -542,7 +547,9 @@ export function layout(saved: Envelope, view: View = "pupil") {
     d = e.document,
     issues: string[] = [],
     notes: string[] = [];
-  const built = d.panels.map((p) => ({ p, b: p.view === "isometric" ? isoPanel(d, p) : gridPanel(d, p) }));
+  // Views the answers copy reveals (saved as "answer") print in the answer colour.
+  const ink = (i: number) => (view === "answer" && saved.document.panels[i]?.state === "answer" ? ANSWER_COLOUR : "black");
+  const built = d.panels.map((p, i) => ({ p, b: p.view === "isometric" ? isoPanel(d, p, ink(i)) : gridPanel(d, p, ink(i)) }));
   const max = d.maxWidthCm * 10;
   const placed: { x: number; y: number; p: Panel; b: Built }[] = [];
   let x = 0,

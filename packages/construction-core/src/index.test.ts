@@ -73,6 +73,34 @@ describe("construction drawings", () => {
     expect(() => c.perpendicularAtPoint(e, { point: "P", a: "A", b: "B" })).toThrow(/from the line/);
   });
 
+  it("prints a perpendicular's first step (the arc from P and X, Y) on the pupil copy when asked (GM8.03 aided form)", () => {
+    const e0 = twoPoints();
+    e0.document.points.push(c.newPoint("P", 4, 6), c.newPoint("M", 6, 3));
+    let e = c.perpendicularFromPoint(c.validate(e0), { point: "P", a: "A", b: "B", firstStep: true });
+    const role = (id: string) => [...e.document.points, ...e.document.objects].find((x) => x.id === id)?.role;
+    expect(role("pf1-arc1")).toBe("given");
+    expect(role("pf1-arc2")).toBe("answer");
+    expect(role("pf1-line")).toBe("answer");
+    const X = at(e, "pf1-x"), Y = at(e, "pf1-y");
+    expect([X.label.text, Y.label.text, X.mark, X.role]).toEqual(["X", "Y", "dot", "given"]);
+    expect(X.x).toBeLessThan(Y.x);
+    expect(X.labelAt).toMatch(/s/); // below the line, away from P
+    const pupil = c.renderSvg(e, "pupil");
+    expect(pupil).toContain(">X<");
+    e = c.perpendicularAtPoint(e, { point: "M", a: "A", b: "B", firstStep: true });
+    expect(role("pa1-arc1")).toBe("given");
+    // One long arc from P through X and Y by default (Tim, 12 Dec 2026); "two" keeps two short arcs.
+    const long = e.document.objects.find((o) => o.id === "pa1-arc1") as { sweep: number };
+    expect(Math.abs(long.sweep)).toBeGreaterThan(180);
+    expect(role("pa1-arc2")).toBeUndefined();
+    expect(role("pa1-arc3")).toBe("answer");
+    const two = c.perpendicularAtPoint(c.validate(e0), { point: "M", a: "A", b: "B", firstStep: true, firstArc: "two" });
+    expect(two.document.objects.filter((o) => o.group === "pa1" && o.type === "arc" && o.role === "given")).toHaveLength(2);
+    // Without the option nothing of the construction is on the pupil copy.
+    const plain = c.perpendicularFromPoint(c.validate(e0), { point: "P", a: "A", b: "B" });
+    expect([...plain.document.points, ...plain.document.objects].filter((x) => x.group === "pf1" && x.role === "given")).toHaveLength(0);
+  });
+
   it("draws loci around a point and a segment", () => {
     let e = c.locusFromPoint(twoPoints(), { point: "A", distance: 1.5 });
     e = c.locusFromSegment(e, { a: "A", b: "B", distance: 2 });
@@ -447,6 +475,22 @@ describe("locus round a shape: awkward outlines (review findings)", () => {
   it("refuses crossing sides and repeated corners with a clear reason", () => {
     expect(() => c.locusFromPolygon(shape([["A", 4, 4], ["B", 12, 4], ["C", 5, 10], ["D", 12, 10]]), { shape: "s", distance: 0.5 })).toThrow(/cross/);
     expect(() => c.locusFromPolygon(shape([["A", 4, 4], ["B", 4, 4], ["C", 12, 10], ["D", 4, 10]]), { shape: "s", distance: 0.5 })).toThrow(/same place/);
+  });
+  it("runs a perpendicular bisector right across a polygon with across", () => {
+    const e = c.blank(12, 10);
+    for (const [k, x, y] of [["A", 2, 3], ["B", 10, 3], ["C", 10, 8], ["D", 2, 8]] as const) e.document.points.push(c.newPoint(k, x, y));
+    e.document.objects.push({ id: "g", type: "polygon", points: ["A", "B", "C", "D"], dash: false, role: "given" });
+    const reachOf = (across?: string) => {
+      const d = c.perpendicularBisector(c.validate(structuredClone(e)), { a: "A", b: "B", radius: 4.5, extend: 0.3, across }).document;
+      const s = d.objects.find((o): o is Extract<c.Obj, { type: "segment" }> => o.type === "segment" && o.id.endsWith("-line"))!;
+      const p = d.points.find((q) => q.id === s.from)!, q = d.points.find((q) => q.id === s.to)!;
+      const L = Math.hypot(q.x - p.x, q.y - p.y), u = { x: (q.x - p.x) / L, y: (q.y - p.y) / L };
+      const ends = [{ x: p.x - u.x * s.extend[0], y: p.y - u.y * s.extend[0] }, { x: q.x + u.x * s.extend[1], y: q.y + u.y * s.extend[1] }];
+      return Math.max(...ends.map((t) => t.y));
+    };
+    // The crossings are 2.06 cm either side of AB, so without across the line stops at y = 5.36; across runs it to DC.
+    expect(reachOf()).toBeCloseTo(5.36, 1);
+    expect(reachOf("g")).toBeCloseTo(8, 2);
   });
   it("keeps the not-to-scale note in one place on both copies when the caption is hidden", () => {
     const e = c.blank(8, 6);
