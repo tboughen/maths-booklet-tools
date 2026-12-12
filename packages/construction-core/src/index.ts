@@ -894,8 +894,8 @@ export const textWidth = (t: string, italic = false, font = FONT) => [...t].redu
 const typeset = (t: string) => t.trim().replace(/^-/, "−").replace(/(\s)-(\s)/g, "$1−$2");
 
 type Box = { x1: number; y1: number; x2: number; y2: number };
-export type Placed = { text: string; x: number; y: number; italic: boolean; hidden: boolean; width: number };
-type Path = { d: string; width: number; dash: boolean; fill?: boolean };
+export type Placed = { text: string; x: number; y: number; italic: boolean; hidden: boolean; width: number; part?: string };
+type Path = { d: string; width: number; dash: boolean; fill?: boolean; /** The point or object it draws (marked on screen copies only). */ part?: string };
 /** The grey of a shaded region: Edexcel's 25% black (CMYK 0 0 0 25), the same grey as bar charts. */
 export const SHADE = "#bfbfbf";
 
@@ -952,6 +952,16 @@ function draw(e: Envelope, reserve?: Box) {
   const textBoxes: Box[] = [];
   const f = (v: number) => String(Math.round(v * 1000) / 1000);
   const extendBox = (x: number, y: number, pad = 0) => boxes.push({ x1: x - pad, y1: y - pad, x2: x + pad, y2: y + pad });
+  /** Which point or object each shade, path and text draws, so a screen copy can mark them (the Model board steps them). */
+  const shadeParts: (string | undefined)[] = [];
+  const as = (part: string, draw: () => void) => {
+    const p = paths.length, t = texts.length, sh = shadesLength();
+    draw();
+    for (let i = p; i < paths.length; i++) paths[i].part ??= part;
+    for (let i = t; i < texts.length; i++) texts[i].part ??= part;
+    for (let i = sh; i < shadesLength(); i++) shadeParts[i] ??= part;
+  };
+  let shadesLength = () => 0;
 
   const line = (a: Vec, b: Vec, w = STROKE, dash = false) => {
     paths.push({ d: `M${f(a.x)} ${f(a.y)}L${f(b.x)} ${f(b.y)}`, width: w, dash });
@@ -994,10 +1004,10 @@ function draw(e: Envelope, reserve?: Box) {
   // 1. Regions (drawn first, under everything).
   const objects = d.objects.filter((o) => visible(o.role));
   const shades: string[] = [];
+  shadesLength = () => shades.length;
   for (const o of objects) {
     if (o.type !== "region") continue;
-    if (o.pattern === "solid") shade(d, o, Wmm, Hmm, shades);
-    else hatch(d, o, Wmm, Hmm, paths);
+    as(o.id, () => { if (o.pattern === "solid") shade(d, o, Wmm, Hmm, shades); else hatch(d, o, Wmm, Hmm, paths); });
   }
 
   // 2. Lines, arcs and shapes.
@@ -1010,7 +1020,7 @@ function draw(e: Envelope, reserve?: Box) {
   const centroid = d.points.length
     ? { x: d.points.reduce((s, p) => s + p.x, 0) / d.points.length, y: d.points.reduce((s, p) => s + p.y, 0) / d.points.length }
     : { x: d.width / 2, y: d.height / 2 };
-  for (const o of objects) {
+  for (const o of objects) as(o.id, () => {
     switch (o.type) {
       case "segment": {
         const a = byId.get(o.from)!,
@@ -1117,7 +1127,7 @@ function draw(e: Envelope, reserve?: Box) {
       case "region":
         break;
     }
-  }
+  });
   function arrowhead(tip: Vec, u: Vec, size: number) {
     const back = sub(tip, mul(u, size * 1.6)),
       side = { x: -u.y * size * 0.55, y: u.x * size * 0.55 };
@@ -1134,12 +1144,12 @@ function draw(e: Envelope, reserve?: Box) {
   }
 
   // 3. Points and their labels.
-  const marks: { x: number; y: number; mark: Point["mark"] }[] = [];
+  const marks: { x: number; y: number; mark: Point["mark"]; part: string }[] = [];
   for (const p of d.points) {
     if (!visible(p.role)) continue;
     const c = P(p);
     if (p.mark !== "none") {
-      marks.push({ ...c, mark: p.mark });
+      marks.push({ ...c, mark: p.mark, part: p.id });
       extendBox(c.x, c.y, 1.2);
     }
     if (!p.label.text.trim() || p.label.show !== "show") continue;
@@ -1160,6 +1170,7 @@ function draw(e: Envelope, reserve?: Box) {
     const off = offsetFor(w, ang, p.mark === "cross" ? 2.1 : p.mark === "dot" ? 1.6 : 1.2);
     placeText(p.label.text, c.x + off.dx, c.y + off.dy + FONT * 0.34, true, false);
     texts[texts.length - 1].italic = true;
+    texts[texts.length - 1].part = p.id;
   }
 
   // 4. Issues and notes.
@@ -1220,6 +1231,7 @@ function draw(e: Envelope, reserve?: Box) {
     frame: { x: dx, y: dy, width: Wmm, height: Hmm },
     /** Grey region fills (in the same frame as paths): drawn first, under the grid, lines, crosses and labels. */
     shades,
+    shadeParts,
     paths,
     texts: texts.map((t) => ({ ...t, x: t.x + dx, y: t.y + dy })),
     marks: marks.map((m) => ({ ...m, x: m.x + dx, y: m.y + dy })),
@@ -1473,14 +1485,20 @@ const n = (v: number) => String(Math.round(v * 1000) / 1000);
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** One copy of a saved drawing as SVG (pass the saved envelope and the view; see layout). */
-export function renderSvg(e: Envelope, view: View = "pupil"): string {
+/**
+ * `marks` (on-screen copies only, never exports): each point's and object's marks carry data-part="its id", and an empty
+ * <g data-cframe="x y height"> says where the drawing's centimetres are (x right and y up from the frame's bottom left),
+ * so the Model board can step a construction part by part and lay the maths tools on it.
+ */
+export function renderSvg(e: Envelope, view: View = "pupil", opts: { marks?: boolean } = {}): string {
   const d = forView(e, view).document,
     g = layout(e, view),
     out: string[] = [];
   out.push(`<rect width="${n(g.width)}" height="${n(g.height)}" fill="white"/>`);
   const F = g.frame;
+  const part = (id?: string) => (opts.marks && id ? ` data-part="${esc(id)}"` : "");
   // Shaded regions sit under the grid, as on Edexcel's grids, and under every line, cross and label.
-  if (g.shades.length) out.push(`<g transform="translate(${n(g.dx)} ${n(g.dy)})">${g.shades.map((s) => `<path d="${s}" fill="${SHADE}" stroke="none"/>`).join("")}</g>`);
+  if (g.shades.length) out.push(`<g transform="translate(${n(g.dx)} ${n(g.dy)})">${g.shades.map((s, i) => `<path${part(g.shadeParts[i])} d="${s}" fill="${SHADE}" stroke="none"/>`).join("")}</g>`);
   if (d.grid === "cm") {
     const lines: string[] = [];
     for (let x = 0; x <= F.width + 1e-6; x += 10) lines.push(`M${n(F.x + x)} ${n(F.y)}V${n(F.y + F.height)}`);
@@ -1492,23 +1510,23 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   for (const p of g.paths)
     out.push(
       p.fill
-        ? `<path d="${p.d}" fill="black" stroke="black" stroke-width="${n(p.width)}" stroke-linejoin="round"/>`
-        : `<path d="${p.d}" fill="none" stroke="black" stroke-width="${n(p.width)}" stroke-linecap="round" stroke-linejoin="round"${p.dash ? ' stroke-dasharray="1.6 1.2"' : ""}/>`,
+        ? `<path${part(p.part)} d="${p.d}" fill="black" stroke="black" stroke-width="${n(p.width)}" stroke-linejoin="round"/>`
+        : `<path${part(p.part)} d="${p.d}" fill="none" stroke="black" stroke-width="${n(p.width)}" stroke-linecap="round" stroke-linejoin="round"${p.dash ? ' stroke-dasharray="1.6 1.2"' : ""}/>`,
     );
   out.push(`</g>`);
   for (const m of g.marks) {
-    if (m.mark === "dot") out.push(`<circle cx="${n(m.x)}" cy="${n(m.y)}" r="0.6" fill="black"/>`);
+    if (m.mark === "dot") out.push(`<circle${part(m.part)} cx="${n(m.x)}" cy="${n(m.y)}" r="0.6" fill="black"/>`);
     else {
       const s = 1.1;
       const d = `M${n(m.x - s)} ${n(m.y - s)}L${n(m.x + s)} ${n(m.y + s)}M${n(m.x - s)} ${n(m.y + s)}L${n(m.x + s)} ${n(m.y - s)}`;
       // A thin white edge keeps the cross readable on hatching or a grid. On grey shading Edexcel prints the cross
       // plain (Jun 2025 2H Q4), so a drawing with a shaded region leaves the edge off.
-      out.push(`${g.shades.length ? "" : `<path d="${d}" stroke="white" stroke-width="0.9" stroke-linecap="round"/>`}<path d="${d}" stroke="black" stroke-width="${THIN}" stroke-linecap="round"/>`);
+      out.push(`${g.shades.length ? "" : `<path${part(m.part)} d="${d}" stroke="white" stroke-width="0.9" stroke-linecap="round"/>`}<path${part(m.part)} d="${d}" stroke="black" stroke-width="${THIN}" stroke-linecap="round"/>`);
     }
   }
   for (const t of g.texts)
     out.push(
-      `<text x="${n(t.x)}" y="${n(t.y)}" text-anchor="middle" font-family="STIX Two Text,STIX Two Math,serif" font-size="${n(FONT)}"${t.italic ? ' font-style="italic"' : ""} fill="black">${esc(t.text)}</text>`,
+      `<text${part(t.part)} x="${n(t.x)}" y="${n(t.y)}" text-anchor="middle" font-family="STIX Two Text,STIX Two Math,serif" font-size="${n(FONT)}"${t.italic ? ' font-style="italic"' : ""} fill="black">${esc(t.text)}</text>`,
     );
   if (g.caption) {
     const c = g.caption;
@@ -1517,6 +1535,7 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   }
   if (g.note)
     out.push(`<text x="${n(g.note.x)}" y="${n(g.note.y)}" text-anchor="middle" font-family="STIX Two Text,STIX Two Math,serif" font-size="${n(NOTE_FONT)}" fill="black">${esc(g.note.text)}</text>`);
+  if (opts.marks) out.push(`<g data-cframe="${n(F.x)} ${n(F.y)} ${n(F.height)}"></g>`);
   const shown = d.points.filter((p) => p.role === "given" && p.label.text.trim() && p.label.show === "show").map((p) => p.label.text.trim());
   const description = `Construction drawing ${d.width} by ${d.height} cm${shown.length ? ` with points ${shown.join(", ")}` : ""}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(g.width)}mm" height="${n(g.height)}mm" viewBox="0 0 ${n(g.width)} ${n(g.height)}" role="img" aria-label="${esc(description)}">${out.join("")}</svg>`;

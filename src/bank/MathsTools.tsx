@@ -72,7 +72,7 @@ function swingAt(hinge: P, top: P, u: number): P {
   return [hinge[0] + (top[0] - hinge[0]) / d * a, hinge[1] + (top[1] - hinge[1]) / d * a];
 }
 
-function Ruler(): ReactNode {
+export function Ruler(): ReactNode {
   const ticks: ReactNode[] = [];
   for (let mm = 0; mm <= RULER; mm++) {
     const x = mm - RULER / 2, h = mm % 10 === 0 ? 6 : mm % 5 === 0 ? 4.2 : 2.6;

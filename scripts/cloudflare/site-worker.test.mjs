@@ -1083,7 +1083,7 @@ test('Me too is never added to your own idea, and an answer counts only on a clo
 });
 
 // Each teacher's settings (teacher-settings.mjs).
-const savedSettings = { schema: 1, updated: '2026-12-05T07:30:00.000Z', teacherCode: 'TB', libraryYear: 9, toolsView: 'compact', favouriteTools: ['graph', 'ratio-table'], houseStyle: { style: 'large', lines: 'bold' } };
+const savedSettings = { schema: 1, updated: '2026-12-05T07:30:00.000Z', teacherCode: 'TB', libraryYear: 9, toolsView: 'compact', favouriteTools: ['graph', 'ratio-table'], houseStyle: { style: 'large', lines: 'bold' }, modelTools: { after: 'hide', speed: 'slow' } };
 async function teacher(method, { body, email = 'Teacher@School.example', signed = true, env, type = 'application/json' } = {}) {
   const headers = { 'Content-Type': type, ...(signed ? { 'Cf-Access-Jwt-Assertion': await token({ email }) } : {}) };
   const response = await serveTeacherSettings(new Request('https://mathsdock.co.uk/api/settings', { method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), env, { fetcher: certs });
@@ -1123,7 +1123,7 @@ test('settings refuse what they should', async () => {
   assert.equal((await teacher('GET', { env: env0 })).response.status, 503);
   assert.equal((await teacher('PUT', { body: { settings: savedSettings }, env, type: 'text/plain' })).response.status, 415);
   assert.equal((await teacher('PUT', { body: '{', env })).response.status, 400);
-  for (const bad of [{ schema: 2 }, { updated: 'soon' }, { teacherCode: 'tb' }, { teacherCode: 'TOOLONG' }, { libraryYear: 6 }, { libraryYear: 9.5 }, { toolsView: 'grid' }, { favouriteTools: ['../x'] }, { favouriteTools: Array(41).fill('graph') }, { houseStyle: { style: 'huge' } }, { houseStyle: { colour: 'red' } }, { houseStyle: [] }])
+  for (const bad of [{ schema: 2 }, { updated: 'soon' }, { teacherCode: 'tb' }, { teacherCode: 'TOOLONG' }, { libraryYear: 6 }, { libraryYear: 9.5 }, { toolsView: 'grid' }, { favouriteTools: ['../x'] }, { favouriteTools: Array(41).fill('graph') }, { houseStyle: { style: 'huge' } }, { houseStyle: { colour: 'red' } }, { houseStyle: [] }, { modelTools: { after: 'aside' } }, { modelTools: { speed: 'fast' } }, { modelTools: { colour: 'red' } }, { modelTools: [] }])
     assert.equal((await teacher('PUT', { body: { settings: { ...savedSettings, ...bad } }, env })).response.status, 400, JSON.stringify(bad));
   assert.equal((await teacher('PUT', { body: { settings: savedSettings, pad: 'x'.repeat(16_001) }, env })).response.status, 413);
   assert.equal((await teacher('DELETE', { env })).response.status, 405);

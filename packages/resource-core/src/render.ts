@@ -1,5 +1,6 @@
 import { typesetForPrint } from "./typeset";
 import { drawDiagram, svgSizeMm } from "../../diagram-core/src/registry";
+import { renderSvg as constructionSvg, type Envelope as ConstructionEnvelope } from "../../construction-core/src/index";
 import { answerLeaks } from "../../diagram-core/src/answer-leaks";
 import { diagramEnvelope, LAYOUTS, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource, type Side } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
@@ -215,6 +216,11 @@ function diagram(d: Diagram, w: number, ctx: AnyCtx): Frag {
   try {
     const envelope = diagramEnvelope(d);
     drawn = drawDiagram(d.tool, envelope, ctx.view === "answers" ? "answer" : "pupil");
+    // On screen (the Model board) a construction's parts are marked, so the board can step it part by part.
+    if (ctx.marks && d.tool === "construction") {
+      const v = ctx.view === "answers" ? "answer" : "pupil", e = envelope as ConstructionEnvelope;
+      if (drawn.svg === constructionSvg(e, v)) drawn = { ...drawn, svg: constructionSvg(e, v, { marks: true }) };
+    }
     if (ctx.view === "answers") drawn = { ...drawn, svg: emboldenAnswerText(drawn.svg) };
     // W90: a pupil copy never shows a saved answer.
     if (ctx.view !== "answers") for (const leak of answerLeaks(d.tool, envelope, drawn.svg)) issue(ctx, leak.message);

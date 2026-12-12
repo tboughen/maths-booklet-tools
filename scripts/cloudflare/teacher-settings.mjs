@@ -13,6 +13,8 @@ const optional = (value, test) => value === undefined || test(value);
 const toolList = (list) => Array.isArray(list) && list.length <= 40 && list.every(id => typeof id === 'string' && /^[a-z][a-z0-9-]{0,39}$/.test(id));
 const house = (h) => !!h && typeof h === 'object' && !Array.isArray(h) && Object.keys(h).every(k => k === 'style' || k === 'lines')
   && optional(h.style, s => s === 'standard' || s === 'large') && optional(h.lines, l => l === 'normal' || l === 'bold');
+const modelTools = (m) => !!m && typeof m === 'object' && !Array.isArray(m) && Object.keys(m).every(k => k === 'after' || k === 'speed')
+  && optional(m.after, a => a === 'stay' || a === 'hide') && optional(m.speed, v => v === 'normal' || v === 'slow' || v === 'off');
 export const classLimit = 40;
 const classCode = /^[A-Z0-9]{1,12}$/, yearName = /^\d{4}-\d{2}$/;
 const isoTime = (t) => typeof t === 'string' && t.length <= 40 && !Number.isNaN(Date.parse(t));
@@ -38,7 +40,8 @@ export function soundSettings(s) {
     && optional(s.toolsView, v => views.includes(v))
     && optional(s.favouriteTools, toolList)
     && optional(s.houseStyle, house)
-    && optional(s.classes, classList);
+    && optional(s.classes, classList)
+    && optional(s.modelTools, modelTools);
 }
 
 /** Only the parts the site knows are kept, so an old or odd client cannot grow the file. */
@@ -50,6 +53,7 @@ function kept(s) {
   if (s.favouriteTools !== undefined) out.favouriteTools = [...new Set(s.favouriteTools)];
   if (s.houseStyle !== undefined) out.houseStyle = { ...(s.houseStyle.style ? { style: s.houseStyle.style } : {}), ...(s.houseStyle.lines ? { lines: s.houseStyle.lines } : {}) };
   if (s.classes !== undefined) out.classes = s.classes.map(c => ({ code: c.code, year: c.year, ...(c.share ? { share: true } : {}), ...(c.sharedAt ? { sharedAt: c.sharedAt } : {}) }));
+  if (s.modelTools !== undefined) out.modelTools = { ...(s.modelTools.after ? { after: s.modelTools.after } : {}), ...(s.modelTools.speed ? { speed: s.modelTools.speed } : {}) };
   return out;
 }
 

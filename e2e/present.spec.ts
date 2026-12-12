@@ -1589,3 +1589,61 @@ test("a booklet without launches shows no Model buttons", async ({ page }) => {
   await expect(page.locator(".present-side").first()).toBeVisible();
   await expect(page.locator(".present-model-open")).toHaveCount(0);
 });
+
+test("a construction's Model board steps the drawing a pupil's step at a time, and the ruler and compasses walk through each step (Tim, 12 Dec 2026)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const lessonSource = structuredClone(exampleLessonSource);
+  const worked = lessonSource.sections.findIndex((s) => s.kind === "worked");
+  const question = (w: boolean) => ({ type: "diagram", diagram: { tool: "construction", spec: { widthCm: 8.2, heightCm: 8.5, grid: "none",
+    points: [{ id: "A", x: 0.6, y: 4.2, labelAt: "w" }, { id: "B", x: 7.6, y: 4.2, labelAt: "e" }, { id: "M", x: 4.1, y: 4.2, labelAt: "se", answer: !w }],
+    objects: [{ type: "segment", from: "A", to: "B" }],
+    constructions: [{ type: "perpendicular-bisector", a: "A", b: "B", radius: 4.5, answer: !w }], ...(w ? { worked: true } : {}) } } });
+  const steps = { type: "steps", steps: ["Compasses: more than half of *AB*.", "Arcs from *A*.", "Same radius: arcs from *B*.", "Join the crossings.", "Mark *M*."].map((text, i) => ({ label: `${i + 1}`, text })) };
+  const [e, o] = lessonSource.sections[worked].cards;
+  lessonSource.sections[worked].cards = [{ ...e, items: [{ type: "text", text: "*AB* = 7 cm. Construct the perpendicular bisector of *AB*." }, question(true), steps] },
+    { ...o, items: [{ type: "text", text: "*AB* = 7 cm. Construct the perpendicular bisector of *AB*." }, question(false), steps] }] as never;
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [lessonSource] } });
+  const lesson = booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, skill: "Bisect", instruction: "Find the gradient of the line.", iDo: base, weDo: base, youDo: [base, base, base] }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const list = JSON.parse(fixture);
+  const a704 = list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet");
+  a704.files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const we = page.locator(".present-model-card").first();
+  const arcs = () => we.locator('.present-launch-picture [data-part$="-arc1"], .present-launch-picture [data-part$="-arc2"]').count();
+  await expect.poll(arcs).toBe(0);
+  const tools = page.locator("svg.present-construction-tools");
+  // Step 1 sets the compasses against the ruler; the arcs from A come in as the compasses swing.
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(tools).toHaveCount(1);
+  await expect(tools.locator("text", { hasText: / cm$/ })).toHaveText(/^\d\.\d cm$/);
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: test.info().outputPath("construction-measure.png") });
+  await expect.poll(arcs, { timeout: 10_000 }).toBeGreaterThan(0);
+  await we.getByRole("button", { name: "Next step" }).click();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: test.info().outputPath("construction-swing.png") });
+  await we.getByRole("button", { name: "Next step" }).click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: test.info().outputPath("construction-rule.png") });
+  // Step back never animates: the drawing goes straight back.
+  await we.getByRole("button", { name: "Step back" }).click();
+  await page.waitForTimeout(3000);
+  await page.screenshot({ path: test.info().outputPath("construction-after.png") });
+  // Nothing reaches the page's ink.
+  await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+});
