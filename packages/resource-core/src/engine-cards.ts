@@ -58,14 +58,23 @@ const helpTemplate = (help: Help) => ({ title: "", items: [], help }) as unknown
  */
 const COMPACT: readonly Try[] = [{ template: helpTemplate("none"), help: "none" }, { template: helpTemplate("frame"), help: "frame" }, {}];
 
-/** Help templates a family has refused (it has no `help` option and needs a layout), so they are not tried again. */
-const refused = new Map<string, Set<Help>>();
-/** A failure that says the family cannot use the template at all (not that it ran out of new questions). */
-const templateRefused = (e: unknown) => !(e instanceof EngineError) || /cannot hold|code failed/.test(`${e.message} ${e.reasons.join(" ")}`);
-const refuse = (family: string, help: Help) => refused.set(family, new Set([...(refused.get(family) ?? []), help]));
+/**
+ * Help templates a family refuses at a level (it has no `help` option and needs a layout), so they are not tried again
+ * this visit. Only a refusal from the engine itself counts: a template the family checks and rejects, or every draw
+ * failing because the card cannot hold it. Running out of new questions, or a card too big for its slot, does not.
+ */
+const refused = new Set<string>();
+const refusedKey = (family: string, level: number, help: Help) => `${family}|${level}|${help}`;
+const templateRefused = (e: unknown) => {
+  if (!(e instanceof EngineError)) return true; // checkTemplate throws a plain Error before any draw
+  if (!e.message.includes("no question keeps the rules")) return false;
+  return e.reasons.length > 0 && e.reasons.every((r) => /cannot hold|code failed/.test(r));
+};
 
+/** The family's key, saved only when short enough for the card schema (a longer key falls back to the ref). */
 function withMade(family: QuestionFamily<unknown>, q: MadeQuestion<unknown>, help?: Help): Card {
-  return { ...q.card, made: { ...q.ref, key: family.key(q.values).slice(0, 300), ...(help ? { help } : {}) } };
+  const key = family.key(q.values);
+  return { ...q.card, made: { ...q.ref, ...(key.length <= 300 ? { key } : {}), ...(help ? { help } : {}) } };
 }
 
 const reason = (e: unknown) => (e instanceof EngineError ? `${e.message} ${e.reasons.slice(0, 2).join("; ")}` : e instanceof Error ? e.message : String(e));
@@ -89,18 +98,19 @@ function make(family: QuestionFamily<unknown>, level: number, tries: readonly Tr
   let last = "";
   for (let i = 0; i < seeds; i++) {
     for (const t of tries) {
-      if (t.help && refused.get(family.id)?.has(t.help)) continue;
+      if (t.help && refused.has(refusedKey(family.id, level, t.help))) continue;
+      let q: MadeQuestion<unknown>;
       try {
-        const q = makeQuestionAvoiding(family, level, i ? `${seed}.f${i}` : seed, { template: t.template, avoid: options.avoid });
-        if (answers.has(q.answer)) { last = "same answer"; continue; }
-        const card = withMade(family, q, t.help);
-        if (!options.fits || options.fits(card)) return card;
-        last = "too big";
+        q = makeQuestionAvoiding(family, level, i ? `${seed}.f${i}` : seed, { template: t.template, avoid: options.avoid });
       } catch (e) {
-        // A help template the family cannot use at all is remembered; running out of new questions is not.
-        if (t.help && templateRefused(e)) refuse(family.id, t.help);
+        if (t.help && templateRefused(e)) refused.add(refusedKey(family.id, level, t.help));
         last = reason(e);
+        continue;
       }
+      if (answers.has(q.answer)) { last = "same answer"; continue; }
+      const card = withMade(family, q, t.help);
+      if (!options.fits || options.fits(card)) return card;
+      last = "too big";
     }
   }
   return last === "too big" ? `${family.title}: ${seeds} questions tried at level ${level} and none fits here. Try another level or family.` : `${family.title}: ${last === "same answer" ? "every question tried shares an answer with the one next to it." : last}`;
@@ -123,7 +133,7 @@ export function cardKey(card: Card): string | null {
   if (!got || !got.current) return null;
   if (card.made!.key) return card.made!.key;
   try {
-    return got.family.key(makeQuestion(got.family, card.made!.level, card.made!.seed).values).slice(0, 300);
+    return got.family.key(makeQuestion(got.family, card.made!.level, card.made!.seed).values);
   } catch {
     return null;
   }
@@ -166,15 +176,21 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
   let last = "";
   for (let i = 0; i < (options.fits ? 6 : 1); i++) {
     for (const t of options.compact ? COMPACT : [{}]) {
-      if (t.help && refused.get(family.id)?.has(t.help)) continue;
+      if (t.help && levels.some((l) => refused.has(refusedKey(family.id, l, t.help!)))) continue;
+      let set: MadeQuestion<unknown>[];
       try {
-        const set = makeSet(family, { levels, seed: i ? `${seed}.f${i}` : seed, avoid: options.avoid, template: t.template });
+        set = makeSet(family, { levels, seed: i ? `${seed}.f${i}` : seed, avoid: options.avoid, template: t.template });
+      } catch (e) {
+        last = reason(e);
+        continue;
+      }
+      {
         const cards = set.map((q) => withMade(family, q, t.help));
         const fits = options.fits;
         if (!fits) return cards;
         // A place whose card does not fit is drawn again on its own: never repeating another question in the set, and
         // never sharing an answer with the questions next to it.
-        const keys = set.map((q) => family.key(q.values).slice(0, 300));
+        const keys = set.map((q) => family.key(q.values));
         const answers = set.map((q) => q.answer);
         let all = true;
         for (let p = 0; p < cards.length && all; p++) {
@@ -188,14 +204,11 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
           if (typeof again === "string") { all = false; break; }
           const answer = makeQuestion(family, again.made!.level, again.made!.seed, { template: again.made!.help ? helpTemplate(again.made!.help) : undefined }).answer;
           cards[p] = again;
-          keys[p] = again.made!.key ?? keys[p];
+          keys[p] = cardKey(again) ?? keys[p];
           answers[p] = answer;
         }
         if (all) return cards;
         last = "too big";
-      } catch (e) {
-        if (t.help && templateRefused(e)) refuse(family.id, t.help);
-        last = reason(e);
       }
     }
   }
