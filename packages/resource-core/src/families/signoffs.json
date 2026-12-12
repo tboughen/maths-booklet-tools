@@ -372,16 +372,21 @@
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
   },
   "gm8.13-bearing-angles": {
-    "version": 1,
+    "version": 2,
     "date": "2026-12-12",
     "checks": {
       "passed": true,
       "flags": 0
     },
-    "solver": null,
-    "review": null,
-    "forTim": [],
-    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": []
   },
   "gm8.13-locate-by-bearings": {
     "version": 1,
