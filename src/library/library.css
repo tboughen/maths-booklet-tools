@@ -73,7 +73,7 @@
 .library-ring circle { stroke: var(--lib-state); }
 .library-sq { display: inline-block; width: 11px; height: 11px; border-radius: 2px; background: var(--lib-state); flex: none; }
 .library-squares { display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
-.library-sq-wrap { display: inline-flex; gap: 3px; }
+.library-sq-wrap { display: inline-flex; gap: 3px; align-items: center; }
 /* Where a piece of a split unit starts (option B): a navy tick between the squares and across the ring. */
 .library-gap { display: inline-block; align-self: center; width: 2px; height: 15px; margin: 0 2px; border-radius: 1px; background: var(--md-navy); }
 .library-map-cell .library-gap { height: 12px; }
