@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { verifyCatalogue, questionIdentity } from "../bank/model";
 import { withPerformance } from "../bank/performance";
 import { importMappings, importPupils, paperMappings, parseDelimited, questionLabel, resultsCsv } from "./import";
-import { generateClass, preferredRange, prioritiesFor, accessibility, ratePercentage, CEILING_TOLERANCE } from "./select";
-import { A4, BOTTOM, TOP, blockHeading, layoutPack } from "./layout";
-import { defaults, type AssessmentItem, type Pupil } from "./types";
+import { generateClass, higherEquivalent, preferredRange, prioritiesFor, accessibility, ratePercentage, CEILING_TOLERANCE } from "./select";
+import { A4, BOTTOM, CARD_PAD, TOP, WIDTH, blockHeading, layoutPack, workedSides } from "./layout";
+import { defaults, packStyle, type AssessmentItem, type Pupil } from "./types";
 import { approvedPresets, assessmentPresets, fullHppPresets } from "./presets";
 
 const bank = withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8"))));
@@ -26,6 +26,20 @@ describe("assessment import and diagnostic boundaries", () => {
     expect(blankPupil.rows[2].identifier).toBe("S003");
     const questionLikeId = importPupils(parseDelimited("Q1\t0\nQ2\t1"), items.slice(0, 1));
     expect(questionLikeId.rows).toHaveLength(2); expect(questionLikeId.rows[0].identifier).toBe("Q1");
+  });
+  it("skips a class workbook sheet's header block and labels pupils P001 onwards in workbook order", () => {
+    const items = [{ label: "Q1", marks: 3, codes: ["U293"] }, { label: "Q2a", marks: 1, codes: ["U277"] }, { label: "Q2b", marks: 2, codes: ["U128"] }];
+    const sheet = ["1\t2a\t2b", "3\t1\t2", "U293\tU277\tU128", "Mock\tMock\tMock", "1.5\t0.5\t2.0", "50%\t50%\t100%", "\t\t", "0\t1\t2", "\t\t", "3\t0\t2", "\t\t", "\t\t"].join("\n");
+    const imported = importPupils(parseDelimited(sheet), items);
+    expect(imported.detection.workbook).toBe(true); expect(imported.warnings).toEqual([]);
+    expect(imported.rows.map(p => p.identifier)).toEqual(["P001", "P002", "P003"]);
+    expect(imported.rows[0].scores).toEqual({ Q1: 0, Q2A: 1, Q2B: 2 });
+    expect(imported.rows[1].scores).toEqual({ Q1: null, Q2A: null, Q2B: null });
+    // Marks that do not match the assessment are not a workbook header: normal import applies.
+    const other = importPupils(parseDelimited(sheet.replace("3\t1\t2", "2\t1\t2")), items);
+    expect(other.detection.workbook).toBeUndefined();
+    // An explicit import correction turns detection off.
+    expect(importPupils(parseDelimited(sheet), items, { headers: "yes" }).detection.workbook).toBeUndefined();
   });
   it("detects text and numeric identifiers with no header and preserves missing/invalid marks", () => {
     const items = [1, 2].map(i => ({ label: `Q${i}`, marks: 3, codes: ["U753"] }));
@@ -203,6 +217,46 @@ describe("deterministic class selection and print limits", () => {
   });
 });
 
+describe("booklet style", () => {
+  it("opens with a cover, gives each skill a stage with START and STOP, ends with Check yourself and can reserve worked sides", () => {
+    const items = paperMappings(bank, "1MA1_NOV_2019_1H");
+    const pupil: Pupil = { identifier: "P001", key: "P001", profile: {}, scores: Object.fromEntries(items.map(i => [questionLabel(i.label), 0])) };
+    const settings = { ...defaults, pageLimit: 8 as const };
+    const pack = generateClass(bank, items, [pupil], settings).packs[0];
+    const plain = layoutPack(pack.entries, 8), booklet = layoutPack(pack.entries, 8, { booklet: true });
+    expect(plain.placements.some(p => p.kind === "cover")).toBe(false);
+    expect(booklet.placements[0].kind).toBe("cover");
+    const stages = booklet.placements.filter(p => p.kind === "stage"), ends = booklet.placements.filter(p => p.kind === "end");
+    expect(stages.length).toBeGreaterThan(0); expect(ends.length).toBe(stages.length);
+    expect(booklet.placements.filter(p => p.kind === "check")).toHaveLength(1);
+    expect(booklet.placements.filter(p => p.kind === "question").every(p => p.stage !== undefined && p.width * p.scale <= WIDTH - 2 * CARD_PAD + .01)).toBe(true);
+    const worked = layoutPack(pack.entries, 8, { booklet: true, worked: true });
+    expect(worked.placements.some(p => p.kind === "scheme")).toBe(false);
+    const sides = worked.placements.filter(p => p.kind === "worked");
+    expect(sides).toHaveLength(workedSides(pack.entries));
+    expect(new Set(sides.map(p => p.page)).size).toBe(sides.length);
+    expect(Math.min(...sides.map(p => p.page))).toBeGreaterThan(Math.max(...worked.placements.filter(p => p.kind === "question").map(p => p.page)));
+    expect(booklet.valid && worked.valid).toBe(true);
+  });
+});
+describe("Foundation questions for Higher groups", () => {
+  it("adds Foundation-only questions with an estimated Higher rate only when asked, and never KS2 from Year 9", () => {
+    const items = paperMappings(bank, "1MA1_JUN_2026_1H", true);
+    const pupil: Pupil = { identifier: "P001", key: "P001", profile: {}, scores: Object.fromEntries(items.map(i => [questionLabel(i.label), questionLabel(i.label) === "Q1" ? 0 : i.marks])) };
+    const settings = { ...defaults, year: 11 };
+    const higherOnly = generateClass(bank, items, [pupil], settings).packs[0].entries;
+    expect(higherOnly.every(e => e.question.tier === "H")).toBe(true);
+    const withFoundation = generateClass(bank, items, [pupil], { ...settings, foundation: "include" }).packs[0].entries;
+    expect(withFoundation.some(e => e.question.tier === "F")).toBe(true);
+    expect(withFoundation.every(e => e.question.collection !== "ks2")).toBe(true);
+    for (const e of withFoundation.filter(e => e.question.tier === "F")) {
+      expect(e.question.performance?.kind).toBe("estimated");
+      expect(e.reason).toContain("Foundation question");
+      expect(bank.questions.some(q => q.id === e.question.equivalentId && q.tier === "H")).toBe(false);
+    }
+    expect(higherEquivalent(30)).toBe(65); expect(higherEquivalent(100)).toBe(99);
+  });
+});
 describe("follow-up difficulty anchored on the failed question", () => {
   it("never gives a harder question than the one failed unless it warns", () => {
     // A strong pupil who drops marks on the early, accessible questions only.
@@ -230,7 +284,7 @@ describe("follow-up difficulty anchored on the failed question", () => {
       for (const entry of pack.entries) for (const code of entry.codes) {
         const ceiling = ceilings.get(code), rate = ratePercentage(entry.question, bank);
         if (ceiling === undefined || rate === undefined || rate >= ceiling - CEILING_TOLERANCE) continue;
-        const alternative = bank.questions.some(q => q.tier === "H" && q.review === "reviewed" && !q.revisionUse && q.codes.includes(code) && (ratePercentage(q, bank) ?? -1) >= ceiling - CEILING_TOLERANCE && !higher.some(i => i.questionId === q.id || i.questionId === q.equivalentId) && layoutPack([{ question: q, codes: [code], references: [], reason: "" }], defaults.pageLimit).valid);
+        const alternative = bank.questions.some(q => q.tier === "H" && q.review === "reviewed" && !q.revisionUse && q.codes.includes(code) && (ratePercentage(q, bank) ?? -1) >= ceiling - CEILING_TOLERANCE && !higher.some(i => i.questionId === q.id || i.questionId === q.equivalentId) && layoutPack([{ question: q, codes: [code], references: [], reason: "" }], defaults.pageLimit, packStyle(defaults)).valid);
         expect(alternative, `${failed.label} ${entry.question.id} ${code}`).toBe(false);
       }
     }

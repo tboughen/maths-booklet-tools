@@ -118,14 +118,39 @@ export function paperMappings(catalogue: BankCatalogue, paper: string, parts = f
   return catalogue.questions.filter(q => q.paperId === paper).sort((a, b) => a.number - b.number).flatMap(q => parts ? q.parts.map(p => ({ label: `Q${q.number}${p.label === "whole" || p.label === "" ? "" : p.label.replace(/^Q?\d+/, "")}`, marks: p.marks, codes: p.codes, questionId: q.id })) : [{ label: `Q${q.number}`, marks: q.marks, codes: q.codes, questionId: q.id }]);
 }
 export interface ResultOptions { headers?: "auto" | "yes" | "no"; identifier?: "auto" | "none" | number; firstQuestionColumn?: number }
-export interface Detection { hasHeaders: boolean; identifierColumn: number | null; matchedQuestions: number; missingResults: number; ignoredColumns: number; firstQuestionColumn: number }
+export interface Detection { /** Pasted from a MathsDock class workbook QLA sheet (header block skipped, P001… labels). */ workbook?: boolean; hasHeaders: boolean; identifierColumn: number | null; matchedQuestions: number; missingResults: number; ignoredColumns: number; firstQuestionColumn: number }
 export interface PupilImport extends ImportResult<Pupil> { detection: Detection }
 const identifierHeaders = ["studentidentifier", "identifier", "studentid", "pupilid", "id", "name", "studentname", "pupilname", "student", "pupil", "candidatenumber"];
 /** A class or teaching-group column lets one sheet hold several classes for the department view. */
 const groupHeaders = ["class", "group", "set", "teachinggroup", "classgroup"];
 const missingScore = (value: string) => !value || /^(absent|missing|na|n\/a|-|a)$/i.test(value);
+const blankRow = (row: string[] | undefined) => !row || row.every(value => !value.trim());
+/**
+ * A class workbook QLA sheet (MM, HPP, Mock) has seven rows above its pupils: question labels,
+ * max marks, Sparx codes, set (MM, Practice, Mock), mean mark, mean % and a blank row. Pupils
+ * then follow in ID order (P001, P002, …), with blank rows for pupils with no marks.
+ * Returns the labels row plus pupil rows behind a generated ID column, or null if not that layout.
+ */
+export function workbookBlock(input: string[][], mappings: AssessmentItem[]): string[][] | null {
+  const [labels, marks, codes, sets] = input;
+  if (!labels || !marks || !codes || !sets || input.length < 8) return null;
+  const cells = labels.map(value => value.trim()), used = cells.filter(Boolean);
+  if (used.length < Math.min(2, mappings.length) || !used.every(value => mappings.some(item => questionLabel(value) === questionLabel(item.label)))) return null;
+  const columns = cells.map((value, i) => value ? i : -1).filter(i => i >= 0);
+  const item = (i: number) => mappings.find(m => questionLabel(m.label) === questionLabel(cells[i]))!;
+  if (!columns.every(i => Number(marks[i]?.trim()) === item(i).marks)) return null;
+  if (!columns.every(i => !codes[i]?.trim() || /^[A-Z]{1,2}\d+/i.test(codes[i].trim()))) return null;
+  if (!columns.every(i => !sets[i]?.trim() || !Number.isFinite(Number(sets[i].trim())))) return null;
+  if (!blankRow(input[6])) return null;
+  const pupils = input.slice(7);
+  while (pupils.length && blankRow(pupils[pupils.length - 1])) pupils.pop();
+  return [["ID", ...labels], ...pupils.map((row, i) => [`P${String(i + 1).padStart(3, "0")}`, ...row])];
+}
 export function importPupils(input: string[][], mappings: AssessmentItem[], options: ResultOptions | number = {}): PupilImport {
   const settings: ResultOptions = typeof options === "number" ? { identifier: options } : options;
+  const automatic = (settings.headers ?? "auto") === "auto" && (settings.identifier ?? "auto") === "auto" && settings.firstQuestionColumn === undefined;
+  const block = automatic ? workbookBlock(input, mappings) : null;
+  if (block) { const result = importPupils(block, mappings, { headers: "yes", identifier: 0 }); result.detection.workbook = true; return result; }
   const explicitQuestions = (input[0] || []).filter(value => /[a-z]/i.test(value) && mappings.some(item => questionLabel(value) === questionLabel(item.label))).length;
   const namedHeader = (input[0] || []).some(value => identifierHeaders.includes(header(value)) || ["year", "yeargroup", "tier", "strength", ...groupHeaders].includes(header(value)));
   const numericValues = (input[0] || []).some(value => value.trim() && Number.isFinite(Number(value)));
