@@ -53,7 +53,7 @@ const valid: { [K in Name]-?: (v: unknown) => boolean } = {
   houseStyle: (v) => !!v && typeof v === "object" && !Array.isArray(v),
   classes: (v) => Array.isArray(v) && v.length <= 40 && v.every((c) => !!c && typeof c === "object" && /^[A-Z0-9]{1,12}$/.test(c.code) && /^\d{4}-\d{2}$/.test(c.year)
     && (c.share === undefined || typeof c.share === "boolean") && (c.sharedAt === undefined || typeof c.sharedAt === "string")),
-  modelTools: (v) => !!v && typeof v === "object" && !Array.isArray(v) && [undefined, "stay", "hide"].includes((v as ModelToolsSetting).after) && [undefined, "normal", "slow", "off"].includes((v as ModelToolsSetting).speed),
+  modelTools: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every((k) => k === "after" || k === "speed") && [undefined, "stay", "hide"].includes((v as ModelToolsSetting).after) && [undefined, "normal", "slow", "off"].includes((v as ModelToolsSetting).speed),
 };
 
 function readOne(name: Name): unknown {

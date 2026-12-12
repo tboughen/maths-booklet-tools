@@ -339,7 +339,12 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
     if (before.now === now) return;
     const place = now === before.now + 1 && f?.moves && picture.current ? drawingFrame(picture.current, f.moves.item) : null;
     // A step still playing hands on to the next one where it stands (play does that); otherwise it ends here.
-    if (!place || !f?.moves) { player.finish(); return; }
+    if (!place || !f?.moves) {
+      player.finish();
+      // Stepping back takes away tools left over a drawing that no longer has those parts.
+      if (now < before.now) player.drop();
+      return;
+    }
     {
       const lastStep = !frames.slice(now + 1).some((x) => x.moves);
       setHeld(now - 1);

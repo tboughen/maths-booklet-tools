@@ -24,7 +24,7 @@ type Comp = { x: number; y: number; r: number; a: number; f: number; vis: number
 type Rul = { x: number; y: number; t: number; vis: number };
 type Ink = { kind: "arc"; c: XY; r: number; a0: number; a1: number; p: number } | { kind: "line"; from: XY; to: XY; p: number } | { kind: "mark"; at: XY; p: number };
 export type ToolScene = { comp: Comp; rul: Rul; pen: XY | null; ink: Ink[]; k: number };
-type Segment = { d: number; init?: (s: ToolScene) => unknown; run: (s: ToolScene, ctx: unknown, p: number) => void };
+type Segment = { d: number; reveal?: boolean; init?: (s: ToolScene) => unknown; run: (s: ToolScene, ctx: unknown, p: number) => void };
 
 /** The pen's tools: where they lie, a way to set them, and the tools' own frame (their positions are within it). */
 export type PenTools = { state: MathsToolsState; set: (next: MathsToolsState) => void };
@@ -126,7 +126,8 @@ export function stepSegments(moves: ToolMove[], f: Frame, last: boolean): Segmen
       out.push({ d: 450, init: (s) => { ink = { kind: "mark", at: p, p: 0 }; s.ink.push(ink); return null; }, run: (s, _c, q) => { if (ink) ink.p = q; s.pen = q < 1 ? p : null; } });
     }
   }
-  if (last) out.push(away(f, 800));
+  // The step's own frame shows as the ruler goes, so nothing drawn vanishes while it slides away.
+  if (last) out.push({ d: 0, reveal: true, run: () => {} }, away(f, 800));
   return out;
 }
 
@@ -154,6 +155,11 @@ export function compassesParts(c: Comp, k: number) {
 export function inkPath(i: Ink): string {
   if (i.kind === "arc") {
     const e = i.a0 + (i.a1 - i.a0) * i.p, s: XY = [i.c[0] + i.r * Math.cos(i.a0), i.c[1] + i.r * Math.sin(i.a0)], t: XY = [i.c[0] + i.r * Math.cos(e), i.c[1] + i.r * Math.sin(e)];
+    if (Math.abs(e - i.a0) >= 2 * Math.PI - 1e-3) {
+      // A whole circle: two halves, as one arc whose ends meet draws nothing.
+      const o: XY = [2 * i.c[0] - s[0], 2 * i.c[1] - s[1]];
+      return `M${s[0]} ${s[1]}A${i.r} ${i.r} 0 1 1 ${o[0]} ${o[1]}A${i.r} ${i.r} 0 1 1 ${s[0]} ${s[1]}`;
+    }
     return Math.abs(e - i.a0) < 1e-3 ? "" : `M${s[0]} ${s[1]}A${i.r} ${i.r} 0 ${Math.abs(e - i.a0) > Math.PI ? 1 : 0} ${e > i.a0 ? 1 : 0} ${t[0]} ${t[1]}`;
   }
   if (i.kind === "line") return `M${i.from[0]} ${i.from[1]}L${i.from[0] + (i.to[0] - i.from[0]) * i.p} ${i.from[1] + (i.to[1] - i.from[1]) * i.p}`;
@@ -176,9 +182,11 @@ export function toolsSetting(): Required<ModelToolsSetting> {
  */
 export function useConstructionTools(tools: PenTools | undefined) {
   const [scene, setScene] = useState<ToolScene | null>(null);
-  const run = useRef<{ raf: number; segments: Segment[]; i: number; t0: number | null; ctx: unknown; s: ToolScene; done: () => void; frame: Frame } | null>(null);
+  const run = useRef<{ raf: number; segments: Segment[]; i: number; t0: number | null; ctx: unknown; s: ToolScene; done: () => void; frame: Frame; shown: boolean; before: Pick<MathsToolsState, "ruler" | "compasses"> } | null>(null);
   const toolsRef = useRef(tools); toolsRef.current = tools;
   const held = useRef<ToolScene | null>(null);
+  /** The pen's own tools from before a step cut short by the next one, which carries them on. */
+  const carried = useRef<Pick<MathsToolsState, "ruler" | "compasses"> | null>(null);
 
   /** The scene to start from: the pen's tools where they lie, else the last scene, else resting by the drawing. */
   const startScene = (f: Frame): ToolScene => {
@@ -201,33 +209,38 @@ export function useConstructionTools(tools: PenTools | undefined) {
     for (; r.i < r.segments.length; r.i++) { const g = r.segments[r.i]; const ctx = r.t0 === null ? g.init?.(r.s) : r.ctx; g.run(r.s, ctx, 1); r.t0 = null; }
     run.current = null;
     // Cut short by the next step: that step carries on from here, so nothing goes to the pen in between.
-    if (!handOver) return { ...r.s, comp: { ...r.s.comp }, rul: { ...r.s.rul }, ink: [], pen: null };
+    const shown = () => { if (!r.shown) { r.shown = true; r.done(); } };
+    if (!handOver) { carried.current = r.before; return { ...r.s, comp: { ...r.s.comp }, rul: { ...r.s.rul }, ink: [], pen: null }; }
     const s = r.s, after = toolsSetting().after, pen = toolsRef.current, origin = toolsOrigin();
     s.ink = []; s.pen = null;
-    if (after === "hide") { held.current = null; setScene(null); }
+    // Hidden, the teacher's own ruler and compasses come back where they were.
+    if (after === "hide") { held.current = null; setScene(null); if (pen && (r.before.ruler || r.before.compasses)) pen.set({ ...pen.state, ...r.before }); }
     else if (pen && origin) {
       const flip: 1 | -1 = s.comp.f >= 0 ? 1 : -1;
-      pen.set({ ...pen.state, ruler: s.rul.vis > 0.5 ? { x: s.rul.x - origin[0], y: s.rul.y - origin[1], t: s.rul.t } : undefined, compasses: { x: s.comp.x - origin[0], y: s.comp.y - origin[1], r: Math.round(s.comp.r), a: s.comp.a, flip } });
+      pen.set({ ...pen.state, ruler: s.rul.vis > 0.5 ? { x: s.rul.x - origin[0], y: s.rul.y - origin[1], t: s.rul.t } : r.before.ruler, compasses: { x: s.comp.x - origin[0], y: s.comp.y - origin[1], r: Math.round(s.comp.r), a: s.comp.a, flip } });
       held.current = null; setScene(null);
     } else { held.current = { ...s, comp: { ...s.comp }, rul: { ...s.rul } }; setScene(held.current); }
-    r.done();
+    shown();
     return null;
   }, []);
   const play = useCallback((segments: Segment[], f: Frame, done: () => void) => {
     const speed = toolsSetting().speed;
-    const going = finish(!segments.length || speed === "off");
-    if (!segments.length || speed === "off") { done(); return; }
+    const going = finish(!segments.length);
+    if (!segments.length) { done(); return; }
     const s = going ? { ...going, k: f.k } : startScene(f);
-    const pen = toolsRef.current;
+    const pen = toolsRef.current, before = going && carried.current ? carried.current : { ruler: pen?.state.ruler, compasses: pen?.state.compasses };
     // The pen's ruler and compasses become the moving ones for the step.
     if (pen && (pen.state.ruler || pen.state.compasses)) pen.set({ ...pen.state, ruler: undefined, compasses: undefined });
     const rate = speed === "slow" ? 0.6 : 1;
-    run.current = { raf: 0, segments, i: 0, t0: null, ctx: null, s, done, frame: f };
+    run.current = { raf: 0, segments, i: 0, t0: null, ctx: null, s, done, frame: f, shown: false, before };
+    // No motion: the tools go straight to where the step leaves them.
+    if (speed === "off") { finish(); return; }
     const tick = (ts: number) => {
       const r = run.current;
       if (!r) return;
       const g = r.segments[r.i];
       if (!g) { finish(); return; }
+      if (g.reveal && !r.shown) { r.shown = true; r.done(); }
       if (r.t0 === null) { r.t0 = ts; r.ctx = g.init?.(r.s); }
       const d = g.d / rate, p = d ? Math.min(1, (ts - r.t0) / d) : 1;
       g.run(r.s, r.ctx, p);
@@ -238,7 +251,16 @@ export function useConstructionTools(tools: PenTools | undefined) {
     run.current.raf = requestAnimationFrame(tick);
   }, [finish]);
   // A board closed mid-step leaves nothing behind.
-  useEffect(() => () => { if (run.current) cancelAnimationFrame(run.current.raf); run.current = null; }, []);
+  // A board closed mid-step hands the tools back where they are, so the teacher's ruler and compasses are never lost.
+  useEffect(() => () => { finish(); }, [finish]);
+  // The pen coming out takes over tools left on the board.
+  const penOut = !!tools;
+  useEffect(() => {
+    const h = held.current, pen = toolsRef.current, origin = toolsOrigin();
+    if (!penOut || !h || !pen || !origin) return;
+    held.current = null; setScene(null);
+    pen.set({ ...pen.state, ...(h.rul.vis > 0.5 ? { ruler: { x: h.rul.x - origin[0], y: h.rul.y - origin[1], t: h.rul.t } } : {}), compasses: { x: h.comp.x - origin[0], y: h.comp.y - origin[1], r: Math.round(h.comp.r), a: h.comp.a, flip: h.comp.f >= 0 ? 1 : -1 } });
+  }, [penOut]);
   /** Puts away tools still held on the board (the pen came out, or the card changed). */
   const drop = useCallback(() => { held.current = null; setScene(null); }, []);
   return { scene, play, finish, drop, playing: () => !!run.current };
