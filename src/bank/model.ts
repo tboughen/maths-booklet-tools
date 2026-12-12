@@ -5,6 +5,7 @@ import { hasAo, readAo, type Ao, type PartAo } from "./assessmentObjective";
 import { bankAssetPath, validateWorkedSolution, type WorkedSolution } from "../../workedSolution";
 import { paperDetailPath, type DetailKey } from "../../bankCatalogueSplit";
 import { SCHEME_UNIT } from "./schemeCodes";
+import { normalizeCode } from "./normalizeCode";
 
 export type Tier = "all" | "F" | "H";
 export type CalculatorFilter = "all" | "yes" | "no";
@@ -172,7 +173,7 @@ export interface BankRoute {
 }
 
 export const emptyRoute: BankRoute = {bankView: "questions", code: "", tier: "all", calculator: "all", collection: "all", crossover: "all", revision: "hide", gradeMin: 0, gradeMax: 0, ao: 0, question: "", view: 0};
-export const normalizeCode = (code: string) => code.replace(/\s/g, "").toUpperCase();
+export { normalizeCode };
 
 export function readRoute(search: string, catalogue?: BankCatalogue<BankListQuestion>): BankRoute {
   const p = new URLSearchParams(search);

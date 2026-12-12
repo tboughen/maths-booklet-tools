@@ -137,18 +137,21 @@ export type AngleFactValues = { ask: "back" | "angle" | "bearing"; b1: number; b
 
 export const bearingAngles: QuestionFamily<AngleFactValues> = {
   id: "gm8.13-bearing-angles",
-  version: 1,
+  // v2 (12 Dec 2026, from the first automated sign-off): level 1 bearings on both sides of north (add or subtract
+  // 180°), level 2 renamed, no marked angle under 35°, labels at least 35° from every line and out of the arcs (so level 1 bearings over 180° stop near 280°), marked
+  // angles printed plain (54°, not 054°).
+  version: 2,
   objective: "GM8.13",
   title: "Work out bearings and angles from a diagram",
   columns: 1,
   levels: [
-    { level: 1, name: "Bearing back", adds: "The bearing of B from A is marked at A; pupils find the bearing of A from B with co-interior angles between the parallel north lines (GM8.11)." },
-    { level: 2, name: "Angle in a triangle", adds: "Two bearings are marked (B from A at A, C from B at B); pupils find the angle ABC." },
+    { level: 1, name: "Bearing back", adds: "The bearing of B from A (under or over 180°) is marked; pupils find the bearing of A from B, adding or subtracting 180° (GM8.11)." },
+    { level: 2, name: "Angle between two bearings", adds: "Two bearings are marked (B from A at A, C from B at B); pupils find the angle ABC." },
     { level: 3, name: "Bearing from an angle", adds: "The bearing of B from A and the angle ABC are marked; pupils find the bearing of C from B." },
   ],
   draw: (r, level) => {
     const ask = level === 1 ? "back" : level === 2 ? "angle" : "bearing";
-    const b1 = r.int(25, 155);
+    const b1 = level === 1 && r.pick([false, true]) ? r.int(215, 325) : r.int(35, 145);
     return { ask, b1, b2: level === 1 ? 0 : norm(b1 + 180 + r.pick([-1, 1]) * r.int(40, 130)) };
   },
   problems(v, level) {
@@ -160,7 +163,10 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
       if (abc < 40 || abc > 130) out.push("The angle at B is 40° to 130°, so the triangle is easy to read.");
       if (Math.abs(norm(v.b2) - norm(v.b1)) < 20) out.push("The two bearings differ by at least 20°.");
       if (angleDrawing(v).heightCm > 10) out.push("The sketch is at most 10 cm tall, so the card fits.");
+      out.push(...labelProblems(v));
     }
+    if (!labelSpot(v)) out.push("B's label needs a clear place, away from every line and arc at B.");
+    if (!labelSpot(v, "A")) out.push("A's label needs a clear place, away from every line and arc at A.");
     return out;
   },
   answer: (v) => (v.ask === "back" ? `${threeFigure(v.b1 + 180)}°` : v.ask === "angle" ? `${angleABC(v)}°` : `${threeFigure(v.b2)}°`),
@@ -178,7 +184,7 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
     return `${threeFigure(Math.round(v.b1 + 180 + (clockwise ? ang : -ang)))}°`;
   },
   key: (v) => `${v.ask}|${v.b1}|${v.b2}`,
-  features: (v) => ({ ask: v.ask, east: v.b1 < 90 ? "NE" : "SE" }),
+  features: (v) => ({ ask: v.ask, east: v.b1 < 90 ? "NE" : v.b1 < 180 ? "SE" : v.b1 < 270 ? "SW" : "NW" }),
   card(v) {
     const ask =
       v.ask === "back"
@@ -196,6 +202,44 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
   },
 };
 const AB_CM = 5, BC_CM = 4; // a sketch, not accurately drawn: small enough for one card
+/** Angular distance between two bearings, 0 to 180. */
+const apart = (a: number, b: number) => { const d = Math.abs(norm(a) - norm(b)); return d > 180 ? 360 - d : d; };
+/** Inside the clockwise sector from `from` turning `sweep` degrees. */
+const within = (b: number, from: number, sweep: number) => norm(b - from) < sweep;
+/** The marked angle at B as a clockwise sector of bearings, or null on level 1. */
+function arcAtB(v: AngleFactValues): { from: number; sweep: number } | null {
+  if (v.ask === "back") return null;
+  if (v.ask === "angle") return { from: 0, sweep: norm(v.b2) };
+  const ba = norm(v.b1 + 180), turn = norm(v.b2 - ba);
+  return turn <= 180 ? { from: ba, sweep: turn } : { from: norm(v.b2), sweep: 360 - turn };
+}
+/** Sign-off v1 found angle labels across the north line, and C's label on top of N: the reasons a draw is refused. */
+function labelProblems(v: AngleFactValues): string[] {
+  const out: string[] = [];
+  const arc = arcAtB(v)!;
+  const mid = norm(arc.from + arc.sweep / 2);
+  if (arc.sweep < 35 || arc.sweep > 325) out.push("The angle marked at B is at least 35° (and its reflex no more than 325°), so its label fits between the arms.");
+  // The label sits on the arc's middle line: no other line at B may run close to it.
+  for (const [name, ray] of [["north line", 0], ["line BA", v.b1 + 180], ["line BC", v.b2]] as const)
+    if (!(ray === 0 && arc.from === 0) && apart(mid, ray) < 22 && apart(ray, arc.from) > 1 && apart(ray, arc.from + arc.sweep) > 1) out.push(`The ${name} at B runs through the marked angle's label.`);
+  if (apart(v.b2, 0) < 25) out.push("C is at least 25° from north of B, so its label and the N clear each other.");
+  return out;
+}
+/** Where a point's label goes (a compass point the construction tool takes): the clearest of the eight, at least 35° from
+ * every line at the point (at 25° the third sign-off found A touching AB) and never inside the arc marked there; null
+ * when none is clear. */
+function labelSpot(v: AngleFactValues, at: "A" | "B" = "B"): "e" | "ne" | "n" | "nw" | "w" | "sw" | "s" | "se" | null {
+  const rays = at === "A" ? [0, v.b1] : [0, v.b1 + 180, ...(v.ask === "back" ? [] : [v.b2])];
+  const arc = at === "A" ? { from: 0, sweep: norm(v.b1) } : arcAtB(v);
+  const spots = [["n", 0], ["ne", 45], ["e", 90], ["se", 135], ["s", 180], ["sw", 225], ["w", 270], ["nw", 315]] as const;
+  let best: { spot: (typeof spots)[number][0]; gap: number } | null = null;
+  for (const [spot, b] of spots) {
+    if (arc && within(b, arc.from, arc.sweep)) continue;
+    const gap = Math.min(...rays.map((r) => apart(b, r)));
+    if (gap >= 35 && (!best || gap > best.gap)) best = { spot, gap };
+  }
+  return best?.spot ?? null;
+}
 /** The angle ABC inside the triangle: between the bearing back to A and the bearing on to C. */
 function angleABC(v: AngleFactValues) {
   const d = Math.abs(norm(v.b1 + 180 - v.b2));
@@ -207,16 +251,19 @@ function angleDrawing(v: AngleFactValues) {
   if (v.ask !== "back") pts.C = { x: B.x + toward(v.b2, BC_CM).x, y: B.y + toward(v.b2, BC_CM).y };
   const { at, widthCm, heightCm } = frame(pts, [{ x: 0, y: NORTH }, { x: B.x, y: B.y + NORTH }], [1.2, 1.2, 1.2, 0.6]);
   // NA and NB are unmarked points up each north line: they only give the marked angles their first arm.
-  const points = Object.entries(at).map(([id, p]) => (id.startsWith("N") ? { id, ...p, label: "", mark: "none" as const } : { id, ...p }));
+  // A and B labels go in a clear place: v1's sign-off found them on lines and inside the arcs.
+  const spot: Record<string, ReturnType<typeof labelSpot>> = { A: labelSpot(v, "A"), B: labelSpot(v) };
+  const points = Object.entries(at).map(([id, p]) => (id.startsWith("N") ? { id, ...p, label: "", mark: "none" as const } : spot[id] ? { id, ...p, labelAt: spot[id]! } : { id, ...p }));
   const objects: Record<string, unknown>[] = [
     { type: "north", at: "A", length: NORTH },
     { type: "north", at: "B", length: NORTH },
     { type: "segment", from: "A", to: "B" },
-    { type: "angle", at: "A", from: "NA", to: "B", label: `${v.b1}°` },
+    // Over 180° the bearing is the reflex angle, measured clockwise from north (level 1 only).
+    { type: "angle", at: "A", from: "NA", to: "B", label: `${v.b1}°`, reflex: v.b1 > 180 },
   ];
   if (v.ask !== "back") {
     objects.push({ type: "segment", from: "B", to: "C" });
-    if (v.ask === "angle") objects.push({ type: "angle", at: "B", from: "NB", to: "C", label: `${threeFigure(v.b2)}°`, reflex: v.b2 > 180 });
+    if (v.ask === "angle") objects.push({ type: "angle", at: "B", from: "NB", to: "C", label: `${norm(v.b2)}°`, reflex: v.b2 > 180 }); // marked angles print plain, like the angle at A
     else objects.push({ type: "angle", at: "B", from: "A", to: "C", label: `${angleABC(v)}°` });
   }
   return { widthCm, heightCm, grid: "none" as const, border: false, notAccurate: true, points, objects };

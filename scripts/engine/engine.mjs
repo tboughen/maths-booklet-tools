@@ -160,7 +160,9 @@ if (cmd === "list") {
       // Review sheet: 10 a level, answers showing, headed with level and seed.
       const review = e.renderBooklet(e.sampleSheet(f, { perLevel: flags.review ? Number(flags.review) : 10, templates, seedPrefix: "sheet" }), { view: "answers", style: "mathsdock" });
       writeFileSync(join(dir, "review-sheet.pdf"), await e.worksheetPdf(review.pages, `${f.title} samples`, fonts));
-      writeFileSync(join(dir, "solver", "PROMPT.md"), readFileSync(join(root, "scripts/engine/prompts/solver.md")));
+      const count = Object.keys(blind.key).length;
+      writeFileSync(join(dir, "solver", "PROMPT.md"), readFileSync(join(root, "scripts/engine/prompts/solver.md"), "utf8") +
+        `\nThere are ${count} questions, Q1 to Q${count}. Read every page of the PDF (at most 10 pages per read, then the next 10) and answer all ${count}.\n`);
       writeFileSync(join(dir, "REVIEW-PROMPT.md"), readFileSync(join(root, "scripts/engine/prompts/reviewer.md")));
     }
     summary.push({ family: fid, version: f.version, passed: report.passed, fails: report.findings.filter((x) => x.kind === "fail").length, flags: report.findings.filter((x) => x.kind === "flag").length });

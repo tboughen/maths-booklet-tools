@@ -84,6 +84,55 @@ export function strokeOnlySegments(svg: string): string {
   });
 }
 
+/**
+ * svg-to-pdfkit draws every clip-path as a page-sized transparency group with a soft mask. PDF viewers composite
+ * that pixel by pixel (pdf.js on the main thread: about 0.1 s a graph on a slow laptop, in Present and every
+ * thumbnail), and printers rasterise it. A group clipped to a plain rectangle (each graph's plot area) is drawn
+ * the same with a native clip instead: it is wrapped in a nested <svg> exactly over that rectangle, with
+ * overflow hidden. Only an untransformed <g> without an id (so no <use> copies it) whose clip is one untransformed
+ * <rect>, defined once, is changed; a string whose groups do not balance is left as it was.
+ */
+export function nativeRectClips(svg: string): string {
+  const rects = new Map<string, string>();
+  const seen = new Map<string, number>();
+  for (const m of svg.matchAll(/<clipPath\b([^>]*)>/g)) {
+    const id = m[1].match(/\bid="([^"]+)"/)?.[1];
+    if (id) seen.set(id, (seen.get(id) ?? 0) + 1);
+  }
+  const NUM = "(-?[\\d.]+)";
+  for (const m of svg.matchAll(new RegExp(`<clipPath id="([^"]+)">\\s*<rect x="${NUM}" y="${NUM}" width="${NUM}" height="${NUM}"\\s*/>\\s*</clipPath>`, "g"))) {
+    const [, id, x, y, w, h] = m;
+    if (seen.get(id) === 1 && Number(w) > 0 && Number(h) > 0) rects.set(id, `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${x} ${y} ${w} ${h}" preserveAspectRatio="none" overflow="hidden">`);
+  }
+  if (!rects.size) return svg;
+  const out: string[] = [];
+  const closeAt: number[] = []; // depths of <g> elements whose </g> also closes a wrapper
+  let depth = 0, last = 0;
+  for (const m of svg.matchAll(/<(\/?)g\b([^>]*?)(\/?)>/g)) {
+    const [whole, closing, attrs, selfClosing] = m;
+    if (closing) {
+      if (closeAt[closeAt.length - 1] === depth) {
+        out.push(svg.slice(last, m.index + whole.length), "</svg>");
+        last = m.index + whole.length;
+        closeAt.pop();
+      }
+      depth--;
+      continue;
+    }
+    if (selfClosing) continue;
+    depth++;
+    const id = attrs.match(/(?:^|\s)clip-path="url\(#([^)]+)\)"/)?.[1];
+    const wrapper = id && rects.get(id);
+    if (!wrapper || /(?:^|\s)(?:transform|id)\s*=|(?:^|\s)style\s*=[^>]*clip-path/.test(attrs)) continue;
+    out.push(svg.slice(last, m.index), wrapper, `<g${attrs.replace(/\s+clip-path="url\(#[^)]+\)"/, "")}>`);
+    last = m.index + whole.length;
+    closeAt.push(depth);
+  }
+  if (depth !== 0 || closeAt.length) return svg;
+  out.push(svg.slice(last));
+  return out.join("");
+}
+
 export function writeWorksheetPdf(
   PDFDocument: PdfConstructor,
   SVGtoPDF: SvgToPdf,
@@ -131,7 +180,7 @@ export function writeWorksheetPdf(
     const width = Number(size[1]) * MM,
       height = Number(size[2]) * MM;
     doc.addPage({ size: [width, height], margin: 0 });
-    SVGtoPDF(doc as never, strokeOnlySegments(mathFontForMathLetters(svg)), 0, 0, {
+    SVGtoPDF(doc as never, nativeRectClips(strokeOnlySegments(mathFontForMathLetters(svg))), 0, 0, {
       width,
       height,
       preserveAspectRatio: "none",

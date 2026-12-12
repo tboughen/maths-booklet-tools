@@ -189,7 +189,13 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
   if (sheetFails) return { family: family.id, version: family.version, objective: family.objective, title: family.title, samplesPerLevel: samples, sheetPerLevel, levels, findings, passed: false };
 
   // The rendered sheet: renderer issues (overflow, clipping, shrinking) and the card-level booklet script checks.
-  const sheet = sampleSheet(family, { perLevel: sheetPerLevel, templates: options.templates, seedPrefix: "sheet" });
+  let sheet: Booklet;
+  try {
+    sheet = sampleSheet(family, { perLevel: sheetPerLevel, templates: options.templates, seedPrefix: "sheet" });
+  } catch (e) {
+    add({ kind: "fail", check: "fit", message: `The sample sheet cannot be built: ${String(e).slice(0, 200)}` });
+    return { family: family.id, version: family.version, objective: family.objective, title: family.title, samplesPerLevel: samples, sheetPerLevel, levels, findings, passed: false };
+  }
   for (const view of ["pupil", "answers"] as const) {
     const rendered = renderBooklet(sheet, { view, style: "mathsdock" });
     for (const i of rendered.issues) {
@@ -303,6 +309,7 @@ export function normaliseAnswer(a: string): string {
     .replace(/\bfrac\b/g, "")
     .replace(/\s+/g, "")
     .replace(/(^|[^\d])\.(\d)/g, "$10.$2")
+    .replace(/(^|[^\d.])0+(?=\d)/g, "$1")
     .replace(/^(-?\d{1,3}(?:,\d{3})+(?:\.\d+)?)(?=\D*$)/, (m) => m.replace(/,/g, ""))
     .replace(/[.]$/, "");
 }
