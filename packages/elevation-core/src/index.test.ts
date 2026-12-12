@@ -47,6 +47,9 @@ describe("plans and elevations", () => {
     // The revealed views print in the answer colour; the given isometric drawing stays black.
     expect(c.renderSvg(e, "answer")).toContain(`stroke="${c.ANSWER_COLOUR}" stroke-width="0.5"`);
     expect(c.renderSvg(e, "answer")).toContain('fill="white" stroke="black"');
+    // A file already turned into its answers form (a worked example) prints black, the same as after a reload.
+    expect(c.renderSvg(c.forView(e, "answer"), "pupil")).not.toContain(c.ANSWER_COLOUR);
+    expect(c.renderSvg(c.validate(JSON.parse(JSON.stringify(c.forView(e, "answer")))), "pupil")).not.toContain(c.ANSWER_COLOUR);
     const two = c.validate({ ...e, document: { ...e.document, unitCm: 2, panels: [c.panel("front", "blank")] } });
     expect(c.layout(two).placed[0].b.width).toBe(2 * 10 * (3 + 2)); // 3 columns plus a spare square each side, 2 cm each
   });

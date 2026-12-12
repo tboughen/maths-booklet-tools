@@ -188,6 +188,12 @@ describe("GM8 wording and values", () => {
       expect(pupil).toContain(">X<");
       expect(JSON.stringify(plain.card)).not.toContain("firstStep");
     }
+    // The aided card (its extra sentence and the X, Y labels) fits a column too (independent review).
+    for (const level of [1, 2, 3])
+      for (let k = 0; k < 150; k++) {
+        const aided = makeQuestion(perpendicular, level, `fit-${k}`, { template: { title: "", items: [], help: "aided" } as never });
+        expect(cardFit(aided.card, 2).issues, `level ${level} fit-${k}`).toEqual([]);
+      }
     expect(() => makeQuestion(perpendicular, 1, "aid", { template: { title: "", items: [], help: "lots" } as never })).toThrow(/help is/);
   }, 120_000);
 
