@@ -1,4 +1,4 @@
-import { defaultSlots, RUN_LENGTH, SLOT_COUNT, type Card, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
+import { defaultSlots, renderStarterRun, RUN_LENGTH, SLOT_COUNT, type Card, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
 
 /** Run editing steps for the Starter builder. Each returns a new run (or a message when it cannot apply); the page validates and records one undo step. */
 export const TEMPLATE_NAMES: Record<StarterTemplate, string> = {
@@ -78,4 +78,29 @@ export async function readLogo(file: File): Promise<string> {
   let bin = "";
   for (const b of bytes) bin += String.fromCharCode(b);
   return `data:${file.type};base64,${btoa(bin)}`;
+}
+
+/**
+ * Whether a card fits question `slot` of this run's cards, in both copies (question engine cards, which are drawn for a
+ * booklet column, can be too big for an A5 slot). Text and diagrams are never shrunk to fit.
+ */
+export function fitsSlot(run: StarterRun, slot: number): (card: Card) => boolean {
+  return (card) => {
+    const one = structuredClone(run);
+    one.document.starters = [{ cards: one.document.starters[0].cards.map((c, i) => (i === slot ? card : c)) }];
+    return (["pupil", "answers"] as const).every((view) => !renderStarterRun(one, { view }).issues.some((i) => i.question === slot + 1));
+  };
+}
+
+/** Puts one card in each starter's slot, in run order (a question engine set: the same family, numbers moving on). */
+export function setSlotCards(run: StarterRun, slot: number, cards: readonly Card[]): StarterRun | string {
+  if (cards.length !== run.document.starters.length) return `The engine made ${cards.length} questions for ${run.document.starters.length} starters.`;
+  const next = structuredClone(run);
+  next.document.starters.forEach((s, i) => (s.cards[slot] = structuredClone(cards[i])));
+  return next;
+}
+
+/** The engine levels for a slot across the run: each starter's own when its card has one, else `level`. */
+export function slotLevels(run: StarterRun, slot: number, family: string, level: number): number[] {
+  return run.document.starters.map((s) => (s.cards[slot].made?.family === family ? s.cards[slot].made!.level : level));
 }

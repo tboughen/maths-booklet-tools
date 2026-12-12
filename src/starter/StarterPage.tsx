@@ -10,7 +10,8 @@ import { STARTER, STARTER_ICONS, STARTER_TEMPLATES, isExtensionSlot, renderStart
 import { year9Run } from "../../packages/resource-core/src/starter-fixtures";
 import { BesideToggle, Field, LeafEditor, type Leaf } from "../worksheet/fields";
 import { withBeside } from "../worksheet/edit";
-import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, moveStarter, readLogo, removeStarter, setTemplate } from "./edit";
+import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, fitsSlot, moveStarter, readLogo, removeStarter, setSlotCards, setTemplate, slotLevels } from "./edit";
+import { EngineQuestion } from "../engine/EngineQuestion";
 import { StarterBoard } from "./StarterBoard";
 import { downloadEditable, downloadStarterPdf, downloadStarterWord, editableName } from "./export";
 import { saveStarterToLibrary } from "./library";
@@ -492,6 +493,30 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                         </button>
                       )}
                     </div>
+                    <EngineQuestion
+                      card={card}
+                      name={name}
+                      disabled={blocked}
+                      fits={fitsSlot(run, i)}
+                      compact
+                      avoid={(core) => d.starters.flatMap((s, k) => (k === current ? [] : [core.cardKey(s.cards[i])])).filter((k): k is string => !!k)}
+                      onMessage={setMessage}
+                      onCard={(next, label) => step(() => { const r = structuredClone(run); r.document.starters[current].cards[i] = next; return r; }) && setMessage(`Question ${i + 1}: ${label}. You can undo it.`)}
+                      every={d.starters.length < 2 ? undefined : {
+                        label: "in every starter",
+                        onPick: (core, family, level) => {
+                          const cards = core.engineSet(family, d.starters.map(() => level), { fits: fitsSlot(run, i), compact: true });
+                          if (typeof cards === "string") setMessage(cards);
+                          else if (step(() => setSlotCards(run, i, cards))) setMessage(`Question ${i + 1} is now from the question engine in every starter, with no repeats. You can undo it.`);
+                        },
+                        onNew: (core) => {
+                          const family = card.made!.family;
+                          const cards = core.engineSet(family, slotLevels(run, i, family, card.made!.level), { fits: fitsSlot(run, i), compact: true });
+                          if (typeof cards === "string") setMessage(cards);
+                          else if (step(() => setSlotCards(run, i, cards))) setMessage(`New numbers for question ${i + 1} in every starter. You can undo it.`);
+                        },
+                      }}
+                    />
                     <Field label={`Question ${i + 1} instruction`} value={card.title} max={60} disabled={blocked} onCommit={(v) => setCard((c) => void (c.title = v))} />
                     {card.items.map((item, k) =>
                       item.type === "part" ? (

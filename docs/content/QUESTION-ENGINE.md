@@ -302,6 +302,27 @@ which questions the engine made but not where they printed, so `engine-boards.ts
 - **Builds.** `build-booklet.mjs` runs the command on the lesson's `source.json` before its checks and lists what it
   could not place as a warning, so every lesson built from now on gets the boards with nothing more to write.
 
+## Questions in the builders
+
+Tim, 12 Dec 2026 (option 1 of the engine audit): every MathsDock tool that holds questions takes them from the engine.
+Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher uses these controls) and
+`src/engine/EngineQuestion.tsx`.
+
+- **A card keeps where it came from.** A card the engine made saves `made: { family, version, level, seed }` (card
+  schema, never printed). Opening a saved card never makes it again; a hand edit keeps the ref.
+- **On a card the engine made:** "Level n of N: name", Easier, New numbers and Harder. New numbers is a new seed at the
+  same level and never repeats the card (nor, in a starter, the same slot in another starter). The card is its own
+  template, so a card made from a booklet's Q1 keeps that layout; its stage band and tall layout stay as the teacher set
+  them. Every change is one undo step.
+- **Question from the engine…** on any card: find a family by objective or words (A4.05, bearings), pick a level, and
+  the family's card replaces the question (undoable).
+- **Starter builder (silent starters).** Starters ask each family for its least help first (`help: "none"`, then
+  `"frame"`, then the family's own card), and a card goes in only when it fits its A5 slot in both copies; otherwise
+  the engine tries other seeds and then says no question fits. Nothing is shrunk. "Put it in every starter" and "New
+  numbers in every starter" fill a slot across the run as one planned set (no repeats; each starter keeps its level).
+  On 12 Dec 2026 about a third of family levels fit a six-question slot (all of A4, most of NP3); true-size drawings
+  (GM8 constructions, number lines 8 cm long, ratio tables) are booklet-sized and do not.
+
 ## Shadow questions in the Question Bank
 
 Tim, 10 Dec 2026. A **Shadow question** switch sits first in the Question Bank's answer controls, in the same order on the
