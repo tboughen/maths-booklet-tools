@@ -166,14 +166,14 @@ function useLaunches(list: Library, build?: PresentBuild, pupil?: PDFDocumentPro
       read.forEach(({ r, source }, li) => {
         if (!source?.launches.length) return;
         // Whiteboards-only launches (one on every engine question) can sit on check in and retrieval cards whose words
-        // repeat elsewhere in the unit: the lesson's place is found from its own launches first.
+        // repeat elsewhere in the unit: the lesson's place is found from its own launches when it has any.
         const one = lessonLaunches(core, source, eng), own = one.spots.filter((s) => !source.launches[s.launch]?.whiteboards);
-        const offset = (own.length ? unitOffset(pages, source, own) : null) ?? unitOffset(pages, source, one.spots);
+        const offset = unitOffset(pages, source, own.length ? own : one.spots);
         if (offset == null) return;
         const n = Number(/\.(\d+)/.exec(r.lesson ?? "")?.[1] ?? li + 1);
         one.spots.forEach((spot) => {
-          const at = parts.length;
-          parts.push({ launch: source.launches[spot.launch], draw: one.draw(spot.launch), engine: () => one.engine(spot.launch), ink: unitInk(n, spot.launch, !!source.launches[spot.launch]?.whiteboards, at) });
+          const at = parts.length, handBefore = parts.filter((p) => !p.launch.whiteboards).length;
+          parts.push({ launch: source.launches[spot.launch], draw: one.draw(spot.launch), engine: () => one.engine(spot.launch), ink: unitInk(n, spot.launch, !!source.launches[spot.launch]?.whiteboards, handBefore) });
           spots.push({ ...spot, launch: at, side: spot.side + offset, sides: pupil.numPages, ...(spot.model ? { model: { ...spot.model, cards: spot.model.cards.map((c) => ({ ...c, side: c.side + offset })) } } : {}) });
         });
       });

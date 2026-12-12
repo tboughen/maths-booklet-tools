@@ -24,6 +24,11 @@ function lesson() {
   const parts = [note(1, "T-4", { title: "", items: [], form: "part" }), note(2, "T-5", { title: "", items: [], form: "part" })];
   const partCard = { title: "", items: [{ type: "text", text: "Simplify." }, ...parts.map((c) => ({ type: "part", text: (c.items[0] as { text: string }).text, items: c.items.slice(1) }))] } as unknown as Card;
   booklet.document.lessons[0].sections[SECTION].cards = [...whole, partCard];
+  // A hand-written question earlier in the lesson with the same answer but other words, and a multiple choice whose
+  // right option is number 1: neither is an engine question.
+  const decoy = { title: "", items: [{ type: "text", text: "Work out 2 + 3 × 4." }, { type: "answerLine", prefix: "", suffix: "", answer: made[0].answer, inline: true }] };
+  const choice = { title: "", items: [{ type: "text", text: "Which is right?" }, { type: "choice", mode: "letters", options: ["a", "b", "c"], answer: 1 }] };
+  booklet.document.lessons[0].sections[0].cards.unshift(decoy as unknown as Card, choice as unknown as Card);
   return { booklet: validateBooklet(booklet), made };
 }
 

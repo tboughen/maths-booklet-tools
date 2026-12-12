@@ -31,6 +31,11 @@ function answersOf(node: unknown, out: string[] = []): string[] {
   if (Array.isArray(node)) node.forEach((n) => answersOf(n, out));
   else if (node && typeof node === "object") {
     const o = node as Record<string, unknown>;
+    // A choice's answer is the index of the right option: its option's words are the answer.
+    if (o.type === "choice" && Array.isArray(o.options)) {
+      if (typeof o.answer === "number" && o.options[o.answer] != null) out.push(String(o.options[o.answer]));
+      return out;
+    }
     for (const [k, v] of Object.entries(o)) {
       if ((k === "answer" || k === "answers") && (typeof v === "string" || typeof v === "number")) out.push(String(v));
       else if (k === "state" && v === "hidden" && o.text != null) out.push(`hidden:${String(o.text)}`);
@@ -52,9 +57,13 @@ function textsOf(node: unknown, out = new Set<string>()): Set<string> {
   return out;
 }
 
+/** Words as compared: letters, digits and maths signs only (spacing, italics and fraction braces vary). */
+const plainWords = (t: string) => t.replace(/[*{}\s]/g, "").toLowerCase();
+
 function candidates(booklet: Booklet, lesson: number): Candidate[] {
   const out: Candidate[] = [];
-  booklet.document.lessons[lesson]?.sections.forEach((s, section) => (s.cards ?? []).forEach((c: Card, card) => {
+  // Questions only: a worked section's Worked example and Our turn are the Model, never a board's question.
+  booklet.document.lessons[lesson]?.sections.forEach((s, section) => s.kind !== "worked" && (s.cards ?? []).forEach((c: Card, card) => {
     const own = c.items.filter((i) => i.type === "text" || i.type === "part").map((i) => (i as { text: string }).text.trim());
     out.push({ at: { lesson, section, card }, items: c.items, texts: own, answers: answerKey(c.items) });
     c.items.forEach((it: Item, part) => {
@@ -82,11 +91,13 @@ export function placeEngineQuestions(booklet: Booklet, made: readonly MadeRef[])
     const li = lessonOf(ref);
     const pool = pools.get(li) ?? pools.set(li, candidates(booklet, li)).get(li)!;
     const free = pool.filter((c) => !used.some((u) => sameAt(u, c.at)));
-    const key = answerKey(q.card.items), texts = [...textsOf(q.card.items)];
-    // 1. The same hidden answers (a card printed as the engine made it, or a part made in part form).
-    let hits = key === "[]" ? [] : free.filter((c) => c.answers === key);
+    const key = answerKey(q.card.items), texts = [...textsOf(q.card.items)].map(plainWords);
+    // Some of the card's own words are the question's (a bare answer like 1 or 50 is never enough on its own).
+    const sameWords = (c: Candidate) => c.texts.some((t) => { const w = plainWords(t); return w.length > 2 && texts.some((x) => x.includes(w)); });
+    // 1. The same hidden answers and words (a card printed as the engine made it, or a part made in part form).
+    let hits = key === "[]" ? [] : free.filter((c) => c.answers === key && sameWords(c));
     // 2. Its words and its answer (a part with the instruction moved to the card, help that adds or drops steps).
-    if (!hits.length && q.answer) hits = free.filter((c) => c.texts.some((t) => t.length > 2 && texts.some((x) => x.includes(t))) && answersOf(c.items).includes(q.answer));
+    if (!hits.length && q.answer) hits = free.filter((c) => sameWords(c) && answersOf(c.items).includes(q.answer));
     // 3. Its layout, the card being its own template (drawings, whose answers are in the picture).
     if (!hits.length) hits = free.filter((c) => {
       if (c.at.part != null) return false;
@@ -146,7 +157,7 @@ export function engineBoards(source: { booklet: Booklet; made?: readonly MadeRef
     const first = refs[0].ref;
     const sameFamily = refs.filter((r) => r.ref.family === first.family);
     const tKey = `${at.lesson}|${first.family}`;
-    taught.set(tKey, Math.max(taught.get(tKey) ?? 0, ...sameFamily.map((r) => r.ref.level)));
+    for (const r of refs) { const k = `${at.lesson}|${r.ref.family}`; taught.set(k, Math.max(taught.get(k) ?? 0, r.ref.level)); }
     if (own.some((l) => l.lesson === at.lesson && l.section === at.section && l.card === at.card)) continue;
     const family = familyById(first.family) as QuestionFamily<unknown> | undefined;
     if (!family) continue;
