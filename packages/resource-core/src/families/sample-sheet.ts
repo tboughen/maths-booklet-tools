@@ -1,6 +1,6 @@
 /**
  * A family's sample sheet (docs/content/QUESTION-ENGINE.md): samples of every level drawn as booklet cards, answers
- * showing, each headed with its level and seed, for Tim to check before the family goes live.
+ * showing, each headed with its level and seed, for the automated sign-off's reviewer (signoff.ts).
  */
 import type { Card } from "../schema";
 import { validateBooklet, type Booklet } from "../booklet";
@@ -44,7 +44,8 @@ export function sampleSheet<V>(family: QuestionFamily<V>, options: SheetOptions 
       intro: undefined,
       retrieval: undefined,
       revision: undefined,
-      lessons: [{ ...lesson, title: `${family.title}: ${per} samples a level`, keyIdea: "", didYouKnow: "", cover: undefined, sections }],
+      coverNote: "Samples from the question engine.",
+      lessons: [{ ...lesson, code: family.objective, objective: family.title, title: `${family.title}: ${per} samples a level`, keyIdea: "", didYouKnow: "", cover: undefined, sections }],
     },
   });
 }
