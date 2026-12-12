@@ -104,3 +104,36 @@ describe("question-engine cards in the builders", () => {
     expect(new Set(cards.map((c) => cardKey(c))).size).toBe(6);
   });
 });
+
+describe("engine refs in a lesson source (Booklet builder)", () => {
+  it("finds the saved refs on their cards and keeps the made list in step with New numbers", async () => {
+    const { a7Booklet } = await import("./booklet-fixtures");
+    const { validateBooklet } = await import("./booklet");
+    const { placeRefs, syncMade, itemsKey } = await import("./engine-cards");
+    const card = made(engineCard("a4.04-multiply-powers", 2, { seed: "LIB1" }));
+    const { made: ref, ...plain } = card;
+    const booklet = structuredClone(a7Booklet);
+    const lesson = booklet.document.lessons[0];
+    const si = lesson.sections.findIndex((s) => s.cards.length > 0);
+    lesson.sections[si].cards[0] = plain;
+    const b = validateBooklet(booklet);
+    const old = { lesson: lesson.code, family: "a7.03-gradient-grid", version: 99, level: 1, seed: "OLD" };
+    const saved = [{ lesson: lesson.code, family: ref!.family, version: ref!.version, level: ref!.level, seed: ref!.seed, key: ref!.key }, old];
+    const placed = placeRefs(b, saved);
+    expect(placed.cards.get(itemsKey(plain))).toMatchObject({ family: "a4.04-multiply-powers", seed: "LIB1" });
+    // A ref never found (an older family version) is kept as it was.
+    expect(syncMade(b, saved, placed)).toEqual(saved);
+    // Moving the card keeps its ref: it is known by its items.
+    const moved = structuredClone(b);
+    moved.document.lessons[0].sections[si].cards.reverse();
+    expect(syncMade(validateBooklet(moved), saved, placed)).toEqual(saved);
+    // New numbers on that card: the old ref no longer prints, the card's own ref takes its place.
+    const next = made(rerollCard({ ...plain, made: placed.cards.get(itemsKey(plain)) }, 0));
+    const after = structuredClone(b);
+    after.document.lessons[0].sections[si].cards[0] = next;
+    const synced = syncMade(validateBooklet(after), saved, placed);
+    expect(synced).toHaveLength(2);
+    expect(synced[0]).toEqual(old);
+    expect(synced[1]).toMatchObject({ family: "a4.04-multiply-powers", seed: next.made!.seed, lesson: lesson.code });
+  });
+});
