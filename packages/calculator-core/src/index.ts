@@ -36,8 +36,8 @@ export const WIDTH_MM = { min: 40, max: 120, default: 60 } as const;
 export const KEY_MM = { width: 9, height: 6.5, gap: 1.6 } as const;
 export const ROW_MM = 180;
 export const MAX_KEYS = 24;
-/** Keys that fit a 180 mm row. */
-export const MAX_PER_ROW = Math.floor((ROW_MM + KEY_MM.gap) / (KEY_MM.width + KEY_MM.gap));
+/** Most keys in a row: 16 keys (168 mm) sit inside the 180 mm row; a full row and the keysPerRow cap are both 16. */
+export const MAX_PER_ROW = 16;
 export const STATES = ["shown", "hidden", "blank"] as const;
 export type State = (typeof STATES)[number];
 export const FORMATS = ["standard", "decimal", "e"] as const;
@@ -84,8 +84,8 @@ export const documentSchema = z
   .object({
     display: displaySchema.nullable(),
     keys: z.array(keySchema).max(MAX_KEYS),
-    /** Keys in each row before the strip wraps; left out, a row fills 180 mm (16 keys). */
-    keysPerRow: z.number().int().min(1).max(16).optional(),
+    /** Keys in each row before the strip wraps; left out, a row holds MAX_PER_ROW (16) keys. */
+    keysPerRow: z.number().int().min(1).max(MAX_PER_ROW).optional(),
     lines: z
       .enum(LINE_WEIGHTS)
       .transform((v) => (v === "bold" ? v : undefined))
@@ -119,10 +119,23 @@ export function parseInput(source: string): Run[] {
   while (i < source.length) {
     const c = source[i];
     if (c === "{") {
-      const close = source.indexOf("}", i);
+      // Match the fraction's own closing brace, so a braced power inside it ({a^{2}/b}) is read whole.
+      let close = -1;
+      for (let j = i + 1, depth = 1; j < source.length; j++) {
+        if (source[j] === "{") depth++;
+        else if (source[j] === "}" && --depth === 0) {
+          close = j;
+          break;
+        }
+      }
       const body = close < 0 ? "" : source.slice(i + 1, close);
-      const slash = body.indexOf("/");
-      if (close < 0 || slash < 0 || body.includes("{")) throw Error("Write a fraction as {top/bottom}, for example {8.4×10^4/3.2×10^5}.");
+      let slash = -1;
+      for (let j = 0, depth = 0; j < body.length && slash < 0; j++) {
+        if (body[j] === "{") depth++;
+        else if (body[j] === "}") depth--;
+        else if (body[j] === "/" && depth === 0) slash = j;
+      }
+      if (close < 0 || slash < 0) throw Error("Write a fraction as {top/bottom}, for example {8.4×10^4/3.2×10^5}.");
       const num = parseInput(body.slice(0, slash).replace(/\//g, "÷")),
         den = parseInput(body.slice(slash + 1));
       if (!num.length || !den.length) throw Error("A fraction needs a top and a bottom.");
@@ -561,7 +574,8 @@ export function renderSvg(e: Envelope): string {
       else {
         const hit = g.hits.find((h) => h.id === "input")!;
         const bw = Math.max(runWidth(p.runs, IN) + 3, 30);
-        out.push(box(p.x + PAD, hit.y + (hit.height - BOX_H) / 2, bw, BOX_H));
+        // The box fills the input row, which is sized for its content (a stacked fraction is taller than BOX_H).
+        out.push(box(p.x + PAD, hit.y, bw, hit.height));
         if (inp.state === "hidden" && marked) out.push(runSvg(p.runs, p.x + PAD + 1.5, p.inputY, IN, ANSWER_COLOUR).svg);
       }
       words.push(`input ${ariaText(inp, marked, inputWords)}`);

@@ -202,7 +202,7 @@ function familyPrintInfo(source: DiagramSource, crop?: Crop) {
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: fractionsPrintFacts(source.envelope, view) };
   }
   if (source.kind === "calculator-display") {
-    const view = source.outputView ?? "pupil", g = calculator.layout(calculator.forView(source.envelope, view));
+    const view = source.outputView ?? "pupil", g = calculator.layout(calculator.forView(source.envelope, view, true));
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: calculatorPrintFacts(source.envelope, view) };
   }
   if (source.kind === "patterns") {

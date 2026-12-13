@@ -26,7 +26,7 @@ export const specSchema = z
     /** Keys as objects, or `sequence`: "3.2 ×10^x 5 =" (numbers split into digit keys, all shown). */
     keys: z.array(keyInput).max(core.MAX_KEYS).optional(),
     sequence: z.string().max(120).optional(),
-    keysPerRow: z.number().int().min(1).max(16).optional(),
+    keysPerRow: z.number().int().min(1).max(core.MAX_PER_ROW).optional(),
     lines: z.enum(LINE_WEIGHTS).optional(),
   })
   .strict();
@@ -36,7 +36,7 @@ export const operationSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("set_keys"), keys: z.array(keyInput).max(core.MAX_KEYS) }).strict(),
   z.object({ op: z.literal("set_sequence"), sequence: z.string().max(120) }).strict(),
   z.object({ op: z.literal("set_state"), part: z.string().regex(/^(input|mantissa|exponent|value|key\d{1,2})$/), state: z.enum(core.STATES) }).strict(),
-  z.object({ op: z.literal("set_settings"), settings: z.object({ lines: z.enum(LINE_WEIGHTS), keysPerRow: z.number().int().min(1).max(16).nullable() }).partial().strict() }).strict(),
+  z.object({ op: z.literal("set_settings"), settings: z.object({ lines: z.enum(LINE_WEIGHTS), keysPerRow: z.number().int().min(1).max(core.MAX_PER_ROW).nullable() }).partial().strict() }).strict(),
 ]);
 export const revisionSchema = z
   .object({ envelope: core.envelopeSchema, baseHash: z.string().regex(/^[a-f0-9]{64}$/), operations: z.array(operationSchema).max(40), outputView: outputViewSchema.optional() })
@@ -115,6 +115,6 @@ export async function revise(input: unknown): Promise<core.Envelope> {
 }
 
 export function printFacts(e: core.Envelope, view: "pupil" | "answer" = "pupil") {
-  const shown = core.forView(e, view);
+  const shown = core.forView(e, view, true);
   return guidance({ textSizesPt: renderedTextSizesPt(core.renderSvg(shown), 72 / 25.4), gridPitchMm: [], tableRowHeightsMm: [], answerLineLengthsMm: [] });
 }

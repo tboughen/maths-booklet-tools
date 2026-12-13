@@ -20,7 +20,7 @@ registry (`np14.04-*` families).
   is outside this release (not needed). Nothing is calculated, rounded or filled: the teacher types what the
   calculator shows.
 - **Constraints:** true size. The panel is at least 60 mm wide (40 to 120 mm) and about 18 mm tall for two lines; it
-  grows wider to hold a long line and never shrinks text. Keys are 9 mm × 6.5 mm with 1.6 mm gaps, wrapping at 180 mm
+  grows wider to hold a long line and never shrinks text. Keys are 9 mm × 6.5 mm with 1.6 mm gaps, 16 to a row (168 mm, inside 180 mm)
   (up to 24 keys). STIX Two Text: input line 11 pt, result line 14 pt, indicators and key words (Ans, DEL) 10 pt;
   powers at 70 % as every MathsDock power. Preview zoom never changes the print size.
 

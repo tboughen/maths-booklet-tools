@@ -53,3 +53,23 @@ test("an invalid result keeps the draft with its reason and saves nothing", asyn
   await expect(page.getByText(/decimal such as 3.2/).first()).toBeVisible();
   expect((await saved(page)).document.display.result.mantissa.text).toBe("1.312");
 });
+
+test("retyping the key sequence keeps hidden keys that did not change; a blank key needs a key before it is shown", async ({ page }) => {
+  await boot(page, create());
+  const field = page.getByRole("textbox", { name: "Key sequence" });
+  await field.fill("2.5 ×10^x (-) 4 =");
+  await field.press("Enter");
+  await page.getByRole("button", { name: "Key 5 (−): shown" }).click();
+  await field.fill("2.5 ×10^x (-) 7 =");
+  await field.press("Enter");
+  const keys = (await saved(page)).document.keys;
+  expect(keys[4]).toEqual({ key: "(-)", state: "hidden" });
+  expect(keys[5]).toEqual({ key: "7", state: "shown" });
+  await page.getByLabel("Key 2: pupils see").selectOption("blank");
+  expect((await saved(page)).document.keys[1]).toEqual({ key: "", state: "blank" });
+  await page.getByLabel("Key 2: pupils see").selectOption("shown");
+  await expect(page.getByText("Key 2 is blank. Choose a key first.").first()).toBeVisible();
+  expect((await saved(page)).document.keys[1]).toEqual({ key: "", state: "blank" });
+  await page.getByLabel("Key 2", { exact: true }).selectOption(".");
+  expect((await saved(page)).document.keys[1]).toEqual({ key: ".", state: "hidden" });
+});

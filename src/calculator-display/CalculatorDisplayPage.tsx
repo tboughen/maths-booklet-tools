@@ -32,6 +32,7 @@ import {
   forView,
   KEY_NAMES,
   KEYS,
+  MAX_PER_ROW,
   keysFromSequence,
   keyText,
   layout,
@@ -449,7 +450,12 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
             onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
             onCommit={(v) => {
               try {
-                return change("type key sequence", (x) => void (x.keys = keysFromSequence(v)));
+                const typed = keysFromSequence(v);
+                // A key left where it was keeps its state (hidden stays hidden); a new or changed key starts shown.
+                const lostBlanks = d.keys.some((k, j) => k.state === "blank" && j < typed.length);
+                const ok = change("type key sequence", (x) => void (x.keys = typed.map((k, j) => (x.keys[j] && x.keys[j].key === k.key ? { ...k, state: x.keys[j].state } : k))));
+                if (ok && lostBlanks) setMessage("The typed keys fill the blank keys. Undo to keep the blanks.");
+                return ok;
               } catch (err) {
                 setMessage(err instanceof Error ? err.message : String(err));
                 return false;
@@ -463,7 +469,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
         <div key={j} className="pt-fields">
           <label>
             Key {j + 1}
-            <select aria-label={`Key ${j + 1}`} value={k.key} disabled={blocked || k.state === "blank"} onChange={(ev) => change("change key", (x) => void (x.keys[j].key = ev.target.value as KeyId))}>
+            <select aria-label={`Key ${j + 1}`} value={k.key} disabled={blocked} onChange={(ev) => change("change key", (x) => void (x.keys[j] = { key: ev.target.value as KeyId, state: x.keys[j].state === "blank" ? "hidden" : x.keys[j].state }))}>
               {k.key === "" && <option value="">(blank)</option>}
               {KEYS.map((id) => (
                 <option key={id} value={id}>
@@ -478,7 +484,12 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
               aria-label={`Key ${j + 1}: pupils see`}
               value={k.state}
               disabled={blocked}
-              onChange={(ev) => change(`key ${j + 1}: ${ev.target.value}`, (x) => void (x.keys[j] = ev.target.value === "blank" ? { key: "", state: "blank" } : { key: x.keys[j].key || "=", state: ev.target.value as State }))}
+              onChange={(ev) => {
+                const next = ev.target.value as State;
+                // A blank key saves no key, so it cannot be shown or hidden until a key is chosen: never invent one.
+                if (next !== "blank" && k.key === "") return void setMessage(`Key ${j + 1} is blank. Choose a key first.`);
+                change(`key ${j + 1}: ${next}`, (x) => void (x.keys[j] = next === "blank" ? { key: "", state: "blank" } : { key: x.keys[j].key, state: next }));
+              }}
             >
               {(["shown", "hidden", "blank"] as State[]).map((s) => (
                 <option key={s} value={s}>
@@ -680,8 +691,8 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                     <label>
                       Keys in a row
                       <select aria-label="Keys in a row" value={d.keysPerRow ?? 0} disabled={blocked} onChange={(ev) => change("change keys in a row", (x) => void (Number(ev.target.value) ? (x.keysPerRow = Number(ev.target.value)) : delete x.keysPerRow))}>
-                        <option value={0}>As many as fit (16)</option>
-                        {Array.from({ length: 15 }, (_, k) => k + 1).map((n) => (
+                        <option value={0}>As many as fit ({MAX_PER_ROW})</option>
+                        {Array.from({ length: MAX_PER_ROW }, (_, k) => k + 1).map((n) => (
                           <option key={n} value={n}>
                             {n}
                           </option>

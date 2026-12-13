@@ -202,7 +202,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     worked,
     display: "{input?, result?, indicators?, widthMm?}: input is maths markup (× ÷ ^ powers, {top/bottom}); result {format: standard|e|decimal, mantissa+exponent or value}; any part a string or {text, state: shown|hidden|blank}; null for keys only.",
     keys: "Up to 24 key caps [{key, state?}] (0-9 . × ÷ + - ( ) ×10^x x^2 x^y ^ (-) = S<>D Ans DEL AC, \"\" for a blank).",
-    keysPerRow: "1 to 16 keys in each row before the strip wraps; left out, a row fills 180 mm.",
+    keysPerRow: "1 to 16 keys in each row before the strip wraps; left out, a row holds 16 keys (168 mm, inside a 180 mm row).",
     sequence: "A key sequence such as \"3.2 ×10^x 5 =\" instead of keys; numbers split into digit keys.",
     lines,
   },

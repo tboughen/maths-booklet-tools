@@ -577,7 +577,7 @@ export const FAMILIES: Record<DiagramKind, DiagramFamily> = {
     revisionSchema: calculatorIo.revisionSchema,
     validate: (raw, view) => {
       const e = calculator.validate(raw);
-      check(calculator.exportIssue(calculator.forView(e, view)));
+      check(calculator.exportIssue(calculator.forView(e, view, true)));
       return e;
     },
     create: (input) => calculatorIo.create(input),

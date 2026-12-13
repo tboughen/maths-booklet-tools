@@ -38,6 +38,37 @@ describe("calculator display core", () => {
     expect(c.renderSvg(ex("e-notation-padded"))).toContain(">−05<");
   });
 
+  it("reads a braced power inside a fraction, matching the fraction's own closing brace", () => {
+    const runs = c.parseInput("{a^{2}/b}+1");
+    expect(runs[0]).toEqual({ kind: "frac", num: [{ kind: "text", text: "a", sup: false }, { kind: "text", text: "2", sup: true }], den: [{ kind: "text", text: "b", sup: false }] });
+    expect(runs[1]).toEqual({ kind: "text", text: "+1", sup: false });
+    expect(c.parseInput("{2/x^{2n}}")[0].kind).toBe("frac");
+    expect(() => c.parseInput("{{1/2}/3}")).toThrow(/fraction/);
+    expect(() => c.parseInput("{a^{2}/b")).toThrow(/top\/bottom/);
+  });
+
+  it("draws a hidden or blank input box tall enough for a stacked fraction", () => {
+    for (const state of ["hidden", "blank"] as const) {
+      const e = c.setDocument(c.create(), (d) => void (d.display!.input = { text: state === "blank" ? "" : "{8.4×10^4/3.2×10^5}", state }));
+      const row = c.layout(e).hits.find((h) => h.id === "input")!;
+      const rect = c.renderSvg(c.forView(e, "pupil", true)).match(/<rect x="[\d.]+" y="([\d.]+)" width="[\d.]+" height="([\d.]+)" rx="0.6"[^>]*stroke-dasharray/)!;
+      expect(Number(rect[2])).toBeCloseTo(row.height, 2);
+      expect(Number(rect[1])).toBeCloseTo(row.y, 2);
+    }
+    const frac = c.setDocument(c.create(), (d) => void (d.display!.input = { text: "{8.4×10^4/3.2×10^5}", state: "hidden" }));
+    const h = Number(c.renderSvg(frac).match(/height="([\d.]+)" rx="0.6"/)![1]);
+    expect(h).toBeGreaterThan(7.5);
+  });
+
+  it("caps a key row at MAX_PER_ROW (16) everywhere", () => {
+    expect(c.MAX_PER_ROW).toBe(16);
+    const keys = Array.from({ length: 20 }, () => ({ key: "1" as const, state: "shown" as const }));
+    const e = c.setDocument(c.create(), (d) => void (d.keys = keys));
+    expect(c.layout(e).keyAt[16]).toMatchObject({ x: c.layout(e).keyAt[0].x });
+    expect(() => c.validate({ ...e, document: { ...e.document, keysPerRow: 17 } })).toThrow();
+    expect(c.validate({ ...e, document: { ...e.document, keysPerRow: 16 } }).document.keysPerRow).toBe(16);
+  });
+
   it("keeps blank, hidden and a shown zero distinct; hidden prints only on the answers copy", () => {
     const e = ex("fraction-display");
     expect(c.hasHidden(e)).toBe(true);

@@ -167,10 +167,11 @@ export function tickLabelWidths(d: LineDocument): Map<string, number> {
         if (!blank(v)) return;
         const x = position(d, v);
         let w = Math.max(5, numberWidth(displayNumber(d, v)) * 1.5);
-        w = Math.min(w, 2 * (x - 0.5), 2 * (right - x));
+        // A hair (0.01 mm) inside each limit, so rounding never makes validate() see a touch as an overlap.
+        w = Math.min(w, 2 * (x - 0.5) - 0.01, 2 * (right - x) - 0.01);
         for (const n of [shown[i - 1], shown[i + 1]]) {
             if (n === undefined) continue;
-            const gap = Math.abs(position(d, n) - x) - 1.3;
+            const gap = Math.abs(position(d, n) - x) - 1.3 - 0.01;
             w = Math.min(w, blank(n) ? gap : 2 * gap - out.get(n)!);
         }
         out.set(v, Math.max(5, w));
