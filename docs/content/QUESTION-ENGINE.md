@@ -325,6 +325,18 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   New numbers changes only the starters whose question there is from that family).
   On 12 Dec 2026 about a third of family levels fit a six-question slot (all of A4, most of NP3); true-size drawings
   (GM8 constructions, number lines 8 cm long, ratio tables) are booklet-sized and do not.
+  **Starter forms** (Tim, 13 Dec 2026). A family with `starterForm: true` lays its card out for an A5 slot when the
+  template carries `starter: true` (with `help: "none"`); `starter: "beside"` may put a short answer line beside the
+  picture (a wide four-question slot). Starters try `starter-beside`, then `starter`, then the least help as before,
+  and save `made.help` as `"starter"` or `"starter-beside"` so New numbers asks for the same. A starter form never
+  changes a seed's values, key or answer (`families/starter-forms.test.ts`), so it needs no new version or sign-off.
+  Tim decided that a shape pupils name (never measure) may be drawn smaller in a starter, marked "Diagram NOT
+  accurately drawn"; shapes pupils measure or draw on stay true size. First forms: GM2 naming and notation (triangles
+  and quadrilaterals, sketched no taller than 1.3 cm, the question in the card's header strip); NP3 rounding (numbers
+  on one line, no working space), rounding mistakes (the claim in one line) and ordering (answer boxes three to a row).
+  Fit after these (every card also checked against the card schema, so it reopens): 168 family levels fit a six-question slot and 11 more fit only a four-question slot (was 133 and 18).
+  Still too big: ratio tables (about 10 mm too wide, a ratio table tool change), frequency trees, number lines,
+  constructions, nets and long multi-part questions.
 - **Worksheet builder.** Every question (not reminder cards) has the same controls; New numbers never repeats another
   engine question on the sheet.
 - **Booklet builder.** Every card has them. A lesson source's saved refs (`made`, engine.py) are found on their cards

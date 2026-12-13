@@ -136,4 +136,14 @@ describe("engine refs in a lesson source (Booklet builder)", () => {
     expect(synced[0]).toEqual(old);
     expect(synced[1]).toMatchObject({ family: "a4.04-multiply-powers", seed: next.made!.seed, lesson: lesson.code });
   });
+
+  it("asks a family with a starter form for it first, saves it, and New numbers asks for it again", () => {
+    // Without a size check the first try (the starter form, answer beside the sketch) is taken.
+    const card = made(engineCard("gm2.01-name-triangle", 1, { seed: "S", compact: true }));
+    expect(card.made?.help).toBe("starter-beside");
+    expect(card.title).toBe("Name this triangle.");
+    expect(made(rerollCard(card, 0)).made?.help).toBe("starter-beside");
+    // A family with no starter form never saves one.
+    expect(made(engineCard("a4.05-divide-powers", 1, { seed: "S", compact: true })).made?.help).toBe("none");
+  });
 });

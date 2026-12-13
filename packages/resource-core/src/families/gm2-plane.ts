@@ -24,7 +24,7 @@
 import type { QuestionFamily } from "../engine/family";
 import type { Random } from "../engine/random";
 import type { Card } from "../schema";
-import { checkA4Template, formOf, helpOf } from "./a4-helpers";
+import { checkA4Template, formOf, helpOf, starterBeside, starterOf } from "./a4-helpers";
 import { answerLine, card, diagram, text, working } from "./gm8-helpers";
 
 type Item = Card["items"][number];
@@ -102,21 +102,55 @@ type ShapeSpec = {
   notAccurate?: boolean;
   /** Space round the shape, cm. */
   margin: number;
+  /** A silent starter's sketch: the shape is drawn no taller than this many cm (and up to 2.6 times as wide), marked not accurately drawn. */
+  sketch?: number;
 };
 type SpecPoint = { id: string; x: number; y: number; label: string; labelAt?: string; mark: string; answer?: boolean };
 type SpecObject = { type: string; from?: string; to?: string; at?: string; style?: string; label?: string; answer?: boolean; x?: number; y?: number; text?: string; italic?: boolean };
 type Spec = { widthCm: number; heightCm: number; grid: "none" | "cm"; border: false; notAccurate?: boolean; points: SpecPoint[]; objects: SpecObject[] };
 
 const TICK = 0.18, GAP = 0.13;
+/** A silent starter draws a shape pupils name (never measure) at most this many cm tall (Tim, 13 Dec 2026). */
+const STARTER_SKETCH_CM = 1.3;
+/** How much wider than tall a starter sketch may be. */
+const STARTER_SKETCH_WIDE = 2.6;
+/** The shortest side a starter sketch draws, so its dashes and arrows stay clear of each other and the corners. */
+const STARTER_SIDE_CM = 1;
+const sketchOf = (template?: Card) => (starterOf(template) ? STARTER_SKETCH_CM : undefined);
+/**
+ * A silent starter's card: the question in the card's header strip, the sketch, then what to write. No working space:
+ * the answer is a word or a few letters, written on its line.
+ */
+const starterCard = (question: string, sketch: Item, ...rest: Item[]): Card => ({ title: question, items: [sketch, ...rest] }) as Card;
+/** The same, with the first line beside the sketch (a wide slot). */
+const starterCardBeside = (question: string, sketch: Item, first: Item, ...rest: Item[]): Card => ({ title: question, items: [sketch, { ...first, inline: false, beside: true }, ...rest] }) as Card;
+/** Only a short answer line goes beside the sketch: a long name or sentence needs the full width. */
+const bare = (item: Item) => {
+  if (item.type !== "answerLine") return false;
+  const a = item as { prefix?: string; suffix?: string; answer?: string };
+  return `${a.prefix ?? ""}${a.answer ?? ""}${a.suffix ?? ""}`.replace(/\*/g, "").length <= 24;
+};
+const starterOn = (template?: Card) => (question: string, sketch: Item, first: Item, ...rest: Item[]) =>
+  starterBeside(template) && bare(first) ? starterCardBeside(question, sketch, first, ...rest) : starterCard(question, sketch, first, ...rest);
 const COMPASS = ["e", "ne", "n", "nw", "w", "sw", "s", "se"];
 const compassOf = (d: Pt) => COMPASS[Math.round((((Math.atan2(d.y, d.x) * 180) / Math.PI + 360) % 360) / 45) % 8];
 
 /** The construction spec for a closed shape with its marks, moved to sit in the middle of its drawing. */
-function shapeSpec(s: ShapeSpec): Spec {
+function shapeSpec(given: ShapeSpec): Spec {
+  // A starter sketch scales the corners only: dashes, arrows, squares and labels keep their printed size.
+  const span = (vs: ShapeSpec["verts"], d: "x" | "y") => Math.max(...vs.map((v) => v.p[d])) - Math.min(...vs.map((v) => v.p[d]));
+  const side = (vs: ShapeSpec["verts"]) => Math.min(...vs.map((v, i) => Math.hypot(vs[(i + 1) % vs.length].p.x - v.p.x, vs[(i + 1) % vs.length].p.y - v.p.y)));
+  // A starter slot is wide and short: the sketch keeps to the height and may use more of the width, but no side gets
+  // so short that its marks crowd (a card then too tall for its slot is left out by the slot's own check).
+  const k = given.sketch
+    ? Math.min(1, Math.max(STARTER_SIDE_CM / side(given.verts), Math.min(given.sketch / span(given.verts, "y"), (given.sketch * STARTER_SKETCH_WIDE) / span(given.verts, "x"))))
+    : 1;
+  const s: ShapeSpec = k < 1 ? { ...given, verts: given.verts.map((v) => ({ ...v, p: { x: v.p.x * k, y: v.p.y * k } })), notAccurate: true } : given;
   const n = s.verts.length;
   const xs = s.verts.map((v) => v.p.x), ys = s.verts.map((v) => v.p.y);
-  const w = Math.ceil((Math.max(...xs) - Math.min(...xs) + 2 * s.margin) * 10) / 10;
-  const h = Math.ceil((Math.max(...ys) - Math.min(...ys) + 2 * s.margin) * 10) / 10;
+  // The construction tool draws nothing smaller than 2 cm by 2 cm: a small sketch sits in the middle of that.
+  const w = Math.max(2, Math.ceil((Math.max(...xs) - Math.min(...xs) + 2 * s.margin) * 10) / 10);
+  const h = Math.max(2, Math.ceil((Math.max(...ys) - Math.min(...ys) + 2 * s.margin) * 10) / 10);
   const dx = (w - (Math.max(...xs) - Math.min(...xs))) / 2 - Math.min(...xs);
   const dy = (h - (Math.max(...ys) - Math.min(...ys))) / 2 - Math.min(...ys);
   const at = s.verts.map((v) => ({ x: r3(v.p.x + dx), y: r3(v.p.y + dy) }));
@@ -290,7 +324,7 @@ const RIGHT_TRIPLES = [[3, 5, 4], [4, 5, 3], [6, 10, 8], [8, 10, 6], [9, 15, 12]
 const nameTriPoints = (v: NameTriV) => turn(sss(v.sides[0] * v.scale, v.sides[1] * v.scale, v.sides[2] * v.scale), v.rot, v.flip);
 const isRight = (k: TriKind) => k === "riso" || k === "rs";
 
-function nameTriSpec(v: NameTriV): Spec {
+function nameTriSpec(v: NameTriV, sketch?: number): Spec {
   const pts = nameTriPoints(v);
   const verts = pts.map((p, i) => ({ id: `v${i + 1}`, label: "", p }));
   const eq = (i: number, j: number) => v.sides[i] === v.sides[j];
@@ -304,6 +338,7 @@ function nameTriSpec(v: NameTriV): Spec {
     rights: right ? [true, false, false] : undefined,
     notAccurate: v.scale !== 1,
     margin: v.show === "lengths" ? 0.9 : 0.5,
+    sketch,
   });
 }
 
@@ -333,6 +368,7 @@ export const nameTriangle: QuestionFamily<NameTriV> = {
   version: 1,
   objective: "GM2.01",
   title: "Name a triangle from its marks or lengths",
+  starterForm: true,
   levels: [
     { level: 1, name: "Equal-side marks", adds: "Dashes show the equal sides: isosceles or equilateral, turned any way." },
     { level: 2, name: "Side lengths", adds: "Lengths in centimetres instead of dashes, so scalene (three different lengths) comes in too." },
@@ -412,9 +448,10 @@ export const nameTriangle: QuestionFamily<NameTriV> = {
   features: (v) => ({ kind: v.kind, show: v.show, turned: v.rot % 180 === 0 ? (v.rot === 0 ? "base down" : "upside down") : "tilted" }),
   card(v, template, level) {
     const help = helpOf(template), lv = level ?? v.level;
+    if (starterOf(template)) return starterOn(template)("Name this triangle.", diagram("construction", nameTriSpec(v, sketchOf(template) && (v.show === "lengths" ? STARTER_SKETCH_CM - 0.3 : STARTER_SKETCH_CM))), answerLine(TRI_NAME[v.kind]));
     const items: Item[] = [];
     if (formOf(template) === "card") items.push(text("Write down the name of this triangle."));
-    items.push(diagram("construction", nameTriSpec(v)));
+    items.push(diagram("construction", nameTriSpec(v, sketchOf(template))));
     if (help === "full") items.push(text(lv === 1 ? "Count the dashes." : lv === 2 ? "Are any lengths the same?" : "Count the equal sides. Look for a right angle."));
     if (help === "frame") items.push(steps(["Sides:", "Angles:", "Name it:"]));
     items.push(working(8), answerLine(TRI_NAME[v.kind]));
@@ -477,10 +514,10 @@ function markTriDescription(v: MarkTriV): string {
   if (v.kind === "right") return `${T} has ${ang}.`;
   return `${T} has ${eqs} and ${ang}.`;
 }
-function markTriSpec(v: MarkTriV): Spec {
+function markTriSpec(v: MarkTriV, sketch?: number): Spec {
   const ticks = [0, 1, 2].map((i) => (v.kind === "equi" || ((v.kind === "iso" || v.kind === "riso") && sidesThrough(v.apex).includes(i)) ? 1 : 0));
   const rights = [0, 1, 2].map((i) => (v.kind === "right" || v.kind === "riso") && i === v.apex);
-  return shapeSpec({ verts: triVerts(v), ticks, rights, answerMarks: true, margin: 0.55 });
+  return shapeSpec({ verts: triVerts(v), ticks, rights, answerMarks: true, margin: 0.55, sketch });
 }
 /** The description read back word by word: equal sides joined by "=", and an angle of 90°. */
 function nameFromTriangleWords(words: string): string {
@@ -562,10 +599,10 @@ export const markTriangle: QuestionFamily<MarkTriV> = {
 
 export type TriNotationV = LetteredTri & { level: number; given: number };
 
-function triNotationSpec(v: TriNotationV): Spec {
+function triNotationSpec(v: TriNotationV, sketch?: number): Spec {
   const ticks = [0, 1, 2].map((i) => (v.level === 1 && sidesThrough(v.apex).includes(i) ? 1 : 0));
   const rights = [0, 1, 2].map((i) => v.level === 2 && i === v.apex);
-  return shapeSpec({ verts: triVerts(v), ticks, rights, margin: 0.55 });
+  return shapeSpec({ verts: triVerts(v), ticks, rights, margin: 0.55, sketch });
 }
 const givenSide = (v: TriNotationV) => sidesThrough(v.apex)[v.given];
 const otherSide = (v: TriNotationV) => sidesThrough(v.apex)[1 - v.given];
@@ -575,6 +612,7 @@ export const triangleNotation: QuestionFamily<TriNotationV> = {
   version: 1,
   objective: "GM2.01",
   title: "Read a triangle's marks in notation",
+  starterForm: true,
   levels: [
     { level: 1, name: "Equal sides", adds: "Read the dashes: side PR = side QR." },
     { level: 2, name: "The right angle", adds: "Name the marked right angle with three letters, the vertex in the middle." },
@@ -623,7 +661,12 @@ export const triangleNotation: QuestionFamily<TriNotationV> = {
   features: (v) => ({ apex: v.apex, given: v.given }),
   card(v, template) {
     const help = helpOf(template);
-    const items: Item[] = [diagram("construction", triNotationSpec(v))];
+    const sketch = diagram("construction", triNotationSpec(v, sketchOf(template)));
+    if (starterOf(template))
+      return v.level === 1
+        ? starterOn(template)("Complete the sentence.", sketch, answerLine(this.answer(v), "", `Side ${it(sideAlpha(v.letters, givenSide(v)))} = side`))
+        : starterOn(template)(v.level === 2 ? "Name the right angle." : `Name the angle at ${it(v.letters[v.apex])}.`, sketch, answerLine(this.answer(v), v.level === 2 ? `${NB}=${NB}90°` : "", "Angle"));
+    const items: Item[] = [sketch];
     if (v.level === 1) {
       items.push(text("Use the marks to complete the sentence."));
       if (help === "full") items.push(text("The same dashes show equal sides."));
@@ -784,9 +827,9 @@ function quadShapeProblems(s: QuadShape, pts: Pt[]): string[] {
 export type NameQuadV = QuadShape & { level: number; rot: number; flip: boolean };
 
 const nameQuadPoints = (v: NameQuadV) => turn(quadLocal(v), v.rot, v.flip);
-function nameQuadSpec(v: NameQuadV): Spec {
+function nameQuadSpec(v: NameQuadV, sketch?: number): Spec {
   const m = quadMarks(v.kind);
-  return shapeSpec({ verts: nameQuadPoints(v).map((p, i) => ({ id: `v${i + 1}`, label: "", p })), ...m, margin: 0.5 });
+  return shapeSpec({ verts: nameQuadPoints(v).map((p, i) => ({ id: `v${i + 1}`, label: "", p })), ...m, margin: 0.5, sketch });
 }
 const NAME_QUAD_KINDS: Record<number, QuadKind[]> = { 1: ["square", "rectangle"], 2: ["trapezium", "parallelogram"], 3: ["rhombus", "kite"], 4: QUAD_KINDS };
 
@@ -795,6 +838,7 @@ export const nameQuadrilateral: QuestionFamily<NameQuadV> = {
   version: 1,
   objective: "GM2.02",
   title: "Name a quadrilateral from its marks",
+  starterForm: true,
   levels: [
     { level: 1, name: "Right angles", adds: "Squares and rectangles: read the dashes and the small squares." },
     { level: 2, name: "Parallel sides", adds: "Arrows show parallel sides: one pair (trapezium) or two (parallelogram)." },
@@ -817,9 +861,10 @@ export const nameQuadrilateral: QuestionFamily<NameQuadV> = {
   features: (v) => ({ kind: v.kind, turned: v.rot % 90 === 0 ? "square on" : "tilted" }),
   card(v, template, level) {
     const help = helpOf(template), lv = level ?? v.level;
+    if (starterOf(template)) return starterOn(template)("Name this quadrilateral.", diagram("construction", nameQuadSpec(v, sketchOf(template))), answerLine(v.kind));
     const items: Item[] = [];
     if (formOf(template) === "card") items.push(text("Write down the name of this quadrilateral."));
-    items.push(diagram("construction", nameQuadSpec(v)));
+    items.push(diagram("construction", nameQuadSpec(v, sketchOf(template))));
     if (help === "full") items.push(text(lv === 1 ? "Count the dashes and the squares." : "Read the dashes, arrows and squares."));
     if (help === "frame") items.push(steps(["Sides:", "Parallel:", "Angles:", "Name it:"]));
     items.push(working(8), answerLine(v.kind));
@@ -908,12 +953,12 @@ function nameFromQuadWords(words: string, letters: string): string {
 export type MarkQuadV = LetteredQuad & { level: number };
 const MARK_QUAD_KINDS: Record<number, QuadKind[]> = { 1: ["square", "rectangle"], 2: ["kite", "trapezium"], 3: ["rhombus", "parallelogram"] };
 
-function markQuadSpec(v: MarkQuadV): Spec {
+function markQuadSpec(v: MarkQuadV, sketch?: number): Spec {
   const m = letteredQuadMarks(v);
   // A rhombus's description gives only its equal sides and no right angles, so only the dashes are its marks.
   const arrows = v.kind === "rhombus" ? [0, 0, 0, 0] : m.arrows;
   const ticks = v.kind === "parallelogram" ? [0, 0, 0, 0] : m.ticks;
-  return shapeSpec({ verts: letteredQuadPoints(v).map((p, i) => ({ id: v.letters[i], label: v.letters[i], p })), ticks, arrows, rights: m.rights, answerMarks: true, margin: 0.6 });
+  return shapeSpec({ verts: letteredQuadPoints(v).map((p, i) => ({ id: v.letters[i], label: v.letters[i], p })), ticks, arrows, rights: m.rights, answerMarks: true, margin: 0.6, sketch });
 }
 
 export const markQuadrilateral: QuestionFamily<MarkQuadV> = {
@@ -962,9 +1007,9 @@ export const markQuadrilateral: QuestionFamily<MarkQuadV> = {
 export type QuadNotationV = LetteredQuad & { level: number; given: number; back: boolean };
 const NOTATION_KINDS: Record<number, QuadKind[]> = { 1: ["trapezium", "parallelogram"], 2: ["kite", "rectangle", "parallelogram"], 3: ["parallelogram"] };
 
-function quadNotationSpec(v: QuadNotationV): Spec {
+function quadNotationSpec(v: QuadNotationV, sketch?: number): Spec {
   const m = letteredQuadMarks(v);
-  return shapeSpec({ verts: letteredQuadPoints(v).map((p, i) => ({ id: v.letters[i], label: v.letters[i], p })), ...m, margin: 0.6 });
+  return shapeSpec({ verts: letteredQuadPoints(v).map((p, i) => ({ id: v.letters[i], label: v.letters[i], p })), ...m, margin: 0.6, sketch });
 }
 /** The given side as printed (in letter order, or read from its far end). */
 const givenName = (v: QuadNotationV, i: number) => (v.back ? quadSideBack(v.letters, i) : quadSide(v.letters, i));
@@ -999,6 +1044,7 @@ export const quadrilateralNotation: QuestionFamily<QuadNotationV> = {
   version: 1,
   objective: "GM2.02",
   title: "Read a quadrilateral's marks in notation",
+  starterForm: true,
   levels: [
     { level: 1, name: "Parallel sides", adds: "Read the arrows: AB is parallel to DC." },
     { level: 2, name: "Equal sides", adds: "Read the dashes: AD = BC, or KL = KN on a kite." },
@@ -1036,7 +1082,11 @@ export const quadrilateralNotation: QuestionFamily<QuadNotationV> = {
     const help = helpOf(template);
     const pts = letteredQuadPoints(v);
     const asks = notationAsks(v);
-    const items: Item[] = [diagram("construction", quadNotationSpec(v)), text(asks.length > 1 ? "Use the marks to complete each sentence." : "Use the marks to complete the sentence.")];
+    if (starterOf(template)) {
+      const lines = asks.map((a) => answerLine(it(partnerName(v, a.given, a.partner, pts)), "", a.kind === "parallel" ? `${it(givenName(v, a.given))} is parallel to` : `${it(givenName(v, a.given))} =`));
+      return starterOn(template)(asks.length > 1 ? "Complete each sentence." : "Complete the sentence.", diagram("construction", quadNotationSpec(v, sketchOf(template))), lines[0], ...lines.slice(1));
+    }
+    const items: Item[] = [diagram("construction", quadNotationSpec(v, sketchOf(template))), text(asks.length > 1 ? "Use the marks to complete each sentence." : "Use the marks to complete the sentence.")];
     if (help === "full") items.push(text(v.level === 1 ? "The same arrows show parallel sides." : v.level === 2 ? "The same dashes show equal sides." : "Arrows: parallel. Dashes: equal."));
     items.push(working(8));
     for (const a of asks) items.push(answerLine(it(partnerName(v, a.given, a.partner, pts)), "", a.kind === "parallel" ? `${it(givenName(v, a.given))} is parallel to` : `${it(givenName(v, a.given))} =`));

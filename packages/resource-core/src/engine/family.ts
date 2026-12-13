@@ -42,6 +42,12 @@ export interface QuestionFamily<V> {
   columns?: 1 | 2;
   /** The levels, easiest first, numbered from 1 with no gaps. */
   levels: readonly FamilyLevel[];
+  /**
+   * The family has a silent-starter form: with the template option `starter: true` (and `help: "none"`) its card is
+   * laid out for an A5 starter slot (shorter answer rows, a narrower number line). The values, key and answer of a seed
+   * never change with it, so a starter form needs no new version.
+   */
+  starterForm?: true;
   /** Values for a level, or null to draw again. */
   draw(random: Random, level: number): V | null;
   /** Every rule the values break for that level (empty when they keep them all), in plain words. */

@@ -34,7 +34,7 @@ import type { QuestionFamily } from "../engine/family";
 import type { Random } from "../engine/random";
 import type { Card } from "../schema";
 import { create as createLine, metrics as lineMetrics, position as linePosition } from "../../../number-line-core/src/index";
-import { NB, answerLine, checkA4Template, formOf, helpOf, text, working, type Help } from "./a4-helpers";
+import { NB, answerLine, checkA4Template, formOf, helpOf, starterOf, text, working, type Help } from "./a4-helpers";
 import { diagram } from "./gm8-helpers";
 
 type Item = Card["items"][number];
@@ -137,6 +137,11 @@ function placeTable(nums: readonly Num[], help: Help): Item {
 /** One answer frame of four short blanks for an ordered list. */
 const orderFrame = (order: readonly string[]): Item =>
   ({ type: "answerLine", prefix: "", suffix: "", answer: "", inline: false, blanks: order.map((a) => ({ before: "", answer: a })) }) as unknown as Item;
+/** The answer boxes: in a silent starter's narrow slot, two rows (the order reads on from row to row). */
+const orderFrames = (order: readonly string[], template?: Card): Item[] => {
+  const half = Math.ceil(order.length / 2);
+  return starterOf(template) && order.length >= 4 ? [orderFrame(order.slice(0, half)), orderFrame(order.slice(half))] : [orderFrame(order)];
+};
 const SMALLEST_FIRST = "Write these numbers in order of size. Start with the smallest number.";
 const LARGEST_FIRST = "Write these numbers in order of size. Start with the largest number.";
 
@@ -213,6 +218,7 @@ export const orderDecimals: QuestionFamily<OrderDecValues> = {
   version: 1,
   objective: "NP3.06",
   title: "Order decimals with different numbers of decimal places",
+  starterForm: true,
   levels: [
     { level: 1, name: "Same whole number", adds: "Four decimals with the same whole number, 1 and 2 decimal places: 0.4 is bigger than 0.35." },
     { level: 2, name: "Different whole numbers", adds: "Two whole numbers: order by the whole number first, then the decimal places." },
@@ -235,7 +241,7 @@ export const orderDecimals: QuestionFamily<OrderDecValues> = {
     if (formOf(template) === "card") items.push(text(v.way === "up" ? SMALLEST_FIRST : LARGEST_FIRST));
     items.push(text(spread(v.nums)));
     if (help !== "none") items.push(placeTable(v.nums, help));
-    items.push(orderFrame(sortedByValue(v.nums, v.way)));
+    items.push(...orderFrames(sortedByValue(v.nums, v.way), template));
     return { title: "", items } as Card;
   },
   checkTemplate,
@@ -323,6 +329,7 @@ export const correctOrder: QuestionFamily<CorrectOrderValues> = {
   version: 1,
   objective: "NP3.06",
   title: "Find the mistake in an order of decimals",
+  starterForm: true,
   levels: [
     { level: 1, name: "Same whole number", adds: "Four decimals with 1 and 2 decimal places put in order as if longer is larger." },
     { level: 2, name: "Up to 3 dp", adds: "Up to 3 decimal places, the same whole number." },
@@ -362,7 +369,7 @@ export const correctOrder: QuestionFamily<CorrectOrderValues> = {
       text(`${name} is wrong. Write the numbers in the correct order.`),
     ];
     if (help !== "none") items.push(placeTable(pupil.map((s) => v.nums.find((n) => show(n) === s)!), help));
-    items.push(orderFrame(sortedByValue(v.nums, "up")));
+    items.push(...orderFrames(sortedByValue(v.nums, "up"), template));
     return { title: "", items } as Card;
   },
   checkTemplate,
@@ -442,6 +449,7 @@ export const orderMixed: QuestionFamily<OrderDecValues> = {
   version: 1,
   objective: "NP3.07",
   title: "Order integers and decimals",
+  starterForm: true,
   levels: [
     { level: 1, name: "Positive integers and decimals", adds: "Integers and decimals together: 2.95 is less than 3, 3.1 is more." },
     { level: 2, name: "Negative decimals", adds: "All negative: further from 0 is smaller, so −1.2 < −0.5." },
@@ -463,7 +471,7 @@ export const orderMixed: QuestionFamily<OrderDecValues> = {
     if (formOf(template) === "card") items.push(text(v.way === "up" ? SMALLEST_FIRST : LARGEST_FIRST));
     items.push(text(spread(v.nums)));
     if (help !== "none") items.push(mixedLine(v.nums, help));
-    items.push(orderFrame(sortedByValue(v.nums, v.way)));
+    items.push(...orderFrames(sortedByValue(v.nums, v.way), template));
     return { title: "", items } as Card;
   },
   checkTemplate,

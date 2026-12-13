@@ -35,6 +35,14 @@ export function formOf(template?: Card): Form {
   if (form !== "card" && form !== "part") throw new Error(`form is "card" or "part", not ${JSON.stringify(form)}.`);
   return form;
 }
+/**
+ * The template's silent-starter form (`starter: true`, from engine-cards for a family with `starterForm`): the card is
+ * laid out for an A5 starter slot. The values, key and answer never change with it.
+ */
+export const starterOf = (template?: Card): boolean => { const v = (template as { starter?: unknown } | undefined)?.starter; return v === true || v === "beside"; };
+/** A starter form whose first answer line may print beside its diagram (a wide four-question slot). */
+export const starterBeside = (template?: Card): boolean => (template as { starter?: unknown } | undefined)?.starter === "beside";
+
 /** For a family's checkTemplate: refuses unknown help or form once, before any draw. */
 export const checkA4Template = (template?: Card) => {
   helpOf(template);
