@@ -337,6 +337,16 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
 - **Assessment Follow-Up skill sheets.** A bank skill card can name a family and level (`engine`) instead of a fixed
   card, so each student's sheet has numbers of its own (docs/tools/ASSESSMENT-FOLLOW-UP.md). The Year 8 bank still uses
   fixed cards: moving its skills onto families is bank work, skill by skill, where a family exists.
+- **MCP connector** (Tim, 13 Dec 2026). The `question_engine` tool (`services/graph-mcp/engine-tools.ts`): with `search`
+  it lists the families for an objective code or words, with their levels; with `family` and `levels` (one per
+  question) it returns a planned set of cards (`engineSet`: no repeats, no two neighbours sharing an answer) with `made`
+  saved, to put into `create_worksheet` or `create_booklet` unchanged. `help: "none"` or `"frame"` asks for less
+  scaffolding where the family offers it (only that help is tried, so a family without it says so); `seed` repeats a
+  set. The server instructions and the connector skill say to use a family wherever one covers the objective and write
+  by hand only where none does. Live after a Render deploy (manual).
+- **Cover lessons** (Tim, 13 Dec 2026). A cover build uses the engine wherever a family covers an objective it revises,
+  and writes the rest by hand: it never adds a family (an unattended 15-minute build cannot), unlike a library lesson
+  build (N49). See docs/content/COVER-REQUESTS.md.
 
 ## Shadow questions in the Question Bank
 

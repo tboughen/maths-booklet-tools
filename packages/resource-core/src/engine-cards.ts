@@ -47,7 +47,7 @@ export function levelText(levels: readonly FamilyLevel[], level: number): string
   return `Level ${level} of ${levels.length}${levels[level - 1] ? `: ${levels[level - 1].name}` : ""}`;
 }
 
-type Help = "none" | "frame";
+export type Help = "none" | "frame";
 /** A template to try, and the help it asks for (saved on the card so New numbers asks for the same help). */
 type Try = { template?: Card; help?: Help };
 
@@ -172,13 +172,15 @@ export function rerollCard(card: Card, by: -1 | 0 | 1, options: { avoid?: Iterab
  * repeats and next-door questions never share an answer. `fits` is checked on each card; a card that does not fit is
  * drawn again on its own (still no repeats), and a place where nothing fits draws the set again, a few times.
  */
-export function engineSet(familyId: string, levels: readonly number[], options: { seed?: string; avoid?: Iterable<string>; compact?: boolean; fits?: (card: Card, place: number) => boolean } = {}): Card[] | string {
+export function engineSet(familyId: string, levels: readonly number[], options: { seed?: string; avoid?: Iterable<string>; compact?: boolean; help?: Help; fits?: (card: Card, place: number) => boolean } = {}): Card[] | string {
   const family = familyById(familyId);
   if (!family) return `The question engine has no family "${familyId}".`;
   const seed = options.seed ?? newSeed();
+  // A help option asked for by name (the connector) is the only one tried: a family without it says so.
+  const tries: readonly Try[] = options.help ? [{ template: helpTemplate(options.help), help: options.help }] : options.compact ? COMPACT : [{}];
   let last = "";
   for (let i = 0; i < (options.fits ? 6 : 1); i++) {
-    for (const t of options.compact ? COMPACT : [{}]) {
+    for (const t of tries) {
       if (t.help && levels.some((l) => refused.has(refusedKey(family.id, l, t.help!)))) continue;
       let set: MadeQuestion<unknown>[];
       try {
@@ -198,7 +200,7 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
         let all = true;
         for (let p = 0; p < cards.length && all; p++) {
           if (fits(cards[p], p)) continue;
-          const again = make(family, levels[p], options.compact ? COMPACT : [{}], {
+          const again = make(family, levels[p], tries, {
             seed: `${seed}.p${p + 1}.${i}`,
             avoid: [...(options.avoid ?? []), ...keys],
             avoidAnswers: [answers[p - 1], answers[p + 1]].filter((x): x is string => x !== undefined),

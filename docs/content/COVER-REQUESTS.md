@@ -73,6 +73,11 @@ Each build uses about 12 to 15 minutes of Claude work from Tim's plan. It costs 
    scheme and tier, the teacher's description and the confirmed check sentence, and the attached file's
    text when there is one. It never teaches objectives after the lesson the class is on. It runs no
    reviewers, but the build checks must pass and it checks every answer itself.
+   **Questions from the engine** (Tim, 13 Dec 2026): where `engine.py list` has a family for an objective the lesson
+   revises, its drill and practice questions come from the family (`Engine(code).card/.set`, `source["made"] = eng.made`),
+   so their answers are already checked two ways and the build is quicker. Where no family exists the task writes the
+   questions by hand. A cover build never adds a family (the booklet rule N49 does that for library lessons, which
+   take far longer than a cover build's 15 minutes).
 3. Builds with `PDF_ONLY=1` (pupil and answers PDFs).
 4. Checks the issue is still open, then adds the lesson to the library as in `RESOURCE-LIBRARY.md`:
    type `revision-lesson`, unit `REVIEW`, a new id, status `waiting`, and the note
