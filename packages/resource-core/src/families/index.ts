@@ -11,6 +11,7 @@ import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { locusDistance, lociRegions, perpendicular } from "./gm8-loci";
 import { plansElevations } from "./gm8-elevations";
 import { sketchFromViews } from "./gm8-09-sketch";
+import { cubesFromViews } from "./gm8-09-cubes";
 import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 import { compareRows, countObjects, oneMoreLess, orderNumbers, readNumber, writeNumber } from "./elc1-numbers";
 import { listOutcomes, oneEventTable, systematicList } from "./sp3-03-outcomes";
@@ -43,6 +44,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [lociRegions.id]: lociRegions as unknown as QuestionFamily<never>,
   [plansElevations.id]: plansElevations as unknown as QuestionFamily<never>,
   [sketchFromViews.id]: sketchFromViews as unknown as QuestionFamily<never>,
+  [cubesFromViews.id]: cubesFromViews as unknown as QuestionFamily<never>,
   [twoLegRoute.id]: twoLegRoute as unknown as QuestionFamily<never>,
   [bearingAngles.id]: bearingAngles as unknown as QuestionFamily<never>,
   [locateByBearings.id]: locateByBearings as unknown as QuestionFamily<never>,
@@ -80,4 +82,4 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
 /** A family by id, or undefined. */
 export const familyById = (id: string): QuestionFamily<unknown> | undefined => FAMILIES[id] as QuestionFamily<unknown> | undefined;
 
-export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, perpendicular, locusDistance, lociRegions, plansElevations, sketchFromViews, twoLegRoute, bearingAngles, locateByBearings, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows, listOutcomes, oneEventTable, systematicList, notEvent, sumToOne, frequencyTreeFamily, treeProbability, pressure, speed, convertUnits, speedDistanceTime, density, reviewPressure, journeyTime, shapeMeasures, directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides };
+export { gradientGrid, sectionRate, perpendicularBisector, angleBisector, mapScale, measureBearing, backBearing, bearingDrawing, perpendicular, locusDistance, lociRegions, plansElevations, sketchFromViews, cubesFromViews, twoLegRoute, bearingAngles, locateByBearings, readNumber, writeNumber, countObjects, orderNumbers, oneMoreLess, compareRows, listOutcomes, oneEventTable, systematicList, notEvent, sumToOne, frequencyTreeFamily, treeProbability, pressure, speed, convertUnits, speedDistanceTime, density, reviewPressure, journeyTime, shapeMeasures, directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides };

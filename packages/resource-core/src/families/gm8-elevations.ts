@@ -84,7 +84,7 @@ function doc(v: ElevationValues): ElevationDocument {
   return { heights: v.heights, panels: [], unitCm: 1, arrows: true, isoDots: false, maxWidthCm: 26 } as unknown as ElevationDocument;
 }
 /** The columns (plan squares with cubes) are one piece when squares sharing a side are joined: a flood fill from one. */
-function faceJoined(H: number[][]): boolean {
+export function faceJoined(H: number[][]): boolean {
   const cells = H.flatMap((row, r) => row.map((h, c) => (h > 0 ? `${r},${c}` : ""))).filter(Boolean);
   if (cells.length === 0) return false;
   const seen = new Set([cells[0]]), todo = [cells[0]];
@@ -119,7 +119,7 @@ function describe(view: "front" | "side" | "plan", parts: (number | string)[]): 
  * its top face and at least one side face (front or left) of its top cube are seen: a top face alone could be a
  * shorter column one step further back.
  */
-function everyColumnShows(H: number[][]): boolean {
+export function everyColumnShows(H: number[][]): boolean {
   // Cubes are grown by 0.03 cm here, so a face that only lines up with another cube's edge on the drawing (the same
   // place on the page) counts as hidden.
   const g = 0.03;

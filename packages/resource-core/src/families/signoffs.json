@@ -861,6 +861,23 @@
     },
     "forTim": []
   },
+  "gm8.09-cubes-from-views": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 13,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
   "gm8.09-sketch-from-views": {
     "version": 1,
     "date": "2026-12-13",

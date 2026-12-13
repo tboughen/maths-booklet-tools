@@ -10,6 +10,7 @@ import { create as createConstruction } from "../../../construction-core/src/int
 import { layout as constructionLayout, renderSvg as renderConstruction } from "../../../construction-core/src/index";
 import { plansElevations } from "./gm8-elevations";
 import { sketchFromViews } from "./gm8-09-sketch";
+import { cubesFromViews } from "./gm8-09-cubes";
 import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
@@ -26,6 +27,7 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [lociRegions as QuestionFamily<unknown>, [100, 100, 100]],
   [plansElevations as QuestionFamily<unknown>, [40, 40, 40]],
   [sketchFromViews as QuestionFamily<unknown>, [25, 40, 60]],
+  [cubesFromViews as QuestionFamily<unknown>, [20, 40, 60]],
   [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
   [bearingAngles as QuestionFamily<unknown>, [90, 100, 90, 100, 100]],
   [locateByBearings as QuestionFamily<unknown>, [60, 60]],
