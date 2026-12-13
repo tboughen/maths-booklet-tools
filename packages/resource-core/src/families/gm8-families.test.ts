@@ -37,14 +37,14 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
 ];
 
 describe.each(FAMILIES)("%s", (fam, distinct) => {
-  it(`every level: ${SAMPLES} samples keep the rules, with answers spread out`, () => {
-    expect(fam.levels.map((l) => l.level)).toEqual(distinct.map((_, i) => i + 1));
-    for (const l of fam.levels) {
-      const r = sampleFamily(fam, l.level, SAMPLES, { seedPrefix: `t${l.level}` });
-      expect(r.failed).toEqual([]);
-      expect(r.distinct).toBeGreaterThanOrEqual(distinct[l.level - 1]);
-      expect(r.topAnswer.share).toBeLessThan(0.2);
-    }
+  it("numbers its levels from 1", () => expect(fam.levels.map((l) => l.level)).toEqual(distinct.map((_, i) => i + 1)));
+  // One test per level, each with its own time limit: a family with big drawings (gm8.07, four levels) took over five
+  // minutes for all its levels together on CI.
+  it.each(fam.levels.map((l) => l.level))(`level %i: ${SAMPLES} samples keep the rules, with answers spread out`, (level) => {
+    const r = sampleFamily(fam, level, SAMPLES, { seedPrefix: `t${level}` });
+    expect(r.failed).toEqual([]);
+    expect(r.distinct).toBeGreaterThanOrEqual(distinct[level - 1]);
+    expect(r.topAnswer.share).toBeLessThan(0.2);
   }, 300_000);
 
   it("cards are valid, hide their answers from the pupil copy and fit at printed size", () => {
