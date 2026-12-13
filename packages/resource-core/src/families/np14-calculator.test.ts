@@ -137,6 +137,41 @@ describe("NP14.04: hand-worked answers", () => {
   });
 });
 
+describe("NP14.04: sign-off review fixes (13 Dec 2026)", () => {
+  const q = (t: bigint, b: bigint) => ({ t, b });
+  it("3 s.f. keeps significant trailing zeros: 1.90, 4.50, 5.30, 1.20", () => {
+    for (const [t, b, a, n] of [[19n, 10n ** 10n, "1.90", -9], [4503n * 10n ** 6n, 1n, "4.50", 9], [5295950156n, 10n, "5.30", 8], [1199095023n, 10n ** 24n, "1.20", -15], [9996n, 1n, "1.00", 4]] as const) {
+      expect(roundSfByRemainder(q(t, b), 3, true)).toEqual({ a, n });
+      expect(roundSfByDigits(q(t, b), 3, true)).toEqual({ a, n });
+    }
+    expect(np1404Calculate3sf.answer(calc(1, ["9.5", 4], "×", ["4.74", 4]))).toBe("4.50\u00a0×\u00a010^9");
+  });
+  it("every 3 s.f. answer has exactly 3 significant figures and is not between 1 and 10", () => {
+    for (const l of np1404Calculate3sf.levels)
+      for (let i = 0; i < 500; i++) {
+        const made = makeQuestion(np1404Calculate3sf as QuestionFamily<unknown>, l.level, `3sf${l.level}-${i}`);
+        expect(made.answer).toMatch(/^\d\.\d\d\s×\s10\^/);
+        expect(made.answer).not.toMatch(/10\^0$/);
+      }
+  });
+  it("read the display, levels 2 and 3: no card translates its own E", () => {
+    for (const level of [2, 3])
+      for (let i = 0; i < 100; i++)
+        for (const template of TEMPLATES) {
+          const card = makeQuestion(np1404ReadDisplay as QuestionFamily<unknown>, level, `give${i}`, { template }).card;
+          // The answer line holds the hidden answer; nothing else printed may name the power of 10.
+          const printed = JSON.stringify(card.items.filter((it) => it.type !== "answerLine"));
+          expect(printed).not.toMatch(/means ×/);
+          expect(printed).not.toMatch(/10\^/);
+        }
+  });
+  it("read the display, level 3: the padded E−05 style comes up regularly", () => {
+    let padded = 0;
+    for (let i = 0; i < 400; i++) if ((makeQuestion(np1404ReadDisplay as QuestionFamily<unknown>, 3, `pad${i}`).values as { pad: boolean }).pad) padded++;
+    expect(padded).toBeGreaterThan(140);
+  });
+});
+
 describe("NP14.04: displays never give the answer away", () => {
   it("full help shows what was typed; the result is hidden for pupils", () => {
     for (const fam of [np1404Calculate, np1404Calculate3sf] as QuestionFamily<unknown>[])

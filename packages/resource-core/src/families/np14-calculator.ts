@@ -165,11 +165,16 @@ function qPlace(q: Q): number {
   while (atLeast(n + 1)) n++;
   return n;
 }
+/** Written to exactly k significant figures: zeros kept ("1.90", "4.50", "1.00"), for an answer correct to k s.f. */
+function keepFigures(x: SF, k: number): SF {
+  const digits = x.a.replace(".", "").padEnd(k, "0");
+  return { a: k > 1 ? `${digits[0]}.${digits.slice(1)}` : digits, n: x.n };
+}
 /**
  * Method 1: q rounded to k significant figures by the remainder (half up), as standard form. A round up to 10.0...
- * moves to the next power.
+ * moves to the next power. Trailing zeros are dropped unless `keep` (an answer "correct to k s.f." keeps all k).
  */
-export function roundSfByRemainder(q: Q, k: number): SF {
+export function roundSfByRemainder(q: Q, k: number, keep = false): SF {
   let n = qPlace(q);
   // m = q × 10^(k − 1 − n), as a whole part and a remainder.
   const s = k - 1 - n;
@@ -182,10 +187,11 @@ export function roundSfByRemainder(q: Q, k: number): SF {
     m = pow10(k - 1);
     n++;
   }
-  return sfByDigits({ c: m, e: n - (k - 1) });
+  const sf = sfByDigits({ c: m, e: n - (k - 1) });
+  return keep ? keepFigures(sf, k) : sf;
 }
 /** Method 2: the first k + 12 digits by long division, rounded by the next digit (carrying through 9s). */
-export function roundSfByDigits(q: Q, k: number): SF {
+export function roundSfByDigits(q: Q, k: number, keep = false): SF {
   const n = qPlace(q);
   // Digits of q / 10^n = d.ddddd...
   let rem = n >= 0 ? q.t : q.t * pow10(-n);
@@ -209,7 +215,7 @@ export function roundSfByDigits(q: Q, k: number): SF {
       power++;
     } else kept[i]++;
   }
-  const s = kept.join("").replace(/0+$/, "") || "0";
+  const s = keep ? kept.join("") : kept.join("").replace(/0+$/, "") || "0";
   return { a: s.length > 1 ? `${s[0]}.${s.slice(1)}` : s, n: power };
 }
 
@@ -283,7 +289,11 @@ export const np1404ReadDisplay: QuestionFamily<ReadV> = {
     const a = r.chance(0.45) ? mantissa(r, 1) : mantissa(r, 2, false);
     if (level === 1) return { level, x: { a, n: r.pick([-2, -2, 2, 3, 4, 5, 5, 6, 7, 8, 9]) }, pad: false };
     if (level === 2) return { level, x: { a, n: r.int(3, 25) }, pad: false };
-    if (level === 3) return { level, x: { a, n: -r.int(2, 15) }, pad: r.chance(0.3) };
+    if (level === 3) {
+      // About half the cards show the two-digit "E−05" style the level promises.
+      const pad = r.chance(0.5);
+      return { level, x: { a, n: -(pad ? r.int(2, 9) : r.int(2, 15)) }, pad };
+    }
     const n = r.chance(0.5) ? r.int(3, 8) : -r.int(1, 5);
     return { level, x: { a: r.chance(0.6) ? mantissa(r, 1) : mantissa(r, 2, false), n }, pad: false };
   },
@@ -315,7 +325,9 @@ export const np1404ReadDisplay: QuestionFamily<ReadV> = {
     const items: Item[] = [];
     items.push(text(part ? "The display shows" : "A calculator display shows"));
     items.push(diagram(TOOL, { display: readDisplay(v) }));
-    if (v.level >= 2 && help === "full") items.push(text(`E${v.x.n < 0 ? MINUS : ""}${Math.abs(v.x.n)} means ×${NB}${tenTo(v.x.n)}.`));
+    // Levels 2 and 3: reading the E is the skill, so full help gives only the general rule, never this card's power.
+    if ((v.level === 2 || v.level === 3) && help === "full") items.push(text("The number after E is the power of 10."));
+    if (v.level === 4 && help === "full") items.push(text(`E${v.x.n < 0 ? MINUS : ""}${Math.abs(v.x.n)} means ×${NB}${tenTo(v.x.n)}.`));
     if (v.level === 1 && help === "full") items.push(text("Write it as a number between 1 and 10 times a power of 10."));
     items.push(text(v.level === 4 ? "Write the number as an ordinary number." : "Write the number in standard form."));
     if (help === "none" || v.level === 4) items.push(working(8));
@@ -366,7 +378,8 @@ function drawCalc(r: Random, level: number, exact: boolean): CalcV | null {
   if (exact && level === 2) {
     // Divide: the answer's number and the divisor chosen, so the division is exact.
     const y = mantissa(r, 1);
-    const q = r.pick(["1.5", "2", "2.5", "3", "3.5", "4", "4.5", "1.2", "1.4", "1.6", "2.4", "3", "6", "8", "1.8"]);
+    const q = r.pick(["1.5", "2", "2.5", "3", "3.5", "4", "4.5", "1.2", "1.4", "1.6", "2.4", "3", "6", "8", "1.8",
+      "1.25", "1.75", "2.25", "3.2", "3.6", "4.2", "4.8", "5", "5.5", "6.4", "7.2", "7.5", "9"]);
     const a = sfByDigits(mulEx(ex(q), ex(y)));
     if (a.n !== 0) return null;
     const p = r.int(4, 9),
@@ -415,6 +428,8 @@ function calcProblems(v: CalcV, exact: boolean): string[] {
     // A fourth figure of exactly 5 then nothing would be a tie: the halfway rule is not this lesson's point.
     if (sfDigits(ten.a) === 4 && ten.a.endsWith("5")) out.push("The answer is exactly halfway.");
     if (roundSfByRemainder(q, 3).a === "1" && roundSfByRemainder(q, 4).a.startsWith("9")) out.push("The answer rounds up to the next power of ten.");
+    // "Give your answer in standard form" keeps standard form, so prefer answers that are not between 1 and 10 (no × 10^0).
+    if (q.t > 0n && qPlace(q) === 0) out.push("The answer is between 1 and 10.");
   }
   if (q.t > 0n && Math.abs(qPlace(q)) > 20) out.push("The answer's power is too big for this lesson.");
   if (v.level === 3 && !exact && v.x.n > 0 && v.y.n > 0) out.push("No power is negative.");
@@ -490,8 +505,8 @@ export const np1404Calculate3sf: QuestionFamily<CalcV> = {
   ],
   draw: (r, level) => drawCalc(r, level, false),
   problems: (v) => calcProblems(v, false),
-  answer: (v) => sfText(roundSfByRemainder(valueQ(v), 3)),
-  check: (v) => sfText(roundSfByDigits(valueQ(v), 3)),
+  answer: (v) => sfText(roundSfByRemainder(valueQ(v), 3, true)),
+  check: (v) => sfText(roundSfByDigits(valueQ(v), 3, true)),
   key: calcKey,
   features: calcFeatures,
   checkTemplate: checkA4Template,

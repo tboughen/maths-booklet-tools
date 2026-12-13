@@ -37,7 +37,7 @@ import type { Random } from "../engine/random";
 import { add as fAdd, compare as fCompare, frac, mul as fMul, sub as fSub, type Fraction } from "../engine/fraction";
 import type { Card } from "../schema";
 import { create as createLine, labelKey, position } from "../../../number-line-core/src/index";
-import { checkA4Template, formOf, helpOf, starterOf, type Help } from "./a4-helpers";
+import { checkA4Template, formOf, helpOf, starterOf } from "./a4-helpers";
 import { roundByDigits, roundingPoints, sfPlaceByDigits, sfPlaceByValue, type Dec } from "./np3-rounding";
 import { answerLine, card, diagram, text as plainText, working } from "./gm8-helpers";
 
@@ -155,7 +155,6 @@ function aroundLine(T: Dec, u: Dec, blank: Dec[], opts: { variable?: string; int
 
 type Level<V> = FamilyLevel & { draw(r: Random): V | null };
 const levelsOf = <V>(ls: Level<V>[]): FamilyLevel[] => ls.map(({ level, name, adds }) => ({ level, name, adds }));
-const frameOf = (ds: Dec[], help: Help) => (help === "frame" ? ds : []);
 /** An answer frame "____ ≤ x < ____" with each bound hidden in its blank. */
 const intervalFrame = (lo: string, hi: string, letter: string): Item =>
   ({ type: "answerLine", prefix: "", suffix: "", answer: "", inline: false, blanks: [{ before: "", answer: lo }, { before: `≤ *${letter}* <`, answer: hi }] }) as unknown as Item;
@@ -264,7 +263,8 @@ export const np1405Truncate: QuestionFamily<TruncValues> = {
     if (help === "none") items.push(working(14));
     else {
       const { L, U, spec } = truncSpec(v.n, p);
-      items.push(lineItem({ ...spec, markers: [{ id: "n", value: canon(v.n), label: markerText(v.n) }], teaching: { labels: blanksOf(frameOf([L, U], help)) } }), working(8));
+      // Both labelled points are pupil blanks in every help: the lower one is the answer (review 13 Dec 2026).
+      items.push(lineItem({ ...spec, markers: [{ id: "n", value: canon(v.n), label: markerText(v.n) }], teaching: { labels: blanksOf([L, U]) } }), working(8));
     }
     items.push(answerLine(ans, "", "Truncated:"));
     return card(items);
@@ -413,7 +413,9 @@ export const np1406Bounds: QuestionFamily<BoundsValues> = {
     if (starterOf(template)) return card([...items, ...answers]);
     if (help === "none") items.push(working(14));
     else {
-      const blank = help === "frame" ? [dSub(v.T, u), lo, hi, dAdd(v.T, u)] : [lo, hi];
+      // Decimal places and significant figures (levels 4 and 5): finding the unit is the skill, so the rounded values
+      // either side are blanks too and only the given value is labelled.
+      const blank = help === "frame" || v.acc.kind !== "unit" ? [dSub(v.T, u), lo, hi, dAdd(v.T, u)] : [lo, hi];
       items.push(aroundLine(v.T, u, blank, { places: v.acc.kind === "dp" ? v.acc.d : 0 }), working(8));
     }
     return card([...items, ...answers]);
@@ -485,7 +487,7 @@ const INTERVAL_LEVELS: Level<IntervalValues>[] = [
     draw: (r) => named(r, drawRounded(r, "dpsf")) },
   { level: 3, name: "Truncated", adds: "A truncated value is the lower bound: the interval goes up one whole unit (5.3 truncated: 5.3 ≤ x < 5.4).",
     draw: (r) => named(r, drawTruncated(r)) },
-  { level: 4, name: "Calculator display", adds: "The display began 8.3: the digits after it were cut off, so 8.3 ≤ y < 8.4.",
+  { level: 4, name: "Calculator display", adds: "The display begins 8.3: the digits after it were cut off, so 8.3 ≤ y < 8.4.",
     draw: (r) => named(r, drawDisplay(r)) },
 ];
 
@@ -510,7 +512,7 @@ export const np1407ErrorInterval: QuestionFamily<IntervalValues> = {
     const help = helpOf(template), L = v.letter, [lo, hi] = intervalByDigits(v);
     const items: Item[] = [];
     if (v.how === "display") {
-      items.push(text(`${v.name} used a calculator to work out the value of a number *${L}*. The answer on the calculator display began ${shown(v.T)}`));
+      items.push(text(`${v.name} used a calculator to work out the value of a number *${L}*. The answer on the calculator display begins ${shown(v.T)}.`));
       if (formOf(template) === "card") items.push(text(`Complete the error interval for *${L}*.`));
     } else {
       const words = v.how === "round" ? `correct to ${accWords(v.acc, CTX.number)}` : `truncated to ${truncAccWords(v.acc)}`;
@@ -528,14 +530,17 @@ export const np1407ErrorInterval: QuestionFamily<IntervalValues> = {
       items.push(text("Draw the error interval on the number line."));
       if (v.how === "round") {
         const u = unitOf(v.T, v.acc, "digits");
-        items.push(aroundLine(v.T, u, frameOf([lo, hi], help), { variable: L, interval: [lo, hi] }));
+        // The bounds are always blanks; the values either side too in the frame and where finding the unit is the skill.
+        const sides = help === "frame" || v.acc.kind !== "unit" ? [dSub(v.T, u), dAdd(v.T, u)] : [];
+        items.push(aroundLine(v.T, u, [lo, hi, ...sides], { variable: L, interval: [lo, hi] }));
       } else {
         const u = truncUnit(v, "digits");
         items.push(lineItem({
           axis: { minimum: canon(dSub(v.T, u)), maximum: canon(dAdd(dAdd(v.T, u), u)), step: canon(dHalf(u)), labelEvery: 2, variable: L, minorTicks: true, groupThousands: true },
           widthCm: LINE_CM,
           solution: { kind: "interval", id: "set", lower: canon(lo), upper: canon(hi), lowerIncluded: true, upperIncluded: false },
-          teaching: { solutionVisible: false, labels: blanksOf(frameOf([lo, hi], help)) },
+          // Labelled: T − u, T (given, the lower bound), T + u (the upper bound: always a blank), T + 2u.
+          teaching: { solutionVisible: false, labels: blanksOf([hi, ...(help === "frame" || v.how === "display" || v.acc.kind !== "unit" ? [dSub(v.T, u), dAdd(hi, u)] : [])]) },
         }));
       }
       items.push(working(8));
@@ -554,7 +559,8 @@ export const np1407ErrorInterval: QuestionFamily<IntervalValues> = {
  * (box, van, load) is rounded, so its upper bound decides. E is the other, exact, amount.
  */
 export type FitValues = { ctx: string; side: "space" | "item"; R: Dec; acc: Acc; E: Dec; name: string };
-type FitCtx = { id: string; unit: string; ask: (n: string) => string; space: (R: string, acc: string, E: string, n: string) => string; item: (R: string, acc: string, E: string, n: string) => string };
+/** n is the person's name, w the vehicle's word (bridge: "van" or "lorry"). */
+type FitCtx = { id: string; unit: string; ask: (n: string, w: string) => string; space: (R: string, acc: string, E: string, n: string, w: string) => string; item: (R: string, acc: string, E: string, n: string, w: string) => string };
 const FIT: Record<string, FitCtx> = {
   shelf: { id: "shelf", unit: "cm", ask: () => "Will the box definitely fit on the shelf?",
     space: (R, a, E) => `A shelf is ${R} cm long, correct to ${a}. A box is ${E} cm long.`,
@@ -562,9 +568,9 @@ const FIT: Record<string, FitCtx> = {
   gap: { id: "gap", unit: "cm", ask: () => "Will the cupboard definitely fit in the gap?",
     space: (R, a, E) => `A gap is ${R} cm wide, correct to ${a}. A cupboard is ${E} cm wide.`,
     item: (R, a, E) => `A cupboard is ${R} cm wide, correct to ${a}. A gap is exactly ${E} cm wide.` },
-  bridge: { id: "bridge", unit: "m", ask: () => "Will the van definitely fit under the bridge?",
-    space: (R, a, E) => `A bridge is ${R} m high, correct to ${a}. A van is ${E} m high.`,
-    item: (R, a, E) => `A van is ${R} m high, correct to ${a}. A bridge is exactly ${E} m high.` },
+  bridge: { id: "bridge", unit: "m", ask: (_n, w) => `Will the ${w} definitely fit under the bridge?`,
+    space: (R, a, E, _n, w) => `A bridge is ${R} m high, correct to ${a}. A ${w} is ${E} m high.`,
+    item: (R, a, E, _n, w) => `A ${w} is ${R} m high, correct to ${a}. A bridge is exactly ${E} m high.` },
   door: { id: "door", unit: "m", ask: (n) => `Will ${n} definitely fit through the door without bending?`,
     space: (R, a, E, n) => `A door is ${R} m high, correct to ${a}. ${n} is ${E} m tall.`,
     item: (R, a, E, n) => `${n} is ${R} m tall, correct to ${a}. A door is exactly ${E} m high.` },
@@ -582,10 +588,23 @@ const FIT_UNIT_CTX: Record<string, Ctx> = { cm: CTX.lengthCm, m: CTX.lengthM, kg
 /** Rounded amounts a context allows: [ctx, side, lowest R, highest R, units]. "dp" units are 1 decimal place. */
 type FitPick = [string, "space" | "item" | "either", number, number, (number | "dp")[]];
 const FIT_PICKS: Record<number, FitPick[]> = {
-  1: [["shelf", "space", 40, 200, [10, 1]], ["gap", "space", 40, 200, [10, 1]], ["bridge", "space", 3, 6, [1]], ["lift", "space", 500, 1500, [100, 10]], ["trailer", "space", 800, 2500, [100]]],
+  1: [["shelf", "space", 40, 200, [10, 1]], ["gap", "space", 40, 200, [10, 1]], ["bridge", "space", 3, 5, [1]], ["lift", "space", 500, 1500, [100, 10]], ["trailer", "space", 800, 2500, [100]]],
   2: [["shelf", "item", 20, 150, [1, 10]], ["gap", "item", 40, 150, [1, 10]], ["bridge", "item", 2, 4, [1]], ["lift", "item", 200, 900, [10, 100]], ["trailer", "item", 800, 2000, [100, 10]]],
-  3: [["bridge", "either", 2.5, 5, ["dp"]], ["door", "space", 1.9, 2.4, ["dp"]], ["door", "item", 1.5, 2, ["dp"]], ["wardrobe", "either", 1.2, 2.8, ["dp"]]],
+  // A door of 1.9 m (person 1.81 to 1.89 m) or a person of 1.9 m (door 1.91 to 1.99 m): the only believable pairs.
+  3: [["bridge", "either", 2.5, 4.9, ["dp"]], ["bridge", "either", 2.5, 4.9, ["dp"]], ["door", "either", 1.9, 1.9, ["dp"]], ["wardrobe", "either", 1.2, 2.8, ["dp"]], ["wardrobe", "either", 1.2, 2.8, ["dp"]]],
 };
+/** The vehicle's height (bridge), the person's height and the door's height (door), whichever amount is which. */
+const fitHeights = (v: FitValues) => (v.side === "space" ? { space: v.R, item: v.E } : { space: v.E, item: v.R });
+const inRange = (d: Dec, lo: string, hi: string) => !dLess(d, fromText(lo)) && !dLess(fromText(hi), d);
+/** A vehicle up to 3 m high is a van, 3.5 m to 4.9 m a lorry (review 13 Dec 2026: believable sizes). */
+const fitWord = (v: FitValues) => (v.ctx === "bridge" ? (dLess(fitHeights(v).item, fromText("3.5")) ? "van" : "lorry") : "");
+/** Believable sizes: vans 2 to 3 m, lorries 3.5 to 4.9 m; people 1.40 to 1.90 m, doors 1.90 to 2.10 m. */
+function fitSizeProblems(v: FitValues): string[] {
+  const { space, item } = fitHeights(v);
+  if (v.ctx === "bridge" && !inRange(item, "2", "3") && !inRange(item, "3.5", "4.9")) return ["A van is 2 to 3 m high and a lorry 3.5 to 4.9 m."];
+  if (v.ctx === "door" && !(inRange(item, "1.4", "1.9") && inRange(space, "1.9", "2.1"))) return ["A person is 1.40 to 1.90 m tall and a door 1.90 to 2.10 m high."];
+  return [];
+}
 
 /** The decisive bound (the answer's way): the space's lower bound, or the item's upper bound. */
 const fitBound = (v: FitValues) => boundsByDigits(v.R, v.acc)[v.side === "space" ? 0 : 1];
@@ -632,7 +651,7 @@ function drawFit(r: Random, level: number): FitValues {
 
 const FIT_LEVELS: Level<FitValues>[] = [
   { level: 1, name: "The space is rounded", adds: "The shelf, gap, bridge or limit is rounded: it could be as small as its lower bound.", draw: (r) => drawFit(r, 1) },
-  { level: 2, name: "The item is rounded", adds: "The box, van or load is rounded: it could be almost as big as its upper bound.", draw: (r) => drawFit(r, 2) },
+  { level: 2, name: "The item is rounded", adds: "The box, vehicle or load is rounded: it could be almost as big as its upper bound.", draw: (r) => drawFit(r, 2) },
   { level: 3, name: "Decimal places", adds: "Either amount rounded to 1 decimal place: half a unit is 0.05 (a door 2.0 m high could be 1.95 m).", draw: (r) => drawFit(r, 3) },
 ];
 
@@ -641,7 +660,7 @@ export const np1408Fit: QuestionFamily<FitValues> = {
   levels: levelsOf(FIT_LEVELS),
   draw: (r, level) => FIT_LEVELS[level - 1].draw(r),
   problems(v) {
-    const out = roundedProblems(v.R, v.acc);
+    const out = [...roundedProblems(v.R, v.acc), ...fitSizeProblems(v)];
     const b = fitBound(v);
     if (dEq(v.E, b)) out.push("The exact amount is never the bound itself.");
     if (v.E.m <= 0) out.push("The exact amount is positive.");
@@ -655,8 +674,8 @@ export const np1408Fit: QuestionFamily<FitValues> = {
   features: (v): Features => ({ ctx: v.ctx, side: v.side, acc: accKey(v.acc), fits: fitsByBound(v) ? "yes" : "no" }),
   card(v, template) {
     const help = helpOf(template), f = FIT[v.ctx], u = unitOf(v.R, v.acc), [lo, hi] = boundsByDigits(v.R, v.acc);
-    const facts = (v.side === "space" ? f.space : f.item)(shown(v.R), fitAccWords(v), value(v.E), v.name);
-    const items: Item[] = [text(`${facts} ${f.ask(v.name)}`)];
+    const w = fitWord(v), facts = (v.side === "space" ? f.space : f.item)(shown(v.R), fitAccWords(v), value(v.E), v.name, w);
+    const items: Item[] = [text(`${facts} ${f.ask(v.name, w)}`)];
     if (help === "none") items.push(working(18));
     else items.push(aroundLine(v.R, u, help === "frame" ? [dSub(v.R, u), lo, hi, dAdd(v.R, u)] : [lo, hi], { places: v.acc.kind === "dp" ? 1 : 0 }), working(8));
     items.push(answerLine(value(fitBound(v)), f.unit, "Bound used:"), answerLine(fitsByBound(v) ? "yes" : "no", "", "Definitely?"));
@@ -745,8 +764,8 @@ export const np1408Totals: QuestionFamily<TotalValues> = {
       const u = unitOf(v.A, v.acc), [a0, a1] = boundsByDigits(v.A, v.acc);
       items.push(aroundLine(v.A, u, help === "frame" ? [dSub(v.A, u), a0, a1, dAdd(v.A, u)] : [a0, a1], { places: v.acc.kind === "dp" ? 1 : 0 }), working(12));
     } else {
-      const [a0, a1] = boundsByDigits(v.A, v.acc);
-      items.push(text(help === "full" ? `Hint: the bounds of ${shown(v.A)} ${t.unit} are ${value(a0)} ${t.unit} and${NB}${value(a1)} ${t.unit}.` : "Find the bounds of each amount first."), working(16));
+      // No bounds printed: finding them is the work at this level (review 13 Dec 2026).
+      items.push(text("Find the bounds of each amount first."), working(16));
     }
     items.push(answerLine(value(lo), t.unit, "Least total:"), answerLine(value(hi), t.unit, "Greatest total:"));
     return card(items);

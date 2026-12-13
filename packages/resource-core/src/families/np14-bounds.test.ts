@@ -6,6 +6,7 @@ import {
   type BoundsValues, type FitValues, type IntervalValues, type TotalValues,
 } from "./np14-bounds";
 import { cardFit } from "./family-fit";
+import { labelKey } from "../../../number-line-core/src/index";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 const d = (s: string) => { const [w, f = ""] = s.split("."); return { m: Number(w + f), dp: f.length }; };
@@ -114,7 +115,7 @@ describe("NP14.05 to NP14.08: hand-worked answers (the lessons' own questions)",
     const f = (ctx: string, side: FitValues["side"], R: string, u: string | null, E: string): FitValues => ({ ctx, side, R: d(R), acc: u ? { kind: "unit", u: d(u) } : { kind: "dp", d: 1 }, E: d(E), name: "Ali" });
     for (const [v, want] of [
       [f("shelf", "space", "90", "10", "84"), "85 cm, yes"], [f("gap", "item", "84", "1", "84.4"), "84.5 cm, no"], [f("bridge", "space", "4", "1", "3.6"), "3.5 m, no"],
-      [f("lift", "item", "500", "10", "510"), "505 kg, yes"], [f("door", "space", "2.0", null, "1.96"), "1.95 m, no"], [f("trailer", "space", "1500", "100", "1440"), "1450 kg, yes"],
+      [f("lift", "item", "500", "10", "510"), "505 kg, yes"], [f("door", "space", "1.9", null, "1.86"), "1.85 m, no"], [f("trailer", "space", "1500", "100", "1440"), "1450 kg, yes"],
     ] as [FitValues, string][]) {
       expect(np1408Fit.answer(v)).toBe(want);
       expect(np1408Fit.check(v)).toBe(want);
@@ -168,5 +169,81 @@ describe("NP14.05 to NP14.08: number lines never give the answer away", () => {
       expect(spec.teaching!.solutionVisible).toBe(false);
       expect(spec.solution).toMatchObject({ kind: "interval", lowerIncluded: true, upperIncluded: false });
     }
+  });
+
+});
+
+const cardText = (card: Card) => card.items.filter((i) => i.type === "text").map((i) => (i as unknown as { text: string }).text).join(" ");
+const num = (s: string) => Number(s.replace(/[^\d.]/g, ""));
+
+describe("NP14.05 to NP14.08: fixes after the sign-off review (13 Dec 2026)", () => {
+  it("truncating: both labelled points are blanks in every help, so the truncated value is never printed", () => {
+    for (const help of ["full", "frame"])
+      for (const level of [1, 2, 3, 4])
+        for (let i = 0; i < 10; i++) {
+          const q = makeQuestion(np1405Truncate, level, `t${i}`, { template: tpl(help) });
+          const labels = lineOf(q.card)!.spec.teaching!.labels;
+          expect(Object.values(labels)).toEqual(["answer-line", "answer-line"]);
+          expect(labels[labelKey(q.answer.replace(/\s/g, ""))]).toBe("answer-line");
+        }
+  });
+  it("bounds: at decimal places and significant figures the unit is not printed (only the given value is labelled)", () => {
+    for (const help of ["full", "frame"])
+      for (const level of [4, 5])
+        for (let i = 0; i < 10; i++) {
+          const q = makeQuestion(np1406Bounds, level, `u${i}`, { template: tpl(help) });
+          expect(Object.values(lineOf(q.card)!.spec.teaching!.labels)).toEqual(["answer-line", "answer-line", "answer-line", "answer-line"]);
+        }
+    // Levels 1 to 3 keep the full scaffold: the rounded values either side stay labelled.
+    expect(Object.keys(lineOf(makeQuestion(np1406Bounds, 2, "u", { template: tpl("full") }).card)!.spec.teaching!.labels)).toHaveLength(2);
+  });
+  it("error intervals: the bounds are never printed on the pupil line", () => {
+    for (const help of ["full", "frame"])
+      for (const level of [1, 2, 3, 4])
+        for (let i = 0; i < 10; i++) {
+          const q = makeQuestion(np1407ErrorInterval, level, `e${i}`, { template: tpl(help) });
+          const labels = lineOf(q.card)!.spec.teaching!.labels;
+          const [lo, hi] = q.answer.split(/ ≤ \S+ < /).map((s) => s.replace(/\s/g, ""));
+          const v = q.values as IntervalValues;
+          expect(labels[labelKey(hi)]).toBe("answer-line");
+          if (v.how === "round") expect(labels[labelKey(lo)]).toBe("answer-line");
+          if (level === 2 || level === 4) expect(Object.keys(labels).length).toBeGreaterThanOrEqual(3);
+        }
+  });
+  it("error intervals: the display stem ends in a full stop and says 'begins'", () => {
+    const q = makeQuestion(np1407ErrorInterval, 4, "d1", { template: tpl("full") });
+    expect(cardText(q.card)).toMatch(/calculator\sdisplay\sbegins\s\d+\.\d+\.\sComplete/);
+    expect(cardText(q.card)).not.toMatch(/began/);
+  });
+  it("will it fit: believable sizes (vans 2-3 m, lorries 3.5-4.9 m, people 1.40-1.90 m, doors 1.90-2.10 m)", () => {
+    let vans = 0, lorries = 0, doors = 0;
+    for (const level of [1, 2, 3])
+      for (let i = 0; i < 400; i++) {
+        const q = makeQuestion(np1408Fit, level, `b${i}`);
+        const v = q.values as FitValues, t = cardText(q.card);
+        const item = num(String(v.side === "space" ? v.E.m / 10 ** v.E.dp : v.R.m / 10 ** v.R.dp));
+        const space = v.side === "space" ? v.R.m / 10 ** v.R.dp : v.E.m / 10 ** v.E.dp;
+        if (v.ctx === "bridge") {
+          if (item < 3.5) { vans++; expect(item).toBeGreaterThanOrEqual(2); expect(item).toBeLessThanOrEqual(3); expect(t).toMatch(/\bvan\b/); expect(t).not.toMatch(/lorry/); }
+          else { lorries++; expect(item).toBeLessThanOrEqual(4.9); expect(t).toMatch(/\blorry\b/); expect(t).not.toMatch(/\bvan\b/); }
+        }
+        if (v.ctx === "door") {
+          doors++;
+          expect(item).toBeGreaterThanOrEqual(1.4); expect(item).toBeLessThanOrEqual(1.9);
+          expect(space).toBeGreaterThanOrEqual(1.9); expect(space).toBeLessThanOrEqual(2.1);
+        }
+      }
+    expect(vans).toBeGreaterThan(0); expect(lorries).toBeGreaterThan(0); expect(doors).toBeGreaterThan(0);
+    const bad: FitValues = { ctx: "bridge", side: "space", R: d("6"), acc: { kind: "unit", u: d("1") }, E: d("5.7"), name: "Ali" };
+    expect(np1408Fit.problems(bad, 1).join()).toMatch(/lorry/);
+    const tall: FitValues = { ctx: "door", side: "item", R: d("2.2"), acc: { kind: "dp", d: 1 }, E: d("2.21"), name: "Ben" };
+    expect(np1408Fit.problems(tall, 3).join()).toMatch(/person/);
+  });
+  it("totals: level 3 never prints the bounds of an amount", () => {
+    for (const help of ["full", "frame"])
+      for (let i = 0; i < 20; i++) {
+        const q = makeQuestion(np1408Totals, 3, `h${i}`, { template: tpl(help) });
+        expect(cardText(q.card)).not.toMatch(/Hint|bounds of \d/);
+      }
   });
 });
