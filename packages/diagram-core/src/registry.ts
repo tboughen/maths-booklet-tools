@@ -48,6 +48,10 @@ import * as money from "../../money-core/src/index";
 import * as moneyIo from "../../money-core/src/interchange";
 import * as earlyNumber from "../../early-number-core/src/index";
 import * as earlyNumberIo from "../../early-number-core/src/interchange";
+import * as fractions from "../../fraction-core/src/index";
+import * as fractionsIo from "../../fraction-core/src/interchange";
+import * as patterns from "../../pattern-core/src/index";
+import * as patternsIo from "../../pattern-core/src/interchange";
 import * as map from "../../map-core/src/index";
 import * as mapIo from "../../map-core/src/interchange";
 import * as nets from "../../net-core/src/index";
@@ -90,6 +94,8 @@ export const DIAGRAM_KINDS = [
   "probability-objects",
   "money",
   "early-number",
+  "fraction-shapes",
+  "patterns",
   "nets",
   "written-method",
   "algebra-tiles",
@@ -518,6 +524,44 @@ export const FAMILIES: Record<DiagramKind, DiagramFamily> = {
     revise: (input) => moneyIo.revise(input),
     hash: money.hash,
     svg: (e, view) => money.renderSvg(money.forView(e, view, true)),
+  }),
+  "fraction-shapes": family<fractions.Envelope>({
+    kind: "fraction-shapes",
+    label: "fraction shapes diagram",
+    summary: "Shapes cut into equal parts for shading fractions: circles (2-24 sectors), regular polygons cut from the centre, rectangles and grids (hundred squares) and groups of objects, with shading, hidden shading for the answers copy and stacked fraction labels blank or hidden.",
+    route: "/tools/fraction-shapes",
+    answerView: true,
+    envelopeSchema: fractions.envelopeSchema,
+    createSchema: fractionsIo.createSchema,
+    revisionSchema: fractionsIo.revisionSchema,
+    validate: (raw, view) => {
+      const e = fractions.validate(raw);
+      check(fractions.exportIssue(fractions.forView(e, view)));
+      return e;
+    },
+    create: (input) => fractionsIo.create(input),
+    revise: (input) => fractionsIo.revise(input),
+    hash: fractions.hash,
+    svg: (e, view) => fractions.renderSvg(fractions.forView(e, view, true)),
+  }),
+  patterns: family<patterns.Envelope>({
+    kind: "patterns",
+    label: "patterns diagram",
+    summary: "Growing patterns of squares, dots, counters, hexagons or matchsticks labelled Pattern number 1, 2, 3 (drawn from a linear or quadratic rule), with patterns for pupils to draw on a grid or dotty paper; and repeating patterns of shapes with gaps and next boxes.",
+    route: "/tools/patterns",
+    answerView: true,
+    envelopeSchema: patterns.envelopeSchema,
+    createSchema: patternsIo.createSchema,
+    revisionSchema: patternsIo.revisionSchema,
+    validate: (raw, view) => {
+      const e = patterns.validate(raw);
+      check(patterns.exportIssue(patterns.forView(e, view)));
+      return e;
+    },
+    create: (input) => patternsIo.create(input),
+    revise: (input) => patternsIo.revise(input),
+    hash: patterns.hash,
+    svg: (e, view) => patterns.renderSvg(patterns.forView(e, view, true)),
   }),
   "early-number": family<earlyNumber.Envelope>({
     kind: "early-number",

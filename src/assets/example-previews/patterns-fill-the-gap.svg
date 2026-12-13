@@ -1,0 +1,13 @@
+<svg width="631.937" height="60.472443" viewBox="0 0 167.2 16" xmlns="http://www.w3.org/2000/svg">
+    <defs/>
+    <path fill="#ffffff" stroke="none" d="M 0 0 L 167.2 0 L 167.2 16 L 0 16 Z"/>
+    <path fill="#1a1a1a" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 8 1 L 9.728 5.621 L 14.657 5.837 L 10.796 8.909 L 12.114 13.663 L 8 10.94 L 3.886 13.663 L 5.204 8.909 L 1.343 5.837 L 6.272 5.621 Z"/>
+    <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 26.9 13.88 C 17.8 7.3 22.420002 0.3 26.9 4.92 C 31.38 0.3 36 7.3 26.9 13.88 Z"/>
+    <path fill="#bdbdbd" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 45.8 1.56 L 52.520004 13.6 L 39.08 13.6 Z"/>
+    <path fill="#1a1a1a" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 64.7 1 L 66.428 5.621 L 71.357 5.837 L 67.496 8.909 L 68.814 13.663 L 64.7 10.94 L 60.586 13.663 L 61.904 8.909 L 58.043 5.837 L 62.972 5.621 Z"/>
+    <path fill="none" stroke="#000000" stroke-width="0.3" stroke-dasharray="1.2 0.8" d="M 76.6 1 L 90.6 1 L 90.6 15 L 76.6 15 Z"/>
+    <path fill="#bdbdbd" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 102.50001 1.56 L 109.22 13.6 L 95.78001 13.6 Z"/>
+    <path fill="#1a1a1a" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 121.4 1 L 123.128006 5.621 L 128.057 5.837 L 124.19601 8.909 L 125.51401 13.663 L 121.4 10.94 L 117.286 13.663 L 118.604004 8.909 L 114.743 5.837 L 119.67199 5.621 Z"/>
+    <path fill="none" stroke="#000000" stroke-width="0.3" stroke-dasharray="1.2 0.8" d="M 133.3 1 L 147.3 1 L 147.3 15 L 133.3 15 Z"/>
+    <path fill="#bdbdbd" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 159.2 1.56 L 165.92 13.6 L 152.48 13.6 Z"/>
+</svg>

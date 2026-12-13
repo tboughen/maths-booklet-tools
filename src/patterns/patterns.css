@@ -1,0 +1,17 @@
+.patterns-editor .patterns-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.patterns-editor .patterns-hit:hover,
+.patterns-editor .patterns-hit[aria-pressed="true"] {
+  outline: 2px solid var(--focus-ring, #2563eb);
+  outline-offset: 1px;
+}
+.patterns-editor .patterns-hit:focus-visible {
+  outline: 3px solid var(--focus-ring, #2563eb);
+  outline-offset: 2px;
+}

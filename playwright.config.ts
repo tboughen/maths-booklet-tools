@@ -73,6 +73,8 @@ const suites: Suite[] = [
   { name: "bubble-method", server: "dev", testMatch: "bubble-method.spec.ts" },
   { name: "probability-objects", server: "dev", testMatch: "probability-objects.spec.ts" },
   { name: "money", server: "dev", testMatch: "money.spec.ts" },
+  { name: "fraction-shapes", server: "dev", testMatch: "fraction-shapes.spec.ts" },
+  { name: "patterns", server: "dev", testMatch: "patterns.spec.ts" },
   { name: "early-number", server: "dev", testMatch: "early-number.spec.ts" },
   { name: "map", server: "dev", testMatch: "map.spec.ts" },
   { name: "nets", server: "dev", testMatch: "nets.spec.ts" },

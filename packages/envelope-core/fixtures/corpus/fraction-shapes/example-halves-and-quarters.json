@@ -1,0 +1,56 @@
+{
+ "kind": "fraction-shapes",
+ "schemaVersion": 1,
+ "rendererVersion": "fraction-shapes-1",
+ "document": {
+  "items": [
+   {
+    "id": "f1",
+    "type": "circle",
+    "parts": 2,
+    "sizeMm": 40,
+    "shaded": [
+     0
+    ],
+    "answer": [],
+    "label": {
+     "text": "1/2",
+     "show": "hidden"
+    }
+   },
+   {
+    "id": "f2",
+    "type": "polygon",
+    "sides": 4,
+    "sizeMm": 40,
+    "shaded": [
+     0
+    ],
+    "answer": [],
+    "label": {
+     "text": "1/4",
+     "show": "hidden"
+    }
+   },
+   {
+    "id": "f3",
+    "type": "rectangle",
+    "columns": 4,
+    "rows": 1,
+    "cellMm": {
+     "w": 16,
+     "h": 12
+    },
+    "shaded": [
+     0
+    ],
+    "answer": [],
+    "label": {
+     "text": "1/4",
+     "show": "hidden"
+    }
+   }
+  ],
+  "letters": true
+ }
+}

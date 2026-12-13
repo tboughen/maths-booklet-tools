@@ -1,0 +1,29 @@
+{
+ "kind": "fraction-shapes",
+ "schemaVersion": 1,
+ "rendererVersion": "fraction-shapes-1",
+ "document": {
+  "items": [
+   {
+    "id": "f1",
+    "type": "objects",
+    "object": "circle",
+    "count": 8,
+    "perRow": 6,
+    "sizeMm": 10,
+    "shaded": [
+     0,
+     1,
+     2,
+     3
+    ],
+    "answer": [],
+    "label": {
+     "text": "",
+     "show": "omit"
+    }
+   }
+  ],
+  "letters": false
+ }
+}

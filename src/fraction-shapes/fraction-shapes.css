@@ -1,0 +1,23 @@
+.fraction-editor .fraction-parts {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fraction-editor .fraction-part {
+  fill: transparent;
+  cursor: pointer;
+  outline: none;
+}
+.fraction-editor .fraction-part:hover {
+  fill: rgba(37, 99, 235, 0.12);
+}
+.fraction-editor .fraction-part:focus-visible {
+  stroke: var(--focus-ring, #2563eb);
+  stroke-width: 0.8;
+  fill: rgba(37, 99, 235, 0.12);
+}
+.fraction-editor .fraction-part[aria-disabled="true"] {
+  pointer-events: none;
+}
