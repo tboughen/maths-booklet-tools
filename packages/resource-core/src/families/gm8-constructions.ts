@@ -104,8 +104,8 @@ const adLength = (v: AngleValues) => {
   return (Math.hypot(A.x - C.x, A.y - C.y) * v.ba) / (v.ba + v.bc);
 };
 const mm = (x: number) => Math.round(x * 10) / 10;
-/** Level 3's first arc: 2.5 cm (Tim's least radius) up to 3.2 cm, about 0.6 BA. */
-const triRadius = (v: AngleValues) => Math.max(2.5, Math.min(3.2, mm(v.ba * 0.6)));
+/** Level 3's first arc: 3.2 cm, so the crossing arcs (at least 0.8 of it) keep Tim's 2.5 cm least radius, as level 1. */
+const triRadius = (_v: AngleValues) => 3.2;
 
 export const angleBisector: QuestionFamily<AngleValues> = {
   id: "gm8.02-angle-bisector",
