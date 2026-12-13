@@ -55,7 +55,8 @@ test.describe("question bank panes", () => {
     await page.getByRole("button", { name: "Zoom in" }).click();
     await expect(level(page)).toHaveText("125%");
     await expect.poll(() => width("Mark scheme")).toBeCloseTo(scheme * 1.25, 0);
-    expect(await width("Question")).toBe(question);
+    // The question may redraw while the mark scheme grows beside it: wait for it.
+    await expect.poll(() => width("Question")).toBe(question);
 
     // Touching the question makes it the pane in use.
     await pane(page, "Question").locator(".qb-pane-header").click();
