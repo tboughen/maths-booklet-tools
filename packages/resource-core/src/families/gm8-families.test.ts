@@ -30,8 +30,8 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [sketchFromViews as QuestionFamily<unknown>, [25, 40, 60]],
   [cubesFromViews as QuestionFamily<unknown>, [20, 40, 60]],
   [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
-  [bearingAngles as QuestionFamily<unknown>, [90, 100, 90, 100, 100]],
-  [locateByBearings as QuestionFamily<unknown>, [60, 60]],
+  [bearingAngles as QuestionFamily<unknown>, [90, 100, 90, 100, 100, 100]],
+  [locateByBearings as QuestionFamily<unknown>, [60, 60, 100]],
 ];
 
 describe.each(FAMILIES)("%s", (fam, distinct) => {

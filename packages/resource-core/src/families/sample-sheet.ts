@@ -16,23 +16,30 @@ export type SheetOptions = {
   seedPrefix?: string;
 };
 
+/** Cards in each section of a sample sheet: 10, or 16 (a section's most) when a family has so many levels that sections
+ * of 10 would pass a lesson's 20 sections (6 levels of 40 samples). */
+export function sheetSectionSize(levels: number, perLevel: number): number {
+  return levels * Math.ceil(perLevel / 10) > 20 ? 16 : 10;
+}
+
 /** A booklet with one section a level, its samples in two columns, ready for renderBooklet (view "answers"). */
 export function sampleSheet<V>(family: QuestionFamily<V>, options: SheetOptions = {}): Booklet {
   const per = options.perLevel ?? 40;
   const lesson = a7Booklet.document.lessons[0];
-  // A section holds at most 16 cards, so each level's samples go in sections of 10.
+  // A section holds at most 16 cards, so each level's samples go in sections of 10 (16 for many levels).
+  const size = sheetSectionSize(family.levels.length, per);
   const sections = family.levels.flatMap((l) => {
     const cards = Array.from({ length: per }, (_, i) => {
       const seed = `${options.seedPrefix ?? "sheet"}-${l.level}-${i + 1}`;
       const q = makeQuestion(family, l.level, seed, { template: options.templates?.[l.level] });
       return { ...q.card, title: `Level ${l.level} · seed ${seed}` };
     });
-    return Array.from({ length: Math.ceil(per / 10) }, (_, k) => ({
+    return Array.from({ length: Math.ceil(per / size) }, (_, k) => ({
       kind: "practice" as const,
-      title: `${levelLabel(family, l.level)}: ${l.name}${per > 10 ? ` (${k + 1})` : ""}`,
+      title: `${levelLabel(family, l.level)}: ${l.name}${per > size ? ` (${k + 1})` : ""}`,
       instruction: l.adds,
       columns: family.columns ?? 2,
-      cards: cards.slice(k * 10, k * 10 + 10),
+      cards: cards.slice(k * size, k * size + size),
     }));
   });
   return validateBooklet({

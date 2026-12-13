@@ -19,7 +19,7 @@ import { renderBooklet } from "../booklet-render";
 import { scriptChecks } from "../booklet-checks";
 import { makeQuestion, sampleFamily, type QuestionFamily } from "../engine/family";
 import { create as createConstruction } from "../../../construction-core/src/interchange";
-import { sampleSheet } from "./sample-sheet";
+import { sampleSheet, sheetSectionSize } from "./sample-sheet";
 
 export type SignoffFinding = {
   /** "fail" stops the sign-off; "flag" goes to the reviewer. */
@@ -225,7 +225,7 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
 /** The level a sheet section belongs to (sections of 10 cards a level, 1-based section numbers). */
 function levelOfSection(family: QuestionFamily<unknown>, perLevel: number, section?: number): number | undefined {
   if (!section) return undefined;
-  const per = Math.ceil(perLevel / 10);
+  const per = Math.ceil(perLevel / sheetSectionSize(family.levels.length, perLevel));
   return family.levels[Math.floor((section - 1) / per)]?.level;
 }
 
