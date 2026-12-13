@@ -245,3 +245,20 @@ describe("GM8 wording and values", () => {
     expect(spec.constructions[0].distance).toBe(q.values.km / q.values.perCm);
   });
 });
+
+describe("gm8.05 short map form", () => {
+  it("keeps the values and answer of a seed but draws a map at most 3 cm tall", async () => {
+    const { makeQuestion } = await import("../engine/family");
+    const short = { title: "", items: [], map: "short" } as unknown as import("../schema").Card;
+    const heights: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      const q = makeQuestion(mapScale, 2, `short-${i}`, { template: short });
+      const d = q.card.items.find((it) => it.type === "diagram") as unknown as { diagram: { spec: { heightCm: number } } };
+      heights.push(d.diagram.spec.heightCm);
+      expect(mapScale.problems(q.values, 2)).toEqual([]);
+    }
+    expect(Math.max(...heights)).toBeLessThanOrEqual(3);
+    expect(() => makeQuestion(mapScale, 2, "x", { template: { title: "", items: [], map: "tiny" } as never })).toThrow(/map is "short"/);
+  });
+});
+
