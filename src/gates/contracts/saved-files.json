@@ -14283,6 +14283,416 @@
     ],
     "additionalProperties": false
   },
+  "calculator-display": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "const": "calculator-display"
+      },
+      "schemaVersion": {
+        "type": "number",
+        "const": 1
+      },
+      "rendererVersion": {
+        "type": "string",
+        "const": "calculator-display-1"
+      },
+      "document": {
+        "type": "object",
+        "properties": {
+          "display": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string",
+                            "maxLength": 60
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "shown",
+                              "hidden",
+                              "blank"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "state"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "result": {
+                    "anyOf": [
+                      {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "format": {
+                                "type": "string",
+                                "const": "standard"
+                              },
+                              "mantissa": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "shown",
+                                      "hidden",
+                                      "blank"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "state"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "exponent": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "shown",
+                                      "hidden",
+                                      "blank"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "state"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "format",
+                              "mantissa",
+                              "exponent"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "format": {
+                                "type": "string",
+                                "const": "e"
+                              },
+                              "mantissa": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "shown",
+                                      "hidden",
+                                      "blank"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "state"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "exponent": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "shown",
+                                      "hidden",
+                                      "blank"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "state"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "pad": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "format",
+                              "mantissa",
+                              "exponent",
+                              "pad"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "format": {
+                                "type": "string",
+                                "const": "decimal"
+                              },
+                              "value": {
+                                "type": "object",
+                                "properties": {
+                                  "text": {
+                                    "type": "string",
+                                    "maxLength": 60
+                                  },
+                                  "state": {
+                                    "type": "string",
+                                    "enum": [
+                                      "shown",
+                                      "hidden",
+                                      "blank"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "text",
+                                  "state"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "required": [
+                              "format",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "indicators": {
+                    "type": "boolean"
+                  },
+                  "widthMm": {
+                    "type": "number",
+                    "minimum": 40,
+                    "maximum": 120
+                  }
+                },
+                "required": [
+                  "input",
+                  "result",
+                  "indicators",
+                  "widthMm"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "keys": {
+            "maxItems": 24,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "0",
+                        "1",
+                        "2",
+                        "3",
+                        "4",
+                        "5",
+                        "6",
+                        "7",
+                        "8",
+                        "9",
+                        ".",
+                        "×",
+                        "÷",
+                        "+",
+                        "-",
+                        "(",
+                        ")",
+                        "×10^x",
+                        "x^2",
+                        "x^y",
+                        "^",
+                        "(-)",
+                        "=",
+                        "S<>D",
+                        "Ans",
+                        "DEL",
+                        "AC"
+                      ]
+                    },
+                    {
+                      "type": "string",
+                      "const": ""
+                    }
+                  ]
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "shown",
+                    "hidden",
+                    "blank"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "keysPerRow": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          },
+          "lines": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "bold"
+            ]
+          }
+        },
+        "required": [
+          "display",
+          "keys"
+        ],
+        "additionalProperties": false
+      },
+      "title": {
+        "description": "The teacher's name for this diagram. Saved in the editable file; never printed.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "note": {
+        "description": "A free note about this diagram (source, class, intent). Saved in the editable file; never printed.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
+      },
+      "worked": {
+        "description": "Worked-solution notes printed in dark pink on the answers copy only. Positions are mm from the artwork's top-left corner; a note may sit in a margin up to 70 mm beyond any edge.",
+        "minItems": 1,
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "description": "Dark-pink guidance for the worked copy, such as \"Multiply both by 3\". Wraps to widthMm."
+            },
+            "x": {
+              "type": "number",
+              "minimum": -70,
+              "maximum": 500,
+              "description": "Left edge of the note, in mm from the artwork's left edge (negative: in the margin to its left)."
+            },
+            "y": {
+              "type": "number",
+              "minimum": -70,
+              "maximum": 500,
+              "description": "Top of the note, in mm from the artwork's top edge (negative: in the margin above it)."
+            },
+            "widthMm": {
+              "description": "Wrapping width in mm (default 60).",
+              "type": "number",
+              "minimum": 10,
+              "maximum": 200
+            },
+            "leader": {
+              "description": "Only when the note cannot sit right beside its maths: one straight line from the note to this point.",
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 500,
+                  "description": "Leader end, mm from the left edge."
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 500,
+                  "description": "Leader end, mm from the top edge."
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "text",
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "kind",
+      "schemaVersion",
+      "rendererVersion",
+      "document"
+    ],
+    "additionalProperties": false
+  },
   "map": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",

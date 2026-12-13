@@ -303,6 +303,19 @@ const visitors: Record<DiagramKind, (doc: Node, out: AnswerSlot[]) => void> = {
       if (Array.isArray(i.answer)) (i.answer as number[]).forEach((p, j) => out.push(slot(`${at}.answer.${j}`, "hidden", `part ${p}`)));
     });
   },
+  "calculator-display"(doc, out) {
+    const d = isNode(doc.display) ? doc.display : null;
+    const part = (n: unknown, path: string) => {
+      if (!isNode(n)) return;
+      out.push(slot(path, n.state === "hidden" ? "hidden" : n.state === "blank" ? "blank" : "supplied", str(n.text)));
+    };
+    if (d) {
+      part(d.input, "document.display.input");
+      const r = isNode(d.result) ? d.result : null;
+      if (r) for (const k of ["mantissa", "exponent", "value"]) part(r[k], `document.display.result.${k}`);
+    }
+    if (Array.isArray(doc.keys)) (doc.keys as Node[]).forEach((k, j) => out.push(slot(`document.keys.${j}`, k.state === "hidden" ? "hidden" : k.state === "blank" ? "blank" : "supplied", str(k.key))));
+  },
   patterns(doc, out) {
     const p = isNode(doc.pattern) ? doc.pattern : {};
     if (Array.isArray(p.steps)) (p.steps as Node[]).forEach((s, j) => s.state === "draw" && out.push(slot(`document.pattern.steps.${j}`, "hidden", `pattern number ${String(s.n)}`)));

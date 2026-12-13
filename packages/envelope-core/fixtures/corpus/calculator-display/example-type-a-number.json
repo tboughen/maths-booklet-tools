@@ -1,0 +1,38 @@
+{
+ "kind": "calculator-display",
+ "schemaVersion": 1,
+ "rendererVersion": "calculator-display-1",
+ "document": {
+  "display": null,
+  "keys": [
+   {
+    "key": "2",
+    "state": "shown"
+   },
+   {
+    "key": ".",
+    "state": "shown"
+   },
+   {
+    "key": "5",
+    "state": "shown"
+   },
+   {
+    "key": "×10^x",
+    "state": "hidden"
+   },
+   {
+    "key": "(-)",
+    "state": "hidden"
+   },
+   {
+    "key": "4",
+    "state": "hidden"
+   },
+   {
+    "key": "=",
+    "state": "hidden"
+   }
+  ]
+ }
+}

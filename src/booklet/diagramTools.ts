@@ -31,6 +31,7 @@ export const TOOL_STORAGE: Record<DiagramKind, string> = {
   "early-number": "maths-booklet-tools:early-number:v1",
   "fraction-shapes": "maths-booklet-tools:fraction-shapes:v1",
   patterns: "maths-booklet-tools:patterns:v1",
+  "calculator-display": "maths-booklet-tools:calculator-display:v1",
   nets: "maths-booklet-tools:nets:v1",
   "written-method": "maths-booklet-tools:written-method:v1",
   "algebra-tiles": "maths-booklet-tools:algebra-tiles:v1",

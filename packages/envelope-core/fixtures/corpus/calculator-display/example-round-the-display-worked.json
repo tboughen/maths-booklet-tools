@@ -1,0 +1,23 @@
+{
+ "kind": "calculator-display",
+ "schemaVersion": 1,
+ "rendererVersion": "calculator-display-1",
+ "document": {
+  "display": {
+   "input": {
+    "text": "6.7×10^5÷3.1×10^-2",
+    "state": "shown"
+   },
+   "result": {
+    "format": "decimal",
+    "value": {
+     "text": "21612903.23",
+     "state": "shown"
+    }
+   },
+   "indicators": false,
+   "widthMm": 60
+  },
+  "keys": []
+ }
+}

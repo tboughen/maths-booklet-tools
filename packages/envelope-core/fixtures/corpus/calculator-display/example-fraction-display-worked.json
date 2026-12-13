@@ -1,0 +1,27 @@
+{
+ "kind": "calculator-display",
+ "schemaVersion": 1,
+ "rendererVersion": "calculator-display-1",
+ "document": {
+  "display": {
+   "input": {
+    "text": "{8.4×10^4/3.2×10^5}",
+    "state": "shown"
+   },
+   "result": {
+    "format": "standard",
+    "mantissa": {
+     "text": "2.625",
+     "state": "shown"
+    },
+    "exponent": {
+     "text": "-1",
+     "state": "shown"
+    }
+   },
+   "indicators": false,
+   "widthMm": 60
+  },
+  "keys": []
+ }
+}

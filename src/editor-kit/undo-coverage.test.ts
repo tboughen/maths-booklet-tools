@@ -42,6 +42,7 @@ const undoRegistry: Record<string, string> = {
   "early-number": "early-number/EarlyNumberPage.tsx",
   "fraction-shapes": "fraction-shapes/FractionShapesPage.tsx",
   patterns: "patterns/PatternsPage.tsx",
+  "calculator-display": "calculator-display/CalculatorDisplayPage.tsx",
   nets: "nets/NetsPage.tsx",
   "algebra-tiles": "algebra-tiles/AlgebraTilesPage.tsx",
   "sample-space": "sample-space/SampleSpacePage.tsx",

@@ -56,13 +56,15 @@ describe("diagram tools opened from a booklet card", () => {
     expect(localStorage.getItem("maths-booklet-tools:booklet:diagram-copies")).toBeNull();
   });
 
-  it("starts a new diagram of every family", () => {
+  // Renders the booklet once per family, so its time grows with every new tool (34 families: about 5 s on CI).
+  it("starts a new diagram of every family", { timeout: 30_000 }, () => {
+    // The booklet before any diagram is added: validated and rendered once, not once per family.
+    const b = validateBooklet(a7Booklet);
+    const before = renderBooklet(b).issues.length;
     for (const kind of DIAGRAM_KINDS) {
       expect(() => diagramEnvelope({ tool: kind, envelope: freshDiagram(kind) as Record<string, unknown> }), kind).not.toThrow();
       // Added to a card as the Add menu does, the booklet stays valid. A tool's starting size may be wider than a
       // half-width card: then the layout check says so with the fix (diagrams are never shrunk), and nothing else.
-      const b = validateBooklet(a7Booklet);
-      const before = renderBooklet(b).issues.length;
       const next = validateBooklet(addItem(b, 0, 0, 0, { type: "diagram", diagram: { tool: kind, envelope: freshDiagram(kind) as Record<string, unknown> } } as never));
       const issues = renderBooklet(next).issues.slice(before);
       expect(issues.every((i) => /never shrunk/.test(i.message)), `${kind}: ${issues.map((i) => i.message).join(" ")}`).toBe(true);
