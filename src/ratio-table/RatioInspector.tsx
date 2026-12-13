@@ -14,6 +14,7 @@ import { NumberInput } from "./NumberInput";
 import { HeadingInput } from "./HeadingInput";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { headingText, headingFromText } from "./headingText";
+import { isNarrow } from "../../packages/ratio-table-core/src/svg";
 
 export function RatioInspector({
   document,
@@ -282,6 +283,24 @@ export function RatioInspector({
           <p className="panel-note">
             The pupil copy keeps this table&apos;s space as blank paper. The
             answers copy prints the whole table in the answer colour.
+          </p>
+        )}
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={document.narrow === true}
+            disabled={pendingInputs}
+            onChange={(event) =>
+              onAction([{ op: "set_narrow", narrow: event.target.checked }])
+            }
+          />
+          Narrow columns (small slots)
+        </label>
+        {document.narrow && (
+          <p className="panel-note">
+            {isNarrow(document)
+              ? "Columns are as wide as their headings and numbers, and the arrows sit closer. Text, rows and answer lines keep their size."
+              : "A two-column table headed with letters keeps its lesson layout."}
           </p>
         )}
         {document.mode === "simple" && (

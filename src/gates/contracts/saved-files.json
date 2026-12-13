@@ -9662,6 +9662,9 @@
           },
           "answerOnly": {
             "type": "boolean"
+          },
+          "narrow": {
+            "type": "boolean"
           }
         },
         "required": [

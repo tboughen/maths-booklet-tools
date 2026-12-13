@@ -28,6 +28,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     showOperations: "Whether the operations beside the arrows print.",
     lines,
     answerOnly: "true: the table prints on the answers copy only; pupils get blank space.",
+    narrow: "true: columns sized to headings and numbers, for a small slot (x | y tables unchanged).",
     columns: "Compact form: the column headings, such as [\"x →\", \"y ↑\"]; \"[x →]\" hidden; a gradient table always uses y ↑, with a negative movement for a line going down.",
     table: "Compact form: one array of cell strings per row (\"3\", \"\" empty, \"_\" answer line, \"[3]\" hidden answer).",
     steps: "Compact form: the step between rows, \"× 2\" or \"÷ 2\", in brackets to hide it.",
