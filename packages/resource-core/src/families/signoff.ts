@@ -222,7 +222,7 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
   };
 }
 
-/** The level a sheet section belongs to (sections of 10 cards a level, 1-based section numbers). */
+/** The level a sheet section belongs to (sections of 10 cards a level, or 16 for many levels; 1-based numbers). */
 function levelOfSection(family: QuestionFamily<unknown>, perLevel: number, section?: number): number | undefined {
   if (!section) return undefined;
   const per = Math.ceil(perLevel / sheetSectionSize(family.levels.length, perLevel));

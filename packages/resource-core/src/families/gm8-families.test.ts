@@ -19,7 +19,7 @@ const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [perpendicularBisector as QuestionFamily<unknown>, [21, 100]],
   [angleBisector as QuestionFamily<unknown>, [50, 100, 40]],
-  [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
+  [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60, 30, 30]],
   [mapConstructions as QuestionFamily<unknown>, [1000, 2000, 1500]],
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
@@ -123,6 +123,24 @@ describe("GM8 wording and values", () => {
       expect(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - q.values.mapCm)).toBeLessThan(0.02);
       expect(spec.objects ?? []).toEqual([]);
       expect(JSON.stringify(q.card)).not.toContain(`${q.values.mapCm} cm`);
+    }
+  });
+
+  it("map scales v4: draw to scale gives a blank 8 by 6 cm grid; mark a point puts the answer cross alongCm from A", () => {
+    type Spec = { widthCm: number; heightCm: number; grid: string; points: { id: string; x: number; y: number; answer?: boolean }[]; objects: { answer?: boolean }[] };
+    const spec = (q: { card: { items: unknown[] } }) => (q.card.items.find((x) => (x as { type: string }).type === "diagram") as { diagram: { spec: Spec } }).diagram.spec;
+    for (let i = 0; i < 50; i++) {
+      const d = makeQuestion(mapScale, 5, `d${i}`), s = spec(d);
+      expect([s.widthCm, s.heightCm, s.grid]).toEqual([8, 6, "cm"]);
+      expect(s.points.every((p) => p.answer) && s.objects.every((o) => o.answer)).toBe(true);
+      const xs = s.points.map((p) => p.x), ys = s.points.map((p) => p.y);
+      expect(`${Math.max(...xs) - Math.min(...xs)} cm by ${Math.max(...ys) - Math.min(...ys)} cm`).toBe(d.answer);
+      const r = makeQuestion(mapScale, 6, `r${i}`), t = spec(r);
+      const [a, b, c] = t.points;
+      expect([a.answer, b.answer, c.answer]).toEqual([undefined, undefined, true]);
+      expect(Math.abs(Math.hypot(c.x - a.x, c.y - a.y) - (r.values.alongCm ?? 0))).toBeLessThan(0.01);
+      expect(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - r.values.mapCm)).toBeLessThan(0.01);
+      expect(JSON.stringify(r.card.items.filter((x) => x.type === "text"))).not.toContain(" cm");
     }
   });
 
