@@ -1,0 +1,31 @@
+{
+ "kind": "measures",
+ "schemaVersion": 1,
+ "rendererVersion": "measures-1",
+ "document": {
+  "picture": {
+   "type": "compare",
+   "style": "objects",
+   "object": "pencil",
+   "items": [
+    {
+     "size": 6,
+     "offsetCm": 0
+    },
+    {
+     "size": 9,
+     "offsetCm": 0
+    },
+    {
+     "size": 4,
+     "offsetCm": 0
+    }
+   ],
+   "cubeMm": 10,
+   "ringed": [
+    1
+   ],
+   "answer": []
+  }
+ }
+}

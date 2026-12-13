@@ -206,6 +206,12 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     sequence: "A key sequence such as \"3.2 ×10^x 5 =\" instead of keys; numbers split into digit keys.",
     lines,
   },
+  measures: {
+    example,
+    worked,
+    picture: "One picture: {type:\"ruler\", objectCm, startCm?, object?, lengthCm?, mm?, ruler?, reading?}, {type:\"compare\", sizes, style?, object?, offsetsCm?, cubeMm?, ringed?, answer?}, {type:\"dial\", max, major, value, unit?, minor?, sizeMm?, reading?} or {type:\"balance\", heavier, loads?, ringed?, answer?}.",
+    lines,
+  },
   patterns: {
     example,
     worked,

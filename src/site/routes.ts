@@ -40,6 +40,7 @@ export const toolIds = [
   "fraction-shapes",
   "patterns",
   "calculator-display",
+  "measures",
 ] as const;
 export type ToolId = (typeof toolIds)[number];
 /** Pages a link can point to. */

@@ -316,6 +316,12 @@ const visitors: Record<DiagramKind, (doc: Node, out: AnswerSlot[]) => void> = {
     }
     if (Array.isArray(doc.keys)) (doc.keys as Node[]).forEach((k, j) => out.push(slot(`document.keys.${j}`, k.state === "hidden" ? "hidden" : k.state === "blank" ? "blank" : "supplied", str(k.key))));
   },
+  measures(doc, out) {
+    const p = isNode(doc.picture) ? doc.picture : {};
+    if (isNode(p.reading)) shown(p.reading, "document.picture.reading", out);
+    // Letters ringed only on the answers copy (longest, tallest, heavier).
+    if (Array.isArray(p.answer)) (p.answer as number[]).forEach((k, j) => out.push(slot(`document.picture.answer.${j}`, "hidden", `ring ${"ABC"[k] ?? k}`)));
+  },
   patterns(doc, out) {
     const p = isNode(doc.pattern) ? doc.pattern : {};
     if (Array.isArray(p.steps)) (p.steps as Node[]).forEach((s, j) => s.state === "draw" && out.push(slot(`document.pattern.steps.${j}`, "hidden", `pattern number ${String(s.n)}`)));

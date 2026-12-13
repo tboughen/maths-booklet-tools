@@ -57,6 +57,8 @@ import * as patterns from "../../packages/pattern-core/src/index";
 import { printFacts as patternsPrintFacts } from "../../packages/pattern-core/src/interchange";
 import * as calculator from "../../packages/calculator-core/src/index";
 import { printFacts as calculatorPrintFacts } from "../../packages/calculator-core/src/interchange";
+import * as measures from "../../packages/measure-core/src/index";
+import { printFacts as measuresPrintFacts } from "../../packages/measure-core/src/interchange";
 import * as nets from "../../packages/net-core/src/index";
 import { printFacts as netsPrintFacts } from "../../packages/net-core/src/interchange";
 import * as at from "../../packages/algebra-tile-core/src/index";
@@ -112,6 +114,7 @@ export type DiagramSource =
   | { kind: "fraction-shapes"; envelope: fractions.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "patterns"; envelope: patterns.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "calculator-display"; envelope: calculator.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "measures"; envelope: measures.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "nets"; envelope: nets.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "algebra-tiles"; envelope: at.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "sample-space"; envelope: ss.Envelope; outputView?: "pupil" | "answer" }
@@ -208,6 +211,10 @@ function familyPrintInfo(source: DiagramSource, crop?: Crop) {
   if (source.kind === "patterns") {
     const view = source.outputView ?? "pupil", g = patterns.layout(patterns.forView(source.envelope, view));
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: patternsPrintFacts(source.envelope, view) };
+  }
+  if (source.kind === "measures") {
+    const view = source.outputView ?? "pupil", g = measures.layout(measures.forView(source.envelope, view));
+    return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: measuresPrintFacts(source.envelope, view) };
   }
   if (source.kind === "money") {
     const view = source.outputView ?? "pupil", g = money.layout(money.forView(source.envelope, view));

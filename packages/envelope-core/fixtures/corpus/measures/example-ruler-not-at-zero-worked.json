@@ -1,0 +1,20 @@
+{
+ "kind": "measures",
+ "schemaVersion": 1,
+ "rendererVersion": "measures-1",
+ "document": {
+  "picture": {
+   "type": "ruler",
+   "lengthCm": 10,
+   "mm": false,
+   "ruler": true,
+   "object": "crayon",
+   "startCm": 2,
+   "objectCm": 6,
+   "reading": {
+    "text": "6",
+    "show": "show"
+   }
+  }
+ }
+}

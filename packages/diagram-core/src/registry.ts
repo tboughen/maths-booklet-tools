@@ -54,6 +54,8 @@ import * as patterns from "../../pattern-core/src/index";
 import * as patternsIo from "../../pattern-core/src/interchange";
 import * as calculator from "../../calculator-core/src/index";
 import * as calculatorIo from "../../calculator-core/src/interchange";
+import * as measures from "../../measure-core/src/index";
+import * as measuresIo from "../../measure-core/src/interchange";
 import * as map from "../../map-core/src/index";
 import * as mapIo from "../../map-core/src/interchange";
 import * as nets from "../../net-core/src/index";
@@ -99,6 +101,7 @@ export const DIAGRAM_KINDS = [
   "fraction-shapes",
   "patterns",
   "calculator-display",
+  "measures",
   "nets",
   "written-method",
   "algebra-tiles",
@@ -584,6 +587,25 @@ export const FAMILIES: Record<DiagramKind, DiagramFamily> = {
     revise: (input) => calculatorIo.revise(input),
     hash: calculator.hash,
     svg: (e, view) => calculator.renderSvg(calculator.forView(e, view, true)),
+  }),
+  measures: family<measures.Envelope>({
+    kind: "measures",
+    label: "measures diagram",
+    summary: "Reading lengths and scales (Entry Level): a true-size cm ruler under a line, pencil, crayon, worm or ribbon (from 0 or not), a line to measure with a ruler, objects or cube towers lettered A, B, C to compare, a kg or g scale dial with a pointer, and a two-pan balance; readings blank or hidden, letters ringed on the answers copy.",
+    route: "/tools/measures",
+    answerView: true,
+    envelopeSchema: measures.envelopeSchema,
+    createSchema: measuresIo.createSchema,
+    revisionSchema: measuresIo.revisionSchema,
+    validate: (raw, view) => {
+      const e = measures.validate(raw);
+      check(measures.exportIssue(measures.forView(e, view)));
+      return e;
+    },
+    create: (input) => measuresIo.create(input),
+    revise: (input) => measuresIo.revise(input),
+    hash: measures.hash,
+    svg: (e, view) => measures.renderSvg(measures.forView(e, view, true)),
   }),
   "early-number": family<earlyNumber.Envelope>({
     kind: "early-number",
