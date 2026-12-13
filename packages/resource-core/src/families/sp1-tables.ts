@@ -18,32 +18,33 @@ import {
 /* ------------------------------------------------------------------------------------------------------------ */
 
 /**
- * A frequency table's context: the survey sentence (who asked how many), the first column's heading, its values (in
- * table order), and for numbers a short name for the product column and a total's words ("the total number of pets").
+ * A frequency table's context: the survey sentence (who asked how many; `some` without the number, for a question
+ * that asks how many altogether), the first column's heading, its values (in table order), and for numbers a short
+ * name for the product column and a total's words ("the total number of pets").
  */
 type TableCtx = {
-  id: string; ask: string; heading: string; values: readonly (number | string)[]; numeric: boolean;
+  id: string; ask: string; some: string; heading: string; values: readonly (number | string)[]; numeric: boolean;
   short?: string; totalWords?: string; who: string; more?: string;
 };
 const NUMERIC: TableCtx[] = [
-  { id: "pets", ask: "{name} asked {n} students how many pets they have.", heading: "Number of pets", values: [0, 1, 2, 3, 4], numeric: true, short: "pets", totalWords: "the total number of pets", who: "students" },
-  { id: "goals", ask: "{name} recorded the number of goals a team scored in each of {n} matches.", heading: "Number of goals", values: [0, 1, 2, 3, 4, 5], numeric: true, short: "goals", totalWords: "the total number of goals scored", who: "matches" },
-  { id: "siblings", ask: "{name} asked {n} students how many brothers and sisters (siblings) they have.", heading: "Number of siblings", values: [0, 1, 2, 3, 4], numeric: true, short: "siblings", totalWords: "the total number of siblings", who: "students" },
-  { id: "car", ask: "{name} counted the number of people in each of {n} cars.", heading: "Number of people", values: [1, 2, 3, 4, 5], numeric: true, short: "people", totalWords: "the total number of people in the cars", who: "cars" },
-  { id: "dice", ask: "{name} rolled a dice {n} times.", heading: "Score", values: [1, 2, 3, 4, 5, 6], numeric: true, short: "score", totalWords: "the total of all the scores", who: "rolls" },
-  { id: "books", ask: "{name} asked {n} students how many books they read in the holiday.", heading: "Number of books", values: [0, 1, 2, 3, 4, 5], numeric: true, short: "books", totalWords: "the total number of books read", who: "students" },
-  { id: "shoe", ask: "{name} recorded the shoe sizes of {n} students.", heading: "Shoe size", values: [3, 4, 5, 6, 7, 8], numeric: true, short: "shoe size", who: "students" },
-  { id: "sweets", ask: "{name} counted the sweets in each of {n} bags.", heading: "Number of sweets", values: [20, 21, 22, 23, 24], numeric: true, short: "sweets", totalWords: "the total number of sweets", who: "bags" },
-  { id: "quiz", ask: "{name} recorded the scores of {n} students in a quiz marked out of 10.", heading: "Score", values: [5, 6, 7, 8, 9, 10], numeric: true, short: "score", totalWords: "the total of all the scores", who: "students" },
-  { id: "age", ask: "{name} recorded the ages of the {n} children in a club.", heading: "Age (years)", values: [11, 12, 13, 14, 15], numeric: true, short: "age", who: "children" },
-  { id: "sleep", ask: "{name} asked {n} students how many hours they slept last night.", heading: "Hours of sleep", values: [6, 7, 8, 9, 10], numeric: true, short: "hours of sleep", totalWords: "the total number of hours slept", who: "students" },
+  { id: "pets", ask: "{name} asked {n} students how many pets they have.", some: "{name} asked some students how many pets they have.", heading: "Number of pets", values: [0, 1, 2, 3, 4], numeric: true, short: "pets", totalWords: "the total number of pets", who: "students" },
+  { id: "goals", ask: "{name} recorded the number of goals a team scored in each of {n} matches.", some: "{name} recorded the number of goals a team scored in each of its matches last season.", heading: "Number of goals", values: [0, 1, 2, 3, 4, 5], numeric: true, short: "goals", totalWords: "the total number of goals scored", who: "matches" },
+  { id: "siblings", ask: "{name} asked {n} students how many brothers and sisters (siblings) they have.", some: "{name} asked some students how many brothers and sisters (siblings) they have.", heading: "Number of siblings", values: [0, 1, 2, 3, 4], numeric: true, short: "siblings", totalWords: "the total number of siblings", who: "students" },
+  { id: "car", ask: "{name} counted the number of people in each of {n} cars.", some: "{name} counted the number of people in each car that drove past the school gate.", heading: "Number of people", values: [1, 2, 3, 4, 5], numeric: true, short: "people", totalWords: "the total number of people in the cars", who: "cars" },
+  { id: "dice", ask: "{name} rolled a dice {n} times.", some: "{name} rolled a dice lots of times.", heading: "Score", values: [1, 2, 3, 4, 5, 6], numeric: true, short: "score", totalWords: "the total of all the scores", who: "rolls" },
+  { id: "books", ask: "{name} asked {n} students how many books they read in the holiday.", some: "{name} asked some students how many books they read in the holiday.", heading: "Number of books", values: [0, 1, 2, 3, 4, 5], numeric: true, short: "books", totalWords: "the total number of books read", who: "students" },
+  { id: "shoe", ask: "{name} recorded the shoe sizes of {n} students.", some: "{name} recorded the shoe sizes of some students.", heading: "Shoe size", values: [3, 4, 5, 6, 7, 8], numeric: true, short: "shoe size", who: "students" },
+  { id: "sweets", ask: "{name} counted the sweets in each of {n} bags.", some: "{name} counted the sweets in some bags.", heading: "Number of sweets", values: [20, 21, 22, 23, 24], numeric: true, short: "sweets", totalWords: "the total number of sweets", who: "bags" },
+  { id: "quiz", ask: "{name} recorded the scores of {n} students in a quiz marked out of 10.", some: "{name} recorded the scores of some students in a quiz marked out of 10.", heading: "Score", values: [5, 6, 7, 8, 9, 10], numeric: true, short: "score", totalWords: "the total of all the scores", who: "students" },
+  { id: "age", ask: "{name} recorded the ages of the {n} children in a club.", some: "{name} recorded the ages of the children in a club.", heading: "Age (years)", values: [11, 12, 13, 14, 15], numeric: true, short: "age", who: "children" },
+  { id: "sleep", ask: "{name} asked {n} students how many hours they slept last night.", some: "{name} asked some students how many hours they slept last night.", heading: "Hours of sleep", values: [6, 7, 8, 9, 10], numeric: true, short: "hours of sleep", totalWords: "the total number of hours slept", who: "students" },
 ];
 const WORDY: TableCtx[] = [
-  { id: "fruit", ask: "{name} asked {n} students to choose their favourite fruit.", heading: "Fruit", values: ["Apple", "Banana", "Orange", "Pear", "Grape"], numeric: false, who: "students" },
-  { id: "travel", ask: "{name} asked {n} students how they travel to school.", heading: "Way to school", values: ["Walk", "Bus", "Car", "Bike"], numeric: false, who: "students" },
-  { id: "colour", ask: "{name} recorded the colour of {n} cars in a car park.", heading: "Colour", values: ["Red", "Blue", "Black", "Silver", "White"], numeric: false, who: "cars" },
-  { id: "pet", ask: "{name} asked {n} students which pet they would most like.", heading: "Pet", values: ["Dog", "Cat", "Rabbit", "Fish", "Horse"], numeric: false, who: "students" },
-  { id: "sport", ask: "{name} asked {n} students to choose their favourite sport.", heading: "Sport", values: ["Football", "Netball", "Hockey", "Tennis", "Rugby"], numeric: false, who: "students" },
+  { id: "fruit", ask: "{name} asked {n} students to choose their favourite fruit.", some: "{name} asked some students to choose their favourite fruit.", heading: "Fruit", values: ["Apple", "Banana", "Orange", "Pear", "Grape"], numeric: false, who: "students" },
+  { id: "travel", ask: "{name} asked {n} students how they travel to school.", some: "{name} asked some students how they travel to school.", heading: "Way to school", values: ["Walk", "Bus", "Car", "Bike"], numeric: false, who: "students" },
+  { id: "colour", ask: "{name} recorded the colour of {n} cars in a car park.", some: "{name} recorded the colours of some cars in a car park.", heading: "Colour", values: ["Red", "Blue", "Black", "Silver", "White"], numeric: false, who: "cars" },
+  { id: "pet", ask: "{name} asked {n} students which pet they would most like.", some: "{name} asked some students which pet they would most like.", heading: "Pet", values: ["Dog", "Cat", "Rabbit", "Fish", "Horse"], numeric: false, who: "students" },
+  { id: "sport", ask: "{name} asked {n} students to choose their favourite sport.", some: "{name} asked some students to choose their favourite sport.", heading: "Sport", values: ["Football", "Netball", "Hockey", "Tennis", "Rugby"], numeric: false, who: "students" },
 ];
 const ALL_CTX = [...NUMERIC, ...WORDY];
 const ctxOf = (id: string) => ALL_CTX.find((c) => c.id === id)!;
@@ -62,7 +63,18 @@ const countOf = (n: number, short: string) => `${n} ${n === 1 ? (ONE[short] ?? s
 /** A frequency table's values: the context, the frequencies (one a row, in table order) and a name. */
 type Freq = { ctx: string; f: number[]; name: string };
 const total = (f: readonly number[]) => f.reduce((a, b) => a + b, 0);
-const drawFreq = (r: Random, c: TableCtx, lo: number, hi: number): Freq => ({ ctx: c.id, f: c.values.map(() => r.int(lo, hi)), name: r.pick(NAMES) });
+/**
+ * How common each row is, for contexts where an even spread is not believable: a team scores 0 to 2 goals in most
+ * matches and 5 goals rarely; most cars carry 1 or 2 people. Such a table takes one size from lo to hi, then each row
+ * is the size times its weight, give or take a quarter (never below lo), so the mode is always a common value.
+ */
+const SHAPE: Record<string, readonly number[]> = { goals: [0.75, 1, 0.8, 0.45, 0.25, 0.12], car: [1, 0.85, 0.5, 0.4, 0.15] };
+function drawFreq(r: Random, c: TableCtx, lo: number, hi: number): Freq {
+  const w = SHAPE[c.id];
+  if (!w) return { ctx: c.id, f: c.values.map(() => r.int(lo, hi)), name: r.pick(NAMES) };
+  const size = r.int(Math.max(lo, 4), hi + 2);
+  return { ctx: c.id, f: w.map((x) => { const s = Math.max(1, Math.round((x * size) / 4)); return Math.max(lo, Math.round(x * size) + r.int(-s, s)); }), name: r.pick(NAMES) };
+}
 /** The data a table counts, as a list (row by row): for the checks that work from the list. */
 const expand = (v: Freq) => ctxOf(v.ctx).values.flatMap((x, i) => Array.from({ length: v.f[i] }, () => x));
 const freqTable = (c: TableCtx, cells: (i: number) => Cell[], extra: string[] = []): Item =>
@@ -106,9 +118,9 @@ const readCheck = (v: Extract<FtValues, { kind: "read" }>): number => {
 };
 const readQuestion = (v: Extract<FtValues, { kind: "read" }>): string => {
   const c = ctxOf(v.ctx), vals = c.values;
-  if (v.q === "total") return `How many ${c.who} are in the table altogether?`;
-  if (v.q === "diff") return `How many more ${c.who} chose ${String(vals[v.a]).toLowerCase()} than ${String(vals[v.b]).toLowerCase()}?`;
+  if (v.q === "total") return c.id === "dice" ? `How many times did ${v.name} roll the dice?` : c.id === "goals" ? "How many matches did the team play?" : `How many ${c.who} are in the table altogether?`;
   const thing = c.short!;
+  if (v.q === "diff") return diffQuestion(c, vals[v.a], vals[v.b]);
   const val = vals[v.a] as number;
   if (c.id === "goals") return v.q === "more" ? `In how many matches did the team score more than ${countOf(val, "goals")}?` : v.q === "atLeast" ? `In how many matches did the team score at least ${val} goals?` : `In how many matches did the team score fewer than ${val} goals?`;
   if (c.id === "dice") return v.q === "more" ? `How many times was the score more than ${val}?` : v.q === "atLeast" ? `How many times was the score ${val} or more?` : `How many times was the score less than ${val}?`;
@@ -121,6 +133,26 @@ const readQuestion = (v: Extract<FtValues, { kind: "read" }>): string => {
   const verb = VERB[c.id];
   return v.q === "more" ? `How many ${c.who} ${verb} more than ${countOf(val, thing)}?` : v.q === "atLeast" ? `How many ${c.who} ${verb} ${val} or more ${thing}?` : `How many ${c.who} ${verb} fewer than ${val} ${thing}?`;
 };
+
+/** "How many more ... than ...?" in each context's own words ("chose" only where people chose). */
+function diffQuestion(c: TableCtx, a: number | string, b: number | string): string {
+  const x = String(a).toLowerCase(), y = String(b).toLowerCase();
+  const go = (w: string) => (w === "walk" ? "walk" : `come by ${w}`);
+  switch (c.id) {
+    case "goals": return `In how many more matches did the team score ${countOf(a as number, "goals")} than ${countOf(b as number, "goals")}?`;
+    case "dice": return `How many more times was the score ${a} than ${b}?`;
+    case "shoe": return `How many more students have shoe size ${a} than shoe size ${b}?`;
+    case "quiz": return `How many more students scored ${a} than ${b}?`;
+    case "age": return `How many more children are aged ${a} than aged ${b}?`;
+    case "sweets": return `How many more bags had ${a} sweets than ${b} sweets?`;
+    case "sleep": return `How many more students slept for ${a} hours than for ${b} hours?`;
+    case "car": return `How many more cars had ${countOf(a as number, "people")} in them than ${countOf(b as number, "people")}?`;
+    case "pets": case "siblings": case "books": return `How many more students ${VERB[c.id]} ${countOf(a as number, c.short!)} than ${countOf(b as number, c.short!)}?`;
+    case "colour": return `How many more cars were ${x} than ${y}?`;
+    case "travel": return `How many more students ${go(x)} than ${go(y)}?`;
+    default: return `How many more students chose ${x} than ${y}?`;
+  }
+}
 
 const ftLevels: Level<FtValues>[] = [
   { level: 1, name: "Tally to frequency", adds: "Count the tally marks in each row and write the frequency.",
@@ -183,7 +215,8 @@ export const sp107FrequencyTable: QuestionFamily<FtValues> = {
   features: (v): Features => ({ kind: v.kind, ctx: v.ctx, ...(v.kind === "read" ? { q: v.q } : {}) }),
   card(v, template) {
     const help = helpOf(template), starter = starterOf(template), c = ctxOf(v.ctx), n = total(v.f);
-    const items: Item[] = [text(askOf(c, v.name, n))];
+    // A question on how many altogether leaves the number out of the survey sentence, which would give it away.
+    const items: Item[] = [text(v.kind === "read" && v.q === "total" ? c.some.replace("{name}", v.name) : askOf(c, v.name, n))];
     if (v.kind === "tally") {
       items.push(text("The tally chart shows the results."), freqTable(c, (i) => [tallyCell(v.f[i], "supplied"), hidden(String(v.f[i]))], ["Tally", "Frequency"]), text("Complete the frequency column."));
       return card(items);
@@ -303,8 +336,22 @@ const modeFtLevels: Level<ModeFtValues>[] = [
     draw: (r) => ({ form: "numbers", ...drawFreq(r, r.pick(NUMERIC), 1, 12) }) },
   { level: 2, name: "Tally marks and words", adds: "The frequencies are tally marks to count; the values may be words.",
     draw: (r) => ({ form: "tally", ...drawFreq(r, r.pick(ALL_CTX), 1, 13) }) },
-  { level: 3, name: "After more results", adds: "More results are added to one row: work out the new frequencies, then the mode.",
-    draw(r) { const c = r.pick(ALL_CTX); const v = drawFreq(r, c, 2, 12); return { form: "more", ...v, extra: { row: r.int(0, c.values.length - 1), k: r.int(2, 6) } }; } },
+  { level: 3, name: "After more results", adds: "More results are added to one row: work out the new frequencies, then the mode (it may change, or stay the same).",
+    draw(r) {
+      // About half the cards: the new results overtake the old mode; the rest: they add to another row but stay below
+      // it, so the mode does not change. Either way the added row is never the old mode's row, so the answer cannot be
+      // copied from the sentence. Contexts with a believable shape (goals, people in a car) add only to common rows.
+      const c = r.pick(ALL_CTX), v = drawFreq(r, c, 2, 12), top = topRow(v.f);
+      if (top < 0) return null;
+      const rows = c.values.map((_, i) => i).filter((i) => i !== top && (SHAPE[c.id]?.[i] ?? 1) >= 0.75);
+      if (!rows.length) return null;
+      const row = r.pick(rows), gapTo = v.f[top] - v.f[row];
+      const overtake = r.chance(0.5);
+      if (!overtake && gapTo < 3) return null;
+      const k = overtake ? gapTo + r.int(1, 3) : r.int(2, gapTo - 1);
+      if (k < 2 || k > 8) return null;
+      return { form: "more", ...v, extra: { row, k } };
+    } },
 ];
 
 export const sp109ModeFrequency: QuestionFamily<ModeFtValues> = {
@@ -318,7 +365,7 @@ export const sp109ModeFrequency: QuestionFamily<ModeFtValues> = {
     if (c.numeric && v.f.includes(c.values[topRow(v.f)] as number)) out.push("The mode's value is not also a frequency in the table (no muddle between them).");
     if (v.form === "more") {
       if (modeRow(v) < 0) out.push("One value has the highest frequency after the new results.");
-      if (modeRow(v) === topRow(v.f)) out.push("The new results change the mode.");
+      if (v.extra!.row === topRow(v.f)) out.push("The new results go to a row that is not the old mode.");
       const after = v.f.map((x, i) => (i === v.extra!.row ? x + v.extra!.k : x));
       if (c.numeric && after.includes(c.values[modeRow(v)] as number)) out.push("The new mode is not also a frequency.");
     }
@@ -327,7 +374,7 @@ export const sp109ModeFrequency: QuestionFamily<ModeFtValues> = {
   answer: (v) => vText(ctxOf(v.ctx).values[modeRow(v)]),
   check: modeFromList,
   key: (v) => `${v.form}:${v.ctx}:${v.f.join(",")}${v.extra ? `:${v.extra.row}+${v.extra.k}` : ""}`,
-  features: (v): Features => ({ form: v.form, ctx: v.ctx, row: modeRow(v) }),
+  features: (v): Features => ({ form: v.form, ctx: v.ctx, row: modeRow(v), ...(v.extra ? { changes: modeRow(v) === v.extra.row ? "yes" : "no" } : {}) }),
   card(v, template) {
     const help = helpOf(template), starter = starterOf(template), c = ctxOf(v.ctx), n = total(v.f);
     const cells = (i: number): Cell[] => [v.form === "tally" ? tallyCell(v.f[i], "supplied") : given(String(v.f[i]))];

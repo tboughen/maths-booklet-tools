@@ -200,9 +200,15 @@ export const runWidth = (r: Run, size: number) =>
 export const lineWidth = (l: Line, size: number) => l.reduce((w, r) => w + runWidth(r, size), 0);
 export const plainWidth = (s: string, size: number, style: FontStyle = "regular") => runWidth({ text: s, style }, size);
 
-/** Greedy word wrap that keeps each word's runs together. A word wider than the line stays whole on its own line. */
+/**
+ * Greedy word wrap that keeps each word's runs together. A word wider than the line stays whole on its own line.
+ * A run of spaces between two words on the same line keeps its width (a list's wide gap, booklet rule N47, "4,   7");
+ * spaces at a line break are dropped.
+ */
 export function wrap(source: string, size: number, width: number, base: FontStyle = "regular", maths = false): Line[] {
   const words: Run[][] = [[]];
+  // gaps[i]: how many spaces come before words[i].
+  const gaps: number[] = [0];
   for (const run of parseRuns(source, base, maths)) {
     if (run.frac) {
       words[words.length - 1].push(run);
@@ -210,29 +216,32 @@ export function wrap(source: string, size: number, width: number, base: FontStyl
     }
     const parts = run.text.split(/( )/);
     for (const part of parts) {
-      if (part === " ") words.push([]);
-      else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}) });
+      if (part === " ") {
+        if (words[words.length - 1].length) { words.push([]); gaps.push(1); }
+        else gaps[gaps.length - 1]++;
+      } else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}) });
     }
   }
   const lines: Line[] = [];
   let line: Line = [];
   let w = 0;
   const space = advance(" ") * size;
-  for (const word of words) {
-    if (!word.length) continue;
+  words.forEach((word, i) => {
+    if (!word.length) return;
     const ww = lineWidth(word, size);
-    if (line.length && w + space + ww > width) {
+    const gap = Math.max(1, gaps[i]);
+    if (line.length && w + space * gap + ww > width) {
       lines.push(line);
       line = [];
       w = 0;
     }
     if (line.length) {
-      line.push({ text: " ", style: "regular" });
-      w += space;
+      line.push({ text: " ".repeat(gap), style: "regular" });
+      w += space * gap;
     }
     line.push(...word);
     w += ww;
-  }
+  });
   if (line.length || !lines.length) lines.push(line);
   return lines;
 }

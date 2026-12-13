@@ -20,7 +20,8 @@ import {
 /** What two people did several times: low: true when a smaller value is better (times). */
 type PairCtx = { id: string; did: string; what: string; unit: string; lo: number; hi: number; dp: number; low?: true };
 const PAIRS: PairCtx[] = [
-  { id: "darts", did: "{a} and {b} each throw {n} darts.", what: "Here are their scores.", unit: "", lo: 5, hi: 60, dp: 0 },
+  // Three-dart totals: every whole number from 20 to 140 can be scored with three darts (one dart cannot score 37).
+  { id: "darts", did: "{a} and {b} each have {n} turns at darts, throwing three darts in each turn.", what: "Here are their scores for each turn.", unit: "", lo: 20, hi: 140, dp: 0 },
   { id: "tests", did: "{a} and {b} each take {n} spelling tests, marked out of 20.", what: "Here are their marks.", unit: "", lo: 4, hi: 20, dp: 0 },
   { id: "bowling", did: "{a} and {b} each play {n} games of bowling.", what: "Here are their scores.", unit: "", lo: 60, hi: 180, dp: 0 },
   { id: "golf", did: "{a} and {b} each hit {n} golf balls.", what: "Here are the distances, in metres.", unit: "m", lo: 80, hi: 190, dp: 0 },
@@ -149,7 +150,7 @@ export const sp110RangeSpread: QuestionFamily<SpreadValues> = {
     if (help !== "none") items.push(answerRow(decText(rangeOf(v.a), c.dp), `${a}:`, unit), answerRow(decText(rangeOf(v.b), c.dp), `${b}:`, unit));
     else items.push(working(10), answerRow(decText(rangeOf(v.a), c.dp), `${a}:`, unit), answerRow(decText(rangeOf(v.b), c.dp), `${b}:`, unit));
     items.push(text(`(b) Who is more consistent? Give a reason.`));
-    if (help === "full") items.push(text("The smaller range is the more consistent."));
+    if (help === "full") items.push(text("Compare your two ranges from part (a)."));
     items.push(answerLine(`${consistent(v, rangeOf)}, smaller range`));
     return card(items);
   },
@@ -181,8 +182,8 @@ const OUTLIER_CTX = [
   { id: "texts", words: "the numbers of texts {n} friends sent yesterday", lo: 4, hi: 25, out: [70, 140] },
   { id: "travel", words: "the times, in minutes, {n} students take to get to school", lo: 5, hi: 25, out: [55, 90] },
   { id: "ages", words: "the ages, in years, of {n} people at a swimming lesson", lo: 7, hi: 12, out: [38, 45] },
-  { id: "pay", words: "the hourly rates of pay, in pounds, of {n} workers in a café", lo: 11, hi: 15, out: [40, 60] },
-  { id: "pocket", words: "the amounts of pocket money, in pounds, {n} students get each week", lo: 3, hi: 12, out: [40, 60] },
+  { id: "pay", words: "the hourly rates of pay, in pounds, of {n} people who work at a café, including the owner", lo: 11, hi: 15, out: [25, 35] },
+  { id: "pocket", words: "the amounts of pocket money, in pounds, {n} students get each week", lo: 3, hi: 12, out: [30, 45] },
 ];
 const outCtx = (id: string) => OUTLIER_CTX.find((c) => c.id === id)!;
 /** Pounds keep two decimal places once they have any (£19.50, never £19.5). */
@@ -280,7 +281,9 @@ export const sp111CompareData: QuestionFamily<CompareValues> = {
         text("(c) Which average, the mean or the median, better represents the data? Give a reason."),
       ];
       if (help === "full" && !starter) items.push(text("Look for a value far from the rest."));
-      items.push(answerRow("Median: one value is very big"));
+      // The model reason names this card's extreme value and what it does to the mean (an Edexcel mark scheme wants both).
+      const big = Math.max(...v.xs), bigText = cash ? `£${big}` : c.id === "travel" ? `${big} minutes` : String(big);
+      items.push(answerRow(`Median: ${bigText} pulls the mean up`));
       return card(items);
     }
     const g = groupById(v.ctx), unit = g.unit === "seconds" ? "s" : g.unit;
@@ -294,7 +297,7 @@ export const sp111CompareData: QuestionFamily<CompareValues> = {
       if (help === "full" && !starter) items.push(text(g.low ? `Compare the ${v.avg}s: a lower time is faster.` : `Compare the ${v.avg}s.`));
       items.push(answerLine(`${cap(g.groups[better(g, a1, a2)])}, ${g.low ? "lower" : "higher"} ${v.avg}`));
       items.push(text(`(b) Which ${g.whose} were more consistent? Give a reason.`));
-      if (help === "full" && !starter) items.push(text("Compare the ranges: the smaller range is more consistent."));
+      if (help === "full" && !starter) items.push(text("Compare the ranges."));
       items.push(answerLine(`${cap(g.groups[r1 < r2 ? 0 : 1])}, smaller range`));
       return card(items);
     }
@@ -306,9 +309,10 @@ export const sp111CompareData: QuestionFamily<CompareValues> = {
     ];
     if (help !== "none") items.push(text("Put the values in order first."));
     items.push(working(help === "none" ? 10 : 8), answerRow(fracDecimal(m)!, "Median:", unit), answerRow(String(r), "Range:", unit));
-    items.push(text(`For ${cap(g.groups[0])} the median is ${v.given[0]}${unit ? ` ${unit}` : ""} and the range is ${v.given[1]}${unit ? ` ${unit}` : ""}.`));
-    items.push(text(`(b) ${g.better}`), answerLine(cap(g.groups[better(g, v.given[0], asNum(m))])));
-    items.push(text(`(c) Which ${g.whose} were more consistent?`), answerLine(cap(g.groups[v.given[1] < r ? 0 : 1])));
+    items.push(text(`${cap(g.groups[0])}: median ${v.given[0]}${unit ? ` ${unit}` : ""}, range ${v.given[1]}${unit ? ` ${unit}` : ""}.`));
+    const win = better(g, v.given[0], asNum(m));
+    items.push(text(`(b) ${g.better} Give a reason.`), answerLine(`${cap(g.groups[win])}, ${g.low ? "lower" : "higher"} median`));
+    items.push(text(`(c) Which ${g.whose} were more consistent? Give a reason.`), answerLine(`${cap(g.groups[v.given[1] < r ? 0 : 1])}, smaller range`));
     return card(items);
   },
   checkTemplate: checkSp1Template,

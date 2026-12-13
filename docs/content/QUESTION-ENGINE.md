@@ -76,6 +76,8 @@ node scripts/engine/engine.mjs signoff-compare <dir>                 #    compar
 node scripts/engine/engine.mjs signoff-record <dir>                  #    writes signoffs.json, or says what blocks it
 ```
 
+`--year` also sets the year group on the covers of both sheets.
+
 1. **Free checks** (`signOffChecks`, no model): 3,000 samples a level (no failures, the two answers agree);
    the same seed makes the same card twice; variety (fewer than 20 different questions a level, an answer that
    clusters, a feature value that almost never comes up: flags); every printed string (NaN, undefined, floating-point
@@ -237,7 +239,7 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `np3.13-check-answer` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
 | `np3.13-estimate` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps · 4 A number under 1 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
 | `np3.13-wrong-step` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
-| `sp1.03-range` | SP1.03 | 1 Whole numbers · 2 Longer lists with units · 3 Negative numbers · 4 Decimals · 5 Find a missing value | new (engine-first SP1, Year 7, 13 Dec 2026; lists and ungrouped card tables, no charts (SP2 later); `help` full/frame/none; free sign-off checks passed, blind solver and review to run); starter form |
+| `sp1.03-range` | SP1.03 | 1 Whole numbers · 2 Longer lists · 3 Negative numbers · 4 Decimals · 5 Find a missing value | new (engine-first SP1, Year 7, 13 Dec 2026; lists and ungrouped card tables, no charts (SP2 later); `help` full/frame/none; free sign-off checks passed, blind solver and review to run; round 1 review fixes, 13 Dec: darts are three-dart totals, goals and car tables weighted believably, total questions leave the total out, list gaps print evenly (N47, renderer `keepTogether` and `wrap` keep a comma's wide gap)); starter form |
 | `sp1.04-mean` | SP1.04 | 1 Whole-number mean · 2 Decimal mean · 3 Decimal values · 4 Find a missing value · 5 One more value | new (engine-first SP1, Year 7, 13 Dec 2026; lists and ungrouped card tables, no charts (SP2 later); `help` full/frame/none; free sign-off checks passed, blind solver and review to run); starter form |
 | `sp1.05-mode` | SP1.05 | 1 Numbers · 2 Words · 3 One mode, two modes or none | new (engine-first SP1, Year 7, 13 Dec 2026; lists and ungrouped card tables, no charts (SP2 later); `help` full/frame/none; free sign-off checks passed, blind solver and review to run); starter form |
 | `sp1.06-median` | SP1.06 | 1 Odd number, in order · 2 Odd number, not in order · 3 Even number · 4 Even number, a half · 5 Decimals and negatives | new (engine-first SP1, Year 7, 13 Dec 2026; lists and ungrouped card tables, no charts (SP2 later); `help` full/frame/none; free sign-off checks passed, blind solver and review to run); starter form |

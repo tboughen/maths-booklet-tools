@@ -25,13 +25,15 @@ const WHOLE: Context[] = [
   { id: "plants", words: "the heights, in cm, of {n} plants", unit: "cm", lo: 12, hi: 60, dp: 0 },
   { id: "books", words: "the numbers of books {n} students read last term", unit: "", lo: 0, hi: 15, dp: 0 },
   { id: "pages", words: "the numbers of pages in {n} books", unit: "", lo: 95, hi: 340, dp: 0 },
-  { id: "darts", words: "the scores of {n} darts", unit: "", lo: 1, hi: 60, dp: 0 },
+  // Three-dart totals (one turn): every whole number from 15 to 140 can be scored with three darts (a single dart
+  // cannot score 37, 49 or 58).
+  { id: "darts", words: "the scores Jo got with three darts in each of {n} turns", unit: "", lo: 15, hi: 140, dp: 0 },
   { id: "texts", words: "the numbers of texts Jo sent on {n} days", unit: "", lo: 3, hi: 40, dp: 0 },
 ];
 const DECIMAL: Context[] = [
   { id: "sprint", words: "the times, in seconds, {n} students took to run 100 m", unit: "seconds", lo: 128, hi: 189, dp: 1 },
   { id: "jump", words: "the lengths, in metres, of {n} long jumps", unit: "m", lo: 21, hi: 59, dp: 1 },
-  { id: "rain", words: "the rainfall, in mm, on {n} days", unit: "mm", lo: 0, hi: 186, dp: 1 },
+  { id: "rain", words: "the amounts of rain, in mm, that fell on {n} days", unit: "mm", lo: 0, hi: 186, dp: 1 },
   { id: "babies", words: "the masses, in kg, of {n} new-born babies", unit: "kg", lo: 24, hi: 46, dp: 1 },
   { id: "pencils", words: "the lengths, in cm, of {n} pencils", unit: "cm", lo: 52, hi: 178, dp: 1 },
 ];
@@ -83,7 +85,7 @@ function missingBySearch(v: RangeValues): number | null {
 const rangeLevels: Level<RangeValues>[] = [
   { level: 1, name: "Whole numbers", adds: "Five to seven whole numbers, not in order: the largest take away the smallest.",
     draw: (r) => drawList(r, r.pick(WHOLE), r.int(5, 7)) },
-  { level: 2, name: "Longer lists with units", adds: "Eight to ten values with a unit, not in order; the largest and smallest are harder to spot.",
+  { level: 2, name: "Longer lists", adds: "Eight to ten values, not in order: the largest and smallest are harder to spot.",
     draw: (r) => drawList(r, r.pick(WHOLE.filter((c) => c.unit || c.hi > 50)), r.int(8, 10)) },
   { level: 3, name: "Negative numbers", adds: "Temperatures below zero: the range counts up from the lowest through 0 (6 − −3 = 9).",
     draw(r) {
@@ -115,6 +117,7 @@ export const sp103Range: QuestionFamily<RangeValues> = {
       const x = missingByRange(v);
       if (x < (c.id === "goals" || c.id === "books" ? 0 : 1)) out.push("The missing value is believable (not below 1).");
       if (x > c.hi + 40) out.push("The missing value is believable (not far above the others).");
+      if (c.id === "darts" && x > 160) out.push("Three darts can score the missing value (160 or less).");
     } else {
       const s = ascending(v.xs);
       if (s.filter((y) => y === s[0]).length > 1 || s.filter((y) => y === s[s.length - 1]).length > 1) out.push("The largest and smallest values each appear once.");
@@ -467,7 +470,9 @@ export const sp106Median: QuestionFamily<MedianValues> = {
   starterForm: true,
   card(v, template) {
     const help = helpOf(template), starter = starterOf(template), c = contextById(v.ctx);
-    const helpItems = help === "full" ? [text(v.xs.length % 2 ? "Put the values in order. The median is the middle value." : "Put the values in order. The median is halfway between the two middle values.")] : [];
+    const sorted = v.xs.every((x, i) => i === 0 || v.xs[i - 1] <= x);
+    const step = sorted ? "The values are in order." : "Put the values in order.";
+    const helpItems = help === "full" ? [text(v.xs.length % 2 ? `${step} The median is the middle value.` : `${step} The median is halfway between the two middle values.`)] : [];
     return card(listCard(c, v.xs, "Find the median.", this.answer(v), c.unit, helpItems, help === "full" ? 10 : 12, starter));
   },
   checkTemplate: checkSp1Template,
