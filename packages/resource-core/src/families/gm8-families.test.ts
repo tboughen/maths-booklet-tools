@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSchema } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { mapScale } from "./gm8-05-map-scale";
+import { mapConstructions } from "./gm8-06-map-constructions";
 import { backBearing, bearingDrawing, drawBearing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { cardFit } from "./family-fit";
@@ -19,6 +20,7 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [perpendicularBisector as QuestionFamily<unknown>, [21, 100]],
   [angleBisector as QuestionFamily<unknown>, [50, 100, 40]],
   [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
+  [mapConstructions as QuestionFamily<unknown>, [1000, 2000, 1500]],
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
   [bearingDrawing as QuestionFamily<unknown>, [100, 300]],
