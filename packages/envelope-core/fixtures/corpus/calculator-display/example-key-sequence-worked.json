@@ -1,0 +1,80 @@
+{
+ "kind": "calculator-display",
+ "schemaVersion": 1,
+ "rendererVersion": "calculator-display-1",
+ "document": {
+  "display": {
+   "input": {
+    "text": "6.3×10^8÷1.4×10^-3",
+    "state": "shown"
+   },
+   "result": {
+    "format": "standard",
+    "mantissa": {
+     "text": "4.5",
+     "state": "shown"
+    },
+    "exponent": {
+     "text": "11",
+     "state": "shown"
+    }
+   },
+   "indicators": false,
+   "widthMm": 60
+  },
+  "keys": [
+   {
+    "key": "6",
+    "state": "shown"
+   },
+   {
+    "key": ".",
+    "state": "shown"
+   },
+   {
+    "key": "3",
+    "state": "shown"
+   },
+   {
+    "key": "×10^x",
+    "state": "shown"
+   },
+   {
+    "key": "8",
+    "state": "shown"
+   },
+   {
+    "key": "÷",
+    "state": "shown"
+   },
+   {
+    "key": "1",
+    "state": "shown"
+   },
+   {
+    "key": ".",
+    "state": "shown"
+   },
+   {
+    "key": "4",
+    "state": "shown"
+   },
+   {
+    "key": "×10^x",
+    "state": "shown"
+   },
+   {
+    "key": "(-)",
+    "state": "shown"
+   },
+   {
+    "key": "3",
+    "state": "shown"
+   },
+   {
+    "key": "=",
+    "state": "shown"
+   }
+  ]
+ }
+}

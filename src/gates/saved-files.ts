@@ -52,6 +52,8 @@ import * as money from "../../packages/money-core/src/index";
 import { examples as moneyExamples } from "../../packages/money-core/src/examples";
 import * as fractions from "../../packages/fraction-core/src/index";
 import { examples as fractionExamples } from "../../packages/fraction-core/src/examples";
+import * as calculator from "../../packages/calculator-core/src/index";
+import { examples as calculatorExamples } from "../../packages/calculator-core/src/examples";
 import * as patterns from "../../packages/pattern-core/src/index";
 import { examples as patternExamples } from "../../packages/pattern-core/src/examples";
 import * as map from "../../packages/map-core/src/index";
@@ -92,6 +94,7 @@ export const tools: Tool[] = [
   { name: "bubble method", envelopes: () => bmExamples.flatMap(x => [x.make(false), x.make(true)]), validate: bm.validate, parseFile: bm.parseFile, link: { encode: bm.linkHash, decode: bm.decodeLinkHash } },
   { name: "spinners, dice and bags", envelopes: () => poExamples.flatMap(x => [x.make(false), x.make(true)]), validate: po.validate, parseFile: po.parseFile, link: { encode: po.linkHash, decode: po.decodeLinkHash } },
   { name: "coins and notes", envelopes: () => moneyExamples.flatMap(x => [x.make(false), x.make(true)]), validate: money.validate, parseFile: money.parseFile, link: { encode: money.linkHash, decode: money.decodeLinkHash } },
+  { name: "calculator displays", envelopes: () => calculatorExamples.flatMap(x => [x.make(false), x.make(true)]), validate: calculator.validate, parseFile: calculator.parseFile, link: { encode: calculator.linkHash, decode: calculator.decodeLinkHash } },
   { name: "fraction shapes", envelopes: () => fractionExamples.flatMap(x => [x.make(false), x.make(true)]), validate: fractions.validate, parseFile: fractions.parseFile, link: { encode: fractions.linkHash, decode: fractions.decodeLinkHash } },
   { name: "patterns", envelopes: () => patternExamples.flatMap(x => [x.make(false), x.make(true)]), validate: patterns.validate, parseFile: patterns.parseFile, link: { encode: patterns.linkHash, decode: patterns.decodeLinkHash }, teachingSlots: false },
   { name: "maps", envelopes: () => mapExamples.flatMap(x => [x.make(false), x.make(true)]), validate: map.validate, parseFile: map.parseFile, link: { encode: map.linkHash, decode: map.decodeLinkHash } },

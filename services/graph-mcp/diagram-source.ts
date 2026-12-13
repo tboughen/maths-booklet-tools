@@ -55,6 +55,8 @@ import * as fractions from "../../packages/fraction-core/src/index";
 import { printFacts as fractionsPrintFacts } from "../../packages/fraction-core/src/interchange";
 import * as patterns from "../../packages/pattern-core/src/index";
 import { printFacts as patternsPrintFacts } from "../../packages/pattern-core/src/interchange";
+import * as calculator from "../../packages/calculator-core/src/index";
+import { printFacts as calculatorPrintFacts } from "../../packages/calculator-core/src/interchange";
 import * as nets from "../../packages/net-core/src/index";
 import { printFacts as netsPrintFacts } from "../../packages/net-core/src/interchange";
 import * as at from "../../packages/algebra-tile-core/src/index";
@@ -109,6 +111,7 @@ export type DiagramSource =
   | { kind: "early-number"; envelope: earlyNumber.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "fraction-shapes"; envelope: fractions.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "patterns"; envelope: patterns.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "calculator-display"; envelope: calculator.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "nets"; envelope: nets.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "algebra-tiles"; envelope: at.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "sample-space"; envelope: ss.Envelope; outputView?: "pupil" | "answer" }
@@ -197,6 +200,10 @@ function familyPrintInfo(source: DiagramSource, crop?: Crop) {
   if (source.kind === "fraction-shapes") {
     const view = source.outputView ?? "pupil", g = fractions.layout(fractions.forView(source.envelope, view));
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: fractionsPrintFacts(source.envelope, view) };
+  }
+  if (source.kind === "calculator-display") {
+    const view = source.outputView ?? "pupil", g = calculator.layout(calculator.forView(source.envelope, view));
+    return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: calculatorPrintFacts(source.envelope, view) };
   }
   if (source.kind === "patterns") {
     const view = source.outputView ?? "pupil", g = patterns.layout(patterns.forView(source.envelope, view));

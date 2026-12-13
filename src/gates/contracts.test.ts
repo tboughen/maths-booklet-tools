@@ -27,6 +27,7 @@ import { envelopeSchema as po } from "../../packages/probability-objects-core/sr
 import { envelopeSchema as moneySchema } from "../../packages/money-core/src/index";
 import { envelopeSchema as fractionsSchema } from "../../packages/fraction-core/src/index";
 import { envelopeSchema as patternsSchema } from "../../packages/pattern-core/src/index";
+import { envelopeSchema as calculatorSchema } from "../../packages/calculator-core/src/index";
 import { envelopeSchema as mapSchema } from "../../packages/map-core/src/index";
 import { envelopeSchema as netsSchema } from "../../packages/net-core/src/index";
 import { envelopeSchema as at } from "../../packages/algebra-tile-core/src/index";
@@ -55,7 +56,7 @@ function compare(name: string, actual: unknown) {
 
 const savedFiles: Record<string, z.ZodType> = {
   angles, area, figures, solids, "algebra-grid": algebraGrid, "bar-model": barModelV3, charts, construction, cuboid, elevations, graph, "number-line": numberLine, "frequency-tree": frequencyTree, "probability-tree": probabilityTree, "ratio-table": ratioTable,
-  triangle, "two-way-table": twoWayTable, "factor-tree": ft, "written-method": wm, "algebra-tiles": at, "function-machine": fm, "bubble-method": bm, "probability-objects": po, money: moneySchema, "fraction-shapes": fractionsSchema, patterns: patternsSchema, map: mapSchema, nets: netsSchema, "sample-space": ss, "value-graph": valueGraph, venn,
+  triangle, "two-way-table": twoWayTable, "factor-tree": ft, "written-method": wm, "algebra-tiles": at, "function-machine": fm, "bubble-method": bm, "probability-objects": po, money: moneySchema, "fraction-shapes": fractionsSchema, patterns: patternsSchema, "calculator-display": calculatorSchema, map: mapSchema, nets: netsSchema, "sample-space": ss, "value-graph": valueGraph, venn,
 };
 
 describe("contracts", () => {

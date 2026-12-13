@@ -1883,6 +1883,120 @@
   "pupilSvg": "3f481cb47e5d8656f05f29889615bdd7c5799f2336fbe23b7e63c0f18c57e3ee",
   "answerSvg": "6305b0de17613d65d9122f57e434725cd60fafde3a190a296ef5f43b482b82e8"
  },
+ "calculator-display/default": {
+  "schemaVersion": 1,
+  "contentHash": "f3ee541d67bba39a62c6003092e0aa5377f90dc741e6e6742d5789347b474645",
+  "pupilSvg": "d8d4e763368edeee80f4175a4524487d0e1121e9b7556e53f76c6bbed046c6d9",
+  "answerSvg": "d8d4e763368edeee80f4175a4524487d0e1121e9b7556e53f76c6bbed046c6d9"
+ },
+ "calculator-display/example-e-notation-padded-worked": {
+  "schemaVersion": 1,
+  "contentHash": "629cf7d76427be21e0d42b7d52fb7f2c6615cbc2eeaa003702527296bf9a1d92",
+  "pupilSvg": "5b7fe68eac2915d6f9d2da802d9a1032cb28eb5cd84eaa680a806864c8807206",
+  "answerSvg": "5b7fe68eac2915d6f9d2da802d9a1032cb28eb5cd84eaa680a806864c8807206"
+ },
+ "calculator-display/example-e-notation-padded": {
+  "schemaVersion": 1,
+  "contentHash": "629cf7d76427be21e0d42b7d52fb7f2c6615cbc2eeaa003702527296bf9a1d92",
+  "pupilSvg": "5b7fe68eac2915d6f9d2da802d9a1032cb28eb5cd84eaa680a806864c8807206",
+  "answerSvg": "5b7fe68eac2915d6f9d2da802d9a1032cb28eb5cd84eaa680a806864c8807206"
+ },
+ "calculator-display/example-e-notation-worked": {
+  "schemaVersion": 1,
+  "contentHash": "4448912329d223ccdc9f24233cd7e9d92ebd0bae618d6bb9a8b92be5b67e073a",
+  "pupilSvg": "6c24ec76e749e382e1c798b5e635684e3dd161fa5ca78e02554924c2ecc09b0e",
+  "answerSvg": "6c24ec76e749e382e1c798b5e635684e3dd161fa5ca78e02554924c2ecc09b0e"
+ },
+ "calculator-display/example-e-notation": {
+  "schemaVersion": 1,
+  "contentHash": "4448912329d223ccdc9f24233cd7e9d92ebd0bae618d6bb9a8b92be5b67e073a",
+  "pupilSvg": "6c24ec76e749e382e1c798b5e635684e3dd161fa5ca78e02554924c2ecc09b0e",
+  "answerSvg": "6c24ec76e749e382e1c798b5e635684e3dd161fa5ca78e02554924c2ecc09b0e"
+ },
+ "calculator-display/example-fraction-display-worked": {
+  "schemaVersion": 1,
+  "contentHash": "0a8950949d3b215635afb2e5b2a18323a89d401886e7ff75fc0b9572873bd5fe",
+  "pupilSvg": "d2e2b684d6eed8456b5b27bdbc0bc8cadaebf5a62ed251fbf606d64d65a3015d",
+  "answerSvg": "d2e2b684d6eed8456b5b27bdbc0bc8cadaebf5a62ed251fbf606d64d65a3015d"
+ },
+ "calculator-display/example-fraction-display": {
+  "schemaVersion": 1,
+  "contentHash": "168aab1f6fd8e2663ef8207eefefb79ea1231d43218fe4f2822dd9527127d18a",
+  "pupilSvg": "996f243df71b3dfefbb84b04f998440b4787041a7eaa448055dbf478c989e15b",
+  "answerSvg": "ac028f5d00855c98823320d136c68936046d3ee1e925a37a3b7ce6afe9a19a6a"
+ },
+ "calculator-display/example-key-sequence-worked": {
+  "schemaVersion": 1,
+  "contentHash": "24c01508d7a8ec02e09bde2ef63c1434ad13f3cbfc1183d80335a51c4eea4c95",
+  "pupilSvg": "a36ab6ca18f7472781e3935284f8c2c0f5e090d55a879358685681af35b15bf6",
+  "answerSvg": "a36ab6ca18f7472781e3935284f8c2c0f5e090d55a879358685681af35b15bf6"
+ },
+ "calculator-display/example-key-sequence": {
+  "schemaVersion": 1,
+  "contentHash": "89c6bb670060ba1940de94f97736b980f66553a2f0354836bd3261ed42de1a9a",
+  "pupilSvg": "60d9854af1175320c018078808ea68ae2f8ae15f20c474d75dc8399375aad235",
+  "answerSvg": "cf17c133e4f0deb9b076a23675c51f3cb34cdfdf4a1e53418e2c45e6c144f695"
+ },
+ "calculator-display/example-ordinary-number-display-worked": {
+  "schemaVersion": 1,
+  "contentHash": "5b309a3afb2ac24c79b403009cbffe10641d03b9101f9676239feca0e6ad8ce3",
+  "pupilSvg": "3c7b9a92bc0c5e3b04128c99a3857c2ff4b66a86bba5e418eecdf8cd05319cc0",
+  "answerSvg": "3c7b9a92bc0c5e3b04128c99a3857c2ff4b66a86bba5e418eecdf8cd05319cc0"
+ },
+ "calculator-display/example-ordinary-number-display": {
+  "schemaVersion": 1,
+  "contentHash": "5b309a3afb2ac24c79b403009cbffe10641d03b9101f9676239feca0e6ad8ce3",
+  "pupilSvg": "3c7b9a92bc0c5e3b04128c99a3857c2ff4b66a86bba5e418eecdf8cd05319cc0",
+  "answerSvg": "3c7b9a92bc0c5e3b04128c99a3857c2ff4b66a86bba5e418eecdf8cd05319cc0"
+ },
+ "calculator-display/example-power-to-fill-worked": {
+  "schemaVersion": 1,
+  "contentHash": "a639134f68f41afd9a547f588bd4dd20c6d513b160e4929230c055fc6ff05617",
+  "pupilSvg": "cb521908851c1e844e2b8adc0b4ae2db2f636ead681361254a55dec2288f6dac",
+  "answerSvg": "cb521908851c1e844e2b8adc0b4ae2db2f636ead681361254a55dec2288f6dac"
+ },
+ "calculator-display/example-power-to-fill": {
+  "schemaVersion": 1,
+  "contentHash": "97fd192076af55e65a8e43f7ce898d4708db4e5b43f08ffb302cfd72db7ae2d4",
+  "pupilSvg": "47b699a30ec3f80e94f2d7e3012291162084d7f9a8024a9a661b784d96bc6149",
+  "answerSvg": "b5d0cb4a420388127c93324d8db5f151d60c70f84a6713720e55424ba92fbbf1"
+ },
+ "calculator-display/example-round-the-display-worked": {
+  "schemaVersion": 1,
+  "contentHash": "92f4a0907d77dfec074e4378182ae28d6880604c572bcdd5075e5d2513674bf0",
+  "pupilSvg": "d5d36f7733fb6e6dc93c6a5df68d40ba230704b6802253e60ef604df302842ce",
+  "answerSvg": "d5d36f7733fb6e6dc93c6a5df68d40ba230704b6802253e60ef604df302842ce"
+ },
+ "calculator-display/example-round-the-display": {
+  "schemaVersion": 1,
+  "contentHash": "92f4a0907d77dfec074e4378182ae28d6880604c572bcdd5075e5d2513674bf0",
+  "pupilSvg": "d5d36f7733fb6e6dc93c6a5df68d40ba230704b6802253e60ef604df302842ce",
+  "answerSvg": "d5d36f7733fb6e6dc93c6a5df68d40ba230704b6802253e60ef604df302842ce"
+ },
+ "calculator-display/example-standard-form-display-worked": {
+  "schemaVersion": 1,
+  "contentHash": "56b7d472b40301838234530eac1498a87ce854b6e83f953fc4cacdc62c6a960b",
+  "pupilSvg": "4c634eb5c0bcec3d4a4a7208b0e513a1c3013306a6133265557a7d50ed806ddf",
+  "answerSvg": "4c634eb5c0bcec3d4a4a7208b0e513a1c3013306a6133265557a7d50ed806ddf"
+ },
+ "calculator-display/example-standard-form-display": {
+  "schemaVersion": 1,
+  "contentHash": "56b7d472b40301838234530eac1498a87ce854b6e83f953fc4cacdc62c6a960b",
+  "pupilSvg": "4c634eb5c0bcec3d4a4a7208b0e513a1c3013306a6133265557a7d50ed806ddf",
+  "answerSvg": "4c634eb5c0bcec3d4a4a7208b0e513a1c3013306a6133265557a7d50ed806ddf"
+ },
+ "calculator-display/example-type-a-number-worked": {
+  "schemaVersion": 1,
+  "contentHash": "b61a37fc9c9ca92d59dee13d1215d24d398b7d18e4dfbbf9799c3abcfa4a80eb",
+  "pupilSvg": "f925c6850debefbbbdce9342fb48a12af3ba01f494a9dfa1336c01d9085775e3",
+  "answerSvg": "f925c6850debefbbbdce9342fb48a12af3ba01f494a9dfa1336c01d9085775e3"
+ },
+ "calculator-display/example-type-a-number": {
+  "schemaVersion": 1,
+  "contentHash": "478cc7ebd5485739089f8598277f9e9a628ce2db71cbea9e36635dec650b7a10",
+  "pupilSvg": "2b0dc2923e6c2424798b74c51dc07035ee59645cea6a039dbcb8acf59fe4ba24",
+  "answerSvg": "a53a2eb9f30822aac7c51064eb8a2db9c7d247e11c672a2bba8e081099e1746b"
+ },
  "nets/default": {
   "schemaVersion": 1,
   "contentHash": "b8d5b725a30210f0722955a1a337968ce189fcc5862d4814dd3044593b5406f2",

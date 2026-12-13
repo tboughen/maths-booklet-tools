@@ -97,6 +97,8 @@ import { examples as fractionExamples, plainSets as plainFractions } from "../..
 import { renderSvg as fractionSvg } from "../../packages/fraction-core/src";
 import { examples as patternExamples, plainSets as plainPatterns } from "../../packages/pattern-core/src/examples";
 import { renderSvg as patternSvg } from "../../packages/pattern-core/src";
+import { examples as calculatorExamples, plainSets as plainCalculators } from "../../packages/calculator-core/src/examples";
+import { renderSvg as calculatorSvg } from "../../packages/calculator-core/src";
 import { examples as earlyNumberExamples, plainSets as plainEarlyNumber } from "../../packages/early-number-core/src/examples";
 import { renderSvg as earlyNumberSvg } from "../../packages/early-number-core/src";
 import { plainShapes as plainAreas } from "../../packages/area-core/src/examples";
@@ -530,6 +532,8 @@ const fractionGalleryExam = fractionExamples.map((example) => ({ id: `fraction-s
 export const fractionShapesGallery = withPlain("fraction-shapes", plainFractions, fractionGalleryExam);
 const patternGalleryExam = patternExamples.map((example) => ({ id: `patterns-${example.id}`, title: example.title, description: example.note, make: example.make, render: patternSvg, worked: true }));
 export const patternsGallery = withPlain("patterns", plainPatterns, patternGalleryExam);
+const calculatorGalleryExam = calculatorExamples.map((example) => ({ id: `calculator-display-${example.id}`, title: example.title, description: example.note, sourceHref: example.source ? source(example.source) : undefined, make: example.make, render: calculatorSvg, worked: true }));
+export const calculatorGallery = withPlain("calculator-display", plainCalculators, calculatorGalleryExam);
 const earlyNumberGalleryExam = earlyNumberExamples.map((example) => ({
   id: `early-number-${example.id}`,
   title: example.title,

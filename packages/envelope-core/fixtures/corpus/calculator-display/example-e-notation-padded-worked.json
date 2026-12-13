@@ -1,0 +1,25 @@
+{
+ "kind": "calculator-display",
+ "schemaVersion": 1,
+ "rendererVersion": "calculator-display-1",
+ "document": {
+  "display": {
+   "input": null,
+   "result": {
+    "format": "e",
+    "mantissa": {
+     "text": "3.2",
+     "state": "shown"
+    },
+    "exponent": {
+     "text": "-5",
+     "state": "shown"
+    },
+    "pad": true
+   },
+   "indicators": true,
+   "widthMm": 60
+  },
+  "keys": []
+ }
+}

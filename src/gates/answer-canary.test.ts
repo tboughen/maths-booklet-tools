@@ -45,6 +45,8 @@ import * as money from "../../packages/money-core/src/index";
 import { examples as moneyExamples } from "../../packages/money-core/src/examples";
 import * as fractions from "../../packages/fraction-core/src/index";
 import { examples as fractionExamples } from "../../packages/fraction-core/src/examples";
+import * as calculator from "../../packages/calculator-core/src/index";
+import { examples as calculatorExamples } from "../../packages/calculator-core/src/examples";
 import * as map from "../../packages/map-core/src/index";
 import { examples as mapExamples } from "../../packages/map-core/src/examples";
 import * as nets from "../../packages/net-core/src/index";
@@ -70,6 +72,8 @@ const rules: { match: (o: Json) => boolean; hide: Plant; show: Plant }[] = [
   { match: o => typeof o.hidden === "boolean" && "value" in o, hide: (o, s) => { o.value = s; o.hidden = true; }, show: (o, s) => { o.value = s; o.hidden = false; } },
   { match: o => typeof o.answerVisible === "boolean" && typeof o.answer === "string", hide: (o, s) => { o.answer = s; o.answerVisible = false; }, show: (o, s) => { o.answer = s; o.answerVisible = true; } },
   { match: o => typeof o.state === "string" && typeof o.text === "string", hide: (o, s) => { o.text = s; o.state = "hidden"; }, show: (o, s) => { o.text = s; o.state = "value"; } },
+  // Calculator display parts: {text, state: shown | hidden | blank}.
+  { match: o => (o.state === "shown" || o.state === "hidden" || o.state === "blank") && typeof o.text === "string", hide: (o, s) => { o.text = s; o.state = "hidden"; }, show: (o, s) => { o.text = s; o.state = "shown"; } },
   { match: o => typeof o.show === "string" && typeof o.text === "string", hide: (o, s) => { o.text = s; o.show = "hidden"; }, show: (o, s) => { o.text = s; o.show = "show"; } },
   { match: o => typeof o.visibility === "string" && typeof o.text === "string", hide: (o, s) => { o.text = s; o.visibility = "hidden"; }, show: (o, s) => { o.text = s; o.visibility = "show"; } },
   { match: o => typeof o.mode === "string" && typeof o.text === "string" && typeof o.x === "number", hide: (o, s) => { o.text = s; o.mode = "hidden"; }, show: (o, s) => { o.text = s; o.mode = "text"; } },
@@ -108,6 +112,7 @@ const tools: Tool[] = [
   { name: "bubble method", envelopes: () => bmExamples.flatMap(x => [x.make(false), x.make(true)]), validate: bm.validate, pupilSvg: bm.renderSvg },
   { name: "spinners, dice and bags", envelopes: () => poExamples.flatMap(x => [x.make(false), x.make(true)]), validate: po.validate, pupilSvg: po.renderSvg },
   { name: "coins and notes", envelopes: () => moneyExamples.flatMap(x => [x.make(false), x.make(true)]), validate: money.validate, pupilSvg: money.renderSvg },
+  { name: "calculator displays", envelopes: () => calculatorExamples.flatMap(x => [x.make(false), x.make(true)]), validate: calculator.validate, pupilSvg: calculator.renderSvg },
   { name: "fraction shapes", envelopes: () => fractionExamples.flatMap(x => [x.make(false), x.make(true)]), validate: fractions.validate, pupilSvg: fractions.renderSvg },
   { name: "maps", envelopes: () => mapExamples.flatMap(x => [x.make(false), x.make(true)]), validate: map.validate, pupilSvg: map.renderSvg },
   { name: "nets", envelopes: () => netExamples.flatMap(x => [x.make(false), x.make(true)]), validate: nets.validate, pupilSvg: nets.renderSvg },

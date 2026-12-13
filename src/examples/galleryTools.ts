@@ -36,6 +36,7 @@ export const galleryTools = {
   earlyNumberGallery: "early-number",
   fractionShapesGallery: "fraction-shapes",
   patternsGallery: "patterns",
+  calculatorGallery: "calculator-display",
   bubbleMethodGallery: "bubble-method",
   algebraTilesGallery: "algebra-tiles",
 } satisfies Record<string, ToolId>;

@@ -2772,6 +2772,74 @@
   "tool": "patterns"
  },
  {
+  "id": "calculator-display-plain-display",
+  "title": "Display",
+  "description": "An input line and a standard form result; change either, or leave parts for pupils.",
+  "tool": "calculator-display",
+  "plain": true
+ },
+ {
+  "id": "calculator-display-plain-display-and-keys",
+  "title": "Display and keys",
+  "description": "The keys that type 2.5 × 10⁻⁴, and the display they make.",
+  "tool": "calculator-display",
+  "plain": true
+ },
+ {
+  "id": "calculator-display-standard-form-display",
+  "title": "Read a standard form display",
+  "description": "(2.4 × 10³) × (9.5 × 10⁵) typed with the ×10ˣ key; the display shows 2.28 × 10⁹ (June 2017 2F Q15 (b) form).",
+  "tool": "calculator-display"
+ },
+ {
+  "id": "calculator-display-fraction-display",
+  "title": "A fraction on the input line",
+  "description": "8.4 × 10⁴ over 3.2 × 10⁵, as Nov 2025 3F Q21 (a) prints it; pupils write what the display shows.",
+  "tool": "calculator-display"
+ },
+ {
+  "id": "calculator-display-e-notation",
+  "title": "E notation: what does it mean?",
+  "description": "An older display shows 4.7E6. Pupils write it in standard form (4.7 × 10⁶), not 4.7⁶.",
+  "tool": "calculator-display"
+ },
+ {
+  "id": "calculator-display-e-notation-padded",
+  "title": "E notation with two-digit powers",
+  "description": "3.2E−05: the 0 in the power changes nothing; it is 3.2 × 10⁻⁵.",
+  "tool": "calculator-display"
+ },
+ {
+  "id": "calculator-display-ordinary-number-display",
+  "title": "An ordinary-number display",
+  "description": "(8.4 × 10⁷) ÷ (2.1 × 10²) shows 400000; pupils write it as 4 × 10⁵ (June 2018 3F Q18 form).",
+  "tool": "calculator-display"
+ },
+ {
+  "id": "calculator-display-round-the-display",
+  "title": "A long display to round",
+  "description": "21612903.23 to write in standard form correct to 3 significant figures (June 2018 3H Q9 (a) form).",
+  "tool": "calculator-display"
+ },
+ {
+  "id": "calculator-display-power-to-fill",
+  "title": "Fill in the power",
+  "description": "The display shows 3.5 × 10 to a power pupils fill in: a negative power from a small answer.",
+  "tool": "calculator-display"
+ },
+ {
+  "id": "calculator-display-key-sequence",
+  "title": "Key sequence for a division",
+  "description": "6.3 ×10ˣ 8 ÷ 1.4 ×10ˣ (−) 3 =, with the display 4.5 × 10¹¹; the ×10ˣ and (−) keys are for pupils to fill.",
+  "tool": "calculator-display"
+ },
+ {
+  "id": "calculator-display-type-a-number",
+  "title": "Type a number in standard form",
+  "description": "The keys to type 2.5 × 10⁻⁴: pupils fill every key after 2.5.",
+  "tool": "calculator-display"
+ },
+ {
   "id": "bm-plain-one-step",
   "title": "One-step equation",
   "description": "x + 5 = 12, with one empty step.",

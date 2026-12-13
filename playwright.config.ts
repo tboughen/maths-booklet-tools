@@ -75,6 +75,7 @@ const suites: Suite[] = [
   { name: "money", server: "dev", testMatch: "money.spec.ts" },
   { name: "fraction-shapes", server: "dev", testMatch: "fraction-shapes.spec.ts" },
   { name: "patterns", server: "dev", testMatch: "patterns.spec.ts" },
+  { name: "calculator-display", server: "dev", testMatch: "calculator-display.spec.ts" },
   { name: "early-number", server: "dev", testMatch: "early-number.spec.ts" },
   { name: "map", server: "dev", testMatch: "map.spec.ts" },
   { name: "nets", server: "dev", testMatch: "nets.spec.ts" },
