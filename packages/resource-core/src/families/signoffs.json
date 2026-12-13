@@ -762,16 +762,21 @@
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
   },
   "gm8.02-angle-bisector": {
-    "version": 3,
-    "date": "2026-12-12",
+    "version": 4,
+    "date": "2026-12-13",
     "checks": {
       "passed": true,
       "flags": 0
     },
-    "solver": null,
-    "review": null,
-    "forTim": [],
-    "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
   },
   "gm8.03-perpendicular": {
     "version": 2,
@@ -808,19 +813,19 @@
     "forTim": []
   },
   "gm8.05-map-scale": {
-    "version": 3,
-    "date": "2026-12-12",
+    "version": 4,
+    "date": "2026-12-13",
     "checks": {
       "passed": true,
       "flags": 2
     },
     "solver": {
       "agreed": 20,
-      "compared": 20
+      "compared": 30
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-12"
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
     },
     "forTim": []
   },
@@ -963,19 +968,19 @@
     "forTim": []
   },
   "gm8.13-bearing-angles": {
-    "version": 3,
-    "date": "2026-12-12",
+    "version": 4,
+    "date": "2026-12-13",
     "checks": {
       "passed": true,
       "flags": 0
     },
     "solver": {
-      "agreed": 25,
-      "compared": 25
+      "agreed": 30,
+      "compared": 30
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-12"
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
     },
     "forTim": []
   },

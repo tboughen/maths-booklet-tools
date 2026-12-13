@@ -616,7 +616,8 @@ export function angleBisector(e: Envelope, o: HelperOptions & FirstStepOption & 
   const r = o.radius ?? round(Math.max(1.5, Math.min(4, arm * 0.5)), 1);
   const X = add(V, mul(dir(a1), r)),
     Y = add(V, mul(dir(a2), r));
-  const pad = Math.sign(sweep) * 8;
+  // A given first arc (firstStep) stops at the arms, so it never runs through the X and Y labels beside them.
+  const pad = o.firstStep ? 0 : Math.sign(sweep) * 8;
   addArc(dr, "arc1", V.id, r, a1 - pad, sweep + 2 * pad);
   const xy = dist(X, Y);
   const r2 = round(Math.max(xy * 0.75, r * 0.8, xy / 2 + 0.5), 1);

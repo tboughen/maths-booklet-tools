@@ -213,7 +213,7 @@ function cornerSpec(v: MapConstructionValues, help: Help): Spec {
       { id: "A", ...at(A0), labelAt: v.mirror ? "se" : "sw" },
       { id: "B", ...at(B0), labelAt: v.mirror ? "sw" : "se" },
       { id: "D", ...at(D0), labelAt: "n" },
-      { id: "P", ...at(P0), labelAt: v.mirror ? "nw" : "ne", mark: "cross", answer: true },
+      { id: "P", ...at(P0), labelAt: v.mirror ? "sw" : "se", mark: "cross", answer: true }, // in the gap between the bisector and BD on the B side, clear of the line (sign-off review)
     ],
     objects: [{ type: "segment", from: "A", to: "B" }, { type: "segment", from: "A", to: "D" }, { type: "segment", id: "fence", from: "B", to: "D" }],
     constructions: [{ type: "angle-bisector", at: "A", from: "B", to: "D", radius: CORNER_RADIUS, ...(reach ? { reach: "fence" } : { extend: 0.3 }), answer: true, ...(help === "aided" ? { firstStep: true } : {}) }],
@@ -309,6 +309,7 @@ export const mapConstructions: QuestionFamily<MapConstructionValues> = {
       const sideB = (Math.acos((v.ab * v.ab + bd * bd - v.ad * v.ad) / (2 * v.ab * bd)) * 180) / Math.PI;
       if (sideB < 30 || 180 - v.angle - sideB < 30) out.push("Angles B and D are at least 30°, so P sits clear of both corners.");
       if (ap < 3 || bp < 2 || bd - bp < 2) out.push("AP is at least 3 cm and P is at least 2 cm from B and D.");
+      if (Math.abs(CORNER_RADIUS - ap) < 0.4) out.push("The first arc from A passes at least 4 mm from P, clear of P's label.");
       if (Math.abs(cornerArcs(v).az - ap) < 0.9) out.push("The crossing arcs meet at least 9 mm from the fence, so they do not hide P or its label.");
       if (cornerSpec(v, "none").heightCm > 6.6) out.push("The drawing is at most 6.6 cm tall, so the card fits beside another.");
       if (v.ad < CORNER_RADIUS + 0.6) out.push("The first arc crosses AD at least 6 mm before D.");
