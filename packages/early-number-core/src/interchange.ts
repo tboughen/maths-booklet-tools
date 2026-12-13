@@ -58,7 +58,17 @@ const cardPart = z.enum(["show", "blank", "hidden", "omit"]);
 const cardInput = z
   .object({ type: z.literal("card"), number: z.number().int().min(0).max(core.MAX_CARD), digit: cardPart.optional(), word: cardPart.optional(), label: label.optional() })
   .strict();
-export const itemInput = z.discriminatedUnion("type", [frameInput, objectsInput, partWholeInput, trackInput, cardInput]);
+const sceneInput = z
+  .object({
+    type: z.literal("scene"),
+    object: z.enum(core.SCENE_OBJECTS).optional(),
+    place: z.enum(core.PLACES).optional(),
+    position: z.enum(core.POSITIONS),
+    second: z.enum(core.SCENE_OBJECTS).optional(),
+    label: label.optional(),
+  })
+  .strict();
+export const itemInput = z.discriminatedUnion("type", [frameInput, objectsInput, partWholeInput, trackInput, cardInput, sceneInput]);
 export const specSchema = z
   .object({
     example: z.enum(exampleIds).optional(),
@@ -149,6 +159,8 @@ export function buildItem(itemId: string, input: z.infer<typeof itemInput>): cor
     const start = input.start ?? 0;
     return { ...core.newTrack(itemId, start, input.end ?? Math.min(core.MAX_TRACK, start + 10)), ...(input.perLine ? { perLine: input.perLine } : {}), blank: input.blank ?? [], hidden: input.hidden ?? [], ...(input.ringed?.length ? { ringed: input.ringed } : {}), label: toValue(input.label) };
   }
+  if (input.type === "scene")
+    return { ...core.newScene(itemId, input.position, input.place ?? "box", input.object ?? "ball"), ...(input.second ? { second: input.second } : {}), label: toValue(input.label, "show") };
   return { ...core.newCard(itemId, input.number), digit: input.digit ?? "show", word: input.word ?? "show", label: toValue(input.label) };
 }
 function settings(e: core.Envelope, s: z.infer<typeof settingsInput>): core.Envelope {

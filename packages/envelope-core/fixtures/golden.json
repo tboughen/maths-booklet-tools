@@ -1487,6 +1487,18 @@
   "pupilSvg": "bb97559dbf92820aada196278eb684268336dc2737cbe0dabf0544e67cb91514",
   "answerSvg": "bb97559dbf92820aada196278eb684268336dc2737cbe0dabf0544e67cb91514"
  },
+ "early-number/example-behind-in-front-worked": {
+  "schemaVersion": 1,
+  "contentHash": "b3a266ba480184737b93bb21cf39014ce047cae58bb0965b36f79d6cb50a177d",
+  "pupilSvg": "0a53c57557c4f88563baa00beec4fc68a542d832952b2a5929279bded567c47d",
+  "answerSvg": "0a53c57557c4f88563baa00beec4fc68a542d832952b2a5929279bded567c47d"
+ },
+ "early-number/example-behind-in-front": {
+  "schemaVersion": 1,
+  "contentHash": "360ea50230d2ca10d6d5668ff704471009dd540b61cef506bbddc1932f2a9b24",
+  "pupilSvg": "fbcb6de8c39f2c51bd4771c1ec7ffdfba3b949a250d2ca93e087e1ee4086d125",
+  "answerSvg": "27edfb761d3ef299506e2186b23242b0b3cd0fdb87d549027d41cca480d5716d"
+ },
  "early-number/example-bond-to-ten-worked": {
   "schemaVersion": 1,
   "contentHash": "f36602cc45c38c2d73f369372ec06c8279c59be5284284d58c6cc45a3b3e77af",
@@ -1607,6 +1619,18 @@
   "pupilSvg": "4f76417e5a3cff6a4a3c454524f9a922437b458e9bac7aef6066fbe501852a1f",
   "answerSvg": "286653d48af17c61c3bfcc3fbea8ed01c832dda452023b4193f81ca9b74b5262"
  },
+ "early-number/example-position-words-worked": {
+  "schemaVersion": 1,
+  "contentHash": "8f20aa8cab3e3b93705fc01fb1d2db30448880f6566a58128831814f821b6fbf",
+  "pupilSvg": "1fb4d832fa6b8413e27c09a7c5a61b99a238f1a2263b2e10b16d7e4dad879c77",
+  "answerSvg": "1fb4d832fa6b8413e27c09a7c5a61b99a238f1a2263b2e10b16d7e4dad879c77"
+ },
+ "early-number/example-position-words": {
+  "schemaVersion": 1,
+  "contentHash": "35ed7c85a00b55fb3e3e02219e645d9d25f6d27485fdd61180332d8616d1a38c",
+  "pupilSvg": "d59519c9d89bf14c2d9ad0fd0b722227cb1a764a00b29fea094bd96081ad771f",
+  "answerSvg": "30443334e27952ee11c706d2aa4857832165baed3f9b6074b94539cdb04a2d49"
+ },
  "early-number/example-teen-number-worked": {
   "schemaVersion": 1,
   "contentHash": "e4697200c7abfbb979a48f9a9c73877a10d4c6c01d61504ab5256f7a7527a882",
@@ -1630,6 +1654,18 @@
   "contentHash": "e43f263cf08a47382e3253d2f5c746725b50cfc2dec9d79b5197344397a45963",
   "pupilSvg": "a1d0907d0ff0245f9bda2aa8a85723569588f76f5f186373a4c0d3e61b4523ab",
   "answerSvg": "4a2ae51d681a02d9e0c18ad06293ff76ae1f326fb7ab8518008aea6a8a7a42ff"
+ },
+ "early-number/example-where-is-the-teddy-worked": {
+  "schemaVersion": 1,
+  "contentHash": "26606b6079c4f2907662912da7e6b788477396c17241faf5e6f3e3c18ec3f6ce",
+  "pupilSvg": "f40af3202fa4ef580d659bf2518b844113b9f3cab0c143a51a78e3057ff2bd79",
+  "answerSvg": "f40af3202fa4ef580d659bf2518b844113b9f3cab0c143a51a78e3057ff2bd79"
+ },
+ "early-number/example-where-is-the-teddy": {
+  "schemaVersion": 1,
+  "contentHash": "a9e7e8d8012fb382bac6651179139a226606c107ce09993c96825d7ce0f632f1",
+  "pupilSvg": "9c89b911b8b6b4df26c557c8d53c884737bf64991c040fb18fce5c9d2973a734",
+  "answerSvg": "b1a29e05ff4a592db3ce59a3cbbc97500b891d32955db17eef73a4cab8191ef7"
  },
  "fraction-shapes/default": {
   "schemaVersion": 1,

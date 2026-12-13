@@ -10,6 +10,8 @@
  * - Part-whole models: the whole on top and two or three parts below, each a number, a blank or a hidden answer.
  * - Number tracks: squares from one number to another, each number shown, blank or hidden.
  * - Number cards: the digit, the word or both; either can be blank, hidden or left out.
+ * - Position scenes (ELC5.04): one object on, in, above, under, behind, in front of, next to or between a box,
+ *   table, chair or shelf. The position word is the label: blank, shown or hidden like any label.
  *
  * Every item has a label under it ({text, show}). Nothing is ever counted, added, filled in or revealed:
  * the teacher types every answer, and hidden answers print only on the answers copy, in the answer colour.
@@ -19,6 +21,8 @@ import { sha256Hex, toBase64Url } from "../../envelope-core/src/index";
 import { aboutShape } from "../../envelope-core/src/about";
 import { boldLines, LINE_WEIGHTS } from "../../envelope-core/src/house-style";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
+import { SCENE_OBJECTS, POSITION_WORDS, positionOfWord, sceneArt, sceneFields, sceneProblem, sceneWords, OBJECT_NAMES as SCENE_OBJECT_NAMES } from "./scene";
+export * from "./scene";
 
 /** The renderer version every new early number envelope carries. */
 export const RENDERER_VERSION = "early-number-1" as const;
@@ -150,7 +154,9 @@ export const cardSchema = z
     label: valueSchema,
   })
   .strict();
-export const itemSchema = z.discriminatedUnion("type", [frameSchema, objectsSchema, partWholeSchema, trackSchema, cardSchema]);
+/** A position scene: one object placed by a box, table, chair or shelf. Its label is the position word (ELC5.04). */
+export const sceneSchema = z.object({ id, ...sceneFields, label: valueSchema }).strict();
+export const itemSchema = z.discriminatedUnion("type", [frameSchema, objectsSchema, partWholeSchema, trackSchema, cardSchema, sceneSchema]);
 export const documentSchema = z
   .object({
     items: z.array(itemSchema).min(1).max(MAX_ITEMS),
@@ -186,6 +192,7 @@ export type Objects = Extract<Item, { type: "objects" }>;
 export type PartWhole = Extract<Item, { type: "part-whole" }>;
 export type Track = Extract<Item, { type: "track" }>;
 export type Card = Extract<Item, { type: "card" }>;
+export type Scene = Extract<Item, { type: "scene" }>;
 export type Value = Frame["label"];
 export type CardPart = Card["digit"];
 export type ItemType = Item["type"];
@@ -199,6 +206,7 @@ export const ITEM_NAMES: Record<ItemType, string> = {
   "part-whole": "part-whole model",
   track: "number track",
   card: "number card",
+  scene: "position scene",
 };
 
 /* ---------- Validation ---------- */
@@ -215,6 +223,8 @@ export function validate(input: unknown): Envelope {
       path = issue?.path ?? [];
     const leaf = path.at(-1),
       size = issue?.code === "too_small" || issue?.code === "too_big";
+    const scene = path[1] === "items" && (input as { document?: { items?: { type?: unknown }[] } })?.document?.items?.[Number(path[2])]?.type === "scene";
+    if (scene && (leaf === "object" || leaf === "second")) throw Error(`A scene's objects are ${SCENE_OBJECTS.join(", ")}.`);
     if (leaf === "text") throw Error(`Use at most ${MAX_TEXT} characters in each label.`);
     if (leaf === "cells") throw Error('Ten frame cells are 5 to 20 of ".", "a", "b" and "?".');
     if (leaf === "size") throw Error("A frame is a five frame (5), a ten frame (10) or a double ten frame (20).");
@@ -226,6 +236,9 @@ export function validate(input: unknown): Envelope {
     if (leaf === "perLine") throw Error("A number track has 5 to 15 squares on each line.");
     if (leaf === "id") throw Error("Item IDs are short lower-case names such as n1.");
     if (leaf === "perRow") throw Error("A row holds 1 to 6 items.");
+    if (leaf === "place") throw Error("A scene's place is a box, table, chair or shelf.");
+    if (leaf === "position") throw Error("A scene's position is on, in, above, under, behind, in-front, next-to or between.");
+
     if (leaf === "items" && size) throw Error(`Use 1 to ${MAX_ITEMS} items.`);
     throw Error("This is not a supported early number file (version 1 is supported).");
   }
@@ -275,6 +288,11 @@ export function validate(input: unknown): Envelope {
       i.hidden.sort((a, b) => a - b);
     }
     if (i.type === "card" && i.digit === "omit" && i.word === "omit") throw Error("A number card shows its digit, its word or both.");
+    if (i.type === "scene") {
+      if (i.second === undefined) delete i.second;
+      const problem = sceneProblem(i);
+      if (problem) throw Error(problem);
+    }
   }
   return e;
 }
@@ -327,8 +345,27 @@ export const newObjects = (itemId: string, count = 5, object: ObjectName = "coun
 export const newPartWhole = (itemId: string): PartWhole => ({ id: itemId, type: "part-whole", whole: value("10"), parts: [value("6"), value()], label: omitted() });
 export const newTrack = (itemId: string, start = 0, end = 10): Track => ({ id: itemId, type: "track", start, end, perLine: 11, blank: [], hidden: [], label: omitted() });
 export const newCard = (itemId: string, number = 1): Card => ({ id: itemId, type: "card", number, digit: "show", word: "show", label: omitted() });
+/** A ball on a box with a blank under it for the position word. The teacher types (or hides) the answer. */
+export const newScene = (itemId: string, position: Scene["position"] = "on", place: Scene["place"] = "box", object: Scene["object"] = "ball"): Scene => ({
+  id: itemId,
+  type: "scene",
+  object,
+  place,
+  position,
+  label: value(),
+});
 export function newItem(type: ItemType, itemId: string): Item {
-  return type === "frame" ? newFrame(itemId) : type === "objects" ? newObjects(itemId) : type === "part-whole" ? newPartWhole(itemId) : type === "track" ? newTrack(itemId) : newCard(itemId);
+  return type === "frame"
+    ? newFrame(itemId)
+    : type === "objects"
+      ? newObjects(itemId)
+      : type === "part-whole"
+        ? newPartWhole(itemId)
+        : type === "track"
+          ? newTrack(itemId)
+          : type === "scene"
+            ? newScene(itemId)
+            : newCard(itemId);
 }
 
 export function documentOf(items: Item[], extra: Partial<EarlyDocument> = {}): EarlyDocument {
@@ -797,6 +834,10 @@ export function itemSize(i: Item): { w: number; h: number } {
     return { w: s.w, h: s.h };
   }
   if (i.type === "track") return trackSize(i);
+  if (i.type === "scene") {
+    const a = sceneArt(i, "grey");
+    return { w: a.w, h: a.h };
+  }
   return { w: CARD.w, h: CARD.h };
 }
 const GAP = 8;
@@ -889,6 +930,11 @@ export function warnings(e: Envelope): string[] {
   for (const i of e.document.items) {
     if (i.type === "objects" && i.second && e.document.print === "grey") out.push("In black and white the second colour prints white with a dark edge.");
     if (i.type === "frame" && i.cells.includes("b") && e.document.print === "grey") out.push("In black and white the second colour of counters prints white with a dark edge.");
+    if (i.type === "scene" && i.label.text) {
+      const named = positionOfWord(i.label.text);
+      if (named && named !== i.position)
+        out.push(`The label says "${i.label.text}", but the picture shows the ${SCENE_OBJECT_NAMES[i.object]} ${POSITION_WORDS[i.position]} ${i.position === "next-to" && i.second ? `the ${SCENE_OBJECT_NAMES[i.second]}` : `the ${i.place}`}. Nothing is changed for you.`);
+    }
   }
   return [...new Set(out)];
 }
@@ -905,6 +951,8 @@ function describe(i: Item): string {
   if (i.type === "objects") return `${i.count} ${OBJECT_WORDS[i.object][i.count === 1 ? 0 : 1]}`;
   if (i.type === "part-whole") return `a part-whole model with ${i.parts.length} parts`;
   if (i.type === "track") return `a number track from ${i.start} to ${i.end}`;
+  // Never the position word: it is the answer.
+  if (i.type === "scene") return sceneWords(i);
   return "a number card";
 }
 export function renderSvg(e: Envelope): string {
@@ -914,7 +962,7 @@ export function renderSvg(e: Envelope): string {
   for (const p of g.placed) {
     const i = p.item,
       cx = p.x + p.w / 2,
-      art = i.type === "frame" ? frameSvg(i, d) : i.type === "objects" ? objectsSvg(i, d) : i.type === "part-whole" ? partWholeSvg(i) : i.type === "track" ? trackSvg(i) : cardSvg(i);
+      art = i.type === "frame" ? frameSvg(i, d) : i.type === "objects" ? objectsSvg(i, d) : i.type === "part-whole" ? partWholeSvg(i) : i.type === "track" ? trackSvg(i) : i.type === "scene" ? sceneArt(i, d.print).svg : cardSvg(i);
     out.push(`<g data-item="${i.id}" transform="translate(${num(p.x)} ${num(p.y)})">${art}</g>`);
     if (d.letters) out.push(`<text x="${num(cx)}" y="${num(p.letterY)}" font-family="${FAMILY}" font-style="italic" font-size="${num(FONT)}" text-anchor="middle" fill="black">${LETTERS[p.index]}</text>`);
     if (i.label.show !== "omit") {

@@ -2531,6 +2531,13 @@
   "plain": true
  },
  {
+  "id": "early-number-plain-position-scene",
+  "title": "Position scene",
+  "description": "A ball on a box with a blank for the position word. Change the object, place and position in the Items card.",
+  "tool": "early-number",
+  "plain": true
+ },
+ {
   "id": "early-number-plain-number-cards",
   "title": "Number cards 1 to 4",
   "description": "Digit and word on each card.",
@@ -2607,6 +2614,24 @@
   "id": "early-number-number-words",
   "title": "Write the word",
   "description": "Number cards for 11, 12 and 15 with a line for the word. The answers copy writes the words.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-where-is-the-teddy",
+  "title": "Where is the teddy?",
+  "description": "A teddy under a table, with a line for the position word. The answers copy writes under.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-behind-in-front",
+  "title": "Behind and in front of",
+  "description": "A ball behind a box and a ball in front of a box. Pupils write the position words; the answers copy writes them.",
+  "tool": "early-number"
+ },
+ {
+  "id": "early-number-position-words",
+  "title": "Position words",
+  "description": "A cat on a chair, a cup in a box, an apple above a shelf and a book between two boxes, each with a hidden position word.",
   "tool": "early-number"
  },
  {

@@ -183,7 +183,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
   "early-number": {
     example,
     worked,
-    items: "1 to 8 items left to right: ten frames {type:\"frame\", size?, cells?|a?,b?,hidden?}, counters and objects {type:\"objects\", count, object?, second?, answer?, arrange?, box?, ring?, seed?}, part-whole models {type:\"part-whole\", whole?, parts?}, number tracks {type:\"track\", start?, end?, perLine?, blank?, hidden?} and number cards {type:\"card\", number, digit?, word?}; each may have a label.",
+    items: "1 to 8 items left to right: ten frames {type:\"frame\", size?, cells?|a?,b?,hidden?}, counters and objects {type:\"objects\", count, object?, second?, answer?, arrange?, box?, ring?, seed?}, part-whole models {type:\"part-whole\", whole?, parts?}, number tracks {type:\"track\", start?, end?, perLine?, blank?, hidden?}, number cards {type:\"card\", number, digit?, word?} and position scenes {type:\"scene\", position, place?, object?, second?}; each may have a label (a scene's label is its position word, a pupil blank by default).",
     print: "grey (default): black and white, dark and white counters; colour: dark blue and amber, for colour booklets and the board.",
     letters: "true prints A, B, C under the items; default false.",
     perRow: "1 to 6 items in each row; left out, a row fills 180 mm.",

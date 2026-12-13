@@ -393,7 +393,7 @@ export const FAMILY_TOPICS: Record<DiagramKind, string[]> = {
   "function-machine": ["function machines", "number machines", "inputs and outputs", "inverse operations", "forming expressions"],
   "bubble-method": ["bubble method", "balancing", "solving linear equations", "solving inequalities", "changing the subject"],
   "probability-objects": ["spinners", "dice", "bags of counters", "probability of a single event", "equally likely outcomes", "expected outcomes"],
-  "early-number": ["ten frames", "five frames", "counting to 20", "number bonds to 10", "part-whole models", "one more and one less", "number tracks", "reading and writing numbers in words", "counters"],
+  "early-number": ["ten frames", "five frames", "counting to 20", "number bonds to 10", "part-whole models", "one more and one less", "number tracks", "reading and writing numbers in words", "counters", "position words (on, in, under, behind, between)"],
   "fraction-shapes": ["shading fractions of shapes", "what fraction is shaded", "halves and quarters", "fractions of a set of objects", "equivalent fractions and simplest form", "percentages of a hundred square", "ratio of shaded to unshaded"],
   "calculator-display": ["scientific calculator display", "standard form on a calculator", "E notation", "reading the display", "key sequences", "×10ˣ key", "significant figures from a display"],
   patterns: ["growing patterns", "pattern number n", "draw the next pattern", "sequences from patterns", "nth term from patterns", "quadratic sequences from patterns", "repeating patterns", "what comes next"],

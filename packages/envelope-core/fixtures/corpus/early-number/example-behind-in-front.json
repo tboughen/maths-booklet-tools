@@ -1,0 +1,33 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "scene",
+    "object": "ball",
+    "place": "box",
+    "position": "behind",
+    "label": {
+     "text": "behind",
+     "show": "hidden"
+    }
+   },
+   {
+    "id": "n2",
+    "type": "scene",
+    "object": "ball",
+    "place": "box",
+    "position": "in-front",
+    "label": {
+     "text": "in front of",
+     "show": "hidden"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": true
+ }
+}

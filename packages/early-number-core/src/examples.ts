@@ -5,6 +5,7 @@ import {
   newFrame,
   newObjects,
   newPartWhole,
+  newScene,
   newTrack,
   value,
   workedVersion,
@@ -97,11 +98,43 @@ export const examples: { id: string; title: string; note: string; make: (worked:
     note: "Number cards for 11, 12 and 15 with a line for the word. The answers copy writes the words.",
     make: (worked) => finish(doc([11, 12, 15].map((n, k) => ({ ...newCard(`n${k + 1}`, n), word: "hidden" as const }))), worked),
   },
+  {
+    id: "where-is-the-teddy",
+    title: "Where is the teddy?",
+    note: "A teddy under a table, with a line for the position word. The answers copy writes under.",
+    make: (worked) => finish(doc([{ ...newScene("n1", "under", "table", "teddy"), label: v("?under") }]), worked),
+  },
+  {
+    id: "behind-in-front",
+    title: "Behind and in front of",
+    note: "A ball behind a box and a ball in front of a box. Pupils write the position words; the answers copy writes them.",
+    make: (worked) =>
+      finish(doc([{ ...newScene("n1", "behind"), label: v("?behind") }, { ...newScene("n2", "in-front"), label: v("?in front of") }], { letters: true }), worked),
+  },
+  {
+    id: "position-words",
+    title: "Position words",
+    note: "A cat on a chair, a cup in a box, an apple above a shelf and a book between two boxes, each with a hidden position word.",
+    make: (worked) =>
+      finish(
+        doc(
+          [
+            { ...newScene("n1", "on", "chair", "cat"), label: v("?on") },
+            { ...newScene("n2", "in", "box", "cup"), label: v("?in") },
+            { ...newScene("n3", "above", "shelf", "apple"), label: v("?above") },
+            { ...newScene("n4", "between", "box", "book"), label: v("?between") },
+          ],
+          { perRow: 2, letters: true },
+        ),
+        worked,
+      ),
+  },
 ];
 
 /** Plain starting sets (no answers) for the editor's Add menu and the connector's defaults. */
 export const plainSets: { id: string; title: string; note: string; make: () => Envelope }[] = [
   { id: "empty-ten-frame", title: "Empty ten frame", note: "A ten frame with every cell empty. Click a cell to add a counter.", make: () => doc([newFrame("n1")]) },
   { id: "number-track", title: "Number track 0 to 20", note: "Every number shown, eleven to a line. Click a square to make it blank or hidden.", make: () => doc([{ ...newTrack("n1", 0, 20), perLine: 11 }]) },
+  { id: "position-scene", title: "Position scene", note: "A ball on a box with a blank for the position word. Change the object, place and position in the Items card.", make: () => doc([newScene("n1")]) },
   { id: "number-cards", title: "Number cards 1 to 4", note: "Digit and word on each card.", make: () => doc([1, 2, 3, 4].map((n, k) => newCard(`n${k + 1}`, n))) },
 ];

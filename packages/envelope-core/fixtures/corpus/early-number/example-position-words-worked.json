@@ -1,0 +1,56 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "scene",
+    "object": "cat",
+    "place": "chair",
+    "position": "on",
+    "label": {
+     "text": "on",
+     "show": "show"
+    }
+   },
+   {
+    "id": "n2",
+    "type": "scene",
+    "object": "cup",
+    "place": "box",
+    "position": "in",
+    "label": {
+     "text": "in",
+     "show": "show"
+    }
+   },
+   {
+    "id": "n3",
+    "type": "scene",
+    "object": "apple",
+    "place": "shelf",
+    "position": "above",
+    "label": {
+     "text": "above",
+     "show": "show"
+    }
+   },
+   {
+    "id": "n4",
+    "type": "scene",
+    "object": "book",
+    "place": "box",
+    "position": "between",
+    "label": {
+     "text": "between",
+     "show": "show"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": true,
+  "perRow": 2
+ }
+}

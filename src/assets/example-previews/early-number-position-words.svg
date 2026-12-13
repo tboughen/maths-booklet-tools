@@ -1,0 +1,88 @@
+<svg width="574.4882" height="422.31308" viewBox="0 0 152 111.737" xmlns="http://www.w3.org/2000/svg">
+    <defs/>
+    <path fill="#ffffff" stroke="none" d="M 0 0 L 152 0 L 152 111.737 L 0 111.737 Z"/>
+    <g transform="matrix(1 0 0 1 35.5 1)">
+        <g transform="matrix(1.25 0 0 1.25 0.75 42.625)">
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 5.5 -19 L 7 -19 L 7 -3.5 L 5.5 -3.5 Z"/>
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 21 -19 L 22.499998 -19 L 22.499998 -3.5 L 21 -3.5 Z"/>
+            <path fill="#e3e3e3" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 5 -33.5 L 23 -33.5 L 23 -20.5 L 5 -20.5 Z"/>
+            <path fill="none" stroke="#000000" stroke-width="0.176" stroke-linejoin="round" d="M 7.2 -31.3 L 20.8 -31.3 L 20.8 -23.500002 L 7.2 -23.500002 Z"/>
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 18 -17 L 23 -20.5 L 23 -19 L 18 -15.5 Z"/>
+            <path fill="#e3e3e3" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 -17 L 18 -17 L 18 -15.5 L 0 -15.5 Z"/>
+            <path fill="#f2f2f2" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 -17 L 18 -17 L 23 -20.5 L 5 -20.5 Z"/>
+            <path fill="#e3e3e3" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0.5 -15.5 L 2 -15.5 L 2 0 L 0.5 0 Z"/>
+            <path fill="#e3e3e3" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 16 -15.5 L 17.5 -15.5 L 17.5 0 L 16 0 Z"/>
+            <g transform="matrix(1 0 0 1 11.5 -18.75)">
+                <path fill="none" stroke="#000000" stroke-width="0.48" stroke-linecap="round" stroke-linejoin="round" d="M 2.6 -0.6 C 5.4 -0.4 6.4 -2.6 5.6 -4.8 C 5.3 -5.6 5.6 -6.3 6.3 -6.4"/>
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M -3.4 0 C -4.3 -2.6 -3.8 -5.6 -2 -6.9 L 2 -6.9 C 3.8 -5.6 4.3 -2.6 3.4 0 Z"/>
+                <path fill="none" stroke="#000000" stroke-width="0.176" stroke-linecap="round" stroke-linejoin="round" d="M -1.3 0 L -1.3 -2.3 M 1.3 0 L 1.3 -2.3"/>
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M -3.2 -8.7 C -3.2 -9.7 -3 -10.3 -2.8 -10.6 L -2.6 -12.4 L -0.9 -11.3 C -0.3 -11.45 0.3 -11.45 0.9 -11.3 L 2.6 -12.4 L 2.8 -10.6 C 3 -10.3 3.2 -9.7 3.2 -8.7 C 3.2 -7 1.8 -5.9 0 -5.9 C -1.8 -5.9 -3.2 -7 -3.2 -8.7 Z"/>
+                <path fill="#000000" stroke="none" d="M -0.73 -9 C -0.7299999 -8.768041 -0.9180404 -8.58 -1.15 -8.58 C -1.3819596 -8.58 -1.57 -8.768041 -1.57 -9 C -1.57 -9.231959 -1.3819596 -9.42 -1.15 -9.42 C -0.9180404 -9.42 -0.7299999 -9.231959 -0.73 -9 Z"/>
+                <path fill="#000000" stroke="none" d="M 1.57 -9 C 1.57 -8.768041 1.3819596 -8.58 1.15 -8.58 C 0.9180404 -8.58 0.7299999 -8.768041 0.73 -9 C 0.7299999 -9.231959 0.9180404 -9.42 1.15 -9.42 C 1.3819596 -9.42 1.57 -9.231959 1.57 -9 Z"/>
+                <path fill="#000000" stroke="#000000" stroke-width="0.176" stroke-linecap="round" stroke-linejoin="round" d="M -0.45 -8.05 L 0.45 -8.05 L 0 -7.55 Z"/>
+                <path fill="none" stroke="#000000" stroke-width="0.12" stroke-linecap="round" stroke-linejoin="round" d="M -0.8 -7.6 L -3.4 -7.9 M -0.8 -7.3 L -3.3 -6.9 M 0.8 -7.6 L 3.4 -7.9 M 0.8 -7.3 L 3.3 -6.9"/>
+            </g>
+        </g>
+    </g>
+    <g>
+        <path fill="#000000" stroke="none" d="M 51.795116 49.032 L 51.81841 48.915573 C 51.585545 48.915573 51.53121 48.826313 51.48076 48.570164 L 51.17416 46.466656 L 51.011158 46.466656 L 49.668335 48.411037 C 49.37726 48.853474 49.30352 48.915573 49.090065 48.915573 L 49.062897 49.032 L 49.874027 49.032 L 49.901196 48.915573 C 49.73043 48.915573 49.676094 48.892284 49.676094 48.810783 C 49.676094 48.737045 49.71879 48.667187 49.77312 48.59345 L 50.04479 48.18206 L 51.04609 48.18206 L 51.084904 48.531353 C 51.08878 48.577927 51.09266 48.63226 51.09266 48.694355 C 51.09266 48.88841 50.97235 48.915573 50.78218 48.915573 L 50.758896 49.032 Z M 51.030563 48.026825 L 50.13794 48.026825 L 50.89085 46.905212 L 50.902493 46.905212 Z"/>
+    </g>
+    <path fill="#000000" stroke="#000000" stroke-width="0.35" stroke-linecap="round" stroke-dasharray="0.1 0.9" d="M 41.625 55.435 L 59.625 55.435"/>
+    <g transform="matrix(1 0 0 1 73.75 6.938)">
+        <g transform="matrix(1.25 0 0 1.25 7 30.75)">
+            <path fill="#f2f2f2" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 6 -19 L 28 -19 L 26 -24 L 4 -24 Z"/>
+            <path fill="#f2f2f2" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 -15 L 6 -19 L 1 -22 L -5 -18 Z"/>
+            <path fill="#f2f2f2" stroke="#000000" stroke-width="0.176" stroke-linejoin="round" d="M 6 -19 L 28 -19 L 28 -4 L 6 -4 Z"/>
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 22 -15 L 28 -19 L 28 -4 L 22 0 Z"/>
+            <path fill="#a8a8a8" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 -15 L 22 -15 L 28 -19 L 6 -19 Z"/>
+            <g transform="matrix(1 0 0 1 14 -2)">
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M 2.1 -7.6 C 5.7 -7.9 5.9 -2.6 1.9 -2.6 L 1.9 -3.9 C 4.3 -3.9 4.3 -6.6 2.1 -6.4 Z"/>
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M -4.9 -9.1 L 2.3 -9.1 L 1.7 -0.6 Q 1.65 0 1.05 0 L -3.65 0 Q -4.25 0 -4.3 -0.6 Z"/>
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" d="M 2.3 -9.1 C 2.3000004 -8.874566 1.920716 -8.658365 1.245585 -8.49896 C 0.57045394 -8.339554 -0.34522036 -8.25 -1.3 -8.25 C -3.2882252 -8.25 -4.9000006 -8.630558 -4.8999996 -9.1 C -4.9000006 -9.569443 -3.2882252 -9.950001 -1.3 -9.950001 C -0.34522036 -9.950001 0.57045394 -9.860447 1.245585 -9.701041 C 1.920716 -9.5416355 2.3000004 -9.325435 2.3 -9.1 Z"/>
+            </g>
+            <path fill="none" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 -15 L 22 -15 L 22 0 L 0 0 Z"/>
+        </g>
+    </g>
+    <g>
+        <path fill="#000000" stroke="none" d="M 95.577126 47.677532 C 95.94583 47.59215 96.25631 47.401978 96.25631 46.982834 C 96.25631 46.7034 96.07002 46.482185 95.41413 46.482185 L 94.43224 46.482185 L 94.40896 46.598614 C 94.69615 46.598614 94.76989 46.641304 94.70391 46.951786 L 94.37402 48.54688 C 94.30805 48.868996 94.242065 48.915573 93.94711 48.915573 L 93.92383 49.032 L 95.04156 49.032 C 95.65088 49.032 96.13212 48.748688 96.13212 48.228634 C 96.13212 47.902626 95.87985 47.739628 95.577126 47.696938 Z M 94.90961 47.62708 L 95.11143 46.641304 C 95.19292 46.633545 95.227844 46.62966 95.30546 46.62966 C 95.74014 46.62966 95.87209 46.800426 95.87209 47.010002 C 95.87209 47.39422 95.67028 47.62708 95.1347 47.62708 Z M 94.878555 47.78232 L 95.10754 47.78232 C 95.43354 47.78232 95.732376 47.883224 95.732376 48.240276 C 95.732376 48.81467 95.24726 48.892284 94.89408 48.892284 C 94.79706 48.892284 94.746605 48.88841 94.65734 48.88064 Z"/>
+    </g>
+    <path fill="#000000" stroke="#000000" stroke-width="0.35" stroke-linecap="round" stroke-dasharray="0.1 0.9" d="M 86.12501 55.435 L 104.125 55.435"/>
+    <g transform="matrix(1 0 0 1 1 63.181)">
+        <g transform="matrix(1.25 0 0 1.25 0.75 27.125)">
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 4 2 L 9 -1.5 L 9 5.5 Z"/>
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 23 2 L 28 -1.5 L 28 5.5 Z"/>
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 32 0 L 37 -3.5 L 37 -1.5 L 32 2 Z"/>
+            <path fill="#e3e3e3" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 0 L 32 0 L 32 2 L 0 2 Z"/>
+            <path fill="#f2f2f2" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 0 L 32 0 L 37 -3.5 L 5 -3.5 Z"/>
+            <g transform="matrix(1 0 0 1 18.5 -9.5)">
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M 0 -8.2 C -1.6 -9.7 -5.2 -9.6 -5.2 -5.6 C -5.2 -2.4 -3.1 0 -1.7 0 C -0.9 0 -0.6 -0.45 0 -0.45 C 0.6 -0.45 0.9 0 1.7 0 C 3.1 0 5.2 -2.4 5.2 -5.6 C 5.2 -9.6 1.6 -9.7 0 -8.2 Z"/>
+                <path fill="none" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M 0 -8.2 Q 0.1 -9.9 0.9 -11"/>
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M 0.7 -9.9 Q 2.6 -11.9 4.3 -10.4 Q 2.5 -9 0.7 -9.9 Z"/>
+            </g>
+        </g>
+    </g>
+    <g>
+        <path fill="#000000" stroke="none" d="M 25.80256 102.02525 C 25.542534 102.26199 25.270863 102.378426 24.968143 102.378426 C 24.45585 102.378426 24.215229 102.102875 24.215229 101.58282 C 24.215229 100.729 24.719763 100.15462 25.317434 100.15462 C 25.701653 100.15462 25.92675 100.36419 25.907347 100.880356 L 26.03542 100.880356 L 26.217829 99.9916 L 26.105274 99.9916 C 26.04318 100.07698 26.004372 100.131325 25.942278 100.131325 C 25.845247 100.131325 25.744345 99.987724 25.352364 99.987724 C 24.564522 99.987724 23.834892 100.58928 23.834892 101.67984 C 23.834892 102.19214 24.083277 102.630684 24.785736 102.630684 C 25.274742 102.630684 25.60851 102.40947 25.872417 102.09899 Z"/>
+    </g>
+    <path fill="#000000" stroke="#000000" stroke-width="0.35" stroke-linecap="round" stroke-dasharray="0.1 0.9" d="M 15.875 108.98999 L 33.875 108.98999"/>
+    <g transform="matrix(1 0 0 1 56.749996 67.931)">
+        <g transform="matrix(1.25 0 0 1.25 0.75 24.499998)">
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 22 -15 L 28 -19 L 28 -4 L 22 0 Z"/>
+            <path fill="#e3e3e3" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 -15 L 22 -15 L 22 0 L 0 0 Z"/>
+            <path fill="#f2f2f2" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 0 -15 L 22 -15 L 28 -19 L 6 -19 Z"/>
+            <g transform="matrix(1 0 0 1 37.1 0)">
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M -6.6 -7.6 L -6.6 -0.4 C -4.4 -1.2 -1.6 -1 0 0 C 1.6 -1 4.4 -1.2 6.6 -0.4 L 6.6 -7.6 Z"/>
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M 0 -1.2 C -1.7 -2.3 -4.2 -2.4 -6 -1.6 L -6 -8.1 C -4.2 -8.9 -1.7 -8.8 0 -7.6 Z"/>
+                <path fill="#ffffff" stroke="#000000" stroke-width="0.28" stroke-linecap="round" stroke-linejoin="round" d="M 0 -1.2 C 1.7 -2.3 4.2 -2.4 6 -1.6 L 6 -8.1 C 4.2 -8.9 1.7 -8.8 0 -7.6 Z"/>
+                <path fill="none" stroke="#000000" stroke-width="0.176" stroke-linecap="round" stroke-linejoin="round" d="M -1.2 -6.6 C -2.3 -7.1 -3.6 -7.2 -4.8 -6.8 M -1.2 -5 C -2.3 -5.5 -3.6 -5.6 -4.8 -5.2 M -1.2 -3.4 C -2.3 -3.9 -3.6 -4 -4.8 -3.6 M 1.2 -6.6 C 2.3 -7.1 3.6 -7.2 4.8 -6.8 M 1.2 -5 C 2.3 -5.5 3.6 -5.6 4.8 -5.2 M 1.2 -3.4 C 2.3 -3.9 3.6 -4 4.8 -3.6"/>
+            </g>
+            <path fill="#cfcfcf" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 68.2 -15 L 74.2 -19 L 74.2 -4 L 68.2 0 Z"/>
+            <path fill="#e3e3e3" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 46.2 -15 L 68.2 -15 L 68.2 0 L 46.2 0 Z"/>
+            <path fill="#f2f2f2" stroke="#000000" stroke-width="0.36" stroke-linejoin="round" d="M 46.2 -15 L 68.2 -15 L 74.2 -19 L 52.2 -19 Z"/>
+        </g>
+    </g>
+    <g>
+        <path fill="#000000" stroke="none" d="M 102.970726 100.03818 L 102.94744 100.15462 C 103.22688 100.15462 103.30449 100.1973 103.25015 100.48061 L 102.91251 102.10675 C 102.85042 102.42111 102.780556 102.471565 102.4856 102.471565 L 102.46232 102.588 L 103.44808 102.588 C 104.43774 102.588 105.15185 102.141685 105.15185 101.04335 C 105.15185 100.43793 104.78703 100.03818 103.97979 100.03818 Z M 103.653786 100.20506 C 103.72364 100.1973 103.75857 100.19342 103.82455 100.19342 C 104.5891 100.19342 104.76375 100.604805 104.76375 101.078285 C 104.76375 102.0369 104.2825 102.43664 103.44808 102.43664 C 103.34718 102.43664 103.26956 102.43664 103.19582 102.424995 Z"/>
+    </g>
+    <path fill="#000000" stroke="#000000" stroke-width="0.35" stroke-linecap="round" stroke-dasharray="0.1 0.9" d="M 94.875 108.98999 L 112.875 108.98999"/>
+</svg>
