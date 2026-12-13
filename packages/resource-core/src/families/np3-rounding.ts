@@ -35,7 +35,7 @@ import type { Random } from "../engine/random";
 import { add as fAdd, div as fDiv, frac, mul as fMul, sub as fSub, type Fraction } from "../engine/fraction";
 import type { Card } from "../schema";
 import { create as createLine, labelKey, position } from "../../../number-line-core/src/index";
-import { checkA4Template, formOf, helpOf } from "./a4-helpers";
+import { checkA4Template, formOf, helpOf, starterOf } from "./a4-helpers";
 import { card, diagram, text, working } from "./gm8-helpers";
 
 type Item = Card["items"][number];
@@ -417,7 +417,7 @@ function drawDigit(n: Dec, p: number): RoundsToValues {
 
 function roundsToFamily(id: string, objective: string, title: string, levels: Level<RoundsToValues>[]): QuestionFamily<RoundsToValues> {
   return {
-    id, version: 1, objective, title, levels: levelsOf(levels),
+    id, version: 1, objective, title, levels: levelsOf(levels), starterForm: true,
     draw: (r, level) => drawFrom(levels, r, level),
     problems(v) {
       const out: string[] = [];
@@ -459,6 +459,8 @@ function roundsToFamily(id: string, objective: string, title: string, levels: Le
       const items: Item[] = [];
       if (v.kind === "pick") {
         const words = placeWords(v.p, v.sf), T = group(digitsOf(v.T, v.sf ? v.T.dp : Math.max(v.T.dp, -v.p)));
+        // A silent starter: the five numbers on one line, no working space (the answer is a choice, not a sum).
+        if (starterOf(template)) return card([text(`Which of these round to ${T} to ${words}?`), text(v.list.map(shown).join(LIST_GAP)), answerRow(pickAnswer(v, (d, p, sf) => roundText(d, p, sf)).join(LIST_GAP))]);
         items.push(text("Here are five numbers."), rowOf(v.list.map(shown)), text(`Write down each number that rounds to ${T} to ${words}.`));
         if (help !== "none") items.push(aroundLine(v.T, v.p, help, !v.sf));
         else items.push(working(10));
@@ -466,6 +468,7 @@ function roundsToFamily(id: string, objective: string, title: string, levels: Le
         return card(items);
       }
       const T = fromText(digitTarget(v));
+      if (starterOf(template)) return card([text(`${boxed(v)} is rounded to ${placeWords(v.p, false)}.`), text(`The answer is ${shown(T)}. Find the missing digit.`), shortAnswer(this.answer(v))]);
       items.push(text(`${boxed(v)} is rounded to ${placeWords(v.p, false)}.`), text(`The answer is ${shown(T)}. Find the missing digit.`));
       if (help !== "none") items.push(aroundLine(T, v.p, help));
       else items.push(working(10));
@@ -549,7 +552,7 @@ type WrongLevel = Level<{ n: Dec; p: number; sf?: boolean }> & { mistakes: Mista
 
 function wrongFamily(id: string, objective: string, title: string, levels: WrongLevel[]): QuestionFamily<WrongValues> {
   return {
-    id, version: 1, objective, title, levels: levelsOf(levels),
+    id, version: 1, objective, title, levels: levelsOf(levels), starterForm: true,
     draw(r, level) {
       // The mistake first, then numbers where that mistake gives a wrong answer, so rare mistakes still come up.
       const l = levels[level - 1], mistake: Mistake = r.chance(0.25) ? "right" : r.pick(l.mistakes), name = r.pick(NAMES);
@@ -590,6 +593,11 @@ function wrongFamily(id: string, objective: string, title: string, levels: Wrong
     features: (v): Features => ({ place: placeFeature(v.p, v.sf), mistake: v.mistake }),
     card(v, template) {
       const help = helpOf(template), num = shown(v.n);
+      if (starterOf(template)) {
+        // A silent starter: the claim in one line, then the two answers; the rounding is done in the head.
+        const right = roundText(v.n, v.p, v.sf);
+        return { title: `Is ${v.name} right?`, items: [text(`${v.name} rounds ${num} to ${placeWords(v.p, v.sf)} and gets ${group(claimOf(v))}.`), answerRow(claimOf(v) === right ? "Right" : "Wrong", "Right or wrong:"), answerRow(group(right), "Correct answer:")] } as Card;
+      }
       const items: Item[] = [text(`${v.name} rounds ${num} to ${placeWords(v.p, v.sf)}.`), text(`${v.name}'s answer: ${group(claimOf(v))}`), text(`Is ${v.name} right? Write the correct answer.`)];
       if (help !== "none") items.push(roundingLine(v.n, v.p, help, !v.sf));
       if (help === "none") items.push(working(10));

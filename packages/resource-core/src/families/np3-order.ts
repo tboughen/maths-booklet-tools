@@ -38,7 +38,7 @@ import type { Features, QuestionFamily } from "../engine/family";
 import type { Random } from "../engine/random";
 import type { Card } from "../schema";
 import { create, labelKey, position, ticks, valueOf } from "../../../number-line-core/src/index";
-import { checkA4Template, formOf, helpOf, type Help } from "./a4-helpers";
+import { checkA4Template, formOf, helpOf, starterOf, type Help } from "./a4-helpers";
 import { answerLine, card, diagram, num, text as gmText } from "./gm8-helpers";
 
 type Item = Card["items"][number];
@@ -782,6 +782,7 @@ export const orderDecimals: QuestionFamily<OrderDecV> = {
   version: 1,
   objective: "NP3.03",
   title: "Order decimals with the same number of decimal places",
+  starterForm: true,
   levels: [
     { level: 1, name: "One decimal place", adds: "Five 1 dp numbers either side of a whole number, with a line in tenths." },
     { level: 2, name: "Two decimal places", adds: "Five 2 dp numbers between two tenths, with a line in hundredths." },
@@ -836,7 +837,10 @@ export const orderDecimals: QuestionFamily<OrderDecV> = {
     } else {
       items.push(...byHelp(help, [steps(["Compare the whole numbers first.", "Then compare the tenths.", "Then compare the hundredths."])], [text("Compare the digits from the left.")]));
     }
-    items.push(line(this.answer(v)));
+    // A silent starter's narrow slot: the order on two lines, three then two (read on from the first line).
+    const order = this.answer(v).split(LIST);
+    if (starterOf(template) && order.length > 3) items.push(line(order.slice(0, 3).join(LIST)), line(order.slice(3).join(LIST)));
+    else items.push(line(this.answer(v)));
     return card(items);
   },
   checkTemplate: checkA4Template,

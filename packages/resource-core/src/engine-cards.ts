@@ -9,7 +9,7 @@ import { newSeed } from "./engine/random";
 import { FAMILIES, familyById } from "./families";
 import type { Booklet } from "./booklet";
 import { placeEngineQuestions, type MadeRef } from "./engine-boards";
-import type { Card } from "./schema";
+import { cardSchema, type Card } from "./schema";
 
 export type Made = NonNullable<Card["made"]>;
 
@@ -47,18 +47,21 @@ export function levelText(levels: readonly FamilyLevel[], level: number): string
   return `Level ${level} of ${levels.length}${levels[level - 1] ? `: ${levels[level - 1].name}` : ""}`;
 }
 
-export type Help = "none" | "frame";
+export type Help = "none" | "frame" | "starter" | "starter-beside";
 /** A template to try, and the help it asks for (saved on the card so New numbers asks for the same help). */
 type Try = { template?: Card; help?: Help };
 
-const helpTemplate = (help: Help) => ({ title: "", items: [], help }) as unknown as Card;
+const helpTemplate = (help: Help) =>
+  (help === "starter" ? { title: "", items: [], help: "none", starter: true } : help === "starter-beside" ? { title: "", items: [], help: "none", starter: "beside" } : { title: "", items: [], help }) as unknown as Card;
+/** A starter form is tried only on a family that has one (`starterForm`); any other family would print its plain card. */
+const offered = (family: QuestionFamily<unknown>, t: Try) => !t.help?.startsWith("starter") || !!family.starterForm;
 
 /**
  * Templates that ask a family for its least help (steps, tables and frames left for the pupil), most compact first,
  * then the family's own card. Families without a `help` option ignore or refuse them. A silent starter's small slots
  * use these: retrieval, not a first lesson, so no worked frame is needed.
  */
-const COMPACT: readonly Try[] = [{ template: helpTemplate("none"), help: "none" }, { template: helpTemplate("frame"), help: "frame" }, {}];
+const COMPACT: readonly Try[] = [{ template: helpTemplate("starter-beside"), help: "starter-beside" }, { template: helpTemplate("starter"), help: "starter" }, { template: helpTemplate("none"), help: "none" }, { template: helpTemplate("frame"), help: "frame" }, {}];
 
 /**
  * Help templates a family refuses at a level (it has no `help` option and needs a layout), so they are not tried again
@@ -100,6 +103,7 @@ function make(family: QuestionFamily<unknown>, level: number, tries: readonly Tr
   let last = "";
   for (let i = 0; i < seeds; i++) {
     for (const t of tries) {
+      if (!offered(family, t)) continue;
       if (t.help && refused.has(refusedKey(family.id, level, t.help))) continue;
       let q: MadeQuestion<unknown>;
       try {
@@ -111,6 +115,8 @@ function make(family: QuestionFamily<unknown>, level: number, tries: readonly Tr
       }
       if (answers.has(q.answer)) { last = "same answer"; continue; }
       const card = withMade(family, q, t.help);
+      // A card that would not reopen (a layout the schema refuses) is never put on a page.
+      if (!cardSchema.safeParse(card).success) { last = "not a card the page can save"; continue; }
       if (!options.fits || options.fits(card)) return card;
       last = "too big";
     }
@@ -182,6 +188,7 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
   let last = "";
   for (let i = 0; i < (options.fits ? 6 : 1); i++) {
     for (const t of tries) {
+      if (!offered(family, t)) continue;
       if (t.help && levels.some((l) => refused.has(refusedKey(family.id, l, t.help!)))) continue;
       let set: MadeQuestion<unknown>[];
       try {
@@ -201,6 +208,7 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
           }
         };
         const cards = set.map((q) => withMade(family, q, ignored(q) ? undefined : t.help));
+        if (cards.some((c) => !cardSchema.safeParse(c).success)) { last = "not a card the page can save"; continue; }
         const fits = options.fits;
         if (!fits) return cards;
         // A place whose card does not fit is drawn again on its own: never repeating another question in the set, and
