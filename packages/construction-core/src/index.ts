@@ -554,7 +554,7 @@ function acrossExtend(d: ConstructionDocument, from: Vec, through: Vec, shape: s
  * a segment's line; `across` (a polygon) runs it both ways to the polygon's outline, so a region's edge is drawn in
  * full even when a crossing falls inside the shape (never shorter than `extend` past the crossings).
  */
-export function perpendicularBisector(e: Envelope, o: HelperOptions & { a: string; b: string; radius?: number; extend?: number; reach?: string; across?: string }): Envelope {
+export function perpendicularBisector(e: Envelope, o: HelperOptions & FirstStepOption & { a: string; b: string; radius?: number; extend?: number; reach?: string; across?: string }): Envelope {
   const dr = draft(e, "pb", o);
   const A = requirePoint(dr.d, o.a),
     B = requirePoint(dr.d, o.b);
@@ -594,12 +594,14 @@ export function perpendicularBisector(e: Envelope, o: HelperOptions & { a: strin
     if (across) ends = [Math.max(ends[0], across[0]), Math.max(ends[1], across[1])];
   }
   dr.d.objects.push(segment(`${dr.group}-line`, P, Q, { extend: ends, role: dr.role, group: dr.group }));
+  // The first step given: the two arcs from A (above and below AB) print on both copies (GM8.01 aided questions).
+  if (o.firstStep) for (const ob of dr.d.objects) if (ob.id === `${dr.group}-arc1` || ob.id === `${dr.group}-arc3`) ob.role = "given";
   return finish(dr);
 }
 
 /** Ruler-and-compasses bisector of angle PVQ: an arc across both arms, two crossing arcs and the bisector. */
 /** `extend` is how far (cm) the bisector runs past its crossing arcs (default: to the shorter arm's length). */
-export function angleBisector(e: Envelope, o: HelperOptions & { at: string; from: string; to: string; radius?: number; extend?: number; reach?: string }): Envelope {
+export function angleBisector(e: Envelope, o: HelperOptions & FirstStepOption & { at: string; from: string; to: string; radius?: number; extend?: number; reach?: string }): Envelope {
   const dr = draft(e, "ab", o);
   const V = requirePoint(dr.d, o.at),
     P = requirePoint(dr.d, o.from),
@@ -625,6 +627,9 @@ export function angleBisector(e: Envelope, o: HelperOptions & { at: string; from
   crossingArc(dr, "arc3", { ...Y, id: Yp }, r2, Z);
   const Zp = hiddenPoint(dr, "z", Z);
   dr.d.objects.push(segment(`${dr.group}-line`, V.id, Zp, { extend: [0, reachExtend(dr.d, V, Z, o.reach) ?? o.extend ?? Math.max(1, arm - dist(V, Z) + 0.5)], role: dr.role, group: dr.group }));
+  // The first step given: the arc from the vertex and its crossings X and Y print on both copies (GM8.02 aided
+  // questions); X and Y are labelled away from the vertex and from each other.
+  if (o.firstStep) giveFirstStep(dr, [`${dr.group}-arc1`], [Xp, Yp], dir(a1 + sweep / 2), unit(sub(Y, X)));
   return finish(dr);
 }
 

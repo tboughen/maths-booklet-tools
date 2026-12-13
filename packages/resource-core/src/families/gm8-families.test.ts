@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSchema } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { mapScale } from "./gm8-05-map-scale";
-import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
+import { backBearing, bearingDrawing, drawBearing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { cardFit } from "./family-fit";
 import { COLUMN_DRAWING_MM, MIN_RADIUS, locusDistance, lociRegions, perpendicular } from "./gm8-loci";
@@ -17,11 +17,12 @@ const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // The fewest different questions each level must make (a level with few is a drill of lengths, not a bug).
 const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [perpendicularBisector as QuestionFamily<unknown>, [21, 100]],
-  [angleBisector as QuestionFamily<unknown>, [50, 100]],
+  [angleBisector as QuestionFamily<unknown>, [50, 100, 40]],
   [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
   [bearingDrawing as QuestionFamily<unknown>, [100, 300]],
+  [drawBearing as QuestionFamily<unknown>, [30, 30]],
   [perpendicular as QuestionFamily<unknown>, [40, 40, 60]],
   [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20]],
   [lociRegions as QuestionFamily<unknown>, [100, 100, 100]],
