@@ -129,6 +129,9 @@ const pointRadius = (ab: number) => Math.max(MIN_RADIUS, Math.ceil((ab / 2 + 0.6
 const CORNER_RADIUS = 3.2;
 
 /** Points job, with G at the origin and the line along y = 0. */
+/** Which end of the line carries its name: from the values, independent of which side G is on. */
+const nameAtLeft = (v: MapConstructionValues) => (Math.round(v.len * 10) + v.story) % 2 === 0;
+
 function pointsRaw(v: MapConstructionValues) {
   const A = { x: v.len * Math.cos(rad(v.alpha)), y: v.len * Math.sin(rad(v.alpha)) };
   const B = { x: v.len * Math.cos(rad(v.beta)), y: v.len * Math.sin(rad(v.beta)) };
@@ -172,9 +175,11 @@ function pointsSpec(v: MapConstructionValues, help: Help): Spec {
   const lineY = 0.8, dx = 0.3 - lineL;
   const top = Math.max(A.y, B.y, high.y + arcRoom);
   const at = (p: P) => ({ x: r2(p.x + dx), y: r2(p.y + lineY) });
-  // The line's name sits under it at the end further from G.
+  // The line's name sits under it at an end the values pick, not the end away from G, so it gives no hint where G
+  // is (sign-off review); G's label goes on the other side of G from the name.
   const leftRoom = 0 - lineL, rightRoom = lineR;
-  const wordX = leftRoom > rightRoom ? lineL + 0.8 : lineR - 0.8;
+  const wordX = nameAtLeft(v) ? lineL + 0.8 : lineR - 0.8;
+  void leftRoom; void rightRoom;
   return {
     widthCm: r2(lineR - lineL + 0.6), heightCm: r2(top + lineY + 0.5), grid: "none", border: true,
     points: [
@@ -182,7 +187,7 @@ function pointsSpec(v: MapConstructionValues, help: Help): Spec {
       { id: s.p[1], ...at(B), labelAt: B.x <= A.x ? "nw" : "ne" },
       { id: "l1", ...at({ x: lineL, y: 0 }), label: "", mark: "none" },
       { id: "l2", ...at({ x: lineR, y: 0 }), label: "", mark: "none" },
-      { id: "G", ...at({ x: 0, y: 0 }), label: s.q, labelAt: leftRoom > rightRoom ? "se" : "sw", mark: "cross", answer: true },
+      { id: "G", ...at({ x: 0, y: 0 }), label: s.q, labelAt: nameAtLeft(v) ? "se" : "sw", mark: "cross", answer: true },
     ],
     objects: [{ type: "segment", id: "line", from: "l1", to: "l2" }, { type: "text", x: r2(wordX + dx), y: 0.35, text: s.line }],
     constructions: [{ type: "perpendicular-bisector", a: s.p[0], b: s.p[1], radius: r, reach: "line", extend: 0.3, answer: true, ...(help === "aided" ? { firstStep: true } : {}) }],
@@ -283,6 +288,12 @@ export const mapConstructions: QuestionFamily<MapConstructionValues> = {
     if (v.job === "points") {
       if (v.alpha <= v.beta) out.push("The first place is left of the second.");
       const { A, B, ab, r, low, high } = pointsRaw(v);
+      {
+        // The line's name stays clear of G and its label (G's label sits on the side away from the name).
+        const sp = pointsSpec(v, "none") as unknown as { points: { id: string; x: number }[]; objects: { type: string; x?: number }[] };
+        const g = sp.points.find((q) => q.id === "G")!.x, word = sp.objects.find((o) => o.type === "text")!.x!;
+        if (Math.abs(g - word) < 2) out.push("The line's name is at least 2 cm from G, clear of G's label.");
+      }
       if (ab < 4 || ab > 7) out.push("The two places are 4 to 7 cm apart (N43: at least 40 mm).");
       // The bisector meets the line at (alpha + beta) / 2: not so slanted that the crossing is hard to see.
       const meet = (v.alpha + v.beta) / 2;
@@ -382,7 +393,7 @@ export const mapConstructions: QuestionFamily<MapConstructionValues> = {
     const s = CORNER_STORIES[v.story];
     const ask = v.ask === "AP" ? `Work out the real length of the ${s.path.slice(2).toLowerCase()}.` : "Work out the real distance from *B* to *P*.";
     return card([
-      text(`${scaleText(v)} ${s.path} goes from *A* to ${s.line} *BD*. It is equidistant from ${s.sides} *AB*${NB}and${NB}*AD*.${aided ? " The first arc from *A* is drawn: it crosses the sides at *X* and *Y*." : ""}`),
+      text(`${scaleText(v)} ${s.path} goes from *A* to the ${s.line} *BD*. It is equidistant from the ${s.sides} *AB*${NB}and${NB}*AD*.${aided ? " The first arc from *A* is drawn: it crosses the sides at *X* and *Y*." : ""}`),
       diagram("construction", specOf(v, help)),
       part(`Use a ruler and compasses to construct the bisector of angle *A*. Mark *P*, where it meets the ${s.line}.`, []),
       part(ask, [...inUnit, ...lines]),

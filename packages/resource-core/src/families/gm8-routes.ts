@@ -179,7 +179,7 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
     { level: 3, name: "Angle at B", adds: "The angle at B between north and BA is marked; pupils find the bearing of B from A with co-interior angles (GM8.11)." },
     { level: 4, name: "Angle between two bearings", adds: "Two bearings are marked (B from A at A, C from B at B); pupils find the angle ABC." },
     { level: 5, name: "Bearing from an angle", adds: "The bearing of B from A and the angle ABC are marked; pupils find the bearing of C from B." },
-    { level: 6, name: "Isosceles triangle", adds: "The bearings of B and C from A, with AB = AC or angle ACB; pupils find the bearing of C from B (isosceles or triangle angles, co-interior, round a point)." },
+    { level: 6, name: "Triangle from two bearings", adds: "The bearings of B and C from A, with AB = AC or angle ACB; pupils find the bearing of C from B (isosceles or triangle angles, co-interior, round a point)." },
   ],
   draw: (r, level) => {
     if (level === 6) {

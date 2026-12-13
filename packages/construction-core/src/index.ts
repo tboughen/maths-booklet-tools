@@ -496,12 +496,13 @@ function compassOf(v: Vec): Exclude<Point["labelAt"], "auto"> {
  * Prints a construction's first step: `parts` (its arcs) and its crossing points become given, the points shown as
  * dots labelled X and Y, each label pushed away from P (`away`) and outwards along the line.
  */
-function giveFirstStep(dr: Draft, parts: string[], crossings: [string, string], away: Vec, along: Vec) {
+/** `labelDirs`, when given, places X's and Y's labels in those directions instead (off their own lines). */
+function giveFirstStep(dr: Draft, parts: string[], crossings: [string, string], away: Vec, along: Vec, labelDirs?: [Vec, Vec]) {
   for (const o of dr.d.objects) if (parts.includes(o.id)) o.role = "given";
   crossings.forEach((pid, k) => {
     const p = dr.d.points.find((q) => q.id === pid)!;
     const out = k === 0 ? mul(along, -1) : along;
-    Object.assign(p, { role: "given", label: label(k === 0 ? "X" : "Y"), mark: "dot", labelAt: compassOf(add(unit(away), out)) });
+    Object.assign(p, { role: "given", label: label(k === 0 ? "X" : "Y"), mark: "dot", labelAt: compassOf(labelDirs ? labelDirs[k] : add(unit(away), out)) });
   });
 }
 const finish = (dr: Draft) => {
@@ -629,7 +630,14 @@ export function angleBisector(e: Envelope, o: HelperOptions & FirstStepOption & 
   dr.d.objects.push(segment(`${dr.group}-line`, V.id, Zp, { extend: [0, reachExtend(dr.d, V, Z, o.reach) ?? o.extend ?? Math.max(1, arm - dist(V, Z) + 0.5)], role: dr.role, group: dr.group }));
   // The first step given: the arc from the vertex and its crossings X and Y print on both copies (GM8.02 aided
   // questions); X and Y are labelled away from the vertex and from each other.
-  if (o.firstStep) giveFirstStep(dr, [`${dr.group}-arc1`], [Xp, Yp], dir(a1 + sweep / 2), unit(sub(Y, X)));
+  if (o.firstStep) {
+    // Each label goes outside the angle, square to its own arm and away from the other arm, so no line runs through it.
+    const off = (a: number, other: number) => {
+      const n = dir(a + 90);
+      return dot(n, dir(other)) > 0 ? mul(n, -1) : n;
+    };
+    giveFirstStep(dr, [`${dr.group}-arc1`], [Xp, Yp], dir(a1 + sweep / 2), unit(sub(Y, X)), [off(a1, a2), off(a2, a1)]);
+  }
   return finish(dr);
 }
 

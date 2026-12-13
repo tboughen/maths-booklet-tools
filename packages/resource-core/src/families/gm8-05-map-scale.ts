@@ -83,7 +83,7 @@ const halves = (from: number, to: number) => Array.from({ length: Math.round((to
 // Level 6's places on the road, each with the letter pupils label it.
 const ROAD_PLACES = [["café", "C"], ["petrol station", "P"], ["bus stop", "S"], ["farm shop", "F"]] as const;
 const ROAD_RATIO = [10_000, 20_000, 25_000, 50_000, 100_000, 200_000] as const; // up to 1 : 25 000 the distance is in m
-const ROAD_KM = [1, 2, 3, 4, 5, 10, 20] as const; // 1 cm represents k km
+const ROAD_KM = [1, 2, 3, 4, 5] as const; // 1 cm represents k km (no 10 or 20: roads of 100 km are not believable, sign-off review)
 const ROAD_PAD = 1; // room round A and B for their crosses and letters (cm)
 const CM_PER = { m: 100, km: 100_000 } as const;
 const realCm = (v: MapScaleValues) => v.mapCm * v.per;

@@ -149,8 +149,8 @@ export const angleBisector: QuestionFamily<AngleValues> = {
     if (v.turn + v.angle > 170) out.push("The angle stays in the top half of the drawing.");
     return out;
   },
-  // Each half of the angle (and, in a triangle, AD to the mm).
-  answer: (v) => `${v.ba ? `AD = ${num(mm(adLength(v)))} cm; ` : ""}two angles of ${num(v.angle / 2)}°`,
+  // Each half of the angle; in a triangle, AD to the mm (the card asks only for AD).
+  answer: (v) => (v.ba ? `AD = ${num(mm(adLength(v)))} cm` : `two angles of ${num(v.angle / 2)}°`),
   // A second way: the bisector's direction from the arc crossings (equal arcs from points equally far along each arm);
   // in a triangle, where that line meets AC (solving the two lines).
   check(v) {
@@ -158,15 +158,14 @@ export const angleBisector: QuestionFamily<AngleValues> = {
     const X = { x: Math.cos(a1), y: Math.sin(a1) }, Y = { x: Math.cos(a2), y: Math.sin(a2) };
     const Z = { x: X.x + Y.x, y: X.y + Y.y }; // the rhombus's far corner
     const half = Math.atan2(Z.y, Z.x) * 180 / Math.PI - v.turn;
-    let ad = "";
     if (v.ba) {
       const A = { x: v.ba * Math.cos(a2), y: v.ba * Math.sin(a2) }, C = { x: v.bc, y: 0 };
       // B + tZ = A + s(C - A): solve for s by cross products.
       const d = { x: C.x - A.x, y: C.y - A.y };
       const s = (A.y * Z.x - A.x * Z.y) / (d.x * Z.y - d.y * Z.x);
-      ad = `AD = ${num(mm(s * Math.hypot(d.x, d.y)))} cm; `;
+      return `AD = ${num(mm(s * Math.hypot(d.x, d.y)))} cm`;
     }
-    return `${ad}two angles of ${num(Math.round(half * 100) / 100)}°`;
+    return `two angles of ${num(Math.round(half * 100) / 100)}°`;
   },
   key: (v) => `${v.angle}|${v.turn}|${v.ba}|${v.bc}`,
   features: (v) => ({ size: v.angle < 90 ? "acute" : "obtuse", turned: v.turn ? "turned" : "level", shape: v.ba ? "triangle" : "angle" }),
