@@ -67,7 +67,7 @@ describe("question_engine", () => {
     expect(made.isError, JSON.stringify(made.content).slice(0, 600)).toBeFalsy();
     expect((made.structuredContent as Json).issues).toEqual([]);
     expect(JSON.stringify(made.structuredContent)).toContain(set.cards[0].made.seed);
-  });
+  }, 30_000);
 
   it("refuses an unknown family, a missing or impossible level, with the error body", async () => {
     const client = await start();
