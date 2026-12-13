@@ -6,7 +6,7 @@ import algebraPreview from "../assets/tool-previews/expanding-factorising.svg";
 import trianglePreview from "../assets/tool-previews/triangles.svg";
 import vennPreview from "../assets/tool-previews/venn.svg";
 import numberLinePreview from "../assets/tool-previews/number-lines.svg";
-import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, MapIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, MoneyIcon, EarlyNumberIcon, FractionShapesIcon, PatternsIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon, LiveToolsIcon } from "./MathsDockIcons";
+import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, MapIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, MoneyIcon, EarlyNumberIcon, FractionShapesIcon, PatternsIcon, CalculatorDisplayIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon, LiveToolsIcon } from "./MathsDockIcons";
 import cuboidPreview from "../assets/tool-previews/cuboids.svg";
 import graphPreview from "../assets/tool-previews/graph-tool.svg";
 import ratioPreview from "../assets/tool-previews/ratio-tables.svg";
@@ -26,6 +26,7 @@ import probabilityObjectsPreview from "../assets/tool-previews/spinners-dice-bag
 import moneyPreview from "../assets/tool-previews/coins-and-notes.svg?no-inline";
 import fractionShapesPreview from "../assets/tool-previews/fraction-shapes.svg?no-inline";
 import patternsPreview from "../assets/tool-previews/patterns.svg?no-inline";
+import calculatorPreview from "../assets/tool-previews/calculator-display.svg?no-inline";
 import earlyNumberPreview from "../assets/tool-previews/early-number.svg?no-inline";
 import mapPreview from "../assets/tool-previews/map.svg?no-inline";
 import algebraTilesPreview from "../assets/tool-previews/algebra-tiles.svg?no-inline";
@@ -70,6 +71,7 @@ export const bookletTools = [
   { id: "early-number", name: "Early number", description: "Draw ten frames, counters and objects to 20, part-whole models, number tracks and number cards, with counters, numbers and words left blank or hidden for pupils.", icon: EarlyNumberIcon, component: toolPage(() => import("../early-number/EarlyNumberPage")), preview: { src: earlyNumberPreview, alt: "A ten frame with six red and four yellow counters beside a part-whole model of 10, 6 and a blank." } },
   { id: "fraction-shapes", name: "Fraction shapes", description: "Draw circles, polygons, grids and groups of objects cut into equal parts for shading fractions, with shading and fractions left blank or hidden for pupils.", icon: FractionShapesIcon, component: toolPage(() => import("../fraction-shapes/FractionShapesPage")), preview: { src: fractionShapesPreview, alt: "A regular decagon cut into ten equal triangles with three shaded, above a blank for the fraction." } },
   { id: "patterns", name: "Patterns", description: "Draw growing patterns of squares, dots, counters, hexagons or matchsticks, with the next pattern left for pupils to draw, and repeating patterns of shapes with gaps.", icon: PatternsIcon, component: toolPage(() => import("../patterns/PatternsPage")), preview: { src: patternsPreview, alt: "Pattern numbers 1, 2 and 3 of grey and white squares growing in an L shape, with a grid for pupils to draw Pattern number 4." } },
+  { id: "calculator-display", name: "Calculator display", description: "Draw a scientific calculator's display (input line, standard form, decimal or E notation answers) and key sequences, with any part left blank or hidden for pupils.", icon: CalculatorDisplayIcon, component: toolPage(() => import("../calculator-display/CalculatorDisplayPage")), preview: { src: calculatorPreview, alt: "A calculator display showing 2.5 × 10⁻⁴ typed and the result 0.00025, above the keys 2 . 5 ×10ˣ (−) 4 =." } },
 ] as const;
 
 /** Site pages outside the booklet tools, loaded the same way. */

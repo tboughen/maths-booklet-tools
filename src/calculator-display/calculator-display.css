@@ -1,0 +1,17 @@
+.calculator-editor .calculator-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+}
+.calculator-editor .calculator-hit:hover,
+.calculator-editor .calculator-hit[aria-pressed="true"] {
+  outline: 2px solid var(--focus-ring, #2563eb);
+  outline-offset: 1px;
+}
+.calculator-editor .calculator-hit:focus-visible {
+  outline: 3px solid var(--focus-ring, #2563eb);
+  outline-offset: 2px;
+}

@@ -1,0 +1,28 @@
+{
+ "kind": "calculator-display",
+ "schemaVersion": 1,
+ "rendererVersion": "calculator-display-1",
+ "document": {
+  "display": {
+   "input": {
+    "text": "4.7×10^6",
+    "state": "shown"
+   },
+   "result": {
+    "format": "e",
+    "mantissa": {
+     "text": "4.7",
+     "state": "shown"
+    },
+    "exponent": {
+     "text": "6",
+     "state": "shown"
+    },
+    "pad": false
+   },
+   "indicators": false,
+   "widthMm": 60
+  },
+  "keys": []
+ }
+}

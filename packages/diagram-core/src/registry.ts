@@ -52,6 +52,8 @@ import * as fractions from "../../fraction-core/src/index";
 import * as fractionsIo from "../../fraction-core/src/interchange";
 import * as patterns from "../../pattern-core/src/index";
 import * as patternsIo from "../../pattern-core/src/interchange";
+import * as calculator from "../../calculator-core/src/index";
+import * as calculatorIo from "../../calculator-core/src/interchange";
 import * as map from "../../map-core/src/index";
 import * as mapIo from "../../map-core/src/interchange";
 import * as nets from "../../net-core/src/index";
@@ -96,6 +98,7 @@ export const DIAGRAM_KINDS = [
   "early-number",
   "fraction-shapes",
   "patterns",
+  "calculator-display",
   "nets",
   "written-method",
   "algebra-tiles",
@@ -562,6 +565,25 @@ export const FAMILIES: Record<DiagramKind, DiagramFamily> = {
     revise: (input) => patternsIo.revise(input),
     hash: patterns.hash,
     svg: (e, view) => patterns.renderSvg(patterns.forView(e, view, true)),
+  }),
+  "calculator-display": family<calculator.Envelope>({
+    kind: "calculator-display",
+    label: "calculator display",
+    summary: "A scientific calculator's display panel (input line in natural display, result in standard form, as a decimal or in E notation) and true-size key strips for key sequences, with any line, number, power or key left blank or hidden for pupils.",
+    route: "/tools/calculator-display",
+    answerView: true,
+    envelopeSchema: calculator.envelopeSchema,
+    createSchema: calculatorIo.createSchema,
+    revisionSchema: calculatorIo.revisionSchema,
+    validate: (raw, view) => {
+      const e = calculator.validate(raw);
+      check(calculator.exportIssue(calculator.forView(e, view, true)));
+      return e;
+    },
+    create: (input) => calculatorIo.create(input),
+    revise: (input) => calculatorIo.revise(input),
+    hash: calculator.hash,
+    svg: (e, view) => calculator.renderSvg(calculator.forView(e, view, true)),
   }),
   "early-number": family<earlyNumber.Envelope>({
     kind: "early-number",

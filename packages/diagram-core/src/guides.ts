@@ -29,6 +29,7 @@ import { moneyConfig } from "./guides/money";
 import { earlyNumberConfig } from "./guides/early-number";
 import { fractionShapesConfig } from "./guides/fraction-shapes";
 import { patternsConfig } from "./guides/patterns";
+import { calculatorDisplayConfig } from "./guides/calculator-display";
 import { mapConfig } from "./guides/map";
 import { netsConfig } from "./guides/nets";
 import { atConfig } from "./guides/algebra-tiles";
@@ -236,6 +237,7 @@ export const GUIDES: Record<DiagramKind, FamilyGuide> = {
   "early-number": fromConfig(earlyNumberConfig),
   "fraction-shapes": fromConfig(fractionShapesConfig),
   patterns: fromConfig(patternsConfig),
+  "calculator-display": fromConfig(calculatorDisplayConfig),
   nets: fromConfig(netsConfig),
   "algebra-tiles": fromConfig(atConfig),
   "sample-space": fromConfig(ssConfig),
@@ -391,6 +393,7 @@ export const FAMILY_TOPICS: Record<DiagramKind, string[]> = {
   "probability-objects": ["spinners", "dice", "bags of counters", "probability of a single event", "equally likely outcomes", "expected outcomes"],
   "early-number": ["ten frames", "five frames", "counting to 20", "number bonds to 10", "part-whole models", "one more and one less", "number tracks", "reading and writing numbers in words", "counters"],
   "fraction-shapes": ["shading fractions of shapes", "what fraction is shaded", "halves and quarters", "fractions of a set of objects", "equivalent fractions and simplest form", "percentages of a hundred square", "ratio of shaded to unshaded"],
+  "calculator-display": ["scientific calculator display", "standard form on a calculator", "E notation", "reading the display", "key sequences", "×10ˣ key", "significant figures from a display"],
   patterns: ["growing patterns", "pattern number n", "draw the next pattern", "sequences from patterns", "nth term from patterns", "quadratic sequences from patterns", "repeating patterns", "what comes next"],
   money: ["recognising coins and notes", "true-size coins", "heads and tails", "counting money", "totals and change", "making amounts", "pounds and pence"],
   "algebra-tiles": ["algebra tiles", "collecting like terms", "simplifying expressions", "like and unlike terms (a²b and ab²)", "zero pairs", "writing expressions from tiles"],
