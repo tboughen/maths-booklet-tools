@@ -1,0 +1,26 @@
+{
+ "kind": "fraction-shapes",
+ "schemaVersion": 1,
+ "rendererVersion": "fraction-shapes-1",
+ "document": {
+  "items": [
+   {
+    "id": "f1",
+    "type": "polygon",
+    "sides": 10,
+    "sizeMm": 50,
+    "shaded": [
+     0,
+     1,
+     2
+    ],
+    "answer": [],
+    "label": {
+     "text": "3/10",
+     "show": "show"
+    }
+   }
+  ],
+  "letters": false
+ }
+}

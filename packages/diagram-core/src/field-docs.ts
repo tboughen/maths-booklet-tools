@@ -189,6 +189,20 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     perRow: "1 to 6 items in each row; left out, a row fills 180 mm.",
     lines,
   },
+  "fraction-shapes": {
+    example,
+    worked,
+    items: "1 to 8 shapes left to right: circles {type:\"circle\", parts}, regular polygons {type:\"polygon\", sides}, rectangles and grids {type:\"rectangle\", columns, rows?} and groups {type:\"objects\", count, object?}; each with shaded?, answer? (hidden shading) and label?.",
+    letters: "true prints A, B, C under the shapes; default false.",
+    perRow: "1 to 8 shapes in each row; left out, a row fills 180 mm.",
+    lines,
+  },
+  patterns: {
+    example,
+    worked,
+    pattern: "A growing pattern {mode:\"growing\", tile, rule, steps, cellMm?, paper?, caption?} or a repeating pattern {mode:\"repeating\", unit, length, gaps?, next?, sizeMm?}.",
+    lines,
+  },
   money: {
     example,
     worked,

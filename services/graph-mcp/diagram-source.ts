@@ -51,6 +51,10 @@ import * as money from "../../packages/money-core/src/index";
 import * as earlyNumber from "../../packages/early-number-core/src/index";
 import { printFacts as earlyNumberPrintFacts } from "../../packages/early-number-core/src/interchange";
 import { printFacts as moneyPrintFacts } from "../../packages/money-core/src/interchange";
+import * as fractions from "../../packages/fraction-core/src/index";
+import { printFacts as fractionsPrintFacts } from "../../packages/fraction-core/src/interchange";
+import * as patterns from "../../packages/pattern-core/src/index";
+import { printFacts as patternsPrintFacts } from "../../packages/pattern-core/src/interchange";
 import * as nets from "../../packages/net-core/src/index";
 import { printFacts as netsPrintFacts } from "../../packages/net-core/src/interchange";
 import * as at from "../../packages/algebra-tile-core/src/index";
@@ -103,6 +107,8 @@ export type DiagramSource =
   | { kind: "probability-objects"; envelope: po.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "money"; envelope: money.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "early-number"; envelope: earlyNumber.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "fraction-shapes"; envelope: fractions.Envelope; outputView?: "pupil" | "answer" }
+  | { kind: "patterns"; envelope: patterns.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "nets"; envelope: nets.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "algebra-tiles"; envelope: at.Envelope; outputView?: "pupil" | "answer" }
   | { kind: "sample-space"; envelope: ss.Envelope; outputView?: "pupil" | "answer" }
@@ -187,6 +193,14 @@ function familyPrintInfo(source: DiagramSource, crop?: Crop) {
   if (source.kind === "early-number") {
     const view = source.outputView ?? "pupil", g = earlyNumber.layout(earlyNumber.forView(source.envelope, view));
     return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: earlyNumberPrintFacts(source.envelope, view) };
+  }
+  if (source.kind === "fraction-shapes") {
+    const view = source.outputView ?? "pupil", g = fractions.layout(fractions.forView(source.envelope, view));
+    return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: fractionsPrintFacts(source.envelope, view) };
+  }
+  if (source.kind === "patterns") {
+    const view = source.outputView ?? "pupil", g = patterns.layout(patterns.forView(source.envelope, view));
+    return { physicalSizeCm: { width: g.width / 10, height: g.height / 10 }, printGuidance: patternsPrintFacts(source.envelope, view) };
   }
   if (source.kind === "money") {
     const view = source.outputView ?? "pupil", g = money.layout(money.forView(source.envelope, view));

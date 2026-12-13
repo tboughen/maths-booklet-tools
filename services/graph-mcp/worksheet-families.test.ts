@@ -36,6 +36,8 @@ const SPECS: Record<(typeof DIAGRAM_KINDS)[number], Record<string, unknown> | un
   map: { widthCm: 10, heightCm: 6, frame: true, features: [{ type: "coast", points: [[0, 2], [5, 2.6], [10, 2]], name: "Sea", nameAt: [1, 5] }], points: [{ id: "L", x: 3, y: 4 }], scale: { value: "1 km" } },
   "early-number": { items: [{ type: "frame", a: 6, hidden: 4, label: { text: "4", hidden: true } }, { type: "part-whole", whole: "10", parts: ["6", ""] }, { type: "card", number: 12, word: "hidden" }] },
   money: { items: [{ type: "coin", coin: "20p", label: { text: "20p", hidden: true } }, { type: "coin", coin: "£1", face: "heads", label: "" }, { type: "space" }], total: { value: "" } },
+  "fraction-shapes": { items: [{ type: "polygon", sides: 10, shaded: [0, 1, 2], label: { text: "3/10", hidden: true } }, { type: "rectangle", columns: 5, rows: 2, answer: [0, 1, 2, 3], label: "" }] },
+  patterns: { example: "draw-pattern-4" },
   "probability-objects": { objects: [{ type: "spinner", labels: ["1", { text: "2", hidden: true }, "3", ""] }, { type: "dice" }] },
   "algebra-tiles": { tiles: "2a²b + ab² − a²b", answer: "", collect: true },
   triangle: { widthCm: 8 },

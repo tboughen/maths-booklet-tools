@@ -93,6 +93,10 @@ import { plainShapes as plainSampleSpaces } from "../../packages/sample-space-co
 import { plainShapes as plainProbabilityObjects } from "../../packages/probability-objects-core/src/examples";
 import { examples as moneyExamples, plainSets as plainMoney } from "../../packages/money-core/src/examples";
 import { renderSvg as moneySvg } from "../../packages/money-core/src";
+import { examples as fractionExamples, plainSets as plainFractions } from "../../packages/fraction-core/src/examples";
+import { renderSvg as fractionSvg } from "../../packages/fraction-core/src";
+import { examples as patternExamples, plainSets as plainPatterns } from "../../packages/pattern-core/src/examples";
+import { renderSvg as patternSvg } from "../../packages/pattern-core/src";
 import { examples as earlyNumberExamples, plainSets as plainEarlyNumber } from "../../packages/early-number-core/src/examples";
 import { renderSvg as earlyNumberSvg } from "../../packages/early-number-core/src";
 import { plainShapes as plainAreas } from "../../packages/area-core/src/examples";
@@ -522,6 +526,10 @@ const moneyGalleryExam = moneyExamples.map((example) => ({
   worked: true,
 }));
 export const moneyGallery = withPlain("money", plainMoney, moneyGalleryExam);
+const fractionGalleryExam = fractionExamples.map((example) => ({ id: `fraction-shapes-${example.id}`, title: example.title, description: example.note, make: example.make, render: fractionSvg, worked: true }));
+export const fractionShapesGallery = withPlain("fraction-shapes", plainFractions, fractionGalleryExam);
+const patternGalleryExam = patternExamples.map((example) => ({ id: `patterns-${example.id}`, title: example.title, description: example.note, make: example.make, render: patternSvg, worked: true }));
+export const patternsGallery = withPlain("patterns", plainPatterns, patternGalleryExam);
 const earlyNumberGalleryExam = earlyNumberExamples.map((example) => ({
   id: `early-number-${example.id}`,
   title: example.title,

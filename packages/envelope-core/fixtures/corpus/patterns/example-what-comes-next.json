@@ -1,0 +1,24 @@
+{
+ "kind": "patterns",
+ "schemaVersion": 1,
+ "rendererVersion": "patterns-1",
+ "document": {
+  "pattern": {
+   "mode": "repeating",
+   "unit": [
+    {
+     "shape": "circle",
+     "fill": "white"
+    },
+    {
+     "shape": "square",
+     "fill": "grey"
+    }
+   ],
+   "length": 6,
+   "gaps": [],
+   "next": 2,
+   "sizeMm": 14
+  }
+ }
+}

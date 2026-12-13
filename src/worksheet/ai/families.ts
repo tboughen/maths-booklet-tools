@@ -30,6 +30,8 @@ const CUES: Record<DiagramKind, RegExp> = {
   "bubble-method": /bubble method|bubbles?|balanc|change the subject|changing the subject|rearrang|solve.*(equation|inequalit)/,
   "early-number": /ten ?frame|five ?frame|part[- ]whole|number bonds?|number track|number cards?|\bcount(ing)? (the )?(counters|objects|cubes|stars)|how many (counters|cubes|stars|balls|pencils)/,
   money: /\bcoins?\b|\bnotes? \(?£|bank ?notes?|\bmoney\b|pounds and pence|\bchange from\b|\bpurse\b/,
+  "fraction-shapes": /fraction (of the )?(shape|circle|grid|rectangle|hexagon|decagon) (is )?shaded|\bshade \d+\/\d+|\bshade (a|one|two|three) (half|third|quarter|fifth)|hundred square|what fraction .*shaded/,
+  patterns: /pattern number|growing pattern|repeating pattern|next pattern|matchsticks?|sticks? pattern|draw pattern|what comes next|sequence of patterns/,
   "probability-objects": /spinner|\bdice\b|\bdie\b|counters? in a bag|bag (of|contains|has)|beads|marbles|balls in a bag/,
   nets: /\bnets? (of|for)\b|\bnets of\b|is (this|it) a net|folded|opposite face|where does the dot/,
   "algebra-tiles": /algebra tiles?|\btiles?\b|like terms|collect(ing)? (like )?terms|simplif(y|ying) (the )?expression|zero pairs?/,

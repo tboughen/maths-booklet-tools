@@ -1,0 +1,84 @@
+{
+ "kind": "patterns",
+ "schemaVersion": 1,
+ "rendererVersion": "patterns-1",
+ "document": {
+  "pattern": {
+   "mode": "growing",
+   "tile": "square",
+   "rule": {
+    "type": "arms",
+    "core": [
+     {
+      "x": 0,
+      "y": 0
+     }
+    ],
+    "coreShade": "grey",
+    "arms": [
+     {
+      "from": {
+       "x": 1,
+       "y": 0
+      },
+      "dx": 1,
+      "dy": 0,
+      "start": 1,
+      "grow": 1,
+      "shade": "white"
+     },
+     {
+      "from": {
+       "x": -1,
+       "y": 0
+      },
+      "dx": -1,
+      "dy": 0,
+      "start": 1,
+      "grow": 1,
+      "shade": "white"
+     },
+     {
+      "from": {
+       "x": 0,
+       "y": 1
+      },
+      "dx": 0,
+      "dy": 1,
+      "start": 1,
+      "grow": 1,
+      "shade": "white"
+     },
+     {
+      "from": {
+       "x": 0,
+       "y": -1
+      },
+      "dx": 0,
+      "dy": -1,
+      "start": 1,
+      "grow": 1,
+      "shade": "white"
+     }
+    ]
+   },
+   "steps": [
+    {
+     "n": 1,
+     "state": "drawn"
+    },
+    {
+     "n": 2,
+     "state": "drawn"
+    },
+    {
+     "n": 3,
+     "state": "drawn"
+    }
+   ],
+   "cellMm": 6,
+   "paper": "grid",
+   "caption": "Pattern number"
+  }
+ }
+}

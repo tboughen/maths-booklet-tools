@@ -2610,6 +2610,168 @@
   "tool": "early-number"
  },
  {
+  "id": "fraction-shapes-plain-plain-circle",
+  "title": "Circle in parts",
+  "description": "A circle cut into 6 equal parts, nothing shaded.",
+  "tool": "fraction-shapes",
+  "plain": true
+ },
+ {
+  "id": "fraction-shapes-plain-plain-polygon",
+  "title": "Polygon in triangles",
+  "description": "A regular octagon cut into 8 equal triangles from its centre.",
+  "tool": "fraction-shapes",
+  "plain": true
+ },
+ {
+  "id": "fraction-shapes-plain-plain-grid",
+  "title": "Grid of squares",
+  "description": "A 6 by 4 grid of 1 cm squares, nothing shaded.",
+  "tool": "fraction-shapes",
+  "plain": true
+ },
+ {
+  "id": "fraction-shapes-plain-plain-objects",
+  "title": "Group of objects",
+  "description": "Twelve stars in two rows, nothing shaded.",
+  "tool": "fraction-shapes",
+  "plain": true
+ },
+ {
+  "id": "fraction-shapes-decagon-shaded",
+  "title": "What fraction is shaded? (decagon)",
+  "description": "A regular decagon cut into 10 equal triangles, 3 shaded (June 2023 1F Q2 form). The fraction is a hidden answer.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "fraction-shapes-shade-a-fifth",
+  "title": "Shade 1/5 of the grid",
+  "description": "A 4 by 5 grid of squares, nothing shaded for pupils (Mock Set 6 2F Q3 form). The answers copy shades 4 squares.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "fraction-shapes-shade-three-quarters",
+  "title": "Shade 3/4 of the shape",
+  "description": "A rectangle of 8 squares to shade 3/4 of (Mock Set 8 2F Q3 form). The answers copy shades 6 squares.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "fraction-shapes-grid-simplest-form",
+  "title": "Fraction shaded, simplest form",
+  "description": "A rectangle of 12 squares with 4 shaded (Nov 2023 3F Q4 form). Pupils give 4/12 = 1/3; the label holds 1/3.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "fraction-shapes-hundred-square",
+  "title": "Percentage shaded (hundred square)",
+  "description": "A 10 by 10 hundred square, 37 squares shaded, for percentage and decimal questions (NP6). 37% is hidden.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "fraction-shapes-halves-and-quarters",
+  "title": "Halves and quarters",
+  "description": "Entry Level: a circle in halves, a square in quarters and a bar in quarters, each with one part shaded and a blank.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "fraction-shapes-equal-or-not",
+  "title": "Which show a half?",
+  "description": "Four shapes in equal parts, some with half shaded. Pupils pick the ones showing 1/2 (ELC and KS2 style); letters A to D.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "fraction-shapes-half-of-a-set",
+  "title": "Half of the counters",
+  "description": "Eight counters; pupils shade half of them (Entry Level). The answers copy shades 4.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "fraction-shapes-ratio-shaded",
+  "title": "Shaded to unshaded",
+  "description": "A bar of 10 parts with 4 shaded, for ratio of shaded to unshaded (NP5). The ratio 4 : 6 is hidden.",
+  "tool": "fraction-shapes"
+ },
+ {
+  "id": "patterns-plain-plain-growing",
+  "title": "Growing pattern",
+  "description": "Squares growing by one each time; change the tile, the rule and which patterns to draw.",
+  "tool": "patterns",
+  "plain": true
+ },
+ {
+  "id": "patterns-plain-plain-repeating",
+  "title": "Repeating pattern",
+  "description": "A repeat of shapes with a gap and a next box.",
+  "tool": "patterns",
+  "plain": true
+ },
+ {
+  "id": "patterns-grey-white-squares",
+  "title": "Grey and white squares",
+  "description": "A grey square with white squares growing on both sides (June 2022 1F Q9 form): 3, 5, 7 squares.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-draw-pattern-4",
+  "title": "Draw Pattern number 4 on the grid",
+  "description": "An L of squares growing by one on each arm; pattern 4 is a blank grid for pupils (Mock Set 8 1F Q13 form).",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-grey-border-draw",
+  "title": "Grey squares and white squares, draw the next",
+  "description": "A row of white squares with a grey square above each end (Mock Set 1 3F Q5 form); pupils draw pattern 4.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-dot-pattern",
+  "title": "Dot pattern",
+  "description": "Dots in a growing T (June 2026 3F Q7 form): 4, 7, 10 dots; pattern 4 to draw on dotty paper.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-counter-pattern",
+  "title": "Counters",
+  "description": "Grey and white counters in two rows (Nov 2017 3F Q18 form): 2n + 1 counters.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-hexagon-pattern",
+  "title": "Hexagons",
+  "description": "Regular hexagons joined side to side in a growing row (Nov 2025 3F Q9 form): 1, 2, 3 hexagons.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-matchstick-squares",
+  "title": "Matchstick squares",
+  "description": "Squares made from sticks in a row: 4, 7, 10 sticks.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-tile-cross",
+  "title": "Tile cross",
+  "description": "A grey tile with white tiles growing on four sides (June 2017 1F Q11 form): 5, 9, 13 tiles.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-rectangle-quadratic",
+  "title": "Growing rectangles (quadratic)",
+  "description": "Rectangles n by (n + 1): 2, 6, 12 squares, a quadratic sequence for Y10.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-what-comes-next",
+  "title": "What comes next? (Entry Level)",
+  "description": "Circle, square, circle, square ... with two boxes for the next shapes.",
+  "tool": "patterns"
+ },
+ {
+  "id": "patterns-fill-the-gap",
+  "title": "Fill the gap (Entry Level)",
+  "description": "A three-shape repeat with two gaps to fill.",
+  "tool": "patterns"
+ },
+ {
   "id": "bm-plain-one-step",
   "title": "One-step equation",
   "description": "x + 5 = 12, with one empty step.",

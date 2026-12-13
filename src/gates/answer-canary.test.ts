@@ -43,6 +43,8 @@ import * as po from "../../packages/probability-objects-core/src/index";
 import { examples as poExamples } from "../../packages/probability-objects-core/src/examples";
 import * as money from "../../packages/money-core/src/index";
 import { examples as moneyExamples } from "../../packages/money-core/src/examples";
+import * as fractions from "../../packages/fraction-core/src/index";
+import { examples as fractionExamples } from "../../packages/fraction-core/src/examples";
 import * as map from "../../packages/map-core/src/index";
 import { examples as mapExamples } from "../../packages/map-core/src/examples";
 import * as nets from "../../packages/net-core/src/index";
@@ -106,6 +108,7 @@ const tools: Tool[] = [
   { name: "bubble method", envelopes: () => bmExamples.flatMap(x => [x.make(false), x.make(true)]), validate: bm.validate, pupilSvg: bm.renderSvg },
   { name: "spinners, dice and bags", envelopes: () => poExamples.flatMap(x => [x.make(false), x.make(true)]), validate: po.validate, pupilSvg: po.renderSvg },
   { name: "coins and notes", envelopes: () => moneyExamples.flatMap(x => [x.make(false), x.make(true)]), validate: money.validate, pupilSvg: money.renderSvg },
+  { name: "fraction shapes", envelopes: () => fractionExamples.flatMap(x => [x.make(false), x.make(true)]), validate: fractions.validate, pupilSvg: fractions.renderSvg },
   { name: "maps", envelopes: () => mapExamples.flatMap(x => [x.make(false), x.make(true)]), validate: map.validate, pupilSvg: map.renderSvg },
   { name: "nets", envelopes: () => netExamples.flatMap(x => [x.make(false), x.make(true)]), validate: nets.validate, pupilSvg: nets.renderSvg },
   { name: "algebra tiles", envelopes: () => atExamples.flatMap(x => [x.make(false), x.make(true)]), validate: at.validate, pupilSvg: at.renderSvg },

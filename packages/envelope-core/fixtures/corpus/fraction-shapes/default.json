@@ -1,0 +1,24 @@
+{
+ "kind": "fraction-shapes",
+ "schemaVersion": 1,
+ "rendererVersion": "fraction-shapes-1",
+ "document": {
+  "items": [
+   {
+    "id": "f1",
+    "type": "circle",
+    "parts": 4,
+    "sizeMm": 40,
+    "shaded": [
+     0
+    ],
+    "answer": [],
+    "label": {
+     "text": "",
+     "show": "show"
+    }
+   }
+  ],
+  "letters": false
+ }
+}

@@ -34,6 +34,8 @@ export const galleryTools = {
   probabilityObjectsGallery: "probability-objects",
   moneyGallery: "money",
   earlyNumberGallery: "early-number",
+  fractionShapesGallery: "fraction-shapes",
+  patternsGallery: "patterns",
   bubbleMethodGallery: "bubble-method",
   algebraTilesGallery: "algebra-tiles",
 } satisfies Record<string, ToolId>;

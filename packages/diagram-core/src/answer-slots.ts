@@ -294,6 +294,21 @@ const visitors: Record<DiagramKind, (doc: Node, out: AnswerSlot[]) => void> = {
       }
     });
   },
+  "fraction-shapes"(doc, out) {
+    const items = Array.isArray(doc.items) ? (doc.items as Node[]) : [];
+    items.forEach((i, k) => {
+      const at = `document.items.${k}`;
+      if (isNode(i.label)) shown(i.label, `${at}.label`, out);
+      // Hidden shading: parts the pupil shades, drawn only on the answers copy.
+      if (Array.isArray(i.answer)) (i.answer as number[]).forEach((p, j) => out.push(slot(`${at}.answer.${j}`, "hidden", `part ${p}`)));
+    });
+  },
+  patterns(doc, out) {
+    const p = isNode(doc.pattern) ? doc.pattern : {};
+    if (Array.isArray(p.steps)) (p.steps as Node[]).forEach((s, j) => s.state === "draw" && out.push(slot(`document.pattern.steps.${j}`, "hidden", `pattern number ${String(s.n)}`)));
+    if (Array.isArray(p.gaps)) (p.gaps as number[]).forEach((g, j) => out.push(slot(`document.pattern.gaps.${j}`, "hidden", `place ${g + 1}`)));
+    if (typeof p.next === "number" && p.next > 0) out.push(slot("document.pattern.next", "hidden", `${p.next} next shape${p.next === 1 ? "" : "s"}`));
+  },
   money(doc, out) {
     walk(doc, "document", (n, path) => shown(n, path, out));
   },

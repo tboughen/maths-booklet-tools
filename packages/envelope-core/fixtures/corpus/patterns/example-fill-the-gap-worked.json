@@ -1,0 +1,28 @@
+{
+ "kind": "patterns",
+ "schemaVersion": 1,
+ "rendererVersion": "patterns-1",
+ "document": {
+  "pattern": {
+   "mode": "repeating",
+   "unit": [
+    {
+     "shape": "star",
+     "fill": "black"
+    },
+    {
+     "shape": "heart",
+     "fill": "white"
+    },
+    {
+     "shape": "triangle",
+     "fill": "grey"
+    }
+   ],
+   "length": 9,
+   "gaps": [],
+   "next": 0,
+   "sizeMm": 14
+  }
+ }
+}

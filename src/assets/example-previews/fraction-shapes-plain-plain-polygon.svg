@@ -1,0 +1,14 @@
+<svg width="158.74016" height="158.74016" viewBox="0 0 42 42" xmlns="http://www.w3.org/2000/svg">
+    <defs/>
+    <path fill="#ffffff" stroke="none" d="M 0 0 L 42 0 L 42 42 L 0 42 Z"/>
+    <g transform="matrix(1 0 0 1 1 1)">
+        <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 20 20 L 28.284 0 L 40 11.716 Z"/>
+        <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 20 20 L 40 11.716 L 40 28.284 Z"/>
+        <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 20 20 L 40 28.284 L 28.284 40 Z"/>
+        <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 20 20 L 28.284 40 L 11.716 40 Z"/>
+        <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 20 20 L 11.716 40 L 0 28.284 Z"/>
+        <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 20 20 L 0 28.284 L 0 11.716 Z"/>
+        <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 20 20 L 0 11.716 L 11.716 0 Z"/>
+        <path fill="#ffffff" stroke="#000000" stroke-width="0.35" stroke-linejoin="round" d="M 20 20 L 11.716 0 L 28.284 0 Z"/>
+    </g>
+</svg>

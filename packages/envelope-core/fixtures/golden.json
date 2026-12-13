@@ -1631,6 +1631,258 @@
   "pupilSvg": "a1d0907d0ff0245f9bda2aa8a85723569588f76f5f186373a4c0d3e61b4523ab",
   "answerSvg": "4a2ae51d681a02d9e0c18ad06293ff76ae1f326fb7ab8518008aea6a8a7a42ff"
  },
+ "fraction-shapes/default": {
+  "schemaVersion": 1,
+  "contentHash": "54e38c8e3e9a5f3348f342c7492651a582d64fb70c132bf37f06b018b0fded7c",
+  "pupilSvg": "d1bde0ccf5bcc56c1ec121140655288e68d01184562f5e03f806c3944c6825dd",
+  "answerSvg": "d1bde0ccf5bcc56c1ec121140655288e68d01184562f5e03f806c3944c6825dd"
+ },
+ "fraction-shapes/example-decagon-shaded-worked": {
+  "schemaVersion": 1,
+  "contentHash": "6349952a203db5e223179ce0c311a643a583f7b38c551a465291ce74d84117fc",
+  "pupilSvg": "a004fe20f1502c8e87aa27ab67eda877f6af9a182fbd33048dc7c0f9ad8277d3",
+  "answerSvg": "a004fe20f1502c8e87aa27ab67eda877f6af9a182fbd33048dc7c0f9ad8277d3"
+ },
+ "fraction-shapes/example-decagon-shaded": {
+  "schemaVersion": 1,
+  "contentHash": "dd1d906e8a20e4c4969c4427fa85f380f3dcb972c124b4112ee25690b0255bf7",
+  "pupilSvg": "033a336375185b61664857722c33ab4835e8f3a633ada0dfa63be708ad3108b5",
+  "answerSvg": "73e354ed0de5af6e53256737228ed6ad1a8fe2f5e60bc0fc75ea20cce7d0919d"
+ },
+ "fraction-shapes/example-equal-or-not-worked": {
+  "schemaVersion": 1,
+  "contentHash": "e2d34fad72212cbbb986fcc1d741517b93317df09aa34666eb716a2b1e4cc7ce",
+  "pupilSvg": "6bf31802c0d087e81dcf0ad29f8af5445dc55cf6a065c8ac0a67a1a77ba8864b",
+  "answerSvg": "6bf31802c0d087e81dcf0ad29f8af5445dc55cf6a065c8ac0a67a1a77ba8864b"
+ },
+ "fraction-shapes/example-equal-or-not": {
+  "schemaVersion": 1,
+  "contentHash": "e2d34fad72212cbbb986fcc1d741517b93317df09aa34666eb716a2b1e4cc7ce",
+  "pupilSvg": "6bf31802c0d087e81dcf0ad29f8af5445dc55cf6a065c8ac0a67a1a77ba8864b",
+  "answerSvg": "6bf31802c0d087e81dcf0ad29f8af5445dc55cf6a065c8ac0a67a1a77ba8864b"
+ },
+ "fraction-shapes/example-grid-simplest-form-worked": {
+  "schemaVersion": 1,
+  "contentHash": "f18e88354e10790e7ab5afd682bdf7facb616d10c285b90dc8fca02d3a571214",
+  "pupilSvg": "cbda971766a2d3c1aae62f9880894d3b0f9cf5bd4c6851d1064b3dd27366ced0",
+  "answerSvg": "cbda971766a2d3c1aae62f9880894d3b0f9cf5bd4c6851d1064b3dd27366ced0"
+ },
+ "fraction-shapes/example-grid-simplest-form": {
+  "schemaVersion": 1,
+  "contentHash": "4a7042cebc0207eba93f1a8e67284157a6912102ef36759f604e72be96dce1ef",
+  "pupilSvg": "d30c06edc06dee3cac2b263db2a121467893ec0f2fbee098a8f24335a3c37d4e",
+  "answerSvg": "8cb776827eb7c8ed9070a91009a4c71dba6b89948f531afae0ba42201799fea1"
+ },
+ "fraction-shapes/example-half-of-a-set-worked": {
+  "schemaVersion": 1,
+  "contentHash": "f5aff20bcb1eab103fed74843b4b4e204f098f884edb9c69ce367bc50c5f9b75",
+  "pupilSvg": "ff9fea4da3fde7385b4b6a9d3c8f5e2d924b297e0e24b926b84ed4dd7115d104",
+  "answerSvg": "ff9fea4da3fde7385b4b6a9d3c8f5e2d924b297e0e24b926b84ed4dd7115d104"
+ },
+ "fraction-shapes/example-half-of-a-set": {
+  "schemaVersion": 1,
+  "contentHash": "f51e44fb30a66ae8eecbe98e1d5ecfa5f3fe4b87c6e46b9ea205787bfdc94588",
+  "pupilSvg": "32cb037d9aeb4048b00948f5193fe0a8da26b5ee9281a50607e18c9672e3e304",
+  "answerSvg": "5016aa8f3efcd18722cfc58bc052acb38f8e178d4b28553a6a5bf12a45befe3d"
+ },
+ "fraction-shapes/example-halves-and-quarters-worked": {
+  "schemaVersion": 1,
+  "contentHash": "e754897d5b61739638b7ab03c3acb1b933510c34b8f81304c2223ee7c4993930",
+  "pupilSvg": "72b385b31550fb8311773495a7f9aed0f9bf88fdbcbf72a9b275f8d6aa332fa5",
+  "answerSvg": "72b385b31550fb8311773495a7f9aed0f9bf88fdbcbf72a9b275f8d6aa332fa5"
+ },
+ "fraction-shapes/example-halves-and-quarters": {
+  "schemaVersion": 1,
+  "contentHash": "936b9370cfeefa946d1392087d9dc8c708ca35652cd943485b92c6cc35aee2ba",
+  "pupilSvg": "417350a044195add858157e46c4b66f499957643ec2d352f343a62f143960dcf",
+  "answerSvg": "5589c85f7d79eff8c7bc13edcefbf07c522bd59881876fe63e32986cdc512df2"
+ },
+ "fraction-shapes/example-hundred-square-worked": {
+  "schemaVersion": 1,
+  "contentHash": "d4b5f0ce5ac8c533bd55bd90769604e546da209295a1bf9ee0a2319da1fbad32",
+  "pupilSvg": "a77b78af936455e03aeff9e7385074d4b8fc952cb097539624a343a62f4b4b30",
+  "answerSvg": "a77b78af936455e03aeff9e7385074d4b8fc952cb097539624a343a62f4b4b30"
+ },
+ "fraction-shapes/example-hundred-square": {
+  "schemaVersion": 1,
+  "contentHash": "0a99365349ecd1d9e185ab158c7ef51ab809be2fe9227c7615d9425604c009b3",
+  "pupilSvg": "5c0b1ac8ab60099f62b7bd0acd8038e5f1a562298be59a2945073b29d5808caa",
+  "answerSvg": "a0d4191aea265a2eb155ef6611c47e505aa4c5db1062ef7fb14f4abf8be43858"
+ },
+ "fraction-shapes/example-ratio-shaded-worked": {
+  "schemaVersion": 1,
+  "contentHash": "bfa8b85e218d718e2b960df9de1472b19b04fa6502b1e52f3700ab278b9282e4",
+  "pupilSvg": "c233bfafb57551108029d58f9b11f91061ef0e55d7fd20934fe0132fbc0221e0",
+  "answerSvg": "c233bfafb57551108029d58f9b11f91061ef0e55d7fd20934fe0132fbc0221e0"
+ },
+ "fraction-shapes/example-ratio-shaded": {
+  "schemaVersion": 1,
+  "contentHash": "a83ef088fd9808a9d6c014fc10f6ad71cac047af3790b25c2505dd557e8243f8",
+  "pupilSvg": "436b1278e222d9f3d4a293977f3e6b466f0b34f87b61070b4fca8c3e563077d9",
+  "answerSvg": "ee37b77b8642f56d516cee9924bed24e4a417418e726716fecb25e8cd62af82c"
+ },
+ "fraction-shapes/example-shade-a-fifth-worked": {
+  "schemaVersion": 1,
+  "contentHash": "d998fc11cdaac5f41560194c17761b7504ba88ce78d703dc44d76fad1184d5cf",
+  "pupilSvg": "7542dc52248dbb82b90cf52a1f581f4ccc52d96ac0dcbc5aef3dcd71ceaa18a2",
+  "answerSvg": "7542dc52248dbb82b90cf52a1f581f4ccc52d96ac0dcbc5aef3dcd71ceaa18a2"
+ },
+ "fraction-shapes/example-shade-a-fifth": {
+  "schemaVersion": 1,
+  "contentHash": "514cd3dfe933df452d771929d88a63d564e62bde9192b21b799c5ac34d27b799",
+  "pupilSvg": "6d6d10b2e53fa5b20c77882d8426353d21e1f10a2ae9439dccaf3495aaf7f0ae",
+  "answerSvg": "f100469efd97a0e2f46af36b755b1d0ae876fc7a1c7f4708a7e1a7903f9f9122"
+ },
+ "fraction-shapes/example-shade-three-quarters-worked": {
+  "schemaVersion": 1,
+  "contentHash": "ec0eb636b021a41bd3a6a4814c2f6ac571aed39cfecb60793296c0bd30421093",
+  "pupilSvg": "91b3e340d0c582ff713055777e7f330a236fc94d43530358a64737105a3f6b28",
+  "answerSvg": "91b3e340d0c582ff713055777e7f330a236fc94d43530358a64737105a3f6b28"
+ },
+ "fraction-shapes/example-shade-three-quarters": {
+  "schemaVersion": 1,
+  "contentHash": "689228f014df71fcec6ec5cbec2d704611176e775e601794bdc6be76a421b514",
+  "pupilSvg": "5f56fe9421bcca117c066c5af9da2bf7cc69cc9872605f75623ab79db84bf952",
+  "answerSvg": "a7505a286062292370b162531599e088fa4fd9e2871f84d6e8031473977c38b1"
+ },
+ "patterns/default": {
+  "schemaVersion": 1,
+  "contentHash": "72d8fe277b683aed0130b51aa4843ca66fdbcb0f6c3326f4c6f05926ffedb806",
+  "pupilSvg": "8dea3f78b36ca3bf607f7627982242009f25e174f6147b607aed1b240d3652e6",
+  "answerSvg": "5809cafbbd51218b840c474d92e64232653702573034c6d62343201b6e54a4af"
+ },
+ "patterns/example-counter-pattern-worked": {
+  "schemaVersion": 1,
+  "contentHash": "97dead5f42f641a6953bccba502dd39df82d6ee900b7dd8f4739c3d86224310f",
+  "pupilSvg": "4d86c1f0f6482441dc7dda57626516e15594ad3a9cd4a49ba169add50c63608f",
+  "answerSvg": "4d86c1f0f6482441dc7dda57626516e15594ad3a9cd4a49ba169add50c63608f"
+ },
+ "patterns/example-counter-pattern": {
+  "schemaVersion": 1,
+  "contentHash": "97dead5f42f641a6953bccba502dd39df82d6ee900b7dd8f4739c3d86224310f",
+  "pupilSvg": "4d86c1f0f6482441dc7dda57626516e15594ad3a9cd4a49ba169add50c63608f",
+  "answerSvg": "4d86c1f0f6482441dc7dda57626516e15594ad3a9cd4a49ba169add50c63608f"
+ },
+ "patterns/example-dot-pattern-worked": {
+  "schemaVersion": 1,
+  "contentHash": "41fc08dc34d9f7a4dbfc1ce8bab84f91307acc34067926497061f112fdeb4531",
+  "pupilSvg": "7b19a97b2e61bb043cddfdedcd8383b07d660f06020f6f3df54eb6b71dc6f5ae",
+  "answerSvg": "7b19a97b2e61bb043cddfdedcd8383b07d660f06020f6f3df54eb6b71dc6f5ae"
+ },
+ "patterns/example-dot-pattern": {
+  "schemaVersion": 1,
+  "contentHash": "68eb750ceee00173280b0da0fb46204d1f1026f25c229d6678998dde9b9ef76a",
+  "pupilSvg": "415728beb14d760874627a65a20957dd4c883c478af61b6d6cce5a63ef329ecb",
+  "answerSvg": "df57a89527d2a64969c24ae0c691852647cff867d38d6e5370b7825fc0a906fa"
+ },
+ "patterns/example-draw-pattern-4-worked": {
+  "schemaVersion": 1,
+  "contentHash": "4fc7d16185880982df1d48594156e1584de14a001272a3cefc6d74dfad16b86f",
+  "pupilSvg": "5a5f04fe0b8dcecc3a66e76a071b54582b660515bc86990cb317357f7bfaca5f",
+  "answerSvg": "5a5f04fe0b8dcecc3a66e76a071b54582b660515bc86990cb317357f7bfaca5f"
+ },
+ "patterns/example-draw-pattern-4": {
+  "schemaVersion": 1,
+  "contentHash": "72d8fe277b683aed0130b51aa4843ca66fdbcb0f6c3326f4c6f05926ffedb806",
+  "pupilSvg": "8dea3f78b36ca3bf607f7627982242009f25e174f6147b607aed1b240d3652e6",
+  "answerSvg": "5809cafbbd51218b840c474d92e64232653702573034c6d62343201b6e54a4af"
+ },
+ "patterns/example-fill-the-gap-worked": {
+  "schemaVersion": 1,
+  "contentHash": "2920244cbd483cd3599b0aa67cc714f9eb9e23ed18784dbd5906c6577727e5ee",
+  "pupilSvg": "953457ded9707423b06634b962d06e905e2e1e53dc04fa67d33a0b2b271c50fa",
+  "answerSvg": "953457ded9707423b06634b962d06e905e2e1e53dc04fa67d33a0b2b271c50fa"
+ },
+ "patterns/example-fill-the-gap": {
+  "schemaVersion": 1,
+  "contentHash": "91fe7eafb6db8e67b13b34f6a7576c487129bdcbdda6df778a11b76eeec3f829",
+  "pupilSvg": "f69973a0c58fef2eef1b9c03a8ae9f34e18b20673d997f201e420065cf83855e",
+  "answerSvg": "21943a0394c8275b436746f5c7f58eae630277e76e1bcb46d2fe1b91652081cd"
+ },
+ "patterns/example-grey-border-draw-worked": {
+  "schemaVersion": 1,
+  "contentHash": "978f1edc79d00c7021bc4dff82535038b7042d9c453d1bf3c3452d71db97c58b",
+  "pupilSvg": "38e645cb3a4144c267a8e43d604b046f27b62a0d0c91e388886f8f0811faef49",
+  "answerSvg": "38e645cb3a4144c267a8e43d604b046f27b62a0d0c91e388886f8f0811faef49"
+ },
+ "patterns/example-grey-border-draw": {
+  "schemaVersion": 1,
+  "contentHash": "282901d5afd55502ff3bb0272a5e6f7cc841eb6695e6a6d02fc1e47db254a45c",
+  "pupilSvg": "860e66cd3bdc37ded76b7f441ff8f56809ec0ff1380381d16db125e6e8cbb210",
+  "answerSvg": "cb4fd60ac8e1e20a2ac10d69a3817f8a9a2195ad8a987406b6c812f785c0f595"
+ },
+ "patterns/example-grey-white-squares-worked": {
+  "schemaVersion": 1,
+  "contentHash": "764a23d709f84042c464fdc19ceae685d5b013f72042381b340c1847be936485",
+  "pupilSvg": "4a8285e31a607b5ba51a13b43c3fad84c388dbbd530e7e9983255921f889c288",
+  "answerSvg": "4a8285e31a607b5ba51a13b43c3fad84c388dbbd530e7e9983255921f889c288"
+ },
+ "patterns/example-grey-white-squares": {
+  "schemaVersion": 1,
+  "contentHash": "764a23d709f84042c464fdc19ceae685d5b013f72042381b340c1847be936485",
+  "pupilSvg": "4a8285e31a607b5ba51a13b43c3fad84c388dbbd530e7e9983255921f889c288",
+  "answerSvg": "4a8285e31a607b5ba51a13b43c3fad84c388dbbd530e7e9983255921f889c288"
+ },
+ "patterns/example-hexagon-pattern-worked": {
+  "schemaVersion": 1,
+  "contentHash": "3aec916fd18998864008ab6ea4ced09b49ba283a2261b1fb8253779c04980d0b",
+  "pupilSvg": "90957bfad21d6845c7b796392f91949c0d5c85ff5d86e84c90d3f7ec0c498d9b",
+  "answerSvg": "90957bfad21d6845c7b796392f91949c0d5c85ff5d86e84c90d3f7ec0c498d9b"
+ },
+ "patterns/example-hexagon-pattern": {
+  "schemaVersion": 1,
+  "contentHash": "3aec916fd18998864008ab6ea4ced09b49ba283a2261b1fb8253779c04980d0b",
+  "pupilSvg": "90957bfad21d6845c7b796392f91949c0d5c85ff5d86e84c90d3f7ec0c498d9b",
+  "answerSvg": "90957bfad21d6845c7b796392f91949c0d5c85ff5d86e84c90d3f7ec0c498d9b"
+ },
+ "patterns/example-matchstick-squares-worked": {
+  "schemaVersion": 1,
+  "contentHash": "725de83b11a55b4d90664e7a75f7568bcf510e8fc8d09577f17c9f56fdc2677a",
+  "pupilSvg": "0c2c60318973eff066618f0420b86c64f14721c88b6495f3f610353726873724",
+  "answerSvg": "0c2c60318973eff066618f0420b86c64f14721c88b6495f3f610353726873724"
+ },
+ "patterns/example-matchstick-squares": {
+  "schemaVersion": 1,
+  "contentHash": "725de83b11a55b4d90664e7a75f7568bcf510e8fc8d09577f17c9f56fdc2677a",
+  "pupilSvg": "0c2c60318973eff066618f0420b86c64f14721c88b6495f3f610353726873724",
+  "answerSvg": "0c2c60318973eff066618f0420b86c64f14721c88b6495f3f610353726873724"
+ },
+ "patterns/example-rectangle-quadratic-worked": {
+  "schemaVersion": 1,
+  "contentHash": "d300935def5c9400ded588ffa0a0923974003b04b3f8728b206b12c13ffc02b2",
+  "pupilSvg": "3ef14ceba2e607716422467bdad1fef2c12b5521fa453ddd77b5fe0b2c94e2bb",
+  "answerSvg": "3ef14ceba2e607716422467bdad1fef2c12b5521fa453ddd77b5fe0b2c94e2bb"
+ },
+ "patterns/example-rectangle-quadratic": {
+  "schemaVersion": 1,
+  "contentHash": "d300935def5c9400ded588ffa0a0923974003b04b3f8728b206b12c13ffc02b2",
+  "pupilSvg": "3ef14ceba2e607716422467bdad1fef2c12b5521fa453ddd77b5fe0b2c94e2bb",
+  "answerSvg": "3ef14ceba2e607716422467bdad1fef2c12b5521fa453ddd77b5fe0b2c94e2bb"
+ },
+ "patterns/example-tile-cross-worked": {
+  "schemaVersion": 1,
+  "contentHash": "a87cbfda10c877e33407533e05f7d81eb27033e9e522d3b5b5faf4c0acd44c1e",
+  "pupilSvg": "e10ac9d88ac8abae69bfcc894722906b6f2243d1fb93065d6a7a619d7b401221",
+  "answerSvg": "e10ac9d88ac8abae69bfcc894722906b6f2243d1fb93065d6a7a619d7b401221"
+ },
+ "patterns/example-tile-cross": {
+  "schemaVersion": 1,
+  "contentHash": "a87cbfda10c877e33407533e05f7d81eb27033e9e522d3b5b5faf4c0acd44c1e",
+  "pupilSvg": "e10ac9d88ac8abae69bfcc894722906b6f2243d1fb93065d6a7a619d7b401221",
+  "answerSvg": "e10ac9d88ac8abae69bfcc894722906b6f2243d1fb93065d6a7a619d7b401221"
+ },
+ "patterns/example-what-comes-next-worked": {
+  "schemaVersion": 1,
+  "contentHash": "5a8eb2785f0fe309a6adea1bb22c62c2ebf9092f1925886b3d8218473da0d9b4",
+  "pupilSvg": "03d3d15d7d3c994e7e754fd65b8fa8b54cef70c4466fba7c23d2765f82e6f97e",
+  "answerSvg": "03d3d15d7d3c994e7e754fd65b8fa8b54cef70c4466fba7c23d2765f82e6f97e"
+ },
+ "patterns/example-what-comes-next": {
+  "schemaVersion": 1,
+  "contentHash": "2ba93e7833e40cb37e32c105394ae6ae90ac76d077b3578d2a9e6a909ff9fc8c",
+  "pupilSvg": "3f481cb47e5d8656f05f29889615bdd7c5799f2336fbe23b7e63c0f18c57e3ee",
+  "answerSvg": "6305b0de17613d65d9122f57e434725cd60fafde3a190a296ef5f43b482b82e8"
+ },
  "nets/default": {
   "schemaVersion": 1,
   "contentHash": "b8d5b725a30210f0722955a1a337968ce189fcc5862d4814dd3044593b5406f2",
