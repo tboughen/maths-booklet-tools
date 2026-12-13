@@ -36,6 +36,9 @@ import { NP14_BOUNDS } from "./np14-bounds";
 import { SP1_LISTS } from "./sp1-lists";
 import { SP1_TABLES } from "./sp1-tables";
 import { SP1_COMPARE } from "./sp1-compare";
+import { A13_EXPAND } from "./a13-expand";
+import { A13_FRACTIONS } from "./a13-fractions";
+import { A13_FORMULAE } from "./a13-formulae";
 import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
@@ -89,6 +92,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS].map((f) => [f.id, f])),
   ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS].map((f) => [f.id, f])),
   ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */

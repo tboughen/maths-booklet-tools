@@ -254,6 +254,22 @@ SP1.01 (the data handling cycle, hypotheses, types of data, asking good question
 have no family: they are discussion and project objectives whose answers are explanations, not drill (13 Dec 2026).
 The SP1 frequency-table families do not fit a four-question Year 7 starter slot (a six-row table is too tall); the
 list families (SP1.03 to SP1.06) have starter forms that do.
+| `a13.01-expand-factorise` | A13.01 | 1 Expand a number times a bracket · 2 A letter outside the bracket · 3 Expand and simplify · 4 Factorise: a letter in common · 5 Factorise fully | new (engine-first A13, Year 10, 13 Dec 2026; review of A8; the school's grid as a table, any letter) |
+| `a13.02-expression-words` | A13.02 | 1 Expression or equation · 2 Formulae too · 3 Identities too | new (engine-first A13): four statements a) to d), one word each; the check sorts each statement again by testing it |
+| `a13.03-quadratics` | A13.03 | 1 Expand: both numbers added · 2 Expand: negative numbers · 3 Expand a square · 4 Factorise: all added · 5 Factorise: negative numbers | new (engine-first A13, Year 10, 13 Dec 2026; grids in x by the expanding and factorising grid tool) |
+| `a13.04-difference-of-squares` | A13.04 | 1 x^2 minus a square number · 2 A number in front of x^2 · 3 Two letters · 4 A common factor first | new (engine-first A13); help prints the brackets' frame |
+| `a13.05-shape-expressions` | A13.05 | 1 Perimeter of a rectangle · 2 Area: a number times a bracket · 3 Area: two brackets · 4 Area of a triangle · 5 A shaded area | new (engine-first A13; pictures by the area tool, not to scale) |
+| `a13.06-change-subject` | A13.06 | 1 A fraction to clear · 2 A bracket, then add · 3 A square · 4 Letters as well as numbers | new (engine-first A13; bubble method, three bubbles; starter form) |
+| `a13.07-add-fractions` | A13.07 | 1 Letter terms on top · 2 Brackets on top, added · 3 Subtracting a top · 4 Letters in the bottom | new (engine-first A13; one simplest form; a bottom product of brackets prints without spaces, (x+3)(x−2), to fit the renderer's 12 characters a side) |
+| `a13.08-multiply-fractions` | A13.08 | 1 Multiply · 2 Divide · 3 A bracket that cancels · 4 Divide with a bracket | new (engine-first A13; no factorising, which is A13.15's; dividing multiplies by the reciprocal) |
+| `a13.09-three-binomials` | A13.09 | 1 All numbers added · 2 Negative numbers · 3 A squared bracket · 4 A number in front of x | new (engine-first A13, Year 10, 13 Dec 2026; grids in x by the expanding and factorising grid tool); two grids |
+| `a13.10-surd-brackets` | A13.10 | 1 Both surds added · 2 A minus sign · 3 A bracket squared · 4 A number times the surd · 5 The surds cancel | new (engine-first A13; one surd √2 to √11 a question, the school's grid as a table) |
+| `a13.11-factorise-prime-a` | A13.11 | 1 All added · 2 c negative · 3 b negative, c positive | new (engine-first A13, Year 10, 13 Dec 2026; grids in x by the expanding and factorising grid tool); full help fills the corners |
+| `a13.12-factorise-composite-a` | A13.12 | 1 All added · 2 c negative · 3 b negative, c positive · 4 A common factor first | new (engine-first A13, Year 10, 13 Dec 2026; grids in x by the expanding and factorising grid tool) |
+| `a13.13-common-bracket` | A13.13 | 1 A bracket in common · 2 With minus signs · 3 Four terms · 4 Four terms with minus signs | new (engine-first A13; four terms in the school's grid) |
+| `a13.15-simplify-fraction` | A13.15 (A13.14) | 1 Factorise the top · 2 Factorise the bottom · 3 Factorise both · 4 a is not 1 | new (engine-first A13; the levels name which part needs factorising, A13.14's skill; the question's quadratics print without spaces, x²+3x−10, to fit 12 characters a side) |
+| `a13.16-subject-twice` | A13.16 | 1 Letters on both sides · 2 A bracket · 3 A fraction | new (engine-first A13; collect, factorise, divide; starter form) |
+| (A13 not drilled) | A13.14, A13.17 | | A13.14 is the first step of every a13.15 question (no Edexcel question asks only which part to factorise); A13.17 algebraic proof has no single answer to check, so it stays hand-written |
 
 **Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
 `eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
