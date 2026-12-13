@@ -20,7 +20,16 @@ import { EngineError, makeSet, remakeQuestion, type MadeQuestion, type QuestionF
 import { familyById } from "./families";
 
 /** One saved engine ref, as engine.py writes it into `source.made`. */
-export type MadeRef = { lesson?: string; family: string; version: number; level: number; seed: string; key?: string; answer?: string };
+export type MadeRef = { lesson?: string; family: string; version: number; level: number; seed: string; key?: string; answer?: string; options?: TemplateOptions };
+/**
+ * A template's own options (everything but its title and items, such as `help: "aided"` or `map: "short"`), saved with
+ * a ref so the question is remade, found on the page and given whiteboards in the form the booklet printed it.
+ */
+export type TemplateOptions = Record<string, string | boolean>;
+/** The options on a card used as a template; a card without options is itself. */
+export const withOptions = (card: { title?: string; items: unknown[] }, options?: TemplateOptions): Card =>
+  ({ title: card.title ?? "", ...card, ...(options ?? {}) }) as unknown as Card;
+const optionsTemplate = (options?: TemplateOptions) => (options && Object.keys(options).length ? withOptions({ title: "", items: [] }, options) : undefined);
 /** Where a ref's question printed: lesson, section and card (0-based), and the part's item index when it is a part. */
 export type Placement = { lesson: number; section: number; card: number; part?: number };
 
@@ -87,7 +96,7 @@ export function placeEngineQuestions(booklet: Booklet, made: readonly MadeRef[])
     const family = familyById(ref.family);
     if (!family || family.version !== ref.version) return null;
     let q: MadeQuestion<unknown>;
-    try { q = remakeQuestion(family, ref); } catch { return null; }
+    try { q = remakeQuestion(family, ref, { template: optionsTemplate(ref.options) }); } catch { return null; }
     const li = lessonOf(ref);
     const pool = pools.get(li) ?? pools.set(li, candidates(booklet, li)).get(li)!;
     const free = pool.filter((c) => !used.some((u) => sameAt(u, c.at)));
@@ -101,7 +110,7 @@ export function placeEngineQuestions(booklet: Booklet, made: readonly MadeRef[])
     // 3. Its layout, the card being its own template (drawings, whose answers are in the picture).
     if (!hits.length) hits = free.filter((c) => {
       if (c.at.part != null) return false;
-      try { return JSON.stringify(remakeQuestion(family, ref, { template: { title: "", items: c.items } as Card }).card.items) === JSON.stringify(c.items); } catch { return false; }
+      try { return JSON.stringify(remakeQuestion(family, ref, { template: withOptions({ title: "", items: c.items }, ref.options) }).card.items) === JSON.stringify(c.items); } catch { return false; }
     });
     // 4. The same words, item for item (a drawing laid out for its place: its words stay the family's own).
     const words = q.card.items.filter((i) => i.type === "text").map((i) => (i as { text: string }).text.trim());
@@ -164,7 +173,8 @@ export function engineBoards(source: { booklet: Booklet; made?: readonly MadeRef
     const level = Math.min(...sameFamily.map((r) => r.ref.level));
     const card = source.booklet.document.lessons[at.lesson].sections[at.section].cards[at.card];
     // The card itself is the board's layout when the question is the whole card; a part's board uses the family's card.
-    const template = refs.length === 1 && refs[0].at.part == null ? card : undefined;
+    const options = first.options && Object.keys(first.options).length ? first.options : undefined;
+    const template = refs.length === 1 && refs[0].at.part == null ? withOptions(card, options) : optionsTemplate(options);
     const code = source.booklet.document.lessons[at.lesson].code ?? first.lesson ?? "L";
     const seed = seedFor(code, at);
     let qs: MadeQuestion<unknown>[] | null = null, why = "";
@@ -185,7 +195,7 @@ export function engineBoards(source: { booklet: Booklet; made?: readonly MadeRef
     launches.push({
       lesson: at.lesson, section: at.section, card: at.card, skill: levelName.slice(0, 60), instruction: "", whiteboards: true,
       iDo: qs[0].card, weDo: qs[1].card, youDo: qs.slice(2).map((q) => q.card),
-      made: { family: family.id, version: family.version, level, maxLevel: Math.max(level, taught.get(tKey) ?? level),
+      made: { family: family.id, version: family.version, level, maxLevel: Math.max(level, taught.get(tKey) ?? level), ...(options ? { options } : {}),
         youDo: qs.slice(2).map((q) => ({ level: q.ref.level, seed: q.ref.seed })) },
     });
     added++;

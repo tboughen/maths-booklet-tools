@@ -3,6 +3,7 @@ import { a7Booklet } from "./booklet-fixtures";
 import { launchSpots, readLaunchSource, type Launch } from "./booklet-launch";
 import { validateBooklet, type Booklet } from "./booklet";
 import { engineBoards, placeEngineQuestions, type MadeRef } from "./engine-boards";
+import { anotherWhiteboard } from "./engine-launch";
 import { makeQuestion } from "./engine/family";
 import { familyById } from "./families";
 import type { Card } from "./schema";
@@ -79,5 +80,25 @@ describe("whiteboards on every engine question", () => {
     const spots = launchSpots(source);
     expect(spots).toHaveLength(4);
     for (const s of spots) expect(s.model).toBeUndefined();
+  });
+
+  it("finds a question made with template options and keeps those options on its whiteboards", () => {
+    // gm8.05 level 2 with the short map: the card is found only when the ref saves the option, and every whiteboard,
+    // and any whiteboard made later on the board, is a short map too.
+    const maps = familyById("gm8.05-map-scale")!;
+    const booklet = JSON.parse(JSON.stringify(a7Booklet)) as Booklet;
+    const options = { map: "short" };
+    const q = makeQuestion(maps, 2, "OPT-1", { template: { title: "", items: [], ...options } as unknown as Card });
+    booklet.document.lessons[0].sections[SECTION].cards = [q.card];
+    const ref: MadeRef = { lesson: booklet.document.lessons[0].code, ...q.ref, key: maps.key(q.values), answer: q.answer };
+    const valid = validateBooklet(booklet);
+    expect(placeEngineQuestions(valid, [{ ...ref, options }])).toEqual([{ lesson: 0, section: SECTION, card: 0 }]);
+    const r = engineBoards({ booklet: valid, made: [{ ...ref, options }] });
+    expect(r.missing).toEqual([]);
+    const launch = r.launches[0];
+    expect(launch.made?.options).toEqual(options);
+    const height = (c: Card) => ((c.items.find((i) => i.type === "diagram") as unknown as { diagram: { spec: { heightCm: number } } }).diagram.spec.heightCm);
+    for (const c of launch.youDo) expect(height(c)).toBeLessThanOrEqual(3);
+    for (const seed of ["a", "b", "c"]) expect(height(anotherWhiteboard(launch, 2, [], seed)!.card)).toBeLessThanOrEqual(3);
   });
 });

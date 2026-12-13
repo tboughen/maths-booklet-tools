@@ -117,7 +117,7 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `a7.10-section-rate` | A7.10 | 1 Going up · 2 Going down | A7.10 "The rate of a section" whiteboards (make_launches.py) |
 | `gm8.01-perpendicular-bisector` | GM8.01 | 1 Level line · 2 Slanted line | new (engine-first GM8, 9 Dec); v2 10 Dec: lengths in 2 mm steps; 13 Dec: template `help: "aided"` (arcs from A drawn, radius named), no version change |
 | `gm8.02-angle-bisector` | GM8.02 | 1 One arm level · 2 Both arms slant · 3 In a triangle | new; v3 10 Dec: even angles; v4 13 Dec (GM8 audit): level 3 bisect angle ABC of a triangle, measure AD; `help: "aided"` (first arc with X, Y drawn; the arc stops at the arms) |
-| `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Measure the map · 3 Ratio scales · 4 Real to map · 5 Draw to scale · 6 Mark a point | new; v3 12 Dec: level 2 draws on the Map tool (island, bold place crosses, scale and accuracy note under the map); v4 13 Dec: level 5 draw a rectangle to scale on a cm grid, level 6 mark a place on a road at a real distance (1 to 5 km a cm or ratios); sample sheets of 6-level families use 16-card sections |
+| `gm8.05-map-scale` | GM8.05 | 1 1 cm represents … · 2 Measure the map · 3 Ratio scales · 4 Real to map · 5 Draw to scale · 6 Mark a point | new; v3 12 Dec: level 2 draws on the Map tool (island, bold place crosses, scale and accuracy note under the map); v4 13 Dec: level 5 draw a rectangle to scale on a cm grid, level 6 mark a place on a road at a real distance (1 to 5 km a cm or ratios); sample sheets of 6-level families use 16-card sections; template option `map: "short"` (level 2, no new version): a flatter island at most 3 cm tall, for booklets with several maps |
 | `gm8.10-measure-bearing` | GM8.10 | 1 Under 180° · 2 Over 180° · 3 From the other end | new |
 | `gm8.11-back-bearing` | GM8.11 | 1 Under 180° · 2 Over 180° | new; 10 Dec: a template with a sketch gets Q1's sketch form (angle *x*, reason, bearing back) |
 | `gm8.12-bearing-drawing` | GM8.12 | 1 1 cm to 1 km · 2 Other scales | new; see also `gm8.10-draw-bearing` (13 Dec): draw a line on a bearing, 1 Under 180° · 2 Over 180°, no scale |
@@ -295,6 +295,10 @@ which questions the engine made but not where they printed, so `engine-boards.ts
   else its layout with the card as its own template; else its words item for item (drawings laid out for their place).
   A question changed by hand past all four is reported under `missing` and gets no board. Refs from a family version
   the app no longer has are reported too.
+- **Template options.** A question made with template options (`help: "aided"`, `help: "loci drawn"`, `map: "short"`)
+  saves them in its ref as `options` (`engine.py` does this from the template it was given). The ref is remade with
+  them, its board's whiteboards use them, and the launch keeps them as `made.options`, so Another one on the board
+  makes the same form (13 Dec 2026: before this, aided cards were not found and boards made plain cards).
 - **The board.** Twelve cards from the question's family at its level (the card itself is the layout when the question is
   the whole card; a part's board uses the family's own card), never repeating a booklet question or another board's
   whiteboard; a level with few questions (numbers to 5) gets fewer cards, then may repeat the other boards' ones.
