@@ -25,7 +25,7 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20]],
   [lociRegions as QuestionFamily<unknown>, [100, 100, 100]],
   [plansElevations as QuestionFamily<unknown>, [40, 40, 40]],
-  [sketchFromViews as QuestionFamily<unknown>, [30, 40, 60]],
+  [sketchFromViews as QuestionFamily<unknown>, [25, 40, 60]],
   [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
   [bearingAngles as QuestionFamily<unknown>, [90, 100, 90, 100, 100]],
   [locateByBearings as QuestionFamily<unknown>, [60, 60]],

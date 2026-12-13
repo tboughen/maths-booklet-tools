@@ -15,7 +15,7 @@
  */
 import type { QuestionFamily } from "../engine/family";
 import { lengthsCollide, shapeLines, type ElevationDocument, type Shape } from "../../../elevation-core/src/index";
-import { card, diagram, text, num } from "./gm8-helpers";
+import { answerLine, card, diagram, text, num } from "./gm8-helpers";
 
 export type SectionKind = "rectangle" | "isosceles" | "right" | "house" | "lshape" | "trapezium";
 export type SketchValues =
@@ -34,6 +34,8 @@ const NAME: Record<SectionKind, string> = {
 };
 const L1_SECTIONS: SectionKind[] = ["rectangle", "isosceles", "right"];
 const L2_SECTIONS: SectionKind[] = ["isosceles", "right", "house", "lshape", "trapezium"];
+/** The drawing's width across a booklet page (cards print full width, as the paper does). */
+const WIDE_CM = 18;
 /** Scales a building drawing uses: 1 cm represents k m. */
 const SCALES = [2, 3, 4, 5];
 
@@ -63,9 +65,6 @@ const viewsOf = (level: number): View[] => (level === 1 ? ["plan", "front", "sid
 const unit = (v: SketchValues) => (v.scale === 1 ? "cm" : "m");
 const real = (v: SketchValues, squares: number) => `${num(Math.round(squares * v.scale * 10) / 10)}${" "}${unit(v)}`;
 
-/** The sloping edge of a triangle or house face, in squares (printed to 1 dp, as a pupil measures it). */
-const slope = (v: { section: SectionKind; w: number; h: number; e: number }) => Math.hypot(v.w / 2, v.section === "house" ? v.h - v.e : v.h);
-
 /** The lengths a correct sketch gives (the mark scheme's dimensions), worked out from the values. */
 function dims(v: SketchValues): [string, number][] {
   if (v.solid === "cylinder") return [["diameter", 2 * v.r], ["height", v.h]];
@@ -73,7 +72,6 @@ function dims(v: SketchValues): [string, number][] {
   if (v.section === "house") out.push(["wall height", v.e]);
   if (v.section === "lshape") out.push(["thickness", v.e]);
   if (v.section === "trapezium") out.push(["short height", v.e]);
-  if (v.section === "isosceles" || v.section === "house") out.push(["sloping edge", slope(v)]);
   out.push(["length", v.depth]);
   return out;
 }
@@ -100,10 +98,6 @@ function measured(v: SketchValues): [string, number][] {
     out.push([name, Math.round(rightTop * 2) / 2]);
     void minX;
   }
-  if (v.section === "isosceles" || v.section === "house") {
-    const got = Object.fromEntries(out);
-    out.push(["sloping edge", slope({ section: v.section, w: got.width, h: got.height, e: got["wall height"] ?? 0 })]);
-  }
   out.push(["length", side.across]);
   return out;
 }
@@ -112,9 +106,9 @@ function measured(v: SketchValues): [string, number][] {
  * Lengths printed on the answer sketch, between corners of the solid (x right, y back, z up). The sketch shows the
  * front, top and left of the solid, and the tool prints a length on the outside of an outline edge, so each length goes
  * on an outline edge: the width along the front bottom, the length along the left bottom, heights on the right-hand
- * front edge or the back left edge. A triangle or house face has no upright edge for its full height, so its sloping
- * edge is labelled instead (the mark scheme accepts it: Mock Set 7 2F Q19, sloping edge 3.5 to 3.7). A cylinder's
- * lengths are named (d =, h =), because no line marks the diameter.
+ * front edge or the back left edge. A triangle or house face has no upright edge for its full height, so its height is
+ * written out ("height 16 m") beside the back sloping edge: pupils read heights off the grid, never work out a sloping
+ * edge (no Pythagoras in GM8.09). A cylinder's lengths are named (d =, h =), because no line marks the diameter.
  */
 function sketchLengths(v: SketchValues) {
   const P = (x: number, y: number, z: number) => ({ x, y, z });
@@ -129,10 +123,10 @@ function sketchLengths(v: SketchValues) {
   }
   const { w, h, e, depth } = v;
   const L = [{ a: P(0, 0, 0), b: P(w, 0, 0), text: real(v, w), hidden: true }];
-  if (v.section === "isosceles") L.push({ a: P(0, depth, 0), b: P(w / 2, depth, h), text: real(v, slope(v)), hidden: true });
+  if (v.section === "isosceles") L.push({ a: P(0, depth, 0), b: P(w / 2, depth, h), text: `height ${real(v, h)}`, hidden: true });
   else if (v.section === "house") {
     L.push({ a: P(w, 0, 0), b: P(w, 0, e), text: real(v, e), hidden: true });
-    L.push({ a: P(0, depth, e), b: P(w / 2, depth, h), text: real(v, slope(v)), hidden: true });
+    L.push({ a: P(0, depth, e), b: P(w / 2, depth, h), text: `height ${real(v, h)}`, hidden: true });
   } else if (v.section === "rectangle") L.push({ a: P(w, 0, 0), b: P(w, 0, h), text: real(v, h), hidden: true });
   else {
     L.push({ a: P(0, depth, 0), b: P(0, depth, h), text: real(v, h), hidden: true });
@@ -144,7 +138,7 @@ function sketchLengths(v: SketchValues) {
 /** The answer sketch's document, as the tool reads it, to test that no two lengths print over each other. */
 function sketchDoc(v: SketchValues) {
   const lengths = sketchLengths(v).map((l) => ({ a: l.a, b: l.b, text: l.text, show: "hidden" as const }));
-  return { shapes: [shapeOf(v)], lengths, panels: [], unitCm: 1, arrows: false, isoDots: false, maxWidthCm: 18 } as unknown as ElevationDocument;
+  return { shapes: [shapeOf(v)], lengths, panels: [], unitCm: 1, arrows: false, isoDots: false, maxWidthCm: WIDE_CM } as unknown as ElevationDocument;
 }
 
 export const sketchFromViews: QuestionFamily<SketchValues> = {
@@ -152,7 +146,7 @@ export const sketchFromViews: QuestionFamily<SketchValues> = {
   version: 1,
   objective: "GM8.09",
   title: "Sketch a solid from its plan and elevations",
-  columns: 1,
+  columns: 2,
   levels: [
     { level: 1, name: "Plan and both elevations", adds: "The plan, front and side elevations of a cuboid, cylinder or triangular prism on a centimetre grid." },
     { level: 2, name: "Front and side only", adds: "No plan: pupils find the face that goes all the way through, on prisms with pentagon, L-shaped and trapezium faces." },
@@ -160,13 +154,16 @@ export const sketchFromViews: QuestionFamily<SketchValues> = {
   ],
   draw: (r, level) => {
     const scale = level === 3 ? r.pick(SCALES) : 1;
-    if (level === 1 && r.chance(0.3)) return { solid: "cylinder", r: r.pick([1, 1.5]), h: r.int(2, 5), scale };
+    if (level === 1 && r.chance(0.3)) {
+      const rad = r.pick([1, 1.5]);
+      return { solid: "cylinder", r: rad, h: r.int(2, 4), scale };
+    }
     const section = r.pick(level === 1 ? L1_SECTIONS : L2_SECTIONS);
     const even = section === "isosceles" || section === "house";
     const width = even ? r.pick([2, 4]) : section === "lshape" ? r.int(3, 5) : r.int(2, level === 1 ? 4 : 5);
     const h = section === "house" ? r.int(3, 4) : section === "lshape" ? r.int(3, 4) : r.int(2, 4);
     const e = section === "house" ? r.int(1, h - 1) : section === "lshape" ? 1 : section === "trapezium" ? r.int(1, h - 1) : 0;
-    const depth = level === 1 ? r.int(2, Math.min(5, 10 - 2 * width)) : r.int(2, 5);
+    const depth = r.int(2, Math.min(5, (level === 1 ? 6 : 7) - width));
     return { solid: "prism", section, w: width, h, e, depth, scale };
   },
   problems(v, level) {
@@ -175,11 +172,13 @@ export const sketchFromViews: QuestionFamily<SketchValues> = {
     if (v.scale !== 1 && !SCALES.includes(v.scale)) out.push("The scale is 1 cm represents 2, 3, 4 or 5 m.");
     if (v.solid === "cylinder") {
       if (level !== 1) out.push("A cylinder needs its plan (a circle), so it is level 1 only.");
-      if (![1, 1.5].includes(v.r) || v.h < 2 || v.h > 5) out.push("Radius 1 or 1.5 squares and height 2 to 5, so the three views fit side by side, as on the paper.");
+      if (![1, 1.5].includes(v.r) || v.h < 2) out.push("Radius 1 or 1.5 squares and height at least 2.");
+      if (v.h > 4) out.push("A cylinder is at most 4 tall, so the card fits a page.");
       if (2 * v.r === v.h) out.push("The height is not the diameter, so the two lengths can't be confused.");
       return out;
     }
-    if (level === 1 && 2 * v.w + v.depth > 10) out.push("The plan, front and side elevations fit side by side in one row (2 × width + length ≤ 10 squares).");
+    if (level === 1 && v.w + v.depth > 6) out.push("At level 1 the plan makes the row longer: width + length ≤ 6 squares, so the card fits a page.");
+    if (v.w + v.depth > 7) out.push("Width + length ≤ 7 squares, so the card fits a page.");
     if (level === 1 && !L1_SECTIONS.includes(v.section)) out.push("Level 1 is a cuboid or a triangular prism.");
     if (level > 1 && !L2_SECTIONS.includes(v.section)) out.push("Levels 2 and 3 are prisms whose face is not a rectangle.");
     if (v.w < 2 || v.w > 5 || v.h < 2 || v.h > 4 || v.depth < 2 || v.depth > 5) out.push("Width 2 to 5, height 2 to 4 and length 2 to 5 squares.");
@@ -196,8 +195,16 @@ export const sketchFromViews: QuestionFamily<SketchValues> = {
   // A second way: read the lengths off the elevations tool's own drawings of the views.
   check: (v) => describe(v, measured(v)),
   key: (v) => (v.solid === "cylinder" ? `cyl|${v.r}|${v.h}|${v.scale}` : `${v.section}|${v.w}|${v.h}|${v.e}|${v.depth}|${v.scale}`),
-  features: (v) => ({ solid: solidName(v), scale: v.scale }),
-  card(v, _template, level) {
+  // fit: "row" when the sketch space sits beside the two elevations (a shorter card, for booklets), else "below".
+  features: (v) => ({ solid: solidName(v), scale: v.scale, fit: v.solid === "prism" && v.w + v.depth <= 5 ? "row" : "below" }),
+  checkTemplate: (template) => {
+    const t = (template ?? {}) as { help?: unknown; name?: unknown };
+    if (t.help !== undefined && t.help !== "aided") throw new Error('gm8.09-sketch-from-views: template help is "aided" or left out.');
+    if (t.name !== undefined && typeof t.name !== "boolean") throw new Error("gm8.09-sketch-from-views: template name is true or false.");
+  },
+  // Template options (booklets): help "aided" adds a help line for a first question; name true asks for the solid's name.
+  card(v, template, level) {
+    const opts = (template ?? {}) as { help?: string; name?: boolean };
     const lv = level ?? (v.scale !== 1 ? 3 : v.solid === "cylinder" || v.section === "rectangle" ? 1 : 2);
     const views = viewsOf(lv);
     const what = lv === 3 ? "a building" : lv === 2 ? "a solid prism" : "a solid shape";
@@ -207,24 +214,30 @@ export const sketchFromViews: QuestionFamily<SketchValues> = {
         : `Here are the front elevation and the side elevation of ${what}, drawn on a centimetre grid.`;
     const items = [text(lead)];
     if (lv === 3) items.push(text(`Scale: 1${" "}cm represents ${v.scale}${" "}m.`));
+    if (opts.help === "aided")
+      items.push(text(lv === 3 ? "Help: multiply each length on the grid by the scale." : lv === 2 ? "Help: the front elevation is the face that goes all the way through." : "Help: the plan shows the solid from above."));
     items.push(
-      diagram("elevations", {
-        shapes: [shapeOf(v)],
-        panels: views.map((view) => ({ view, state: "drawn", label: VIEW_LABEL[view] })),
-        settings: { unitCm: 1, arrows: false, isoDots: false, maxWidthCm: 18 },
-      }),
+      text(
+        lv === 3
+          ? "In the space marked Your sketch, draw a sketch of the building. Give its real dimensions on your sketch."
+          : "In the space marked Your sketch, draw a sketch of the solid shape. Give the dimensions of the solid on your sketch.",
+      ),
     );
-    items.push(
-      text(lv === 3 ? "In the space below, draw a sketch of the building. Give its real dimensions on your sketch." : "In the space below, draw a sketch of the solid shape. Give the dimensions of the solid on your sketch."),
-    );
+    // The views, then the sketch space beside them where the row has room (otherwise on the next row); the sketch
+    // prints on the answers copy.
     items.push(
       diagram("elevations", {
         shapes: [shapeOf(v)],
         lengths: sketchLengths(v),
-        panels: [{ view: "isometric", state: "answer", label: "", labelHidden: true }],
-        settings: { unitCm: 1, arrows: false, isoDots: false, maxWidthCm: 18 },
+        panels: [
+          // Each grid leaves a square all round its view (as the paper does), so no edge of the solid sits on the grid's edge.
+          ...views.map((view) => ({ view, state: "drawn", label: VIEW_LABEL[view] })),
+          { view: "isometric", state: "answer", label: "Your sketch" },
+        ],
+        settings: { unitCm: 1, arrows: false, isoDots: false, maxWidthCm: WIDE_CM },
       }),
     );
-    return card(items);
+    if (opts.name) items.push(answerLine(solidName(v), "", "Name of the solid:"));
+    return { ...card(items), wide: true };
   },
 };
