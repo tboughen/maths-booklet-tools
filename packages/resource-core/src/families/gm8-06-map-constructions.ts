@@ -213,7 +213,7 @@ function cornerSpec(v: MapConstructionValues, help: Help): Spec {
       { id: "A", ...at(A0), labelAt: v.mirror ? "se" : "sw" },
       { id: "B", ...at(B0), labelAt: v.mirror ? "sw" : "se" },
       { id: "D", ...at(D0), labelAt: "n" },
-      { id: "P", ...at(P0), labelAt: v.mirror ? "sw" : "se", mark: "cross", answer: true }, // in the gap between the bisector and BD on the B side, clear of the line (sign-off review)
+      { id: "P", ...at(P0), labelAt: v.mirror ? "w" : "e", mark: "cross", answer: true }, // outside the triangle, between BD towards B and the bisector carried on (sign-off review)
     ],
     objects: [{ type: "segment", from: "A", to: "B" }, { type: "segment", from: "A", to: "D" }, { type: "segment", id: "fence", from: "B", to: "D" }],
     constructions: [{ type: "angle-bisector", at: "A", from: "B", to: "D", radius: CORNER_RADIUS, ...(reach ? { reach: "fence" } : { extend: 0.3 }), answer: true, ...(help === "aided" ? { firstStep: true } : {}) }],
