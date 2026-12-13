@@ -9,6 +9,7 @@ import { COLUMN_DRAWING_MM, MIN_RADIUS, locusDistance, lociRegions, perpendicula
 import { create as createConstruction } from "../../../construction-core/src/interchange";
 import { layout as constructionLayout, renderSvg as renderConstruction } from "../../../construction-core/src/index";
 import { plansElevations } from "./gm8-elevations";
+import { sketchFromViews } from "./gm8-09-sketch";
 import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
@@ -24,6 +25,7 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20]],
   [lociRegions as QuestionFamily<unknown>, [100, 100, 100]],
   [plansElevations as QuestionFamily<unknown>, [40, 40, 40]],
+  [sketchFromViews as QuestionFamily<unknown>, [25, 40, 60]],
   [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
   [bearingAngles as QuestionFamily<unknown>, [90, 100, 90, 100, 100]],
   [locateByBearings as QuestionFamily<unknown>, [60, 60]],
