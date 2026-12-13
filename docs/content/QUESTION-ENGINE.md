@@ -334,6 +334,9 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   Saving (Save lesson source file, Save to library) writes `made` in step with the edits: the saved refs still found on
   the page or never found there (an older family version, a part), then each card's own `made`, so a rebuild's
   Whiteboards follow the new numbers. A card edited by hand no longer offers its saved ref.
+- **Assessment Follow-Up skill sheets.** A bank skill card can name a family and level (`engine`) instead of a fixed
+  card, so each student's sheet has numbers of its own (docs/tools/ASSESSMENT-FOLLOW-UP.md). The Year 8 bank still uses
+  fixed cards: moving its skills onto families is bank work, skill by skill, where a family exists.
 
 ## Shadow questions in the Question Bank
 

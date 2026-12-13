@@ -117,4 +117,26 @@ describe("skill sheets", () => {
     bad.sets[0].skills[0].cards[0].scaffold = "help";
     expect(() => parseSkillSets(bad)).toThrow(/scaffolded card is not a card/);
   });
+
+  it("prints question engine cards with each student's own numbers, the same on every export", async () => {
+    const engine = await import("../../../packages/resource-core/src/engine-cards");
+    const withEngine = structuredClone(file);
+    withEngine.sets[0].skills[1].cards = [1, 1, 2, 2, 3, 3].map((level) => ({ level, engine: { family: "a4.04-multiply-powers", level: Math.min(level, 3) } })) as never;
+    const s = parseSkillSets(withEngine)[0];
+    const plan = [{ code: "B", level: 1 as const }];
+    expect(() => sheetResource(s, "Student 01", plan, [[2], [2]])).toThrow(/question engine has not loaded/);
+    const one = sheetResource(s, "Student 01", plan, [[2], [2]], engine);
+    const again = sheetResource(s, "Student 01", plan, [[2], [2]], engine);
+    const other = sheetResource(s, "Student 02", plan, [[2], [2]], engine);
+    const madeOf = (r: typeof one) => r.document.sides.flatMap((side) => side.columns.flatMap((c) => c.cards.map((x) => x.made?.key)));
+    expect(madeOf(one).every(Boolean)).toBe(true);
+    expect(madeOf(one)).toEqual(madeOf(again));
+    expect(madeOf(one)).not.toEqual(madeOf(other));
+    expect(new Set(madeOf(one)).size).toBe(madeOf(one).length);
+    expect(fitSheet(s, "Student 01", plan, engine).problems).toEqual([]);
+    const bad = structuredClone(withEngine); (bad.sets[0].skills[1].cards[0] as unknown as { engine: unknown }).engine = { family: "x" };
+    expect(() => parseSkillSets(bad)).toThrow(/engine card needs a family and a level/);
+    const scaffolded = structuredClone(withEngine); (scaffolded.sets[0].skills[1].cards[0] as unknown as { scaffold: unknown }).scaffold = card("help");
+    expect(() => parseSkillSets(scaffolded)).toThrow(/cannot have a scaffold/);
+  });
 });
