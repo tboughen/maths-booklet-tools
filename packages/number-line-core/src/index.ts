@@ -152,6 +152,31 @@ const WORD_ROOM = 5.5;
 export const isFractionLabel = (label: string) => label.includes("/");
 export function metrics(d: LineDocument) { const width = d.widthCm * 10, axisY = d.jumps ? (d.teaching.prompt ? 9 : 1) + JUMP_LABEL_ROOM + jumpRise(d) : d.secondary ? (d.teaching.prompt ? 9 : 3) + secondaryRoom(d) + 3 : d.teaching.prompt ? 22 + (d.markers?.some(k => k.label && isFractionLabel(k.label)) ? FRACTION_MARKER_ROOM : 0) : d.markers ? MARKER_AXIS_Y + (d.markers.some(k => k.label && isFractionLabel(k.label)) ? FRACTION_MARKER_ROOM : 0) : 12; const fraction = ticks(d).some(v => labelled(d, v) && displayNumber(d, v).includes("/") && d.teaching.labels[labelKey(v)] !== "hidden"); const numbersBottom = axisY + (fraction ? 10.5 : 7), wordY = numbersBottom + 3.6, labelBottom = numbersBottom + (d.words ? WORD_ROOM : 0), answerY = labelBottom + 9; const height = labelBottom + 4 + (d.teaching.answerVisible && d.teaching.answer ? 8 : 0) + d.teaching.responseLines * 8; const plain = d.axis.ends === "plain"; return { width, height, widthCm: d.widthCm, heightCm: height / 10, axisY, solutionY: axisY - 5, answerY, wordY, left: 7, right: width - (plain && !d.axis.variable ? 7 : 12), barTop: axisY - (d.secondary?.style === "bar" ? BAR_HEIGHT : 0) }; }
 export function position(d: LineDocument, v: string) { const m = metrics(d); return m.left + (valueOf(v) - valueOf(d.axis.minimum)) / (valueOf(d.axis.maximum) - valueOf(d.axis.minimum)) * (m.right - m.left); }
+/**
+ * Width (mm) of each tick label as printed. A value prints at its own width; an answer-line blank is long enough to
+ * hand-write the value it hides (one and a half times its printed width, at least 5 mm, Tim's P3), but never so long
+ * that it reaches a neighbouring label or the edge of the drawing: a blank between two others takes its fair share.
+ */
+export function tickLabelWidths(d: LineDocument): Map<string, number> {
+    const shown = ticks(d).filter(v => labelled(d, v) && (d.teaching.labels[labelKey(v)] ?? "value") !== "hidden");
+    const blank = (v: string) => d.teaching.labels[labelKey(v)] === "answer-line";
+    const out = new Map<string, number>();
+    for (const v of shown) if (!blank(v)) out.set(v, numberWidth(displayNumber(d, v)));
+    const right = d.widthCm * 10 - 0.5 - (d.axis.variable && d.axis.variableBelow ? 6.5 : 0);
+    shown.forEach((v, i) => {
+        if (!blank(v)) return;
+        const x = position(d, v);
+        let w = Math.max(5, numberWidth(displayNumber(d, v)) * 1.5);
+        w = Math.min(w, 2 * (x - 0.5), 2 * (right - x));
+        for (const n of [shown[i - 1], shown[i + 1]]) {
+            if (n === undefined) continue;
+            const gap = Math.abs(position(d, n) - x) - 1.3;
+            w = Math.min(w, blank(n) ? gap : 2 * gap - out.get(n)!);
+        }
+        out.set(v, Math.max(5, w));
+    });
+    return out;
+}
 export function validate(raw: unknown): Envelope {
     const e = envelopeSchema.parse(raw), d = e.document;
     if (compare(d.axis.minimum, d.axis.maximum) >= 0)
@@ -249,11 +274,12 @@ export function validate(raw: unknown): Envelope {
         x: number;
         w: number;
     } | undefined;
+    const labelWidths = tickLabelWidths(d);
     for (const v of values) {
         const state = d.teaching.labels[labelKey(v)] ?? "value";
         if (!labelled(d, v) || state === "hidden")
             continue;
-        const w = state === "answer-line" ? 5 : numberWidth(displayNumber(d, v)), x = position(d, v);
+        const w = labelWidths.get(v) ?? 5, x = position(d, v);
         if (previous && x - previous.x < (previous.w + w) / 2 + 1.3)
             throw Error("Tick labels overlap at this print width. Widen the line, label fewer ticks or use a coarser step.");
         if (x - w / 2 < 0.5 || x + w / 2 > d.widthCm * 10 - 0.5)
@@ -467,7 +493,7 @@ export async function revise(raw: unknown) { const v = revisionSchema.parse(raw)
     throw Error("stale_hash: The baseHash does not match this definition. Use the last returned envelope and hash."); return apply(v.envelope, v.operations); }
 export const warnings = (e: Envelope) => e.document.solution?.kind === "ray" && e.document.solution.intentional ? ["This drawing intentionally disagrees with the completed ray for an error-spotting task."] : [];
 export const describe = (e: Envelope) => `Number line from ${e.document.axis.minimum} to ${e.document.axis.maximum}; step ${e.document.axis.step}; ${e.document.teaching.solutionVisible ? (e.document.solution?.kind ?? "blank") : "solution hidden"}${e.document.markers ? `; ${e.document.markers.length} arrow marker${e.document.markers.length > 1 ? "s" : ""}` : ""}${e.document.jumps ? `; ${e.document.jumps.length} jump${e.document.jumps.length > 1 ? "s" : ""}` : ""}${e.document.axis.ends === "plain" ? "; plain ends" : ""}${e.document.words ? `; words ${e.document.words.map(w => w.text).join(", ")}` : ""}.`;
-export function printFacts(d: LineDocument) { return { recommendedScale: 1 as const, preserveAspectRatio: true as const, referenceFeatures: { textSizesPt: ticks(d).some(v => labelled(d, v) && d.teaching.labels[labelKey(v)] !== "hidden") || d.axis.variable || d.markers?.some(k => k.label) || d.jumps?.some(j => j.label && j.state !== "hidden") || d.words || d.teaching.prompt || d.teaching.answerVisible ? [11] : [], gridPitchMm: [], answerLineLengthsMm: [...(d.teaching.responseLines ? [d.widthCm * 10 - 14] : []), ...(Object.values(d.teaching.labels).includes("answer-line") || d.jumps?.some(j => j.state === "answer-line") ? [5] : [])], tableRowHeightsMm: [] } }; }
+export function printFacts(d: LineDocument) { return { recommendedScale: 1 as const, preserveAspectRatio: true as const, referenceFeatures: { textSizesPt: ticks(d).some(v => labelled(d, v) && d.teaching.labels[labelKey(v)] !== "hidden") || d.axis.variable || d.markers?.some(k => k.label) || d.jumps?.some(j => j.label && j.state !== "hidden") || d.words || d.teaching.prompt || d.teaching.answerVisible ? [11] : [], gridPitchMm: [], answerLineLengthsMm: [...(d.teaching.responseLines ? [d.widthCm * 10 - 14] : []), ...[...tickLabelWidths(d)].filter(([v]) => d.teaching.labels[labelKey(v)] === "answer-line").map(([, w]) => Math.round(w * 10) / 10), ...(d.jumps?.some(j => j.state === "answer-line") || Object.values(d.secondary?.labels ?? {}).includes("answer-line") ? [5] : [])], tableRowHeightsMm: [] } }; }
 export function displayNumber(d: LineDocument, s: string) {
     if (d.axis.numberFormat === "fraction")
         return fractionString(parseNumber(s));
@@ -574,6 +600,7 @@ export function renderSvg(e: Envelope, showAnswers = false) {
     art += bar ? `<rect data-bar="" x="${m.left}" y="${m.barTop}" width="${m.right - m.left}" height="${BAR_HEIGHT}" fill="none"/>` : plain ? `<path data-ends="plain" d="M${m.left} ${m.axisY}H${m.right}"/>` : `<path d="M${m.left - 3} ${m.axisY}H${m.right + 4}"/>${arrow(m.right + 4, m.axisY, 1)}`;
     if (d.axis.variable)
         art += `<text x="${m.right + 6}" y="${m.axisY + (d.axis.variableBelow ? 6 : 1.2)}" font-style="italic">${d.axis.variable}</text>`;
+    const tickWidths = tickLabelWidths(d);
     for (const v of ticks(d)) {
         const x = position(d, v), end = plain && (v === ticks(d)[0] || v === ticks(d).at(-1));
         // Minor ticks (U92): labelled ticks cross the axis, the others are short, as on exam scales.
@@ -585,7 +612,7 @@ export function renderSvg(e: Envelope, showAnswers = false) {
         if (state === "value")
             art += ink(numberSvg(displayNumber(d, v), x, m.axisY + 6), revealed.ticks.includes(labelKey(v)));
         if (state === "answer-line")
-            art += `<path d="M${x - 2.5} ${m.axisY + 6}h5" stroke-dasharray=".4 .7"/>`;
+            { const w = tickWidths.get(v) ?? 5; art += `<path d="M${x - w / 2} ${m.axisY + 6}h${w}" stroke-dasharray=".4 .7"/>`; }
     }
     for (const k of d.markers ?? []) {
         const x = position(d, k.value);
