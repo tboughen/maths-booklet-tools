@@ -8,11 +8,15 @@
  *                          segment, 4 less or more than from a segment (level or slanted), 5 a real distance with a scale (GM8.06).
  * gm8.07-loci-regions      Inside a rectangle or triangle: 1 two conditions, 2 three conditions, 3 other scales.
  */
-import type { QuestionFamily } from "../engine/family";
-import { answerLine, card, diagram, num, text } from "./gm8-helpers";
+import type { Features, QuestionFamily } from "../engine/family";
+import type { Random } from "../engine/random";
+import type { Card } from "../schema";
+import { answerLine, card, diagram, num, text, tidy, working } from "./gm8-helpers";
 import { create as createConstruction } from "../../../construction-core/src/interchange";
 import { layout as constructionLayout } from "../../../construction-core/src/index";
 
+type Item = Card["items"][number];
+const part = (t: string, items: Item[]): Item => ({ type: "part", text: tidy(t), items }) as unknown as Item;
 const rad = (d: number) => (d * Math.PI) / 180;
 const r2 = (x: number) => Math.round(x * 100) / 100;
 type P = { x: number; y: number };
@@ -162,7 +166,16 @@ export const MIN_RADIUS = 2.5;
 
 /* ---------- GM8.04 and GM8.06 Locus a fixed distance from a point or a line ---------- */
 
-export type LocusValues = { from: "point" | "segment"; way: "exactly" | "within" | "beyond"; cm: number; length: number; slope: number; per: number };
+/**
+ * box (level 6 only): the rectangle the segment is drawn in, w by h cm, with A at (x, y) from its bottom left corner.
+ * ask (level 6, some cards): a point N past one end of the segment, q cm from that end, at `turn` degrees from the
+ * segment's direction carried on (positive turns to the left of A→B), asked "Is N in the region?".
+ */
+export type LocusValues = {
+  from: "point" | "segment"; way: "exactly" | "within" | "beyond"; cm: number; length: number; slope: number; per: number;
+  box?: { w: number; h: number; x: number; y: number };
+  ask?: { end: "A" | "B"; q: number; turn: number };
+};
 
 const SCALES = [10, 20, 25, 50, 100] as const; // metres a centimetre represents (GM8.06)
 
@@ -170,8 +183,10 @@ export const locusDistance: QuestionFamily<LocusValues> = {
   id: "gm8.04-locus-distance",
   // v2 10 Dec: compass radii at least 2.5 cm (Tim), so seeds make other distances. v3 12 Dec (GM8 gaps): "more than"
   // leaves a 6 mm band of shading, not 1.5 cm, so more drawings fit a column; level 4 also makes level segments
-  // (less than a level segment); feature `fit` says whether the drawing fits a booklet column.
-  version: 3,
+  // (less than a level segment); feature `fit` says whether the drawing fits a booklet column. v4 13 Dec (GM8.04 hand
+  // cards s6c2 to s6c4): level 6, a segment inside a drawn rectangle, shading inside the rectangle, and sometimes "Is N
+  // in the region?" for a point past one end.
+  version: 4,
   objective: "GM8.04",
   title: "Draw a locus a fixed distance from a point or a line",
   columns: 1,
@@ -181,8 +196,10 @@ export const locusDistance: QuestionFamily<LocusValues> = {
     { level: 3, name: "Exactly, from a line", adds: "The points exactly a distance from a line segment across the page: two parallel lines joined by semicircles." },
     { level: 4, name: "Less or more, from a line", adds: "Shade the points less than (or more than) a distance from a line segment, level or slanted." },
     { level: 5, name: "With a scale", adds: "A real distance and a scale: pupils change metres to centimetres first, then draw and shade (GM8.06)." },
+    { level: 6, name: "Inside a rectangle", adds: "A segment inside a rectangle: shade the points in the rectangle less or more than a distance from it; sometimes, is a point past one end in the region?" },
   ],
   draw: (r, level) => {
+    if (level === 6) return drawBoxed(r);
     const from = level <= 2 ? "point" : level <= 4 ? "segment" : r.pick(["point", "segment"] as const);
     const way = level === 1 || level === 3 ? "exactly" : r.pick(["within", "beyond"] as const);
     return {
@@ -197,6 +214,8 @@ export const locusDistance: QuestionFamily<LocusValues> = {
   },
   problems(v, level) {
     const out: string[] = [];
+    if ((level === 6) !== !!v.box) return [level === 6 ? "Level 6 draws a rectangle." : "Levels 1 to 5 have no rectangle."];
+    if (level === 6) return boxedProblems(v);
     if ((level === 5) !== v.per > 0) out.push(level === 5 ? "Level 5 gives a scale." : "Levels 1 to 4 are in centimetres.");
     if (level <= 2 && v.from !== "point") out.push("Levels 1 and 2 use a point.");
     if ((level === 3 || level === 4) && v.from !== "segment") out.push("Levels 3 and 4 use a line segment.");
@@ -204,10 +223,11 @@ export const locusDistance: QuestionFamily<LocusValues> = {
     if (level === 3 && v.slope !== 0) out.push("Level 3 segments are level.");
     return out;
   },
-  answer: (v) => locusWords(v.from, v.way, v.cm, v.length),
+  answer: (v) => (v.box ? boxedAnswer(v) : locusWords(v.from, v.way, v.cm, v.length)),
   // Mostly a read-back of the card's own drawing (distance, shading, segment length); with a scale, a real second step:
   // the real distance divided by the metres a centimetre stands for.
   check(v) {
+    if (v.box) return boxedCheck(v);
     const spec = locusDrawing(v);
     const c = spec.constructions[0];
     const cm = v.per ? realOf(v) / v.per : c.distance;
@@ -217,9 +237,13 @@ export const locusDistance: QuestionFamily<LocusValues> = {
     const length = A && B ? Math.round(Math.hypot(B.x - A.x, B.y - A.y) * 10) / 10 : 0;
     return locusWords(c.type === "locus-point" ? "point" : "segment", shade ? shade.rules[0].side : "exactly", cm, length);
   },
-  key: (v) => `${v.from}|${v.way}|${v.cm}|${v.length}|${v.slope}|${v.per}`,
-  features: (v) => ({ from: v.from, way: v.way, scaled: v.per ? "scale" : "cm", tilt: v.slope === 0 ? "level" : "slanted", fit: locusDrawing(v).widthCm * 10 <= COLUMN_DRAWING_MM ? "column" : "wide" }),
+  key: (v) => `${v.from}|${v.way}|${v.cm}|${v.length}|${v.slope}|${v.per}` + (v.box ? `|${JSON.stringify(v.box)}|${JSON.stringify(v.ask ?? null)}` : ""),
+  features: (v): Features =>
+    v.box
+      ? { from: v.from, way: v.way, scaled: "cm", tilt: v.slope === 0 ? "level" : "slanted", fit: boxedDrawing(v).widthCm * 10 <= COLUMN_DRAWING_MM ? "column" : "wide", ask: v.ask ? (boxedIn(v) ? "in" : "out") : "none" }
+      : { from: v.from, way: v.way, scaled: v.per ? "scale" : "cm", tilt: v.slope === 0 ? "level" : "slanted", fit: locusDrawing(v).widthCm * 10 <= COLUMN_DRAWING_MM ? "column" : "wide" },
   card(v) {
+    if (v.box) return boxedCard(v);
     const what = v.from === "point" ? "the point *P*" : "the line segment *AB*";
     const dist = v.per ? `${num(realOf(v))} m` : `${num(v.cm)} cm`;
     const ask =
@@ -256,6 +280,141 @@ function locusDrawing(v: LocusValues) {
   return { widthCm, heightCm, grid: "none" as const, border: true, points, objects, constructions: [locus] };
 }
 
+/* GM8.04 level 6: a segment inside a rectangle (hand cards s6c2 to s6c4; Edexcel June 2019 2F Q19 shades inside a
+   rectangle, Mock Set 7 3F Q18 asks "less than ... from"). */
+
+/** The gap (cm) every locus line keeps inside the rectangle, and N's from the rectangle's sides. */
+const BOX_GAP = 0.25, N_GAP = 0.5;
+/** A compass direction for a label, from a direction (y up). */
+function compass(d: P) {
+  const k = Math.round((Math.atan2(d.y, d.x) * 180) / Math.PI / 45);
+  return (["e", "ne", "n", "nw", "w", "sw", "s", "se"] as const)[((k % 8) + 8) % 8];
+}
+/** A, B and (when asked) N, in the rectangle's own coordinates (its bottom left corner at 0, 0). */
+function boxedPoints(v: LocusValues) {
+  const box = v.box!;
+  const u = { x: Math.cos(rad(v.slope)), y: Math.sin(rad(v.slope)) }, n = { x: -u.y, y: u.x };
+  const A = { x: box.x, y: box.y }, B = { x: box.x + v.length * u.x, y: box.y + v.length * u.y };
+  let N: P | undefined;
+  if (v.ask) {
+    const end = v.ask.end === "A" ? A : B, e = v.ask.end === "A" ? { x: -u.x, y: -u.y } : u;
+    // Turning left of A→B is +n at both ends.
+    const t = rad(Math.abs(v.ask.turn)), s = Math.sign(v.ask.turn);
+    N = { x: end.x + v.ask.q * (Math.cos(t) * e.x + Math.sin(t) * s * n.x), y: end.y + v.ask.q * (Math.cos(t) * e.y + Math.sin(t) * s * n.y) };
+  }
+  return { A, B, N, u };
+}
+/** Whether N is in the region (from the values: N is q cm from the end, which is its nearest point on AB). */
+const boxedIn = (v: LocusValues) => (v.way === "within") === v.ask!.q < v.cm;
+const askAnswer = (v: LocusValues) => `${boxedIn(v) ? "Yes" : "No"}. N${v.ask!.end} is ${num(v.ask!.q)} cm.`;
+function boxedAnswer(v: LocusValues) {
+  return `${locusWords("segment", v.way, v.cm, v.length)}, inside the rectangle` + (v.ask ? `; N: ${askAnswer(v)}` : "");
+}
+function drawBoxed(r: Random): LocusValues | null {
+  const way = r.pick(["within", "beyond"] as const);
+  // 2.5 cm mostly, so the rectangle fits a booklet column; 3 cm needs a rectangle too wide for one (feature fit).
+  const cm = r.chance(0.75) ? 2.5 : 3;
+  const slope = r.pick([0, 0, -1, 1]) * 5 * r.int(3, 8);
+  const w = cm === 2.5 ? r.pick([7.5, 8, 8.1]) : r.pick([8.5, 9, 9.5]);
+  const h = r.pick([6.5, 7, 7.5, 8, 8.5, 9]);
+  const c = Math.abs(Math.cos(rad(slope))), sn = Math.abs(Math.sin(rad(slope)));
+  const room = 2 * (cm + BOX_GAP);
+  const lengths = [2, 2.5, 3, 3.5, 4].filter((L) => L * c + room <= w + 1e-9 && L * sn + room <= h + 1e-9);
+  if (!lengths.length) return null;
+  const length = r.pick(lengths);
+  const sx = length * c, sy = length * sn;
+  // The segment's box, anywhere that keeps the locus inside the rectangle, to the mm.
+  const x0 = r.int(Math.round((cm + BOX_GAP) * 10), Math.round((w - cm - BOX_GAP - sx) * 10)) / 10;
+  const y0 = r.int(Math.round((cm + BOX_GAP) * 10), Math.round((h - cm - BOX_GAP - sy) * 10)) / 10;
+  const box = { w, h, x: x0, y: r2(slope < 0 ? y0 + sy : y0) };
+  const v: LocusValues = { from: "segment", way, cm, length, slope, per: 0, box };
+  if (r.chance(0.7)) {
+    // N past one end: a little nearer or farther than the distance, to the mm (Q12 b, Q14 b: "Is K in the region?").
+    v.ask = { end: r.pick(["A", "B"] as const), q: r2(cm + r.pick([-0.6, -0.5, -0.4, 0.4, 0.5, 0.6])), turn: r.pick([-1, 1]) * 5 * r.int(5, 14) };
+  }
+  return v;
+}
+function boxedProblems(v: LocusValues): string[] {
+  const out: string[] = [];
+  const box = v.box!;
+  if (v.from !== "segment" || v.way === "exactly" || v.per) out.push("Level 6 shades less or more than a distance (in cm) from a segment.");
+  if (v.cm < MIN_RADIUS) out.push("Every compass arc is at least 2.5 cm.");
+  const { A, B, N } = boxedPoints(v);
+  // The locus (the segment's box grown by the distance) stays inside the rectangle.
+  for (const p of [A, B])
+    if (p.x - v.cm < BOX_GAP - 1e-9 || p.y - v.cm < BOX_GAP - 1e-9 || p.x + v.cm > box.w - BOX_GAP + 1e-9 || p.y + v.cm > box.h - BOX_GAP + 1e-9) out.push("The locus stays inside the rectangle.");
+  // More than: a quarter of the rectangle or more is shaded, so the region is clear.
+  const track = 2 * v.cm * v.length + Math.PI * v.cm * v.cm;
+  if (v.way === "beyond" && 1 - track / (box.w * box.h) < 0.25) out.push("At least a quarter of the rectangle is more than the distance from the segment.");
+  if (N && v.ask) {
+    if (N.x < N_GAP || N.y < N_GAP || N.x > box.w - N_GAP || N.y > box.h - N_GAP) out.push("N is inside the rectangle, at least 5 mm from its sides.");
+    if (Math.abs(v.ask.q - v.cm) < 0.4 - 1e-9) out.push("N is at least 4 mm from the locus, so it is clearly in or out.");
+    // Past the end: farther than the distance from the end, yet nearer than it to the segment's line carried on, so
+    // measuring square to the line (not to the end) gives the wrong answer (the hand cards' trap).
+    if (v.ask.q > v.cm && v.ask.q * Math.sin(rad(Math.abs(v.ask.turn))) > v.cm - 0.3) out.push("N, farther than the distance from the end, is nearer than it to the line carried on.");
+    // N's label clear of the segment: N at least 1.5 cm from both ends.
+    if (Math.min(Math.hypot(N.x - A.x, N.y - A.y), Math.hypot(N.x - B.x, N.y - B.y)) < 1.5) out.push("N is at least 1.5 cm from A and B.");
+  }
+  return out;
+}
+const BOX_PAD = 0.25;
+function boxedDrawing(v: LocusValues) {
+  const box = v.box!;
+  const { A, B, N, u } = boxedPoints(v);
+  const at = (p: P) => ({ x: r2(p.x + BOX_PAD), y: r2(p.y + BOX_PAD) });
+  const corners = [{ x: 0, y: 0 }, { x: box.w, y: 0 }, { x: box.w, y: box.h }, { x: 0, y: box.h }];
+  const end = v.ask?.end === "A" ? A : B;
+  const points: Record<string, unknown>[] = [
+    { id: "A", ...at(A), labelAt: compass({ x: -u.x, y: -u.y }) },
+    { id: "B", ...at(B), labelAt: compass(u) },
+    ...corners.map((p, i) => ({ id: `f${i}`, ...at(p), label: "", mark: "none" })),
+    // N's label away from the locus: outward when N is outside it, towards the segment's end when inside.
+    ...(N ? [{ id: "N", ...at(N), labelAt: compass({ x: (N.x - end.x) * (v.ask!.q > v.cm ? 1 : -1), y: (N.y - end.y) * (v.ask!.q > v.cm ? 1 : -1) }) }] : []),
+  ];
+  return {
+    widthCm: r2(box.w + 2 * BOX_PAD), heightCm: r2(box.h + 2 * BOX_PAD), grid: "none" as const, border: false,
+    points,
+    objects: [
+      { type: "segment", id: "s", from: "A", to: "B" },
+      { type: "polygon", id: "frame", points: ["f0", "f1", "f2", "f3"] },
+      { type: "region", rules: [{ kind: "distance", from: "s", distance: v.cm, side: v.way as "within" | "beyond" }, { kind: "inside", shape: "frame", side: "within" }], pattern: "solid", answer: true },
+    ] as Record<string, unknown>[],
+    constructions: [{ type: "locus-segment" as const, a: "A", b: "B", distance: v.cm, answer: true }],
+  };
+}
+/**
+ * A second way, from the drawing: the segment's length and the distance and side its region rule shades; for N, its
+ * distance from the drawn segment AB (nearest point, not the end the values chose), tested against the rules.
+ */
+function boxedCheck(v: LocusValues) {
+  const spec = boxedDrawing(v);
+  const pt = (id: string) => spec.points.find((p) => p.id === id) as unknown as P | undefined;
+  const A = pt("A")!, B = pt("B")!, N = pt("N");
+  const region = spec.objects.find((o) => o.type === "region") as { rules: { kind: string; distance?: number; side: "within" | "beyond" }[] };
+  const rule = region.rules.find((x) => x.kind === "distance")!;
+  const length = Math.round(Math.hypot(B.x - A.x, B.y - A.y) * 10) / 10;
+  let said = `${locusWords("segment", rule.side, rule.distance!, length)}, inside the rectangle`;
+  if (N) {
+    const d = segDist(N, A, B);
+    const frame = ["f0", "f1", "f2", "f3"].map((id) => pt(id)!);
+    const inside = insidePolygon(N, frame) && (rule.side === "within" ? d < rule.distance! : d > rule.distance!);
+    const near = Math.hypot(N.x - A.x, N.y - A.y) < Math.hypot(N.x - B.x, N.y - B.y) ? "A" : "B";
+    said += `; N: ${inside ? "Yes" : "No"}. N${near} is ${num(Math.round(d * 10) / 10)} cm.`;
+  }
+  return said;
+}
+function boxedCard(v: LocusValues) {
+  const shade = `the region inside the rectangle of points ${v.way === "within" ? "less" : "more"} than ${num(v.cm)} cm from the line segment *AB*`;
+  if (!v.ask)
+    return card([text(`Show, by shading, ${shade}.`), text("Use a ruler and compasses."), diagram("construction", boxedDrawing(v))]);
+  return card([
+    text("Here is a line segment *AB* and a point *N* inside a rectangle."),
+    diagram("construction", boxedDrawing(v)),
+    part(`Use a ruler and compasses to show, by shading, ${shade}.`, []),
+    part("Is *N* in the region? Give a reason for your answer.", [working(8), { ...answerLine(askAnswer(v)), inline: false } as Item]),
+  ]);
+}
+
 /* ---------- GM8.07 Regions from two or three loci ---------- */
 
 type Corner = "A" | "B" | "C" | "D";
@@ -267,8 +426,9 @@ type Condition =
 /**
  * shape: a rectangle ABCD (A top left, clockwise) or a triangle ABC (A bottom left, B bottom right, C the top); w, h
  * and apex (C's distance from A across) in cm on the plan; per: metres a centimetre represents.
+ * Level 4, shape "points": two points A and B, w cm apart, the line AB at `tilt` degrees (h, apex 0; per 1; no plot).
  */
-export type RegionValues = { shape: "rectangle" | "triangle"; w: number; h: number; apex: number; per: number; place: number; conditions: Condition[] };
+export type RegionValues = { shape: "rectangle" | "triangle" | "points"; w: number; h: number; apex: number; per: number; place: number; conditions: Condition[]; tilt?: number };
 
 /** The plot, what its sides are, and the word for them ("the fence AB"). */
 const PLACES = [
@@ -403,8 +563,9 @@ export const lociRegions: QuestionFamily<RegionValues> = {
   // v2 (12 Dec 2026, GM8 gaps): triangular plots as well as rectangles; "closer to one side than another" (the angle
   // bisector where they meet); a level with other scales (1 cm to 2, 4, 5 or 10 m), so pupils change metres to cm
   // first; the answers copy draws every locus (arcs, bisectors with their construction arcs, lines parallel to a
-  // side), not only the shading.
-  version: 2,
+  // side), not only the shading. v3 (13 Dec 2026, GM8.07 hand cards s2c0, s2c1, s2c4): level 4, two points A and B
+  // with no plot round them; template help "loci drawn" (any level) prints the loci on both copies.
+  version: 3,
   objective: "GM8.07",
   title: "Shade a region from two or three loci",
   columns: 1,
@@ -412,8 +573,10 @@ export const lociRegions: QuestionFamily<RegionValues> = {
     { level: 1, name: "Two conditions", adds: "A rectangle or triangle drawn to scale (1 cm to 1 m) and two conditions, such as within a distance of a corner and closer to one corner than another." },
     { level: 2, name: "Three conditions", adds: "Three conditions from: a distance from a corner or a side, closer to one corner than another, closer to one side than another." },
     { level: 3, name: "Other scales", adds: "Two or three conditions on a plan at 1 cm to 2, 4, 5 or 10 m: pupils change each distance to centimetres first." },
+    { level: 4, name: "Two points", adds: "Two points A and B and no plot: two or three conditions, less or more than a distance from A or B, closer to A or to B." },
   ],
   draw: (r, level) => {
+    if (level === 4) return drawPoints(r);
     const shape = r.chance(0.35) ? "triangle" : "rectangle";
     const w = shape === "rectangle" ? r.pick([7, 7.5, 8, 8.5, 9]) : r.pick([8, 8.5, 9]);
     const h = shape === "rectangle" ? r.pick([5, 5.5, 6]) : r.pick([5.5, 6, 6.5]);
@@ -442,6 +605,8 @@ export const lociRegions: QuestionFamily<RegionValues> = {
     return { ...v, per, place: r.pick(places), conditions: r.shuffle(mixed.slice(0, count)) };
   },
   problems(v, level) {
+    if ((level === 4) !== (v.shape === "points")) return [level === 4 ? "Level 4 uses two points." : "Levels 1 to 3 use a plot."];
+    if (level === 4) return pointsProblems(v);
     const out: string[] = [];
     if (level <= 2 && v.conditions.length !== level + 1) out.push(`Level ${level} has ${level + 1} conditions.`);
     if ((level === 3) !== (v.per > 1)) out.push(level === 3 ? "Level 3 uses another scale." : "Levels 1 and 2 use 1 cm to 1 m.");
@@ -473,10 +638,11 @@ export const lociRegions: QuestionFamily<RegionValues> = {
     }
     return [...new Set(out)];
   },
-  answer: (v) => `shade the points inside the ${PLACES[v.place][0]} that are ${v.conditions.map((c) => words(v, c)).join(" and ")}`,
+  answer: (v) => (v.shape === "points" ? pointsAnswer(v) : `shade the points inside the ${PLACES[v.place][0]} that are ${v.conditions.map((c) => words(v, c)).join(" and ")}`),
   // A second way: test the card's own region rules (in the drawing's coordinates) on a grid of points and compare the
   // share they shade with the share the conditions shade; then say the rules again, from the drawing.
   check(v) {
+    if (v.shape === "points") return pointsCheck(v);
     const spec = makeRegionDrawing(v, false); // the rules and points only: the share does not need the fitted frame
     if (Math.abs(ruleShare(spec) - shadedShare(v)) > 0.02) return "the drawn region does not match the conditions";
     const region = spec.objects.find((o) => o.type === "region") as { rules: Record<string, unknown>[] };
@@ -493,16 +659,19 @@ export const lociRegions: QuestionFamily<RegionValues> = {
     });
     return `shade the points inside the ${PLACES[v.place][0]} that are ${said.join(" and ")}`;
   },
-  key: (v) => `${v.shape}|${v.w}|${v.h}|${v.apex}|${v.per}|${JSON.stringify(v.conditions)}`,
+  key: (v) => `${v.shape}|${v.w}|${v.h}|${v.apex}|${v.per}|${JSON.stringify(v.conditions)}` + (v.tilt === undefined ? "" : `|${v.tilt}`),
   features: (v) => ({ shape: v.shape, conditions: v.conditions.length, kinds: v.conditions.map((c) => c.kind).sort().join("+"), per: v.per }),
-  card(v) {
+  checkTemplate: (template) => void regionHelp(template),
+  card(v, template) {
+    const help = regionHelp(template);
+    if (v.shape === "points") return pointsCard(v, help);
     const [place] = PLACES[v.place];
     const what = v.shape === "rectangle" ? `The rectangle *ABCD* is a plan of a ${place}.` : `The triangle *ABC* is a plan of a ${place}.`;
     return card([
       text(`${what} Scale: 1 cm represents ${num(v.per)} m.`),
       text(`Shade the region of points inside the ${place} that are ${v.conditions.map((c) => words(v, c)).join(" and ")}.`),
-      text("Use a ruler and compasses. Show all your construction lines."),
-      diagram("construction", regionDrawing(v)),
+      text(help === "loci drawn" ? "The loci are drawn." : "Use a ruler and compasses. Show all your construction lines."),
+      diagram("construction", giveLoci(regionDrawing(v), help)),
     ]);
   },
 };
@@ -719,4 +888,204 @@ function ruleShare(spec: ReturnType<typeof makeRegionDrawing>): number {
       if (ok) hit++;
     }
   return hit / all;
+}
+
+/* GM8.07 level 4: two points A and B, no plot round them (hand cards s2c0, s2c1, s2c4; Edexcel Mock Set 7 3F Q18
+   "less than 4 cm from A and closer to B than to A", Mock Set 4 1H Q5). */
+
+type Near = Extract<Condition, { kind: "near" }>;
+/** A and B, AB = w cm apart at `tilt` degrees (y up). */
+const pointsAt = (v: RegionValues): Record<"A" | "B", P> => ({ A: { x: 0, y: 0 }, B: { x: r2(v.w * Math.cos(rad(v.tilt ?? 0))), y: r2(v.w * Math.sin(rad(v.tilt ?? 0))) } });
+function drawPoints(r: Random): RegionValues {
+  const w = r.pick([3, 3.5, 4, 4.5, 5]);
+  const tilt = r.pick([0, 0, 1, -1]) * 5 * r.int(2, 10);
+  const near = (corner: Corner): Near => ({ kind: "near", corner, cm: 0.5 * r.int(5, 8), side: r.chance(0.7) ? "within" : "beyond" });
+  const closer: Closer = r.chance(0.5) ? { kind: "closer", to: "A", than: "B" } : { kind: "closer", to: "B", than: "A" };
+  const count = r.pick([2, 3]);
+  // With three, the circle about the point the region is farther from is "less than" and reaches past the bisector,
+  // so it bounds the region and each condition can cut something off (Mock Set 4 1H Q5's shape).
+  // The other circle is smaller, so it cuts the region too (with "less than") or leaves some (with "more than").
+  let nears: Near[];
+  if (count === 3) {
+    const far = 0.5 * r.int(Math.max(6, Math.ceil(w + 2)), 9);
+    nears = r.shuffle([{ kind: "near", corner: closer.to, cm: 0.5 * r.int(5, 2 * far - 1), side: r.chance(0.6) ? "within" : "beyond" }, { kind: "near", corner: closer.than, cm: far, side: "within" }]);
+  } else nears = r.shuffle([near("A"), near("B")]);
+  // Distances first, then "closer to", as exam papers list them.
+  const conditions: Condition[] = count === 3 ? [...nears, closer] : r.pick([[...nears], [nears[0], closer], [nears[1], closer]]);
+  return { shape: "points", w, h: 0, apex: 0, per: 1, place: 0, tilt, conditions };
+}
+/** The perpendicular bisector's compass radius: its two crossing marks at least 6 mm from every circle. Null: none fits. */
+function pointsCrossRadius(v: RegionValues): number | null {
+  const at = pointsAt(v), half = v.w / 2;
+  const m = { x: at.B.x / 2, y: at.B.y / 2 }, nrm = { x: -at.B.y / v.w, y: at.B.x / v.w };
+  const circles = v.conditions.filter((c): c is Near => c.kind === "near");
+  const first = Math.round(Math.max(v.w * 0.7, half + 0.8) * 10) / 10;
+  for (let k = 0; k <= 20; k++)
+    for (const rr of k ? [first + 0.2 * k, first - 0.2 * k] : [first]) {
+      if (rr < Math.max(MIN_RADIUS, half + 0.5)) continue;
+      const d = Math.sqrt(rr * rr - half * half);
+      const marks = [1, -1].map((s) => ({ x: m.x + s * d * nrm.x, y: m.y + s * d * nrm.y }));
+      if (marks.every((q) => circles.every((c) => Math.abs(Math.hypot(q.x - at[c.corner as "A" | "B"].x, q.y - at[c.corner as "A" | "B"].y) - c.cm) >= 0.6))) return Math.round(rr * 10) / 10;
+    }
+  return null;
+}
+/**
+ * The geometry of a two-point drawing, before it is moved into the frame: the bisector's compass radius and how far
+ * its line runs past the crossing marks (it crosses every circle that bounds the region, with 5 mm to spare), and the
+ * box that holds every circle, the marks and the line.
+ */
+function pointsFrame(v: RegionValues) {
+  const at = pointsAt(v), half = v.w / 2;
+  const circles = v.conditions.filter((c): c is Near => c.kind === "near");
+  const closer = v.conditions.find((c): c is Closer => c.kind === "closer");
+  const extra: P[] = [];
+  for (const c of circles) { const o = at[c.corner as "A" | "B"]; extra.push({ x: o.x - c.cm, y: o.y - c.cm }, { x: o.x + c.cm, y: o.y + c.cm }); }
+  for (const o of [at.A, at.B]) extra.push({ x: o.x - 0.8, y: o.y - 0.8 }, { x: o.x + 0.8, y: o.y + 0.8 });
+  let radius: number | null = null, ext = 0;
+  if (closer) {
+    radius = pointsCrossRadius(v);
+    if (radius !== null) {
+      const d = Math.sqrt(radius * radius - half * half);
+      const need = Math.max(0, ...circles.filter((c) => c.cm > half).map((c) => Math.sqrt(c.cm * c.cm - half * half))) + 0.5;
+      ext = r2(Math.max(0.8, need - d));
+      const m = { x: at.B.x / 2, y: at.B.y / 2 }, nrm = { x: -at.B.y / v.w, y: at.B.x / v.w };
+      for (const s of [1, -1]) extra.push({ x: m.x + s * (d + ext) * nrm.x, y: m.y + s * (d + ext) * nrm.y });
+    }
+  }
+  return { radius, ext, ...place(at, extra, 0.3) };
+}
+/** The area (cm²) a point test covers in the frame, on a 1 mm grid: the region, and the region with each condition dropped. */
+function pointsAreas(v: RegionValues) {
+  const { at } = pointsFrame(v);
+  const all = v.conditions, n = all.length;
+  const xs = [at.A.x, at.B.x], ys = [at.A.y, at.B.y];
+  const R = Math.max(...all.map((c) => (c.kind === "near" ? c.cm : 0))) + 0.5;
+  let hit = 0;
+  const without = new Array<number>(n).fill(0);
+  const x0 = Math.min(...xs) - R, y0 = Math.min(...ys) - R;
+  const cols = Math.ceil((Math.max(...xs) + R - x0) / 0.1), rows = Math.ceil((Math.max(...ys) + R - y0) / 0.1);
+  const inR = new Uint8Array(cols * rows);
+  for (let i = 0; i < cols; i++)
+    for (let j = 0; j < rows; j++) {
+      const p = { x: x0 + 0.05 + 0.1 * i, y: y0 + 0.05 + 0.1 * j };
+      let fails = 0, failed = -1;
+      for (let k = 0; k < n && fails < 2; k++) if (!holds(all[k], p, at)) { fails++; failed = k; }
+      if (fails === 0) { hit++; inR[i * rows + j] = 1; for (let k = 0; k < n; k++) without[k]++; } else if (fails === 1) without[failed]++;
+    }
+  // How many separate pieces the region is in (pieces of 10 cells or more, 0.1 cm²).
+  let pieces = 0;
+  for (let c = 0; c < inR.length; c++) {
+    if (inR[c] !== 1) continue;
+    let size = 0;
+    const stack = [c];
+    inR[c] = 2;
+    while (stack.length) {
+      const q = stack.pop()!, i = Math.floor(q / rows), j = q % rows;
+      size++;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di, b = j + dj;
+        if (a >= 0 && b >= 0 && a < cols && b < rows && inR[a * rows + b] === 1) { inR[a * rows + b] = 2; stack.push(a * rows + b); }
+      }
+    }
+    if (size >= 10) pieces++;
+  }
+  return { area: hit / 100, without: without.map((k) => k / 100), pieces };
+}
+function pointsProblems(v: RegionValues): string[] {
+  const out: string[] = [];
+  if (v.shape !== "points" || v.per !== 1) out.push("Level 4 uses two points, in centimetres.");
+  if (v.conditions.length < 2 || v.conditions.length > 3) out.push("Level 4 has two or three conditions.");
+  // A region inside a circle is bounded: the drawing holds all of it.
+  if (!v.conditions.some((c) => c.kind === "near" && c.side === "within")) out.push("One condition is less than a distance from a point, so the region is bounded.");
+  for (const c of v.conditions) if (c.kind === "near" && c.cm < MIN_RADIUS) out.push("Every compass arc is at least 2.5 cm.");
+  if (v.conditions.some((c) => c.kind === "closer") && pointsCrossRadius(v) === null) out.push("The perpendicular bisector's crossing marks are clear of every circle.");
+  // Two circles about A and B: their edges at least 6 mm apart where they would touch, so the region never pinches.
+  const cs = v.conditions.filter((c): c is Near => c.kind === "near");
+  if (cs.length === 2 && Math.abs(cs[0].cm + cs[1].cm - v.w) < 0.6) out.push("The two circles cross clearly or stay clearly apart.");
+  // Neither point sits within 8 mm of the other point's circle, so its cross and label stay clear of the locus.
+  for (const c of cs) if (Math.abs(c.cm - v.w) < 0.8) out.push("A and B are each at least 8 mm from the other's circle.");
+  const { area, without, pieces } = pointsAreas(v);
+  if (pieces > 1) out.push("The region is one piece.");
+  if (area < 2.5) out.push("The region is big enough to shade clearly (at least 2.5 cm²).");
+  if (without.some((w) => w - area < Math.max(0.5, 0.1 * area))) out.push("Each condition cuts off part of the region.");
+  if (out.length === 0) {
+    const { widthCm, heightCm } = pointsDrawing(v);
+    if (widthCm > 16 || heightCm > 12) out.push("The drawing, with every construction arc, fits one card across (16 by 12 cm).");
+  }
+  return [...new Set(out)];
+}
+const pointWords = (c: Condition) =>
+  c.kind === "closer" ? `closer to ${c.to} than to ${c.than}` : c.kind === "near" ? `${c.side === "within" ? "less" : "more"} than ${num(c.cm)} cm from ${c.corner}` : "";
+const pointsAnswer = (v: RegionValues) => `shade the points that are ${v.conditions.map(pointWords).join(" and ")}`;
+function pointsDrawing(v: RegionValues) {
+  const { at, radius, ext, widthCm, heightCm } = pointsFrame(v);
+  const u = { x: at.B.x - at.A.x, y: at.B.y - at.A.y };
+  const objects: Record<string, unknown>[] = [];
+  const rules: Record<string, unknown>[] = [];
+  const constructions: Record<string, unknown>[] = [];
+  for (const c of v.conditions) {
+    if (c.kind === "near") {
+      objects.push({ type: "arc", center: c.corner, radius: c.cm, start: 90, sweep: 360, answer: true });
+      rules.push({ kind: "distance", from: c.corner, distance: c.cm, side: c.side });
+    } else if (c.kind === "closer") {
+      constructions.push({ type: "perpendicular-bisector", a: "A", b: "B", radius: radius ?? undefined, extend: ext, answer: true });
+      rules.push({ kind: "closer", to: c.to, than: c.than });
+    }
+  }
+  objects.push({ type: "region", rules, pattern: "solid", answer: true });
+  return {
+    widthCm, heightCm, grid: "none" as const, border: false,
+    points: [{ id: "A", ...at.A, labelAt: compass({ x: -u.x, y: -u.y }) }, { id: "B", ...at.B, labelAt: compass(u) }] as Record<string, unknown>[],
+    objects,
+    constructions,
+  };
+}
+/**
+ * A second way, from the drawing: the region's area from its own rules and points, against the area the conditions
+ * cover (pointsAreas); then the rules said again from the drawing.
+ */
+function pointsCheck(v: RegionValues) {
+  const spec = pointsDrawing(v);
+  const byId = new Map(spec.points.map((p) => [p.id as string, p as unknown as P]));
+  const region = spec.objects.find((o) => o.type === "region") as { rules: Record<string, unknown>[] };
+  const dist = (id: unknown, p: P) => { const o = byId.get(String(id))!; return Math.hypot(p.x - o.x, p.y - o.y); };
+  let hit = 0;
+  for (let x = 0.07; x < spec.widthCm; x += 0.1)
+    for (let y = 0.07; y < spec.heightCm; y += 0.1) {
+      const p = { x, y };
+      if (region.rules.every((r) => (r.kind === "closer" ? dist(r.to, p) < dist(r.than, p) : r.side === "within" ? dist(r.from, p) < (r.distance as number) : dist(r.from, p) > (r.distance as number)))) hit++;
+    }
+  const area = pointsAreas(v).area;
+  if (Math.abs(hit / 100 - area) > Math.max(0.3, 0.05 * area)) return "the drawn region does not match the conditions";
+  const said = region.rules.map((r) => (r.kind === "closer" ? `closer to ${r.to} than to ${r.than}` : `${r.side === "within" ? "less" : "more"} than ${num(r.distance as number)} cm from ${r.from}`));
+  return `shade the points that are ${said.join(" and ")}`;
+}
+function pointsCard(v: RegionValues, help: RegionHelp) {
+  const lines = v.conditions.map((c, i) => `${i ? "**and** " : ""}${pointWords(c).replace(/\b([AB])\b/g, "*$1*")}${i === v.conditions.length - 1 ? "." : ""}`);
+  return card([
+    text("The diagram shows two points *A* and *B*."),
+    ...(help === "loci drawn" ? [text("The loci are drawn.")] : []),
+    diagram("construction", giveLoci(pointsDrawing(v), help)),
+    text("Show, by shading, the region that contains all the points that are"),
+    { type: "bullets", items: lines } as unknown as Item,
+    ...(help === "loci drawn" ? [] : [text("Use a ruler and compasses. Show all your construction lines.")]),
+  ]);
+}
+
+/**
+ * The help a template asks for (`{ "title": "", "items": [], "help": "loci drawn" }`, any level): every locus (arcs,
+ * bisectors with their construction arcs, lines parallel to a side) prints on both copies, so pupils only shade; the
+ * shading stays on the answers copy. The values, key and answer of a seed never change with it.
+ */
+type RegionHelp = "none" | "loci drawn";
+function regionHelp(template?: unknown): RegionHelp {
+  const help = (template as { help?: unknown } | undefined)?.help ?? "none";
+  if (help !== "none" && help !== "loci drawn") throw new Error(`help is "none" or "loci drawn", not ${JSON.stringify(help)}.`);
+  return help;
+}
+/** The drawing with its loci given (printed on both copies) for "loci drawn"; only the shading stays an answer. */
+function giveLoci<S extends { points: Record<string, unknown>[]; objects: Record<string, unknown>[]; constructions: Record<string, unknown>[] }>(spec: S, help: RegionHelp): S {
+  if (help === "none") return spec;
+  const give = (o: Record<string, unknown>) => (o.type === "region" ? o : { ...o, answer: false });
+  return { ...spec, points: spec.points.map(give), objects: spec.objects.map(give), constructions: spec.constructions.map(give) };
 }
