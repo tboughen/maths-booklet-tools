@@ -341,7 +341,8 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   it lists the families for an objective code or words, with their levels; with `family` and `levels` (one per
   question) it returns a planned set of cards (`engineSet`: no repeats, no two neighbours sharing an answer) with `made`
   saved, to put into `create_worksheet` or `create_booklet` unchanged. `help: "none"` or `"frame"` asks for less
-  scaffolding where the family offers it (only that help is tried, so a family without it says so); `seed` repeats a
+  scaffolding where the family offers it (only that help is tried: a family with no help option ignores it and the card
+  saves no `help`; one that needs its own layout refuses, and the tool says to call again without help); `seed` repeats a
   set. The server instructions and the connector skill say to use a family wherever one covers the objective and write
   by hand only where none does. Live after a Render deploy (manual).
 - **Cover lessons** (Tim, 13 Dec 2026). A cover build uses the engine wherever a family covers an objective it revises,

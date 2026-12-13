@@ -176,7 +176,8 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
   const family = familyById(familyId);
   if (!family) return `The question engine has no family "${familyId}".`;
   const seed = options.seed ?? newSeed();
-  // A help option asked for by name (the connector) is the only one tried: a family without it says so.
+  // A help option asked for by name (the connector) is the only one tried: a family that needs a layout refuses it,
+  // and one with no help option ignores it.
   const tries: readonly Try[] = options.help ? [{ template: helpTemplate(options.help), help: options.help }] : options.compact ? COMPACT : [{}];
   let last = "";
   for (let i = 0; i < (options.fits ? 6 : 1); i++) {
@@ -190,7 +191,16 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
         continue;
       }
       {
-        const cards = set.map((q) => withMade(family, q, t.help));
+        // A family without a help option ignores it: such a card does not claim help it never got.
+        const ignored = (q: MadeQuestion<unknown>) => {
+          if (!options.help) return false;
+          try {
+            return JSON.stringify(q.card.items) === JSON.stringify(makeQuestion(family, q.ref.level, q.ref.seed).card.items);
+          } catch {
+            return false;
+          }
+        };
+        const cards = set.map((q) => withMade(family, q, ignored(q) ? undefined : t.help));
         const fits = options.fits;
         if (!fits) return cards;
         // A place whose card does not fit is drawn again on its own: never repeating another question in the set, and
@@ -217,6 +227,7 @@ export function engineSet(familyId: string, levels: readonly number[], options: 
       }
     }
   }
+  if (!last) return `${family.title} does not offer that help at these levels.`;
   return last === "too big" ? `${family.title}: no set of these questions fits every place. Try another level or family.` : `${family.title}: ${last}`;
 }
 

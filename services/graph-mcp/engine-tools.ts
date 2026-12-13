@@ -20,7 +20,7 @@ const DESCRIPTION =
   "Call with family and levels (one number per question, e.g. [1,1,2,2,3]) to get cards: a planned set with no repeats and no two questions next to each other sharing an answer. " +
   "Put each card into create_worksheet or create_booklet exactly as returned (keep made, items, hidden answers and blanks); never rewrite its numbers or answers. " +
   "Use a family whenever one covers the objective, and write questions by hand only where none does. " +
-  "help 'none' or 'frame' asks for less scaffolding where the family offers it (retrieval, starters); leave it out for a first lesson. " +
+  "help 'none' or 'frame' asks for less scaffolding where the family offers it (retrieval, starters; a family without it ignores it, one that needs its layout refuses it); leave it out for a first lesson. " +
   "The same seed gives the same cards again.";
 
 const inputSchema = z
@@ -65,7 +65,7 @@ export function engineTools() {
     if (bad) throw fail(`${family.title} has ${most} level${most === 1 ? "" : "s"}; level ${bad} does not exist.`);
     const seed = args.seed ?? newSeed();
     const cards = engineSet(family.id, args.levels, { seed, help: args.help });
-    if (typeof cards === "string") throw fail(cards);
+    if (typeof cards === "string") throw fail(args.help ? `${family.title} does not offer help "${args.help}" at these levels. Call again without help.` : cards);
     const value = {
       family: family.id,
       objective: family.objective,
@@ -91,7 +91,9 @@ export function engineTools() {
         try {
           return run(args);
         } catch (e) {
-          return toolFailure(e, { code: "invalid_input", message: "The question engine could not make these questions.", pathPrefix: [], fieldHint: "Search for a family first, then give its id and levels." });
+          // A refusal of this input says why; anything else is ours, and its detail stays hidden.
+          if ((e as { code?: unknown }).code === "invalid_input") return toolFailure(e, { code: "invalid_input", message: "The question engine could not make these questions.", fieldHint: "Search for a family first, then give its id and levels." });
+          return toolFailure(e, { code: "internal", message: "The question engine could not make these questions. Try again.", opaque: true });
         }
       },
     );

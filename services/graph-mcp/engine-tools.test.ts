@@ -52,6 +52,12 @@ describe("question_engine", () => {
     // Less help where the family offers it, saved on the card.
     const lean = body(await client.callTool({ name: "question_engine", arguments: { family: "a4.05-divide-powers", levels: [1], help: "none", seed: "K7" } }));
     expect(lean.cards[0].made.help).toBe("none");
+    // A family with no help option ignores it, and its card claims no help; one that needs its layout says so.
+    const plain = body(await client.callTool({ name: "question_engine", arguments: { family: "gm8.10-measure-bearing", levels: [1], help: "none", seed: "K7" } }));
+    expect(plain.cards[0].made.help).toBeUndefined();
+    const refused = await client.callTool({ name: "question_engine", arguments: { family: "a7.03-gradient-grid", levels: [1], help: "frame" } });
+    expect(refused.isError).toBe(true);
+    expect(body(refused).message).toMatch(/does not offer help "frame".*without help/);
 
     // The cards go into a booklet exactly as returned, and it prints with no layout issue.
     const doc = structuredClone(a7Booklet) as unknown as { document: { lessons: { sections: { kind: string; cards: unknown[] }[] }[] } };
