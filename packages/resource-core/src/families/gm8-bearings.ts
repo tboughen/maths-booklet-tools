@@ -6,6 +6,8 @@
  *                         (over 180°), 3 the bearing of A from B with north lines at both points.
  * gm8.11-back-bearing     The bearing of B from A is 070°: work out the bearing of A from B. Levels: 1 under 180°,
  *                         2 over 180°.
+ * gm8.10-draw-bearing     Draw a line from A on a given bearing (no distance, no scale). Levels: 1 under 180°
+ *                         (measure clockwise), 2 over 180° (take from 360° and measure anticlockwise, or past 180°).
  * gm8.12-bearing-drawing  Scale drawing: mark B a given distance away on a given bearing. Levels: 1 a 1 cm to 1 km
  *                         scale, 2 a scale such as 1 cm to 2 km.
  */
@@ -228,6 +230,51 @@ export const bearingDrawing: QuestionFamily<DrawingValues> = {
         points: [{ id: "A", ...at.A }],
         objects: [{ type: "north", at: "A", length: NORTH }],
         constructions: [{ type: "point-by-bearing", id: "B", from: "A", bearing: v.bearing, distance: v.km / v.perCm, answer: true }],
+      }),
+    ]);
+  },
+};
+
+/* ---------- GM8.10 Draw a line on a bearing ---------- */
+
+export type LineValues = { bearing: number; point: string };
+const LINE_CM = 6; // the drawn line: the longer arm, at least 55 mm (N43, Years 8 and 9)
+const LINE_POINTS = ["A", "B", "C", "D", "P", "Q"] as const;
+
+export const drawBearing: QuestionFamily<LineValues> = {
+  id: "gm8.10-draw-bearing",
+  // 13 Dec 2026 (GM8 audit): GM8.10's stage 2, "Draw a line from A on a bearing of 040°", as the first step of Edexcel's
+  // locate-by-bearings questions; the answers copy draws the line 6 cm long.
+  version: 1,
+  columns: 1, // A sits in the middle of a square about 13.6 cm wide, so the box gives no hint which way the line goes
+  objective: "GM8.10",
+  title: "Draw a line on a bearing",
+  levels: [
+    { level: 1, name: "Under 180°", adds: "The bearing is under 180°: put 0° on the north line and measure clockwise." },
+    { level: 2, name: "Over 180°", adds: "The bearing is over 180°: measure 360° take away the bearing anticlockwise, or 180° past south." },
+  ],
+  draw: (r, level) => ({ bearing: 5 * (level === 1 ? r.int(1, 35) : r.int(37, 71)), point: r.pick(LINE_POINTS) }),
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.bearing % 90 === 0) out.push("Compass-point bearings need no protractor.");
+    if (v.bearing % 5) out.push("The bearing is a multiple of 5°.");
+    if ((level === 1) !== v.bearing < 180) out.push(level === 1 ? "Level 1 bearings are under 180°." : "Level 2 bearings are over 180°.");
+    return out;
+  },
+  answer: (v) => `line from ${v.point} on ${threeFigure(v.bearing)}°`,
+  // A second way: the bearing measured back from the end of the drawn line.
+  check: (v) => `line from ${v.point} on ${measured({ x: 0, y: 0 }, toward(v.bearing, LINE_CM))}°`,
+  key: (v) => String(v.bearing),
+  features: (v) => ({ quarter: Math.floor(v.bearing / 90), point: v.point }),
+  card(v) {
+    const side = r2(2 * (LINE_CM + BOX_ROOM));
+    const A = { x: side / 2, y: side / 2 }, end = toward(v.bearing, LINE_CM);
+    return card([
+      text(`Draw a line from *${v.point}* on a bearing of ${threeFigure(v.bearing)}°.`),
+      diagram("construction", {
+        widthCm: side, heightCm: side, grid: "none", border: true,
+        points: [{ id: "A", label: v.point, ...A }, { id: "E", label: "", mark: "none", x: r2(A.x + end.x), y: r2(A.y + end.y) }],
+        objects: [{ type: "north", at: "A", length: NORTH }, { type: "segment", from: "A", to: "E", answer: true }],
       }),
     ]);
   },

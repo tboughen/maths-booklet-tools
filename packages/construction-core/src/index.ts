@@ -496,12 +496,13 @@ function compassOf(v: Vec): Exclude<Point["labelAt"], "auto"> {
  * Prints a construction's first step: `parts` (its arcs) and its crossing points become given, the points shown as
  * dots labelled X and Y, each label pushed away from P (`away`) and outwards along the line.
  */
-function giveFirstStep(dr: Draft, parts: string[], crossings: [string, string], away: Vec, along: Vec) {
+/** `labelDirs`, when given, places X's and Y's labels in those directions instead (off their own lines). */
+function giveFirstStep(dr: Draft, parts: string[], crossings: [string, string], away: Vec, along: Vec, labelDirs?: [Vec, Vec]) {
   for (const o of dr.d.objects) if (parts.includes(o.id)) o.role = "given";
   crossings.forEach((pid, k) => {
     const p = dr.d.points.find((q) => q.id === pid)!;
     const out = k === 0 ? mul(along, -1) : along;
-    Object.assign(p, { role: "given", label: label(k === 0 ? "X" : "Y"), mark: "dot", labelAt: compassOf(add(unit(away), out)) });
+    Object.assign(p, { role: "given", label: label(k === 0 ? "X" : "Y"), mark: "dot", labelAt: compassOf(labelDirs ? labelDirs[k] : add(unit(away), out)) });
   });
 }
 const finish = (dr: Draft) => {
@@ -554,7 +555,7 @@ function acrossExtend(d: ConstructionDocument, from: Vec, through: Vec, shape: s
  * a segment's line; `across` (a polygon) runs it both ways to the polygon's outline, so a region's edge is drawn in
  * full even when a crossing falls inside the shape (never shorter than `extend` past the crossings).
  */
-export function perpendicularBisector(e: Envelope, o: HelperOptions & { a: string; b: string; radius?: number; extend?: number; reach?: string; across?: string }): Envelope {
+export function perpendicularBisector(e: Envelope, o: HelperOptions & FirstStepOption & { a: string; b: string; radius?: number; extend?: number; reach?: string; across?: string }): Envelope {
   const dr = draft(e, "pb", o);
   const A = requirePoint(dr.d, o.a),
     B = requirePoint(dr.d, o.b);
@@ -594,12 +595,14 @@ export function perpendicularBisector(e: Envelope, o: HelperOptions & { a: strin
     if (across) ends = [Math.max(ends[0], across[0]), Math.max(ends[1], across[1])];
   }
   dr.d.objects.push(segment(`${dr.group}-line`, P, Q, { extend: ends, role: dr.role, group: dr.group }));
+  // The first step given: the two arcs from A (above and below AB) print on both copies (GM8.01 aided questions).
+  if (o.firstStep) for (const ob of dr.d.objects) if (ob.id === `${dr.group}-arc1` || ob.id === `${dr.group}-arc3`) ob.role = "given";
   return finish(dr);
 }
 
 /** Ruler-and-compasses bisector of angle PVQ: an arc across both arms, two crossing arcs and the bisector. */
 /** `extend` is how far (cm) the bisector runs past its crossing arcs (default: to the shorter arm's length). */
-export function angleBisector(e: Envelope, o: HelperOptions & { at: string; from: string; to: string; radius?: number; extend?: number; reach?: string }): Envelope {
+export function angleBisector(e: Envelope, o: HelperOptions & FirstStepOption & { at: string; from: string; to: string; radius?: number; extend?: number; reach?: string }): Envelope {
   const dr = draft(e, "ab", o);
   const V = requirePoint(dr.d, o.at),
     P = requirePoint(dr.d, o.from),
@@ -613,7 +616,8 @@ export function angleBisector(e: Envelope, o: HelperOptions & { at: string; from
   const r = o.radius ?? round(Math.max(1.5, Math.min(4, arm * 0.5)), 1);
   const X = add(V, mul(dir(a1), r)),
     Y = add(V, mul(dir(a2), r));
-  const pad = Math.sign(sweep) * 8;
+  // A given first arc (firstStep) stops at the arms, so it never runs through the X and Y labels beside them.
+  const pad = o.firstStep ? 0 : Math.sign(sweep) * 8;
   addArc(dr, "arc1", V.id, r, a1 - pad, sweep + 2 * pad);
   const xy = dist(X, Y);
   const r2 = round(Math.max(xy * 0.75, r * 0.8, xy / 2 + 0.5), 1);
@@ -625,6 +629,16 @@ export function angleBisector(e: Envelope, o: HelperOptions & { at: string; from
   crossingArc(dr, "arc3", { ...Y, id: Yp }, r2, Z);
   const Zp = hiddenPoint(dr, "z", Z);
   dr.d.objects.push(segment(`${dr.group}-line`, V.id, Zp, { extend: [0, reachExtend(dr.d, V, Z, o.reach) ?? o.extend ?? Math.max(1, arm - dist(V, Z) + 0.5)], role: dr.role, group: dr.group }));
+  // The first step given: the arc from the vertex and its crossings X and Y print on both copies (GM8.02 aided
+  // questions); X and Y are labelled away from the vertex and from each other.
+  if (o.firstStep) {
+    // Each label goes outside the angle, square to its own arm and away from the other arm, so no line runs through it.
+    const off = (a: number, other: number) => {
+      const n = dir(a + 90);
+      return dot(n, dir(other)) > 0 ? mul(n, -1) : n;
+    };
+    giveFirstStep(dr, [`${dr.group}-arc1`], [Xp, Yp], dir(a1 + sweep / 2), unit(sub(Y, X)), [off(a1, a2), off(a2, a1)]);
+  }
   return finish(dr);
 }
 

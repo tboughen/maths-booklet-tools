@@ -6,9 +6,10 @@
  * gm8.13-bearing-angles     Work out a bearing or an angle from a sketch that is not accurately drawn, with
  *                           parallel north lines: 1 bearing back, 2 from an angle anticlockwise from north, 3 from the
  *                           angle at B (co-interior), 4 an angle in a triangle of bearings, 5 a bearing from an angle
- *                           in the triangle.
+ *                           in the triangle, 6 a bearing in a triangle given by two bearings and AB = AC or angle ACB.
  * gm8.13-locate-by-bearings Mark the point where two bearing lines cross, then measure a distance. Levels: 1 the
- *                           point is north of AB, 2 the point is south of AB.
+ *                           point is north of AB, 2 the point is south of AB, 3 a distance from A (an arc, at a scale)
+ *                           and a bearing from B.
  */
 import type { QuestionFamily } from "../engine/family";
 import { bearingOf } from "../../../construction-core/src/index";
@@ -153,10 +154,11 @@ function routeDrawing(v: RouteValues) {
 /**
  * ask: "back" the bearing of A from B; "anti" the bearing of B from A, from the angle marked anticlockwise from north
  * at A; "atB" the bearing of B from A, from the angle marked at B between north and BA (co-interior); "angle" the angle
- * ABC; "bearing" the bearing of C from B.
+ * ABC; "bearing" the bearing of C from B; "isosceles" the bearing of C from B, where b2 is the bearing of C from A and
+ * the triangle is given by AB = AC (acb left out) or by the angle ACB.
  */
-export type AngleFactValues = { ask: "back" | "anti" | "atB" | "angle" | "bearing"; b1: number; b2: number };
-const ASKS = ["anti", "back", "atB", "angle", "bearing"] as const;
+export type AngleFactValues = { ask: "back" | "anti" | "atB" | "angle" | "bearing" | "isosceles"; b1: number; b2: number; acb?: number };
+const ASKS = ["anti", "back", "atB", "angle", "bearing", "isosceles"] as const;
 
 export const bearingAngles: QuestionFamily<AngleFactValues> = {
   id: "gm8.13-bearing-angles",
@@ -165,7 +167,9 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
   // v3 (12 Dec 2026, GM8 gaps): a compact sketch (north lines 2 cm, AB 3.4 cm) that fits a booklet column; two new
   // levels for GM8.11's stage 2: the angle marked anticlockwise from north at A, and the angle at B between north and
   // BA (co-interior). Levels renumbered easiest first (sign-off review): 1 anticlockwise, 2 bearing back (v2's level 1), v2's levels 2 and 3 are now 4 and 5.
-  version: 3,
+  // v4 (13 Dec 2026, GM8.13 cards): level 6, a triangle from two bearings at A and AB = AC (or angle ACB); pupils
+  // find the bearing of C from B. Levels 1 to 5 are unchanged.
+  version: 4,
   objective: "GM8.13",
   title: "Work out bearings and angles from a diagram",
   columns: 2,
@@ -175,8 +179,17 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
     { level: 3, name: "Angle at B", adds: "The angle at B between north and BA is marked; pupils find the bearing of B from A with co-interior angles (GM8.11)." },
     { level: 4, name: "Angle between two bearings", adds: "Two bearings are marked (B from A at A, C from B at B); pupils find the angle ABC." },
     { level: 5, name: "Bearing from an angle", adds: "The bearing of B from A and the angle ABC are marked; pupils find the bearing of C from B." },
+    { level: 6, name: "Triangle from two bearings", adds: "The bearings of B and C from A, with AB = AC or angle ACB; pupils find the bearing of C from B (isosceles or triangle angles, co-interior, round a point)." },
   ],
   draw: (r, level) => {
+    if (level === 6) {
+      // As both GM8.13 cards: B north-east of A and C clockwise of B seen from A, so B's north line stands clear above
+      // the triangle (sign-off review: with B south of A it ran up into the lines at A). AB = AC half the time.
+      const equal = r.chance(0.5);
+      const bac = equal ? 2 * r.int(25, 60) : r.int(50, 115);
+      const b1 = r.int(20, 85);
+      return { ask: "isosceles", b1, b2: b1 + bac, ...(equal ? {} : { acb: 5 * r.int(7, 15) }) };
+    }
     const ask = ASKS[level - 1];
     // anti: B is west of north (an angle of 35° to 145° anticlockwise); back: either side; the rest: B east of A.
     const b1 = ask === "anti" || (ask === "back" && r.pick([false, true])) ? r.int(215, 325) : r.int(35, 145);
@@ -185,6 +198,7 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
   problems(v, level) {
     const out: string[] = [];
     if (ASKS[level - 1] !== v.ask) out.push("The level sets what is asked.");
+    if (v.ask === "isosceles") return [...out, ...isoProblems(v)];
     if (level <= 3 && v.b1 % 10 === 0) out.push("Levels 1 to 3 use bearings that are not multiples of 10, so the answer is worked out, not guessed.");
     if (v.ask === "anti" && v.b1 < 180) out.push("The anticlockwise angle is under 180°, so B is west of north from A.");
     if (v.ask === "atB" && (v.b1 < 35 || v.b1 > 145)) out.push("The angle at B is 35° to 145°.");
@@ -201,7 +215,7 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
     return out;
   },
   answer: (v) =>
-    v.ask === "back" ? `${threeFigure(v.b1 + 180)}°` : v.ask === "angle" ? `${angleABC(v)}°` : v.ask === "bearing" ? `${threeFigure(v.b2)}°` : `${threeFigure(v.b1)}°`,
+    v.ask === "isosceles" ? `${threeFigure(isoAnswer(v))}°` : v.ask === "back" ? `${threeFigure(v.b1 + 180)}°` : v.ask === "angle" ? `${angleABC(v)}°` : v.ask === "bearing" ? `${threeFigure(v.b2)}°` : `${threeFigure(v.b1)}°`,
   // A second way: put A, B and C on coordinates: the bearing back with the bearing tool's own measure; the marked
   // angles measured back off the coordinates (dot product) and turned into bearings by the angle facts; the angle at B
   // by the dot product, and the bearing on by turning the bearing back through that angle.
@@ -209,6 +223,7 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
     const A = { x: 0, y: 0 }, B = toward(v.b1, AB_CM);
     const between = (u: P, w: P) => (Math.acos((u.x * w.x + u.y * w.y) / (Math.hypot(u.x, u.y) * Math.hypot(w.x, w.y))) * 180) / Math.PI;
     if (v.ask === "back") return `${threeFigure(bearingOf(B, A))}°`;
+    if (v.ask === "isosceles") return `${threeFigure(Math.round(bearingOf(B, isoCheckC(v))))}°`;
     if (v.ask === "anti") return `${threeFigure(Math.round(360 - between({ x: 0, y: 1 }, B)))}°`; // angles round a point
     if (v.ask === "atB") return `${threeFigure(Math.round(180 - between({ x: 0, y: 1 }, { x: A.x - B.x, y: A.y - B.y })))}°`; // co-interior
     const C = { x: B.x + toward(v.b2, BC_CM).x, y: B.y + toward(v.b2, BC_CM).y };
@@ -219,9 +234,19 @@ export const bearingAngles: QuestionFamily<AngleFactValues> = {
     const clockwise = ba.x * bc.y - ba.y * bc.x < 0;
     return `${threeFigure(Math.round(v.b1 + 180 + (clockwise ? ang : -ang)))}°`;
   },
-  key: (v) => `${v.ask}|${v.b1}|${v.b2}`,
-  features: (v) => ({ ask: v.ask, east: v.b1 < 90 ? "NE" : v.b1 < 180 ? "SE" : v.b1 < 270 ? "SW" : "NW" }),
+  key: (v) => `${v.ask}|${v.b1}|${v.b2}${v.acb === undefined ? "" : `|${v.acb}`}`,
+  features: (v) => ({ ask: v.ask, ...(v.ask === "isosceles" ? { given: v.acb === undefined ? "AB=AC" : "ACB", side: v.b2 > v.b1 ? "clockwise" : "anticlockwise" } : {}), east: v.b1 < 90 ? "NE" : v.b1 < 180 ? "SE" : v.b1 < 270 ? "SW" : "NW" }),
   card(v) {
+    if (v.ask === "isosceles") {
+      // As the GM8.13 cards and Edexcel: the bearings are given in words; the sketch marks angle ACB when it is given.
+      return card([
+        text(`The bearing of *B* from *A* is ${threeFigure(v.b1)}°. The bearing of *C* from *A* is ${threeFigure(v.b2)}°.`),
+        text(`${v.acb === undefined ? "*AB*\u00a0=\u00a0*AC*." : `Angle *ACB* = ${v.acb}°.`} Work out the bearing of *C* from *B*. Give a reason for each step.`),
+        diagram("construction", isoDrawing(v)),
+        working(16),
+        answerLine(threeFigure(isoAnswer(v)), "°"),
+      ]);
+    }
     const ask = {
       back: "The bearing of *B* from *A* is marked. Work out the bearing of *A* from *B*.",
       anti: "The angle between north and the line *AB* is marked at *A*. Work out the bearing of *B* from *A*.",
@@ -276,13 +301,17 @@ function labelProblems(v: AngleFactValues): string[] {
  * when none is clear. */
 function labelSpot(v: AngleFactValues, at: "A" | "B" = "B"): "e" | "ne" | "n" | "nw" | "w" | "sw" | "s" | "se" | null {
   const rays = at === "A" ? [0, v.b1] : [0, v.b1 + 180, ...(v.ask === "angle" || v.ask === "bearing" ? [v.b2] : [])];
-  const arc = at === "A" ? arcAtA(v) : arcAtB(v);
+  return clearSpot(rays, at === "A" ? arcAtA(v) : arcAtB(v));
+}
+type Spot = "e" | "ne" | "n" | "nw" | "w" | "sw" | "s" | "se";
+/** The clearest of the eight compass spots at least 35° from every ray (bearings) and outside the arc; null if none. */
+function clearSpot(rays: number[], arc: { from: number; sweep: number } | null, least = 35): Spot | null {
   const spots = [["n", 0], ["ne", 45], ["e", 90], ["se", 135], ["s", 180], ["sw", 225], ["w", 270], ["nw", 315]] as const;
-  let best: { spot: (typeof spots)[number][0]; gap: number } | null = null;
+  let best: { spot: Spot; gap: number } | null = null;
   for (const [spot, b] of spots) {
     if (arc && within(b, arc.from, arc.sweep)) continue;
     const gap = Math.min(...rays.map((r) => apart(b, r)));
-    if (gap >= 35 && (!best || gap > best.gap)) best = { spot, gap };
+    if (gap >= least && (!best || gap > best.gap)) best = { spot, gap };
   }
   return best?.spot ?? null;
 }
@@ -319,9 +348,113 @@ function angleDrawing(v: AngleFactValues) {
   return { widthCm, heightCm, grid: "none" as const, border: false, notAccurate: true, points, objects };
 }
 
+/* Level 6: the isosceles (or angle ACB) triangle from two bearings at A. */
+
+/** The angle BAC, between the two bearings from A. */
+const isoBAC = (v: AngleFactValues) => Math.abs(v.b2 - v.b1);
+/** The angle ABC: a base angle when AB = AC, otherwise angles in a triangle. */
+const isoABC = (v: AngleFactValues) => (v.acb === undefined ? (180 - isoBAC(v)) / 2 : 180 - isoBAC(v) - v.acb);
+/** The bearing of C from B by the angle facts: the bearing back to A (co-interior angles), turned through angle ABC
+ * away from C's side, round a point. */
+function isoAnswer(v: AngleFactValues) {
+  return norm(v.b1 + 180 - (v.b2 > v.b1 ? 1 : -1) * isoABC(v));
+}
+/** C on the sketch: AC = AB, or AC from the sine rule. */
+function isoC(v: AngleFactValues): P {
+  const ac = v.acb === undefined ? AB_CM : (AB_CM * Math.sin(rad(isoABC(v)))) / Math.sin(rad(v.acb));
+  return toward(v.b2, ac);
+}
+/** C found again without the angle facts: walked out from A on its bearing until the angle at C is the one given
+ * (bisection: the angle ACB shrinks as C moves away), or at AB's length from A when AB = AC. */
+function isoCheckC(v: AngleFactValues): P {
+  const B = toward(v.b1, AB_CM);
+  if (v.acb === undefined) return toward(v.b2, Math.hypot(B.x, B.y));
+  const angleAt = (t: number) => {
+    const C = toward(v.b2, t), u = { x: -C.x, y: -C.y }, w = { x: B.x - C.x, y: B.y - C.y };
+    return (Math.acos((u.x * w.x + u.y * w.y) / (Math.hypot(u.x, u.y) * Math.hypot(w.x, w.y))) * 180) / Math.PI;
+  };
+  let lo = 1e-6, hi = 100;
+  for (let i = 0; i < 80; i++) { const mid = (lo + hi) / 2; if (angleAt(mid) > v.acb) lo = mid; else hi = mid; }
+  return toward(v.b2, (lo + hi) / 2);
+}
+/** Segments PQ and RS cross (not just touch at an end). */
+function crosses(p: P, q: P, r: P, s: P) {
+  const side = (a: P, b: P, c: P) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  return side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0;
+}
+/** Distance from a point to a segment. */
+function toSegment(p: P, a: P, b: P) {
+  const d = { x: b.x - a.x, y: b.y - a.y }, t = Math.max(0, Math.min(1, ((p.x - a.x) * d.x + (p.y - a.y) * d.y) / (d.x * d.x + d.y * d.y)));
+  return Math.hypot(p.x - a.x - t * d.x, p.y - a.y - t * d.y);
+}
+/** At C, the angle ACB when it is given. */
+function isoArcAtC(v: AngleFactValues) {
+  if (v.acb === undefined) return null;
+  const C = isoC(v), B = toward(v.b1, AB_CM);
+  const ca = norm(v.b2 + 180), cb = bearingOf(C, B);
+  return norm(cb - ca) < 180 ? { from: ca, sweep: norm(cb - ca) } : { from: cb, sweep: norm(ca - cb) };
+}
+function isoSpots(v: AngleFactValues) {
+  const C = isoC(v), B = toward(v.b1, AB_CM), ans = isoAnswer(v);
+  return {
+    A: clearSpot([0, v.b1, v.b2], null),
+    B: clearSpot([0, v.b1 + 180, ans], null),
+    C: clearSpot([v.b2 + 180, bearingOf(C, B)], isoArcAtC(v)),
+  };
+}
+function isoProblems(v: AngleFactValues): string[] {
+  const out: string[] = [];
+  const bac = isoBAC(v), abc = isoABC(v), ans = isoAnswer(v);
+  if (v.b2 <= 0 || v.b2 >= 360 || apart(v.b2, 0) < 20) out.push("The bearing of C from A is 020° to 340°, so angle BAC is a plain difference and AC is clear of north.");
+  if (bac < 50 || bac > 120) out.push("Angle BAC is 50° to 120°.");
+  if (v.b1 < 20 || v.b1 > 85 || v.b2 < v.b1) out.push("B is north-east of A and C clockwise of B from A.");
+  if (!Number.isInteger(abc) || abc < 30) out.push("Angle ABC is a whole number of degrees, at least 30°.");
+  if (v.acb !== undefined && (v.acb < 35 || v.acb > 75)) out.push("Angle ACB is 35° to 75°, so its label fits between the arms.");
+  if (apart(ans, 0) < 20) out.push("BC is at least 20° from B's north line.");
+  if ([v.b1, v.b2, v.b1 + 180].some((b) => threeFigure(b) === threeFigure(ans))) out.push("The answer is not a bearing given or the bearing back to A.");
+  const B = toward(v.b1, AB_CM), C = isoC(v), ac = Math.hypot(C.x, C.y);
+  if (ac < 2.2 || ac > 4.6) out.push("AC is 2.2 to 4.6 cm on the sketch, so the triangle reads as drawn.");
+  const nA = { x: 0, y: SKETCH_NORTH }, nB = { x: B.x, y: B.y + SKETCH_NORTH };
+  if (crosses({ x: 0, y: 0 }, nA, B, C) || crosses(B, nB, { x: 0, y: 0 }, C)) out.push("No north line crosses a side of the triangle.");
+  if (toSegment(C, { x: 0, y: 0 }, nA) < 0.6 || toSegment(C, B, nB) < 0.6) out.push("C is at least 6 mm from each north line.");
+  const { widthCm, heightCm } = isoDrawing(v);
+  if (widthCm > 8.4 || heightCm > 8) out.push("The sketch fits a booklet column (8.4 cm across, 8 cm tall).");
+  const spots = isoSpots(v);
+  for (const k of ["A", "B", "C"] as const) if (!spots[k]) out.push(`${k}'s label needs a clear place, away from every line and arc at ${k}.`);
+  return out;
+}
+function isoDrawing(v: AngleFactValues) {
+  const B = toward(v.b1, AB_CM), C = isoC(v);
+  const { at, widthCm, heightCm } = frame({ A: { x: 0, y: 0 }, B, C }, [{ x: 0, y: SKETCH_NORTH }, { x: B.x, y: B.y + SKETCH_NORTH }], [1, 1, 1, 0.5]);
+  const spot = isoSpots(v);
+  const points = Object.entries(at).map(([id, p]) => {
+    const s = spot[id as "A" | "B" | "C"];
+    return s ? { id, ...p, labelAt: s } : { id, ...p };
+  });
+  // The bearings are given in the words only: marked at A (as the GM8.13 cards) the second bearing's label sat on AB
+  // in most sign-off samples. The angle ACB is marked at C when it is given.
+  const objects: Record<string, unknown>[] = [
+    { type: "north", at: "A", length: SKETCH_NORTH },
+    { type: "north", at: "B", length: SKETCH_NORTH },
+    { type: "segment", from: "A", to: "B" },
+    { type: "segment", from: "A", to: "C" },
+    { type: "segment", from: "B", to: "C" },
+  ];
+  if (v.acb !== undefined) objects.push({ type: "angle", at: "C", from: "A", to: "B", label: `${v.acb}°` });
+  return { widthCm, heightCm, grid: "none" as const, border: false, notAccurate: true, points, objects };
+}
+
 /* ---------- GM8.13 Locate a point by two bearings ---------- */
 
-export type LocateValues = { ab: number; ba: number; fromA: number; fromB: number; who: number; m: [number, number, number, number] };
+/**
+ * Levels 1 and 2: B is ab cm due east of A and the point is fixed by its two bearings (fromA, fromB the angles from AB).
+ * Level 3 (far): B is ab cm from A on the bearing abB, and C is km from A (an arc, scale 1 cm to perCm km) and on the
+ * bearing bB from B; ba, fromA and fromB are 0 there.
+ */
+export type LocateValues = {
+  ab: number; ba: number; fromA: number; fromB: number; who: number; m: [number, number, number, number];
+  far?: { perCm: number; km: number; bB: number; abB: number };
+};
 
 const LOOKOUTS = [
   ["Two coastguards at *A* and *B* see a ship *S*.", "S", "the ship"],
@@ -331,21 +464,32 @@ const LOOKOUTS = [
 
 export const locateByBearings: QuestionFamily<LocateValues> = {
   id: "gm8.13-locate-by-bearings",
-  version: 1,
+  // v2 (13 Dec 2026, GM8.13 cards): level 3, C from a distance (an arc at a scale) and a bearing. Levels 1 and 2 are
+  // unchanged.
+  version: 2,
   objective: "GM8.13",
   title: "Find a point from two bearings",
   columns: 1,
   levels: [
     { level: 1, name: "North of AB", adds: "A is west of B; both bearings point north of the line AB." },
     { level: 2, name: "South of AB", adds: "Both bearings point south of AB, so pupils measure clockwise past 090°." },
+    { level: 3, name: "Bearing and distance", adds: "A scale is given; C is a distance from A and on a bearing from B, so pupils draw an arc with compasses and the bearing line, then measure BC and scale it up." },
   ],
   draw: (r, level) => {
+    if (level === 3) {
+      // B inside the circle round A (as the GM8.13 card: AB 3.6 cm, arc 4 cm), so the bearing line meets the arc once.
+      const ab = r.pick([3, 3.5, 4, 4.5]), perCm = r.pick([2, 3, 4, 5]), radius = r.pick([4, 4.5, 5, 5.5, 6]);
+      const far = { perCm, km: radius * perCm, bB: 5 * r.int(1, 71), abB: 5 * r.int(14, 22) };
+      return { ab, ba: 0, fromA: 0, fromB: 0, who: r.int(0, 2), m: [1 + 0.5 * r.int(0, 2), 1 + 0.5 * r.int(0, 2), 1 + 0.5 * r.int(0, 2), 1 + 0.5 * r.int(0, 2)], far };
+    }
     const ab = r.pick([6, 6.5, 7, 7.5]);
     // fromA is the angle at A between AB (due east) and the line to the point; fromB the same at B.
     const fromA = 5 * r.int(5, 13), fromB = 5 * r.int(5, 13);
     return { ab, ba: level === 1 ? 1 : -1, fromA, fromB, who: r.int(0, 2), m: [1 + 0.5 * r.int(0, 2), 1 + 0.5 * r.int(0, 2), 1 + 0.5 * r.int(0, 4), 1 + 0.5 * r.int(0, 4)] };
   },
-  problems(v) {
+  problems(v, level) {
+    if ((level === 3) !== !!v.far) return ["Level 3, and only level 3, fixes C by a distance and a bearing."];
+    if (v.far) return farProblems(v);
     const out: string[] = [];
     if (v.fromA + v.fromB > 140) out.push("The angles at A and B leave at least 40° at the point.");
     const { S } = locate(v);
@@ -353,15 +497,35 @@ export const locateByBearings: QuestionFamily<LocateValues> = {
     if (locateDrawing(v, "S").heightCm > 11.5) out.push("The drawing is at most 11.5 cm tall.");
     return out;
   },
-  answer: (v) => `${num(locate(v).AS)} cm`,
-  // A second way: the sine rule in triangle ABS for AS, from AB and the two angles.
+  answer: (v) => (v.far ? `${num(farC(v).km)} km` : `${num(locate(v).AS)} cm`),
+  // A second way: the sine rule in triangle ABS for AS, from AB and the two angles. Level 3: the sine rule in triangle
+  // ABC (AB, AC and the angle at B) for BC, where the answer solves for where the line meets the circle.
   check(v) {
+    if (v.far) {
+      const { perCm, km, bB, abB } = v.far;
+      const beta = apart(bB, abB + 180), ac = km / perCm;
+      const gamma = (Math.asin((v.ab * Math.sin(rad(beta))) / ac) * 180) / Math.PI;
+      const bc = (ac * Math.sin(rad(180 - beta - gamma))) / Math.sin(rad(beta));
+      return `${num(r1(Math.round(bc * 10) / 10 * perCm))} km`;
+    }
     const s = 180 - v.fromA - v.fromB;
     return `${num(r1((v.ab * Math.sin(rad(v.fromB))) / Math.sin(rad(s))))} cm`;
   },
-  key: (v) => `${v.ab}|${v.ba}|${v.fromA}|${v.fromB}`, // margins are layout only
-  features: (v) => ({ side: v.ba > 0 ? "north" : "south", who: v.who }),
+  key: (v) => `${v.ab}|${v.ba}|${v.fromA}|${v.fromB}${v.far ? `|${v.far.perCm}|${v.far.km}|${v.far.bB}|${v.far.abB}` : ""}`, // margins are layout only
+  features: (v): Record<string, string | number> => (v.far ? { side: "arc", perCm: v.far.perCm, who: v.who } : { side: v.ba > 0 ? "north" : "south", who: v.who }),
   card(v) {
+    if (v.far) {
+      const { perCm, km, bB } = v.far, { km: bc } = farC(v);
+      // The mark-scheme range: 2 mm on the drawing, scaled.
+      const lo = r1(bc - 0.2 * perCm), hi = r1(bc + 0.2 * perCm);
+      return card([
+        text(`Scale: 1 cm represents ${num(perCm)} km. ${FAR_STORIES[v.who]} *C* is ${num(km)} km from *A* and on a bearing of ${threeFigure(bB)}° from *B*.`),
+        text("Mark the position of *C* with a cross (×). Show your construction lines."),
+        diagram("construction", farDrawing(v)),
+        text("Measure *BC* and work out the real distance from *B* to *C*."),
+        answerLine(`${num(bc)} (${num(lo)} to ${num(hi)})`, " km"),
+      ]);
+    }
     const [intro, id, name] = LOOKOUTS[v.who];
     const { bA, bB } = locate(v);
     return card([
@@ -380,6 +544,79 @@ function locate(v: LocateValues) {
   const S = { x, y };
   const bA = Math.round(bearingOf({ x: 0, y: 0 }, S)), bB = Math.round(bearingOf({ x: v.ab, y: 0 }, S));
   return { S, bA, bB, AS: r1(Math.hypot(x, y)) };
+}
+const FAR_STORIES = ["Treasure is buried at a point *C*.", "A boat is anchored at a point *C*.", "A weather station is at a point *C*."] as const;
+/** Level 3 by coordinates: A at the origin, B on its bearing, C where the line from B on its bearing meets the circle
+ * round A (B is inside the circle, so the one root ahead of B). BC is measured to the nearest mm, then scaled. */
+function farC(v: LocateValues) {
+  const { perCm, km, bB, abB } = v.far!;
+  const B = toward(abB, v.ab), u = toward(bB, 1), radius = km / perCm;
+  const bu = B.x * u.x + B.y * u.y;
+  const t = -bu + Math.sqrt(bu * bu - (B.x * B.x + B.y * B.y) + radius * radius);
+  const C = { x: B.x + t * u.x, y: B.y + t * u.y };
+  return { B, C, radius, bcCm: t, km: r1((Math.round(t * 10) / 10) * perCm) };
+}
+const FAR_PAST = 0.8; // cm the answers copy's bearing line runs past C
+function farProblems(v: LocateValues): string[] {
+  const out: string[] = [];
+  const { perCm, km, bB } = v.far!;
+  const { B, C, radius, bcCm, km: bc } = farC(v);
+  if (!Number.isInteger(km)) out.push("The distance from A is a whole number of kilometres.");
+  if (radius < 2.5 || radius < v.ab + 1) out.push("The arc is at least 2.5 cm and reaches 1 cm past B, so the bearing line meets it once.");
+  if (bB % 90 === 0) out.push("The bearing from B is not a compass point.");
+  if (apart(bB, 0) < 25) out.push("The bearing line from B is at least 25° from B's north line.");
+  // The crossing angle between the line and the arc is 90° take away the angle between the line and the radius AC.
+  const toA = { x: -C.x, y: -C.y }, toB = { x: B.x - C.x, y: B.y - C.y };
+  const gamma = (Math.acos((toA.x * toB.x + toA.y * toB.y) / (Math.hypot(toA.x, toA.y) * Math.hypot(toB.x, toB.y))) * 180) / Math.PI;
+  if (90 - gamma < 30) out.push("The bearing line crosses the arc at 30° or more, so C is clear.");
+  if (bcCm < 3) out.push("C is at least 3 cm from B.");
+  if (toSegment({ x: 0, y: 0 }, B, C) < 0.8) out.push("The bearing line passes at least 8 mm from A.");
+  // Sign-off review: C beside an N, and the bearing line through A's north line. The N stands about 7 mm past the line.
+  const nA = { x: 0, y: NORTH + 0.7 }, nB = { x: B.x, y: B.y + NORTH + 0.7 };
+  if (toSegment(C, { x: 0, y: 0 }, nA) < 1 || toSegment(C, B, nB) < 1) out.push("C is at least 1 cm from each north line and its N.");
+  const past = { x: C.x + toward(bB, FAR_PAST).x, y: C.y + toward(bB, FAR_PAST).y };
+  if (crosses(B, past, { x: 0, y: 0 }, nA)) out.push("The bearing line from B does not cross A's north line.");
+  if (bc === km || threeFigure(bc) === threeFigure(bB)) out.push("The answer is not a number given in the question.");
+  if (perCm >= 5 && v.who === 2) out.push("A weather station is near: at most 4 km to the centimetre.");
+  const { widthCm, heightCm } = farDrawing(v);
+  if (widthCm > 16.5 || heightCm > 11.5) out.push("The drawing fits one card across (16.5 by 11.5 cm).");
+  const spots = farSpots(v);
+  for (const k of ["A", "B", "C"] as const) if (!spots[k]) out.push(`${k}'s label needs a clear place.`);
+  return out;
+}
+function farSpots(v: LocateValues) {
+  const { bB, abB } = v.far!;
+  const { C } = farC(v), tA = bearingOf({ x: 0, y: 0 }, C);
+  return {
+    A: clearSpot([0, abB], null),
+    B: clearSpot([0, abB + 180, bB], null),
+    C: clearSpot([bB, bB + 180, tA + 90, tA - 90], null, 30), // the bearing line and the arc both pass through C
+  };
+}
+function farDrawing(v: LocateValues) {
+  const { B, C, radius } = farC(v);
+  const { bB } = v.far!;
+  const tA = bearingOf({ x: 0, y: 0 }, C);
+  const past = { x: C.x + toward(bB, FAR_PAST).x, y: C.y + toward(bB, FAR_PAST).y };
+  const arcEnds = [-20, 20].map((d) => toward(tA + d, radius));
+  // Seeded margins, so the box edge never tells pupils where C is.
+  const { at, widthCm, heightCm } = frame({ A: { x: 0, y: 0 }, B, C }, [past, ...arcEnds, { x: 0, y: NORTH }, { x: B.x, y: B.y + NORTH }], v.m);
+  const spot = farSpots(v);
+  return {
+    widthCm, heightCm, grid: "none" as const, border: true,
+    points: [
+      { id: "A", ...at.A, labelAt: spot.A! },
+      { id: "B", ...at.B, labelAt: spot.B! },
+      { id: "C", ...at.C, labelAt: spot.C!, answer: true },
+    ],
+    objects: [
+      { type: "north" as const, at: "A", length: NORTH },
+      { type: "north" as const, at: "B", length: NORTH },
+      // The answer: the arc round A (degrees anticlockwise from east) and the bearing line from B, a little past C.
+      { type: "arc" as const, center: "A", radius: r2(radius), start: r2(90 - tA - 20), sweep: 40, answer: true },
+      { type: "segment" as const, from: "B", to: "C", extend: [0, FAR_PAST] as [number, number], answer: true },
+    ],
+  };
 }
 function locateDrawing(v: LocateValues, id: string) {
   const { S, bA } = locate(v);

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cardSchema } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { mapScale } from "./gm8-05-map-scale";
-import { backBearing, bearingDrawing, measureBearing } from "./gm8-bearings";
+import { mapConstructions } from "./gm8-06-map-constructions";
+import { backBearing, bearingDrawing, drawBearing, measureBearing } from "./gm8-bearings";
 import { angleBisector, perpendicularBisector } from "./gm8-constructions";
 import { cardFit } from "./family-fit";
 import { COLUMN_DRAWING_MM, MIN_RADIUS, locusDistance, lociRegions, perpendicular } from "./gm8-loci";
@@ -10,25 +11,29 @@ import { create as createConstruction } from "../../../construction-core/src/int
 import { layout as constructionLayout, renderSvg as renderConstruction } from "../../../construction-core/src/index";
 import { plansElevations } from "./gm8-elevations";
 import { sketchFromViews } from "./gm8-09-sketch";
+import { cubesFromViews } from "./gm8-09-cubes";
 import { bearingAngles, locateByBearings, twoLegRoute } from "./gm8-routes";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // The fewest different questions each level must make (a level with few is a drill of lengths, not a bug).
 const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [perpendicularBisector as QuestionFamily<unknown>, [21, 100]],
-  [angleBisector as QuestionFamily<unknown>, [50, 100]],
-  [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60]],
+  [angleBisector as QuestionFamily<unknown>, [50, 100, 40]],
+  [mapScale as QuestionFamily<unknown>, [60, 100, 60, 60, 30, 30]],
+  [mapConstructions as QuestionFamily<unknown>, [1000, 2000, 1500]],
   [measureBearing as QuestionFamily<unknown>, [60, 60, 100]],
   [backBearing as QuestionFamily<unknown>, [80, 80]],
   [bearingDrawing as QuestionFamily<unknown>, [100, 300]],
+  [drawBearing as QuestionFamily<unknown>, [30, 30]],
   [perpendicular as QuestionFamily<unknown>, [40, 40, 60]],
-  [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20]],
-  [lociRegions as QuestionFamily<unknown>, [100, 100, 100]],
-  [plansElevations as QuestionFamily<unknown>, [40, 40, 40]],
+  [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20, 200]],
+  [lociRegions as QuestionFamily<unknown>, [100, 100, 100, 300]],
+  [plansElevations as QuestionFamily<unknown>, [40, 40, 40, 150, 300]],
   [sketchFromViews as QuestionFamily<unknown>, [25, 40, 60]],
+  [cubesFromViews as QuestionFamily<unknown>, [20, 40, 60]],
   [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
-  [bearingAngles as QuestionFamily<unknown>, [90, 100, 90, 100, 100]],
-  [locateByBearings as QuestionFamily<unknown>, [60, 60]],
+  [bearingAngles as QuestionFamily<unknown>, [90, 100, 90, 100, 100, 100]],
+  [locateByBearings as QuestionFamily<unknown>, [60, 60, 100]],
 ];
 
 describe.each(FAMILIES)("%s", (fam, distinct) => {
@@ -82,6 +87,22 @@ describe("GM8 wording and values", () => {
     }
   });
 
+  it("plans and elevations (v3): a prism shows its lengths, its view prints only on the answers copy, level 5 gives a scale", () => {
+    for (let i = 0; i < 30; i++) {
+      const level = 4 + (i % 2);
+      const q = makeQuestion(plansElevations, level, `pr${i}`);
+      const spec = (q.card.items.find((x) => x.type === "diagram") as unknown as { diagram: { spec: { panels: { state: string }[]; lengths: { text: string; hidden?: boolean }[] } } }).diagram.spec;
+      expect(spec.panels.map((p) => p.state)).toEqual(["drawn", "answer"]);
+      expect(spec.lengths.every((l) => !l.hidden && l.text.endsWith(level === 5 ? "m" : "cm"))).toBe(true);
+      expect(JSON.stringify(q.card).includes("Use a scale of")).toBe(level === 5);
+    }
+    // A plain rectangle (the plan of a triangular prism) is not asked; a side view that looks the same from the right is not asked.
+    const prism = { section: "right", flip: false, axis: "y", w: 3, h: 2, e: 0, length: 4, scale: 1 } as const;
+    expect(plansElevations.problems({ ...prism, view: "plan" }, 4).join(" ")).toMatch(/plain rectangle/);
+    expect(plansElevations.problems({ ...prism, view: "front" }, 4)).toEqual([]);
+    expect(plansElevations.problems({ ...prism, section: "lshape", e: 1, h: 3, view: "side" }, 4).join(" ")).toMatch(/from the right/);
+  });
+
   it("map scales: big-scale plans use street things, ratio scales print with spaces, units are words", () => {
     const q = makeQuestion(mapScale, 3, "x");
     const t = JSON.stringify(q.card);
@@ -102,6 +123,24 @@ describe("GM8 wording and values", () => {
       expect(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - q.values.mapCm)).toBeLessThan(0.02);
       expect(spec.objects ?? []).toEqual([]);
       expect(JSON.stringify(q.card)).not.toContain(`${q.values.mapCm} cm`);
+    }
+  });
+
+  it("map scales v4: draw to scale gives a blank 8 by 6 cm grid; mark a point puts the answer cross alongCm from A", () => {
+    type Spec = { widthCm: number; heightCm: number; grid: string; points: { id: string; x: number; y: number; answer?: boolean }[]; objects: { answer?: boolean }[] };
+    const spec = (q: { card: { items: unknown[] } }) => (q.card.items.find((x) => (x as { type: string }).type === "diagram") as { diagram: { spec: Spec } }).diagram.spec;
+    for (let i = 0; i < 50; i++) {
+      const d = makeQuestion(mapScale, 5, `d${i}`), s = spec(d);
+      expect([s.widthCm, s.heightCm, s.grid]).toEqual([8, 6, "cm"]);
+      expect(s.points.every((p) => p.answer) && s.objects.every((o) => o.answer)).toBe(true);
+      const xs = s.points.map((p) => p.x), ys = s.points.map((p) => p.y);
+      expect(`${Math.max(...xs) - Math.min(...xs)} cm by ${Math.max(...ys) - Math.min(...ys)} cm`).toBe(d.answer);
+      const r = makeQuestion(mapScale, 6, `r${i}`), t = spec(r);
+      const [a, b, c] = t.points;
+      expect([a.answer, b.answer, c.answer]).toEqual([undefined, undefined, true]);
+      expect(Math.abs(Math.hypot(c.x - a.x, c.y - a.y) - (r.values.alongCm ?? 0))).toBeLessThan(0.01);
+      expect(Math.abs(Math.hypot(b.x - a.x, b.y - a.y) - r.values.mapCm)).toBeLessThan(0.01);
+      expect(JSON.stringify(r.card.items.filter((x) => x.type === "text"))).not.toContain(" cm");
     }
   });
 
