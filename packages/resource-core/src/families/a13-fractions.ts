@@ -288,7 +288,8 @@ export const simplifyFraction: QuestionFamily<SimplifyValues> = {
     if (help === "full") {
       // Full: how each part factorises, as brackets to fill in; frame: only what to do.
       // A part that is already one bracket gets no line.
-      const brackets = (k: number, n: number) => `${k > 1 ? NB.repeat(3) : ""}${`(${BLANK})`.repeat(n)}`;
+      // Handwriting room (sign-off 13 Dec 2026): about 19 mm inside each bracket for 3x + 1, about 8 mm for the number.
+      const brackets = (k: number, n: number) => `${k > 1 ? NB.repeat(7) : ""}${`(${NB.repeat(17)})`.repeat(n)}`;
       if (v.top.length || v.kt > 1) items.push(text(`Top = ${brackets(v.kt, 1 + v.top.length)}`));
       if (v.bottom.length || v.kb > 1) items.push(text(`Bottom = ${brackets(v.kb, 1 + v.bottom.length)}`));
     }

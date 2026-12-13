@@ -208,3 +208,12 @@ describe("review round 4", () => {
     expect(d.labels.map((l) => [l.id, l.text])).toEqual([["h1", "4 cm"]]);
   });
 });
+
+describe("label spacing (a13.05 sign-off, 13 Dec 2026)", () => {
+  it("keeps the spaces round a sign: each run's text keeps its own spaces, so x + 8 never prints x+ 8", () => {
+    const svg = core.textSvg("x + 8", 20, 10, 4);
+    const texts = [...svg.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)];
+    expect(texts.map((t) => t[2])).toEqual(["x", " + 8"]);
+    for (const t of texts) expect(t[1]).toContain('xml:space="preserve"');
+  });
+});

@@ -137,18 +137,30 @@ function shapePoly(v: ShapeValues): Poly {
     case "frame": return [b * d - v.hole[0] * v.hole[1], a * d + b * c, a * c];
   }
 }
-/** The working line the full help prints (frame help prints its brackets blank). */
-function shapeLine(v: ShapeValues, blank: boolean): string {
-  const B = `(${NB.repeat(8)})`;
-  const s = (x: [number, number]) => (blank ? B : m(`(${sideText(x)})`));
+/**
+ * Full help: the working line with every length blank, so the pupil still reads the sides off the diagram (sign-off
+ * 13 Dec 2026: a line with the sides filled in did the set-up for them). About 19 mm in each bracket, 8 mm for a number.
+ */
+function shapeLine(v: ShapeValues): string {
+  const B = `(${NB.repeat(17)})`, N = NB.repeat(7);
   switch (v.kind) {
-    case "perimeter": return `Perimeter = 2 × ${s(v.s1)} + 2 × ${s(v.s2)}`;
-    case "areaNumber": return `Area = ${blank ? NB.repeat(4) : v.s2[1]} × ${s(v.s1)}`;
-    case "areaBrackets": return `Area = ${s(v.s1)} × ${s(v.s2)}`;
-    case "triangle": return `Area = {1/2} × ${s(v.s1)} × ${s(v.s2)}`;
-    case "frame": return `Shaded area = ${s(v.s1)} × ${s(v.s2)} − ${blank ? NB.repeat(4) : v.hole[0]} × ${blank ? NB.repeat(4) : v.hole[1]}`;
+    case "perimeter": return `Perimeter = 2 × ${B} + 2 × ${B}`;
+    case "areaNumber": return `Area = ${N} × ${B}`;
+    case "areaBrackets": return `Area = ${B} × ${B}`;
+    case "triangle": return `Area = {1/2} × ${B} × ${B}`;
+    case "frame": return `Large rectangle = ${B} × ${B}`;
   }
 }
+/** Level 5's second full-help line: the hole, on its own line so neither line wraps. */
+const holeLine = () => `Hole = ${NB.repeat(7)} × ${NB.repeat(7)}`;
+/** Frame help: only what to do. */
+const SHAPE_HINT: Record<ShapeValues["kind"], string> = {
+  perimeter: "Add the four sides, then collect like terms.",
+  areaNumber: "Area of a rectangle = length × width. Expand the bracket.",
+  areaBrackets: "Area of a rectangle = length × width. Expand the brackets and simplify.",
+  triangle: "Area of a triangle = {1/2} × base × perpendicular height.",
+  frame: "Shaded area = area of the large rectangle − area of the hole.",
+};
 /** The area tool's picture: the shape's sides labelled with their expressions. */
 function shapePicture(v: ShapeValues): Item {
   const lab = (id: string, t: string) => ({ id, text: t, state: "value" as const });
@@ -215,11 +227,14 @@ export const shapeExpressions: QuestionFamily<ShapeValues> = {
     const help = helpOf(template);
     const shape = v.kind === "triangle" ? "triangle" : v.kind === "frame" ? "shape" : "rectangle";
     const measure = v.kind === "perimeter" ? "the perimeter" : v.kind === "frame" ? "the area of the shaded region" : "the area";
+    // "for the area of the shaded region", once; a rectangle or triangle is named after the measure.
+    const whole = v.kind === "frame" ? measure : `${measure} of the ${shape}`;
     const items: Item[] = [
-      text(formOf(template) === "part" ? `Find an expression for ${measure}.` : `The diagram shows a ${shape}. All measurements are in centimetres. Find an expression, in terms of ${m("x")}, for ${measure} of the ${shape === "shape" ? "shaded region" : shape}. Give your answer in its simplest form.`),
+      text(formOf(template) === "part" ? `Find an expression for ${measure}.` : `The diagram shows a ${shape}. All measurements are in centimetres. Find an expression, in terms of ${m("x")}, for ${whole}. Give your answer in its simplest form.`),
       shapePicture(v),
     ];
-    if (help !== "none") items.push(text(shapeLine(v, help === "frame")));
+    if (help === "full") items.push(text(shapeLine(v)), ...(v.kind === "frame" ? [text(holeLine())] : []));
+    if (help === "frame") items.push(text(SHAPE_HINT[v.kind]));
     items.push(working(8), answerLine(m(polyText(shapePoly(v))), v.kind === "perimeter" ? "cm" : "cm²", ""));
     return card(items);
   },
@@ -434,8 +449,10 @@ export const subjectTwice: QuestionFamily<TwiceValues> = {
     const items: Item[] = [text(formOf(template) === "part" ? `${eq}, make ${m(v.X)}` : `Make ${m(v.X)} the subject of ${eq}`)];
     if (starterOf(template)) return card([...items, working(12), answerLine(m(twiceAnswer(v)), "", `${m(v.X)} =`)]);
     const first = v.form === "bracket" ? "Expand the bracket. " : v.form === "fraction" ? `Multiply both sides by the bottom. ` : "";
-    if (help === "full") items.push(text(`${first}Get every ${m(v.X)} term on one side and the rest on the other, then factorise.`), text(`${m(v.X)}(${NB.repeat(10)}) = ${NB.repeat(12)}`));
-    if (help === "frame") items.push(text(`${m(v.X)}(${NB.repeat(10)}) = ${NB.repeat(12)}`));
+    // About 19 mm in the bracket and 22 mm after the equals sign, to write w − 4 and 2 − 5w (sign-off 13 Dec 2026).
+    const frame = text(`${m(v.X)}(${NB.repeat(17)}) = ${NB.repeat(20)}`);
+    if (help === "full") items.push(text(`${first}Get every ${m(v.X)} term on one side and the rest on the other, then factorise.`), frame);
+    if (help === "frame") items.push(frame);
     items.push(working(help === "none" ? 20 : 14), answerLine(m(twiceAnswer(v)), "", `${m(v.X)} =`));
     return card(items);
   },

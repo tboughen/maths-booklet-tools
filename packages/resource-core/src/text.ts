@@ -75,9 +75,14 @@ const VULGAR_PARTS: Record<string, string> = {
  * fraction (m/s, 1/2/2026, 0.5) is left as typed.
  */
 export function stackAnswerText(source: string): string {
+  // Text already in braces ({4w + 2/5 − w}, ^{2n}) is left as written: a digit pair inside a braced fraction is part
+  // of its top or bottom, never a fraction of its own.
   return source
-    .replace(/(?<![\w./{])(\d+) ?\/ ?(\d+)(?![\w/}]|\.\d)/g, "{$1/$2}")
-    .replace(new RegExp(VULGAR.source, "gu"), (c) => `{${VULGAR_PARTS[c]}}`)
+    .split(/(\{[^{}]*\})/)
+    .map((part, i) =>
+      i % 2 ? part : part.replace(/(?<![\w./{])(\d+) ?\/ ?(\d+)(?![\w/}]|\.\d)/g, "{$1/$2}").replace(new RegExp(VULGAR.source, "gu"), (c) => `{${VULGAR_PARTS[c]}}`),
+    )
+    .join("")
     .replace(/(\d) +\{/g, "$1{");
 }
 /** True when answer-line text prints a stacked fraction (maths notation only). */

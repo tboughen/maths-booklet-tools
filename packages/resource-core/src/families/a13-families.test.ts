@@ -5,6 +5,7 @@ import { A13_EXPAND, commonBracket, differenceOfSquares, expandFactorise, factor
 import { A13_FRACTIONS, addFractions, multiplyFractions, simplifyFraction } from "./a13-fractions";
 import { A13_FORMULAE, changeSubjectThree, expressionWords, shapeExpressions, subjectTwice } from "./a13-formulae";
 import { cardFit } from "./family-fit";
+import { parseRuns, stackAnswerText } from "../text";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 // [family, fewest distinct questions a level (of 3,000; about 70% of those measured), highest share of one answer].
@@ -14,8 +15,8 @@ const FAMILIES: [QuestionFamily<unknown>, number[], number][] = [
   [differenceOfSquares as QuestionFamily<unknown>, [12, 40, 20, 50], 0.15], // x^2 − 1 to x^2 − 144: twelve
   [threeBinomials as QuestionFamily<unknown>, [30, 180, 70, 650], 0.15],
   [surdBrackets as QuestionFamily<unknown>, [350, 650, 90, 2000, 130], 0.15],
-  [factorisePrimeA as QuestionFamily<unknown>, [120, 280, 120], 0.15],
-  [factoriseCompositeA as QuestionFamily<unknown>, [160, 400, 160, 1200], 0.15],
+  [factorisePrimeA as QuestionFamily<unknown>, [120, 120, 280], 0.15], // level 2 both subtract, level 3 c negative
+  [factoriseCompositeA as QuestionFamily<unknown>, [160, 160, 400, 1200], 0.15],
   [commonBracket as QuestionFamily<unknown>, [280, 650, 280, 650], 0.15],
   [addFractions as QuestionFamily<unknown>, [450, 2000, 1900, 1600], 0.15],
   [multiplyFractions as QuestionFamily<unknown>, [1900, 1900, 2000, 2000], 0.15],
@@ -112,5 +113,57 @@ describe("A13: hand-worked answers", () => {
     expect(changeSubjectThree.answer({ form: "bracket", S: "y", X: "x", a: 4, b: "3", c: "2", s1: -1, s2: 1 })).toBe("{y − 2/4} + 3");
     expect(changeSubjectThree.answer({ form: "square", S: "y", X: "x", a: 3, b: "5", c: "", s1: -1, s2: 1 })).toBe("√({y + 5/3})");
     expect(subjectTwice.answer({ form: "fraction", X: "x", S: "y", k: "", j: "", a: 2, b: 1, c: -3 })).toBe("{3y + 1/y − 2}");
+  });
+});
+
+describe("A13: sign-off fixes (13 Dec 2026)", () => {
+  const full = { title: "", items: [], help: "full", form: "card" } as unknown as Card;
+  const json = (c: unknown) => JSON.stringify(c).replace(/\u00a0/g, " ");
+  it("a13.01: factorising leaves the common factor for the pupil at full help", () => {
+    for (const level of [4, 5]) for (let i = 0; i < 10; i++) {
+      const q = makeQuestion(expandFactorise, level, `hcf${i}`, { template: full });
+      const table = q.card.items.find((it) => (it as { type: string }).type === "table") as unknown as { rows: { text: string; state: string }[][] };
+      expect(table.rows[1][0].state).toBe("hidden");
+    }
+  });
+  it("a13.05: the shaded region is named once, and full help leaves every length blank", () => {
+    for (let level = 1; level <= 5; level++) for (let i = 0; i < 6; i++) {
+      const q = makeQuestion(shapeExpressions, level, `sh${i}`, { template: full });
+      const texts = q.card.items.filter((it) => (it as { type: string }).type === "text").map((it) => (it as unknown as { text: string }).text);
+      expect(texts[0]).not.toMatch(/shaded region of the shaded region/);
+      expect(texts[1].replace(/2 × |\{1\/2\}/g, "")).not.toMatch(/\d|x/);
+    }
+    expect(json(makeQuestion(shapeExpressions, 5, "q").card)).toMatch(/for the area of the shaded region\. Give/);
+  });
+  it("a13.09: no squared bracket times itself again, no level 4 bracket with its own common factor", () => {
+    expect(threeBinomials.problems({ p: 1, a: -1, b: -1, c: -1, squared: true }, 3)).toContain("The third bracket differs from the squared one (not a cube).");
+    expect(threeBinomials.problems({ p: 3, a: -3, b: -1, c: 4, squared: false }, 4).join(" ")).toMatch(/common factor/);
+    expect(threeBinomials.problems({ p: 3, a: -2, b: -1, c: 4, squared: false }, 4)).toEqual([]);
+  });
+  it("a13.11 and a13.12: level 2 both brackets subtract, level 3 has c negative", () => {
+    for (const fam of [factorisePrimeA, factoriseCompositeA]) for (let i = 0; i < 30; i++) {
+      const two = makeQuestion(fam, 2, `s${i}`).values, three = makeQuestion(fam, 3, `s${i}`).values;
+      expect(two.q < 0 && two.s < 0).toBe(true);
+      expect(three.q * three.s).toBeLessThan(0);
+    }
+  });
+  it("a13.13: a bracket times 1 prints with no 1", () => {
+    const one = commonBracket.card({ four: false, A: "b", B: "n", p: 2, c: 6, d: 1 }, undefined, 1);
+    expect(json(one)).toContain("2*b*(*n* + 6) + (*n* + 6)");
+    const minus = commonBracket.card({ four: false, A: "a", B: "t", p: 3, c: 4, d: -1 }, undefined, 2);
+    expect(json(minus)).toContain("3*a*(*t* + 4) − (*t* + 4)");
+    expect(commonBracket.check({ four: false, A: "a", B: "t", p: 3, c: 4, d: -1 })).toBe("(3*a* − 1)(*t* + 4)");
+  });
+  it("a13.15: about 19 mm to write in each bracket at full help", () => {
+    for (let level = 1; level <= 4; level++) {
+      const q = makeQuestion(simplifyFraction, level, "w", { template: full });
+      expect(JSON.stringify(q.card)).toContain(`(${"\u00a0".repeat(17)})`);
+    }
+  });
+  it("a13.16: a bottom such as 5 − w prints as one stacked fraction", () => {
+    const a = subjectTwice.answer({ form: "bracket", X: "t", S: "w", k: "", j: "", a: 5, b: 4, c: -2 });
+    const fracs = parseRuns(stackAnswerText(a), "regular", true).filter((r) => r.frac).map((r) => r.frac);
+    expect(fracs).toHaveLength(1);
+    expect(fracs[0]).toEqual({ num: "5w + 2", den: "4 − w" });
   });
 });

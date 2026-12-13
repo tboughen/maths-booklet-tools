@@ -287,6 +287,7 @@ export function blindSheet<V>(family: QuestionFamily<V>, options: { perLevel?: n
     document: {
       ...a7Booklet.document,
       ...(options.year ? { group: `Year ${options.year}` } : {}),
+      group: options.year ? `Year ${options.year}` : a7Booklet.document.group,
       title: "Questions",
       code: family.objective.split(".")[0],
       intro: undefined,

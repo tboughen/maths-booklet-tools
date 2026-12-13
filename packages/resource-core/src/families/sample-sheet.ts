@@ -15,6 +15,7 @@ export type SheetOptions = {
   /** Seeds start with this, so a sheet can be made again. */
   seedPrefix?: string;
   /** The year group on the cover ("Year 7"); the fixture's group when not given. */
+  /** The year the family is taught in: the cover says "Year N" (the fixture's group otherwise). */
   year?: number;
 };
 
@@ -49,6 +50,7 @@ export function sampleSheet<V>(family: QuestionFamily<V>, options: SheetOptions 
     document: {
       ...a7Booklet.document,
       ...(options.year ? { group: `Year ${options.year}` } : {}),
+      group: options.year ? `Year ${options.year}` : a7Booklet.document.group,
       title: `${family.title} (${family.objective}): samples`,
       code: family.objective.split(".")[0],
       intro: undefined,

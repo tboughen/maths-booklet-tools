@@ -35,7 +35,8 @@ const nz = (r: Random, lo: number, hi: number) => (r.chance(0.5) ? 1 : -1) * r.i
 /** Letters for expressions: none read as numbers or as each other. */
 const LETTERS = ["x", "y", "a", "b", "n", "p", "t", "m", "k", "w"] as const;
 const lettersOk = (ls: string[]) => ls.every((l) => (LETTERS as readonly string[]).includes(l)) && new Set(ls).size === ls.length;
-const EMPTY = `(${NB.repeat(8)})`;
+/** An empty bracket to write a two-term factor in: about 19 mm inside at body size (sign-off 13 Dec 2026). */
+const EMPTY = `(${NB.repeat(17)})`;
 
 /* =================================================================================================================
  * a13.01-expand-factorise
@@ -159,12 +160,13 @@ function efGrids(v: ExpandFactoriseValues, help: Help): Item[] {
   if (v.kind === "number") return [one(v.k, "", v.a, v.b)];
   if (v.kind === "letter") return [one(v.k, x, v.a, v.b)];
   if (v.kind === "simplify") return [one(v.k, "", v.a, v.b), one(v.j, "", v.c, v.d)];
-  // Factorising: the expression's terms in the cells; the HCF given in full help, the bracket's terms for the pupil.
+  // Factorising: the expression's terms in the cells; the common factor and the bracket's terms for the pupil at every
+  // help level (finding the common factor is the skill levels 4 and 5 practise; sign-off 13 Dec 2026).
   const p = efPoly(v), g = gcd(p[1], p[2]);
   const hcf = `${g === 1 ? "" : g}${x}`;
   const inside = [termText(p[2] / g, x, true), termText(p[1] / g, "", false)];
   const outside = [termText(p[2], `${x}^2`, true), termText(p[1], x, false)];
-  return [table([[given("×"), ...inside.map((t) => hidden(gridCell(t)))], [help === "full" ? given(gridCell(hcf)) : hidden(gridCell(hcf)), ...outside.map((t) => given(gridCell(t)))]])];
+  return [table([[given("×"), ...inside.map((t) => hidden(gridCell(t)))], [hidden(gridCell(hcf)), ...outside.map((t) => given(gridCell(t)))]])];
 }
 /** A printed question worked out at a value of its letter (podium order). */
 const evaluateQuestion = (q: string, letter: string, x: number) => evalAt(q, { [letter]: x });
@@ -360,6 +362,8 @@ export const threeBinomials: QuestionFamily<ThreeValues> = {
     if (level > 1 && !negatives) out.push(`Level ${level} has a negative number.`);
     if (level === 3 !== v.squared) out.push("Only level 3 squares a bracket.");
     if (v.squared && v.a !== v.b) out.push("A squared bracket is one bracket twice.");
+    if (v.squared && v.c === v.a) out.push("The third bracket differs from the squared one (not a cube).");
+    if (gcd(v.p, v.a) !== 1) out.push("No bracket has a common factor of its own (2x + 2 is not exam style).");
     if (!v.squared && (v.a === v.b || v.b === v.c || (v.p === 1 && v.a === v.c))) out.push("Three different brackets (a square is level 3's).");
     if (level === 4 !== (v.p > 1)) out.push("Only level 4 has a number in front of x.");
     if (v.p === 1 && v.a + v.b === 0) out.push("The first two brackets' product has an x term.");
@@ -492,19 +496,23 @@ function nmAnswer(v: NonMonicValues): string {
 const signsOk = (v: NonMonicValues, level: number) => {
   const [, b, ] = nmInner(v), c = v.q * v.s;
   if (level === 1) return v.q > 0 && v.s > 0;
-  if (level === 2) return c < 0;
-  if (level === 3) return c > 0 && b < 0;
+  if (level === 2) return c > 0 && b < 0;
+  if (level === 3) return c < 0;
   return true;
 };
-function nonMonic(id: string, objective: string, title: string, aValues: readonly number[], fourth: boolean): QuestionFamily<NonMonicValues> {
+/**
+ * Level 2 (both brackets subtract) comes before level 3 (c negative: a pair with a difference, and which bracket takes
+ * the minus) since the a13.11 sign-off of 13 Dec 2026; a13.12 swapped with it at its version 2.
+ */
+function nonMonic(id: string, objective: string, title: string, aValues: readonly number[], fourth: boolean, version: number): QuestionFamily<NonMonicValues> {
   const levels = [
     { level: 1, name: "All added", adds: "b and c positive: find the factor pair of a × c that adds to b, split the middle term, read the brackets from the grid." },
-    { level: 2, name: "c negative", adds: "c is negative, so one bracket subtracts: 3x^2 + 5x − 2 = (3x − 1)(x + 2)." },
-    { level: 3, name: "b negative, c positive", adds: "Both brackets subtract: 2x^2 − 11x + 5 = (2x − 1)(x − 5)." },
+    { level: 2, name: "b negative, c positive", adds: "Both brackets subtract: 2x^2 − 11x + 5 = (2x − 1)(x − 5)." },
+    { level: 3, name: "c negative", adds: "c is negative, so one bracket subtracts: 3x^2 + 5x − 2 = (3x − 1)(x + 2)." },
   ];
   if (fourth) levels.push({ level: 4, name: "A common factor first", adds: "Take out the common factor, then factorise the quadratic left: 12x^2 + 2x − 4 = 2(3x + 2)(2x − 1)." });
   return {
-    id, version: 1, objective, title, levels,
+    id, version, objective, title, levels,
     draw(r, level) {
       const sign = () => (r.chance(0.5) ? 1 : -1);
       let k = 1, a: number;
@@ -513,8 +521,8 @@ function nonMonic(id: string, objective: string, title: string, aValues: readonl
       for (let p = a; p >= 1; p--) if (a % p === 0 && p >= a / p) pairs.push([p, a / p]);
       const [p, rr] = r.pick(pairs);
       let q = r.int(1, 9), s = r.int(1, 9);
-      if (level === 2 || (level === 4 && r.chance(0.5))) { if (r.chance(0.5)) q = -q; else s = -s; }
-      if (level === 3) { q = -q; s = -s; }
+      if (level === 3 || (level === 4 && r.chance(0.5))) { if (r.chance(0.5)) q = -q; else s = -s; }
+      if (level === 2) { q = -q; s = -s; }
       if (level === 4 && r.chance(0.3)) { q *= sign(); }
       return { k, p, q, r: rr, s };
     },
@@ -557,8 +565,8 @@ function nonMonic(id: string, objective: string, title: string, aValues: readonl
     checkTemplate: checkA4Template,
   };
 }
-export const factorisePrimeA = nonMonic("a13.11-factorise-prime-a", "A13.11", "Factorise ax^2 + bx + c (a prime)", [2, 3, 5, 7], false);
-export const factoriseCompositeA = nonMonic("a13.12-factorise-composite-a", "A13.12", "Factorise ax^2 + bx + c (a composite)", [4, 6, 8, 9, 10, 12], true);
+export const factorisePrimeA = nonMonic("a13.11-factorise-prime-a", "A13.11", "Factorise ax^2 + bx + c (a prime)", [2, 3, 5, 7], false, 1);
+export const factoriseCompositeA = nonMonic("a13.12-factorise-composite-a", "A13.12", "Factorise ax^2 + bx + c (a composite)", [4, 6, 8, 9, 10, 12], true, 2);
 
 /* =================================================================================================================
  * a13.13-common-bracket
@@ -568,7 +576,9 @@ export const factoriseCompositeA = nonMonic("a13.12-factorise-composite-a", "A13
 export type BracketValues = { four: boolean; A: string; B: string; p: number; c: number; d: number };
 function cbQuestion(v: BracketValues): string {
   const inner = `(${v.B}${termText(v.c, "", false)})`;
-  if (!v.four) return `${v.p === 1 ? "" : v.p}${v.A}${inner}${termText(v.d, "", false)}${inner}`;
+  // ±1 in front of the second bracket is not printed: 2b(n + 6) + (n + 6).
+  const second = Math.abs(v.d) === 1 ? (v.d < 0 ? " - " : " + ") : termText(v.d, "", false);
+  if (!v.four) return `${v.p === 1 ? "" : v.p}${v.A}${inner}${second}${inner}`;
   const AB = [v.A, v.B].sort().join("");
   return exprText([{ c: v.p, v: AB }, { c: v.p * v.c, v: v.A }, { c: v.d, v: v.B }, { c: v.d * v.c, v: "" }]);
 }
@@ -585,7 +595,7 @@ export const commonBracket: QuestionFamily<BracketValues> = {
     { level: 1, name: "A bracket in common", adds: "The common factor is a whole bracket: x(y + 3) + 5(y + 3) = (x + 5)(y + 3)." },
     { level: 2, name: "With minus signs", adds: "The bracket or the second term subtracts: a(b − 4) − 3(b − 4) = (a − 3)(b − 4)." },
     { level: 3, name: "Four terms", adds: "Four terms in the grid, read the brackets from its edges: xy + 4x + 3y + 12 = (x + 3)(y + 4)." },
-    { level: 4, name: "Four terms with minus signs", adds: "Negative terms: ab − 5a + 2b − 10 = (a + 2)(b − 5), xy − 3x − 4y + 12." },
+    { level: 4, name: "Four terms with minus signs", adds: "Negative terms: ab − 5a + 2b − 10 = (a + 2)(b − 5), xy − 3x − 4y + 12 = (x − 4)(y − 3)." },
   ],
   draw(r, level) {
     const [A, B] = r.shuffle(LETTERS);
