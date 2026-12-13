@@ -51,7 +51,8 @@ answer lines, tables, choices, spaces and any MathsDock diagram).
 - On the grey extension column a diagram's own white background is left out, so the tint shows.
 - MathsDock diagrams print at their true size, so a starter needs small ones. A diagram wider
   than its slot is reported ("Draw it smaller in its tool"); nothing is scaled down. The area
-  tool, for example, can draw a shape at any size while its labels stay at full size.
+  tool, for example, can draw a shape at any size while its labels stay at full size, and the
+  ratio table tool's Narrow columns packs a unit-headed table to about 6 cm (RATIO-TABLE-TOOL.md).
 - File names: `[title]_Silent-starters.pdf`, `..._Answers.pdf`; one starter adds `_[n]`.
 
 ## Word
@@ -84,7 +85,7 @@ in `src/starter/edit.ts`; browser checks in `e2e/starters.spec.ts` (`--project=s
 objective or words, pick a level, put it here or in every starter) and, on a card the engine made, its level with
 Easier, New numbers, Harder and New numbers in every starter. A card goes in only when it fits its slot in both copies,
 with the family's starter form first (13 Dec 2026: GM2 shape sketches marked "Diagram NOT accurately drawn", NP3
-rounding and ordering laid out for the slot), then its least help; docs/content/QUESTION-ENGINE.md "Questions in the builders".
+rounding and ordering laid out for the slot; NP3.03 decimal number lines read at an arrow drawn 6 cm long), then its least help; docs/content/QUESTION-ENGINE.md "Questions in the builders".
 
 ## Save to my library
 
