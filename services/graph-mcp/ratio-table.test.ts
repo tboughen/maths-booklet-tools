@@ -241,6 +241,7 @@ describe("ratio tools on the shared real MCP service", () => {
       "worksheet_capabilities",
       "create_worksheet",
       "create_booklet",
+      "question_engine",
     ]);
     const caps = await client.callTool({
       name: "ratio_table_capabilities",
