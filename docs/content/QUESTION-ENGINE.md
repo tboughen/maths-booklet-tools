@@ -347,9 +347,8 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   intervals (still more than 4 mm an interval, labels at 11 pt; pupils count intervals, never measure), with the
   question in one line. A line pupils mark (NP3.02 level 2, NP3.03 level 3) and a line of 20 intervals (NP3.02 levels 1
   and 3, NP3.10 midpoint lines, NP3.03 level 4 at 0.05 an interval) keep their true size: shortened, an interval would be
-  about 2 mm. The ratio table tool gained **Narrow columns** (`narrow`, docs/tools/RATIO-TABLE-TOOL.md): a unit-headed
-  table with a hidden step goes from 7.26 to 6.2 cm wide with no smaller type, rows or answer lines. No family uses it
-  yet: every NP17 ratio-table card is also 25 to 45 mm too tall for any slot (its question, 8 mm of working and the
+  about 2 mm. Ratio tables do not fit even with narrower columns (tried 13 Dec: 7.26 to 6.2 cm wide, not merged):
+  every NP17 ratio-table card is also 25 to 45 mm too tall for any slot (its question, 8 mm of working and the
   table's blank paper, which is handwriting space), so narrowing alone fits none. Frequency trees cannot fit either:
   three columns of 2 cm ovals pupils write in, with the shortest branches, are 11 cm wide, and four 11 mm ovals stacked
   are taller than a slot. Count with `node scripts/engine/starter-fit.mjs [familyPrefix] [--list] [--why]` (the Starter

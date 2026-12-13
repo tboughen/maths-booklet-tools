@@ -51,8 +51,7 @@ answer lines, tables, choices, spaces and any MathsDock diagram).
 - On the grey extension column a diagram's own white background is left out, so the tint shows.
 - MathsDock diagrams print at their true size, so a starter needs small ones. A diagram wider
   than its slot is reported ("Draw it smaller in its tool"); nothing is scaled down. The area
-  tool, for example, can draw a shape at any size while its labels stay at full size, and the
-  ratio table tool's Narrow columns packs a unit-headed table to about 6 cm (RATIO-TABLE-TOOL.md).
+  tool, for example, can draw a shape at any size while its labels stay at full size.
 - File names: `[title]_Silent-starters.pdf`, `..._Answers.pdf`; one starter adds `_[n]`.
 
 ## Word
