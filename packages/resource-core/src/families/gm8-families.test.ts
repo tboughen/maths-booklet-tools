@@ -37,14 +37,14 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
 ];
 
 describe.each(FAMILIES)("%s", (fam, distinct) => {
-  it(`every level: ${SAMPLES} samples keep the rules, with answers spread out`, () => {
-    expect(fam.levels.map((l) => l.level)).toEqual(distinct.map((_, i) => i + 1));
-    for (const l of fam.levels) {
-      const r = sampleFamily(fam, l.level, SAMPLES, { seedPrefix: `t${l.level}` });
-      expect(r.failed).toEqual([]);
-      expect(r.distinct).toBeGreaterThanOrEqual(distinct[l.level - 1]);
-      expect(r.topAnswer.share).toBeLessThan(0.2);
-    }
+  it("numbers its levels from 1", () => expect(fam.levels.map((l) => l.level)).toEqual(distinct.map((_, i) => i + 1)));
+  // One test per level, each with its own time limit: a family with big drawings (gm8.07, four levels) took over five
+  // minutes for all its levels together on CI.
+  it.each(fam.levels.map((l) => l.level))(`level %i: ${SAMPLES} samples keep the rules, with answers spread out`, (level) => {
+    const r = sampleFamily(fam, level, SAMPLES, { seedPrefix: `t${level}` });
+    expect(r.failed).toEqual([]);
+    expect(r.distinct).toBeGreaterThanOrEqual(distinct[level - 1]);
+    expect(r.topAnswer.share).toBeLessThan(0.2);
   }, 300_000);
 
   it("cards are valid, hide their answers from the pupil copy and fit at printed size", () => {
@@ -245,3 +245,20 @@ describe("GM8 wording and values", () => {
     expect(spec.constructions[0].distance).toBe(q.values.km / q.values.perCm);
   });
 });
+
+describe("gm8.05 short map form", () => {
+  it("keeps the values and answer of a seed but draws a map at most 3 cm tall", async () => {
+    const { makeQuestion } = await import("../engine/family");
+    const short = { title: "", items: [], map: "short" } as unknown as import("../schema").Card;
+    const heights: number[] = [];
+    for (let i = 0; i < 40; i++) {
+      const q = makeQuestion(mapScale, 2, `short-${i}`, { template: short });
+      const d = q.card.items.find((it) => it.type === "diagram") as unknown as { diagram: { spec: { heightCm: number } } };
+      heights.push(d.diagram.spec.heightCm);
+      expect(mapScale.problems(q.values, 2)).toEqual([]);
+    }
+    expect(Math.max(...heights)).toBeLessThanOrEqual(3);
+    expect(() => makeQuestion(mapScale, 2, "x", { template: { title: "", items: [], map: "tiny" } as never })).toThrow(/map is "short"/);
+  });
+});
+

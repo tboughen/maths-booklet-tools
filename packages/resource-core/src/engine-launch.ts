@@ -10,6 +10,10 @@ import type { Launch } from "./booklet-launch";
 import { EngineError, familyLevels, makeQuestionAvoiding, remakeQuestion, type FamilyLevel, type QuestionFamily, type QuestionRef } from "./engine/family";
 import { newSeed } from "./engine/random";
 import { familyById } from "./families";
+import { withOptions } from "./engine-boards";
+
+/** The launch's layout: its first whiteboard, with the template options the question was made with. */
+const layoutOf = (launch: Launch): Card => withOptions(launch.youDo[0], launch.made?.options);
 
 /** The family a launch was made from, its levels and the launch's own level; null if it has none the app knows. */
 export type LaunchFamily = { family: QuestionFamily<unknown>; levels: readonly FamilyLevel[]; level: number };
@@ -42,7 +46,7 @@ export function savedWhiteboardKeys(launch: Launch): string[] {
   return made.youDo.flatMap((w) => {
     if (!w.seed) return [];
     try {
-      const q = remakeQuestion(found.family, { family: made.family, version: made.version, level: w.level, seed: w.seed }, { template: launch.youDo[0] });
+      const q = remakeQuestion(found.family, { family: made.family, version: made.version, level: w.level, seed: w.seed }, { template: layoutOf(launch) });
       return [found.family.key(q.values)];
     } catch { return []; }
   });
@@ -60,7 +64,7 @@ export function anotherWhiteboard(launch: Launch, level: number, avoid: Iterable
   const found = launchFamily(launch);
   if (!found) return null;
   try {
-    const q = makeQuestionAvoiding(found.family, level, seed, { template: launch.youDo[0], avoid: [...savedWhiteboardKeys(launch), ...avoid] });
+    const q = makeQuestionAvoiding(found.family, level, seed, { template: layoutOf(launch), avoid: [...savedWhiteboardKeys(launch), ...avoid] });
     return { card: q.card, ref: q.ref, key: found.family.key(q.values) };
   } catch (e) {
     if (e instanceof EngineError) return null;

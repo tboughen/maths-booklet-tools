@@ -187,7 +187,8 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
         ? { per: v.per, unit: v.unit, half: (v.alongCm ?? 0) % 1 ? "half" : "whole", scale: v.stated ? "stated" : "ratio", place: v.what }
         : { per: v.per, unit: v.unit, half: v.mapCm % 1 ? "half" : "whole", scale: v.stated ? "stated" : "ratio" },
 
-  card(v) {
+  checkTemplate: (template) => void mapForm(template),
+  card(v, template) {
     const mode = v.mode;
     if (mode === "draw") return drawCard(v);
     if (mode === "road") return roadCard(v);
@@ -201,12 +202,15 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
     }
     if (mode === "measure") {
       // A and B at true size on an island, the line between them left for the pupil to measure (no line drawn, as on
-      // the papers); the scale under the map.
+      // the papers); the scale under the map. The "short" map form is a flatter island, refused when still too tall.
       const [p, q] = PLACES[v.what];
+      const short = mapForm(template) === "short";
+      const map = measureMap(v, short);
+      if (short && map.heightCm > SHORT_MAP_CM) throw new Error(`a short map is at most ${SHORT_MAP_CM} cm tall`);
       return card([
         text(`The map shows two ${p}s, *${q[0]}* and *${q[1]}*, on an island.`),
         text(`Work out the real distance from *${q[0]}* to *${q[1]}*.`),
-        diagram("map", measureMap(v)),
+        diagram("map", map),
         working(10),
         answerLine(num(real(v)), " km"),
       ]);
@@ -238,14 +242,29 @@ export const mapScale: QuestionFamily<MapScaleValues> = {
   },
 };
 
+/** The tallest "short" level 2 map (cm), so three measure-the-map cards and their working fit two booklet sides. */
+export const SHORT_MAP_CM = 3;
+/**
+ * The template's `map` option: "short" (level 2 only: a flatter island, at most SHORT_MAP_CM tall, for a booklet with
+ * several maps) or the family's own map. The values a seed makes never change with it, so it needs no new version.
+ */
+function mapForm(template?: unknown): "short" | "own" {
+  const map = (template as { map?: unknown } | undefined)?.map;
+  if (map === undefined) return "own";
+  if (map !== "short") throw new Error(`map is "short" or left out, not ${JSON.stringify(map)}.`);
+  return map;
+}
+
 /**
  * Level 2's map: the two places at true size inside an island (the Map tool's island, its coast drawn from the values,
  * so the same question always has the same island), framed, with the scale and "Diagram accurately drawn" under it.
  */
-function measureMap(v: MapScaleValues) {
+function measureMap(v: MapScaleValues, short = false) {
   const a = ((v.turn ?? 0) * Math.PI) / 180;
   const u = { x: Math.cos(a), y: Math.sin(a) }, n = { x: -u.y, y: u.x };
-  const half = v.mapCm / 2, along = half + 1.1, across = 1.7, pad = 0.6; // the coast's roughness reaches about 3 mm past its points
+  // The coast's roughness reaches about 3 mm past its points. The short form hugs the line: 1 cm each side of AB
+  // still leaves room for a place's name above or below its cross.
+  const half = v.mapCm / 2, along = half + 1.1, across = short ? 1 : 1.7, pad = short ? 0.4 : 0.6;
   // Eight coast points round an ellipse about the middle of AB, each pushed in or out a little (from the values).
   const wobble = [0.12, -0.1, 0.18, 0.02, -0.08, 0.15, -0.04, 0.1].map((w, i) => w * (((v.what + i + Math.round(v.mapCm * 2)) % 3) - 1 + 0.4));
   const coast = Array.from({ length: 8 }, (_, i) => {
