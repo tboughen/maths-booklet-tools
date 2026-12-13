@@ -26,7 +26,7 @@ const FAMILIES: [QuestionFamily<unknown>, number[]][] = [
   [perpendicular as QuestionFamily<unknown>, [40, 40, 60]],
   [locusDistance as QuestionFamily<unknown>, [4, 8, 3, 20, 20]],
   [lociRegions as QuestionFamily<unknown>, [100, 100, 100]],
-  [plansElevations as QuestionFamily<unknown>, [40, 40, 40]],
+  [plansElevations as QuestionFamily<unknown>, [40, 40, 40, 150, 300]],
   [sketchFromViews as QuestionFamily<unknown>, [25, 40, 60]],
   [cubesFromViews as QuestionFamily<unknown>, [20, 40, 60]],
   [twoLegRoute as QuestionFamily<unknown>, [300, 300]],
@@ -83,6 +83,22 @@ describe("GM8 wording and values", () => {
       const q = makeQuestion(plansElevations, 3, `arr${i}`);
       expect(JSON.stringify(q.card)).toContain('"arrows":true');
     }
+  });
+
+  it("plans and elevations (v3): a prism shows its lengths, its view prints only on the answers copy, level 5 gives a scale", () => {
+    for (let i = 0; i < 30; i++) {
+      const level = 4 + (i % 2);
+      const q = makeQuestion(plansElevations, level, `pr${i}`);
+      const spec = (q.card.items.find((x) => x.type === "diagram") as unknown as { diagram: { spec: { panels: { state: string }[]; lengths: { text: string; hidden?: boolean }[] } } }).diagram.spec;
+      expect(spec.panels.map((p) => p.state)).toEqual(["drawn", "answer"]);
+      expect(spec.lengths.every((l) => !l.hidden && l.text.endsWith(level === 5 ? "m" : "cm"))).toBe(true);
+      expect(JSON.stringify(q.card).includes("Use a scale of")).toBe(level === 5);
+    }
+    // A plain rectangle (the plan of a triangular prism) is not asked; a side view that looks the same from the right is not asked.
+    const prism = { section: "right", flip: false, axis: "y", w: 3, h: 2, e: 0, length: 4, scale: 1 } as const;
+    expect(plansElevations.problems({ ...prism, view: "plan" }, 4).join(" ")).toMatch(/plain rectangle/);
+    expect(plansElevations.problems({ ...prism, view: "front" }, 4)).toEqual([]);
+    expect(plansElevations.problems({ ...prism, section: "lshape", e: 1, h: 3, view: "side" }, 4).join(" ")).toMatch(/from the right/);
   });
 
   it("map scales: big-scale plans use street things, ratio scales print with spaces, units are words", () => {
