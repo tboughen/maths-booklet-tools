@@ -6243,6 +6243,89 @@
     }
   },
   {
+    "name": "question_engine",
+    "title": "Questions from the question engine",
+    "description": "Questions from MathsDock's question engine: tested question families, each tied to a scheme objective, with named levels (easiest first) and answers checked two ways. Call with search (an objective code such as A4.05, or words such as 'bearings') to list families and their levels. Call with family and levels (one number per question, e.g. [1,1,2,2,3]) to get cards: a planned set with no repeats and no two questions next to each other sharing an answer. Put each card into create_worksheet or create_booklet exactly as returned (keep made, items, hidden answers and blanks); never rewrite its numbers or answers. Use a family whenever one covers the objective, and write questions by hand only where none does. help 'none' or 'frame' asks for less scaffolding where the family offers it (retrieval, starters; a family without it ignores it, one that needs its layout refuses it); leave it out for a first lesson. The same seed gives the same cards again.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "search": {
+          "description": "Objective code or words to find families. Empty lists every family's id and objective.",
+          "type": "string",
+          "maxLength": 80
+        },
+        "family": {
+          "description": "A family id from a search, to make cards.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "levels": {
+          "description": "One level per card, in order.",
+          "minItems": 1,
+          "maxItems": 24,
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "seed": {
+          "description": "Repeat a set: the seed a previous call returned.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "help": {
+          "description": "Less scaffolding, where the family offers it.",
+          "type": "string",
+          "enum": [
+            "none",
+            "frame"
+          ]
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "found": {
+          "type": "integer",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        "families": {
+          "type": "array",
+          "items": {}
+        },
+        "family": {
+          "type": "string"
+        },
+        "seed": {
+          "type": "string"
+        },
+        "cards": {
+          "type": "array",
+          "items": {}
+        }
+      },
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "additionalProperties": {}
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    },
+    "execution": {
+      "taskSupport": "forbidden"
+    }
+  },
+  {
     "name": "revise_diagram",
     "title": "Edit a diagram",
     "description": "Edit the exact envelope a previous call returned, with its contentHash as baseHash and the family's operations (see diagram_capabilities). All operations apply or none do; a changed envelope is refused. Keep unchanged settings, blanks and hidden answers; calculate only when the user asks. Returns the same files and links as create_diagram.",

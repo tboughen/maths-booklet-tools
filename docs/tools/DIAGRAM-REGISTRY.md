@@ -16,6 +16,7 @@ Eight tools in total (about 56 KB of `tools/list`, down from about 478 KB):
 | `check_diagram_placement`, `download_diagram_bundle`, `get_diagram_svg` | Print outputs (unchanged; see MCP-DIAGRAM-OUTPUTS.md). |
 | `create_worksheet`, `worksheet_capabilities` | Two-sided A3 worksheets; any family can be placed in one. |
 | `create_booklet` | A4 unit booklets (see [BOOKLET-MAKER.md](BOOKLET-MAKER.md)); same items and families as worksheets. Added 11 Nov 2026, the ninth tool. |
+| `question_engine {search?, family?, levels?, seed?, help?}` | The question engine's families: search by objective code or words, then cards at chosen levels (a planned set, `made` saved) to place in `create_worksheet` or `create_booklet` unchanged (see [QUESTION-ENGINE.md](../content/QUESTION-ENGINE.md)). Added 13 Dec 2026, the tenth tool. |
 
 Kinds are `graph`, `ratio-table`, `value-graph`, `cuboids`, `number-line`, `venn`,
 `algebra-grid`, `bar-model`, `charts`, `probability-tree`, `frequency-tree`, `two-way-table`, `triangle`, `construction`, `elevations`, `angles`, `area`, `figures`, `probability-objects`, `solids`, `money`, `early-number` and `map`

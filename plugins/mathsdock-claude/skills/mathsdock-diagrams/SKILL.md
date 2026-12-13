@@ -193,6 +193,14 @@ do not split the unit. Set `document.notation` to `"maths"` on a new booklet and
 on worksheets (`{3/4}`, never `½` or `⅓`). It returns pupil and answers PDF and Word links for the
 whole booklet and for every lesson: give the teacher all of them.
 
+Take practice questions from `question_engine` wherever it has a family for the objective:
+search with the objective code (`{search: "A4.05"}`), then ask for cards with one level per
+question (`{family, levels: [1, 1, 2, 3]}`). Each card's answers were worked out two ways and
+checked; put the cards into `create_worksheet` or `create_booklet` exactly as returned (keep
+`made`, items, blanks and hidden answers) and never change their numbers or answers. Write
+questions by hand only where no family covers the objective. `help: "none"` asks for less
+scaffolding (retrieval, starters); the same `seed` repeats a set.
+
 Use a `ratio-table` diagram, not a plain `table` item, for ratio, scaling, rate and
 x → / y ↑ gradient tables, so the curved scaling arrows show the method. Write it in the
 compact form, which keeps a booklet with many tables small:

@@ -32,6 +32,7 @@ import { ratioTools } from "./ratio-table-tools";
 import { ValueDownloads } from "./value-downloads";
 import { valueGraphTools } from "./value-graph-tools";
 import { WorksheetDownloads, worksheetTools } from "./worksheet-tools";
+import { engineTools } from "./engine-tools";
 import type { DocumentStore } from "./document-store";
 import { ResourceDownloads } from "./resource-downloads";
 import { resourceTools, type NewSource } from "./resource-tools";
@@ -61,7 +62,7 @@ import { tidySvgRoot } from "../../packages/envelope-core/src/svg-root";
 
 /** What every client reads first; family detail lives in diagram_capabilities. */
 export const SERVER_INSTRUCTIONS =
-  "Create and revise MathsDock teaching diagrams and A3 worksheets. Families: coordinate graphs, ratio tables, value tables with graphs, cuboids, number lines, Venn diagrams, algebra grids and tiles, bar models, statistical charts (bar, line, pie, pictogram, scatter, histogram, frequency polygon, cumulative frequency, box plot, stem-and-leaf, time series), probability, frequency and factor trees, spinners, dice and bags, UK coins and notes, ten frames and number tracks, function machines, bubble method, written methods, triangles, two-way tables, sample spaces, true-size constructions and maps (loci, bearings, coasts), plans and elevations, 3D nets, 3D solids (prisms, pyramids, cylinders, cones, spheres), angle facts, area and perimeter shapes, and geometry figures (circle theorems, similar/congruent shapes). Call diagram_capabilities {kind} before the first create_diagram or revise_diagram of a family, and follow its createGuide, reviseGuide and schemas. Revise with the exact returned envelope and its contentHash as baseHash. Preserve pupil blanks, answer lines, hidden answers and zero as distinct states. Do not fill pupil answers, calculate, reveal answers or show worked solutions unless the user explicitly asks. Keep unchanged settings and objects on revisions. For a finalised two-sided A3 worksheet (the PRODUCE step) call create_worksheet with the whole document and report any layout issues it returns. Show the returned preview and real download or editor links; do not claim a file was saved until that succeeds. Explain warnings and unsupported requests. Do not silently redraw. Graphs: leave equationVisible false unless asked to show the equation. Bar models keep one shared unit width; labels never set widths. Every bar model has horizontal working fractions and 12 mm above/3 mm below handwriting space. Do not use computer use to draw diagrams. If SVG download is blocked, get_diagram_svg returns the same SVG in checked chunks; check its byte count and checksum.";
+  "Create and revise MathsDock teaching diagrams and A3 worksheets. Families: coordinate graphs, ratio tables, value tables with graphs, cuboids, number lines, Venn diagrams, algebra grids and tiles, bar models, statistical charts (bar, line, pie, pictogram, scatter, histogram, frequency polygon, cumulative frequency, box plot, stem-and-leaf, time series), probability, frequency and factor trees, spinners, dice and bags, UK coins and notes, ten frames and number tracks, function machines, bubble method, written methods, triangles, two-way tables, sample spaces, true-size constructions and maps (loci, bearings, coasts), plans and elevations, 3D nets, 3D solids (prisms, pyramids, cylinders, cones, spheres), angle facts, area and perimeter shapes, and geometry figures (circle theorems, similar/congruent shapes). Call diagram_capabilities {kind} before the first create_diagram or revise_diagram of a family, and follow its createGuide, reviseGuide and schemas. Revise with the exact returned envelope and its contentHash as baseHash. Preserve pupil blanks, answer lines, hidden answers and zero as distinct states. Do not fill pupil answers, calculate, reveal answers or show worked solutions unless the user explicitly asks. Keep unchanged settings and objects on revisions. For a finished A3 worksheet (PRODUCE) call create_worksheet with the whole document and report its layout issues. Take questions from question_engine where a family exists. Show the returned preview and real download or editor links; never claim a file was saved before that. Explain warnings and unsupported asks. Do not silently redraw. Graphs: leave equationVisible false unless asked to show the equation. Bar models keep one shared unit width; labels never set widths. Every bar model has horizontal working fractions and 12 mm above/3 mm below handwriting space. Do not use computer use to draw diagrams. If SVG download is blocked, get_diagram_svg returns it in checked chunks; check byte count and checksum.";
 export interface ServiceOptions {
   buildId?: string;
   publicUrl: string;
@@ -140,6 +141,7 @@ export function graphService(options: ServiceOptions) {
   const resources = resourceTools(raster, resourceDownloads, limits, options.editorUrl);
   const worksheetDownloads = new WorksheetDownloads(base.href, options.keys, options.activeKey, options.documentStore);
   const worksheets = worksheetTools(raster, worksheetDownloads, limits);
+  const engine = engineTools();
   const artifacts = async (
     envelope: GraphEnvelope,
     format: DownloadFormat,
@@ -295,6 +297,7 @@ export function graphService(options: ServiceOptions) {
     diagrams.register(server, connectionSignal);
     diagramOutputs.register(server, connectionSignal);
     worksheets.register(server, connectionSignal);
+    engine.register(server);
     return server;
   }
   const service = createServer({ maxHeaderSize: 16 * 1024 }, async (req, res) => {

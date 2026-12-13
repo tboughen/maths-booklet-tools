@@ -125,6 +125,7 @@ describe("actual MCP transport and print downloads", () => {
       "worksheet_capabilities",
       "create_worksheet",
       "create_booklet",
+      "question_engine",
     ]);
     const reply = await client.callTool({
       name: "create_graph",
