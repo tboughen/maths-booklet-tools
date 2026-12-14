@@ -83,6 +83,40 @@ export function Ruler(): ReactNode {
 }
 
 /**
+ * The compasses themselves, needle at 0 0 in mm: the toolbar's compasses and the Model board's animated ones
+ * (Tim, 14 Dec 2026: one drawing, so they never change type). `colour` and `width` are the pen's, for the nib.
+ */
+export function CompassesBody({ r: radius, a, flip, colour, width, handle = 1 }: { r: number; a: number; flip?: 1 | -1; colour: string; width: number; handle?: number }): ReactNode {
+  const { p, hinge, top: tip } = compassesShape(radius, a, flip);
+  const unit = (from: P, to: P): P => { const d = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1; return [(to[0] - from[0]) / d, (to[1] - from[1]) / d]; };
+  const un = unit([0, 0], hinge), up = unit(p, hinge), side: P = [-un[1], un[0]], legLen = Math.hypot(...hinge) || 1;
+  // The top runs up to where the swing handle sits.
+  const top = swingAt(hinge, tip, handle);
+    // The pencil end is a nib in the pen's colour, as wide at its point as the pen draws (Tim, 30 Nov 2026).
+    const nibW = Math.max(0.3, width / PT_PER_MM), side2: P = [-up[1], up[0]];
+    const at = (d: number, w: number): P => [p[0] + up[0] * d + side2[0] * w, p[1] + up[1] * d + side2[1] * w];
+    // A white cone 7 mm long, like the pens on the rail, exactly as wide as the leg where it meets it (Tim, 30 Nov
+    // 2026), with the coloured lead at the point. The leg thickens a little for the two thickest pens, so the cone is
+    // always wider at its base than at its point and nothing sticks out.
+    const wb = Math.max(1, nibW / 2 + 0.1), tipAt = Math.max(2.2, nibW * 1.6), tipW = nibW / 2 + (wb - nibW / 2) * tipAt / 7;
+    const nibPath = (d: number, w: number) => `M${at(d, -w).join(" ")}L${at(d, w).join(" ")}L${at(0, nibW / 2).join(" ")}L${at(0, -nibW / 2).join(" ")}Z`;
+    const nibSides = `M${at(7, -wb).join(" ")}L${at(0, -nibW / 2).join(" ")}M${at(7, wb).join(" ")}L${at(0, nibW / 2).join(" ")}`;
+  return (
+    <g pointerEvents="none" strokeLinecap="round">
+      <line x1={hinge[0] * 4.5 / legLen} y1={hinge[1] * 4.5 / legLen} x2={hinge[0]} y2={hinge[1]} stroke="#7f8b9b" strokeWidth={2}/>
+      <line x1={at(7, 0)[0]} y1={at(7, 0)[1]} x2={hinge[0]} y2={hinge[1]} stroke="#9aa6b6" strokeWidth={2 * wb} strokeLinecap="butt"/>
+      <line x1={hinge[0]} y1={hinge[1]} x2={top[0]} y2={top[1]} stroke="#5f6b7b" strokeWidth={2}/>
+      <circle cx={hinge[0]} cy={hinge[1]} r={2.4} fill="#5f6b7b"/>
+      <path d={`M0 0L${un[0] * 5 + side[0] * 0.7} ${un[1] * 5 + side[1] * 0.7}L${un[0] * 5 - side[0] * 0.7} ${un[1] * 5 - side[1] * 0.7}Z`} fill="#2b2f36"/>
+      <path d={nibPath(7, wb)} fill="#fff"/>
+      <path d={nibPath(tipAt, tipW)} fill={colour}/>
+      <path d={nibSides} fill="none" stroke="#9aa6b6" strokeWidth={0.2}/>
+      <circle cx={p[0]} cy={p[1]} r={nibW / 2} fill={colour}/>
+    </g>
+  );
+}
+
+/**
  * The protractor's face, drawn like the school's own (Tim, 5 Dec 2026, from his photo): a ring of 1° notches joined
  * to an inner ring, with the 5° notches running a little past it; two 0 to 180 scales, outer and inner, every number
  * turned square to its notch and none crossed by a line; a thin arc between the scales with a cross every 10° and a
@@ -268,7 +302,7 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     // The swing handle sits a handle's width beyond the hinge (9 mm at a usual zoom), so it never covers the leg grips.
     const top = swingAt(hinge, tip, u);
     const unit = (a: P, b: P): P => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
-    const un = unit([0, 0], hinge), up = unit(p, hinge), side: P = [-un[1], un[0]], legLen = Math.hypot(...hinge) || 1;
+    const un = unit([0, 0], hinge), up = unit(p, hinge), legLen = Math.hypot(...hinge) || 1;
     // The radius grip sits up the pencil leg, clear of the nib (a handle's width plus 8 mm), at most halfway up the leg.
     const along = Math.min(Math.hypot(...hinge) / 2, 8 + 4 * u), ph: P = [p[0] + up[0] * along, p[1] + up[1] * along];
     // The move grip sits 40% of the way up the needle leg, but always with the needle point showing below it and the
@@ -276,15 +310,6 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     const low = 5 + 13 * u, high = legLen - 13 * u, gripAt = low <= high ? Math.min(high, Math.max(low, legLen * 0.4)) : legLen / 2;
     const grip: P = [un[0] * gripAt, un[1] * gripAt];
     const colour = isSparkle(pen.colour) ? sparkleSwatch[pen.colour] : pen.colour;
-    // The pencil end is a nib in the pen's colour, as wide at its point as the pen draws (Tim, 30 Nov 2026).
-    const nibW = Math.max(0.3, pen.width / PT_PER_MM), side2: P = [-up[1], up[0]];
-    const at = (d: number, w: number): P => [p[0] + up[0] * d + side2[0] * w, p[1] + up[1] * d + side2[1] * w];
-    // A white cone 7 mm long, like the pens on the rail, exactly as wide as the leg where it meets it (Tim, 30 Nov
-    // 2026), with the coloured lead at the point. The leg thickens a little for the two thickest pens, so the cone is
-    // always wider at its base than at its point and nothing sticks out.
-    const wb = Math.max(1, nibW / 2 + 0.1), tipAt = Math.max(2.2, nibW * 1.6), tipW = nibW / 2 + (wb - nibW / 2) * tipAt / 7;
-    const nibPath = (d: number, w: number) => `M${at(d, -w).join(" ")}L${at(d, w).join(" ")}L${at(0, nibW / 2).join(" ")}L${at(0, -nibW / 2).join(" ")}Z`;
-    const nibSides = `M${at(7, -wb).join(" ")}L${at(0, -nibW / 2).join(" ")}M${at(7, wb).join(" ")}L${at(0, nibW / 2).join(" ")}`;
     // Flipped left to right about the needle, as if seen in a mirror stood upright beside it (Tim, 30 Nov 2026): the
     // pencil goes to the other side of the needle at the same height and the hinge stays on top.
     const flipCompasses = () => { const c = live.current.compasses!; change({ ...live.current, compasses: { ...c, a: Math.PI - c.a, flip: c.flip === -1 ? 1 : -1 } }); };
@@ -324,17 +349,7 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     };
     parts.push(<g key="compasses" className="qb-maths-tool" transform={`translate(${comp.x} ${comp.y}) scale(${scale})`}>
       {arc && <path d={"M" + arc.map(q => `${q[0]} ${q[1]}`).join("L")} fill="none" stroke={colour} strokeWidth={pen.width / PT_PER_MM} strokeLinecap="round" strokeLinejoin="round" pointerEvents="none"/>}
-      <g pointerEvents="none" strokeLinecap="round">
-        <line x1={hinge[0] * 4.5 / legLen} y1={hinge[1] * 4.5 / legLen} x2={hinge[0]} y2={hinge[1]} stroke="#7f8b9b" strokeWidth={2}/>
-        <line x1={at(7, 0)[0]} y1={at(7, 0)[1]} x2={hinge[0]} y2={hinge[1]} stroke="#9aa6b6" strokeWidth={2 * wb} strokeLinecap="butt"/>
-        <line x1={hinge[0]} y1={hinge[1]} x2={top[0]} y2={top[1]} stroke="#5f6b7b" strokeWidth={2}/>
-        <circle cx={hinge[0]} cy={hinge[1]} r={2.4} fill="#5f6b7b"/>
-        <path d={`M0 0L${un[0] * 5 + side[0] * 0.7} ${un[1] * 5 + side[1] * 0.7}L${un[0] * 5 - side[0] * 0.7} ${un[1] * 5 - side[1] * 0.7}Z`} fill="#2b2f36"/>
-        <path d={nibPath(7, wb)} fill="#fff"/>
-        <path d={nibPath(tipAt, tipW)} fill={colour}/>
-        <path d={nibSides} fill="none" stroke="#9aa6b6" strokeWidth={0.2}/>
-        <circle cx={p[0]} cy={p[1]} r={nibW / 2} fill={colour}/>
-      </g>
+      <CompassesBody r={comp.r} a={comp.a} flip={comp.flip} colour={colour} width={pen.width} handle={u}/>
       {/* Grab handles sit up each leg, just clear of the points, so a finger never hides the needle or the pencil. */}
       {/* Moved by the same 6-dot grip as the tracing paper and the pen rail, in line with the needle leg (Tim, 30 Nov 2026). */}
       <g className="qb-tool-grip" transform={`translate(${grip[0]} ${grip[1]}) rotate(${deg(Math.atan2(un[1], un[0]))}) scale(${u})`} onPointerDown={moveNeedle} role="button" aria-label="Move the compasses">

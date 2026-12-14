@@ -1641,10 +1641,22 @@ test("a construction's Model board steps the drawing a pupil's step at a time, a
   await we.getByRole("button", { name: "Next step" }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: test.info().outputPath("construction-rule.png") });
-  // Step back never animates: the drawing goes straight back.
+  // After the last step both tools go, so the construction shows (Tim, 14 Dec 2026).
+  const penCompasses = page.getByRole("button", { name: "Move the compasses" });
+  await expect(tools).toHaveCount(0, { timeout: 10_000 });
+  await expect(penCompasses).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("construction-done.png") });
+  // Step back never animates: the drawing goes straight back; the compasses stay put as the pen's own.
   await we.getByRole("button", { name: "Step back" }).click();
-  await page.waitForTimeout(3000);
+  await we.getByRole("button", { name: "Step back" }).click();
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(penCompasses).toHaveCount(1, { timeout: 10_000 });
   await page.screenshot({ path: test.info().outputPath("construction-after.png") });
   // Nothing reaches the page's ink.
   await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  // Leaving Model puts away the tools the steps brought out: the pen had none before.
+  await page.getByRole("complementary", { name: "Display controls" }).getByRole("button", { name: /^Back to page/ }).click();
+  await expect(page.locator(".present-model")).toHaveCount(0);
+  await expect(penCompasses).toHaveCount(0);
+  await expect(tools).toHaveCount(0);
 });
