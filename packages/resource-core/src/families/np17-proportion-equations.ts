@@ -47,6 +47,8 @@ const part = (label: string, items: Item[]): Item => ({ type: "part", text: tidy
 /** "x = 3" and a number with its unit never split across lines. */
 const tidyEq = (s: string) => s.replace(/ = /g, `${NB}=${NB}`);
 const t = (s: string) => text(tidyEq(s));
+/** An answer line holding a stacked fraction: not inline, so its row is tall enough and the fraction clears the line. */
+const fracLine = (answer: string, prefix: string): Item => ({ ...(answerLine(answer, "", prefix) as object), inline: false }) as Item;
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* Exact model arithmetic                                                                                       */
@@ -110,10 +112,11 @@ const stepOf = (kind: Kind, c: Fraction) => `${kind === "inverse" ? "×" : "÷"}
 
 type RatioSpec = { headings: { text: string; italic: boolean; hidden?: boolean }[]; table: string[][]; steps: string[] };
 /** The ratio table that scales the first column to 1: italic letter headings, the step beside the arrow. */
-function kTable(kind: Kind, p: Power, x: string, y: string, x0: Fraction, y0: Fraction, k: Fraction, opts: { showFirst: boolean; cross: boolean }): Item {
+function kTable(kind: Kind, p: Power, x: string, y: string, x0: Fraction, y0: Fraction, k: Fraction, opts: { showFirst: boolean; cross: boolean; money?: boolean }): Item {
   const c0 = colOf(x0, p);
   const first = cellOf(kind, c0);
-  const rows = [[opts.showFirst ? first : h(first), cell(y0)], ["1", h(cell(k))]];
+  const yc = (f: Fraction) => (opts.money ? yCellOf({ yUnit: "£" }, f) : cell(f));
+  const rows = [[opts.showFirst ? first : h(first), yc(y0)], ["1", h(yc(k))]];
   const tbl = table([headOf(kind, p, x), y], rows, [h(stepOf(kind, c0))]) as unknown as { diagram: { spec: RatioSpec } };
   const spec = tbl.diagram.spec;
   for (const hd of spec.headings) hd.italic = true;
@@ -199,11 +202,11 @@ export const CONTEXTS: Ctx[] = [
   story({ name: "spring", kind: "direct", p: 1, y: "E", x: "M", yUnit: "cm", xUnit: "kg", step: 0.1, astep: 0.1,
     stem: "A spring stretches *E* cm when a mass of *M* kg hangs on it. *E* is directly proportional to *M*. A mass of {X} stretches the spring {Y}.",
     askY: "Work out the stretch for a mass of {X}.", askX: "Work out the mass that stretches the spring {Y}.",
-    xs: [2, 4, 5, 6, 8, 10], gs: [...range(1, 15), 2.5, 7.5, 12.5], ks: fr(range(0.5, 4, 0.1)), yMin: 1, yMax: 60 }),
+    xs: [2, 4, 5, 6, 8, 10], gs: [...range(1, 15), 2.5, 7.5, 12.5], ks: fr(range(0.5, 4, 0.1)), yMin: 1, yMax: 20 }),
   story({ name: "pay", kind: "direct", p: 1, y: "W", x: "h", yUnit: "£", xUnit: "hours", step: 0.01, astep: 0.01,
     stem: "Ben’s pay, £*W*, is directly proportional to the number of hours he works, *h*. He is paid {Y} for {X}.",
     askY: "Work out his pay for {X}.", askX: "Work out how many hours he works to be paid {Y}.",
-    xs: [4, 5, 6, 8, 10, 12], gs: [...range(2, 40), 7.5, 12.5, 2.5], ks: pence(950, 1800, 10), yMin: 10, yMax: 750 }),
+    xs: [4, 5, 6, 8, 10, 12], gs: [...range(2, 40), 7.5, 12.5, 2.5], ks: pence(1200, 2000, 10), yMin: 10, yMax: 800 }),
   story({ name: "petrol", kind: "direct", p: 1, y: "d", x: "p", yUnit: "km", xUnit: "litres", step: 0.5, astep: 0.5,
     stem: "The distance a car travels, *d* km, is directly proportional to the petrol it uses, *p* litres. It travels {Y} on {X}.",
     askY: "Work out the distance it travels on {X}.", askX: "Work out the petrol it uses to travel {Y}.",
@@ -232,7 +235,7 @@ export const CONTEXTS: Ctx[] = [
   story({ name: "tower", kind: "direct", p: 3, y: "V", x: "h", yUnit: "cm³", xUnit: "cm", step: 0.5, astep: 0.5,
     stem: "The volume, *V* cm³, of a model tower is directly proportional to the cube of its height, *h* cm. When *h* = {x}, *V* = {y}.",
     askY: "Work out the volume of a model tower of height {X}.", askX: "Work out the height of a model tower of volume {Y}.",
-    xs: [2, 3, 4, 5, 10], gs: [...range(2, 10), 12, 15, 20], ks: fr([0.5, 1.5, 2, 2.5, 3]), yMin: 4, yMax: 25000 }),
+    xs: [10, 20, 30], gs: [10, 15, 20, 25, 30, 40, 50], ks: fr([0.02, 0.025, 0.04, 0.05]), yMin: 5, yMax: 10000 }),
   story({ name: "fish", kind: "direct", p: 3, y: "M", x: "L", yUnit: "g", xUnit: "cm", step: 0.1, astep: 0.1,
     stem: "The mass, *M* grams, of a fish is directly proportional to the cube of its length, *L* cm. A fish of length {X} has a mass of {Y}.",
     askY: "Work out the mass of a fish of length {X}.", askX: "Work out the length of a fish of mass {Y}.",
@@ -279,20 +282,37 @@ export const CONTEXTS: Ctx[] = [
     stem: "The force, *F* newtons, between two magnets is inversely proportional to the square of the distance, *d* cm, between them. When *d* = {x}, *F* = {y}.",
     askY: "Work out the force when the magnets are {X} apart.", askX: "Work out the distance between the magnets when the force is {Y}.",
     xs: range(2, 5), gs: range(2, 10), ks: fr(range(8, 500)), yMin: 0.1, yMax: 120 }),
-  plainCtx("inverse", 2, { xs: [...range(2, 5), 10], gs: [...range(2, 10), 20], ks: fr(range(8, 1000)), yMin: 0.1, yMax: 500, step: 0.1, astep: 0.01 }, "I", "r", "I and r"),
-  plainCtx("inverse", 3, { xs: range(2, 5), gs: [...range(2, 6), 10], ks: fr(range(16, 2000)), yMin: 0.1, yMax: 500, step: 0.1, astep: 0.01 }, "P", "r", "P and r"),
-  plainCtx("inverse", 0.5, { xs: SQUARES.slice(0, 8), gs: SQUARES, ks: fr(range(6, 240)), yMin: 0.2, yMax: 120, step: 0.1, astep: 0.01 }, "T", "L", "T and L"),
+  story({ name: "sound", kind: "inverse", p: 2, y: "I", x: "r", yUnit: "W/m²", xUnit: "m", step: 0.1, astep: 0.01,
+    stem: "The intensity, *I* W/m², of the sound from a speaker is inversely proportional to the square of the distance, *r* metres, from it. When *r* = {x}, *I* = {y}.",
+    askY: "Work out the intensity {X} from the speaker.", askX: "Work out the distance from the speaker where the intensity is {Y}.",
+    xs: range(2, 5), gs: range(2, 10), ks: fr(range(4, 400)), yMin: 0.05, yMax: 100 }),
+  story({ name: "beads", kind: "inverse", p: 3, y: "N", x: "r", yUnit: "beads", xUnit: "mm", step: 1, astep: 1,
+    stem: "The number of beads, *N*, that fill a jar is inversely proportional to the cube of the radius, *r* mm, of each bead. When *r* = {x}, *N* = {y}.",
+    askY: "Work out how many beads of radius {X} fill the jar.", askX: "Work out the radius of the beads when {Y} fill the jar.",
+    xs: range(2, 5), gs: [...range(2, 6), 10], ks: fr(range(1000, 64000, 1000)), yMin: 10, yMax: 8000 }),
+  story({ name: "cubes", kind: "inverse", p: 3, y: "n", x: "e", yUnit: "cubes", xUnit: "cm", step: 1, astep: 1,
+    stem: "The number of cubes, *n*, that fill a box is inversely proportional to the cube of the edge length, *e* cm, of each cube. When *e* = {x}, *n* = {y}.",
+    askY: "Work out how many cubes of edge {X} fill the box.", askX: "Work out the edge length of the cubes when {Y} fill the box.",
+    xs: range(2, 5), gs: [...range(2, 6), 10], ks: fr(range(1000, 64000, 1000)), yMin: 2, yMax: 8000 }),
+  story({ name: "string", kind: "inverse", p: 0.5, y: "f", x: "m", yUnit: "Hz", xUnit: "g", step: 1, astep: 0.5,
+    stem: "The frequency, *f* Hz, of a guitar string is inversely proportional to the square root of the string’s mass, *m* grams. When *m* = {x}, *f* = {y}.",
+    askY: "Work out the frequency of a string of mass {X}.", askX: "Work out the mass of a string with a frequency of {Y}.",
+    xs: [1, 4, 9, 16, 25].slice(1), gs: [4, 9, 16, 25, 36], ks: fr(range(400, 2400, 20)), yMin: 80, yMax: 1200 }),
 ];
 
+/** Money to 2 decimal places, as exam answers print it: "24.00", "189.60". */
+export const moneyCell = (y: Fraction) => (Number(cell(mul(y, F(100)))) / 100).toFixed(2);
+/** A y value in a ratio table: money always to 2 decimal places. */
+const yCellOf = (c: Pick<Ctx, "yUnit">, y: Fraction) => (c.yUnit === "£" && isShort(y, 2) ? moneyCell(y) : cell(y));
 /** The unit after a number, singular for 1 ("1 hour" never comes up: x values start at 2). */
 const unitAfter = (u: string) => (u ? `${NB}${u}` : "");
 export function yText(c: Ctx, y: Fraction): string {
-  if (c.yUnit === "£") return money(Number(cell(mul(y, F(100)))));
+  if (c.yUnit === "£") return `£${moneyCell(y)}`;
   return `${dec(y)}${unitAfter(c.yUnit)}`;
 }
 export const xText = (c: Ctx, x: Fraction) => `${dec(x)}${unitAfter(c.xUnit)}`;
 const fill = (s: string, c: Ctx, x: Fraction, y: Fraction) =>
-  s.replace("{x}", dec(x)).replace("{y}", c.yUnit === "£" ? cell(y) : dec(y)).replace("{X}", xText(c, x)).replace("{Y}", yText(c, y));
+  s.replace("{x}", dec(x)).replace("{y}", c.yUnit === "£" ? moneyCell(y) : dec(y)).replace("{X}", xText(c, x)).replace("{Y}", yText(c, y));
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -364,7 +384,7 @@ function makeModelFamily(spec: { id: string; objective: string; title: string; l
       try { c0 = colOf(x0, c.p); y0 = yOf(c.kind, c.p, k, x0); } catch { return [...out, "x is a square number for a square root."]; }
       if (compare(c0, F(2)) < 0) out.push("The ratio table never divides or multiplies by 1.");
       if (!stepOk(y0, c.step)) out.push(c.yUnit === "£" ? "Money is whole pence." : `y given is a multiple of ${c.step}.`);
-      else if (cell(y0).length > 6 || cellOf(c.kind, c0).length > 6) out.push("Every ratio table value is at most 6 characters.");
+      else if (yCellOf(c, y0).length > 6 || (c.yUnit === "£" && yCellOf(c, k).length > 6) || cellOf(c.kind, c0).length > 6) out.push("Every ratio table value is at most 6 characters.");
       if (compare(y0, F(Math.round(c.yMin * 100), 100)) < 0 || compare(y0, F(c.yMax)) > 0) out.push("The pair given is believable for the context.");
       if (v.ask !== "formula") {
         if (v.g === v.x0) out.push("The value asked about differs from the pair given.");
@@ -425,21 +445,22 @@ function makeModelFamily(spec: { id: string; objective: string; title: string; l
       // (√x = 4), then scales in the working space: k = y ÷ √x (direct) or y × √x (inverse).
       const tbl: Item = c.p === 0.5
         ? answerLine(cell(colOf(x0, 0.5)), "", `Square root first: √*${c.x}* =`)
-        : kTable(c.kind, c.p, c.x, c.y, x0, y0, k, { showFirst: c.p === 1 || c.kind === "inverse", cross });
+        : kTable(c.kind, c.p, c.x, c.y, x0, y0, k, { showFirst: c.p === 1 || c.kind === "inverse", cross, money: c.yUnit === "£" });
       const rhs = formulaRhs(c.kind, c.p, k, c.x);
       const find = `Find a formula for *${c.y}* in terms of *${c.x}*.`;
       const money = c.yUnit === "£";
       const valueLine = () => {
         if (v.ask === "x") return c.plain ? answerLine(dec(g), "", `*${c.x}* =`) : answerLine(dec(g), unitAfter(c.xUnit), "");
-        if (money) return answerLine(yText(c, Y).slice(1), "", "£");
+        if (money) return answerLine(yText(c, Y), "", "");
         return c.plain ? answerLine(dec(Y), "", `*${c.y}* =`) : answerLine(dec(Y), unitAfter(c.yUnit), "");
       };
       const stem = capital(fill(c.stem, c, x0, y0));
       const ask = v.ask === "y" ? fill(c.askY, c, g, Y) : fill(c.askX, c, g, Y);
-      if (v.ask === "formula") return card([t(stem), t(find), tbl, answerLine(rhs, "", `*${c.y}* =`)]);
+      const formulaLine = c.kind === "inverse" ? fracLine(rhs, `*${c.y}* =`) : answerLine(rhs, "", `*${c.y}* =`);
+      if (v.ask === "formula") return card([t(stem), t(find), tbl, formulaLine]);
       if (cross) return card([t(stem), t(ask), tbl, working(10), valueLine()]);
       const first = c.p === 0.5 ? [tbl, working(10)] : [tbl];
-      return card([t(stem), ...first, part(find, [answerLine(rhs, "", `*${c.y}* =`)]), part(ask, [working(v.ask === "x" ? 14 : 10), valueLine()])]);
+      return card([t(stem), ...first, part(find, [formulaLine]), part(ask, [working(v.ask === "x" ? 14 : 10), valueLine()])]);
     },
   };
   return spec.help ? withHelp(fam) : fam;

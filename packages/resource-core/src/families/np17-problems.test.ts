@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cardSchema, type Card } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { cardFit } from "./family-fit";
-import { mixtureDensity, mixtureMass, restInRatio, shareSpend } from "./np17-problems";
+import { aAn, mixtureDensity, mixtureMass, restInRatio, shareSpend } from "./np17-problems";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 type Fam = QuestionFamily<unknown>;
@@ -125,5 +125,20 @@ describe("NP17.12 and NP17.13: the booklets' own examples", () => {
         for (const d of [v.d1, v.d2]) expect(d).toBeLessThanOrEqual(v.liquid ? 1.8 : 19);
       }
     }
+  });
+});
+
+describe("sign-off review fixes (14 Dec 2026)", () => {
+  it("a or an by the spoken number: an 800 cm³ mixture, an 11 000, a 100", () => {
+    for (const n of [8, 11, 18, 80, 85, 800, 899, 8000, 11000, 18000]) expect(aAn(n)).toBe("An");
+    for (const n of [1, 100, 110, 180, 1100, 1800, 250, 900, 108]) expect(aAn(n)).toBe("A");
+    for (const level of [2, 4]) for (let i = 0; i < 400; i++) {
+      const q = makeQuestion(mixtureDensity, level, `an${i}`);
+      expect(texts(q.card)).not.toMatch(/\bA 8\d*\u00a0?\s?cm³/);
+    }
+  });
+  it("np17.13-mixture-mass level 4 has a wide pool of alloy masses", () => {
+    const masses = new Set(Array.from({ length: 1000 }, (_, i) => makeQuestion(mixtureMass, 4, `p${i}`).values.q1));
+    expect(masses.size).toBeGreaterThan(150);
   });
 });

@@ -42,6 +42,11 @@ const drawPortion = (r: { pick<T>(l: readonly T[]): T }, pct: boolean): Portion 
 };
 const RATIOS: [number, number][] = [];
 for (let a = 1; a <= 9; a++) for (let b = 1; b <= 9; b++) if (a !== b && gcd(a, b) === 1) RATIOS.push([a, b]);
+/** "A" or "An" by how the number is said: an 8, an 11, an 18, an 80 to 89, an 800 to 899, an 8000, an 11 000 ... */
+export const aAn = (n: number) => {
+  const d = String(n);
+  return /^8/.test(d) || (d.length % 3 === 2 && /^1[18]/.test(d)) ? "An" : "A";
+};
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -379,7 +384,7 @@ export const mixtureDensity: QuestionFamily<MixValues> = withHelp({
       const [a, b] = ratioOf(v);
       const d = div(mixMass(v), mixVol(v));
       return card([
-        t(`A ${vol(v.v1 + v.v2)} mixture is liquid A and liquid B in the ratio ${ratioText(a, b)} by volume.`),
+        t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture is liquid A and liquid B in the ratio ${ratioText(a, b)} by volume.`),
         t(`Liquid A has a density of ${den(D(v.d1))}. Liquid B has a density of ${den(D(v.d2))}.`),
         t("Work out the density of the mixture."),
         working(20), densityTable(mixVol(v), mixMass(v), d), answerLine(dec(d), `${NB}g/cm³`, "Density ="),
@@ -395,7 +400,7 @@ export const mixtureDensity: QuestionFamily<MixValues> = withHelp({
     }
     const dB = bDensity(v), mB = mul(dB, F(v.v2));
     return card([
-      t(`A ${vol(v.v1 + v.v2)} mixture of two liquids has a density of ${den(F(v.m1, 100))}.`),
+      t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture of two liquids has a density of ${den(F(v.m1, 100))}.`),
       t(`${vol(v.v1)} of it is liquid A, of density ${den(D(v.d1))}. The rest is liquid B.`),
       t("Work out the density of liquid B."),
       working(20), densityTable(F(v.v2), mB, dB), answerLine(dec(dB), `${NB}g/cm³`, "Density of B ="),
@@ -429,7 +434,7 @@ export const mixtureMass: QuestionFamily<AlloyValues> = withHelp({
     // Masses that are whole numbers of cm³ of each metal, so volumes are exact.
     const vA = r.int(1, 30) * 10, vB = r.int(1, 30) * 10;
     if (level === 3) return { level, d1, d2, a, b, q1: Number(cell(mul(F(vA), D(d1)))), q2: Number(cell(mul(F(vB), D(d2)))) };
-    const unit = r.pick([50, 100, 150, 200, 250, 300, 400, 500]);
+    const unit = 10 * r.int(3, 60);
     return { level, d1, d2, a, b, q1: unit * (a + b), q2: 0 };
   },
 

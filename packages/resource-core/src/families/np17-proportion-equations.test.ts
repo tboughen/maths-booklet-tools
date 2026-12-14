@@ -20,8 +20,8 @@ const FAMILIES: [Fam, number[], number][] = [
   [inverseFormula as Fam, [1000, 2200, 2000], 0.06],
   [inverseContext as Fam, [1700, 1500], 0.05],
   [inversePowerFormula as Fam, [1700, 950, 520, 240, 2000], 0.22],
-  [inversePowerContext as Fam, [1500, 1000, 1600], 0.08],
-  [chooseModel as Fam, [2200, 1350, 1900], 0.05],
+  [inversePowerContext as Fam, [1300, 750, 550], 0.1],
+  [chooseModel as Fam, [2200, 1300, 1900], 0.05],
   [changeEffect as Fam, [14, 24, 450], 0.2],
   [whichModel as Fam, [2000, 520], 0.1],
 ];
@@ -179,6 +179,50 @@ describe("NP17.07 to NP17.11: the school's method on every card", () => {
   it("levels stay inside their objective: NP17.07 direct and power 1 only, NP17.09 inverse power 1 only", () => {
     for (const l of directFormula.levels) for (let i = 0; i < 100; i++) expect(allText(makeQuestion(directFormula, l.level, `o${i}`).card)).not.toMatch(/inversely|square|cube/);
     for (const l of inverseContext.levels) for (let i = 0; i < 100; i++) expect(allText(makeQuestion(inverseContext, l.level, `o${i}`).card)).not.toMatch(/directly|square|cube/);
+  });
+});
+
+describe("sign-off review fixes (14 Dec 2026)", () => {
+  const vals = (fam: Fam, level: number, n = 800) => Array.from({ length: n }, (_, i) => makeQuestion(fam, level, `fx${level}-${i}`));
+  it("np17.07-direct-context: a spring stretches at most 20 cm; pay is £12 to £20 an hour", () => {
+    for (const l of directContext.levels) for (const q of vals(directContext as Fam, l.level)) {
+      const v = q.values as ModelValues, c = CONTEXTS_ALL[v.ctx];
+      if (c.name === "spring") for (const x of [v.x0, v.g]) expect(Number(v.k.n / v.k.d) * x).toBeLessThanOrEqual(20);
+      if (c.name === "pay") { expect(v.k.n / v.k.d).toBeGreaterThanOrEqual(12); expect(v.k.n / v.k.d).toBeLessThanOrEqual(20); }
+    }
+  });
+  it("money prints to 2 decimal places with no space after £, in text, answers and ratio tables", () => {
+    for (const fam of [directContext, powerContext, inverseContext, chooseModel] as Fam[]) {
+      for (const l of fam.levels) for (const q of vals(fam, l.level, 400)) {
+        const json = JSON.stringify(q.card);
+        expect(json).not.toMatch(/£\d+(?:\.\d)?(?![\d.])/);
+        expect(json).not.toMatch(/"prefix":"£"/);
+        if (/£/.test(q.answer)) expect(q.answer).toMatch(/^£\d+\.\d\d$/);
+        if (CONTEXTS_ALL[(q.values as ModelValues).ctx].yUnit === "£") for (const tb of tables(q.card)) expect(tb.table[0][1].replace(/[[\]]/g, "")).toMatch(/^\d+\.\d\d$/);
+      }
+    }
+  });
+  it("np17.08-power-context: a model tower's volume suits its height (at most a fifth as wide as tall)", () => {
+    for (const l of powerContext.levels) for (const q of vals(powerContext as Fam, l.level)) {
+      const v = q.values as ModelValues;
+      if (CONTEXTS_ALL[v.ctx].name === "tower") expect(v.k.n / v.k.d).toBeLessThanOrEqual(0.05);
+    }
+  });
+  it("inverse formulas: the stacked fraction answer is on a full answer line, not an inline one", () => {
+    for (const fam of [inverseFormula, inverseContext, inversePowerFormula, inversePowerContext] as Fam[]) {
+      const q = makeQuestion(fam, 1, "frac");
+      const json = JSON.stringify(q.card);
+      expect(json).toMatch(/"answer":"\{[^"]*","inline":false/);
+      expect(json).not.toMatch(/"answer":"\{[^"]*","inline":true/);
+    }
+  });
+  it("np17.10-inverse-power-context: every level is a story with units, never bare letters", () => {
+    for (const l of inversePowerContext.levels) for (const q of vals(inversePowerContext as Fam, l.level, 400)) {
+      const c = CONTEXTS_ALL[(q.values as ModelValues).ctx];
+      expect(c.yUnit).not.toBe("");
+      expect(c.xUnit).not.toBe("");
+      expect(allText(q.card)).not.toMatch(/^\*[A-Za-z]\* is inversely/);
+    }
   });
 });
 
