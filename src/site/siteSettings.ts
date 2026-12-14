@@ -22,7 +22,13 @@ export type SiteSettings = {
   houseStyle?: HouseStyleSetting;
   classes?: MyClass[];
   modelTools?: ModelToolsSetting;
+  /** The copy of a library booklet each teacher uses (Tim, 14 Dec 2026): resource id to that copy's build stamp. A
+   *  teacher who has printed v1 keeps opening v1 after v2 is published, until they choose another. */
+  libraryPins?: LibraryPins;
 };
+export type LibraryPins = Record<string, string>;
+/** Most pins kept: about 70 bytes each, well inside the site's 16 kB settings file. */
+export const PIN_LIMIT = 150;
 type Name = keyof SiteSettings;
 type Saved = SiteSettings & { schema: 1; updated: string };
 
@@ -35,6 +41,7 @@ const stored: { [K in Name]-?: { key: string; raw?: true } } = {
   houseStyle: { key: "mathsdock.houseStyle" },
   classes: { key: "mathsdock.myClasses" },
   modelTools: { key: "mathsdock.modelTools" },
+  libraryPins: { key: "mathsdock.libraryPins" },
 };
 const names = Object.keys(stored) as Name[];
 /** The site copy this browser last matched: the time the site stamped on it, never this computer's own clock. */
@@ -54,6 +61,8 @@ const valid: { [K in Name]-?: (v: unknown) => boolean } = {
   classes: (v) => Array.isArray(v) && v.length <= 40 && v.every((c) => !!c && typeof c === "object" && /^[A-Z0-9]{1,12}$/.test(c.code) && /^\d{4}-\d{2}$/.test(c.year)
     && (c.share === undefined || typeof c.share === "boolean") && (c.sharedAt === undefined || typeof c.sharedAt === "string")),
   modelTools: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every((k) => k === "after" || k === "speed") && [undefined, "stay", "hide"].includes((v as ModelToolsSetting).after) && [undefined, "normal", "slow", "off"].includes((v as ModelToolsSetting).speed),
+  libraryPins: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= PIN_LIMIT
+    && Object.entries(v).every(([id, at]) => /^[A-Za-z0-9._-]{1,100}$/.test(id) && typeof at === "string" && /^[A-Za-z0-9.:+_-]{1,80}$/.test(at)),
 };
 
 function readOne(name: Name): unknown {

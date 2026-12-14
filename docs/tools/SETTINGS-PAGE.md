@@ -45,7 +45,7 @@ after each step, and Normal / Slow / No motion; PRESENT-BOOKLETS.md "Constructio
 Every change shows **Saving… / Saved** and offers **Undo**.
 
 These settings are the existing browser keys (`mathsdock.teacherCode`, `libraryYear`, `toolsView`, `favouriteTools`,
-`houseStyle`, `modelTools`); each page still reads them there. `src/site/siteSettings.ts` is the one place that writes them.
+`houseStyle`, `modelTools`, `libraryPins`: the copy of each library booklet the teacher chose to keep using, RESOURCE-LIBRARY.md "Your version"); each page still reads them there. `src/site/siteSettings.ts` is the one place that writes them.
 `rememberSetting()` writes the key and marks that setting changed (`mathsdock.settingsChanged`). When the site opens,
 and 600 ms after each change once the site has answered, it reads `GET /api/settings`, keeps the settings changed on
 this computer, takes every other one from the site and saves the result with `PUT /api/settings`. So a tab left open
