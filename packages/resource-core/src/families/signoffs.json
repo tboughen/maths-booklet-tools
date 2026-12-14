@@ -1,4 +1,38 @@
 {
+  "a13.04-expand-dots": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "a13.04-factorise-dots": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 25,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
   "a4.00-negatives-powers": {
     "version": 1,
     "date": "2026-12-12",
