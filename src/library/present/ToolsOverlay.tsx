@@ -8,7 +8,8 @@ import { MODEL_COLOUR } from "./modelColour";
 /** The tools drawn over the board at screen pixels, with the step's pencil lines so far. */
 export function ToolsOverlay({ scene }: { scene: ToolScene }) {
   const { comp, rul, k } = scene;
-  const parts = compassesParts(comp, k);
+  // The label follows the drawn hinge, which turns over at once (the toolbar's compasses flip, never half-way).
+  const parts = compassesParts({ ...comp, f: comp.f >= 0 ? 1 : -1 }, k);
   const w = Math.max(1.2, 0.35 * k);
   return createPortal(
     <svg className="present-construction-tools" aria-hidden="true">

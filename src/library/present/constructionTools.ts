@@ -88,6 +88,9 @@ const packUp = (f: Frame, d: number) => tween(d, (s) => ({ comp: { y: Math.max(s
 let entry: Pick<MathsToolsState, "ruler" | "compasses"> | null = null;
 /** The tools to put back as the board closes (none when nothing animated), and forget them. */
 export function toolsBeforeBoard() { const e = entry; entry = null; return e; }
+/** Reads the pen's tools whether the pen is out or not (the board registers it), so `entry` is the teacher's own. */
+let peekPen: (() => MathsToolsState) | null = null;
+export function setPenPeek(peek: (() => MathsToolsState) | null) { peekPen = peek; }
 
 /**
  * The segments that play one step's moves from the scene `s`. `last`: the construction's last step, after which the
@@ -236,7 +239,7 @@ export function useConstructionTools(tools: PenTools | undefined) {
     if (!segments.length) { done(); return; }
     const s = going ? { ...going, k: f.k } : startScene(f);
     const pen = toolsRef.current;
-    if (!entry) entry = { ruler: pen?.state.ruler, compasses: pen?.state.compasses };
+    if (!entry) { const own = peekPen?.() ?? pen?.state; entry = { ruler: own?.ruler, compasses: own?.compasses }; }
     // The pen's ruler and compasses become the moving ones for the step.
     if (pen && (pen.state.ruler || pen.state.compasses)) pen.set({ ...pen.state, ruler: undefined, compasses: undefined });
     const rate = speed === "slow" ? 0.6 : 1;
@@ -259,7 +262,6 @@ export function useConstructionTools(tools: PenTools | undefined) {
     run.current.raf = requestAnimationFrame(tick);
   }, [finish]);
   // A board closed mid-step leaves nothing behind.
-  // A board closed mid-step hands the tools back where they are, so the teacher's ruler and compasses are never lost.
   // The board puts the teacher's own tools back as it closes (toolsBeforeBoard), so a step cut short just stops.
   useEffect(() => () => { if (run.current) cancelAnimationFrame(run.current.raf); run.current = null; }, []);
   // The pen coming out takes over tools left on the board.
@@ -268,7 +270,7 @@ export function useConstructionTools(tools: PenTools | undefined) {
     const h = held.current, pen = toolsRef.current, origin = toolsOrigin();
     if (!penOut || !h || !pen || !origin) return;
     held.current = null; setScene(null);
-    pen.set({ ...pen.state, ...(h.rul.vis > 0.5 ? { ruler: { x: h.rul.x - origin[0], y: h.rul.y - origin[1], t: h.rul.t } } : {}), compasses: { x: h.comp.x - origin[0], y: h.comp.y - origin[1], r: Math.round(h.comp.r), a: h.comp.a, flip: h.comp.f >= 0 ? 1 : -1 } });
+    pen.set({ ...pen.state, ...(h.rul.vis > 0.5 ? { ruler: { x: h.rul.x - origin[0], y: h.rul.y - origin[1], t: h.rul.t } } : {}), ...(h.comp.vis > 0.5 ? { compasses: { x: h.comp.x - origin[0], y: h.comp.y - origin[1], r: Math.round(h.comp.r), a: h.comp.a, flip: h.comp.f >= 0 ? 1 : -1 } } : {}) });
   }, [penOut]);
   /** Puts away tools still held on the board (the pen came out, or the card changed). */
   const drop = useCallback(() => { held.current = null; setScene(null); }, []);
