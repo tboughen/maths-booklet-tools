@@ -17,7 +17,11 @@
  * The values, key and answer of a seed never change with any option.
  *
  * Exact numbers only: the mantissa is a string and the power an integer. Each answer is worked out two separate ways:
- * converting by digit strings (moving the point) and by BigInt place value (an integer times a power of ten).
+ * converting by digit strings and by BigInt place value (an integer times a power of ten).
+ *
+ * The school teaches that the decimal point never moves: the digits move places (Tim, 14 Dec 2026; booklet rule N54).
+ * The "back" help asks which way the digits move: left for a positive power (the number gets bigger), right for a
+ * negative one.
  */
 import type { Features, FamilyLevel, QuestionFamily } from "../engine/family";
 import type { Random } from "../engine/random";
@@ -78,7 +82,7 @@ const ask = (v: ConvertValues) => (v.dir === "to" ? `Write ${given(v)} in standa
 
 export const np1400Convert: QuestionFamily<ConvertValues> = {
   id: "np14.00-convert",
-  version: 1,
+  version: 2,
   objective: "NP14.00",
   title: "Write numbers in standard form and back",
   starterForm: true,
@@ -87,7 +91,7 @@ export const np1400Convert: QuestionFamily<ConvertValues> = {
     ["Large numbers, 2 or 3 significant figures", "Large numbers with two or three significant figures, such as 45 600 000 or 3 050 000 (a zero in the middle)."],
     ["Small numbers", "Numbers less than 1 with one to three significant figures, such as 0.00072, so the power of 10 is negative."],
     ["Back to ordinary numbers", "Standard form written as an ordinary number, large or small, such as 3.05 × 10 to the power 6 or 7.2 × 10 to the power −4."],
-    ["Mixed", "Either way, large or small, one to three significant figures: the pupil decides which way the point moves."],
+    ["Mixed", "Either way, large or small, one to three significant figures: the pupil decides which way the digits move."],
   ]),
   draw(r, level) {
     const small = level === 3 || (level >= 4 && r.chance(0.5));
@@ -127,16 +131,18 @@ export const np1400Convert: QuestionFamily<ConvertValues> = {
     if (starterOf(template)) return card([text(ask(v)), working(8), answerLine(np1400Convert.answer(v), "", "Answer:")]);
     const q: Item[] = formOf(template) === "part" ? [text(given(v))] : [text(ask(v))];
     const help = helpOf(template), places = Math.abs(v.x.n);
-    const way = v.x.n < 0 ? (to ? "right" : "left") : (to ? "left" : "right");
-    // NP10.08: the first number (at least 1, less than 10), then the power from the places the point moves. Every
+    // The digits move, the point stays (N54): 3.2 × 10⁴ is 32 000 with the digits 4 places left; 7.2 × 10⁻⁴ is 0.00072
+    // with the digits 4 places right. Only the "back" help asks for the way.
+    const way = v.x.n < 0 ? "right" : "left";
+    // NP10.08: the first number (at least 1, less than 10), then the power from the places the digits move. Every
     // step is a blank (sign-off review, 14 Dec 2026: a printed first number or direction gave the skill away); the
     // full help adds the step numbers and the last step.
     const moves = `${places} place${places === 1 ? "" : "s"} ${way}`;
     const steps: Item[] = to
       ? [line("**1** First number:", v.x.a), line("**2** Power of 10:", signed(v.x.n)), text("**3** Write it in standard form.")]
-      : [line("**1** The point moves:", moves), text("**2** Fill the gaps with zeros.")];
+      : [line("**1** The digits move:", moves), text("**2** Fill the gaps with zeros.")];
     const items: Item[] = help === "none" ? [] : help === "full" ? steps
-      : to ? [line("First number:", v.x.a), line("Power of 10:", signed(v.x.n))] : [line("The point moves:", moves)];
+      : to ? [line("First number:", v.x.a), line("Power of 10:", signed(v.x.n))] : [line("The digits move:", moves)];
     return card([...q, ...items, working(help === "none" ? 14 : 10), answerLine(np1400Convert.answer(v), "", "Answer:")]);
   },
   checkTemplate: checkA4Template,
