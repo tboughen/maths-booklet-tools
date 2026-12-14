@@ -6,11 +6,11 @@ import { EditorDownloadMenu } from "../site/EditorDownloadMenu";
 import { AnswerPreviewToggle } from "../site/AnswerPreviewToggle";
 import { copyStorageKey } from "../site/copyDocument";
 import { downloadBlob } from "../export/clipboard";
-import { STARTER, STARTER_ICONS, STARTER_TEMPLATES, isExtensionSlot, renderStarterRun, validateStarterRun, type Card, type Item, type StarterIcon, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
+import { STARTER, STARTER_ICONS, STARTER_TEMPLATES, coveredBy, isExtensionSlot, questionNumbers, spanProblem, renderStarterRun, validateStarterRun, type Card, type Item, type SlotSpan, type StarterIcon, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
 import { year9Run } from "../../packages/resource-core/src/starter-fixtures";
 import { BesideToggle, Field, LeafEditor, type Leaf } from "../worksheet/fields";
 import { withBeside } from "../worksheet/edit";
-import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, fitsSlot, moveStarter, readLogo, removeStarter, setSlotCards, setTemplate, familyPlaces } from "./edit";
+import { TEMPLATE_NAMES, addStarter, copySlotFromPrevious, copySlotToAll, fitsSlot, moveStarter, readLogo, removeStarter, setSlotCards, setSlotSpan, setTemplate, familyPlaces } from "./edit";
 import { EngineQuestion } from "../engine/EngineQuestion";
 import { StarterBoard } from "./StarterBoard";
 import { downloadEditable, downloadStarterPdf, downloadStarterWord, editableName } from "./export";
@@ -184,7 +184,11 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
     { ok: true, text: "Text is 11 pt; nothing is shrunk to fit. Each A4 sheet holds two A5 copies with a cut line." },
     { ok: true, text: "Saved answers print only in the answers copy." },
   ];
-  const slotLabel = (i: number) => `Question ${i + 1}${isExtensionSlot(d.template, i) ? " (extension)" : ""}`;
+  const covered = coveredBy(d.template, d.slots);
+  const numbers = questionNumbers(d.template, d.slots);
+  /** A slot's printed number; a slot joined into a double prints none, so it is named by its place. */
+  const qn = (i: number) => numbers[i] ?? numbers[covered[i]] ?? i + 1;
+  const slotLabel = (i: number) => `Question ${qn(i)}${isExtensionSlot(d.template, i) ? " (extension)" : ""}`;
   const wordAll = () => act(() => downloadStarterWord(run, "pupil"), "Word download started. Print on A4 at 100% and cut along the dashed line.");
 
   return (
@@ -371,15 +375,16 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {d.slots.map((slot, i) => (
+                  {d.slots.map((slot, i) => covered[i] >= 0 ? null : (
                     <tr key={i} className={isExtensionSlot(d.template, i) ? "st-ext" : undefined}>
                       <th scope="row">
-                        {i + 1}
+                        {qn(i)}
                         {slot.name ? ` ${slot.name}` : ""}
+                        {slot.span ? ` (${slot.span} double)` : ""}
                       </th>
                       {d.starters.map((s, k) => (
                         <td key={k} className={k === current ? "st-current" : undefined}>
-                          <button className="st-cell" onClick={() => setSelected(k)} title={`Starter ${k + 1}, question ${i + 1}`}>
+                          <button className="st-cell" onClick={() => setSelected(k)} title={`Starter ${k + 1}, question ${qn(i)}`}>
                             {summary(s.cards[i])}
                           </button>
                         </td>
@@ -439,8 +444,29 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                 </div>
                 <p className="ws-hint">The logo is kept in this run's file only, and prints in the header's right corner.</p>
                 <h3>Question types</h3>
-                {d.slots.map((slot, i) => (
+                {d.slots.map((slot, i) => covered[i] >= 0 ? (
+                  <p key={i} className="ws-hint st-joined">Slot {i + 1} is part of question {qn(covered[i])}'s double.</p>
+                ) : (
                   <div key={i} className="st-slot">
+                    <label className="ws-field">
+                      <span>Size</span>
+                      <select aria-label={`${slotLabel(i)} size`} value={slot.span ?? "one"} disabled={blocked} onChange={(e) => {
+                        const span = e.target.value === "one" ? undefined : (e.target.value as SlotSpan);
+                        const next = setSlotSpan(run, i, span);
+                        if (typeof next === "string") setMessage(next);
+                        else step(() => next);
+                      }}>
+                        <option value="one">One slot</option>
+                        {(["tall", "wide"] as const).map((sp) => {
+                          const why = slot.span === sp ? "" : spanProblem(d.template, d.slots, i, sp);
+                          return (
+                            <option key={sp} value={sp} disabled={!!why} title={why || undefined}>
+                              {sp === "tall" ? "Tall double (joins the slot below)" : "Wide double (joins the slot to the right)"}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </label>
                     <Field label={`${slotLabel(i)} type (not printed)`} value={slot.name} max={40} disabled={blocked} onCommit={(v) => patch((x) => void (x.slots[i].name = v))} />
                     <label className="ws-field">
                       <span>Icon</span>
@@ -471,20 +497,21 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                 </button>
               </div>
               {d.starters[current].cards.map((card, i) => {
+                if (covered[i] >= 0) return null; // joined into a double: its question is kept but prints nowhere
                 const setCard = (update: (c: typeof card) => void) => patch((x) => update(x.starters[current].cards[i]));
                 const setItem = (path: number[], next: Item | Leaf) =>
                   setCard((c) => {
                     if (path.length === 1) c.items[path[0]] = next as Item;
                     else (c.items[path[0]] as Extract<Item, { type: "part" }>).items[path[1]] = next as Leaf;
                   });
-                const name = `question ${i + 1}`;
+                const name = `question ${qn(i)}`;
                 return (
                   <details key={`${current}-${i}`} className="ws-card" open={i === 0}>
                     <summary>
-                      <span className="ws-q">{i + 1}</span> {card.title || summary(card)}
+                      <span className="ws-q">{qn(i)}</span> {card.title || summary(card)}{d.slots[i].span ? ` (${d.slots[i].span} double)` : ""}
                     </summary>
                     <div className="ws-card-moves" role="group" aria-label={`Copy ${name}`}>
-                      <button className="tool-button ws-small" disabled={blocked || d.starters.length < 2} title={`Put this question in every starter's slot ${i + 1}, ready to change the numbers`} onClick={() => step(() => copySlotToAll(run, current, i)) && setMessage(`Question ${i + 1} copied to every starter.`)}>
+                      <button className="tool-button ws-small" disabled={blocked || d.starters.length < 2} title={`Put this question in every starter's question ${qn(i)}, ready to change the numbers`} onClick={() => step(() => copySlotToAll(run, current, i)) && setMessage(`Question ${qn(i)} copied to every starter.`)}>
                         <Copy size={15} aria-hidden="true" /> Copy to every starter
                       </button>
                       {current > 0 && (
@@ -501,13 +528,13 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                       compact
                       avoid={(core) => d.starters.flatMap((s, k) => (k === current ? [] : [core.cardKey(s.cards[i])])).filter((k): k is string => !!k)}
                       onMessage={setMessage}
-                      onCard={(next, label) => step(() => { const r = structuredClone(run); r.document.starters[current].cards[i] = next; return r; }) && setMessage(`Question ${i + 1}: ${label}. You can undo it.`)}
+                      onCard={(next, label) => step(() => { const r = structuredClone(run); r.document.starters[current].cards[i] = next; return r; }) && setMessage(`Question ${qn(i)}: ${label}. You can undo it.`)}
                       every={d.starters.length < 2 ? undefined : {
                         label: "in every starter",
                         onPick: (core, family, level) => {
                           const cards = core.engineSet(family, d.starters.map(() => level), { fits: fitsSlot(run, i), compact: true });
                           if (typeof cards === "string") setMessage(cards);
-                          else if (step(() => setSlotCards(run, i, cards))) setMessage(`Question ${i + 1} is now from the question engine in every starter, with no repeats. You can undo it.`);
+                          else if (step(() => setSlotCards(run, i, cards))) setMessage(`Question ${qn(i)} is now from the question engine in every starter, with no repeats. You can undo it.`);
                         },
                         onNew: (core) => {
                           // Only the starters whose question here is from this family; hand-written questions stay.
@@ -516,11 +543,11 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                           if (typeof cards === "string") return setMessage(cards);
                           const all: (Card | null)[] = d.starters.map(() => null);
                           places.forEach((p, k) => (all[p.starter] = cards[k]));
-                          if (step(() => setSlotCards(run, i, all))) setMessage(`New numbers for question ${i + 1} in ${places.length === d.starters.length ? "every starter" : `the ${places.length} starters with this family`}. You can undo it.`);
+                          if (step(() => setSlotCards(run, i, all))) setMessage(`New numbers for question ${qn(i)} in ${places.length === d.starters.length ? "every starter" : `the ${places.length} starters with this family`}. You can undo it.`);
                         },
                       }}
                     />
-                    <Field label={`Question ${i + 1} instruction`} value={card.title} max={60} disabled={blocked} onCommit={(v) => setCard((c) => void (c.title = v))} />
+                    <Field label={`Question ${qn(i)} instruction`} value={card.title} max={60} disabled={blocked} onCommit={(v) => setCard((c) => void (c.title = v))} />
                     {card.items.map((item, k) =>
                       item.type === "part" ? (
                         <div key={k} className="ws-part">

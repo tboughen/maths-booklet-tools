@@ -1,4 +1,4 @@
-import { defaultSlots, renderStarterRun, RUN_LENGTH, SLOT_COUNT, type Card, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
+import { coveredBy, defaultSlots, renderStarterRun, RUN_LENGTH, SLOT_COUNT, spanProblem, type Card, type SlotSpan, type StarterRun, type StarterTemplate } from "../../packages/resource-core/src/index";
 
 /** Run editing steps for the Starter builder. Each returns a new run (or a message when it cannot apply); the page validates and records one undo step. */
 export const TEMPLATE_NAMES: Record<StarterTemplate, string> = {
@@ -20,10 +20,28 @@ export function setTemplate(run: StarterRun, template: StarterTemplate): Starter
   const want = SLOT_COUNT[template];
   const fresh = defaultSlots(template);
   d.template = template;
-  d.slots = Array.from({ length: want }, (_, i) => d.slots[i] ?? fresh[i]);
+  // Doubles belong to a template's grid: a new template starts with single slots (Undo brings them back).
+  d.slots = Array.from({ length: want }, (_, i) => d.slots[i] ?? fresh[i]).map(({ span: _span, ...s }) => s);
   // The four-question template has its icons; keep a slot's own icon when it has one.
   if (template === "four") d.slots = d.slots.map((s, i) => (s.icon === "none" ? { ...s, icon: fresh[i].icon } : s));
   d.starters = d.starters.map((s) => ({ cards: Array.from({ length: want }, (_, i) => s.cards[i] ?? emptyCard()) }));
+  return next;
+}
+
+/**
+ * Makes a slot a tall or wide double, or a single slot again (span undefined). The slot it joins keeps its questions,
+ * which print nowhere while joined, so making the slot single again brings them back.
+ */
+export function setSlotSpan(run: StarterRun, slot: number, span: SlotSpan | undefined): StarterRun | string {
+  const d = run.document;
+  if (coveredBy(d.template, d.slots)[slot] >= 0) return `Question ${slot + 1} is joined into a double. Make that question a single slot first.`;
+  if (span) {
+    const problem = spanProblem(d.template, d.slots, slot, span);
+    if (problem) return problem;
+  }
+  const next = structuredClone(run);
+  if (span) next.document.slots[slot].span = span;
+  else delete next.document.slots[slot].span;
   return next;
 }
 

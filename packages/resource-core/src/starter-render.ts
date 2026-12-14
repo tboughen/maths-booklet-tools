@@ -5,7 +5,9 @@ import { SIZE, styles, type StyleId } from "./style";
 import { esc, lineWidth, n, parseRuns, plainWidth, textSvg } from "./text";
 import type { Item } from "./schema";
 import { fitLine } from "./booklet-render";
-import { isExtensionSlot, type StarterIcon, type StarterRun, type StarterTemplate } from "./starter";
+import { coveredBy, isExtensionSlot, joinedSlot, questionNumbers, type SlotSpan, type StarterIcon, type StarterRun, type StarterTemplate } from "./starter";
+
+type Slots = readonly { span?: SlotSpan }[] | undefined;
 
 /**
  * Lays out a run of silent starters. Each starter is an A5 landscape card (210 × 148 mm); the
@@ -58,10 +60,13 @@ export interface RenderedStarters {
   issues: StarterIssue[];
 }
 
-type Where = { starter: number; question?: number };
+type Where = { starter: number; question?: number; shown?: number };
 
-/** Each card's box: four go two by two and six three by two, always in reading order (1 2 3 over 4 5 6). */
-export function slotBoxes(template: StarterTemplate): { x: number; y: number; w: number; h: number }[] {
+/**
+ * Each card's box: four go two by two and six three by two, always in reading order (1 2 3 over 4 5 6). A double
+ * slot's box takes in the slot it joins (and the gap between); the joined slot keeps its own box but prints nothing.
+ */
+export function slotBoxes(template: StarterTemplate, slots?: Slots): { x: number; y: number; w: number; h: number }[] {
   const S = STARTER;
   const cols = template === "four" ? 2 : 3;
   const x0 = S.margin,
@@ -70,13 +75,20 @@ export function slotBoxes(template: StarterTemplate): { x: number; y: number; w:
     H = S.card.height - S.margin - y0;
   const w = (W - (cols - 1) * S.cardGap) / cols,
     h = (H - S.cardGap) / 2;
-  return Array.from({ length: cols * 2 }, (_, i) => ({ x: x0 + (i % cols) * (w + S.cardGap), y: y0 + Math.floor(i / cols) * (h + S.cardGap), w, h }));
+  const boxes = Array.from({ length: cols * 2 }, (_, i) => ({ x: x0 + (i % cols) * (w + S.cardGap), y: y0 + Math.floor(i / cols) * (h + S.cardGap), w, h }));
+  slots?.forEach((s, i) => {
+    const into = joinedSlot(template, i, s.span);
+    if (into === undefined || !boxes[i] || !boxes[into]) return;
+    if (s.span === "tall") boxes[i] = { ...boxes[i], h: boxes[into].y + boxes[into].h - boxes[i].y };
+    else boxes[i] = { ...boxes[i], w: boxes[into].x + boxes[into].w - boxes[i].x };
+  });
+  return boxes;
 }
 
 /** The question area inside a card: below its header strip, above the icon. Shared with Word. */
-export function slotContent(template: StarterTemplate, slot: number, icon: StarterIcon) {
+export function slotContent(template: StarterTemplate, slot: number, icon: StarterIcon, slots?: Slots) {
   const S = STARTER;
-  const box = slotBoxes(template)[slot];
+  const box = slotBoxes(template, slots)[slot];
   const top = box.y + S.strip + S.padTop;
   const bottom = box.y + box.h - S.padBottom - (icon === "none" ? 0 : S.icon + 1.5);
   return { box, x: box.x + S.padX, w: box.w - 2 * S.padX, top, height: bottom - top };
@@ -86,11 +98,12 @@ export function slotContent(template: StarterTemplate, slot: number, icon: Start
  * Where a card's instruction prints: in its header strip, or, on an extension card where it will not
  * fit beside the EXTENSION tag, as a bold first line of the question instead (nothing is cut).
  */
-export function cardLayout(template: StarterTemplate, slot: number, card: { title: string; items: Item[] }, maths: boolean): { stripTitle: string; items: Item[]; room: number } {
+export function cardLayout(template: StarterTemplate, slot: number, card: { title: string; items: Item[] }, maths: boolean, slots?: Slots): { stripTitle: string; items: Item[]; room: number } {
   const S = STARTER;
-  const box = slotBoxes(template)[slot];
+  const box = slotBoxes(template, slots)[slot];
   const ext = isExtensionSlot(template, slot);
-  const room = box.w - 2 * S.padX - plainWidth(String(slot + 1), S.numberSize, "bold") - 2.4 - (ext ? extensionTagWidth() - S.padX + 2 : 0);
+  const label = slots ? String(questionNumbers(template, slots)[slot] ?? slot + 1) : String(slot + 1);
+  const room = box.w - 2 * S.padX - plainWidth(label, S.numberSize, "bold") - 2.4 - (ext ? extensionTagWidth() - S.padX + 2 : 0);
   const title = card.title.trim();
   if (ext && title && lineWidth(parseRuns(title, "bold", maths), SIZE.body) > room) return { stripTitle: "", items: [{ type: "text", text: `**${title}**` }, ...card.items], room };
   return { stripTitle: title, items: card.items, room };
@@ -101,7 +114,7 @@ export const extensionTagWidth = () => plainWidth("EXTENSION", STARTER.tagSize, 
 
 /** The message for a diagram wider than its slot, naming the starter and question (PDF and Word share it). */
 export const starterTooWide = (ctx: { where: Where }) => (tool: string, width: number, room: number) =>
-  `Starter ${ctx.where.starter}, question ${ctx.where.question}: the ${FAMILIES[tool as DiagramKind]?.label ?? `${tool} diagram`} is ${n(width)} mm wide and the slot has ${n(room)} mm. Draw it smaller in its tool; diagrams and labels are never shrunk to fit.`;
+  `Starter ${ctx.where.starter}, question ${ctx.where.shown ?? ctx.where.question}: the ${FAMILIES[tool as DiagramKind]?.label ?? `${tool} diagram`} is ${n(width)} mm wide and the slot has ${n(room)} mm. Draw it smaller in its tool; diagrams and labels are never shrunk to fit.`;
 
 /** Leaves out each diagram's own white background, so the grey extension tint shows behind it. */
 export const withoutDiagramBackground = (svg: string) => svg.replace(/(<svg[^>]*\sviewBox="0 0 ([\d.]+) ([\d.]+)"[^>]*>)<rect width="\2" height="\3" fill="white"\/>/g, "$1");
@@ -218,15 +231,20 @@ export function renderStarterRun(saved: StarterRun, options: StarterRenderOption
   const sheets: string[] = [];
   doc.starters.forEach((starter, si) => {
     const out: string[] = [header(doc, si + 1, issues, st.navy)];
-    starter.cards.forEach((card, qi) => {
-      ctx.where = { starter: si + 1, question: qi + 1 };
+    const covered = coveredBy(doc.template, doc.slots);
+    const numbers = questionNumbers(doc.template, doc.slots);
+    starter.cards.forEach((card, slot) => {
+      // A slot joined into a double prints nothing: the double's question has its room.
+      if (covered[slot] >= 0) return;
+      const qi = (numbers[slot] ?? slot + 1) - 1;
+      ctx.where = { starter: si + 1, question: slot + 1, shown: qi + 1 };
       for (const c of missingCharacters(card)) issues.push({ ...ctx.where, message: missingCharacterMessage(`Starter ${si + 1}, question ${qi + 1}`, c) });
-      const icon = doc.slots[qi]?.icon ?? "none";
-      const place = slotContent(doc.template, qi, icon);
+      const icon = doc.slots[slot]?.icon ?? "none";
+      const place = slotContent(doc.template, slot, icon, doc.slots);
       const S = STARTER;
-      const ext = isExtensionSlot(doc.template, qi);
+      const ext = isExtensionSlot(doc.template, slot);
       const label = String(qi + 1);
-      const lay = cardLayout(doc.template, qi, card, !!ctx.maths);
+      const lay = cardLayout(doc.template, slot, card, !!ctx.maths, doc.slots);
       out.push(cardFrame(place.box, label, lay.stripTitle, ext, st.navy, !!ctx.maths));
       if (lay.stripTitle) {
         const room = lay.room;
