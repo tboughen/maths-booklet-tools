@@ -69,7 +69,7 @@ describe.each(FAMILIES)("%s", (fam, distinct) => {
     const set = makeSet(fam, { levels, seed: "set" });
     expect(new Set(set.map((q) => fam.key(q.values))).size).toBe(6);
     for (let i = 1; i < set.length; i++) expect(set[i].answer).not.toBe(set[i - 1].answer);
-  });
+  }, 60_000); // loci regions plan a set in about 5 s on a release runner (graph-checks 14 Dec 2026)
 });
 
 describe("GM8 wording and values", () => {

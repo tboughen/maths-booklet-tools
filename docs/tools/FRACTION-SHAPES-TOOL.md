@@ -33,5 +33,5 @@ Nothing is counted, simplified or shaded for pupils. Shapes print at their saved
 
 ## Editor
 
-Click a part to shade it, click again to clear it. "Clicking a part: Pupils shade it" makes clicks hidden shading.
+Click a part to shade it, click again to clear it. Ticking "Clicking a part: Pupils shade it" makes clicks hidden shading.
 Each shape's settings sit in the Shapes card; Layout sets shapes per row, letters and line weight.
