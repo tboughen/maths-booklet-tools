@@ -3,6 +3,9 @@ import { cardSchema, type Card } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { frac } from "../engine/fraction";
 import { cardFit } from "./family-fit";
+import { typesetText } from "../typeset";
+import { createRatioTable } from "../../../ratio-table-core/src/interchange";
+import { renderRatioSvg } from "../../../ratio-table-core/src/svg";
 import {
   changeEffect, chooseModel, CONTEXTS_ALL, directContext, directFormula, inverseContext, inverseFormula, inversePowerContext, inversePowerFormula,
   powerContext, powerFormula, whichModel, type ModelValues,
@@ -223,6 +226,68 @@ describe("sign-off review fixes (14 Dec 2026)", () => {
       expect(c.xUnit).not.toBe("");
       expect(allText(q.card)).not.toMatch(/^\*[A-Za-z]\* is inversely/);
     }
+  });
+});
+
+describe("sign-off review fixes, round 2 (14 Dec 2026)", () => {
+  const vals = (fam: Fam, level: number, n = 800) => Array.from({ length: n }, (_, i) => makeQuestion(fam, level, `fy${level}-${i}`));
+  const num = (f: { n: number | bigint; d: number | bigint }) => Number(f.n) / Number(f.d);
+  /** The y values a question prints or asks for: at the pair's x and at the asked x. */
+  const ys = (v: ModelValues) => {
+    const c = CONTEXTS_ALL[v.ctx], col = (x: number) => (c.p === 0.5 ? Math.sqrt(x) : x ** c.p);
+    return [v.x0, v.g].map((x) => (c.kind === "inverse" ? num(v.k) / col(x) : num(v.k) * col(x)));
+  };
+  it("np17.09-inverse-context: an average speed is at most 100 km/h", () => {
+    for (const l of inverseContext.levels) for (const q of vals(inverseContext as Fam, l.level)) {
+      const v = q.values as ModelValues;
+      if (CONTEXTS_ALL[v.ctx].name === "journey") for (const x of [v.x0, v.g]) expect(x).toBeLessThanOrEqual(100);
+    }
+  });
+  it("np17.10-inverse-power-context: sound in mW/m², magnets 0.1 to 10 N, guitar strings 0.4 to 3.6 g, descriptions name the stories", () => {
+    for (const l of inversePowerContext.levels) {
+      expect(l.adds).not.toMatch(/question.s letters/);
+      for (const q of vals(inversePowerContext as Fam, l.level)) {
+        const v = q.values as ModelValues, c = CONTEXTS_ALL[v.ctx];
+        if (c.name === "sound") expect(allText(q.card)).toContain("mW/m²");
+        if (c.name === "magnets") for (const y of ys(v)) { expect(y).toBeGreaterThanOrEqual(0.1); expect(y).toBeLessThanOrEqual(10); }
+        if (c.name === "string") for (const x of [v.x0, v.g]) { expect(x).toBeGreaterThanOrEqual(400); expect(x).toBeLessThanOrEqual(3600); }
+      }
+    }
+    expect(CONTEXTS_ALL.some((c) => c.yUnit === "W/m²")).toBe(false);
+  });
+  it("money ratio tables print to 2 decimal places in the rendered table (83.40, 216.00), other tables as before", () => {
+    let money = 0;
+    for (const fam of [directContext, powerContext, inverseContext, chooseModel] as Fam[])
+      for (const l of fam.levels) for (const q of vals(fam, l.level, 300)) {
+        const isMoney = CONTEXTS_ALL[(q.values as ModelValues).ctx].yUnit === "£";
+        for (const spec of tables(q.card)) {
+          const svg = renderRatioSvg(createRatioTable(spec as never).document, "answer");
+          const yCells = spec.table.map((r) => r[1].replace(/[[\]_]/g, "")).filter((c) => /^[\d.]+$/.test(c));
+          for (const c of yCells) {
+            // Whole pence print to 2 dp; a k such as £0.015 a cm² stays exact.
+            const shown = isMoney && /^\d+(\.\d{1,2})?$/.test(c) ? Number(c).toFixed(2) : c;
+            expect(svg).toContain(`>${shown}<`);
+          }
+          if (isMoney) money++;
+        }
+      }
+    expect(money).toBeGreaterThan(50);
+  });
+  it(`np17.11-choose-model, np17.09 and np17.10 in context: stem and question 35 words or fewer (rule L2), over ${SAMPLES} seeds a level`, () => {
+    for (const fam of [chooseModel, inverseContext, inversePowerContext] as Fam[])
+      for (const l of fam.levels) for (let i = 0; i < SAMPLES; i++) {
+        const q = makeQuestion(fam, l.level, `L2-${i}`);
+        // choose-model prints the stem and question as its two texts; 09 and 10 ask in parts below the stem.
+        const words = fam === (chooseModel as Fam) ? allText(q.card) : (q.card.items[0] as { text: string }).text;
+        expect(words.split(/[\s\u00a0]+/).filter(Boolean).length, `${fam.id} level ${l.level}`).toBeLessThanOrEqual(35);
+      }
+  });
+  it("mW/m² prints upright: the m of a unit is not a maths letter", () => {
+    expect(typesetText("The intensity, *I*\u00a0mW/m², from a speaker")).not.toMatch(/\*m\*/);
+  });
+  it("a question letter and its unit are joined by a no-break space (never split across lines)", () => {
+    for (const c of CONTEXTS_ALL) for (const s of [c.stem, c.askY, c.askX])
+      expect(s, c.name).not.toMatch(/\*[A-Za-z]\* (?:mm|cm|cm²|cm³|m\/s|km|km\/h|kg|grams|milligrams|metres|litres|seconds|minutes|hours|days|kPa|Hz|lux|newtons|mW\/m²)\b/);
   });
 });
 

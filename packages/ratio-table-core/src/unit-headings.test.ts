@@ -34,3 +34,17 @@ describe("ratio table unit headings", () => {
     expect(svg).toMatch(/font-size="42\.3\d*"[^>]*>Distance \(km\)/);
   });
 });
+
+describe("money columns (NP17 sign-off, 14 Dec 2026)", () => {
+  it("print to 2 decimal places, keep the saved values, and leave other columns and tables unchanged", () => {
+    const d = createRatioTable({ columns: ["x", "y"], table: [["5", "83.4"], ["1", "[13.9]"], ["2", "216"]] }).document;
+    const plain = renderRatioSvg(d, "answer");
+    expect(plain).toContain(">83.4<");
+    d.headings[1].money = true;
+    const svg = renderRatioSvg(d, "answer");
+    for (const v of ["83.40", "13.90", "216.00"]) expect(svg).toContain(`>${v}<`);
+    expect(svg).toContain(">5<");
+    expect(d.rows.map((r) => r.cells[1])).toEqual([{ kind: "number", value: "83.4" }, { kind: "hidden", value: "13.9" }, { kind: "number", value: "216" }]);
+    expect(renderRatioSvg(d, "pupil")).not.toContain("13.90");
+  });
+});

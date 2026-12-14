@@ -59,6 +59,14 @@ export const headingSchema = z
       .boolean()
       .transform((v) => (v ? (true as const) : undefined))
       .optional(),
+    /**
+     * A money column (£): its whole numbers and decimals print to 2 decimal places, as exam answers
+     * do (83.4 prints 83.40, 216 prints 216.00). Saved values are unchanged. Only true is saved.
+     */
+    money: z
+      .boolean()
+      .transform((v) => (v ? (true as const) : undefined))
+      .optional(),
   })
   .strict();
 /** Typed powers become the saved form: "x²" is "x^2", "x³" is "x^3". */

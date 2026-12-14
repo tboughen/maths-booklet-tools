@@ -15,7 +15,7 @@
  * - np17.09-inverse-formula: y = k/x with x and y: k from a 1 over x table, then y, then x.
  * - np17.09-inverse-context: workers and days, speed and time, gas pressure, taps, sharing a minibus.
  * - np17.10-inverse-power-formula: y = k/x², k/x³, k/√x with x and y.
- * - np17.10-inverse-power-context: lamp brightness, magnets, and the question's letters.
+ * - np17.10-inverse-power-context: lamp brightness, magnets, sound, beads, cubes in a box, guitar strings.
  * - np17.11-choose-model: a story in words; the pupil chooses the model and writes the headings (empty cross).
  * - np17.11-change-effect: x is doubled, tripled or halved: what happens to y (and the new value).
  * - np17.11-which-model: a table of values; find the formula that every pair fits.
@@ -110,7 +110,7 @@ const headOf = (kind: Kind, p: Power, x: string) => `${kind === "inverse" ? "1/"
 const cellOf = (kind: Kind, c: Fraction) => (kind === "inverse" ? `1/${cell(c)}` : cell(c));
 const stepOf = (kind: Kind, c: Fraction) => `${kind === "inverse" ? "×" : "÷"} ${cell(c)}`;
 
-type RatioSpec = { headings: { text: string; italic: boolean; hidden?: boolean }[]; table: string[][]; steps: string[] };
+type RatioSpec = { headings: { text: string; italic: boolean; hidden?: boolean; money?: boolean }[]; table: string[][]; steps: string[] };
 /** The ratio table that scales the first column to 1: italic letter headings, the step beside the arrow. */
 function kTable(kind: Kind, p: Power, x: string, y: string, x0: Fraction, y0: Fraction, k: Fraction, opts: { showFirst: boolean; cross: boolean; money?: boolean }): Item {
   const c0 = colOf(x0, p);
@@ -120,6 +120,8 @@ function kTable(kind: Kind, p: Power, x: string, y: string, x0: Fraction, y0: Fr
   const tbl = table([headOf(kind, p, x), y], rows, [h(stepOf(kind, c0))]) as unknown as { diagram: { spec: RatioSpec } };
   const spec = tbl.diagram.spec;
   for (const hd of spec.headings) hd.italic = true;
+  // Money prints to 2 decimal places in the printed table too (83.40, 216.00), not only in the spec.
+  if (opts.money) spec.headings[1].money = true;
   if (opts.cross) {
     for (const hd of spec.headings) hd.hidden = true;
     spec.table = spec.table.map((r) => r.map((c) => (c.startsWith("[") ? c : h(c))));
@@ -160,6 +162,8 @@ export type Ctx = {
   astep: number;
   /** x is a count (workers, taps, people): always whole. */
   count?: boolean;
+  /** Shorter wording for np17.11-choose-model, whose stem and question print together: 35 words or fewer (rule L2). */
+  brief?: Partial<Pick<Ctx, "stem" | "askY" | "askX">>;
 };
 
 /** True when y is a whole number of steps (0.25, 0.5, 0.01 ...). */
@@ -192,7 +196,29 @@ const PLAIN: Ctx[] = [
 ];
 
 const pence = (lo: number, hi: number, step: number) => range(lo, hi, step).map((p) => frac(Math.round(p), 100));
-const story = (c: Omit<Ctx, "plain">): Ctx => ({ ...c, plain: false });
+/** Units a question letter is joined to by a no-break space ("*d*\u00a0cm"), so a letter never ends a line without its unit. */
+const UNIT_WORDS = new Set(["mm", "cm", "cm²", "cm³", "m/s", "km", "km/h", "kg", "grams", "milligrams", "metres", "litres", "seconds", "minutes", "hours", "days", "kPa", "Hz", "lux", "newtons", "mW/m²"]);
+export const glueUnits = (s: string) => s.replace(/(\*[A-Za-z]\*) (\S+)/g, (all, letter: string, next: string) => (UNIT_WORDS.has(next.replace(/[.,;:)]+$/, "")) ? `${letter}${NB}${next}` : all));
+const glueAll = <T extends Partial<Pick<Ctx, "stem" | "askY" | "askX">>>(c: T): T => ({ ...c, ...Object.fromEntries((["stem", "askY", "askX"] as const).filter((k) => c[k]).map((k) => [k, glueUnits(c[k]!)])) });
+const story = (c: Omit<Ctx, "plain">): Ctx => ({ ...glueAll(c), plain: false, ...(c.brief ? { brief: glueAll(c.brief) } : {}) });
+/** np17.11-choose-model's shorter wording, by context: the same story and numbers, stem and question within 35 words. */
+const BRIEF: Record<string, Partial<Pick<Ctx, "stem" | "askY" | "askX">>> = {
+  tank: { stem: "The volume, *V* litres, of water in a tank is directly proportional to the time, *t* minutes, it fills. After {X} it holds {Y}.", askY: "Work out the volume after {X}.", askX: "Work out the time to hold {Y}." },
+  taps: { stem: "The time, *t* minutes, to fill a tank is inversely proportional to the number of taps, *n*. With {X} on, it takes {Y}.", askY: "Work out the time with {X} on.", askX: "Work out how many taps fill it in {Y}." },
+  spring: { stem: "The stretch, *E* cm, of a spring is directly proportional to the mass, *M* kg, on it. A mass of {X} stretches it {Y}.", askY: "Work out the stretch for {X}.", askX: "Work out the mass that stretches it {Y}." },
+  minibus: { stem: "The cost each, £*C*, of hiring a minibus is inversely proportional to the number of people, *n*, sharing it. When {X} share, each pays {Y}.", askY: "Work out the cost each when {X} share.", askX: "Work out how many share when each pays {Y}." },
+  builders: { stem: "The time, *T* days, to build a wall is inversely proportional to the number of builders, *n*. {X} take {Y}.", askY: "Work out how long {X} take.", askX: "Work out how many builders take {Y}." },
+  journey: { askY: "Work out the time at {X}.", askX: "Work out the speed for a time of {Y}." },
+  fish: { stem: "The mass, *M* grams, of a fish is directly proportional to the cube of its length, *L* cm. A fish {X} long has mass {Y}.", askY: "Work out the mass for length {X}.", askX: "Work out the length for mass {Y}." },
+  pizza: { stem: "The cost, £*C*, of a pizza is directly proportional to the square of its diameter, *d* cm. A pizza {X} across costs {Y}.", askY: "Work out the cost of a pizza {X} across.", askX: "Work out the diameter of a pizza costing {Y}." },
+  "ball mass": { askY: "Work out the mass for radius {X}.", askX: "Work out the radius for mass {Y}." },
+  logo: { askY: "Work out the area for width {X}.", askX: "Work out the width for area {Y}." },
+  tower: { askY: "Work out the volume for height {X}.", askX: "Work out the height for volume {Y}." },
+  "ball rolls": { stem: "The distance, *d* metres, a ball rolls is directly proportional to the square of the time, *t* seconds. When *t* = {x}, *d* = {y}.", askY: "Work out the distance in {X}.", askX: "Work out the time to roll {Y}." },
+  lamp: { stem: "The brightness, *B* lux, of a lamp is inversely proportional to the square of the distance, *d* metres. When *d* = {x}, *B* = {y}.", askY: "Work out the brightness {X} away.", askX: "Work out the distance where it is {Y}." },
+  magnets: { stem: "The force, *F* newtons, between two magnets is inversely proportional to the square of the distance, *d* cm. When *d* = {x}, *F* = {y}.", askY: "Work out the force {X} apart.", askX: "Work out the distance for a force of {Y}." },
+  sound: { stem: "The sound intensity, *I* mW/m², from a speaker is inversely proportional to the square of the distance, *r* metres. When *r* = {x}, *I* = {y}.", askY: "Work out the intensity at {X}.", askX: "Work out the distance where it is {Y}." },
+};
 export const CONTEXTS: Ctx[] = [
   // NP17.07: direct proportion, the question's own letters (booklet: fabric, spring, Ben's pay, petrol).
   story({ name: "fabric", kind: "direct", p: 1, y: "C", x: "L", yUnit: "£", xUnit: "metres", step: 0.01, astep: 0.01,
@@ -260,7 +286,7 @@ export const CONTEXTS: Ctx[] = [
   story({ name: "journey", kind: "inverse", p: 1, y: "t", x: "v", yUnit: "hours", xUnit: "km/h", step: 0.25, astep: 0.25,
     stem: "The time, *t* hours, a journey takes is inversely proportional to the average speed, *v* km/h. At {X} the journey takes {Y}.",
     askY: "Work out the time the journey takes at {X}.", askX: "Work out the average speed for the journey to take {Y}.",
-    xs: [...range(20, 100, 10), 25, 45, 75], gs: [...range(20, 110, 10), 25, 45, 75], ks: fr(range(30, 400, 10)), yMin: 0.25, yMax: 8 }),
+    xs: [...range(20, 100, 10), 25, 45, 75], gs: [...range(20, 100, 10), 25, 45, 75], ks: fr(range(30, 400, 10)), yMin: 0.25, yMax: 8 }),
   story({ name: "gas", kind: "inverse", p: 1, y: "P", x: "V", yUnit: "kPa", xUnit: "litres", step: 1, astep: 0.5,
     stem: "The pressure, *P* kPa, of some gas is inversely proportional to its volume, *V* litres. When *V* = {x}, *P* = {y}.",
     askY: "Work out the pressure when the volume is {X}.", askX: "Work out the volume when the pressure is {Y}.",
@@ -281,9 +307,9 @@ export const CONTEXTS: Ctx[] = [
   story({ name: "magnets", kind: "inverse", p: 2, y: "F", x: "d", yUnit: "N", xUnit: "cm", step: 0.1, astep: 0.05,
     stem: "The force, *F* newtons, between two magnets is inversely proportional to the square of the distance, *d* cm, between them. When *d* = {x}, *F* = {y}.",
     askY: "Work out the force when the magnets are {X} apart.", askX: "Work out the distance between the magnets when the force is {Y}.",
-    xs: range(2, 5), gs: range(2, 10), ks: fr(range(8, 500)), yMin: 0.1, yMax: 120 }),
-  story({ name: "sound", kind: "inverse", p: 2, y: "I", x: "r", yUnit: "W/m²", xUnit: "m", step: 0.1, astep: 0.01,
-    stem: "The intensity, *I* W/m², of the sound from a speaker is inversely proportional to the square of the distance, *r* metres, from it. When *r* = {x}, *I* = {y}.",
+    xs: range(2, 5), gs: range(2, 10), ks: fr(range(2, 250)), yMin: 0.1, yMax: 10 }),
+  story({ name: "sound", kind: "inverse", p: 2, y: "I", x: "r", yUnit: "mW/m²", xUnit: "m", step: 0.1, astep: 0.01,
+    stem: "The intensity, *I* mW/m², of the sound from a speaker is inversely proportional to the square of the distance, *r* metres, from it. When *r* = {x}, *I* = {y}.",
     askY: "Work out the intensity {X} from the speaker.", askX: "Work out the distance from the speaker where the intensity is {Y}.",
     xs: range(2, 5), gs: range(2, 10), ks: fr(range(4, 400)), yMin: 0.05, yMax: 100 }),
   story({ name: "beads", kind: "inverse", p: 3, y: "N", x: "r", yUnit: "beads", xUnit: "mm", step: 1, astep: 1,
@@ -294,11 +320,12 @@ export const CONTEXTS: Ctx[] = [
     stem: "The number of cubes, *n*, that fill a box is inversely proportional to the cube of the edge length, *e* cm, of each cube. When *e* = {x}, *n* = {y}.",
     askY: "Work out how many cubes of edge {X} fill the box.", askX: "Work out the edge length of the cubes when {Y} fill the box.",
     xs: range(2, 5), gs: [...range(2, 6), 10], ks: fr(range(1000, 64000, 1000)), yMin: 2, yMax: 8000 }),
-  story({ name: "string", kind: "inverse", p: 0.5, y: "f", x: "m", yUnit: "Hz", xUnit: "g", step: 1, astep: 0.5,
-    stem: "The frequency, *f* Hz, of a guitar string is inversely proportional to the square root of the string’s mass, *m* grams. When *m* = {x}, *f* = {y}.",
+  story({ name: "string", kind: "inverse", p: 0.5, y: "f", x: "m", yUnit: "Hz", xUnit: "mg", step: 1, astep: 0.5,
+    stem: "The frequency, *f* Hz, of a guitar string is inversely proportional to the square root of the string’s mass, *m* milligrams. When *m* = {x}, *f* = {y}.",
     askY: "Work out the frequency of a string of mass {X}.", askX: "Work out the mass of a string with a frequency of {Y}.",
-    xs: [1, 4, 9, 16, 25].slice(1), gs: [4, 9, 16, 25, 36], ks: fr(range(400, 2400, 20)), yMin: 80, yMax: 1200 }),
-];
+    // Guitar strings weigh about 0.4 to 4 g: 400 to 3600 mg, square numbers so the root is whole.
+    xs: [400, 900, 1600, 2500], gs: [400, 625, 900, 1225, 1600, 2025, 2500, 3025, 3600], ks: fr(range(2400, 36000, 120)), yMin: 80, yMax: 1200 }),
+].map((c) => (BRIEF[c.name] ? { ...c, brief: glueAll(BRIEF[c.name]) } : c));
 
 /** Money to 2 decimal places, as exam answers print it: "24.00", "189.60". */
 export const moneyCell = (y: Fraction) => (Number(cell(mul(y, F(100)))) / 100).toFixed(2);
@@ -454,8 +481,10 @@ function makeModelFamily(spec: { id: string; objective: string; title: string; l
         if (money) return answerLine(yText(c, Y), "", "");
         return c.plain ? answerLine(dec(Y), "", `*${c.y}* =`) : answerLine(dec(Y), unitAfter(c.yUnit), "");
       };
-      const stem = capital(fill(c.stem, c, x0, y0));
-      const ask = v.ask === "y" ? fill(c.askY, c, g, Y) : fill(c.askX, c, g, Y);
+      // np17.11-choose-model prints stem and question together, so it takes the shorter wording (35 words or fewer).
+      const w = cross && c.brief ? { ...c, ...c.brief } : c;
+      const stem = capital(fill(w.stem, c, x0, y0));
+      const ask = v.ask === "y" ? fill(w.askY, c, g, Y) : fill(w.askX, c, g, Y);
       const formulaLine = c.kind === "inverse" ? fracLine(rhs, `*${c.y}* =`) : answerLine(rhs, "", `*${c.y}* =`);
       if (v.ask === "formula") return card([t(stem), t(find), tbl, formulaLine]);
       if (cross) return card([t(stem), t(ask), tbl, working(10), valueLine()]);
@@ -540,9 +569,9 @@ export const inversePowerFormula = makeModelFamily({
 export const inversePowerContext = makeModelFamily({
   id: "np17.10-inverse-power-context", objective: "NP17.10", title: "Inverse squares, cubes and roots in context", help: true,
   levels: [
-    { level: 1, name: "Squares: a value", adds: "Lamp brightness, magnets, the question’s letters: 1 over the square, the formula, then a value.", ask: "y", models: [I2], plain: false },
+    { level: 1, name: "Squares: a value", adds: "Lamp brightness, magnets, sound from a speaker: 1 over the square, the formula, then a value.", ask: "y", models: [I2], plain: false },
     { level: 2, name: "Squares: work backwards", adds: "k ÷ the value gives the square; square root for the distance.", ask: "x", models: [I2], plain: false },
-    { level: 3, name: "Cubes and square roots", adds: "Inversely proportional to the cube or the square root (the question’s letters): formula, then a value.", ask: "y", models: [I3, IH], plain: false },
+    { level: 3, name: "Cubes and square roots", adds: "Inversely proportional to the cube or the square root (beads, cubes in a box, guitar strings): formula, then a value.", ask: "y", models: [I3, IH], plain: false },
   ],
 });
 
