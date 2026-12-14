@@ -30,6 +30,7 @@ import { NP3_ORDER } from "./np3-order";
 import { NP3_DECIMALS } from "./np3-decimals";
 import { NP3_ROUNDING } from "./np3-rounding";
 import { NP14_STANDARD_FORM } from "./np14-standard-form";
+import { NP14_CONVERT } from "./np14-convert";
 import { NP14_CALCULATOR } from "./np14-calculator";
 import { NP14_BOUNDS } from "./np14-bounds";
 import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
@@ -82,7 +83,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */
