@@ -20,7 +20,10 @@ import { buildAt, canPresent } from "./present/presentModel";
 import Noticeboard from "./Noticeboard";
 import { boardGroups, boardItems, day, dismiss, forYou as forYouNotices, isNew, isNewIdea, itemName, loadMarks, markOpened, myWaiting, noticeState, pruneMarks, saveMarks, type Notice, type NoticeMarks, type ShownNotice } from "./notices";
 import { loadIdeas, type Ideas } from "./ideas";
-import { DetailsButton, DetailsGrid, ModelPill } from "./LessonDetails";
+import { DetailsButton, DetailsGrid, FactRows, ModelPill } from "./LessonDetails";
+import { cardFacts } from "./details";
+import { copiesOf, pinnedCopy, usePins, type Copy as BookletCopy } from "./pins";
+import type { LibraryPins } from "../site/siteSettings";
 import { chipWords, loadSharedPlaces, placesOnUnit, sharedNotices, type SharedPlace } from "../settings/classes";
 
 // Present (docs/tools/PRESENT-BOOKLETS.md) loads only when a teacher opens it, with pdf.js.
@@ -49,6 +52,8 @@ type DeleteTools = { canDelete: boolean; me: string; remove: (id: string) => Pro
 const DeleteContext = createContext<DeleteTools>({ canDelete: false, me: "", remove: async () => undefined });
 /** The library list, for the lesson details on each row (LessonDetails.tsx). */
 const ListContext = createContext<Library | null>(null);
+/** Your version (Tim, 14 Dec 2026): the copy of each booklet this teacher chose to keep using (pins.ts). */
+const PinContext = createContext<{ pins: LibraryPins; pin: (id: string, at: string | undefined) => void }>({ pins: {}, pin: () => undefined });
 
 /**
  * Resource library (docs/content/RESOURCE-LIBRARY.md): pick a year, then a unit. Each unit card has a
@@ -65,6 +70,8 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   const [removed, setRemoved] = useState<{ ids: Set<string>; canDelete: boolean; me: string }>({ ids: new Set(), canDelete: false, me: "" });
   const [state, setStateValue] = useState<LibraryState>(() => readState(location.search, savedYear()));
   const box = useRef<HTMLInputElement>(null);
+  const [pins, pin] = usePins();
+  const pinTools = useMemo(() => ({ pins, pin }), [pins, pin]);
   const boardButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -208,6 +215,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
     <PresentContext.Provider value={present}>
       <DeleteContext.Provider value={deleting}>
       <ListContext.Provider value={list}>
+      <PinContext.Provider value={pinTools}>
       <main className="resource-library" id="main-content" tabIndex={-1}>
         <PageHeading title="Resource library" description="Every booklet we have made, by year and unit, at its newest version. Send a colleague a unit's link: they sign in with their school email.">
           {/* Its own colour and place, apart from the Shelves and Map switch (Tim, 27 Nov). */}
@@ -242,9 +250,10 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           : state.view === "cover" ? <CoverRequest list={list} covers={covers} removed={removed.ids} canDelete={removed.canDelete} remove={removeCover} />
           : <Shelves list={list} state={state} setState={setState} places={places} />}
         {active && list && state.present && <Suspense fallback={<p className="library-message" role="status">Opening Present…</p>}>
-          <Present list={list} id={state.present} at={state.at} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPageUsed={clearPage} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
+          <Present list={list} id={state.present} at={state.at ?? pinnedAt(list, state.present, pins)} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPageUsed={clearPage} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
         </Suspense>}
       </main>
+      </PinContext.Provider>
       </ListContext.Provider>
       </DeleteContext.Provider>
     </PresentContext.Provider>
@@ -347,14 +356,16 @@ function Shelves({ list, state, setState, places }: { list: Library; state: Libr
       </nav>
       {/* Clicking the open unit again, or empty space among the units, closes it (Tim, 26 Nov). */}
       <section className="library-units" aria-label={`${yearName(list, year.year)} units`} onClick={(e) => { if (shelf && !(e.target as HTMLElement).closest("button, a, input") && !window.getSelection()?.toString()) setState({ unit: undefined, version: undefined }, true); }}>
-        <h2>{yearName(list, year.year)}{year.pupils && <small className="library-year-for"> · {qualificationOf(year)} · for {year.pupils}</small>}</h2>
-        {/* Silent starters sit on their own between the year and its first term, with no heading (Tim, 3 Dec 2026). A course
+        {/* The year is already lit in the list on the left, so its name is for screen readers only (Tim, 14 Dec 2026). */}
+        <h2 className="sr-only">{yearName(list, year.year)}{year.pupils && <small className="library-year-for"> · {qualificationOf(year)} · for {year.pupils}</small>}</h2>
+        {/* Silent starters sit on their own between the year and its first term, with their own heading in the same style as the terms (Tim, 3 and 14 Dec 2026). A course
             outside GCSE shows the shelf only once it has a run. */}
         {(qualificationOf(year) === GCSE || allRuns.length > 0) && <div className="library-section library-starter-section">
+          <h3>Silent starters</h3>
           <div className="library-unit-grid">{extraShelf(STARTER_SHELF, "Silent starters", "SS", allRuns, `${allRuns.length} run${allRuns.length === 1 ? "" : "s"}`)}</div>
         </div>}
         {sections.map((section) => (
-          <div key={section.name} className={`library-section${course ? " is-level" : ""}`}>
+          <div key={section.name} className="library-section">
             <h3>{section.name}{section.estimate && <em> (estimate)</em>}</h3>
             {course && !section.units.length && <p className="library-hint">Nothing for {section.name} yet.</p>}
             <div className="library-unit-grid">
@@ -367,7 +378,7 @@ function Shelves({ list, state, setState, places }: { list: Library; state: Libr
                 const unitFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "unit").length;
                 const now = year.now === u.code;
                 return (
-                  <button key={u.code} type="button" className={`library-unit${empty ? " is-empty" : ""}${now ? " has-now" : ""}`} aria-pressed={u.code === unit?.code} onClick={() => pick(u.code)}>
+                  <button key={u.code} type="button" className={`library-unit${empty ? " is-empty" : ""}${empty && !asked && !now ? " is-quiet" : ""}${now ? " has-now" : ""}`} aria-pressed={u.code === unit?.code} onClick={() => pick(u.code)}>
                     {now && <span className="library-now">Now</span>}
                     <Ring rows={rows} starts={partStarts(u, rows)} label={ringLabel(u)} />
                     <span className="library-unit-text">
@@ -403,9 +414,9 @@ function Shelves({ list, state, setState, places }: { list: Library; state: Libr
   );
 }
 
-function FileLinks({ files, resource, present, at }: { files: LibraryFile[]; resource?: Resource; present?: string; at?: string }) {
+function FileLinks({ files, resource, present, at, noEdit = false }: { files: LibraryFile[]; resource?: Resource; present?: string; at?: string; noEdit?: boolean }) {
   const open = useContext(PresentContext);
-  const edit = resource ? editHref(resource) : null;
+  const edit = resource && !noEdit ? editHref(resource) : null;
   return (
     <span className="library-files">
       {present && canPresent(files) && <a href={pageHref("library") + `?present=${encodeURIComponent(present)}${at ? `&at=${encodeURIComponent(at)}` : ""}`} className="library-file is-present" onClick={(e) => { if (e.button || e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open(present, at); }}><MonitorPlay size={14} aria-hidden="true" />Present</a>}
@@ -454,12 +465,14 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
     try { await navigator.clipboard.writeText(link); setMessage("Link copied. Colleagues sign in with their school email to open it."); }
     catch { setMessage(`Copy this link: ${link}`); }
   }
+  const { pins } = useContext(PinContext);
   async function downloadUnit() {
     setMessage("Gathering the files…");
     try {
       const { zipSync } = await import("fflate");
       const entries: Record<string, Uint8Array> = {};
-      for (const r of items) for (const f of downloads(r.files)) {
+      // Each booklet as the copy this teacher uses (Your version), so a reprint matches the pupils' copies.
+      for (const r of items) for (const f of downloads(pinnedCopy(r, pins)?.files ?? r.files)) {
         const response = await fetch(fileHref(f));
         if (!response.ok) throw new Error(f.name);
         // Two files with one name would overwrite each other in the zip.
@@ -519,16 +532,14 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
       )}
       {picking && <RequestForm year={year} yearLabel={yearName(list, year)} unit={unit.code} picked={picking.filter((c) => open.includes(c))} onCancel={() => setPicking(null)}
         onSent={(_, words) => { setPicking(null); setMessage(words); fb.reload(); }} onPartly={(done) => { setPicking((p) => p?.filter((c) => !done.includes(c)) ?? null); fb.reload(); }} />}
-      {(ranges ?? [{ name: "", start: 0, end: rows.length - 1, from: "", to: "" }]).map((p) => {
-        const booklet = booklets.find((b) => (p.name ? b.part === p.name : !b.part)) ?? (ranges ? undefined : booklets[0]);
-        if (!booklet) return null;
-        return (
-          <div key={p.name || "whole"} className="library-part">
-            <div className="library-part-head"><span>{p.name ? `${p.name} · ${p.from} to ${p.to}` : "Unit booklet"}</span><Squares rows={rows.slice(p.start, p.end + 1)} /></div>
-            <BookletLine booklet={booklet} year={year} unit={unit.code} version={version} heading={p.name || unit.title} />
-          </div>
-        );
-      })}
+      {/* Unit booklets (Tim, 14 Dec 2026): one slim row each, above the lessons, like a lesson row. */}
+      {(() => {
+        const lines = (ranges ?? [{ name: "", start: 0, end: rows.length - 1, from: "", to: "" }]).flatMap((p) => {
+          const booklet = booklets.find((b) => (p.name ? b.part === p.name : !b.part)) ?? (ranges ? undefined : booklets[0]);
+          return booklet ? [<BookletLine key={p.name || "whole"} booklet={booklet} year={year} unit={unit.code} version={version} heading={p.name || unit.title} span={p.name ? `${p.from} to ${p.to}` : "whole unit"} />] : [];
+        });
+        return lines.length > 0 && <><h3 className="library-line-head">{lines.length === 1 ? "Unit booklet" : "Unit booklets"}<small>what gets printed</small></h3><ul className="library-rows is-booklets">{lines}</ul></>;
+      })()}
       {!items.length && <p className="library-hint">Nothing made yet for this {version === "Main" ? "unit" : "series"}. Its lessons are listed below.</p>}
       {canGrid && (
         <div className="library-rows-view" role="group" aria-label="Show lessons as">
@@ -540,7 +551,8 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
         {rows.map((row, i) => {
           const canAdapt = scheme && !!row.code && !!(row.resource || row.main);
           const pick = open.includes(row.code) ? { on: !!picking?.includes(row.code), picking: !!picking, toggle: () => (picking ? toggle(row.code) : setPicking([row.code])) } : undefined;
-          return <LessonLine key={row.code || row.resource?.id} row={row} year={year} unit={unit.code} version={version} part={ranges?.find((p) => p.start === i)?.name} pick={pick}
+          const part = ranges?.find((p) => p.start === i);
+          return <LessonLine key={row.code || row.resource?.id} row={row} year={year} unit={unit.code} version={version} part={part && { name: part.name, span: `${part.from} to ${part.to}` }} pick={pick}
             onAdapt={canAdapt ? () => setAdapt(adapt?.lesson === row.code ? null : { lesson: row.code }) : undefined} adapting={canAdapt && adapt?.lesson === row.code ? form(row.code, row.title) : null} />;
         })}
       </ul>}
@@ -797,15 +809,14 @@ function CommentCount({ thread, open, setOpen }: { thread?: Thread; open: boolea
 }
 
 type RowPick = { on: boolean; picking: boolean; toggle: () => void };
-function LessonLine({ row, year, unit, version, part, onAdapt, adapting, pick }: { row: LessonRow; year: number; unit: string; version: string; part?: string; onAdapt?: () => void; adapting?: React.ReactNode; pick?: RowPick }) {
-  const fb = useContext(FeedbackContext);
+function LessonLine({ row, year, unit, version, part, onAdapt, adapting, pick }: { row: LessonRow; year: number; unit: string; version: string; part?: { name: string; span: string }; onAdapt?: () => void; adapting?: React.ReactNode; pick?: RowPick }) {
   const r = row.resource;
   const [history, setHistory] = useState(false);
   return (
     <li className={`library-row is-${row.main ? "main" : row.state}${pick?.on ? " is-picked" : ""}`}>
-      {part && <p className="library-part-label">{part}</p>}
+      {part && <p className="library-part-label library-line-head">{part.name}<small>{part.span}</small></p>}
       {row.main ? <MainRow row={row} main={row.main} onAdapt={onAdapt} />
-        : r && row.code && !fb.off ? <MadeRow t={{ year, unit, version, lesson: row.code }} r={r} thread={row.thread} title={<><b>{row.code}</b> {row.title}</>} history={history} setHistory={setHistory} onAdapt={onAdapt} />
+        : r && row.code ? <UnitRow t={{ year, unit, version, lesson: row.code }} r={r} thread={row.thread} title={<><b>{row.code}</b> {row.title}</>} label={row.code} onAdapt={onAdapt} kind="lesson" />
         : <PlainRow row={row} t={{ year, unit, version, lesson: row.code || null }} history={history} setHistory={setHistory} onAdapt={onAdapt} pick={pick} />}
       {adapting}
     </li>
@@ -881,6 +892,155 @@ function MadeRow({ t, r, thread, title, history, setHistory, onAdapt, files }: {
   );
 }
 
+/**
+ * A small box that opens under its button and shuts on Escape, a tap elsewhere or a second tap (Tim, 14 Dec 2026: the
+ * state square and the version chip on each unit row).
+ */
+function useLittleBox() {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
+    const away = (e: PointerEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false); };
+    window.addEventListener("keydown", key, true);
+    document.addEventListener("pointerdown", away);
+    return () => { window.removeEventListener("keydown", key, true); document.removeEventListener("pointerdown", away); };
+  }, [open]);
+  return { open, setOpen, wrap };
+}
+
+/** Present opened with no copy named (a shared link, the Noticeboard) opens the copy this teacher chose, if older. */
+const pinnedAt = (list: Library, id: string, pins: LibraryPins) => { const r = list.resources.find((x) => x.id === id); const c = r && pinnedCopy(r, pins); return c && !c.current ? c.at : undefined; };
+const copyName = (c: BookletCopy) => versionTag(c) || day(c.updated);
+
+/**
+ * The version chip (Tim, 14 Dec 2026): the copy this teacher uses, "Your v1" once they have chosen one. Its box lists
+ * every copy with its files; "Use this one" keeps the row, its PDFs and Present on that copy until they choose
+ * another or "Always use the newest". Editors can also make an earlier copy current again for everyone.
+ */
+function VersionChip({ r, t, label }: { r: Resource; t: Target; label: string }) {
+  const { pins, pin } = useContext(PinContext);
+  const fb = useContext(FeedbackContext);
+  const box = useLittleBox();
+  const [message, setMessage] = useState("");
+  const copies = copiesOf(r);
+  const mine = pinnedCopy(r, pins);
+  const shown = mine ?? copies[0];
+  async function restore(updated: string) {
+    setMessage("Asking for it back…");
+    try { await fb.act({ action: "restore", year: t.year, unit: t.unit, version: t.version, lesson: r.lesson, updated }); setMessage("Queued for tonight's run: it comes back as the newest version, waiting for a check."); }
+    catch (e) { setMessage((e as Error).message); }
+  }
+  return (
+    <span ref={box.wrap} className="library-ver">
+      <button type="button" className={`library-ver-chip${mine ? " is-mine" : ""}`} aria-expanded={box.open} aria-label={`Versions of ${label}: ${mine ? `you use ${copyName(mine)}` : `newest, ${copyName(shown)}`}`} onClick={() => box.setOpen(!box.open)}>
+        {mine ? `Your ${copyName(mine)}` : copyName(shown)}<span aria-hidden="true"> ▾</span>
+      </button>
+      {box.open && (
+        <div className="library-ver-box" role="group" aria-label={`Versions of ${label}`}>
+          {copies.map((c, i) => {
+            const using = mine ? c.at === mine.at : false;
+            return (
+              <div key={c.at} className={`library-ver-row${using ? " is-using" : ""}`}>
+                <span className="library-ver-name"><b className="library-vnum">{copyName(c)}</b>{versionTag(c) && <span>{day(c.updated)}</span>}{i === 0 && <span className="library-current">Newest</span>}{c.note && <small>{c.note}</small>}</span>
+                <FileLinks files={c.files} present={r.id} at={c.current ? undefined : c.at} noEdit />
+                {using ? <span className="library-ver-using"><Check size={13} aria-hidden="true" />You use this one</span>
+                  : <button type="button" className="library-chip is-blue" onClick={() => { pin(r.id, c.at); box.setOpen(false); }}>Use this one</button>}
+                {fb.canAct && !c.current && r.lesson && <button type="button" className="library-chip" onClick={() => void restore(c.updated)}>Make current again</button>}
+              </div>
+            );
+          })}
+          {pins[r.id] ? <button type="button" className="library-link" onClick={() => { pin(r.id, undefined); box.setOpen(false); }}>Always use the newest</button> : <span className="library-hint">You see the newest copy.</span>}
+          <p className="library-hint">Printed one? Choose it with Use this one: the library keeps opening that copy, on every computer, even when a newer one comes. Newer copies stay here.</p>
+          {message && <p className="library-status" role="status">{message}</p>}
+        </div>
+      )}
+    </span>
+  );
+}
+
+/**
+ * A made lesson or unit booklet on the unit page (Tim, 14 Dec 2026, design G1): one line with the state square, code
+ * and title, the version chip, Present, Pupil PDF, Answers PDF and a violet Feedback button. The square opens the
+ * status switch; the title opens a strip with what it has, the check, Edit and Adapt.
+ */
+function UnitRow({ t, r, thread, title, label, onAdapt, kind }: { t: Target; r: Resource; thread?: Thread; title: React.ReactNode; label: string; onAdapt?: () => void; kind: "lesson" | "booklet" }) {
+  const fb = useContext(FeedbackContext);
+  const list = useContext(ListContext);
+  const { pins } = useContext(PinContext);
+  const s = useStatus(t, r, thread);
+  const [strip, setStrip] = useState(false);
+  const square = useLittleBox();
+  const found = fb.rebuilt.get(threadKey(t.year, t.unit, t.version, t.lesson, t.booklet));
+  const rebuilt = found && !found.checked && !thread && !r.checked && found.updated === r.updated ? found : undefined;
+  const [changed, setChanged] = useState(false);
+  const mine = pinnedCopy(r, pins);
+  const older = !!mine && !mine.current;
+  const edit = editHref(r);
+  const n = thread?.comments.length ?? 0;
+  const facts = list && r.details ? cardFacts(list, r, fb.canAct) : null;
+  const feedback = () => (thread ? s.setOpen(!s.open) : s.open ? s.close() : s.pick("feedback"));
+  return (
+    <>
+      <div className="library-urow">
+        <span ref={square.wrap} className="library-ustate">
+          {fb.off ? <i className={`library-sq is-${r.status}`} title={stateNames[r.status]} aria-hidden="true" /> : <button type="button" className={`library-sq-button is-${s.status}`} aria-expanded={square.open} aria-label={`${stateNames[s.status]}: change the status of ${label}`} title={stateNames[s.status]} onClick={() => square.setOpen(!square.open)}>
+            <i className={`library-sq is-${s.status}`} aria-hidden="true" />
+          </button>}
+          {square.open && !fb.off && (
+            <div className="library-ustate-box">
+              <StatusSwitch status={s.status} queued={!!thread?.queued} busy={s.busy} label={label} onPick={(to) => { s.pick(to); square.setOpen(false); }} />
+              <span className={`library-row-state is-${s.status}`}>{s.who}</span>
+              {older && <span className="library-hint">This is the check on the newest copy ({copyName(copiesOf(r)[0])}), not on {copyName(mine!)}, the one you use.</span>}
+            </div>
+          )}
+        </span>
+        <button type="button" className="library-uname" aria-expanded={strip} aria-label={`${label}: details`} onClick={() => setStrip(!strip)}>
+          <span className="library-uname-text">{title}</span>
+          <ModelPill r={r} />
+          <span className="library-umore" aria-hidden="true">{strip ? "▴ less" : "▾ details"}</span>
+        </button>
+        <span className="library-utools">
+          <VersionChip r={r} t={t} label={label} />
+          <FileLinks files={mine?.files ?? r.files} present={r.id} at={mine && !mine.current ? mine.at : undefined} noEdit />
+          {!fb.off && <button type="button" className="library-fb-button" aria-expanded={s.open} aria-label={`Feedback on ${label}${n ? `: ${n} comment${n === 1 ? "" : "s"}` : ""}`} onClick={feedback}><MessageSquare size={14} aria-hidden="true" />Feedback{n > 0 && <b>{n}</b>}</button>}
+        </span>
+      </div>
+      {strip && (
+        <div className="library-strip" role="group" aria-label={`${label} details`}>
+          <div className="library-strip-part"><b>State</b><span className={`library-row-state is-${s.status}`}>{s.who}</span></div>
+          {older && <p className="library-hint library-strip-note">You use {copyName(mine!)}. The state, check and feedback here are for the newest copy, {copyName(copiesOf(r)[0])}.</p>}
+          {!fb.off && <div className="library-strip-part"><b>Check</b><StatusSwitch status={s.status} queued={!!thread?.queued} busy={s.busy} label={label} onPick={s.pick} /></div>}
+          {(edit || onAdapt) && <div className="library-strip-part"><b>Change</b>
+            {edit && <a href={edit} className="library-file is-edit" aria-label={`Edit ${r.title} in the Booklet builder`}><PencilLine size={13} aria-hidden="true" /> Edit</a>}
+            {onAdapt && <button type="button" className="library-chip is-blue" onClick={onAdapt}><SlidersHorizontal size={13} aria-hidden="true" />Adapt</button>}
+          </div>}
+          {facts && <div className="library-strip-facts"><b>{kind === "lesson" ? "This lesson" : "This booklet"}</b><FactRows facts={facts.facts} />{facts.build.length > 0 && <><b>Build (editors only)</b><FactRows facts={facts.build} /></>}</div>}
+        </div>
+      )}
+      {rebuilt && (
+        <div className="library-rebuilt">
+          <span className="library-rebuilt-chip"><RotateCcw size={13} aria-hidden="true" />{rebuilt.built ? "Built from your request" : "Rebuilt from your feedback"}</span>
+          <span className="library-row-state">{versionTag(r) ? `${versionTag(r)} is ready` : `${day(rebuilt.updated)} · ready for you to look at`}</span>
+          <button type="button" className="library-link is-teal" aria-expanded={changed} onClick={() => setChanged(!changed)}>What changed</button>
+          {changed && (
+            <div className="library-rebuilt-changed">
+              {rebuilt.note && <p>{rebuilt.note}</p>}
+              {rebuilt.mine.length > 0 && <span className="library-who">Your comment{rebuilt.mine.length === 1 ? "" : "s"}, {day(rebuilt.mine[0].when)}</span>}
+              {rebuilt.mine.map((c, i) => <q key={i}>{c.text}</q>)}
+              <p className="library-hint">Tap the square and Checked if it is right now, or Feedback to ask for more. The earlier version is under the version button.</p>
+            </div>
+          )}
+        </div>
+      )}
+      {s.confirm}
+      {s.message && <p className="library-status" role="status">{s.message}</p>}
+      {s.open && <ThreadView target={t} thread={thread} onSent={s.onSent} onClose={s.close} />}
+    </>
+  );
+}
+
 /** A lesson not made yet (anyone can ask for it), or a row when feedback is off. */
 function PlainRow({ row, t, history, setHistory, onAdapt, pick }: { row: LessonRow; t: Target; history: boolean; setHistory: (v: boolean) => void; onAdapt?: () => void; pick?: RowPick }) {
   const fb = useContext(FeedbackContext);
@@ -913,16 +1073,14 @@ function PlainRow({ row, t, history, setHistory, onAdapt, pick }: { row: LessonR
 }
 
 /** A unit booklet: its own cover, contents, topic pages and assembly, checked and commented on apart from its lessons. */
-function BookletLine({ booklet, year, unit, version, heading }: { booklet: Resource; year: number; unit: string; version: string; heading: string }) {
+function BookletLine({ booklet, year, unit, version, heading, span }: { booklet: Resource; year: number; unit: string; version: string; heading: string; span: string }) {
   const fb = useContext(FeedbackContext);
   const name = bookletName(booklet);
   const thread = fb.threads.get(threadKey(year, unit, version, null, name));
-  const [history, setHistory] = useState(false);
-  if (fb.off) return <FileLinks files={booklet.files} resource={booklet} present={booklet.id} />;
   return (
-    <div className={`library-row is-booklet is-${thread ? "feedback" : booklet.status}`}>
-      <MadeRow t={{ year, unit, version, lesson: null, booklet: name }} r={booklet} thread={thread} title={<><BookOpen size={15} aria-hidden="true" /> <b>Whole booklet</b> {heading}</>} history={history} setHistory={setHistory} />
-    </div>
+    <li className={`library-row is-booklet is-${thread ? "feedback" : booklet.status}`}>
+      <UnitRow t={{ year, unit, version, lesson: null, booklet: name }} r={booklet} thread={thread} title={<><BookOpen size={15} aria-hidden="true" /> <b>{heading}</b> <span className="library-booklet-span">{span}</span></>} label={`Whole booklet ${heading}`} kind="booklet" />
+    </li>
   );
 }
 

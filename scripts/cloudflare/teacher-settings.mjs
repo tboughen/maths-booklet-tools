@@ -15,6 +15,10 @@ const house = (h) => !!h && typeof h === 'object' && !Array.isArray(h) && Object
   && optional(h.style, s => s === 'standard' || s === 'large') && optional(h.lines, l => l === 'normal' || l === 'bold');
 const modelTools = (m) => !!m && typeof m === 'object' && !Array.isArray(m) && Object.keys(m).every(k => k === 'after' || k === 'speed')
   && optional(m.after, a => a === 'stay' || a === 'hide') && optional(m.speed, v => v === 'normal' || v === 'slow' || v === 'off');
+// The copy of each library booklet a teacher uses (Tim, 14 Dec 2026): resource id to build stamp (src/site/siteSettings.ts).
+export const pinLimit = 100;
+const pins = (p) => !!p && typeof p === 'object' && !Array.isArray(p) && Object.keys(p).length <= pinLimit
+  && Object.entries(p).every(([id, at]) => /^[A-Za-z0-9._-]{1,64}$/.test(id) && typeof at === 'string' && /^[A-Za-z0-9.:+_-]{1,40}$/.test(at));
 export const classLimit = 40;
 const classCode = /^[A-Z0-9]{1,12}$/, yearName = /^\d{4}-\d{2}$/;
 const isoTime = (t) => typeof t === 'string' && t.length <= 40 && !Number.isNaN(Date.parse(t));
@@ -41,7 +45,8 @@ export function soundSettings(s) {
     && optional(s.favouriteTools, toolList)
     && optional(s.houseStyle, house)
     && optional(s.classes, classList)
-    && optional(s.modelTools, modelTools);
+    && optional(s.modelTools, modelTools)
+    && optional(s.libraryPins, pins);
 }
 
 /** Only the parts the site knows are kept, so an old or odd client cannot grow the file. */
@@ -54,6 +59,7 @@ function kept(s) {
   if (s.houseStyle !== undefined) out.houseStyle = { ...(s.houseStyle.style ? { style: s.houseStyle.style } : {}), ...(s.houseStyle.lines ? { lines: s.houseStyle.lines } : {}) };
   if (s.classes !== undefined) out.classes = s.classes.map(c => ({ code: c.code, year: c.year, ...(c.share ? { share: true } : {}), ...(c.sharedAt ? { sharedAt: c.sharedAt } : {}) }));
   if (s.modelTools !== undefined) out.modelTools = { ...(s.modelTools.after ? { after: s.modelTools.after } : {}), ...(s.modelTools.speed ? { speed: s.modelTools.speed } : {}) };
+  if (s.libraryPins !== undefined) out.libraryPins = Object.fromEntries(Object.entries(s.libraryPins));
   return out;
 }
 

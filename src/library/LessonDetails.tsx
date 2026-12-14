@@ -23,7 +23,7 @@ export function ModelPill({ r }: { r: Resource }) {
 
 const factClass = (f: Fact) => (f.missing ? "is-missing" : f.unknown ? "is-unknown" : undefined);
 
-function FactRows({ facts }: { facts: Fact[] }) {
+export function FactRows({ facts }: { facts: Fact[] }) {
   return <dl>{facts.map((f) => <div key={f.label} className={factClass(f)}><dt>{f.label}</dt><dd>{f.text}</dd></div>)}</dl>;
 }
 

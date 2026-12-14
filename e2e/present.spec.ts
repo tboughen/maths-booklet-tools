@@ -183,12 +183,13 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(page).toHaveURL(/\/library\?year=9&unit=A7$/);
 });
 
-test("an earlier build opens from the history, and a missing booklet says so", async ({ page }) => {
+test("an earlier build opens from the version list, and a missing booklet says so", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7");
   const a704 = page.locator(".library-rows > li").filter({ hasText: "A7.04" });
-  await a704.getByRole("button", { name: "1 earlier version" }).click();
-  await a704.locator(".library-history-row").nth(1).getByRole("link", { name: "Present" }).click();
+  // Earlier copies are listed under the row's version chip (Tim, 14 Dec 2026).
+  await a704.locator(".library-ver-chip").click();
+  await a704.locator(".library-ver-row").nth(1).getByRole("link", { name: "Present" }).click();
   await expect(page).toHaveURL(/present=y9-a7-04-lesson-booklet&at=/);
   await expect(page.locator(".present-version select option:checked")).toContainText("(earlier)");
   await page.goto("/library?year=9&present=gone");
