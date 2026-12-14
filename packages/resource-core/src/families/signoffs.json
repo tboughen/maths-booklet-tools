@@ -1446,6 +1446,142 @@
     "forTim": [],
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
   },
+  "np17.07-direct-formula": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-14"
+    },
+    "forTim": []
+  },
+  "np17.08-power-formula": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 25,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-14"
+    },
+    "forTim": []
+  },
+  "np17.09-inverse-formula": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "np17.10-inverse-power-formula": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 25,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "np17.11-change-effect": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 13,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "np17.11-which-model": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 10
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "np17.12-rest-in-ratio": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "np17.12-share-spend": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
   "np17.14-pressure": {
     "version": 3,
     "date": "2026-12-12",
