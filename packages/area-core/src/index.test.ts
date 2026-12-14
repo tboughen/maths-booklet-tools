@@ -214,6 +214,8 @@ describe("label spacing (a13.05 sign-off, 13 Dec 2026)", () => {
     const svg = core.textSvg("x + 8", 20, 10, 4);
     const texts = [...svg.matchAll(/<text\b([^>]*)>([^<]*)<\/text>/g)];
     expect(texts.map((t) => t[2])).toEqual(["x", " + 8"]);
-    for (const t of texts) expect(t[1]).toContain('xml:space="preserve"');
+    // Only a run with a space at its edge needs it, so labels without one keep their bytes.
+    expect(texts[0][1]).not.toContain("xml:space");
+    expect(texts[1][1]).toContain('xml:space="preserve"');
   });
 });

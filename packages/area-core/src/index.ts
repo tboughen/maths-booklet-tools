@@ -664,9 +664,10 @@ export function textSvg(t: string, x: number, cy: number, font: number, fill = "
   for (const r of parts) {
     const w = runWidth(r, font);
     if ("text" in r) {
-      // Each run is its own <text> placed at its measured left edge: keep its spaces, or "x + 8" prints "x+ 8"
-      // (SVG drops a text element's leading space by default).
-      out.push(`<text x="${n(left)}" y="${n(base)}" font-family="${FAMILY}" font-size="${n(font)}"${r.italic ? ' font-style="italic"' : ""} fill="${fill}" xml:space="preserve">${esc(r.text)}</text>`);
+      // Each run is its own <text> placed at its measured left edge: a run that starts or ends with a space keeps
+      // it, or "x + 8" prints "x+ 8" (SVG drops a text element's edge spaces by default).
+      const keep = /^\s|\s$/.test(r.text) ? ' xml:space="preserve"' : "";
+      out.push(`<text x="${n(left)}" y="${n(base)}" font-family="${FAMILY}" font-size="${n(font)}"${r.italic ? ' font-style="italic"' : ""} fill="${fill}"${keep}>${esc(r.text)}</text>`);
     } else {
       const mid = left + w / 2;
       out.push(
