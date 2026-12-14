@@ -135,6 +135,24 @@ test.describe("question viewer annotations", () => {
     await expect.poll(async () => (await ink(page).first().boundingBox())!.width).toBeGreaterThan(before.width * 1.8);
   });
 
+  test("the pen writes on the worked solution too, its ink kept apart from the question's and through Step by step", async ({ page }) => {
+    await open(page);
+    await showOnly(page, "Worked solution");
+    // The surface that carries working (a stem cut may have none).
+    const surface = page.locator(".qb-worked-surface:has(.qb-worked-ink svg)").first();
+    await expect(surface).toBeVisible();
+    await page.keyboard.press("p");
+    const box = (await surface.boundingBox())!;
+    await page.mouse.move(box.x + 60, box.y + 60); await page.mouse.down(); await page.mouse.move(box.x + 260, box.y + 100, { steps: 8 }); await page.mouse.up();
+    await expect(surface.locator(".qb-annotations[data-strokes='1']")).toHaveCount(1);
+    await page.getByRole("button", { name: "Step by step" }).click();
+    await expect(surface.locator(".qb-annotations[data-strokes='1']")).toHaveCount(1);
+    await showOnly(page, "Question");
+    await expect(page.locator(".qb-stage .qb-annotations[data-strokes='1']")).toHaveCount(0);
+    await showOnly(page, "Worked solution");
+    await expect(page.locator(".qb-worked-surface .qb-annotations[data-strokes='1']")).toHaveCount(1);
+  });
+
   test("Escape puts the pen down before leaving Display", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Display" }).click();

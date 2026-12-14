@@ -68,6 +68,16 @@ test.describe("question bank: open a paper", () => {
     await expect(page.getByRole("region", { name: "Your paper" }).getByRole("status").first()).toContainText("21 distinct questions · 80 marks");
   });
 
+  test("Export this paper keeps the paper's own question order", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto("/question-bank?paper=1MA1_JUN_2018_1H");
+    await page.getByRole("button", { name: "Export this paper" }).click();
+    const rows = page.getByRole("dialog").locator(".qb-paper-review-row strong");
+    await expect(rows.first()).toHaveText("1. June 2018 1H Q1");
+    const order = (await rows.allTextContents()).map(text => Number(/Q(\d+)/.exec(text)![1]));
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
   test("Paper Builder can start from a whole paper", async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.goto("/question-bank?bankView=topics&tier=F&calc=no");
