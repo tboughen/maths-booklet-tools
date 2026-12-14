@@ -878,16 +878,25 @@ function decLineCard(v: DecLineV, help: Help, template?: Card): Card {
   // Level 4's key step is what one interval is worth, so its help never says it.
   const full = v.level === 4 ? [text(`${intervals} Work out what one interval is worth.`)] : [text(`${intervals} Each interval is worth ${stepText(s)}.`)];
   const frame = [line(stepText(s), "Each interval is worth")];
-  const ln = (o: Partial<LineSpec>) => numberLine({ min: s.min, max: s.max, step: s.step, dp: s.dp, labelEvery: s.labelEvery, ...o });
+  // A silent starter's slot (Tim, 13 Dec 2026): a pupil who READS the arrow counts the drawn intervals, never measures,
+  // so a line of at most 10 intervals prints 6 cm long (still more than 4 mm an interval, labels at 11 pt). A line pupils
+  // mark (level 3), or one of 20 intervals, keeps its true size.
+  const short = starterOf(template) && v.level !== 3 && (s.max - s.min) / s.step <= 10;
+  const ln = (o: Partial<LineSpec>) => numberLine({ min: s.min, max: s.max, step: s.step, dp: s.dp, labelEvery: s.labelEvery, ...(short ? { widthCm: STARTER_LINE_CM } : {}), ...o });
   if (v.level === 3) {
     return card([text(`Mark ${v.at.map((u) => plain(u, s.dp)).join(" and ")} on the number line with a dot.`), ...byHelp(help, full, frame), ln({ points: v.at })]);
   }
-  return card([...ask(template, "Write down the number the arrow points to."), ...byHelp(help, full, frame), ln({ markers: [{ u: v.at[0] }] }), line(plain(v.at[0], s.dp))]);
+  // A starter asks in one line of the slot.
+  return card([...ask(template, short ? "What number is at the arrow?" : "Write down the number the arrow points to."), ...byHelp(help, full, frame), ln({ markers: [{ u: v.at[0] }] }), line(plain(v.at[0], s.dp))]);
 }
+
+/** A starter's shorter number line, for reading an arrow on a line of at most 10 intervals. */
+const STARTER_LINE_CM = 6;
 
 export const decimalLine: QuestionFamily<DecLineV> = {
   id: "np3.03-number-line",
   version: 1,
+  starterForm: true,
   objective: "NP3.03",
   title: "Read and mark decimals on a number line",
   levels: [
