@@ -57,10 +57,10 @@ function terms(v: DotsValues): [Term, Term] {
 const alone = (t: Term) => termText(t.c, t.v, true);
 /** A term with its sign always shown, as grid edges and cells write it: +5, −3x. */
 const signedCell = (c: number, v: string) => (c < 0 ? "-" : "+") + termText(Math.abs(c), v, true);
-/** A product of two terms (coefficients multiplied, letters side by side, squared when the same). */
+/** A product of two terms (coefficients multiplied, letters in alphabetical order, squared when the same): the two
+ * middle cells read +5xy and −5xy, never −5yx, so pupils see them cancel. */
 function times(a: Term, b: Term): Term {
-  const letters = a.v && a.v === b.v ? sq(a.v) : a.v + b.v;
-  return { c: a.c * b.c, v: letters };
+  return { c: a.c * b.c, v: monomial(a.v + b.v) };
 }
 const bracket = (F: Term, S: Term, sign: 1 | -1) => `(${alone(F)} ${sign > 0 ? "+" : "-"} ${alone(S)})`;
 /** The expanded form F² − S² from the squares (the answer's way). */
@@ -131,7 +131,7 @@ function drawDots(r: Random, level: number, factorising: boolean): DotsValues {
     const [u, w] = r.pick(PAIRS);
     return { ...base, p: r.chance(0.3) ? 1 : r.int(1, 6), u, q: r.chance(0.3) ? 1 : r.int(1, 7), w };
   }
-  return { ...base, k: r.pick(FACTORS), p: r.chance(0.7) ? 1 : r.int(2, 3), u: pickLetter(r), q: r.int(1, 10) };
+  return { ...base, k: r.pick(FACTORS), p: r.chance(0.7) ? 1 : r.int(2, 3), u: pickLetter(r), q: r.chance(0.06) ? 1 : r.int(2, 10) };
 }
 
 function dotsProblems(v: DotsValues, level: number, factorising: boolean): string[] {

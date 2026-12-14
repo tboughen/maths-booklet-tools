@@ -150,4 +150,21 @@ describe("A13.04 difference of two squares: hand-worked answers", () => {
     expect(plain(part.items[0]).text).toBe("*x*^2 − 9");
     expect(part.items.some((x) => x.type === "table")).toBe(false);
   });
+
+  it("writes every two-letter grid term in alphabetical order, so the middle cells cancel", () => {
+    for (const fam of [expandDots, factoriseDots] as QuestionFamily<DotsValues>[]) {
+      for (let i = 0; i < 200; i++) {
+        const q = makeQuestion(fam, 4, `abc${i}`, { template: { title: "", items: [], help: "full" } as unknown as Card });
+        const answers = { title: "", items: [], help: "frame" } as unknown as Card;
+        for (const c of [q.card, fam.card(q.values, answers, 4)]) {
+          for (const t of gridOf(c).rows.flat().map((x) => x.text.replace(/[\s*^0-9+−-]/g, ""))) {
+            expect(t, `${fam.id} ${i}`).toBe([...t].sort().join(""));
+          }
+        }
+      }
+    }
+    const e = gridOf(expandDots.card(V({ u: "d", w: "c", p: 1, q: 2 }), undefined, 4)).rows.map((r) => r.map((x) => x.text.trim()));
+    expect(e[1][2]).toBe("−2*cd*");
+    expect(e[2][1]).toBe("+2*cd*");
+  });
 });
