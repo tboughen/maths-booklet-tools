@@ -10,12 +10,12 @@ const files = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
   return /\.tsx?$/.test(n) && !/\.test\.tsx?$/.test(n) ? [p] : [];
 });
 // Visible text, labels and titles: JSX text, and string or template literals that start with a capital word.
-const shown = /(>\s*(Exit |Back to )?Display\b[^<{]*<)|(["`](Exit |Back to |Leave )?Display( controls| [$A-Z]|["`]))|(exit Display|leave Display|in its Display)/;
+const shown = /(>\s*(Exit |Back to )?Display\b[^<{]*<)|(["'`](Exit |Back to |Leave )?Display( controls|[ ·,.] ?[$A-Z·]|["'`]))|((exit|leave|in|in its|into|from) Display\b)/;
 
 describe("Present naming", () => {
   it("never shows the word Display for full-screen teaching", () => {
     const hits = files("src").flatMap((f) => readFileSync(f, "utf8").split("\n").map((line, i) => ({ f, i: i + 1, line }))
-      .filter(({ line }) => !/^\s*(\/\/|\*|\/\*)/.test(line) && shown.test(line))
+      .filter(({ line }) => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(line) && shown.test(line))
       .map(({ f, i }) => `${f}:${i}`));
     expect(hits).toEqual([]);
   });
