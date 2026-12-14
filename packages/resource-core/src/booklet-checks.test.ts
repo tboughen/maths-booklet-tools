@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { a7Booklet } from "./booklet-fixtures";
-import { lessonChecks, scriptChecks, svgPlainText } from "./booklet-checks";
+import { lessonChecks, POINT_MOVES, scriptChecks, svgPlainText } from "./booklet-checks";
 import { renderBooklet, singleLessonBooklet } from "./booklet-render";
 import { lessonLabels, validateBooklet, type Booklet } from "./booklet";
 import * as angles from "../../angle-core/src/index";
@@ -128,6 +128,17 @@ describe("booklet build checks, shared by the build script and the Booklet build
     const b = structuredClone(one());
     b.document.lessons[0].sections[0].instruction = "Count across the grid.";
     expect(lessonChecks({ booklet: b, working: [] }, 0).findings.some((f) => f.check === "L14")).toBe(true);
+  });
+
+  it("N54: the decimal point never moves, the digits do (Tim, 14 Dec 2026)", () => {
+    for (const said of ["The point moves: 4 places left", "the point moves 5 places right", "Move the decimal point two places.", "the decimal point moves",
+      "moves the point the wrong way", "count the places the point moves 3", "I count the places the point moves."])
+      expect(POINT_MOVES.test(said), said).toBe(true);
+    for (const fine of ["The digits move: 4 places left", "A point moves so that it is always 3 cm from A.", "the point goes on B", "Plot the point (2, 3).", "after the decimal point"])
+      expect(POINT_MOVES.test(fine), fine).toBe(false);
+    const b = structuredClone(one());
+    b.document.lessons[0].sections[0].instruction = "The point moves 2 places right.";
+    expect(lessonChecks({ booklet: b, working: [] }, 0).findings.some((f) => f.check === "N54")).toBe(true);
   });
 });
 

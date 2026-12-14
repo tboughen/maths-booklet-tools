@@ -40,6 +40,12 @@ export interface ScriptCheckInput {
 }
 
 export const RULER = "Draw with a ruler and a pencil. Write with a pen.";
+/**
+ * N54: words saying the decimal point moves ("the point moves 4 places left", "move the decimal point"). A point on a
+ * diagram that moves (loci) is not caught: the words must name the decimal point, a number of places or a direction.
+ */
+export const POINT_MOVES =
+  /\bdecimal point (?:moves?|moved|moving|goes|jumps?|shifts?|hops?)\b|\b(?:moves?|moved|moving|shifts?|shifting|jumps?) the decimal point\b|\bpoint (?:moves?|moved|moving|goes|jumps?|shifts?|hops?)\s*(?::|\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|a|\d+) places?\b|(?:to the )?(?:left|right)\b)|\bplaces? the point (?:moves?|moved|goes)\b|\b(?:moves?|moved|moving) the point (?:the (?:wrong|right) way|\d|(?:to the )?(?:left|right))/i;
 const strip = (t: unknown) =>
   String(t ?? "")
     .replace(/(\d)([½¼¾⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, "$1 $2")
@@ -705,6 +711,11 @@ export function lessonChecks(source: LessonSource, li: number, options: { pupilT
   const text = options.pupilText ?? svgPlainText(pages.pupil);
   if (/\bacross\b/i.test(text)) fail("L14", "lesson", 'The pupil copy says "across"; the school says "right".');
   if (/mini[\s-]*whiteboard/i.test(text)) fail("N14", "lesson", 'The pupil copy says "mini whiteboard"; the heading is "Multiple choice questions" (N14).');
+  // N54 (Tim, 14 December 2026): the school teaches that the decimal point never moves; the digits move places.
+  for (const [view, words] of [["pupil", text], ["answers", svgPlainText(pages.answers)]] as const) {
+    const said = POINT_MOVES.exec(words.replace(/\s+/g, " "));
+    if (said) fail("N54", `${view} copy`, `"${said[0].trim()}": the decimal point never moves; say the digits move places (N54).`);
+  }
   try {
     const sc = scriptChecks({ source, lesson, lessonNumber: (source.lessonNumber ?? 1) + li, pages });
     // N51 needs the build tools (launchlib.py, check-launches.mjs): in the editor it is a warning, never a failing count.
