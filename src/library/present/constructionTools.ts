@@ -81,6 +81,14 @@ const pause = (d: number): Segment => ({ d, run: () => {} });
 /** The ruler slides down off the drawing and fades, so the construction shows (Tim, 12 Dec 2026). */
 const away = (f: Frame, d: number) => tween(d, (s) => ({ rul: { y: Math.max(s.rul.y, f.box.bottom) + 25 * f.k, vis: 0 } }));
 
+/** The compasses slide down off the drawing and fade, as the ruler does. */
+const packUp = (f: Frame, d: number) => tween(d, (s) => ({ comp: { y: Math.max(s.comp.y, f.box.bottom) + 25 * f.k, vis: 0 } }));
+
+/** The pen's ruler and compasses as they were before the board's first animated step, put back when the board closes. */
+let entry: Pick<MathsToolsState, "ruler" | "compasses"> | null = null;
+/** The tools to put back as the board closes (none when nothing animated), and forget them. */
+export function toolsBeforeBoard() { const e = entry; entry = null; return e; }
+
 /**
  * The segments that play one step's moves from the scene `s`. `last`: the construction's last step, after which the
  * ruler goes back below the drawing.
@@ -127,7 +135,8 @@ export function stepSegments(moves: ToolMove[], f: Frame, last: boolean): Segmen
     }
   }
   // The step's own frame shows as the ruler goes, so nothing drawn vanishes while it slides away.
-  if (last) out.push({ d: 0, reveal: true, run: () => {} }, away(f, 800));
+  // After the last step both tools go, so the finished construction shows (Tim, 14 Dec 2026).
+  if (last) out.push({ d: 0, reveal: true, run: () => {} }, away(f, 800), packUp(f, 800));
   return out;
 }
 
@@ -182,11 +191,9 @@ export function toolsSetting(): Required<ModelToolsSetting> {
  */
 export function useConstructionTools(tools: PenTools | undefined) {
   const [scene, setScene] = useState<ToolScene | null>(null);
-  const run = useRef<{ raf: number; segments: Segment[]; i: number; t0: number | null; ctx: unknown; s: ToolScene; done: () => void; frame: Frame; shown: boolean; before: Pick<MathsToolsState, "ruler" | "compasses"> } | null>(null);
+  const run = useRef<{ raf: number; segments: Segment[]; i: number; t0: number | null; ctx: unknown; s: ToolScene; done: () => void; frame: Frame; shown: boolean } | null>(null);
   const toolsRef = useRef(tools); toolsRef.current = tools;
   const held = useRef<ToolScene | null>(null);
-  /** The pen's own tools from before a step cut short by the next one, which carries them on. */
-  const carried = useRef<Pick<MathsToolsState, "ruler" | "compasses"> | null>(null);
 
   /** The scene to start from: the pen's tools where they lie, else the last scene, else resting by the drawing. */
   const startScene = (f: Frame): ToolScene => {
@@ -210,14 +217,14 @@ export function useConstructionTools(tools: PenTools | undefined) {
     run.current = null;
     // Cut short by the next step: that step carries on from here, so nothing goes to the pen in between.
     const shown = () => { if (!r.shown) { r.shown = true; r.done(); } };
-    if (!handOver) { carried.current = r.before; return { ...r.s, comp: { ...r.s.comp }, rul: { ...r.s.rul }, ink: [], pen: null }; }
+    if (!handOver) return { ...r.s, comp: { ...r.s.comp }, rul: { ...r.s.rul }, ink: [], pen: null };
     const s = r.s, after = toolsSetting().after, pen = toolsRef.current, origin = toolsOrigin();
     s.ink = []; s.pen = null;
     // Hidden, the teacher's own ruler and compasses come back where they were.
-    if (after === "hide") { held.current = null; setScene(null); if (pen && (r.before.ruler || r.before.compasses)) pen.set({ ...pen.state, ...r.before }); }
+    if (after === "hide") { held.current = null; setScene(null); if (pen && entry) pen.set({ ...pen.state, ruler: entry.ruler, compasses: entry.compasses }); }
     else if (pen && origin) {
       const flip: 1 | -1 = s.comp.f >= 0 ? 1 : -1;
-      pen.set({ ...pen.state, ruler: s.rul.vis > 0.5 ? { x: s.rul.x - origin[0], y: s.rul.y - origin[1], t: s.rul.t } : r.before.ruler, compasses: { x: s.comp.x - origin[0], y: s.comp.y - origin[1], r: Math.round(s.comp.r), a: s.comp.a, flip } });
+      pen.set({ ...pen.state, ruler: s.rul.vis > 0.5 ? { x: s.rul.x - origin[0], y: s.rul.y - origin[1], t: s.rul.t } : entry?.ruler, compasses: s.comp.vis > 0.5 ? { x: s.comp.x - origin[0], y: s.comp.y - origin[1], r: Math.round(s.comp.r), a: s.comp.a, flip } : entry?.compasses });
       held.current = null; setScene(null);
     } else { held.current = { ...s, comp: { ...s.comp }, rul: { ...s.rul } }; setScene(held.current); }
     shown();
@@ -228,11 +235,12 @@ export function useConstructionTools(tools: PenTools | undefined) {
     const going = finish(!segments.length);
     if (!segments.length) { done(); return; }
     const s = going ? { ...going, k: f.k } : startScene(f);
-    const pen = toolsRef.current, before = going && carried.current ? carried.current : { ruler: pen?.state.ruler, compasses: pen?.state.compasses };
+    const pen = toolsRef.current;
+    if (!entry) entry = { ruler: pen?.state.ruler, compasses: pen?.state.compasses };
     // The pen's ruler and compasses become the moving ones for the step.
     if (pen && (pen.state.ruler || pen.state.compasses)) pen.set({ ...pen.state, ruler: undefined, compasses: undefined });
     const rate = speed === "slow" ? 0.6 : 1;
-    run.current = { raf: 0, segments, i: 0, t0: null, ctx: null, s, done, frame: f, shown: false, before };
+    run.current = { raf: 0, segments, i: 0, t0: null, ctx: null, s, done, frame: f, shown: false };
     // No motion: the tools go straight to where the step leaves them.
     if (speed === "off") { finish(); return; }
     const tick = (ts: number) => {
@@ -252,7 +260,8 @@ export function useConstructionTools(tools: PenTools | undefined) {
   }, [finish]);
   // A board closed mid-step leaves nothing behind.
   // A board closed mid-step hands the tools back where they are, so the teacher's ruler and compasses are never lost.
-  useEffect(() => () => { finish(); }, [finish]);
+  // The board puts the teacher's own tools back as it closes (toolsBeforeBoard), so a step cut short just stops.
+  useEffect(() => () => { if (run.current) cancelAnimationFrame(run.current.raf); run.current = null; }, []);
   // The pen coming out takes over tools left on the board.
   const penOut = !!tools;
   useEffect(() => {
