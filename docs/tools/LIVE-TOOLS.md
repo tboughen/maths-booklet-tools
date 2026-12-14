@@ -1,5 +1,11 @@
 # Live tools
 
+> **One name: Present (Tim, 14 Dec 2026).** The full-screen teaching mode is called **Present** everywhere a teacher
+> sees it: the Resource library, the Present page's own button, the Question Bank, Live tools, Exit Present and the
+> help text. Every button that opens it uses the `MonitorPlay` icon and navy (`.qb-present`, `--md-navy`), the colour
+> of the ribbon. Older notes below, and names in the code (`DisplayRibbon`, `display` state), still say Display; they
+> mean the same mode. Don't bring the word Display back into the interface (the Calculator display tool is unrelated).
+
 Live tools are for working in front of a class, not for printing: a net that folds up off the board, a
 straight-line graph that grows from its table. The page is `/live-tools` (`src/live/`). It is not a home card or a top-bar link: the home cards and the bar
 stay as they are (Tim), and a ninth link made the bar overflow at 1366 × 768. Lessons open it, or type the address. A lesson opens the
@@ -74,7 +80,7 @@ learns one set of controls:
 - With the pen out, the pen draws over everything on the board; the foot's buttons still work. The rail's Move hand
   lets the board be touched (turn a net, tap a cell) without putting the pen away.
 
-The Live tools page shows the same board. Its `Display` button puts it full screen with the pen rail and the Display
+The Live tools page shows the same board. Its `Present` button puts it full screen with the pen rail and the Display
 ribbon's clock (no pages, no answers); Exit or Escape (pen down) comes back. That ink is kept on the device, one layer
 a tool.
 

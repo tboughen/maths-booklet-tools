@@ -69,7 +69,7 @@ export function LiveDisplay({ tool, title, view, onView, onExit }: { tool: LiveT
 
   const strokes = layerOf(ink, key).strokes;
   return (
-    <div ref={root} className="present is-display has-ribbon live-display" role="region" aria-label={`Display ${title}`}>
+    <div ref={root} className="present is-display has-ribbon live-display" role="region" aria-label={`Present ${title}`}>
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
           <div className="present-stage-wrap">

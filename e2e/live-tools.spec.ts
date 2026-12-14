@@ -51,8 +51,8 @@ test("Display puts the board full screen with the pen rail and the clock, named 
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/live-tools?live=graph&m=2&c=1&from=-2&to=3");
   await page.getByRole("button", { name: "Next value" }).click();
-  await page.getByRole("button", { name: "Display" }).click();
-  const shown = page.getByRole("region", { name: "Display Straight-line graphs" });
+  await page.getByRole("button", { name: "Present" }).click();
+  const shown = page.getByRole("region", { name: "Present Straight-line graphs" });
   await expect(shown.locator(".qb-annotate-bar")).toBeVisible();
   await expect(shown.locator(".present-ribbon")).toBeVisible();
   // The board comes as it was left.
@@ -60,7 +60,7 @@ test("Display puts the board full screen with the pen rail and the clock, named 
   // One way out: the ribbon names the tool, and Exit is the only way back (no second "Back to Live tools").
   await expect(shown.locator(".present-ribbon-code")).toHaveText("Straight-line graphs");
   await expect(shown.getByRole("button", { name: /^Back to/ })).toHaveCount(0);
-  await shown.getByRole("button", { name: "Exit Display" }).click();
+  await shown.getByRole("button", { name: "Exit Present" }).click();
   await expect(shown).toHaveCount(0);
   await expect(page.getByRole("button", { name: "y is −3 when x is −2" })).toBeVisible();
 });
@@ -68,8 +68,8 @@ test("Display puts the board full screen with the pen rail and the clock, named 
 test("with the pen out, the Move hand handles the net and a pen draws over it", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/live-tools");
-  await page.getByRole("button", { name: "Display" }).click();
-  const shown = page.getByRole("region", { name: "Display Folding nets" });
+  await page.getByRole("button", { name: "Present" }).click();
+  const shown = page.getByRole("region", { name: "Present Folding nets" });
   const bar = shown.locator(".qb-annotate-bar");
   await expect(bar).toBeVisible();
   // Display opens with the pen out: a tap on a face is ink, not a dot.

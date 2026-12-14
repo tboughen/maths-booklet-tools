@@ -124,7 +124,7 @@ test.describe("question viewer zoom and pan", () => {
 
   test("Display mode has its own zoom bar", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Display" }).click();
+    await page.getByRole("button", { name: "Present" }).click();
     const bar = page.locator(".qb-display-zoom");
     await expect(bar).toBeVisible();
     await bar.getByRole("button", { name: "Zoom in" }).click();
