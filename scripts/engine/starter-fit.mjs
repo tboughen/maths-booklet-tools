@@ -3,7 +3,9 @@
 // slot (Year 9 to 11) or only a four-question slot (Years 7 and 8)? Uses the Starter builder's own `fitsSlot` and
 // `engineCard` with `compact`, so it counts exactly what a teacher would get. No network.
 //
-//   node scripts/engine/starter-fit.mjs [familyPrefix ...] [--list] [--why]
+//   node scripts/engine/starter-fit.mjs [familyPrefix ...] [--list] [--why] [--double tall|wide]
+//
+// --double counts question 1 as a tall or wide double slot (Tim, 14 Dec 2026), and how many gain a part (b).
 //
 // Prints the totals and, with --list, one line per family level: six, four or no (--why: the six-question slot's
 // first layout issue for a level that does not fit it, on its starter form or least-help card).
@@ -21,7 +23,7 @@ await build({
     contents: [
       'export { FAMILIES } from "./packages/resource-core/src/families/index.ts";',
       'export { familyLevels } from "./packages/resource-core/src/engine/family.ts";',
-      'export { engineCard } from "./packages/resource-core/src/engine-cards.ts";',
+      'export { engineCard, withPartB } from "./packages/resource-core/src/engine-cards.ts";',
       'export { validateStarterRun, renderStarterRun } from "./packages/resource-core/src/index.ts";',
       'export { year8Run, year9Run } from "./packages/resource-core/src/starter-fixtures.ts";',
       'export { fitsSlot } from "./src/starter/edit.ts";',
@@ -42,9 +44,18 @@ try { unlinkSync(outfile); } catch { /* already gone */ }
 const args = process.argv.slice(2);
 const why = args.includes("--why");
 const list = args.includes("--list") || why;
-const prefixes = args.filter((a) => !a.startsWith("--"));
+const di = args.indexOf("--double");
+const double = di >= 0 ? args[di + 1] : undefined;
+if (di >= 0 && double !== "tall" && double !== "wide") throw Error("--double is tall or wide.");
+const prefixes = args.filter((a, i) => !a.startsWith("--") && (di < 0 || i !== di + 1));
+/** A fixture run with question 1 as a double, when asked. */
+const withDouble = (run) => {
+  const r = structuredClone(run);
+  if (double) r.document.slots[0].span = double;
+  return r;
+};
 // Slot 1 of each template: a six-question core slot (no icon) and a four-question slot (with its icon).
-const nine = e.validateStarterRun(structuredClone(e.year9Run));
+const nine = e.validateStarterRun(withDouble(e.year9Run));
 const six = e.fitsSlot(nine, 0);
 /** The first issue a card has in the six-question slot (pupil copy). */
 const issue = (card) => {
@@ -52,7 +63,8 @@ const issue = (card) => {
   one.document.starters = [{ cards: one.document.starters[0].cards.map((c, i) => (i === 0 ? card : c)) }];
   return e.renderStarterRun(one, { view: "pupil" }).issues.find((i) => i.question === 1)?.message ?? "fits the pupil copy";
 };
-const four = e.fitsSlot(e.validateStarterRun(structuredClone(e.year8Run)), 0);
+const four = e.fitsSlot(e.validateStarterRun(withDouble(e.year8Run)), 0);
+let partB = 0;
 const count = { six: 0, four: 0, no: 0 };
 for (const f of Object.values(e.FAMILIES)) {
   if (prefixes.length && !prefixes.some((p) => f.id.startsWith(p))) continue;
@@ -66,6 +78,7 @@ for (const f of Object.values(e.FAMILIES)) {
       if (typeof card !== "string") fit = "four";
     }
     count[fit]++;
+    if (double && typeof card !== "string" && e.withPartB(card, fit === "six" ? six : four).made?.b) partB++;
     if (list) console.log(`${fit.padEnd(4)} ${f.id} L${level}${typeof card === "string" ? "" : ` (${card.made?.help ?? "own card"})`}`);
     if (why && fit !== "six") {
       const template = f.starterForm ? { title: "", items: [], help: "none", starter: true } : undefined;
@@ -74,4 +87,4 @@ for (const f of Object.values(e.FAMILIES)) {
     }
   }
 }
-console.log(`Fit a six-question slot: ${count.six}; only a four-question slot: ${count.four}; neither: ${count.no}.`);
+console.log(`${double ? `As a ${double} double: ` : ""}Fit a six-question slot: ${count.six}; only a four-question slot: ${count.four}; neither: ${count.no}.${double ? ` With a part (b): ${partB}.` : ""}`);

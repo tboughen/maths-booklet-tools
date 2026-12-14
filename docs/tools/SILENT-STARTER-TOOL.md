@@ -52,6 +52,17 @@ answer lines, tables, choices, spaces and any MathsDock diagram).
 - MathsDock diagrams print at their true size, so a starter needs small ones. A diagram wider
   than its slot is reported ("Draw it smaller in its tool"); nothing is scaled down. The area
   tool, for example, can draw a shape at any size while its labels stay at full size.
+- **Double slots** (Tim, 14 Dec 2026): a slot's `span` makes it a tall double (a top-row slot joins the slot below)
+  or a wide double (joins the slot to its right; never across the extension bar). One question gets both slots'
+  room and the gap between; the joined slot prints nothing (its questions are kept, so making the slot single again
+  brings them back), and the questions are numbered 1, 2, 3 in reading order. Word merges the cells (vMerge for
+  tall, gridSpan for wide). An ordinary slot saves no `span`, so older files are unchanged. In a double, the
+  question engine adds a part (b), a second question from the same family and level, where it fits (`made.b`);
+  New numbers makes both again. Fit (`scripts/engine/starter-fit.mjs --double tall|wide`, 545 family levels,
+  14 Dec 2026): one slot 275 fit six-question pages and 11 more only four-question pages; a tall double 407 and
+  67 (266 with a part (b)); a wide double 318 and 0 (21 with a part (b)). Ratio tables: a tall double holds them
+  on Year 7 and 8 pages, and with narrow columns most of them on six-question pages. Frequency trees fit no double
+  (Tim chose no 2 × 2 block), so they stay out of starters.
 - File names: `[title]_Silent-starters.pdf`, `..._Answers.pdf`; one starter adds `_[n]`.
 
 ## Word

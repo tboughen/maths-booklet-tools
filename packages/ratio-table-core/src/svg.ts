@@ -113,10 +113,11 @@ export function stepLanes(
 }
 /**
  * Narrow columns (`narrow`, silent starters): a two-column table headed with letters (x | y, x | x^2) keeps its lesson
- * layout (Tim, 13 Dec 2026); any other narrow table packs its columns and arrows.
+ * layout (Tim, 13 Dec 2026); any other narrow table packs its columns and arrows. Upright unit headings (N | m^2) are
+ * units, not letters, so they pack too.
  */
 export const isNarrow = (document: RatioDocument) =>
-  document.narrow === true && !(document.headings.length === 2 && document.headings.every((h) => letterHeading(h.text)));
+  document.narrow === true && !(document.headings.length === 2 && document.headings.every((h) => letterHeading(h.text) && h.italic !== false));
 /** The narrowest column a pupil writes in (a hidden, empty or answer-line cell, or any cell of an answers-only table). */
 const NARROW_WRITING_WIDTH = 100;
 /** Where the operation label starts beyond the table edge: past the curved arrow (it reaches 3.4 mm out), or close in. */

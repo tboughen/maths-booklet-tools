@@ -417,6 +417,12 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   and 10 more that fit only a four-question slot (165 and 10 before; its seeds and Year 8 icons differ slightly from the
   count above). Still too big: NP17 ratio-table questions, frequency trees, number lines of 20 intervals, constructions,
   nets and long multi-part questions.
+  **Double slots** (Tim, 14 Dec 2026, docs/tools/SILENT-STARTER-TOOL.md): the NP17 families' starter form draws its
+  ratio tables with narrow columns (the ratio table tool's `narrow`, now merged; upright unit headings such as N | m^2
+  pack too) and drops a single answer line's "Average speed =" words (a dotted line and its unit, as on a paper), so a
+  tall double holds 30 NP17 levels on six-question pages and 12 more on four-question pages
+  (`starter-fit.mjs np17 --double tall`). `withPartB` adds a part (b) to a double's card where it fits: a second
+  question from the same family, level and help, saved as `made.b` (its seed); `rerollCard` makes both again.
 - **Worksheet builder.** Every question (not reminder cards) has the same controls; New numbers never repeats another
   engine question on the sheet.
 - **Booklet builder.** Every card has them. A lesson source's saved refs (`made`, engine.py) are found on their cards
