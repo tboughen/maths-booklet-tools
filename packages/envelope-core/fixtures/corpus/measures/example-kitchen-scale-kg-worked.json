@@ -1,0 +1,20 @@
+{
+ "kind": "measures",
+ "schemaVersion": 1,
+ "rendererVersion": "measures-1",
+ "document": {
+  "picture": {
+   "type": "dial",
+   "unit": "kg",
+   "max": 10,
+   "major": 1,
+   "minor": 2,
+   "value": 6,
+   "sizeMm": 70,
+   "reading": {
+    "text": "6",
+    "show": "show"
+   }
+  }
+ }
+}

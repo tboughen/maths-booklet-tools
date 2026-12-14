@@ -55,6 +55,8 @@ import { examples as fractionExamples } from "../../packages/fraction-core/src/e
 import * as calculator from "../../packages/calculator-core/src/index";
 import { examples as calculatorExamples } from "../../packages/calculator-core/src/examples";
 import * as patterns from "../../packages/pattern-core/src/index";
+import * as measures from "../../packages/measure-core/src/index";
+import { examples as measureExamples } from "../../packages/measure-core/src/examples";
 import { examples as patternExamples } from "../../packages/pattern-core/src/examples";
 import * as map from "../../packages/map-core/src/index";
 import { examples as mapExamples } from "../../packages/map-core/src/examples";
@@ -97,6 +99,7 @@ export const tools: Tool[] = [
   { name: "calculator displays", envelopes: () => calculatorExamples.flatMap(x => [x.make(false), x.make(true)]), validate: calculator.validate, parseFile: calculator.parseFile, link: { encode: calculator.linkHash, decode: calculator.decodeLinkHash } },
   { name: "fraction shapes", envelopes: () => fractionExamples.flatMap(x => [x.make(false), x.make(true)]), validate: fractions.validate, parseFile: fractions.parseFile, link: { encode: fractions.linkHash, decode: fractions.decodeLinkHash } },
   { name: "patterns", envelopes: () => patternExamples.flatMap(x => [x.make(false), x.make(true)]), validate: patterns.validate, parseFile: patterns.parseFile, link: { encode: patterns.linkHash, decode: patterns.decodeLinkHash }, teachingSlots: false },
+  { name: "measures", envelopes: () => measureExamples.flatMap(x => [x.make(false), x.make(true)]), validate: measures.validate, parseFile: measures.parseFile, link: { encode: measures.linkHash, decode: measures.decodeLinkHash } },
   { name: "maps", envelopes: () => mapExamples.flatMap(x => [x.make(false), x.make(true)]), validate: map.validate, parseFile: map.parseFile, link: { encode: map.linkHash, decode: map.decodeLinkHash } },
   { name: "nets", envelopes: () => netExamples.flatMap(x => [x.make(false), x.make(true)]), validate: nets.validate, parseFile: nets.parseFile, link: { encode: nets.linkHash, decode: nets.decodeLinkHash } },
   { name: "algebra tiles", envelopes: () => atExamples.flatMap(x => [x.make(false), x.make(true)]), validate: at.validate, parseFile: at.parseFile, link: { encode: at.linkHash, decode: at.decodeLinkHash } },

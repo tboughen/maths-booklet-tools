@@ -1,0 +1,22 @@
+{
+ "kind": "early-number",
+ "schemaVersion": 1,
+ "rendererVersion": "early-number-1",
+ "document": {
+  "items": [
+   {
+    "id": "n1",
+    "type": "scene",
+    "object": "teddy",
+    "place": "table",
+    "position": "under",
+    "label": {
+     "text": "under",
+     "show": "hidden"
+    }
+   }
+  ],
+  "print": "grey",
+  "letters": false
+ }
+}

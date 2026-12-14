@@ -32,6 +32,7 @@ const CUES: Record<DiagramKind, RegExp> = {
   money: /\bcoins?\b|\bnotes? \(?£|bank ?notes?|\bmoney\b|pounds and pence|\bchange from\b|\bpurse\b/,
   "fraction-shapes": /fraction (of the )?(shape|circle|grid|rectangle|hexagon|decagon) (is )?shaded|\bshade \d+\/\d+|\bshade (a|one|two|three) (half|third|quarter|fifth)|hundred square|what fraction .*shaded/,
   "calculator-display": /calculator display|display shows|on (a|your) calculator|scientific calculator|key sequence|\bE notation|×10\^?x key/,
+  measures: /\bruler\b|measure (the )?(length of (the |this )?)?(line|pencil|crayon|worm|ribbon)|how long is the|read (the )?scale|scale dial|weighing scale|\bbalance\b.*(heavier|lighter)|which is (heavier|lighter|longer|longest|shorter|shortest|taller|tallest)|cube towers?/,
   patterns: /pattern number|growing pattern|repeating pattern|next pattern|matchsticks?|sticks? pattern|draw pattern|what comes next|sequence of patterns/,
   "probability-objects": /spinner|\bdice\b|\bdie\b|counters? in a bag|bag (of|contains|has)|beads|marbles|balls in a bag/,
   nets: /\bnets? (of|for)\b|\bnets of\b|is (this|it) a net|folded|opposite face|where does the dot/,

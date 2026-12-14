@@ -1,0 +1,19 @@
+{
+ "kind": "measures",
+ "schemaVersion": 1,
+ "rendererVersion": "measures-1",
+ "document": {
+  "picture": {
+   "type": "balance",
+   "loads": [
+    "ball",
+    "box"
+   ],
+   "heavier": "left",
+   "ringed": [],
+   "answer": [
+    0
+   ]
+  }
+ }
+}

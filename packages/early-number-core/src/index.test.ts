@@ -172,6 +172,82 @@ describe("early number core", () => {
   });
 });
 
+describe("position scenes", () => {
+  it("draws every allowed position on every place at a fixed size, never printing the position word", () => {
+    for (const place of m.PLACES)
+      for (const position of m.PLACE_POSITIONS[place])
+        for (const object of m.SCENE_OBJECTS) {
+          const e = one(m.newScene("n1", position, place, object));
+          const s = m.layout(e).placed[0];
+          // About 3 to 9 cm wide and never taller than a booklet card wants.
+          expect(s.w, `${object} ${position} ${place}`).toBeGreaterThan(25);
+          expect(s.w).toBeLessThanOrEqual(m.ROW_MM);
+          expect(s.h).toBeLessThan(70);
+          const svg = pupil(e);
+          expect(svg).not.toContain(m.ANSWER_COLOUR);
+          // The picture's own words never give the position away.
+          for (const word of Object.values(m.POSITION_WORDS)) expect(svg).not.toMatch(new RegExp(`aria-label="[^"]*\\b${word}\\b`));
+        }
+    // The common scenes print about 4 to 5 cm wide.
+    expect(m.layout(one(m.newScene("n1", "on"))).placed[0].w).toBeCloseTo(36.5, 0);
+    expect(m.layout(one(m.newScene("n1", "under", "table", "teddy"))).placed[0].w).toBeCloseTo(46.5, 0);
+  });
+
+  it("keeps the position word a blank, a shown word or a hidden answer, like every label", () => {
+    const blank = one(m.newScene("n1", "under", "table"));
+    expect(blank.document.items[0].label).toEqual({ text: "", show: "show" });
+    expect(pupil(blank)).toContain('stroke-dasharray="0.1 0.9"');
+    expect(m.hiddenCount(blank.document.items[0])).toBe(0);
+    const hidden = one({ ...m.newScene("n1", "under", "table"), label: m.value("under", "hidden") });
+    expect(pupil(hidden)).not.toContain(">under<");
+    expect(answers(hidden)).toContain(`fill="${m.ANSWER_COLOUR}">under<`);
+    expect(m.renderSvg(m.workedVersion(hidden))).toContain(">under<");
+    const shown = one({ ...m.newScene("n1", "under", "table"), label: m.value("under") });
+    expect(pupil(shown)).toContain(">under<");
+    // Changing the position never touches the label: the teacher's answer stays as typed.
+    const moved = m.updateItem(hidden, "n1", (i) => void ((i as m.Scene).position = "on"));
+    expect(moved.document.items[0].label).toEqual({ text: "under", show: "hidden" });
+    expect(m.warnings(moved)[0]).toMatch(/label says "under", but the picture shows the ball on the table/);
+    expect(m.warnings(hidden)).toEqual([]);
+    expect(m.warnings(one({ ...m.newScene("n1", "under", "table"), label: m.value("below", "hidden") }))).toEqual([]);
+  });
+
+  it("draws behind as partly hidden by the box, in front as covering it, and in as an open box", () => {
+    const svg = (position: m.Scene["position"]) => m.renderSvg(one(m.newScene("n1", position))).split("data-item")[1];
+    const ballAt = (s: string) => s.indexOf('<circle cx="0" cy="-5" r="5"'),
+      boxAt = (s: string) => s.indexOf("<rect");
+    // Behind: the ball is drawn first, so the box covers part of it. In front: the ball is drawn over the box.
+    expect(ballAt(svg("behind"))).toBeLessThan(boxAt(svg("behind")));
+    expect(ballAt(svg("in-front"))).toBeGreaterThan(boxAt(svg("in-front")));
+    // In: the front of the box is an outline, so the ball shows through it.
+    expect(svg("in")).toMatch(/<circle cx="0" cy="-5" r="5"[^]*<rect [^>]*fill="none"/);
+    expect(svg("on")).not.toMatch(/<rect [^>]*width="22" height="15" fill="none"/);
+  });
+
+  it("refuses scenes that would read two ways", () => {
+    const bad = (s: Partial<m.Scene>) => () => one({ ...m.newScene("n1"), ...s });
+    expect(bad({ position: "in", place: "table" })).toThrow(/box/);
+    expect(bad({ position: "behind", place: "table" })).toThrow(/box for behind/);
+    expect(bad({ position: "under", place: "box" })).toThrow(/under a table/);
+    expect(bad({ position: "next-to", place: "shelf" })).toThrow(/shelf/);
+    expect(bad({ position: "on", second: "cup" })).toThrow(/between and next to/);
+    expect(() => m.validate({ ...one(m.newScene("n1")), document: { ...one(m.newScene("n1")).document, items: [{ ...m.newScene("n1"), object: "dog" }] } })).toThrow(/ball, cup, cat/);
+    expect(bad({ position: "between", second: "cup" })).not.toThrow();
+    expect(bad({ position: "next-to", second: "cup" })).not.toThrow();
+  });
+
+  it("puts a second object between or next to, and leaves saved files without scenes unchanged", () => {
+    const between = one({ ...m.newScene("n1", "between", "box", "cat"), second: "teddy" });
+    expect(m.layout(between).placed[0].w).toBeLessThan(m.layout(one(m.newScene("n1", "between", "box", "cat"))).placed[0].w);
+    const next = one({ ...m.newScene("n1", "next-to", "table", "cup"), second: "apple" });
+    // Next to a second object: only the two objects are drawn.
+    expect(m.renderSvg(next).split("data-item")[1]).not.toMatch(/<rect|<path d="M[^"]*Z" fill="#/);
+    expect(m.parseFile(m.canonical(between))).toEqual(between);
+    expect(one(m.newScene("n1")).document.items[0]).not.toHaveProperty("second");
+    expect(m.newItem("scene", "n1").type).toBe("scene");
+  });
+});
+
 describe("early number connector", () => {
   it("creates from items with counts, cells and labels", () => {
     const e = io.create({
@@ -194,6 +270,13 @@ describe("early number connector", () => {
     expect(() => io.create({ spec: { items: [{ type: "frame", cells: "aaaaa.....", a: 2 }] } })).toThrow(/not both/);
     expect(() => io.create({ spec: { example: "how-many", items: [{ type: "card", number: 1 }] } })).toThrow();
     expect(io.create({ spec: { example: "make-ten", worked: true } }).document.items[0].label.show).toBe("show");
+  });
+
+  it("creates position scenes with a blank for the word unless an answer is given", () => {
+    const e = io.create({ spec: { items: [{ type: "scene", position: "under", place: "table", object: "teddy" }, { type: "scene", position: "between", second: "cup", label: { text: "between", hidden: true } }] } });
+    expect(e.document.items[0]).toMatchObject({ type: "scene", object: "teddy", place: "table", position: "under", label: { text: "", show: "show" } });
+    expect(e.document.items[1]).toMatchObject({ object: "ball", place: "box", second: "cup", label: { text: "between", show: "hidden" } });
+    expect(() => io.create({ spec: { items: [{ type: "scene", position: "in", place: "shelf" }] } })).toThrow(/box/);
   });
 
   it("revises atomically against the base hash", async () => {
