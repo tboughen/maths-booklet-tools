@@ -33,6 +33,57 @@
     },
     "forTim": []
   },
+  "a2.01-expand-integer": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 30,
+      "compared": 30
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "a2.01-expand-simplify": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "a2.04-expand-term": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
   "a4.00-negatives-powers": {
     "version": 1,
     "date": "2026-12-12",
