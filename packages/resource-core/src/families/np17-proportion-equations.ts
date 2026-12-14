@@ -32,7 +32,7 @@ import type { FamilyLevel, Features, QuestionFamily } from "../engine/family";
 import { compare, div, frac, mul, type Fraction } from "../engine/fraction";
 import type { Card } from "../schema";
 import { answerLine, card, text, working } from "./gm8-helpers";
-import { cell, dec, h, isShort, money, NB, table, withHelp } from "./np17-review-helpers";
+import { cell, dec, h, isShort, NB, table, withHelp } from "./np17-review-helpers";
 
 type Item = Card["items"][number];
 export type Kind = "direct" | "inverse";
@@ -664,7 +664,7 @@ export const changeEffect: QuestionFamily<EffectValues> = {
     if (v.level < 3) return `*y* is ${effectWords(yf)}`;
     const s = EFFECT_STORIES[v.story];
     const y1 = mul(F(Math.round(v.y0 * 10), 10), yf);
-    return s[3] === "£" ? money(Number(cell(mul(y1, F(100))))) : `${dec(y1)}${NB}${s[3]}`;
+    return s[3] === "£" ? `£${moneyCell(y1)}` : `${dec(y1)}${NB}${s[3]}`;
   },
 
   // A second way, the booklets' "try numbers": take k = 1 and x = 1, work out y before and after the change with the
@@ -678,7 +678,7 @@ export const changeEffect: QuestionFamily<EffectValues> = {
     // The story's own formula: k from the pair, then the new x.
     const kk = (v.kind === "direct" ? div : mul)(F(Math.round(v.y0 * 10), 10), colByCounting(F(v.x0), v.p));
     const yNew = yOf(v.kind, v.p, kk, mul(F(v.x0), factorOf(v)));
-    return s[3] === "£" ? money(Number(cell(mul(yNew, F(100))))) : `${dec(yNew)}${NB}${s[3]}`;
+    return s[3] === "£" ? `£${moneyCell(yNew)}` : `${dec(yNew)}${NB}${s[3]}`;
   },
 
   key: (v) => `${v.level}|${v.kind}|${v.p}|${v.change}|${v.level === 3 ? `${v.story}|${v.x0}|${v.y0}` : ""}`,
@@ -697,9 +697,10 @@ export const changeEffect: QuestionFamily<EffectValues> = {
     }
     const s = EFFECT_STORIES[v.story];
     const y0 = F(Math.round(v.y0 * 10), 10);
-    const stem = s[0].replace("{X}", String(v.x0)).replace("{Y}", dec(y0));
+    // Money prints to 2 decimal places with no space after £: "£2.00", "£20.00".
+    const stem = s[0].replace("{X}", String(v.x0)).replace("{Y}", s[3] === "£" ? moneyCell(y0) : dec(y0));
     const y1 = mul(y0, yFactor(v));
-    const line = s[3] === "£" ? answerLine(money(Number(cell(mul(y1, F(100))))).slice(1), "", "£") : answerLine(dec(y1), `${NB}${s[3]}`, "");
+    const line = s[3] === "£" ? answerLine(`£${moneyCell(y1)}`, "", "") : answerLine(dec(y1), `${NB}${s[3]}`, "");
     return card([t(stem.replace(/(\d) (km\/h|cm|m|g|lux|days)\b/g, `$1${NB}$2`)), t(s[1].replace("{c}", words)), t(s[2]), working(16), line]);
   },
 };

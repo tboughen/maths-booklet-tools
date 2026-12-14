@@ -290,6 +290,19 @@ describe("sign-off review fixes, round 2 (14 Dec 2026)", () => {
         expect(text).not.toMatch(/\*[A-Za-z]\* = /);
       }
   });
+  it("np17.11-change-effect: every money value prints to 2 dp with no space after £ (stem, answer and answer line)", () => {
+    let seen = 0;
+    for (let i = 0; i < 3000; i++) {
+      const q = makeQuestion(changeEffect as Fam, 3, `money-${i}`);
+      const json = JSON.stringify(q.card);
+      if (!json.includes("£")) continue;
+      seen++;
+      expect(json).not.toMatch(/£ |£\d+(?:\.\d)?(?![\d.])/);
+      expect(json).not.toMatch(/"prefix":"£"/);
+      expect(q.answer).toMatch(/^£\d+\.\d\d$/);
+    }
+    expect(seen).toBeGreaterThan(100);
+  });
   it("mW/m² prints upright: the m of a unit is not a maths letter", () => {
     expect(typesetText("The intensity, *I*\u00a0mW/m², from a speaker")).not.toMatch(/\*m\*/);
   });

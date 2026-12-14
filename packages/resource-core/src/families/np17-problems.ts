@@ -58,7 +58,7 @@ const GROUPS = [
   ["cars", "in a car park", "are white", ["red", "blue"], true, 400],
   ["phones", "in a shop", "are red", ["black", "silver"], true, 500],
   ["animals", "on a farm", "are cows", ["sheep", "pigs"], false, 600],
-  ["tickets", "sold for a show", "are child tickets", ["adult tickets", "senior tickets"], false, 800],
+  ["tickets", "for a show", "are child tickets", ["adult tickets", "senior tickets"], false, 800],
   ["sweets", "in a bag", "are red", ["yellow", "green"], true, 120],
   ["books", "on a shelf", "are maths books", ["novels", "comics"], false, 120],
   ["cakes", "in a bakery", "are lemon", ["plain", "iced"], true, 250],
@@ -131,7 +131,8 @@ export const restInRatio: QuestionFamily<RestValues> = withHelp({
     const [noun, where, g1, rest] = GROUPS[v.ctx];
     const parts = v.a + v.b, w = v.ask ? v.b : v.a;
     const restN = restOf(v).n, unit = restN / parts, asked = askedOf(v).n;
-    const restLine = `The rest are ${rest[0]} and ${rest[1]} in the ratio ${ratioText(v.a, v.b)}.`;
+    // "ratio" keeps its ratio on the same line, so "1 : 3." never sits alone (P10).
+    const restLine = `The rest are ${rest[0]} and ${rest[1]} in the ratio${NB}${ratioText(v.a, v.b)}.`;
     const head = ["Parts", cap(noun)];
     if (v.level <= 2) {
       const rows = [[String(parts), h(String(restN))], ["1", h(String(unit))]];
@@ -151,8 +152,8 @@ export const restInRatio: QuestionFamily<RestValues> = withHelp({
     return card([
       t(`${portionText(v.part)} of the ${noun} ${where} ${g1}.`),
       t(restLine),
-      // 35 words or fewer (rule L2): the whole is clear from the first sentence ("the cars in a car park").
-      t(`There are ${num(asked)} ${groupName(v)}. How many ${noun} are there?`),
+      // "altogether": the whole, not only the rest (35 words or fewer, rule L2).
+      t(`There are ${num(asked)} ${groupName(v)}. How many ${noun} are there altogether?`),
       table(head, rows, steps),
       working(14),
       answerLine(num(v.whole), "", ""),
@@ -285,6 +286,8 @@ const LIQUID_D = [0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.8];
 const D = (x: number) => F(Math.round(x * 10), 10);
 const vol = (v: number) => `${num(v)} cm³`;
 const den = (d: Fraction) => `${dec(d)} g/cm³`;
+/** "(density 1.5 g/cm³)" in a stem: one unit that never breaks across lines. */
+const densityOf = (d: Fraction) => `(density${NB}${dec(d)}${NB}g/cm³)`;
 const grams = (m: Fraction) => `${dec(m)} g`;
 
 /** A cm³ | g ratio table from a volume and mass to 1 cm³ (the density), as NP17.13's mix_card. */
@@ -376,7 +379,7 @@ export const mixtureDensity: QuestionFamily<MixValues> = withHelp({
     if (v.level === 1) {
       const d = div(mixMass(v), mixVol(v));
       return card([
-        t(`${vol(v.v1)} of ${what} A (density ${den(D(v.d1))}) is ${join} with ${vol(v.v2)} of ${what} B (density ${den(D(v.d2))}).`),
+        t(`${vol(v.v1)} of ${what} A ${densityOf(D(v.d1))} is ${join} with ${vol(v.v2)} of ${what} B ${densityOf(D(v.d2))}.`),
         t(`Work out the density of ${product}.`),
         working(16), densityTable(mixVol(v), mixMass(v), d), answerLine(dec(d), `${NB}g/cm³`, "Density ="),
       ]);
@@ -386,7 +389,7 @@ export const mixtureDensity: QuestionFamily<MixValues> = withHelp({
       const d = div(mixMass(v), mixVol(v));
       return card([
         // Each density beside its liquid keeps the stem within 35 words (rule L2).
-        t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture is liquid A (density ${den(D(v.d1))}) and liquid B (density ${den(D(v.d2))}) in the ratio ${ratioText(a, b)} by volume.`),
+        t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture is made of liquid A ${densityOf(D(v.d1))} and liquid B ${densityOf(D(v.d2))} in the ratio${NB}${ratioText(a, b)} by volume.`),
         t("Work out the density of the mixture."),
         working(20), densityTable(mixVol(v), mixMass(v), d), answerLine(dec(d), `${NB}g/cm³`, "Density ="),
       ]);
@@ -394,15 +397,15 @@ export const mixtureDensity: QuestionFamily<MixValues> = withHelp({
     if (v.level === 3) {
       const d = div(mixMass(v), mixVol(v));
       return card([
-        t(`${grams(F(v.m1))} of ${what} A (density ${den(D(v.d1))}) is ${join} with ${grams(F(v.m2))} of ${what} B (density ${den(D(v.d2))}).`),
+        t(`${grams(F(v.m1))} of ${what} A ${densityOf(D(v.d1))} is ${join} with ${grams(F(v.m2))} of ${what} B ${densityOf(D(v.d2))}.`),
         t(`Work out the density of ${product}.`),
         working(20), densityTable(mixVol(v), mixMass(v), d), answerLine(dec(d), `${NB}g/cm³`, "Density ="),
       ]);
     }
     const dB = bDensity(v), mB = mul(dB, F(v.v2));
     return card([
-      t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture of liquids A and B has a density of ${den(F(v.m1, 100))}.`),
-      t(`${vol(v.v1)} of it is liquid A, of density ${den(D(v.d1))}.`),
+      t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture of liquids A and B has a density of ${den(F(v.m1, 100)).replace(" ", NB)}.`),
+      t(`${vol(v.v1)} of it is liquid A, of density ${den(D(v.d1)).replace(" ", NB)}.`),
       t("Work out the density of liquid B."),
       working(20), densityTable(F(v.v2), mB, dB), answerLine(dec(dB), `${NB}g/cm³`, "Density of B ="),
     ]);
@@ -476,19 +479,19 @@ export const mixtureMass: QuestionFamily<AlloyValues> = withHelp({
 
   card(v) {
     // Each density beside its metal keeps the stem within 35 words (rule L2).
-    const A = `metal A (density ${den(D(v.d1))})`, B = `metal B (density ${den(D(v.d2))})`;
+    const A = `metal A ${densityOf(D(v.d1))}`, B = `metal B ${densityOf(D(v.d2))}`;
     const ans = alloyAnswer(v);
     if (v.level === 1) {
       return card([t(`An alloy is made from ${vol(v.q1)} of ${A} and ${vol(v.q2)} of ${B}.`), t("Work out the mass of the alloy."), working(24), answerLine(dec(ans), `${NB}g`, "")]);
     }
     if (v.level === 2) {
-      return card([t(`An alloy of ${vol(v.q1)} is ${A} and ${B} in the ratio ${ratioText(v.a, v.b)} by volume.`), t("Work out the mass of the alloy."),
+      return card([t(`An alloy of ${vol(v.q1)} is made from ${A} and ${B} in the ratio${NB}${ratioText(v.a, v.b)} by volume.`), t("Work out the mass of the alloy."),
         table(["Parts", "cm³"], [[String(v.a + v.b), String(v.q1)], ["1", h(String(v.q1 / (v.a + v.b)))]], [h(`÷ ${v.a + v.b}`)]), working(18), answerLine(dec(ans), `${NB}g`, "")]);
     }
     if (v.level === 3) {
       return card([t(`An alloy is made from ${grams(F(v.q1))} of ${A} and ${grams(F(v.q2))} of ${B}.`), t("Work out the volume of the alloy."), working(24), answerLine(dec(ans), `${NB}cm³`, "")]);
     }
-    return card([t(`An alloy of ${grams(F(v.q1))} is ${A} and ${B} in the ratio ${ratioText(v.a, v.b)} by mass.`), t("Work out the volume of the alloy."),
+    return card([t(`An alloy of ${grams(F(v.q1))} is made from ${A} and ${B} in the ratio${NB}${ratioText(v.a, v.b)} by mass.`), t("Work out the volume of the alloy."),
       table(["Parts", "g"], [[String(v.a + v.b), String(v.q1)], ["1", h(String(v.q1 / (v.a + v.b)))]], [h(`÷ ${v.a + v.b}`)]), working(18), answerLine(dec(ans), `${NB}cm³`, "")]);
   },
 });

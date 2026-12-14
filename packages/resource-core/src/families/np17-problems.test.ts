@@ -154,3 +154,23 @@ describe("reading limit (rule L2, NP17 lesson reviews 14 Dec 2026)", () => {
     }
   }, 120_000);
 });
+
+describe("wording review of 59fcfd8d (14 Dec 2026)", () => {
+  const each = (fam: Fam, level: number, n = 600) => Array.from({ length: n }, (_, i) => makeQuestion(fam, level, `wr${level}-${i}`));
+  it("np17.12-rest-in-ratio: the backwards levels ask for the whole \"altogether\"; a ratio stays with \"ratio\" and never breaks", () => {
+    for (const l of restInRatio.levels) for (const q of each(restInRatio as Fam, l.level)) {
+      const t = texts(q.card);
+      if (l.level >= 3) expect(t).toMatch(/How many \w+ are there[ \u00a0]altogether\?/);
+      expect(t).toMatch(/ratio\u00a0\d+\u00a0:\u00a0\d+/);
+      expect(t).not.toMatch(/ratio \d|\d :|: \d/);
+    }
+  });
+  it("np17.13-mixture-density level 2 reads \"is made of\"; np17.13-mixture-mass levels 2 and 4 read \"is made from\"; a density never breaks", () => {
+    for (const q of each(mixtureDensity as Fam, 2)) expect(texts(q.card)).toMatch(/mixture is made of liquid A \(density/);
+    for (const level of [2, 4]) for (const q of each(mixtureMass as Fam, level)) expect(texts(q.card)).toMatch(/^An alloy of \S+\u00a0(?:cm³|g) is made from metal A \(density/);
+    for (const fam of [mixtureDensity, mixtureMass] as Fam[]) for (const l of fam.levels) for (const q of each(fam, l.level, 200)) {
+      const t = texts(q.card);
+      expect(t).not.toMatch(/\(density |\d g\/cm³|ratio \d/);
+    }
+  });
+});
