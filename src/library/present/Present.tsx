@@ -31,6 +31,7 @@ import { LiveOverlay, type LiveOpen } from "./LiveOverlay";
 import type { LiveView } from "../../live/LiveBoard";
 import type { LiveToolSpot } from "../../../packages/resource-core/src/booklet-launch";
 import { DisplayRibbon } from "./DisplayRibbon";
+import { ribbonCode } from "./ribbonParts";
 import { useDisplayClock } from "./useDisplayClock";
 
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
@@ -801,7 +802,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
           {annotating && ready && pen.spot && <Spotlight spot={pen.spot} onSpot={pen.setSpot} active={prefs.tool === "spotlight"} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} loupeSettings={prefs.loupe} />}
         </div>
-        {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} code={build.resource.starter ? undefined : build.resource.lesson ?? `${build.resource.unit}${build.resource.part ?? ""}`} board={ribbonBoard} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
+        {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} code={build.resource.starter ? undefined : ribbonCode(build.resource)} board={ribbonBoard} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
           sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
           annotating={annotating} toggleAnnotate={pen.toggle} clock={displayClock} exit={leaveDisplay} zoom={starterBoard ? undefined : zoomControls}
           overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />}
