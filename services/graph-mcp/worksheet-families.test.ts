@@ -39,6 +39,7 @@ const SPECS: Record<(typeof DIAGRAM_KINDS)[number], Record<string, unknown> | un
   "fraction-shapes": { items: [{ type: "polygon", sides: 10, shaded: [0, 1, 2], label: { text: "3/10", hidden: true } }, { type: "rectangle", columns: 5, rows: 2, answer: [0, 1, 2, 3], label: "" }] },
   patterns: { example: "draw-pattern-4" },
   "calculator-display": { display: { input: "6.3×10^8÷1.4×10^-3", result: { format: "standard", mantissa: { text: "4.5", state: "hidden" }, exponent: { text: "11", state: "hidden" } } }, sequence: "6.3 ×10^x 8 =" },
+  measures: { picture: { type: "ruler", objectCm: 7, object: "pencil", reading: { text: "7", hidden: true } } },
   "probability-objects": { objects: [{ type: "spinner", labels: ["1", { text: "2", hidden: true }, "3", ""] }, { type: "dice" }] },
   "algebra-tiles": { tiles: "2a²b + ab² − a²b", answer: "", collect: true },
   triangle: { widthCm: 8 },

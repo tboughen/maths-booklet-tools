@@ -30,6 +30,7 @@ COPY packages/money-core packages/money-core
 COPY packages/fraction-core packages/fraction-core
 COPY packages/pattern-core packages/pattern-core
 COPY packages/calculator-core packages/calculator-core
+COPY packages/measure-core packages/measure-core
 COPY packages/early-number-core packages/early-number-core
 COPY packages/map-core packages/map-core
 COPY packages/net-core packages/net-core

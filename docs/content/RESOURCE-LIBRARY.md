@@ -29,9 +29,21 @@ reads the served list and the open feedback each visit.
   feedback to act on (whatever the lesson's own state); green, ready.
 - A unit card has a ring with one segment per lesson of its Main version, a break where each later part
   starts, a pill for each other version, and "Now" on the unit the year group is on (an estimate).
-- The unit panel has version tabs (each version is checked on its own), part downloads with their
-  squares, and one row per lesson with its files, history and feedback. The Map shows every unit as
-  squares, one row per version.
+- Group headings (Tim, 14 Dec 2026, mock-up https://claude.ai/artifact/WWG4PqEDHC7ofF64piv8co, style F): terms,
+  Entry levels, Silent starters and Other all use one heading, a navy label running into a line to the right edge.
+  The year's own name is not repeated above them (it is lit in the list on the left; screen readers still hear it).
+  A unit with nothing made or asked for is one slim dashed line with no ring, so units with booklets stand out.
+- The unit panel (Tim, 14 Dec 2026, design G1) has series tabs (each is checked on its own), then **Unit booklets**
+  and the lessons under part headings, every booklet one row: the state square, code and title, the version chip,
+  **Present**, **Pupil PDF**, **Answers PDF** and a violet **Feedback** button with its comment count. The square opens
+  the status switch. The code and title open a strip under the row: who set the state, the status switch again,
+  **Edit** and **Adapt**, and the lesson details. In the narrow panel beside the shelves the buttons sit on a second
+  line. The Map shows every unit as squares, one row per version.
+- **Your version** (Tim, 14 Dec 2026): a teacher who has printed one copy keeps using it. The version chip lists every
+  copy with its files; **Use this one** makes the row, its PDFs and Present open that copy ("Your v1") until they
+  choose another or **Always use the newest**. Newer copies are never pushed at them. The choice is the teacher's
+  `libraryPins` setting (resource id to the copy's build stamp, up to 100), saved with their other settings so it
+  follows them between computers (docs/tools/SETTINGS-PAGE.md). Editors also have **Make current again** there.
 - Term headings marked "(estimate)" come from class pace on 24 Nov 2026 (Y7 about 3 lessons a week,
   Y8 2.4, Y9 3.3, Y10 2.9). The scheme's thick lines are assessment points, not term ends. Year 11
   follows the legacy Stage 11 scheme this year, so it has one list with no terms.
@@ -232,7 +244,7 @@ hidden marker naming the year, unit, version and lesson; comments carry the send
 a hidden marker and show only their name. It uses the `REPORT_GITHUB_TOKEN` Worker secret
 (`docs/release/STAFF-SIGN-IN.md`); without it the page says feedback isn't switched on yet.
 
-- **The status switch** (Tim, 25 Nov): every made lesson and every unit booklet has **Waiting ·
+- **The status switch** (Tim, 25 Nov; behind the state square and in the details strip since 14 Dec 2026): every made lesson and every unit booklet has **Waiting ·
   Feedback · Checked**, the lit part in the row's colour, with a line saying who set it. Any teacher
   signed in can mark a booklet **Checked** or take their check back with **Waiting** (Tim, 8 Dec 2026:
   checks cost no tokens). **Checked** turns that version green at once. For an editor it also closes its
@@ -381,8 +393,8 @@ hold a marker.
 
 Tim chose design B + C on 8 December 2026 (mock-up https://claude.ai/artifact/E2hqmVEYjFMGL3Lx8tYEo4), built 9 December:
 
-- A made lesson's state line ends with a **Model** pill when its Model board is ready, and an info button. Hovering
-  (or a tap, or Enter) opens the details card: First version (the day the lesson was first made), This version (the current copy's date and number, as the row's "made"), Stages, Model board, New step. Nothing else on
+- A made lesson's row shows a **Model** pill when its Model board is ready. Its details strip (opened from the code
+  and title, 14 Dec 2026; before that an info button's card) lists First version (the day the lesson was first made), This version (the current copy's date and number, as the row's "made"), Stages, Model board, New step. Nothing else on
   the row changes, so colleagues see nothing new unless they ask.
 - Editors (the `LIBRARY_EDITORS` list) also see a **Build** part on the card (booklet standard, Did you know,
   misconception notes, NCETM links) and a **List | Details** switch on each unit: one table of every made lesson and

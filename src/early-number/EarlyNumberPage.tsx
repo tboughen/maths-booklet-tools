@@ -47,7 +47,14 @@ import {
   nextCell,
   OBJECT_WORDS,
   OBJECTS,
+  OBJECT_NAMES,
   parseFile,
+  PLACE_POSITIONS,
+  PLACES,
+  POSITION_WORDS,
+  POSITIONS,
+  SCENE_OBJECTS,
+  SECOND_POSITIONS,
   removeItem,
   renderSvg,
   resizeFrame,
@@ -70,6 +77,7 @@ import {
   type ItemType,
   type ObjectName,
   type Objects,
+  type Scene,
   type Slot,
   type SquareState,
   type Value,
@@ -102,7 +110,10 @@ const ADD: { type: ItemType; name: string }[] = [
   { type: "part-whole", name: "Part-whole model" },
   { type: "track", name: "Number track" },
   { type: "card", name: "Number card" },
+  { type: "scene", name: "Position scene" },
 ];
+const PLACE_NAMES: Record<Scene["place"], string> = { box: "Box", table: "Table", chair: "Chair", shelf: "Shelf" };
+const cap = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, k) => a + k);
 
 /** A new diagram starts from the house style's lines (U111). */
@@ -203,6 +214,7 @@ function kindWords(i: Item) {
   if (i.type === "objects") return `${i.count} ${OBJECT_WORDS[i.object][i.count === 1 ? 0 : 1]}`;
   if (i.type === "card") return `number card ${i.number}`;
   if (i.type === "track") return `number track ${i.start} to ${i.end}`;
+  if (i.type === "scene") return `${OBJECT_NAMES[i.object]} and ${i.place}`;
   return ITEM_NAMES[i.type];
 }
 const count = (cells: string, c: CellCode) => [...cells].filter((x) => x === c).length;
@@ -722,6 +734,90 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
         </>
       );
     }
+    if (item.type === "scene") {
+      const set = (update: (i: Scene) => void, step: string) => change(item.id, (i) => update(i as Scene), step);
+      const word = POSITION_WORDS[item.position];
+      const isAnswer = item.label.text === word && item.label.show === "hidden";
+      return (
+        <>
+          <div className="pt-fields">
+            <label>
+              Object
+              <select aria-label={`Item ${L}: scene object`} value={item.object} disabled={blocked} onChange={(ev) => set((i) => void (i.object = ev.target.value as Scene["object"]), "change object")}>
+                {SCENE_OBJECTS.map((o) => (
+                  <option key={o} value={o}>
+                    {cap(OBJECT_NAMES[o])}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Place
+              <select aria-label={`Item ${L}: place`} value={item.place} disabled={blocked} onChange={(ev) => set((i) => void (i.place = ev.target.value as Scene["place"]), "change place")}>
+                {PLACES.map((p) => (
+                  <option key={p} value={p} disabled={!PLACE_POSITIONS[p].includes(item.position)}>
+                    {PLACE_NAMES[p]}
+                    {PLACE_POSITIONS[p].includes(item.position) ? "" : ` (not for ${POSITION_WORDS[item.position]})`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Position
+              <select
+                aria-label={`Item ${L}: position`}
+                value={item.position}
+                disabled={blocked}
+                onChange={(ev) =>
+                  set((i) => {
+                    i.position = ev.target.value as Scene["position"];
+                    // A second object belongs to between and next to only; it goes with the position that used it.
+                    if (!SECOND_POSITIONS.includes(i.position)) delete i.second;
+                  }, "change position")
+                }
+              >
+                {POSITIONS.filter((p) => PLACE_POSITIONS[item.place].includes(p)).map((p) => (
+                  <option key={p} value={p}>
+                    {cap(POSITION_WORDS[p])}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {SECOND_POSITIONS.includes(item.position) && (
+              <label>
+                {item.position === "between" ? "Other side" : "Next to"}
+                <select
+                  aria-label={`Item ${L}: second object`}
+                  value={item.second ?? ""}
+                  disabled={blocked}
+                  onChange={(ev) =>
+                    set((i) => {
+                      if (ev.target.value) i.second = ev.target.value as Scene["object"];
+                      else delete i.second;
+                    }, "change second object")
+                  }
+                >
+                  <option value="">{item.position === "between" ? `Another ${item.place}` : `The ${item.place}`}</option>
+                  {SCENE_OBJECTS.map((o) => (
+                    <option key={o} value={o}>
+                      {cap(OBJECT_NAMES[o])}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          <p className="pt-note">The label is the position word. Changing the picture never changes it.</p>
+          {!isAnswer && (
+            <div className="pt-row">
+              <button type="button" disabled={blocked} onClick={() => commit(() => setValue(e, item.id, "label", { text: word, show: "hidden" }), `hide ${word} as the answer`)}>
+                Hide “{word}” as the answer
+              </button>
+            </div>
+          )}
+        </>
+      );
+    }
     const part = (p: "digit" | "word") => (
       <label key={p}>
         {p === "digit" ? "Digits" : "Word"}
@@ -762,7 +858,7 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
     <FieldErrors.Provider value={fieldErrorContext}>
       <div className="app-shell booklet-editor pt-editor early-number-editor">
         <main className="main-content" id={active ? "main-content" : undefined} tabIndex={-1}>
-          <PageHeading title="Early number" description="Draw ten frames, counters and objects to 20, part-whole models, number tracks and number cards, with counters, numbers and words left blank or hidden for pupils.">
+          <PageHeading title="Early number" description="Draw ten frames, counters and objects to 20, part-whole models, number tracks, number cards and position scenes, with counters, numbers and words left blank or hidden for pupils.">
             <ResourceSaveStatus text={saveState} />
           </PageHeading>
           <section className="workspace">
@@ -883,7 +979,7 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                           />
                         );
                       }
-                      if (h.part === "item" && item.type === "objects")
+                      if (h.part === "item" && (item.type === "objects" || item.type === "scene"))
                         return (
                           <button
                             key={`${item.id}-item`}
@@ -951,7 +1047,7 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                         </label>
                       </div>
                       {!selectedValue.text && selectedValue.show === "show" && <p className="pt-note">A blank with no answer: pupils already see a space.</p>}
-                      {optionsItem.type === "objects" && selected.slot === "label" && itemSettings(optionsItem, d.items.indexOf(optionsItem))}
+                      {(optionsItem.type === "objects" || optionsItem.type === "scene") && selected.slot === "label" && itemSettings(optionsItem, d.items.indexOf(optionsItem))}
                     </OptionsBox>
                   )}
                 </div>

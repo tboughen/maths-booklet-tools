@@ -60,6 +60,7 @@ for (const directory of [
   "packages/fraction-core",
   "packages/pattern-core",
   "packages/calculator-core",
+  "packages/measure-core",
   "packages/early-number-core",
   "packages/map-core",
   "packages/net-core",

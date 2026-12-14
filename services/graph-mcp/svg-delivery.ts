@@ -29,6 +29,7 @@ import { hash as earlyNumberHash } from "../../packages/early-number-core/src/in
 import { hash as fractionsHash } from "../../packages/fraction-core/src/index";
 import { hash as patternsHash } from "../../packages/pattern-core/src/index";
 import { hash as calculatorHash } from "../../packages/calculator-core/src/index";
+import { hash as measuresHash } from "../../packages/measure-core/src/index";
 import { hash as netsHash } from "../../packages/net-core/src/index";
 import { hash as atHash } from "../../packages/algebra-tile-core/src/index";
 import { hash as ssHash } from "../../packages/sample-space-core/src/index";
@@ -120,6 +121,7 @@ async function sourceHash(source: DiagramSource) {
     case "fraction-shapes": return fractionsHash(source.envelope);
     case "patterns": return patternsHash(source.envelope);
     case "calculator-display": return calculatorHash(source.envelope);
+    case "measures": return measuresHash(source.envelope);
     case "nets": return netsHash(source.envelope);
     case "algebra-tiles": return atHash(source.envelope);
     case "sample-space": return ssHash(source.envelope);
@@ -153,7 +155,7 @@ export function registerSvgDelivery(server: McpServer, connection: AbortSignal, 
       const info = await prepareDiagram(source, raster, signal);
       const data: SvgDelivery = { kind: source.kind, filename: "diagram.svg", mimeType: "image/svg+xml", encoding: "utf-8",
         rendererVersion: source.envelope.rendererVersion, sourceContentHash: await sourceHash(source),
-        physicalSizeCm: info.physicalSizeCm, ...(source.kind === "venn" || source.kind === "probability-tree" || source.kind === "frequency-tree" || source.kind === "construction" || source.kind === "map" || source.kind === "elevations" || source.kind === "two-way-table" || source.kind === "sample-space" || source.kind === "factor-tree" || source.kind === "function-machine" || source.kind === "bubble-method" || source.kind === "probability-objects" || source.kind === "money" || source.kind === "early-number" || source.kind === "fraction-shapes" || source.kind === "patterns" || source.kind === "calculator-display" || source.kind === "algebra-tiles" || source.kind === "nets" || source.kind === "written-method" || source.kind === "angles" || source.kind === "area" || source.kind === "figures" || source.kind === "solids" ? { outputView: source.outputView ?? "pupil" } : source.kind === "charts" ? { outputView: source.outputView ?? "pupil" } : {}), ...chunk };
+        physicalSizeCm: info.physicalSizeCm, ...(source.kind === "venn" || source.kind === "probability-tree" || source.kind === "frequency-tree" || source.kind === "construction" || source.kind === "map" || source.kind === "elevations" || source.kind === "two-way-table" || source.kind === "sample-space" || source.kind === "factor-tree" || source.kind === "function-machine" || source.kind === "bubble-method" || source.kind === "probability-objects" || source.kind === "money" || source.kind === "early-number" || source.kind === "fraction-shapes" || source.kind === "patterns" || source.kind === "calculator-display" || source.kind === "measures" || source.kind === "algebra-tiles" || source.kind === "nets" || source.kind === "written-method" || source.kind === "angles" || source.kind === "area" || source.kind === "figures" || source.kind === "solids" ? { outputView: source.outputView ?? "pupil" } : source.kind === "charts" ? { outputView: source.outputView ?? "pupil" } : {}), ...chunk };
       // Mirror the exact JSON for clients that do not expose structuredContent.
       const { result, responseBytes } = svgDeliveryResult(data);
       limits.output(responseBytes);

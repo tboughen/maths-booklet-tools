@@ -73,3 +73,26 @@ test("draws the artwork in millimetres, one unit to a millimetre", async ({ page
   expect(svg.width).toMatch(/mm$/);
   expect(Number.parseFloat(svg.width!)).toBeCloseTo(Number(svg.viewBox!.split(" ")[2]), 3);
 });
+
+test("adds a position scene, changes where the object is, and hides the position word only when asked", async ({ page }) => {
+  await boot(page, create());
+  await page.getByRole("button", { name: "Add position scene" }).click();
+  let scene = (await saved(page)).document.items[1];
+  expect(scene).toMatchObject({ type: "scene", object: "ball", place: "box", position: "on", label: { text: "", show: "show" } });
+  await page.getByRole("combobox", { name: "Item B: place" }).selectOption("table");
+  await page.getByRole("combobox", { name: "Item B: position" }).selectOption("under");
+  await page.getByRole("combobox", { name: "Item B: scene object" }).selectOption("teddy");
+  scene = (await saved(page)).document.items[1];
+  // Changing the picture never fills in the answer.
+  expect(scene).toMatchObject({ object: "teddy", place: "table", position: "under", label: { text: "", show: "show" } });
+  // A table never offers "in": only the positions that read one way are listed.
+  await expect(page.getByRole("combobox", { name: "Item B: position" }).locator("option", { hasText: /^In$/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "Hide “under” as the answer" }).click();
+  expect((await saved(page)).document.items[1].label).toEqual({ text: "under", show: "hidden" });
+  await expect(art(page).locator("text", { hasText: /^under$/ })).toHaveCount(0);
+  await answers(page).check();
+  await expect(art(page).locator("text", { hasText: /^under$/ })).toHaveCount(1);
+  await answers(page).uncheck();
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect((await saved(page)).document.items[1].label).toEqual({ text: "", show: "show" });
+});

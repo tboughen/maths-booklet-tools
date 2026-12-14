@@ -35,6 +35,12 @@ async function open(page: Page, address = "/library", { threads = [thread({})] a
   return { main: page.getByRole("main"), sent };
 }
 
+/** The status switch of a unit row opens from its coloured square (Tim, 14 Dec 2026). */
+async function statusOf(row: ReturnType<Page["locator"]>, label: string) {
+  await row.getByRole("button", { name: new RegExp(`change the status of ${label.replace(".", "\\.")}$`) }).first().click();
+  return row.getByRole("group", { name: `Status of ${label}` });
+}
+
 test("a year shows rings in teaching order and a unit shows its parts, versions, lessons and history", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const { main } = await open(page);
@@ -57,19 +63,23 @@ test("a year shows rings in teaching order and a unit shows its parts, versions,
   await expect(page).toHaveURL(/\/library\?year=9&unit=A7$/);
   const detail = main.getByRole("complementary", { name: "Unit resources" });
   await expect(detail.getByRole("heading", { level: 2 })).toHaveText("A7 Algebraic proficiency: visualising");
-  await expect(detail.locator(".library-part-head").first()).toContainText("Part 1 · A7.01 to A7.07");
+  // Unit booklets are one slim row each above the lessons (Tim, 14 Dec 2026).
+  await expect(detail.locator(".library-rows.is-booklets > li").first()).toContainText("Part 1 A7.01 to A7.07");
   const answers = detail.getByRole("link", { name: "Answers PDF" }).first();
   expect(await answers.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(176, 18, 91)");
   await expect(answers).toHaveAttribute("href", /^\/library-data\/files\/[a-f0-9]{64}\//);
   const a704 = detail.locator(".library-rows > li").filter({ hasText: "A7.04" });
   await expect(a704).toHaveClass(/is-feedback/);
   await expect(a704.getByRole("group", { name: "Feedback on A7.04" })).toContainText("Sam Jones");
-  // The lesson version printed on the paper (v2) is on the row and numbers each copy in History.
-  await expect(a704.locator(".library-vtag")).toHaveText("v2");
-  await a704.getByRole("button", { name: "1 earlier version" }).click();
-  await expect(a704.locator(".library-history")).toContainText("First booklet version");
-  await expect(a704.locator(".library-history .library-vnum")).toHaveText(["v2", "v1"]);
-  await expect(detail.locator(".library-part-label")).toHaveText(["Part 1", "Part 2"]);
+  // The lesson version printed on the paper (v2) is the row's version chip, which lists every copy.
+  await expect(a704.locator(".library-ver-chip")).toHaveText("v2 ▾");
+  await a704.locator(".library-ver-chip").click();
+  const copies = a704.getByRole("group", { name: "Versions of A7.04" });
+  await expect(copies).toContainText("First booklet version");
+  await expect(copies.locator(".library-vnum")).toHaveText(["v2", "v1"]);
+  await page.keyboard.press("Escape");
+  await expect(copies).toBeHidden();
+  await expect(detail.locator(".library-part-label")).toHaveText([/^Part 1/, /^Part 2/]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("library-shelves.png") });
 
@@ -87,7 +97,7 @@ test("a year shows rings in teaching order and a unit shows its parts, versions,
   await a7.click();
   await expect(page).toHaveURL(/\/library\?year=9$/);
   await a7.click();
-  await units.getByRole("heading", { name: "Year 9", exact: true }).click();
+  await units.getByRole("heading", { name: "Spring term (estimate)" }).click();
   await expect(detail).toContainText("Choose a unit");
 });
 
@@ -101,7 +111,7 @@ test("staff comment on a lesson and the editor queues it, closes it or brings ba
   await box.getByRole("button", { name: "Send" }).click();
   await expect(box.getByRole("status")).toHaveText("Comment added.");
   await box.getByRole("button", { name: "Add to queue" }).click();
-  await a704.getByRole("button", { name: "1 earlier version" }).click();
+  await a704.locator(".library-ver-chip").click();
   await a704.getByRole("button", { name: "Make current again" }).click();
   await expect.poll(() => sent.map((s) => s.action)).toEqual(["comment", "queue", "restore"]);
   expect(sent[0]).toMatchObject({ year: 9, unit: "A7", version: "Main", lesson: "A7.04", text: "Agreed, page 3." });
@@ -123,19 +133,24 @@ test("an editor sets the status switch to Checked and the lesson turns green at 
   const detail = main.getByRole("complementary", { name: "Unit resources" });
   const a700 = detail.locator(".library-rows > li").filter({ hasText: "A7.00" });
   await expect(a700).toHaveClass(/is-waiting/);
-  const status = a700.getByRole("group", { name: "Status of A7.00" });
+  // The coloured square opens the switch; the details strip holds it too (Tim, 14 Dec 2026).
+  let status = await statusOf(a700, "A7.00");
   await expect(status.getByRole("button", { name: "Waiting" })).toHaveAttribute("aria-pressed", "true");
   await status.getByRole("button", { name: "Feedback" }).click();
-  await expect(status.getByRole("button", { name: "Feedback" })).toHaveAttribute("aria-pressed", "true");
+  await expect(status).toBeHidden();
+  await expect(a700.getByRole("button", { name: "Feedback on A7.00" })).toHaveAttribute("aria-expanded", "true");
   await a700.getByRole("button", { name: "Cancel" }).click();
-  await expect(status.getByRole("button", { name: "Waiting" })).toHaveAttribute("aria-pressed", "true");
   await expect(a700.getByRole("group", { name: "Feedback on A7.00" })).toHaveCount(0);
+  status = await statusOf(a700, "A7.00");
+  await expect(status.getByRole("button", { name: "Waiting" })).toHaveAttribute("aria-pressed", "true");
   await status.getByRole("button", { name: "Checked" }).click();
   await expect(a700).toHaveClass(/is-ready/);
-  await expect(a700).toContainText("Checked by Tim Boughen");
-  await expect(status.getByRole("button", { name: "Checked" })).toHaveAttribute("aria-pressed", "true");
+  await a700.getByRole("button", { name: "A7.00: details" }).click();
+  const strip = a700.getByRole("group", { name: "A7.00 details" });
+  await expect(strip).toContainText("Checked by Tim Boughen");
+  await expect(strip.getByRole("group", { name: "Status of A7.00" }).getByRole("button", { name: "Checked" })).toHaveAttribute("aria-pressed", "true");
   expect(sent[0]).toMatchObject({ action: "check", year: 9, unit: "A7", version: "Main", lesson: "A7.00", id: "y9-a7-00-lesson-booklet", updated: "2026-11-22" });
-  await status.getByRole("button", { name: "Waiting" }).click();
+  await strip.getByRole("group", { name: "Status of A7.00" }).getByRole("button", { name: "Waiting" }).click();
   await expect(a700).toHaveClass(/is-waiting/);
   await expect.poll(() => sent.map((s) => s.action)).toEqual(["check", "uncheck"]);
 });
@@ -170,7 +185,7 @@ test("a lesson rebuilt from your feedback shows an orange chip, a Noticeboard it
   await page.screenshot({ path: test.info().outputPath("library-noticeboard-rebuilt.png") });
   await page.keyboard.press("Escape");
   // Others see the row as normal; here Checked ends the row's notice at once, and the count goes.
-  await a700.getByRole("group", { name: "Status of A7.00" }).getByRole("button", { name: "Checked" }).click();
+  await (await statusOf(a700, "A7.00")).getByRole("button", { name: "Checked" }).click();
   await expect(a700).toHaveClass(/is-ready/);
   await expect(a700).not.toContainText("Rebuilt from your feedback");
   await expect(nav.locator(".site-rebuilt-count")).toHaveCount(0);
@@ -205,13 +220,13 @@ test("anyone deletes their own comment with Undo, asks for a lesson not made yet
   await expect.poll(() => sent.map((s) => s.action), { timeout: 9000 }).toEqual(["delete"]);
   expect(sent[0]).toMatchObject({ lesson: "A7.04", comment: 5 });
   const booklet = detail.locator(".library-row.is-booklet").first();
-  await expect(booklet.getByRole("group", { name: /^Status of / })).toBeVisible();
   // A whole booklet's comment can name the wrapper pages it is about (Tim, 1 Dec 2026).
-  await expect(booklet).toContainText("Whole booklet");
+  await expect(booklet).toContainText("A7.01 to A7.07");
   // A whole booklet keeps its earlier versions too (Tim, 7 Dec 2026: the replaced A7b could not be opened).
-  await booklet.getByRole("button", { name: /History|earlier version/ }).click();
-  await expect(booklet.locator(".library-history")).toContainText("Current");
-  await booklet.getByRole("group", { name: /^Status of / }).getByRole("button", { name: "Feedback" }).click();
+  await booklet.locator(".library-ver-chip").click();
+  await expect(booklet.getByRole("group", { name: /^Versions of Whole booklet/ })).toContainText("Newest");
+  await page.keyboard.press("Escape");
+  await booklet.getByRole("button", { name: /^Feedback on Whole booklet/ }).click();
   const pages = booklet.getByRole("group", { name: /Which pages/ });
   await pages.getByRole("button", { name: "Do it" }).click();
   await pages.getByRole("button", { name: "Contents" }).click();
@@ -358,15 +373,14 @@ test("colleagues who are not editors can comment and check but not queue or clos
   await expect(box.getByRole("button", { name: "Add to queue" })).toHaveCount(0);
   // Any teacher marks a lesson Checked (Tim, 8 Dec 2026), and Waiting takes it back.
   const a700 = detail.locator(".library-rows > li").filter({ hasText: "A7.00" });
-  const status = a700.getByRole("group", { name: "Status of A7.00" });
-  await status.getByRole("button", { name: "Checked" }).click();
+  await (await statusOf(a700, "A7.00")).getByRole("button", { name: "Checked" }).click();
   await expect(a700).toHaveClass(/is-ready/);
   expect(sent[0]).toMatchObject({ action: "check", lesson: "A7.00", close: false });
-  await status.getByRole("button", { name: "Waiting" }).click();
+  await (await statusOf(a700, "A7.00")).getByRole("button", { name: "Waiting" }).click();
   await expect(a700).toHaveClass(/is-waiting/);
   // Open comments are an editor's to close: nothing is sent.
   const a704 = detail.locator(".library-rows > li").filter({ hasText: "A7.04" });
-  await a704.getByRole("group", { name: "Status of A7.04" }).getByRole("button", { name: "Checked" }).click();
+  await (await statusOf(a704, "A7.04")).getByRole("button", { name: "Checked" }).click();
   await expect(a704).toContainText("an editor closes them");
   await expect.poll(() => sent.map((s) => s.action)).toEqual(["check", "uncheck"]);
   await page.unroute("**/api/library/feedback");
@@ -392,8 +406,9 @@ test("the year list is grouped by qualification: GCSE Years 7 to 11, then Entry 
     const units = main.getByRole("region", { name: "ELC units" });
     await expect(units.getByRole("heading", { level: 2 })).toHaveText("ELC");
     // Entry 1, 2 and 3 are clear sections of the one ELC page, each shown even with nothing in it yet (Tim, 11 Dec 2026).
-    await expect(units.locator(".library-section.is-level h3")).toHaveText(["Entry 1", "Entry 2", "Entry 3"]);
-    await expect(units.locator(".library-section.is-level").nth(1)).toContainText("Nothing for Entry 2 yet.");
+    // Entry levels use the same headings as the terms (Tim, 14 Dec 2026): a label running into a line.
+    await expect(units.locator(".library-section h3")).toHaveText(["Entry 1", "Entry 2", "Entry 3", "Other"]);
+    await expect(units.locator(".library-section").nth(1)).toContainText("Nothing for Entry 2 yet.");
     // No Silent starters shelf until the course has a run; Other stays.
     await expect(units.getByRole("button", { name: /Silent starters/ })).toHaveCount(0);
     await units.getByRole("button", { name: /^ELC4 Money/ }).click();
@@ -639,8 +654,8 @@ test("Silent starters is each year's first shelf, shared with everyone, laid out
   const shelves = units.locator(".library-unit");
   await expect(shelves.first()).toContainText("Silent starters");
   await expect(shelves.last()).toContainText("Other");
-  // Silent starters sit above the first term heading, in a section of their own with no heading.
-  await expect(units.locator(".library-section").first().locator("h3")).toHaveCount(0);
+  // Silent starters sit above the first term, under a heading in the same style as the terms (Tim, 14 Dec 2026).
+  await expect(units.locator(".library-section").first().locator("h3")).toHaveText("Silent starters");
   await expect(units.locator(".library-section").first()).toContainText("Silent starters");
   await expect(units.getByRole("button", { name: /One-offs/ })).toHaveCount(0);
   await expect(units.getByRole("button", { name: /Review and booster/ })).toHaveCount(0);
@@ -693,6 +708,8 @@ test("Edit opens a library lesson in the Booklet builder, and Save to library se
   const row = main.getByRole("complementary", { name: "Unit resources" }).locator(".library-rows > li").filter({ hasText: "A7.03" });
   // The lesson source is not a download: it shows as Edit, and the zip of the unit leaves it out.
   await expect(row.getByRole("link", { name: /Lesson source/ })).toHaveCount(0);
+  // Edit sits in the row's details strip (Tim, 14 Dec 2026).
+  await row.getByRole("button", { name: "A7.03: details" }).click();
   await row.getByRole("link", { name: /^Edit / }).click();
   await expect(page).toHaveURL(/\/booklets$/);
   const confirm = page.getByRole("alertdialog");
@@ -769,7 +786,8 @@ test("a teacher asks for an easier or harder series, for a class or everyone, or
   const detail = main.getByRole("complementary", { name: "Unit resources" });
   await expect(detail.locator(".library-asked")).toContainText("Easier (9X) · A7.05 · Sam Jones");
   const a703 = detail.locator(".library-rows > li").filter({ hasText: "A7.03" });
-  await a703.getByRole("button", { name: "Adapt" }).click();
+  await a703.getByRole("button", { name: "A7.03: details" }).click();
+  await a703.getByRole("button", { name: "Adapt", exact: true }).click();
   const form = a703.getByRole("group", { name: "Adapt A7.03" });
   await form.getByRole("radio", { name: "A new series" }).check();
   await form.getByRole("radio", { name: "Harder" }).check();
@@ -835,15 +853,16 @@ test("a lesson's details: a Model pill, a card on hover or tap, and the editors'
   await expect(a703.locator(".library-model-pill")).toHaveText("Model");
   await expect(detail.locator(".library-rows > li").filter({ hasText: "A7.05" }).locator(".library-model-pill")).toHaveCount(0);
   await expect(detail.getByRole("group", { name: "Show lessons as" })).toHaveCount(0);
+  // The details live in the strip under the row, opened from its code and title (Tim, 14 Dec 2026).
   await a703.scrollIntoViewIfNeeded();
-  await a703.getByRole("button", { name: "Lesson details for A7.03" }).hover();
-  const card = page.getByRole("group", { name: "A7.03 lesson details" });
+  await a703.getByRole("button", { name: "A7.03: details" }).click();
+  const card = a703.getByRole("group", { name: "A7.03 details" });
   await expect(card).toBeVisible();
-  await expect(card.locator("dt")).toHaveText(["First version", /^This version/, "Stages", "Model board", "New step"]);
-  await expect(card.locator("dd")).toContainText(["22 Nov", "", "2", "Ready (3 skills)", "Yes"]);
+  await expect(card.locator("dl").first().locator("dt")).toHaveText(["First version", /^This version/, "Stages", "Model board", "New step"]);
+  await expect(card.locator("dl").first().locator("dd")).toContainText(["22 Nov", "", "2", "Ready (3 skills)", "Yes"]);
   await expect(card).not.toContainText("Build");
   await page.screenshot({ path: test.info().outputPath("library-details-card.png") });
-  await page.mouse.move(5, 5);
+  await a703.getByRole("button", { name: "A7.03: details" }).click();
   await expect(card).toBeHidden();
 
   // An editor: a tap keeps the card open with its Build part; Escape closes it; Details shows the grid.
@@ -852,23 +871,21 @@ test("a lesson's details: a Model pill, a card on hover or tap, and the editors'
   const editor = await open(page, "/library?year=9&unit=A7", { canAct: true, list: body });
   const d = editor.main.getByRole("complementary", { name: "Unit resources" });
   const row = d.locator(".library-rows > li").filter({ hasText: "A7.03" });
-  await row.getByRole("button", { name: "Lesson details for A7.03" }).focus();
+  await row.getByRole("button", { name: "A7.03: details" }).focus();
   await page.keyboard.press("Enter");
-  const pinned = page.getByRole("group", { name: "A7.03 lesson details" });
+  const pinned = row.getByRole("group", { name: "A7.03 details" });
   await expect(pinned).toContainText("Build (editors only)");
   await expect(pinned).toContainText("0.4.11");
-  await page.keyboard.press("Escape");
-  await expect(pinned).toBeHidden();
-  // On a laptop the unit panel is narrow: the card stays inside the window and never makes the panel scroll sideways.
+  // On a laptop the unit panel is narrow: the strip and the version box stay inside it, never scrolling sideways.
   await page.setViewportSize({ width: 1280, height: 800 });
   await row.scrollIntoViewIfNeeded();
-  await row.getByRole("button", { name: "Lesson details for A7.03" }).click();
-  const box = await pinned.boundingBox();
+  await row.locator(".library-ver-chip").click();
+  const box = await row.getByRole("group", { name: "Versions of A7.03" }).boundingBox();
   expect(box!.x).toBeGreaterThanOrEqual(0);
   expect(box!.x + box!.width).toBeLessThanOrEqual(1280);
   expect(await d.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   await page.mouse.click(5, 300);
-  await expect(pinned).toBeHidden();
+  await expect(row.getByRole("group", { name: "Versions of A7.03" })).toBeHidden();
   await page.setViewportSize({ width: 1920, height: 1080 });
   await d.getByRole("group", { name: "Show lessons as" }).getByRole("button", { name: "Details" }).click();
   const grid = d.locator(".library-details-grid table");
@@ -879,4 +896,37 @@ test("a lesson's details: a Model pill, a card on hover or tap, and the editors'
   await expect(grid.locator("tbody tr").filter({ hasText: "A7.03" }).locator("td.is-missing")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1920);
   await page.screenshot({ path: test.info().outputPath("library-details-grid.png") });
+});
+
+test("your version: a teacher keeps using the copy they printed until they choose another (Tim, 14 Dec 2026)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { main } = await open(page, "/library?year=9&unit=A7", { threads: [] });
+  const detail = main.getByRole("complementary", { name: "Unit resources" });
+  const a704 = detail.locator(".library-rows > li").filter({ hasText: "A7.04" });
+  const pupil = a704.locator(".library-urow").getByRole("link", { name: "Pupil PDF" });
+  const newest = await pupil.getAttribute("href");
+  await a704.locator(".library-ver-chip").click();
+  const copies = a704.getByRole("group", { name: "Versions of A7.04" });
+  await expect(copies).toContainText("You see the newest copy.");
+  await expect(copies.locator(".library-ver-row").first().getByRole("button", { name: "Use this one" })).toBeVisible();
+  const v1 = copies.locator(".library-ver-row").filter({ hasText: "v1" });
+  const old = await v1.getByRole("link", { name: "Pupil PDF" }).getAttribute("href");
+  expect(old).not.toBe(newest);
+  await v1.getByRole("button", { name: "Use this one" }).click();
+  await expect(copies).toBeHidden();
+  // The row, its PDFs and Present now open v1, and say so; the choice is a setting that follows the teacher.
+  await expect(a704.locator(".library-ver-chip")).toHaveText("Your v1 ▾");
+  await expect(pupil).toHaveAttribute("href", old!);
+  await expect(a704.locator(".library-urow").getByRole("link", { name: "Present" })).toHaveAttribute("href", /present=y9-a7-04-lesson-booklet&at=/);
+  await expect(a704.locator(".library-urow")).toBeVisible();
+  expect(JSON.parse(await page.evaluate(() => localStorage.getItem("mathsdock.libraryPins") ?? "{}"))).toHaveProperty(["y9-a7-04-lesson-booklet"]);
+  await page.screenshot({ path: test.info().outputPath("library-your-version.png") });
+  await page.reload();
+  await expect(a704.locator(".library-ver-chip")).toHaveText("Your v1 ▾");
+  await a704.locator(".library-ver-chip").click();
+  await expect(copies.locator(".library-ver-row").filter({ hasText: "v1" })).toContainText("You use this one");
+  await copies.getByRole("button", { name: "Always use the newest" }).click();
+  await expect(a704.locator(".library-ver-chip")).toHaveText("v2 ▾");
+  await expect(pupil).toHaveAttribute("href", newest!);
+  expect(await page.evaluate(() => localStorage.getItem("mathsdock.libraryPins"))).toBeNull();
 });

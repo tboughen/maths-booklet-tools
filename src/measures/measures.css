@@ -1,0 +1,15 @@
+.measures-editor .measures-letter {
+  position: absolute;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+}
+.measures-editor .measures-letter:hover {
+  background: rgba(37, 99, 235, 0.12);
+}
+.measures-editor .measures-letter:focus-visible {
+  outline: 2px solid var(--focus-ring, #2563eb);
+  outline-offset: 1px;
+}

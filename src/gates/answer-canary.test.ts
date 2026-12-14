@@ -47,6 +47,8 @@ import * as fractions from "../../packages/fraction-core/src/index";
 import { examples as fractionExamples } from "../../packages/fraction-core/src/examples";
 import * as calculator from "../../packages/calculator-core/src/index";
 import { examples as calculatorExamples } from "../../packages/calculator-core/src/examples";
+import * as measures from "../../packages/measure-core/src/index";
+import { examples as measureExamples } from "../../packages/measure-core/src/examples";
 import * as map from "../../packages/map-core/src/index";
 import { examples as mapExamples } from "../../packages/map-core/src/examples";
 import * as nets from "../../packages/net-core/src/index";
@@ -114,6 +116,7 @@ const tools: Tool[] = [
   { name: "coins and notes", envelopes: () => moneyExamples.flatMap(x => [x.make(false), x.make(true)]), validate: money.validate, pupilSvg: money.renderSvg },
   { name: "calculator displays", envelopes: () => calculatorExamples.flatMap(x => [x.make(false), x.make(true)]), validate: calculator.validate, pupilSvg: calculator.renderSvg },
   { name: "fraction shapes", envelopes: () => fractionExamples.flatMap(x => [x.make(false), x.make(true)]), validate: fractions.validate, pupilSvg: fractions.renderSvg },
+  { name: "measures", envelopes: () => measureExamples.flatMap(x => [x.make(false), x.make(true)]), validate: measures.validate, pupilSvg: measures.renderSvg },
   { name: "maps", envelopes: () => mapExamples.flatMap(x => [x.make(false), x.make(true)]), validate: map.validate, pupilSvg: map.renderSvg },
   { name: "nets", envelopes: () => netExamples.flatMap(x => [x.make(false), x.make(true)]), validate: nets.validate, pupilSvg: nets.renderSvg },
   { name: "algebra tiles", envelopes: () => atExamples.flatMap(x => [x.make(false), x.make(true)]), validate: at.validate, pupilSvg: at.renderSvg },

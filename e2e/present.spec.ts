@@ -183,12 +183,13 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await expect(page).toHaveURL(/\/library\?year=9&unit=A7$/);
 });
 
-test("an earlier build opens from the history, and a missing booklet says so", async ({ page }) => {
+test("an earlier build opens from the version list, and a missing booklet says so", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7");
   const a704 = page.locator(".library-rows > li").filter({ hasText: "A7.04" });
-  await a704.getByRole("button", { name: "1 earlier version" }).click();
-  await a704.locator(".library-history-row").nth(1).getByRole("link", { name: "Present" }).click();
+  // Earlier copies are listed under the row's version chip (Tim, 14 Dec 2026).
+  await a704.locator(".library-ver-chip").click();
+  await a704.locator(".library-ver-row").nth(1).getByRole("link", { name: "Present" }).click();
   await expect(page).toHaveURL(/present=y9-a7-04-lesson-booklet&at=/);
   await expect(page.locator(".present-version select option:checked")).toContainText("(earlier)");
   await page.goto("/library?year=9&present=gone");
@@ -1640,10 +1641,22 @@ test("a construction's Model board steps the drawing a pupil's step at a time, a
   await we.getByRole("button", { name: "Next step" }).click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: test.info().outputPath("construction-rule.png") });
-  // Step back never animates: the drawing goes straight back.
+  // After the last step both tools go, so the construction shows (Tim, 14 Dec 2026).
+  const penCompasses = page.getByRole("button", { name: "Move the compasses" });
+  await expect(tools).toHaveCount(0, { timeout: 10_000 });
+  await expect(penCompasses).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath("construction-done.png") });
+  // Step back never animates: the drawing goes straight back; the compasses stay put as the pen's own.
   await we.getByRole("button", { name: "Step back" }).click();
-  await page.waitForTimeout(3000);
+  await we.getByRole("button", { name: "Step back" }).click();
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(penCompasses).toHaveCount(1, { timeout: 10_000 });
   await page.screenshot({ path: test.info().outputPath("construction-after.png") });
   // Nothing reaches the page's ink.
   await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
+  // Leaving Model puts away the tools the steps brought out: the pen had none before.
+  await page.getByRole("complementary", { name: "Display controls" }).getByRole("button", { name: /^Back to page/ }).click();
+  await expect(page.locator(".present-model")).toHaveCount(0);
+  await expect(penCompasses).toHaveCount(0);
+  await expect(tools).toHaveCount(0);
 });
