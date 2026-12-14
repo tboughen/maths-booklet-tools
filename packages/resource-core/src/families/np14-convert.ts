@@ -5,11 +5,11 @@
  *
  * - np14.00-convert: 1 Large numbers, 1 significant figure (300 000 → 3 × 10⁵) · 2 Large numbers, 2 or 3 significant
  *   figures (45 600 000, 3 050 000) · 3 Small numbers, 1 to 3 significant figures (0.000 72) · 4 Back to ordinary
- *   numbers, large and small · 5 Mixed: either way, either size. Edexcel's "Write 0.000 59 in standard form" (Nov 2019
- *   1F Q22 (a)), "Write 6.4 × 10⁵ as an ordinary number" (June 2018 1F Q20 (a)). School method (NP10.08): the first
+ *   numbers, large and small · 5 Mixed: either way, either size. Edexcel's one-mark pairs "write in standard form" and
+ *   "write as an ordinary number" (June 2019 2F Q27, June 2019 2H Q8). School method (NP10.08): the first
  *   number is at least 1 and less than 10; the power is how many places the digits move (negative for small numbers).
  * - np14.00-compare: 1 Large numbers · 2 Small numbers · 3 Mixed, with a bigger first number but a smaller power.
- *   "Which is bigger?" as the NP14.01 check-in G (3 × 10⁵ or 9 × 10⁴).
+ *   "Which is bigger?" as the NP14.01 check-in; Edexcel compares numbers in standard form in Nov 2019 3F Q28.
  *
  * Template options, as the A4 families (./a4-helpers.ts): `help` "full" (the first Your turn: numbered steps, the
  * first number and the power as blanks), "frame" (the blanks only), "none" (question, a little working space, the

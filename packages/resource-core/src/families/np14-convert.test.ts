@@ -16,7 +16,7 @@ const TEMPLATES: Card[] = [
 ];
 const tpl = (help: string) => ({ title: "", items: [], help }) as unknown as Card;
 const texts = (card: Card) => card.items.filter((i) => i.type === "text").map((i) => (i as unknown as { text: string }).text);
-const shown = (s: string) => s.replace(/ /g, " ");
+const shown = (s: string) => s.replace(/\u00a0/g, " ");
 
 describe.each(FAMILIES)("%s", (fam, distinct, share) => {
   it(`every level: ${SAMPLES} samples keep the rules`, () => {
@@ -90,13 +90,13 @@ describe("np14.00-convert: hand-worked answers", () => {
     expect(ordinaryByPlaceValue({ a: "4", n: -1 })).toBe("0.4");
   });
 
-  it("the lesson's and Edexcel's cases", () => {
+  it("hand-worked cases", () => {
     const cases: [number, string, number, "to" | "from", string][] = [
       [1, "3", 5, "to", "3 × 10^5"],
       [2, "4.56", 7, "to", "4.56 × 10^7"],
       [2, "3.05", 6, "to", "3.05 × 10^6"],
-      [3, "5.9", -4, "to", "5.9 × 10^{−4}"], // Nov 2019 1F Q22 (a): 0.000 59
-      [4, "6.4", 5, "from", "640 000"], // June 2018 1F Q20 (a)
+      [3, "5.9", -4, "to", "5.9 × 10^{−4}"],
+      [4, "6.4", 5, "from", "640 000"],
       [4, "7.2", -4, "from", "0.00072"],
       [4, "1.08", 9, "from", "1 080 000 000"],
     ];
