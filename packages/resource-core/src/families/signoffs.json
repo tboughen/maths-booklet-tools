@@ -2048,6 +2048,176 @@
     },
     "forTim": []
   },
+  "sp1.03-range": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 19,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.04-mean": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 24,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.05-mode": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.06-median": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 21,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.07-frequency-table": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.08-mean-frequency": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 4,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.09-mode-frequency": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.10-range-spread": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 5,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.11-compare-data": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.12-median-frequency": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 14,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
   "sp3.03-list-outcomes": {
     "version": 2,
     "date": "2026-12-12",

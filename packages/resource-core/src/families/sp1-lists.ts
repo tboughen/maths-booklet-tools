@@ -318,7 +318,7 @@ const WORDS: WordSet[] = [
   { id: "colours", words: "the colours of {n} cars in a car park", items: ["red", "blue", "black", "silver", "white", "grey"] },
   { id: "fruit", words: "the favourite fruits of {n} students", items: ["apple", "banana", "orange", "pear", "grape", "kiwi"] },
   { id: "pets", words: "the pets {n} students have", items: ["dog", "cat", "fish", "rabbit", "hamster", "bird"] },
-  { id: "travel", words: "how {n} students travel to school", items: ["walk", "bus", "car", "bike", "train"] },
+  { id: "travel", words: "the ways {n} students travel to school", items: ["walk", "bus", "car", "bike", "train"] },
   { id: "letters", words: "the grades {n} students got", items: ["A", "B", "C", "D", "E"] },
   { id: "sports", words: "the favourite sports of {n} students", items: ["football", "netball", "hockey", "tennis", "rugby", "swimming"] },
 ];
