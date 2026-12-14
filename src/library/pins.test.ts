@@ -21,13 +21,13 @@ describe("your version", () => {
     expect(pinnedCopy(r, { [r.id]: "2025-01-01" })).toBeUndefined();
     expect(pinnedCopy(r, {})).toBeUndefined();
   });
-  it("sets, moves and clears a pin, keeping the newest 150", () => {
+  it("sets, moves and clears a pin, keeping the newest 100", () => {
     expect(withPin({ a: "1" }, "b", "2")).toEqual({ a: "1", b: "2" });
     expect(Object.keys(withPin({ a: "1", b: "2" }, "a", "3"))).toEqual(["b", "a"]);
     expect(withPin({ a: "1" }, "a", undefined)).toEqual({});
-    const many = Object.fromEntries(Array.from({ length: 150 }, (_, i) => [`r${i}`, "x"]));
+    const many = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`r${i}`, "x"]));
     const next = withPin(many, "new", "y");
-    expect(Object.keys(next)).toHaveLength(150);
+    expect(Object.keys(next)).toHaveLength(100);
     expect(next.r0).toBeUndefined();
     expect(next.new).toBe("y");
   });

@@ -16,9 +16,9 @@ const house = (h) => !!h && typeof h === 'object' && !Array.isArray(h) && Object
 const modelTools = (m) => !!m && typeof m === 'object' && !Array.isArray(m) && Object.keys(m).every(k => k === 'after' || k === 'speed')
   && optional(m.after, a => a === 'stay' || a === 'hide') && optional(m.speed, v => v === 'normal' || v === 'slow' || v === 'off');
 // The copy of each library booklet a teacher uses (Tim, 14 Dec 2026): resource id to build stamp (src/site/siteSettings.ts).
-export const pinLimit = 150;
+export const pinLimit = 100;
 const pins = (p) => !!p && typeof p === 'object' && !Array.isArray(p) && Object.keys(p).length <= pinLimit
-  && Object.entries(p).every(([id, at]) => /^[A-Za-z0-9._-]{1,100}$/.test(id) && typeof at === 'string' && /^[A-Za-z0-9.:+_-]{1,80}$/.test(at));
+  && Object.entries(p).every(([id, at]) => /^[A-Za-z0-9._-]{1,64}$/.test(id) && typeof at === 'string' && /^[A-Za-z0-9.:+_-]{1,40}$/.test(at));
 export const classLimit = 40;
 const classCode = /^[A-Z0-9]{1,12}$/, yearName = /^\d{4}-\d{2}$/;
 const isoTime = (t) => typeof t === 'string' && t.length <= 40 && !Number.isNaN(Date.parse(t));

@@ -42,7 +42,7 @@ reads the served list and the open feedback each visit.
 - **Your version** (Tim, 14 Dec 2026): a teacher who has printed one copy keeps using it. The version chip lists every
   copy with its files; **Use this one** makes the row, its PDFs and Present open that copy ("Your v1") until they
   choose another or **Always use the newest**. Newer copies are never pushed at them. The choice is the teacher's
-  `libraryPins` setting (resource id to the copy's build stamp, up to 150), saved with their other settings so it
+  `libraryPins` setting (resource id to the copy's build stamp, up to 100), saved with their other settings so it
   follows them between computers (docs/tools/SETTINGS-PAGE.md). Editors also have **Make current again** there.
 - Term headings marked "(estimate)" come from class pace on 24 Nov 2026 (Y7 about 3 lessons a week,
   Y8 2.4, Y9 3.3, Y10 2.9). The scheme's thick lines are assessment points, not term ends. Year 11

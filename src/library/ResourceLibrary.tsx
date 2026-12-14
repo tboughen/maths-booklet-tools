@@ -250,7 +250,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
           : state.view === "cover" ? <CoverRequest list={list} covers={covers} removed={removed.ids} canDelete={removed.canDelete} remove={removeCover} />
           : <Shelves list={list} state={state} setState={setState} places={places} />}
         {active && list && state.present && <Suspense fallback={<p className="library-message" role="status">Opening Present…</p>}>
-          <Present list={list} id={state.present} at={state.at} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPageUsed={clearPage} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
+          <Present list={list} id={state.present} at={state.at ?? pinnedAt(list, state.present, pins)} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPageUsed={clearPage} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
         </Suspense>}
       </main>
       </PinContext.Provider>
@@ -465,12 +465,14 @@ function UnitDetail({ list, year, unit, version: asked, setVersion }: { list: Li
     try { await navigator.clipboard.writeText(link); setMessage("Link copied. Colleagues sign in with their school email to open it."); }
     catch { setMessage(`Copy this link: ${link}`); }
   }
+  const { pins } = useContext(PinContext);
   async function downloadUnit() {
     setMessage("Gathering the files…");
     try {
       const { zipSync } = await import("fflate");
       const entries: Record<string, Uint8Array> = {};
-      for (const r of items) for (const f of downloads(r.files)) {
+      // Each booklet as the copy this teacher uses (Your version), so a reprint matches the pupils' copies.
+      for (const r of items) for (const f of downloads(pinnedCopy(r, pins)?.files ?? r.files)) {
         const response = await fetch(fileHref(f));
         if (!response.ok) throw new Error(f.name);
         // Two files with one name would overwrite each other in the zip.
@@ -908,6 +910,8 @@ function useLittleBox() {
   return { open, setOpen, wrap };
 }
 
+/** Present opened with no copy named (a shared link, the Noticeboard) opens the copy this teacher chose, if older. */
+const pinnedAt = (list: Library, id: string, pins: LibraryPins) => { const r = list.resources.find((x) => x.id === id); const c = r && pinnedCopy(r, pins); return c && !c.current ? c.at : undefined; };
 const copyName = (c: BookletCopy) => versionTag(c) || day(c.updated);
 
 /**
@@ -936,19 +940,19 @@ function VersionChip({ r, t, label }: { r: Resource; t: Target; label: string })
       {box.open && (
         <div className="library-ver-box" role="group" aria-label={`Versions of ${label}`}>
           {copies.map((c, i) => {
-            const using = mine ? c.at === mine.at : i === 0;
+            const using = mine ? c.at === mine.at : false;
             return (
               <div key={c.at} className={`library-ver-row${using ? " is-using" : ""}`}>
                 <span className="library-ver-name"><b className="library-vnum">{copyName(c)}</b>{versionTag(c) && <span>{day(c.updated)}</span>}{i === 0 && <span className="library-current">Newest</span>}{c.note && <small>{c.note}</small>}</span>
                 <FileLinks files={c.files} present={r.id} at={c.current ? undefined : c.at} noEdit />
-                {using ? <span className="library-ver-using"><Check size={13} aria-hidden="true" />{mine ? "You use this one" : "In use"}</span>
+                {using ? <span className="library-ver-using"><Check size={13} aria-hidden="true" />You use this one</span>
                   : <button type="button" className="library-chip is-blue" onClick={() => { pin(r.id, c.at); box.setOpen(false); }}>Use this one</button>}
                 {fb.canAct && !c.current && r.lesson && <button type="button" className="library-chip" onClick={() => void restore(c.updated)}>Make current again</button>}
               </div>
             );
           })}
-          {mine ? <button type="button" className="library-link" onClick={() => { pin(r.id, undefined); box.setOpen(false); }}>Always use the newest</button> : null}
-          <p className="library-hint">{copies.length > 1 ? "Choose the copy you printed: the library keeps opening it, on every computer, even when a newer one comes. Newer copies stay here." : "Only one copy so far. When it is replaced, the old one stays here."}</p>
+          {pins[r.id] ? <button type="button" className="library-link" onClick={() => { pin(r.id, undefined); box.setOpen(false); }}>Always use the newest</button> : <span className="library-hint">You see the newest copy.</span>}
+          <p className="library-hint">Printed one? Choose it with Use this one: the library keeps opening that copy, on every computer, even when a newer one comes. Newer copies stay here.</p>
           {message && <p className="library-status" role="status">{message}</p>}
         </div>
       )}
@@ -972,6 +976,7 @@ function UnitRow({ t, r, thread, title, label, onAdapt, kind }: { t: Target; r: 
   const rebuilt = found && !found.checked && !thread && !r.checked && found.updated === r.updated ? found : undefined;
   const [changed, setChanged] = useState(false);
   const mine = pinnedCopy(r, pins);
+  const older = !!mine && !mine.current;
   const edit = editHref(r);
   const n = thread?.comments.length ?? 0;
   const facts = list && r.details ? cardFacts(list, r, fb.canAct) : null;
@@ -987,6 +992,7 @@ function UnitRow({ t, r, thread, title, label, onAdapt, kind }: { t: Target; r: 
             <div className="library-ustate-box">
               <StatusSwitch status={s.status} queued={!!thread?.queued} busy={s.busy} label={label} onPick={(to) => { s.pick(to); square.setOpen(false); }} />
               <span className={`library-row-state is-${s.status}`}>{s.who}</span>
+              {older && <span className="library-hint">This is the check on the newest copy ({copyName(copiesOf(r)[0])}), not on {copyName(mine!)}, the one you use.</span>}
             </div>
           )}
         </span>
@@ -1004,6 +1010,7 @@ function UnitRow({ t, r, thread, title, label, onAdapt, kind }: { t: Target; r: 
       {strip && (
         <div className="library-strip" role="group" aria-label={`${label} details`}>
           <div className="library-strip-part"><b>State</b><span className={`library-row-state is-${s.status}`}>{s.who}</span></div>
+          {older && <p className="library-hint library-strip-note">You use {copyName(mine!)}. The state, check and feedback here are for the newest copy, {copyName(copiesOf(r)[0])}.</p>}
           {!fb.off && <div className="library-strip-part"><b>Check</b><StatusSwitch status={s.status} queued={!!thread?.queued} busy={s.busy} label={label} onPick={s.pick} /></div>}
           {(edit || onAdapt) && <div className="library-strip-part"><b>Change</b>
             {edit && <a href={edit} className="library-file is-edit" aria-label={`Edit ${r.title} in the Booklet builder`}><PencilLine size={13} aria-hidden="true" /> Edit</a>}

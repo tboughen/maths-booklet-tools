@@ -495,3 +495,5 @@ button.library-lesson-pill:hover { text-decoration: underline; }
 .library-urow { position: relative; }
 .library-utools .library-ver { position: static; }
 .library-ver-box { left: 36px; right: 0; width: auto; }
+.library-strip-note { flex-basis: 100%; margin: 0; }
+.library-ustate-box .library-hint { max-width: 340px; margin: 0; }

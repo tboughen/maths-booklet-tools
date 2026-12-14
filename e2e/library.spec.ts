@@ -907,7 +907,8 @@ test("your version: a teacher keeps using the copy they printed until they choos
   const newest = await pupil.getAttribute("href");
   await a704.locator(".library-ver-chip").click();
   const copies = a704.getByRole("group", { name: "Versions of A7.04" });
-  await expect(copies.locator(".library-ver-row").first()).toContainText("In use");
+  await expect(copies).toContainText("You see the newest copy.");
+  await expect(copies.locator(".library-ver-row").first().getByRole("button", { name: "Use this one" })).toBeVisible();
   const v1 = copies.locator(".library-ver-row").filter({ hasText: "v1" });
   const old = await v1.getByRole("link", { name: "Pupil PDF" }).getAttribute("href");
   expect(old).not.toBe(newest);
@@ -917,6 +918,7 @@ test("your version: a teacher keeps using the copy they printed until they choos
   await expect(a704.locator(".library-ver-chip")).toHaveText("Your v1 ▾");
   await expect(pupil).toHaveAttribute("href", old!);
   await expect(a704.locator(".library-urow").getByRole("link", { name: "Present" })).toHaveAttribute("href", /present=y9-a7-04-lesson-booklet&at=/);
+  await expect(a704.locator(".library-urow")).toBeVisible();
   expect(JSON.parse(await page.evaluate(() => localStorage.getItem("mathsdock.libraryPins") ?? "{}"))).toHaveProperty(["y9-a7-04-lesson-booklet"]);
   await page.screenshot({ path: test.info().outputPath("library-your-version.png") });
   await page.reload();

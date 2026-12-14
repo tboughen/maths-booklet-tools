@@ -27,8 +27,8 @@ export type SiteSettings = {
   libraryPins?: LibraryPins;
 };
 export type LibraryPins = Record<string, string>;
-/** Most pins kept: about 70 bytes each, well inside the site's 16 kB settings file. */
-export const PIN_LIMIT = 150;
+/** Most pins kept: at most about 115 bytes each, so 100 stay well inside the site's 16 kB settings file. */
+export const PIN_LIMIT = 100;
 type Name = keyof SiteSettings;
 type Saved = SiteSettings & { schema: 1; updated: string };
 
@@ -62,7 +62,7 @@ const valid: { [K in Name]-?: (v: unknown) => boolean } = {
     && (c.share === undefined || typeof c.share === "boolean") && (c.sharedAt === undefined || typeof c.sharedAt === "string")),
   modelTools: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).every((k) => k === "after" || k === "speed") && [undefined, "stay", "hide"].includes((v as ModelToolsSetting).after) && [undefined, "normal", "slow", "off"].includes((v as ModelToolsSetting).speed),
   libraryPins: (v) => !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length <= PIN_LIMIT
-    && Object.entries(v).every(([id, at]) => /^[A-Za-z0-9._-]{1,100}$/.test(id) && typeof at === "string" && /^[A-Za-z0-9.:+_-]{1,80}$/.test(at)),
+    && Object.entries(v).every(([id, at]) => /^[A-Za-z0-9._-]{1,64}$/.test(id) && typeof at === "string" && /^[A-Za-z0-9.:+_-]{1,40}$/.test(at)),
 };
 
 function readOne(name: Name): unknown {
