@@ -17,7 +17,8 @@
  * question gives, the answers and steps blank), "frame" (only the headings: the pupil writes every number and step),
  * "none" (blank paper of the table's size; the whole table prints on the answers copy only); `form` "card" or "part"
  * (only the facts, under a booklet instruction: the answer line still names what is asked). Level 3 of
- * np12.02-rate-meaning is a table to fill, so its times always print. The values, key and answer of a seed never
+ * np12.02-rate-meaning is a table to fill: its times print with full and frame help; with none, an answer line for
+ * each time and blank paper of the table's size. The values, key and answer of a seed never
  * change with any option. No starter form: ratio tables do not fit an A5 starter slot.
  *
  * Every answer is worked out two ways: along the ratio table as the card draws it (exact fractions), and a second
@@ -86,6 +87,8 @@ type Context = (typeof CONTEXTS)[number];
 const CONTEXTS_3 = CONTEXTS.filter((c) => c !== "travel");
 // Level 2 divides to 1 by short division: a single-digit divisor, or 10 or 12.
 const DIVISORS_2 = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12] as const;
+// Level 2: the most a half for 1 (12.5 g) is multiplied by.
+const HALF_MOST_2 = 6;
 // Decimal multipliers a Year 8 pupil finds by dividing (8 to 12 is × 1.5; 10 to 4 is × 0.4).
 const DECIMAL_M: readonly [number, number][] = [[3, 2], [5, 2], [7, 2], [6, 5], [7, 5], [8, 5], [2, 5], [3, 5], [4, 5], [3, 4], [5, 4], [3, 10], [7, 10]];
 
@@ -144,7 +147,9 @@ export const np1201Multiplier: QuestionFamily<MultiplierValues> = {
       const s = r.int(2, Math.max(2, Math.floor(most / 2))), k = r.int(2, 10);
       [a, b] = r.chance(0.5) ? [s, s * k] : [s * k, s];
     } else if (level === 2) {
-      a = r.pick(DIVISORS_2.filter((x) => x <= most)); b = r.int(2, most);
+      a = r.pick(DIVISORS_2.filter((x) => x <= most));
+      // A half (12.5 g for 1 person) only with a small multiplier, so the answer stays whole or .5.
+      b = ctx === "recipe" && u % 10 !== 0 ? r.int(2, Math.min(most, HALF_MOST_2)) : r.int(2, most);
     } else {
       const [p, q] = r.pick(DECIMAL_M);
       const j = r.int(1, Math.max(1, Math.floor(most / Math.max(p, q))));
@@ -175,7 +180,9 @@ export const np1201Multiplier: QuestionFamily<MultiplierValues> = {
       if (!(DIVISORS_2 as readonly number[]).includes(v.a)) out.push("Level 2: the division to 1 is short division (÷ 2 to ÷ 9, ÷ 10 or ÷ 12).");
       if (cellOf(v, x).replace(/\D/g, "").length > 4) out.push("Level 2: the amount divided has at most 4 digits.");
       if (isShort(m, 2)) out.push("Level 2: the multiplier is not a short decimal, so the table goes through 1.");
-      if (!tenths(perOne(v))) out.push("The amount for 1 has at most 1 decimal place.");
+      // Year 8 without a calculator: the amount for 1 is whole, or a half times a small number (no 45.5 × 11).
+      const one = perOne(v);
+      if (!(one.d === 1 || (one.d === 2 && v.b <= HALF_MOST_2))) out.push(`Level 2: the amount for 1 is whole, or ends in .5 with at most × ${HALF_MOST_2}.`);
     }
     if (level === 3) {
       if (v.ctx === "travel") out.push("Level 3: no travel (a speed goes through 1 hour).");
@@ -229,7 +236,7 @@ export const np1201Multiplier: QuestionFamily<MultiplierValues> = {
     } else if (v.ctx === "recipe") {
       const [ing, unit] = INGREDIENTS[v.thing];
       facts = `A recipe for ${v.a} people uses ${dec(x)} ${unit} of ${ing}.`;
-      instruction = `Work out how much ${ing} is needed for ${v.b} people.`;
+      instruction = `Work out how many ${unit === "ml" ? "millilitres" : "grams"} of ${ing} are needed for ${v.b} people.`;
       heads = ["People", unit];
     } else {
       const [verbs] = TRAVELLERS[v.thing];
@@ -406,8 +413,9 @@ export const np1202RateMeaning: QuestionFamily<RateValues> = {
       const [p, q] = v.k ? [second, first] : [first, second];
       const facts = `The ${quantity} of ${(things as readonly string[])[v.r]} is worked out from ${p} and ${q}.`;
       const instruction = `Write down a unit for this ${quantity}.`;
-      const example = unit === "km/h" ? "m/s means metres in 1 second." : "km/h means kilometres in 1 hour.";
-      return card([ask(facts, instruction, template), ...(help === "full" ? [t(`For example, ${example}`)] : []), working(8), answerLine(unit, "", "Unit:")]);
+      // Short enough for one line of a card column (no lone "1 hour." under it).
+      const example = unit === "km/h" ? "m in 1 second gives m/s." : "km in 1 hour gives km/h.";
+      return card([ask(facts, instruction, template), ...(help === "full" ? [t(`Example: ${example}`)] : []), working(8), answerLine(unit, "", "Unit:")]);
     }
     const [who, verbs] = RATE_MOVERS[v.who];
     const kmh = isKmh(v.who);
@@ -431,13 +439,18 @@ export const np1202RateMeaning: QuestionFamily<RateValues> = {
         answerLine(String(d), ` ${unit}`, "Distance ="),
       ]);
     }
-    // Fill the table: the times always print (the table is the question); full help prints the rate and the steps.
+    // Fill the table: full help prints the times, the rate and the steps; frame the times only. With no help nothing is
+    // laid out: an answer line for each time and blank paper of the table's size (the table prints on the answers copy).
     const ts = v.times.map(([n, d]) => F(n, d));
     const list = ts.map((x) => timeText(x, kmh));
-    const instruction = `Complete the ratio table to show how far ${the} ${verbs} in ${list.slice(0, -1).join(", ")} and ${list.at(-1)}.`;
+    const times3 = `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
     const rows = [["1", help === "full" ? String(v.r) : h(String(v.r))], ...ts.map((x) => [cell(x), h(cell(mul(x, F(v.r))))])];
     const steps = ts.map((x, i) => (help === "full" ? stepText(i ? ts[i - 1] : ONE, x) : h(stepText(i ? ts[i - 1] : ONE, x))));
-    return card([ask(facts, instruction, template), working(8), table([tHead, dHead], rows, steps)]);
+    if (help === "none") {
+      const lines = ts.map((x, i) => answerLine(dec(mul(x, F(v.r))), ` ${unit}`, `${cap(list[i])}:`));
+      return card([ask(facts, `Work out how far ${the} ${verbs} in ${times3}.`, template), working(8), ratio(help, [tHead, dHead], rows, steps), ...lines]);
+    }
+    return card([ask(facts, `Complete the ratio table to show how far ${the} ${verbs} in ${times3}.`, template), working(8), table([tHead, dHead], rows, steps)]);
   },
   checkTemplate: checkA4Template,
 };

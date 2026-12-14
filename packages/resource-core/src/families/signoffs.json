@@ -1026,7 +1026,7 @@
       "flags": 1
     },
     "solver": {
-      "agreed": 13,
+      "agreed": 10,
       "compared": 15
     },
     "review": {
@@ -1040,7 +1040,7 @@
     "date": "2026-12-14",
     "checks": {
       "passed": true,
-      "flags": 1
+      "flags": 0
     },
     "solver": {
       "agreed": 5,

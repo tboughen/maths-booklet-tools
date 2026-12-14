@@ -137,6 +137,24 @@ describe("np12.01-multiplier", () => {
     for (const level of [1, 2, 3]) for (const v of values(np1201Multiplier, level)) expect(v.ctx === "cost" || v.ctx === "pay" ? [10, 1000] : [10]).not.toContain(v.u);
   });
 
+  it("level 2 is friendly without a calculator: the amount for 1 is whole, or .5 times at most 6", () => {
+    for (const v of values(np1201Multiplier, 2, 3000)) {
+      const one = v.u / 10;
+      if (!Number.isInteger(one)) { expect(one % 1).toBe(0.5); expect(v.b).toBeLessThanOrEqual(6); }
+    }
+    // 273 g for 6 people is 45.5 g for 1, then × 11: too hard.
+    expect(np1201Multiplier.problems({ level: 2, ctx: "recipe", thing: 4, who: 0, u: 455, a: 6, b: 11 }, 2).join()).toMatch(/\.5/);
+  });
+
+  it("recipes ask how many grams or millilitres are needed", () => {
+    for (let i = 0; i < 300; i++) {
+      const q = makeQuestion(np1201Multiplier, 1 + (i % 3), `g${i}`);
+      if (q.values.ctx !== "recipe") continue;
+      expect(shown(texts(q.card))).toMatch(/Work out how many (grams|millilitres) of \w+ are needed for \d+ people\.$/);
+      expect(texts(q.card)).not.toMatch(/how much/);
+    }
+  });
+
   it("level 3 steps print the decimal multiplier; level 2 goes through 1", () => {
     const q3 = makeQuestion(np1201Multiplier, 3, "m3");
     expect(tables(q3.card)[0].diagram.spec.steps?.[0]).toMatch(/^\[× \d\.\d+\]$/);
@@ -201,13 +219,28 @@ describe("np12.02-rate-meaning", () => {
     expect(chainOf([frac(3, 2), frac(2), frac(5)])).toBeNull();
   });
 
-  it("level 3 always has half an hour for km/h, and the times print in every help", () => {
+  it("level 3 always has half an hour for km/h; the times print with full and frame help; none lays nothing out", () => {
     for (const v of values(np1202RateMeaning, 3)) if (RATE_MOVERS[v.who][3] === "kmh") expect(v.times.some(([n, d]) => n === 1 && d === 2)).toBe(true);
-    for (const help of ["full", "frame", "none"]) {
-      const q = makeQuestion(np1202RateMeaning, 3, "t", { template: { title: "", items: [], help } as unknown as Card });
-      const rows = tables(q.card)[0].diagram.spec.table;
+    const made = (["full", "frame", "none"] as const).map((help) => makeQuestion(np1202RateMeaning, 3, "t", { template: { title: "", items: [], help } as unknown as Card }).card);
+    for (const c of made.slice(0, 2)) {
+      const rows = tables(c)[0].diagram.spec.table;
       expect(rows.slice(1).every((r) => !r[0].startsWith("["))).toBe(true);
-      expect(tables(q.card)[0].diagram.spec.answerOnly).toBeUndefined();
+      expect(tables(c)[0].diagram.spec.answerOnly).toBeUndefined();
+    }
+    // Each help gives less: full prints the rate and steps, frame only the times, none no table (an answer line a time).
+    expect(new Set(made.map((c) => JSON.stringify(c))).size).toBe(3);
+    expect(tables(made[2])[0].diagram.spec.answerOnly).toBe(true);
+    const lines = made[2].items.filter((x) => x.type === "answerLine") as unknown as { prefix: string; answer: string }[];
+    expect(lines.map((x) => x.answer).join(" km, ") + " km").toBe(makeQuestion(np1202RateMeaning, 3, "t").answer);
+    // In part form the times still show, on the answer lines.
+    const part = makeQuestion(np1202RateMeaning, 3, "t", { template: { title: "", items: [], help: "none", form: "part" } as unknown as Card }).card;
+    expect((part.items.filter((x) => x.type === "answerLine") as unknown as { prefix: string }[]).every((x) => /^(Half an hour|[\d.]+ (hours|seconds)):$/.test(shown(x.prefix)))).toBe(true);
+  });
+
+  it("level 1 full help is one short example line", () => {
+    for (let i = 0; i < 50; i++) {
+      const q = makeQuestion(np1202RateMeaning, 1, `ex${i}`);
+      expect(shown(texts(q.card))).toMatch(/Example: (km in 1 hour gives km\/h|m in 1 second gives m\/s)\.$/);
     }
   });
 
