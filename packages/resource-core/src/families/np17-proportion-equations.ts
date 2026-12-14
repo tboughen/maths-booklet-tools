@@ -592,11 +592,12 @@ export const chooseModel = makeModelFamily({
 /** x changes by a factor: doubled, tripled, halved, multiplied by 4, divided by 3 (as a fraction). */
 const CHANGES = [["doubled", 2, 1], ["tripled", 3, 1], ["halved", 1, 2], ["multiplied by 4", 4, 1], ["multiplied by 5", 5, 1], ["divided by 3", 1, 3], ["multiplied by 10", 10, 1]] as const;
 // Stories for level 3: [stem with {X} {Y}, what changes, y unit, model, y values allowed (pair), the change words used].
+// Stem, change and question stay within 35 words (rule L2).
 const EFFECT_STORIES = [
-  ["The braking distance of a car is directly proportional to the square of its speed. At {X} km/h the braking distance is {Y} m.", "The speed is {c}.", "Work out the new braking distance.", "m", "direct", 2, [20, 30, 40, 50], [2, 3, 4.5, 6, 8, 12.5, 14, 18]],
-  ["The brightness of a lamp is inversely proportional to the square of the distance from it. At {X} m the brightness is {Y} lux.", "The distance is {c}.", "Work out the new brightness.", "lux", "inverse", 2, [1, 2, 3, 4], [36, 48, 72, 90, 144, 180, 360]],
+  ["The braking distance of a car is directly proportional to the square of its speed. At {X} km/h it is {Y} m.", "The speed is {c}.", "Work out the new braking distance.", "m", "direct", 2, [20, 30, 40, 50], [2, 3, 4.5, 6, 8, 12.5, 14, 18]],
+  ["The brightness of a lamp is inversely proportional to the square of the distance from it. At {X} m it is {Y} lux.", "The distance is {c}.", "Work out the new brightness.", "lux", "inverse", 2, [1, 2, 3, 4], [36, 48, 72, 90, 144, 180, 360]],
   ["The time a job takes is inversely proportional to the number of workers. {X} workers take {Y} days.", "The number of workers is {c}.", "Work out the new time.", "days", "inverse", 1, [2, 3, 4, 6], [12, 15, 18, 20, 24, 30, 36]],
-  ["The mass of a ball is directly proportional to the cube of its radius. A ball of radius {X} cm has a mass of {Y} g.", "The radius is {c}.", "Work out the new mass.", "g", "direct", 3, [1, 2, 3], [4, 5, 8, 10, 12, 15]],
+  ["The mass of a ball is directly proportional to the cube of its radius. A ball of radius {X} cm has mass {Y} g.", "The radius is {c}.", "Work out the new mass.", "g", "direct", 3, [1, 2, 3], [4, 5, 8, 10, 12, 15]],
   ["The cost of a pizza is directly proportional to the square of its diameter. A pizza of diameter {X} cm costs £{Y}.", "The diameter is {c}.", "Work out the new cost.", "£", "direct", 2, [10, 15, 20], [2, 3, 4, 5, 6]],
 ] as const;
 

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { cardSchema, type Card } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { cardFit } from "./family-fit";
-import { aAn, mixtureDensity, mixtureMass, restInRatio, shareSpend } from "./np17-problems";
+import { aAn, mixtureDensity, mixtureMass, NP17_PROBLEMS, restInRatio, shareSpend } from "./np17-problems";
+import { NP17_PROPORTION_EQUATIONS } from "./np17-proportion-equations";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 type Fam = QuestionFamily<unknown>;
@@ -141,4 +142,15 @@ describe("sign-off review fixes (14 Dec 2026)", () => {
     const masses = new Set(Array.from({ length: 1000 }, (_, i) => makeQuestion(mixtureMass, 4, `p${i}`).values.q1));
     expect(masses.size).toBeGreaterThan(150);
   });
+});
+
+describe("reading limit (rule L2, NP17 lesson reviews 14 Dec 2026)", () => {
+  // The stem is every text a card prints above its working: the question's own words before any parts or tables.
+  it.each([...NP17_PROPORTION_EQUATIONS, ...NP17_PROBLEMS].map((f) => [f.id, f as Fam] as const))(`%s: every stem is 35 words or fewer over ${SAMPLES} seeds a level`, (_id, fam) => {
+    for (const l of fam.levels) for (let i = 0; i < SAMPLES; i++) {
+      const items = makeQuestion(fam, l.level, `L2-${i}`).card.items as { type: string; text?: string }[];
+      const stem = items.filter((x) => x.type === "text").map((x) => x.text).join(" ");
+      expect(stem.split(/[\s\u00a0]+/).filter(Boolean).length, `level ${l.level}: ${stem}`).toBeLessThanOrEqual(35);
+    }
+  }, 120_000);
 });

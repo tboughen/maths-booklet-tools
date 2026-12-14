@@ -151,7 +151,8 @@ export const restInRatio: QuestionFamily<RestValues> = withHelp({
     return card([
       t(`${portionText(v.part)} of the ${noun} ${where} ${g1}.`),
       t(restLine),
-      t(`There are ${num(asked)} ${groupName(v)}. How many ${noun} are there altogether?`),
+      // 35 words or fewer (rule L2): the whole is clear from the first sentence ("the cars in a car park").
+      t(`There are ${num(asked)} ${groupName(v)}. How many ${noun} are there?`),
       table(head, rows, steps),
       working(14),
       answerLine(num(v.whole), "", ""),
@@ -384,8 +385,8 @@ export const mixtureDensity: QuestionFamily<MixValues> = withHelp({
       const [a, b] = ratioOf(v);
       const d = div(mixMass(v), mixVol(v));
       return card([
-        t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture is liquid A and liquid B in the ratio ${ratioText(a, b)} by volume.`),
-        t(`Liquid A has a density of ${den(D(v.d1))}. Liquid B has a density of ${den(D(v.d2))}.`),
+        // Each density beside its liquid keeps the stem within 35 words (rule L2).
+        t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture is liquid A (density ${den(D(v.d1))}) and liquid B (density ${den(D(v.d2))}) in the ratio ${ratioText(a, b)} by volume.`),
         t("Work out the density of the mixture."),
         working(20), densityTable(mixVol(v), mixMass(v), d), answerLine(dec(d), `${NB}g/cm³`, "Density ="),
       ]);
@@ -400,8 +401,8 @@ export const mixtureDensity: QuestionFamily<MixValues> = withHelp({
     }
     const dB = bDensity(v), mB = mul(dB, F(v.v2));
     return card([
-      t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture of two liquids has a density of ${den(F(v.m1, 100))}.`),
-      t(`${vol(v.v1)} of it is liquid A, of density ${den(D(v.d1))}. The rest is liquid B.`),
+      t(`${aAn(v.v1 + v.v2)} ${vol(v.v1 + v.v2)} mixture of liquids A and B has a density of ${den(F(v.m1, 100))}.`),
+      t(`${vol(v.v1)} of it is liquid A, of density ${den(D(v.d1))}.`),
       t("Work out the density of liquid B."),
       working(20), densityTable(F(v.v2), mB, dB), answerLine(dec(dB), `${NB}g/cm³`, "Density of B ="),
     ]);
@@ -474,19 +475,20 @@ export const mixtureMass: QuestionFamily<AlloyValues> = withHelp({
   features: (v) => ({ finds: v.level <= 2 ? "mass" : "volume" }),
 
   card(v) {
-    const dens = t(`Metal A has a density of ${den(D(v.d1))}. Metal B has a density of ${den(D(v.d2))}.`);
+    // Each density beside its metal keeps the stem within 35 words (rule L2).
+    const A = `metal A (density ${den(D(v.d1))})`, B = `metal B (density ${den(D(v.d2))})`;
     const ans = alloyAnswer(v);
     if (v.level === 1) {
-      return card([t(`An alloy is made from ${vol(v.q1)} of metal A and ${vol(v.q2)} of metal B.`), dens, t("Work out the mass of the alloy."), working(24), answerLine(dec(ans), `${NB}g`, "")]);
+      return card([t(`An alloy is made from ${vol(v.q1)} of ${A} and ${vol(v.q2)} of ${B}.`), t("Work out the mass of the alloy."), working(24), answerLine(dec(ans), `${NB}g`, "")]);
     }
     if (v.level === 2) {
-      return card([t(`An alloy is metal A and metal B in the ratio ${ratioText(v.a, v.b)} by volume. Its volume is ${vol(v.q1)}.`), dens, t("Work out the mass of the alloy."),
+      return card([t(`An alloy of ${vol(v.q1)} is ${A} and ${B} in the ratio ${ratioText(v.a, v.b)} by volume.`), t("Work out the mass of the alloy."),
         table(["Parts", "cm³"], [[String(v.a + v.b), String(v.q1)], ["1", h(String(v.q1 / (v.a + v.b)))]], [h(`÷ ${v.a + v.b}`)]), working(18), answerLine(dec(ans), `${NB}g`, "")]);
     }
     if (v.level === 3) {
-      return card([t(`An alloy is made from ${grams(F(v.q1))} of metal A and ${grams(F(v.q2))} of metal B.`), dens, t("Work out the volume of the alloy."), working(24), answerLine(dec(ans), `${NB}cm³`, "")]);
+      return card([t(`An alloy is made from ${grams(F(v.q1))} of ${A} and ${grams(F(v.q2))} of ${B}.`), t("Work out the volume of the alloy."), working(24), answerLine(dec(ans), `${NB}cm³`, "")]);
     }
-    return card([t(`An alloy is metal A and metal B in the ratio ${ratioText(v.a, v.b)} by mass. Its mass is ${grams(F(v.q1))}.`), dens, t("Work out the volume of the alloy."),
+    return card([t(`An alloy of ${grams(F(v.q1))} is ${A} and ${B} in the ratio ${ratioText(v.a, v.b)} by mass.`), t("Work out the volume of the alloy."),
       table(["Parts", "g"], [[String(v.a + v.b), String(v.q1)], ["1", h(String(v.q1 / (v.a + v.b)))]], [h(`÷ ${v.a + v.b}`)]), working(18), answerLine(dec(ans), `${NB}cm³`, "")]);
   },
 });
