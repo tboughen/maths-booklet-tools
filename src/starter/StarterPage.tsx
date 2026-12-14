@@ -526,20 +526,21 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                       disabled={blocked}
                       fits={fitsSlot(run, i)}
                       compact
+                      partB={!!d.slots[i].span}
                       avoid={(core) => d.starters.flatMap((s, k) => (k === current ? [] : [core.cardKey(s.cards[i])])).filter((k): k is string => !!k)}
                       onMessage={setMessage}
                       onCard={(next, label) => step(() => { const r = structuredClone(run); r.document.starters[current].cards[i] = next; return r; }) && setMessage(`Question ${qn(i)}: ${label}. You can undo it.`)}
                       every={d.starters.length < 2 ? undefined : {
                         label: "in every starter",
                         onPick: (core, family, level) => {
-                          const cards = core.engineSet(family, d.starters.map(() => level), { fits: fitsSlot(run, i), compact: true });
+                          const cards = core.engineSet(family, d.starters.map(() => level), { fits: fitsSlot(run, i), compact: true, partB: !!d.slots[i].span });
                           if (typeof cards === "string") setMessage(cards);
                           else if (step(() => setSlotCards(run, i, cards))) setMessage(`Question ${qn(i)} is now from the question engine in every starter, with no repeats. You can undo it.`);
                         },
                         onNew: (core) => {
                           // Only the starters whose question here is from this family; hand-written questions stay.
                           const places = familyPlaces(run, i, card.made!.family);
-                          const cards = core.engineSet(card.made!.family, places.map((p) => p.level), { fits: fitsSlot(run, i), compact: true });
+                          const cards = core.engineSet(card.made!.family, places.map((p) => p.level), { fits: fitsSlot(run, i), compact: true, partB: !!d.slots[i].span });
                           if (typeof cards === "string") return setMessage(cards);
                           const all: (Card | null)[] = d.starters.map(() => null);
                           places.forEach((p, k) => (all[p.starter] = cards[k]));

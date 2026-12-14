@@ -105,11 +105,37 @@ export function fadeCard(c: Card, help: Help): Card {
   });
   return { ...c, items };
 }
-/** A family whose cards follow the template's `help` (full, headings or none). */
-export function withHelp<V>(family: QuestionFamily<V>): QuestionFamily<V> {
+/**
+ * The starter form: every ratio table with narrow columns (the ratio table tool's `narrow`), and a card's one answer
+ * line without its "Average speed =" words, as an exam prints it (a dotted line and its unit), so the line keeps its
+ * full 18 mm writing room in a narrow slot. Type and writing room keep their size.
+ */
+export function narrowTables(c: Card): Card {
+  const lines = c.items.filter((i) => i.type === "answerLine");
+  const items = c.items.map((item) => {
+    if (item.type === "answerLine" && lines.length === 1 && / =$/.test(item.prefix ?? "")) return { ...item, prefix: "" };
+    const d = item as unknown as { type: string; diagram?: { tool: string; spec: Record<string, unknown> } };
+    if (d.type !== "diagram" || d.diagram?.tool !== "ratio-table") return item;
+    return { ...d, diagram: { ...d.diagram, spec: { ...d.diagram.spec, narrow: true } } } as unknown as typeof item;
+  });
+  return { ...c, items };
+}
+/** A family that ignores `help` but has ratio tables: its starter form draws them with narrow columns. */
+export function withNarrowStarter<V>(family: QuestionFamily<V>): QuestionFamily<V> {
+  return { ...family, starterForm: true, card: (values, template, level) => ((template as { starter?: unknown } | undefined)?.starter ? narrowTables(family.card(values, template, level)) : family.card(values, template, level)) };
+}
+/**
+ * A family whose cards follow the template's `help` (full, headings or none). Its starter form (template
+ * `starter`, Tim 14 Dec 2026) draws its ratio tables with narrow columns, so they fit a tall double starter slot.
+ */
+export function withHelp<V>(family: QuestionFamily<V>, starter = true): QuestionFamily<V> {
   return {
     ...family,
+    ...(starter ? { starterForm: true as const } : {}),
     checkTemplate: (template) => void helpOf(template),
-    card: (values, template, level) => fadeCard(family.card(values, template, level), helpOf(template)),
+    card: (values, template, level) => {
+      const c = fadeCard(family.card(values, template, level), helpOf(template));
+      return starter && (template as { starter?: unknown } | undefined)?.starter ? narrowTables(c) : c;
+    },
   };
 }
