@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookletSection } from "./presentModel";
-import { clock, lessonStep, QUICK_MINUTES, sectionAt, startsSection, wheelSlots } from "./ribbonParts";
+import { clock, lessonStep, ribbonCode, QUICK_MINUTES, sectionAt, startsSection, wheelSlots } from "./ribbonParts";
 
 // A 60-page unit booklet: Start (pages 1-2), lessons 0 to 6 of 8 pages each, End (59-60).
 const sections: BookletSection[] = [
@@ -42,5 +42,20 @@ describe("Display clock", () => {
     expect(clock(300)).toBe("5:00");
     expect(clock(3000)).toBe("50:00");
     expect(clock(61)).toBe("1:01");
+  });
+});
+
+describe("Display ribbon code", () => {
+  it("shows a unit booklet part's own name once, never with the unit code doubled (NP14NP14a, 14 Dec 2026)", () => {
+    for (const [unit, part] of [["NP14", "NP14a"], ["NP14", "NP14b"], ["A4", "A4a"], ["A7", "A7b"], ["GM8", "GM8a"], ["SP1", "SP1b"], ["NP3", "NP3a"]]) {
+      const code = ribbonCode({ unit, part });
+      expect(code).toBe(part);
+      expect(code.split(unit).length - 1).toBe(1);
+    }
+  });
+  it("shows the unit for a whole-unit booklet, the lesson code for a lesson, and keeps the unit before other part names", () => {
+    expect(ribbonCode({ unit: "SP3" })).toBe("SP3");
+    expect(ribbonCode({ unit: "A7", lesson: "A7.03" })).toBe("A7.03");
+    expect(ribbonCode({ unit: "A7", part: "Part 1" })).toBe("A7 Part 1");
   });
 });
