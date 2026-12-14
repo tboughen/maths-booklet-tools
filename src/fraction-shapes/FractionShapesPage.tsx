@@ -736,18 +736,15 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
                 summary={hiddenLabels + hiddenParts === 0 ? "Everything shows" : [hiddenLabels && `${hiddenLabels} hidden label${hiddenLabels === 1 ? "" : "s"}`, hiddenParts && `${hiddenParts} part${hiddenParts === 1 ? "" : "s"} for pupils to shade`].filter(Boolean).join(", ")}
                 help={
                   <p className="pt-note">
-                    Clicking a part shades it. Choose "Pupils shade" to shade parts only on the answers copy: pupils see them white. A pupil space label prints as a blank; the answers copy shows it. Leave out prints nothing.
+                    Clicking a part shades it. Tick "Pupils shade it" to shade parts only on the answers copy: pupils see them white. A pupil space label prints as a blank; the answers copy shows it. Leave out prints nothing.
                   </p>
                 }
               >
+                {/* One checkbox, not a radio pair: Tab reaches every control (release keyboard-paths check). */}
                 <fieldset className="md-kit-group">
                   <legend>Clicking a part</legend>
                   <label className="pt-hide">
-                    <input type="radio" name="fraction-brush" checked={brush === "shaded"} disabled={blocked} onChange={() => setBrush("shaded")} />
-                    Shades it
-                  </label>
-                  <label className="pt-hide">
-                    <input type="radio" name="fraction-brush" checked={brush === "answer"} disabled={blocked} onChange={() => setBrush("answer")} />
+                    <input type="checkbox" checked={brush === "answer"} disabled={blocked} onChange={(e) => setBrush(e.target.checked ? "answer" : "shaded")} />
                     Pupils shade it (answers copy only)
                   </label>
                 </fieldset>

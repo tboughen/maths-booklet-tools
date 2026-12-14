@@ -26,7 +26,7 @@ test("shades a part with a click, clears it with a second click, and undoes", as
 
 test("parts pupils shade stay white on the pupil copy and show on the answers copy", async ({ page }) => {
   await boot(page, create());
-  await page.getByRole("radio", { name: "Pupils shade it (answers copy only)" }).check();
+  await page.getByRole("checkbox", { name: "Pupils shade it (answers copy only)" }).check();
   await page.getByRole("button", { name: /^Part 3 of shape A/ }).click();
   expect((await saved(page)).document.items[0].answer).toEqual([2]);
   const shaded = () => art(page).locator(`[fill="${SHADE}"]`);
