@@ -171,6 +171,8 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `a4.07-substitute` | A4.07 | 1 Positive numbers · 2 Negative numbers · 3 Negative numbers squared | new |
 | `a4.08-change-subject` | A4.08 | 1 Add or subtract · 2 Multiply · 3 Divide | new (bubble method, house bubbles) |
 | `a4.09-change-subject-two-step` | A4.09 | 1 Multiply, then add · 2 Add, then divide · 3 Letters as well as numbers | new |
+| `a13.04-expand-dots` | A13.04 | 1 (x + a)(x − a) · 2 A number in front of x · 3 The number first · 4 Two letters | new (engine-first A13.04, Year 10, 14 Dec 2026; the grid method, `help` full/frame/none and `form` card/part as A4) |
+| `a13.04-factorise-dots` | A13.04 | 1 x² − a² · 2 A number in front of x² · 3 The number first · 4 Two letters · 5 Common factor first | new (14 Dec 2026; factorising grid with the corners filled at `help: "full"`; answers (F + S)(F − S); level 5 "Factorise fully", common factor 2, 3, 5, 6, 7 or 10, never square) |
 | `gm2.01-name-triangle` | GM2.01 | 1 Equal-side marks · 2 Side lengths · 3 Right angles | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
 | `gm2.01-mark-triangle` | GM2.01 | 1 One fact · 2 Two facts or three equal sides | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
 | `gm2.01-triangle-notation` | GM2.01 | 1 Equal sides · 2 The right angle · 3 The angle at a vertex | new (engine-first GM2, Year 7, 12 Dec 2026; pictures by the construction, solids and nets tools; automated sign-off) |
