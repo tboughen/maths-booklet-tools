@@ -84,7 +84,7 @@ in `src/starter/edit.ts`; browser checks in `e2e/starters.spec.ts` (`--project=s
 objective or words, pick a level, put it here or in every starter) and, on a card the engine made, its level with
 Easier, New numbers, Harder and New numbers in every starter. A card goes in only when it fits its slot in both copies,
 with the family's starter form first (13 Dec 2026: GM2 shape sketches marked "Diagram NOT accurately drawn", NP3
-rounding and ordering laid out for the slot), then its least help; docs/content/QUESTION-ENGINE.md "Questions in the builders".
+rounding and ordering laid out for the slot; NP3.03 decimal number lines read at an arrow drawn 6 cm long), then its least help; docs/content/QUESTION-ENGINE.md "Questions in the builders".
 
 ## Save to my library
 

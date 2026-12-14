@@ -21,26 +21,40 @@ const hidden = (card: Card): string => {
   return out.join(" ");
 };
 const withStarter = Object.values(FAMILIES).filter((f) => f.starterForm);
+/**
+ * Levels whose starter form never changes the card: a number line pupils mark keeps its true size (Tim, 13 Dec 2026), so
+ * only the family's reading levels have a form. Elsewhere a seed may keep its card (a reading line of 20 intervals stays
+ * true size), but every other level uses the form for some seeds.
+ */
+const NO_FORM: Record<string, number[]> = { "np3.03-number-line": [3] };
+/** Levels where only some seeds have the form (np3.03 level 4: a line worth 0.05 an interval has 20 intervals). */
+const SOME_SEEDS: Record<string, number[]> = { "np3.03-number-line": [4] };
 
 describe("silent-starter forms", () => {
   it("exist for the families laid out for starters so far", () => {
-    expect(withStarter.map((f) => f.id).sort()).toEqual(expect.arrayContaining(["gm2.01-name-triangle", "np3.08-rounds-to", "np3.06-order-decimals"]));
+    expect(withStarter.map((f) => f.id).sort()).toEqual(expect.arrayContaining(["gm2.01-name-triangle", "np3.08-rounds-to", "np3.06-order-decimals", "np3.03-number-line"]));
   });
   for (const f of withStarter)
     it(`${f.id}: same values, key and answer as the family's own card`, () => {
-      for (const { level } of familyLevels(f))
+      for (const { level } of familyLevels(f)) {
+        let used = 0;
         for (let i = 0; i < 40; i++) {
           const plain = makeQuestion(f, level, `T${i}`, { template: { title: "", items: [], help: "none" } as unknown as Card });
           for (const beside of [false, true]) {
             const small = makeQuestion(f, level, `T${i}`, { template: starter(beside) });
             expect(f.key(small.values)).toBe(f.key(plain.values));
             expect(small.answer).toBe(plain.answer);
-            // The form is used (not the least-help card again), saves and reopens, and keeps every hidden answer.
-            expect(JSON.stringify(small.card)).not.toBe(JSON.stringify(plain.card));
+            // The form saves and reopens, and keeps every hidden answer.
+            if (JSON.stringify(small.card) !== JSON.stringify(plain.card)) used++;
             const parsed = cardSchema.safeParse(small.card);
             expect(parsed.success, `${f.id} level ${level} T${i}: ${parsed.error?.issues[0]?.message}`).toBe(true);
             expect(hidden(small.card).replace(/[\s,]/g, "")).toBe(hidden(plain.card).replace(/[\s,]/g, ""));
           }
         }
+        // The form is used (not the least-help card again): on every seed for most families, never where a level has none.
+        if (NO_FORM[f.id]?.includes(level)) expect(used, `${f.id} level ${level}`).toBe(0);
+        else if (SOME_SEEDS[f.id]?.includes(level)) expect(used, `${f.id} level ${level}`).toBeGreaterThan(0);
+        else expect(used, `${f.id} level ${level}`).toBe(80);
+      }
     });
 });
