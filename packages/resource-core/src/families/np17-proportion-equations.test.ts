@@ -282,6 +282,14 @@ describe("sign-off review fixes, round 2 (14 Dec 2026)", () => {
         expect(words.split(/[\s\u00a0]+/).filter(Boolean).length, `${fam.id} level ${l.level}`).toBeLessThanOrEqual(35);
       }
   });
+  it("\"When x = 4, y = 44.\" keeps its pair together: no ordinary space before the second letter's equals", () => {
+    for (const fam of [directFormula, powerFormula, inverseFormula, inversePowerFormula, powerContext, inverseContext, inversePowerContext, chooseModel] as Fam[])
+      for (const l of fam.levels) for (let i = 0; i < 200; i++) {
+        const text = allText(makeQuestion(fam, l.level, `pair-${i}`).card);
+        expect(text).not.toMatch(/, \*[A-Za-z]\*\u00a0=/);
+        expect(text).not.toMatch(/\*[A-Za-z]\* = /);
+      }
+  });
   it("mW/m² prints upright: the m of a unit is not a maths letter", () => {
     expect(typesetText("The intensity, *I*\u00a0mW/m², from a speaker")).not.toMatch(/\*m\*/);
   });

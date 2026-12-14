@@ -45,7 +45,8 @@ const F = (n: number, d = 1) => frac(n, d);
 const X = (x: number) => frac(Math.round(x * 100), 100);
 const part = (label: string, items: Item[]): Item => ({ type: "part", text: tidyEq(label), items }) as unknown as Item;
 /** "x = 3" and a number with its unit never split across lines. */
-const tidyEq = (s: string) => s.replace(/ = /g, `${NB}=${NB}`);
+// "When x = 4, y = 44." keeps its pair together, so "y = 44." never sits alone on the last line (P10).
+const tidyEq = (s: string) => s.replace(/, (\*[A-Za-z]\* = )/g, `,${NB}$1`).replace(/ = /g, `${NB}=${NB}`);
 const t = (s: string) => text(tidyEq(s));
 /** An answer line holding a stacked fraction: not inline, so its row is tall enough and the fraction clears the line. */
 const fracLine = (answer: string, prefix: string): Item => ({ ...(answerLine(answer, "", prefix) as object), inline: false }) as Item;
