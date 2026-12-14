@@ -13,7 +13,7 @@
  * worked out two ways: moving the digits by the power of 10 (a digit string), and dividing the count exactly.
  */
 import type { Features, QuestionFamily } from "../engine/family";
-import { div, frac } from "../engine/fraction";
+import { add, div, frac } from "../engine/fraction";
 import { dec } from "./np17-review-helpers";
 import { NB, checkA4Template, line, oneQuestion, scaled, shiftDigits, text } from "./retrieval-helpers";
 
@@ -76,7 +76,7 @@ function byDigits(v: MetricValues): string {
 /** Method 2: exact division of the count. */
 function byDivision(v: MetricValues): string {
   if (v.way === "h-m" || v.way === "hm-m") return dec(frac(v.count));
-  if (v.way === "m-h") { let h = 0; while ((h + 1) * 60 <= v.count) h++; return dec(frac(h * 60 + (v.count - h * 60), 60)); }
+  if (v.way === "m-h") { let h = 0; while ((h + 1) * 60 <= v.count) h++; return dec(add(frac(h), frac(v.count - h * 60, 60))); } // whole hours, then the minutes left as a fraction of an hour
   return v.way === "down" ? dec(frac(v.count)) : dec(div(frac(v.count), frac(PAIRS[v.pair][4])));
 }
 const decimals = (s: string) => (s.split(".")[1] ?? "").length;

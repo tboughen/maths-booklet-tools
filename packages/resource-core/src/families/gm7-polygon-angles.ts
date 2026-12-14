@@ -176,6 +176,7 @@ export const polygonAngles: QuestionFamily<PolygonValues> = {
     if (v.angles.some((a) => a === 90)) out.push("No right angle (it would need its own mark).");
     if (level === 1 && new Set(v.angles).size < 3) out.push("Level 1: three different angles (two equal ones look isosceles).");
     if (v.x < 0 || v.x >= n) out.push("x is one of the corners.");
+    if (level === 3 && v.x !== 0 && v.x !== isoApex) out.push("Level 3: x is the first base angle or the apex.");
     const ps = corners(v.angles);
     if (!ps) out.push("The quadrilateral can be drawn with sensible sides.");
     else if (ps.some((p, i) => Math.abs(measured(ps, i) - v.angles[i]) > 0.01)) out.push("The sketch has the angles it states.");
