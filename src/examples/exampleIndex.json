@@ -2865,6 +2865,106 @@
   "tool": "calculator-display"
  },
  {
+  "id": "measures-plain-plain-ruler",
+  "title": "Ruler and pencil",
+  "description": "A pencil on a true-size 10 cm ruler, with a blank for its length.",
+  "tool": "measures",
+  "plain": true
+ },
+ {
+  "id": "measures-plain-plain-compare",
+  "title": "Compare lengths",
+  "description": "Three pencils lettered A, B and C.",
+  "tool": "measures",
+  "plain": true
+ },
+ {
+  "id": "measures-plain-plain-dial",
+  "title": "Scale dial",
+  "description": "A 0 to 10 kg dial with a blank for the reading.",
+  "tool": "measures",
+  "plain": true
+ },
+ {
+  "id": "measures-plain-plain-balance",
+  "title": "Balance",
+  "description": "A ball and a box on a balance, the ball lower.",
+  "tool": "measures",
+  "plain": true
+ },
+ {
+  "id": "measures-ruler-pencil",
+  "title": "How long is the pencil?",
+  "description": "A 7 cm pencil from 0 on a true-size 10 cm ruler (ELC 15.1). The length is a hidden answer: pupils see ... cm.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-ruler-not-at-zero",
+  "title": "Not starting at 0",
+  "description": "A crayon from 2 cm to 8 cm, so pupils count on or subtract. The length, 6 cm, is hidden.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-measure-the-line",
+  "title": "Measure the line",
+  "description": "A true-size 8 cm line with no ruler: pupils measure it with their own ruler (ELC 15.1; Foundation papers). 8 cm is hidden.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-worm-ruler",
+  "title": "How long is the worm?",
+  "description": "A 5 cm worm on a 6 cm ruler with millimetre ticks. The length is hidden.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-ribbon-half-cm",
+  "title": "Half centimetres",
+  "description": "A 4.5 cm ribbon on a ruler with millimetre ticks, the next step after whole centimetres. 4.5 cm is hidden.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-longest-pencil",
+  "title": "Which is the longest?",
+  "description": "Three pencils, A, B and C, lined up at the left. The answers copy rings B, the longest.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-shortest-ribbon",
+  "title": "Which is the shortest?",
+  "description": "Two ribbons that do not start in the same place, so pupils compare ends carefully. The answers copy rings A.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-tallest-tower",
+  "title": "Which tower is the tallest?",
+  "description": "Three towers of unit cubes (5, 3 and 7 cubes). The answers copy rings C.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-kitchen-scale-kg",
+  "title": "Read the scale (kg)",
+  "description": "A dial from 0 to 10 kg, numbered every kilogram with half-kilogram ticks, the pointer at 6 kg (ELC 16.1). 6 is hidden.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-scale-grams",
+  "title": "Read the scale (g)",
+  "description": "A kitchen dial from 0 to 1000 g, numbered every 100 g with 50 g ticks, the pointer at 400 g. 400 is hidden.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-balance-heavier",
+  "title": "Which is heavier?",
+  "description": "A balance with a ball (A) and a box (B); the ball's pan is lower. The answers copy rings A.",
+  "tool": "measures"
+ },
+ {
+  "id": "measures-balance-lighter",
+  "title": "Which is lighter?",
+  "description": "A tin (A) and a cube (B); the cube's pan is lower, so the tin is lighter. The answers copy rings A.",
+  "tool": "measures"
+ },
+ {
   "id": "bm-plain-one-step",
   "title": "One-step equation",
   "description": "x + 5 = 12, with one empty step.",

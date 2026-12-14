@@ -14693,6 +14693,438 @@
     ],
     "additionalProperties": false
   },
+  "measures": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "kind": {
+        "type": "string",
+        "const": "measures"
+      },
+      "schemaVersion": {
+        "type": "number",
+        "const": 1
+      },
+      "rendererVersion": {
+        "type": "string",
+        "const": "measures-1"
+      },
+      "document": {
+        "type": "object",
+        "properties": {
+          "picture": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "ruler"
+                  },
+                  "lengthCm": {
+                    "type": "integer",
+                    "minimum": 3,
+                    "maximum": 20
+                  },
+                  "mm": {
+                    "type": "boolean"
+                  },
+                  "ruler": {
+                    "type": "boolean"
+                  },
+                  "object": {
+                    "type": "string",
+                    "enum": [
+                      "line",
+                      "pencil",
+                      "crayon",
+                      "worm",
+                      "ribbon"
+                    ]
+                  },
+                  "startCm": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 19.5,
+                    "multipleOf": 0.5
+                  },
+                  "objectCm": {
+                    "type": "number",
+                    "minimum": 0.5,
+                    "maximum": 20,
+                    "multipleOf": 0.5
+                  },
+                  "reading": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "maxLength": 12
+                      },
+                      "show": {
+                        "type": "string",
+                        "enum": [
+                          "show",
+                          "hidden",
+                          "omit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "show"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "type",
+                  "lengthCm",
+                  "mm",
+                  "ruler",
+                  "object",
+                  "startCm",
+                  "objectCm",
+                  "reading"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "compare"
+                  },
+                  "style": {
+                    "type": "string",
+                    "enum": [
+                      "objects",
+                      "towers"
+                    ]
+                  },
+                  "object": {
+                    "type": "string",
+                    "enum": [
+                      "line",
+                      "pencil",
+                      "crayon",
+                      "worm",
+                      "ribbon"
+                    ]
+                  },
+                  "items": {
+                    "minItems": 2,
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "size": {
+                          "type": "number",
+                          "minimum": 0.5,
+                          "maximum": 15,
+                          "multipleOf": 0.5
+                        },
+                        "offsetCm": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 5,
+                          "multipleOf": 0.5
+                        }
+                      },
+                      "required": [
+                        "size",
+                        "offsetCm"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "cubeMm": {
+                    "type": "number",
+                    "minimum": 6,
+                    "maximum": 15
+                  },
+                  "ringed": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    }
+                  },
+                  "answer": {
+                    "maxItems": 3,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 2
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "style",
+                  "object",
+                  "items",
+                  "cubeMm",
+                  "ringed",
+                  "answer"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "dial"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "enum": [
+                      "kg",
+                      "g"
+                    ]
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 5000
+                  },
+                  "major": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "minor": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "const": 1
+                      },
+                      {
+                        "type": "number",
+                        "const": 2
+                      },
+                      {
+                        "type": "number",
+                        "const": 4
+                      },
+                      {
+                        "type": "number",
+                        "const": 5
+                      },
+                      {
+                        "type": "number",
+                        "const": 10
+                      }
+                    ]
+                  },
+                  "value": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 5000
+                  },
+                  "sizeMm": {
+                    "type": "number",
+                    "minimum": 50,
+                    "maximum": 100
+                  },
+                  "reading": {
+                    "type": "object",
+                    "properties": {
+                      "text": {
+                        "type": "string",
+                        "maxLength": 12
+                      },
+                      "show": {
+                        "type": "string",
+                        "enum": [
+                          "show",
+                          "hidden",
+                          "omit"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "text",
+                      "show"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "type",
+                  "unit",
+                  "max",
+                  "major",
+                  "minor",
+                  "value",
+                  "sizeMm",
+                  "reading"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "balance"
+                  },
+                  "loads": {
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "ball",
+                        "box",
+                        "tin",
+                        "cube"
+                      ]
+                    }
+                  },
+                  "heavier": {
+                    "type": "string",
+                    "enum": [
+                      "left",
+                      "right",
+                      "level"
+                    ]
+                  },
+                  "ringed": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  },
+                  "answer": {
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1
+                    }
+                  }
+                },
+                "required": [
+                  "type",
+                  "loads",
+                  "heavier",
+                  "ringed",
+                  "answer"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "lines": {
+            "type": "string",
+            "enum": [
+              "normal",
+              "bold"
+            ]
+          }
+        },
+        "required": [
+          "picture"
+        ],
+        "additionalProperties": false
+      },
+      "title": {
+        "description": "The teacher's name for this diagram. Saved in the editable file; never printed.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "note": {
+        "description": "A free note about this diagram (source, class, intent). Saved in the editable file; never printed.",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 600
+      },
+      "worked": {
+        "description": "Worked-solution notes printed in dark pink on the answers copy only. Positions are mm from the artwork's top-left corner; a note may sit in a margin up to 70 mm beyond any edge.",
+        "minItems": 1,
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160,
+              "description": "Dark-pink guidance for the worked copy, such as \"Multiply both by 3\". Wraps to widthMm."
+            },
+            "x": {
+              "type": "number",
+              "minimum": -70,
+              "maximum": 500,
+              "description": "Left edge of the note, in mm from the artwork's left edge (negative: in the margin to its left)."
+            },
+            "y": {
+              "type": "number",
+              "minimum": -70,
+              "maximum": 500,
+              "description": "Top of the note, in mm from the artwork's top edge (negative: in the margin above it)."
+            },
+            "widthMm": {
+              "description": "Wrapping width in mm (default 60).",
+              "type": "number",
+              "minimum": 10,
+              "maximum": 200
+            },
+            "leader": {
+              "description": "Only when the note cannot sit right beside its maths: one straight line from the note to this point.",
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 500,
+                  "description": "Leader end, mm from the left edge."
+                },
+                "y": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 500,
+                  "description": "Leader end, mm from the top edge."
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "text",
+            "x",
+            "y"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "required": [
+      "kind",
+      "schemaVersion",
+      "rendererVersion",
+      "document"
+    ],
+    "additionalProperties": false
+  },
   "map": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",

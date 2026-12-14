@@ -2033,6 +2033,156 @@
   "pupilSvg": "2b0dc2923e6c2424798b74c51dc07035ee59645cea6a039dbcb8acf59fe4ba24",
   "answerSvg": "a53a2eb9f30822aac7c51064eb8a2db9c7d247e11c672a2bba8e081099e1746b"
  },
+ "measures/default": {
+  "schemaVersion": 1,
+  "contentHash": "56c0f990456fb3e63ef4238d1a896e68ed5bc51d824cea4c0be2ae3133ee4c8e",
+  "pupilSvg": "4840a9a6a8d6015037e0b90ba97c3955e2c45bdd967fedb4fdf6357a90b338ac",
+  "answerSvg": "4840a9a6a8d6015037e0b90ba97c3955e2c45bdd967fedb4fdf6357a90b338ac"
+ },
+ "measures/example-balance-heavier-worked": {
+  "schemaVersion": 1,
+  "contentHash": "74a8fed932db92806dbb73601a701eafece1323e292897823071294431adf581",
+  "pupilSvg": "c84e74f27518bfe3247e0d8a8b8808703dc4cdb43fd4a04906e2764b244e184f",
+  "answerSvg": "c84e74f27518bfe3247e0d8a8b8808703dc4cdb43fd4a04906e2764b244e184f"
+ },
+ "measures/example-balance-heavier": {
+  "schemaVersion": 1,
+  "contentHash": "726b35a246fb9f7a378bb42dc92a30b31ba6d2987c00832971145352af242f19",
+  "pupilSvg": "f40b4f559fe7605480bc504dc4d8be3b3bfb70a4db1c50a526a731952c46e8a0",
+  "answerSvg": "a73b6ad4435e8f3943b629bdb9c91526453a29ef668efcae9cfb0a39e90d8db5"
+ },
+ "measures/example-balance-lighter-worked": {
+  "schemaVersion": 1,
+  "contentHash": "b46a77b88a40188b3b532140002caaef60ce4c3b77dfc9519706e346dbd7243b",
+  "pupilSvg": "ec5fe51fe7df37c0c00056dfb0aa35e163c2a13858df7edb172973bf4967ae25",
+  "answerSvg": "ec5fe51fe7df37c0c00056dfb0aa35e163c2a13858df7edb172973bf4967ae25"
+ },
+ "measures/example-balance-lighter": {
+  "schemaVersion": 1,
+  "contentHash": "697ba5eedfe7b32fbe49970ad776e97ab822aabc7fd6b10e1f699cc2b49b0466",
+  "pupilSvg": "6e637dafede0e4b755b66a6a6f6a79a75455d22f20e0c9d026b073a589b00bbe",
+  "answerSvg": "ead2d37f661242baf930412c43d816de0672e13d75faeb693261a37f4b34eb18"
+ },
+ "measures/example-kitchen-scale-kg-worked": {
+  "schemaVersion": 1,
+  "contentHash": "567fdda87250390cf5deb17518c1ef9bdbdb0f882d71433c3b7ad5a7fd1562b1",
+  "pupilSvg": "fe7458eff1815733d60215b734128cd8029bf6c7f47dc9b6ce0635f13b6f3a74",
+  "answerSvg": "fe7458eff1815733d60215b734128cd8029bf6c7f47dc9b6ce0635f13b6f3a74"
+ },
+ "measures/example-kitchen-scale-kg": {
+  "schemaVersion": 1,
+  "contentHash": "cdb1b281c7ae2c56c0415e12d7060af2324a37d74af27fb7929ad06c9633b996",
+  "pupilSvg": "602712e0008c15684442867a4738d1d0597894f827ebaeb7abc9b6872a00122e",
+  "answerSvg": "85d55c50291b3bcac1de9dd61173e41a54c09a8a616b27d16a1c5cdf4861c6cf"
+ },
+ "measures/example-longest-pencil-worked": {
+  "schemaVersion": 1,
+  "contentHash": "f1d72305cf7bf01637f225304021f0e504bec5acc89bb3d204e46e68ed949781",
+  "pupilSvg": "bebbcb4cd5ec036f678ee1b3b3b7467e771f219ad07e64fbb10e7e337cae93b1",
+  "answerSvg": "bebbcb4cd5ec036f678ee1b3b3b7467e771f219ad07e64fbb10e7e337cae93b1"
+ },
+ "measures/example-longest-pencil": {
+  "schemaVersion": 1,
+  "contentHash": "809ee97b097e7d81bb222fd4de3714c72d147c6ca9787d0fa55139e7d09aaff5",
+  "pupilSvg": "4cbcf5a8fbb5f9be6262efee42fef5041ebaf5b9b765dd3483d7562947684b0f",
+  "answerSvg": "fc1fb11cbbdbd6ced28d524850f13f3064c449fc32fc77262bbbd1e220819441"
+ },
+ "measures/example-measure-the-line-worked": {
+  "schemaVersion": 1,
+  "contentHash": "256ca3780f1b5209a84ef5f21bc5579c2990c21426d776f745493277c31c4d29",
+  "pupilSvg": "304f49db5860ac39111100742a275b5c9936ee3c138c92064ebbfad30f6c3fc4",
+  "answerSvg": "304f49db5860ac39111100742a275b5c9936ee3c138c92064ebbfad30f6c3fc4"
+ },
+ "measures/example-measure-the-line": {
+  "schemaVersion": 1,
+  "contentHash": "6614cdb6e06205463e247fc08bf67e6f0fb9c3d55b190c2dc085a7fe6eab50de",
+  "pupilSvg": "6c3df8993155427823865899dd7d820359a1e745a2cf5449abbde5362359fbc1",
+  "answerSvg": "fe7974110c2dc8aecf4ded88a09218208b352c42d567743fece9a5cf83a9fa54"
+ },
+ "measures/example-ribbon-half-cm-worked": {
+  "schemaVersion": 1,
+  "contentHash": "0109fa88803597a90c08c954e8ee91fb1871af6891d4835264295bd58acb2ecd",
+  "pupilSvg": "942f0c30c752148bf55b6dd533f540f5d36dc6628093275b5f7fbd7d763cf70c",
+  "answerSvg": "942f0c30c752148bf55b6dd533f540f5d36dc6628093275b5f7fbd7d763cf70c"
+ },
+ "measures/example-ribbon-half-cm": {
+  "schemaVersion": 1,
+  "contentHash": "ec6659c8c01f3e0299d15ed69e73d69d2584a1b0d0c3497c52e95207fc9be796",
+  "pupilSvg": "1ffea33b92f918d1feb443cba1d9afefa36485e4c40af224e4ff04a676996c3f",
+  "answerSvg": "158df0e59c4c1b58ae36c89785efb4e4f8ecddd2df93a6eccf3f40ef72aa9959"
+ },
+ "measures/example-ruler-not-at-zero-worked": {
+  "schemaVersion": 1,
+  "contentHash": "a0a79b9b3ec49b1999bf55eb5245ac3600a43f4ef2369a461153b12b502b8d42",
+  "pupilSvg": "a2dd61f6a0e3803ccd11293e575c326e98614ef5f5eca303c2f116813e15dbb5",
+  "answerSvg": "a2dd61f6a0e3803ccd11293e575c326e98614ef5f5eca303c2f116813e15dbb5"
+ },
+ "measures/example-ruler-not-at-zero": {
+  "schemaVersion": 1,
+  "contentHash": "0c3a4f7d78a3e80ed59d51e4f610f3aca20fccb86e3b502b9f0893c58d7be517",
+  "pupilSvg": "f38f78f5fe6cbc9704c8db3c85fdb2d5eccd97767a2a7af9351d82a530d21bf9",
+  "answerSvg": "4133f165e563097ce3b0efb5f6d1b0207538c8e225c7f0f496c7cb70ecdc5a50"
+ },
+ "measures/example-ruler-pencil-worked": {
+  "schemaVersion": 1,
+  "contentHash": "b234c537d8a54afc9e16673f0fdeca0c9d029e2d9d2e5f921c286fbb716904e3",
+  "pupilSvg": "42b1b9363faf6ac39d80653787cf7eb6887cf3cc468a68fc98e6deca0b78bed1",
+  "answerSvg": "42b1b9363faf6ac39d80653787cf7eb6887cf3cc468a68fc98e6deca0b78bed1"
+ },
+ "measures/example-ruler-pencil": {
+  "schemaVersion": 1,
+  "contentHash": "69d276f134197b6d9fb8b59eb29a9732231c6e28b6b070ae880f29f33363666a",
+  "pupilSvg": "4840a9a6a8d6015037e0b90ba97c3955e2c45bdd967fedb4fdf6357a90b338ac",
+  "answerSvg": "b2efe6d0fb50e0966160fa4cdb41e6d00dd7f0174b0c1de034030cebaabb378a"
+ },
+ "measures/example-scale-grams-worked": {
+  "schemaVersion": 1,
+  "contentHash": "d32e13bdcce9268190cb87da63b5fb5fe8875407fd0b9a65deeb11742c4df3b0",
+  "pupilSvg": "3a44dac25a34416a97941316de058994353314adb77401fc5e80abd50e320545",
+  "answerSvg": "3a44dac25a34416a97941316de058994353314adb77401fc5e80abd50e320545"
+ },
+ "measures/example-scale-grams": {
+  "schemaVersion": 1,
+  "contentHash": "34372547fe0b8fd58b9626cb4f3bcccb36c1821a81679fbc7fcd6958c8462b76",
+  "pupilSvg": "6aaec80cef153750f42cf8adf78bc3097a9e6986f6deb7094354f981a5ba3217",
+  "answerSvg": "c75eab6e39c9e6daf3fec9e29683bd77fbe5c29b28c2ee37f8c7636c385b8780"
+ },
+ "measures/example-shortest-ribbon-worked": {
+  "schemaVersion": 1,
+  "contentHash": "cae928d5939101c6d0e5ef51e7ad662a674bcf174e4ba0a25ec6b1cc30b6d9da",
+  "pupilSvg": "56cbf1fba5c94cef271f532f2a008e32ac62424e895650139fccd3d67fd622b7",
+  "answerSvg": "56cbf1fba5c94cef271f532f2a008e32ac62424e895650139fccd3d67fd622b7"
+ },
+ "measures/example-shortest-ribbon": {
+  "schemaVersion": 1,
+  "contentHash": "c723baa81c25533d37c6315218def47b630fa2dd36b6bb3f2b5155012432a237",
+  "pupilSvg": "bbee2ee7bcfccce56d52b05483fcbe13f2b8fada3edcdfabe3a7de8133818564",
+  "answerSvg": "dba0d88c8137e26ae35d7de37bbe098123daf85f4f82e2f060bcc87831a1a429"
+ },
+ "measures/example-tallest-tower-worked": {
+  "schemaVersion": 1,
+  "contentHash": "79b2669b7de8d6cfc45c7cedfa51f8681d38b5b73cfbc318994e76ecae9cafa3",
+  "pupilSvg": "a10697e60727885e22031da3cd8cbe5d5de673e4271573b2148097e97172976c",
+  "answerSvg": "a10697e60727885e22031da3cd8cbe5d5de673e4271573b2148097e97172976c"
+ },
+ "measures/example-tallest-tower": {
+  "schemaVersion": 1,
+  "contentHash": "8a2ec24f85fc5f27c3fdf1d93e8b2a1449df2b2ac16a82225ac34a687ee2cec8",
+  "pupilSvg": "32b4b341939db27b5259cb9e8f71fbe6377cc0fe87be5d20ab8f34c38808df52",
+  "answerSvg": "bdae06a71fe0c252a5a9d64abc81956da36eeec3c42adc4a0fe80bacf99412eb"
+ },
+ "measures/example-worm-ruler-worked": {
+  "schemaVersion": 1,
+  "contentHash": "132cbf1e90c02adbd18c6c7bc67ee4c4fc3db09d854c1038a2fd9191443b2cfb",
+  "pupilSvg": "736e1982f09e6526a6d712e1677bb1ad1709426d6e47d6060100bc847389df17",
+  "answerSvg": "736e1982f09e6526a6d712e1677bb1ad1709426d6e47d6060100bc847389df17"
+ },
+ "measures/example-worm-ruler": {
+  "schemaVersion": 1,
+  "contentHash": "b4f3a1bbc848c82f6e7e9c1ddc504f4fdecc31bed1d018d25b1bfe04f0acbba6",
+  "pupilSvg": "54ec00e604036ece4358b9e8286e663bd1f5fc2d10d9877a9038c6b013414094",
+  "answerSvg": "11ed485712b0636ae5c0601e5eb4c0a501971817d68f742c4d8c6ac73a0e49d1"
+ },
  "nets/default": {
   "schemaVersion": 1,
   "contentHash": "b8d5b725a30210f0722955a1a337968ce189fcc5862d4814dd3044593b5406f2",
