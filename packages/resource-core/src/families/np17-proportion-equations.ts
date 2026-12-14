@@ -332,13 +332,16 @@ export const CONTEXTS: Ctx[] = [
 export const moneyCell = (y: Fraction) => (Number(cell(mul(y, F(100)))) / 100).toFixed(2);
 /** A y value in a ratio table: money always to 2 decimal places. */
 const yCellOf = (c: Pick<Ctx, "yUnit">, y: Fraction) => (c.yUnit === "£" && isShort(y, 2) ? moneyCell(y) : cell(y));
-/** The unit after a number, singular for 1 ("1 hour" never comes up: x values start at 2). */
-const unitAfter = (u: string) => (u ? `${NB}${u}` : "");
+/** Time units that take the singular after 1: "1 hour", never "1 hours" (y can be 1 in the journey story). */
+const SINGULAR: Record<string, string> = { hours: "hour", days: "day", minutes: "minute", seconds: "second" };
+/** The unit after a number, singular for 1. */
+const unitAfter = (u: string, n: string) => (u ? `${NB}${n === "1" ? (SINGULAR[u] ?? u) : u}` : "");
 export function yText(c: Ctx, y: Fraction): string {
   if (c.yUnit === "£") return `£${moneyCell(y)}`;
-  return `${dec(y)}${unitAfter(c.yUnit)}`;
+  const n = dec(y);
+  return `${n}${unitAfter(c.yUnit, n)}`;
 }
-export const xText = (c: Ctx, x: Fraction) => `${dec(x)}${unitAfter(c.xUnit)}`;
+export const xText = (c: Ctx, x: Fraction) => { const n = dec(x); return `${n}${unitAfter(c.xUnit, n)}`; };
 const fill = (s: string, c: Ctx, x: Fraction, y: Fraction) =>
   s.replace("{x}", dec(x)).replace("{y}", c.yUnit === "£" ? moneyCell(y) : dec(y)).replace("{X}", xText(c, x)).replace("{Y}", yText(c, y));
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -478,9 +481,9 @@ function makeModelFamily(spec: { id: string; objective: string; title: string; l
       const find = `Find a formula for *${c.y}* in terms of *${c.x}*.`;
       const money = c.yUnit === "£";
       const valueLine = () => {
-        if (v.ask === "x") return c.plain ? answerLine(dec(g), "", `*${c.x}* =`) : answerLine(dec(g), unitAfter(c.xUnit), "");
+        if (v.ask === "x") return c.plain ? answerLine(dec(g), "", `*${c.x}* =`) : answerLine(dec(g), unitAfter(c.xUnit, dec(g)), "");
         if (money) return answerLine(yText(c, Y), "", "");
-        return c.plain ? answerLine(dec(Y), "", `*${c.y}* =`) : answerLine(dec(Y), unitAfter(c.yUnit), "");
+        return c.plain ? answerLine(dec(Y), "", `*${c.y}* =`) : answerLine(dec(Y), unitAfter(c.yUnit, dec(Y)), "");
       };
       // np17.11-choose-model prints stem and question together, so it takes the shorter wording (35 words or fewer).
       const w = cross && c.brief ? { ...c, ...c.brief } : c;
