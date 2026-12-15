@@ -39,6 +39,11 @@ import { SP1_COMPARE } from "./sp1-compare";
 import { A13_EXPAND } from "./a13-expand";
 import { A13_FRACTIONS } from "./a13-fractions";
 import { A13_FORMULAE } from "./a13-formulae";
+import { NP5_SHARE } from "./np5-share-ratio";
+import { NP2_METRIC } from "./np2-metric-units";
+import { NP6_PERCENT } from "./np6-percent-change";
+import { GM7_ANGLES } from "./gm7-polygon-angles";
+import { A6_EQUATION } from "./a6-form-equation";
 import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
@@ -89,10 +94,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS].map((f) => [f.id, f])),
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS].map((f) => [f.id, f])),
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE].map((f) => [f.id, f])),
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP5_SHARE, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */

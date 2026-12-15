@@ -27,7 +27,8 @@ import type { ModelPictures, ModelSpot } from "../../../packages/resource-core/s
 import { prefixSvgIds } from "../../../packages/resource-core/src/svg-ids";
 import { colourFrames } from "./modelColour";
 import { useTouchScroll } from "./touchScroll";
-import { drawingFrame, readySegments, stepSegments, useConstructionTools, type PenTools } from "./constructionTools";
+import { drawingFrame, readySegments, setPenPeek, stepSegments, toolsBeforeBoard, useConstructionTools, type PenTools } from "./constructionTools";
+import type { MathsToolsState } from "../../bank/mathsToolsGeometry";
 import { ToolsOverlay } from "./ToolsOverlay";
 
 /** Millimetres to the PDF points the pen measures in. */
@@ -70,12 +71,21 @@ type Props = {
   /** The ink keys of the cards on the board now, so the pen bar's Clear clears what the teacher sees. */ onShowing?: (keys: string[]) => void;
   /** With a whiteboard made on the spot showing, its own ink for the pen bar's Undo and Clear; null otherwise. */ onLocalInk?: (local: LocalInk | null) => void;
   /** The pen's ruler and compasses, while the pen is out: a construction's steps move them (constructionTools.ts). */ tools?: PenTools;
+  /** Sets the pen's ruler and compasses, pen out or not: closing the board puts back the ones from before its steps. */ resetTools?: (tools: Pick<MathsToolsState, "ruler" | "compasses">) => void;
+  /** The pen's tools as they are, pen out or not, so the ones put back are the teacher's own. */ penTools?: MathsToolsState;
 };
 
 /** Colour is always on (Tim, 9 Dec 2026). */
 const colour = true;
 
-export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start, engine, model: showModel, boards, inkKey: savedInkKey, strokes: savedStrokes, onCommit: savedCommit, active, settings, tint, cursor, onClose, onShowing, onLocalInk, tools }: Props) {
+export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start, engine, model: showModel, boards, inkKey: savedInkKey, strokes: savedStrokes, onCommit: savedCommit, active, settings, tint, cursor, onClose, onShowing, onLocalInk, tools, resetTools, penTools }: Props) {
+  // Closing the board (leaving Model) puts away the tools its constructions brought out (Tim, 14 Dec 2026).
+  const reset = useRef(resetTools); reset.current = resetTools;
+  const own = useRef(penTools); own.current = penTools;
+  useEffect(() => {
+    setPenPeek(() => own.current ?? { loupe: false });
+    return () => { setPenPeek(null); const before = toolsBeforeBoard(); if (before) reset.current?.(before); };
+  }, []);
   const example = cards.find((c) => c.card === 0), ourTurn = cards.find((c) => c.card === 1);
   const [wb, setWb] = useState(1);
   const [left, setLeft] = useState<"e" | "o">(start === "o" && ourTurn ? "o" : example ? "e" : "o");

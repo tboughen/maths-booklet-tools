@@ -791,6 +791,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               inkKey={(card: ModelKey) => `${build.key}|L${launches.ink(modelOpen.launch)}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
               active={annotating} settings={settings} tint={tint} cursor={cursor} onShowing={setLaunchShowing} onLocalInk={setLocalInk}
               tools={annotating && ready ? { state: pen.mathsTools, set: pen.setMathsTools } : undefined}
+              penTools={pen.mathsTools}
+              resetTools={(before) => pen.setMathsTools((s) => ({ ...s, ruler: before.ruler, compasses: before.compasses }))}
               onClose={closeBoard} />;
           })()}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}

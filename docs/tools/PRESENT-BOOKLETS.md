@@ -335,6 +335,10 @@ A construction drawn with the Construction tool steps the way a pupil draws it, 
   flip does), the ruler laid through a line's ends and the pencil drawn along it, and points marked. The ruler slides
   off the drawing after setting the width and after the last step, so the construction shows. Everything is at the
   drawing's size on screen. Screen only: nothing reaches ink, prints or exports.
+- **One compasses drawing** (Tim, 14 Dec 2026): the animated compasses are the toolbar's own (`CompassesBody` in
+  MathsTools.tsx), so they never change type when a step hands them to the pen. After the last step both the ruler
+  and the compasses slide off the drawing. Closing the board (leaving Model) puts the pen's ruler and compasses back
+  as they were before its first animated step (`toolsBeforeBoard`), so nothing the steps brought out stays behind.
 - **After a step** the tools stay put by default: with the pen out they become the pen's own ruler and compasses
   (drag them, draw with them), otherwise they stay over the board until the next step. Settings > Preferences >
   Present: "Construction tools after each step" Stay put / Hide, and "Tool speed" Normal / Slow / No motion

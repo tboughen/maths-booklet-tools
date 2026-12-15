@@ -254,7 +254,6 @@ SP1.01 (the data handling cycle, hypotheses, types of data, asking good question
 have no family: they are discussion and project objectives whose answers are explanations, not drill (13 Dec 2026).
 The SP1 frequency-table families do not fit a four-question Year 7 starter slot (a six-row table is too tall); the
 list families (SP1.03 to SP1.06) have starter forms that do.
-| `a13.01-expand-factorise` | A13.01 | 1 Expand a number times a bracket · 2 A letter outside the bracket · 3 Expand and simplify · 4 Factorise: a letter in common · 5 Factorise fully | new (engine-first A13, Year 10, 13 Dec 2026; review of A8; the school's grid as a table, any letter) |
 | `a13.01-expand-factorise` | A13.01 | 1 Expand a number times a bracket · 2 A letter outside the bracket · 3 Expand and simplify · 4 Factorise: a letter in common · 5 Factorise fully | new (engine-first A13, Year 10, 13 Dec 2026; review of A8; the school's grid as a table, any letter); sign-off fix 13 Dec: factorising levels leave the common factor blank at every help |
 | `a13.02-expression-words` | A13.02 | 1 Expression or equation · 2 Formulae too · 3 Identities too | new (engine-first A13): four statements a) to d), one word each; the check sorts each statement again by testing it |
 | `a13.03-quadratics` | A13.03 | 1 Expand: both numbers added · 2 Expand: negative numbers · 3 Expand a square · 4 Factorise: all added · 5 Factorise: negative numbers | new (engine-first A13, Year 10, 13 Dec 2026; grids in x by the expanding and factorising grid tool) |
@@ -271,6 +270,11 @@ list families (SP1.03 to SP1.06) have starter forms that do.
 | `a13.15-simplify-fraction` | A13.15 (A13.14) | 1 Factorise the top · 2 Factorise the bottom · 3 Factorise both · 4 a is not 1 | new (engine-first A13; the levels name which part needs factorising, A13.14's skill; the question's quadratics print without spaces, x²+3x−10, to fit 12 characters a side); sign-off fix 13 Dec: about 19 mm in each full-help bracket |
 | `a13.16-subject-twice` | A13.16 | 1 Letters on both sides · 2 A bracket · 3 A fraction | new (engine-first A13; collect, factorise, divide; starter form); sign-off fix 13 Dec: answer lines no longer stack a digit pair inside a braced fraction ({4w + 2/5 − w}, text.ts `stackAnswerText`) |
 | (A13 not drilled) | A13.14, A13.17 | | A13.14 is the first step of every a13.15 question (no Edexcel question asks only which part to factorise); A13.17 algebraic proof has no single answer to check, so it stays hand-written |
+| `np5.08-share-ratio` | NP5.08 | 1 Two parts · 2 Three parts · 3 The difference given | new (Year 9 starter run 4, 14 Dec 2026: retrieval of high-value Foundation skills; one labelled answer line a person; automated sign-off, 2 rounds) |
+| `np2.10-metric-units` | NP2.10 | 1 Into a smaller unit · 2 Into a bigger unit · 3 Decimals into a smaller unit · 4 Small answers · 5 Hours and minutes | new (Year 9 starter run 4; digit strings against exact division; automated sign-off, 2 rounds) |
+| `np6.09-percent-change` | NP6.09 | 1 Multiples of 10% · 2 With 5% · 3 With 1% | new (Year 9 starter run 4; the multiplier against the 10%, 5%, 1% pieces; automated sign-off, 2 rounds) |
+| `gm7.10-polygon-angles` | GM7.10 | 1 Triangle · 2 Quadrilateral · 3 Isosceles triangle | new (Year 9 starter run 4; construction-tool sketch with the angles it states, not accurately drawn; no two angle labels closer than 10 mm, 9.5 mm on a quadrilateral, which keeps its booklet size in a starter; automated sign-off, 3 rounds) |
+| `a6.09-form-equation` | A6.09 | 1 Perimeter of a triangle · 2 Perimeter of a rectangle · 3 Angles in a triangle · 4 Angles in a quadrilateral | new (Year 9 starter run 4; the context in words, no picture; automated sign-off) |
 
 **Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
 `eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
@@ -375,6 +379,8 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   accurately drawn"; shapes pupils measure or draw on stay true size. First forms: GM2 naming and notation (triangles
   and quadrilaterals, sketched no taller than 1.3 cm, the question in the card's header strip); NP3 rounding (numbers
   on one line, no working space), rounding mistakes (the claim in one line) and ordering (answer boxes three to a row).
+  Year 9 run 4 (14 Dec 2026) added starter forms to the five families above and to `np17.02-speed` (the question and
+  its answer line, no ratio table: pupils draw their own in the working space).
   Fit after these (every card also checked against the card schema, so it reopens): 168 family levels fit a six-question slot and 11 more fit only a four-question slot (was 133 and 18).
   Second forms (Tim asked for ratio tables, number lines and frequency trees, 13 Dec 2026): NP3.03 decimal number lines
   where pupils read an arrow (levels 1, 2 and 4) draw the line 6 cm long instead of 8.5 cm when it has at most 10
