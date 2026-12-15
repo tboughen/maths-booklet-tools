@@ -161,7 +161,7 @@ test.describe("question bank panes", () => {
 
   test("Display keeps the switches and shows the panes side by side", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Display", exact: true }).click();
+    await page.getByRole("button", { name: "Present", exact: true }).click();
     await paneSwitch(page, "Mark scheme").click();
     await drawn(page);
     const [question, scheme] = [await box(pane(page, "Question")), await box(pane(page, "Mark scheme"))];

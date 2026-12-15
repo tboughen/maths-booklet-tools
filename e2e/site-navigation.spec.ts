@@ -230,7 +230,7 @@ test("Question bank keeps filters, question, scheme and selection through sectio
   await page.goForward();
   await expect(page).toHaveURL(bankUrl);
   await current(page)
-    .getByRole("button", { name: "Display", exact: true })
+    .getByRole("button", { name: "Present", exact: true })
     .click();
   await expect(sections(page)).toBeHidden();
   await page.keyboard.press("Escape");

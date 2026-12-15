@@ -3,7 +3,7 @@
  * print. The page shows the same board a lesson opens; Display puts it full screen with the pen and the clock.
  */
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Maximize2 } from "lucide-react";
+import { MonitorPlay } from "lucide-react";
 import { PageHeading } from "../site/PageHeading";
 import { LiveBoard, type LiveView } from "./LiveBoard";
 import { LIVE_TOOLS, liveStateHref, readLiveState, startNet, type LiveToolId } from "./liveLinks";
@@ -48,7 +48,7 @@ export default function LiveToolsPage({ active = true }: { active?: boolean }) {
             </button>
           ))}
         </div>
-        <button type="button" className="qb-button qb-primary" onClick={() => setPresenting(true)}><Maximize2 size={16} aria-hidden="true" />Display</button>
+        <button type="button" className="qb-button qb-present" onClick={() => setPresenting(true)}><MonitorPlay size={16} aria-hidden="true" />Present</button>
       </PageHeading>
       {/* Keyed by what is on the board, so Display hands it back as it left it. */}
       {!presenting && active && <div className="live-page-board"><LiveBoard key={`${tool}|${presenting}`} title={name} url={view.href} saved={view} onView={setView} inPage /></div>}

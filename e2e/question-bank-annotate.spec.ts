@@ -137,7 +137,7 @@ test.describe("question viewer annotations", () => {
 
   test("Escape puts the pen down before leaving Display", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Display" }).click();
+    await page.getByRole("button", { name: "Present" }).click();
     await page.locator(".qb-display-dock").getByRole("button", { name: "Annotate" }).click();
     await expect(page.locator(".qb-annotate-bar")).toBeVisible();
     // The rail runs down the right of the board, and Annotate and zoom sit just left of it.
