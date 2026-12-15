@@ -1,7 +1,7 @@
 import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, CalendarPlus, Plus, MonitorPlay, Printer, Check, Clock, Copy, Download, Hand, History, Moon, LayoutGrid, RotateCcw, Map as MapIcon, MessageSquare, PencilLine, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { PageHeading } from "../site/PageHeading";
-import { rememberSetting, settingsKey } from "../site/siteSettings";
+import { readSettings, rememberSetting, settingsKey, useSettingsSync } from "../site/siteSettings";
 import { pageHref, readPage } from "../site/routes";
 import {
   adaptationPlan, applyChecks, BOOKLET_PAGES, withPages, requestable, requestWords, starterShelf, teachingSections, courseSections, sectionOf, otherResources, shelfFor, STARTER_SHELF, OTHER_SHELF, REVIEW_UNIT, runName, starterNumbers, starterSpan, lessonPills, bookletName, foldDay, ONE_OFF_SHELF, oneOffs, downloads, editHref, countState, fileHref, predictFeedback, fileLabel, isSchemeUnit, yearGroups, yearName, GCSE, qualificationOf, lessonPlan, loadFeedback, loadLibrary, partRanges, readState, resourcesFor, ringLabel, searchLibrary, sendFeedback,
@@ -24,7 +24,10 @@ import { DetailsButton, DetailsGrid, FactRows, ModelPill } from "./LessonDetails
 import { cardFacts } from "./details";
 import { copiesOf, pinnedCopy, usePins, type Copy as BookletCopy } from "./pins";
 import type { LibraryPins } from "../site/siteSettings";
-import { chipWords, loadSharedPlaces, placesOnUnit, sharedNotices, type SharedPlace } from "../settings/classes";
+import { chipWords, classCode, loadSharedPlaces, placesOnUnit, sharedNotices, thisYearsClasses, type SharedPlace } from "../settings/classes";
+import MyClassesStrip from "./MyClassesStrip";
+import { lessonName, loadClassPlaces, type ClassPlace } from "./myClasses";
+import { setTeacher } from "./present/presentStore";
 
 // Present (docs/tools/PRESENT-BOOKLETS.md) loads only when a teacher opens it, with pdf.js.
 const Present = lazy(() => import("./present/Present"));
@@ -154,6 +157,29 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   // Classes colleagues share (Settings, My classes): a chip on their unit and one Inbox line when first shared.
   const [places, setPlaces] = useState<SharedPlace[]>([]);
   useEffect(() => { if (!tools.off) loadSharedPlaces().then(setPlaces); }, [tools.off]);
+  // My classes (Tim, 15 Dec 2026): where each of this teacher's classes is up to, from Present's saved places. Read
+  // again each time Present closes, so a lesson just taught shows at once. Guests have no classes.
+  const sync = useSettingsSync();
+  const signedIn = sync.status !== "idle", guest = sync.access?.role === "guest";
+  // The classes setting, read again whenever it changes (in Settings, another tab or from the site).
+  const [classSetting, setClassSetting] = useState(() => readSettings().classes);
+  useEffect(() => {
+    const key = settingsKey("classes");
+    const on = (e: StorageEvent) => { if (e.key === key) setClassSetting(readSettings().classes); };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, []);
+  const classKey = signedIn && !guest ? [...new Set(thisYearsClasses(classSetting).map((c) => classCode(c.code)).filter(Boolean))].join(" ") : "";
+  const myClasses = useMemo(() => (classKey ? classKey.split(" ") : []), [classKey]);
+  const [myPlaces, setMyPlaces] = useState<ClassPlace[] | null>(null);
+  useEffect(() => {
+    if (!classKey) { setMyPlaces(null); return; }
+    if (!list || !active || state.present) return;
+    let live = true;
+    setTeacher(sync.email);
+    loadClassPlaces(list, classKey.split(" ")).then((p) => live && setMyPlaces(p), () => live && setMyPlaces([]));
+    return () => { live = false; };
+  }, [list, active, sync.email, classKey, state.present]);
   // The Noticeboard (Tim, 2 Dec 2026): For you items stay until opened, then drop off 7 school days later (notices.ts).
   const [marks, setMarksValue] = useState<NoticeMarks>(loadMarks);
   const setMarks = (next: NoticeMarks) => { setMarksValue(next); saveMarks(next); };
@@ -242,13 +268,14 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
         </div>
         {drawer && list && groups && <Noticeboard list={list} threads={tools.all} series={series} canAct={tools.canAct} act={act} notices={notices} seen={drawerSeen} ideas={ideas} ideasError={ideasError} reloadIdeas={loadAllIdeas}
           openNotice={openNotice} dismissNotice={(n) => setMarks(dismiss(marks, n.key, new Date()))} focusIdea={focusIdea} open={openUnit} close={() => { setDrawer(false); boardButton.current?.focus(); }} />}
+        {list && signedIn && !guest && !state.q && state.view === "shelves" && <MyClassesStrip list={list} classes={myClasses} places={myPlaces} open={present} />}
         <Key />
         {error ? <p className="library-message" role="alert">{error}</p>
           : !list ? <p className="library-message" role="status">Loading the library…</p>
           : state.q ? <Results list={list} found={found} query={state.q} open={openUnit} />
           : state.view === "map" ? <LibraryMap list={list} open={openUnit} />
           : state.view === "cover" ? <CoverRequest list={list} covers={covers} removed={removed.ids} canDelete={removed.canDelete} remove={removeCover} />
-          : <Shelves list={list} state={state} setState={setState} places={places} />}
+          : <Shelves list={list} state={state} setState={setState} places={places} mine={myPlaces ?? []} />}
         {active && list && state.present && <Suspense fallback={<p className="library-message" role="status">Opening Present…</p>}>
           <Present list={list} id={state.present} at={state.at ?? pinnedAt(list, state.present, pins)} page={state.page} feedback={{ off: tools.off, send: (r, text) => act({ action: "comment", year: r.year, unit: r.unit, version: r.version, lesson: r.type === "unit-booklet" ? null : r.lesson ?? null, booklet: r.type === "unit-booklet" ? bookletName(r) : r.type === "one-off" ? r.id : null, text }) }} onClose={closePresent} onPageUsed={clearPage} onPick={(id, at) => setState({ present: id, at, page: undefined })} />
         </Suspense>}
@@ -315,7 +342,7 @@ const madeRow = (r: Resource, threads: Map<string, Thread>): LessonRow => {
   return { code: r.lesson ?? "", title: r.title, resource: r, state: thread ? "feedback" : r.status, thread };
 };
 
-function Shelves({ list, state, setState, places }: { list: Library; state: LibraryState; setState: (s: Partial<LibraryState>, push?: boolean) => void; places: SharedPlace[] }) {
+function Shelves({ list, state, setState, places, mine }: { list: Library; state: LibraryState; setState: (s: Partial<LibraryState>, push?: boolean) => void; places: SharedPlace[]; mine: ClassPlace[] }) {
   const fb = useContext(FeedbackContext);
   const year = list.years.find((y) => y.year === state.year) ?? list.years[0];
   const shelf = shelfFor(state.unit);
@@ -391,7 +418,15 @@ function Shelves({ list, state, setState, places }: { list: Library; state: Libr
                         {unitFb > 0 && <> · <span className="library-fb">{unitFb} unit comment{unitFb === 1 ? "" : "s"}</span></>}
                       </span>
                       {versions.length > 0 && <span className="library-pills">{versions.map((v) => <span key={v}>{v}</span>)}</span>}
-                      {(() => { const shared = placesOnUnit(list, places, year.year, u.code); return shared.length > 0 && <span className="library-class-chips">{shared.map(({ p, place }) => <span key={`${p.teacher}|${p.class}`} className="library-class-chip">{chipWords(p, place)}</span>)}</span>; })()}
+                      {(() => {
+                        const shared = placesOnUnit(list, places, year.year, u.code);
+                        // Your own classes on this unit (My classes): blue, with the lesson and side Present stopped at.
+                        const own = mine.filter((m) => m.lesson?.resource.year === year.year && m.lesson.resource.unit === u.code);
+                        return shared.length + own.length > 0 && <span className="library-class-chips">
+                          {own.map((m) => <span key={`mine|${m.cls}`} className="library-class-chip is-mine">{m.cls} · {lessonName(m.lesson!.resource)}{m.lesson!.side ? `, side ${m.lesson!.side}` : ""}</span>)}
+                          {shared.map(({ p, place }) => <span key={`${p.teacher}|${p.class}`} className="library-class-chip">{chipWords(p, place)}</span>)}
+                        </span>;
+                      })()}
                     </span>
                   </button>
                 );

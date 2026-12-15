@@ -890,6 +890,79 @@ test("a silent starter run shows its board copy, opens the class on its starter,
   await expect(rebuilt.locator(".present-warning")).toHaveCount(0);
 });
 
+test("My classes in the library: each class's starter for today and booklet place, one tap into Present (Tim, 15 Dec 2026)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const now = new Date(), start = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
+  const year = `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
+  await page.addInitScript((y) => {
+    if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("mathsdock.myClasses", JSON.stringify([{ code: "9X", year: y }, { code: "9K", year: y }])); }
+  }, year);
+  const list = JSON.parse(fixture);
+  const file = (role: string, tag: string) => ({ role, format: "pdf", name: `y9-run-2-silent-starters_${role}.pdf`, bytes: 1000, href: `library-data/files/${tag.repeat(64)}/y9-run-2-silent-starters_${role}.pdf` });
+  list.resources.push({ id: "y9-run-2-silent-starters", year: 9, unit: "ONEOFFS", type: "one-off", title: "Run 2 silent starters", topic: "Straight lines", version: "Main", status: "waiting", updated: "2026-11-29", kept: true, starter: true, classes: ["9X"], history: [], files: [file("pupil", "c"), file("board", "d")] });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: pdf("Page", 6) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+
+  // Before any lesson in Present: both classes, with nothing taught yet.
+  await page.goto("/library?year=9");
+  const strip = page.getByRole("region", { name: "My classes" });
+  await expect(strip.locator(".my-classes-card")).toHaveCount(2);
+  await expect(strip.locator(".my-classes-card").first()).toContainText("No starter run yet");
+  await expect(strip.locator(".my-classes-card").first()).toContainText("Not shown in Present yet");
+
+  // 9X has its starter, then the lesson to side 2 of 6.
+  await page.goto("/library?year=9&present=y9-run-2-silent-starters");
+  const starter = page.getByRole("region", { name: /^Present Run 2 silent starters/ });
+  await starter.getByPlaceholder("For example 9X").fill("9X");
+  await starter.getByRole("button", { name: "Teach" }).click();
+  await expect(starter.getByText("Page 1 of 6", { exact: true })).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.goto("/library?year=9&present=y9-a7-04-lesson-booklet");
+  const lesson = page.getByRole("region", { name: /^Present A7\.04/ });
+  await lesson.locator(".present-class").getByRole("group", { name: "My classes" }).getByRole("button", { name: "9X" }).click();
+  await expect(lesson.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await lesson.getByRole("button", { name: "Next" }).click();
+  await expect(lesson.getByText("Page 2 of 6", { exact: true })).toBeVisible();
+  await page.waitForTimeout(600);
+  await lesson.getByRole("button", { name: "Library", exact: true }).click();
+
+  // The card says where 9X is up to, and the A7 unit has a blue chip for it; 9K is untouched.
+  const card = strip.locator(".my-classes-card").filter({ hasText: "9X" });
+  await expect(card).toContainText("Taught today");
+  await expect(card).toContainText("Today: starter 1 of 6");
+  await expect(card).toContainText("A7.04, stopped at side 2 of 6");
+  await expect(card.getByRole("button", { name: "Carry on A7.04" })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Next A7.05" })).toBeVisible();
+  const a7 = page.getByRole("region", { name: "Year 9 units" }).locator(".library-unit").filter({ has: page.locator(".library-unit-code", { hasText: /^A7$/ }) });
+  await expect(a7.locator(".library-class-chip.is-mine")).toHaveText(["9X · A7.04, side 2"]);
+  await expect(strip.locator(".my-classes-card").filter({ hasText: "9K" })).toContainText("Not shown in Present yet");
+  await page.screenshot({ path: test.info().outputPath("my-classes.png") });
+
+  // Start opens today's starter for 9X; Carry on opens the lesson where it stopped; Next opens A7.05 for 9X.
+  await card.getByRole("button", { name: "Start 9X" }).click();
+  const again = page.getByRole("region", { name: /^Present Run 2 silent starters/ });
+  await expect(again.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await expect(again.getByText("Page 1 of 6", { exact: true })).toBeVisible();
+  await again.getByRole("button", { name: "Library", exact: true }).click();
+  await card.getByRole("button", { name: "Carry on A7.04" }).click();
+  const carry = page.getByRole("region", { name: /^Present A7\.04/ });
+  await expect(carry.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await expect(carry.getByText("Page 2 of 6", { exact: true })).toBeVisible();
+  await carry.getByRole("button", { name: "Library", exact: true }).click();
+  await card.getByRole("button", { name: "Next A7.05" }).click();
+  const next = page.getByRole("region", { name: /^Present A7\.05/ });
+  await expect(next.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
+  await expect(next.getByText("Page 1 of 6", { exact: true })).toBeVisible();
+  await next.getByRole("button", { name: "Library", exact: true }).click();
+
+  // It folds away to one line, and stays folded.
+  await strip.getByRole("button", { name: "Fold away" }).click();
+  await expect(strip.locator(".my-classes-card")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "My classes" }).getByRole("button", { name: "Show 2 classes" })).toBeVisible();
+});
+
 test("Display shows a starter run as the starter board: card fitted to the screen, the navy strip, no dock, and the strip folds away", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const list = JSON.parse(fixture);

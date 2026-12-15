@@ -121,6 +121,30 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 - Writes are debounced to one every ten seconds while drawing, well inside R2's free monthly operations.
 - Nothing clears old records yet; a yearly clear-out of `present-ink/` is a later step if Tim wants one.
 
+### My classes in the library (Tim, 15 Dec 2026)
+
+Mock-ups https://claude.ai/artifact/KqyjeX47LrqrX54Jk9UCPM (Tim chose A, the library strip). Code:
+`src/library/myClasses.ts` and `src/library/MyClassesStrip.tsx`.
+
+- A **My classes** strip sits at the top of the Resource library's shelves, one card per class the teacher has for
+  this school year in Settings › My classes (none for guest teachers). With no classes it is one line pointing to
+  Settings. **Fold away** shrinks it to its heading, remembered in the browser (`mathsdock.myClassesFolded`).
+- Each card reads the same places Present saves (this browser's copy and the site's, the newer wins): one list call
+  and at most two record reads a class, again each time Present closes. Nothing new is stored on the site and no one
+  else can see it; shared classes still show colleagues only what Settings shares.
+- **Starter**: the class's newest silent starter run and the starter Present opens on today (the same rule as
+  Present: the next starter on a new day, the same one again on the day it was used), with a dot a starter. A run
+  whose last starter was used on an earlier day is **Run finished**; then, or with no run at all, the newest run on the
+  class's year shelf that is for that class (or for every class) is offered as **New run**.
+- **Booklet**: the newest booklet the class saved a place on and the side it stopped at, "of N" when Present saved the
+  side count (`stopped.of`, since 15 Dec 2026; older places show the side only). Reaching the last side reads
+  **finished**.
+- **Start 9T** opens today's starter for the class; Present's Lesson button (L) then goes on to the booklet where it
+  stopped. **Carry on A7.04** opens that exact build straight at the side it stopped at (no "Go to where we stopped"
+  card). **Next A7.05** opens the next lesson in the unit's plan that has a booklet, in the same version or Main.
+  Each button makes Present open on that class (it remembers the last class on each booklet).
+- The class's unit card on the shelves gets a blue chip, "9T · A7.04, side 6", beside any colleagues' grey chips.
+
 ## Teacher notes on both copies (third step)
 
 - `src/library/present/teacherNotes.ts` reads each answers side's NCETM chips (its web links, named by the words

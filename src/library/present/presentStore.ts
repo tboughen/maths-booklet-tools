@@ -12,7 +12,8 @@
 import type { Stroke } from "../../bank/annotations";
 import { siteBase } from "../../site/routes";
 
-export type Stopped = { side: number; at: string; flag: boolean };
+/** Where a class stopped. `of` is the booklet's side count when it was saved (since 15 Dec 2026, for My classes). */
+export type Stopped = { side: number; at: string; flag: boolean; of?: number };
 /** What the class saw on a live tool, by its ink key (`live-…`): the board's own record (src/live/LiveBoard.tsx). */
 export type LiveViews = Record<string, { href: string; [k: string]: unknown }>;
 export type ClassRecord = { schema: 1; sides: Record<string, Stroke[]>; stopped?: Stopped; live?: LiveViews; updated: string };
@@ -76,6 +77,13 @@ export function saveDraft(buildKey: string, record: ClassRecord) {
 export function dropDraft(buildKey: string) {
   try { localStorage.removeItem(draftKey(buildKey)); } catch { /* Storage blocked: nothing was kept. */ }
 }
+
+// My classes' Carry on (Tim, 15 Dec 2026): the next time Present opens this booklet it goes straight to where the
+// class stopped, as the starter's Lesson button does, instead of offering "Go to where we stopped".
+// It holds one build key and lasts for the next booklet Present opens only, whichever that is.
+let carryOnFor = "";
+export function carryOnNext(buildKey: string) { carryOnFor = buildKey; }
+export function takeCarryOn(buildKey: string) { const yes = !!buildKey && carryOnFor === buildKey; carryOnFor = ""; return yes; }
 
 /** The class this teacher last taught from a booklet (any of its builds), which Present opens with next time. */
 export function lastClass(resourceId: string) {
