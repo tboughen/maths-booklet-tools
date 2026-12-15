@@ -325,7 +325,7 @@ export const proportionTable: QuestionFamily<TableValues> = withHelp({
     items.push(answerLine(dec(a), "", `${want}${NB}=`));
     return card(items);
   },
-});
+}, false); // levels 3 and 4 are x | y tables, which keep their lesson layout: no starter form
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.05-scale-rate                                                                                           */

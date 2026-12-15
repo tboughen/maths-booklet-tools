@@ -124,6 +124,53 @@ function make(family: QuestionFamily<unknown>, level: number, tries: readonly Tr
   return last === "too big" ? `${family.title}: ${seeds} questions tried at level ${level} and none fits here. Try another level or family.` : `${family.title}: ${last === "same answer" ? "every question tried shares an answer with the one next to it." : last}`;
 }
 
+/** Leaf items only (a part cannot hold a part), with the card's instruction first when the two parts differ in it. */
+function asPart(card: Card, title: boolean): Card["items"][number] | null {
+  const items = [...(title && card.title.trim() ? [{ type: "text" as const, text: `**${card.title.trim()}**` }] : []), ...card.items];
+  // The question's first words go beside the part's letter, as on a paper: "(a) A lorry travels ...".
+  const first = items[0]?.type === "text" && !items[0].beside ? (items.shift() as { text: string }).text : "";
+  if (items.length > 8 || items.some((i) => i.type === "part")) return null;
+  return { type: "part", text: first, items } as unknown as Card["items"][number];
+}
+
+/** Two of a family's cards as one card in parts (a) and (b); null when they cannot be parts. */
+function joinParts(a: Card, b: Card): Card | null {
+  const same = a.title.trim() === b.title.trim();
+  const pa = asPart(a, !same), pb = asPart(b, !same);
+  if (!pa || !pb) return null;
+  const card = { ...a, title: same ? a.title : "", items: [pa, pb] } as Card;
+  return cardSchema.safeParse(card).success ? card : null;
+}
+
+/**
+ * A double starter slot's card with a part (b) where there is room (Tim, 14 Dec 2026): a second question from the same
+ * family, level and help, never the same question as (a). The card as it was when no part (b) fits.
+ */
+export function withPartB(card: Card, fits?: (card: Card) => boolean, avoid: Iterable<string> = []): Card {
+  const got = cardFamily(card);
+  if (!got || card.made!.b || card.items.some((i) => i.type === "part")) return card;
+  const { family, level } = got;
+  const help = card.made!.help;
+  const keys = new Set(avoid);
+  const own = cardKey(card);
+  if (own) keys.add(own);
+  for (let i = 0; i < 4; i++) {
+    const seed = `${card.made!.seed}.b${i || ""}`.slice(0, 40);
+    let q: MadeQuestion<unknown>;
+    try {
+      q = makeQuestionAvoiding(family, level, seed, { template: help ? helpTemplate(help) : undefined, avoid: keys });
+    } catch {
+      continue;
+    }
+    const joined = joinParts(card, q.card);
+    if (!joined) return card;
+    const next: Card = { ...joined, made: { ...card.made!, b: q.ref.seed } };
+    if (!fits || fits(next)) return next;
+  }
+  return card;
+}
+
+
 /**
  * A card from a family at a level: the family's own card, or with `compact` the least help that fits, with `made`
  * saved (its ref, key and help). `fits` can refuse a card (too big for its slot, say): the engine then tries other
@@ -163,10 +210,12 @@ export function rerollCard(card: Card, by: -1 | 0 | 1, options: { avoid?: Iterab
   const own = cardKey(card);
   if (own) avoid.add(own);
   const help = card.made!.help;
-  const first: Try = help ? { template: helpTemplate(help), help } : { template: { title: card.title, items: card.items, ...(card.wide ? { wide: true as const } : {}) } };
+  // A card in parts (a) and (b) is no layout for one question: ask for the family's own card (or its help).
+  const first: Try = help ? { template: helpTemplate(help), help } : card.made!.b ? {} : { template: { title: card.title, items: card.items, ...(card.wide ? { wide: true as const } : {}) } };
   let made = make(got.family, level, [first], { avoid, fits: options.fits });
   if (typeof made === "string") made = make(got.family, level, options.compact ? COMPACT : [{}], { avoid, fits: options.fits });
   if (typeof made === "string") return made;
+  if (card.made!.b) made = withPartB(made, options.fits, avoid);
   // A card's place on the page (its stage band, tall layout) is the teacher's, not the family's.
   // Hidden worked notes belong to the old numbers, so they go.
   const { stage, tall, tallSide, newStep, wide } = card;
@@ -178,7 +227,15 @@ export function rerollCard(card: Card, by: -1 | 0 | 1, options: { avoid?: Iterab
  * repeats and next-door questions never share an answer. `fits` is checked on each card; a card that does not fit is
  * drawn again on its own (still no repeats), and a place where nothing fits draws the set again, a few times.
  */
-export function engineSet(familyId: string, levels: readonly number[], options: { seed?: string; avoid?: Iterable<string>; compact?: boolean; help?: Help; fits?: (card: Card, place: number) => boolean } = {}): Card[] | string {
+export function engineSet(familyId: string, levels: readonly number[], options: { seed?: string; avoid?: Iterable<string>; compact?: boolean; help?: Help; fits?: (card: Card, place: number) => boolean; partB?: boolean } = {}): Card[] | string {
+  const set = engineSetOnly(familyId, levels, options);
+  if (typeof set === "string" || !options.partB) return set;
+  // A double starter slot: each card gains a part (b) where it fits, never repeating a question in the set.
+  const keys = set.map((c) => cardKey(c)).filter((k): k is string => !!k);
+  return set.map((c, p) => withPartB(c, options.fits ? (x) => options.fits!(x, p) : undefined, keys));
+}
+
+function engineSetOnly(familyId: string, levels: readonly number[], options: { seed?: string; avoid?: Iterable<string>; compact?: boolean; help?: Help; fits?: (card: Card, place: number) => boolean } = {}): Card[] | string {
   const family = familyById(familyId);
   if (!family) return `The question engine has no family "${familyId}".`;
   const seed = options.seed ?? newSeed();

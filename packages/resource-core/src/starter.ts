@@ -27,6 +27,52 @@ export const isExtensionSlot = (template: StarterTemplate, slot: number) => temp
 export const STARTER_ICONS = ["none", "pencil", "talk", "book", "puzzle"] as const;
 export type StarterIcon = (typeof STARTER_ICONS)[number];
 
+/** Double slots: one question with two slots' room (Tim, 14 Dec 2026). */
+export const SLOT_SPANS = ["tall", "wide"] as const;
+export type SlotSpan = (typeof SLOT_SPANS)[number];
+export const templateColumns = (template: StarterTemplate) => (template === "four" ? 2 : 3);
+
+/** The slot a double joins to `slot`, or undefined. */
+export function joinedSlot(template: StarterTemplate, slot: number, span: SlotSpan | undefined): number | undefined {
+  const cols = templateColumns(template);
+  if (span === "tall") return slot < cols ? slot + cols : undefined;
+  if (span === "wide") return slot % cols < cols - 1 ? slot + 1 : undefined;
+  return undefined;
+}
+
+/** Why `span` cannot go on `slot`, or "" when it can. */
+export function spanProblem(template: StarterTemplate, slots: readonly { span?: SlotSpan }[], slot: number, span: SlotSpan): string {
+  const cols = templateColumns(template);
+  const into = joinedSlot(template, slot, span);
+  const q = slot + 1;
+  if (into === undefined) return span === "tall" ? `Question ${q} is on the bottom row: only a top-row question can be a tall double.` : `Question ${q} is in the last column: a wide double joins the question to its right.`;
+  if (span === "wide" && isExtensionSlot(template, into) !== isExtensionSlot(template, slot)) return `Question ${q} cannot join an extension question: a wide double stays on its own side of the extension bar.`;
+  for (let i = 0; i < slots.length; i++) {
+    if (i === slot || !slots[i]?.span) continue;
+    const other = joinedSlot(template, i, slots[i].span);
+    if (i === into || other === slot || other === into) return `Question ${q} would overlap the double at question ${i + 1}.`;
+  }
+  void cols;
+  return "";
+}
+
+/** For each slot, the double slot that covers it (its question prints nowhere), or -1. */
+export function coveredBy(template: StarterTemplate, slots: readonly { span?: SlotSpan }[]): number[] {
+  const out = slots.map(() => -1);
+  slots.forEach((s, i) => {
+    const into = joinedSlot(template, i, s.span);
+    if (into !== undefined && into < out.length) out[into] = i;
+  });
+  return out;
+}
+
+/** The number each slot prints: covered slots print none, so the questions stay 1, 2, 3 in reading order. */
+export function questionNumbers(template: StarterTemplate, slots: readonly { span?: SlotSpan }[]): (number | null)[] {
+  const covered = coveredBy(template, slots);
+  let k = 0;
+  return slots.map((_, i) => (covered[i] >= 0 ? null : ++k));
+}
+
 /** Runs of starters are six long (Tim, 18 Nov 2026). */
 export const RUN_LENGTH = 6;
 
@@ -36,6 +82,12 @@ export const slotSchema = z
     name: text(40).default(""),
     /** The icon printed in the slot's bottom-right corner, or none. */
     icon: z.enum(STARTER_ICONS).default("none"),
+    /**
+     * A double slot (Tim, 14 Dec 2026): "tall" joins the slot below it (top row only), "wide" the slot to its right
+     * (not into the extension column). The joined slot prints nothing: its question is this one's room. Left out
+     * for an ordinary slot, so files saved before doubles read and save unchanged.
+     */
+    span: z.enum(SLOT_SPANS).optional(),
   })
   .strict();
 
@@ -95,6 +147,11 @@ export const starterRunSchema = z
       .superRefine((d, ctx) => {
         const want = SLOT_COUNT[d.template];
         if (d.slots.length !== want) ctx.addIssue({ code: "custom", path: ["slots"], message: `The ${d.template} template has ${want} slots, not ${d.slots.length}.` });
+        d.slots.forEach((s, i) => {
+          if (!s.span) return;
+          const problem = spanProblem(d.template, d.slots, i, s.span);
+          if (problem) ctx.addIssue({ code: "custom", path: ["slots", i, "span"], message: problem });
+        });
         d.starters.forEach((s, i) => {
           if (s.cards.length !== d.slots.length) ctx.addIssue({ code: "custom", path: ["starters", i, "cards"], message: `Starter ${i + 1} has ${s.cards.length} questions; every starter in the run has one per slot (${d.slots.length}).` });
         });

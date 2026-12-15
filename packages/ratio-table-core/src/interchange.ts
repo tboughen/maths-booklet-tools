@@ -198,6 +198,7 @@ export function createRatioTable(input: unknown): RatioEnvelope {
     showOperations: spec.showOperations ?? true,
     ...(spec.lines === "bold" ? { lines: "bold" as const } : {}),
     ...(spec.answerOnly ? { answerOnly: true as const } : {}),
+    ...(spec.narrow ? { narrow: true as const } : {}),
   });
 }
 export function emptyRatioTable(): RatioEnvelope {
@@ -261,6 +262,7 @@ export const ratioOperationSchema = z.discriminatedUnion("op", [
   z
     .object({ op: z.literal("set_answer_only"), answerOnly: z.boolean() })
     .strict(),
+  z.object({ op: z.literal("set_narrow"), narrow: z.boolean() }).strict(),
   z
     .object({
       op: z.literal("set_annotation_visibility"),
@@ -383,6 +385,10 @@ export function applyRatioOperations(
       case "set_answer_only":
         if (op.answerOnly) document.answerOnly = true;
         else delete document.answerOnly;
+        break;
+      case "set_narrow":
+        if (op.narrow) document.narrow = true;
+        else delete document.narrow;
         break;
       case "set_annotation_visibility": {
         if (op.mode !== undefined) document.mode = op.mode;

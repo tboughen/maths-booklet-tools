@@ -20,6 +20,7 @@ import { cellValue } from "./cellVisibility";
 import { TARGET_TIP, TARGET_TIP_SPACE } from "../editor-kit/visibility";
 import {
   labelSlot,
+  labelStart,
   numberWidth,
   stepLanes,
   textWidth,
@@ -331,10 +332,7 @@ export function RatioCanvas({
                       6 +
                       factorWidth,
                     // A hidden step centres on its longer answer line, as printed.
-                    centre =
-                      edge +
-                      side *
-                        ((document.showArrows ? 52 : 10) + labelSlot(step) / 2),
+                    centre = edge + side * (labelStart(document) + labelSlot(step) / 2),
                     factorCentre = centre + total / 2 - factorWidth / 2,
                     inputKey = `inline-factor-${step.from}-${index}`;
                   return [

@@ -20,6 +20,8 @@ type Props = {
   compact?: boolean;
   /** Questions not to repeat (keys), e.g. the rest of the starter run. */
   avoid?: (core: EngineCards) => string[];
+  /** A double starter slot: add a part (b), a second question from the family, where it fits (Tim, 14 Dec 2026). */
+  partB?: boolean;
   /** Starters: the same family in this slot of every starter, numbers moving on. Label, e.g. "in every starter". */
   every?: { label: string; onPick: (core: EngineCards, family: string, level: number) => void; onNew: (core: EngineCards) => void };
 };
@@ -29,7 +31,7 @@ type Props = {
  * engine made: its level, Easier, New numbers and Harder. On any card: Question from the engine, which picks a family
  * (search by objective or words) and a level and puts the family's card here. Every change is one undo step.
  */
-export function EngineQuestion({ card, name, disabled, onCard, onMessage, fits, compact, avoid, every }: Props) {
+export function EngineQuestion({ card, name, disabled, onCard, onMessage, fits, compact, avoid, every, partB }: Props) {
   const [picking, setPicking] = useState(false);
   const { core, error, retry } = useEngineCards(picking || !!card.made);
   const [search, setSearch] = useState("");
@@ -42,7 +44,7 @@ export function EngineQuestion({ card, name, disabled, onCard, onMessage, fits, 
 
   const apply = (got: Card | string, label: string) => {
     if (typeof got === "string") onMessage(got);
-    else onCard(got, label);
+    else onCard(partB && core ? core.withPartB(got, fits, avoid?.(core)) : got, label);
   };
   const reroll = (by: -1 | 0 | 1) => {
     if (!core) return;

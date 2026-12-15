@@ -78,3 +78,47 @@ describe("starter run editing", () => {
     expect(setSlotCards(run, 1, cards.slice(0, 2))).toMatch(/2 questions for 6 starters/);
   });
 });
+
+describe("double slots and part (b) (Tim, 14 Dec 2026)", () => {
+  it("makes a slot a double and single again, keeping the joined slot's questions", async () => {
+    const { setSlotSpan } = await import("./edit");
+    const { year8Run } = await import("../../packages/resource-core/src/starter-fixtures");
+    const run = validateStarterRun(structuredClone(year8Run));
+    const tall = setSlotSpan(run, 0, "tall");
+    if (typeof tall === "string") throw Error(tall);
+    expect(tall.document.slots[0].span).toBe("tall");
+    expect(setSlotSpan(tall, 2, "wide")).toMatch(/joined into a double/);
+    expect(setSlotSpan(run, 3, "tall")).toMatch(/bottom row/);
+    const back = setSlotSpan(tall, 0, undefined);
+    if (typeof back === "string") throw Error(back);
+    expect(back.document.slots[0]).not.toHaveProperty("span");
+    expect(back.document.starters[0].cards[2]).toEqual(run.document.starters[0].cards[2]);
+  });
+
+  it("gives a tall double a narrow ratio table on a six-question page, and a part (b) where one fits", async () => {
+    const { engineCard, withPartB, rerollCard } = await import("../../packages/resource-core/src/engine-cards");
+    const { year8Run, year9Run } = await import("../../packages/resource-core/src/starter-fixtures");
+    const six = structuredClone(year9Run);
+    six.document.template = "six";
+    six.document.slots[0].span = "tall";
+    const v = validateStarterRun(six);
+    const density = engineCard("np17.02-density", 1, { seed: "d1", compact: true, fits: fitsSlot(v, 0) });
+    if (typeof density === "string") throw Error(density);
+    expect(JSON.stringify(density.items)).toContain('"narrow":true');
+    // Without the double, the 73 mm table does not fit a 62 mm slot.
+    expect(engineCard("np17.02-density", 1, { seed: "d1", compact: true, fits: fitsSlot(validateStarterRun(structuredClone(year9Run)), 0) })).toMatch(/none fits/);
+    const four = structuredClone(year8Run);
+    four.document.slots[0].span = "tall";
+    const w = validateStarterRun(four);
+    const round = engineCard("np3.08-rounds-to", 2, { seed: "d2", compact: true, fits: fitsSlot(w, 0) });
+    if (typeof round === "string") throw Error(round);
+    const two = withPartB(round, fitsSlot(w, 0));
+    expect(two.made?.b).toBeTruthy();
+    expect(two.items.map((i) => i.type)).toEqual(["part", "part"]);
+    // New numbers keeps the part (b).
+    const again = rerollCard(two, 0, { compact: true, fits: fitsSlot(w, 0) });
+    if (typeof again === "string") throw Error(again);
+    expect(again.made?.b).toBeTruthy();
+    expect(again.items.map((i) => i.type)).toEqual(["part", "part"]);
+  });
+});

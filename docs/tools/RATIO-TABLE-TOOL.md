@@ -107,6 +107,26 @@ lines print on the answers copy only. Worked solutions draw the pupil copy, so a
 table or a hidden heading prints blank there; use them in worksheets and booklets. The answer-leak check treats a hidden heading, and every value of an
 answers-only table, as a hidden answer.
 
+### Narrow columns (13 Dec 2026)
+
+Tim asked for a compact ratio table for silent starters (A5 slots of about 6 cm). **Narrow
+columns** (`narrow: true` on the document or the spec; revision `set_narrow {narrow}`; editor:
+**Narrow columns (small slots)** in the table settings) keeps the exam-style cross and packs only
+the white space:
+
+- each column is as wide as its heading or widest number needs, with the same 1.2 mm clear of the
+  rules each side as a 1.5 cm column, and never wider than the lesson layout would make it; a
+  column holding a cell pupils write in (hidden, empty or answer line, or any cell of an
+  answers-only table) stays at least 1 cm wide;
+- the operation label starts 3.8 mm beyond the table (5.2 mm in the lesson layout), just past the
+  curved arrow, and the table's white edge is 0.2 mm instead of 1.5 mm.
+
+Type (12 pt, 10 pt labels), the 1 cm rows, answer lines and the 13 mm line for a hidden step keep
+their size, so nothing a pupil writes in gets smaller. A two-column table headed with letters
+(x | y, x | x^2) keeps its lesson layout whatever the setting. Headings such as "Hours", "km",
+"£" or "%" print as typed. A two-column table with a hidden step goes from 7.26 cm to 6.2 cm wide.
+Only `true` is saved; it is off for every saved table, link and file.
+
 ## Direct editing and controls
 
 A new table, and Reset, open on a small scaffold: 3 → 12 given and 5 → an answer

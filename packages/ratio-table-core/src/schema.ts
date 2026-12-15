@@ -120,6 +120,16 @@ export const documentSchema = z
       .boolean()
       .transform((v) => (v ? (true as const) : undefined))
       .optional(),
+    /**
+     * Narrow columns (silent starters, Tim 13 Dec 2026): each column is as wide as its heading and numbers need, and the
+     * arrows sit closer to the table, so a unit-headed table fits a small slot. Type, the 1 cm rows, answer lines and the
+     * 13 mm line for a hidden step keep their size; a cell pupils write in stays at least 1 cm wide. A two-column table
+     * headed with single letters (x | y) keeps its lesson layout. Only true is saved.
+     */
+    narrow: z
+      .boolean()
+      .transform((v) => (v ? (true as const) : undefined))
+      .optional(),
   })
   .strict();
 export type RatioDocument = z.infer<typeof documentSchema>;
@@ -156,6 +166,8 @@ export const ratioSpecSchema = z
     lines: z.enum(LINE_WEIGHTS).optional(),
     /** The whole table prints on the answers copy only; the pupil copy keeps its space blank. */
     answerOnly: z.boolean().optional(),
+    /** Narrow columns sized to their headings and numbers, for a small slot such as a silent starter (x | y tables keep their layout). */
+    narrow: z.boolean().optional(),
     /**
      * Compact form, for booklets and worksheets with many tables. Use instead of headings, rows
      * and transitions. columns: heading strings ending in → ↑ ↓ for an arrow ("x →", "y ↑"; a gradient is always y ↑, with -4 for a line going down);

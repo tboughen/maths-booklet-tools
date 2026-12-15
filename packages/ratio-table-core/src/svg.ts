@@ -1,4 +1,4 @@
-import type { RatioDocument, RatioCell } from "./schema";
+import { letterHeading, type RatioDocument, type RatioCell } from "./schema";
 import { RatioError, numberParts } from "./numbers";
 import { glyphAdvance } from "./font-metrics";
 import { guidance, renderedTextSizesPt } from "../../graph-core/src/print-guidance";
@@ -111,6 +111,17 @@ export function stepLanes(
     { side: 1 as const, edge: m.tableLeft + m.tableWidth, name: "right" },
   ].filter((lane) => printsOn(step, lane.side));
 }
+/**
+ * Narrow columns (`narrow`, silent starters): a two-column table headed with letters (x | y, x | x^2) keeps its lesson
+ * layout (Tim, 13 Dec 2026); any other narrow table packs its columns and arrows. Upright unit headings (N | m^2) are
+ * units, not letters, so they pack too.
+ */
+export const isNarrow = (document: RatioDocument) =>
+  document.narrow === true && !(document.headings.length === 2 && document.headings.every((h) => letterHeading(h.text) && h.italic !== false));
+/** The narrowest column a pupil writes in (a hidden, empty or answer-line cell, or any cell of an answers-only table). */
+const NARROW_WRITING_WIDTH = 100;
+/** Where the operation label starts beyond the table edge: past the curved arrow (it reaches 3.4 mm out), or close in. */
+export const labelStart = (document: RatioDocument) => (document.showArrows ? (isNarrow(document) ? 38 : 52) : 10);
 /** A number in a money column as it prints: to 2 decimal places. Fractions, mixed numbers and longer decimals print as saved. */
 export const moneyText = (value: string) => (/^-?\d+(?:\.\d{1,2})?$/.test(value) ? (/\./.test(value) ? value.padEnd(value.indexOf(".") + 3, "0") : `${value}.00`) : value);
 /** The document as it prints: money columns' numbers to 2 decimal places. A table with no money column is returned as it is. */
@@ -129,6 +140,11 @@ export function printedDocument(document: RatioDocument): RatioDocument {
 export function ratioMetrics(saved: RatioDocument) {
   const document = printedDocument(saved);
   const scale = { standard: 1, large: 1.2 }[document.size];
+  const narrow = isNarrow(document);
+  // The white edge each side of the table (and its arrows), and the gap after an operation label.
+  const margin = narrow ? 2 : 15,
+    labelPad = narrow ? 4 : 10,
+    hiddenPad = narrow ? 0 : 6;
   const annotated =
     document.mode === "annotated" && document.transitions.length > 0;
   // The room beside the table for the arrows and operations of these steps.
@@ -139,14 +155,14 @@ export function ratioMetrics(saved: RatioDocument) {
           ...steps.map((t) =>
             Math.max(
               32 + numberWidth(t.factor, FONT * SMALL),
-              t.hidden ? labelSlot(t) + 6 : 0,
+              t.hidden ? labelSlot(t) + hiddenPad : 0,
             ),
           ),
         )
       : 0;
     return Math.max(
-      document.showArrows ? 48 : 0,
-      operationWidth + (document.showArrows ? 62 : 18),
+      document.showArrows ? (narrow ? 40 : 48) : 0,
+      operationWidth + labelStart(document) + labelPad,
     );
   };
   const gutter = gutterFor(document.transitions);
@@ -158,7 +174,7 @@ export function ratioMetrics(saved: RatioDocument) {
   // longer one, such as "Distance (km) ↑", widens every column to fit it with 2 mm clear each
   // side; the table never shrinks type to fit (Tim, 16 Nov 2026).
   const need = Math.max(...document.headings.map((h) => headingWidth(h) + (h.direction !== "none" ? 38 : 0)));
-  const headed = need + 24 <= CELL_WIDTH ? CELL_WIDTH : Math.ceil(need + 40);
+  const headed = narrow ? narrowCell(document, need) : need + 24 <= CELL_WIDTH ? CELL_WIDTH : Math.ceil(need + 40);
   for (const row of document.rows)
     for (const cell of row.cells)
       if (
@@ -177,7 +193,7 @@ export function ratioMetrics(saved: RatioDocument) {
   // reserve a scaling lane, so the middle column's operation is explicit too.
   const columnWidth = cellWidth + (two ? 0 : gutter),
     tableWidth = document.headings.length * columnWidth,
-    width = 30 + tableWidth + gutterLeft + gutterRight,
+    width = 2 * margin + tableWidth + gutterLeft + gutterRight,
     // A stacked fraction heading (1/x, 1/x^2) gets a taller heading row so it clears the heading
     // rule; other tables keep the exact layout (add room, never shrink).
     headHeight = document.headings.some((h) => HEADING_FRACTION.test(h.text)) ? FRACTION_HEAD_HEIGHT : ROW_HEIGHT,
@@ -185,7 +201,7 @@ export function ratioMetrics(saved: RatioDocument) {
   return {
     width,
     height,
-    tableLeft: 15 + gutterLeft,
+    tableLeft: margin + gutterLeft,
     tableTop: 15,
     headHeight,
     /** The top of the first row under the headings. */
@@ -198,6 +214,16 @@ export function ratioMetrics(saved: RatioDocument) {
     heightCm: (height / 100) * scale,
     scale,
   };
+}
+/**
+ * A narrow column: its heading or widest number with 1.2 mm clear each side (as a 1.5 cm column keeps), and at least
+ * 1 cm where a pupil writes. Never wider than the lesson layout would make it.
+ */
+function narrowCell(document: RatioDocument, need: number) {
+  const numbers = document.rows.flatMap((row) => row.cells.flatMap((cell) => (cell.kind === "number" || cell.kind === "hidden" ? [numberWidth(cell.value, FONT, false)] : [])));
+  const writes = document.answerOnly === true || document.rows.some((row) => row.cells.some((cell) => cell.kind !== "number"));
+  const lesson = need + 24 <= CELL_WIDTH ? CELL_WIDTH : Math.ceil(need + 40);
+  return Math.min(lesson, Math.max(Math.ceil(Math.max(need, ...numbers) + 24), writes ? NARROW_WRITING_WIDTH : 0));
 }
 /**
  * How far the bottom row's numbers sit above the foot of the printed table, in millimetres: their
@@ -389,8 +415,7 @@ export function renderRatioSvg(saved: RatioDocument, view: RatioView = "pupil"):
             ),
             total = opWidth + 6 + factorWidth,
             slot = labelSlot(step);
-          const centre =
-            edge + side * ((document.showArrows ? 52 : 10) + slot / 2);
+          const centre = edge + side * (labelStart(document) + slot / 2);
           const fill = step.hidden ? RATIO_ANSWER_COLOUR : INK,
             label = `${text(step.operation === "multiply" ? "×" : "÷", centre - total / 2 + opWidth / 2, y + 50 + size * 0.31, size, false, fill)}${number(step.factor, centre + total / 2 - factorWidth / 2, y + 50, size, fill)}`;
           if (!step.hidden) body += `<g class="ratio-operation">${label}</g>`;

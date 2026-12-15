@@ -2,7 +2,7 @@ import { typesetForPrint } from "./typeset";
 import { items as svgItems, countSpaces } from "./render";
 import { cell, drawing, gap, items, LAST_PARAGRAPH, para, row, run, runs, stack, table, tw, writePackage, type DocxOptions, type WordCtx } from "./docx";
 import { cardLayout, renderStarterRun, starterTooWide, slotBoxes, slotContent, STARTER, starterHeaderSvg, starterIconSvg, type StarterIssue } from "./starter-render";
-import { isExtensionSlot, type StarterRun } from "./starter";
+import { coveredBy, isExtensionSlot, questionNumbers, templateColumns, type StarterRun } from "./starter";
 import { SIZE, styles } from "./style";
 
 /**
@@ -18,7 +18,7 @@ export interface RenderedStarterDocx {
   bytes: Uint8Array;
   issues: StarterIssue[];
 }
-type Where = { starter: number; question?: number };
+type Where = { starter: number; question?: number; shown?: number };
 
 const S = STARTER;
 const W = S.card.width - 2 * S.margin;
@@ -33,11 +33,11 @@ const exactPicture = (xml: string, height: number, align: "center" | "right" = "
 function stripCell(run_: StarterRun, starter: number, slot: number, ctx: WordCtx<Where>): string {
   const doc = run_.document;
   const card = doc.starters[starter].cards[slot];
-  const box = slotBoxes(doc.template)[slot];
+  const box = slotBoxes(doc.template, doc.slots)[slot];
   const ext = isExtensionSlot(doc.template, slot);
   const ink = ext ? "#ffffff" : styles.mathsdock.navy;
-  const title = cardLayout(doc.template, slot, card, !!ctx.maths).stripTitle;
-  let content = run(String(slot + 1), { bold: true, color: ink, sizeMm: S.numberSize });
+  const title = cardLayout(doc.template, slot, card, !!ctx.maths, doc.slots).stripTitle;
+  let content = run(String(questionNumbers(doc.template, doc.slots)[slot] ?? slot + 1), { bold: true, color: ink, sizeMm: S.numberSize });
   if (title) content += run("  ", { sizeMm: SIZE.body }) + runs(title, { bold: true, color: ink, sizeMm: SIZE.body }, "bold", ctx.maths);
   if (ext) content += `<w:r><w:tab/></w:r>` + run("EXTENSION", { bold: true, color: "#ffffff", sizeMm: S.tagSize });
   const tab = `<w:tabs><w:tab w:val="right" w:pos="${tw(box.w - 2 * S.padX)}"/></w:tabs>`;
@@ -48,11 +48,11 @@ function slotCell(run_: StarterRun, starter: number, slot: number, ctx: WordCtx<
   const doc = run_.document;
   const card = doc.starters[starter].cards[slot];
   const icon = doc.slots[slot]?.icon ?? "none";
-  const place = slotContent(doc.template, slot, icon);
-  ctx.where = { starter: starter + 1, question: slot + 1 };
+  const place = slotContent(doc.template, slot, icon, doc.slots);
+  ctx.where = { starter: starter + 1, question: slot + 1, shown: questionNumbers(doc.template, doc.slots)[slot] ?? slot + 1 };
   // The same spare-height share as the SVG layout, so working spaces match the PDF.
   const quiet = { ...ctx, issues: [], diagrams: 0, inline: undefined };
-  const list = cardLayout(doc.template, slot, card, !!ctx.maths).items;
+  const list = cardLayout(doc.template, slot, card, !!ctx.maths, doc.slots).items;
   const natural = svgItems(list, place.w, quiet, 0).h;
   const spare = place.height - natural;
   const spaces = countSpaces(list);
@@ -78,19 +78,47 @@ function slotCell(run_: StarterRun, starter: number, slot: number, ctx: WordCtx<
 function grid(run_: StarterRun, starter: number, ctx: WordCtx<Where>): string {
   const doc = run_.document;
   const boxes = slotBoxes(doc.template);
-  const cols = doc.template === "four" ? 2 : 3;
+  const cols = templateColumns(doc.template);
+  const covered = coveredBy(doc.template, doc.slots);
   const cw = boxes[0].w;
   const widths = Array.from({ length: cols * 2 - 1 }, (_, k) => (k % 2 ? S.cardGap : cw));
   const spacer = (w: number) => cell(gap(0.36), { width: w });
+  const edge = (slot: number) => (isExtensionSlot(doc.template, slot) ? { color: styles.mathsdock.navy, width: 0.5 } : { color: S.colours.edge, width: 0.35 });
+  const fill = (slot: number) => (isExtensionSlot(doc.template, slot) ? styles.mathsdock.navy : S.colours.pale);
+  const span = (slot: number) => doc.slots[slot]?.span;
+  const margin = { top: 0, bottom: 0, left: S.padX, right: S.padX };
+  /** One table row: each card column's cell from `make`, gap columns as spacers; a wide double spans its gap and neighbour. */
+  const line = (r: number, make: (slot: number, width: number, cells: number) => string, gapCell: (k: number) => string = (k) => spacer(widths[k])) => {
+    const out: string[] = [];
+    for (let k = 0; k < widths.length; k++) {
+      if (k % 2) {
+        const left = r * cols + (k - 1) / 2;
+        if (span(left) === "wide" && covered[left] < 0) continue; // inside a wide double
+        out.push(gapCell(k));
+        continue;
+      }
+      const slot = r * cols + k / 2;
+      if (covered[slot] >= 0 && span(covered[slot]) === "wide") continue;
+      const wide = span(slot) === "wide" && covered[slot] < 0;
+      out.push(make(slot, wide ? 2 * cw + S.cardGap : cw, wide ? 3 : 1));
+    }
+    return out;
+  };
+  /** A cell under a tall double: merged into the double's body, framed at the sides (and the bottom on the last row). */
+  const under = (owner: number, width: number, last: boolean) => cell(gap(0.36), { width, vMerge: "continue", borders: { left: edge(owner), right: edge(owner), ...(last ? { bottom: edge(owner) } : {}) }, margin });
   const rows: string[] = [];
   for (let r = 0; r < 2; r++) {
-    const slot = (c: number) => r * cols + c;
-    const edge = (c: number) => (isExtensionSlot(doc.template, slot(c)) ? { color: styles.mathsdock.navy, width: 0.5 } : { color: S.colours.edge, width: 0.35 });
-    const fill = (c: number) => (isExtensionSlot(doc.template, slot(c)) ? styles.mathsdock.navy : S.colours.pale);
-    const line = (make: (c: number) => string) => widths.map((w, k) => (k % 2 ? spacer(w) : make(k / 2)));
-    rows.push(row(line((c) => cell(stripCell(run_, starter, slot(c), ctx), { width: cw, shade: fill(c), borders: { top: edge(c), left: edge(c), right: edge(c) }, margin: { top: 0, bottom: 0, left: S.padX, right: S.padX } })), { mm: S.strip, exact: true }));
-    rows.push(row(line((c) => cell(slotCell(run_, starter, slot(c), ctx), { width: cw, borders: { left: edge(c), right: edge(c), bottom: edge(c) }, margin: { top: 0, bottom: 0, left: S.padX, right: S.padX } })), { mm: boxes[0].h - S.strip, exact: true }));
-    if (r === 0) rows.push(row(widths.map((w) => spacer(w)), { mm: S.cardGap, exact: true }));
+    const strip = (slot: number, width: number, cells: number) =>
+      r === 1 && covered[slot] >= 0 ? under(covered[slot], width, false) : cell(stripCell(run_, starter, slot, ctx), { width, span: cells, shade: fill(slot), borders: { top: edge(slot), left: edge(slot), right: edge(slot) }, margin });
+    const body = (slot: number, width: number, cells: number) => {
+      if (r === 1 && covered[slot] >= 0) return under(covered[slot], width, true);
+      const tall = span(slot) === "tall";
+      return cell(slotCell(run_, starter, slot, ctx), { width, span: cells, ...(tall ? { vMerge: "restart" as const } : {}), borders: { left: edge(slot), right: edge(slot), ...(tall ? {} : { bottom: edge(slot) }) }, margin });
+    };
+    rows.push(row(line(r, strip), { mm: S.strip, exact: true }));
+    rows.push(row(line(r, body), { mm: boxes[0].h - S.strip, exact: true }));
+    if (r === 0)
+      rows.push(row(widths.map((w, k) => (k % 2 === 0 && span(k / 2) === "tall" ? under(k / 2, w, false) : spacer(w))), { mm: S.cardGap, exact: true }));
   }
   return table(widths, rows);
 }

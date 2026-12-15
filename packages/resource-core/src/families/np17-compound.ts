@@ -16,6 +16,7 @@ import type { QuestionFamily } from "../engine/family";
 import { add, div, frac, mul, sub, type Fraction } from "../engine/fraction";
 import type { Card } from "../schema";
 import { answerLine, card, num, text, working } from "./gm8-helpers";
+import { withNarrowStarter } from "./np17-review-helpers";
 
 type Item = Card["items"][number];
 const NB = "\u00a0";
@@ -94,7 +95,7 @@ function areaM2(v: PressureValues): Fraction {
 const pressureOf = (v: PressureValues) => div(frac(v.weight), areaM2(v));
 const metres = (cm: number) => decimalText(frac(cm, 100));
 
-export const pressure: QuestionFamily<PressureValues> = {
+export const pressure: QuestionFamily<PressureValues> = withNarrowStarter({
   id: "np17.14-pressure",
   version: 3, // 10 Dec: areas at most 2 decimal places in m² (v2: no 1 m² areas, leg ends at most 25 cm)
   objective: "NP17.14",
@@ -211,7 +212,7 @@ export const pressure: QuestionFamily<PressureValues> = {
       working(12), tableP, answerLine(num(p.n), " N/m²", "Pressure ="),
     ]);
   },
-};
+});
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np17.15-speed                                                                                                */
@@ -248,7 +249,7 @@ function asked(v: SpeedValues): Fraction {
 }
 const minutesText = (m: number) => (m >= 60 ? `${Math.floor(m / 60)} hour${m >= 120 ? "s" : ""}${m % 60 ? ` ${m % 60} minutes` : ""}` : `${m} minutes`);
 
-export const speed: QuestionFamily<SpeedValues> = {
+export const speed: QuestionFamily<SpeedValues> = withNarrowStarter({
   id: "np17.15-speed",
   version: 2, // 10 Dec: realistic speeds for each mover (walkers too), level 3 times differ and are at least half an hour
   objective: "NP17.15",
@@ -365,4 +366,4 @@ export const speed: QuestionFamily<SpeedValues> = {
       working(20), table(t2, v.d[1]), answerLine(dec(a), " km/h", "Speed ="),
     ]);
   },
-};
+});

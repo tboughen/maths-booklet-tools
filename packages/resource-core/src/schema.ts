@@ -308,6 +308,11 @@ export const cardSchema = z
         key: z.string().max(300).optional(),
         /** The help the card was asked for (silent starters ask for the least), asked for again by New numbers. */
         help: z.enum(["none", "frame", "starter", "starter-beside"]).optional(),
+        /**
+         * A double starter slot's part (b) (Tim, 14 Dec 2026): the seed of a second question from the same family and
+         * level. The card is then parts (a) and (b); New numbers makes both again.
+         */
+        b: z.string().min(1).max(40).optional(),
       })
       .strict()
       .optional(),
