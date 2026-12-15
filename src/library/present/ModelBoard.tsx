@@ -30,6 +30,7 @@ import { useTouchScroll } from "./touchScroll";
 import { drawingFrame, readySegments, setPenPeek, stepSegments, toolsBeforeBoard, useConstructionTools, type PenTools } from "./constructionTools";
 import type { MathsToolsState } from "../../bank/mathsToolsGeometry";
 import { ToolsOverlay } from "./ToolsOverlay";
+import { chooseRows } from "./modelLayout";
 
 /** Millimetres to the PDF points the pen measures in. */
 const PT = 72 / 25.4;
@@ -150,6 +151,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
   }, [localShowing.join("\n"), localHasInk, localUndo.length, onLocalInk]);
   useEffect(() => () => onLocalInk?.(null), [onLocalInk]);
   const board = useBoardHit();
+  const rows = useRowsLayout(board.cards, shown.map((k) => (k.startsWith("w") ? null : get(k))));
   useEffect(() => { onShowing?.(showingKeys.split("\n")); }, [showingKeys, onShowing]);
   const step = (k: ModelKey, by: number) => {
     const last = (get(k)?.frames.length ?? 1) - 1;
@@ -223,7 +225,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
   return (
     <div ref={board.root} className="present-model" style={{ cursor }} role="region" aria-label={`Model: ${title}`}>
       <div ref={board.sheet} className="present-model-sheet">
-        <div className="present-model-cards">
+        <div ref={board.cards} className={`present-model-cards${rows ? " is-rows" : ""}`} style={rows ? { gridTemplateRows: rows } : undefined}>
           {shown.map((k, i) => {
             if (k.startsWith("w")) return <WorkingCard key="w" cardKey={k} strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} onFocus={() => setFocus(`y${wb}`)} />;
             const isWb = k.startsWith("y");
@@ -260,7 +262,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
  * their own ink) and the buttons (they stay pressable with the pen out). Measured again whenever the board changes.
  */
 function useBoardHit() {
-  const root = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLDivElement>(null), sheet = useRef<HTMLDivElement>(null), cards = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ scale: 1, height: 0, hit: "" });
   useLayoutEffect(() => {
     const el = root.current, inner = sheet.current;
@@ -283,7 +285,19 @@ function useBoardHit() {
     change.observe(inner, { childList: true, subtree: true });
     return () => { resize.disconnect(); change.disconnect(); };
   }, []);
-  return { root, sheet, size };
+  return { root, sheet, cards, size };
+}
+
+function useRowsLayout(cards: React.RefObject<HTMLDivElement | null>, pictures: (ModelPictures | null)[]) {
+  const [room, setRoom] = useState({ width: 0, height: 0 });
+  useLayoutEffect(() => {
+    const el = cards.current;
+    if (!el) return;
+    const watch = new ResizeObserver(() => setRoom((o) => (o.width === el.clientWidth && o.height === el.clientHeight ? o : { width: el.clientWidth, height: el.clientHeight })));
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [cards]);
+  return chooseRows(room, pictures.map((p) => (p?.frames.length ? { width: p.frames[0].width * PT, height: Math.max(...p.frames.map((f) => f.height)) * PT } : null)));
 }
 
 /** The MathsDock icon for a mini whiteboard: a landscape board with writing, and the marker pen as the accent. */
@@ -307,7 +321,7 @@ type CardProps = {
 };
 
 function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFocus, pager, extra, strokes, onCommit, active, settings, tint, tools, ready = 0 }: CardProps) {
-  const body = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
   const [tall, setTall] = useState(0);
@@ -315,9 +329,16 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
   const [fade, setFade] = useState({ up: false, down: false });
   useEffect(() => { setZoom(1); body.current?.scrollTo(0, 0); }, [cardKey]);
   useLayoutEffect(() => {
-    const el = body.current, c = content.current;
+    // The room is the wrap's, rounded down: the body's own box shrinks when a scroll bar shows, and fitting to that
+    // once rescaled the drawing, hid the bar, grew it back and showed the bar again, many times a second (Tim, 15 Dec
+    // 2026: the Model board flickered with a scroll bar coming and going, on a screen with display scaling).
+    const el = wrap.current, c = content.current;
     if (!el || !c) return;
-    const watch = new ResizeObserver(() => { setRoom({ width: el.clientWidth, height: el.clientHeight }); setTall(c.offsetHeight); });
+    const watch = new ResizeObserver(() => {
+      const box = el.getBoundingClientRect();
+      setRoom((o) => { const w = Math.floor(box.width), h = Math.floor(box.height); return o.width === w && o.height === h ? o : { width: w, height: h }; });
+      setTall(c.offsetHeight);
+    });
     watch.observe(el); watch.observe(c);
     return () => watch.disconnect();
   }, []);
@@ -387,9 +408,10 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
   return (
     <section className={`present-model-card${cardKey.startsWith("y") ? " is-whiteboard" : ""}`} onPointerDown={onFocus}>
       <div className="present-model-card-head">{head}</div>
-      <div className={`present-model-bodywrap${fade.up ? " is-up" : ""}${fade.down ? " is-down" : ""}`}>
-        {/* The card's scale tells the pen's maths tools the true size of its drawing (as the Working paper does). */}
-        <div ref={body} className="present-model-body" data-tool-scale={scale} onScroll={fades}>
+      <div ref={wrap} className={`present-model-bodywrap${fade.up ? " is-up" : ""}${fade.down ? " is-down" : ""}`}>
+        {/* The card's scale tells the pen's maths tools the true size of its drawing (as the Working paper does). At zoom 1
+            the drawing fits, so the card never scrolls (no scroll bar can come and go). */}
+        <div ref={body} className={`present-model-body${zoom === 1 ? " is-fit" : ""}`} data-tool-scale={scale} onScroll={fades}>
           <div className="present-model-content" style={{ width: Math.max(room.width, width * scale), height: Math.max(room.height, tall) }}>
             <div ref={content} className="present-model-flow" style={{ width: width * scale }}>
               {!frame ? <p className="present-warning" role="alert">This card could not be drawn.</p>
