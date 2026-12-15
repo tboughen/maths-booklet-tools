@@ -236,7 +236,7 @@ export const divideMixed: QuestionFamily<DivideValues> = {
       if (v.ctx === 1 && b.n / b.d > 1.5) out.push("Shelves at most 1{1/2} m.");
       if (v.ctx === 2 && (b.n / b.d < 0.25 || b.n / b.d > 0.75)) out.push("A loaf uses {1/4} to {3/4} kg of flour.");
       if (v.ctx === 3 && b.n / b.d > 0.5) out.push("A glass holds at most {1/2} litre.");
-      if (v.ctx === 3 && t.n / t.d < 1) out.push("A jug holds at least 1 litre.");
+      if (t.n / t.d < 1) out.push("The whole is more than 1 (a jug at least 1 litre, a roll of ribbon at least 1 m).");
       return out;
     }
     if (!isNeatMixed(v.a)) out.push("The first number is a fraction or mixed number in its simplest form.");

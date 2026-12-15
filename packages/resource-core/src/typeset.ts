@@ -79,7 +79,7 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
     // maths serif (22 Nov 2026).
     const unit = core.match(COMPOUND_UNIT);
     // A stacked fraction or mixed number ({3/4} m, 2{1/2} kg) is a number too (NP9 engine families, 15 Dec 2026).
-    if (unit && (unit[1] || /^[−-]?[\d.,]*\d$/.test(prev) || STACKED_NUMBER.test(prev))) return;
+    if (unit && (unit[1] || /^[−-]?[\d.,]*\d$/.test(prev) || (STACKED_NUMBER.test(prev) && !byOperator))) return;
     // An amount in pence (40p, 2.5p) is not maths; beside an operator (3p + 2, 2p = 10) it is algebra.
     if (/^\d+(\.\d+)?p$/.test(core) && !byOperator) return;
     // A short product of letters beside an operator (mx ± c, ab = 6) is maths; a short word is not.
@@ -89,7 +89,8 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
     }
     if (/^[a-z]$/.test(core)) {
       // A unit after a number (5 m, 3 g) stays upright; so does the word "a" unless it is maths (a = 3).
-      const afterNumber = /^[−-]?[\d.,]*\d%?$/.test(prev) || STACKED_NUMBER.test(prev);
+      // After a fraction only when no operator is beside it: {1/2} x + 3 is algebra, 2{1/2} m is a length.
+      const afterNumber = /^[−-]?[\d.,]*\d%?$/.test(prev) || (STACKED_NUMBER.test(prev) && !byOperator);
       // A part or option named in prose (part b, Option c) is a label.
       const named = /^(part|option)$/i.test(prev);
       if ((core === "a" && !byOperator) || afterNumber || named) return;
