@@ -23,7 +23,7 @@ export function registerPaper(component:string){
    for(let view=1;view<q.schemeViews.length;view++){await page.keyboard.press("ArrowRight");await expect(page.locator(".qb-navigation")).toContainText(`View ${view+1} of ${q.schemeViews.length}`);await expect(page.locator(".qb-source-heading strong")).toHaveText(q.source);await expect(page.locator(".qb-scheme-stage canvas").first()).toBeVisible();await expect(page.locator('.qb-pdf[aria-busy="true"]')).toHaveCount(0);}
    if(q.schemeSourceNote){
     await expect(page.locator(".qb-source-copy .qb-erratum")).toHaveText(q.schemeSourceNote);
-    await page.getByRole("button",{name:"Display",exact:true}).click();
+    await page.getByRole("button",{name:"Present",exact:true}).click();
     await expect(page.getByRole("note",{name:"Source notes",exact:true})).toHaveText(q.schemeSourceNote);
     await expect(page.locator(".qb-scheme-stage canvas").first()).toBeVisible();
     await page.keyboard.press("Escape");
@@ -39,9 +39,9 @@ export function registerPaper(component:string){
 export function registerMobile(){test("Mock Set 2: mobile display and keyboard preserve question and answer context",async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto("/question-bank?question=1MA1_MOCK_SET_02_2H_Q17");
  await expect(page.locator(".qb-stage canvas").first()).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.getByRole("button",{name:"Display",exact:true}).click();await expect(page.getByRole("button",{name:"Exit Display Esc",exact:true})).toBeVisible();await page.keyboard.press("m");
+ await page.getByRole("button",{name:"Present",exact:true}).click();await expect(page.getByRole("button",{name:"Exit Present Esc",exact:true})).toBeVisible();await page.keyboard.press("m");
  await expect(page.locator(".qb-scheme-stage canvas").first()).toBeVisible();
- await page.keyboard.press("Escape");await expect(page.getByRole("button",{name:"Mark scheme",exact:true})).toHaveAttribute("aria-pressed","true");await expect(page.getByRole("button",{name:"Display",exact:true})).toBeVisible();
+ await page.keyboard.press("Escape");await expect(page.getByRole("button",{name:"Mark scheme",exact:true})).toHaveAttribute("aria-pressed","true");await expect(page.getByRole("button",{name:"Present",exact:true})).toBeVisible();
  await mkdir(report,{recursive:true});await page.screenshot({path:`${report}/mobile.png`});
 });
 }

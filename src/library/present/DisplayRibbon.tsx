@@ -236,7 +236,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
     <span className="present-ribbon-box" aria-hidden="true">{on && <Check size={16} strokeWidth={3} />}</span>{label}</button>;
 
   return (
-    <aside ref={self} className={`present-ribbon${folded ? " is-folded" : ""}`} data-done={c.done || undefined} aria-label="Display controls" onMouseDown={keepFocus}>
+    <aside ref={self} className={`present-ribbon${folded ? " is-folded" : ""}`} data-done={c.done || undefined} aria-label="Present controls" onMouseDown={keepFocus}>
       {!folded && <div className="present-ribbon-panel">
         {code && <span className="present-ribbon-code">{code}</span>}
         {modes && <div className="present-ribbon-ticks" role="group" aria-label="Board">
@@ -269,7 +269,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
         {(kind !== "live" || overlays) && <button type="button" data-popup="tray" aria-label="More" aria-expanded={popup === "tray"} title="More" onClick={() => togglePopup("tray")}><MoreHorizontal size={20} aria-hidden="true" /></button>}
         {kind !== "live" && <button type="button" className="present-ribbon-eye" aria-pressed={answers} disabled={!canAnswer} aria-label={answers ? "Hide answers" : "Show answers"} title={canAnswer ? `${answers ? "Hide" : "Show"} answers · A` : "No answers copy"} onClick={() => setAnswers(!answers)}><Eye size={22} aria-hidden="true" /></button>}
         <span className="present-ribbon-rule" aria-hidden="true" />
-        <button type="button" className="present-ribbon-exit" aria-label="Exit Display" title="Exit Display · Esc" onClick={exit}><LogOut size={18} aria-hidden="true" />Exit</button>
+        <button type="button" className="present-ribbon-exit" aria-label="Exit Present" title="Exit Present · Esc" onClick={exit}><LogOut size={18} aria-hidden="true" />Exit</button>
       </div>
       {popup === "tray" && <div ref={popupBox} className="present-ribbon-tray" role="group" aria-label="More">
         {overlays}

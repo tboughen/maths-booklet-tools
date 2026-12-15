@@ -130,9 +130,9 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   const annotate = present.getByRole("button", { name: "Annotate" }).first();
   if ((await annotate.getAttribute("aria-pressed")) === "true") await annotate.click();
   await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toHaveCount(0);
-  await present.getByRole("button", { name: "Display" }).click();
+  await present.getByRole("button", { name: "Present" }).click();
   await expect(present.getByRole("toolbar", { name: /Annotation tools/ })).toBeVisible();
-  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  const ribbon = present.getByRole("complementary", { name: "Present controls" });
   await expect(ribbon.getByRole("button", { name: "Annotate" })).toHaveAttribute("aria-pressed", "true");
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeHidden();
   await expect(present.locator(".present-dock")).toHaveCount(0);
@@ -152,7 +152,7 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await wheel.getByRole("button", { name: "Page 1" }).click();
   await expect(wheel.getByRole("button", { name: "Page 1" })).toHaveAttribute("aria-pressed", "true");
   // Exit sits alone at the very bottom, well clear of Show answers above it.
-  const exitBox = (await ribbon.getByRole("button", { name: "Exit Display" }).boundingBox())!;
+  const exitBox = (await ribbon.getByRole("button", { name: "Exit Present" }).boundingBox())!;
   const eyeBox = (await ribbon.getByRole("button", { name: /^(Show|Hide) answers$/ }).boundingBox())!;
   const barBox = (await ribbon.boundingBox())!;
   expect(exitBox.y - (eyeBox.y + eyeBox.height)).toBeGreaterThan(48);
@@ -163,13 +163,13 @@ test("a library lesson opens in Present with its sides, Pupil | Answers, ink, ov
   await ribbon.getByRole("group", { name: "Lesson and page" }).getByRole("button", { name: "Page 2" }).click();
   await expect(ribbon.getByRole("button", { name: /^Page 2\. Choose a page/ })).toBeVisible();
   await ribbon.getByRole("button", { name: "Show the ribbon" }).click();
-  await ribbon.getByRole("button", { name: "Exit Display" }).click();
+  await ribbon.getByRole("button", { name: "Exit Present" }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
   // An accidental Exit costs one tap: the Display button returns to the same page (no "Back to Display" offer).
-  await expect(present.getByRole("button", { name: "Back to Display" })).toHaveCount(0);
-  await present.getByRole("button", { name: "Display" }).click();
+  await expect(present.getByRole("button", { name: "Back to Present" })).toHaveCount(0);
+  await present.getByRole("button", { name: "Present" }).click();
   await expect(wheel.getByRole("button", { name: "Page 2" })).toHaveAttribute("aria-pressed", "true");
-  await ribbon.getByRole("button", { name: "Exit Display" }).click();
+  await ribbon.getByRole("button", { name: "Exit Present" }).click();
   await expect(present.getByRole("complementary", { name: "Present settings" })).toBeVisible();
 
   // Back to the library, as the browser's Back does; Forward opens Present again and Back closes it.
@@ -333,12 +333,12 @@ test("ink written in Display without a class is there when the lesson opens agai
   await page.locator(".library-file.is-present").first().click();
   const present = page.getByRole("region", { name: /^Present / });
   const strokes = (n: number) => page.locator(`.present-side[data-side="${n}"] svg.qb-annotations`);
-  await present.getByRole("button", { name: "Display", exact: true }).click();
-  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await present.getByRole("button", { name: "Present", exact: true }).click();
+  const ribbon = present.getByRole("complementary", { name: "Present controls" });
   await page.waitForTimeout(600);
   await drawOn(page, present.locator('.present-side[data-side="1"]'));
   await expect(strokes(1)).toHaveAttribute("data-strokes", "1");
-  await ribbon.getByRole("button", { name: "Exit Display" }).click();
+  await ribbon.getByRole("button", { name: "Exit Present" }).click();
   await page.waitForTimeout(600);
   await present.getByRole("button", { name: "Library" }).click();
   await expect(present).toHaveCount(0);
@@ -487,7 +487,7 @@ test("a pinned comment and a quick note from Display go to the lesson's library 
   await present.getByRole("button", { name: "Annotate" }).click();
 
   // In Display, N drops a quick note and nothing is asked until Display ends.
-  await present.getByRole("button", { name: "Display" }).click();
+  await present.getByRole("button", { name: "Present" }).click();
   await page.keyboard.press("n");
   await expect(side1.locator(".present-pin.is-quick")).toHaveCount(1);
   await expect(present.locator(".present-ask-send")).toHaveCount(0);
@@ -787,8 +787,8 @@ test("zoomed in, an overview map shows where you are on the page, and Display ha
   expect(after[1]).toBeGreaterThan(before[1]);
   await page.screenshot({ path: test.info().outputPath("present-overview.png") });
   // Display keeps the zoom: in, out, back to fit, Fit width and Fit page.
-  await present.getByRole("button", { name: "Display" }).click();
-  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await present.getByRole("button", { name: "Present" }).click();
+  const ribbon = present.getByRole("complementary", { name: "Present controls" });
   await ribbon.getByRole("button", { name: "More", exact: true }).click();
   const dock = ribbon.getByRole("group", { name: "Zoom" });
   await expect(dock.getByRole("button", { name: /^Zoom \d+%/ })).toBeVisible();
@@ -807,8 +807,8 @@ test("folding or opening the Display ribbon, or zooming, keeps the same spot of 
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   const present = page.getByRole("region", { name: /^Present A7\.04/ });
   await expect(present.locator(".present-side").first().locator("canvas")).toHaveCount(1);
-  await present.getByRole("button", { name: "Display" }).click();
-  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  await present.getByRole("button", { name: "Present" }).click();
+  const ribbon = present.getByRole("complementary", { name: "Present controls" });
   const stage = present.locator(".present-stage");
   // The side under the middle of the stage, and how far down it the middle is.
   const spot = () => stage.evaluate((el) => {
@@ -905,8 +905,8 @@ test("Display shows a starter run as the starter board: card fitted to the scree
   await present.getByPlaceholder("For example 9X").fill("9X");
   await present.getByRole("button", { name: "Teach" }).click();
   await expect(present.getByText("Page 2 of 3", { exact: true })).toBeVisible();
-  await present.getByRole("button", { name: "Display" }).click();
-  const strip = present.getByRole("complementary", { name: "Display controls" });
+  await present.getByRole("button", { name: "Present" }).click();
+  const strip = present.getByRole("complementary", { name: "Present controls" });
   await expect(strip).toBeVisible();
   await expect(present.locator(".present-dock")).toHaveCount(0);
   // One starter at a time, no scrolling; pupils see the clock and the numbers 1 to 6 down the ribbon.
@@ -1013,7 +1013,7 @@ test("Display shows a starter run as the starter board: card fitted to the scree
   expect(Math.abs(folded.y - eye.y)).toBeLessThan(2);
   await page.screenshot({ path: test.info().outputPath("present-starter-board-folded.png") });
   await strip.getByRole("button", { name: "Show the ribbon" }).click();
-  await strip.getByRole("button", { name: "Exit Display" }).click();
+  await strip.getByRole("button", { name: "Exit Present" }).click();
   await expect(strip).toHaveCount(0);
 });
 
@@ -1135,7 +1135,7 @@ test("a live tool chip opens the Live board over the lesson in Display, with the
   await side3.getByRole("button", { name: "Open Live tool y = 2x + 1" }).click();
   const live = present.getByRole("region", { name: /^Live tool/ });
   // A board always opens in Display (Tim, 9 Dec 2026): the ribbon names the lesson and holds Back, just above the pen.
-  const ribbon = present.getByRole("complementary", { name: "Display controls" });
+  const ribbon = present.getByRole("complementary", { name: "Present controls" });
   await expect(ribbon.locator(".present-ribbon-code")).toHaveText("A7.04");
   const back = ribbon.getByRole("button", { name: "Back to page 3" });
   const penBox = (await ribbon.getByRole("button", { name: "Annotate" }).boundingBox())!, backBox = (await back.boundingBox())!;
@@ -1211,7 +1211,7 @@ test("a Model button on the Worked example and Our turn opens the Model board in
   await expect(board).toBeVisible();
   // It opens in Display, with no heading or buttons of its own above the cards: the ribbon holds the board's ticks,
   // indented under the lesson's code, and Back.
-  const ribbon = page.getByRole("complementary", { name: "Display controls" });
+  const ribbon = page.getByRole("complementary", { name: "Present controls" });
   await expect(board.locator(".present-model-head")).toHaveCount(0);
   const ticks = ribbon.getByRole("group", { name: "Board" });
   const tickModel = ticks.getByRole("button", { name: "Model" }), tickBoards = ticks.getByRole("button", { name: "Whiteboards" });
@@ -1345,7 +1345,7 @@ test("whiteboards from the question engine say their level and make another one 
   await open.scrollIntoViewIfNeeded();
   await open.click();
   const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
-  const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+  const ticks = page.getByRole("complementary", { name: "Present controls" }).getByRole("group", { name: "Board" });
   await ticks.getByRole("button", { name: "Whiteboards" }).click();
   const wb = board.locator(".present-model-card").nth(1);
   const level = wb.locator(".present-model-leveltext");
@@ -1444,7 +1444,7 @@ test.describe("Model board on a high-resolution screen", () => {
       expect(await page.evaluate(() => (window as unknown as { overflow: string[] }).overflow)).toEqual([]);
     };
     await write(cards.nth(1));
-    const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+    const ticks = page.getByRole("complementary", { name: "Present controls" }).getByRole("group", { name: "Board" });
     await ticks.getByRole("button", { name: "Whiteboards" }).click();
     await ticks.getByRole("button", { name: "Model" }).click();
     await expect(cards.locator("h3")).toHaveText(["Whiteboard", "Working"]);
@@ -1578,7 +1578,7 @@ test("the pen writes anywhere on the Model board: a stroke belongs where it star
   await expect(cards.nth(0).locator(".present-model-dots")).toHaveAttribute("aria-label", "Step 1 of " + (await cards.nth(0).locator(".present-model-dots i").count()));
   await expect(boardInk).toHaveAttribute("data-strokes", "1");
   // The board's ink is kept for the board as it is: a whiteboard has a clean board, and the two cards get theirs back.
-  const ticks = page.getByRole("complementary", { name: "Display controls" }).getByRole("group", { name: "Board" });
+  const ticks = page.getByRole("complementary", { name: "Present controls" }).getByRole("group", { name: "Board" });
   await ticks.getByRole("button", { name: "Whiteboards" }).click();
   await expect(boardInk).toHaveAttribute("data-strokes", "0");
   await ticks.getByRole("button", { name: "Whiteboards" }).click();

@@ -424,8 +424,8 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
 ## Shadow questions in the Question Bank
 
 Tim, 10 Dec 2026. A **Shadow question** switch sits first in the Question Bank's answer controls, in the same order on the
-normal screen and in Display: Shadow question (with ‹ Level n › and new numbers), Question | Worked solution, Mark scheme,
-then ⋯ or Exit Display. The level and new-numbers controls keep their place while hidden, so switching on moves no
+normal screen and in Present: Shadow question (with ‹ Level n › and new numbers), Question | Worked solution, Mark scheme,
+then ⋯ or Exit Present. The level and new-numbers controls keep their place while hidden, so switching on moves no
 button. The switch shows only on a question the bank links to a family; nowhere else, never greyed out.
 
 - Links: the private bank's `schemes/shadow-families.json` (named `shadows` in `bank/schemes.json`), keyed by

@@ -50,9 +50,9 @@ export function registerDownloads(){test("Mock Set 1: real browser downloads pre
 export function registerMobile(){test("Mock Set 1: mobile display and keyboard preserve question and answer context",async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto("/question-bank?question=1MA1_MOCK_SET_01_2H_Q17");
  await expect(page.locator(".qb-stage canvas").first()).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.getByRole("button",{name:"Display",exact:true}).click();await expect(page.getByRole("button",{name:"Exit Display Esc",exact:true})).toBeVisible();await page.keyboard.press("m");
+ await page.getByRole("button",{name:"Present",exact:true}).click();await expect(page.getByRole("button",{name:"Exit Present Esc",exact:true})).toBeVisible();await page.keyboard.press("m");
  await expect(page.locator(".qb-scheme-stage canvas").first()).toBeVisible();
- await page.keyboard.press("Escape");await expect(page.getByRole("button",{name:"Mark scheme",exact:true})).toHaveAttribute("aria-pressed","true");await expect(page.getByRole("button",{name:"Display",exact:true})).toBeVisible();
+ await page.keyboard.press("Escape");await expect(page.getByRole("button",{name:"Mark scheme",exact:true})).toHaveAttribute("aria-pressed","true");await expect(page.getByRole("button",{name:"Present",exact:true})).toBeVisible();
  await mkdir(report,{recursive:true});await page.screenshot({path:`${report}/mobile.png`});
 });
 }

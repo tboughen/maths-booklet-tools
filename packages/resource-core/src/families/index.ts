@@ -39,6 +39,9 @@ import { SP1_COMPARE } from "./sp1-compare";
 import { A13_EXPAND } from "./a13-expand";
 import { A13_FRACTIONS } from "./a13-fractions";
 import { A13_FORMULAE } from "./a13-formulae";
+import { NP12_RATES } from "./np12-rates";
+import { NP12_UNITS } from "./np12-units";
+import { NP12_PROBLEMS } from "./np12-problems";
 import { NP5_SHARE } from "./np5-share-ratio";
 import { NP2_METRIC } from "./np2-metric-units";
 import { NP6_PERCENT } from "./np6-percent-change";
@@ -94,7 +97,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP5_SHARE, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP12_RATES, ...NP12_UNITS, ...NP12_PROBLEMS, ...NP5_SHARE, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */

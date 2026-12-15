@@ -1,5 +1,11 @@
 # Present a booklet
 
+> **One name: Present (Tim, 14 Dec 2026).** The full-screen teaching mode is called **Present** everywhere a teacher
+> sees it: the Resource library, the Present page's own button, the Question Bank, Live tools, Exit Present and the
+> help text. Every button that opens it uses the `MonitorPlay` icon and navy (`.qb-present`, `--md-navy`), the colour
+> of the ribbon. Older notes below, and names in the code (`DisplayRibbon`, `display` state), still say Display; they
+> mean the same mode. Don't bring the word Display back into the interface (the Calculator display tool is unrelated).
+
 Tim's idea (28 Nov 2026): teach straight from a Resource library booklet instead of downloading the PDF and
 putting it into OneNote. He chose option A of the mock-ups (https://claude.ai/artifact/96Gav9V7F23nRYkby7jJ1t):
 one scrolling column of sides with the Question Bank's tools and a settings column on the right.

@@ -82,7 +82,7 @@ export const engine: { summary: string; uses: { id: string; title: string; text:
   uses: [
     { id: "booklets", title: "Booklets", text: "New lessons take their drill questions from the engine, and a lesson never repeats one. A rebuild prints the same questions again." },
     { id: "boards", title: "Model boards", text: "Each skill in a new lesson has a Model board in Present. Where the engine makes its questions, each whiteboard says its level, such as Level 2 of 3. Easier and Harder move a level; Another one makes a fresh whiteboard at the same level and won't repeat one until the level runs out. Whiteboards made in class are not saved." },
-    { id: "shadow", title: "Shadow questions", text: "In the Question Bank, and in its Display, the Shadow question switch shows a question like the exam question with new numbers, with its worked answer and level. It appears only on questions linked to a family." },
+    { id: "shadow", title: "Shadow questions", text: "In the Question Bank, and when you present it, the Shadow question switch shows a question like the exam question with new numbers, with its worked answer and level. It appears only on questions linked to a family." },
   ],
 };
 

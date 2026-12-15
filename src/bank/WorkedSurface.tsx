@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { slices } from "../../packages/worked-core/src/slices";
 import type { SurfaceOverlay } from "../../packages/worked-core/src/index";
-import { PdfView } from "./PdfView";
+import { PdfView, type ViewAnnotation } from "./PdfView";
+import { AnnotationLayer } from "./AnnotationLayer";
 import type { BankView } from "./model";
 import type { Overlay } from "./overlays";
 
@@ -13,13 +14,15 @@ interface Props {
   upTo?: number;
   /** Answer only: every step not listed here is hidden. */
   only?: readonly number[];
+  /** Screen-only pen ink over the whole surface, working included; never exported. */
+  annotation?: ViewAnnotation;
 }
 
 /**
  * One cut with its working drawn over it at true size. Where the working needs more room than the
  * printed space, the cut is drawn in slices with plain paper between them: nothing is shrunk.
  */
-export function WorkedSurface({ pdf, view, overlay, scale, retryKey, colour, marks = true, upTo, only }: Props) {
+export function WorkedSurface({ pdf, view, overlay, scale, retryKey, colour, marks = true, upTo, only, annotation }: Props) {
   const ink = useRef<HTMLDivElement>(null);
   const svg = overlay?.svg, shown = overlay !== undefined;
   // The working is written in only when it changes, so a re-render (a new scale, the Mark notes
@@ -42,5 +45,6 @@ export function WorkedSurface({ pdf, view, overlay, scale, retryKey, colour, mar
       <div style={{ marginTop: -part.from * scale }}><PdfView path={pdf} view={view} scale={scale} retryKey={retryKey} label="Worked solution" overlay={colour}/></div>
     </div>)}
     {overlay && <div ref={ink} className="qb-worked-ink" aria-hidden="true"/>}
+    {annotation && <AnnotationLayer {...annotation} width={view.width} height={height} scale={scale}/>}
   </div>;
 }
