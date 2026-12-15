@@ -75,9 +75,14 @@ const VULGAR_PARTS: Record<string, string> = {
  * fraction (m/s, 1/2/2026, 0.5) is left as typed.
  */
 export function stackAnswerText(source: string): string {
+  // Text already in braces ({4w + 2/5 − w}, ^{2n}) is left as written: a digit pair inside a braced fraction is part
+  // of its top or bottom, never a fraction of its own.
   return source
-    .replace(/(?<![\w./{])(\d+) ?\/ ?(\d+)(?![\w/}]|\.\d)/g, "{$1/$2}")
-    .replace(new RegExp(VULGAR.source, "gu"), (c) => `{${VULGAR_PARTS[c]}}`)
+    .split(/(\{[^{}]*\})/)
+    .map((part, i) =>
+      i % 2 ? part : part.replace(/(?<![\w./{])(\d+) ?\/ ?(\d+)(?![\w/}]|\.\d)/g, "{$1/$2}").replace(new RegExp(VULGAR.source, "gu"), (c) => `{${VULGAR_PARTS[c]}}`),
+    )
+    .join("")
     .replace(/(\d) +\{/g, "$1{");
 }
 /** True when answer-line text prints a stacked fraction (maths notation only). */
@@ -200,9 +205,15 @@ export const runWidth = (r: Run, size: number) =>
 export const lineWidth = (l: Line, size: number) => l.reduce((w, r) => w + runWidth(r, size), 0);
 export const plainWidth = (s: string, size: number, style: FontStyle = "regular") => runWidth({ text: s, style }, size);
 
-/** Greedy word wrap that keeps each word's runs together. A word wider than the line stays whole on its own line. */
+/**
+ * Greedy word wrap that keeps each word's runs together. A word wider than the line stays whole on its own line.
+ * A run of spaces between two words on the same line keeps its width (a list's wide gap, booklet rule N47, "4,   7");
+ * spaces at a line break are dropped.
+ */
 export function wrap(source: string, size: number, width: number, base: FontStyle = "regular", maths = false): Line[] {
   const words: Run[][] = [[]];
+  // gaps[i]: how many spaces come before words[i].
+  const gaps: number[] = [0];
   for (const run of parseRuns(source, base, maths)) {
     if (run.frac) {
       words[words.length - 1].push(run);
@@ -210,29 +221,32 @@ export function wrap(source: string, size: number, width: number, base: FontStyl
     }
     const parts = run.text.split(/( )/);
     for (const part of parts) {
-      if (part === " ") words.push([]);
-      else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}) });
+      if (part === " ") {
+        if (words[words.length - 1].length) { words.push([]); gaps.push(1); }
+        else gaps[gaps.length - 1]++;
+      } else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}) });
     }
   }
   const lines: Line[] = [];
   let line: Line = [];
   let w = 0;
   const space = advance(" ") * size;
-  for (const word of words) {
-    if (!word.length) continue;
+  words.forEach((word, i) => {
+    if (!word.length) return;
     const ww = lineWidth(word, size);
-    if (line.length && w + space + ww > width) {
+    const gap = Math.max(1, gaps[i]);
+    if (line.length && w + space * gap + ww > width) {
       lines.push(line);
       line = [];
       w = 0;
     }
     if (line.length) {
-      line.push({ text: " ", style: "regular" });
-      w += space;
+      line.push({ text: " ".repeat(gap), style: "regular" });
+      w += space * gap;
     }
     line.push(...word);
     w += ww;
-  }
+  });
   if (line.length || !lines.length) lines.push(line);
   return lines;
 }

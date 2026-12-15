@@ -111,7 +111,23 @@ export function stepLanes(
     { side: 1 as const, edge: m.tableLeft + m.tableWidth, name: "right" },
   ].filter((lane) => printsOn(step, lane.side));
 }
-export function ratioMetrics(document: RatioDocument) {
+/** A number in a money column as it prints: to 2 decimal places. Fractions, mixed numbers and longer decimals print as saved. */
+export const moneyText = (value: string) => (/^-?\d+(?:\.\d{1,2})?$/.test(value) ? (/\./.test(value) ? value.padEnd(value.indexOf(".") + 3, "0") : `${value}.00`) : value);
+/** The document as it prints: money columns' numbers to 2 decimal places. A table with no money column is returned as it is. */
+export function printedDocument(document: RatioDocument): RatioDocument {
+  if (!document.headings.some((h) => h.money)) return document;
+  return {
+    ...document,
+    rows: document.rows.map((row) => ({
+      ...row,
+      cells: row.cells.map((cell, i) =>
+        document.headings[i]?.money && (cell.kind === "number" || cell.kind === "hidden") ? { ...cell, value: moneyText(cell.value) } : cell,
+      ),
+    })),
+  };
+}
+export function ratioMetrics(saved: RatioDocument) {
+  const document = printedDocument(saved);
   const scale = { standard: 1, large: 1.2 }[document.size];
   const annotated =
     document.mode === "annotated" && document.transitions.length > 0;
@@ -323,7 +339,8 @@ function arrow(x: number, y: number, direction: "up" | "down" | "right") {
  * The table's artwork. The pupil copy (the default) leaves hidden answers blank; the answers copy
  * prints them in the answer colour. Both copies have exactly the same size and layout.
  */
-export function renderRatioSvg(document: RatioDocument, view: RatioView = "pupil"): string {
+export function renderRatioSvg(saved: RatioDocument, view: RatioView = "pupil"): string {
+  const document = printedDocument(saved);
   const m = ratioMetrics(document),
     left = m.tableLeft,
     top = m.tableTop;

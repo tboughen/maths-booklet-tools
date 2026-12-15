@@ -1728,7 +1728,7 @@ test("a construction's Model board steps the drawing a pupil's step at a time, a
   // Nothing reaches the page's ink.
   await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
   // Leaving Model puts away the tools the steps brought out: the pen had none before.
-  await page.getByRole("complementary", { name: "Display controls" }).getByRole("button", { name: /^Back to page/ }).click();
+  await page.getByRole("complementary", { name: "Present controls" }).getByRole("button", { name: /^Back to page/ }).click();
   await expect(page.locator(".present-model")).toHaveCount(0);
   await expect(penCompasses).toHaveCount(0);
   await expect(tools).toHaveCount(0);

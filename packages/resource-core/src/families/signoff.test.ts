@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Card } from "../schema";
 import type { QuestionFamily } from "../engine/family";
+import { sampleSheet } from "./sample-sheet";
 import { blindSheet, compareSolver, normaliseAnswer, signOffChecks, signoffRecord, type ReviewVerdict } from "./signoff";
 import { FAMILIES } from "./index";
 import signoffs from "./signoffs.json";
@@ -62,6 +63,11 @@ describe("automated family sign-off: blind solver", () => {
     const text = JSON.stringify(booklet.document.lessons[0].sections.map((s) => s.cards.map((c) => c.title)));
     expect(Object.keys(key)).toEqual(["Q1", "Q2", "Q3", "Q4", "Q5", "Q6"]);
     expect(text).not.toMatch(/Level|seed|blind/);
+  });
+
+  it("puts the year given (--year) on both sheets' covers", () => {
+    expect(blindSheet(sum, { perLevel: 1, year: 10 }).booklet.document.group).toBe("Year 10");
+    expect(sampleSheet(sum, { perLevel: 1, year: 10 }).document.group).toBe("Year 10");
   });
 
   it("agrees answers written differently and reports the rest", () => {

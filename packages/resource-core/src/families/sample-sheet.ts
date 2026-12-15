@@ -14,6 +14,9 @@ export type SheetOptions = {
   templates?: Record<number, Card>;
   /** Seeds start with this, so a sheet can be made again. */
   seedPrefix?: string;
+  /** The year group on the cover ("Year 7"); the fixture's group when not given. */
+  /** The year the family is taught in: the cover says "Year N" (the fixture's group otherwise). */
+  year?: number;
 };
 
 /** Cards in each section of a sample sheet: 10, or 16 (a section's most) when a family has so many levels that sections
@@ -46,6 +49,8 @@ export function sampleSheet<V>(family: QuestionFamily<V>, options: SheetOptions 
     ...a7Booklet,
     document: {
       ...a7Booklet.document,
+      ...(options.year ? { group: `Year ${options.year}` } : {}),
+      group: options.year ? `Year ${options.year}` : a7Booklet.document.group,
       title: `${family.title} (${family.objective}): samples`,
       code: family.objective.split(".")[0],
       intro: undefined,

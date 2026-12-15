@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { writeWorksheetDocx } from "./docx";
 import { renderResource, validate, type Resource } from "./index";
-import { answerHasFraction, stackAnswerText } from "./text";
+import { answerHasFraction, parseRuns, stackAnswerText } from "./text";
 
 // Fractions on answer lines print stacked, including mixed numbers (Tim, 14 Nov 2026), on sheets
 // with maths notation. Plain (older) sheets print exactly as they did.
@@ -49,6 +49,10 @@ describe("answer-line fractions", () => {
     expect(stackAnswerText("y = ½x − 1")).toBe("y = {1/2}x − 1");
     expect(stackAnswerText("2/4 = 1/2")).toBe("{2/4} = {1/2}");
     expect(stackAnswerText("{3/4}")).toBe("{3/4}");
+    // A digit pair inside a braced fraction belongs to its top or bottom (a13.16 sign-off, 13 Dec 2026).
+    expect(stackAnswerText("{4*w* + 2/5 − *w*}")).toBe("{4*w* + 2/5 − *w*}");
+    expect(stackAnswerText("{*T* + 2/3 − *T*} and 1/2")).toBe("{*T* + 2/3 − *T*} and {1/2}");
+    expect(parseRuns(stackAnswerText("{4*w* + 2/5 − *w*}"), "regular", true).filter((r) => r.frac).map((r) => r.frac)).toEqual([{ num: "4*w* + 2", den: "5 − *w*" }]);
     for (const plain of ["m/s", "1/2/2026", "0.5", "(3, 2)", "12"]) expect(stackAnswerText(plain)).toBe(plain);
     expect(answerHasFraction("2½", true)).toBe(true);
     expect(answerHasFraction("2½", false)).toBe(false);

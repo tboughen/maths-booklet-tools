@@ -47,7 +47,7 @@ export function typesetSymbols(s: string): string {
 }
 
 /** Italic markup for the maths letters in one stretch of plain text (no markup or fractions in it). */
-const UNIT_LETTERS = "(?:mm|cm|m|km|g|kg|mg|ml|cl|l|s|h|N)[²³]?";
+const UNIT_LETTERS = "(?:mm|cm|m|km|g|kg|mg|ml|cl|l|s|h|N|W|mW)[²³]?";
 const COMPOUND_UNIT = new RegExp(`^${UNIT_LETTERS}(\\/${UNIT_LETTERS})?$`);
 
 function italicLetters(s: string, offset = 0, event: boolean[] = []): string {
@@ -186,8 +186,10 @@ const runMm = (t: string) => [...visible(t)].reduce((w, c) => w + advance(c, "bo
  */
 export function keepTogether(source: string): string {
   if (source.includes("\n")) return source.split("\n").map(keepTogether).join("\n");
-  // Leading and trailing spaces stay; repeated spaces inside print as one anyway.
+  // Leading and trailing spaces stay. A list's wide gap after a comma (booklet rule N47, "4,   7,   9") stays as wide as
+  // it was written, and the words between gaps are kept together on their own; other repeated spaces print as one.
   const [, lead, core, trail] = source.match(/^( *)(.*?)( *)$/s)!;
+  if (/, {2}/.test(core)) return lead + core.split(/(?<=,)( {2,})/).map((part, i) => (i % 2 ? part : keepTogether(part))).join("") + trail;
   if (lead || trail || / {2}/.test(core)) return lead + keepTogether(core.replace(/ {2,}/g, " ")) + trail;
   const words = source.split(" ");
   if (words.length < 2) return source;
