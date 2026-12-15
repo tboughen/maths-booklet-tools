@@ -641,7 +641,6 @@ function StarterShelfDetail({ list, year, open }: { list: Library; year: number;
     <>
       <h2>Silent starters</h2>
       <p className="library-hint">{yearName(list, year)} · {all.length} run{all.length === 1 ? "" : "s"} · newest first{all.length > 0 && ` · ${ready} of ${all.length} ready${waiting ? ` · ${waiting} waiting` : ""}`}</p>
-      <p className="library-hint">Present opens each class on its starter for today, and L goes on to the lesson. The numbers open one starter. Print one gives that starter twice on A4; Print all gives every starter, two different ones a sheet (print with Collate off, then cut once).</p>
       {!all.length && <p className="library-hint">No silent starters for {yearName(list, year)} yet. Make a run in the Starter tool and save it to the library.</p>}
       {current.length > 0 && <ul className="library-rows">{current.map(row)}</ul>}
       {older.length > 0 && (
