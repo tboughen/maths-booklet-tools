@@ -20,7 +20,7 @@ export type OpenUnit = (year: number, unit: string, version?: string, booklet?: 
 
 /**
  * My classes (Tim, 15 Dec 2026; docs/tools/PRESENT-BOOKLETS.md "My classes"): where each of the teacher's classes is up
- * to, at the top of the library. A Table shows the whole day at once; Class tabs show one class. Each class has its
+ * to, at the top of the library. A Table shows the whole day at once, a row a class laid out like a class tab (Tim, 15 Dec 2026, round 4: no table lines); Class tabs show one class. Each class has its
  * silent starter (Present on today's starter, a button per starter, PDFs) and its booklet lesson (Present where it
  * stopped, Next, PDFs), each with its own buttons. Only the teacher who taught the class sees it.
  */
@@ -108,18 +108,15 @@ export default function MyClassesStrip({ list, classes, places, pins, open, open
         </button>
       </div>
       {!folded && (!places ? <p className="library-hint" role="status">Finding where your classes are up to…</p> : view === "table" ? (
-        <table className="my-classes-table">
-          <thead><tr><th scope="col">Class</th><th scope="col">Silent starter</th><th scope="col">Booklet lesson</th></tr></thead>
-          <tbody>
-            {places.map((p) => (
-              <tr key={p.cls}>
-                <th scope="row"><b className="my-classes-code">{p.cls}</b><small>{lastTaught(p.last)}</small></th>
-                <td><StarterCell p={p} openStarter={openStarter} go={go}>{p.starter && <PdfMenu label={`Starter PDFs for ${p.cls}`} items={starterPdfs(p.starter)} />}</StarterCell></td>
-                <td><LessonCell p={p} go={go}>{p.lesson && <PdfMenu label={`Booklet PDFs for ${p.cls}`} items={lessonPdfs(p.lesson)} />}</LessonCell></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="my-classes-rows">
+          {places.map((p) => (
+            <li key={p.cls} className="my-classes-row">
+              <div className="my-classes-class"><b className="my-classes-pill">{p.cls}</b><small>{lastTaught(p.last)}</small></div>
+              <div><span className="my-classes-label">Silent starter</span><StarterCell p={p} openStarter={openStarter} go={go}>{p.starter && <PdfMenu label={`Starter PDFs for ${p.cls}`} items={starterPdfs(p.starter)} />}</StarterCell></div>
+              <div><span className="my-classes-label">Booklet lesson</span><LessonCell p={p} go={go}>{p.lesson && <PdfMenu label={`Booklet PDFs for ${p.cls}`} items={lessonPdfs(p.lesson)} />}</LessonCell></div>
+            </li>
+          ))}
+        </ul>
       ) : picked && (
         <div className="my-classes-tabbed">
           <div className="library-tabs my-classes-tabs" role="group" aria-label="Class">

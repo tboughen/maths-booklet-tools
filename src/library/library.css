@@ -505,12 +505,14 @@ button.library-lesson-pill:hover { text-decoration: underline; }
 .my-classes-views button { min-height: 32px; padding: 0 11px; font-size: var(--md-text-xs); }
 .my-classes-fold { min-height: 32px; font-size: var(--md-text-sm); }
 .my-classes-head > .library-hint + .my-classes-fold, .my-classes-head > .library-hint + .library-link { margin-left: auto; }
-.my-classes-table { width: 100%; margin: 10px 0 0; border-collapse: collapse; font-size: var(--md-text-sm); }
-.my-classes-table th, .my-classes-table td { padding: 8px 10px; border-top: 1px solid var(--md-line); text-align: left; vertical-align: top; }
-.my-classes-table thead th { padding-top: 0; border-top: 0; color: var(--md-ink-3); font-size: var(--md-text-xs); font-weight: 600; }
-.my-classes-table tbody th { width: 92px; }
-.my-classes-table tbody th small { display: block; color: var(--md-ink-3); font-size: var(--md-text-xs); font-weight: 400; }
-.my-classes-code { color: var(--md-ink); font-size: var(--md-text-lg); }
+.my-classes-rows { margin: 8px 0 0; padding: 0; list-style: none; }
+.my-classes-row { display: grid; grid-template-columns: 112px minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; padding: 10px 0; border-top: 1px solid var(--md-line); font-size: var(--md-text-sm); }
+.my-classes-row:first-child { border-top: 0; }
+.my-classes-class { display: grid; justify-items: start; gap: 4px; }
+.my-classes-class small { color: var(--md-ink-3); font-size: var(--md-text-xs); }
+/* The class code looks like an unselected class tab (.library-tabs button). */
+.my-classes-pill { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--md-line-strong); border-radius: var(--md-radius-pill); background: var(--md-paper); color: var(--md-ink-2); font-size: var(--md-text-sm); font-weight: 600; }
+.my-classes-row .my-classes-label { display: block; margin-bottom: 2px; }
 .my-classes-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .my-classes-what { color: var(--md-ink); }
 .my-classes-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -534,8 +536,7 @@ button.library-lesson-pill:hover { text-decoration: underline; }
 .my-classes-label { padding-top: 2px; color: var(--md-ink-3); font-size: var(--md-text-xs); font-weight: 600; }
 .my-classes-panel .library-file small { margin-left: 4px; font-weight: 400; opacity: .8; }
 @media (max-width: 720px) {
-  .my-classes-table thead { display: none; }
-  .my-classes-table, .my-classes-table tbody, .my-classes-table tr, .my-classes-table th, .my-classes-table td { display: block; width: auto; }
+  .my-classes-row { grid-template-columns: 1fr; gap: 8px; }
   .my-classes-panel { grid-template-columns: 1fr; }
 }
 .library-class-chip.is-mine { border-color: #b9cdea; background: var(--md-blue-soft); color: #1d518c; }

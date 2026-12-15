@@ -972,13 +972,14 @@ test("My classes in the library: each class's starter for today and booklet plac
   await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: pdf("Page", 6) }));
   await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
 
-  // Before any lesson in Present: both classes, with nothing taught yet, in the Table.
+  // Before any lesson in Present: both classes, with nothing taught yet, in the Table, above the search (round 4).
   await page.goto("/library?year=9");
   const strip = page.getByRole("region", { name: "My classes" });
+  expect((await strip.boundingBox())!.y).toBeLessThan((await page.locator(".library-controls").boundingBox())!.y);
   await expect(strip.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
-  await expect(strip.locator("tbody tr")).toHaveCount(2);
-  await expect(strip.locator("tbody tr").first()).toContainText("No starter run yet");
-  await expect(strip.locator("tbody tr").first()).toContainText("Not shown in Present yet");
+  await expect(strip.locator(".my-classes-row")).toHaveCount(2);
+  await expect(strip.locator(".my-classes-row").first()).toContainText("No starter run yet");
+  await expect(strip.locator(".my-classes-row").first()).toContainText("Not shown in Present yet");
 
   // 9X has its starter, then the lesson to side 2 of 6.
   await page.goto("/library?year=9&present=y9-run-2-silent-starters");
@@ -999,16 +1000,16 @@ test("My classes in the library: each class's starter for today and booklet plac
   await exitPresent(page);
 
   // The row says where 9X is up to, each button beside what it opens, and the A7 unit has a blue chip; 9K is untouched.
-  const row = strip.locator("tbody tr").filter({ hasText: "9X" });
-  await expect(row.locator("th")).toContainText("Taught today");
-  await expect(row.locator("td").nth(0)).toContainText("Straight lines · today starter 1");
+  const row = strip.locator(".my-classes-row").filter({ hasText: "9X" });
+  await expect(row.locator(".my-classes-class")).toContainText("Taught today");
+  await expect(row.locator(".my-classes-cell").nth(0)).toContainText("Straight lines · today starter 1");
   await expect(row.getByRole("button", { name: "Open starter 1" })).toHaveClass(/is-today/);
-  await expect(row.locator("td").nth(1)).toContainText("A7.04");
-  await expect(row.locator("td").nth(1)).toContainText("side 2 of 6");
-  await expect(row.locator("td").nth(1).getByRole("button", { name: "Next: A7.05" })).toBeVisible();
+  await expect(row.locator(".my-classes-cell").nth(1)).toContainText("A7.04");
+  await expect(row.locator(".my-classes-cell").nth(1)).toContainText("side 2 of 6");
+  await expect(row.locator(".my-classes-cell").nth(1).getByRole("button", { name: "Next: A7.05" })).toBeVisible();
   const a7 = page.getByRole("region", { name: "Year 9 units" }).locator(".library-unit").filter({ has: page.locator(".library-unit-code", { hasText: /^A7$/ }) });
   await expect(a7.locator(".library-class-chip.is-mine")).toHaveText(["9X · A7.04, side 2"]);
-  await expect(strip.locator("tbody tr").filter({ hasText: "9K" })).toContainText("Not shown in Present yet");
+  await expect(strip.locator(".my-classes-row").filter({ hasText: "9K" })).toContainText("Not shown in Present yet");
   // The booklet's PDF menu: the lesson's pupil and answers files, then a link to the lesson in its unit.
   await row.locator("summary", { hasText: "PDF" }).nth(1).click();
   await expect(row.getByRole("link", { name: "A7.04 PDF", exact: true })).toBeVisible();
@@ -1044,7 +1045,7 @@ test("My classes in the library: each class's starter for today and booklet plac
 
   // Class tabs: one class at a time, the selected tab filled navy, the PDFs as buttons; the choice is kept.
   await strip.getByRole("button", { name: "Class tabs" }).click();
-  await expect(strip.locator("table")).toHaveCount(0);
+  await expect(strip.locator(".my-classes-rows")).toHaveCount(0);
   await strip.getByRole("group", { name: "Class" }).getByRole("button", { name: "9X" }).click();
   await expect(strip.getByRole("group", { name: "Class" }).getByRole("button", { name: "9X" })).toHaveAttribute("aria-pressed", "true");
   const panel = strip.locator(".my-classes-panel");

@@ -243,10 +243,12 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
       <ListContext.Provider value={list}>
       <PinContext.Provider value={pinTools}>
       <main className="resource-library" id="main-content" tabIndex={-1}>
-        <PageHeading title="Resource library" description="Every booklet we have made, by year and unit, at its newest version. Send a colleague a unit's link: they sign in with their school email.">
+        {/* No subtitle (Tim, 15 Dec 2026): My classes sits straight under the heading, above the search. */}
+        <PageHeading title="Resource library">
           {/* Its own colour and place, apart from the Shelves and Map switch (Tim, 27 Nov). */}
           <button type="button" className="library-cover-button" aria-pressed={state.view === "cover"} onClick={() => setState({ view: "cover", q: "" })}><CalendarPlus size={16} aria-hidden="true" />Cover</button>
         </PageHeading>
+        {list && signedIn && !guest && state.view === "shelves" && <MyClassesStrip list={list} classes={myClasses} places={myPlaces} pins={pins} open={present} openUnit={openUnit} />}
         <div className="library-controls">
           <label className="library-search">
             <Search size={18} aria-hidden="true" />
@@ -268,7 +270,6 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
         </div>
         {drawer && list && groups && <Noticeboard list={list} threads={tools.all} series={series} canAct={tools.canAct} act={act} notices={notices} seen={drawerSeen} ideas={ideas} ideasError={ideasError} reloadIdeas={loadAllIdeas}
           openNotice={openNotice} dismissNotice={(n) => setMarks(dismiss(marks, n.key, new Date()))} focusIdea={focusIdea} open={openUnit} close={() => { setDrawer(false); boardButton.current?.focus(); }} />}
-        {list && signedIn && !guest && !state.q && state.view === "shelves" && <MyClassesStrip list={list} classes={myClasses} places={myPlaces} pins={pins} open={present} openUnit={openUnit} />}
         <Key />
         {error ? <p className="library-message" role="alert">{error}</p>
           : !list ? <p className="library-message" role="status">Loading the library…</p>
