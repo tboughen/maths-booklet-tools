@@ -316,6 +316,10 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const showAnswers = answers && !!docs.answers;
   const pdf = showAnswers ? docs.answers : docs.pupil;
   const sizes = useMemo(() => (ready ? docs.sizes : []), [ready, docs.sizes]);
+  // The side count saved with a place (My classes reads "of 8" and "finished"), read through a ref so a count still
+  // loading never saves a new place by itself; left out until the copies are open.
+  const sizesRef = useRef(sizes); sizesRef.current = sizes;
+  const sideCount = useCallback(() => (sizesRef.current.length ? { of: sizesRef.current.length } : {}), []);
   useEffect(() => {
     setNotes({});
     const answers = docs.answers;
@@ -540,8 +544,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     if (!start.moved && side === start.side) return;
     start.moved = true;
     if (!settled || !ready) return;
-    setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false, of: sizes.length }));
-  }, [settled, side, ready, cls, build?.key, sizes.length]);
+    setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false, ...sideCount() }));
+  }, [settled, side, ready, cls, build?.key, sideCount]);
   useEffect(() => {
     const key = build?.key;
     if (!key) return;
@@ -590,7 +594,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   useEffect(() => setPrintError(""), [side]);
   const autoGo = useRef(""), autoDone = useRef(""), pageUsed = useRef(false), pageUsedFn = useRef(onPageUsed);
   // Opened by My classes' Carry on: straight to where the class stopped, like the starter's Lesson button.
-  useEffect(() => { if (build && takeCarryOn(build.resource.id)) autoGo.current = build.key; }, [build]);
+  const carryKey = build?.key;
+  useEffect(() => { if (carryKey && takeCarryOn(carryKey)) autoGo.current = carryKey; }, [carryKey]);
   useEffect(() => { pageUsedFn.current = onPageUsed; });
   useEffect(() => {
     if (!settled || !ready || !build) return;
@@ -614,9 +619,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       const target = Math.max(1, Math.min(picked ?? starterPage(from, sizes.length), sizes.length));
       goTo(target); setResume(undefined);
       // Each starter is that day's: the place moves on with the class, even past a flag set by hand.
-      setStopped({ side: target, at: new Date().toISOString(), flag: false, of: sizes.length });
+      setStopped({ side: target, at: new Date().toISOString(), flag: false, ...sideCount() });
     });
-  }, [settled, ready, build, cls, resume, sizes.length, goTo, siteList, page]);
+  }, [settled, ready, build, cls, resume, sizes.length, goTo, siteList, page, sideCount]);
   // The class's starter and its lesson (Tim, 29 Nov 2026): one press moves between them in the same window, keeping
   // the class, Display, pen and overlay. Each is the newest one the class has used.
   const next = useMemo(() => {
@@ -842,7 +847,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
                 <button type="button" className="qb-button qb-primary" onClick={() => { goTo(resume.side); setResume(undefined); }}>Go to where we stopped</button>
               </div>}
               {newerBuild && <p className="present-warning">{cls} has ink on the {buildLabel(newerBuild)} build. <button type="button" className="library-link" onClick={() => onPick(newerBuild.resource.id, newerBuild.current ? undefined : newerBuild.at)}>Open that build</button></p>}
-              <button type="button" className="qb-button" aria-pressed={!!stopped?.flag && stopped.side === side} onClick={() => setStopped({ side, at: new Date().toISOString(), flag: true, of: sizes.length })}>⚑ We stopped here</button>
+              <button type="button" className="qb-button" aria-pressed={!!stopped?.flag && stopped.side === side} onClick={() => setStopped({ side, at: new Date().toISOString(), flag: true, ...sideCount() })}>⚑ We stopped here</button>
               <p className="present-hint present-saved">{site === "on" ? <>Ink is saved on MathsDock for {cls}, so it follows you to another computer.</> : <>Ink is saved in this browser for {cls}.</>} This version only; another class has its own.</p>
               {site === "failed" && <p className="present-warning" role="status">MathsDock could not save the ink just now. It is kept in this browser and tried again shortly.</p>}
               {saveError && <p className="present-warning" role="alert">This browser would not save the ink. {site === "on" ? "It is still saved on MathsDock." : "It stays until you leave."}</p>}

@@ -84,10 +84,11 @@ export function classPlace(list: Library, cls: string, builds: SavedBuild[], sto
   const place: ClassPlace = { cls, last: all[0]?.updated };
   if (starter) {
     const run = keyResource(list, starter.build)!;
-    const numbers = starterNumbers(run), pages = numbers.length, stop = stops.starter;
+    // The board copy's page count as Present saved it; the run's starter list for places saved before then.
+    const numbers = starterNumbers(run), stop = stops.starter, pages = stop?.of && stop.of > 0 ? stop.of : numbers.length;
     const page = starterPage(stop, pages, today);
     const done = !!stop && stop.side >= pages && localDay(new Date(stop.at)) < localDay(today);
-    place.starter = { run, page, number: numbers[page - 1] ?? page, of: Math.max(...numbers), pages, done };
+    place.starter = { run, page, number: numbers[page - 1] ?? page, of: numbers[pages - 1] ?? Math.max(...numbers), pages, done };
   }
   if (!place.starter || place.starter.done) {
     const year = classYearGroup(cls);

@@ -48,6 +48,11 @@ describe("My classes", () => {
     expect(lessonWords(p)).toBe("A7.04 finished");
     expect(p.lesson?.at).toBe(buildAt("2026-11-20", a4.history[0].files));
   });
+  it("counts a run's starters from the board copy's sides once Present has saved them", () => {
+    const p = classPlace(list, "9T", [{ build: key(run), updated: "2026-12-12T10:00:00Z" }], { starter: { side: 3, at: "2026-12-12T10:00:00Z", flag: false, of: 3 } }, today);
+    expect(p.starter).toMatchObject({ page: 3, pages: 3, of: 3, done: true });
+    expect(starterWords(p)).toBe("Run finished");
+  });
   it("keeps the last starter on the day it was used", () => {
     const p = classPlace(list, "9T", [{ build: key(run), updated: "2026-12-15T08:00:00Z" }], { starter: { side: 6, at: "2026-12-15T08:00:00", flag: false } }, today);
     expect(p.starter).toMatchObject({ page: 6, done: false });

@@ -25,11 +25,12 @@ export default function MyClassesStrip({ list, classes, places, open }: { list: 
   const [folded, setFolded] = useState(savedFold);
   const fold = (value: boolean) => { setFolded(value); try { localStorage.setItem(FOLD_KEY, value ? "1" : "0"); } catch { /* Only a convenience. */ } };
   // Present opens the booklet on the class it was opened for (it remembers the last class on each booklet).
-  const go = (cls: string, r: Resource, at?: string, carryOn = false) => {
+  // Carry on names the exact build the class used, even the current one, so a pinned older copy never takes its place.
+  const go = (cls: string, r: Resource, at?: string) => {
     rememberLastClass(r.id, cls);
-    if (carryOn) carryOnNext(r.id);
     const build = at ? findBuild(list, r.id, at).build : undefined;
-    open(r.id, build && !build.current ? at : undefined);
+    if (build) carryOnNext(build.key);
+    open(r.id, build ? build.at : undefined);
   };
   if (!classes.length) return (
     <p className="my-classes-empty">Add your classes in <a href={`${pageHref("settings")}?section=classes`}>Settings › My classes</a> to see here where each class is up to.</p>
@@ -55,7 +56,7 @@ export default function MyClassesStrip({ list, classes, places, open }: { list: 
                 {s && !s.done && <button type="button" className="library-file is-present my-classes-start" title={`Opens starter ${s.number} of ${runName(s.run)} for ${p.cls}. L then goes to the lesson.`} onClick={() => go(p.cls, s.run)}><MonitorPlay size={15} aria-hidden="true" />Start {p.cls}</button>}
                 <div className="my-classes-links">
                   {p.newRun && <button type="button" className="library-chip" onClick={() => go(p.cls, p.newRun!)}>New run: {runName(p.newRun)}</button>}
-                  {l && !l.finished && <button type="button" className="library-chip" onClick={() => go(p.cls, l.resource, l.at, true)}>Carry on {lessonName(l.resource)}</button>}
+                  {l && !l.finished && <button type="button" className="library-chip" onClick={() => go(p.cls, l.resource, l.at)}>Carry on {lessonName(l.resource)}</button>}
                   {p.next && <button type="button" className="library-chip" onClick={() => go(p.cls, p.next!)}>{l?.finished ? "Start" : "Next"} {lessonName(p.next)}</button>}
                 </div>
               </li>

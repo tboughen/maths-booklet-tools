@@ -160,17 +160,26 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
   // My classes (Tim, 15 Dec 2026): where each of this teacher's classes is up to, from Present's saved places. Read
   // again each time Present closes, so a lesson just taught shows at once. Guests have no classes.
   const sync = useSettingsSync();
-  const signedIn = sync.status !== "idle";
-  const myClasses = useMemo(() => (signedIn && sync.access?.role !== "guest" ? [...new Set(thisYearsClasses(readSettings().classes).map((c) => classCode(c.code)).filter(Boolean))] : []), [signedIn, sync]);
-  const [myPlaces, setMyPlaces] = useState<ClassPlace[] | null>(null);
-  const classKey = myClasses.join(" ");
+  const signedIn = sync.status !== "idle", guest = sync.access?.role === "guest";
+  // The classes setting, read again whenever it changes (in Settings, another tab or from the site).
+  const [classSetting, setClassSetting] = useState(() => readSettings().classes);
   useEffect(() => {
-    if (!list || !signedIn || state.present || !classKey) return;
+    const key = settingsKey("classes");
+    const on = (e: StorageEvent) => { if (e.key === key) setClassSetting(readSettings().classes); };
+    window.addEventListener("storage", on);
+    return () => window.removeEventListener("storage", on);
+  }, []);
+  const classKey = signedIn && !guest ? [...new Set(thisYearsClasses(classSetting).map((c) => classCode(c.code)).filter(Boolean))].join(" ") : "";
+  const myClasses = useMemo(() => (classKey ? classKey.split(" ") : []), [classKey]);
+  const [myPlaces, setMyPlaces] = useState<ClassPlace[] | null>(null);
+  useEffect(() => {
+    if (!classKey) { setMyPlaces(null); return; }
+    if (!list || !active || state.present) return;
     let live = true;
     setTeacher(sync.email);
     loadClassPlaces(list, classKey.split(" ")).then((p) => live && setMyPlaces(p), () => live && setMyPlaces([]));
     return () => { live = false; };
-  }, [list, signedIn, sync.email, classKey, state.present]);
+  }, [list, active, sync.email, classKey, state.present]);
   // The Noticeboard (Tim, 2 Dec 2026): For you items stay until opened, then drop off 7 school days later (notices.ts).
   const [marks, setMarksValue] = useState<NoticeMarks>(loadMarks);
   const setMarks = (next: NoticeMarks) => { setMarksValue(next); saveMarks(next); };
@@ -259,7 +268,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
         </div>
         {drawer && list && groups && <Noticeboard list={list} threads={tools.all} series={series} canAct={tools.canAct} act={act} notices={notices} seen={drawerSeen} ideas={ideas} ideasError={ideasError} reloadIdeas={loadAllIdeas}
           openNotice={openNotice} dismissNotice={(n) => setMarks(dismiss(marks, n.key, new Date()))} focusIdea={focusIdea} open={openUnit} close={() => { setDrawer(false); boardButton.current?.focus(); }} />}
-        {list && signedIn && !state.q && state.view === "shelves" && sync.access?.role !== "guest" && <MyClassesStrip list={list} classes={myClasses} places={myPlaces} open={present} />}
+        {list && signedIn && !guest && !state.q && state.view === "shelves" && <MyClassesStrip list={list} classes={myClasses} places={myPlaces} open={present} />}
         <Key />
         {error ? <p className="library-message" role="alert">{error}</p>
           : !list ? <p className="library-message" role="status">Loading the library…</p>
