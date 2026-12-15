@@ -6,7 +6,9 @@
  */
 import { canPresent, keyResource, starterPage } from "./present/presentModel";
 import { loadClass, loadClassSite, localBuilds, newerRecord, siteBuilds, type Stopped } from "./present/presentStore";
-import { starterNumbers, starterShelf, unitOf, type Library, type Resource } from "./model";
+import { starterNumbers, starterShelf, unitBooklets, unitOf, type Library, type LibraryFile, type Resource } from "./model";
+import { pinnedCopy } from "./pins";
+import type { LibraryPins } from "../site/siteSettings";
 import { classYearGroup } from "../settings/classes";
 
 /** A build a class has anything saved for, with when, as Present lists them. */
@@ -28,6 +30,10 @@ export type LessonPlace = {
   of?: number;
   /** Present reached the last side. */
   finished: boolean;
+  /** The lesson's code ("A7.04"; in a unit booklet the lesson it stopped in, "NP14.03") and its plan title. */
+  code?: string; title?: string;
+  /** In a unit booklet: the next lesson in the same booklet and the side it starts on, for Next. */
+  nextInBook?: { code: string; side: number };
 };
 export type ClassPlace = {
   cls: string;
@@ -99,9 +105,51 @@ export function classPlace(list: Library, cls: string, builds: SavedBuild[], sto
     const resource = keyResource(list, lesson.build)!;
     const stop = stops.lesson, of = stop?.of;
     place.lesson = { resource, at: atOf(lesson.build), side: stop?.side, of, finished: !!stop && !!of && stop.side >= of };
+    if (resource.type === "unit-booklet") {
+      const code = sectionCode(list, resource, stop?.lesson), next = sectionCode(list, resource, stop?.nextLesson);
+      Object.assign(place.lesson, { code, title: code && planTitle(list, resource, code) });
+      if (next && stop?.nextFrom) place.lesson.nextInBook = { code: next, side: stop.nextFrom };
+    } else if (resource.lesson) Object.assign(place.lesson, { code: resource.lesson, title: planTitle(list, resource, resource.lesson) });
     place.next = nextLesson(list, resource);
   }
   return place;
+}
+
+const planTitle = (list: Library, r: Resource, code: string) => unitOf(list, r.year, r.unit)?.lessons?.find((l) => l.code === code)?.title;
+
+/**
+ * The plan lesson a unit booklet's section is: Present saves "L3" from the "Lesson 3" badge, which is the unit's lesson
+ * numbered 3 (NP14.03; NP14.00 is Lesson 0). With no such lesson in the plan it is "Lesson 3".
+ */
+export function sectionCode(list: Library, r: Resource, label: string | undefined) {
+  const n = label && /^L(\d{1,2})$/.exec(label)?.[1];
+  if (!n) return undefined;
+  const plan = unitOf(list, r.year, r.unit)?.lessons ?? [];
+  return plan.find((l) => Number(l.code.split(".").pop()) === Number(n))?.code ?? `Lesson ${Number(n)}`;
+}
+
+/** A booklet's PDFs: the teacher's pinned copy where they chose one (Your version), else the current one. */
+export function bookletPdfs(r: Resource, pins: LibraryPins): { pupil?: LibraryFile; answers?: LibraryFile } {
+  const files = pinnedCopy(r, pins)?.files ?? r.files;
+  return { pupil: files.find((f) => f.role === "pupil" && f.format === "pdf"), answers: files.find((f) => f.role === "answers" && f.format === "pdf") };
+}
+
+/** The lesson's own booklet (same version, else Main), for a place in a unit booklet. */
+export function lessonBooklet(list: Library, r: Resource, code: string | undefined) {
+  if (!code) return undefined;
+  const find = (version: string) => list.resources.find((x) => x.year === r.year && x.unit === r.unit && x.lesson === code && x.version === version && x.type !== "unit-booklet" && !x.starter);
+  return find(r.version) ?? find("Main");
+}
+
+/** The unit booklet that holds a lesson: the part whose lessons run over it, or the unit's only booklet. */
+export function wholeBooklet(list: Library, r: Resource, code: string | undefined) {
+  const books = unitBooklets(list, r.year, r.unit, r.version);
+  const unit = unitOf(list, r.year, r.unit), plan = unit?.lessons?.map((l) => l.code) ?? [];
+  if (!unit?.parts?.length) return books.length === 1 ? books[0] : books.find((b) => !b.part);
+  const at = code ? plan.indexOf(code) : -1;
+  if (at < 0) return undefined;
+  const part = unit.parts.find((p) => plan.indexOf(p.from) <= at && at <= plan.indexOf(p.to));
+  return part ? books.find((b) => b.part === part.name) : undefined;
 }
 
 /** The newer of this browser's and the site's copy of the place saved on one build. */
@@ -129,15 +177,13 @@ export function lastTaught(iso: string | undefined, today = new Date()) {
   return `Taught ${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}`;
 }
 
-/** "A7.04", or a unit booklet's part, or the booklet's title. */
+/** "A7.04", or a unit booklet's part ("NP14a"), or the booklet's title. */
 export const lessonName = (r: Resource) => r.lesson ?? (r.type === "unit-booklet" ? r.part ?? `${r.unit} unit booklet` : r.title);
 
-/** The booklet line: "A7.04, stopped at side 6 of 8", "A7.04 finished", "Not shown in Present yet". */
-export function lessonWords(p: ClassPlace) {
-  const l = p.lesson;
-  if (!l) return "Not shown in Present yet";
-  if (l.finished) return `${lessonName(l.resource)} finished`;
-  return l.side ? `${lessonName(l.resource)}, stopped at side ${l.side}${l.of ? ` of ${l.of}` : ""}` : lessonName(l.resource);
+/** Where the class stopped: "side 6 of 8", "finished", or nothing before Present saved a side. */
+export function sideWords(l: LessonPlace) {
+  if (l.finished) return "finished";
+  return l.side ? `side ${l.side}${l.of ? ` of ${l.of}` : ""}` : "";
 }
 
 /** The starter line: "Today: starter 4 of 6", "Run finished", "No starter run yet". */

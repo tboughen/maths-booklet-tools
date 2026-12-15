@@ -319,7 +319,14 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // The side count saved with a place (My classes reads "of 8" and "finished"), read through a ref so a count still
   // loading never saves a new place by itself; left out until the copies are open.
   const sizesRef = useRef(sizes); sizesRef.current = sizes;
-  const sideCount = useCallback(() => (sizesRef.current.length ? { of: sizesRef.current.length } : {}), []);
+  // A unit booklet's lessons (set below), so a place also says which lesson it is in and where the next one starts.
+  const sectionsRef = useRef<BookletSection[] | null>(null);
+  const sideCount = useCallback((at?: number) => {
+    if (!sizesRef.current.length) return {};
+    const list = sectionsRef.current, i = at === undefined || !list ? -1 : list.findIndex((s) => at >= s.from && at < s.from + s.pages);
+    const here = i >= 0 ? list![i] : undefined, next = here?.label.startsWith("L") ? list!.slice(i + 1).find((s) => s.label.startsWith("L")) : undefined;
+    return { of: sizesRef.current.length, ...(here?.label.startsWith("L") ? { lesson: here.label, ...(next ? { nextLesson: next.label, nextFrom: next.from } : {}) } : {}) };
+  }, []);
   useEffect(() => {
     setNotes({});
     const answers = docs.answers;
@@ -329,11 +336,12 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     return () => { live = false; };
   }, [docs.answers, docs.key, build?.key]);
   const mismatch = ready && !!docs.answers && docs.answers.numPages !== docs.pupil!.numPages;
-  // A unit booklet's lessons for the Display ribbon, read from the "Lesson N" badge at the top of each page.
+  // A unit booklet's lessons for the Display ribbon and the class's place (My classes), read from the "Lesson N" badge
+  // at the top of each page.
   const [sections, setSections] = useState<{ key: string; list: BookletSection[] | null }>({ key: "", list: null });
   useEffect(() => {
     const doc = docs.pupil, key = docs.key;
-    if (!display || !ready || !doc || build?.resource.type !== "unit-booklet" || sections.key === key) return;
+    if (!ready || !doc || build?.resource.type !== "unit-booklet" || sections.key === key) return;
     let gone = false;
     void (async () => {
       const tops: string[] = [];
@@ -344,7 +352,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       if (!gone) setSections({ key, list: bookletSections(tops) });
     })().catch(() => { if (!gone) setSections({ key, list: null }); });
     return () => { gone = true; };
-  }, [display, ready, docs.pupil, docs.key, build?.resource.type, sections.key]);
+  }, [ready, docs.pupil, docs.key, build?.resource.type, sections.key]);
+  useEffect(() => { sectionsRef.current = sections.key === docs.key ? sections.list : null; }, [sections, docs.key]);
   // A starter run in Display is the starter board: one card fitted to the screen, beside the starter strip.
   const starterBoard = display && !!build?.resource.starter;
   const oneSide = useRef(false);
@@ -544,7 +553,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     if (!start.moved && side === start.side) return;
     start.moved = true;
     if (!settled || !ready) return;
-    setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false, ...sideCount() }));
+    setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false, ...sideCount(side) }));
   }, [settled, side, ready, cls, build?.key, sideCount]);
   useEffect(() => {
     const key = build?.key;
@@ -595,14 +604,15 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const autoGo = useRef(""), autoDone = useRef(""), pageUsed = useRef(false), pageUsedFn = useRef(onPageUsed);
   // Opened by My classes' Carry on: straight to where the class stopped, like the starter's Lesson button.
   const carryKey = build?.key;
-  useEffect(() => { if (carryKey && takeCarryOn(carryKey)) autoGo.current = carryKey; }, [carryKey]);
+  const autoSide = useRef<number | undefined>(undefined);
+  useEffect(() => { const take = carryKey ? takeCarryOn(carryKey) : false; if (take) { autoGo.current = carryKey!; autoSide.current = take === true ? undefined : take; } }, [carryKey]);
   useEffect(() => { pageUsedFn.current = onPageUsed; });
   useEffect(() => {
     if (!settled || !ready || !build) return;
     const isStarter = !!build.resource.starter, done = `${cls}|${build.key}`;
     if (autoDone.current === done || (!isStarter && autoGo.current !== build.key)) return;
     autoDone.current = done; autoGo.current = "";
-    if (!isStarter) { const target = resume?.side ?? 1; goTo(Math.min(target, sizes.length)); if (target > 1) setResume(undefined); return; }
+    if (!isStarter) { const target = autoSide.current ?? resume?.side ?? 1; autoSide.current = undefined; goTo(Math.min(target, sizes.length)); if (target > 1) setResume(undefined); return; }
     // A run rebuilt with a new starter is a new build: the class carries on from its place in the newest earlier build.
     const place = async () => {
       if (resume || !cls) return resume;
@@ -619,7 +629,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       const target = Math.max(1, Math.min(picked ?? starterPage(from, sizes.length), sizes.length));
       goTo(target); setResume(undefined);
       // Each starter is that day's: the place moves on with the class, even past a flag set by hand.
-      setStopped({ side: target, at: new Date().toISOString(), flag: false, ...sideCount() });
+      setStopped({ side: target, at: new Date().toISOString(), flag: false, ...sideCount(target) });
     });
   }, [settled, ready, build, cls, resume, sizes.length, goTo, siteList, page, sideCount]);
   // The class's starter and its lesson (Tim, 29 Nov 2026): one press moves between them in the same window, keeping
@@ -847,7 +857,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
                 <button type="button" className="qb-button qb-primary" onClick={() => { goTo(resume.side); setResume(undefined); }}>Go to where we stopped</button>
               </div>}
               {newerBuild && <p className="present-warning">{cls} has ink on the {buildLabel(newerBuild)} build. <button type="button" className="library-link" onClick={() => onPick(newerBuild.resource.id, newerBuild.current ? undefined : newerBuild.at)}>Open that build</button></p>}
-              <button type="button" className="qb-button" aria-pressed={!!stopped?.flag && stopped.side === side} onClick={() => setStopped({ side, at: new Date().toISOString(), flag: true, ...sideCount() })}>⚑ We stopped here</button>
+              <button type="button" className="qb-button" aria-pressed={!!stopped?.flag && stopped.side === side} onClick={() => setStopped({ side, at: new Date().toISOString(), flag: true, ...sideCount(side) })}>⚑ We stopped here</button>
               <p className="present-hint present-saved">{site === "on" ? <>Ink is saved on MathsDock for {cls}, so it follows you to another computer.</> : <>Ink is saved in this browser for {cls}.</>} This version only; another class has its own.</p>
               {site === "failed" && <p className="present-warning" role="status">MathsDock could not save the ink just now. It is kept in this browser and tried again shortly.</p>}
               {saveError && <p className="present-warning" role="alert">This browser would not save the ink. {site === "on" ? "It is still saved on MathsDock." : "It stays until you leave."}</p>}

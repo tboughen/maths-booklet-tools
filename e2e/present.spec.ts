@@ -904,12 +904,13 @@ test("My classes in the library: each class's starter for today and booklet plac
   await page.route("**/library-data/files/**", (route) => route.fulfill({ contentType: "application/pdf", body: pdf("Page", 6) }));
   await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
 
-  // Before any lesson in Present: both classes, with nothing taught yet.
+  // Before any lesson in Present: both classes, with nothing taught yet, in the Table.
   await page.goto("/library?year=9");
   const strip = page.getByRole("region", { name: "My classes" });
-  await expect(strip.locator(".my-classes-card")).toHaveCount(2);
-  await expect(strip.locator(".my-classes-card").first()).toContainText("No starter run yet");
-  await expect(strip.locator(".my-classes-card").first()).toContainText("Not shown in Present yet");
+  await expect(strip.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
+  await expect(strip.locator("tbody tr")).toHaveCount(2);
+  await expect(strip.locator("tbody tr").first()).toContainText("No starter run yet");
+  await expect(strip.locator("tbody tr").first()).toContainText("Not shown in Present yet");
 
   // 9X has its starter, then the lesson to side 2 of 6.
   await page.goto("/library?year=9&present=y9-run-2-silent-starters");
@@ -927,38 +928,64 @@ test("My classes in the library: each class's starter for today and booklet plac
   await page.waitForTimeout(600);
   await lesson.getByRole("button", { name: "Library", exact: true }).click();
 
-  // The card says where 9X is up to, and the A7 unit has a blue chip for it; 9K is untouched.
-  const card = strip.locator(".my-classes-card").filter({ hasText: "9X" });
-  await expect(card).toContainText("Taught today");
-  await expect(card).toContainText("Today: starter 1 of 6");
-  await expect(card).toContainText("A7.04, stopped at side 2 of 6");
-  await expect(card.getByRole("button", { name: "Carry on A7.04" })).toBeVisible();
-  await expect(card.getByRole("button", { name: "Next A7.05" })).toBeVisible();
+  // The row says where 9X is up to, each button beside what it opens, and the A7 unit has a blue chip; 9K is untouched.
+  const row = strip.locator("tbody tr").filter({ hasText: "9X" });
+  await expect(row.locator("th")).toContainText("Taught today");
+  await expect(row.locator("td").nth(0)).toContainText("Straight lines · today starter 1");
+  await expect(row.getByRole("button", { name: "Open starter 1" })).toHaveClass(/is-today/);
+  await expect(row.locator("td").nth(1)).toContainText("A7.04");
+  await expect(row.locator("td").nth(1)).toContainText("side 2 of 6");
+  await expect(row.locator("td").nth(1).getByRole("button", { name: "Next: A7.05" })).toBeVisible();
   const a7 = page.getByRole("region", { name: "Year 9 units" }).locator(".library-unit").filter({ has: page.locator(".library-unit-code", { hasText: /^A7$/ }) });
   await expect(a7.locator(".library-class-chip.is-mine")).toHaveText(["9X · A7.04, side 2"]);
-  await expect(strip.locator(".my-classes-card").filter({ hasText: "9K" })).toContainText("Not shown in Present yet");
-  await page.screenshot({ path: test.info().outputPath("my-classes.png") });
+  await expect(strip.locator("tbody tr").filter({ hasText: "9K" })).toContainText("Not shown in Present yet");
+  // The booklet's PDF menu: the lesson's pupil and answers files, then a link to the lesson in its unit.
+  await row.locator("summary", { hasText: "PDF" }).nth(1).click();
+  await expect(row.getByRole("link", { name: "A7.04 PDF", exact: true })).toBeVisible();
+  await expect(row.getByRole("button", { name: "Go to A7.04 in A7 ›" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("my-classes-table.png") });
+  await row.locator("summary", { hasText: "PDF" }).nth(1).click();
 
-  // Start opens today's starter for 9X; Carry on opens the lesson where it stopped; Next opens A7.05 for 9X.
-  await card.getByRole("button", { name: "Start 9X" }).click();
+  // Present beside the starter opens today's starter for 9X; a number opens that exact starter; Present beside the
+  // lesson opens it where it stopped; Next opens A7.05 for 9X.
+  await row.getByRole("button", { name: "Present starter 1 for 9X" }).click();
   const again = page.getByRole("region", { name: /^Present Run 2 silent starters/ });
   await expect(again.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
   await expect(again.getByText("Page 1 of 6", { exact: true })).toBeVisible();
   await again.getByRole("button", { name: "Library", exact: true }).click();
-  await card.getByRole("button", { name: "Carry on A7.04" }).click();
+  await row.getByRole("button", { name: "Open starter 3" }).click();
+  const third = page.getByRole("region", { name: /^Present Run 2 silent starters/ });
+  await expect(third.getByText("Page 3 of 6", { exact: true })).toBeVisible();
+  await third.getByRole("button", { name: "Library", exact: true }).click();
+  await row.getByRole("button", { name: "Present A7.04 for 9X" }).click();
   const carry = page.getByRole("region", { name: /^Present A7\.04/ });
   await expect(carry.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
   await expect(carry.getByText("Page 2 of 6", { exact: true })).toBeVisible();
   await carry.getByRole("button", { name: "Library", exact: true }).click();
-  await card.getByRole("button", { name: "Next A7.05" }).click();
+  await row.getByRole("button", { name: "Next: A7.05" }).click();
   const next = page.getByRole("region", { name: /^Present A7\.05/ });
   await expect(next.getByRole("button", { name: "Teaching 9X" })).toBeVisible();
   await expect(next.getByText("Page 1 of 6", { exact: true })).toBeVisible();
   await next.getByRole("button", { name: "Library", exact: true }).click();
 
+  // Class tabs: one class at a time, the selected tab filled navy, the PDFs as buttons; the choice is kept.
+  await strip.getByRole("button", { name: "Class tabs" }).click();
+  await expect(strip.locator("table")).toHaveCount(0);
+  await strip.getByRole("group", { name: "Class" }).getByRole("button", { name: "9X" }).click();
+  await expect(strip.getByRole("group", { name: "Class" }).getByRole("button", { name: "9X" })).toHaveAttribute("aria-pressed", "true");
+  const panel = strip.locator(".my-classes-panel");
+  await expect(panel).toContainText("Silent starter");
+  // Opening A7.05 without teaching from it leaves 9X's place on A7.04; the whole unit booklet's PDFs follow the lesson's.
+  await expect(panel.getByRole("link", { name: "A7.04 PDF", exact: true })).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Whole booklet Part 1 PDF", exact: true })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /^All 6 PDF/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("my-classes-tabs.png") });
+  await page.reload();
+  await expect(page.getByRole("region", { name: "My classes" }).getByRole("button", { name: "Class tabs" })).toHaveAttribute("aria-pressed", "true");
+
   // It folds away to one line, and stays folded.
-  await strip.getByRole("button", { name: "Fold away" }).click();
-  await expect(strip.locator(".my-classes-card")).toHaveCount(0);
+  await page.getByRole("region", { name: "My classes" }).getByRole("button", { name: "Fold away" }).click();
+  await expect(page.locator(".my-classes-panel")).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("region", { name: "My classes" }).getByRole("button", { name: "Show 2 classes" })).toBeVisible();
 });

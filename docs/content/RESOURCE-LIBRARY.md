@@ -44,9 +44,9 @@ reads the served list and the open feedback each visit.
   choose another or **Always use the newest**. Newer copies are never pushed at them. The choice is the teacher's
   `libraryPins` setting (resource id to the copy's build stamp, up to 100), saved with their other settings so it
   follows them between computers (docs/tools/SETTINGS-PAGE.md). Editors also have **Make current again** there.
-- **My classes** (Tim, 15 Dec 2026): a strip above the shelves with a card per class from Settings, saying today's
-  silent starter and where the booklet stopped, with Start, Carry on and Next opening Present for that class, and a blue
-  chip on the class's unit. Private to the teacher; see docs/tools/PRESENT-BOOKLETS.md "My classes in the library".
+- **My classes** (Tim, 15 Dec 2026): a strip above the shelves for the classes in Settings, as a Table or Class tabs,
+  saying today's silent starter and where the booklet lesson stopped, each with Present, its PDFs and a link to it in
+  the library, and a blue chip on the class's unit. Private to the teacher; see docs/tools/PRESENT-BOOKLETS.md "My classes in the library".
 - Term headings marked "(estimate)" come from class pace on 24 Nov 2026 (Y7 about 3 lessons a week,
   Y8 2.4, Y9 3.3, Y10 2.9). The scheme's thick lines are assessment points, not term ends. Year 11
   follows the legacy Stage 11 scheme this year, so it has one list with no terms.
