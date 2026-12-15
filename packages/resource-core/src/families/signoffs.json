@@ -143,6 +143,23 @@
     "forTim": [],
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
   },
+  "a6.09-form-equation": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 5
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
   "a7.03-gradient-grid": {
     "version": 1,
     "date": "2026-12-12",
@@ -746,6 +763,23 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5, 2026-12-12"
+    },
+    "forTim": []
+  },
+  "gm7.10-polygon-angles": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
     },
     "forTim": []
   },
@@ -1436,6 +1470,23 @@
     "forTim": [],
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
   },
+  "np2.10-metric-units": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 25,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
   "np3.01-digit-value": {
     "version": 1,
     "date": "2026-12-12",
@@ -2045,6 +2096,40 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5, 12 Dec 2026"
+    },
+    "forTim": []
+  },
+  "np5.08-share-ratio": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
+    },
+    "forTim": []
+  },
+  "np6.09-percent-change": {
+    "version": 1,
+    "date": "2026-12-14",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 13,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-14"
     },
     "forTim": []
   },
