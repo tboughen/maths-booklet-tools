@@ -101,7 +101,7 @@ function ask(sentences: readonly string[], template?: Card): Item {
   return t((formOf(template) === "part" ? sentences.slice(0, -1) : sentences).join(" "));
 }
 /** An answer line across the card (an answer in words: "The washing machine"). */
-const wholeLine = (answer: string, prefix: string): Item => ({ type: "answerLine", prefix, suffix: "", answer, inline: false }) as Item;
+const wholeLine = (answer: string, prefix: string, suffix = ""): Item => ({ type: "answerLine", prefix, suffix, answer, inline: false }) as Item;
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
@@ -384,13 +384,13 @@ export const densityUnits: QuestionFamily<DensityValues> = {
     ];
     if (v.mode === "to-kg")
       return card([
-        ask([`The density of ${name(v.a)} is ${dec(d)} g/cm³.`, "Change this density to kg/m³."], template),
+        ask([`The density of ${name(v.a)} is ${dec(d)} g/cm³.`, "Convert this density to kg/m³."], template),
         ...fact, ...forward(v.a, help),
         answerLine(dec(D), " kg/m³", "Density ="),
       ]);
     if (v.mode === "to-g")
       return card([
-        ask([`The density of ${name(v.a)} is ${dec(D)} kg/m³.`, "Change this density to g/cm³."], template),
+        ask([`The density of ${name(v.a)} is ${dec(D)} kg/m³.`, "Convert this density to g/cm³."], template),
         ...fact, space,
         ratio(cols, [[MILLION, cell(D)], [hide("1"), hide(cell(kgPerCm3))]], [`right: ${hide(`÷ ${MILLION}`)}`], help),
         // The kg in 1 cm³ into grams (× 1000), as level 1's "Mass of 1 cm³ = ____ kg" line the other way.
@@ -403,8 +403,9 @@ export const densityUnits: QuestionFamily<DensityValues> = {
       ask([...(v.first === "a" ? [A, B] : [B, A]), "Which material is denser?"], template),
       // Level 3 tables start empty (headings only), even with full help: the pupil chooses which density to change.
       ...fact, ...forward(v.a, help === "full" ? "frame" : help),
-      ...(help === "none" ? [] : [answerLine(dec(D), " kg/m³", `${dec(d)} g/cm³ =`)]),
-      wholeLine(densityUnits.answer(v), "Denser:"),
+      // The conversion takes the row, so the one-word answer after it is a lone short line (as np12.09's "Faster:").
+      ...(help === "none" ? [] : [wholeLine(dec(D), `${dec(d)} g/cm³ =`, " kg/m³")]),
+      answerLine(densityUnits.answer(v), "", "Denser:"),
     ]);
   },
   checkTemplate: checkA4Template,
@@ -526,14 +527,14 @@ export const pressureUnits: QuestionFamily<PressureUnitsValues> = {
     const space = working(help === "none" ? 14 : 8);
     if (v.mode === "to-m")
       return card([
-        ask([`The pressure ${under(v.a)} is ${dec(p)} N/cm².`, "Change this pressure to N/m²."], template),
+        ask([`The pressure ${under(v.a)} is ${dec(p)} N/cm².`, "Convert this pressure to N/m²."], template),
         ...fact, space,
         ratio(cols, [["1", cell(p)], [hide("10000"), hide(String(v.pa))]], [hide("× 10000")], help),
         answerLine(num(v.pa), " N/m²", "Pressure ="),
       ]);
     if (v.mode === "to-cm")
       return card([
-        ask([`The pressure ${under(v.a)} is ${num(v.pa)} N/m².`, "Change this pressure to N/cm²."], template),
+        ask([`The pressure ${under(v.a)} is ${num(v.pa)} N/m².`, "Convert this pressure to N/cm²."], template),
         ...fact, space,
         ratio(cols, [["10000", String(v.pa)], [hide("1"), hide(cell(p))]], [hide("÷ 10000")], help),
         answerLine(dec(p), " N/cm²", "Pressure ="),

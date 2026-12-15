@@ -29,7 +29,7 @@ import type { Features, FamilyLevel, QuestionFamily } from "../engine/family";
 import { compare, div, frac, mul, type Fraction } from "../engine/fraction";
 import { checkA4Template, formOf, helpOf, type Help } from "./a4-helpers";
 import { answerLine, card, working } from "./gm8-helpers";
-import { cell, dec, fadeCard, h, isShort, money, t, table } from "./np17-review-helpers";
+import { cell, dec, fadeCard, h, isShort, keep, money, t, table } from "./np17-review-helpers";
 import { INGREDIENTS } from "./np17-review-proportion";
 
 type Item = Card["items"][number];
@@ -39,6 +39,8 @@ const levelsOf = (xs: [string, string][]): FamilyLevel[] => xs.map(([name, adds]
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** A non-inline answer line (help that asks for a step's result). */
 const line = (prefix: string, answer: string, suffix = ""): Item => ({ type: "answerLine", prefix, suffix, answer, inline: false }) as Item;
+/** A lettered part: (a), (b) on a card, (i), (ii) when the card is itself a booklet part. */
+const part = (label: string, items: Item[]): Item => ({ type: "part", text: keep(label), items }) as unknown as Item;
 
 /** A unit-headed ratio table faded to the help asked for. */
 function ratio(help: Help, columns: readonly string[], rows: readonly string[][], steps: readonly string[]): Item {
@@ -335,7 +337,11 @@ export const np1202RateMeaning: QuestionFamily<RateValues> = {
 
   draw(r, level) {
     const mode = MODES_02[level - 1];
-    if (mode === "unit") { const who = r.int(0, UNIT_NAMES.length - 1); return { mode, who, r: r.int(0, UNIT_NAMES[who][1].length - 1), k: r.int(0, 1), times: [] }; }
+    if (mode === "unit") {
+      const who = r.int(0, UNIT_NAMES.length - 1), thing = r.int(0, UNIT_NAMES[who][1].length - 1), k = r.int(0, 1);
+      // Pressure names the force first, in the order of its unit (N/m²): never swapped.
+      return { mode, who, r: thing, k: UNIT_NAMES[who][0] === "pressure" ? 0 : k, times: [] };
+    }
     const who = r.int(0, RATE_MOVERS.length - 1);
     const [, , , , lo, hi, most] = RATE_MOVERS[who];
     const rate = r.int(lo, hi);
@@ -353,6 +359,7 @@ export const np1202RateMeaning: QuestionFamily<RateValues> = {
     if (v.mode !== MODES_02[level - 1]) out.push("The question type belongs to another level.");
     if (v.mode === "unit") {
       if (v.who < 0 || v.who >= UNIT_NAMES.length || v.r < 0 || v.r >= UNIT_NAMES[v.who][1].length || v.k < 0 || v.k > 1) out.push("A unit and a thing from the list.");
+      else if (v.k && UNIT_NAMES[v.who][0] === "pressure") out.push("Pressure names the force first, as its unit does.");
       return out;
     }
     const [, , , , lo, hi, most] = RATE_MOVERS[v.who];
@@ -424,20 +431,16 @@ export const np1202RateMeaning: QuestionFamily<RateValues> = {
     const the = who.replace(/^A /, "the ");
     if (v.mode === "meaning") {
       const d = v.r * v.k;
-      const instruction = `Complete the sentence, then work out how far ${the} ${verbs} in ${timeText(F(v.k), kmh)}.`;
+      const instruction = `Work out how far ${the} ${verbs} in ${timeText(F(v.k), kmh)}.`;
       // What the rate means is the pupil's: the sentence and the 1 row's distance are blanks in every help.
       const meaning = {
         type: "answerLine", prefix: "", suffix: kmh ? "hour" : "second", answer: "", inline: false,
         blanks: [{ before: "", answer: String(v.r) }, { before: kmh ? "km in" : "metres in", answer: "1" }],
       } as unknown as Item;
-      return card([
-        ask(facts, instruction, template),
-        t(`${v.r} ${rateUnit} means`),
-        meaning,
-        working(8),
-        ratio(help, [tHead, dHead], [["1", h(String(v.r))], [String(v.k), h(String(d))]], [h(times(v.k))]),
-        answerLine(String(d), ` ${unit}`, "Distance ="),
-      ]);
+      const work = [working(8), ratio(help, [tHead, dHead], [["1", h(String(v.r))], [String(v.k), h(String(d))]], [h(times(v.k))]), answerLine(String(d), ` ${unit}`, "Distance =")];
+      // Two tasks, two parts: (a) the sentence, (b) the distance. In part form the booklet gives the instruction.
+      if (formOf(template) === "part") return card([t(facts), t(`${v.r} ${rateUnit} means`), meaning, ...work]);
+      return card([t(facts), part("Complete the sentence.", [t(`${v.r} ${rateUnit} means`), meaning]), part(instruction, work)]);
     }
     // Fill the table: full help prints the times, the rate and the steps; frame the times only. With no help nothing is
     // laid out: an answer line for each time and blank paper of the table's size (the table prints on the answers copy).
@@ -447,7 +450,8 @@ export const np1202RateMeaning: QuestionFamily<RateValues> = {
     const rows = [["1", help === "full" ? String(v.r) : h(String(v.r))], ...ts.map((x) => [cell(x), h(cell(mul(x, F(v.r))))])];
     const steps = ts.map((x, i) => (help === "full" ? stepText(i ? ts[i - 1] : ONE, x) : h(stepText(i ? ts[i - 1] : ONE, x))));
     if (help === "none") {
-      const lines = ts.map((x, i) => answerLine(dec(mul(x, F(v.r))), ` ${unit}`, `${cap(list[i])}:`));
+      // One part a time, so each one-number answer is a lone short line (adjacent inline lines would share full rows).
+      const lines = ts.map((x, i) => part(`${cap(list[i])}:`, [answerLine(dec(mul(x, F(v.r))), ` ${unit}`)]));
       return card([ask(facts, `Work out how far ${the} ${verbs} in ${times3}.`, template), working(8), ratio(help, [tHead, dHead], rows, steps), ...lines]);
     }
     return card([ask(facts, `Complete the ratio table to show how far ${the} ${verbs} in ${times3}.`, template), working(8), table([tHead, dHead], rows, steps)]);

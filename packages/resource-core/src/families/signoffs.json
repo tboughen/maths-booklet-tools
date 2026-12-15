@@ -1037,7 +1037,7 @@
   },
   "np12.02-rate-meaning": {
     "version": 1,
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "checks": {
       "passed": true,
       "flags": 0
@@ -1048,7 +1048,7 @@
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-14"
+      "reviewer": "Claude Opus 5.5, 2026-12-15"
     },
     "forTim": []
   },
@@ -1088,7 +1088,7 @@
   },
   "np12.05-density-units": {
     "version": 1,
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "checks": {
       "passed": true,
       "flags": 3
@@ -1099,24 +1099,24 @@
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-14"
+      "reviewer": "Claude Opus 5.5, 2026-12-15"
     },
     "forTim": []
   },
   "np12.06-pressure-units": {
     "version": 1,
-    "date": "2026-12-14",
+    "date": "2026-12-15",
     "checks": {
       "passed": true,
       "flags": 0
     },
     "solver": {
-      "agreed": 10,
+      "agreed": 5,
       "compared": 15
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-14"
+      "reviewer": "Claude Opus 5.5, 2026-12-15"
     },
     "forTim": []
   },

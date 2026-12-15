@@ -19,9 +19,12 @@ const FAMILIES: [Fam, number[], number][] = [
   [np1209CompareSpeeds as Fam, [1500, 300, 400], 0.15],
 ];
 const TEMPLATES: Card[] = (["full", "frame", "none"] as const).flatMap((help) => (["card", "part"] as const).map((form) => ({ title: "", items: [], help, form }) as unknown as Card));
-const texts = (card: Card) => card.items.filter((i) => i.type === "text").map((i) => (i as unknown as { text: string }).text).join(" ");
+type Flat = { type: string; text?: string; items?: Flat[] };
+/** Every item, with a lettered part's own items after it. */
+const flat = (items: readonly unknown[]): Flat[] => (items as Flat[]).flatMap((i) => (i.type === "part" ? [i, ...flat(i.items ?? [])] : [i]));
+const texts = (card: Card) => flat(card.items).filter((i) => i.type === "text" || i.type === "part").map((i) => i.text).join(" ");
 type Diagram = { type: "diagram"; diagram: { tool: string; spec: { headings?: { text: string; italic: boolean }[]; table: string[][]; steps?: string[]; answerOnly?: boolean } } };
-const tables = (card: Card) => (card.items as unknown as Diagram[]).filter((x) => x.type === "diagram" && x.diagram.tool === "ratio-table");
+const tables = (card: Card) => (flat(card.items) as unknown as Diagram[]).filter((x) => x.type === "diagram" && x.diagram.tool === "ratio-table");
 const shown = (s: string) => s.replace(/\u00a0/g, " ");
 
 describe.each(FAMILIES.map(([f, d, s]) => [f.id, f, d, s] as const))("%s", (_id, fam, distinct, share) => {
@@ -187,8 +190,11 @@ describe("np12.02-rate-meaning", () => {
     expect(np1202RateMeaning.answer(fill)).toBe("96 km, 24 km, 120 km");
     expect(np1202RateMeaning.check(fill)).toBe("96 km, 24 km, 120 km");
     for (let who = 0; who < UNIT_NAMES.length; who++) {
-      const v: RateValues = { mode: "unit", who, r: 0, k: 1, times: [] };
+      const pressure = UNIT_NAMES[who][0] === "pressure";
+      const v: RateValues = { mode: "unit", who, r: 0, k: pressure ? 0 : 1, times: [] };
       expect(np1202RateMeaning.problems(v, 1)).toEqual([]);
+      // Pressure names the force first, in its unit's order (N/m²): swapped is refused.
+      if (pressure) expect(np1202RateMeaning.problems({ ...v, k: 1 }, 1)).toEqual(["Pressure names the force first, as its unit does."]);
       expect(np1202RateMeaning.check(v)).toBe(np1202RateMeaning.answer(v));
     }
     expect(np1202RateMeaning.answer({ mode: "unit", who: 5, r: 0, k: 0, times: [] })).toBe("g/cm³");
@@ -204,9 +210,10 @@ describe("np12.02-rate-meaning", () => {
       const q = makeQuestion(np1202RateMeaning, 2, "mean", { template });
       const v = q.values;
       expect(texts(q.card)).not.toMatch(/ means \d/);
-      const frame = q.card.items.find((x) => x.type === "answerLine" && (x as unknown as { blanks?: unknown[] }).blanks) as unknown as { prefix: string; blanks: { answer: string }[] };
+      const frame = flat(q.card.items).find((x) => x.type === "answerLine" && (x as unknown as { blanks?: unknown[] }).blanks) as unknown as { prefix: string; blanks: { answer: string }[] };
       expect(frame.prefix).toBe("");
-      expect(shown(texts(q.card))).toMatch(new RegExp(`${v.r} (km/h|m/s) means$`));
+      const plain = flat(q.card.items).filter((i) => i.type === "text").map((i) => i.text).join(" ");
+      expect(shown(plain)).toMatch(new RegExp(`${v.r} (km/h|m/s) means$`));
       expect(frame.blanks.map((b) => b.answer)).toEqual([String(v.r), "1"]);
       const t0 = tables(q.card)[0];
       if (!t0.diagram.spec.answerOnly) expect(t0.diagram.spec.table.flat()).not.toContain(String(v.r));
@@ -230,11 +237,13 @@ describe("np12.02-rate-meaning", () => {
     // Each help gives less: full prints the rate and steps, frame only the times, none no table (an answer line a time).
     expect(new Set(made.map((c) => JSON.stringify(c))).size).toBe(3);
     expect(tables(made[2])[0].diagram.spec.answerOnly).toBe(true);
-    const lines = made[2].items.filter((x) => x.type === "answerLine") as unknown as { prefix: string; answer: string }[];
+    const lines = flat(made[2].items).filter((x) => x.type === "answerLine") as unknown as { prefix: string; answer: string; inline: boolean }[];
+    // One part a time, each with a lone short line.
+    expect(lines.every((x) => x.inline && x.prefix === "")).toBe(true);
     expect(lines.map((x) => x.answer).join(" km, ") + " km").toBe(makeQuestion(np1202RateMeaning, 3, "t").answer);
     // In part form the times still show, on the answer lines.
     const part = makeQuestion(np1202RateMeaning, 3, "t", { template: { title: "", items: [], help: "none", form: "part" } as unknown as Card }).card;
-    expect((part.items.filter((x) => x.type === "answerLine") as unknown as { prefix: string }[]).every((x) => /^(Half an hour|[\d.]+ (hours|seconds)):$/.test(shown(x.prefix)))).toBe(true);
+    expect((part.items.filter((x) => x.type === "part") as unknown as { text: string }[]).every((x) => /^(Half an hour|[\d.]+ (hours|seconds)):$/.test(shown(x.text)))).toBe(true);
   });
 
   it("level 1 full help is one short example line", () => {
