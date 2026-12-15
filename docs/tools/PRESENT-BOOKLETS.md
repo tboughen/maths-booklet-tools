@@ -6,6 +6,31 @@
 > of the ribbon. Older notes below, and names in the code (`DisplayRibbon`, `display` state), still say Display; they
 > mean the same mode. Don't bring the word Display back into the interface (the Calculator display tool is unrelated).
 
+> **Straight into Present (Tim, 15 Dec 2026).** The in-between lesson page (header, settings column, foot bar) is
+> gone: the library's Present button opens the full-screen ribbon at once, with the pen out. Mock-ups and Tim's
+> choices: https://claude.ai/artifact/Rh523wf4zKt5FsWMu77t6Y (rounds 1 to 4). Where older sections below describe the
+> settings column, its parts now live in the ribbon:
+>
+> - **"Tap what's there."** Tap the lesson code at the top of the ribbon (a small ▾ beside it) for the **lesson card**:
+>   Class (My classes, recent, type a class, Go to where we stopped, ⚑ We stopped here, Change class), Version and
+>   Teacher notes on this page with their ticks. The class is never shown on the bar.
+> - **All pages:** tap the page you're on in the Page wheel; each page is a small picture with its ink and the flag.
+> - **Feedback:** a quiet lilac speech-bubble icon on the bar, well above the pen with a gap, a thin line and a gap.
+>   No fill (a purple fill was far too distracting while teaching); a small lilac dot while comments wait to be sent.
+>   A tap opens the feedback card ready to pin: the next tap on a page pins a comment there, even with the pen out.
+>   Pins show only while the card is open. N still drops a quick note.
+> - **Fixed Back slot:** always just above the line over Exit, so nothing appears, disappears or moves. On a plain
+>   page it is a faint dashed outline that does nothing; on a Model board, Whiteboards or a Live tool it is the
+>   white-edged Back. Answers (eye), ⋯, the pen and the feedback icon sit above it. Live tools' own Present has the
+>   idle slot too.
+> - **Opening:** every lesson opens where the class stopped, with a five-second note at the top ("Teaching 9T ·
+>   opened where you stopped, page 3 · Change"). With no class chosen the note stays: "Which class? Ink stays in this
+>   browser until you choose. Choose a class".
+> - **Leaving:** only Exit leaves Present (back to the library); Escape puts the pen down, closes a board or a card,
+>   and never leaves. With comments not sent, Exit asks first: Send and exit, Look first, Exit without sending.
+> - Full screen is asked for on opening; where the browser refuses (a shared link), ⋯ has **Full screen**.
+> - The Pupil PDF download moved off Present: the library row has the PDFs.
+
 Tim's idea (28 Nov 2026): teach straight from a Resource library booklet instead of downloading the PDF and
 putting it into OneNote. He chose option A of the mock-ups (https://claude.ai/artifact/96Gav9V7F23nRYkby7jJ1t):
 one scrolling column of sides with the Question Bank's tools and a settings column on the right.
