@@ -33,6 +33,8 @@ import { NP14_STANDARD_FORM } from "./np14-standard-form";
 import { NP14_CONVERT } from "./np14-convert";
 import { NP14_CALCULATOR } from "./np14-calculator";
 import { NP14_BOUNDS } from "./np14-bounds";
+import { A13_DOTS } from "./a13-dots";
+import { A2_EXPAND } from "./a2-expand";
 import { NP12_RATES } from "./np12-rates";
 import { NP12_UNITS } from "./np12-units";
 import { NP12_PROBLEMS } from "./np12-problems";
@@ -42,6 +44,8 @@ import { NP6_PERCENT } from "./np6-percent-change";
 import { GM7_ANGLES } from "./gm7-polygon-angles";
 import { A6_EQUATION } from "./a6-form-equation";
 import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
+import { NP17_PROPORTION_EQUATIONS } from "./np17-proportion-equations";
+import { NP17_PROBLEMS } from "./np17-problems";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [gradientGrid.id]: gradientGrid as unknown as QuestionFamily<never>,
@@ -91,7 +95,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
-  ...Object.fromEntries([...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP12_RATES, ...NP12_UNITS, ...NP12_PROBLEMS, ...NP5_SHARE, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A2_EXPAND, ...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP12_RATES, ...NP12_UNITS, ...NP12_PROBLEMS, ...NP5_SHARE, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION, ...NP17_PROPORTION_EQUATIONS, ...NP17_PROBLEMS, ...A13_DOTS].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */
