@@ -497,3 +497,28 @@ button.library-lesson-pill:hover { text-decoration: underline; }
 .library-ver-box { left: 36px; right: 0; width: auto; }
 .library-strip-note { flex-basis: 100%; margin: 0; }
 .library-ustate-box .library-hint { max-width: 340px; margin: 0; }
+
+/* My classes (Tim, 15 Dec 2026): where each of this teacher's classes is up to, above the shelves. */
+.my-classes { margin: 0 0 14px; padding: 10px 12px 12px; border: 1px solid var(--md-line); border-radius: var(--md-radius-card); background: var(--md-paper); }
+.my-classes.is-folded { padding-bottom: 10px; }
+.my-classes-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.my-classes-head h2 { margin: 0; color: var(--md-ink); font-size: var(--md-text-md); }
+.my-classes-head .library-hint { margin: 0; }
+.my-classes-head .library-link { margin-left: auto; min-height: 32px; }
+.my-classes-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); align-items: start; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.my-classes-card { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 10px; border: 1px solid var(--md-line); border-radius: var(--md-radius); background: #fff; }
+.my-classes-top { display: flex; align-items: baseline; gap: 8px; color: var(--md-ink-3); font-size: var(--md-text-xs); }
+.my-classes-top span { margin-left: auto; }
+.my-classes-code { color: var(--md-ink); font-size: var(--md-text-lg); }
+.my-classes-row { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 6px; color: var(--md-ink); font-size: var(--md-text-sm); }
+.my-classes-row > span:first-child { color: var(--md-ink-3); font-size: var(--md-text-xs); }
+.my-classes-dots { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.my-classes-dots i { width: 8px; height: 8px; border: 1.5px solid var(--md-navy); border-radius: 50%; }
+.my-classes-dots i.is-done { background: var(--md-navy); }
+.my-classes-dots i.is-today { border-color: var(--lib-waiting); background: var(--lib-waiting); }
+.my-classes-start { justify-content: center; min-height: 40px; border: 0; font: inherit; font-weight: 600; cursor: pointer; }
+.my-classes-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.my-classes-links:empty { display: none; }
+.my-classes-links .library-chip { border-color: #b9cdea; background: var(--md-blue-soft); color: #1d518c; }
+.my-classes-empty { margin: 0 0 12px; color: var(--md-ink-3); font-size: var(--md-text-sm); }
+.library-class-chip.is-mine { border-color: #b9cdea; background: var(--md-blue-soft); color: #1d518c; }

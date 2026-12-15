@@ -20,7 +20,7 @@ import { OverlaySquares } from "../../bank/OverlaySquares";
 import { starterNumbers, type Library, type LibraryFile, type Resource } from "../model";
 import { readSettings, useSettingsSync } from "../../site/siteSettings";
 import { onlyClassInYear, thisYearsClasses } from "../../settings/classes";
-import { classRecord, className, dropDraft, lastBuildFor, lastClass, loadClass, loadClassSite, loadDraft, localBuilds, newerRecord, recentClasses, rememberClass, rememberLastClass, saveClass, saveClassSite, saveDraft, setTeacher, siteBuilds, type ClassRecord, type Stopped } from "./presentStore";
+import { classRecord, className, dropDraft, lastBuildFor, lastClass, loadClass, loadClassSite, loadDraft, localBuilds, newerRecord, recentClasses, rememberClass, rememberLastClass, saveClass, saveClassSite, saveDraft, setTeacher, siteBuilds, takeCarryOn, type ClassRecord, type Stopped } from "./presentStore";
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
 const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag, r.live ?? {}]);
@@ -540,8 +540,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     if (!start.moved && side === start.side) return;
     start.moved = true;
     if (!settled || !ready) return;
-    setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false }));
-  }, [settled, side, ready, cls, build?.key]);
+    setStopped((old) => (old?.flag ? old : { side, at: new Date().toISOString(), flag: false, of: sizes.length }));
+  }, [settled, side, ready, cls, build?.key, sizes.length]);
   useEffect(() => {
     const key = build?.key;
     if (!key) return;
@@ -589,6 +589,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const [printError, setPrintError] = useState("");
   useEffect(() => setPrintError(""), [side]);
   const autoGo = useRef(""), autoDone = useRef(""), pageUsed = useRef(false), pageUsedFn = useRef(onPageUsed);
+  // Opened by My classes' Carry on: straight to where the class stopped, like the starter's Lesson button.
+  useEffect(() => { if (build && takeCarryOn(build.resource.id)) autoGo.current = build.key; }, [build]);
   useEffect(() => { pageUsedFn.current = onPageUsed; });
   useEffect(() => {
     if (!settled || !ready || !build) return;
@@ -612,7 +614,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       const target = Math.max(1, Math.min(picked ?? starterPage(from, sizes.length), sizes.length));
       goTo(target); setResume(undefined);
       // Each starter is that day's: the place moves on with the class, even past a flag set by hand.
-      setStopped({ side: target, at: new Date().toISOString(), flag: false });
+      setStopped({ side: target, at: new Date().toISOString(), flag: false, of: sizes.length });
     });
   }, [settled, ready, build, cls, resume, sizes.length, goTo, siteList, page]);
   // The class's starter and its lesson (Tim, 29 Nov 2026): one press moves between them in the same window, keeping
@@ -840,7 +842,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
                 <button type="button" className="qb-button qb-primary" onClick={() => { goTo(resume.side); setResume(undefined); }}>Go to where we stopped</button>
               </div>}
               {newerBuild && <p className="present-warning">{cls} has ink on the {buildLabel(newerBuild)} build. <button type="button" className="library-link" onClick={() => onPick(newerBuild.resource.id, newerBuild.current ? undefined : newerBuild.at)}>Open that build</button></p>}
-              <button type="button" className="qb-button" aria-pressed={!!stopped?.flag && stopped.side === side} onClick={() => setStopped({ side, at: new Date().toISOString(), flag: true })}>⚑ We stopped here</button>
+              <button type="button" className="qb-button" aria-pressed={!!stopped?.flag && stopped.side === side} onClick={() => setStopped({ side, at: new Date().toISOString(), flag: true, of: sizes.length })}>⚑ We stopped here</button>
               <p className="present-hint present-saved">{site === "on" ? <>Ink is saved on MathsDock for {cls}, so it follows you to another computer.</> : <>Ink is saved in this browser for {cls}.</>} This version only; another class has its own.</p>
               {site === "failed" && <p className="present-warning" role="status">MathsDock could not save the ink just now. It is kept in this browser and tried again shortly.</p>}
               {saveError && <p className="present-warning" role="alert">This browser would not save the ink. {site === "on" ? "It is still saved on MathsDock." : "It stays until you leave."}</p>}
