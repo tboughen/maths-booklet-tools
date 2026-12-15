@@ -9468,6 +9468,9 @@
                 },
                 "hidden": {
                   "type": "boolean"
+                },
+                "money": {
+                  "type": "boolean"
                 }
               },
               "required": [
