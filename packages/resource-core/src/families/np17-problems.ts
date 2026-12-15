@@ -494,7 +494,7 @@ export const mixtureMass: QuestionFamily<AlloyValues> = withHelp({
     return card([t(`An alloy of ${grams(F(v.q1))} is made from ${A} and ${B} in the ratio${NB}${ratioText(v.a, v.b)} by mass.`), t("Work out the volume of the alloy."),
       table(["Parts", "g"], [[String(v.a + v.b), String(v.q1)], ["1", h(String(v.q1 / (v.a + v.b)))]], [h(`÷ ${v.a + v.b}`)]), working(18), answerLine(dec(ans), `${NB}cm³`, "")]);
   },
-});
+}, false); // no starter form: levels 1 and 3 have no ratio table and no "… =" answer line to drop
 
 
 export const NP17_PROBLEMS: QuestionFamily<never>[] = [restInRatio, shareSpend, mixtureDensity, mixtureMass] as unknown as QuestionFamily<never>[];

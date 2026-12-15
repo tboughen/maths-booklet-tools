@@ -102,11 +102,11 @@ describe("double slots and part (b) (Tim, 14 Dec 2026)", () => {
     six.document.template = "six";
     six.document.slots[0].span = "tall";
     const v = validateStarterRun(six);
-    const speed = engineCard("np17.02-speed", 1, { seed: "d1", compact: true, fits: fitsSlot(v, 0) });
-    if (typeof speed === "string") throw Error(speed);
-    expect(JSON.stringify(speed.items)).toContain('"narrow":true');
+    const density = engineCard("np17.02-density", 1, { seed: "d1", compact: true, fits: fitsSlot(v, 0) });
+    if (typeof density === "string") throw Error(density);
+    expect(JSON.stringify(density.items)).toContain('"narrow":true');
     // Without the double, the 73 mm table does not fit a 62 mm slot.
-    expect(engineCard("np17.02-speed", 1, { seed: "d1", compact: true, fits: fitsSlot(validateStarterRun(structuredClone(year9Run)), 0) })).toMatch(/none fits/);
+    expect(engineCard("np17.02-density", 1, { seed: "d1", compact: true, fits: fitsSlot(validateStarterRun(structuredClone(year9Run)), 0) })).toMatch(/none fits/);
     const four = structuredClone(year8Run);
     four.document.slots[0].span = "tall";
     const w = validateStarterRun(four);
