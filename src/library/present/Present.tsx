@@ -620,6 +620,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // Opened by My classes' Carry on: straight to where the class stopped, like the starter's Lesson button.
   const carryKey = build?.key;
   const autoSide = useRef<number | undefined>(undefined);
+  const sideNow = useRef(side); sideNow.current = side;
   // Every lesson opened from the library goes to where the class stopped, as Carry on does (Tim, 15 Dec 2026).
   useEffect(() => { if (!carryKey) return; const take = takeCarryOn(carryKey); autoGo.current = carryKey; autoSide.current = take && take !== true ? take : undefined; }, [carryKey]);
   useEffect(() => { pageUsedFn.current = onPageUsed; });
@@ -630,6 +631,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     autoDone.current = done; autoGo.current = "";
     if (!isStarter) {
       const target = Math.min(autoSide.current ?? resume?.side ?? 1, sizes.length); autoSide.current = undefined;
+      // A class chosen after the teacher has moved on (say to page 6) never pulls them back; Go to where we stopped
+      // stays in the lesson card instead.
+      if (sideNow.current > 1 && sideNow.current !== target) { setOpenNote({ text: `Teaching ${cls}` }); return; }
       // Going back to the class's place is not a move of the teacher's: the place keeps its date.
       placeStart.current = { ...placeStart.current, side: target };
       goTo(target); if (target > 1) setResume(undefined);
@@ -711,9 +715,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // The opening note fades after a few seconds; a note asking for a class stays until one is chosen.
   useEffect(() => {
     if (!openNote || openNote.stay) return;
-    const id = window.setTimeout(() => setOpenNote((n) => (n === openNote ? { ...n, fading: true } : n)), openNote.fading ? 600 : 5000);
-    const gone = openNote.fading ? id : window.setTimeout(() => setOpenNote((n) => (n?.text === openNote.text ? null : n)), 5600);
-    return () => { window.clearTimeout(id); window.clearTimeout(gone); };
+    // Fades at 5 s, then goes 600 ms later (the fade's own length).
+    const id = window.setTimeout(() => setOpenNote((n) => (n === openNote ? (openNote.fading ? null : { ...openNote, fading: true }) : n)), openNote.fading ? 600 : 5000);
+    return () => window.clearTimeout(id);
   }, [openNote]);
   // No class chosen once the teacher is known: the note asks which class, and the lesson card opens on a tap.
   useEffect(() => {
@@ -739,6 +743,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     modes: { model: modelOpen.model, boards: modelOpen.boards, canModel: !!boardSpot?.model, canBoards: boardWhiteboards > 0,
       set: (model: boolean, boards: boolean) => { if (model || boards) setModelOpen((o) => (o ? { ...o, model, boards } : o)); } },
   } : liveOpen ? { backLabel: `Back to page ${liveOpen.side}`, back: () => setLiveOpen(null) } : undefined;
+  // With library feedback switched off there is nowhere to send a note, so N does nothing.
+  const feedbackOff = !!feedback?.off;
   const addPin = useCallback((side: number, x: number, y: number, quick: boolean) => { const pin = { id: ++pinCount.current, side, x, y, text: "", quick }; setPins((old) => [...old, pin]); return pin; }, []);
   /** Sends the pins as one feedback comment; true once they are sent. */
   const sendPins = async () => {
@@ -779,14 +785,14 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       if (e.key === "+" || e.key === "=") { e.preventDefault(); changeZoom((z) => stepZoom(z, 1)); return; }
       if (e.key === "-" || e.key === "_") { e.preventDefault(); changeZoom((z) => stepZoom(z, -1)); return; }
       if (e.key === "0") { e.preventDefault(); changeZoom(1); return; }
-      if (k === "n") { e.preventDefault(); const at = lastPoint.current?.side === side ? lastPoint.current : { side, x: (sizes[side - 1]?.width ?? 595) - 40, y: 60 }; addPin(at.side, at.x, at.y, true); return; }
+      if (k === "n" && !feedbackOff) { e.preventDefault(); const at = lastPoint.current?.side === side ? lastPoint.current : { side, x: (sizes[side - 1]?.width ?? 595) - 40, y: 60 }; addPin(at.side, at.x, at.y, true); return; }
       if (k === "t" && !now.current.annotating) { e.preventDefault(); setNotesShown(toggleAllNotes); return; }
       if ((k === "l" || k === "s") && next && (k === "l") === !!build?.resource.starter) { e.preventDefault(); goNext(); return; }
       if (k === "a" && docs.answers) { e.preventDefault(); setAnswers((v) => !v); return; }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [handlePenKey, closePen, now, onBuild, goTo, side, sizes, changeZoom, docs.answers, addPin, next, goNext, build?.resource.starter]);
+  }, [handlePenKey, closePen, now, onBuild, goTo, side, sizes, changeZoom, docs.answers, addPin, next, goNext, build?.resource.starter, feedbackOff]);
 
   // Ctrl + wheel or a trackpad pinch zooms; an ordinary wheel scrolls the booklet.
   useEffect(() => {

@@ -303,6 +303,8 @@ test("a class keeps its ink and where it stopped, and another class starts clean
   await expect(again.locator(".present-open-note")).toContainText("Teaching 9X · opened where you stopped, page 2");
   await page.screenshot({ path: test.info().outputPath("present-class.png") });
   await onPage(page, 2);
+  // The note goes after a few seconds, leaving nothing over the page to catch a tap.
+  await expect(again.locator(".present-open-note")).toHaveCount(0, { timeout: 8000 });
   await expect(again.locator('.present-side[data-side="2"] svg.qb-annotations')).toHaveAttribute("data-strokes", "1");
 
   // Another class has its own (empty) ink.
@@ -548,6 +550,7 @@ test("the lilac feedback icon pins comments on the page and sends them to the le
   await exitPresent(page);
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("1 comment not sent yet.");
+  await expect(ask.getByRole("button", { name: "Send and exit" })).toBeFocused();
   // Look first opens the card with the note on the page.
   await ask.getByRole("button", { name: "Look first" }).click();
   await expect(card).toBeVisible();

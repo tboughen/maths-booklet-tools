@@ -313,7 +313,7 @@
 /* The note across the top as Present opens: which class, and where it opened; it fades after a few seconds. */
 .present-open-note { position: absolute; top: 14px; left: 50%; z-index: 40; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 8px 10px 8px 18px; border-radius: 999px; background: #173c65; color: #fff; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); animation: present-note-in .2s ease-out; }
 .present-open-note button { min-height: 32px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
-.present-open-note.is-fading { opacity: 0; transition: opacity .6s; }
+.present-open-note.is-fading { opacity: 0; transition: opacity .6s; pointer-events: none; }
 @keyframes present-note-in { from { opacity: 0; transform: translate(-50%, -6px); } }
 @media (prefers-reduced-motion: reduce) { .present-open-note { animation: none; } .present-open-note.is-fading { transition: none; } }
 /* Exit with comments not sent: one question, beside Exit. */

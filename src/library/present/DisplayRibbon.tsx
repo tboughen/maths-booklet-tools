@@ -131,6 +131,10 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
   const [aim, setAim] = useState<number | null>(null);
   // A print error stays until it is closed or the next print.
   const [closedError, setClosedError] = useState("");
+  // The Exit question takes focus, so a keyboard or screen reader reaches its choices.
+  const exitAskBox = useRef<HTMLDivElement>(null);
+  const asking = !!exitAsk;
+  useEffect(() => { if (asking) exitAskBox.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus(); }, [asking]);
   useEffect(() => { if (lessonAsk) { setFolded(false); setPopup("lesson"); } }, [lessonAsk]);
   useEffect(() => { try { localStorage.setItem(FOLD_KEY, folded ? "folded" : "open"); } catch { /* Only a convenience. */ } }, [folded]);
   useEffect(() => {
@@ -316,7 +320,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
         <div className="present-card-head"><b>All pages</b><button type="button" aria-label="Close" title="Close" onClick={() => setPopup(null)}><X size={16} aria-hidden="true" /></button></div>
         {allPages}
       </div>}
-      {exitAsk && <div className="present-exit-ask" role="alertdialog" aria-label="Comments not sent">{exitAsk}</div>}
+      {exitAsk && <div ref={exitAskBox} className="present-exit-ask" role="alertdialog" aria-label="Comments not sent">{exitAsk}</div>}
       {feedback?.open && <div className="present-ribbon-tray present-feedback-card" role="group" aria-label="Feedback">{feedback.card}</div>}
       {popup === "clock" && clockCard}
       {popup === "wheel" && <div ref={popupBox} className="present-wheel-card" role="group" aria-label="Lesson and page">{wheels}</div>}
