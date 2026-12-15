@@ -32,7 +32,7 @@ reads the served list and the open feedback each visit.
 - Group headings (Tim, 14 Dec 2026, mock-up https://claude.ai/artifact/WWG4PqEDHC7ofF64piv8co, style F): terms,
   Entry levels, Silent starters and Other all use one heading, a navy label running into a line to the right edge.
   The year's own name is not repeated above them (it is lit in the list on the left; screen readers still hear it).
-  A unit with nothing made or asked for is one slim dashed line with no ring, so units with booklets stand out.
+  A unit with nothing made or asked for keeps its full-size card and grey wheel (one segment a planned lesson) on a dashed border in grey text, with "N lessons planned", so the plan reads at a glance and units with booklets still stand out (Tim, 15 Dec 2026).
 - The unit panel (Tim, 14 Dec 2026, design G1) has series tabs (each is checked on its own), then **Unit booklets**
   and the lessons under part headings, every booklet one row: the state square, code and title, the version chip,
   **Present**, **Pupil PDF**, **Answers PDF** and a violet **Feedback** button with its comment count. The square opens

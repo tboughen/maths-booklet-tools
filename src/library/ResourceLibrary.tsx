@@ -404,15 +404,17 @@ function Shelves({ list, state, setState, places, mine }: { list: Library; state
                 const lessonFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "lesson").length - asked;
                 const unitFb = fb.all.filter((t) => t.year === year.year && t.unit === u.code && t.kind === "unit").length;
                 const now = year.now === u.code;
+                // Nothing made or asked for: a dashed card that keeps its grey wheel, one segment a planned lesson (Tim, 15 Dec 2026, option B).
+                const quiet = empty && !asked && !now;
                 return (
-                  <button key={u.code} type="button" className={`library-unit${empty ? " is-empty" : ""}${empty && !asked && !now ? " is-quiet" : ""}${now ? " has-now" : ""}`} aria-pressed={u.code === unit?.code} onClick={() => pick(u.code)}>
+                  <button key={u.code} type="button" className={`library-unit${empty ? " is-empty" : ""}${quiet ? " is-quiet" : ""}${now ? " has-now" : ""}`} aria-pressed={u.code === unit?.code} onClick={() => pick(u.code)}>
                     {now && <span className="library-now">Now</span>}
                     <Ring rows={rows} starts={partStarts(u, rows)} label={ringLabel(u)} />
                     <span className="library-unit-text">
                       <span className="library-unit-code">{isSchemeUnit(u.code) ? u.code : u.title}</span>
                       {isSchemeUnit(u.code) && <span className="library-unit-title">{u.title}</span>}
                       <span className="library-unit-meta">
-                        {summary(rows)}
+                        {quiet && rows.length ? `${rows.length} lesson${rows.length === 1 ? "" : "s"} planned` : summary(rows)}
                         {lessonFb > 0 && <> · <span className="library-fb">{lessonFb} feedback</span></>}
                         {asked > 0 && <> · <span className="library-asked-count">{asked} requested</span></>}
                         {unitFb > 0 && <> · <span className="library-fb">{unitFb} unit comment{unitFb === 1 ? "" : "s"}</span></>}
