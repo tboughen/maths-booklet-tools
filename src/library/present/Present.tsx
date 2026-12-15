@@ -23,7 +23,7 @@ import { onlyClassInYear, thisYearsClasses } from "../../settings/classes";
 import { classRecord, className, dropDraft, lastBuildFor, lastClass, loadClass, loadClassSite, loadDraft, localBuilds, newerRecord, recentClasses, rememberClass, rememberLastClass, saveClass, saveClassSite, saveDraft, setTeacher, siteBuilds, takeCarryOn, type ClassRecord, type Stopped } from "./presentStore";
 
 /** What a save would change: the ink and the side, not the time the place was last seen. */
-const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag, r.live ?? {}]);
+const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side, r.stopped?.flag, r.stopped?.of, r.stopped?.lesson, r.stopped?.nextFrom, r.live ?? {}]);
 /** Two live tool views the same, so a board's report of what it shows saves nothing new. */
 const sameView = (a: LiveView | undefined, b: LiveView) => !!a && JSON.stringify(a) === JSON.stringify(b);
 import { ALL_NOTES, askParts, hasNotes, isLiveTool, liveInkSide, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
@@ -321,11 +321,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const sizesRef = useRef(sizes); sizesRef.current = sizes;
   // A unit booklet's lessons (set below), so a place also says which lesson it is in and where the next one starts.
   const sectionsRef = useRef<BookletSection[] | null>(null);
-  const sideCount = useCallback((at?: number) => {
+  const sideCount = useCallback((at?: number): Pick<Stopped, "of" | "lesson" | "nextLesson" | "nextFrom"> => {
     if (!sizesRef.current.length) return {};
     const list = sectionsRef.current, i = at === undefined || !list ? -1 : list.findIndex((s) => at >= s.from && at < s.from + s.pages);
-    const here = i >= 0 ? list![i] : undefined, next = here?.label.startsWith("L") ? list!.slice(i + 1).find((s) => s.label.startsWith("L")) : undefined;
-    return { of: sizesRef.current.length, ...(here?.label.startsWith("L") ? { lesson: here.label, ...(next ? { nextLesson: next.label, nextFrom: next.from } : {}) } : {}) };
+    // In a lesson, the next lesson; on the booklet's start pages, its first lesson.
+    const here = i >= 0 ? list![i] : undefined, inLesson = !!here?.label.startsWith("L");
+    const next = inLesson || here?.label === "Start" ? list!.slice(i + 1).find((s) => s.label.startsWith("L")) : undefined;
+    return { of: sizesRef.current.length, ...(inLesson ? { lesson: here!.label } : {}), ...(next ? { nextLesson: next.label, nextFrom: next.from } : {}) };
   }, []);
   useEffect(() => {
     setNotes({});
@@ -354,6 +356,17 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     return () => { gone = true; };
   }, [ready, docs.pupil, docs.key, build?.resource.type, sections.key]);
   useEffect(() => { sectionsRef.current = sections.key === docs.key ? sections.list : null; }, [sections, docs.key]);
+  // The sections arrive after the pages: a place saved since Present opened gains its lesson then. An older place is
+  // left as it was, so only looking at a booklet never makes it the class's newest.
+  const openedAt = useRef(new Date().toISOString());
+  useEffect(() => {
+    if (sections.key !== docs.key || !sections.list) return;
+    setStopped((old) => {
+      if (!old || old.at < openedAt.current) return old;
+      const more = sideCount(old.side);
+      return more.lesson === old.lesson && more.nextFrom === old.nextFrom && more.of === old.of ? old : { ...old, ...more };
+    });
+  }, [sections, docs.key, sideCount]);
   // A starter run in Display is the starter board: one card fitted to the screen, beside the starter strip.
   const starterBoard = display && !!build?.resource.starter;
   const oneSide = useRef(false);

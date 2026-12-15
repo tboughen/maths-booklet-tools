@@ -45,7 +45,8 @@ export default function MyClassesStrip({ list, classes, places, pins, open, open
     if (build) carryOnNext(build.key, side);
     open(r.id, build ? build.at : undefined);
   };
-  const openStarter = (cls: string, run: Resource, page: number) => { rememberLastClass(run.id, cls); open(run.id, undefined, page); };
+  // With no page, Present works out today's starter itself when it opens (the next one on a new day).
+  const openStarter = (cls: string, run: Resource, page?: number) => { rememberLastClass(run.id, cls); open(run.id, undefined, page); };
   async function printStarter(run: Resource, which: "one" | "all", index = 0) {
     const pupil = run.files.find((f) => f.role === "pupil" && f.format === "pdf");
     if (!pupil) return;
@@ -141,13 +142,13 @@ export default function MyClassesStrip({ list, classes, places, pins, open, open
 type Go = (cls: string, r: Resource, at?: string, side?: number) => void;
 
 /** The run and today's starter, Present on it, a button per starter (today's navy, used ones grey) and the PDFs. */
-function StarterCell({ p, openStarter, go, children }: { p: ClassPlace; openStarter: (cls: string, run: Resource, page: number) => void; go: Go; children?: ReactNode }) {
+function StarterCell({ p, openStarter, go, children }: { p: ClassPlace; openStarter: (cls: string, run: Resource, page?: number) => void; go: Go; children?: ReactNode }) {
   const s = p.starter;
   return (
     <div className="my-classes-cell">
       <span className="my-classes-what">{s ? <><b>{runName(s.run)}</b> · {s.done ? "run finished" : `today starter ${s.number}`}</> : "No starter run yet"}</span>
       <span className="my-classes-buttons">
-        {s && !s.done && <button type="button" className="library-file is-present" aria-label={`Present starter ${s.number} for ${p.cls}`} onClick={() => openStarter(p.cls, s.run, s.page)}><MonitorPlay size={14} aria-hidden="true" />Present</button>}
+        {s && !s.done && <button type="button" className="library-file is-present" aria-label={`Present starter ${s.number} for ${p.cls}`} onClick={() => openStarter(p.cls, s.run)}><MonitorPlay size={14} aria-hidden="true" />Present</button>}
         {s && <span className="library-starter-numbers" role="group" aria-label={`Open one starter of ${runName(s.run)}`}>
           {starterNumbers(s.run).map((n, i) => {
             const state = !s.done && i + 1 === s.page ? " is-today" : s.done || i + 1 < s.page ? " is-used" : "";
@@ -174,8 +175,8 @@ function LessonCell({ p, go, children }: { p: ClassPlace; go: Go; children?: Rea
         {where && <> · {where}</>}
       </span>
       <span className="my-classes-buttons">
-        <button type="button" className="library-file is-present" aria-label={`Present ${l.code ?? lessonName(r)} for ${p.cls}`} onClick={() => go(p.cls, r, l.at)}><MonitorPlay size={14} aria-hidden="true" />Present</button>
-        {next && <button type="button" className="library-file" onClick={next.run}>Next: {next.name}</button>}
+        {!(l.finished && next) && <button type="button" className="library-file is-present" aria-label={`Present ${l.code ?? lessonName(r)} for ${p.cls}`} onClick={() => go(p.cls, r, l.at)}><MonitorPlay size={14} aria-hidden="true" />Present</button>}
+        {next && <button type="button" className={`library-file${l.finished ? " is-present" : ""}`} onClick={next.run}>{l.finished && <MonitorPlay size={14} aria-hidden="true" />}Next: {next.name}</button>}
         {children}
       </span>
     </div>

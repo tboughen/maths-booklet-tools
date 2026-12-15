@@ -141,9 +141,9 @@ export function lessonBooklet(list: Library, r: Resource, code: string | undefin
   return find(r.version) ?? find("Main");
 }
 
-/** The unit booklet that holds a lesson: the part whose lessons run over it, or the unit's only booklet. */
+/** The unit booklet that holds a lesson (the version's, else Main's): the part whose lessons run over it, or the unit's only booklet. */
 export function wholeBooklet(list: Library, r: Resource, code: string | undefined) {
-  const books = unitBooklets(list, r.year, r.unit, r.version);
+  const own = unitBooklets(list, r.year, r.unit, r.version), books = own.length ? own : unitBooklets(list, r.year, r.unit, "Main");
   const unit = unitOf(list, r.year, r.unit), plan = unit?.lessons?.map((l) => l.code) ?? [];
   if (!unit?.parts?.length) return books.length === 1 ? books[0] : books.find((b) => !b.part);
   const at = code ? plan.indexOf(code) : -1;
