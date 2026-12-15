@@ -52,6 +52,8 @@ import { A6_EQUATION } from "./a6-form-equation";
 import { directGraph, inverseGraph, proportionTable, scaleRate, bestBuy, ratioTotal, similarSides } from "./np17-review-proportion";
 import { NP17_PROPORTION_EQUATIONS } from "./np17-proportion-equations";
 import { NP17_PROBLEMS } from "./np17-problems";
+import { NP9_FRACTIONS } from "./np9-fractions";
+import { NP9_PROBLEMS } from "./np9-problems";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [gradientGrid.id]: gradientGrid as unknown as QuestionFamily<never>,
@@ -101,7 +103,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
-  ...Object.fromEntries([...A2_EXPAND, ...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP12_RATES, ...NP12_UNITS, ...NP12_PROBLEMS, ...NP5_SHARE, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION, ...NP17_PROPORTION_EQUATIONS, ...NP17_PROBLEMS, ...A13_DOTS, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A2_EXPAND, ...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP12_RATES, ...NP12_UNITS, ...NP12_PROBLEMS, ...NP5_SHARE, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION, ...NP17_PROPORTION_EQUATIONS, ...NP17_PROBLEMS, ...A13_DOTS, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE, ...NP9_FRACTIONS, ...NP9_PROBLEMS].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */

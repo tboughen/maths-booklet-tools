@@ -48,16 +48,19 @@ export function typesetSymbols(s: string): string {
 
 /** Italic markup for the maths letters in one stretch of plain text (no markup or fractions in it). */
 const UNIT_LETTERS = "(?:mm|cm|m|km|g|kg|mg|ml|cl|l|s|h|N|W|mW)[²³]?";
+/** A stacked fraction or mixed number as typed: {3/4}, 2{1/2}. */
+const STACKED_NUMBER = /^[−-]?\d*\{\d+\/\d+\}$/;
 const COMPOUND_UNIT = new RegExp(`^${UNIT_LETTERS}(\\/${UNIT_LETTERS})?$`);
 
-function italicLetters(s: string, offset = 0, event: boolean[] = []): string {
+function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""): string {
   const tokens = s.split(/(\s+)/);
   const words = tokens.map((t, i) => ({ t, i })).filter((w) => w.t && !/^\s+$/.test(w.t));
   const out = [...tokens];
   const starts: number[] = [];
   tokens.reduce((pos, t, i) => ((starts[i] = pos), pos + t.length), 0);
   words.forEach((w, k) => {
-    const prev = words[k - 1]?.t ?? "";
+    // The first word's previous word may be the protected run just before this stretch (a fraction: {1/2} m).
+    const prev = words[k - 1]?.t ?? (/^\s/.test(s) ? before : "");
     const next = words[k + 1]?.t ?? "";
     const m = w.t.match(/^([([“‘]*)(.*?)([.,;:?!)\]”’]*)$/)!;
     const [, lead, core, tail] = m;
@@ -75,7 +78,8 @@ function italicLetters(s: string, offset = 0, event: boolean[] = []): string {
     // line's suffix that is only a unit is handled in typesetValue. Density pages printed g in the
     // maths serif (22 Nov 2026).
     const unit = core.match(COMPOUND_UNIT);
-    if (unit && (unit[1] || /^[−-]?[\d.,]*\d$/.test(prev))) return;
+    // A stacked fraction or mixed number ({3/4} m, 2{1/2} kg) is a number too (NP9 engine families, 15 Dec 2026).
+    if (unit && (unit[1] || /^[−-]?[\d.,]*\d$/.test(prev) || STACKED_NUMBER.test(prev))) return;
     // An amount in pence (40p, 2.5p) is not maths; beside an operator (3p + 2, 2p = 10) it is algebra.
     if (/^\d+(\.\d+)?p$/.test(core) && !byOperator) return;
     // A short product of letters beside an operator (mx ± c, ab = 6) is maths; a short word is not.
@@ -85,7 +89,7 @@ function italicLetters(s: string, offset = 0, event: boolean[] = []): string {
     }
     if (/^[a-z]$/.test(core)) {
       // A unit after a number (5 m, 3 g) stays upright; so does the word "a" unless it is maths (a = 3).
-      const afterNumber = /^[−-]?[\d.,]*\d%?$/.test(prev);
+      const afterNumber = /^[−-]?[\d.,]*\d%?$/.test(prev) || STACKED_NUMBER.test(prev);
       // A part or option named in prose (part b, Option c) is a label.
       const named = /^(part|option)$/i.test(prev);
       if ((core === "a" && !byOperator) || afterNumber || named) return;
@@ -131,11 +135,13 @@ function typesetPlain(source: string, italic: boolean): string {
   const event = eventSpans(s);
   let out = "";
   let at = 0;
+  let before = "";
   for (const m of s.matchAll(PROTECTED)) {
-    out += italicLetters(s.slice(at, m.index), at, event) + m[0];
+    out += italicLetters(s.slice(at, m.index), at, event, before) + m[0];
     at = m.index + m[0].length;
+    before = m[0];
   }
-  return out + italicLetters(s.slice(at), at, event);
+  return out + italicLetters(s.slice(at), at, event, before);
 }
 
 /**

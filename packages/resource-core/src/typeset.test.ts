@@ -37,6 +37,7 @@ describe("typesetting typed maths", () => {
   it("italicises a letter after a number and a comma (x = 4, y = 10), but not a unit after a number", () => {
     expect(typesetText("When x = 4, y = 10.")).toBe("When *x* = 4, *y* = 10.");
     expect(typesetText("A length of 5 m")).toBe("A length of 5 m");
+    expect(typesetText("A plank is 2{1/2} m long and {3/4} m wide; its area is 1{7/8} m². Then m = 3.")).toBe("A plank is 2{1/2} m long and {3/4} m wide; its area is 1{7/8} m². Then *m* = 3.");
     expect(typesetText("A pressure of 25 N/m² acts")).toBe("A pressure of 25 N/m² acts");
     expect(typesetText("(A) 38p")).toBe("(A) 38p");
     expect(typesetText("Zac says, “40p is less than 70p.”")).toBe("Zac says, “40p is less than 70p.”");
