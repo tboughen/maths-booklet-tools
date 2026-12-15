@@ -298,6 +298,15 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   and mistake sections (10 Dec 2026, GM8.12); a stage's end banner, a start banner on a section that is
   not worked, a Check in or a Challenge stops the search (`modelSection`), from `renderBooklet`'s card places. Only when the PDF has as many sides as
   the lesson; hidden in print. From Our turn the worked example opens in full beside it.
+- **Size and layout** (Tim, 15 Dec 2026). The board spends the screen on the drawings: a 6 px grey rim,
+  a thin white page margin and a 14 px gap between the cards. Zoom 1 fits each drawing to its card and
+  the card never scrolls then, so no scroll bar can come and go (the room is measured from the card's
+  wrap, rounded down; fitting to the body's own box once looped on screens with display scaling).
+  Cards sit side by side unless one above the other shows the smaller drawing at least 10% bigger
+  (`chooseRows`, `src/library/present/modelLayout.ts`): page-wide worked examples then stack, each card
+  as tall as its drawing needs, at one scale like the page, with its heading and step buttons on one
+  line. Beside the Working paper the cards always sit side by side. Handwriting space in a drawing is
+  never cropped.
 - **Layout** (Tim, 9 Dec 2026; see "Getting around" below). Two equal cards, content at the top, and no
   heading or buttons above them: each card names itself. The board always opens in Display, and the ribbon
   holds its controls. Model and Whiteboards are two ticks indented under the lesson code; at least one stays

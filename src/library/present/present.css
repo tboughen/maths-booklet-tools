@@ -227,8 +227,10 @@
 /* The Model board (docs/tools/PRESENT-BOOKLETS.md "Model board"): laid out like a Display page, two equal cards. */
 .present-model-open { position: absolute; z-index: 6; display: flex; align-items: center; gap: .35em; box-sizing: border-box; padding: 0 .6em 0 .5em; border: .12em solid #173c65; border-radius: .35em; background: #fff; color: #173c65; font: inherit; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer; transform: translateY(-50%); }
 .present-model-open:hover, .present-model-open:focus-visible { background: #173c65; color: #fff; outline: none; }
-.present-model { position: absolute; inset: 0; z-index: 8; background: #eef1f5; display: flex; justify-content: center; padding: 16px 0; box-sizing: border-box; overflow: hidden; }
-.present-model-sheet { width: min(100% - 32px, 1495px); background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .13); padding: 26px clamp(20px, 5%, 85px) 22px; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; }
+/* Tight round the edges (Tim, 15 Dec 2026): a thin grey rim, a thin white page margin and a small gap between the cards, so the
+   drawings, not the frame, get the screen. */
+.present-model { position: absolute; inset: 0; z-index: 8; background: #eef1f5; display: flex; justify-content: center; padding: 6px 0; box-sizing: border-box; overflow: hidden; }
+.present-model-sheet { width: calc(100% - 12px); background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .13); padding: 10px 12px; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; }
 .present-model-head { display: flex; align-items: center; gap: 18px; border-bottom: 3px solid #173c65; padding-bottom: 8px; margin-bottom: 20px; }
 .present-model-head h2 { text-transform: none; letter-spacing: normal; font-family: inherit; margin: 0; color: #173c65; font-size: 30px; font-weight: 800; white-space: nowrap; }
 .present-launch-gap { flex: 1 1 auto; }
@@ -238,9 +240,9 @@
 .present-model-button:disabled { opacity: .35; cursor: default; }
 .present-model-button.is-exit { border-color: #e58f8f; color: #b42318; background: #fff5f5; }
 .present-model-button.is-exit:hover { background: #b42318; color: #fff; border-color: #b42318; }
-.present-model-cards { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px; align-items: stretch; }
-.present-model-card { border: 3px solid #8f9aa6; border-radius: 16px; padding: 16px 20px 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: #fff; }
-.present-model-card-head { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 6px; }
+.present-model-cards { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.present-model-card { border: 3px solid #8f9aa6; border-radius: 14px; padding: 8px 12px 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: #fff; }
+.present-model-card-head { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 4px; }
 .present-model-card-head h3 { margin: 0; color: #173c65; font-size: 28px; font-weight: 800; white-space: nowrap; text-transform: none; letter-spacing: normal; font-family: inherit; }
 .present-model-from { color: #7b8794; font-size: 18px; white-space: nowrap; }
 .present-model-level { display: flex; align-items: center; gap: 6px; }
@@ -252,6 +254,7 @@
 .present-model-segment button[aria-pressed="true"] { background: #173c65; color: #fff; }
 .present-model-bodywrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; }
 .present-model-body { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; scrollbar-width: thin; touch-action: pan-x pan-y; }
+.present-model-body.is-fit { overflow: hidden; }
 .present-model-bodywrap::before, .present-model-bodywrap::after { content: ""; position: absolute; left: 0; right: 0; height: 70px; pointer-events: none; opacity: 0; z-index: 3; }
 .present-model-bodywrap::before { top: 0; background: linear-gradient(#fff, rgba(255, 255, 255, 0)); }
 .present-model-bodywrap::after { bottom: 0; background: linear-gradient(rgba(255, 255, 255, 0), #fff); }
@@ -265,7 +268,14 @@
 .present-model-boardink { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .present-launch-picture.is-model { position: relative; }
 .present-launch-picture svg { display: block; }
-.present-model-foot { flex: none; display: flex; gap: 10px; align-items: center; padding: 12px 0 14px; border-top: 2px solid #eef1f4; background: #fff; }
+.present-model-foot { flex: none; display: flex; gap: 10px; align-items: center; padding: 8px 0 10px; border-top: 2px solid #eef1f4; background: #fff; }
+/* One above the other (chooseRows in ModelBoard.tsx): for drawings as wide as the page. Each card's head and foot share one
+   line, so the drawing keeps as much height as it can. */
+.present-model-cards.is-rows { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+.present-model-cards.is-rows .present-model-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); column-gap: 18px; padding-bottom: 6px; }
+.present-model-cards.is-rows .present-model-card-head { grid-area: 1 / 1; }
+.present-model-cards.is-rows .present-model-foot { grid-area: 1 / 2; border-top: 0; padding: 0; margin-bottom: 4px; }
+.present-model-cards.is-rows .present-model-bodywrap { grid-area: 2 / 1 / 3 / 3; }
 .present-model-dots { display: flex; gap: 6px; }
 .present-model-dots i { width: 12px; height: 12px; border-radius: 50%; background: #d3d9e0; }
 .present-model-dots i.is-on { background: #173c65; }
