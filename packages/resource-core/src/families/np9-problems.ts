@@ -87,6 +87,8 @@ export const fractionShape: QuestionFamily<ShapeValues> = {
     if (!isNeatMixed(v.l) || !isNeatMixed(v.w)) out.push("Both sides are mixed numbers (or fractions) in their simplest form.");
     if (v.l.w < s.l[0] || v.l.w > s.l[1] || v.w.w < s.w[0] || v.w.w > s.w[1]) out.push(`A believable ${s.name}.`);
     if (value(toFraction(v.w)) >= value(toFraction(v.l)) * 0.85) out.push("The length is clearly longer than the width.");
+    if (s.name === "notice board" && (value(toFraction(v.w)) < 0.5 || value(toFraction(v.l)) > 3 * value(toFraction(v.w))))
+      out.push("A believable notice board: each side at least half a metre, the length at most 3 times the width.");
     if (v.l.d === v.w.d && level === 1) out.push("Different denominators to add.");
     const a = areaOf(v);
     if (level >= 2 && a.d > 24) out.push("The area's denominator is at most 24.");
@@ -145,9 +147,9 @@ export const fractionShape: QuestionFamily<ShapeValues> = {
 
 /** Things with believable sizes; level 1 is plain numbers. */
 const MEAN_THINGS = [
-  { plural: "parcels", one: "parcel", unit: (_f: Fraction) => "kg", w: [0, 4], dens: [2, 4, 8], what: "mass", verb: "weigh" },
-  { plural: "planks of wood", one: "plank", unit: (_f: Fraction) => "m", w: [1, 3], dens: [2, 3, 4], what: "length", verb: "are" },
-  { plural: "bottles", one: "bottle", unit: (f: Fraction) => (value(f) > 1 ? "litres" : "litre"), w: [0, 2], dens: [2, 4], what: "amount of water", verb: "hold" },
+  { plural: "parcels", one: "parcel", unit: (_f: Fraction) => "kg", w: [0, 4], dens: [2, 4, 8], what: "mass", whats: "masses", verb: "weigh" },
+  { plural: "planks of wood", one: "plank", unit: (_f: Fraction) => "m", w: [1, 3], dens: [2, 3, 4], what: "length", whats: "lengths", verb: "are" },
+  { plural: "bottles", one: "bottle", unit: (f: Fraction) => (value(f) > 1 ? "litres" : "litre"), w: [0, 2], dens: [2, 4], what: "amount of water", whats: "amounts of water", verb: "hold" },
 ] as const;
 const WORDS = ["", "One", "Two", "Three", "Four"];
 
@@ -238,7 +240,7 @@ export const fractionMean: QuestionFamily<MeanValues> = {
     if (v.level === 2) {
       const ask = v.thing === 2
         ? `${WORDS[n]} bottles hold ${list(shown)} of water. Work out the mean amount of water in a bottle.`
-        : `The ${t.what}s of ${n} ${t.plural} are ${list(shown)}. Work out the mean ${t.what}.`;
+        : `The ${t.whats} of ${n} ${t.plural} are ${list(shown)}. Work out the mean ${t.what}.`;
       return np9Card(template, { ask: `${ask} ${formSentence(ans)}`, full: [line(mixedText(total(v)), t.unit(total(v)), "Total =")], frame: "Mean = total ÷ how many.", answer: line(mixedText(ans), t.unit(ans)) });
     }
     const M = meanOf(v);
