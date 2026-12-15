@@ -123,26 +123,35 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
 
 ### My classes in the library (Tim, 15 Dec 2026)
 
-Mock-ups https://claude.ai/artifact/KqyjeX47LrqrX54Jk9UCPM (Tim chose A, the library strip). Code:
+Mock-ups https://claude.ai/artifact/KqyjeX47LrqrX54Jk9UCPM (Tim chose A, the library strip); round 3 after his
+feedback on the live strip https://claude.ai/artifact/4Ckmfmzr8VxK2JsrPjJaAR (Tim: "both", with a switch). Code:
 `src/library/myClasses.ts` and `src/library/MyClassesStrip.tsx`.
 
-- A **My classes** strip sits at the top of the Resource library's shelves, one card per class the teacher has for
-  this school year in Settings › My classes (none for guest teachers). With no classes it is one line pointing to
-  Settings. **Fold away** shrinks it to its heading, remembered in the browser (`mathsdock.myClassesFolded`).
-- Each card reads the same places Present saves (this browser's copy and the site's, the newer wins): one list call
+- A **My classes** strip sits at the top of the Resource library's shelves for the classes the teacher has for this
+  school year in Settings › My classes (none for guest teachers). With no classes it is folded to one line with
+  **Open Settings**; with classes it is open. **Fold away** is remembered in the browser (`mathsdock.myClassesFolded`).
+- Two views, switched by **Table | Class tabs** and remembered (`mathsdock.myClassesView`, the tab in
+  `mathsdock.myClassesTab`): the **Table** has a row per class (Class, Silent starter, Booklet lesson), so the whole
+  day shows at once, each cell with a **PDF ▾** menu; **Class tabs** show one class (the selected tab filled navy) with
+  every PDF as its own button. Buttons sit beside the starter or lesson they open, in the library's own styles.
+- Each class reads the same places Present saves (this browser's copy and the site's, the newer wins): one list call
   and at most two record reads a class, again each time Present closes. Nothing new is stored on the site and no one
-  else can see it; shared classes still show colleagues only what Settings shares.
-- **Starter**: the class's newest silent starter run and the starter Present opens on today (the same rule as
-  Present: the next starter on a new day, the same one again on the day it was used), with a dot a starter. A run
-  whose last starter was used on an earlier day is **Run finished**; then, or with no run at all, the newest run on the
-  class's year shelf that is for that class (or for every class) is offered as **New run**.
-- **Booklet**: the newest booklet the class saved a place on and the side it stopped at, "of N" when Present saved the
-  side count (`stopped.of`, since 15 Dec 2026; older places show the side only). Reaching the last side reads
-  **finished**.
-- **Start 9T** opens today's starter for the class; Present's Lesson button (L) then goes on to the booklet where it
-  stopped. **Carry on A7.04** opens that exact build straight at the side it stopped at (no "Go to where we stopped"
-  card). **Next A7.05** opens the next lesson in the unit's plan that has a booklet, in the same version or Main.
-  Each button makes Present open on that class (it remembers the last class on each booklet).
+  else can see it.
+- **Silent starter**: the class's newest run and the starter Present opens on today (the next starter on a new day,
+  the same one again on the day it was used). **Present** opens today's starter for the class; a button per starter
+  opens that exact starter (today's navy, used ones grey). A run whose last starter was used on an earlier day is
+  finished; then, or with no run, the newest run on the class's year shelf for that class (or every class) is offered
+  as **New run**. PDFs: today's starter twice on A4, all the starters two a sheet, the answers, and **Go to the run in
+  Silent starters ›**.
+- **Booklet lesson**: the newest booklet the class saved a place on, its lesson and plan title and the side it stopped
+  at ("of N" once Present saved the side count, `stopped.of`). **Present** opens that exact build at that side.
+  **Next** opens the next plan lesson that has a booklet, in the same version or Main.
+- Teaching from a **unit booklet** (NP14a): Present also saves the booklet section the class stopped in
+  (`stopped.lesson`, "L3" from the "Lesson 3" badges) and the next section and its first side (`nextLesson`,
+  `nextFrom`). The row reads "NP14a NP14.03 … · side 23 of 44" (L3 is the unit's lesson numbered 3), and **Next**
+  opens the same booklet at the next lesson's first side. Its PDF menu lists the whole booklet first, then the lesson on
+  its own; from a lesson booklet, the lesson first, then the whole unit booklet that holds it (its part).
+- PDFs follow the teacher's pinned copy (Your version) where they chose one.
 - The class's unit card on the shelves gets a blue chip, "9T · A7.04, side 6", beside any colleagues' grey chips.
 
 ## Teacher notes on both copies (third step)

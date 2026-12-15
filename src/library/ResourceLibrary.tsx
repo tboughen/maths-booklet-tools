@@ -268,7 +268,7 @@ export default function ResourceLibrary({ active = true }: { active?: boolean })
         </div>
         {drawer && list && groups && <Noticeboard list={list} threads={tools.all} series={series} canAct={tools.canAct} act={act} notices={notices} seen={drawerSeen} ideas={ideas} ideasError={ideasError} reloadIdeas={loadAllIdeas}
           openNotice={openNotice} dismissNotice={(n) => setMarks(dismiss(marks, n.key, new Date()))} focusIdea={focusIdea} open={openUnit} close={() => { setDrawer(false); boardButton.current?.focus(); }} />}
-        {list && signedIn && !guest && !state.q && state.view === "shelves" && <MyClassesStrip list={list} classes={myClasses} places={myPlaces} open={present} />}
+        {list && signedIn && !guest && !state.q && state.view === "shelves" && <MyClassesStrip list={list} classes={myClasses} places={myPlaces} pins={pins} open={present} openUnit={openUnit} />}
         <Key />
         {error ? <p className="library-message" role="alert">{error}</p>
           : !list ? <p className="library-message" role="status">Loading the library…</p>

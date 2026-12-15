@@ -13,7 +13,7 @@ import type { Stroke } from "../../bank/annotations";
 import { siteBase } from "../../site/routes";
 
 /** Where a class stopped. `of` is the booklet's side count when it was saved (since 15 Dec 2026, for My classes). */
-export type Stopped = { side: number; at: string; flag: boolean; of?: number };
+export type Stopped = { side: number; at: string; flag: boolean; of?: number; /** A unit booklet's lesson there ("L3") and the next lesson and its first side. */ lesson?: string; nextLesson?: string; nextFrom?: number };
 /** What the class saw on a live tool, by its ink key (`live-…`): the board's own record (src/live/LiveBoard.tsx). */
 export type LiveViews = Record<string, { href: string; [k: string]: unknown }>;
 export type ClassRecord = { schema: 1; sides: Record<string, Stroke[]>; stopped?: Stopped; live?: LiveViews; updated: string };
@@ -81,9 +81,11 @@ export function dropDraft(buildKey: string) {
 // My classes' Carry on (Tim, 15 Dec 2026): the next time Present opens this booklet it goes straight to where the
 // class stopped, as the starter's Lesson button does, instead of offering "Go to where we stopped".
 // It holds one build key and lasts for the next booklet Present opens only, whichever that is.
-let carryOnFor = "";
-export function carryOnNext(buildKey: string) { carryOnFor = buildKey; }
-export function takeCarryOn(buildKey: string) { const yes = !!buildKey && carryOnFor === buildKey; carryOnFor = ""; return yes; }
+// With a side (My classes' Next in a unit booklet), it opens on that side instead of where the class stopped.
+let carryOnFor = "", carryOnSide: number | undefined;
+export function carryOnNext(buildKey: string, side?: number) { carryOnFor = buildKey; carryOnSide = side; }
+/** True to go where the class stopped, a side number to go there, false when this booklet was not asked for. */
+export function takeCarryOn(buildKey: string): boolean | number { const yes = !!buildKey && carryOnFor === buildKey, side = carryOnSide; carryOnFor = ""; carryOnSide = undefined; return yes ? side ?? true : false; }
 
 /** The class this teacher last taught from a booklet (any of its builds), which Present opens with next time. */
 export function lastClass(resourceId: string) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Library, LibraryFile, Resource } from "./model";
 import { buildAt } from "./present/presentModel";
-import { classPlace, lastTaught, lessonWords, loadClassPlaces, mergeBuilds, nextLesson, starterWords } from "./myClasses";
+import { bookletPdfs, classPlace, lastTaught, lessonBooklet, loadClassPlaces, mergeBuilds, nextLesson, sectionCode, sideWords, starterWords, wholeBooklet } from "./myClasses";
 
 const file = (role: LibraryFile["role"], tag = "a"): LibraryFile => ({ role, format: "pdf", name: `x_${role}.pdf`, bytes: 1, href: `library-data/files/${tag.repeat(64)}/x_${role}.pdf` });
 const res = (over: Partial<Resource>): Resource => ({ id: "r", year: 9, unit: "A7", version: "Main", title: "Gradient", type: "lesson-booklet", status: "ready", updated: "2026-12-01", files: [file("pupil"), file("answers")], history: [], ...over });
@@ -35,7 +35,8 @@ describe("My classes", () => {
     expect(p.newRun).toBeUndefined();
     expect(starterWords(p)).toBe("Today: starter 4 of 6");
     expect(p.lesson).toMatchObject({ side: 6, of: 8, finished: false });
-    expect(lessonWords(p)).toBe("A7.04, stopped at side 6 of 8");
+    expect(sideWords(p.lesson!)).toBe("side 6 of 8");
+    expect(p.lesson).toMatchObject({ code: "A7.04", title: "A7.04" });
     expect(p.next?.id).toBe("a6");
     expect(p.last).toBe("2026-12-12T10:30:00Z");
   });
@@ -45,7 +46,7 @@ describe("My classes", () => {
     expect(p.starter?.done).toBe(true);
     expect(starterWords(p)).toBe("Run finished");
     expect(p.newRun?.id).toBe("y9-new");
-    expect(lessonWords(p)).toBe("A7.04 finished");
+    expect(sideWords(p.lesson!)).toBe("finished");
     expect(p.lesson?.at).toBe(buildAt("2026-11-20", a4.history[0].files));
   });
   it("counts a run's starters from the board copy's sides once Present has saved them", () => {
@@ -59,10 +60,10 @@ describe("My classes", () => {
   });
   it("says what it can for a place saved before side counts, and for a class never taught", () => {
     const p = classPlace(list, "9T", [{ build: key(a4), updated: "2026-12-12T10:30:00Z" }], { lesson: { side: 5, at: "2026-12-12T10:30:00Z", flag: true } }, today);
-    expect(lessonWords(p)).toBe("A7.04, stopped at side 5");
+    expect(sideWords(p.lesson!)).toBe("side 5");
     expect(p.lesson?.finished).toBe(false);
     const none = classPlace(list, "9X", [], {}, today);
-    expect([starterWords(none), lessonWords(none), lastTaught(none.last, today)]).toEqual(["No starter run yet", "Not shown in Present yet", "Not in Present yet"]);
+    expect([starterWords(none), none.lesson, lastTaught(none.last, today)]).toEqual(["No starter run yet", undefined, "Not in Present yet"]);
     // 9X was not one of the classes the Straight lines run was made for.
     expect(none.newRun?.id).toBe("y9-new");
     expect(classPlace(list, "ELC1", [], {}, today).newRun).toBeUndefined();
@@ -89,6 +90,24 @@ describe("My classes", () => {
     const [p] = await loadClassPlaces(list, ["9T"], fetcher, today);
     expect(calls).toHaveLength(3);
     expect(starterWords(p)).toBe("Today: starter 2 of 6");
-    expect(lessonWords(p)).toBe("A7.04, stopped at side 2 of 8");
+    expect(sideWords(p.lesson!)).toBe("side 2 of 8");
+  });
+  it("names a unit booklet's lesson from Present's section, with the next lesson in the same booklet", () => {
+    const p = classPlace(list, "9T", [{ build: key(unitBooklet), updated: "2026-12-12T10:30:00Z" }], { lesson: { side: 23, at: "2026-12-12T10:30:00Z", flag: false, of: 44, lesson: "L4", nextLesson: "L5", nextFrom: 27 } }, today);
+    expect(p.lesson).toMatchObject({ code: "A7.04", title: "A7.04", side: 23, of: 44, nextInBook: { code: "A7.05", side: 27 } });
+    expect(p.next).toBeUndefined();
+    expect(sectionCode(list, unitBooklet, "L9")).toBe("Lesson 9");
+    expect(sectionCode(list, unitBooklet, "Start")).toBeUndefined();
+  });
+  it("finds the PDFs: the teacher's pinned copy, the lesson's own booklet and the whole booklet that holds it", () => {
+    expect(bookletPdfs(a4, {}).pupil?.href).toContain("a".repeat(64));
+    expect(bookletPdfs(a4, { a4: buildAt("2026-11-20", a4.history[0].files) }).pupil?.href).toContain("b".repeat(64));
+    expect(bookletPdfs(a4, { a4: buildAt("2026-11-20", a4.history[0].files) }).answers).toBeUndefined();
+    expect(lessonBooklet(list, unitBooklet, "A7.04")?.id).toBe("a4");
+    expect(lessonBooklet(list, unitBooklet, "Lesson 9")).toBeUndefined();
+    expect(wholeBooklet(list, a4, "A7.04")?.id).toBe("a7b");
+    const parted: Library = { ...list, years: [{ year: 9, sections: [{ name: "Autumn", units: [{ code: "A7", title: "Straight lines", lessons, parts: [{ name: "A7a", from: "A7.03", to: "A7.04" }, { name: "A7b", from: "A7.05", to: "A7.06" }] }] }] }] };
+    expect(wholeBooklet(parted, a4, "A7.04")).toBeUndefined();
+    expect(wholeBooklet(parted, a6, "A7.06")?.id).toBe("a7b");
   });
 });
