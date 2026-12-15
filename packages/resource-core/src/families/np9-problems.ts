@@ -113,9 +113,9 @@ export const fractionShape: QuestionFamily<ShapeValues> = {
     const units = s.unit;
     switch (v.level) {
       case 1:
-        return np9Card(template, { ask: `${intro} Work out the perimeter of the ${s.name}. ${formSentence(ans)}`, picture, full: [line(mixedText(add(L, W)), units, "Length + width =")], frame: "Perimeter = the four sides added.", answer: line(mixedText(ans), units) });
+        return np9Card(template, { ask: `${intro} Work out the perimeter of the ${s.name}. ${formSentence(ans)}`, picture, full: [line(mixedText(add(L, W)), units, "Length + width =")], frame: "Perimeter = the four sides added.", answer: line(mixedText(ans), units, "Perimeter =") });
       case 2:
-        return np9Card(template, { ask: `${intro} Work out the area of the ${s.name}. ${formSentence(ans)}`, picture, full: [line(`${fracText(L)} × ${fracText(W)}`, "", "Area =")], frame: "Area of a rectangle = length × width.", answer: line(mixedText(ans), `${units}²`) });
+        return np9Card(template, { ask: `${intro} Work out the area of the ${s.name}. ${formSentence(ans)}`, picture, full: [line(`${fracText(L)} × ${fracText(W)}`, "", "Length × width =")], frame: "Area of a rectangle = length × width.", answer: line(mixedText(ans), `${units}²`, "Area =") });
       case 3: {
         const A = areaOf(v);
         return np9Card(template, {
