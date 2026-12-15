@@ -2709,5 +2709,430 @@
     "review": null,
     "forTim": [],
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
+  },
+  "a13.01-expand-factorise": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 25,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.02-expression-words": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.03-quadratics": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 5,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.04-difference-of-squares": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.05-shape-expressions": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.06-change-subject": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.07-add-fractions": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 5,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.08-multiply-fractions": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 7,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.09-three-binomials": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.10-surd-brackets": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 25,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.11-factorise-prime-a": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.12-factorise-composite-a": {
+    "version": 2,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 13,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.13-common-bracket": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 16,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.15-simplify-fraction": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 5,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "a13.16-subject-twice": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.03-range": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 19,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.04-mean": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 24,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.05-mode": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.06-median": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 21,
+      "compared": 25
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.07-frequency-table": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.08-mean-frequency": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 4,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.09-mode-frequency": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.10-range-spread": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 5,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.11-compare-data": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
+  },
+  "sp1.12-median-frequency": {
+    "version": 1,
+    "date": "2026-12-13",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 14,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-13"
+    },
+    "forTim": []
   }
 }

@@ -39,6 +39,11 @@ describe("keepTogether edge cases (review, 15 Nov 2026)", () => {
     expect(kept("It is  6")).toBe("It is·6");
     expect(kept(" It is 6 ")).toBe(" It is·6 ");
   });
+  it("keeps a list's wide gaps after commas, the last one too (N47)", () => {
+    expect(kept("36,   43,   18,  \u00a045")).toBe("36,   43,   18,  ·45");
+    const line = wrap(keepTogether("36,   43,   18,  \u00a045"), 4, 1000).flat().map((r) => r.text).join("");
+    expect(line.split(",").slice(1).map((p) => p.match(/^[ \u00a0]*/)![0].length)).toEqual([3, 3, 3]);
+  });
   it("caps a glued run by its printed width as well as its length", () => {
     const glued = keepTogether("Work out 123456 + 234567 = 358023");
     const widest = Math.max(...glued.split(" ").map((w) => wrap(w, 11 * (25.4 / 72), 1000, "bold")[0].reduce((t, r) => t + r.text.length, 0)));

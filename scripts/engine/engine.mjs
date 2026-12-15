@@ -153,12 +153,12 @@ if (cmd === "list") {
     writeFileSync(join(dir, "report.md"), e.reportMarkdown(report) + "\n");
     if (!flags["no-pdf"]) {
       // Blind sheet (pupil copy, Q1..Qn, no levels or seeds) for the solver; the key stays out of its folder.
-      const blind = e.blindSheet(f, { perLevel: flags.blind ? Number(flags.blind) : 5, templates });
+      const blind = e.blindSheet(f, { perLevel: flags.blind ? Number(flags.blind) : 5, templates, year: flags.year ? Number(flags.year) : undefined });
       mkdirSync(join(dir, "solver"), { recursive: true });
       writeFileSync(join(dir, "solver", "questions.pdf"), await e.worksheetPdf(e.renderBooklet(blind.booklet, { view: "pupil", style: "mathsdock" }).pages, "Questions", fonts));
       writeFileSync(join(dir, "solver-key.json"), JSON.stringify({ family: f.id, version: f.version, questions: blind.key }, null, 2) + "\n");
       // Review sheet: 10 a level, answers showing, headed with level and seed.
-      const review = e.renderBooklet(e.sampleSheet(f, { perLevel: flags.review ? Number(flags.review) : 10, templates, seedPrefix: "sheet" }), { view: "answers", style: "mathsdock" });
+      const review = e.renderBooklet(e.sampleSheet(f, { perLevel: flags.review ? Number(flags.review) : 10, templates, seedPrefix: "sheet", year: flags.year ? Number(flags.year) : undefined }), { view: "answers", style: "mathsdock" });
       writeFileSync(join(dir, "review-sheet.pdf"), await e.worksheetPdf(review.pages, `${f.title} samples`, fonts));
       const count = Object.keys(blind.key).length;
       writeFileSync(join(dir, "solver", "PROMPT.md"), readFileSync(join(root, "scripts/engine/prompts/solver.md"), "utf8") +
