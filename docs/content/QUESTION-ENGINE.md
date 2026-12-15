@@ -257,6 +257,11 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `np3.13-check-answer` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
 | `np3.13-estimate` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps · 4 A number under 1 | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
 | `np3.13-wrong-step` | NP3.13 | 1 Products · 2 Dividing by a whole number · 3 Two steps | new (engine-first NP3, Year 7, 12 Dec 2026; number lines by the number line tool; automated sign-off) |
+| `np5.08-share-ratio` | NP5.08 | 1 Two parts · 2 Three parts · 3 The difference given | new (Year 9 starter run 4, 14 Dec 2026: retrieval of high-value Foundation skills; one labelled answer line a person; automated sign-off, 2 rounds) |
+| `np2.10-metric-units` | NP2.10 | 1 Into a smaller unit · 2 Into a bigger unit · 3 Decimals into a smaller unit · 4 Small answers · 5 Hours and minutes | new (Year 9 starter run 4; digit strings against exact division; automated sign-off, 2 rounds) |
+| `np6.09-percent-change` | NP6.09 | 1 Multiples of 10% · 2 With 5% · 3 With 1% | new (Year 9 starter run 4; the multiplier against the 10%, 5%, 1% pieces; automated sign-off, 2 rounds) |
+| `gm7.10-polygon-angles` | GM7.10 | 1 Triangle · 2 Quadrilateral · 3 Isosceles triangle | new (Year 9 starter run 4; construction-tool sketch with the angles it states, not accurately drawn; no two angle labels closer than 10 mm, 9.5 mm on a quadrilateral, which keeps its booklet size in a starter; automated sign-off, 3 rounds) |
+| `a6.09-form-equation` | A6.09 | 1 Perimeter of a triangle · 2 Perimeter of a rectangle · 3 Angles in a triangle · 4 Angles in a quadrilateral | new (Year 9 starter run 4; the context in words, no picture; automated sign-off) |
 
 **Help that fades (B12).** The NP17.01 to NP17.06 ratio-table families take `help` through the template:
 `eng.card(family, level, seed, template={"title": "", "items": [], "help": "headings"})`. `"full"` (the default, and
@@ -361,6 +366,8 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   accurately drawn"; shapes pupils measure or draw on stay true size. First forms: GM2 naming and notation (triangles
   and quadrilaterals, sketched no taller than 1.3 cm, the question in the card's header strip); NP3 rounding (numbers
   on one line, no working space), rounding mistakes (the claim in one line) and ordering (answer boxes three to a row).
+  Year 9 run 4 (14 Dec 2026) added starter forms to the five families above and to `np17.02-speed` (the question and
+  its answer line, no ratio table: pupils draw their own in the working space).
   Fit after these (every card also checked against the card schema, so it reopens): 168 family levels fit a six-question slot and 11 more fit only a four-question slot (was 133 and 18).
   Second forms (Tim asked for ratio tables, number lines and frequency trees, 13 Dec 2026): NP3.03 decimal number lines
   where pupils read an arrow (levels 1, 2 and 4) draw the line 6 cm long instead of 8.5 cm when it has at most 10

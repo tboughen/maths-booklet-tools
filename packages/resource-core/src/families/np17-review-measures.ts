@@ -13,6 +13,7 @@
 import type { QuestionFamily } from "../engine/family";
 import { add, compare, div, frac, mul, type Fraction } from "../engine/fraction";
 import { answerLine, card, num, working } from "./gm8-helpers";
+import { starterOf } from "./a4-helpers";
 import { cell, clock, dec, h, isShort, step, t, table, withHelp } from "./np17-review-helpers";
 
 const F = (n: number, d = 1) => frac(n, d);
@@ -185,6 +186,9 @@ export const speedDistanceTime: QuestionFamily<SpeedValues> = withHelp({
   version: 1,
   objective: "NP17.02",
   title: "Speed, distance and time",
+  // Silent starters (Year 9 run 4, 14 Dec 2026): the question and an answer line, no ratio table (its blank paper is
+  // taller than a starter slot); pupils draw their own table in the working space.
+  starterForm: true,
   levels: [
     { level: 1, name: "Find the speed", adds: "Distance and time given: scale the time to 1 hour." },
     { level: 2, name: "Find the distance", adds: "Speed and time given: from 1 hour, scale to the time." },
@@ -233,11 +237,16 @@ export const speedDistanceTime: QuestionFamily<SpeedValues> = withHelp({
   key: (v) => `${v.mode}|${v.s}|${v.q}`,
   features: (v) => ({ mode: v.mode, mover: MOVERS_KMH[v.who][0], time: v.q % 4 === 0 ? "whole" : v.q % 2 === 0 ? "half" : "quarter" }),
 
-  card(v) {
+  card(v, template) {
     const [who, verb] = MOVERS_KMH[v.who];
     const hrs = hoursOf(v), d = distOf(v);
     const pro = who.startsWith("A ") ? "its" : ["Mia", "Jess"].includes(who) ? "her" : "his";
     const thing = who.startsWith("A ") ? `the ${who.slice(2)}` : who;
+    if (starterOf(template)) {
+      if (v.mode === "speed") return card([t(`${who} ${verb} ${dec(d)} km in ${hoursText(hrs)}. Work out ${pro} average speed.`), working(10), answerLine(String(v.s), " km/h", "Speed =")]);
+      if (v.mode === "distance") return card([t(`${who} ${verb} at ${v.s} km/h for ${hoursText(hrs)}. How far does ${thing} go?`), working(10), answerLine(dec(d), " km", "Distance =")]);
+      return card([t(`${who} ${verb} ${dec(d)} km at ${v.s} km/h. How many hours does this take?`), working(10), answerLine(dec(hrs), " hours", "Time =")]);
+    }
     if (v.mode === "speed")
       return card([
         t(`${who} ${verb} ${dec(d)} km in ${hoursText(hrs)}. Work out ${pro} average speed.`),
