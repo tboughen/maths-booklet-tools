@@ -31,6 +31,9 @@
 .qb-app input[type=checkbox], .qb-app input[type=radio] { accent-color: #0f62fe; width: 18px; height: 18px; vertical-align: middle; flex-shrink: 0; }
 .qb-primary { background: #0f62fe; border-color: #0f62fe; color: #fff; }
 .qb-primary:hover:not(:disabled) { background: #0043ce; color: #fff; }
+/* Every button that opens full-screen Present is navy like its ribbon, with the MonitorPlay icon (Tim, 14 Dec 2026). */
+.qb-present { background: var(--md-navy); border-color: var(--md-navy); color: #fff; }
+.qb-present:hover:not(:disabled) { background: #0f2a48; color: #fff; }
 .qb-search-form { display: flex; gap: 8px; width: min(530px, 100%); }
 .qb-topic { margin-bottom: 16px; }
 .qb-topic h1 { margin: 0; }

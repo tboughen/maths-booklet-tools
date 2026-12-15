@@ -6,7 +6,7 @@
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, Maximize2, Minus, Pencil, Plus, Presentation, RotateCcw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, MonitorPlay, Minus, Pencil, Plus, Presentation, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
 import { AnnotationBar } from "../../bank/AnnotationBar";
 import type { RailPlace } from "../../bank/railPlace";
@@ -768,7 +768,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
         {next && <button type="button" className="qb-button present-next" onClick={goNext} title={build.resource.starter ? "Go to the lesson · L" : "Back to the starter · S"}>{build.resource.starter ? <ArrowRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}{nextLabel}</button>}
         {copySwitch}
         <a className="qb-button" href={buildUrl(file)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden="true" />{showAnswers ? "Answers PDF" : "Pupil PDF"}</a>
-        <button type="button" className="qb-button qb-primary" disabled={!ready} onClick={() => enterDisplay(backOffer > 0)}><Maximize2 size={16} aria-hidden="true" />Display</button>
+        <button type="button" className="qb-button qb-present" disabled={!ready} onClick={() => enterDisplay(backOffer > 0)}><MonitorPlay size={16} aria-hidden="true" />Present</button>
       </header>}
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
@@ -899,7 +899,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               <dt>1–8</dt><dd>colour</dd>
               <dt>T</dt><dd>teacher notes</dd>
               <dt>N</dt><dd>quick feedback note</dd>
-              <dt>Esc</dt><dd>pen down, then leave Display</dd>
+              <dt>Esc</dt><dd>pen down, then leave Present</dd>
             </dl>
           </details>
           {mismatch && <p className="present-warning" role="status">The answers copy has a different number of pages, so ink may not line up when you switch.</p>}
