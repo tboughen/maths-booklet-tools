@@ -50,6 +50,11 @@ test("a year shows rings in teaching order and a unit shows its parts, versions,
   await expect(units.getByRole("heading", { name: "Autumn term (estimate)" })).toBeVisible();
   await expect(units.locator(".library-unit-code").nth(1)).toHaveText("NP13");
   await expect(units.getByRole("button", { name: /^NP14/ })).toHaveClass(/is-empty/);
+  // A unit with nothing made keeps its grey wheel, one segment a planned lesson, on a dashed card (Tim, 15 Dec 2026, option B).
+  const quiet = units.locator(".library-unit.is-quiet").first();
+  await expect(quiet.locator(".library-ring")).toBeVisible();
+  await expect(quiet.locator(".library-unit-meta")).toHaveText(/^(\d+ lessons? planned|Nothing yet)$/);
+  expect(await quiet.evaluate((b) => getComputedStyle(b).borderTopStyle)).toBe("dashed");
   const a7 = units.getByRole("button", { name: /^Now A7/ });
   await expect(a7).toContainText("1 feedback");
   await expect(a7.locator(".library-pills")).toHaveText("Foundation");

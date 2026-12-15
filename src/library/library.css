@@ -39,12 +39,9 @@
 .resource-library .library-section h3 em, .resource-library .library-line-head small { font-size: var(--md-text-xs); font-weight: 400; color: var(--md-ink-3); }
 .library-units > .library-section:first-of-type h3 { margin-top: 2px; }
 .resource-library .library-line-head { margin: 14px 0 6px; font-size: var(--md-text-md); }
-/* A unit with nothing made or asked for is one quiet dashed line, so units with booklets stand out (Tim, 14 Dec 2026). */
-.library-unit.is-quiet { grid-template-columns: minmax(0, 1fr); padding: 8px 12px; border-style: dashed; border-color: var(--md-line-strong); }
-.library-unit.is-quiet .library-ring, .library-unit.is-quiet .library-unit-meta { display: none; }
-.library-unit.is-quiet .library-unit-text { display: block; }
-.library-unit.is-quiet .library-unit-code { display: inline; margin-right: 6px; }
-.library-unit.is-quiet .library-unit-title { display: inline; font-weight: 500; font-size: var(--md-text-sm); }
+/* A unit with nothing made or asked for: same size and grey wheel as a built unit, on a dashed card in grey text, so the plan reads at a glance and built units still stand out (Tim, 15 Dec 2026, option B). */
+.library-unit.is-quiet { border-style: dashed; border-color: var(--md-line-strong); }
+.library-unit.is-quiet .library-unit-title { font-weight: 500; color: var(--md-ink-2); }
 .resource-library h3 em { font-style: normal; font-weight: 400; text-transform: none; letter-spacing: 0; }
 .library-unit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; align-items: start; }
 .library-unit { position: relative; display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center; text-align: left; padding: 10px 12px; background: var(--md-paper); border: 1px solid var(--md-line); border-radius: var(--md-radius-card); font: inherit; color: var(--md-ink); cursor: pointer; }
