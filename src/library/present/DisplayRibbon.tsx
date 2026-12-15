@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type WheelEvent } from "react";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Clock, Eye, GripVertical, LogOut, MoreHorizontal, Pencil, Printer, Undo2, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Eye, GripVertical, LogOut, Maximize, MessageSquare, MoreHorizontal, Pencil, Printer, Undo2, X } from "lucide-react";
 import type { BookletSection } from "./presentModel";
 import { clock, lessonStep, QUICK_MINUTES, sectionAt, startsSection, wheelSlots } from "./ribbonParts";
 import type { DisplayClock } from "./useDisplayClock";
@@ -17,14 +17,21 @@ import type { DisplayClock } from "./useDisplayClock";
  * or pauses the clock (on release, never while dragging). Folded or open is kept on this device.
  * One way round every level (Tim, 9 Dec 2026, docs/tools/PRESENT-BOOKLETS.md "Getting around"): the ribbon is home.
  * Its top names the lesson (A7.03), and with a board open the board's Model and Whiteboards ticks sit indented under
- * it. The wheels are labelled PAGE and LESSON, and rest while a board is open. Back, shaped like Exit with a white
- * edge, sits just above the pen and goes up exactly one level (Escape does the same); Exit stays at the foot.
+ * it. The wheels are labelled PAGE and LESSON, and rest while a board is open.
+ * Back has a fixed place of its own just above the line over Exit (Tim, 15 Dec 2026), shaped like Exit with a white
+ * edge: on Model, Whiteboards and live tools it goes up exactly one level (Escape does the same); on a page, with
+ * nothing to go back to, the same place shows a faint dashed Back that does nothing, so no button ever appears or
+ * disappears under the hand. The pen, ⋯ and Show answers sit above it and never move.
+ * Present opens straight from the library (Tim, 15 Dec 2026, docs/tools/PRESENT-BOOKLETS.md): tapping the lesson code
+ * opens the lesson card (class, version, teacher notes); tapping the page you're on in the Page wheel opens All pages;
+ * a quiet lilac Feedback icon sits well above the pen, past a gap and a line, and opens the feedback card for pinning
+ * comments on the page. A small lilac dot on it says comments are waiting to be sent.
  */
 const FOLD_KEY = "present-starter-strip";
 /** A click on the ribbon leaves focus where it was, so Space next starts the clock rather than pressing that button again. */
 const keepFocus = (e: MouseEvent) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); };
 const readFolded = () => { try { return localStorage.getItem(FOLD_KEY) === "folded"; } catch { return false; } };
-type Popup = "tray" | "clock" | "wheel" | null;
+type Popup = "tray" | "clock" | "wheel" | "lesson" | "pages" | null;
 /** A board open over the page: the way back to it, and the Model board's two ticks (at least one stays on). */
 export type RibbonBoard = {
   back: () => void; backLabel: string;
@@ -65,12 +72,27 @@ type Props = {
   code?: string;
   /** A board open over the page. */
   board?: RibbonBoard;
+  /** The lesson card (class, version, teacher notes), opened by tapping the code. */
+  lessonCard?: ReactNode;
+  /** All pages as small pictures, opened by tapping the page you're on in the Page wheel. */
+  allPages?: ReactNode;
+  /** Feedback: its card stays open while comments are pinned on the page (a tap on the page drops a pin, never closes
+   *  it); `waiting` shows the dot. */
+  feedback?: { open: boolean; toggle: () => void; waiting: boolean; card: ReactNode };
+  /** Not in full screen (opened from a link, or the browser's Esc): ⋯ offers it again. */
+  fullscreen?: { on: boolean; enter: () => void };
+  /** Counts up each time something outside asks for the lesson card (the opening note's Change). */
+  lessonAsk?: number;
+  /** Exit with comments not sent asks once, beside Exit. */
+  exitAsk?: ReactNode;
 };
 
-type WheelProps = { name: string; count: number; index: number; label: (i: number) => string; aria: (i: number) => string; breakBefore: (i: number) => boolean; pick: (i: number) => void; step: (d: number) => void };
+type WheelProps = { name: string; count: number; index: number; label: (i: number) => string; aria: (i: number) => string; breakBefore: (i: number) => boolean; pick: (i: number) => void; step: (d: number) => void;
+  /** The pill in the middle opens a card (All pages): it carries that card's name, so it toggles the card itself. */
+  here?: { popup: string; label: string } };
 
 /** Five pills around the current one, all the same size in both wheels; the wheel or a vertical drag steps it. */
-function Wheel({ name, count, index, label, aria, breakBefore, pick, step }: WheelProps) {
+function Wheel({ name, count, index, label, aria, breakBefore, pick, step, here }: WheelProps) {
   const acc = useRef(0), drag = useRef<{ y: number; id: number } | null>(null), dragged = useRef(false);
   const onWheel = (e: WheelEvent) => {
     acc.current += e.deltaY;
@@ -93,13 +115,13 @@ function Wheel({ name, count, index, label, aria, breakBefore, pick, step }: Whe
       {s.offset > -2 && <span className={`present-wheel-gap${s.lineBefore ? " is-line" : ""}`} aria-hidden="true" />}
       {s.index === null
         ? <span className="present-wheel-pill is-empty" data-offset={Math.abs(s.offset)} aria-hidden="true" />
-        : <button type="button" className="present-wheel-pill" data-offset={Math.abs(s.offset)} data-long={label(s.index).length > 2 || undefined} aria-pressed={s.offset === 0} aria-label={aria(s.index)} onClick={() => { if (!dragged.current) pick(s.index!); }}>{label(s.index)}</button>}
+        : <button type="button" className="present-wheel-pill" data-offset={Math.abs(s.offset)} data-long={label(s.index).length > 2 || undefined} aria-pressed={s.offset === 0} aria-label={s.offset === 0 && here ? `${aria(s.index)}. ${here.label}` : aria(s.index)} data-popup={s.offset === 0 && here ? here.popup : undefined} onClick={() => { if (!dragged.current) pick(s.index!); }}>{label(s.index)}</button>}
     </div>)}
     </div>
   </div>;
 }
 
-export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo, answers, canAnswer, setAnswers, annotating, toggleAnnotate, next, print, printError, overlays, zoom, clock: c, exit, code, board }: Props) {
+export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo, answers, canAnswer, setAnswers, annotating, toggleAnnotate, next, print, printError, overlays, zoom, clock: c, exit, code, board, lessonCard, allPages, feedback, fullscreen, exitAsk, lessonAsk = 0 }: Props) {
   const [folded, setFolded] = useState(readFolded);
   const [popup, setPopup] = useState<Popup>(null);
   const popupBox = useRef<HTMLDivElement>(null);
@@ -109,6 +131,7 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
   const [aim, setAim] = useState<number | null>(null);
   // A print error stays until it is closed or the next print.
   const [closedError, setClosedError] = useState("");
+  useEffect(() => { if (lessonAsk) { setFolded(false); setPopup("lesson"); } }, [lessonAsk]);
   useEffect(() => { try { localStorage.setItem(FOLD_KEY, folded ? "folded" : "open"); } catch { /* Only a convenience. */ } }, [folded]);
   useEffect(() => {
     if (aim === null) return;
@@ -128,6 +151,8 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
     const away = (e: PointerEvent) => {
       const t = e.target as HTMLElement;
       if (popupBox.current?.contains(t) || t.closest?.(`[data-popup="${popup}"]`)) return;
+      // Inside the feedback card (open beside it), a tap is for the feedback card.
+      if (t.closest?.(".present-feedback-card")) return;
       setPopup(null);
       if (self.current?.contains(t) || boardBox.current?.contains(t)) return;
       // On the page, the closing tap does nothing else: no ink, no link opened, no pin dropped.
@@ -200,7 +225,8 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
     {sections && here >= 0 && <Wheel name="Lesson" count={sections.length} index={here} label={(i) => sections[i].label} aria={(i) => sections[i].title}
       breakBefore={() => true} pick={(i) => jump(sections[i].from)} step={(d) => aimAt(lessonStep(sections, shownPage, d))} />}
     <Wheel name="Page" count={pages} index={shownPage - 1} label={(i) => String(i + 1)} aria={(i) => `Page ${i + 1}`}
-      breakBefore={(i) => startsSection(sections, i + 1)} pick={(i) => jump(i + 1)} step={(d) => aimAt(shownPage + d)} />
+      breakBefore={(i) => startsSection(sections, i + 1)} pick={(i) => (i + 1 === shownPage && allPages ? togglePopup("pages") : jump(i + 1))} step={(d) => aimAt(shownPage + d)}
+      here={allPages ? { popup: "pages", label: "Show all pages" } : undefined} />
   </div>;
 
   const clockCard = <div ref={popupBox} className="present-ribbon-tray present-clock-card" role="group" aria-label="Clock">
@@ -238,7 +264,9 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
   return (
     <aside ref={self} className={`present-ribbon${folded ? " is-folded" : ""}`} data-done={c.done || undefined} aria-label="Present controls" onMouseDown={keepFocus}>
       {!folded && <div className="present-ribbon-panel">
-        {code && <span className="present-ribbon-code">{code}</span>}
+        {code && (lessonCard
+          ? <button type="button" className="present-ribbon-code" data-popup="lesson" aria-expanded={popup === "lesson"} aria-label={`${code}. Class, version and teacher notes`} title="Class, version and teacher notes" onClick={() => togglePopup("lesson")}>{code}<ChevronDown size={16} aria-hidden="true" /></button>
+          : <span className="present-ribbon-code">{code}</span>)}
         {modes && <div className="present-ribbon-ticks" role="group" aria-label="Board">
           {tick("Model", modes.model, modes.canModel, () => modes.set(!modes.model, modes.boards))}
           {tick("Whiteboards", modes.boards, modes.canBoards, () => modes.set(modes.model, !modes.boards))}
@@ -263,11 +291,17 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
               </button>}
         </>}
         <span className="present-ribbon-gap" />
-        {board && <button type="button" className="present-ribbon-back" aria-label={board.backLabel} title={`${board.backLabel} · Esc`} onClick={board.back}><Undo2 size={18} aria-hidden="true" />Back</button>}
+        {feedback && <>
+          <button type="button" className="present-ribbon-feedback" aria-pressed={feedback.open} aria-label={feedback.waiting ? "Feedback, comments waiting to be sent" : "Feedback"} title="Feedback" onClick={feedback.toggle}><MessageSquare size={20} aria-hidden="true" />{feedback.waiting && <span className="present-ribbon-dot" aria-hidden="true" />}</button>
+          <span className="present-ribbon-rule is-quiet" aria-hidden="true" />
+        </>}
         <button type="button" aria-pressed={annotating} aria-label="Annotate" title="Annotate · P" onClick={toggleAnnotate}><Pencil size={20} aria-hidden="true" /></button>
         {next && <button type="button" aria-label={next.label} title={next.title} onClick={next.go}><ArrowRight size={20} aria-hidden="true" /></button>}
         {(kind !== "live" || overlays) && <button type="button" data-popup="tray" aria-label="More" aria-expanded={popup === "tray"} title="More" onClick={() => togglePopup("tray")}><MoreHorizontal size={20} aria-hidden="true" /></button>}
         {kind !== "live" && <button type="button" className="present-ribbon-eye" aria-pressed={answers} disabled={!canAnswer} aria-label={answers ? "Hide answers" : "Show answers"} title={canAnswer ? `${answers ? "Hide" : "Show"} answers · A` : "No answers copy"} onClick={() => setAnswers(!answers)}><Eye size={22} aria-hidden="true" /></button>}
+        {board
+          ? <button type="button" className="present-ribbon-back" aria-label={board.backLabel} title={`${board.backLabel} · Esc`} onClick={board.back}><Undo2 size={18} aria-hidden="true" />Back</button>
+          : <button type="button" className="present-ribbon-back is-idle" disabled aria-label="Back (nothing to go back to)" title="Back goes back from a board"><Undo2 size={18} aria-hidden="true" />Back</button>}
         <span className="present-ribbon-rule" aria-hidden="true" />
         <button type="button" className="present-ribbon-exit" aria-label="Exit Present" title="Exit Present · Esc" onClick={exit}><LogOut size={18} aria-hidden="true" />Exit</button>
       </div>
@@ -275,7 +309,15 @@ export function DisplayRibbon({ kind, pages, numbers = [], sections, page, goTo,
         {overlays}
         {zoom}
         {print && <button type="button" onClick={() => { setPopup(null); print(); }}><Printer size={16} aria-hidden="true" />Print, twice on A4</button>}
+        {fullscreen && !fullscreen.on && <button type="button" onClick={() => { setPopup(null); fullscreen.enter(); }}><Maximize size={16} aria-hidden="true" />Full screen</button>}
       </div>}
+      {popup === "lesson" && lessonCard && <div ref={popupBox} className="present-ribbon-tray present-lesson-card" role="group" aria-label="This lesson">{lessonCard}</div>}
+      {popup === "pages" && allPages && <div ref={popupBox} className="present-ribbon-tray present-pages-card" role="group" aria-label="All pages" onClick={(e) => { if ((e.target as HTMLElement).closest(".present-thumb")) setPopup(null); }}>
+        <div className="present-card-head"><b>All pages</b><button type="button" aria-label="Close" title="Close" onClick={() => setPopup(null)}><X size={16} aria-hidden="true" /></button></div>
+        {allPages}
+      </div>}
+      {exitAsk && <div className="present-exit-ask" role="alertdialog" aria-label="Comments not sent">{exitAsk}</div>}
+      {feedback?.open && <div className="present-ribbon-tray present-feedback-card" role="group" aria-label="Feedback">{feedback.card}</div>}
       {popup === "clock" && clockCard}
       {popup === "wheel" && <div ref={popupBox} className="present-wheel-card" role="group" aria-label="Lesson and page">{wheels}</div>}
       {c.board && <div ref={boardBox} className="present-board-clock" data-done={c.done || undefined} style={{ left: boardAt.x, top: boardAt.y }} onPointerMove={slide} onPointerUp={drop} onPointerCancel={drop}>
