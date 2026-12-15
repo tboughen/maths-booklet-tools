@@ -9,7 +9,8 @@ export function PageHeading({
   children,
 }: {
   title: string;
-  description: string;
+  /** Left out where the page speaks for itself (the Resource library, Tim 15 Dec 2026). */
+  description?: string;
   children?: ReactNode;
 }) {
   // On a diagram tool's page the heading is also the way to every other tool.
@@ -25,7 +26,7 @@ export function PageHeading({
         {resourceCopyId && (
           <span className="worked-copy-badge">{embeddedInBooklet ? "Copy for the booklet card" : "Separate worked copy"}</span>
         )}
-        <p>{description}</p>
+        {description && <p>{description}</p>}
       </div>
       {children && <div className="page-heading-actions">{children}</div>}
     </div>

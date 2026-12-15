@@ -152,12 +152,14 @@ Mock-ups https://claude.ai/artifact/KqyjeX47LrqrX54Jk9UCPM (Tim chose A, the lib
 feedback on the live strip https://claude.ai/artifact/4Ckmfmzr8VxK2JsrPjJaAR (Tim: "both", with a switch). Code:
 `src/library/myClasses.ts` and `src/library/MyClassesStrip.tsx`.
 
-- A **My classes** strip sits at the top of the Resource library's shelves for the classes the teacher has for this
+- A **My classes** strip sits at the top of the Resource library, under the heading and above the search bar (round 4,
+  https://claude.ai/artifact/LAhGmnsAuBPCQTn3wgM8PU, Tim chose A; the page has no subtitle now), in the Shelves view, for the classes the teacher has for this
   school year in Settings › My classes (none for guest teachers). With no classes it is folded to one line with
   **Open Settings**; with classes it is open. **Fold away** is remembered in the browser (`mathsdock.myClassesFolded`).
 - Two views, switched by **Table | Class tabs** and remembered (`mathsdock.myClassesView`, the tab in
-  `mathsdock.myClassesTab`): the **Table** has a row per class (Class, Silent starter, Booklet lesson), so the whole
-  day shows at once, each cell with a **PDF ▾** menu; **Class tabs** show one class (the selected tab filled navy) with
+  `mathsdock.myClassesTab`): the **Table** has a row per class, laid out like a class tab (the class pill, then the
+  Silent starter and Booklet lesson side by side under small labels, no table lines), so the whole day shows at once,
+  each with a **PDF ▾** menu; **Class tabs** show one class (the selected tab filled navy) with
   every PDF as its own button. Buttons sit beside the starter or lesson they open, in the library's own styles.
 - Each class reads the same places Present saves (this browser's copy and the site's, the newer wins): one list call
   and at most two record reads a class, again each time Present closes. Nothing new is stored on the site and no one
