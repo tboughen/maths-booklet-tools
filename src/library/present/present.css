@@ -288,3 +288,45 @@
 /* Construction tools walking through a Model board step (constructionTools.ts, ToolsOverlay.tsx): over everything, never in the way. */
 .present-construction-tools { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 40; overflow: visible; }
 @media print { .present-construction-tools { display: none !important; } }
+
+/* Fixed Back slot above the line (Tim, 15 Dec 2026): on a page it is a faint dashed outline that does nothing. */
+.present-ribbon .present-ribbon-back.is-idle, .present-ribbon .present-ribbon-back.is-idle:disabled { border-style: dashed; border-color: rgba(255, 255, 255, .5); opacity: .28; }
+/* The lesson code opens the lesson card: it looks like the code, with a small arrow. */
+.present-ribbon button.present-ribbon-code { justify-content: flex-start; gap: 4px; min-height: 0; padding: 0 8px; border-radius: 6px; color: #fff; font-size: 1.45rem; font-weight: 800; line-height: 1.15; opacity: 1; }
+.present-ribbon button.present-ribbon-code svg { flex: none; opacity: .7; }
+/* Feedback (Tim, 15 Dec 2026): a quiet lilac icon, the weight of ⋯ and the eye, well above the pen past a gap and a
+   line; a small lilac dot when comments wait to be sent. Never a fill: it is on screen while a class is taught. */
+.present-ribbon button.present-ribbon-feedback { position: relative; color: #c4b5fd; opacity: .9; }
+.present-ribbon button.present-ribbon-feedback[aria-pressed="true"] { background: rgba(196, 181, 253, .18); color: #ddd6fe; }
+.present-ribbon-dot { position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #c4b5fd; }
+.present-ribbon-rule.is-quiet { height: 64px; }
+/* The lesson card, All pages and the feedback card open beside the ribbon like the tray. */
+.present-ribbon-tray.present-lesson-card { top: 12px; bottom: auto; width: 340px; max-height: calc(100% - 24px); overflow: auto; }
+.present-ribbon-tray.present-pages-card { top: 12px; bottom: 12px; width: min(480px, 60vw); overflow: auto; align-content: start; }
+.present-ribbon-tray.present-feedback-card { top: 72px; bottom: auto; width: 360px; max-height: calc(100% - 84px); overflow: auto; }
+.present-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 1rem; }
+.present-ribbon .present-ribbon-tray .present-card-head button { min-height: 32px; min-width: 32px; padding: 0; border: 0; justify-content: center; }
+.present-ribbon-tray .present-card-label { font-size: .72rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #56657a; }
+.present-ribbon-tray .present-hint { margin: 0; font-size: .82rem; color: #56657a; }
+.present-ribbon-tray .present-recent { display: flex; flex-wrap: wrap; gap: 6px; }
+.present-ribbon .present-ribbon-tray .present-recent button { min-height: 36px; justify-content: center; }
+.present-ribbon-tray .present-class-form { display: flex; gap: 6px; }
+.present-ribbon-tray .present-class-form input { flex: 1; min-width: 0; min-height: 36px; padding: 0 8px; border: 1px solid #cbd3dc; border-radius: 8px; font: inherit; }
+.present-ribbon-tray .present-version select { width: 100%; min-height: 36px; margin-top: 4px; border: 1px solid #cbd3dc; border-radius: 8px; font: inherit; }
+.present-ribbon .present-ribbon-tray .library-link { min-height: 0; padding: 0; border: 0; color: #1d4ed8; text-decoration: underline; justify-content: flex-start; }
+.present-ribbon-tray .present-sides { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.present-ribbon .present-ribbon-tray .present-thumb { display: block; min-height: 0; min-width: 0; padding: 0; border: 1px solid #bac6d3; background: #fff; color: #536579; opacity: 1; font-size: 12px; }
+.present-ribbon .present-ribbon-tray .present-thumb[aria-current=true] { border-color: var(--md-blue, #0f62fe); box-shadow: 0 0 0 2px var(--md-blue, #0f62fe); }
+.present-ribbon-tray textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #cbd3dc; border-radius: 8px; font: inherit; resize: vertical; }
+.present-ribbon .present-ribbon-tray .present-pin-head button { min-height: 28px; min-width: 28px; padding: 0 6px; }
+.present-ribbon .present-ribbon-tray .present-feedback-send { background: #6d28d9; border-color: #6d28d9; color: #fff; justify-content: center; }
+/* The note across the top as Present opens: which class, and where it opened; it fades after a few seconds. */
+.present-open-note { position: absolute; top: 14px; left: 50%; z-index: 40; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; max-width: calc(100% - 32px); padding: 8px 10px 8px 18px; border-radius: 999px; background: #173c65; color: #fff; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); animation: present-note-in .2s ease-out; }
+.present-open-note button { min-height: 32px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px; background: transparent; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.present-open-note.is-fading { opacity: 0; transition: opacity .6s; pointer-events: none; }
+@keyframes present-note-in { from { opacity: 0; transform: translate(-50%, -6px); } }
+@media (prefers-reduced-motion: reduce) { .present-open-note { animation: none; } .present-open-note.is-fading { transition: none; } }
+/* Exit with comments not sent: one question, beside Exit. */
+.present-exit-ask { position: absolute; right: calc(100% + 8px); bottom: 12px; z-index: 31; width: 320px; display: grid; gap: 10px; padding: 14px; border-radius: 10px; background: #fff; color: #14202e; box-shadow: 0 6px 28px rgba(24, 50, 78, .3); }
+.present-exit-ask p { margin: 0; }
+.present-exit-ask div { display: flex; flex-wrap: wrap; gap: 6px; }

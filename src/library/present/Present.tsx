@@ -1,12 +1,14 @@
 /**
  * Present a booklet from the Resource library (docs/tools/PRESENT-BOOKLETS.md, Tim's option A, 28 Nov 2026):
  * the delivered PDF sides in one scrolling column on a light surround that is writable too, with the Question
- * Bank's pen rail, zoom, coloured overlays and Display. Pupil | Answers swaps the page underneath: the answers copy
+ * Bank's pen rail, zoom and coloured overlays. Pupil | Answers swaps the page underneath: the answers copy
  * has the pupil copy's layout, so the ink on a side stays put. Ink is screen-only and never reaches a download.
+ * Since 15 Dec 2026 it opens straight into the full-screen ribbon (Tim): the lesson card (Class, Version, Teacher
+ * notes) is behind the lesson code, All pages behind the page you're on, feedback behind the lilac icon.
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ArrowLeft, ArrowRight, ChevronLeft, Download, LoaderCircle, Map as MapIcon, MonitorPlay, Minus, Pencil, Plus, Presentation, RotateCcw, X } from "lucide-react";
+import { ChevronLeft, LoaderCircle, Map as MapIcon, Minus, Plus, Presentation, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
 import { AnnotationBar } from "../../bank/AnnotationBar";
 import type { RailPlace } from "../../bank/railPlace";
@@ -233,14 +235,10 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const [zoom, setZoom] = useState(1);
   const [overlay, setOverlay] = useState<Overlay>(overlayPreference);
   useEffect(() => { try { localStorage.setItem("qb-overlay", overlay); } catch { /* Optional device preference, shared with the Question Bank. */ } }, [overlay]);
-  const [display, setDisplay] = useState(false);
-  const displayRef = useRef(display); displayRef.current = display;
-  // The Display clock lives here, so "Back to Display" after leaving finds it as it was, still running.
+  // Present opens straight from the library in full screen (Tim, 15 Dec 2026): there is no page in between. The
+  // class, version, teacher notes, all pages and feedback are in the ribbon (docs/tools/PRESENT-BOOKLETS.md).
+  const display = true;
   const displayClock = useDisplayClock();
-  // For 8 seconds after leaving Display, Display finds the clock as it was (Tim, 6 Dec 2026). There is no "Back to
-  // Display" offer any more: the Display button is beside where it was (Tim, 9 Dec 2026).
-  const [backOffer, setBackOffer] = useState(0);
-  useEffect(() => { if (!backOffer) return; const id = window.setTimeout(() => setBackOffer(0), 8000); return () => window.clearTimeout(id); }, [backOffer]);
   const [ink, dispatchInk] = useReducer(inkReducer, {});
   const pen = usePen(ink, dispatchInk);
   const { annotating, prefs, resetHistory, handleKey: handlePenKey, close: closePen } = pen;
@@ -285,7 +283,6 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // The classes in Settings › My classes come first; recent classes not among them follow.
   const myClasses = thisYearsClasses(readSettings().classes).map((c) => c.code);
   const otherRecent = recent.filter((c) => !myClasses.includes(c.name));
-  const [classOpen, setClassOpen] = useState(true);
   const [stopped, setStopped] = useState<Stopped>();
   // What the class saw on each live tool (its step and setup), kept with the class's ink (Tim, 9 December 2026).
   const [liveViews, setLiveViews] = useState<Record<string, LiveView>>({});
@@ -299,13 +296,18 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const tick = (kind: keyof NoteKinds) => <input type="checkbox" className="present-note-tick" checked={notesShown[kind]} onChange={(e) => setNotesShown((v) => ({ ...v, [kind]: e.target.checked }))}
     aria-label={`Show ${kind === "ncetm" ? "the NCETM links" : kind === "watch" ? "Watch for" : "Ask"} on the pupil copy`} title="Show on the pupil copy" />;
   const [notes, setNotes] = useState<Record<number, SideNotes>>({});
-  // Feedback: comments pinned to a spot on a side, sent together; never shown or offered in Display except N's flag.
+  // Feedback: comments pinned to a spot on a side, sent together. The quiet lilac icon on the ribbon opens the card;
+  // pins show on the page only while it is open. N drops a quick note at any time.
   const [pins, setPins] = useState<Pin[]>([]);
   const [pinMode, setPinMode] = useState(false);
+  const pinModeRef = useRef(pinMode); pinModeRef.current = pinMode;
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [sentMessage, setSentMessage] = useState("");
-  const [askSend, setAskSend] = useState(false);
+  const [exitAsk, setExitAsk] = useState(false);
+  // Which class, and where Present opened, across the top for a few seconds (Tim, 15 Dec 2026).
+  const [openNote, setOpenNote] = useState<{ text: string; stay?: boolean; fading?: boolean } | null>(null);
+  const [lessonAsk, setLessonAsk] = useState(0);
   const lastPoint = useRef<{ side: number; x: number; y: number } | null>(null);
   const pinCount = useRef(0);
   const root = useRef<HTMLDivElement>(null);
@@ -435,8 +437,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // Going in or out of Display resizes the stage: the current side comes back to the top once the new size settles.
   const sideRef = useRef(side); sideRef.current = side;
   const settle = useRef(0);
-  useLayoutEffect(() => { settle.current = performance.now() + 400; }, [display]);
-  useLayoutEffect(() => { if (pendingSide.current) goTo(pendingSide.current); else if (performance.now() < settle.current) goTo(sideRef.current); }, [display, scale, ready, goTo]);
+  useLayoutEffect(() => { settle.current = performance.now() + 400; }, []);
+  useLayoutEffect(() => { if (pendingSide.current) goTo(pendingSide.current); else if (performance.now() < settle.current) goTo(sideRef.current); }, [scale, ready, goTo]);
   const changeZoom = useCallback((next: number | ((z: number) => number)) => { rememberPlace(); setZoom(next); }, [rememberPlace]);
   const changeFit = (next: ZoomFit) => { rememberPlace(); setFit(next); setZoom(1); };
 
@@ -618,14 +620,26 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // Opened by My classes' Carry on: straight to where the class stopped, like the starter's Lesson button.
   const carryKey = build?.key;
   const autoSide = useRef<number | undefined>(undefined);
-  useEffect(() => { const take = carryKey ? takeCarryOn(carryKey) : false; if (take) { autoGo.current = carryKey!; autoSide.current = take === true ? undefined : take; } }, [carryKey]);
+  const sideNow = useRef(side); sideNow.current = side;
+  // Every lesson opened from the library goes to where the class stopped, as Carry on does (Tim, 15 Dec 2026).
+  useEffect(() => { if (!carryKey) return; const take = takeCarryOn(carryKey); autoGo.current = carryKey; autoSide.current = take && take !== true ? take : undefined; }, [carryKey]);
   useEffect(() => { pageUsedFn.current = onPageUsed; });
   useEffect(() => {
     if (!settled || !ready || !build) return;
     const isStarter = !!build.resource.starter, done = `${cls}|${build.key}`;
     if (autoDone.current === done || (!isStarter && autoGo.current !== build.key)) return;
     autoDone.current = done; autoGo.current = "";
-    if (!isStarter) { const target = autoSide.current ?? resume?.side ?? 1; autoSide.current = undefined; goTo(Math.min(target, sizes.length)); if (target > 1) setResume(undefined); return; }
+    if (!isStarter) {
+      const target = Math.min(autoSide.current ?? resume?.side ?? 1, sizes.length); autoSide.current = undefined;
+      // A class chosen after the teacher has moved on (say to page 6) never pulls them back; Go to where we stopped
+      // stays in the lesson card instead.
+      if (sideNow.current > 1 && sideNow.current !== target) { setOpenNote({ text: `Teaching ${cls}` }); return; }
+      // Going back to the class's place is not a move of the teacher's: the place keeps its date.
+      placeStart.current = { ...placeStart.current, side: target };
+      goTo(target); if (target > 1) setResume(undefined);
+      setOpenNote({ text: target > 1 ? `Teaching ${cls} · opened where you stopped, page ${target}` : `Teaching ${cls}` });
+      return;
+    }
     // A run rebuilt with a new starter is a new build: the class carries on from its place in the newest earlier build.
     const place = async () => {
       if (resume || !cls) return resume;
@@ -681,23 +695,44 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
 
   const { settings, drawing, now } = pen;
 
-  // Display opens with a fresh clock (Timer on 5 minutes), except through Back to Display, which keeps it as it was.
-  const enterDisplay = (back = false) => {
-    if (!back) displayClock.fresh();
-    setBackOffer(0); setDisplay(true); if (!annotating) pen.toggle();
-    void root.current?.requestFullscreen?.().catch(() => undefined);
+  // Present opens with a fresh clock (Timer on 5 minutes), the pen out and full screen. Full screen needs the click
+  // that opened it: from a shared link it opens in the window, and ⋯ offers Full screen.
+  const [full, setFull] = useState(false);
+  const goFull = () => void root.current?.requestFullscreen?.().catch(() => undefined);
+  useEffect(() => {
+    displayClock.fresh();
+    if (!now.current.annotating) pen.toggle();
+    goFull();
     (document.activeElement as HTMLElement | null)?.blur();
-  };
+    const change = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", change);
+    return () => document.removeEventListener("fullscreenchange", change);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const pinsRef = useRef(pins); pinsRef.current = pins;
-  // Exit leaves Display altogether, from a board too: the board goes with it.
-  const leaveDisplay = useCallback(() => { setDisplay(false); setModelOpen(null); setLaunchShowing([]); setLiveOpen(null); setBackOffer(Date.now()); if (pinsRef.current.some((p) => p.quick)) setAskSend(true); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); }, []);
+  // Exit goes back to the library. Comments not sent are asked about once first.
+  const closePresent = useCallback(() => { saveNow.current?.(); if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); onClose(); }, [onClose]);
+  const exitPresent = useCallback(() => { if (pinsRef.current.length) setExitAsk(true); else closePresent(); }, [closePresent]);
+  // The opening note fades after a few seconds; a note asking for a class stays until one is chosen.
+  useEffect(() => {
+    if (!openNote || openNote.stay) return;
+    // Fades at 5 s, then goes 600 ms later (the fade's own length).
+    const id = window.setTimeout(() => setOpenNote((n) => (n === openNote ? (openNote.fading ? null : { ...openNote, fading: true }) : n)), openNote.fading ? 600 : 5000);
+    return () => window.clearTimeout(id);
+  }, [openNote]);
+  // No class chosen once the teacher is known: the note asks which class, and the lesson card opens on a tap.
+  useEffect(() => {
+    if (who === undefined || !build) return;
+    const id = window.setTimeout(() => { if (!clsRef.current) setOpenNote({ text: "Which class? Ink stays in this browser until you choose.", stay: true }); }, 600);
+    return () => window.clearTimeout(id);
+  }, [who, build]);
+  const clsRef = useRef(cls); clsRef.current = cls;
+  useEffect(() => { if (cls) setOpenNote((n) => (n?.stay ? null : n)); }, [cls]);
   // A board (Model, Whiteboards or a live tool) always opens in Display, over the page (Tim, 9 Dec 2026). Back, in
   // the ribbon, returns to the page the board was opened from; Escape with the pen down does the same.
   const openBoard = (launch: number, start: ModelStart) => {
     setModelOpen({ launch, start, model: start !== "y", boards: start === "y" });
-    if (!display) enterDisplay(backOffer > 0);
   };
-  const openLive = (open: LiveOpen) => { setLiveOpen(open); if (!display) enterDisplay(backOffer > 0); };
+  const openLive = (open: LiveOpen) => { setLiveOpen(open); };
   const boardSpot = modelOpen && launches ? launches.spots.find((l) => l.launch === modelOpen.launch) : undefined;
   const boardWhiteboards = modelOpen && launches ? launches.launch(modelOpen.launch)?.youDo.length ?? 0 : 0;
   const boardSide = !modelOpen || !boardSpot ? undefined
@@ -708,21 +743,26 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     modes: { model: modelOpen.model, boards: modelOpen.boards, canModel: !!boardSpot?.model, canBoards: boardWhiteboards > 0,
       set: (model: boolean, boards: boolean) => { if (model || boards) setModelOpen((o) => (o ? { ...o, model, boards } : o)); } },
   } : liveOpen ? { backLabel: `Back to page ${liveOpen.side}`, back: () => setLiveOpen(null) } : undefined;
+  // With library feedback switched off there is nowhere to send a note, so N does nothing.
+  const feedbackOff = !!feedback?.off;
   const addPin = useCallback((side: number, x: number, y: number, quick: boolean) => { const pin = { id: ++pinCount.current, side, x, y, text: "", quick }; setPins((old) => [...old, pin]); return pin; }, []);
+  /** Sends the pins as one feedback comment; true once they are sent. */
   const sendPins = async () => {
-    if (!feedback || !build || !pins.length) return;
+    if (!feedback || !build || !pins.length) return false;
     setSending(true); setSentMessage("");
     const lines = pins.map((p) => `Page ${p.side} (${Math.round((p.x / (sizes[p.side - 1]?.width || 1)) * 100)}% across, ${Math.round((p.y / (sizes[p.side - 1]?.height || 1)) * 100)}% down): ${p.text.trim() || "flagged during a lesson, no words added"}`);
     try {
       const warning = await feedback.send(build.resource, [`From Present (${buildLabel(build)}${showAnswers ? ", answers copy" : ""}):`, ...lines].join("\n"));
-      setPins([]); setAskSend(false); setSentMessage(warning || `Sent ${lines.length} comment${lines.length === 1 ? "" : "s"} to the library feedback.`);
+      setPins([]); setPinMode(false); setSentMessage(warning || `Sent ${lines.length} comment${lines.length === 1 ? "" : "s"} to the library feedback.`);
+      setSending(false);
+      return true;
     } catch (e) { setSentMessage((e as Error).message); }
     setSending(false);
+    return false;
   };
-  useEffect(() => { const off = () => { if (!document.fullscreenElement && displayRef.current) leaveDisplay(); }; document.addEventListener("fullscreenchange", off); return () => document.removeEventListener("fullscreenchange", off); }, [leaveDisplay]);
 
-  // Keys, as in the Question Bank: arrows or Page Up/Down step sides, + − 0 zoom, P pen, A answers, Escape puts
-  // the pen down first and then leaves Display.
+  // Keys, as in the Question Bank: arrows or Page Up/Down step sides, + − 0 zoom, P pen, A answers. Escape puts the
+  // pen down, closes a board or stops pinning, and never leaves Present (only Exit does, Tim 15 Dec 2026).
   useEffect(() => {
     function key(e: KeyboardEvent) {
       const target = e.target as HTMLElement;
@@ -731,8 +771,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       // Arrow and page keys stay with the tick box, so turning a page never pulls focus out of the panel.
       if (target.closest("input[type=checkbox]") && /^(Arrow|Page)/.test(e.key)) return;
       const k = e.key.toLowerCase();
-      // With the Model board open and the pen away, Escape closes the board (its own handler), never Display.
-      if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (launchOpenRef.current !== null) return; if (liveRef.current) { setLiveOpen(null); return; } if (display) leaveDisplay(); return; }
+      // With the Model board open and the pen away, Escape closes the board (its own handler), never Present.
+      if (e.key === "Escape") { if (now.current.annotating) { closePen(); return; } if (launchOpenRef.current !== null) return; if (liveRef.current) { setLiveOpen(null); return; } if (pinModeRef.current) { setPinMode(false); return; } return; }
       // The booklet's own keys wait while a live tool is open over it.
       if (liveRef.current && !e.ctrlKey && !e.metaKey && !/^[pP]$/.test(e.key)) return;
       if (handlePenKey(e, onBuild)) return;
@@ -745,14 +785,14 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       if (e.key === "+" || e.key === "=") { e.preventDefault(); changeZoom((z) => stepZoom(z, 1)); return; }
       if (e.key === "-" || e.key === "_") { e.preventDefault(); changeZoom((z) => stepZoom(z, -1)); return; }
       if (e.key === "0") { e.preventDefault(); changeZoom(1); return; }
-      if (k === "n") { e.preventDefault(); const at = lastPoint.current?.side === side ? lastPoint.current : { side, x: (sizes[side - 1]?.width ?? 595) - 40, y: 60 }; addPin(at.side, at.x, at.y, true); return; }
+      if (k === "n" && !feedbackOff) { e.preventDefault(); const at = lastPoint.current?.side === side ? lastPoint.current : { side, x: (sizes[side - 1]?.width ?? 595) - 40, y: 60 }; addPin(at.side, at.x, at.y, true); return; }
       if (k === "t" && !now.current.annotating) { e.preventDefault(); setNotesShown(toggleAllNotes); return; }
       if ((k === "l" || k === "s") && next && (k === "l") === !!build?.resource.starter) { e.preventDefault(); goNext(); return; }
       if (k === "a" && docs.answers) { e.preventDefault(); setAnswers((v) => !v); return; }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [display, leaveDisplay, handlePenKey, closePen, now, onBuild, goTo, side, sizes, changeZoom, docs.answers, addPin, next, goNext, build?.resource.starter]);
+  }, [handlePenKey, closePen, now, onBuild, goTo, side, sizes, changeZoom, docs.answers, addPin, next, goNext, build?.resource.starter, feedbackOff]);
 
   // Ctrl + wheel or a trackpad pinch zooms; an ordinary wheel scrolls the booklet.
   useEffect(() => {
@@ -768,15 +808,86 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
 
   if (!build) return <div className="present present-missing" role="alert"><p>This booklet is no longer in the library.</p><button type="button" className="qb-button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true" />Back to the library</button></div>;
   const title = build.resource.lesson ? `${build.resource.lesson} ${build.resource.title}` : build.resource.title;
-  const file = showAnswers ? build.print.answers ?? build.answers! : build.print.pupil;
   const tint = overlayColour(overlay);
   const cursor = pen.cursor(scale);
   const sideHasInk = shownKeys.some((k) => layerOf(ink, k).strokes.length > 0) || !!local?.hasInk;
-  const annotateButton = <button type="button" className="qb-button qb-annotate-toggle" aria-pressed={annotating} title="Annotate on screen · P" onClick={pen.toggle}><Pencil size={16} aria-hidden="true" />Annotate</button>;
-  const copySwitch = <div className="qb-segment present-copy" role="group" aria-label="Copy">
-    <button type="button" className="qb-button" aria-pressed={!showAnswers} onClick={() => setAnswers(false)}>Pupil</button>
-    <button type="button" className="qb-button" aria-pressed={showAnswers} disabled={!build.answers} title={build.answers ? "Answers · A" : "This booklet has no answers copy"} onClick={() => setAnswers(true)}>Answers</button>
-  </div>;
+  // The lesson card, from the lesson code on the ribbon: the class, the version and this page's teacher notes.
+  const lessonCard = <>
+    <div className="present-card-head"><b>{title}</b></div>
+    <span className="present-card-label">Class</span>
+    {!cls ? <>
+      <p className="present-hint">Teaching which class? Your ink and where you got to are saved for each class.</p>
+      {myClasses.length > 0 && <div className="present-recent" role="group" aria-label="My classes">{myClasses.map((c) => <button key={c} type="button" onClick={() => chooseClass(c)}>{c}</button>)}</div>}
+      {otherRecent.length > 0 && <div className="present-recent" role="group" aria-label="Recent classes">{otherRecent.map((c) => <button key={c.name} type="button" onClick={() => chooseClass(c.name)}>{c.name}</button>)}</div>}
+      <form className="present-class-form" onSubmit={(e) => { e.preventDefault(); chooseClass(typed); }}>
+        <label><span className="sr-only">Class</span><input value={typed} maxLength={12} placeholder="For example 9X" onChange={(e) => setTyped(e.target.value)} /></label>
+        <button type="submit" disabled={!className(typed)}>Teach</button>
+      </form>
+      <p className="present-hint">Without a class, ink is kept in this browser only, and goes with the class you choose.</p>
+    </> : <>
+      <p className="present-class-now"><b>Teaching {cls}</b>{stopped && <> · {stopped.flag ? "stopped at" : "on"} page {stopped.side}</>}</p>
+      {resume && resume.side > 1 && <button type="button" onClick={() => { goTo(resume.side); setResume(undefined); }}>Go to where we stopped (page {resume.side})</button>}
+      {newerBuild && <p className="present-warning">{cls} has ink on the {buildLabel(newerBuild)} build. <button type="button" className="library-link" onClick={() => onPick(newerBuild.resource.id, newerBuild.current ? undefined : newerBuild.at)}>Open that build</button></p>}
+      <button type="button" aria-pressed={!!stopped?.flag && stopped.side === side} onClick={() => setStopped({ side, at: new Date().toISOString(), flag: true, ...sideCount(side) })}>⚑ We stopped here</button>
+      <p className="present-hint present-saved">{site === "on" ? <>Ink is saved on MathsDock for {cls}, so it follows you to another computer.</> : <>Ink is saved in this browser for {cls}.</>} This version only; another class has its own.</p>
+      {site === "failed" && <p className="present-warning" role="status">MathsDock could not save the ink just now. It is kept in this browser and tried again shortly.</p>}
+      {saveError && <p className="present-warning" role="alert">This browser would not save the ink. {site === "on" ? "It is still saved on MathsDock." : "It stays until you leave."}</p>}
+      <button type="button" className="library-link" onClick={changeClass}>Change class</button>
+    </>}
+    <label className="present-version"><span className="present-card-label">Version</span> <select value={build.key} onChange={(e) => { const b = builds.find((x) => x.key === e.target.value); if (b) onPick(b.resource.id, b.current ? undefined : b.at); }}>
+      {builds.map((b) => <option key={b.key} value={b.key}>{buildLabel(b)}</option>)}
+    </select></label>
+    <span className="present-card-label">Teacher notes on this page</span>
+    {!ready ? <p className="present-hint">Looking for notes…</p> : !docs.answers ? <p className="present-hint">This booklet has no answers copy, so it has no teacher notes.</p>
+      : !hasNotes(notes[side]) ? <p className="present-hint">None on page {side}.</p>
+      : <div className="present-notes">
+        {notes[side].links.filter((l) => isLiveTool(l.url)).map((l) => <div key={l.url + l.box.x + l.box.y} className="present-note-row"><span className="present-note-tick" aria-hidden="true" /><button type="button" className="present-note-link is-live" onClick={() => openLive({ url: l.url, side, box: l.box, label: l.label })}><span>{l.label ?? "Live tool"}</span> ▶</button></div>)}
+        {notes[side].links.filter((l) => !isLiveTool(l.url)).map((l, i) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{i === 0 ? tick("ncetm") : <span className="present-note-tick" aria-hidden="true" />}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
+        {notes[side].watch && <div className="present-note-row">{tick("watch")}<p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p></div>}
+        {notes[side].ask && <div className="present-note-row">{tick("ask")}<p className="present-note-ask"><b>Ask</b> {notes[side].ask}</p></div>}
+      </div>}
+    {ready && docs.answers && <p className="present-hint present-notes-hint">Ticked notes show on the pupil copy. T turns them all off or on.</p>}
+    {mismatch && <p className="present-warning" role="status">The answers copy has a different number of pages, so ink may not line up when you switch.</p>}
+  </>;
+  // All pages, from the page you're on in the Page wheel: each with its ink, and the flag where the class stopped.
+  const allPages = <>
+    <div className="present-sides">
+      {sizes.map((size, i) => { const strokes = layerOf(ink, inkKey(i + 1)).strokes; return <button key={i} type="button" className="present-thumb" aria-current={side === i + 1 ? "true" : undefined} onClick={() => goTo(i + 1)} aria-label={`Page ${i + 1}${strokes.length ? ", has ink" : ""}${stopped?.flag && stopped.side === i + 1 ? ", where you stopped" : ""}`}>
+        {pdf && <Thumb pdf={pdf} n={i + 1} size={size} strokes={strokes} settings={settings} />}
+        {stopped?.flag && stopped.side === i + 1 && <span className="present-flag" aria-hidden="true" />}<span className="present-thumb-number">{i + 1}</span>
+      </button>; })}
+    </div>
+    {stopped?.flag && <p className="present-hint">The flag marks where you stopped.</p>}
+  </>;
+  const toggleFeedback = () => { if (feedbackOpen) { setFeedbackOpen(false); setPinMode(false); } else { setFeedbackOpen(true); if (!pins.length && !feedback?.off) setPinMode(true); } };
+  // The feedback card: comments pinned to spots on the pages, sent together to the library feedback.
+  const feedbackCard = <>
+    <div className="present-card-head"><b>Feedback on {ribbonCode(build.resource) || title}</b><button type="button" aria-label="Close feedback" title="Close" onClick={toggleFeedback}><X size={16} aria-hidden="true" /></button></div>
+    {feedback?.off ? <p className="present-hint">{feedback.off}</p> : <>
+      <p className="present-hint">Tap a spot on any page to pin a comment. Pins never print or show to pupils.</p>
+      {pins.map((p, i) => <div key={p.id} className="present-pin-row">
+        <div className="present-pin-head">
+          <button type="button" className="present-pin-number" title={`Go to page ${p.side}`} onClick={() => goTo(p.side)}>{i + 1}</button>
+          <span className="present-pin-where">Page {p.side}{p.quick ? " · quick note" : ""}</span>
+          <button type="button" className="present-pin-remove" aria-label={`Remove comment ${i + 1}`} title="Remove" onClick={() => setPins((old) => old.filter((x) => x.id !== p.id))}><X size={14} aria-hidden="true" /></button>
+        </div>
+        <textarea rows={2} value={p.text} aria-label={`Comment ${i + 1} on page ${p.side}`} placeholder="What should change here?" onChange={(e) => setPins((old) => old.map((x) => (x.id === p.id ? { ...x, text: e.target.value } : x)))} />
+      </div>)}
+      <div className="present-feedback-actions">
+        <button type="button" className="present-feedback-pin" aria-pressed={pinMode} onClick={() => setPinMode((v) => !v)}>{pinMode ? "Tap a spot on a page…" : pins.length ? "Pin another" : "Pin a comment"}</button>
+        {pins.length > 0 && <button type="button" className="present-feedback-send" disabled={sending || !feedback} onClick={() => void sendPins()}>{sending ? "Sending…" : `Send ${pins.length} comment${pins.length === 1 ? "" : "s"}`}</button>}
+      </div>
+    </>}
+    {sentMessage && <p className="library-status" role="status">{sentMessage}</p>}
+  </>;
+  const exitQuestion = exitAsk ? <>
+    <p><b>{pins.length} comment{pins.length === 1 ? "" : "s"} not sent yet.</b> Send {pins.length === 1 ? "it" : "them"} as feedback on {ribbonCode(build.resource) || title} before you go?</p>
+    <div>
+      <button type="button" className="qb-button qb-primary" disabled={sending || !!feedback?.off || !feedback} onClick={() => void sendPins().then((done) => { if (done) closePresent(); else { setExitAsk(false); setFeedbackOpen(true); } })}>Send and exit</button>
+      <button type="button" className="qb-button" onClick={() => { setExitAsk(false); setFeedbackOpen(true); }}>Look first</button>
+      <button type="button" className="qb-button" onClick={() => { setPins([]); setExitAsk(false); closePresent(); }}>Exit without sending</button>
+    </div>
+  </> : undefined;
 
   // Zoom in and out, the zoom (tap it to go back to fit), Fit width and Fit page: in the foot bar, and in the Display dock.
   const zoomControls = <div className="present-zoom" role="group" aria-label="Zoom">
@@ -788,18 +899,6 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   </div>;
   return (
     <div ref={root} className={`present${display ? " is-display has-ribbon" : ""}${starterBoard ? " is-starter-board" : ""}`} role="region" aria-label={`Present ${title}`}>
-      {!display && <header className="present-top">
-        <button type="button" className="qb-button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true" />Library</button>
-        <h1 className="present-title">{title}</h1>
-        <button type="button" className="present-class-pill" aria-expanded={classOpen} onClick={() => setClassOpen(true)}>{cls ? `Teaching ${cls}` : "Choose a class"}</button>
-        <label className="present-version">Version <select value={build.key} onChange={(e) => { const b = builds.find((x) => x.key === e.target.value); if (b) onPick(b.resource.id, b.current ? undefined : b.at); }}>
-          {builds.map((b) => <option key={b.key} value={b.key}>{buildLabel(b)}</option>)}
-        </select></label>
-        {next && <button type="button" className="qb-button present-next" onClick={goNext} title={build.resource.starter ? "Go to the lesson · L" : "Back to the starter · S"}>{build.resource.starter ? <ArrowRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}{nextLabel}</button>}
-        {copySwitch}
-        <a className="qb-button" href={buildUrl(file)} target="_blank" rel="noreferrer"><Download size={16} aria-hidden="true" />{showAnswers ? "Answers PDF" : "Pupil PDF"}</a>
-        <button type="button" className="qb-button qb-present" disabled={!ready} onClick={() => enterDisplay(backOffer > 0)}><MonitorPlay size={16} aria-hidden="true" />Present</button>
-      </header>}
       <div className="present-body">
         <div className="qb-stage-frame present-frame">
           <div className="present-stage-wrap">
@@ -811,7 +910,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
                   strokes={layerOf(ink, inkKey(i + 1)).strokes} active={annotating && !pinMode} settings={settings} onCommit={(s) => commit(inkKey(i + 1), s)}
                   models={starterBoard ? undefined : launches?.spots.filter((l) => l.sides === sizes.length).flatMap((l) => (l.model?.cards ?? []).filter((c) => c.side === i + 1).map((c) => ({ launch: l.launch, spot: c })))} onModel={openBoard} onLive={(url, box, label) => openLive({ url, side: i + 1, box, label })}
                   boards={starterBoard ? undefined : launches?.spots.filter((l) => l.sides === sizes.length && l.side === i + 1 && (launches.launch(l.launch)?.youDo.length ?? 0) > 0)}
-                  pins={pins.filter((p) => p.side === i + 1)} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
+                  pins={feedbackOpen ? pins.filter((p) => p.side === i + 1) : []} pinMode={pinMode} onPin={(x, y) => { addPin(i + 1, x, y, false); setPinMode(false); setFeedbackOpen(true); }} onPoint={(x, y) => { lastPoint.current = { side: i + 1, x, y }; }} />)}
           </div>
           {ready && launches && modelOpen && (() => {
             const spot = launches.spots.find((l) => l.launch === modelOpen.launch), launch = launches.launch(modelOpen.launch);
@@ -834,9 +933,9 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
           {annotating && ready && pen.spot && <Spotlight spot={pen.spot} onSpot={pen.setSpot} active={prefs.tool === "spotlight"} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} loupeSettings={prefs.loupe} />}
         </div>
-        {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} code={build.resource.starter ? undefined : ribbonCode(build.resource)} board={ribbonBoard} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
+        {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} code={build.resource.starter ? "Starters" : ribbonCode(build.resource)} board={ribbonBoard} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
           sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
-          annotating={annotating} toggleAnnotate={pen.toggle} clock={displayClock} exit={leaveDisplay} zoom={starterBoard ? undefined : zoomControls}
+          annotating={annotating} toggleAnnotate={pen.toggle} clock={displayClock} exit={exitPresent} zoom={starterBoard ? undefined : zoomControls}
           overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />}
           next={next ? (build.resource.starter ? { label: "Go to the lesson", title: `${nextLabel} · L`, go: goNext } : { label: "Back to the starter", title: `${nextLabel} · S`, go: goNext }) : undefined}
           print={!starterBoard ? undefined : () => {
@@ -845,105 +944,15 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             setPrintError("");
             void import("../starterPrint").then(({ openPrintFile, printOne }) => openPrintFile(tab, buildUrl(build.print.pupil), (b) => printOne(b, side - 1), `${build.print.pupil.name.replace(/_pupil\.pdf$/, "")}_starter.pdf`))
               .catch((e: Error) => { tab?.close(); setPrintError(e.message || "The print file could not be made. Try again."); });
-          }} printError={printError} />}
-        {!display && askSend && pins.some((p) => p.quick) && <div className="present-ask-send" role="status">
-          <span>Send {pins.length} note{pins.length === 1 ? "" : "s"} as feedback?</span>
-          <button type="button" className="qb-button qb-primary" disabled={sending || !!feedback?.off || !feedback} onClick={() => void sendPins()}>Send</button>
-          <button type="button" className="qb-button" onClick={() => { setAskSend(false); setFeedbackOpen(true); }}>Not now</button>
+          }} printError={printError}
+          lessonCard={lessonCard} lessonAsk={lessonAsk} allPages={starterBoard ? undefined : allPages} fullscreen={{ on: full, enter: goFull }} exitAsk={exitQuestion}
+          feedback={{ open: feedbackOpen, toggle: toggleFeedback, waiting: pins.length > 0, card: feedbackCard }} />}
+        {openNote && <div className={`present-open-note${openNote.fading ? " is-fading" : ""}`} role="status">
+          <span>{openNote.text}</span>
+          <button type="button" onClick={() => { setLessonAsk((n) => n + 1); setOpenNote(null); }}>{cls ? "Change" : "Choose a class"}</button>
+          {openNote.stay && <button type="button" aria-label="Close" title="Close" onClick={() => setOpenNote(null)}><X size={14} aria-hidden="true" /></button>}
         </div>}
-        {!display && <aside className="present-column" aria-label="Present settings">
-          <details className="present-card present-class" open={classOpen} onToggle={(e) => setClassOpen(e.currentTarget.open)}>
-            <summary>{cls ? <>Class {cls}{stopped && <span className="present-summary-note"> · {stopped.flag ? "stopped at" : "on"} page {stopped.side}</span>}</> : "Class"}</summary>
-            {!cls ? <>
-              <p className="present-hint">Teaching which class? Your ink and where you got to are saved for each class.</p>
-              {myClasses.length > 0 && <div className="present-recent" role="group" aria-label="My classes">{myClasses.map((c) => <button key={c} type="button" className="qb-button" onClick={() => chooseClass(c)}>{c}</button>)}</div>}
-              {otherRecent.length > 0 && <div className="present-recent" role="group" aria-label="Recent classes">{otherRecent.map((c) => <button key={c.name} type="button" className="qb-button" onClick={() => chooseClass(c.name)}>{c.name}</button>)}</div>}
-              <form className="present-class-form" onSubmit={(e) => { e.preventDefault(); chooseClass(typed); }}>
-                <label><span className="sr-only">Class</span><input value={typed} maxLength={12} placeholder="For example 9X" onChange={(e) => setTyped(e.target.value)} /></label>
-                <button type="submit" className="qb-button" disabled={!className(typed)}>Teach</button>
-              </form>
-              <p className="present-hint">Without a class, ink is kept in this browser only, and goes with the class you choose.</p>
-            </> : <>
-              {resume && resume.side > 1 && <div className="present-resume">
-                <b>Last time {new Date(resume.at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</b>
-                <span>{resume.flag ? "You stopped" : "You were"} at page {resume.side}</span>
-                <button type="button" className="qb-button qb-primary" onClick={() => { goTo(resume.side); setResume(undefined); }}>Go to where we stopped</button>
-              </div>}
-              {newerBuild && <p className="present-warning">{cls} has ink on the {buildLabel(newerBuild)} build. <button type="button" className="library-link" onClick={() => onPick(newerBuild.resource.id, newerBuild.current ? undefined : newerBuild.at)}>Open that build</button></p>}
-              <button type="button" className="qb-button" aria-pressed={!!stopped?.flag && stopped.side === side} onClick={() => setStopped({ side, at: new Date().toISOString(), flag: true, ...sideCount(side) })}>⚑ We stopped here</button>
-              <p className="present-hint present-saved">{site === "on" ? <>Ink is saved on MathsDock for {cls}, so it follows you to another computer.</> : <>Ink is saved in this browser for {cls}.</>} This version only; another class has its own.</p>
-              {site === "failed" && <p className="present-warning" role="status">MathsDock could not save the ink just now. It is kept in this browser and tried again shortly.</p>}
-              {saveError && <p className="present-warning" role="alert">This browser would not save the ink. {site === "on" ? "It is still saved on MathsDock." : "It stays until you leave."}</p>}
-              <button type="button" className="library-link" onClick={changeClass}>Change class</button>
-            </>}
-          </details>
-          <details className="present-card" open>
-            <summary>Pages</summary>
-            <div className="present-sides">
-              {sizes.map((size, i) => { const strokes = layerOf(ink, inkKey(i + 1)).strokes; return <button key={i} type="button" className="present-thumb" aria-current={side === i + 1 ? "true" : undefined} onClick={() => goTo(i + 1)} aria-label={`Page ${i + 1}${strokes.length ? ", has ink" : ""}${stopped?.flag && stopped.side === i + 1 ? ", where you stopped" : ""}`}>
-                {pdf && <Thumb pdf={pdf} n={i + 1} size={size} strokes={strokes} settings={settings} />}
-                {stopped?.flag && stopped.side === i + 1 && <span className="present-flag" aria-hidden="true" />}<span className="present-thumb-number">{i + 1}</span>
-              </button>; })}
-            </div>
-            {stopped?.flag && <p className="present-hint">The flag marks where you stopped.</p>}
-          </details>
-          <details className="present-card present-notes" open>
-            <summary>Teacher notes on this page</summary>
-            {!ready ? <p className="present-hint">Looking for notes…</p> : !docs.answers ? <p className="present-hint">This booklet has no answers copy, so it has no teacher notes.</p>
-              : !hasNotes(notes[side]) ? <p className="present-hint">None on page {side}.</p>
-              : <>
-                {notes[side].links.filter((l) => isLiveTool(l.url)).map((l) => <div key={l.url + l.box.x + l.box.y} className="present-note-row"><span className="present-note-tick" aria-hidden="true" /><button type="button" className="present-note-link is-live" onClick={() => openLive({ url: l.url, side, box: l.box, label: l.label })}><span>{l.label ?? "Live tool"}</span> ▶</button></div>)}
-                {notes[side].links.filter((l) => !isLiveTool(l.url)).map((l, i) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{i === 0 ? tick("ncetm") : <span className="present-note-tick" aria-hidden="true" />}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
-                {notes[side].watch && <div className="present-note-row">{tick("watch")}<p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p></div>}
-                {notes[side].ask && <div className="present-note-row">{tick("ask")}<p className="present-note-ask"><b>Ask</b> {notes[side].ask}</p></div>}
-              </>}
-            <p className="present-hint present-notes-hint">Ticked notes show on the pupil copy. T turns them all off or on.</p>
-          </details>
-          <details className="present-card present-feedback" open={feedbackOpen} onToggle={(e) => setFeedbackOpen(e.currentTarget.open)}>
-            <summary>Feedback on this booklet{pins.length > 0 && <span className="present-summary-note"> · {pins.length} to send</span>}</summary>
-            {feedback?.off ? <p className="present-hint">{feedback.off}</p> : <>
-              {pins.map((p, i) => <div key={p.id} className="present-pin-row">
-                <div className="present-pin-head">
-                  <button type="button" className="present-pin-number" title={`Go to page ${p.side}`} onClick={() => goTo(p.side)}>{i + 1}</button>
-                  <span className="present-pin-where">Page {p.side}{p.quick ? " · quick note" : ""}</span>
-                  <button type="button" className="present-pin-remove" aria-label={`Remove comment ${i + 1}`} title="Remove" onClick={() => setPins((old) => old.filter((x) => x.id !== p.id))}><X size={14} aria-hidden="true" /></button>
-                </div>
-                <textarea rows={2} value={p.text} aria-label={`Comment ${i + 1} on page ${p.side}`} placeholder="What should change here?" onChange={(e) => setPins((old) => old.map((x) => (x.id === p.id ? { ...x, text: e.target.value } : x)))} />
-              </div>)}
-              <div className="present-feedback-actions">
-                <button type="button" className="present-feedback-pin" aria-pressed={pinMode} onClick={() => setPinMode((v) => !v)}>{pinMode ? "Tap a spot on a page…" : "Pin a comment"}</button>
-                {pins.length > 0 && <button type="button" className="present-feedback-send" disabled={sending || !feedback} onClick={() => void sendPins()}>{sending ? "Sending…" : `Send ${pins.length} comment${pins.length === 1 ? "" : "s"}`}</button>}
-              </div>
-            </>}
-            {sentMessage && <p className="library-status" role="status">{sentMessage}</p>}
-          </details>
-          <details className="present-card present-info">
-            <summary>Pen and keys</summary>
-            <p className="present-hint">P or Annotate: write anywhere. Hold at the end of a stroke for a straight line or shape. Ink never goes into a download.</p>
-            <dl className="present-keys">
-              <dt>← → PgUp PgDn</dt><dd>pages</dd>
-              <dt>A</dt><dd>answers</dd>
-              <dt>+ − 0</dt><dd>zoom (or Ctrl + wheel, pinch)</dd>
-              <dt>P</dt><dd>pen</dd>
-              <dt>H E L S V</dt><dd>highlighter, eraser, laser, select, move</dd>
-              <dt>1–8</dt><dd>colour</dd>
-              <dt>T</dt><dd>teacher notes</dd>
-              <dt>N</dt><dd>quick feedback note</dd>
-              <dt>Esc</dt><dd>pen down, then leave Present</dd>
-            </dl>
-          </details>
-          {mismatch && <p className="present-warning" role="status">The answers copy has a different number of pages, so ink may not line up when you switch.</p>}
-        </aside>}
       </div>
-      {!display && <footer className="present-foot">
-        <button type="button" className="qb-button" disabled={side <= 1} onClick={() => goTo(side - 1)}><ArrowLeft size={16} aria-hidden="true" />Previous</button>
-        <strong className="present-side-count">Page {side} of {sizes.length || "…"}</strong>
-        <button type="button" className="qb-button" disabled={side >= sizes.length} onClick={() => goTo(side + 1)}>Next<ArrowRight size={16} aria-hidden="true" /></button>
-        <span className="present-spacer" />
-        <OverlaySquares value={overlay} onChange={setOverlay} size={30} />
-        {zoomControls}
-        {annotateButton}
-      </footer>}
     </div>
   );
 }
