@@ -22,10 +22,11 @@ const pick = (id: "worksheets" | "starters" | "booklets" | "paper-builder") => {
   return { href: s.href, icon: s.icon as Icon, kind: s.name as string };
 };
 
-/** Small pictures of the two live tools, drawn in the live-tool blue. */
+/** Small pictures of the live tools, drawn in the live-tool blue. */
 const livePictures: Record<(typeof liveToolLinks)[number]["id"], ReactElement> = {
   nets: <svg viewBox="0 0 64 44" aria-hidden="true"><g fill="#fff" stroke="#0a72c9" strokeWidth="1.2"><rect x="26" y="4" width="10" height="10" /><rect x="16" y="14" width="10" height="10" /><rect x="26" y="14" width="10" height="10" /><rect x="36" y="14" width="10" height="10" /><rect x="26" y="24" width="10" height="10" /></g><path d="M26 34h10l-3 6H23z" fill="#0a72c9" opacity=".35" /></svg>,
   graph: <svg viewBox="0 0 64 44" aria-hidden="true"><path d="M8 4v36M4 36h56" stroke="#14263d" strokeWidth=".8" /><path d="M8 34 56 8" stroke="#0a72c9" strokeWidth="1.8" /><path d="M20 39h36" stroke="#0a72c9" strokeWidth=".8" /><circle cx="40" cy="39" r="2.6" fill="#0a72c9" /></svg>,
+  escape: <svg viewBox="0 0 64 44" aria-hidden="true"><path d="M32 4 46 34H18z" fill="#fff" stroke="#0a72c9" strokeWidth="1.2" /><path d="M29 34h6v6h-6z" fill="#0a72c9" opacity=".35" /><path d="M22 26q10 5 20 0M25 18q7 4 14 0" stroke="#0a72c9" strokeWidth=".8" fill="none" /><circle cx="27" cy="27.5" r="1.6" fill="#0a72c9" /><circle cx="36" cy="28" r="1.6" fill="#0a72c9" /><circle cx="30" cy="19.5" r="1.6" fill="#0a72c9" /><circle cx="32" cy="4" r="2.4" fill="#0a72c9" /></svg>,
 };
 
 /**
