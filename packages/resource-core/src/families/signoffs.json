@@ -3135,6 +3135,57 @@
     },
     "forTim": []
   },
+  "a7.10-conversion-graph": {
+    "version": 1,
+    "date": "2026-12-16",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-16"
+    },
+    "forTim": []
+  },
+  "a7.10-real-life-gradient": {
+    "version": 1,
+    "date": "2026-12-16",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-16"
+    },
+    "forTim": []
+  },
+  "a7.11-travel-graph": {
+    "version": 1,
+    "date": "2026-12-16",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-16"
+    },
+    "forTim": []
+  },
   "np9.09-mixed-calculate": {
     "version": 1,
     "date": "2026-12-15",

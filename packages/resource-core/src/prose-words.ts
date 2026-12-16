@@ -4,7 +4,9 @@
 export const UPRIGHT = new Set(["sin", "cos", "tan", "log", "ln", "exp", "min", "max", "mm", "cm", "km", "kg", "mg", "ml", "cl", "mph", "st", "nd", "rd", "th", "am", "pm"]);
 
 /** Short English words that can sit beside an operator in prose ("x = 3 or 4") and stay upright. */
-export const WORDS = new Set(["an", "as", "at", "be", "by", "do", "if", "in", "is", "it", "of", "on", "or", "so", "to", "up", "we", "and", "are", "but", "can", "for", "has", "its", "not", "the", "was", "who", "why", "how", "all", "any", "one", "two", "six", "ten"]);
+export const WORDS = new Set(["an", "as", "at", "be", "by", "do", "if", "in", "is", "it", "of", "on", "or", "so", "to", "up", "we", "and", "are", "but", "can", "for", "has", "its", "not", "the", "was", "who", "why", "how", "all", "any", "one", "two", "six", "ten",
+  // Words that end a label before "=" ("Call-out fee =", "Cost for each day =", "Height when lit =": A7, 16 Dec 2026).
+  "fee", "day", "lit"]);
 
 /**
  * Short English words a teacher may put in *italics* for emphasis ("Do *not* use a calculator"):
