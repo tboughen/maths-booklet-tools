@@ -32,13 +32,12 @@ export const checkGraphTemplate = (template?: Card) => {
 };
 
 /**
- * A question sentence that never leaves a short tail alone on its last line (P10): a number keeps its unit ("16 kg",
- * "£40" is one word already) and the last three words stay together.
+ * A question sentence: a number keeps its unit ("16 kg"; "£40" is one word already), and otherwise the text wraps on
+ * its own. No forced breaks: gluing the last words together left short lines in the middle of a sentence (A7 sign-off
+ * review, 16 Dec 2026).
  */
 export function ask(s: string): Item {
-  let out = s.replace(/(\d) (?=[a-zA-Z£])/g, `$1${NB}`);
-  for (let k = 0; k < 2; k++) out = out.replace(/ ([^ ]+)$/, `${NB}$1`);
-  return text(out);
+  return text(s.replace(/(\d) (?=[a-zA-Z£])/g, `$1${NB}`));
 }
 
 /** An answer line on a line of its own: label (prefix), hidden answer, unit (suffix). */

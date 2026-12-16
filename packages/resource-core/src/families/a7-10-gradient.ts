@@ -35,6 +35,7 @@ type Ctx = {
   yUnit: string; xUnit: string; xOne: string;
   /** Start values and rates allowed (rate negative for a tank or candle going down), and the largest amount believable. */
   c: number[]; m: number[]; most: number;
+  /** `beyond` gets the amount with its unit ("12 hours", "16 kg"); `back` the value with its unit ("£40"). */
   fixed: string; rate: string; diff?: (k: string) => string; beyond: (x: string) => string; back: (y: string) => string; empty?: string;
   more: string; fixedLabel: string; rateLabel: string; fixedHint: string;
 };
@@ -47,7 +48,7 @@ export const CONTEXTS: readonly Ctx[] = [
     x: "Distance (miles)", y: "Cost (£)", yUnit: "£", xUnit: "miles", xOne: "mile", c: range(2, 8, 1), m: range(1, 3, 0.5), most: 30,
     fixed: "How much is the fixed amount?", rate: "Work out the charge for each mile.",
     diff: (k) => `One journey is ${k} miles longer than another. Work out the difference between the costs of the two journeys.`,
-    beyond: (x) => `Work out the cost of a journey of ${x} miles.`, back: (y) => `A journey costs ${y}. How many miles long is the journey?`,
+    beyond: (x) => `Work out the cost of a journey of ${x}.`, back: (y) => `A journey costs ${y}. How many miles long is the journey?`,
     more: "The company charges in the same way for longer journeys.", fixedLabel: "Fixed amount", rateLabel: "Charge for each mile", fixedHint: "The fixed amount is the cost for 0 miles.",
   },
   {
@@ -56,7 +57,7 @@ export const CONTEXTS: readonly Ctx[] = [
     x: "Distance (miles)", y: "Delivery cost (£)", yUnit: "£", xUnit: "miles", xOne: "mile", c: range(5, 40, 5), m: range(0.5, 3, 0.5), most: 300,
     fixed: "How much is the fixed charge?", rate: "Work out the charge for each mile.",
     diff: (k) => `The distance of one delivery is ${k} miles more than the distance of another delivery. Work out the difference between the two delivery costs.`,
-    beyond: (x) => `Work out the cost of a delivery of ${x} miles.`, back: (y) => `A delivery costs ${y}. How many miles is the delivery?`,
+    beyond: (x) => `Work out the cost of a delivery of ${x}.`, back: (y) => `A delivery costs ${y}. How many miles is the delivery?`,
     more: "Tom charges in the same way for longer deliveries.", fixedLabel: "Fixed charge", rateLabel: "Charge for each mile", fixedHint: "The fixed charge is the cost for 0 miles.",
   },
   {
@@ -65,7 +66,7 @@ export const CONTEXTS: readonly Ctx[] = [
     x: "Time (hours)", y: "Charge (£)", yUnit: "£", xUnit: "hours", xOne: "hour", c: range(30, 90, 10), m: range(20, 60, 5), most: 12,
     fixed: "How much is the call-out fee?", rate: "How much does the plumber charge for each hour?",
     diff: (k) => `One job takes ${k} hours longer than another job. Work out the difference between the two charges.`,
-    beyond: (x) => `Work out how much the plumber charges for a job of ${x} hours.`, back: (y) => `The plumber charges ${y} for a job. How many hours does the job take?`,
+    beyond: (x) => `Work out how much the plumber charges for a job of ${x}.`, back: (y) => `The plumber charges ${y} for a job. How many hours does the job take?`,
     more: "He charges in the same way for longer jobs.", fixedLabel: "Call-out fee", rateLabel: "Charge for each hour", fixedHint: "The call-out fee is the charge for 0 hours.",
   },
   {
@@ -74,7 +75,7 @@ export const CONTEXTS: readonly Ctx[] = [
     x: "Number of days", y: "Cost (£)", yUnit: "£", xUnit: "days", xOne: "day", c: range(20, 80, 10), m: range(15, 50, 5), most: 28,
     fixed: "How much is the fixed fee?", rate: "Work out the cost for each day.",
     diff: (k) => `Amir hires a car for ${k} days longer than Beth. How much more does Amir pay?`,
-    beyond: (x) => `Work out the cost of hiring a car for ${x} days.`, back: (y) => `Hiring a car costs ${y}. For how many days is the car hired?`,
+    beyond: (x) => `Work out the cost of hiring a car for ${x}.`, back: (y) => `Hiring a car costs ${y}. For how many days is the car hired?`,
     more: "The company charges in the same way for longer hires.", fixedLabel: "Fixed fee", rateLabel: "Cost for each day", fixedHint: "The fixed fee is the cost for 0 days.",
   },
   {
@@ -82,7 +83,7 @@ export const CONTEXTS: readonly Ctx[] = [
     stem: ["Weights are hung on a spring.", "The graph shows the length of the spring for different masses."],
     x: "Mass (kg)", y: "Length (cm)", yUnit: "cm", xUnit: "kg", xOne: "kg", c: range(10, 30, 2), m: range(1, 5, 0.5), most: 20,
     fixed: "What is the length of the spring with no weight on it?", rate: "How much longer does the spring get for each kg?",
-    beyond: (x) => `Work out the length of the spring with ${x} on it.`, back: (y) => `What mass makes the spring ${y} long?`,
+    beyond: (x) => `Work out the length of the spring when ${x} hangs on it.`, back: (y) => `What mass makes the spring ${y} long?`,
     more: "The spring keeps stretching in the same way.", fixedLabel: "Length with no weight", rateLabel: "Stretch for each kg", fixedHint: "With no weight, the mass is 0 kg.",
   },
   {

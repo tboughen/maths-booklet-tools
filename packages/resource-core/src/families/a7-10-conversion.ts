@@ -16,7 +16,8 @@
  *
  * Exact reads (Tim's rule, not the exam's): Edexcel lines use true rates (1 ounce = 28.35 g) and accept a range of
  * readings; here every rate is the rounded rate the exam's own graph shows (5 miles = 8 km, 1 ounce = 28 g, £5 = €6,
- * £4 = $5 (euros in words: the worksheet font has no € sign), 5 kg = 11 pounds, 2 gallons = 9 litres, 2 inches = 5 cm) and every value given or read sits on a 2 mm grid
+ * £4 = $5 (euros in words in the question: the worksheet font has no € sign; the graph's serif font has it, so the
+ * axis says "euros (€)"), 5 kg = 11 pounds, 2 gallons = 9 litres, 2 inches = 5 cm) and every value given or read sits on a 2 mm grid
  * crossing the line passes through, so each question has one answer. The units of measure come both ways round (miles
  * across or kilometres across), as the papers draw them.
  *
@@ -31,21 +32,23 @@ import { div, frac, mul, type Fraction } from "../engine/fraction";
 import { ask as askItem, axis, card, checkGraphTemplate, graph, helpOf, line, money, moneyNumber, text, val, working, type Item } from "./a7-real-life-helpers";
 import { unitRatio } from "./np17-compound";
 
-type Unit = { title: string; word: string; money?: string; most: number };
+/** `one` is the word for exactly 1 ("1 ounce"). */
+type Unit = { title: string; word: string; one: string; money?: string; most: number };
 type Conversion = { between: string; x: Unit; y: Unit; a: number; b: number };
 
-const MILES: Unit = { title: "miles", word: "miles", most: 500 };
-const KM: Unit = { title: "kilometres", word: "kilometres", most: 800 };
+const MILES: Unit = { title: "miles", word: "miles", one: "mile", most: 500 };
+const KM: Unit = { title: "kilometres", word: "kilometres", one: "kilometre", most: 800 };
 /** a units across = b units up. */
 export const CONVERSIONS: readonly Conversion[] = [
   { between: "miles and kilometres", x: MILES, y: KM, a: 5, b: 8 },
   { between: "kilometres and miles", x: KM, y: MILES, a: 8, b: 5 },
-  { between: "pounds (£) and euros", x: { title: "Pounds (£)", word: "pounds", money: "£", most: 1000 }, y: { title: "Euros", word: "euros", most: 1200 }, a: 5, b: 6 },
-  { between: "British pounds (£) and US dollars ($)", x: { title: "British pounds (£)", word: "pounds", money: "£", most: 1000 }, y: { title: "US dollars ($)", word: "US dollars", money: "$", most: 1250 }, a: 4, b: 5 },
-  { between: "kilograms and pounds", x: { title: "kilograms", word: "kg", most: 200 }, y: { title: "pounds", word: "pounds", most: 440 }, a: 5, b: 11 },
-  { between: "gallons and litres", x: { title: "gallons", word: "gallons", most: 100 }, y: { title: "litres", word: "litres", most: 450 }, a: 2, b: 9 },
-  { between: "inches and centimetres", x: { title: "inches", word: "inches", most: 200 }, y: { title: "centimetres", word: "cm", most: 500 }, a: 2, b: 5 },
-  { between: "ounces and grams", x: { title: "ounces", word: "ounces", most: 200 }, y: { title: "grams", word: "grams", most: 5000 }, a: 5, b: 140 },
+  // Axis titles are lower case like every other unit; "euros (€)" only on the graph, whose serif font has €.
+  { between: "pounds (£) and euros", x: { title: "pounds (£)", word: "pounds", one: "pound", money: "£", most: 1000 }, y: { title: "euros (€)", word: "euros", one: "euro", most: 1200 }, a: 5, b: 6 },
+  { between: "British pounds (£) and US dollars ($)", x: { title: "British pounds (£)", word: "pounds", one: "pound", money: "£", most: 1000 }, y: { title: "US dollars ($)", word: "US dollars", one: "US dollar", money: "$", most: 1250 }, a: 4, b: 5 },
+  { between: "kilograms and pounds", x: { title: "kilograms", word: "kg", one: "kg", most: 200 }, y: { title: "pounds", word: "pounds", one: "pound", most: 440 }, a: 5, b: 11 },
+  { between: "gallons and litres", x: { title: "gallons", word: "gallons", one: "gallon", most: 100 }, y: { title: "litres", word: "litres", one: "litre", most: 450 }, a: 2, b: 9 },
+  { between: "inches and centimetres", x: { title: "inches", word: "inches", one: "inch", most: 200 }, y: { title: "centimetres", word: "cm", one: "cm", most: 500 }, a: 2, b: 5 },
+  { between: "ounces and grams", x: { title: "ounces", word: "ounces", one: "ounce", most: 200 }, y: { title: "grams", word: "grams", one: "gram", most: 5000 }, a: 5, b: 140 },
 ];
 const PER = [1, 2, 5, 10, 20, 50, 100, 200] as const;
 
@@ -84,8 +87,8 @@ export function basePoint(v: ConversionValues) {
   return options[options.length - 1];
 }
 
-/** "20 miles", "£40", "€48". */
-const amount = (u: Unit, f: Fraction) => (u.money ? money(f, u.money) : `${val(f)} ${u.word}`);
+/** "20 miles", "1 ounce", "£40", "48 euros". */
+const amount = (u: Unit, f: Fraction) => (u.money ? money(f, u.money) : `${val(f)} ${f.n === f.d ? u.one : u.word}`);
 const answerValue = (v: ConversionValues): Fraction => (v.given === "x" ? mul(F(v.value), rate(v)) : div(F(v.value), rate(v)));
 const askText = (v: ConversionValues) => {
   const from = v.given === "x" ? C(v).x : C(v).y, to = v.given === "x" ? C(v).y : C(v).x;
@@ -107,54 +110,16 @@ export const conversionGraph: QuestionFamily<ConversionValues> = {
   levels: LEVELS,
 
   draw(r, level) {
-    const ctx = r.int(0, CONVERSIONS.length - 1);
-    const given = givenFor(level);
-    // Every scale whose line crosses the grid well for this context, then one of them.
-    const scales: Omit<ConversionValues, "value">[] = [];
-    for (const xPer of PER) for (const yPer of PER) for (const xSq of [5, 6]) for (const ySq of [4, 5]) {
-      const s = { ctx, xPer, yPer, xSq, ySq, given };
-      if (!lineProblems(s).length) scales.push(s);
-    }
-    if (!scales.length) return null;
-    const s = r.pick(scales);
-    const pts = crossings(s);
-    if (!beyond(level)) {
-      // Only whole-number values are given.
-      const whole = pts.filter((p) => Number.isInteger(given === "x" ? p.x : p.y));
-      if (!whole.length) return null;
-      const p = r.pick(whole);
-      return { ...s, value: given === "x" ? p.x : p.y };
-    }
-    const whole = pts.filter((p) => Number.isInteger(given === "x" ? p.x : p.y));
-    if (!whole.length) return null;
-    const p = r.pick(whole), m = r.int(2, 12);
-    return { ...s, value: m * (given === "x" ? p.x : p.y) };
+    // A context and a value to give (every pair as likely as any other), then a scale that gives it. Picking a scale,
+    // a crossing and a multiplier instead made a few values (32 km, 4 × 8 km) come up far too often (sign-off review,
+    // 16 Dec 2026).
+    const pairs = CONVERSIONS.flatMap((_, ctx) => optionsFor(ctx, level).values.map((value) => [ctx, value] as const));
+    if (!pairs.length) return null;
+    const [ctx, value] = r.pick(pairs);
+    return { ...r.pick(optionsFor(ctx, level).scales.get(value)!), value };
   },
 
-  problems(v, level) {
-    const out = lineProblems(v);
-    if (out.length) return out;
-    if (v.given !== givenFor(level)) out.push("The value given is on the other axis at this level.");
-    const pts = crossings(v), along = v.given === "x" ? (p: { x: number }) => p.x : (p: { y: number }) => p.y;
-    const end = v.given === "x" ? v.xPer * v.xSq : v.yPer * v.ySq;
-    if (!Number.isInteger(v.value) || v.value <= 0) out.push("The value given is a positive whole number.");
-    if (!beyond(level)) {
-      if (!pts.some((p) => along(p as never) === v.value)) out.push("The value given and the answer sit on a grid crossing the line passes through.");
-    } else {
-      if (v.value <= end) out.push("The value given is past the end of the axis.");
-      if (!basePoint(v)) out.push("A point on the graph scales exactly to the value given.");
-      const from = v.given === "x" ? C(v).x : C(v).y;
-      if (v.value > from.most) out.push("The value given is believable.");
-      const p = basePoint(v);
-      if (p && v.value / along(p as never) > 12) out.push("The multiplier is at most 12.");
-      if (v.value % 5 && v.value > 50) out.push("A large value given is a multiple of 5.");
-    }
-    const ans = answerValue(v), to = v.given === "x" ? C(v).y : C(v).x;
-    if (mul(ans, F(10)).d !== 1) out.push("The answer is a whole number or has one decimal place.");
-    if ((to.money || to.word === "euros") && ans.d !== 1) out.push("Money answers are whole numbers of pounds, euros or dollars.");
-    if (beyond(level) && ans.d !== 1) out.push("Past the graph, the answer is a whole number.");
-    return out;
-  },
+  problems: (v, level) => conversionProblems(v, level),
 
   answer(v) {
     const to = v.given === "x" ? C(v).y : C(v).x;
@@ -185,32 +150,33 @@ export const conversionGraph: QuestionFamily<ConversionValues> = {
     const read = exact ?? basePoint(v);
     const objects: unknown[] = [{ kind: "line", start: { x: 0, y: 0 }, end: { x: first.x, y: first.y } }];
     const readKind = beyond(lv) ? "both" : v.given === "x" ? "y" : "x";
-    const shownReading = !beyond(lv) && help === "full";
-    objects.push({ kind: "reading", at: { x: read.x, y: read.y }, read: readKind, ...(shownReading ? {} : { answerOnly: true }) });
+    // The reading lines are the answer: on the answers copy only, at every help (sign-off review, 16 Dec 2026).
+    objects.push({ kind: "reading", at: { x: read.x, y: read.y }, read: readKind, answerOnly: true });
     const g = graph(axis(v.xSq, v.xPer, conv.x.title), axis(v.ySq, v.yPer, conv.y.title), objects);
     const answer = to.money ? line(moneyNumber(answerValue(v)), "", to.money) : line(val(answerValue(v)), to.word);
     const ask = askText(v);
     const helpItems: Item[] = [];
-    if (help !== "none") {
-      if (!beyond(lv)) {
+    if (!beyond(lv)) {
+      if (help !== "none") {
         const up = v.given === "x";
         const unit = up ? conv.y : conv.x;
         const small = F((up ? v.yPer : v.xPer), 5);
         helpItems.push(line(unit.money ? money(small, unit.money) : val(small), unit.money ? "" : unit.word, "One small square ="));
-      } else {
-        const m = v.value / (v.given === "x" ? read.x : read.y);
-        // Ratio table headings are words (the tool takes £ but not € or $): Pounds, Euros, US dollars, kg, Miles.
-        // "kilometres" makes the table wider than a column: it heads as km.
-        const head = (w: string) => (w === "kilometres" ? "km" : w);
-        const headX = head(conv.x.word), headY = head(conv.y.word);
-        const h = (s: string) => `[${s}]`;
-        const full = help === "full";
-        const gx = String(read.x), gy = String(read.y);
-        const rows = v.given === "x"
-          ? [[full ? gx : h(gx), full ? gy : h(gy)], [String(v.value), h(String(m * read.y))]]
-          : [[full ? gx : h(gx), full ? gy : h(gy)], [h(String(m * read.x)), String(v.value)]];
-        helpItems.push(unitRatio([cap(headX), cap(headY)], rows, [full ? `× ${m}` : h(`× ${m}`)]));
       }
+    } else {
+      const m = v.value / (v.given === "x" ? read.x : read.y);
+      // Ratio table headings are words (the tool takes £ but not € or $): Pounds, Euros, US dollars, kg, Miles.
+      // "kilometres" makes the table wider than a column: it heads as km.
+      const head = (w: string) => (w === "kilometres" ? "km" : w);
+      const headX = head(conv.x.word), headY = head(conv.y.word);
+      const h = (s: string) => `[${s}]`;
+      // The point read from the graph and the multiplier are the pupil's to find: hidden at every help. Full help
+      // prints only the value the question states; frame only the headings; none blank paper of the table's size.
+      const given = help === "full" ? String(v.value) : h(String(v.value));
+      const rows = v.given === "x"
+        ? [[h(String(read.x)), h(String(read.y))], [given, h(String(m * read.y))]]
+        : [[h(String(read.x)), h(String(read.y))], [h(String(m * read.x)), given]];
+      helpItems.push(unitRatio([cap(headX), cap(headY)], rows, [h(`× ${m}`)], help === "none"));
     }
     return card([text(`You can use this graph to change between ${conv.between}.`), g, askItem(ask), ...helpItems, working(helpItems.length ? 8 : 14), answer]);
   },
@@ -220,19 +186,80 @@ export const conversionGraph: QuestionFamily<ConversionValues> = {
 
 const cap = (s: string) => (s.length > 2 && /^[a-z]/.test(s) ? s[0].toUpperCase() + s.slice(1) : s);
 
+/** Every value rule a question breaks. */
+function conversionProblems(v: ConversionValues, level: number): string[] {
+  const out = lineProblems(v);
+  if (out.length) return out;
+  if (v.given !== givenFor(level)) out.push("The value given is on the other axis at this level.");
+  const pts = crossings(v), along = v.given === "x" ? (p: { x: number }) => p.x : (p: { y: number }) => p.y;
+  if (!Number.isInteger(v.value) || v.value <= 0) out.push("The value given is a positive whole number.");
+  if (!beyond(level)) {
+    if (!pts.some((p) => along(p as never) === v.value)) out.push("The value given and the answer sit on a grid crossing the line passes through.");
+  } else out.push(...beyondProblems(v));
+  const ans = answerValue(v), to = v.given === "x" ? C(v).y : C(v).x;
+  if (mul(ans, F(10)).d !== 1) out.push("The answer is a whole number or has one decimal place.");
+  if ((to.money || to.word === "euros") && ans.d !== 1) out.push("Money answers are whole numbers of pounds, euros or dollars.");
+  return out;
+}
+
+/** For a context and level: every value that can be given (in order), and the scales that give each one (cached). */
+const OPTIONS = new Map<string, { values: number[]; scales: Map<number, Omit<ConversionValues, "value">[]> }>();
+function optionsFor(ctx: number, level: number) {
+  const id = `${ctx}|${level}`;
+  const cached = OPTIONS.get(id);
+  if (cached) return cached;
+  const given = givenFor(level);
+  const scales = new Map<number, Omit<ConversionValues, "value">[]>();
+  for (const xPer of PER) for (const yPer of PER) for (const xSq of [5, 6]) for (const ySq of [4, 5, 6]) {
+    const s = { ctx, xPer, yPer, xSq, ySq, given };
+    if (lineProblems(s).length) continue;
+    // Only whole-number values are given: on the graph, a crossing's own value; past it, a multiple of one.
+    const values = new Set<number>();
+    for (const p of crossings(s)) {
+      const along = given === "x" ? p.x : p.y;
+      if (!Number.isInteger(along)) continue;
+      if (!beyond(level)) values.add(along);
+      else for (let m = 2; m <= 12; m++) values.add(m * along);
+    }
+    for (const value of values) if (!conversionProblems({ ...s, value }, level).length) scales.set(value, [...(scales.get(value) ?? []), s]);
+  }
+  const out = { values: [...scales.keys()].sort((a, b) => a - b), scales };
+  OPTIONS.set(id, out);
+  return out;
+}
+
+/** Rules for a value past the end of the graph (levels 3 and 4). */
+function beyondProblems(v: ConversionValues): string[] {
+  const out: string[] = [];
+  const along = v.given === "x" ? (p: { x: number }) => p.x : (p: { y: number }) => p.y;
+  const end = v.given === "x" ? v.xPer * v.xSq : v.yPer * v.ySq;
+  if (v.value <= end) out.push("The value given is past the end of the axis.");
+  const p = basePoint(v);
+  if (!p) out.push("A point on the graph scales exactly to the value given.");
+  const from = v.given === "x" ? C(v).x : C(v).y;
+  if (v.value > from.most) out.push("The value given is believable.");
+  if (p && v.value / along(p as never) > 12) out.push("The multiplier is at most 12.");
+  if (v.value % 5 && v.value > 100) out.push("A value given over 100 is a multiple of 5.");
+  if (answerValue(v).d !== 1) out.push("Past the graph, the answer is a whole number.");
+  return out;
+}
+
 /** Rules for the graph itself: a readable line that crosses the grid at a sensible slope. */
 function lineProblems(v: Pick<ConversionValues, "ctx" | "xPer" | "yPer" | "xSq" | "ySq">): string[] {
   const out: string[] = [];
   const { a, b } = CONVERSIONS[v.ctx];
   const xMax = v.xPer * v.xSq, yMax = v.yPer * v.ySq;
   // The line's height at the right-hand edge, as a share of the grid's height: it leaves through the right edge at
-  // least 60% of the way up, or through the top at least 60% of the way along.
+  // least 85% of the way up, or through the top at least 85% of the way along, so it runs to near the top-right
+  // corner as the Edexcel graphs do and leaves no big empty stretch of grid (sign-off review, 16 Dec 2026).
   const share = (xMax * b) / (a * yMax);
-  if (share < 0.6 || share > 1 / 0.6) out.push("The line crosses the grid at a slope that reads well.");
+  if (share < 0.85 || share > 1 / 0.85) out.push("The line runs to near the top-right corner of the grid.");
   const pts = crossings(v);
   if (pts.length < 2) out.push("The line passes through at least two grid crossings.");
   // Four-figure numbers up the axis make a 6-square graph wider than a booklet column (89 mm).
   if (yMax >= 1000 && v.xSq > 5) out.push("A graph with four-figure numbers up its axis is 5 squares across, to fit a column.");
+  // Four-figure numbers on 1 cm lines across touch at print size.
+  if (xMax >= 1000) out.push("The numbers across have at most three figures, so they do not touch.");
   if (yMax > CONVERSIONS[v.ctx].y.most || xMax > CONVERSIONS[v.ctx].x.most) out.push("The axes stop at believable values.");
   return out;
 }

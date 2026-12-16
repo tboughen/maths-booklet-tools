@@ -17,7 +17,7 @@
  * 4. Speed, minutes: the speed of a stage lasting 15, 20, 30, 45 or 90 minutes (through 1 hour: the school method).
  *
  * The graph is the Graph tool's travel mode (graph-core travel.ts): its titles ("Distance from home (km)", "Time" for
- * clock times, "Time (minutes)"), the 2 mm grid, origin O and clock axes numbered on half hours or hours; every journey
+ * clock times, "Time (minutes)"), the 2 mm grid, origin O and clock axes numbered every 2 cm (clock times on every 1 cm line touch); every journey
  * is one the travel mode itself can draw (travelGraphProblems is empty). Its scale is chosen to fit a booklet column
  * (4 to 6 squares across, 4 or 5 up) rather than the travel mode's whole page. Every corner sits on a 1 cm line and a
  * grid crossing; a time asked is on a 1 cm line, and every distance read is a grid crossing on the line, so readings
@@ -38,11 +38,30 @@ type Mode = { id: "walk" | "cycle" | "drive"; past: string; verb: string; km: [n
 const MODES: readonly Mode[] = [
   { id: "walk", past: "walked", verb: "walk", km: [3, 6], yPer: [1, 2] },
   { id: "cycle", past: "cycled", verb: "cycle", km: [8, 24], yPer: [2, 5, 10] },
-  { id: "drive", past: "drove", verb: "drive", km: [24, 96], miles: [20, 60], yPer: [10, 20], yPerMiles: [10, 20] },
+  // Driving stages at believable road speeds (about 40 to 100 km/h, 30 to 70 mph: sign-off review, 16 Dec 2026).
+  { id: "drive", past: "drove", verb: "drive", km: [40, 100], miles: [30, 70], yPer: [10, 20], yPerMiles: [10, 20] },
 ];
-/** Places a visit goes to: [words after "to", words after "at"]. "{p}" is the traveller's possessive. */
-const PLACES = [["{p} friend’s house", "{p} friend’s house"], ["the park", "the park"], ["the beach", "the beach"], ["{p} grandmother’s house", "{p} grandmother’s house"], ["the shops", "the shops"], ["the library", "the library"]] as const;
+/**
+ * Places a visit goes to: [words after "to", words after "at", the nearest and furthest it can be in km]. "{p}" is the
+ * traveller's possessive. The shops, the park and the library are short trips; the beach is a long one (sign-off
+ * review, 16 Dec 2026: nobody drives 60 km to the library).
+ */
+const PLACES = [
+  ["{p} friend’s house", "{p} friend’s house", 0, 30],
+  ["the park", "the park", 0, 6],
+  ["the beach", "the beach", 10, Infinity],
+  ["{p} grandmother’s house", "{p} grandmother’s house", 0, Infinity],
+  ["the shops", "the shops", 0, 6],
+  ["the library", "the library", 0, 6],
+] as const;
+/** Where a journey with a cafe stop on the way goes: every one a long trip (at least 8 km). */
 const DESTINATIONS = ["the beach", "a castle", "the coast", "a lake"] as const;
+const DESTINATION_KM = 8;
+/** The furthest point in km (a mile is 1.6 km), to match the place to the distance. */
+const farKm = (far: number, miles: boolean) => (miles ? far * 1.6 : far);
+/** The places (index) a journey this far can go to. */
+const placesFor = (shape: "visit" | "onway", km: number) =>
+  shape === "visit" ? PLACES.flatMap((p, i) => (km >= p[2] && km <= p[3] ? [i] : [])) : km >= DESTINATION_KM ? DESTINATIONS.map((_, i) => i) : [];
 
 export type Stage = { k: number; to: number };
 export type AskKind = "stay" | "far" | "first" | "arrive" | "distAt" | "timeAt" | "speed";
@@ -104,8 +123,12 @@ export const travelGraph: QuestionFamily<TravelValues> = {
     const mode = r.pick(MODES);
     const miles = !!mode.miles && r.chance(0.3);
     // Level 1 uses 10, 15 or 20 minutes a square: with 30 or 60 most stops would last 30 or 60 minutes, an answer to guess.
-    const xPer = r.pick(level === 3 ? [30, 60] : level === 4 ? [10, 15, 20, 30] : level === 1 ? [10, 15, 20] : [10, 15, 20, 30, 60]);
-    const clock = xPer === 60 || r.chance(0.75);
+    // 20 minutes a square is a minutes axis (no arrival time to ask), so at level 1 it comes up less often, or a
+    // 20-minute stop would be too common an answer.
+    const xPer = r.pick(level === 3 ? [30, 60] : level === 4 ? [10, 15, 20, 30] : level === 1 ? [10, 10, 15, 15, 20] : [10, 15, 20, 30, 60]);
+    // Clock axes number every 2 cm (a clock time is about 1 cm wide, so numbers on every 1 cm line touch): 20 minutes,
+    // 30 minutes, 1 hour or 2 hours. 20 minutes a square would number every 40 minutes, so it is a minutes axis.
+    const clock = xPer === 60 || (xPer !== 20 && r.chance(0.75));
     const shape = mode.id !== "walk" && r.chance(0.35) ? "onway" : "visit";
     const ySq = r.pick([4, 5]);
     const yPer = r.pick(miles ? mode.yPerMiles! : mode.yPer);
@@ -157,7 +180,11 @@ export const travelGraph: QuestionFamily<TravelValues> = {
     stages.find((s) => s.k === -1)!.k = r.int(1, 6 - moved);
     const used = stages.reduce((n, s) => n + s.k, 0);
     const xSq = Math.min(6, used + r.int(0, 1));
-    const v: TravelValues = { who: r.int(0, NAMES.length - 1), place: shape === "visit" ? r.int(0, PLACES.length - 1) : r.int(0, DESTINATIONS.length - 1), mode: mode.id, miles, shape, clock, start: 30 * r.int(14, 28), xPer, yPer, xSq, ySq, stages, ask: { kind: "stay", stage: flatStage({ stages } as TravelValues) } };
+    const places = placesFor(shape, farKm(far, miles));
+    if (!places.length) return null;
+    // Numbers every 20 minutes or every hour start on the hour (08 00, 08 20, 08 40), every 30 minutes on the half hour.
+    const start = xPer === 15 ? 30 * r.int(14, 28) : 60 * r.int(7, 14);
+    const v: TravelValues = { who: r.int(0, NAMES.length - 1), place: r.pick(places), mode: mode.id, miles, shape, clock, start, xPer, yPer, xSq, ySq, stages, ask: { kind: "stay", stage: flatStage({ stages } as TravelValues) } };
     if (level === 1) {
       const kinds: AskKind[] = [...(shape === "visit" ? ["stay", "far"] : ["stay", "far", "first"]) as AskKind[], ...(clock ? ["arrive" as const] : [])];
       const kind = r.pick(kinds);
@@ -203,6 +230,9 @@ export const travelGraph: QuestionFamily<TravelValues> = {
     }
     if (v.clock && (v.start % 30 || v.start < 7 * 60 || v.start + v.xSq * v.xPer > 20 * 60)) out.push("A clock journey starts on the half hour between 07 00 and 14 00.");
     if (!v.clock && v.xPer > 30) out.push("A minutes axis goes up in at most 30 minutes a square.");
+    if (v.clock && v.xPer === 20) out.push("A clock axis goes up in 10, 15, 30 or 60 minutes a square.");
+    if (v.clock && v.xPer !== 15 && v.start % 60) out.push("A clock axis numbered every 20 minutes or every hour starts on the hour.");
+    if (!placesFor(v.shape, farKm(most, v.miles)).includes(v.place)) out.push("The place is believable for how far away it is.");
     if (travelGraphProblems(travelSpec(v)).length) out.push("The travel mode can draw this journey.");
     const want = level === 1 ? ["stay", "far", "first", "arrive"] : level === 2 ? ["distAt", "timeAt"] : ["speed"];
     if (!want.includes(v.ask.kind)) out.push("The question asked belongs to another level.");
@@ -287,7 +317,7 @@ export const travelGraph: QuestionFamily<TravelValues> = {
     const c = corners(v);
     // The graph: the travel mode's axes and titles at a scale that fits a column.
     const spec = travelSpec(v);
-    const x = axis(v.xSq, v.xPer, TIME_TITLE[spec.time], v.clock ? { origin: v.start, format: "time", labelEvery: clockLabelEvery(v.xPer) } : {});
+    const x = axis(v.xSq, v.xPer, TIME_TITLE[spec.time], v.clock ? { origin: v.start, format: "time", labelEvery: 2 } : {});
     const y = axis(v.ySq, v.yPer, travelValueTitle(spec));
     const pts = [{ x: v.clock ? v.start : 0, y: 0 }, ...c.map((s) => ({ x: (v.clock ? v.start : 0) + s.t1, y: s.d1 }))];
     const objects: unknown[] = [{ kind: "curve", points: pts }];
@@ -306,7 +336,7 @@ export const travelGraph: QuestionFamily<TravelValues> = {
     const p = v.ask.kind === "distAt" || v.ask.kind === "timeAt" ? point(v) : undefined;
     switch (v.ask.kind) {
       case "stay": ask = `For how many minutes did ${name} ${v.shape === "visit" ? "stay at" : "stop at"} ${at}?`; answer = line(String(s.t1 - s.t0), "minutes"); break;
-      case "far": ask = `How far is ${at} from ${name}’s home?`; answer = line(val(F(s.d1)), unit); break;
+      case "far": ask = `Write down the distance from ${name}’s home to ${at}.`; answer = line(val(F(s.d1)), unit); break;
       case "arrive": ask = `At what time did ${name} arrive at ${at}?`; answer = line(clockText(v.start + s.t0)); break;
       case "first": ask = `How many minutes did ${name} take to ${mode.verb} to the cafe?`; answer = line(String(s.t1 - s.t0), "minutes"); break;
       case "distAt": ask = `How far is ${name} from home ${v.clock ? `at ${clockText(v.start + p!.t)}` : `after ${p!.t} minutes`}?`; answer = line(val(p!.d), unit); break;
@@ -325,13 +355,11 @@ export const travelGraph: QuestionFamily<TravelValues> = {
       }
     }
     const helpItems: Item[] = [];
-    if (help !== "none") {
-      if (v.ask.kind === "speed") {
-        helpItems.push(speedTable(v, help === "full"));
-      } else {
-        const acrossHint = v.ask.kind === "stay" || v.ask.kind === "first" || v.ask.kind === "timeAt" || v.ask.kind === "arrive";
-        helpItems.push(acrossHint ? line(val(F(v.xPer, 5)), "minutes", "One small square =") : line(val(F(v.yPer, 5)), unit, "One small square ="));
-      }
+    // A one-hour stage needs no table (60 minutes is already the hour): working space only.
+    if (v.ask.kind === "speed") { if (c[v.ask.stage].t1 - c[v.ask.stage].t0 !== 60) helpItems.push(speedTable(v, help)); }
+    else if (help !== "none") {
+      const acrossHint = v.ask.kind === "stay" || v.ask.kind === "first" || v.ask.kind === "timeAt" || v.ask.kind === "arrive";
+      helpItems.push(acrossHint ? line(val(F(v.xPer, 5)), "minutes", "One small square =") : line(val(F(v.yPer, 5)), unit, "One small square ="));
     }
     return card([text(stem[0]), text(stem[1]), text("Here is the travel graph for " + `${his} journey.`), g, askItem(ask), ...helpItems, working(helpItems.length ? 8 : 14), answer!]);
   },
@@ -348,25 +376,24 @@ function travelSpec(v: TravelValues): TravelGraphSpec {
   };
 }
 
-/** As the travel mode numbers clock axes: every half hour or hour. */
-function clockLabelEvery(per: number): number {
-  for (let k = 1; k <= 6; k++) { const step = k * per; if (step % 30 === 0 && (k > 1 || per >= 60)) return k; }
-  return 2;
-}
-
-/** The school method for a speed: a ratio table of time (minutes) and distance, through to 60 minutes. */
-function speedTable(v: TravelValues, full: boolean): Item {
+/**
+ * The school method for a speed: a ratio table of time (minutes) and distance, through to 60 minutes. The stage's
+ * minutes and distance are read from the graph and the multipliers are the method, so they are blank at every help
+ * (sign-off review, 16 Dec 2026). Full help prints the headings and the 60-minute row the table works towards; frame
+ * only the headings; none blank paper of the table's size (the whole table on the answers copy).
+ */
+function speedTable(v: TravelValues, help: "full" | "frame" | "none"): Item {
   const c = corners(v)[v.ask.stage];
   const dur = c.t1 - c.t0, dist = Math.abs(c.d1 - c.d0), speed = (dist * 60) / dur;
   const h = (s: string) => `[${s}]`;
-  const give = (s: string) => (full ? s : h(s));
+  const sixty = help === "full" ? "60" : h("60");
   const unit = v.miles ? "Miles" : "km";
   if (60 % dur === 0 || dur % 60 === 0) {
     const stepText = dur < 60 ? `× ${60 / dur}` : `÷ ${dur / 60}`;
-    return unitRatio(["Minutes", unit], [[give(String(dur)), give(String(dist))], [give("60"), h(String(speed))]], [give(stepText)]);
+    return unitRatio(["Minutes", unit], [[h(String(dur)), h(String(dist))], [sixty, h(String(speed))]], [h(stepText)], help === "none");
   }
   const g = gcd(dur, 60);
-  return unitRatio(["Minutes", unit], [[give(String(dur)), give(String(dist))], [h(String(g)), h(String((dist * g) / dur))], [give("60"), h(String(speed))]], [give(`÷ ${dur / g}`), give(`× ${60 / g}`)]);
+  return unitRatio(["Minutes", unit], [[h(String(dur)), h(String(dist))], [h(String(g)), h(String((dist * g) / dur))], [sixty, h(String(speed))]], [h(`÷ ${dur / g}`), h(`× ${60 / g}`)], help === "none");
 }
 
 export const A7_TRAVEL = [travelGraph] as unknown as QuestionFamily<never>[];
