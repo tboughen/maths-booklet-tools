@@ -92,8 +92,12 @@ async function allPagesCard(page: Page) {
 /** Present opens with the pen out; these put it out or away whatever it was. */
 async function pen(page: Page, out: boolean) {
   const button = ribbonOf(page).getByRole("button", { name: "Annotate" });
-  if (((await button.getAttribute("aria-pressed")) === "true") !== out) await button.click();
-  await expect(button).toHaveAttribute("aria-pressed", String(out));
+  // Present puts the pen out just after it opens (#774 opens it straight from the library): a click read before
+  // that lands would put it away again, so look again until the pen stays as asked.
+  await expect(async () => {
+    if (((await button.getAttribute("aria-pressed")) === "true") !== out) await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", String(out), { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
 }
 /** No ink on a side: with the pen out an empty ink layer is still there. */
 const noInk = (layer: ReturnType<Page["locator"]>) => expect.poll(async () => ((await layer.count()) ? await layer.getAttribute("data-strokes") : "0")).toBe("0");
