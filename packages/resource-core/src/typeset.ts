@@ -80,6 +80,13 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
     const unit = core.match(COMPOUND_UNIT);
     // A stacked fraction or mixed number ({3/4} m, 2{1/2} kg) is a number too (NP9 engine families, 15 Dec 2026).
     if (unit && (unit[1] || /^[−-]?[\d.,]*\d$/.test(prev) || (STACKED_NUMBER.test(prev) && !byOperator))) return;
+    // A square or cubic metre named on its own (to get m², 1000 cm² used as m²) is a unit when the same text names
+    // other area or volume units (cm², 6 m², N/m²); without them, or beside an operator, m² is algebra (NP17.14 teacher
+    // note printed an italic m, 16 Dec 2026).
+    if (/^m[²³]$/.test(core) && !byOperator && /(?:\d\s?|[ckm])m[²³]|\/m[²³]/.test(s)) return;
+    // Tens and decades (How many 10s?, the 1990s) are words, not 10 × s (NP14.03 teacher note, 16 Dec 2026); "to get
+    // 10s" after collecting 4s + 6s stays algebra.
+    if (!byOperator && (/^\d{3}0s$/.test(core) || (/^\d*0s$/.test(core) && /^(many|the|in|of|few|some|several)$/i.test(prev)))) return;
     // An amount in pence (40p, 2.5p) is not maths; beside an operator (3p + 2, 2p = 10) it is algebra.
     if (/^\d+(\.\d+)?p$/.test(core) && !byOperator) return;
     // A short product of letters beside an operator (mx ± c, ab = 6) is maths; a short word is not.
