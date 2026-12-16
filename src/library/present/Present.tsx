@@ -6,7 +6,7 @@
  * Since 15 Dec 2026 it opens straight into the full-screen ribbon (Tim): the lesson card (Class, Version, Teacher
  * notes) is behind the lesson code, All pages behind the page you're on, feedback behind the lilac icon.
  */
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ChevronLeft, LoaderCircle, Map as MapIcon, Minus, Plus, Presentation, RotateCcw, X } from "lucide-react";
 import { loadPdfUrl, renderPdfPage } from "../../bank/pdf";
@@ -29,6 +29,7 @@ const recordShape = (r: ClassRecord) => JSON.stringify([r.sides, r.stopped?.side
 /** Two live tool views the same, so a board's report of what it shows saves nothing new. */
 const sameView = (a: LiveView | undefined, b: LiveView) => !!a && JSON.stringify(a) === JSON.stringify(b);
 import { ALL_NOTES, askParts, hasNotes, isLiveTool, liveInkSide, noteBoxes, sideNotes, toggleAllNotes, type NoteKinds, type SideNotes } from "./teacherNotes";
+import { noteTokens } from "../../../packages/resource-core/src/teacher-notes-read";
 import { LiveOverlay, type LiveOpen } from "./LiveOverlay";
 import type { LiveView } from "../../live/LiveBoard";
 import type { LiveToolSpot } from "../../../packages/resource-core/src/booklet-launch";
@@ -843,8 +844,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       : <div className="present-notes">
         {notes[side].links.filter((l) => isLiveTool(l.url)).map((l) => <div key={l.url + l.box.x + l.box.y} className="present-note-row"><span className="present-note-tick" aria-hidden="true" /><button type="button" className="present-note-link is-live" onClick={() => openLive({ url: l.url, side, box: l.box, label: l.label })}><span>{l.label ?? "Live tool"}</span> ▶</button></div>)}
         {notes[side].links.filter((l) => !isLiveTool(l.url)).map((l, i) => <div key={l.url + l.box.x + l.box.y} className="present-note-row">{i === 0 ? tick("ncetm") : <span className="present-note-tick" aria-hidden="true" />}<a className="present-note-link" href={l.url} target="_blank" rel="noreferrer"><span>{l.label ?? `NCETM ${l.url.replace(/^https?:\/\/(www\.)?/, "")}`}</span> ↗</a></div>)}
-        {notes[side].watch && <div className="present-note-row">{tick("watch")}<p className="present-note-watch"><b>Watch for</b> {notes[side].watch}</p></div>}
-        {notes[side].ask && <div className="present-note-row">{tick("ask")}<p className="present-note-ask"><b>Ask</b> {notes[side].ask}</p></div>}
+        {notes[side].watch && <div className="present-note-row">{tick("watch")}<p className="present-note-watch"><b>Watch for</b> <NoteText note={notes[side].watch} /></p></div>}
+        {notes[side].ask && <div className="present-note-row">{tick("ask")}<p className="present-note-ask"><b>Ask</b> <NoteText note={notes[side].ask} /></p></div>}
       </div>}
     {ready && docs.answers && <p className="present-hint present-notes-hint">Ticked notes show on the pupil copy. T turns them all off or on.</p>}
     {mismatch && <p className="present-warning" role="status">The answers copy has a different number of pages, so ink may not line up when you switch.</p>}
@@ -1082,6 +1083,11 @@ function readShown(): NoteKinds {
   return ALL_NOTES;
 }
 
+/** A teacher note as printed: raised powers and maths letters in the maths serif (teacher-notes-read.ts marks them). */
+function NoteText({ note }: { note?: string }) {
+  return <>{noteTokens(note ?? "").map((t, i) => (t.kind === "sup" ? <sup key={i} className="present-note-sup">{t.text}</sup> : t.kind === "maths" ? <i key={i} className="present-note-maths">{t.text}</i> : <Fragment key={i}>{t.text}</Fragment>))}</>;
+}
+
 /**
  * The answers copy's teacher notes drawn on the pupil side, on screen only, where the answers copy prints them and at
  * its size (8 pt), in the side panel's colours: green NCETM chips, the orange Watch for box and the grey Ask box.
@@ -1112,8 +1118,8 @@ function NotesOnPage({ notes, show, scale }: { notes: SideNotes; show: NoteKinds
   return <div ref={page} className="present-notes-page" aria-hidden="true">
     {notes.links.filter((l) => isLiveTool(l.url)).map((l) => <span key={l.url + l.box.x + l.box.y} className="present-page-chip is-live" style={at(l.box)}>{l.label ?? "Live tool"}</span>)}
     {show.ncetm && notes.links.filter((l) => !isLiveTool(l.url)).map((l) => { const [tag, ...rest] = (l.label ?? "NCETM").split(" "); return <span key={l.url + l.box.x + l.box.y} className="present-page-chip" style={at(l.box)}><b>{tag}</b> {rest.join(" ")}</span>; })}
-    {show.watch && notes.watch && <span className="present-page-watch" style={at(boxes.watch)}><span className="present-page-words"><b>Watch for</b> {notes.watch}</span></span>}
-    {show.ask && ask && <span className="present-page-ask" style={at(boxes.ask)}><span className="present-page-words"><b>Ask:</b> {ask.question}{ask.source && <> <b className="present-page-source">Source:</b> <span className="present-page-source">{ask.source}</span></>}</span></span>}
+    {show.watch && notes.watch && <span className="present-page-watch" style={at(boxes.watch)}><span className="present-page-words"><b>Watch for</b> <NoteText note={notes.watch} /></span></span>}
+    {show.ask && ask && <span className="present-page-ask" style={at(boxes.ask)}><span className="present-page-words"><b>Ask:</b> <NoteText note={ask.question} />{ask.source && <> <b className="present-page-source">Source:</b> <span className="present-page-source"><NoteText note={ask.source} /></span></>}</span></span>}
   </div>;
 }
 

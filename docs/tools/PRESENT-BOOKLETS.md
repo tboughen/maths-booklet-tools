@@ -186,6 +186,13 @@ feedback on the live strip https://claude.ai/artifact/4Ckmfmzr8VxK2JsrPjJaAR (Ti
 - `src/library/present/teacherNotes.ts` reads each answers side's NCETM chips (its web links, named by the words
   inside each chip) and its Watch for / Ask band (the text in the misconception band of the footer, whose place
   matches `MISCONCEPTION` in `booklet-render.ts`; a unit test keeps the two in step).
+- The band is read piece by piece (`packages/resource-core/src/teacher-notes-read.ts`): a smaller piece is a raised
+  power, a larger one a maths letter, and the gaps between pieces say where the spaces are, so Present shows 10³,
+  (*x* + 5)² and cm³ as printed, never "10 3" or "( x + 5) 2" (Tim, 16 Dec 2026). The note is kept as text marked
+  `*x*` and `^{3}` and drawn with a raised power and the maths serif.
+- Build check N34R (`teacherNoteProblems` in `teacher-notes.ts`): the lesson and unit builders read every note back
+  from the written answers PDF this same way and fail the build when it differs from what the source prints.
+  `integration/teacher-notes-library.test.ts` runs the same check over every current Resource library booklet.
 - On the pupil copy, Present draws those notes on screen where the answers copy prints them, at their printed size
   (8 pt), in the side panel's colours: green NCETM chip, orange Watch for box, grey Ask box (Tim, 29 Nov 2026). They
   are redrawn rather than cut from the answers page, so older builds printed in other colours match too. If the

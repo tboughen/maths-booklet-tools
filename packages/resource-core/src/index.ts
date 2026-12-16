@@ -7,3 +7,5 @@ export { scriptChecks, lessonChecks, svgPlainText, type LessonSource, RULER, typ
 export * from "./starter";
 export { renderStarterRun, starterFileName, slotBoxes, slotContent, STARTER, type StarterIssue, type RenderedStarters, type StarterRenderOptions } from "./starter-render";
 export { planUnitParts, partPageProblems, TOPIC_PAGES, LESSON_SIDES, type UnitPart, type UnitSplit } from "./booklet-parts";
+export { NOTE_BAND, boxNote, bandBoxes, bandNotes, noteMarkup, noteTokens, type NoteItem, type NoteToken } from "./teacher-notes-read";
+export { printedNote, pdfNoteBands, noteReadbackProblems, teacherNoteProblems, type NoteProblem } from "./teacher-notes";

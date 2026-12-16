@@ -6,13 +6,11 @@
  * colours match too. The pupil PDF and every download stay unchanged.
  */
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { bandNotes, NOTE_BAND, type NoteItem } from "../../../packages/resource-core/src/teacher-notes-read";
 
 const MM = 72 / 25.4;
-/**
- * The misconception band in millimetres from the top of an A4 page, matching `MISCONCEPTION.top`/`h` and `A4.marginX`
- * in packages/resource-core/src/booklet-render.ts (teacherNotes.test.ts checks they still agree), with a little room.
- */
-export const BAND = { top: 284.3 - 0.3, bottom: 284.3 + 8.7 + 0.3, left: 12 - 0.3, right: 210 - 12 + 0.3 } as const;
+/** The misconception band in millimetres from the top of an A4 page (teacher-notes-read.ts). */
+export const BAND = NOTE_BAND;
 
 /**
  * The printed Watch for (left) and Ask (right) boxes in PDF points, either side of the page number: `misconceptionBoxes`
@@ -34,23 +32,15 @@ export const askParts = (ask: string) => { const m = /^(.*?)\s*Source:\s*(.*)$/i
 
 /** A rectangle in PDF points from the page's top-left corner. */
 export type Box = { x: number; y: number; w: number; h: number };
+/**
+ * A side's notes. Watch for and Ask are marked text (`*x*` a maths letter, `^{3}` a raised power: teacher-notes-read.ts),
+ * read from where each piece sits on the page, so powers and spacing show as printed (Tim, 16 December 2026).
+ */
 export type SideNotes = { links: { url: string; box: Box; label?: string }[]; watch?: string; ask?: string; band?: Box };
-type TextItem = { str: string; transform: number[] };
+type TextItem = NoteItem;
 
 /** The part of the band left of the page number is Watch for, the part right of it is Ask. */
-export function bandText(items: TextItem[], page: { width: number; height: number }) {
-  const top = page.height - BAND.bottom * MM, bottom = page.height - BAND.top * MM;
-  const left: string[] = [], right: string[] = [];
-  for (const item of items) {
-    const [x, y] = [item.transform[4], item.transform[5]];
-    if (y < top || y > bottom || !item.str.trim() || /^Page \d+$/.test(item.str.trim())) continue;
-    (x < page.width / 2 ? left : right).push(item.str);
-  }
-  const clean = (parts: string[]) => parts.join(" ").replace(/\s+/g, " ").trim();
-  const watch = clean(left), ask = clean(right);
-  if (!/^Watch for\b/i.test(watch)) return {};
-  return { watch: watch.replace(/^Watch for:?\s*/i, ""), ask: ask.replace(/^Ask:?\s*/i, "") || undefined };
-}
+export const bandText = (items: TextItem[], page: { width: number; height: number }) => bandNotes(items, page);
 
 /** The notes on one side of the answers copy, or none for a side (or an older booklet) without any. */
 export async function sideNotes(answers: PDFDocumentProxy, n: number): Promise<SideNotes> {

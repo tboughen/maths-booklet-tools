@@ -16,7 +16,7 @@ function pdf(label: string, sides = 3, size: [number, number] = [595, 842]) {
   const kids: number[] = [];
   for (let i = 0; i < sides; i++) {
     const notes = answers && i === 0, live = answers && i === 2;
-    const text = `BT /F1 28 Tf 72 ${size[1] - 82} Td (${label} side ${i + 1}) Tj ET` + (live ? " 0.86 0.92 0.99 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (Live tool y = 2x + 1) Tj ET" : "") + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for change in x over change in y) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
+    const text = `BT /F1 28 Tf 72 ${size[1] - 82} Td (${label} side ${i + 1}) Tj ET` + (live ? " 0.86 0.92 0.99 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (Live tool y = 2x + 1) Tj ET" : "") + (notes ? " 0.85 0.47 0.02 rg 34 20 250 25 re f 0 g BT /F1 8 Tf 42 28 Td (Watch for 45 x 10) Tj ET BT /F1 5.6 Tf 104.8 31 Td (3) Tj ET BT /F1 8 Tf 340 28 Td (Ask: which way is the line going?) Tj ET 0.86 0.99 0.9 rg 450 780 110 15 re f 0 g BT /F1 7 Tf 456 785 Td (NCETM Explain Gradient 4.2) Tj ET" : "");
     const page = objects.length + 1, content = page + 1;
     kids.push(page);
     const annots = notes || live ? ` /Annots [${content + 1} 0 R]` : "";
@@ -458,14 +458,17 @@ test("teacher notes from the answers copy show on the pupil copy on screen only,
   // With the pen away the chips' links are live; the notes and their ticks are in the lesson card.
   await pen(page, false);
   const card = (await lessonCard(page)).locator(".present-notes");
-  await expect(card.locator(".present-note-watch")).toHaveText("Watch for change in x over change in y");
+  // A raised power stays a power, never "10 3" (Tim, 16 Dec 2026).
+  await expect(card.locator(".present-note-watch")).toHaveText("Watch for 45 x 103");
+  await expect(card.locator(".present-note-watch sup")).toHaveText("3");
   await expect(card.locator(".present-note-ask")).toHaveText("Ask which way is the line going?");
   await expect(card.getByRole("link", { name: "NCETM Explain Gradient 4.2 ↗" })).toHaveAttribute("href", "https://www.ncetm.org.uk/test-gradient");
   const side1 = present.locator('.present-side[data-side="1"]');
   // Drawn on the page in the side panel's colours: green NCETM, orange Watch for, grey Ask.
   await expect(side1.locator(".present-page-chip")).toHaveText("NCETM Explain Gradient 4.2");
   await expect(side1.locator(".present-page-chip")).toHaveCSS("background-color", "rgb(220, 252, 231)");
-  await expect(side1.locator(".present-page-watch")).toHaveText("Watch for change in x over change in y");
+  await expect(side1.locator(".present-page-watch")).toHaveText("Watch for 45 x 103");
+  await expect(side1.locator(".present-page-watch sup")).toHaveText("3");
   await expect(side1.locator(".present-page-watch")).toHaveCSS("background-color", "rgb(255, 247, 224)");
   await expect(side1.locator(".present-page-ask")).toHaveText("Ask: which way is the line going?");
   await expect(side1.locator(".present-page-ask")).toHaveCSS("background-color", "rgb(243, 244, 246)");
