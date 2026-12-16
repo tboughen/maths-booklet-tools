@@ -110,12 +110,14 @@ export const conversionGraph: QuestionFamily<ConversionValues> = {
   levels: LEVELS,
 
   draw(r, level) {
-    // A context and a value to give (every pair as likely as any other), then a scale that gives it. Picking a scale,
-    // a crossing and a multiplier instead made a few values (32 km, 4 × 8 km) come up far too often (sign-off review,
+    // A context (each as likely as any other), then a value to give, then a scale that gives it. Picking a scale, a
+    // crossing and a multiplier made a few values (32 km, 4 × 8 km) come up far too often; picking among all
+    // (context, value) pairs made the context with most values (inches and cm) 37% of level 2 (sign-off reviews,
     // 16 Dec 2026).
-    const pairs = CONVERSIONS.flatMap((_, ctx) => optionsFor(ctx, level).values.map((value) => [ctx, value] as const));
-    if (!pairs.length) return null;
-    const [ctx, value] = r.pick(pairs);
+    const contexts = CONVERSIONS.map((_, ctx) => ctx).filter((ctx) => optionsFor(ctx, level).values.length > 0);
+    if (!contexts.length) return null;
+    const ctx = r.pick(contexts);
+    const value = r.pick(optionsFor(ctx, level).values);
     return { ...r.pick(optionsFor(ctx, level).scales.get(value)!), value };
   },
 
