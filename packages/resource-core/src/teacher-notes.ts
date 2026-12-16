@@ -3,7 +3,7 @@
  * PDF the way Present reads it (teacher-notes-read.ts) and must match what the source asked to print, powers, maths letters
  * and spaces included (Tim, 16 December 2026: Present showed "45 × 10 3").
  */
-import { misconceptionLines } from "./booklet-render";
+import { misconceptionLines, renderBooklet } from "./booklet-render";
 import type { Booklet, Misconception } from "./booklet";
 import type { GetDocument } from "./page-check";
 import type { Run } from "./text";
@@ -46,30 +46,34 @@ export type NoteProblem = { where: string; message: string };
 export function noteReadbackProblems(saved: Booklet, bands: readonly { left: string; right: string }[]): NoteProblem[] {
   const booklet = typesetForPrint(saved);
   const maths = booklet.document.notation === "maths";
+  // A note the renderer refuses to place (end band, check-in STOP, two on one footer) is already reported there.
+  const refused = new Set(renderBooklet(saved, { view: "answers" }).issues.filter((i) => i.section && /misconception/i.test(i.message)).map((i) => `${i.lesson}:${i.section}`));
   const read = bands.map((b, i) => ({ ...b, page: i + 1 })).filter((b) => /^Watch for\b/i.test(b.left));
-  const used = new Set<number>();
-  const problems: NoteProblem[] = [];
+  const wants: { where: string; want: { left: string; right: string } }[] = [];
   booklet.document.lessons.forEach((lesson, l) =>
     lesson.sections.forEach((section, s) => {
-      if (!section.misconception) return;
+      if (!section.misconception || refused.has(`${l + 1}:${s + 1}`)) return;
       const want = printedNote(section.misconception, maths);
-      if (!want) return; // The renderer already reports a note that cannot print.
-      const where = `Lesson ${lesson.code ?? l + 1}, section ${s + 1} misconception`;
-      const hit = read.find((b) => !used.has(b.page) && b.left === want.left && b.right === want.right);
-      if (hit) {
-        used.add(hit.page);
-        return;
-      }
-      const near = read.find((b) => !used.has(b.page) && (b.left === want.left || b.right === want.right || b.left.slice(0, 24) === want.left.slice(0, 24)));
-      if (near) used.add(near.page);
-      problems.push({
-        where,
-        message: near
-          ? `Present would show this note differently from the print (page ${near.page}). Printed: "${want.left}" / "${want.right}". Read back: "${near.left}" / "${near.right}".`
-          : `This note is not in the answers PDF's footer band, so Present cannot show it: "${want.left}".`,
-      });
+      if (want) wants.push({ where: `Lesson ${lesson.code ?? l + 1}, section ${s + 1} misconception`, want });
     }),
   );
+  // Exact matches first, in page order, so a note that printed wrongly never takes the page of one that printed right.
+  const used = new Set<number>();
+  const open = wants.filter(({ want }) => {
+    const hit = read.find((b) => !used.has(b.page) && b.left === want.left && b.right === want.right);
+    if (hit) used.add(hit.page);
+    return !hit;
+  });
+  const problems: NoteProblem[] = open.map(({ where, want }) => {
+    const near = read.find((b) => !used.has(b.page) && (b.left === want.left || b.right === want.right)) ?? read.find((b) => !used.has(b.page) && b.left.slice(0, 24) === want.left.slice(0, 24));
+    if (near) used.add(near.page);
+    return {
+      where,
+      message: near
+        ? `Present would show this note differently from the print (page ${near.page}). Printed: "${want.left}" / "${want.right}". Read back: "${near.left}" / "${near.right}".`
+        : `This note is not in the answers PDF's footer band, so Present cannot show it: "${want.left}".`,
+    };
+  });
   for (const b of read) if (!used.has(b.page)) problems.push({ where: `Page ${b.page}`, message: `A Watch for note the booklet does not hold: "${b.left}".` });
   return problems;
 }

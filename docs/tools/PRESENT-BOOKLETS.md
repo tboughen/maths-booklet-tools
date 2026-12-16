@@ -190,7 +190,8 @@ feedback on the live strip https://claude.ai/artifact/4Ckmfmzr8VxK2JsrPjJaAR (Ti
   power, a larger one a maths letter, and the gaps between pieces say where the spaces are, so Present shows 10³,
   (*x* + 5)² and cm³ as printed, never "10 3" or "( x + 5) 2" (Tim, 16 Dec 2026). The note is kept as text marked
   `*x*` and `^{3}` and drawn with a raised power and the maths serif.
-- Build check N34R (`teacherNoteProblems` in `teacher-notes.ts`): the lesson and unit builders read every note back
+- Build check N34R (`teacherNoteProblems` in `teacher-notes.ts`): the booklet builders (build-booklet.mjs and
+  build-unit.mjs in the project's a3-worksheets/tools folder) read every note back
   from the written answers PDF this same way and fail the build when it differs from what the source prints.
   `integration/teacher-notes-library.test.ts` runs the same check over every current Resource library booklet.
 - On the pupil copy, Present draws those notes on screen where the answers copy prints them, at their printed size

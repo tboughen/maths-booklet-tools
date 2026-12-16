@@ -63,12 +63,14 @@ const size = (it: NoteItem) => Math.hypot(it.transform[0], it.transform[1]);
 export function boxNote(items: readonly NoteItem[]): string {
   const shown = items.filter((it) => it.str.trim());
   if (!shown.length) return "";
+  // Counted by characters, so a box full of short letters and powers ("Is a²b³c⁴?") still finds its text size; a tie
+  // goes to the smaller size, as letters print larger than the text.
   const counts = new Map<number, number>();
   for (const it of shown) {
     const s = Math.round(size(it) * 10) / 10;
-    counts.set(s, (counts.get(s) ?? 0) + 1);
+    counts.set(s, (counts.get(s) ?? 0) + it.str.trim().length);
   }
-  const base = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0][0];
+  const base = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
   const tokens: NoteToken[] = [];
   let lineY: number | undefined;
   let end: number | undefined;
@@ -81,7 +83,8 @@ export function boxNote(items: readonly NoteItem[]): string {
     if (tokens.length && (newLine || gap > base / 6)) tokens.push({ kind: "text", text: " " });
     tokens.push({ kind, text: kind === "text" ? it.str : it.str.trim() });
     if (kind !== "sup") lineY = y;
-    end = x + (it.width ?? 0);
+    // pdf.js gives each item's width; without one, half the size a character is a fair guess.
+    end = x + (it.width ?? it.str.length * s * 0.5);
   }
   return noteMarkup(tokens);
 }
