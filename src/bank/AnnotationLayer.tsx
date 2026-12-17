@@ -9,6 +9,8 @@ import { boxOf, chosenShape, NO_CHANGE, reshape, sizeFactor, strokeAt, strokesIn
 import { dragCorner, shapeById, SHAPE_EVENT, type ShapeDrop } from "./inkShapes";
 import { penProbe } from "./penProbe";
 import { wetInk, type WetInk } from "./wetInk";
+import { delegatedInk, trailColour, type DelegatedInk } from "./delegatedInk";
+import { TRAIL_WIDTH } from "./inkShape";
 
 export interface AnnotationSettings {
   tool: AnnotationTool;
@@ -32,6 +34,8 @@ interface Props {
   hit?: string;
   /** The pen lab turns wet ink off to compare with and without it. */
   dryOnly?: boolean;
+  /** The pen lab turns the system ink trail off to compare with and without it. */
+  noTrail?: boolean;
 }
 
 /** Marks a pointerdown the layer has taken, so the stage's pan gesture leaves it alone. */
@@ -76,7 +80,7 @@ function handlesOf(b: Box, scale: number, page: { width: number; height: number 
 }
 const near = (a: Point, b: Point, r: number) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= r;
 
-export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit, hit, dryOnly }: Props) {
+export function AnnotationLayer({ strokes, width, height, scale, active, settings, onCommit, hit, dryOnly, noTrail }: Props) {
   const svg = useRef<SVGSVGElement>(null);
   const wetCanvas = useRef<HTMLCanvasElement>(null);
   const sparkleId = `qb-sparkle-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -115,6 +119,11 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     let current: Draft | undefined;
     let settle = 0, hold = 0;
     const canvas = wetCanvas.current, wet: WetInk | undefined = canvas ? wetInk(canvas, el, () => live.current.scale) : undefined;
+    // Where the browser can, the operating system draws the last bit of a plain pen stroke up to the pen (docs/tools/PEN-LATENCY.md).
+    const trail: DelegatedInk | undefined = canvas ? delegatedInk(canvas, noTrail) : undefined;
+    // The pen event the wet stroke was last drawn up to, for the trail to start from; and whether a ruler or the tracing
+    // paper steered it away from the pen, when no trail may be drawn (the system would draw to the pen, not the edge).
+    let trailEvent: PointerEvent | undefined, steered = false;
     // The live freehand stroke goes straight onto the wet ink canvas, with no re-render of the page's ink layer.
     const pendingStroke = (d: Extract<Draft, { tool: "draw" }>): Stroke => {
       const s = live.current.settings, highlighter = d.kind === "highlighter";
@@ -124,7 +133,20 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // stylus sends two or more) are drawn once, together, at the start of the frame, so a slow laptop never draws the
     // stroke more often than the screen can show it.
     let wetFrame = 0, wetDirty = false;
-    const paintWet = () => { if (current?.tool === "draw" && onWet(current)) { wet?.draw(pendingStroke(current)); penProbe()?.drawn(); } };
+    const paintWet = () => {
+      // The event is taken first, so a stroke that ended before its frame leaves none for the next stroke to start from.
+      const event = trailEvent; trailEvent = undefined;
+      if (!(current?.tool === "draw" && onWet(current))) return;
+      wet?.draw(pendingStroke(current));
+      const s = live.current.settings;
+      if (event && trail && current.kind === "pen" && !current.ruled && !current.predicted.length) {
+        // Page units to CSS pixels, as the ink layer stretches its view box over its box.
+        const k = el.getBoundingClientRect().width / (el.viewBox.baseVal?.width || 1);
+        // The drawn outline also has a half-pixel edge (wetInk.ts), so the trail is as wide.
+        trail.trail(event, s.penColour, s.penSize * TRAIL_WIDTH * k + 0.5);
+      }
+      penProbe()?.drawn();
+    };
     const drawWet = (d: Extract<Draft, { tool: "draw" }>) => {
       current = d;
       if (wetFrame) { wetDirty = true; return; }
@@ -177,8 +199,9 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // Only drawing is steered: the eraser and laser go where the pointer is.
     let memo: GuideMemo = { edges: {} };
     const at = (event: PointerEvent, guided = current?.tool === "draw"): [number, number] => {
-      const guide = guided ? guideFor(el) : undefined;
-      return toView(...(guide?.(event.clientX, event.clientY, memo) ?? [event.clientX, event.clientY]));
+      const guide = guided ? guideFor(el) : undefined, g = guide?.(event.clientX, event.clientY, memo);
+      if (guided) steered = !!g && Math.hypot(g[0] - event.clientX, g[1] - event.clientY) > 0.5;
+      return toView(...(g ?? [event.clientX, event.clientY]));
     };
     // A compasses arc arrives as client points and is drawn exactly through them with the chosen pen.
     const added = (event: Event) => {
@@ -331,11 +354,17 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       for (const p of points) next = addPoint(next, p, CAPTURE_SPACING / Math.max(live.current.scale, 0.01));
       // The browser's guess at where the pen goes next is drawn on the end of the live stroke to hide lag, and is
       // replaced by each new reading, so it is never kept.
-      const ahead = (event.getPredictedEvents?.() ?? []).slice(0, 2), predicted = ahead.map(e => at(e));
+      // With a system ink trail the system draws to the pen itself, so no guess is drawn (it would overshoot the trail).
+      const free = !steered && current.kind === "pen" && trailColour(live.current.settings.penColour) && !!trail?.ready;
+      const ahead = free ? [] : (event.getPredictedEvents?.() ?? []).slice(0, 2), predicted = ahead.map(e => at(e));
       const changed = next !== current.points || predicted.length > 0 || current.predicted.length > 0;
       // After a held Shift the stroke goes back to freehand.
       if (changed || current.ruled) {
         penProbe()?.moved(event, events.length ? events : [event], ahead);
+        // The trail starts where the wet stroke ends: only when the pen's own position was captured as the stroke's end
+        // (a reading too close to the last point is skipped, and the trail would start past the ink).
+        const tip = next[next.length - 1], last = points[points.length - 1];
+        trailEvent = free && next !== current.points && tip[0] === last[0] && tip[1] === last[1] ? event : undefined;
         put({ ...current, points: next, ruled: false, predicted });
       }
       // If the pen comes to rest, take the guess away rather than leave it overshooting until the pen lifts.
@@ -347,7 +376,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     };
     const up = (event: PointerEvent) => {
       if (!current || event.pointerId !== current.id) return;
-      const done = current; set(undefined);
+      const done = current; set(undefined); trailEvent = undefined;
       if (done.tool === "draw") penProbe()?.lifted();
       clearTimeout(hold);
       try { el.releasePointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
@@ -407,10 +436,10 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       el.removeEventListener(INK_ADD, added);
       window.removeEventListener(SHAPE_EVENT, dropShape);
       setDraft(undefined);
-      cancelAnimationFrame(wetFrame);
+      cancelAnimationFrame(wetFrame); trailEvent = undefined;
       clearWet(canvas);
     };
-  }, [active, sparkleId, dryOnly]);
+  }, [active, sparkleId, dryOnly, noTrail]);
   // The wet ink comes off as soon as the page shows the stroke some other way: the finished stroke (in the same render
   // that commits it), a snapped shape or line, or nothing at all when the stroke is dropped.
   useLayoutEffect(() => { if (!(draft?.tool === "draw" && onWet(draft))) clearWet(wetCanvas.current); }, [draft, strokes]);

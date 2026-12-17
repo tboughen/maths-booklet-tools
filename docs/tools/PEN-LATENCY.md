@@ -97,6 +97,32 @@ Every pen type, 9 Dec, wet ink off then on (input to frame p50 / p95 in ms, slow
 | Highlighter | 23.3 / 24.6, 0% | 6.6 / 9.5, 0% | 72.8 / 113.8, 48% | 20.2 / 57.2, 21% |
 | Rainbow | 23.5 / 37.8, 1% | 6.6 / 8.3, 1% | 64.8 / 111.1, 47% | 7.1 / 41.9, 7% |
 
+## System ink trail (Delegated Ink Trail)
+
+Tim, 17 Dec 2026. After each pen event is drawn on the wet ink canvas, `src/bank/delegatedInk.ts` tells the browser
+where the ink ends (`navigator.ink.requestPresenter`, `updateInkTrailStartPoint`), and the operating system draws the
+last few millimetres from there to the pen on its own fast path, as Windows Ink does for OneNote. Edge and Chrome on
+Windows and ChromeOS draw it. Chromium offers `navigator.ink` on other platforms too (macOS, Linux, Android) but draws
+no trail there, so the trail is only asked for on Windows and ChromeOS; everywhere else wet ink and the browser's
+guesses ahead work as before.
+
+- **Plain pens, freehand only, not white.** White ink only covers earlier ink (the ink multiplies with the page), but
+  the trail would paint opaque white over the printed page.
+- **Why:** the trail is one flat, opaque colour of one width, so it is not used for highlighters,
+  sparkle pens, ruled or snapped lines, or a stroke a ruler or the tracing paper is steering (the trail would go to the
+  pen, not the edge).
+- **Width:** the pen size times a fast stroke's width share (`TRAIL_WIDTH`, 0.72), in CSS pixels at the current zoom,
+  plus the half-pixel edge the outline is drawn with.
+- **Starts where the wet ink ends:** only when the pen's own position was captured as the stroke's end, and never from
+  an event of an earlier stroke.
+- **No predicted points with the trail.** The system draws to the pen itself, so the browser's guesses ahead would
+  only overshoot it. Without a trail (other browsers, other pens) the guesses are drawn as before.
+- **Clipped** to the wet ink canvas, which covers the part of the page area in view, so it never draws over the rail.
+- **Pen lab:** *System trail on/off* button, `?trail=off`; *Copy results* records `systemTrail`. The automatic benchmark
+  cannot see the trail (the system draws it after the page's frame), so only the camera test measures its gain.
+- e2e: `pen-lab.spec.ts` checks the trail follows a plain pen in its colour and width with trusted events, and is not
+  used for the highlighter, Rainbow pen or with `?trail=off`.
+
 ## Camera test (graphics tablet)
 
 Tim uses a graphics tablet, so the pen is not on the screen. Windows draws the pointer almost at once (a hardware

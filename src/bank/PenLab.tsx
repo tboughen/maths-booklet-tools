@@ -39,6 +39,9 @@ export default function PenLab({ active }: { active: boolean }) {
   const [tool, setTool] = useState<LabPen>(() => { const p = new URLSearchParams(location.search).get("pen"); return p === "highlighter" || p === "rainbow" || p === "galaxy" ? p : "pen"; });
   // Sparkle ink is the costliest to draw, so the rainbow pen is the third to time (?pen=galaxy for the other).
   const [dry, setDry] = useState(() => new URLSearchParams(location.search).get("wet") === "off");
+  // The system ink trail (Edge and Chrome on Windows) can be turned off too (?trail=off), to film with and without it.
+  const [noTrail, setNoTrail] = useState(() => new URLSearchParams(location.search).get("trail") === "off");
+  const trailSupported = "ink" in navigator && /Windows|CrOS/.test(navigator.userAgent);
   const settings = useMemo(() => tool === "rainbow" || tool === "galaxy" ? { ...SETTINGS, tool: "pen" as const, penColour: tool } : { ...SETTINGS, tool }, [tool]);
   const recorder = useMemo(() => createPenRecorder(), []);
   const frames = useRef(0);
@@ -56,7 +59,7 @@ export default function PenLab({ active }: { active: boolean }) {
   const cursor = toolCursor(settings.tool, settings.tool === "pen" ? settings.penColour : settings.highlighterColour, settings.tool === "pen" ? settings.penSize : settings.highlighterSize, 1);
   const s = summary;
   const copy = async () => {
-    const report = { when: new Date().toISOString(), browser: navigator.userAgent, screen: `${screen.width}x${screen.height} @${devicePixelRatio}`, strokesOnPage: strokes.length, ...recorder.summary() };
+    const report = { when: new Date().toISOString(), browser: navigator.userAgent, screen: `${screen.width}x${screen.height} @${devicePixelRatio}`, strokesOnPage: strokes.length, wetInk: !dry, systemTrail: trailSupported && !noTrail && !dry, ...recorder.summary() };
     try { await navigator.clipboard.writeText(JSON.stringify(report, null, 2)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* Clipboard refused: the numbers are on screen. */ }
   };
   return <div className="pen-lab">
@@ -66,6 +69,7 @@ export default function PenLab({ active }: { active: boolean }) {
       <button type="button" aria-pressed={tool === "highlighter"} onClick={() => setTool("highlighter")}>Highlighter</button>
       <button type="button" aria-pressed={tool === "rainbow"} onClick={() => setTool("rainbow")}>Rainbow pen</button>
       <button type="button" aria-pressed={!dry} onClick={() => setDry(d => !d)} title="Wet ink draws the stroke being written on its own canvas; off, the whole ink layer is redrawn for every pen movement, as before">Wet ink {dry ? "off" : "on"}</button>
+      <button type="button" aria-pressed={!noTrail} disabled={!trailSupported || dry} onClick={() => setNoTrail(t => !t)} title={trailSupported ? "The operating system draws the last bit of a plain pen stroke up to the pen (Edge and Chrome on Windows)" : "This browser has no system ink trail"}>System trail {noTrail || !trailSupported || dry ? "off" : "on"}</button>
       <button type="button" onClick={() => setStrokes([])}>Clear ink</button>
       <button type="button" onClick={() => setStrokes(busyInk())}>Busy page (240 strokes)</button>
       <button type="button" onClick={() => { recorder.reset(); setSummary(recorder.summary()); }}>Reset numbers</button>
@@ -79,7 +83,7 @@ export default function PenLab({ active }: { active: boolean }) {
           <circle cx="250" cy="480" r="100" fill="none"/>
           <path d="M 450 520 C 560 360, 700 600, 820 440 S 980 420, 1040 520" fill="none"/>
         </svg>
-        <AnnotationLayer strokes={strokes} width={WIDTH} height={HEIGHT} scale={1} active={active} settings={settings} onCommit={setStrokes} dryOnly={dry}/>
+        <AnnotationLayer strokes={strokes} width={WIDTH} height={HEIGHT} scale={1} active={active} settings={settings} onCommit={setStrokes} dryOnly={dry} noTrail={noTrail}/>
       </div>
       <dl className="pen-lab-numbers" aria-live="off">
         <dt>Input to frame</dt><dd>{s ? `${s.inputToFrame.median} ms (95%: ${s.inputToFrame.p95}, worst ${s.inputToFrame.max})` : "draw to measure"}</dd>
