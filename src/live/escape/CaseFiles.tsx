@@ -31,7 +31,7 @@ export function MathsText({ text }: { text: string }) {
 function BlockView({ b }: { b: Block }) {
   if (b.kind === "p") return <p><MathsText text={b.text} /></p>;
   if (b.kind === "big") return <p className="lo-formula"><MathsText text={b.text} /></p>;
-  if (b.kind === "pip") return <div className="lo-pipsays"><b>Pip says:</b> <MathsText text={b.text} /></div>;
+  if (b.kind === "pip") return <div className="lo-pipsays"><Pip /><p><b>Pip says:</b> <MathsText text={b.text} /></p></div>;
   if (b.kind === "dots") return <div className="lo-dots" />;
   if (b.kind === "graph") return <div className="lo-graph" dangerouslySetInnerHTML={{ __html: groupedSvg(b.envelope) }} />;
   return (
@@ -84,12 +84,90 @@ function Percy() {
 function TrackBulb({ n }: { n: number }) {
   return (
     <svg className="lo-tbulb" viewBox="0 0 24 34" aria-label={`Repair ${n}`}>
-      <rect x="8" y="1" width="8" height="7" rx="1.5" fill="#9aa3b2" stroke="#14203f" strokeWidth="1" />
-      <path d="M12 8 C2 10 2 22 7 26 Q9 28 9 31 H15 Q15 28 17 26 C22 22 22 10 12 8Z" fill="#fff" stroke="#14203f" strokeWidth="1.3" />
-      <text x="12" y="22" textAnchor="middle" fontSize="9" fontWeight="800" fill="#14203f">{n}</text>
+      <path d="M12 1 C2 1 1 12 6 17 Q8.5 19.5 8.5 24 H15.5 Q15.5 19.5 18 17 C23 12 22 1 12 1Z" fill="#fff" stroke="#14203f" strokeWidth="1.3" />
+      <path d="M5.5 7 Q6.5 3.5 10 2.6" stroke="#9fb3d9" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      <rect x="8" y="24" width="8" height="7" rx="1.5" fill="#9aa3b2" stroke="#14203f" strokeWidth="1" />
+      <path d="M8 26.3 H16 M8 28.6 H16" stroke="#14203f" strokeWidth=".7" />
+      <path d="M10.5 31 h3 l-1.5 2.4z" fill="#14203f" />
+      <text x="12" y="14" textAnchor="middle" fontSize="9" fontWeight="800" fill="#14203f">{n}</text>
     </svg>
   );
 }
+
+/** The cover's candy-cane frame, drawn as real stripes so every PDF viewer shows it the same. */
+function CandyFrame() {
+  const W = 192, H = 276, B = 5;
+  const stripes = [];
+  for (let k = -H; k < W + H; k += 8) stripes.push(<path key={k} d={`M${k} 0 L${k + 4} 0 L${k + 4 - H} ${H} L${k - H} ${H}Z`} fill="#d6262c" />);
+  return (
+    <svg className="lo-candy" viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <defs><clipPath id="lo-candyclip"><path clipRule="evenodd" d={`M0 0H${W}V${H}H0Z M${B} ${B}V${H - B}H${W - B}V${B}Z`} /></clipPath></defs>
+      <g clipPath="url(#lo-candyclip)"><rect width={W} height={H} fill="#fff" />{stripes}</g>
+      <rect x=".2" y=".2" width={W - 0.4} height={H - 0.4} rx="1" fill="none" stroke="#8e1b23" strokeWidth=".4" />
+      <rect x={B} y={B} width={W - 2 * B} height={H - 2 * B} fill="none" stroke="#8e1b23" strokeWidth=".4" />
+    </svg>
+  );
+}
+
+/** A sprig of holly. */
+function Holly({ className = "lo-holly" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 30 20" aria-hidden="true">
+      <path d="M15 12 C9 4 3 6 1 3 C1 8 4 8 3 12 C7 11 9 15 15 12Z" fill="#1f7a4d" />
+      <path d="M15 12 C21 4 27 6 29 3 C29 8 26 8 27 12 C23 11 21 15 15 12Z" fill="#2a9a62" />
+      <circle cx="13" cy="13" r="2.6" fill="#e03a3e" /><circle cx="17" cy="13.5" r="2.6" fill="#d6262c" /><circle cx="15" cy="16.5" r="2.6" fill="#e03a3e" />
+    </svg>
+  );
+}
+
+/** Pip the elf, whose notes are always wrong in an interesting way. */
+function Pip() {
+  return (
+    <svg className="lo-pipicon" viewBox="0 0 60 60" aria-hidden="true">
+      <path d="M14 26 L30 2 L46 26Z" fill="#1f7a4d" /><circle cx="30" cy="3" r="3.5" fill="#e03a3e" />
+      <rect x="12" y="23" width="36" height="6" rx="3" fill="#e03a3e" />
+      <path d="M13 36 L4 28 L15 32Z M47 36 L56 28 L45 32Z" fill="#f7d2b2" />
+      <circle cx="30" cy="38" r="17" fill="#f7d2b2" />
+      <circle cx="24" cy="36" r="2.4" fill="#14203f" /><circle cx="36" cy="36" r="2.4" fill="#14203f" />
+      <circle cx="20" cy="42" r="3" fill="#f59a9a" /><circle cx="40" cy="42" r="3" fill="#f59a9a" />
+      <path d="M24 45 Q30 50 36 45" stroke="#14203f" strokeWidth="2" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Mrs Claus, who sends the briefs. */
+function MrsClaus() {
+  return (
+    <svg className="lo-mrsc" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="22" r="14" fill="#eef1fb" /><circle cx="20" cy="9" r="6" fill="#eef1fb" />
+      <circle cx="20" cy="23" r="10" fill="#f7d2b2" />
+      <circle cx="16" cy="22" r="3" fill="none" stroke="#c9a24a" strokeWidth="1" /><circle cx="24" cy="22" r="3" fill="none" stroke="#c9a24a" strokeWidth="1" /><path d="M19 22 h2" stroke="#c9a24a" strokeWidth="1" />
+      <circle cx="16" cy="22" r="1" fill="#14203f" /><circle cx="24" cy="22" r="1" fill="#14203f" />
+      <circle cx="13" cy="27" r="2" fill="#f59a9a" /><circle cx="27" cy="27" r="2" fill="#f59a9a" /><path d="M17 28 Q20 31 23 28" stroke="#14203f" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+      <path d="M8 36 Q20 30 32 36 V40 H8Z" fill="#d6262c" /><path d="M14 33 Q20 36 26 33" stroke="#fff" strokeWidth="2" fill="none" />
+    </svg>
+  );
+}
+
+/** Three baubles that hang from a building's banner. */
+function Baubles() {
+  const c = ["#ffd35a", "#e03a3e", "#4cc27a"];
+  return (
+    <svg className="lo-hang" viewBox="0 0 60 30" aria-hidden="true">
+      {[0, 1, 2].map((i) => {
+        const x = 10 + i * 20, len = [10, 4, 13][i];
+        return <g key={i}><path d={`M${x} 0 V${len}`} stroke="#c9a24a" strokeWidth=".8" /><rect x={x - 2} y={len} width="4" height="2.5" fill="#c9a24a" /><circle cx={x} cy={len + 8} r="6" fill={c[i]} stroke="#14203f" strokeWidth=".5" /><ellipse cx={x - 2} cy={len + 6} rx="1.8" ry="1.1" fill="#fff" opacity=".6" /></g>;
+      })}
+    </svg>
+  );
+}
+
+/** A few snowflakes for the banners. */
+const Flake = ({ x, y, r }: { x: number; y: number; r: number }) => (
+  <g transform={`translate(${x} ${y})`} stroke="#fff" strokeWidth={r / 5} strokeLinecap="round" opacity=".8">
+    {[0, 60, 120].map((a) => <path key={a} transform={`rotate(${a})`} d={`M0 ${-r} V${r} M${-r / 3} ${-r * 0.7} L0 ${-r * 0.45} L${r / 3} ${-r * 0.7} M${-r / 3} ${r * 0.7} L0 ${r * 0.45} L${r / 3} ${r * 0.7}`} fill="none" />)}
+  </g>
+);
 
 /** The cover's picture: the village in the dark, a string of lights and the title. */
 function CoverBanner({ team }: { team: number }) {
@@ -104,6 +182,7 @@ function CoverBanner({ team }: { team: number }) {
       <rect width="196" height="62" rx="4" fill={`url(#lo-bn-${team})`} />
       {[[20, 20], [52, 30], [96, 16], [140, 26], [176, 34], [70, 22], [118, 34]].map(([x, y], i) => <circle key={i} cx={x} cy={y} r=".6" fill="#fff" />)}
       <circle cx="184" cy="40" r="5" fill="#fdf6d8" />
+      <Flake x={13} y={30} r={3} /><Flake x={186} y={16} r={2} /><Flake x={58} y={44} r={1.8} /><Flake x={146} y={45} r={2} />
       <path d="M0 6 Q98 18 196 6" stroke="#14203f" strokeWidth=".6" fill="none" />{bulbs}
       <text x="98" y="30" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="700" fontSize="11.5" fill="#fff">Lights Out at the North Pole</text>
       <text x="98" y="39" textAnchor="middle" fontWeight="800" fontSize="4.6" letterSpacing=".5" fill="#ffd35a">CASE FILE · TEAM {t.name.toUpperCase()}</text>
@@ -140,6 +219,7 @@ function CaseFile({ team, made, code }: { team: number; made: Made[]; code: stri
   return (
     <section className="lo-sheet" style={{ ["--c" as string]: t.colour }}>
       <div className="lo-cover">
+        <CandyFrame />
         <CoverBanner team={team} />
         <div className="lo-coverrow">
           <Bauble team={team} />
@@ -167,13 +247,13 @@ function CaseFile({ team, made, code }: { team: number; made: Made[]; code: stri
       </div>
       {ROOMS.map((room, ri) => (
         <div key={room} className="lo-room" style={{ ["--rc" as string]: ROOM_COLOURS[ri] }}>
-          <div className="lo-roomhead"><RoomIcon room={ri} /><div><small>Building {ri + 1} of 4 · Team {t.name}</small><h2>{room}</h2></div></div>
-          <p className="lo-brief"><b>Mrs Claus says:</b> “{BRIEFS[ri]}”</p>
+          <div className="lo-roomhead"><RoomIcon room={ri} /><div><small>Building {ri + 1} of 4 · Team {t.name}</small><h2>{room}</h2></div><Baubles /></div>
+          <div className="lo-brief"><MrsClaus /><p><b>Mrs Claus says:</b> “{BRIEFS[ri]}”</p></div>
           {ESCAPE_QUESTIONS.filter((q) => q.room === ri).map((q) => {
             const m = made[q.n - 1];
             return (
               <div key={q.n} className="lo-q">
-                <div className="lo-qhead"><span className="lo-qnum">Repair {q.n}</span><span className="lo-qtopic">{q.topic}</span></div>
+                <div className="lo-qhead"><Holly /><span className="lo-qnum">Repair {q.n}</span><span className="lo-qtopic">{q.topic}</span></div>
                 {m.blocks.map((b, i) => <BlockView key={i} b={b} />)}
                 <div className="lo-help">
                   <Percy />
@@ -187,6 +267,10 @@ function CaseFile({ team, made, code }: { team: number; made: Made[]; code: stri
               </div>
             );
           })}
+          <div className="lo-stamp">
+            <div><b>{room.replace(/^The /, "")}: all three lights on?</b><br />Show your teacher this page for the North Pole Power Company stamp.</div>
+            <span className="lo-stampring">Mrs Claus approves</span>
+          </div>
         </div>
       ))}
     </section>

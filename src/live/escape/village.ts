@@ -9,10 +9,10 @@ import { ROOMS, ROOM_QUESTIONS, TEAMS } from "./lightsOut";
 
 type Building = { x: number; w: number; y: number; wall: string; shade: string; roof: string; kind: "workshop" | "bakery" | "stables" | "observatory" };
 const BUILDINGS: Building[] = [
-  { x: 22, w: 146, y: 300, wall: "#9b3030", shade: "#7a2222", roof: "#4e1717", kind: "workshop" },
-  { x: 172, w: 124, y: 330, wall: "#c08a52", shade: "#9a6a3a", roof: "#5e3820", kind: "bakery" },
-  { x: 506, w: 128, y: 322, wall: "#7c5434", shade: "#5f3f26", roof: "#3e2717", kind: "stables" },
-  { x: 640, w: 140, y: 298, wall: "#40538c", shade: "#2f3f70", roof: "#28355e", kind: "observatory" },
+  { x: 16, w: 134, y: 300, wall: "#9b3030", shade: "#7a2222", roof: "#4e1717", kind: "workshop" },
+  { x: 176, w: 118, y: 330, wall: "#c08a52", shade: "#9a6a3a", roof: "#5e3820", kind: "bakery" },
+  { x: 508, w: 118, y: 322, wall: "#7c5434", shade: "#5f3f26", roof: "#3e2717", kind: "stables" },
+  { x: 646, w: 138, y: 298, wall: "#40538c", shade: "#2f3f70", roof: "#28355e", kind: "observatory" },
 ];
 const GROUND = 430;
 // Bulb spots on the tree, from a fixed little generator so the tree looks the same on every board.
@@ -111,12 +111,27 @@ function building(b: Building, ri: number, done: number[][], playing: number): s
     }).join("");
     return `<path d="M${b.x + 4} ${y0} Q${cx} ${y0 + 18} ${b.x + b.w - 4} ${y0}" stroke="#141a2e" stroke-width="1.3" fill="none"/>${bulbs}`;
   }).join("");
-  const name = ROOMS[ri].replace(/^The /, ""), sw = name.length * 7.4 + 18;
-  const sign = `<path d="M${f1(cx - sw / 2 + 10)} ${GROUND + 4} v20 M${f1(cx + sw / 2 - 10)} ${GROUND + 4} v20" stroke="#5a3320" stroke-width="3"/>
-    <rect x="${f1(cx - sw / 2)}" y="${GROUND + 6}" width="${f1(sw)}" height="20" rx="5" fill="#7a4a2a" stroke="#4a2a16" stroke-width="1.5"/>
-    <text x="${cx}" y="${GROUND + 20.5}" text-anchor="middle" fill="#fff4d6" font-weight="800" font-size="13">${name}</text>`;
+  const sign = signboard(cx, ROOMS[ri].replace(/^The /, ""), b.kind, rf >= 1);
   const pile = `<ellipse cx="${b.x + 18}" cy="${GROUND + 1}" rx="22" ry="7" fill="#f6f8ff"/><ellipse cx="${b.x + b.w - 14}" cy="${GROUND + 2}" rx="18" ry="6" fill="#eef3ff"/>`;
-  return `<g>${roof}${wall}${extra}${windows}${door}${garlands}${pile}${sign}</g>`;
+  return `<g>${wall}${roof}${extra}${windows}${door}${garlands}${pile}${sign}</g>`;
+}
+
+/** A wooden signboard on two posts, with snow on top and a sprig of holly; it lights up when the building is done. */
+function signboard(cx: number, name: string, kind: Building["kind"], lit: boolean): string {
+  const w = name.length * 7.1 + 24, x = cx - w / 2, y = GROUND + 2, h = 24;
+  const board = kind === "stables"
+    ? `<path d="M${f1(x)} ${y} H${f1(x + w - 8)} L${f1(x + w + 4)} ${y + h / 2} L${f1(x + w - 8)} ${y + h} H${f1(x)}Z" fill="#8a5530" stroke="#4a2a16" stroke-width="2"/>`
+    : kind === "observatory"
+      ? `<rect x="${f1(x)}" y="${y}" width="${f1(w)}" height="${h}" rx="12" fill="#2f3f70" stroke="#c9a24a" stroke-width="2"/>`
+      : `<rect x="${f1(x)}" y="${y}" width="${f1(w)}" height="${h}" rx="5" fill="#8a5530" stroke="#4a2a16" stroke-width="2"/><path d="M${f1(x + 6)} ${y + 8} h${f1(w - 12)} M${f1(x + 6)} ${y + 17} h${f1(w - 12)}" stroke="#6e4224" stroke-width="1" opacity=".6"/>`;
+  let snow = `M${f1(x - 2)} ${y + 3} Q${f1(x - 2)} ${y - 5} ${f1(x + 8)} ${y - 4}`;
+  for (let k = 0; k < Math.floor(w / 16); k++) snow += ` q8 -4 16 0`;
+  snow += ` L${f1(x + w)} ${y - 3} Q${f1(x + w + 3)} ${y + 2} ${f1(x + w - 4)} ${y + 3}Z`;
+  const holly = `<g transform="translate(${f1(x + 4)} ${y + 2})"><path d="M0 0 q-8 -2 -10 4 q5 0 4 4 q6 -2 6 -8Z M0 0 q2 -8 8 -9 q-1 5 3 6 q-4 5 -11 3Z" fill="#1f7a4d"/><circle cx="1" cy="1" r="2" fill="#e03a3e"/><circle cx="4" cy="-1" r="2" fill="#e03a3e"/></g>`;
+  return `${lit ? `<rect x="${f1(x - 6)}" y="${y - 6}" width="${f1(w + 12)}" height="${h + 12}" rx="14" fill="#ffd35a" opacity=".3"/>` : ""}
+    <path d="M${f1(x + 10)} ${y + h} v14 M${f1(x + w - 14)} ${y + h} v14" stroke="#4a2a16" stroke-width="4" stroke-linecap="round"/>
+    ${board}<path d="${snow}" fill="#f6f8ff"/>${holly}
+    <text x="${f1(cx + 4)}" y="${y + 16.5}" text-anchor="middle" fill="${lit ? "#ffe9a8" : "#fff4d6"}" font-family="Georgia, serif" font-weight="700" font-size="13">${name}</text>`;
 }
 
 function lamp(x: number, on: boolean): string {
