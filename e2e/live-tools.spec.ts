@@ -1,3 +1,4 @@
+import { buildClass } from "../src/live/escape/lightsOut";
 import { expect, test } from "@playwright/test";
 
 test("a cube net folds one face at a time and the graph shows nothing until asked", async ({ page }) => {
@@ -114,10 +115,8 @@ test("the Christmas escape room lights a team's bulb for its own answer and name
   await expect(page.getByRole("tab", { name: "Christmas escape room" })).toHaveAttribute("aria-selected", "true");
   await page.getByRole("button", { name: "Switch off the lights and start" }).click();
   // The answers the board expects, from the same class code the Case Files print.
-  const holly = await page.evaluate(async () => {
-    const m = await import("/src/live/escape/lightsOut.ts");
-    return m.buildClass("LIGHTS-2026", 2)[0].map((q) => ({ value: q.value, pip: q.pips[0].value }));
-  });
+  // Worked out here, not in the page: release checks run on the built site, which has no /src.
+  const holly = buildClass("LIGHTS-2026", 2)[0].map((q) => ({ value: q.value, pip: q.pips[0].value }));
   const box = page.getByRole("region", { name: "Left fuse box" });
   const type = async (s: string) => {
     for (const ch of s) await box.getByRole("button", { name: ch === "-" ? "−" : ch, exact: true }).click();
