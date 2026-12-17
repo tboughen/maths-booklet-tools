@@ -7,7 +7,7 @@
  */
 import { Fragment, type ReactNode } from "react";
 import { groupedSvg } from "../../../packages/chart-core/src/grouped";
-import { ESCAPE_QUESTIONS, ROOMS, TEAMS, type Block, type Made } from "./lightsOut";
+import { escapeQuestions, ROOMS, TEAMS, TIERS, type Block, type Made, type Tier } from "./lightsOut";
 
 /** Inside a fraction the families write 4.9-0.9 tight; it prints as 4.9 − 0.9. */
 const spaced = (s: string) => s.replace(/(\S)([+-])(?=\S)/g, (_, a: string, op: string) => `${a} ${op === "-" ? "−" : "+"} `);
@@ -170,7 +170,7 @@ const Flake = ({ x, y, r }: { x: number; y: number; r: number }) => (
 );
 
 /** The cover's picture: the village in the dark, a string of lights and the title. */
-function CoverBanner({ team }: { team: number }) {
+function CoverBanner({ team, tier }: { team: number; tier: Tier }) {
   const t = TEAMS[team];
   const bulbs = Array.from({ length: 15 }, (_, i) => {
     const x = 8 + i * 13, y = 9 + Math.sin((i / 14) * Math.PI) * 5;
@@ -185,7 +185,7 @@ function CoverBanner({ team }: { team: number }) {
       <Flake x={13} y={30} r={3} /><Flake x={186} y={16} r={2} /><Flake x={58} y={44} r={1.8} /><Flake x={146} y={45} r={2} />
       <path d="M0 6 Q98 18 196 6" stroke="#14203f" strokeWidth=".6" fill="none" />{bulbs}
       <text x="98" y="30" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="700" fontSize="11.5" fill="#fff">Lights Out at the North Pole</text>
-      <text x="98" y="39" textAnchor="middle" fontWeight="800" fontSize="4.6" letterSpacing=".5" fill="#ffd35a">HIGHER TIER · CASE FILE · TEAM {t.name.toUpperCase()}</text>
+      <text x="98" y="39" textAnchor="middle" fontWeight="800" fontSize="4.6" letterSpacing=".5" fill="#ffd35a">{TIERS[tier].name.toUpperCase()} · CASE FILE · TEAM {t.name.toUpperCase()}</text>
       <path d="M0 52 L10 46 L18 52 L30 44 L40 52 L60 52 L70 45 L80 52 L118 52 L128 44 L138 52 L150 52 L160 46 L170 52 L196 52 V62 H0Z" fill="#14203f" />
       <path d="M90 52 L98 43 L106 52Z" fill="#0d3424" />
       <path d="M0 56 Q50 51 98 56 T196 55 V62 H0Z" fill="#eef3ff" />
@@ -214,13 +214,13 @@ function Step({ text }: { text: string }) {
   return <li>{parts.map((p, i) => <Fragment key={i}><MathsText text={p} />{i < parts.length - 1 && <span className="lo-blank" />}</Fragment>)}</li>;
 }
 
-function CaseFile({ team, made, code }: { team: number; made: Made[]; code: string }) {
-  const t = TEAMS[team];
+function CaseFile({ team, made, code, tier }: { team: number; made: Made[]; code: string; tier: Tier }) {
+  const t = TEAMS[team], questions = escapeQuestions(tier);
   return (
     <section className="lo-sheet" style={{ ["--c" as string]: t.colour }}>
       <div className="lo-cover">
         <CandyFrame />
-        <CoverBanner team={team} />
+        <CoverBanner team={team} tier={tier} />
         <div className="lo-coverrow">
           <Bauble team={team} />
           <div className="lo-idcard">
@@ -240,16 +240,16 @@ function CaseFile({ team, made, code }: { team: number; made: Made[]; code: stri
         <div className="lo-trackbox">
           <p className="lo-tracktitle">Our fairy lights: colour in a bulb when its light comes on</p>
           {ROOMS.map((r, ri) => (
-            <div key={r} className="lo-trackrow"><span>{r}</span>{ESCAPE_QUESTIONS.filter((q) => q.room === ri).map((q) => <TrackBulb key={q.n} n={q.n} />)}</div>
+            <div key={r} className="lo-trackrow"><span>{r}</span>{questions.filter((q) => q.room === ri).map((q) => <TrackBulb key={q.n} n={q.n} />)}</div>
           ))}
-          <p className="lo-small">Class code {code} · Team {t.name}</p>
+          <p className="lo-small">{TIERS[tier].name} · Class code {code} · Team {t.name}</p>
         </div>
       </div>
       {ROOMS.map((room, ri) => (
         <div key={room} className="lo-room" style={{ ["--rc" as string]: ROOM_COLOURS[ri] }}>
-          <div className="lo-roomhead"><RoomIcon room={ri} /><div><small>Building {ri + 1} of 4 · Team {t.name} · Higher tier</small><h2>{room}</h2></div><Baubles /></div>
+          <div className="lo-roomhead"><RoomIcon room={ri} /><div><small>Building {ri + 1} of 4 · Team {t.name} · {TIERS[tier].name}</small><h2>{room}</h2></div><Baubles /></div>
           <div className="lo-brief"><MrsClaus /><p><b>Mrs Claus says:</b> “{BRIEFS[ri]}”</p></div>
-          {ESCAPE_QUESTIONS.filter((q) => q.room === ri).map((q) => {
+          {questions.filter((q) => q.room === ri).map((q) => {
             const m = made[q.n - 1];
             return (
               <div key={q.n} className="lo-q">
@@ -277,14 +277,14 @@ function CaseFile({ team, made, code }: { team: number; made: Made[]; code: stri
   );
 }
 
-export function CaseFiles({ all, teams, code }: { all: Made[][]; teams: number; code: string }) {
-  return <>{all.slice(0, teams).map((made, t) => <CaseFile key={t} team={t} made={made} code={code} />)}</>;
+export function CaseFiles({ all, teams, code, tier }: { all: Made[][]; teams: number; code: string; tier: Tier }) {
+  return <>{all.slice(0, teams).map((made, t) => <CaseFile key={t} team={t} made={made} code={code} tier={tier} />)}</>;
 }
 
-export function AnswerSheet({ all, teams, code }: { all: Made[][]; teams: number; code: string }) {
+export function AnswerSheet({ all, teams, code, tier }: { all: Made[][]; teams: number; code: string; tier: Tier }) {
   return (
     <section className="lo-sheet lo-answers">
-      <h1>Lights Out answers (Higher tier) · class code {code}</h1>
+      <h1>Lights Out answers ({TIERS[tier].name}) · class code {code}</h1>
       {all.slice(0, teams).map((made, t) => (
         <Fragment key={t}>
           <h2>Team {TEAMS[t].name}</h2>

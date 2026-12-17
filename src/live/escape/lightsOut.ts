@@ -22,7 +22,8 @@ import { CONTEXTS_ALL, inverseContext, type ModelValues } from "../../../package
 import { distanceOf, distancePoints, type DistanceValues } from "../../../packages/resource-core/src/families/gm10-distance";
 import { reversePercent, reverseNewPence, type ReverseValues } from "../../../packages/resource-core/src/families/np13-reverse-percent";
 import { dec } from "../../../packages/resource-core/src/families/np17-review-helpers";
-import { money } from "../../../packages/resource-core/src/families/retrieval-helpers";
+import { apexOf, compareDiscounts, discountPrices, independentTree, isoscelesRatio, multiplyDividePowers, powersOf, temperatureChange, type DiscountValues, type IsoValues, type PowersValues, type TempValues, type TreeValues } from "../../../packages/resource-core/src/families/mock-3f-families";
+import { MINUS, money } from "../../../packages/resource-core/src/families/retrieval-helpers";
 import type { Envelope as ChartEnvelope } from "../../../packages/chart-core/src/index";
 
 export const TEAMS = [
@@ -101,7 +102,7 @@ export function typedValue(s: string): number {
 const s3 = (x: number) => x.toPrecision(3);
 /** A question's spec, kept with its family's own value type while it is written. */
 const spec = <V,>(s: Spec<V>) => s as unknown as Spec<unknown>;
-const QUESTIONS: Spec<unknown>[] = [
+const HIGHER: Spec<unknown>[] = [
   spec<SigFigValues>({
     n: 1, room: 0, topic: "Calculate, then round to 3 significant figures", paper: "1", family: calculate3sf, level: 2, space: 18,
     make(v: SigFigValues) {
@@ -365,8 +366,140 @@ const QUESTIONS: Spec<unknown>[] = [
     },
   }),
 ];
-export const ESCAPE_QUESTIONS = QUESTIONS.map(({ n, room, topic, paper, family, level, space, unsigned }) => ({ n, room, topic, paper, family: family.id, level, space, unsigned: !!unsigned }));
-export const ROOM_QUESTIONS = ROOMS.map((_, r) => QUESTIONS.filter((q) => q.room === r).map((q) => q.n));
+/** A Higher question in another place: the Foundation tier shares the crossover questions (3F Q21 to 28 = 3H Q1 to 8). */
+const moved = (n: number, place: { n: number; room: number; paper: string }, words: [string, string][] = []): Spec<unknown> => {
+  const h = HIGHER[n - 1];
+  const say = (t: string) => words.reduce((x, [from, to]) => x.split(from).join(to), t);
+  return {
+    ...h, ...place,
+    make: (v: unknown) => {
+      const m = h.make(v);
+      return { ...m, blocks: m.blocks.map((b) => ("text" in b ? { ...b, text: say(b.text) } : b)) };
+    },
+  };
+};
+const FOUNDATION: Spec<unknown>[] = [
+  moved(2, { n: 1, room: 0, paper: "23a" }),
+  spec<PowersValues>({
+    n: 2, room: 0, topic: "Multiply and divide powers", paper: "23b, 23c", family: multiplyDividePowers, level: 1, space: 14,
+    make(v: PowersValues) {
+      const k = powersOf(v), sum = `${v.base}^${v.a} × ${v.base}^${v.b} ÷ ${v.base}^${v.c}`;
+      return {
+        answer: `${v.base}^${k}`, value: k, tol: 0,
+        pips: [
+          { value: v.a * v.b - v.c, why: `when you multiply powers of the same number you add the powers: ${v.a} + ${v.b}, not ${v.a} × ${v.b}` },
+          { value: v.a + v.b + v.c, why: `dividing takes the power away: − ${v.c}, not + ${v.c}` },
+          ...(Number.isInteger((v.a * v.b) / v.c) ? [{ value: (v.a * v.b) / v.c, why: "add the powers to multiply and take away to divide; don’t multiply and divide the powers" }] : []),
+        ],
+        blocks: [
+          { kind: "p", text: `The ribbon machine’s counter shows the number of metres of ribbon as ${sum}.` },
+          { kind: "big", text: sum },
+          { kind: "p", text: `Write this as a single power of ${v.base}. On the board, type just the power.` },
+        ],
+        help: { tip: "Multiplying powers of the same number: add the powers. Dividing: take the powers away.", steps: [`${v.base}^${v.a} × ${v.base}^${v.b} = ${v.base} to the power ${v.a} + ${v.b} = ___`, `Then ÷ ${v.base}^${v.c}: ___ − ${v.c} = ___`, `So the answer is ${v.base} to the power ___`] },
+        show: `${v.a} + ${v.b} − ${v.c} = ${k}, so ${v.base}^${k}`,
+      };
+    },
+  }),
+  moved(3, { n: 3, room: 0, paper: "26a" }),
+  spec<DiscountValues>({
+    n: 4, room: 1, topic: "Compare a fraction off with a percentage off", paper: "18", family: compareDiscounts, level: 1, space: 22,
+    make(v: DiscountValues) {
+      const s = discountPrices(v), answer = compareDiscounts.answer(v);
+      return {
+        answer, value: Math.min(s.a, s.b) / 100, tol: 0,
+        pips: [
+          { value: Math.max(s.a, s.b) / 100, why: "that is the dearer sale price. Compare both prices after the money comes off and pick the cheaper" },
+          { value: v.a / v.d, why: "that is the money off, not the price you pay. Take it away from the price" },
+          { value: (v.b * v.p) / 100, why: "that is the money off, not the price you pay. Take it away from the price" },
+          { value: Math.min(v.a, v.b), why: "the cheaper price before the sale is not always cheaper after it. Work out both sale prices" },
+        ],
+        blocks: [
+          { kind: "p", text: "Mrs Claus wants a new giant mince pie tin. Two shops have a Christmas sale." },
+          { kind: "table", columns: ["Shop", "Price", "Sale"], rows: [["The Bakery Shop", `£${v.a}`, `{1/${v.d}} off`], ["The Pie Palace", `£${v.b}`, `${v.p}% off`]] },
+          { kind: "p", text: "Which shop is cheaper in the sale? Write down the cheaper sale price." },
+        ],
+        help: { tip: "Work out each price after the money comes off. Compare the prices you pay, not the money off.", steps: [`The Bakery Shop: £${v.a} ÷ ${v.d} = £___ off, so £${v.a} − £___ = £___`, `The Pie Palace: ${v.p}% of £${v.b} = £___ off, so £${v.b} − £___ = £___`, "The cheaper sale price is £___"] },
+        show: `Bakery Shop ${money(s.a)}, Pie Palace ${money(s.b)}: ${answer}`,
+      };
+    },
+  }),
+  moved(11, { n: 5, room: 1, paper: "27" }, [["The observatory shop", "The bakery shop"], ["A star-shaped telescope cover", "A giant Christmas cake"], ["the telescope cover", "the Christmas cake"]]),
+  moved(4, { n: 6, room: 1, paper: "24" }),
+  moved(7, { n: 7, room: 2, paper: "26b" }),
+  moved(8, { n: 8, room: 2, paper: "25" }),
+  spec<TempValues>({
+    n: 9, room: 2, topic: "A temperature change across zero", paper: "9b", family: temperatureChange, level: 1, space: 12,
+    make(v: TempValues) {
+      const rise = v.high - v.low, low = `${MINUS}${-v.low}`;
+      return {
+        answer: String(rise), value: rise, tol: 0,
+        pips: [
+          { value: Math.abs(v.high + v.low), why: `you took ${-v.low} away from ${v.high}. Count up from ${low} °C to 0 °C first, then on to ${v.high} °C` },
+          { value: v.high + v.low, why: `count up from ${low} °C to 0 °C, then on to ${v.high} °C: the rise is never negative` },
+        ],
+        blocks: [
+          { kind: "p", text: `The thermometer by the reindeer’s water trough read ${low} °C at 6 am. By noon it read ${v.high} °C.` },
+          { kind: "p", text: "By how many degrees did the temperature rise?" },
+        ],
+        help: { tip: "Count up to 0 first, then carry on up. A number line helps.", steps: [`From ${low} °C up to 0 °C: ___ degrees`, `From 0 °C up to ${v.high} °C: ___ degrees`, "Total rise: ___ + ___ = ___ degrees"] },
+        show: `${-v.low} up to 0, then ${v.high} more: ${rise} degrees`,
+      };
+    },
+  }),
+  spec<TreeValues>({
+    n: 10, room: 3, topic: "Both of two independent events", paper: "29b", family: independentTree, level: 1, space: 30,
+    make(v: TreeValues) {
+      const p = dec(F(v.p, 10)), q = dec(F(v.q, 10)), answer = independentTree.answer(v);
+      return {
+        answer, value: answerValue(answer), tol: 0,
+        pips: [
+          { value: (v.p + v.q) / 10, why: "for both to happen, multiply along the branches. Don’t add" },
+          { value: ((10 - v.p) * (10 - v.q)) / 100, why: "that is the chance that neither telescope sees one. Use the ‘sees’ branches" },
+        ],
+        blocks: [
+          { kind: "p", text: "Two telescopes look out for a shooting star tonight. They work independently." },
+          { kind: "table", columns: ["Telescope", "Probability it sees a shooting star"], rows: [["Big Bertha", p], ["Little Twinkle", q]] },
+          { kind: "p", text: "Work out the probability that both telescopes see a shooting star. Give your answer as a decimal." },
+        ],
+        help: { tip: "Draw a probability tree. For both, multiply along the branches.", steps: [`Big Bertha: sees ${p}, misses ___`, `Little Twinkle: sees ${q}, misses ___`, `Both see one: ${p} × ${q} = ___`] },
+        show: `${p} × ${q} = ${answer}`,
+      };
+    },
+  }),
+  spec<IsoValues>({
+    n: 11, room: 3, topic: "Isosceles triangle angles from a ratio", paper: "19", family: isoscelesRatio, level: 1, space: 22,
+    make(v: IsoValues) {
+      const apex = apexOf(v);
+      return {
+        answer: `${apex}°`, value: apex, tol: 0,
+        pips: [
+          { value: r6((180 * v.m) / (v.m + v.n)), why: `AB = AC, so angles ABC and ACB are equal: there are ${v.m} + ${v.n} + ${v.n} parts, not ${v.m} + ${v.n}` },
+          { value: (180 * v.n) / (v.m + 2 * v.n), why: "that is angle ABC. The question asks for angle BAC" },
+        ],
+        blocks: [
+          { kind: "p", text: "The observatory roof frame is an isosceles triangle ABC, with AB = AC." },
+          { kind: "big", text: `angle BAC : angle ABC = ${v.m} : ${v.n}` },
+          { kind: "p", text: "Work out the size of angle BAC." },
+        ],
+        help: { tip: "AB = AC, so angles ABC and ACB are equal. Three angles share 180°.", steps: [`Parts: ${v.m} + ${v.n} + ${v.n} = ___`, "One part = 180 ÷ ___ = ___°", `Angle BAC = ${v.m} × ___ = ___°`] },
+        show: `${v.m} + ${v.n} + ${v.n} = ${v.m + 2 * v.n} parts; 180 ÷ ${v.m + 2 * v.n} = ${180 / (v.m + 2 * v.n)}; × ${v.m} = ${apex}°`,
+      };
+    },
+  }),
+  moved(10, { n: 12, room: 3, paper: "28" }),
+];
+
+export type Tier = "higher" | "foundation";
+export const TIERS: Record<Tier, { name: string; paper: string }> = {
+  higher: { name: "Higher tier", paper: "June 2026 Paper 3 (Higher)" },
+  foundation: { name: "Foundation tier", paper: "June 2026 Paper 3 (Foundation)" },
+};
+const SETS: Record<Tier, Spec<unknown>[]> = { higher: HIGHER, foundation: FOUNDATION };
+const questionsOf = (tier: Tier) => SETS[tier];
+export const escapeQuestions = (tier: Tier) => questionsOf(tier).map(({ n, room, topic, paper, family, level, space, unsigned }) => ({ n, room, topic, paper, family: family.id, level, space, unsigned: !!unsigned }));
+export const ESCAPE_QUESTIONS = escapeQuestions("higher");
+export const ROOM_QUESTIONS = ROOMS.map((_, r) => HIGHER.filter((q) => q.room === r).map((q) => q.n));
 
 const apart = (a: Made, b: Made) => Math.abs(a.value - b.value) > a.tol + b.tol + 1e-9;
 /** A pip that would be marked correct, or two pips the board could not tell apart from the answer. */
@@ -377,15 +510,15 @@ const pipClash = (m: Made) => m.pips.some((p) => !Number.isFinite(p.value) || Ma
  * Team t's question is made from seed "code|n|t|try", trying again until its answer is far enough from every
  * earlier team's and from Pip's mistakes.
  */
-export function buildClass(code: string, teams: number = MAX_TEAMS): Made[][] {
+export function buildClass(code: string, teams: number = MAX_TEAMS, tier: Tier = "higher"): Made[][] {
   const out: Made[][] = Array.from({ length: teams }, () => []);
-  for (const q of QUESTIONS) {
+  for (const q of questionsOf(tier)) {
     const spec = q;
     const keys = new Set<string>();
     for (let t = 0; t < teams; t++) {
       for (let tries = 0; ; tries++) {
         if (tries > 2000) throw new Error(`Question ${q.n}: could not make ${teams} different answers.`);
-        const seed = `${code}|${q.n}|${t}|${tries}`;
+        const seed = `${tier === "higher" ? "" : "F|"}${code}|${q.n}|${t}|${tries}`;
         const made = makeQuestion(spec.family, spec.level, seed);
         if (spec.usable && !spec.usable(made.values)) continue;
         const key = spec.family.key(made.values);
@@ -407,10 +540,10 @@ const near = (x: number, y: number, tol: number) => Math.abs(x - y) <= tol + 1e-
 const pipNear = (x: number, y: number) => Math.abs(x - y) <= Math.max(1e-9, Math.abs(y) * 1e-4, Number.isInteger(y) ? 0 : 0.006);
 
 /** The board's verdict on what team t typed for question n. */
-export function judge(all: Made[][], playing: number, t: number, n: number, typed: string): Verdict {
+export function judge(all: Made[][], playing: number, t: number, n: number, typed: string, tier: Tier = "higher"): Verdict {
   let x = typedValue(typed);
   if (Number.isNaN(x)) return { kind: "bad" };
-  if (QUESTIONS[n - 1].unsigned) x = Math.abs(x);
+  if (questionsOf(tier)[n - 1].unsigned) x = Math.abs(x);
   const mine = all[t][n - 1];
   if (near(x, mine.value, mine.tol)) return { kind: "ok" };
   const pip = mine.pips.find((p) => pipNear(x, p.value));

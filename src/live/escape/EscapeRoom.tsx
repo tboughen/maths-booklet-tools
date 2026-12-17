@@ -9,7 +9,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnswerSheet, CaseFiles } from "./CaseFiles";
-import { buildClass, DEFAULT_CODE, judge, MAX_TEAMS, ROOM_QUESTIONS, ROOMS, TEAMS, type Made } from "./lightsOut";
+import { buildClass, DEFAULT_CODE, judge, MAX_TEAMS, ROOM_QUESTIONS, ROOMS, TEAMS, TIERS, type Made, type Tier } from "./lightsOut";
 import { bonk, bzzt, chorus, ding, jingle, wakeSound } from "./sounds";
 import { santaSleighSvg, villageSvg } from "./village";
 import "./escape.css";
@@ -31,15 +31,16 @@ type Game = {
   mute: boolean;
   /** The share of all the lights (per cent) the class needs before the sleigh will start. */
   need: number;
+  tier: Tier;
 };
-const fresh = (code: string, teams: number, minutes: number, mute = false, need = 100): Game => ({
-  code, teams, minutes, left: minutes * 60, running: false, started: false, mute, launched: false, need,
+const fresh = (code: string, teams: number, minutes: number, mute = false, need = 100, tier: Tier = "higher"): Game => ({
+  code, teams, minutes, left: minutes * 60, running: false, started: false, mute, launched: false, need, tier,
   done: Array.from({ length: MAX_TEAMS }, () => []), wrong: Array.from({ length: MAX_TEAMS }, () => ({})), cool: {}, log: [],
 });
 function readGame(): Game {
   try {
     const g = JSON.parse(localStorage.getItem(KEY) ?? "null") as Game | null;
-    if (g && Array.isArray(g.done) && g.done.length === MAX_TEAMS) return { ...g, need: g.need ?? 100, running: false };
+    if (g && Array.isArray(g.done) && g.done.length === MAX_TEAMS) return { ...g, need: g.need ?? 100, tier: g.tier ?? "higher", running: false };
   } catch {
     // A broken saved game starts a new one.
   }
@@ -110,7 +111,7 @@ function FuseBox({ side, first, last, game, all, onCorrect, onWrong }: { side: s
 
   const check = () => {
     if (t === null || !q || !typed) return;
-    const v = judge(all, game.teams, t, q, typed);
+    const v = judge(all, game.teams, t, q, typed, game.tier);
     setTyped("");
     if (v.kind === "ok") return setMsg(onCorrect(t, q));
     const cooled = onWrong(t, q);
@@ -243,7 +244,7 @@ export function EscapeRoom() {
   const [sure, setSure] = useState(false);
   const [finale, setFinale] = useState(false);
   const [printing, setPrinting] = useState<"" | "cases" | "answers">("");
-  const [draft, setDraft] = useState({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need });
+  const [draft, setDraft] = useState({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need, tier: game.tier });
   const [notReady, setNotReady] = useState(0);
   const [isFull, setIsFull] = useState(false);
   useEffect(() => {
@@ -252,9 +253,9 @@ export function EscapeRoom() {
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
   const root = useRef<HTMLDivElement>(null);
-  const all = useMemo(() => buildClass(game.code), [game.code]);
+  const all = useMemo(() => buildClass(game.code, MAX_TEAMS, game.tier), [game.code, game.tier]);
   const draftCode = draft.code.trim().toUpperCase() || DEFAULT_CODE;
-  const printAll = useMemo(() => (printing ? buildClass(draftCode) : null), [printing, draftCode]);
+  const printAll = useMemo(() => (printing ? buildClass(draftCode, MAX_TEAMS, draft.tier) : null), [printing, draftCode, draft.tier]);
 
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(game)); } catch { /* only a convenience */ }
@@ -329,7 +330,7 @@ export function EscapeRoom() {
   const start = () => {
     const code = draftCode;
     wakeSound(game.mute);
-    setGame({ ...fresh(code, draft.teams, draft.minutes, game.mute, draft.need), started: true, running: true });
+    setGame({ ...fresh(code, draft.teams, draft.minutes, game.mute, draft.need, draft.tier), started: true, running: true });
     setSetup(false);
   };
   const step = (k: "teams" | "minutes", d: number) => setDraft((x) => ({ ...x, [k]: k === "teams" ? Math.min(MAX_TEAMS, Math.max(2, x.teams + d)) : Math.min(90, Math.max(10, x.minutes + d)) }));
@@ -338,7 +339,7 @@ export function EscapeRoom() {
     <div className="lo-root" ref={root}>
       <div className="lo-snow" aria-hidden="true">{Array.from({ length: 50 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDuration: `${8 + ((i * 7) % 10)}s`, animationDelay: `-${(i * 13) % 18}s` }} />)}</div>
       <header className="lo-top">
-        <h1>Lights Out at the North Pole <span className="lo-tier">Higher tier</span></h1>
+        <h1>Lights Out at the North Pole <span className="lo-tier">{TIERS[game.tier].name}</span></h1>
         <div className={`lo-clock${game.running ? "" : " is-paused"}`}><span>{clock(game.left)}</span><small>until Santa leaves</small></div>
         <div className="lo-meter"><b>North Pole power: {lit} of {total} lights back on</b><div className="lo-bar"><span style={{ width: `${total ? (lit / total) * 100 : 0}%` }} /></div></div>
         <button type="button" className="lo-pill lo-fullbtn" onClick={full} aria-label={isFull ? "Leave full screen" : "Full screen"}>{isFull ? "⤡ Leave full screen" : "⤢ Full screen"}</button>
@@ -370,7 +371,12 @@ export function EscapeRoom() {
         <div className="lo-overlay" role="dialog" aria-modal="true" aria-labelledby="lo-setup-title">
           <div className="lo-panel">
             <h2 id="lo-setup-title">Lights Out at the North Pole</h2>
-            <p><b>Higher tier.</b> A Christmas escape room on the June 2026 Paper 3 (Higher) topics, for teams of up to four. Print a Case File for each team, then teams come up to either fuse box after each question they finish.</p>
+            <p>A Christmas escape room for teams of up to four, on the {TIERS[draft.tier].paper} questions the class found hardest. Print a Case File for each team, then teams come up to either fuse box after each question they finish.</p>
+            <div className="lo-row"><span className="lo-label">Tier</span>
+              <div className="lo-tiers" role="radiogroup" aria-label="Tier">
+                {(["higher", "foundation"] as const).map((t) => <button key={t} type="button" role="radio" aria-checked={draft.tier === t} className={draft.tier === t ? "is-on" : undefined} onClick={() => setDraft((x) => ({ ...x, tier: t }))}>{TIERS[t].name}</button>)}
+              </div>
+            </div>
             <div className="lo-row"><label htmlFor="lo-code">Class code</label><input id="lo-code" value={draft.code} maxLength={20} onChange={(e) => setDraft((x) => ({ ...x, code: e.target.value }))} /><span className="lo-note">The same code makes the same Case Files.</span></div>
             <div className="lo-row"><span className="lo-label">Teams playing</span><div className="lo-step"><button type="button" aria-label="Fewer teams" onClick={() => step("teams", -1)}>−</button><b>{draft.teams}</b><button type="button" aria-label="More teams" onClick={() => step("teams", 1)}>+</button></div><span className="lo-note">{TEAMS.slice(0, draft.teams).map((t) => t.name).join(", ")}</span></div>
             <div className="lo-row"><span className="lo-label">Launch needs</span><div className="lo-step"><button type="button" aria-label="Lower launch target" onClick={() => setDraft((x) => ({ ...x, need: Math.max(10, x.need - 10) }))}>−</button><b>{draft.need}%</b><button type="button" aria-label="Raise launch target" onClick={() => setDraft((x) => ({ ...x, need: Math.min(100, x.need + 10) }))}>+</button></div><span className="lo-note">of all the lights on before the sleigh will start.</span></div>
@@ -396,7 +402,7 @@ export function EscapeRoom() {
               <button type="button" className="lo-plain" onClick={undo}>Undo last light</button>
               <button type="button" className="lo-plain" onClick={() => setGame((g) => ({ ...g, mute: !g.mute }))}>{game.mute ? "Sound off" : "Sound on"}</button>
               <button type="button" className="lo-plain" onClick={full}>Full screen</button>
-              <button type="button" className="lo-plain" onClick={() => { setTeacher(false); setDraft({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need }); setSetup(true); }}>Set up and print</button>
+              <button type="button" className="lo-plain" onClick={() => { setTeacher(false); setDraft({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need, tier: game.tier }); setSetup(true); }}>Set up and print</button>
               <button type="button" className="lo-plain is-danger" onClick={() => setSure(true)}>New game</button>
               <button type="button" className="lo-big" onClick={() => setTeacher(false)}>Back to the board</button>
             </div>
@@ -436,7 +442,7 @@ export function EscapeRoom() {
             <h2 id="lo-sure-title">Start a new game?</h2>
             <p>Every light switches off and the clock resets.</p>
             <div className="lo-row">
-              <button type="button" className="lo-plain is-danger" onClick={() => { setSure(false); setTeacher(false); setDraft({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need }); setGame(fresh(game.code, game.teams, game.minutes, game.mute, game.need)); setSetup(true); }}>Yes, start again</button>
+              <button type="button" className="lo-plain is-danger" onClick={() => { setSure(false); setTeacher(false); setDraft({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need, tier: game.tier }); setGame(fresh(game.code, game.teams, game.minutes, game.mute, game.need, game.tier)); setSetup(true); }}>Yes, start again</button>
               <button type="button" className="lo-plain" onClick={() => setSure(false)}>Keep this game</button>
             </div>
           </div>
@@ -446,8 +452,8 @@ export function EscapeRoom() {
       {printing && printAll && createPortal(
         <div className="lo-print">
           {printing === "cases"
-            ? <CaseFiles all={printAll} teams={draft.teams} code={draftCode} />
-            : <AnswerSheet all={printAll} teams={draft.teams} code={draftCode} />}
+            ? <CaseFiles all={printAll} teams={draft.teams} code={draftCode} tier={draft.tier} />
+            : <AnswerSheet all={printAll} teams={draft.teams} code={draftCode} tier={draft.tier} />}
         </div>,
         document.body,
       )}

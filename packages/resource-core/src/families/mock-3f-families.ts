@@ -1,0 +1,204 @@
+/**
+ * Families made for the June 2026 3F questions a Year 11 Foundation class found hardest in their mock (Lights Out
+ * escape room, Foundation tier, December 2026). Each keeps to one scheme objective and works its answer out two ways.
+ *
+ * - np7.01-temperature-change (NP7.01): how far a temperature rises from below zero (3F Q9b, 57%).
+ * - a4.05-multiply-divide-powers (A4.05): 5⁷ × 5⁴ ÷ 5³ as a single power (3F Q23b/c, 35% and 39%).
+ * - np6.10-compare-discounts (NP6.10): a fraction off one price against a percentage off another (3F Q18, 52%).
+ * - sp7.04-independent-tree (SP7.04): both or neither of two independent events from a tree (3F Q29b, 4%).
+ * - gm7.07-isosceles-ratio (GM7.07): the angles of an isosceles triangle from a ratio (3F Q19, 35%).
+ *
+ * Not in FAMILIES until they are signed off (docs/content/QUESTION-ENGINE.md).
+ */
+import type { Features, QuestionFamily } from "../engine/family";
+import { frac, mul, sub, type Fraction } from "../engine/fraction";
+import { dec } from "./np17-review-helpers";
+import { checkA4Template, gcd, line, MINUS, money, oneQuestion } from "./retrieval-helpers";
+
+const signed = (n: number) => (n < 0 ? `${MINUS}${-n}` : String(n));
+
+/* ---------- NP7.01 temperature change ---------- */
+export type TempValues = { level: number; low: number; high: number };
+export const temperatureChange: QuestionFamily<TempValues> = {
+  id: "np7.01-temperature-change",
+  version: 1,
+  objective: "NP7.01",
+  title: "A temperature change across zero",
+  levels: [
+    { level: 1, name: "A rise from below zero", adds: "From a negative temperature up past zero: count up to 0, then on to the new temperature." },
+    { level: 2, name: "A fall below zero", adds: "From a positive temperature down past zero: count down to 0, then on below it." },
+  ],
+  draw(r, level) {
+    return { level, low: -r.int(2, 18), high: r.int(1, 16) };
+  },
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.level !== level) out.push("The values are for another level.");
+    if (!(v.low < 0 && v.high > 0)) out.push("One temperature is below zero and the other above it.");
+    return out;
+  },
+  answer: (v) => String(v.high - v.low),
+  check: (v) => String(-v.low + v.high),
+  key: (v) => `${v.level}|${v.low}|${v.high}`,
+  features: (v): Features => ({ level: v.level, size: v.high - v.low > 15 ? "big" : "small" }),
+  card(v, template) {
+    const ask = v.level === 1
+      ? `At 6 am the temperature was ${signed(v.low)} °C. At noon it was ${v.high} °C. By how many degrees did the temperature rise?`
+      : `At noon the temperature was ${v.high} °C. At midnight it was ${signed(v.low)} °C. By how many degrees did the temperature fall?`;
+    return oneQuestion(template, { ask, full: [line(`${-v.low} + ${v.high}`, "", "Up to 0, then on:")], answer: line(temperatureChange.answer(v), "°C") });
+  },
+  checkTemplate: checkA4Template,
+};
+
+/* ---------- A4.05 multiply and divide powers ---------- */
+export type PowersValues = { level: number; base: number; a: number; b: number; c: number };
+export const powersOf = (v: PowersValues) => v.a + v.b - v.c;
+export const multiplyDividePowers: QuestionFamily<PowersValues> = {
+  id: "a4.05-multiply-divide-powers",
+  version: 1,
+  objective: "A4.05",
+  title: "Multiply and divide powers of a number",
+  levels: [
+    { level: 1, name: "Multiply, then divide", adds: "Add the powers when you multiply, take away when you divide: 5⁷ × 5⁴ ÷ 5³ = 5⁸." },
+  ],
+  draw(r, level) {
+    const v = { level, base: r.pick([2, 3, 5, 6, 7, 9]), a: r.int(2, 15), b: r.int(2, 12), c: r.int(2, 12) };
+    return powersOf(v) >= 2 ? v : null;
+  },
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.level !== level) out.push("The values are for another level.");
+    if (powersOf(v) < 2) out.push("The answer's power is at least 2.");
+    if (v.a === v.b) out.push("The two powers multiplied are different.");
+    return out;
+  },
+  answer: (v) => `${v.base}^${powersOf(v)}`,
+  check: (v) => {
+    let k = 0;
+    for (let i = 0; i < v.a; i++) k++;
+    for (let i = 0; i < v.b; i++) k++;
+    for (let i = 0; i < v.c; i++) k--;
+    return `${v.base}^${k}`;
+  },
+  key: (v) => `${v.base}|${v.a}|${v.b}|${v.c}`,
+  features: (v): Features => ({ level: v.level, base: String(v.base) }),
+  card(v, template) {
+    const sum = `${v.base}^${v.a} × ${v.base}^${v.b} ÷ ${v.base}^${v.c}`;
+    return oneQuestion(template, { ask: `Write ${sum} as a single power of ${v.base}.`, full: [line(`${v.a} + ${v.b} − ${v.c}`, "", "Power:")], answer: line(multiplyDividePowers.answer(v)) });
+  },
+  checkTemplate: checkA4Template,
+};
+
+/* ---------- NP6.10 compare a fraction off with a percentage off ---------- */
+export type DiscountValues = { level: number; /** pounds */ a: number; /** 1/d off */ d: number; /** pounds */ b: number; p: number };
+const pence = (pounds: number, keep: Fraction) => { const f = mul(frac(pounds * 100), keep); return f.n / f.d; };
+export const discountPrices = (v: DiscountValues) => ({ a: pence(v.a, sub(frac(1), frac(1, v.d))), b: pence(v.b, frac(100 - v.p, 100)) });
+export const compareDiscounts: QuestionFamily<DiscountValues> = {
+  id: "np6.10-compare-discounts",
+  version: 1,
+  objective: "NP6.10",
+  title: "Which is cheaper: a fraction off or a percentage off",
+  levels: [
+    { level: 1, name: "Two prices, two discounts", adds: "Work out each sale price in full (the price take away the discount), then compare the prices, not the discounts." },
+  ],
+  draw(r, level) {
+    const d = r.pick([3, 4, 5]), p = r.pick([10, 15, 20, 25, 30, 35, 40]);
+    const a = d * r.int(6, 40), b = r.int(14, 150) * (p % 10 ? 4 : 2);
+    return { level, a, d, b, p };
+  },
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.level !== level) out.push("The values are for another level.");
+    const s = discountPrices(v);
+    if (!Number.isInteger(s.a) || !Number.isInteger(s.b)) out.push("Both sale prices are whole pence.");
+    if (Math.abs(s.a - s.b) < 100) out.push("The sale prices differ by at least £1.");
+    if (v.a === v.b) out.push("The two prices before the sales are different.");
+    if ((v.a > v.b) === (s.a > s.b)) out.push("The dearer price before the sale is the cheaper one after it.");
+    return out;
+  },
+  answer: (v) => { const s = discountPrices(v); return money(Math.min(s.a, s.b)); },
+  check: (v) => {
+    const a = v.a * 100 - (v.a * 100) / v.d, b = v.b * 100 - (v.b * v.p);
+    return money(Math.min(a, b));
+  },
+  key: (v) => `${v.a}|${v.d}|${v.b}|${v.p}`,
+  features: (v): Features => ({ level: v.level, cheaper: discountPrices(v).a < discountPrices(v).b ? "fraction" : "percentage" }),
+  card(v, template) {
+    const ask = `Shop A: £${v.a}, {1/${v.d}} off. Shop B: £${v.b}, ${v.p}% off. Which sale price is cheaper? Write down the cheaper price.`;
+    return oneQuestion(template, { ask, full: [line("", "", "Shop A:"), line("", "", "Shop B:")], answer: line(compareDiscounts.answer(v)) });
+  },
+  checkTemplate: checkA4Template,
+};
+
+/* ---------- SP7.04 two independent events on a tree ---------- */
+export type TreeValues = { level: number; /** tenths */ p: number; q: number };
+const tenth = (n: number) => frac(n, 10);
+export const treeProbability = (v: TreeValues): Fraction => (v.level === 1 ? mul(tenth(v.p), tenth(v.q)) : mul(sub(frac(1), tenth(v.p)), sub(frac(1), tenth(v.q))));
+export const independentTree: QuestionFamily<TreeValues> = {
+  id: "sp7.04-independent-tree",
+  version: 1,
+  objective: "SP7.04",
+  title: "Both or neither of two independent events",
+  levels: [
+    { level: 1, name: "Both happen", adds: "Multiply along the branches: P(both) = P(first) × P(second), never add." },
+    { level: 2, name: "Neither happens", adds: "Use the 'not' branches, 1 − p each, then multiply along them." },
+  ],
+  draw(r, level) {
+    return { level, p: r.int(1, 9), q: r.int(1, 9) };
+  },
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.level !== level) out.push("The values are for another level.");
+    if (v.p === v.q) out.push("The two probabilities are different.");
+    if (v.p === 5 || v.q === 5) out.push("Neither probability is 0.5 (its 'not' branch would be the same).");
+    return out;
+  },
+  answer: (v) => dec(treeProbability(v)),
+  check: (v) => {
+    const a = v.level === 1 ? v.p : 10 - v.p, b = v.level === 1 ? v.q : 10 - v.q;
+    return dec(frac(a * b, 100));
+  },
+  key: (v) => `${v.level}|${v.p}|${v.q}`,
+  features: (v): Features => ({ level: v.level }),
+  card(v, template) {
+    const ask = `P(A) = ${dec(tenth(v.p))} and P(B) = ${dec(tenth(v.q))}. A and B are independent. Work out the probability that ${v.level === 1 ? "both A and B happen" : "neither A nor B happens"}.`;
+    return oneQuestion(template, { ask, full: [line("", "", v.level === 1 ? `${dec(tenth(v.p))} × ${dec(tenth(v.q))} =` : "(1 − P(A)) × (1 − P(B)) =")], answer: line(independentTree.answer(v)) });
+  },
+  checkTemplate: checkA4Template,
+};
+
+/* ---------- GM7.07 isosceles triangle from a ratio ---------- */
+export type IsoValues = { level: number; /** apex : one base angle = m : n */ m: number; n: number };
+export const apexOf = (v: IsoValues) => (180 * v.m) / (v.m + 2 * v.n);
+export const isoscelesRatio: QuestionFamily<IsoValues> = {
+  id: "gm7.07-isosceles-ratio",
+  version: 1,
+  objective: "GM7.07",
+  title: "The angles of an isosceles triangle from a ratio",
+  levels: [
+    { level: 1, name: "Apex to base angle", adds: "The two base angles are equal, so there are m + n + n parts in 180°, never m + n." },
+  ],
+  draw(r, level) {
+    const m = r.int(1, 12), n = r.int(1, 16);
+    return gcd(m, n) === 1 && m !== n ? { level, m, n } : null;
+  },
+  problems(v, level) {
+    const out: string[] = [];
+    if (v.level !== level) out.push("The values are for another level.");
+    if (gcd(v.m, v.n) !== 1) out.push("The ratio is in its simplest form.");
+    if (!Number.isInteger(apexOf(v)) || !Number.isInteger((180 * v.n) / (v.m + 2 * v.n))) out.push("Every angle is a whole number of degrees.");
+    if (v.m === v.n) out.push("The triangle is not equilateral.");
+    return out;
+  },
+  answer: (v) => String(apexOf(v)),
+  check: (v) => String(180 - 2 * ((180 * v.n) / (v.m + 2 * v.n))),
+  key: (v) => `${v.m}:${v.n}`,
+  features: (v): Features => ({ level: v.level, apex: v.m > v.n ? "big" : "small" }),
+  card(v, template) {
+    const ask = `Triangle ABC is isosceles with AB = AC. Angle BAC : angle ABC = ${v.m} : ${v.n}. Work out the size of angle BAC.`;
+    return oneQuestion(template, { ask, full: [line(`${v.m} + ${v.n} + ${v.n}`, "", "Parts:")], answer: line(isoscelesRatio.answer(v), "°") });
+  },
+  checkTemplate: checkA4Template,
+};
+
+export const MOCK_3F_FAMILIES = [temperatureChange, multiplyDividePowers, compareDiscounts, independentTree, isoscelesRatio] as unknown as QuestionFamily<never>[];

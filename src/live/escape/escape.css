@@ -143,6 +143,9 @@
 .lo-step { display: flex; align-items: center; gap: 8px; }
 .lo-step button { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--lo-navy); color: #fff; font-size: 26px; font-weight: 900; }
 .lo-step b { min-width: 3ch; text-align: center; font-size: 28px; }
+.lo-tiers { display: flex; gap: 8px; }
+.lo-tiers button { min-height: 52px; padding: 0 22px; border-radius: 14px; border: 2px solid #c9d1ea; background: #fff; color: var(--lo-navy); font-weight: 900; font-size: 18px; }
+.lo-tiers button.is-on { background: var(--lo-navy); border-color: var(--lo-navy); color: #fff; }
 .lo-big { min-height: 60px; border: 0; border-radius: 16px; padding: 0 26px; font-size: 22px; font-weight: 900; background: var(--lo-pine); color: #fff; }
 .lo-plain { min-height: 52px; border: 0; border-radius: 14px; padding: 0 18px; font-weight: 800; background: #dfe4f3; color: var(--lo-navy); }
 .lo-plain.is-danger { background: #fde3e3; color: #7a1218; }

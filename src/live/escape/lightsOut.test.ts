@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answerValue, buildClass, ESCAPE_QUESTIONS, judge, MAX_TEAMS, ROOM_QUESTIONS, typedValue } from "./lightsOut";
+import { answerValue, buildClass, ESCAPE_QUESTIONS, escapeQuestions, judge, MAX_TEAMS, ROOM_QUESTIONS, typedValue } from "./lightsOut";
 
 describe("Lights Out escape room", () => {
   const codes = ["LIGHTS-2026", "11T", "HOLLY", "XMAS-B"];
@@ -20,6 +20,21 @@ describe("Lights Out escape room", () => {
         for (const p of answers[a].pips) expect(Math.abs(p.value - answers[a].value)).toBeGreaterThan(answers[a].tol);
       }
     }
+  }, 120_000);
+
+  it.each(codes)("Foundation, class %s: 16 teams, every answer different, never Pip's, and each one checks", (code) => {
+    expect(escapeQuestions("foundation").map((q) => [q.n, q.room])).toEqual(escapeQuestions("higher").map((q) => [q.n, q.room]));
+    const all = buildClass(code, MAX_TEAMS, "foundation");
+    for (let q = 0; q < 12; q++) {
+      const answers = all.map((team) => team[q]);
+      for (let a = 0; a < answers.length; a++) {
+        for (let b = a + 1; b < answers.length; b++) expect(Math.abs(answers[a].value - answers[b].value)).toBeGreaterThan(answers[a].tol + answers[b].tol);
+        for (const p of answers[a].pips) expect(Math.abs(p.value - answers[a].value)).toBeGreaterThan(answers[a].tol);
+        expect(judge(all, MAX_TEAMS, a, q + 1, String(answers[a].value), "foundation")).toEqual({ kind: "ok" });
+      }
+    }
+    // Foundation numbers are not the Higher ones.
+    expect(all[0][0].value).not.toBe(buildClass(code, 1)[0][1].value);
   }, 120_000);
 
   it("is the same every time for a code, and different for another code", () => {
