@@ -77,6 +77,24 @@ class goes. When every light is on (or the teacher taps Launch the sleigh) Jingl
   Christmas words and names Pip's answers. Every team's answer to a question differs from every other team's by more
   than both tolerances, and never equals one of Pip's answers (lightsOut.test.ts checks 16 teams for several codes).
 
+## Christmas puzzle quiz: The Frozen Window (Tim, 17 December 2026)
+
+`/live-tools?live=frost`. A fun (not maths) tutor-time quiz on the escape room's shell, for a mixed-ability Year 9
+tutor group in teams. Pip's enchanted snowball froze the Grotto's great stained-glass window in puzzle frost; every
+correct answer melts one pane in the team's colour, light comes through as the window clears, and at the class target
+(default 75%) "Let the light in" plays the finale.
+
+- Set up: class code, 2 to 12 teams (default 8), 4 or 5 rounds of 12 puzzles a team, target %, minutes. Print Team
+  Packs (cover, then a page a round with letter boxes and upside-down hints) and Print answers.
+- Rounds (src/live/frost/puzzles.ts): Emoji Sound-Alikes (The Star), Say What You See (The Tree), Elf Anagrams
+  (The Sleigh), Pip's Secret Code (The Village), and optional Emoji Films and Songs (The Snowman). Each bank is dealt
+  out by the class code so no two teams share a puzzle while the bank lasts (8 teams never repeat in rounds 1 to 4).
+- Every answer has one shaded letter box, never a word's first letter. Teams type only their shaded letters (a random
+  string) at either of two melting stations, any time, any slots. Each letter is checked on its own; a wrong letter
+  frosts that slot for 15 seconds. No try limit.
+- The window (windowArt.ts) is a rose and three lancets (plus a snowman panel for round 5), cut into teams × 12 panes
+  a panel. Teacher controls: clock, time and target, undo, sound, full screen, set up, new game, per-round grid.
+
 ## On the board (Tim, 9 December 2026)
 
 A live tool is shown on the **Live board** (`src/live/LiveBoard.tsx`), built on the Model board's frame so a teacher
