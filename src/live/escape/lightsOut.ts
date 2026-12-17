@@ -12,7 +12,7 @@
  */
 import { makeQuestion, type QuestionFamily } from "../../../packages/resource-core/src/engine/family";
 import { div, frac, mul, type Fraction } from "../../../packages/resource-core/src/engine/fraction";
-import { calculate3sf, displayFigures, sigFigSum, sigFigValue, toPlaces, type SigFigValues } from "../../../packages/resource-core/src/families/np10-sig-figs";
+import { calculate3sf, displayFigures, shown, sigFigSum, sigFigValue, toPlaces, type SigFigValues } from "../../../packages/resource-core/src/families/np10-sig-figs";
 import { reciprocal, type ReciprocalValues } from "../../../packages/resource-core/src/families/np9-reciprocal";
 import { volumeUnits, type VolumeUnitValues } from "../../../packages/resource-core/src/families/gm6-volume-units";
 import { groupedMean, groupedMeanFamily, running, cfBetween, cfIqr, iqrEnvelope, quartileEnds, type CumulativeValues, type GroupedMeanValues, type IqrValues } from "../../../packages/resource-core/src/families/sp-grouped-cumulative";
@@ -54,6 +54,8 @@ export type Made = {
   blocks: Block[];
   /** The working, for the answers sheet. */
   show: string;
+  /** Percy the penguin's support on the Case File: a tip on the mistake to avoid, and steps with blanks (___). */
+  help: { tip: string; steps: string[] };
   ref: { family: string; level: number; seed: string };
 };
 type Spec<V> = {
@@ -121,6 +123,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "dots" },
           { kind: "p", text: "(b) Write your answer to part (a) correct to 3 significant figures." },
         ],
+        help: { tip: "Pip rounded to decimal places. Significant figures count from the first digit that is not zero.", steps: [`Top: ${shown(v.a, 2)} + ${shown(v.b, 1)}² = ___`, `Bottom: ${shown(v.c, 1)} − ${shown(v.d, 1)} = ___`, "Top ÷ bottom = ___ (write every figure)", "Ring the first 3 significant figures. The next figure decides: 5 or more rounds up."] },
         show: `${display}… → ${answer}`,
       };
     },
@@ -141,6 +144,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "pip", text: `“The reciprocal of ${x} is ${dropped}. You just drop the zero and the point!”` },
           { kind: "p", text: `Is Pip correct? Write down the reciprocal of ${x}. Give your answer as a decimal.` },
         ],
+        help: { tip: "The reciprocal of a number is 1 ÷ the number. A number times its reciprocal is always 1.", steps: [`1 ÷ ${x} = ___`, `Check: ${x} × ___ = 1`] },
         show: `1 ÷ ${x} = ${answer}`,
       };
     },
@@ -159,6 +163,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "pip", text: `“I poured ${x} cm³ of glitter into the tank. That’s ${dec(F(v.x, 1))} mm³, because there are 10 mm in a cm.”` },
           { kind: "p", text: `The glitter tank reads in mm³. Change ${x} cm³ into mm³.` },
         ],
+        help: { tip: "Picture a 1 cm cube: it is 10 mm long, 10 mm wide and 10 mm high.", steps: ["1 cm³ = 10 × 10 × 10 = ___ mm³", `${x} cm³ = ${x} × ___ = ___ mm³`] },
         show: `${x} × 1000 = ${answer}`,
       };
     },
@@ -177,9 +182,10 @@ const QUESTIONS: Spec<unknown>[] = [
         ],
         blocks: [
           { kind: "p", text: `The bakery timed ${n} elves icing a gingerbread house.` },
-          { kind: "table", columns: ["Time (*t* minutes)", "Frequency"], rows: v.f.map((f, i) => [`${v.start + i * v.width} < *t* ≤ ${v.start + (i + 1) * v.width}`, String(f)]) },
+          { kind: "table", columns: ["Time (*t* minutes)", "Frequency", "Midpoint", "Midpoint × frequency"], rows: v.f.map((f, i) => [`${v.start + i * v.width} < *t* ≤ ${v.start + (i + 1) * v.width}`, String(f), "", ""]) },
           { kind: "p", text: "Work out an estimate for the mean time." },
         ],
+        help: { tip: "Use the middle of each group. Then divide by the number of elves, not the number of groups.", steps: ["Fill in the midpoint and midpoint × frequency columns of the table.", "Add up the midpoint × frequency column: ___", `___ ÷ ${n} = ___ minutes`] },
         show: `Σfx = ${total}; ${total} ÷ ${n} = ${dec(mean)} minutes`,
       };
     },
@@ -201,6 +207,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "pip", text: `“${total} trays took more than ${end(v.lo)} minutes and at most ${end(v.hi)} minutes, because ${cf.slice(v.lo, v.hi + 1).join(" + ")} = ${total}.”` },
           { kind: "p", text: `Pip is wrong. How many trays took more than ${end(v.lo)} minutes and at most ${end(v.hi)} minutes?` },
         ],
+        help: { tip: "A cumulative frequency is a running total: how many took that long or less.", steps: [`Took ${end(v.hi)} minutes or less: ___ trays`, `Took ${end(v.lo)} minutes or less: ___ trays`, "Take one from the other: ___ − ___ = ___"] },
         show: `${cf[v.hi]} − ${cf[v.lo]} = ${ans}`,
       };
     },
@@ -221,6 +228,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "graph", envelope: iqrEnvelope(v, "Cooling time (t minutes)") },
           { kind: "p", text: "Use the graph to find an estimate for the interquartile range of the cooling times." },
         ],
+        help: { tip: "Go across from a quarter and from three quarters of the way up, then down to the time axis.", steps: [`${n} ÷ 4 = ___, so the lower quartile = ___ minutes`, `3 × ${n} ÷ 4 = ___, so the upper quartile = ___ minutes`, "Interquartile range = upper quartile − lower quartile = ___"] },
         show: `LQ ${lq} (at ${n / 4}), UQ ${uq} (at ${(3 * n) / 4}): IQR ${uq - lq} minutes (accept ±${v.width / 10})`,
       };
     },
@@ -240,6 +248,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "p", text: `Rudolph’s speedometer says ${dec(kmh)} km/h. The sleigh manual uses metres per second.` },
           { kind: "p", text: `Change ${dec(kmh)} km/h into m/s.` },
         ],
+        help: { tip: "Ratio table: km into metres first, then bring the hour down to 1 second.", steps: [`${dec(kmh)} km in 1 hour = ___ m in 3600 seconds`, "÷ 3600 both sides: ___ m in 1 second"] },
         show: `${dec(kmh)} × 1000 ÷ 3600 = ${dec(ms)} m/s`,
       };
     },
@@ -261,6 +270,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "big", text: `mass of bell = ${v.k} × mass of toy reindeer` },
           { kind: "p", text: "Work out the volume of the toy reindeer." },
         ],
+        help: { tip: "Mass = density × volume. Find both masses before any volume.", steps: [`Mass of bell = ${v.va} × ${dec(F(v.da, 10))} = ___ g`, `Mass of toy reindeer = ___ ÷ ${v.k} = ___ g`, `Volume of toy reindeer = mass ÷ density = ___ ÷ ${dec(F(v.db, 100))} = ___ cm³`] },
         show: `${v.va} × ${dec(F(v.da, 10))} = ${dec(mass)} g; ÷ ${v.k} = ${dec(div(mass, F(v.k)))} g; ÷ ${dec(F(v.db, 100))} = ${answer}`,
       };
     },
@@ -281,6 +291,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "p", text: `When *n* = ${v.x0}, *t* = ${dec(y0)}.` },
           { kind: "p", text: `How many minutes do ${v.g} reindeer take to eat a bale of hay?` },
         ],
+        help: { tip: "Inverse proportion: t = k ÷ n. More reindeer means less time.", steps: [`k = ${v.x0} × ${dec(y0)} = ___`, `t = k ÷ ${v.g} = ___ ÷ ${v.g} = ___ minutes`] },
         show: `t = ${dec(v.k)} ÷ n, so ${dec(v.k)} ÷ ${v.g} = ${dec(y)} minutes`,
       };
     },
@@ -302,6 +313,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "p", text: `A is the point (${v.x1}, ${v.y1}) and B is the point (${v.x2}, ${v.y2}).` },
           { kind: "p", text: "Work out the circumference of the Bauble Nebula. Give your answer correct to 3 significant figures." },
         ],
+        help: { tip: "AB is the diameter. Find it with Pythagoras, then circumference = π × diameter.", steps: ["Across from A to B: ___     Up or down from A to B: ___", "AB² = ___² + ___² = ___, so AB = ___", "Circumference = π × ___ = ___ (3 significant figures)"] },
         show: `AB = √(${(v.x2 - v.x1) ** 2} + ${(v.y2 - v.y1) ** 2}) = ${d.toFixed(4)}…; π × AB = ${(Math.PI * d).toFixed(4)}… → ${answer}`,
       };
     },
@@ -322,6 +334,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "pip", text: `“Easy! Just add ${v.p}% back on to get the price before the sale.”` },
           { kind: "p", text: "Work out the price of the telescope cover before the sale." },
         ],
+        help: { tip: `The sale price is (100 − ${v.p})% of the price before. Never add ${v.p}% back on.`, steps: [`${nowText} is ___% of the price before the sale`, "Multiplier = ___", `Price before = ${nowText} ÷ ___ = £___`] },
         show: `${nowText} ÷ ${(100 - v.p) / 100} = £${v.pounds}`,
       };
     },
@@ -346,6 +359,7 @@ const QUESTIONS: Spec<unknown>[] = [
           { kind: "p", text: `The value of *L* ${said(v.a)}. The value of *c* ${said(v.b)}.` },
           { kind: "p", text: `Work out the percentage ${formulaWay(v)} in the value of *S*.` },
         ],
+        help: { tip: "Use multipliers; never add percentages. L is squared, so its multiplier is squared too.", steps: ["Multiplier for L: ___, so L² is multiplied by ___² = ___", "Multiplier for c: ___", "S is multiplied by ___ ÷ ___ = ___", `Percentage ${formulaWay(v)}: ___%`] },
         show: `${(1 + v.a / 100).toString()}² ÷ ${(1 + v.b / 100).toString()} = ${r6(m)}: a ${answer} ${formulaWay(v)}`,
       };
     },

@@ -1,12 +1,12 @@
 /**
  * Lights Out at the North Pole on the board (Tim, 16 December 2026): one screen for the whole class on a touch board.
- * Two fuse boxes, so two teams can type at once: tap your team, tap the question you have finished, type the answer
+ * Two fuse boxes, so two teams can type at once (the first half of the teams on the left, the rest on the right): flick your team's switch, tap the question you have finished, type the answer
  * on the big keypad, Check. Correct: a bell, and the team's bulb lights in that building (Jingle Bells when a building's
  * three are all lit; the chorus when the whole village is). Pip's mistake: an electric bzzt and what Pip forgot.
  * Another team's answer: the board says whose. Anything else: a bonk. The game is kept on this device, so a page
  * reload carries on where the class was. Teacher controls (the cog): clock, sound, lights by hand, undo, new game.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { AnswerSheet, CaseFiles } from "./CaseFiles";
 import { buildClass, DEFAULT_CODE, judge, MAX_TEAMS, ROOM_QUESTIONS, ROOMS, TEAMS, type Made } from "./lightsOut";
@@ -64,15 +64,39 @@ function PipFace() {
 
 type Msg = { kind: "ok" | "no" | "pip" | "cool"; head: string; body?: string } | null;
 
-function FuseBox({ side, game, all, onCorrect, onWrong }: { side: string; game: Game; all: Made[][]; onCorrect: (t: number, q: number) => Msg; onWrong: (t: number, q: number) => boolean }) {
+/**
+ * The village picture. Its markup is set only when it changes, never on a clock tick, so the twinkling lights and
+ * Santa's flight run on without restarting.
+ */
+function Village({ html }: { html: string }) {
+  const ref = useRef<SVGSVGElement>(null);
+  const last = useRef("");
+  useLayoutEffect(() => {
+    if (ref.current && last.current !== html) { ref.current.innerHTML = html; last.current = html; }
+  }, [html]);
+  return <svg ref={ref} viewBox="0 0 800 520" role="img" aria-label="The North Pole village at night: four buildings with strings of fairy lights, the Great Tree and Santa’s sleigh" />;
+}
+
+/** The four brass screws and the label plate every fuse box has. */
+function FuseFrame({ name, teams, children, className = "" }: { name: string; teams: string; children: ReactNode; className?: string }) {
+  return (
+    <section className={`lo-fuse ${className}`} aria-label={name}>
+      <i className="lo-screw is-tl" /><i className="lo-screw is-tr" /><i className="lo-screw is-bl" /><i className="lo-screw is-br" />
+      <header className="lo-plate"><span className="lo-bolt" aria-hidden="true">⚡</span><b>{name}</b><small>{teams}</small></header>
+      <div className="lo-hazard" aria-hidden="true" />
+      <div className="lo-panelin">{children}</div>
+    </section>
+  );
+}
+
+function FuseBox({ side, first, last, game, all, onCorrect, onWrong }: { side: string; first: number; last: number; game: Game; all: Made[][]; onCorrect: (t: number, q: number) => Msg; onWrong: (t: number, q: number) => boolean }) {
   const [team, setTeam] = useState<number | null>(null);
   const [q, setQ] = useState<number | null>(null);
   const [typed, setTyped] = useState("");
   const [msg, setMsg] = useState<Msg>(null);
   const [shake, setShake] = useState(0);
   const [, tick] = useState(0);
-  const box = useRef<HTMLElement>(null);
-  const t = team !== null && team < game.teams ? team : null;
+  const t = team !== null && team >= first && team < last ? team : null;
   const has = (q: number) => t !== null && game.done[t].includes(q);
   const coolUntil = t !== null && q ? game.cool[`${t}-${q}`] ?? 0 : 0;
   const cooling = coolUntil > Date.now();
@@ -103,42 +127,39 @@ function FuseBox({ side, game, all, onCorrect, onWrong }: { side: string; game: 
     else if (k === "go") check();
     else setTyped((s) => (s.length < 10 ? s + k : s));
   };
+  const range = last - first === 1 ? `Team ${TEAMS[first].name}` : `Teams ${TEAMS[first].name} to ${TEAMS[last - 1].name}`;
+  const name = `${side} fuse box`;
 
   if (t === null)
     return (
-      <section className="lo-station" ref={box} aria-label={`${side} fuse box`}>
-        <h2>{side} fuse box</h2>
-        <p className="lo-lead">Tap your team</p>
-        <div className="lo-tpick">
-          {TEAMS.slice(0, game.teams).map((tm, i) => (
-            <button key={tm.name} type="button" style={{ ["--c" as string]: tm.colour }} onClick={() => { wakeSound(game.mute); setTeam(i); setQ(null); setTyped(""); setMsg(null); }}>
-              <i />{tm.name}
-            </button>
-          ))}
+      <FuseFrame name={name} teams={range}>
+        <p className="lo-lead">Flick your team’s switch</p>
+        <div className="lo-breakers">
+          {TEAMS.slice(first, last).map((tm, k) => {
+            const i = first + k, n = game.done[i].length;
+            return (
+              <button key={tm.name} type="button" className={`lo-breaker${n === NQ ? " is-full" : ""}`} style={{ ["--c" as string]: tm.colour }} aria-label={`Team ${tm.name}, ${n} of ${NQ} lights on`} onClick={() => { wakeSound(game.mute); setTeam(i); setQ(null); setTyped(""); setMsg(null); }}>
+                <span className="lo-led" style={{ opacity: 0.35 + (0.65 * n) / NQ }} />
+                <span className="lo-switch"><span className="lo-lever" /></span>
+                <span className="lo-tape">{tm.name}</span>
+                <small>{n}/{NQ}</small>
+              </button>
+            );
+          })}
         </div>
-      </section>
+      </FuseFrame>
     );
   const room = q ? roomOf(q) : -1;
   return (
-    <section className={`lo-station${shake % 2 ? " lo-shake" : shake ? " lo-shake2" : ""}`} ref={box} aria-label={`${side} fuse box`}>
-      <h2 style={{ color: ink(TEAMS[t].colour) }}>Team {TEAMS[t].name}<button type="button" onClick={() => { setTeam(null); setMsg(null); }}>Done</button></h2>
-      <p className="lo-lead">{q ? `Question ${q} · ${ROOMS[room]}` : "Which question have you finished?"}</p>
-      <div className="lo-qpick">
+    <FuseFrame name={name} teams={range} className={shake % 2 ? "lo-shake" : shake ? "lo-shake2" : ""}>
+      <div className="lo-teamplate" style={{ ["--c" as string]: TEAMS[t].colour }}><span className="lo-led is-on" /><b>Team {TEAMS[t].name}</b><button type="button" onClick={() => { setTeam(null); setMsg(null); }}>Done</button></div>
+      <p className="lo-lead">{q ? `Repair ${q} · ${ROOMS[room]}` : "Which repair have you finished?"}</p>
+      <div className="lo-fuses">
         {Array.from({ length: NQ }, (_, k) => k + 1).map((n) => (
-          <button key={n} type="button" className={`${has(n) ? "is-done" : ""}${q === n ? " is-on" : ""}`} aria-label={`Question ${n}${has(n) ? ", light on" : ""}`} onClick={() => { setQ(n); setTyped(""); setMsg(null); }}>{n}</button>
+          <button key={n} type="button" className={`${has(n) ? "is-done" : ""}${q === n ? " is-on" : ""}`} aria-label={`Repair ${n}${has(n) ? ", light on" : ""}`} onClick={() => { setQ(n); setTyped(""); setMsg(null); }}><span>{n}</span></button>
         ))}
       </div>
-      {q && !has(q) && !cooling && (
-        <>
-          <div className="lo-display" aria-live="polite">{typed || "\u00a0"}</div>
-          <div className="lo-keys">
-            {["7", "8", "9", "del", "4", "5", "6", ".", "1", "2", "3", "−", "0", "/", "go"].map((k) => (
-              <button key={k} type="button" className={k === "go" ? "lo-go" : k === "del" ? "lo-del" : undefined} onClick={() => press(k)}>{k === "go" ? "Check" : k === "del" ? "Delete" : k}</button>
-            ))}
-          </div>
-        </>
-      )}
-      {q && has(q) && !msg && <div className="lo-msg is-ok">That light is already on. Pick another question.</div>}
+      {q && has(q) && !msg && <div className="lo-msg is-ok">That light is already on. Pick another repair.</div>}
       {cooling && !msg && <div className="lo-msg is-cool">This fuse is cooling down. Check your working, then try again in a few seconds.</div>}
       {msg && (
         <div className={`lo-msg is-${msg.kind}`} role="status">
@@ -146,7 +167,17 @@ function FuseBox({ side, game, all, onCorrect, onWrong }: { side: string; game: 
           <div><b>{msg.head}</b>{msg.body && <><br />{msg.body}</>}</div>
         </div>
       )}
-    </section>
+      {q && !has(q) && !cooling && (
+        <>
+          <div className="lo-display" aria-live="polite"><small>ANSWER</small>{typed || "\u00a0"}</div>
+          <div className="lo-keys">
+            {["7", "8", "9", "del", "4", "5", "6", ".", "1", "2", "3", "−", "0", "/", "go"].map((k) => (
+              <button key={k} type="button" className={k === "go" ? "lo-go" : k === "del" ? "lo-del" : undefined} onClick={() => press(k)}>{k === "go" ? "Check ⚡" : k === "del" ? "Delete" : k}</button>
+            ))}
+          </div>
+        </>
+      )}
+    </FuseFrame>
   );
 }
 
@@ -179,6 +210,8 @@ export function EscapeRoom() {
     return () => { clearTimeout(id); window.removeEventListener("afterprint", done); };
   }, [printing]);
 
+  const half = Math.ceil(game.teams / 2);
+  const villageHtml = useMemo(() => villageSvg(game.done, game.teams, game.launched), [game.done, game.teams, game.launched]);
   const lit = game.done.slice(0, game.teams).reduce((s, d) => s + d.length, 0), total = game.teams * NQ;
   const launch = () => { chorus(game.mute); setGame((g) => ({ ...g, launched: true })); setFinale(true); setTimeout(() => setFinale(false), 9000); };
   const onCorrect = (t: number, q: number): Msg => {
@@ -234,16 +267,16 @@ export function EscapeRoom() {
       </header>
       <p className="lo-story">On Christmas Eve, Pip plugged in one string of fairy lights too many and blew the North Pole fuse. Every correct answer sends power down the wires to one more light. Light all four buildings and the Great Tree, and Santa’s sleigh can leave on time.</p>
       <main className="lo-main">
-        <FuseBox key={`L${game.code}${game.teams}`} side="Left" game={game} all={all} onCorrect={onCorrect} onWrong={onWrong} />
+        <FuseBox key={`L${game.code}${game.teams}`} side="Left" first={0} last={half} game={game} all={all} onCorrect={onCorrect} onWrong={onWrong} />
         <div className="lo-mid">
-          <svg viewBox="0 0 800 520" role="img" aria-label="The North Pole village at night: four buildings with strings of fairy lights, the Great Tree and Santa’s sleigh" dangerouslySetInnerHTML={{ __html: villageSvg(game.done, game.teams, game.launched) }} />
+          <Village html={villageHtml} />
           <div className="lo-prog">
             {TEAMS.slice(0, game.teams).map((tm, i) => (
               <div key={tm.name} className={game.done[i].length === NQ ? "is-all" : undefined} style={{ ["--c" as string]: tm.colour }}><i />{tm.name}<span>{game.done[i].length}/{NQ}</span></div>
             ))}
           </div>
         </div>
-        <FuseBox key={`R${game.code}${game.teams}`} side="Right" game={game} all={all} onCorrect={onCorrect} onWrong={onWrong} />
+        <FuseBox key={`R${game.code}${game.teams}`} side="Right" first={half} last={game.teams} game={game} all={all} onCorrect={onCorrect} onWrong={onWrong} />
       </main>
       {finale && <div className="lo-finale" aria-live="polite"><h2>Merry Christmas!</h2></div>}
       <button type="button" className="lo-gear" aria-label="Teacher controls" onClick={() => setTeacher(true)}>⚙</button>

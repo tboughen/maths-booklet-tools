@@ -124,12 +124,12 @@ test("the Christmas escape room lights a team's bulb for its own answer and name
     await box.getByRole("button", { name: "Check" }).click();
   };
   await box.getByRole("button", { name: "Holly" }).click();
-  await box.getByRole("button", { name: "Question 3", exact: true }).click();
+  await box.getByRole("button", { name: "Repair 3", exact: true }).click();
   await type(String(holly[2].value));
   await expect(box.getByRole("status")).toContainText("Correct!");
-  await expect(box.getByRole("button", { name: "Question 3, light on" })).toBeVisible();
+  await expect(box.getByRole("button", { name: "Repair 3, light on" })).toBeVisible();
   await expect(page.getByText("North Pole power: 1 of 144 lights back on")).toBeVisible();
-  await box.getByRole("button", { name: "Question 7", exact: true }).click();
+  await box.getByRole("button", { name: "Repair 7", exact: true }).click();
   await type(String(holly[6].pip));
   await expect(box.getByRole("status")).toContainText("Bzzt!");
   expect(errors).toEqual([]);

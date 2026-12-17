@@ -35,7 +35,8 @@ export function sigFigValue(v: SigFigValues): Q {
   return { t: big(v.a + v.b * v.b) * 10n, b: big(100 * (v.c - v.d)) };
 }
 const approx = (q: Q) => Number(q.t) / Number(q.b);
-const shown = (n: number, dp: number) => (n / 10 ** dp).toFixed(dp).replace(/\.?0+$/, "").replace(/^(\d+)/, (w) => num(Number(w)));
+/** A value stored in hundredths or tenths, as the card prints it. */
+export const shown = (n: number, dp: number) => (n / 10 ** dp).toFixed(dp).replace(/\.?0+$/, "").replace(/^(\d+)/, (w) => num(Number(w)));
 /** The calculation as the card prints it: a stacked fraction. */
 export function sigFigSum(v: SigFigValues): string {
   if (v.level === 1) return `{${shown(v.a, 2)}/${shown(v.b, 1)}}`;
