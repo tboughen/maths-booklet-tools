@@ -341,6 +341,14 @@ family's level number and name are in the tooltip. Easier and Harder move betwee
 repeats a whiteboard made on the board until every question that level can make has been shown; then they come round
 again and the board says "All used: starting again".
 
+**Less help** (Tim, 17 Dec 2026). A whiteboard opens as the booklet printed its question. Where the family takes `help`
+"full", "frame" and "none" and they print differently on the board's layout (`launchHelps` in `engine-launch.ts`),
+the foot has Less help: it makes the question showing again with headings only, then with no help, added after the
+last whiteboard like Another one. The numbers stay the same when the engine saved the whiteboard's seed; a whiteboard
+written by hand (no seed) gets a new question at its level instead. At no help the button reads Full help and puts the
+booklet's own help back. Another one, Easier and Harder keep the help chosen. Families without help levels (a7.03's
+grid, constructions) show no Less help. Ink on these whiteboards is board-only, as for Another one.
+
 Levels each live board offers (distinct questions in brackets, counted from 3,000 seeds):
 
 | Lesson | Board (launch) | Board levels | Family levels |
