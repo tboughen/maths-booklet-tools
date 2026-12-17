@@ -22,7 +22,7 @@
 .lo-snow i { position: absolute; top: -10px; width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .6; animation: lo-fall linear infinite; }
 @keyframes lo-fall { to { transform: translate3d(30px, 110vh, 0); } }
 .lo-top { position: relative; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 14px 18px 4px; }
-.lo-top h1 { font-size: clamp(30px, 2.8vw, 52px); white-space: nowrap; flex: 1 1 auto; color: #fff; }
+.lo-top h1 { font-size: clamp(30px, 2.6vw, 50px); white-space: nowrap; flex: 1 1 auto; color: #fff; }
 .lo-clock { font: 900 clamp(28px, 2.6vw, 46px)/1 Inter, sans-serif; background: var(--lo-red); padding: 8px 16px; border-radius: 16px; text-align: center; }
 .lo-clock small { display: block; font-size: 14px; font-weight: 800; opacity: .9; }
 .lo-clock.is-paused { background: #5a647f; }
@@ -31,6 +31,8 @@
 .lo-bar { height: 22px; border-radius: 999px; background: #0a1430; border: 2px solid #2c3f78; overflow: hidden; }
 .lo-bar span { display: block; height: 100%; background: repeating-linear-gradient(45deg, var(--lo-red) 0 14px, #fff 14px 28px); transition: width .8s; }
 .lo-pill { min-height: 48px; border: 0; border-radius: 999px; padding: 0 18px; font-weight: 900; background: #2c3f78; color: #fff; }
+.lo-tier { display: inline-block; vertical-align: middle; margin-left: 10px; padding: 4px 12px; border-radius: 999px; background: #ffd35a; color: #14203f; font: 900 15px/1.2 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.lo-fullbtn { background: #2c3f78; }
 .lo-pill.is-gold { background: var(--lo-gold); color: var(--lo-navy); }
 .lo-story { position: relative; margin: 0; padding: 0 18px; max-width: 1200px; opacity: .9; }
 .lo-main { position: relative; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr) minmax(0, .8fr); gap: clamp(10px, 1.4vw, 24px); padding: 10px 18px 18px; }

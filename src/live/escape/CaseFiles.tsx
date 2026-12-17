@@ -185,7 +185,7 @@ function CoverBanner({ team }: { team: number }) {
       <Flake x={13} y={30} r={3} /><Flake x={186} y={16} r={2} /><Flake x={58} y={44} r={1.8} /><Flake x={146} y={45} r={2} />
       <path d="M0 6 Q98 18 196 6" stroke="#14203f" strokeWidth=".6" fill="none" />{bulbs}
       <text x="98" y="30" textAnchor="middle" fontFamily="Georgia, serif" fontWeight="700" fontSize="11.5" fill="#fff">Lights Out at the North Pole</text>
-      <text x="98" y="39" textAnchor="middle" fontWeight="800" fontSize="4.6" letterSpacing=".5" fill="#ffd35a">CASE FILE · TEAM {t.name.toUpperCase()}</text>
+      <text x="98" y="39" textAnchor="middle" fontWeight="800" fontSize="4.6" letterSpacing=".5" fill="#ffd35a">HIGHER TIER · CASE FILE · TEAM {t.name.toUpperCase()}</text>
       <path d="M0 52 L10 46 L18 52 L30 44 L40 52 L60 52 L70 45 L80 52 L118 52 L128 44 L138 52 L150 52 L160 46 L170 52 L196 52 V62 H0Z" fill="#14203f" />
       <path d="M90 52 L98 43 L106 52Z" fill="#0d3424" />
       <path d="M0 56 Q50 51 98 56 T196 55 V62 H0Z" fill="#eef3ff" />
@@ -247,7 +247,7 @@ function CaseFile({ team, made, code }: { team: number; made: Made[]; code: stri
       </div>
       {ROOMS.map((room, ri) => (
         <div key={room} className="lo-room" style={{ ["--rc" as string]: ROOM_COLOURS[ri] }}>
-          <div className="lo-roomhead"><RoomIcon room={ri} /><div><small>Building {ri + 1} of 4 · Team {t.name}</small><h2>{room}</h2></div><Baubles /></div>
+          <div className="lo-roomhead"><RoomIcon room={ri} /><div><small>Building {ri + 1} of 4 · Team {t.name} · Higher tier</small><h2>{room}</h2></div><Baubles /></div>
           <div className="lo-brief"><MrsClaus /><p><b>Mrs Claus says:</b> “{BRIEFS[ri]}”</p></div>
           {ESCAPE_QUESTIONS.filter((q) => q.room === ri).map((q) => {
             const m = made[q.n - 1];
@@ -284,7 +284,7 @@ export function CaseFiles({ all, teams, code }: { all: Made[][]; teams: number; 
 export function AnswerSheet({ all, teams, code }: { all: Made[][]; teams: number; code: string }) {
   return (
     <section className="lo-sheet lo-answers">
-      <h1>Lights Out answers · class code {code}</h1>
+      <h1>Lights Out answers (Higher tier) · class code {code}</h1>
       {all.slice(0, teams).map((made, t) => (
         <Fragment key={t}>
           <h2>Team {TEAMS[t].name}</h2>

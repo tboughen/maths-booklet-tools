@@ -245,6 +245,12 @@ export function EscapeRoom() {
   const [printing, setPrinting] = useState<"" | "cases" | "answers">("");
   const [draft, setDraft] = useState({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need });
   const [notReady, setNotReady] = useState(0);
+  const [isFull, setIsFull] = useState(false);
+  useEffect(() => {
+    const on = () => setIsFull(document.fullscreenElement === root.current);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
   const root = useRef<HTMLDivElement>(null);
   const all = useMemo(() => buildClass(game.code), [game.code]);
   const draftCode = draft.code.trim().toUpperCase() || DEFAULT_CODE;
@@ -332,9 +338,10 @@ export function EscapeRoom() {
     <div className="lo-root" ref={root}>
       <div className="lo-snow" aria-hidden="true">{Array.from({ length: 50 }, (_, i) => <i key={i} style={{ left: `${(i * 37) % 100}%`, animationDuration: `${8 + ((i * 7) % 10)}s`, animationDelay: `-${(i * 13) % 18}s` }} />)}</div>
       <header className="lo-top">
-        <h1>Lights Out at the North Pole</h1>
+        <h1>Lights Out at the North Pole <span className="lo-tier">Higher tier</span></h1>
         <div className={`lo-clock${game.running ? "" : " is-paused"}`}><span>{clock(game.left)}</span><small>until Santa leaves</small></div>
         <div className="lo-meter"><b>North Pole power: {lit} of {total} lights back on</b><div className="lo-bar"><span style={{ width: `${total ? (lit / total) * 100 : 0}%` }} /></div></div>
+        <button type="button" className="lo-pill lo-fullbtn" onClick={full} aria-label={isFull ? "Leave full screen" : "Full screen"}>{isFull ? "⤡ Leave full screen" : "⤢ Full screen"}</button>
         <button type="button" className={`lo-pill is-gold lo-launch${ready ? " is-ready" : ""}`} onClick={launch}>{ready ? "✨ Launch the sleigh! ✨" : "Launch the sleigh"}<small>{ready ? "The sleigh is ready" : `Needs ${game.need}% of the lights`}</small></button>
       </header>
       <p className="lo-story">On Christmas Eve, Pip plugged in one string of fairy lights too many and blew the North Pole fuse. Every correct answer sends power down the wires to one more light. Light all four buildings and the Great Tree, and Santa’s sleigh can leave on time.</p>
@@ -363,7 +370,7 @@ export function EscapeRoom() {
         <div className="lo-overlay" role="dialog" aria-modal="true" aria-labelledby="lo-setup-title">
           <div className="lo-panel">
             <h2 id="lo-setup-title">Lights Out at the North Pole</h2>
-            <p>A Christmas escape room on the June 2026 Paper 3 (Higher) topics, for pairs. Print a Case File for each team, then teams come up to either fuse box after each question they finish.</p>
+            <p><b>Higher tier.</b> A Christmas escape room on the June 2026 Paper 3 (Higher) topics, for teams of up to four. Print a Case File for each team, then teams come up to either fuse box after each question they finish.</p>
             <div className="lo-row"><label htmlFor="lo-code">Class code</label><input id="lo-code" value={draft.code} maxLength={20} onChange={(e) => setDraft((x) => ({ ...x, code: e.target.value }))} /><span className="lo-note">The same code makes the same Case Files.</span></div>
             <div className="lo-row"><span className="lo-label">Teams playing</span><div className="lo-step"><button type="button" aria-label="Fewer teams" onClick={() => step("teams", -1)}>−</button><b>{draft.teams}</b><button type="button" aria-label="More teams" onClick={() => step("teams", 1)}>+</button></div><span className="lo-note">{TEAMS.slice(0, draft.teams).map((t) => t.name).join(", ")}</span></div>
             <div className="lo-row"><span className="lo-label">Launch needs</span><div className="lo-step"><button type="button" aria-label="Lower launch target" onClick={() => setDraft((x) => ({ ...x, need: Math.max(10, x.need - 10) }))}>−</button><b>{draft.need}%</b><button type="button" aria-label="Raise launch target" onClick={() => setDraft((x) => ({ ...x, need: Math.min(100, x.need + 10) }))}>+</button></div><span className="lo-note">of all the lights on before the sleigh will start.</span></div>
