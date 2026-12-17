@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { AnswerSheet, CaseFiles } from "./CaseFiles";
 import { buildClass, DEFAULT_CODE, judge, MAX_TEAMS, ROOM_QUESTIONS, ROOMS, TEAMS, type Made } from "./lightsOut";
 import { bonk, bzzt, chorus, ding, jingle, wakeSound } from "./sounds";
-import { villageSvg } from "./village";
+import { santaSleighSvg, villageSvg } from "./village";
 import "./escape.css";
 
 const KEY = "mathsdock-lights-out";
@@ -29,15 +29,17 @@ type Game = {
   log: [number, number][];
   launched: boolean;
   mute: boolean;
+  /** The share of all the lights (per cent) the class needs before the sleigh will start. */
+  need: number;
 };
-const fresh = (code: string, teams: number, minutes: number, mute = false): Game => ({
-  code, teams, minutes, left: minutes * 60, running: false, started: false, mute, launched: false,
+const fresh = (code: string, teams: number, minutes: number, mute = false, need = 100): Game => ({
+  code, teams, minutes, left: minutes * 60, running: false, started: false, mute, launched: false, need,
   done: Array.from({ length: MAX_TEAMS }, () => []), wrong: Array.from({ length: MAX_TEAMS }, () => ({})), cool: {}, log: [],
 });
 function readGame(): Game {
   try {
     const g = JSON.parse(localStorage.getItem(KEY) ?? "null") as Game | null;
-    if (g && Array.isArray(g.done) && g.done.length === MAX_TEAMS) return { ...g, running: false };
+    if (g && Array.isArray(g.done) && g.done.length === MAX_TEAMS) return { ...g, need: g.need ?? 100, running: false };
   } catch {
     // A broken saved game starts a new one.
   }
@@ -181,6 +183,59 @@ function FuseBox({ side, first, last, game, all, onCorrect, onWrong }: { side: s
   );
 }
 
+/** The end of the lesson: the whole screen goes to night sky, fireworks burst and Santa flies over the lit village. */
+function Finale({ lit, total, teams, onClose }: { lit: number; total: number; teams: number; onClose: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = canvas.current, ctx = c?.getContext("2d");
+    if (!c || !ctx || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    type P = { x: number; y: number; vx: number; vy: number; life: number; colour: string };
+    const colours = ["#ffd35a", "#e03a3e", "#4cc27a", "#8fd3ff", "#ff8a3d", "#ffffff", "#b36bff"];
+    let parts: P[] = [], raf = 0, next = 0;
+    const size = () => { c.width = c.clientWidth * devicePixelRatio; c.height = c.clientHeight * devicePixelRatio; };
+    size();
+    window.addEventListener("resize", size);
+    const burst = () => {
+      const x = c.width * (0.15 + Math.random() * 0.7), y = c.height * (0.12 + Math.random() * 0.35), colour = colours[Math.floor(Math.random() * colours.length)];
+      for (let i = 0; i < 90; i++) {
+        const a = (i / 90) * Math.PI * 2, v = (2 + Math.random() * 4) * devicePixelRatio;
+        parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, colour: Math.random() < 0.2 ? "#ffffff" : colour });
+      }
+    };
+    const step = (t: number) => {
+      if (t > next) { burst(); next = t + 350 + Math.random() * 650; }
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.fillStyle = "rgba(0,0,0,.18)";
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.globalCompositeOperation = "lighter";
+      for (const p of parts) {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.05 * devicePixelRatio; p.vx *= 0.985; p.vy *= 0.985; p.life -= 0.011;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.colour;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2.2 * devicePixelRatio, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      parts = parts.filter((p) => p.life > 0);
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", size); };
+  }, []);
+  return (
+    <div className="lo-grand" role="dialog" aria-modal="true" aria-labelledby="lo-grand-title">
+      <canvas ref={canvas} className="lo-fireworks" aria-hidden="true" />
+      <svg className="lo-grandsky" viewBox="0 0 800 300" aria-hidden="true" dangerouslySetInnerHTML={{ __html: `<g class="lo-grandsleigh">${santaSleighSvg(true)}</g>` }} />
+      <div className="lo-grandtext">
+        <h2 id="lo-grand-title">Merry Christmas!</h2>
+        <p>The North Pole is shining again and Santa is on his way, right on time.</p>
+        <p className="lo-grandstat">{lit} of {total} lights back on · {teams} teams of Licensed Elf Electricians</p>
+        <p className="lo-grandthanks">Thank you, elves. That’s the end of the lesson!</p>
+      </div>
+      <button type="button" className="lo-grandclose" onClick={onClose}>Close</button>
+    </div>
+  );
+}
+
 export function EscapeRoom() {
   const [game, setGame] = useState<Game>(readGame);
   const [setup, setSetup] = useState(true);
@@ -188,7 +243,8 @@ export function EscapeRoom() {
   const [sure, setSure] = useState(false);
   const [finale, setFinale] = useState(false);
   const [printing, setPrinting] = useState<"" | "cases" | "answers">("");
-  const [draft, setDraft] = useState({ code: game.code, teams: game.teams, minutes: game.minutes });
+  const [draft, setDraft] = useState({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need });
+  const [notReady, setNotReady] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const all = useMemo(() => buildClass(game.code), [game.code]);
   const draftCode = draft.code.trim().toUpperCase() || DEFAULT_CODE;
@@ -213,14 +269,30 @@ export function EscapeRoom() {
   const half = Math.ceil(game.teams / 2);
   const villageHtml = useMemo(() => villageSvg(game.done, game.teams, game.launched), [game.done, game.teams, game.launched]);
   const lit = game.done.slice(0, game.teams).reduce((s, d) => s + d.length, 0), total = game.teams * NQ;
-  const launch = () => { chorus(game.mute); setGame((g) => ({ ...g, launched: true })); setFinale(true); setTimeout(() => setFinale(false), 9000); };
+  const pct = total ? Math.floor((lit / total) * 100) : 0, ready = pct >= game.need;
+  const launch = () => {
+    if (!ready) {
+      bzzt(game.mute);
+      setNotReady((n) => n + 1);
+      return;
+    }
+    chorus(game.mute);
+    setGame((g) => ({ ...g, launched: true, running: false }));
+    setFinale(true);
+    if (!document.fullscreenElement) void root.current?.requestFullscreen?.().catch(() => undefined);
+  };
+  useEffect(() => {
+    if (!notReady) return;
+    const id = setTimeout(() => setNotReady(0), 5000);
+    return () => clearTimeout(id);
+  }, [notReady]);
   const onCorrect = (t: number, q: number): Msg => {
     const done = game.done.map((d, i) => (i === t ? [...d, q] : d));
     const g = { ...game, done, log: [...game.log, [t, q] as [number, number]] };
     setGame(g);
     const ri = roomOf(q), roomDone = ROOM_QUESTIONS[ri].every((x) => done[t].includes(x)), mine = done[t].length === NQ;
     const allLit = done.slice(0, g.teams).every((d) => d.length === NQ);
-    if (allLit) launch();
+    if (allLit) chorus(game.mute);
     else if (roomDone) jingle(game.mute);
     else ding(game.mute);
     return { kind: "ok", head: mine ? `Every one of Team ${TEAMS[t].name}’s lights is on!` : roomDone ? `${ROOMS[ri]} is fully lit!` : "Correct!", body: mine ? "Brilliant elf work." : roomDone ? "All three of your lights there are on." : `A light just came on in ${ROOMS[ri]}.` };
@@ -251,7 +323,7 @@ export function EscapeRoom() {
   const start = () => {
     const code = draftCode;
     wakeSound(game.mute);
-    setGame({ ...fresh(code, draft.teams, draft.minutes, game.mute), started: true, running: true });
+    setGame({ ...fresh(code, draft.teams, draft.minutes, game.mute, draft.need), started: true, running: true });
     setSetup(false);
   };
   const step = (k: "teams" | "minutes", d: number) => setDraft((x) => ({ ...x, [k]: k === "teams" ? Math.min(MAX_TEAMS, Math.max(2, x.teams + d)) : Math.min(90, Math.max(10, x.minutes + d)) }));
@@ -263,7 +335,7 @@ export function EscapeRoom() {
         <h1>Lights Out at the North Pole</h1>
         <div className={`lo-clock${game.running ? "" : " is-paused"}`}><span>{clock(game.left)}</span><small>until Santa leaves</small></div>
         <div className="lo-meter"><b>North Pole power: {lit} of {total} lights back on</b><div className="lo-bar"><span style={{ width: `${total ? (lit / total) * 100 : 0}%` }} /></div></div>
-        <button type="button" className="lo-pill is-gold" onClick={launch}>Launch the sleigh</button>
+        <button type="button" className={`lo-pill is-gold lo-launch${ready ? " is-ready" : ""}`} onClick={launch}>{ready ? "✨ Launch the sleigh! ✨" : "Launch the sleigh"}<small>{ready ? "The sleigh is ready" : `Needs ${game.need}% of the lights`}</small></button>
       </header>
       <p className="lo-story">On Christmas Eve, Pip plugged in one string of fairy lights too many and blew the North Pole fuse. Every correct answer sends power down the wires to one more light. Light all four buildings and the Great Tree, and Santa’s sleigh can leave on time.</p>
       <main className="lo-main">
@@ -278,7 +350,13 @@ export function EscapeRoom() {
         </div>
         <FuseBox key={`R${game.code}${game.teams}`} side="Right" first={half} last={game.teams} game={game} all={all} onCorrect={onCorrect} onWrong={onWrong} />
       </main>
-      {finale && <div className="lo-finale" aria-live="polite"><h2>Merry Christmas!</h2></div>}
+      {notReady > 0 && (
+        <div key={notReady} className="lo-notready" role="status" onClick={() => setNotReady(0)}>
+          <b>Splutter… clunk. The sleigh won’t start!</b>
+          <span>Only {pct}% of the North Pole’s lights are on. Santa needs {game.need}% before the sleigh can take off. Keep repairing!</span>
+        </div>
+      )}
+      {finale && <Finale lit={lit} total={total} teams={game.teams} onClose={() => setFinale(false)} />}
       <button type="button" className="lo-gear" aria-label="Teacher controls" onClick={() => setTeacher(true)}>⚙</button>
 
       {setup && (
@@ -288,6 +366,7 @@ export function EscapeRoom() {
             <p>A Christmas escape room on the June 2026 Paper 3 (Higher) topics, for pairs. Print a Case File for each team, then teams come up to either fuse box after each question they finish.</p>
             <div className="lo-row"><label htmlFor="lo-code">Class code</label><input id="lo-code" value={draft.code} maxLength={20} onChange={(e) => setDraft((x) => ({ ...x, code: e.target.value }))} /><span className="lo-note">The same code makes the same Case Files.</span></div>
             <div className="lo-row"><span className="lo-label">Teams playing</span><div className="lo-step"><button type="button" aria-label="Fewer teams" onClick={() => step("teams", -1)}>−</button><b>{draft.teams}</b><button type="button" aria-label="More teams" onClick={() => step("teams", 1)}>+</button></div><span className="lo-note">{TEAMS.slice(0, draft.teams).map((t) => t.name).join(", ")}</span></div>
+            <div className="lo-row"><span className="lo-label">Launch needs</span><div className="lo-step"><button type="button" aria-label="Lower launch target" onClick={() => setDraft((x) => ({ ...x, need: Math.max(10, x.need - 10) }))}>−</button><b>{draft.need}%</b><button type="button" aria-label="Raise launch target" onClick={() => setDraft((x) => ({ ...x, need: Math.min(100, x.need + 10) }))}>+</button></div><span className="lo-note">of all the lights on before the sleigh will start.</span></div>
             <div className="lo-row"><span className="lo-label">Minutes</span><div className="lo-step"><button type="button" aria-label="Fewer minutes" onClick={() => step("minutes", -5)}>−</button><b>{draft.minutes}</b><button type="button" aria-label="More minutes" onClick={() => step("minutes", 5)}>+</button></div></div>
             <div className="lo-row">
               <button type="button" className="lo-plain" onClick={() => setPrinting("cases")}>Print Case Files</button>
@@ -307,13 +386,22 @@ export function EscapeRoom() {
             <h2 id="lo-teacher-title">Teacher controls</h2>
             <div className="lo-row">
               <button type="button" className="lo-plain" onClick={() => setGame((g) => ({ ...g, running: !g.running }))}>{game.running ? "Pause clock" : "Start clock"}</button>
-              <button type="button" className="lo-plain" onClick={() => setGame((g) => ({ ...g, left: g.left + 300 }))}>+ 5 minutes</button>
               <button type="button" className="lo-plain" onClick={undo}>Undo last light</button>
               <button type="button" className="lo-plain" onClick={() => setGame((g) => ({ ...g, mute: !g.mute }))}>{game.mute ? "Sound off" : "Sound on"}</button>
               <button type="button" className="lo-plain" onClick={full}>Full screen</button>
-              <button type="button" className="lo-plain" onClick={() => { setTeacher(false); setDraft({ code: game.code, teams: game.teams, minutes: game.minutes }); setSetup(true); }}>Set up and print</button>
+              <button type="button" className="lo-plain" onClick={() => { setTeacher(false); setDraft({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need }); setSetup(true); }}>Set up and print</button>
               <button type="button" className="lo-plain is-danger" onClick={() => setSure(true)}>New game</button>
               <button type="button" className="lo-big" onClick={() => setTeacher(false)}>Back to the board</button>
+            </div>
+            <div className="lo-row">
+              <span className="lo-label">Time left {clock(game.left)}</span>
+              {[-300, -60, 60, 300].map((d) => <button key={d} type="button" className="lo-plain" onClick={() => setGame((g) => ({ ...g, left: Math.max(0, g.left + d) }))}>{d > 0 ? "+" : "−"} {Math.abs(d) / 60} min</button>)}
+            </div>
+            <div className="lo-row">
+              <span className="lo-label">Launch needs {game.need}%</span>
+              <button type="button" className="lo-plain" aria-label="Lower launch target" onClick={() => setGame((g) => ({ ...g, need: Math.max(10, g.need - 10) }))}>− 10%</button>
+              <button type="button" className="lo-plain" aria-label="Raise launch target" onClick={() => setGame((g) => ({ ...g, need: Math.min(100, g.need + 10) }))}>+ 10%</button>
+              <span className="lo-note">The class has {pct}% of the lights on now.</span>
             </div>
             <p>Tap a square to switch a team’s light on or off by hand (for an answer written another way, say). Class code {game.code}.</p>
             <div className="lo-grid">
@@ -341,7 +429,7 @@ export function EscapeRoom() {
             <h2 id="lo-sure-title">Start a new game?</h2>
             <p>Every light switches off and the clock resets.</p>
             <div className="lo-row">
-              <button type="button" className="lo-plain is-danger" onClick={() => { setSure(false); setTeacher(false); setDraft({ code: game.code, teams: game.teams, minutes: game.minutes }); setGame(fresh(game.code, game.teams, game.minutes, game.mute)); setSetup(true); }}>Yes, start again</button>
+              <button type="button" className="lo-plain is-danger" onClick={() => { setSure(false); setTeacher(false); setDraft({ code: game.code, teams: game.teams, minutes: game.minutes, need: game.need }); setGame(fresh(game.code, game.teams, game.minutes, game.mute, game.need)); setSetup(true); }}>Yes, start again</button>
               <button type="button" className="lo-plain" onClick={() => setSure(false)}>Keep this game</button>
             </div>
           </div>

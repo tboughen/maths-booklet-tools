@@ -152,12 +152,34 @@
 .lo-grid td button { width: 34px; height: 34px; border-radius: 8px; border: 0; background: #e9edf8; color: var(--lo-navy); font-weight: 900; }
 .lo-grid td button.is-done { background: var(--lo-pine); color: #fff; }
 .lo-gear { position: absolute; right: 12px; bottom: 12px; z-index: 5; width: 52px; height: 52px; border-radius: 50%; border: 0; background: #16285a; color: #fff; font-size: 24px; opacity: .75; }
-.lo-finale { position: absolute; left: 0; right: 0; top: 34%; z-index: 4; text-align: center; pointer-events: none; animation: lo-pop 1s ease-out; }
-.lo-finale h2 { font-size: clamp(60px, 8vw, 140px); color: var(--lo-gold); text-shadow: 0 6px 30px #000c; }
+/* Launch: the button glows once the class has enough lights; too early and the sleigh splutters. */
+.lo-launch { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 6px 20px; }
+.lo-launch small { font-size: 12px; font-weight: 800; opacity: .75; }
+.lo-launch:not(.is-ready) { background: #5a647f; color: #e3e8f6; }
+.lo-launch.is-ready { animation: lo-ready 1.2s ease-in-out infinite; }
+@keyframes lo-ready { 50% { box-shadow: 0 0 0 8px #ffd35a55, 0 0 34px #ffd35a; transform: scale(1.05); } }
+.lo-notready { position: absolute; left: 50%; top: 120px; z-index: 6; transform: translateX(-50%); width: min(640px, 90%); padding: 18px 24px; border-radius: 20px; background: #fff3cf; color: #6a4a00; box-shadow: 0 20px 50px #000a; text-align: center; animation: lo-splutter .6s; }
+.lo-notready b { display: block; font: 700 30px/1.15 Georgia, serif; color: #8e1b23; margin-bottom: 6px; }
+@keyframes lo-splutter { 0% { transform: translate(-50%, -20px) scale(.8); opacity: 0; } 30%, 70% { transform: translate(calc(-50% - 10px), 0); } 50%, 90% { transform: translate(calc(-50% + 10px), 0); } 100% { transform: translateX(-50%); } }
+/* The finale: the whole screen, fireworks and Santa; the lesson is over. */
+.lo-grand { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: radial-gradient(ellipse at 50% 110%, #2c4a8f, #0a1430 60%, #040816); color: #fff; font-family: Inter, "Segoe UI", system-ui, sans-serif; animation: lo-fadein 1.2s ease-out; }
+@keyframes lo-fadein { from { opacity: 0; } }
+.lo-fireworks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lo-grandsky { position: absolute; left: 0; right: 0; top: 8%; width: 100%; height: 40%; overflow: visible; }
+.lo-grandsleigh { animation: lo-grandfly 7s linear infinite; }
+@keyframes lo-grandfly { 0% { transform: translate(-320px, 210px) rotate(-10deg) scale(.9); } 50% { transform: translate(330px, 110px) rotate(-4deg) scale(1); } 100% { transform: translate(980px, 40px) rotate(-10deg) scale(.9); } }
+.lo-grand .lo-trailset { opacity: 1; }
+.lo-grand .lo-wave { animation: lo-wave .7s ease-in-out infinite alternate; }
+.lo-grandtext { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; padding: 0 5%; }
+.lo-grandtext h2 { margin: 0 0 12px; font: 700 clamp(64px, 10vw, 170px)/1 Georgia, serif; color: #ffd35a; text-shadow: 0 0 40px #ffd35a88, 0 8px 30px #000; animation: lo-pop 1.4s cubic-bezier(.2, 1.6, .4, 1); }
+.lo-grandtext p { margin: 6px 0; font-size: clamp(20px, 2vw, 34px); font-weight: 700; }
+.lo-grandstat { color: #bfe9ff; }
+.lo-grandthanks { color: #ffd35a; font-family: Georgia, serif; font-style: italic; }
+.lo-grandclose { position: absolute; right: 18px; bottom: 18px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #ffffff22; color: #fff; font: 800 16px Inter, sans-serif; cursor: pointer; }
 @keyframes lo-pop { from { transform: scale(.6); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .lo-snow { display: none; }
-  .lo-root *, .lo-root { animation: none !important; transition: none !important; }
+  .lo-root *, .lo-root, .lo-grand, .lo-grand * { animation: none !important; transition: none !important; }
   .lo-sleigh.is-flying { transform: translate(290px, -410px) scale(.5); }
   .lo-smoke { opacity: .4; }
 }

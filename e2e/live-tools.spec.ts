@@ -132,5 +132,9 @@ test("the Christmas escape room lights a team's bulb for its own answer and name
   await box.getByRole("button", { name: "Repair 7", exact: true }).click();
   await type(String(holly[6].pip));
   await expect(box.getByRole("status")).toContainText("Bzzt!");
+  // The sleigh will not start until the class has the launch target (100% by default).
+  await page.getByRole("button", { name: /Launch the sleigh/ }).click({ force: true });
+  await expect(page.getByText("The sleigh won’t start!")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Merry Christmas!" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

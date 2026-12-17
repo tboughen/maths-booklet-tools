@@ -141,7 +141,7 @@ function lamp(x: number, on: boolean): string {
 }
 
 /** Santa, his sleigh of presents and two reindeer, the second with a nose that glows once any light is on. */
-function sleigh(glowNose: boolean): string {
+export function santaSleighSvg(glowNose: boolean): string {
   const reindeer = [0, 1].map((i) => `<g transform="translate(${190 + i * 50} -8)">
       <ellipse cx="0" cy="0" rx="19" ry="10" fill="#9a6640"/><ellipse cx="-2" cy="3" rx="11" ry="5" fill="#c8956a"/>
       <path d="M14 -4 l10 -14" stroke="#9a6640" stroke-width="8" stroke-linecap="round"/><ellipse cx="27" cy="-21" rx="8" ry="6.5" fill="#9a6640"/>
@@ -209,5 +209,5 @@ export function villageSvg(done: number[][], playing: number, launched: boolean)
   ${star(400, 86, 24, all ? "#ffd35a" : "#3a4a78", 'stroke="#fff8" stroke-width="2"')}
   ${lamp(300, frac > 0)}${lamp(500, frac > 0)}
   ${snowman}
-  <g transform="translate(292 494)"><g class="lo-sleigh${launched ? " is-flying" : ""}">${sleigh(frac > 0)}</g></g>`;
+  <g transform="translate(292 494)"><g class="lo-sleigh${launched ? " is-flying" : ""}">${santaSleighSvg(frac > 0)}</g></g>`;
 }
