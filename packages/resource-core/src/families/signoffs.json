@@ -392,6 +392,23 @@
     },
     "forTim": []
   },
+  "gm13.04-find-centre": {
+    "version": 1,
+    "date": "2026-12-17",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-17"
+    },
+    "forTim": []
+  },
   "gm2.01-mark-triangle": {
     "version": 1,
     "date": "2026-12-12",
