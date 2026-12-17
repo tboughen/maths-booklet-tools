@@ -327,7 +327,7 @@ changes.
 ### June 2026 3H families (escape room, 16 December 2026)
 
 Made for Lights Out at the North Pole (docs/tools/LIVE-TOOLS.md), each with tests in
-`families/mock-3h-families.test.ts`: np10.06-calculate-3sf, np9.11-reciprocal (objective awaiting Tim's choice),
+`families/mock-3h-families.test.ts`: np10.06-calculate-3sf, np9.11-reciprocal (NP9.11, Tim's choice 17 Dec),
 gm6.06-volume-units, sp4.05-grouped-mean, sp10.08-cf-between, sp10.11-cf-iqr (the Charts tool's cumulative frequency
 graph; the quartiles' running totals land on class ends, so the reading is exact on any curve), np17.12-formula-change,
 np17.13-density-two, gm10.11-distance-points and np13.08-reverse-percent. The escape room also uses np17.01-convert-units
