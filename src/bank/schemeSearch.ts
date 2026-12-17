@@ -147,15 +147,17 @@ export function withinUnits<Q extends BankListQuestion, C extends BankCatalogue<
  * The Paper builder's catalogue: every part keeps only its scheme unit and objective codes (Sparx codes are dropped), and
  * its topics are the scheme's units and objectives in teaching order, those without questions included. With units
  * chosen, only parts on those units keep their codes (withinUnits' rule) and only those units are listed; every question
- * stays, so a question added by hand is never lost. `schemed` is the catalogue from withSchemeCodes.
+ * stays, so a question added by hand is never lost. The units of `ticked` codes are listed too, so a ticked code outside
+ * the chosen units can still be unticked. `schemed` is the catalogue from withSchemeCodes.
  */
-export function schemePaperCatalogue<Q extends BankListQuestion, C extends BankCatalogue<Q>>(schemed: C, tags: TagFile, units: SchemeUnit[], chosen: ReadonlySet<string> = new Set(), anyTaught = false): C {
+export function schemePaperCatalogue<Q extends BankListQuestion, C extends BankCatalogue<Q>>(schemed: C, tags: TagFile, units: SchemeUnit[], chosen: ReadonlySet<string> = new Set(), anyTaught = false, ticked: readonly string[] = []): C {
   const inside = partsWithin(tags, units, chosen, anyTaught);
   const questions = schemed.questions.map(q => {
     const parts = q.parts.map(p => ({...p, codes: inside && !inside.has(`${q.id}#${p.label}`) ? [] : p.codes.filter(code => SCHEME_CODE.test(code))}));
     return {...q, parts, codes: [...new Set(parts.flatMap(p => p.codes))]};
   });
-  const listed = units.filter(u => !inside || chosen.has(u.code)), order = Object.keys(tags.objectives);
+  const tickedUnits = new Set(ticked.map(unitOf));
+  const listed = units.filter(u => !inside || chosen.has(u.code) || tickedUnits.has(u.code)), order = Object.keys(tags.objectives);
   const topic = (code: string, title: string): BankTopic => ({code, title, strand: SCHEME_STRAND, bankCount: 0, pilotCount: 0, availableCount: 0});
   const topics = listed.flatMap(unit => [topic(unit.code, unit.title), ...order.filter(code => unitOf(code) === unit.code).map(code => topic(code, tags.objectives[code].text))]);
   return {...schemed, questions, topics, aliases: {}};

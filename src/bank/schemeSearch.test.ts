@@ -116,6 +116,8 @@ describe("paper builder catalogue", () => {
     const paper = schemePaperCatalogue(withSchemeCodes(catalogue, later), later, units, new Set(["A7"]));
     expect(paper.questions.map(q => [q.id, q.codes])).toEqual([["q1", ["A7.03", "A7"]], ["q2", []], ["q3", ["A7.01", "A7"]]]);
     expect(paper.topics.map(t => t.code)).toEqual(["A7", "A7.01", "A7.03"]);
+    // A ticked code outside the chosen units stays listed, so it can be unticked.
+    expect(schemePaperCatalogue(withSchemeCodes(catalogue, later), later, units, new Set(["A7"]), false, ["A8.02"]).topics.map(t => t.code)).toEqual(["A7", "A7.01", "A7.03", "A8", "A8.02"]);
     expect(schemePaperCatalogue(withSchemeCodes(catalogue, later), later, units, new Set(["A7"]), true).questions[1].codes).toEqual(["A7.01", "A7"]);
   });
 });

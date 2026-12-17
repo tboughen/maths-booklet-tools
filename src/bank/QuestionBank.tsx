@@ -130,7 +130,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
       // Reconciling with a newer catalogue is not the teacher's change, so Home's "Carry on" keeps its time.
       paperChoice.current=paperChoiceOf(draftReducer(old,{type:"reconcile",catalogue:c}));
       dispatchDraft({type:"reconcile",catalogue:c});// Keep anything the teacher typed while the catalogue loaded; untouched text follows the route (an alias becomes its new code).
-      go(readRoute(activePage.current?location.search:initialSearch,c),true,readRoute(activePage.current?location.search:initialSearch).code);if(old.version&&old.version!==c.version){const reconciled="The question bank was updated. Your paper has been reconciled with the current catalogue; review it before exporting.";setNotice(previous=>previous?`${previous} ${reconciled}`:reconciled);}}).catch(error=>{if(!controller.signal.aborted)setLoadError(error instanceof Error?error.message:"Could not load the catalogue.");});
+      go(readRoute(activePage.current?location.search:initialSearch,c),true,readRoute(activePage.current?location.search:initialSearch).code);const dropped=old.codes.length-draftReducer(old,{type:"reconcile",catalogue:c}).codes.length;if(dropped){const sparx=`The Paper builder now uses school scheme codes (A7, A7.03), so ${dropped} Sparx ${dropped===1?"code was":"codes were"} taken off your paper. Questions you added by hand are still there.`;setNotice(previous=>previous?`${previous} ${sparx}`:sparx);}if(old.version&&old.version!==c.version){const reconciled="The question bank was updated. Your paper has been reconciled with the current catalogue; review it before exporting.";setNotice(previous=>previous?`${previous} ${reconciled}`:reconciled);}}).catch(error=>{if(!controller.signal.aborted)setLoadError(error instanceof Error?error.message:"Could not load the catalogue.");});
     return ()=>controller.abort();
   },[reload,go]);
   useEffect(()=>{const back=()=>{if(readPage()!=="question-bank")return;const {viewError,...next}=readRoute(location.search,catalogue);if(next.question!==route.question)setMode(QUESTION_ONLY);if(viewError){history.replaceState(history.state,"",bankAddress(next));setNotice(viewError);}if(JSON.stringify(next)===JSON.stringify(route))return;setReviewOpen(false);setDisplay(false);setRoute(next);setSearch(readRoute(location.search,catalogue).code);setZooms(FIT);};window.addEventListener("popstate",back);return()=>window.removeEventListener("popstate",back);},[catalogue,route]);
@@ -175,7 +175,7 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   // The Paper builder's catalogue: scheme codes only, and with terms and units chosen only the parts on them match a code
   // (schemeSearch.ts schemePaperCatalogue). Until the scheme tags load (or if they fail) a paper holds only questions added by
   // hand: the plain catalogue's codes never match a scheme code.
-  const paperCatalogue=useMemo(()=>schemed&&scheme?schemePaperCatalogue(schemed,scheme.tags,units,chosen,route.anyTaught):undefined,[schemed,scheme,units,chosen,route.anyTaught]);
+  const paperCatalogue=useMemo(()=>schemed&&scheme?schemePaperCatalogue(schemed,scheme.tags,units,chosen,route.anyTaught,draft.codes):undefined,[schemed,scheme,units,chosen,route.anyTaught,draft.codes]);
   const paperBase=paperCatalogue??graded;
   const coverage=useMemo(()=>paperBase?catalogueCoverage(paperBase,filters):undefined,[paperBase,filters]);
   const overall=useMemo(()=>catalogue?catalogueCoverage(catalogue,{...emptyRoute,revision:"include"}):undefined,[catalogue]);
@@ -185,7 +185,9 @@ export default function QuestionBank({ active = true }: { active?: boolean }) {
   // Questions already in the paper that the hidden Year 11 revision papers now leave out.
   const revisionDropped=useMemo(()=>paperBase&&filters.revision==="hide"?draftEntries(catalogueCoverage(paperBase,{...filters,revision:"include"}),draft).length-entries.length:0,[paperBase,filters,draft,entries]);
   const included=useMemo(()=>new Set(entries.map(e=>e.key)),[entries]);
-  useEffect(()=>{dispatchDraft({type:"remember",keys:entries.map(e=>e.key)});},[entries]);
+  // The order is remembered only from the whole paper: not while code-matched questions wait for the scheme tags.
+  const paperComplete=!!paperCatalogue||!draft.codes.length;
+  useEffect(()=>{if(paperComplete)dispatchDraft({type:"remember",keys:entries.map(e=>e.key)});},[entries,paperComplete]);
   const results=useMemo(()=>viewer&&!gradesLoading?filterQuestions(viewer,gradeRoute):[],[viewer,gradeRoute,gradesLoading]);
   const revisionHidden=useMemo(()=>viewer&&!gradesLoading&&gradeRoute.revision==="hide"?filterQuestions(viewer,{...gradeRoute,revision:"include"}).length-results.length:0,[viewer,gradeRoute,gradesLoading,results]);
   const outsideWindow=useMemo(()=>windowed&&schemed&&!gradesLoading?filterQuestions(schemed,gradeRoute).length-results.length:0,[windowed,schemed,gradeRoute,gradesLoading,results]);
