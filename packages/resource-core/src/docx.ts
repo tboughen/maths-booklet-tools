@@ -149,7 +149,7 @@ export const tab = (o: RunStyle = {}) => `<w:r>${rPr(o)}<w:tab/></w:r>`;
  * editor. Its parts are "normal text" in the sheet's own font (Inter), not Cambria Math, so the
  * digits match the rest of the sheet; letters are italic, as in the SVG pages.
  */
-function fraction(f: { num: string; den: string }, o: RunStyle, display = false, bold = false): string {
+function fraction(f: { num: string; den: string; vector?: true }, o: RunStyle, display = false, bold = false): string {
   // Word sets an in-line fraction's parts smaller than the text; the parts are enlarged by the
   // same factor so they print at body size, as the layout measured them. An equation alone in its
   // paragraph is display maths, which Word prints at full size, so it is not enlarged (R25).
@@ -166,6 +166,9 @@ function fraction(f: { num: string; den: string }, o: RunStyle, display = false,
   // equation spacing, puts every character within 0.2 mm of the PDF's position (real Word 16,
   // three rounds, 14 November 2026; docs/content/WORD-OUTPUT.md).
   const pad = `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ color: o.color, sizeMm: (o.sizeMm ?? S.body) * WORD_FRACTION_PAD })}<m:t xml:space="preserve">\u2009</m:t></m:r>`;
+  // A column vector ([3;−2]) is a fraction with no bar inside round brackets, as Word's own equation editor makes it.
+  if (f.vector)
+    return `<m:oMath>${pad}<m:d><m:e><m:f><m:fPr><m:type m:val="noBar"/></m:fPr><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f></m:e></m:d>${pad}</m:oMath>`;
   return `<m:oMath>${pad}<m:f><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f>${pad}</m:oMath>`;
 }
 /** Marked-up text (**bold**, *italic*, and {3/4} with maths notation on) as Word runs. */

@@ -65,6 +65,10 @@ The MCP tool (step 2), a small browser editor (step 3) and A4 booklets (step 4) 
   new sheets use `notation: "maths"`; a question whose flowing text has a fraction typed inline
   (`1/2`, `½`, or `{1/2}` on a plain sheet) gets a note naming it. The note is advice, not a layout
   issue, and the text is never rewritten for the author.
+- With `notation: "maths"`, `[3;−2]` prints as a column vector: the two entries stacked in tall round
+  brackets, as exam papers print a translation (17 Dec 2026, GM13 transformations). Each entry is a short
+  number or letter (at most 4 characters, a minus sign as well), so other square brackets never stack. It
+  takes a fraction's line height; Word gets a bracketed fraction with no bar.
 - On a `notation: "maths"` sheet, an answer line's prefix, suffix and saved answer print fractions
   stacked too: `1/3`, `2 1/2`, `2½` and `{1/3}` all stack (a mixed number as the whole number beside
   a stacked fraction). A row holding one is 1.8 mm taller in both copies, and a saved fraction answer
