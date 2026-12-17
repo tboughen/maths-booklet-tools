@@ -19,6 +19,8 @@ const FAST_STEP_PX = 14;
 const CORNER_DEGREES = 70;
 const SLOW_WIDTH = 1.18;
 const FAST_WIDTH = 0.72;
+/** The system ink trail's width as a share of the pen size: a fast stroke's width, as the pen moves fast when it lags. */
+export const TRAIL_WIDTH = FAST_WIDTH;
 const SPEED_PASSES = 4;
 const TAPER_TO = 0.55;
 const TAPER_WIDTHS = 3;
