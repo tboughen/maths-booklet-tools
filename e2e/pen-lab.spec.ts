@@ -100,3 +100,36 @@ test("wet ink crossing earlier ink looks as it will once the pen lifts", async (
   const [w, d] = [await darkness(wet), await darkness(dry)];
   expect(Math.abs(w - d)).toBeLessThan(3);
 });
+
+// The system ink trail (Tim, 17 Dec 2026): after each plain pen event is drawn, the browser is told where the ink ends,
+// in the pen's colour and width; never for the highlighter, a sparkle pen or with the trail off. The browser's own
+// guesses ahead are not drawn then, as the system draws to the pen itself.
+const trailCases = [["", "pen", "Windows"], ["?pen=highlighter", "none", "Windows"], ["?pen=rainbow", "none", "Windows"], ["?trail=off", "none", "Windows"], ["", "none", "macOS"]] as const;
+for (const [query, expected, platform] of trailCases) {
+  test(`the system ink trail ${expected === "pen" ? "follows a plain pen" : `is not used ${query ? `for ${query.slice(1)}` : `on ${platform}, which draws none`}`}`, async ({ page, context }) => {
+    await page.addInitScript((platform) => {
+      const calls: { color: string; diameter: number; trusted: boolean }[] = [];
+      (window as unknown as { __trail: typeof calls }).__trail = calls;
+      const presenter = { updateInkTrailStartPoint: (event: PointerEvent, style: { color: string; diameter: number }) => { calls.push({ ...style, trusted: event.isTrusted }); } };
+      Object.defineProperty(navigator, "ink", { value: { requestPresenter: async () => presenter }, configurable: true });
+      // Only Windows and ChromeOS draw the trail; the test machine stands in for the platform.
+      Object.defineProperty(navigator, "userAgentData", { value: { platform }, configurable: true });
+      if (platform === "Windows") Object.defineProperty(navigator, "userAgent", { value: `${navigator.userAgent} (Windows NT 10.0)`, configurable: true });
+    }, platform);
+    await page.goto(`/pen-lab${query}`);
+    await expect(page.getByRole("heading", { name: "Pen lab" })).toBeVisible();
+    const cdp = await context.newCDPSession(page);
+    const box = (await page.locator(".pen-lab-page").boundingBox())!;
+    const send = (type: "mousePressed" | "mouseMoved" | "mouseReleased", x: number, y: number) =>
+      cdp.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1, pointerType: "pen" });
+    await send("mousePressed", box.x + 100, box.y + 300);
+    for (let i = 1; i <= 30; i++) { await send("mouseMoved", box.x + 100 + i * 10, box.y + 300 + Math.sin(i / 4) * 30); await page.waitForTimeout(10); }
+    await send("mouseReleased", box.x + 400, box.y + 300);
+    await expect(page.locator(".pen-lab .qb-annotations")).toHaveAttribute("data-strokes", "1");
+    const calls = await page.evaluate(() => (window as unknown as { __trail: { color: string; diameter: number; trusted: boolean }[] }).__trail);
+    if (expected === "none") { expect(calls).toHaveLength(0); return; }
+    expect(calls.length).toBeGreaterThan(10);
+    // The lab's pen: #1b1b1b, size 2 at 100% (a fast stroke's width, 0.72 of the size, plus the half-pixel edge, in CSS pixels).
+    for (const c of calls) { expect(c.color).toBe("#1b1b1b"); expect(c.trusted).toBe(true); expect(c.diameter).toBeCloseTo(1.94, 1); }
+  });
+}
