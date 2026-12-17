@@ -78,3 +78,11 @@ export function bzzt(muted: boolean) {
   o.stop(a.currentTime + 0.55);
   bell(a, 880, 0.5, 0.4);
 }
+
+/** The Frozen Window: a glassy tinkle running up the scale as frost melts (more notes for more panes). */
+export function melt(muted: boolean, panes = 1) {
+  const a = context(muted);
+  if (!a) return;
+  const notes = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093];
+  for (let i = 0; i < Math.min(6, 2 + panes); i++) bell(a, notes[i], i * 0.08, 0.6);
+}
