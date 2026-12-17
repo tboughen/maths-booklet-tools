@@ -88,6 +88,8 @@ describe("Less help on a board (Tim, 17 Dec 2026)", () => {
     expect(anotherWhiteboard(l, 2, [], "S", "none")).not.toBeNull();
     // Printed with headings only, only "none" is less.
     expect(launchHelps(launch(card, { family: family.id, version: family.version, level: 2, options: { help: "frame" } }))?.less).toEqual(["none"]);
+    // Printed with no help: nothing to take away, so no button.
+    expect(launchHelps(launch(card, { family: family.id, version: family.version, level: 2, options: { help: "none" } }))).toBeNull();
   });
 
   it("is not offered where the family has no help levels", async () => {

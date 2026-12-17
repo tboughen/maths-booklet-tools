@@ -232,8 +232,9 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
     if (levelNow == null) return;
     const made = (showingExtra ? engine?.remade(showingExtra.seed, showingExtra.level, to) : engine?.same(wb, to)) ?? engine?.another(levelNow, extras.map((x) => x.key), to) ?? null;
     setMadeError(made ? "" : "None with this help");
+    if (!made) return;
     setHelp(to === helps?.own ? undefined : to);
-    if (made) show(made, levelNow, to);
+    show(made, levelNow, to);
   };
   const levelName = (l: number) => engine?.levels.find((x) => x.level === l)?.name ?? "";
   const levelControl = engine && levelNow != null && (

@@ -120,7 +120,8 @@ function lessonLaunches(core: Core, source: LaunchSource, eng?: EngineCore) {
       another: (level, avoid, help) => drawn(eng.anotherWhiteboard(launch, level, avoid, undefined, help)),
       helps: eng.launchHelps(launch),
       same: (n, help) => drawn(eng.sameWhiteboard(launch, n, help)),
-      remade: (seed, level, help) => drawn(launch.made ? eng.remadeWhiteboard(launch, { family: launch.made.family, version: launch.made.version, level, seed }, help) : null),
+      // A whiteboard made on the board comes from the family as the app has it now, not the launch's saved version.
+      remade: (seed, level, help) => drawn(eng.remadeWhiteboard(launch, { family: found.family.id, version: found.family.version, level, seed }, help)),
     };
     engines.set(index, made);
     return made;

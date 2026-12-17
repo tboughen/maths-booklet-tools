@@ -115,7 +115,9 @@ export function launchHelps(launch: Launch): { own: WhiteboardHelp; less: Whiteb
     }
   }
   if (new Set(cards).size < HELPS.length) return null;
-  return { own: own as WhiteboardHelp, less: HELPS.slice(HELPS.indexOf(own as WhiteboardHelp) + 1) };
+  // A question printed with no help has none to take away.
+  const less = HELPS.slice(HELPS.indexOf(own as WhiteboardHelp) + 1);
+  return less.length ? { own: own as WhiteboardHelp, less } : null;
 }
 
 /**
