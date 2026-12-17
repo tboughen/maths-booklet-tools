@@ -4,8 +4,8 @@ import { mightBeSchemeCode, SCHEME_CODE } from "./schemeCodes";
 
 // Searching the Question bank by school scheme unit ("A7") or objective ("A7.03"). Each exam question part is tagged
 // with the objectives it practises (`on` in bank schemes/question-tags.json). Those codes are added to the parts and
-// questions the viewer searches, beside their Sparx codes, so a scheme code opens like any topic. The Paper builder and
-// the catalogue itself are left on Sparx codes.
+// questions the viewer searches, beside their Sparx codes, so a scheme code opens like any topic. The Paper builder uses
+// scheme codes only (schemePaperCatalogue); the catalogue file itself keeps its Sparx codes.
 
 export { mightBeSchemeCode, normalizeSchemeCode, SCHEME_CODE } from "./schemeCodes";
 export const SCHEME_STRAND = "School scheme";
@@ -102,15 +102,10 @@ export function unitSummary(units: SchemeUnit[], chosen: ReadonlySet<string>): s
   return `${years.join(" · ")} · ${picked.length} unit${picked.length === 1 ? "" : "s"}`;
 }
 
-/**
- * Only the question parts on the chosen units: a part practises one of them (`on`; a part whose practised codes are all
- * retired from the scheme counts by its readyAfter's unit). Unless `anyTaught`, a part must also need nothing taught
- * after the last chosen unit (its readyAfter). A question keeps just those parts, so it opens with only them; a
- * question with none is left out.
- */
-export function withinUnits<Q extends BankListQuestion, C extends BankCatalogue<Q>>(catalogue: C, tags: TagFile, units: SchemeUnit[], chosen: ReadonlySet<string>, anyTaught = false): C {
+/** The "id#label" of every tagged part on the chosen units (see withinUnits), or undefined when none is chosen. */
+function partsWithin(tags: TagFile, units: SchemeUnit[], chosen: ReadonlySet<string>, anyTaught: boolean): Set<string> | undefined {
   const picked = units.filter(u => chosen.has(u.code));
-  if (!picked.length) return catalogue;
+  if (!picked.length) return undefined;
   const rank = new Map(Object.keys(tags.objectives).map((code, i) => [code, i]));
   const limit = Math.max(...picked.map(u => u.last));
   const inside = new Set<string>();
@@ -125,6 +120,18 @@ export function withinUnits<Q extends BankListQuestion, C extends BankCatalogue<
     if (!anyTaught && (ready === undefined || ready > limit)) continue;
     for (const label of key.slice(hash + 1).split("+")) inside.add(`${key.slice(0, hash)}#${label}`);
   }
+  return inside;
+}
+
+/**
+ * Only the question parts on the chosen units: a part practises one of them (`on`; a part whose practised codes are all
+ * retired from the scheme counts by its readyAfter's unit). Unless `anyTaught`, a part must also need nothing taught
+ * after the last chosen unit (its readyAfter). A question keeps just those parts, so it opens with only them; a
+ * question with none is left out.
+ */
+export function withinUnits<Q extends BankListQuestion, C extends BankCatalogue<Q>>(catalogue: C, tags: TagFile, units: SchemeUnit[], chosen: ReadonlySet<string>, anyTaught = false): C {
+  const inside = partsWithin(tags, units, chosen, anyTaught);
+  if (!inside) return catalogue;
   const questions = catalogue.questions.flatMap(q => {
     const parts = q.parts.filter(p => inside.has(`${q.id}#${p.label}`));
     if (!parts.length) return [];
@@ -134,4 +141,22 @@ export function withinUnits<Q extends BankListQuestion, C extends BankCatalogue<
     return [{...q, parts, codes: [...new Set(parts.flatMap(p => p.codes))], ...(q.typicalGrades ? {typicalGrades: kept(q.typicalGrades)} : {}), ...(q.aos ? {aos: kept(q.aos)} : {})}];
   });
   return {...catalogue, questions};
+}
+
+/**
+ * The Paper builder's catalogue: every part keeps only its scheme unit and objective codes (Sparx codes are dropped), and
+ * its topics are the scheme's units and objectives in teaching order, those without questions included. With units
+ * chosen, only parts on those units keep their codes (withinUnits' rule) and only those units are listed; every question
+ * stays, so a question added by hand is never lost. `schemed` is the catalogue from withSchemeCodes.
+ */
+export function schemePaperCatalogue<Q extends BankListQuestion, C extends BankCatalogue<Q>>(schemed: C, tags: TagFile, units: SchemeUnit[], chosen: ReadonlySet<string> = new Set(), anyTaught = false): C {
+  const inside = partsWithin(tags, units, chosen, anyTaught);
+  const questions = schemed.questions.map(q => {
+    const parts = q.parts.map(p => ({...p, codes: inside && !inside.has(`${q.id}#${p.label}`) ? [] : p.codes.filter(code => SCHEME_CODE.test(code))}));
+    return {...q, parts, codes: [...new Set(parts.flatMap(p => p.codes))]};
+  });
+  const listed = units.filter(u => !inside || chosen.has(u.code)), order = Object.keys(tags.objectives);
+  const topic = (code: string, title: string): BankTopic => ({code, title, strand: SCHEME_STRAND, bankCount: 0, pilotCount: 0, availableCount: 0});
+  const topics = listed.flatMap(unit => [topic(unit.code, unit.title), ...order.filter(code => unitOf(code) === unit.code).map(code => topic(code, tags.objectives[code].text))]);
+  return {...schemed, questions, topics, aliases: {}};
 }

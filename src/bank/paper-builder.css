@@ -22,6 +22,9 @@
 .qb-topic-table th button { border: 0; padding: 0; background: transparent; color: #253e59; font-size: 13px; font-weight: 600; white-space: nowrap; }
 .qb-topic-table .qb-text-button { min-height: 28px; padding: 0; font-weight: 600; }
 .qb-topic-table small { margin-left: 8px; color: #65798f; font-size: 11px; }
+.qb-topic-table tr:not(.qb-topic-unit) td:nth-child(2) { padding-left: 28px; }
+.qb-topic-table .qb-topic-unit { background: #f7f9fc; }
+.qb-topic-table .qb-topic-unit td:nth-child(3) { color: var(--md-navy); font-weight: 600; }
 .qb-topic-table .qb-topic-chosen { background: var(--md-blue-soft); }
 
 .qb-paper-summary.qb-paper-panel { flex-direction: column; align-items: stretch; gap: 0; min-width: 0; min-height: 0; padding: 0; border-color: var(--md-line); border-radius: var(--md-radius-card); }
@@ -60,3 +63,7 @@
   .qb-paper-panel > .qb-small { display: none; }
 }
 .qb-review-note { margin: 0 0 12px; padding: 8px 12px; border-left: 4px solid #b26a00; background: #fff6e5; color: #4a3200; font-size: 14px; }
+/* "Terms and units" sits in the filter row: the button and its summary on one line, no heading above. */
+.qb-topic-controls .qb-units-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0; }
+.qb-topic-controls .qb-units-filter > * { font-size: 13px; }
+.qb-topic-controls .qb-units-filter .qb-button { min-height: 36px; font-size: 14px; }
