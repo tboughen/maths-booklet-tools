@@ -341,6 +341,23 @@
     "forTim": [],
     "note": "Made before automated sign-off: free checks only (12 Dec 2026). The blind solver and review run at its next version."
   },
+  "gm13.02-enlarge-fraction": {
+    "version": 1,
+    "date": "2026-12-17",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-17"
+    },
+    "forTim": []
+  },
   "gm2.01-mark-triangle": {
     "version": 1,
     "date": "2026-12-12",

@@ -7,7 +7,7 @@ import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../eng
 import { cardFit } from "./family-fit";
 import {
   describe as describeMove, enlargeFraction, enlargedOf, findCentre, FIRST_QUADRANT, FOUR_QUADRANTS, imageByHand, imageByTool, movesBetween, objectOf,
-  raysMeet, scaleFactor, transformations, type Grid, type Move, type Pt,
+  raysMeet, scaleFactor, shapeGap, transformations, type Grid, type Move, type Pt,
 } from "./gm13-movement";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 10_000);
@@ -144,6 +144,34 @@ describe("gm13.01-transformations", () => {
         if (v.move.kind === "enlarge") expect([2, 3]).toContain(v.move.k.n / v.move.k.d);
         if (level >= 4) expect(movesBetween(v.a, imageByTool(v.a, v.move))).toHaveLength(1);
       }
+  });
+});
+
+describe("sign-off round 1 fixes (17 Dec 2026)", () => {
+  it("GM13.01 enlarges by 3 as often as by 2, at level 3 and in level 5's enlargements", () => {
+    for (const level of [3, 5]) {
+      const ks = Array.from({ length: 600 }, (_, i) => makeQuestion(transformations, level, `k3-${i}`).values.move).filter((m) => m.kind === "enlarge").map((m) => (m as { k: { n: number } }).k.n);
+      const threes = ks.filter((k) => k === 3).length / ks.length;
+      expect(threes, `level ${level}`).toBeGreaterThan(0.35);
+      expect(threes, `level ${level}`).toBeLessThan(0.65);
+    }
+  });
+  it("GM13.03 and GM13.04 shapes stand at least one square apart, never touching", () => {
+    expect(shapeGap([{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 0, y: 1 }], [{ x: 2, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 1 }])).toBe(0);
+    expect(shapeGap([{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 1 }, { x: 0, y: 1 }], [{ x: 2, y: 0 }, { x: 3, y: 0 }, { x: 3, y: 1 }, { x: 2, y: 1 }])).toBe(1);
+    for (const f of [scaleFactor, findCentre])
+      for (const l of f.levels)
+        for (let i = 0; i < 300; i++) {
+          const v = makeQuestion(f, l.level, `gap${i}`).values;
+          expect(shapeGap(objectOf(v), enlargedOf(v)), `${f.id} ${l.level} gap${i}`).toBeGreaterThanOrEqual(1);
+        }
+  });
+  it("level descriptions print no fraction markup", () => {
+    for (const f of [transformations, enlargeFraction, scaleFactor, findCentre] as QuestionFamily<unknown>[])
+      for (const l of f.levels) expect(`${l.name} ${l.adds}`).not.toMatch(/[{}]/);
+  });
+  it("GM13.04 keeps 'centre of enlargement.' together, so no word is left alone on a line", () => {
+    expect(texts(makeQuestion(findCentre, 1, "w").card).join(" ")).toContain("centre\u00a0of\u00a0enlargement.");
   });
 });
 

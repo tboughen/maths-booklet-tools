@@ -260,14 +260,14 @@ export type SolverKey = Record<string, { level: number; seed: string; answer: st
 
 /** The pupil copy a blind solver answers: `perLevel` cards a level, numbered Q1, Q2 ..., with nothing that names the
  * level, the seed or the answer. The key stays with the sign-off, never with the solver. */
-export function blindSheet<V>(family: QuestionFamily<V>, options: { perLevel?: number; templates?: Record<number, Card>; year?: number } = {}): { booklet: Booklet; key: SolverKey } {
+export function blindSheet<V>(family: QuestionFamily<V>, options: { perLevel?: number; templates?: Record<number, Card>; year?: number; /** Seeds start with this ("blind" by default): a new round's solver gets new questions. */ seedPrefix?: string } = {}): { booklet: Booklet; key: SolverKey } {
   const per = options.perLevel ?? 5;
   const key: SolverKey = {};
   let n = 0;
   const cards: Card[] = [];
   for (const l of family.levels)
     for (let i = 1; i <= per; i++) {
-      const seed = `blind-${l.level}-${i}`;
+      const seed = `${options.seedPrefix ?? "blind"}-${l.level}-${i}`;
       let q;
       try { q = makeQuestion(family, l.level, seed, { template: options.templates?.[l.level] }); } catch { continue; }
       n++;

@@ -238,6 +238,16 @@ const line = (answer: string, prefix = ""): Item => ({ type: "answerLine", prefi
 const coordinateLine = (p: Pt): Item => ({ type: "answerLine", prefix: "(", suffix: ")", answer: "", inline: false, blanks: [{ before: "", answer: signed(p.x) }, { before: ",", answer: signed(p.y) }] }) as Item;
 const pointsText = (pts: Pt[]) => pts.map(point).join(", ");
 
+/**
+ * The answers copy's name for a drawn image: B in its middle, unless the middle is near an axis, where the letter would sit
+ * on the axis or its numbers (sign-off round 1); then the image goes unnamed (exam papers never name a pupil's image).
+ */
+function imageName(pts: Pt[]): { name?: string } {
+  const b = box(pts), mean = { x: pts.reduce((t, p) => t + p.x, 0) / pts.length, y: pts.reduce((t, p) => t + p.y, 0) / pts.length };
+  const near = [mean, { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }].some((c) => Math.abs(c.x) < 0.75 || Math.abs(c.y) < 0.75);
+  return near ? {} : { name: "B" };
+}
+
 /** The working the answers copy shows beside a drawn or described image: the mirror, the centre, the rays, the arrow. */
 function answerWorking(a: Pt[], m: Move, g: Grid): unknown[] {
   const hidden = { answerOnly: true };
@@ -273,7 +283,7 @@ const describes = (level: number) => level >= 4;
 const KINDS: Record<number, Move["kind"][]> = { 1: ["reflect", "translate"], 2: ["reflect", "rotate"], 3: ["enlarge"], 4: ["reflect", "translate"], 5: ["rotate", "enlarge"] };
 
 /** A move of the kind a level asks for. */
-function drawMove(r: Parameters<QuestionFamily<unknown>["draw"]>[0], level: number, kind: Move["kind"]): Move {
+function drawMove(r: Parameters<QuestionFamily<unknown>["draw"]>[0], level: number, kind: Move["kind"], k = 2): Move {
   if (kind === "reflect") {
     // Level 4 describes any of the four mirrors; level 1 draws in x = a or y = b, level 2 in y = x or y = −x.
     const line = level === 1 ? r.pick(["x", "y"] as const) : level === 2 ? r.pick(["y=x", "y=-x"] as const) : r.pick(["x", "y", "x", "y", "y=x", "y=-x"] as const);
@@ -288,7 +298,7 @@ function drawMove(r: Parameters<QuestionFamily<unknown>["draw"]>[0], level: numb
     const angle = r.chance(0.35) ? 180 : 90;
     return { kind, centre, angle, dir: r.pick(["clockwise", "anticlockwise"] as const) };
   }
-  return { kind: "enlarge", k: frac(r.pick([2, 2, 3])), centre: r.chance(0.08) ? { x: 0, y: 0 } : { x: r.int(-5, 5), y: r.int(-4, 4) } };
+  return { kind: "enlarge", k: frac(k), centre: r.chance(0.08) ? { x: 0, y: 0 } : { x: r.int(-5, 5), y: r.int(-4, 4) } };
 }
 
 /** Which side of a mirror a point is: the sign of its distance (0 on the line). */
@@ -309,14 +319,22 @@ export const transformations: QuestionFamily<TransformValues> = {
 
   draw(r, level) {
     // The kind stays as drawn, so each kind is as likely as the other; its details, the shape and its place are tried again.
+    // An enlargement's scale factor stays as drawn too, so 3 is as likely as 2 (sign-off round 1: 3 hardly came up).
     const kind = r.pick(KINDS[level]);
+    const k = r.pick([2, 3]);
     const g = FOUR_QUADRANTS;
-    for (let i = 0; i < 300; i++) {
-      const move = drawMove(r, level, kind);
-      // An enlargement needs a small shape for its image to fit the grid (its size alone tells it apart from the others).
+    for (let i = 0; i < 400; i++) {
+      const move = drawMove(r, level, kind, k);
+      // An enlargement needs a small shape for its image to fit the grid (its size alone tells it apart from the others):
+      // by 3, a shape at most 2 by 1 to draw, 1 by 1 to describe (both shapes then fit in quadrants).
       const pool = move.kind === "enlarge" ? SMALL : ASYMMETRIC;
-      // A described enlargement keeps both shapes in quadrants, so only shapes 2 by 1 or smaller fit beside A.
-      const shape = r.pick(Object.keys(pool).filter((n) => !describes(level) || move.kind !== "enlarge" || QUADRANT_SIZED.includes(n)));
+      const fits = (n: string) => {
+        if (move.kind !== "enlarge") return true;
+        const b = box(pool[n]), long = Math.max(b.x1, b.y1), short = Math.min(b.x1, b.y1);
+        if (describes(level)) return k === 3 ? long === 1 : QUADRANT_SIZED.includes(n);
+        return k === 3 ? long <= 2 && short <= 1 : true;
+      };
+      const shape = r.pick(Object.keys(pool).filter(fits));
       const base = orient(pool[shape], r.int(0, 7));
       const b = box(base);
       const at = { x: r.int(g.x0, g.x1 - b.x1), y: r.int(g.y0, g.y1 - b.y1) };
@@ -400,7 +418,7 @@ export const transformations: QuestionFamily<TransformValues> = {
       ]);
     }
     return card([
-      grid(g, [A, { id: "B", kind: "image", of: "A", transformation: specMove(v.move), name: "B", answerOnly: true, ...(v.move.kind === "enlarge" ? { rays: true } : {}) }, ...answerWorking(v.a, v.move, g)]),
+      grid(g, [A, { id: "B", kind: "image", of: "A", transformation: specMove(v.move), ...imageName(imageByTool(v.a, v.move)), answerOnly: true, ...(v.move.kind === "enlarge" ? { rays: true } : {}) }, ...answerWorking(v.a, v.move, g)]),
       beside(instruction(v.move)),
     ]);
   },
@@ -443,6 +461,35 @@ function drawEnlargement(r: Parameters<QuestionFamily<unknown>["draw"]>[0], leve
   return null;
 }
 
+/** The shortest distance between two segments (0 when they cross). */
+function segmentGap(p: Pt, q: Pt, r: Pt, s: Pt): number {
+  const cross = (a: Pt, b: Pt, c: Pt) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const d1 = cross(p, q, r), d2 = cross(p, q, s), d3 = cross(r, s, p), d4 = cross(r, s, q);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  const toSeg = (o: Pt, a: Pt, b: Pt) => {
+    const dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((o.x - a.x) * dx + (o.y - a.y) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(o.x - a.x - t * dx, o.y - a.y - t * dy);
+  };
+  return Math.min(toSeg(p, r, s), toSeg(q, r, s), toSeg(r, p, q), toSeg(s, p, q));
+}
+/** True when point o is inside the polygon (ray casting). */
+function insidePolygon(o: Pt, pts: Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if (a.y > o.y !== b.y > o.y && o.x < ((b.x - a.x) * (o.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+/** The gap between two shapes: the shortest distance between their edges, 0 when they touch, cross or one holds the other. */
+export function shapeGap(a: Pt[], b: Pt[]): number {
+  if (insidePolygon(a[0], b) || insidePolygon(b[0], a)) return 0;
+  let gap = Infinity;
+  for (let i = 0; i < a.length; i++)
+    for (let j = 0; j < b.length; j++) gap = Math.min(gap, segmentGap(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length]));
+  return gap;
+}
+
 /** Rules every fractional enlargement keeps. */
 function enlargementProblems(v: EnlargeValues, separate: boolean, centreOnGrid = true): string[] {
   const out: string[] = [];
@@ -453,7 +500,8 @@ function enlargementProblems(v: EnlargeValues, separate: boolean, centreOnGrid =
   const A = box(a), B = box(img);
   const inside = (bx: Box) => v.centre.x >= bx.x0 && v.centre.x <= bx.x1 && v.centre.y >= bx.y0 && v.centre.y <= bx.y1;
   if (inside(A) || inside(B)) out.push("The centre is outside both shapes, so the rays are clear.");
-  if (separate && overlap(A, B)) out.push("The two shapes do not overlap.");
+  // Shapes pupils compare stand apart: at least one clear grid square between them, no shared edge or corner (round 1).
+  if (separate && (overlap(A, B) || shapeGap(a, img) < 1)) out.push("At least one clear square lies between the two shapes.");
   if (Math.min(B.x1 - B.x0, B.y1 - B.y0, A.x1 - A.x0, A.y1 - A.y0) < 1) out.push("Both shapes are at least 1 square across and up.");
   return out;
 }
@@ -463,10 +511,10 @@ const KS = (list: [number, number][]) => list.map(([n, d]) => frac(n, d));
 // gm13.02-enlarge-fraction ----------------------------------------------------------------------------------------
 
 const E_LEVELS = [
-  { level: 1, name: "Centre (0, 0), rays drawn", adds: "Scale factor {1/2} or {1/3} from the origin; dashed rays from O to each corner are drawn." },
+  { level: 1, name: "Centre (0, 0), rays drawn", adds: "Scale factor a half or a third from the origin; dashed rays from O to each corner are drawn." },
   { level: 2, name: "Centre (0, 0)", adds: "The same, with no rays: pupils draw their own or count from O." },
-  { level: 3, name: "Centre not at O", adds: "Scale factor {1/2} or {1/3} from another grid point: pupils count from the centre to each corner." },
-  { level: 4, name: "Other scale factors", adds: "Scale factor {1/4} (a quarter of each distance) or {3/2} (the image is bigger)." },
+  { level: 3, name: "Centre not at O", adds: "Scale factor a half or a third from another grid point: pupils count from the centre to each corner." },
+  { level: 4, name: "Other scale factors", adds: "Scale factor a quarter (a quarter of each distance) or 3 over 2 (the image is bigger)." },
 ] as const;
 const E_KS: Record<number, Fraction[]> = { 1: KS([[1, 2], [1, 3]]), 2: KS([[1, 2], [1, 3]]), 3: KS([[1, 2], [1, 3]]), 4: KS([[1, 4], [3, 2]]) };
 
@@ -507,9 +555,9 @@ export const enlargeFraction: QuestionFamily<EnlargeValues> = {
 // gm13.03-scale-factor ---------------------------------------------------------------------------------------------
 
 const S_LEVELS = [
-  { level: 1, name: "Unit fractions", adds: "Shape B is {1/2}, {1/3} or {1/4} the size: compare one pair of matching sides." },
-  { level: 2, name: "Other fractions", adds: "Scale factor {2/3} or {3/4}: neither length divides the other, so write image ÷ object as a fraction." },
-  { level: 3, name: "Bigger than 1", adds: "Shape B is bigger by a fraction ({3/2}, {4/3}, {5/2}): image ÷ object is a top-heavy fraction." },
+  { level: 1, name: "Unit fractions", adds: "Shape B is a half, a third or a quarter the size: compare one pair of matching sides." },
+  { level: 2, name: "Other fractions", adds: "Scale factor two thirds or three quarters: neither length divides the other, so write image ÷ object as a fraction." },
+  { level: 3, name: "Bigger than 1", adds: "Shape B is bigger by a fraction (3 over 2, 4 over 3, 5 over 2): image ÷ object is a top-heavy fraction." },
 ] as const;
 const S_KS: Record<number, Fraction[]> = { 1: KS([[1, 2], [1, 3], [1, 4]]), 2: KS([[2, 3], [3, 4]]), 3: KS([[3, 2], [4, 3], [5, 2]]) };
 
@@ -548,9 +596,9 @@ export const scaleFactor: QuestionFamily<EnlargeValues> = {
 // gm13.04-find-centre ----------------------------------------------------------------------------------------------
 
 const C_LEVELS = [
-  { level: 1, name: "One line drawn", adds: "Scale factor {1/2} or {1/3}; one line through a pair of matching corners is drawn: pupils draw a second." },
+  { level: 1, name: "One line drawn", adds: "Scale factor a half or a third; one line through a pair of matching corners is drawn: pupils draw a second." },
   { level: 2, name: "Draw the lines", adds: "The same scale factors with no line drawn: pupils join two pairs of matching corners and extend the lines." },
-  { level: 3, name: "Other scale factors", adds: "Scale factor {1/4}, {2/3} or {3/2}: the lines still meet at the centre." },
+  { level: 3, name: "Other scale factors", adds: "Scale factor a quarter, two thirds or 3 over 2: the lines still meet at the centre." },
 ] as const;
 const C_KS: Record<number, Fraction[]> = { 1: KS([[1, 2], [1, 3]]), 2: KS([[1, 2], [1, 3]]), 3: KS([[1, 4], [2, 3], [3, 2]]) };
 
@@ -603,7 +651,7 @@ export const findCentre: QuestionFamily<EnlargeValues> = {
       .map((r) => ({ kind: "segment", start: r.start, end: r.end, strokeStyle: "dashed", answerOnly: true }));
     return card([
       grid(FIRST_QUADRANT, [shapeObject("A", a, { shaded: true }), shapeObject("B", b, { shaded: true }), ...help, ...rays, { kind: "point", position: v.centre, answerOnly: true }]),
-      beside(`Shape B is an enlargement of shape A with scale factor ${fracText(v.k)}. Find the coordinates of the centre of enlargement.`),
+      beside(`Shape B is an enlargement of shape A with scale factor ${fracText(v.k)}. Find the coordinates of the${NB}centre${NB}of${NB}enlargement.`),
       coordinateLine(v.centre),
     ]);
   },
