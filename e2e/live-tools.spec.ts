@@ -103,3 +103,38 @@ test("Choose net shows pictures: a cube net, a net that is not one, and drawing 
   await board.getByRole("button", { name: /^Add a square/ }).first().click();
   await expect(board.locator(".live-nets-face")).toHaveCount(2);
 });
+
+test("the Christmas escape room lights a team's bulb for its own answer and names Pip's mistake", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/live-tools?live=escape");
+  await page.evaluate(() => localStorage.removeItem("mathsdock-lights-out"));
+  await page.reload();
+  await expect(page.getByRole("tab", { name: "Christmas escape room" })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("button", { name: "Switch off the lights and start" }).click();
+  // The answers the board expects, from the same class code the Case Files print.
+  const holly = await page.evaluate(async () => {
+    const m = await import("/src/live/escape/lightsOut.ts");
+    return m.buildClass("LIGHTS-2026", 2)[0].map((q) => ({ value: q.value, pip: q.pips[0].value }));
+  });
+  const box = page.getByRole("region", { name: "Left fuse box" });
+  const type = async (s: string) => {
+    for (const ch of s) await box.getByRole("button", { name: ch === "-" ? "−" : ch, exact: true }).click();
+    await box.getByRole("button", { name: "Check" }).click();
+  };
+  await box.getByRole("button", { name: "Holly" }).click();
+  await box.getByRole("button", { name: "Repair 3", exact: true }).click();
+  await type(String(holly[2].value));
+  await expect(box.getByRole("status")).toContainText("Correct!");
+  await expect(box.getByRole("button", { name: "Repair 3, light on" })).toBeVisible();
+  await expect(page.getByText("North Pole power: 1 of 144 lights back on")).toBeVisible();
+  await box.getByRole("button", { name: "Repair 7", exact: true }).click();
+  await type(String(holly[6].pip));
+  await expect(box.getByRole("status")).toContainText("Bzzt!");
+  // The sleigh will not start until the class has the launch target (100% by default).
+  await page.getByRole("button", { name: /Launch the sleigh/ }).click({ force: true });
+  await expect(page.getByText("The sleigh won’t start!")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Merry Christmas!" })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

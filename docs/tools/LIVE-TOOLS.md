@@ -58,6 +58,25 @@ same tool set up for its question, over the booklet in Present.
 - The query key is `live`, never `tool`: `?tool=` is the old diagram-tool link form and is upgraded to
   `/tools/<id>`.
 
+## Christmas escape room: Lights Out at the North Pole (Tim, 16 December 2026)
+
+`/live-tools?live=escape`. One screen for the whole class on the touch board, for pairs, about 45 minutes, on the
+June 2026 3H topics (Year 11 Higher Mock 2). Pip the elf blew the North Pole fuse; each correct answer lights one
+team's bulb on a garland in one of four buildings (three questions each), and the Great Tree fills with light as the
+class goes. When every light is on (or the teacher taps Launch the sleigh) Jingle Bells plays and the sleigh flies.
+
+- Set up: class code, 2 to 16 teams, minutes. Print Case Files (a cover with the story, rules and tracker, then each
+  building's three repairs with working space) and Print answers (answer and working per team). The class code and
+  team order make every team's numbers, so the printed Case Files and the board always agree.
+- Two fuse boxes, so two teams can type at once: tap your team, tap the question, type on the keypad, Check.
+  Correct: a bell (the Jingle Bells phrase for a whole building). Pip's mistake: "Bzzt!" and what Pip forgot.
+  Another team's answer: the board names the team. Anything else: a bonk. Three wrong tries: 20 seconds' cool-down.
+- Teacher controls (the cog): pause or start the clock, + 5 minutes, undo, sound, full screen, set up and print,
+  new game, and a grid to switch any team's light on or off by hand. The game is kept on the device.
+- Questions come from engine families (src/live/escape/lightsOut.ts lists them); the file only puts the numbers in
+  Christmas words and names Pip's answers. Every team's answer to a question differs from every other team's by more
+  than both tolerances, and never equals one of Pip's answers (lightsOut.test.ts checks 16 teams for several codes).
+
 ## On the board (Tim, 9 December 2026)
 
 A live tool is shown on the **Live board** (`src/live/LiveBoard.tsx`), built on the Model board's frame so a teacher

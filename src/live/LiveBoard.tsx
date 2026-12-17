@@ -18,7 +18,7 @@ import { LiveGraph } from "./graph/LiveGraph";
 import { axesFor, fitGraphView, readSetup, type GraphSetup, type GraphView } from "./graph/liveGraph";
 import { LiveNets } from "./nets/LiveNets";
 import { fitNetsView, netsStart, type NetsView } from "./nets/netsView";
-import { liveStateHref, oneSquare, readLiveState, type LiveState } from "./liveLinks";
+import { liveStateHref, oneSquare, readLiveState, startNet, type LiveState } from "./liveLinks";
 import type { LiveFrame } from "./liveFrame";
 import "./live.css";
 
@@ -27,9 +27,12 @@ export type LiveView = { href: string; graph?: GraphView; nets?: NetsView };
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
 
-const stateOf = (href: string): LiveState => {
+/** What a board can show: the escape room is a page of its own, never on a board. */
+type BoardState = Exclude<LiveState, { tool: "escape" }>;
+const stateOf = (href: string): BoardState => {
   const u = new URL(href, "https://mathsdock.co.uk/live-tools");
-  return readLiveState({ search: u.search, hash: u.hash });
+  const s = readLiveState({ search: u.search, hash: u.hash });
+  return s.tool === "escape" ? { tool: "nets", envelope: startNet() } : s;
 };
 
 type Props = {
@@ -51,7 +54,7 @@ type Props = {
 };
 
 export function LiveBoard({ title, url, saved, onView, question, ink, inPage = false, cursor, tint }: Props) {
-  const [state, setState] = useState<LiveState>(() => stateOf(saved?.href ?? url));
+  const [state, setState] = useState<BoardState>(() => stateOf(saved?.href ?? url));
   const [graph, setGraph] = useState<GraphView>(() => (state.tool === "graph" ? fitGraphView(state.setup, saved?.graph) : fitGraphView(readSetup(new URLSearchParams()), null)));
   const [nets, setNets] = useState<NetsView>(() => fitNetsView(saved?.nets, state.tool === "nets" ? state.envelope.document.nets.length : 1));
   const [build, setBuild] = useState(false);

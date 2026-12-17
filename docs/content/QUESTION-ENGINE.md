@@ -324,6 +324,15 @@ grid to the wider Q9 form (6 squares, table below), because the Q1 grid (3 squar
 questions. Level 1 always keeps Q1's grid, and a question with a different y scale (the scaled-axes question) never
 changes.
 
+### June 2026 3H families (escape room, 16 December 2026)
+
+Made for Lights Out at the North Pole (docs/tools/LIVE-TOOLS.md), each with tests in
+`families/mock-3h-families.test.ts`: np10.06-calculate-3sf, np9.11-reciprocal (NP9.11, Tim's choice 17 Dec),
+gm6.06-volume-units, sp4.05-grouped-mean, sp10.08-cf-between, sp10.11-cf-iqr (the Charts tool's cumulative frequency
+graph; the quartiles' running totals land on class ends, so the reading is exact on any curve), np17.12-formula-change,
+np17.13-density-two, gm10.11-distance-points and np13.08-reverse-percent. The escape room also uses np17.01-convert-units
+(level 3) and np17.09-inverse-context. They are not yet in FAMILIES: each goes in once its automated sign-off is recorded.
+
 ## Levels on a Model board
 
 Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only

@@ -1,0 +1,285 @@
+/* Lights Out at the North Pole: the board (dark, snowy) and its printed Case Files. Everything is under .lo-. */
+.lo-root {
+  --lo-red: #e03a3e;
+  --lo-pine: #1f7a4d;
+  --lo-gold: #ffd35a;
+  --lo-navy: #14203f;
+  position: relative;
+  min-height: 82vh;
+  overflow: hidden;
+  border-radius: 18px;
+  background: linear-gradient(#0a1430, #1b2d5e);
+  color: #f6f8ff;
+  font: 17px/1.45 Inter, "Segoe UI", system-ui, sans-serif;
+  user-select: none;
+  touch-action: manipulation;
+}
+.lo-root:fullscreen { border-radius: 0; overflow: auto; }
+.lo-root button { font: inherit; cursor: pointer; touch-action: manipulation; }
+.lo-root button:focus-visible { outline: 3px solid var(--lo-gold); outline-offset: 3px; }
+.lo-root h1, .lo-root h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 700; line-height: 1.05; margin: 0; }
+.lo-snow { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lo-snow i { position: absolute; top: -10px; width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .6; animation: lo-fall linear infinite; }
+@keyframes lo-fall { to { transform: translate3d(30px, 110vh, 0); } }
+.lo-top { position: relative; display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; padding: 14px 18px 4px; }
+.lo-top h1 { font-size: clamp(30px, 2.6vw, 50px); white-space: nowrap; flex: 1 1 auto; color: #fff; }
+.lo-clock { font: 900 clamp(28px, 2.6vw, 46px)/1 Inter, sans-serif; background: var(--lo-red); padding: 8px 16px; border-radius: 16px; text-align: center; }
+.lo-clock small { display: block; font-size: 14px; font-weight: 800; opacity: .9; }
+.lo-clock.is-paused { background: #5a647f; }
+.lo-meter { flex: 1 1 240px; }
+.lo-meter b { display: block; font-size: 16px; margin-bottom: 6px; }
+.lo-bar { height: 22px; border-radius: 999px; background: #0a1430; border: 2px solid #2c3f78; overflow: hidden; }
+.lo-bar span { display: block; height: 100%; background: repeating-linear-gradient(45deg, var(--lo-red) 0 14px, #fff 14px 28px); transition: width .8s; }
+.lo-pill { min-height: 48px; border: 0; border-radius: 999px; padding: 0 18px; font-weight: 900; background: #2c3f78; color: #fff; }
+.lo-tier { display: inline-block; vertical-align: middle; margin-left: 10px; padding: 4px 12px; border-radius: 999px; background: #ffd35a; color: #14203f; font: 900 15px/1.2 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+.lo-fullbtn { background: #2c3f78; }
+.lo-pill.is-gold { background: var(--lo-gold); color: var(--lo-navy); }
+.lo-story { position: relative; margin: 0; padding: 0 18px; max-width: 1200px; opacity: .9; }
+.lo-main { position: relative; display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.5fr) minmax(0, .8fr); gap: clamp(10px, 1.4vw, 24px); padding: 10px 18px 18px; }
+@media (max-width: 1000px) { .lo-main { grid-template-columns: minmax(0, 1fr); } }
+/* The fuse boxes: a steel cabinet with brass screws, a label plate, a hazard stripe and a dark inner panel. */
+.lo-fuse { position: relative; align-self: start; padding: 14px 14px 16px; border-radius: 18px; color: var(--lo-navy);
+  background: linear-gradient(135deg, #e9edf3 0%, #b9c1cd 45%, #d7dce4 60%, #a2abb9 100%);
+  border: 3px solid #6f7889; box-shadow: inset 0 2px 0 #fff9, inset 0 -3px 0 #0003, 0 22px 50px #000a; }
+.lo-screw { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #c9a24a 55%, #7a5a1c); box-shadow: 0 1px 2px #0008; }
+.lo-screw::after { content: ""; position: absolute; left: 2px; right: 2px; top: 6px; height: 2px; background: #5a4010; transform: rotate(35deg); }
+.lo-screw.is-tl { left: 8px; top: 8px; } .lo-screw.is-tr { right: 8px; top: 8px; }
+.lo-screw.is-bl { left: 8px; bottom: 8px; } .lo-screw.is-br { right: 8px; bottom: 8px; }
+.lo-plate { margin: 0 18px 8px; padding: 6px 12px; border-radius: 8px; background: linear-gradient(#22305c, #14203f); color: #fff; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; box-shadow: inset 0 0 0 2px #c9a24a; }
+.lo-plate b { font: 700 26px/1.1 Georgia, serif; }
+.lo-plate small { flex-basis: 100%; font-size: 14px; font-weight: 800; color: var(--lo-gold); }
+.lo-bolt { color: var(--lo-gold); font-size: 22px; animation: lo-buzz 2.6s infinite; }
+@keyframes lo-buzz { 0%, 86%, 100% { opacity: 1; } 88%, 92% { opacity: .2; } }
+.lo-hazard { height: 12px; margin: 0 2px 10px; border-radius: 3px; background: repeating-linear-gradient(-45deg, #ffcc1f 0 12px, #1b1b1b 12px 24px); box-shadow: inset 0 1px 2px #0006; }
+.lo-panelin { background: linear-gradient(#2b3242, #1c2230); border-radius: 12px; padding: 12px; box-shadow: inset 0 4px 12px #000b, inset 0 0 0 2px #0006; color: #eef1fb; }
+.lo-lead { font-size: 16px; margin: 0 0 10px; font-weight: 800; color: #c9d1ea; }
+.lo-breakers { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
+.lo-breaker { position: relative; min-height: 132px; border-radius: 10px; border: 0; padding: 8px 4px 6px; background: linear-gradient(#f4f1e8, #d8d3c4); color: var(--lo-navy); display: flex; flex-direction: column; align-items: center; gap: 5px; box-shadow: 0 4px 0 #8f8a7a, 0 6px 12px #0008; }
+.lo-breaker:active { transform: translateY(3px); box-shadow: 0 1px 0 #8f8a7a; }
+.lo-breaker small { font-size: 13px; font-weight: 800; opacity: .75; }
+.lo-led { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: 0 0 10px var(--c), inset 0 -2px 3px #0005; border: 1px solid #0004; }
+.lo-switch { width: 30px; height: 46px; border-radius: 6px; background: #3a3f4c; box-shadow: inset 0 2px 5px #000c; position: relative; }
+.lo-lever { position: absolute; left: 4px; right: 4px; bottom: 4px; height: 20px; border-radius: 4px; background: linear-gradient(#e7473f, #a41f1f); box-shadow: 0 2px 2px #0008; transition: bottom .2s; }
+.lo-breaker.is-full .lo-lever { bottom: 22px; background: linear-gradient(#5ed08f, #1f7a4d); }
+.lo-tape { background: #fff; color: #111; font: 800 13px/1.1 "Courier New", ui-monospace, monospace; letter-spacing: -.02em; padding: 2px 6px; border-radius: 2px; box-shadow: 0 1px 2px #0005; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lo-teamplate { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 6px 6px 6px 12px; border-radius: 10px; background: #0d1220; border-left: 8px solid var(--c); }
+.lo-teamplate b { font: 700 26px/1.1 Georgia, serif; color: #fff; flex: 1; }
+.lo-teamplate button { font: 800 16px Inter, sans-serif; border: 0; background: #dfe4f3; color: var(--lo-navy); border-radius: 999px; padding: 10px 18px; min-height: 48px; }
+.lo-fuses { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px 6px; margin-bottom: 12px; }
+.lo-fuses button { position: relative; min-height: 46px; border: 0; padding: 0 6px; border-radius: 8px; background: linear-gradient(90deg, #a8adb8 0 9px, #e9eef7 9px calc(100% - 9px), #a8adb8 calc(100% - 9px)); color: var(--lo-navy); font-weight: 900; font-size: 20px; box-shadow: 0 3px 0 #0008; }
+.lo-fuses button span { position: relative; z-index: 1; }
+.lo-fuses button.is-done { background: linear-gradient(90deg, #c9a24a 0 9px, #ffe28a 9px calc(100% - 9px), #c9a24a calc(100% - 9px)); box-shadow: 0 0 16px #ffd35acc, 0 3px 0 #0008; }
+.lo-fuses button.is-on { outline: 3px solid #ff6b6b; outline-offset: 2px; }
+.lo-display { position: relative; font: 900 42px/1 "Courier New", ui-monospace, monospace; min-height: 62px; display: flex; align-items: center; justify-content: flex-end; padding: 12px 16px 0; border-radius: 10px; color: #17260f; background: linear-gradient(#b6cf86, #9dbb6c); border: 4px solid #0d1220; box-shadow: inset 0 3px 8px #0006; margin-bottom: 10px; overflow: hidden; white-space: nowrap; }
+.lo-display small { position: absolute; left: 10px; top: 6px; font: 800 11px Inter, sans-serif; letter-spacing: .12em; opacity: .6; }
+.lo-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.lo-keys button { min-height: 54px; border: 0; border-radius: 12px; background: linear-gradient(#4a5368, #353c4d); color: #fff; font-size: 28px; font-weight: 900; box-shadow: 0 4px 0 #11151f, inset 0 1px 0 #fff3; }
+.lo-keys button:active { transform: translateY(3px); box-shadow: 0 1px 0 #11151f; }
+.lo-keys .lo-go { background: linear-gradient(#3fae74, #1f7a4d); font-size: 22px; grid-column: span 2; }
+.lo-keys .lo-del { background: linear-gradient(#8a93a8, #5a647f); font-size: 18px; }
+.lo-msg { margin: 0 0 10px; padding: 14px; border-radius: 16px; font-weight: 700; display: flex; gap: 12px; align-items: center; font-size: 17px; }
+.lo-msg.is-ok { background: #dff5e8; color: #0d4a2c; }
+.lo-msg.is-no { background: #fde3e3; color: #7a1218; }
+.lo-msg.is-pip { background: #fff3cf; color: #6a4a00; }
+.lo-msg.is-cool { background: #e3ecff; color: #1b2d5e; }
+.lo-pipface { flex: none; width: 58px; height: 58px; }
+.lo-shake { animation: lo-shake .45s; }
+.lo-shake2 { animation: lo-shake2 .45s; }
+@keyframes lo-shake { 20%, 60% { transform: translateX(-14px); } 40%, 80% { transform: translateX(14px); } }
+@keyframes lo-shake2 { 20%, 60% { transform: translateX(-14px); } 40%, 80% { transform: translateX(14px); } }
+.lo-mid { display: grid; gap: 10px; align-content: start; }
+.lo-mid > svg { width: 100%; max-height: 68vh; display: block; font-family: Inter, sans-serif; }
+.lo-prog { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.lo-prog div { display: flex; align-items: center; gap: 8px; background: #16285a; border-radius: 12px; padding: 6px 10px; font-size: 16px; font-weight: 800; }
+.lo-prog i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
+.lo-prog span { margin-left: auto; opacity: .85; }
+.lo-prog .is-all { outline: 2px solid var(--lo-gold); }
+/* The village's moving parts (the SVG comes from village.ts). */
+.lo-twinkle { animation: lo-twinkle 3s ease-in-out infinite; }
+@keyframes lo-twinkle { 50% { opacity: .25; } }
+.lo-tw { animation: lo-tw 2.4s ease-in-out infinite; }
+@keyframes lo-tw { 50% { opacity: .55; } }
+.lo-smoke { animation: lo-smoke 3.9s linear infinite; opacity: 0; transform-box: fill-box; transform-origin: center; }
+@keyframes lo-smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.6); } 20% { opacity: .55; } 100% { opacity: 0; transform: translate(14px, -46px) scale(1.6); } }
+.lo-aurora { animation: lo-aurora 14s ease-in-out infinite alternate; }
+@keyframes lo-aurora { to { transform: translate(-30px, 10px); } }
+.lo-spin { transform-box: fill-box; transform-origin: center; animation: lo-spin 6s linear infinite; }
+@keyframes lo-spin { to { transform: rotate(360deg); } }
+.lo-starglow { transform-box: fill-box; transform-origin: center; animation: lo-pulse 1.6s ease-in-out infinite; }
+@keyframes lo-pulse { 50% { transform: scale(1.25); opacity: .5; } }
+/* Santa's sleigh: parked in the snow, then on launch it takes off, crosses the moon and keeps flying over the village. */
+.lo-trailset { opacity: 0; }
+.lo-sleigh.is-flying .lo-trailset { opacity: 1; }
+.lo-trail { animation: lo-trail .9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes lo-trail { 50% { opacity: .2; transform: scale(.5) rotate(30deg); } }
+.lo-wave { transform-box: fill-box; transform-origin: 0% 100%; }
+.lo-sleigh.is-flying .lo-wave { animation: lo-wave .7s ease-in-out infinite alternate; }
+@keyframes lo-wave { to { transform: rotate(-25deg); } }
+.lo-sleigh.is-flying { animation: lo-takeoff 6s ease-in-out forwards, lo-flyby 11s linear 6s infinite; }
+@keyframes lo-takeoff {
+  0% { transform: translate(0, 0); }
+  12% { transform: translate(24px, -4px) rotate(-2deg); }
+  40% { transform: translate(150px, -150px) rotate(-14deg) scale(.85); }
+  70% { transform: translate(330px, -330px) rotate(-8deg) scale(.68); }
+  100% { transform: translate(640px, -440px) rotate(-4deg) scale(.5); }
+}
+@keyframes lo-flyby {
+  0% { transform: translate(-420px, -300px) rotate(-6deg) scale(.5); }
+  25% { transform: translate(-60px, -370px) rotate(-2deg) scale(.5); }
+  50% { transform: translate(290px, -410px) rotate(3deg) scale(.5); }
+  75% { transform: translate(450px, -380px) rotate(-4deg) scale(.5); }
+  100% { transform: translate(640px, -430px) rotate(-6deg) scale(.5); }
+}
+.lo-overlay { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: #050a1cdd; padding: 16px; }
+.lo-panel { width: min(780px, 100%); max-height: 94%; overflow: auto; background: linear-gradient(#fdfcf7, #eef1fb); color: var(--lo-navy); border-radius: 28px; padding: clamp(18px, 3vw, 34px); box-shadow: 0 30px 80px #000a; user-select: text; }
+.lo-panel.is-wide { width: min(1100px, 100%); }
+.lo-panel.is-narrow { width: min(520px, 100%); }
+.lo-panel h2 { font-size: 40px; color: #8e1b23; margin-bottom: 8px; }
+.lo-panel p { margin: 6px 0 12px; }
+.lo-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 12px 0; }
+.lo-row label, .lo-label { font-weight: 800; min-width: 12ch; }
+.lo-row input { font: 800 20px Inter, sans-serif; padding: 8px 12px; border-radius: 12px; border: 2px solid #c9d1ea; width: 14ch; text-transform: uppercase; }
+.lo-note { font-size: 15px; opacity: .75; }
+.lo-step { display: flex; align-items: center; gap: 8px; }
+.lo-step button { width: 52px; height: 52px; border-radius: 50%; border: 0; background: var(--lo-navy); color: #fff; font-size: 26px; font-weight: 900; }
+.lo-step b { min-width: 3ch; text-align: center; font-size: 28px; }
+.lo-tiers { display: flex; gap: 8px; }
+.lo-tiers button { min-height: 52px; padding: 0 22px; border-radius: 14px; border: 2px solid #c9d1ea; background: #fff; color: var(--lo-navy); font-weight: 900; font-size: 18px; }
+.lo-tiers button.is-on { background: var(--lo-navy); border-color: var(--lo-navy); color: #fff; }
+.lo-big { min-height: 60px; border: 0; border-radius: 16px; padding: 0 26px; font-size: 22px; font-weight: 900; background: var(--lo-pine); color: #fff; }
+.lo-plain { min-height: 52px; border: 0; border-radius: 14px; padding: 0 18px; font-weight: 800; background: #dfe4f3; color: var(--lo-navy); }
+.lo-plain.is-danger { background: #fde3e3; color: #7a1218; }
+.lo-grid { overflow: auto; }
+.lo-grid table { border-collapse: collapse; font-size: 15px; }
+.lo-grid th, .lo-grid td { border: 1px solid #c9d1ea; padding: 2px; text-align: center; }
+.lo-grid th { padding: 4px 8px; white-space: nowrap; }
+.lo-grid tbody th { text-align: left; }
+.lo-grid td button { width: 34px; height: 34px; border-radius: 8px; border: 0; background: #e9edf8; color: var(--lo-navy); font-weight: 900; }
+.lo-grid td button.is-done { background: var(--lo-pine); color: #fff; }
+.lo-gear { position: absolute; right: 12px; bottom: 12px; z-index: 5; width: 52px; height: 52px; border-radius: 50%; border: 0; background: #16285a; color: #fff; font-size: 24px; opacity: .75; }
+/* Launch: the button glows once the class has enough lights; too early and the sleigh splutters. */
+.lo-launch { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; padding: 6px 20px; }
+.lo-launch small { font-size: 12px; font-weight: 800; opacity: .75; }
+.lo-launch:not(.is-ready) { background: #5a647f; color: #e3e8f6; }
+.lo-launch.is-ready { animation: lo-ready 1.2s ease-in-out infinite; }
+@keyframes lo-ready { 50% { box-shadow: 0 0 0 8px #ffd35a55, 0 0 34px #ffd35a; transform: scale(1.05); } }
+.lo-notready { position: absolute; left: 50%; top: 120px; z-index: 6; transform: translateX(-50%); width: min(640px, 90%); padding: 18px 24px; border-radius: 20px; background: #fff3cf; color: #6a4a00; box-shadow: 0 20px 50px #000a; text-align: center; animation: lo-splutter .6s; }
+.lo-notready b { display: block; font: 700 30px/1.15 Georgia, serif; color: #8e1b23; margin-bottom: 6px; }
+@keyframes lo-splutter { 0% { transform: translate(-50%, -20px) scale(.8); opacity: 0; } 30%, 70% { transform: translate(calc(-50% - 10px), 0); } 50%, 90% { transform: translate(calc(-50% + 10px), 0); } 100% { transform: translateX(-50%); } }
+/* The finale: the whole screen, fireworks and Santa; the lesson is over. */
+.lo-grand { position: fixed; inset: 0; z-index: 2147483000; overflow: hidden; background: radial-gradient(ellipse at 50% 110%, #2c4a8f, #0a1430 60%, #040816); color: #fff; font-family: Inter, "Segoe UI", system-ui, sans-serif; animation: lo-fadein 1.2s ease-out; }
+@keyframes lo-fadein { from { opacity: 0; } }
+.lo-fireworks { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lo-grandsky { position: absolute; left: 0; right: 0; top: 8%; width: 100%; height: 40%; overflow: visible; }
+.lo-grandsleigh { animation: lo-grandfly 7s linear infinite; }
+@keyframes lo-grandfly { 0% { transform: translate(-320px, 210px) rotate(-10deg) scale(.9); } 50% { transform: translate(330px, 110px) rotate(-4deg) scale(1); } 100% { transform: translate(980px, 40px) rotate(-10deg) scale(.9); } }
+.lo-grand .lo-trailset { opacity: 1; }
+.lo-grand .lo-wave { animation: lo-wave .7s ease-in-out infinite alternate; }
+.lo-grandtext { position: absolute; left: 0; right: 0; bottom: 10%; text-align: center; padding: 0 5%; }
+.lo-grandtext h2 { margin: 0 0 12px; font: 700 clamp(64px, 10vw, 170px)/1 Georgia, serif; color: #ffd35a; text-shadow: 0 0 40px #ffd35a88, 0 8px 30px #000; animation: lo-pop 1.4s cubic-bezier(.2, 1.6, .4, 1); }
+.lo-grandtext p { margin: 6px 0; font-size: clamp(20px, 2vw, 34px); font-weight: 700; }
+.lo-grandstat { color: #bfe9ff; }
+.lo-grandthanks { color: #ffd35a; font-family: Georgia, serif; font-style: italic; }
+.lo-grandclose { position: absolute; right: 18px; bottom: 18px; min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #ffffff22; color: #fff; font: 800 16px Inter, sans-serif; cursor: pointer; }
+@keyframes lo-pop { from { transform: scale(.6); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .lo-snow { display: none; }
+  .lo-root *, .lo-root, .lo-grand, .lo-grand * { animation: none !important; transition: none !important; }
+  .lo-sleigh.is-flying { transform: translate(290px, -410px) scale(.5); }
+  .lo-smoke { opacity: .4; }
+}
+
+/* Printing: only the sheets, on their own named pages so no other page of the site picks these margins up. */
+.lo-print { display: none; }
+@page lo-cover { size: A4; margin: 10.5mm 9mm; }
+@page lo-room {
+  size: A4;
+  margin: 12mm 12mm 13mm;
+  @bottom-left { content: "Lights Out at the North Pole"; font: italic 8.5pt Georgia, serif; color: #8e1b23; }
+  @bottom-right { content: "❄ North Pole Power Company ❄"; font: 8pt Inter, Arial, sans-serif; color: #34467e; }
+}
+@page lo-answers { size: A4; margin: 12mm; }
+@media print {
+  html, body { background: #fff !important; }
+  body > *:not(.lo-print) { display: none !important; }
+  .lo-print { display: block; color: #14203f; font: 11pt/1.4 Inter, Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lo-print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .lo-print i { font-family: "STIX Two Text", "Times New Roman", serif; }
+  .lo-answers { page: lo-answers; }
+  .lo-sheet { break-after: page; }
+  .lo-small { font-size: 8.5pt; color: #5a647f; margin: 2mm 0 0; text-align: center; }
+
+  /* The cover: a candy-cane frame round one page. */
+  .lo-cover { page: lo-cover; break-after: page; position: relative; box-sizing: border-box; width: 192mm; height: 276mm; overflow: hidden; padding: 9mm 12mm; display: flex; flex-direction: column; gap: 3mm; }
+  .lo-candy { position: absolute; left: 0; top: 0; width: 192mm; height: 276mm; }
+  .lo-cover > :not(.lo-candy) { position: relative; }
+  .lo-cover > p { margin: 0; font-size: 10pt; }
+  .lo-banner { display: block; flex: none; width: 100%; height: 53mm; border-radius: 3mm; }
+  .lo-coverrow { display: flex; gap: 6mm; align-items: center; }
+  .lo-bauble { flex: none; width: 40mm; height: auto; }
+  .lo-idcard { flex: 1; border: 0.6mm solid #1f7a4d; border-radius: 4mm; padding: 0 5mm 3mm; background: #f3faf5; overflow: hidden; }
+  .lo-idhead { margin: 0 -5mm 2mm; padding: 1.6mm 5mm; background: #1f7a4d; color: #fff; font-weight: 800; font-size: 9pt; letter-spacing: .04em; text-transform: uppercase; }
+  .lo-idline { display: flex; align-items: flex-end; gap: 3mm; margin: 0; height: 9mm; font: 700 11pt Georgia, serif; }
+  .lo-idline span { flex: 1; border-bottom: 0.4mm dotted #14203f; margin-bottom: 1.2mm; }
+  .lo-idsign { margin: 2.5mm 0 0; font-size: 8pt; color: #1f7a4d; font-style: italic; text-align: right; }
+  .lo-rules { margin: 0; padding: 0; list-style: none; font-size: 10pt; }
+  .lo-rules li { position: relative; padding-left: 7mm; margin-bottom: 1.3mm; }
+  .lo-rules li::before { content: "★"; position: absolute; left: 0; top: -.2mm; color: #c9a24a; font-size: 13pt; line-height: 1; }
+  .lo-trackbox { margin-top: auto; border: 0.5mm solid #34467e; border-radius: 4mm; padding: 2mm 5mm 3mm; background: #f2f5fc; }
+  .lo-tracktitle { margin: 0 0 1mm; font: 700 12pt Georgia, serif; color: #8e1b23; text-align: center; }
+  .lo-trackrow { display: flex; align-items: center; gap: 4mm; padding: 0.8mm 0; border-bottom: 0.3mm dashed #c9d1ea; }
+  .lo-trackrow:last-child { border-bottom: 0; }
+  .lo-trackrow span { flex: 1; font-weight: 800; font-size: 11pt; }
+  .lo-tbulb { width: 9mm; height: auto; }
+
+  /* The buildings: a banner for each building and a card for each repair. */
+  .lo-room { page: lo-room; break-before: page; }
+  .lo-roomhead > div { flex: 1; }
+  .lo-hang { width: 22mm; height: auto; align-self: flex-start; margin: -2mm 0 -9mm; }
+  .lo-roomhead { position: relative; display: flex; align-items: center; gap: 4mm; padding: 2mm 5mm; border-radius: 4mm; background: var(--rc); color: #fff; border-bottom: 1.4mm solid #ffd35a; }
+  .lo-roomicon { width: 12mm; height: 12mm; flex: none; }
+  .lo-roomhead small { display: block; font-size: 8.5pt; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .9; }
+  .lo-roomhead h2 { font: 700 20pt/1.1 Georgia, serif; margin: 0; color: #fff; }
+  .lo-brief { display: flex; gap: 3mm; align-items: center; margin: 2.5mm 0 3mm; padding: 1.5mm 4mm; border-radius: 3mm; background: #fff4e0; border-left: 1.4mm solid #c9a24a; font-style: italic; font-size: 10.5pt; }
+  .lo-brief p { margin: 0; }
+  .lo-mrsc { width: 11mm; height: auto; flex: none; }
+  .lo-brief b { font-style: normal; color: #8e1b23; }
+  .lo-q { break-inside: avoid; border: 0.5mm solid #1f7a4d; border-radius: 4mm; padding: 0 4mm 2mm; margin-bottom: 3mm; position: relative; }
+  .lo-qhead { display: flex; align-items: center; gap: 2mm; margin: 0 -4mm 2.5mm; padding: 1.2mm 4mm; background: #fdecec; border-bottom: 0.4mm solid #1f7a4d; border-radius: 3.5mm 3.5mm 0 0; }
+  .lo-holly { width: 8mm; height: auto; flex: none; }
+  .lo-qnum { font: 700 13pt Georgia, serif; color: #8e1b23; }
+  .lo-qtopic { font-size: 8.5pt; font-weight: 700; color: #1f7a4d; margin-left: auto; text-transform: uppercase; letter-spacing: .04em; }
+  .lo-q p { margin: 0 0 2mm; }
+  .lo-formula { font-size: 15pt; margin: 3mm 0 3mm 8mm !important; }
+  .lo-pipsays { display: flex; gap: 3mm; align-items: center; border: 0.4mm dashed #1f7a4d; border-radius: 3mm; padding: 1.5mm 3mm; margin: 0 0 2mm; background: #f3faf5; }
+  .lo-pipsays p { margin: 0 !important; }
+  .lo-pipicon { width: 10mm; height: auto; flex: none; }
+  .lo-dots { border-bottom: 0.4mm dotted #000; height: 9mm; margin-bottom: 3mm; }
+  .lo-help { display: flex; gap: 3mm; align-items: flex-start; margin: 1.5mm 0 1mm; padding: 1.5mm 3mm; border-radius: 3mm; background: #eaf5fd; border: 0.3mm solid #8fc4e8; font-size: 10pt; }
+  .lo-help p { margin: 0 0 1mm; }
+  .lo-percy { width: 10mm; height: auto; flex: none; }
+  .lo-help ol { margin: 0; padding-left: 5mm; }
+  .lo-help li { margin: 0; line-height: 7.6mm; }
+  .lo-blank { display: inline-block; width: 22mm; height: 6mm; vertical-align: -1mm; border-bottom: 0.4mm dotted #14203f; margin: 0 1mm; }
+  .lo-stamp { break-inside: avoid; display: flex; align-items: center; gap: 6mm; margin-top: 2mm; padding: 3mm 5mm; border: 0.5mm dashed #c9a24a; border-radius: 4mm; background: #fffaf0; font-size: 10pt; }
+  .lo-stamp > div { flex: 1; }
+  .lo-stamp b { font: 700 12pt Georgia, serif; color: #8e1b23; }
+  .lo-stampring { flex: none; width: 26mm; height: 26mm; border-radius: 50%; border: 0.6mm dashed #8e1b23; display: grid; place-items: center; text-align: center; font: italic 8pt Georgia, serif; color: #b98a8a; padding: 3mm; box-sizing: border-box; }
+  .lo-answer { display: flex; justify-content: flex-end; align-items: center; gap: 3mm; font-weight: 800; }
+  .lo-anslabel { color: #8e1b23; }
+  .lo-fusebox { display: inline-block; width: 50mm; height: 10mm; border: 0.5mm solid #14203f; border-radius: 2mm; background: linear-gradient(90deg, #c9ced8 0 5mm, #fff 5mm calc(100% - 5mm), #c9ced8 calc(100% - 5mm)); }
+  .lo-table { border-collapse: collapse; margin: 1mm 0 3mm; }
+  .lo-table th, .lo-table td { border: 0.3mm solid #000; padding: 1.5mm 4mm; text-align: center; }
+  .lo-table td:empty { min-width: 18mm; }
+  .lo-table th { background: #e8f2ec; }
+  .lo-graph svg { display: block; margin: 2mm 0; }
+
+  /* The teacher's answers. */
+  .lo-answers h1 { font: 700 20pt/1.1 Georgia, serif; color: #8e1b23; margin: 0 0 3mm; }
+  .lo-answers h2 { font: 700 13pt/1.2 Inter, Arial, sans-serif; margin: 4mm 0 1mm; break-after: avoid; }
+  .lo-anstable { width: 100%; font-size: 9pt; break-inside: avoid; }
+  .lo-anstable td { text-align: left; padding: 1mm 2mm; }
+  .lo-frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 .15em; }
+  .lo-frac > span:first-child { border-bottom: 0.3mm solid currentColor; padding: 0 .2em; }
+  .lo-frac > span { line-height: 1.25; }
+}

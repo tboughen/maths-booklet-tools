@@ -121,6 +121,7 @@ type SiteSectionId = (typeof siteSections)[number]["id"];
 export const liveToolLinks = [
   { id: "nets", name: "Folding nets", href: `${pageHref("live-tools")}?live=nets`, short: "Fold a net and see if it makes the solid" },
   { id: "graph", name: "Straight-line graphs", href: `${pageHref("live-tools")}?live=graph`, short: "y = mx + c with sliders and a table" },
+  { id: "escape", name: "Christmas escape room", href: `${pageHref("live-tools")}?live=escape`, short: "Lights Out at the North Pole: Year 11 Higher or Foundation tier, on the board" },
 ] as const;
 /**
  * The four hubs of Home and the top bar (Tim, 5 Dec 2026): the pages used most, each holding the quieter
