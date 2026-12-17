@@ -104,14 +104,18 @@ test("wet ink crossing earlier ink looks as it will once the pen lifts", async (
 // The system ink trail (Tim, 17 Dec 2026): after each plain pen event is drawn, the browser is told where the ink ends,
 // in the pen's colour and width; never for the highlighter, a sparkle pen or with the trail off. The browser's own
 // guesses ahead are not drawn then, as the system draws to the pen itself.
-for (const [query, expected] of [["", "pen"], ["?pen=highlighter", "none"], ["?pen=rainbow", "none"], ["?trail=off", "none"]] as const) {
-  test(`the system ink trail ${expected === "pen" ? "follows a plain pen" : `is not used for ${query.slice(1)}`}`, async ({ page, context }) => {
-    await page.addInitScript(() => {
+const trailCases = [["", "pen", "Windows"], ["?pen=highlighter", "none", "Windows"], ["?pen=rainbow", "none", "Windows"], ["?trail=off", "none", "Windows"], ["", "none", "macOS"]] as const;
+for (const [query, expected, platform] of trailCases) {
+  test(`the system ink trail ${expected === "pen" ? "follows a plain pen" : `is not used ${query ? `for ${query.slice(1)}` : `on ${platform}, which draws none`}`}`, async ({ page, context }) => {
+    await page.addInitScript((platform) => {
       const calls: { color: string; diameter: number; trusted: boolean }[] = [];
       (window as unknown as { __trail: typeof calls }).__trail = calls;
       const presenter = { updateInkTrailStartPoint: (event: PointerEvent, style: { color: string; diameter: number }) => { calls.push({ ...style, trusted: event.isTrusted }); } };
       Object.defineProperty(navigator, "ink", { value: { requestPresenter: async () => presenter }, configurable: true });
-    });
+      // Only Windows and ChromeOS draw the trail; the test machine stands in for the platform.
+      Object.defineProperty(navigator, "userAgentData", { value: { platform }, configurable: true });
+      if (platform === "Windows") Object.defineProperty(navigator, "userAgent", { value: `${navigator.userAgent} (Windows NT 10.0)`, configurable: true });
+    }, platform);
     await page.goto(`/pen-lab${query}`);
     await expect(page.getByRole("heading", { name: "Pen lab" })).toBeVisible();
     const cdp = await context.newCDPSession(page);
@@ -125,7 +129,7 @@ for (const [query, expected] of [["", "pen"], ["?pen=highlighter", "none"], ["?p
     const calls = await page.evaluate(() => (window as unknown as { __trail: { color: string; diameter: number; trusted: boolean }[] }).__trail);
     if (expected === "none") { expect(calls).toHaveLength(0); return; }
     expect(calls.length).toBeGreaterThan(10);
-    // The lab's pen: #1b1b1b, size 2 at 100% (a fast stroke's width, 0.72 of the size, in CSS pixels).
-    for (const c of calls) { expect(c.color).toBe("#1b1b1b"); expect(c.trusted).toBe(true); expect(c.diameter).toBeCloseTo(1.44, 1); }
+    // The lab's pen: #1b1b1b, size 2 at 100% (a fast stroke's width, 0.72 of the size, plus the half-pixel edge, in CSS pixels).
+    for (const c of calls) { expect(c.color).toBe("#1b1b1b"); expect(c.trusted).toBe(true); expect(c.diameter).toBeCloseTo(1.94, 1); }
   });
 }

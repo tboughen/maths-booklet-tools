@@ -134,14 +134,16 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // stroke more often than the screen can show it.
     let wetFrame = 0, wetDirty = false;
     const paintWet = () => {
+      // The event is taken first, so a stroke that ended before its frame leaves none for the next stroke to start from.
+      const event = trailEvent; trailEvent = undefined;
       if (!(current?.tool === "draw" && onWet(current))) return;
       wet?.draw(pendingStroke(current));
-      const event = trailEvent; trailEvent = undefined;
       const s = live.current.settings;
       if (event && trail && current.kind === "pen" && !current.ruled && !current.predicted.length) {
         // Page units to CSS pixels, as the ink layer stretches its view box over its box.
         const k = el.getBoundingClientRect().width / (el.viewBox.baseVal?.width || 1);
-        trail.trail(event, s.penColour, s.penSize * TRAIL_WIDTH * k);
+        // The drawn outline also has a half-pixel edge (wetInk.ts), so the trail is as wide.
+        trail.trail(event, s.penColour, s.penSize * TRAIL_WIDTH * k + 0.5);
       }
       penProbe()?.drawn();
     };
@@ -359,7 +361,10 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       // After a held Shift the stroke goes back to freehand.
       if (changed || current.ruled) {
         penProbe()?.moved(event, events.length ? events : [event], ahead);
-        trailEvent = free ? event : undefined;
+        // The trail starts where the wet stroke ends: only when the pen's own position was captured as the stroke's end
+        // (a reading too close to the last point is skipped, and the trail would start past the ink).
+        const tip = next[next.length - 1], last = points[points.length - 1];
+        trailEvent = free && next !== current.points && tip[0] === last[0] && tip[1] === last[1] ? event : undefined;
         put({ ...current, points: next, ruled: false, predicted });
       }
       // If the pen comes to rest, take the guess away rather than leave it overshooting until the pen lifts.
@@ -371,7 +376,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     };
     const up = (event: PointerEvent) => {
       if (!current || event.pointerId !== current.id) return;
-      const done = current; set(undefined);
+      const done = current; set(undefined); trailEvent = undefined;
       if (done.tool === "draw") penProbe()?.lifted();
       clearTimeout(hold);
       try { el.releasePointerCapture(event.pointerId); } catch { /* Capture is optional. */ }
@@ -431,7 +436,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
       el.removeEventListener(INK_ADD, added);
       window.removeEventListener(SHAPE_EVENT, dropShape);
       setDraft(undefined);
-      cancelAnimationFrame(wetFrame);
+      cancelAnimationFrame(wetFrame); trailEvent = undefined;
       clearWet(canvas);
     };
   }, [active, sparkleId, dryOnly, noTrail]);

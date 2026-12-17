@@ -20,8 +20,21 @@ export interface DelegatedInk {
   trail(event: PointerEvent, colour: string, diameter: number): void;
 }
 
-/** A pen colour the trail can draw: an opaque `#rgb` or `#rrggbb` (a sparkle pen's colour is its name). */
-export const trailColour = (colour: string) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(colour);
+/**
+ * A pen colour the trail can draw: an opaque `#rgb` or `#rrggbb` (a sparkle pen's colour is its name). Not white: the
+ * page's ink multiplies with the page, so white ink only covers earlier ink, but the trail would paint white over the
+ * printed page.
+ */
+export const trailColour = (colour: string) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(colour) && !/^#(?:fff|ffffff)$/i.test(colour);
+
+/**
+ * Chromium offers `navigator.ink` on every desktop and on Android, but only Windows and ChromeOS draw the trail; elsewhere
+ * the browser's guesses ahead must stay, or the change would only add lag.
+ */
+const drawsTrail = () => {
+  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform;
+  return platform ? /^(?:Windows|Chrome OS)$/i.test(platform) : /Windows|CrOS/.test(navigator.userAgent);
+};
 
 /**
  * Asks for a presenter whose trail is clipped to `area` (the wet ink canvas, which covers the part of the page in
@@ -30,7 +43,7 @@ export const trailColour = (colour: string) => /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i
 export function delegatedInk(area: Element | null, off = false): DelegatedInk {
   let presenter: InkPresenter | undefined;
   const ink = (navigator as Navigator & { ink?: Ink }).ink;
-  if (!off && area && ink?.requestPresenter) {
+  if (!off && area && ink?.requestPresenter && drawsTrail()) {
     ink.requestPresenter({ presentationArea: area }).then(p => { presenter = p; }, () => { /* No trail: wet ink alone. */ });
   }
   return {
