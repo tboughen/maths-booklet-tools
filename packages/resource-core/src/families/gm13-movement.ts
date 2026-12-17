@@ -651,7 +651,7 @@ export const findCentre: QuestionFamily<EnlargeValues> = {
       .map((r) => ({ kind: "segment", start: r.start, end: r.end, strokeStyle: "dashed", answerOnly: true }));
     return card([
       grid(FIRST_QUADRANT, [shapeObject("A", a, { shaded: true }), shapeObject("B", b, { shaded: true }), ...help, ...rays, { kind: "point", position: v.centre, answerOnly: true }]),
-      beside(`Shape B is an enlargement of shape A with scale factor ${fracText(v.k)}. Find the coordinates of the${NB}centre${NB}of${NB}enlargement.`),
+      beside(`Shape B is an enlargement of shape A with scale factor ${fracText(v.k)}. Find the coordinates of the centre of the enlargement.`),
       coordinateLine(v.centre),
     ]);
   },

@@ -170,8 +170,11 @@ describe("sign-off round 1 fixes (17 Dec 2026)", () => {
     for (const f of [transformations, enlargeFraction, scaleFactor, findCentre] as QuestionFamily<unknown>[])
       for (const l of f.levels) expect(`${l.name} ${l.adds}`).not.toMatch(/[{}]/);
   });
-  it("GM13.04 keeps 'centre of enlargement.' together, so no word is left alone on a line", () => {
-    expect(texts(makeQuestion(findCentre, 1, "w").card).join(" ")).toContain("centre\u00a0of\u00a0enlargement.");
+  it("GM13.04's question wraps beside the grid with no word alone and no line that cannot break (round 2)", () => {
+    // "…coordinates of the / centre of / the enlargement." at the review sheet's width (checked with pdftotext -bbox).
+    const t = texts(makeQuestion(findCentre, 1, "w").card).join(" ");
+    expect(t).toMatch(/Find the coordinates of the centre of the\u00a0enlargement\.$/);
+    expect(t.replace(/the\u00a0enlargement\.$/, "")).not.toContain("\u00a0");
   });
 });
 
