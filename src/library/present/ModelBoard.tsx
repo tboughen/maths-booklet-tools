@@ -55,10 +55,20 @@ export type ModelEngine = {
   /** Every level of the family, easiest first; `usable` those this launch's layout can hold. */
   levels: { level: number; name: string }[]; usable: number[];
   /** The level of the launch's own whiteboard n (1-based). */ levelOf: (n: number) => number | null;
-  /** Another whiteboard at a level, never one with these keys; null if none can be made. */
-  another: (level: number, avoid: string[]) => { pictures: ModelPictures; key: string; seed: string } | null;
+  /** Another whiteboard at a level, never one with these keys, at a help level; null if none can be made. */
+  another: (level: number, avoid: string[], help?: Help) => MadeBoard | null;
+  /**
+   * Less help (Tim, 17 Dec 2026): the help the whiteboards print and the levels of help below it, when the family has
+   * them; null for no Less help. `same` makes saved whiteboard n again, `remade` one made here, at another help.
+   */
+  helps: { own: Help; less: Help[] } | null;
+  same: (n: number, help: Help) => MadeBoard | null;
+  remade: (seed: string, level: number, help: Help) => MadeBoard | null;
 };
-type Extra = { pictures: ModelPictures; key: string; seed: string; level: number };
+/** How much help a whiteboard prints: all of it, headings only, none. */
+export type Help = "full" | "frame" | "none";
+type MadeBoard = { pictures: ModelPictures; key: string; seed: string };
+type Extra = MadeBoard & { level: number; help?: Help };
 /** The ink of whiteboards made on the spot, for the pen bar: it never joins the class ink or its undo history. */
 export type LocalInk = { hasInk: boolean; canUndo: boolean; undo: () => void; clear: () => void };
 
@@ -100,7 +110,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
   const whiteboards = saved + extras.length;
   const extraOf = (k: ModelKey) => { const m = /^b?[yw](\d+)$/.exec(k); return m && Number(m[1]) > saved ? extras[Number(m[1]) - saved - 1] : undefined; };
   const isLocal = (k: ModelKey) => { const m = /^b?[yw](\d+)$/.exec(k); return !!m && Number(m[1]) > saved; };
-  const inkKey = (k: ModelKey) => (isLocal(k) ? `local|${k}|${extraOf(k)?.seed ?? ""}` : savedInkKey(k));
+  const inkKey = (k: ModelKey) => { const x = extraOf(k); return isLocal(k) ? `local|${k}|${x?.seed ?? ""}${x?.help ? `|${x.help}` : ""}` : savedInkKey(k); };
   const strokes = (key: string) => (key.startsWith("local|") ? localInk[key] ?? [] : savedStrokes(key));
   const setLocal = (key: string, s: Stroke[]) => {
     setLocalUndo((u) => [...u, { key, before: localInk[key] ?? [] }]);
@@ -192,20 +202,38 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
   const boardLevel = (l: number) => usable.indexOf(l) + 1;
   // Another whiteboard at a level, added after the last and shown; never a repeat of one made here already, until
   // every question that level can make on this layout has been shown: then they come round again, and the board says so.
+  const showingExtra = wb > saved ? extras[wb - saved - 1] : undefined;
+  // The help the board's new whiteboards print: the booklet's own until the teacher takes some away (Less help).
+  const [help, setHelp] = useState<Help | undefined>(undefined);
+  const helps = engine?.helps ?? null;
+  const helpNow = showingExtra ? showingExtra.help ?? helps?.own : helps?.own;
+  const show = (made: MadeBoard, level: number, madeHelp: Help | undefined) => {
+    const n = saved + extras.length + 1;
+    setExtras((o) => [...o, { ...made, level, ...(madeHelp && madeHelp !== helps?.own ? { help: madeHelp } : {}) }]);
+    setSteps((s) => ({ ...s, [`y${n}`]: 0 }));
+    setWb(n); setFocus(`y${n}`);
+  };
   const makeAnother = (level: number) => {
-    let made = engine?.another(level, extras.map((x) => x.key));
+    let made = engine?.another(level, extras.map((x) => x.key), help);
     let note = "";
     if (!made) {
-      const showing = wb > saved ? extras[wb - saved - 1]?.key : undefined;
-      made = engine?.another(level, showing ? [showing] : []) ?? null;
+      made = engine?.another(level, showingExtra ? [showingExtra.key] : [], help) ?? null;
       note = made ? "All used: starting again" : "None at this level";
     }
     setMadeError(note);
-    if (!made) return;
-    const n = saved + extras.length + 1;
-    setExtras((o) => [...o, { ...made, level }]);
-    setSteps((s) => ({ ...s, [`y${n}`]: 0 }));
-    setWb(n); setFocus(`y${n}`);
+    if (made) show(made, level, help);
+  };
+  // Less help: the question showing made again with less on the page (headings only, then none), the same numbers when
+  // the engine saved its seed, otherwise a new question at that level. At no help, Full help puts it all back. New
+  // whiteboards (Another one, Easier, Harder) keep the help chosen.
+  const lessIndex = helps && helpNow ? helps.less.indexOf(helpNow) + 1 : 0;
+  const nextHelp: Help | undefined = !helps || levelNow == null ? undefined : lessIndex < helps.less.length ? helps.less[lessIndex] : helps.own;
+  const changeHelp = (to: Help) => {
+    if (levelNow == null) return;
+    const made = (showingExtra ? engine?.remade(showingExtra.seed, showingExtra.level, to) : engine?.same(wb, to)) ?? engine?.another(levelNow, extras.map((x) => x.key), to) ?? null;
+    setMadeError(made ? "" : "None with this help");
+    setHelp(to === helps?.own ? undefined : to);
+    if (made) show(made, levelNow, to);
   };
   const levelName = (l: number) => engine?.levels.find((x) => x.level === l)?.name ?? "";
   const levelControl = engine && levelNow != null && (
@@ -220,6 +248,12 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
   const [readyTick, setReadyTick] = useState(0);
   const canReady = boards && !!get(`y${wb}`)?.frames.some((f) => f.moves?.moves.some((m) => m.kind === "measure"));
   const readyButton = canReady && <button type="button" className="present-model-button" title="Put the ruler and compasses ready for this question's first arcs" onClick={() => setReadyTick((t) => t + 1)}>Tools ready</button>;
+  const helpWords: Record<Help, string> = { full: "all the help", frame: "headings only", none: "no help" };
+  const helpButton = nextHelp && helps && (
+    <button type="button" className="present-model-button" title={`This question again with ${helpWords[nextHelp]}`} onClick={() => changeHelp(nextHelp)}>
+      {nextHelp === helps.own ? "Full help" : "Less help"}
+    </button>
+  );
   const anotherButton = engine && levelNow != null && <button type="button" className="present-model-button" title="Another whiteboard at this level" disabled={!usable.includes(levelNow)} onClick={() => makeAnother(levelNow)}><RefreshCw size={16} aria-hidden="true" />Another one</button>;
 
   return (
@@ -244,7 +278,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
               <ModelCardView key={isWb ? "y" : k} cardKey={k} head={head} pictures={get(k)} at={steps[k] ?? 0} colour={colour} next={isWb ? "Show next" : "Next step"}
                 onStep={(by) => step(k, by)} onFocus={() => setFocus(k)}
                 pager={isWb ? { at: n, of: whiteboards, go: (to) => { setWb(to); setFocus(`y${to}`); setMadeError(""); } } : undefined}
-                extra={isWb && (anotherButton || madeError || readyButton) ? <>{readyButton}{anotherButton}{madeError && <span className="present-model-note" role="status">{madeError}</span>}</> : undefined}
+                extra={isWb && (anotherButton || madeError || readyButton || helpButton) ? <>{readyButton}{helpButton}{anotherButton}{madeError && <span className="present-model-note" role="status">{madeError}</span>}</> : undefined}
                 strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} tools={tools} ready={isWb ? readyTick : 0} />
             );
           })}

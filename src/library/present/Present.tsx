@@ -109,15 +109,18 @@ function lessonLaunches(core: Core, source: LaunchSource, eng?: EngineCore) {
   const engine = (index: number): ModelEngine | undefined => {
     if (engines.has(index)) return engines.get(index);
     const launch = source.launches[index], found = eng && launch ? eng.launchFamily(launch) : null;
+    const drawn = (w: ReturnType<EngineCore["anotherWhiteboard"]>) => {
+      const pictures = w && launch && core.modelPictures(source, launch.lesson, launch.section, w.card, false);
+      return w && pictures ? { pictures, key: w.key, seed: w.ref.seed } : null;
+    };
     const made: ModelEngine | undefined = !eng || !launch || !found ? undefined : {
       levels: found.levels.map((l) => ({ level: l.level, name: l.name })),
       usable: eng.launchLevels(launch).map((l) => l.level),
       levelOf: (n) => eng.whiteboardLevel(launch, n),
-      another: (level, avoid) => {
-        const w = eng.anotherWhiteboard(launch, level, avoid);
-        const pictures = w && core.modelPictures(source, launch.lesson, launch.section, w.card, false);
-        return w && pictures ? { pictures, key: w.key, seed: w.ref.seed } : null;
-      },
+      another: (level, avoid, help) => drawn(eng.anotherWhiteboard(launch, level, avoid, undefined, help)),
+      helps: eng.launchHelps(launch),
+      same: (n, help) => drawn(eng.sameWhiteboard(launch, n, help)),
+      remade: (seed, level, help) => drawn(launch.made ? eng.remadeWhiteboard(launch, { family: launch.made.family, version: launch.made.version, level, seed }, help) : null),
     };
     engines.set(index, made);
     return made;
