@@ -30,21 +30,31 @@ export function sampleSheet<V>(family: QuestionFamily<V>, options: SheetOptions 
   const per = options.perLevel ?? 40;
   const lesson = a7Booklet.document.lessons[0];
   // A section holds at most 16 cards, so each level's samples go in sections of 10 (16 for many levels).
-  const size = sheetSectionSize(family.levels.length, per);
-  const sections = family.levels.flatMap((l) => {
-    const cards = Array.from({ length: per }, (_, i) => {
-      const seed = `${options.seedPrefix ?? "sheet"}-${l.level}-${i + 1}`;
-      const q = makeQuestion(family, l.level, seed, { template: options.templates?.[l.level] });
+  // Each other card form's level is one more group of sections: the size counts them so the lesson keeps to 20.
+  const formLevels = (family.forms ?? []).reduce((t, f) => t + f.levels.length, 0);
+  const size = sheetSectionSize(family.levels.length + formLevels, per);
+  const prefix = options.seedPrefix ?? "sheet";
+  const levelSections = (l: (typeof family.levels)[number], template: Card | undefined, seedPrefix: string, columns: 1 | 2, form = "") => {
+    // A form's level prints one section (its first `size` samples): the family's own card has the full count.
+    const count = form ? Math.min(per, size) : per;
+    const cards = Array.from({ length: count }, (_, i) => {
+      const seed = `${seedPrefix}-${l.level}-${i + 1}`;
+      const q = makeQuestion(family, l.level, seed, { template });
       return { ...q.card, title: `Level ${l.level} · seed ${seed}` };
     });
-    return Array.from({ length: Math.ceil(per / size) }, (_, k) => ({
+    return Array.from({ length: Math.ceil(count / size) }, (_, k) => ({
       kind: "practice" as const,
-      title: `${levelLabel(family, l.level)}: ${l.name}${per > size ? ` (${k + 1})` : ""}`,
+      title: `${levelLabel(family, l.level)}: ${l.name}${form}${count > size ? ` (${k + 1})` : ""}`,
       instruction: l.adds,
-      columns: family.columns ?? 2,
+      columns,
       cards: cards.slice(k * size, k * size + size),
     }));
-  });
+  };
+  // The family's own cards a level, then each other card form's (QuestionFamily.forms), in that form's columns.
+  const sections = [
+    ...family.levels.flatMap((l) => levelSections(l, options.templates?.[l.level], prefix, family.columns ?? 2)),
+    ...(family.forms ?? []).flatMap((f) => family.levels.filter((l) => f.levels.includes(l.level)).flatMap((l) => levelSections(l, f.template, `${prefix}-${f.name}`, f.columns, ` (${f.name} card)`))),
+  ];
   return validateBooklet({
     ...a7Booklet,
     document: {

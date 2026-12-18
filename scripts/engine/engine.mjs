@@ -6,9 +6,10 @@
 //   node scripts/engine/engine.mjs make < request.json         cards for a request (below), as JSON on stdout
 //   node scripts/engine/engine.mjs sheet <family> <out.pdf> [perLevel] [templates.json]
 //                                                              a family's sample sheet (answers showing)
-//   node scripts/engine/engine.mjs signoff <family|all> <outDir> [--year N] [--samples N] [templates.json]
+//   node scripts/engine/engine.mjs signoff <family|all> <outDir> [--year N] [--samples N] [--blind-seed P] [templates.json]
 //                                                              automated sign-off, stage 1 (checks) + the blind and
 //                                                              review sheets; see docs/content/QUESTION-ENGINE.md
+//                                                              (--blind-seed: a later round's solver gets new seeds)
 //   node scripts/engine/engine.mjs signoff-compare <outDir>    stage 2: solver-answers.json against the hidden key
 //   node scripts/engine/engine.mjs signoff-record <outDir>     stage 3: review.json in, signoffs.json record out
 //   node scripts/engine/engine.mjs boards <source.json> [out.json]
@@ -153,7 +154,7 @@ if (cmd === "list") {
     writeFileSync(join(dir, "report.md"), e.reportMarkdown(report) + "\n");
     if (!flags["no-pdf"]) {
       // Blind sheet (pupil copy, Q1..Qn, no levels or seeds) for the solver; the key stays out of its folder.
-      const blind = e.blindSheet(f, { perLevel: flags.blind ? Number(flags.blind) : 5, templates, year: flags.year ? Number(flags.year) : undefined });
+      const blind = e.blindSheet(f, { perLevel: flags.blind ? Number(flags.blind) : 5, templates, year: flags.year ? Number(flags.year) : undefined, seedPrefix: flags["blind-seed"] });
       mkdirSync(join(dir, "solver"), { recursive: true });
       writeFileSync(join(dir, "solver", "questions.pdf"), await e.worksheetPdf(e.renderBooklet(blind.booklet, { view: "pupil", style: "mathsdock" }).pages, "Questions", fonts));
       writeFileSync(join(dir, "solver-key.json"), JSON.stringify({ family: f.id, version: f.version, questions: blind.key }, null, 2) + "\n");

@@ -10,7 +10,7 @@ const MATHS_ATTR = ` font-family="'${MATHS_FONT}'" font-style="italic"`;
  * whose `frac` holds the numerator and denominator, printed one above the other; and a power
  * x^5, x^-2, x^n or x^{2n} is a raised run (`sup`), printed smaller above the baseline.
  */
-export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string }; sup?: boolean };
+export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean };
 export type Line = Run[];
 
 /** Stacked fractions: digits at this share of the body size, with this much side padding (mm). */
@@ -25,6 +25,18 @@ export const FRAC_LINE = 2.4;
 export const FRAC_FOOT = 1;
 /** {numerator/denominator}: one slash, no braces inside, up to 12 characters a side. */
 export const FRACTION = /\{([^{}/]{1,12})\/([^{}/]{1,12})\}/g;
+/**
+ * A column vector with maths notation on: [3;−2] prints as an exam paper's column vector, its two entries stacked in
+ * one pair of tall brackets (translations, GM13.01). Each entry is a number (up to three digits, optionally with up
+ * to two decimal places) or a single letter, each with an optional minus sign, so ordinary text with square
+ * brackets ([see;also], [ab;cd]) is never read as one. It is a stacked pair like a fraction (a `frac` run marked `vector`), with
+ * brackets in place of the bar, so it takes a fraction's line height everywhere.
+ */
+export const COLUMN_VECTOR = /\[([−-]?(?:\d{1,3}(?:\.\d{1,2})?|[a-z]));([−-]?(?:\d{1,3}(?:\.\d{1,2})?|[a-z]))\]/g;
+/** One column vector anywhere in a text (not global, so it is safe to `test`). */
+const HAS_VECTOR = new RegExp(COLUMN_VECTOR.source);
+/** Room each side of a column vector for its bracket (mm, at 11 pt). */
+export const VECTOR_BRACKET = 1.3;
 /** A raised power prints at this share of the text size, its baseline this share of the size up. */
 export const SUP_SCALE = 0.7;
 export const SUP_RAISE = 0.36;
@@ -55,13 +67,14 @@ const VULGAR = /[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⅑⅒]/;
 const SLASHED = /(?<![\w./{])\d+ ?\/ ?\d+(?![\w/}]|\.\d)/;
 /**
  * A fraction that will not print stacked: 1/2 or ½ typed inline, or {1/2} while maths notation is
- * off (it would print with its braces). Returns the first one found, or null.
+ * off (it would print with its braces). With maths notation off, a column vector [3;−2] is found too (it would
+ * print as typed). Returns the first one found, or null.
  */
 export function inlineFraction(source: string, maths: boolean): string | null {
   // Printed text may hold no-break spaces (keepTogether): read them as ordinary spaces.
   source = source.replace(/\u00a0/g, " ");
   const rest = maths ? source.replace(FRACTION, " ") : source;
-  const m = rest.match(SLASHED) ?? rest.match(VULGAR) ?? (maths ? null : source.match(FRACTION));
+  const m = rest.match(SLASHED) ?? rest.match(VULGAR) ?? (maths ? null : source.match(FRACTION) ?? source.match(HAS_VECTOR));
   return m ? m[0] : null;
 }
 
@@ -117,13 +130,17 @@ function plainRuns(source: string, base: FontStyle): Run[] {
 /** Bold pairs in reading order, so the closing ** of one run never pairs with the opening ** of the next. */
 const BOLD_PAIR = /\*\*((?:(?!\*\*).)+?)\*\*/g;
 const HAS_FRACTION = /\{[^{}/]{1,12}\/[^{}/]{1,12}\}/;
+/** A fraction or a column vector, in reading order. */
+const STACKED = new RegExp(`${FRACTION.source}|${COLUMN_VECTOR.source}`, "g");
 
 function fractionRuns(source: string, base: FontStyle, bold: boolean): Run[] {
   const runs: Run[] = [];
   let at = 0;
-  for (const m of source.matchAll(FRACTION)) {
+  for (const m of source.matchAll(STACKED)) {
     if (m.index > at) runs.push(...plainRuns(source.slice(at, m.index), base));
-    runs.push({ text: "", style: bold ? "bold" : "regular", frac: { num: m[1].trim(), den: m[2].trim() } });
+    const style = bold ? "bold" : "regular";
+    if (m[1] !== undefined) runs.push({ text: "", style, frac: { num: m[1].trim(), den: m[2].trim() } });
+    else runs.push({ text: "", style, frac: { num: m[3].replace(/-/g, "−"), den: m[4].replace(/-/g, "−"), vector: true } });
     at = m.index + m[0].length;
   }
   if (at < source.length) runs.push(...plainRuns(source.slice(at), base));
@@ -140,8 +157,8 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
   const runs: Run[] = [];
   let at = 0;
   for (const m of source.matchAll(BOLD_PAIR)) {
-    // A bold run without a fraction stays in the plain text, which prints its ** marks as bold.
-    if (!HAS_FRACTION.test(m[1])) continue;
+    // A bold run without a fraction or column vector stays in the plain text, which prints its ** marks as bold.
+    if (!HAS_FRACTION.test(m[1]) && !HAS_VECTOR.test(m[1])) continue;
     if (m.index > at) runs.push(...fractionRuns(source.slice(at, m.index), base, false));
     runs.push(...fractionRuns(m[1], "bold", true));
     at = m.index + m[0].length;
@@ -175,7 +192,9 @@ export const titleRuns = (source: string, maths: boolean, base: FontStyle = "bol
 export const lineRuns = (source: string, maths: boolean, base: FontStyle = "bold"): Run[] =>
   maths ? parseRuns(source, base, true) : titleRuns(source, false, base);
 /** A line's stacked fractions written flat (3/4), so a reported fraction never spills out of its one-line row. */
-export const flatFractions = (runs: Run[]): Run[] => runs.map((r) => (r.frac ? { text: `${r.frac.num}/${r.frac.den}`, style: r.style } : r));
+export const flatFractions = (runs: Run[]): Run[] => runs.map((r) => (r.frac ? { text: flatStacked(r.frac), style: r.style } : r));
+/** A fraction written flat (3/4), or a column vector written as a row in brackets ((3, −2)). */
+export const flatStacked = (f: NonNullable<Run["frac"]>) => (f.vector ? `(${f.num}, ${f.den})` : `${f.num}/${f.den}`);
 
 const textWidth = (text: string, style: FontStyle, size: number) => [...text].reduce((w, c) => w + advance(c, style), 0) * size;
 /** Letters in a fraction print in italic, as maths letters do; digits and signs stay upright. */
@@ -201,7 +220,9 @@ const fracPartWidth = (s: string, size: number, bold = false) =>
  * LibreOffice set equations with their own spacing: the layout must never under-measure a line.
  */
 export const runWidth = (r: Run, size: number) =>
-  r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD : textWidth(r.text, r.style, size) * (r.sup ? SUP_SCALE : 1);
+  r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup ? SUP_SCALE : 1);
+/** A column vector's bracket room at this text size (mm). */
+const vectorBracket = (size: number) => VECTOR_BRACKET * (size / (11 * (25.4 / 72)));
 export const lineWidth = (l: Line, size: number) => l.reduce((w, r) => w + runWidth(r, size), 0);
 export const plainWidth = (s: string, size: number, style: FontStyle = "regular") => runWidth({ text: s, style }, size);
 
@@ -337,6 +358,18 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
     // The bar overhangs the wider part by 0.4 mm each side.
     const bold = r.style === "bold";
     const half = Math.max(fracPartWidth(r.frac.num, size, bold), fracPartWidth(r.frac.den, size, bold)) / 2 + 0.4;
+    if (r.frac.vector) {
+      // A column vector: the entries centred one above the other, in tall round brackets, as exam papers print them.
+      const top = axis - 0.55, bottom = axis + 0.55 + fs * 0.728;
+      const hi = top - fs * 0.78, lo = bottom + fs * 0.22, mid = (hi + lo) / 2, b = vectorBracket(size);
+      const wide = half + b * 0.35;
+      const sw = bold || fill.toLowerCase() === ANSWER_INK ? 0.4 : 0.28;
+      const bracket = (x0: number, dir: 1 | -1) =>
+        `<path d="M ${n(x0)} ${n(hi)} Q ${n(x0 - dir * b * 0.75)} ${n(mid)} ${n(x0)} ${n(lo)}" fill="none" stroke="${fill}" stroke-width="${sw}"/>`;
+      out.push(`<g data-fraction="vector">${bracket(cx - wide, 1)}${part(r.frac.num, cx, top, bold)}${part(r.frac.den, cx, bottom, bold)}${bracket(cx + wide, -1)}</g>`);
+      at += w;
+      continue;
+    }
     // A bold fraction ("**Gradient = {1/2}**") has bold parts and a heavier bar, to match its words.
     out.push(
       `<g data-fraction="stacked">${part(r.frac.num, cx, axis - 0.55, bold)}<line x1="${n(cx - half)}" y1="${n(axis)}" x2="${n(cx + half)}" y2="${n(axis)}" stroke="${fill}" stroke-width="${bold || fill.toLowerCase() === ANSWER_INK ? 0.45 : 0.3}"/>${part(r.frac.den, cx, axis + 0.55 + fs * 0.728, bold)}</g>`,
