@@ -10,9 +10,10 @@ export const LIVE_TOOLS = [
   { id: "nets", name: "Folding nets" },
   { id: "graph", name: "Straight-line graphs" },
   { id: "escape", name: "Christmas escape room" },
+  { id: "frost", name: "Christmas puzzle quiz" },
 ] as const;
 export type LiveToolId = (typeof LIVE_TOOLS)[number]["id"];
-export type LiveState = { tool: "nets"; envelope: Envelope } | { tool: "graph"; setup: GraphSetup } | { tool: "escape" };
+export type LiveState = { tool: "nets"; envelope: Envelope } | { tool: "graph"; setup: GraphSetup } | { tool: "escape" } | { tool: "frost" };
 
 /** The cross net of a cube, one square a face: the net most lessons start from. */
 export const startNet = (): Envelope => create({ type: "cube", net: 5, side: 1 });
@@ -28,6 +29,7 @@ export function readLiveState(where: { search: string; hash: string }): LiveStat
   const params = new URLSearchParams(where.search);
   if (params.get("live") === "graph") return { tool: "graph", setup: readSetup(params) };
   if (params.get("live") === "escape") return { tool: "escape" };
+  if (params.get("live") === "frost") return { tool: "frost" };
   let envelope = startNet();
   if (where.hash.startsWith("#nets="))
     try {
@@ -42,5 +44,6 @@ export function readLiveState(where: { search: string; hash: string }): LiveStat
 export function liveStateHref(s: LiveState): string {
   if (s.tool === "graph") return `?live=graph&${writeSetup(s.setup)}`;
   if (s.tool === "escape") return "?live=escape";
+  if (s.tool === "frost") return "?live=frost";
   return `?live=nets${linkHash(s.envelope)}`;
 }
