@@ -3110,6 +3110,20 @@
    "png600": "2691x2627",
    "pixels": "2c80133e76b04209"
   },
+  "graph: graph-plain-plain-grid": {
+   "json": "7a41fa08ca726c4b",
+   "svg": "159d821d340e9d91",
+   "mm": "147x107",
+   "png600": "3472x2528",
+   "pixels": "d45503d8519264bb"
+  },
+  "graph: graph-plain-plain-grid (worked)": {
+   "json": "7a41fa08ca726c4b",
+   "svg": "159d821d340e9d91",
+   "mm": "147x107",
+   "png600": "3472x2528",
+   "pixels": "d45503d8519264bb"
+  },
   "graph: graph-plain-region": {
    "json": "d861880bf0237b6f",
    "svg": "7a7932ab8e2528dd",

@@ -61,6 +61,22 @@ export const plainGraphs: Plain<DiagramDocumentV1>[] = [
     make: () => axes(6, 6, 6, 6, [{ id: "a", kind: "polygon", name: "A", vertices: [{ x: 1, y: 1 }, { x: 3, y: 1 }, { x: 1, y: 4 }], shaded: true }]),
   },
   {
+    id: "plain-grid",
+    title: "Enlarge on a plain grid",
+    note: "A shaded shape on centimetre squares with no axes, to enlarge by scale factor 2.",
+    make: () => ({
+      ...axes(0, 14, 0, 10, [
+        {
+          id: "p",
+          kind: "polygon",
+          vertices: [{ x: 1, y: 1 }, { x: 4, y: 1 }, { x: 4, y: 2 }, { x: 2, y: 2 }, { x: 2, y: 4 }, { x: 1, y: 4 }],
+          shaded: true,
+        },
+      ]),
+      axesHidden: true,
+    }),
+  },
+  {
     id: "region",
     title: "Inequality region",
     note: "The region y ≥ 1, x < 4 and y ≤ x + 1 shaded, with its boundary lines.",
