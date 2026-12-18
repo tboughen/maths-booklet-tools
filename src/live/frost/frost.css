@@ -60,7 +60,7 @@ svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; ov
 .fw-frost.is-melted { opacity: 0; transform: scale(.35); }
 .fw-leads { fill: none; stroke: #1d1a18; stroke-width: 3; stroke-linejoin: round; }
 .fw-motif { fill: none; stroke: #1d1a18; stroke-width: 4.5; stroke-linejoin: round; transition: stroke 1s; }
-.fw-glasspanel.is-done .fw-motif { stroke: #ffd35a; animation: fw-goldlead 2.4s ease-in-out infinite alternate; }
+
 @keyframes fw-goldlead { from { stroke: #e2a92a; } to { stroke: #fff1a8; } }
 .fw-sun { mix-blend-mode: screen; transition: opacity 1.5s; animation: fw-breathe 6s ease-in-out infinite alternate; }
 @keyframes fw-breathe { from { filter: brightness(.9); } to { filter: brightness(1.15); } }
@@ -324,22 +324,19 @@ svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; ov
 .fw-stockings > g:nth-child(2) .fw-stocking { animation-delay: -2.2s; }
 @keyframes fw-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
 
-/* A finished panel comes alive. */
-.fw-k-star.is-done .fw-gem { animation: fw-gem 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
-@keyframes fw-gem { from { fill: #ffd35a; transform: scale(1); } to { fill: #fff8d6; transform: scale(1.25); } }
-.fw-k-star.is-done .fw-glass { animation: fw-twinkle 2.4s ease-in-out infinite alternate; }
-.fw-k-star.is-done g:nth-child(3n) .fw-glass { animation-delay: -.8s; }
-.fw-k-star.is-done g:nth-child(5n) .fw-glass { animation-delay: -1.6s; }
-@keyframes fw-twinkle { from { fill-opacity: .93; } to { fill-opacity: .6; } }
-.fw-k-tree.is-done .fw-bead { animation: fw-tree 1.2s steps(2) infinite; }
-.fw-k-tree.is-done .fw-bead:nth-of-type(2n) { animation-delay: -.6s; }
+/* A finished panel comes alive: its jewels of glass sparkle. */
+.fw-glasspanel.is-done .fw-glass { animation: fw-twinkle 2.6s ease-in-out infinite alternate; }
+.fw-glasspanel.is-done g:nth-child(3n) .fw-glass { animation-delay: -.9s; }
+.fw-glasspanel.is-done g:nth-child(5n) .fw-glass { animation-delay: -1.7s; }
+@keyframes fw-twinkle { from { fill-opacity: .93; } to { fill-opacity: .7; } }
+.fw-glasspanel.is-done .fw-t-gem, .fw-glasspanel.is-done .fw-t-star { animation: fw-jewel 1.4s ease-in-out infinite alternate; }
+@keyframes fw-jewel { from { fill: #ffd35a; } to { fill: #fffbe8; } }
+.fw-glasspanel.is-done .fw-t-bauble { animation: fw-tree 1.2s steps(2) infinite; }
+.fw-glasspanel.is-done g:nth-child(2n) .fw-t-bauble { animation-delay: -.6s; }
 @keyframes fw-tree { 0% { fill: #ff5a5a; } 50% { fill: #ffe066; } 100% { fill: #6ee7a0; } }
+.fw-glasspanel.is-done .fw-t-lamp { animation: fw-lampglow 1.8s ease-in-out infinite alternate; }
+@keyframes fw-lampglow { from { fill: #ffd35a; } to { fill: #fffbe8; } }
 .fw-ride { opacity: 0; }
 .fw-k-sleigh.is-done .fw-ride { animation: fw-ride 7s linear infinite; }
 @keyframes fw-ride { 0% { opacity: 1; transform: translate(-140px, 30px); } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(240px, -60px); } }
-.fw-k-village.is-done .fw-lamp { animation: fw-lampglow 1.8s ease-in-out infinite alternate; }
-@keyframes fw-lampglow { from { fill: #ffd35a; } to { fill: #fff6cf; filter: drop-shadow(0 0 8px #ffd35a); } }
-.fw-hat { transform-box: fill-box; transform-origin: bottom left; }
-.fw-k-snowman.is-done .fw-hat { animation: fw-hat 3s ease-in-out infinite; }
-@keyframes fw-hat { 0%, 60%, 100% { transform: rotate(0); } 70%, 85% { transform: rotate(-14deg) translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .fw-glasspanel *, .fw-bulb ellipse, .fw-stocking, .fw-ride { animation: none !important; } }

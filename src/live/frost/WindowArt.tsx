@@ -200,8 +200,7 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
               if (!isLit.has(key)) return null;
               return (
                 <g key={key}>
-                  <path d={path(pane.pts)} fill={pane.bg} className="fw-glass" />
-                  {pane.pieces.map((piece, j) => <path key={j} d={path(piece.pts)} fill={piece.glass} className="fw-glass" />)}
+                  <path d={path(pane.pts)} fill={pane.glass} className={pane.tag ? `fw-glass fw-t-${pane.tag}` : "fw-glass"} />
                   <path d={path(pane.rim)} fill="none" stroke={TEAMS[pane.team].colour} className="fw-rim" />
                 </g>
               );
