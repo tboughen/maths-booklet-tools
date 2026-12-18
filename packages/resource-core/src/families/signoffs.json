@@ -343,18 +343,18 @@
   },
   "gm13.01-transformations": {
     "version": 1,
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "checks": {
       "passed": true,
-      "flags": 0
+      "flags": 3
     },
     "solver": {
-      "agreed": 4,
-      "compared": 25
+      "agreed": 2,
+      "compared": 40
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-17"
+      "reviewer": "Claude Opus 5.5, 2026-12-18"
     },
     "forTim": []
   },
@@ -377,35 +377,35 @@
   },
   "gm13.03-scale-factor": {
     "version": 1,
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "checks": {
       "passed": true,
-      "flags": 0
+      "flags": 4
     },
     "solver": {
-      "agreed": 15,
-      "compared": 15
+      "agreed": 20,
+      "compared": 20
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-17"
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-18"
     },
     "forTim": []
   },
   "gm13.04-find-centre": {
     "version": 1,
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "checks": {
       "passed": true,
       "flags": 0
     },
     "solver": {
-      "agreed": 15,
-      "compared": 15
+      "agreed": 25,
+      "compared": 25
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-17"
+      "reviewer": "Claude Opus 5.5, 2026-12-18"
     },
     "forTim": []
   },
