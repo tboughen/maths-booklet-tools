@@ -97,8 +97,9 @@ correct answer melts one pane in the team's colour, light comes through as the w
   string) at either of two melting stations, any time, any slots. Each letter is checked on its own; a wrong letter
   frosts that slot for 15 seconds. No try limit.
 - The window (windowArt.ts) is a rose and three lancets (plus a snowman panel for round 5), cut into teams x 12 panes
-  a panel. Each pane has its own stained-glass colour in a picture; a melting pane flashes its team's colour and keeps
-  a thin rim of it. Light shows through clear glass, blooms over the leading and spills round the frame; the garland's
+  a panel the way a glazier would (glassCut.ts): the picture is drawn in black lead first, then each part of it and
+  the sky round it is cut into panes, so no pane crosses a line of the picture. A melting pane flashes its team's
+  colour and keeps a thin rim of it. Light shows through clear glass, blooms over the leading and spills round the frame; the garland's
   bulbs light as the window clears; a finished panel comes alive. Teacher controls: clock, time and target, undo,
   sound, full screen, set up, new game, per-round grid.
 
