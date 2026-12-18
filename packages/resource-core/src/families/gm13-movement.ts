@@ -18,10 +18,20 @@
  *
  * Column vectors print as exam papers print them: "[3;−2]" is the booklet renderer's column vector (text.ts).
  * The cards are big drawings, one across the page (`columns: 1`); there is no starter form (a 12 cm grid fits no slot).
+ *
+ * 18 Dec 2026 (GM13 lesson reviews; still v1, never live): no shape corner, image corner or marked centre lies on the grid's outer lines
+ * (booklet rule P9: an outer line that is an axis is fine, so a centre at O stays). Template options (no new version
+ * needed for them: the default card is unchanged):
+ * - `size: "compact"`: a smaller grid (7 squares across, 1 cm squares as always) with the question below it, so the
+ *   card fits half the page width and four fit on a side, two to a row (B12). The values fit that grid; each family
+ *   offers it at the levels whose shapes fit (`forms`), and refuses it at the others with the reason.
+ * - gm13.02 `help`: "full" (dashed rays from the centre to each corner of A), "frame" (the first corner's move from the
+ *   centre written, and the image's move left blank), "none". Without `help`, level 1 draws the rays and the others
+ *   draw nothing, as v1 did.
  */
 import type { Card } from "../schema";
 import { answerText, div, equals, frac, mul, add, sub, type Fraction } from "../engine/fraction";
-import type { Features, QuestionFamily } from "../engine/family";
+import type { CardForm, Features, QuestionFamily } from "../engine/family";
 import { enlargementRays, transformVertices, type Transformation } from "../../../graph-core/src/transform";
 import { card, diagram, text } from "./gm8-helpers";
 
@@ -41,6 +51,47 @@ export type Grid = { x0: number; x1: number; y0: number; y1: number };
 export const FOUR_QUADRANTS: Grid = { x0: -5, x1: 5, y0: -4, y1: 4 };
 /** GM13.02 to GM13.04's grid: the first quadrant, 12 squares across and 8 up (two cards fit a page). */
 export const FIRST_QUADRANT: Grid = { x0: 0, x1: 12, y0: 0, y1: 8 };
+/**
+ * Compact grids (`size: "compact"`): 7 squares across is the most a half-width booklet card holds (each square 1 cm, the
+ * axis numbers beside), and the height keeps the card within a quarter of a page with its question below.
+ */
+export const COMPACT_FOUR_QUADRANTS: Grid = { x0: -3, x1: 4, y0: -3, y1: 4 };
+/** GM13.02's and GM13.03's compact grid: 7 across, 6 up. */
+export const COMPACT_QUADRANT: Grid = { x0: 0, x1: 7, y0: 0, y1: 6 };
+/** GM13.04's compact grid, and GM13.02's with its frame: 7 across, 5 up (the answer lines take the rest). */
+export const COMPACT_LOW: Grid = { x0: 0, x1: 7, y0: 0, y1: 5 };
+
+// ---------------------------------------------------------------------------------------------------------------
+// Template options
+
+export type Size = "full" | "compact";
+/** The template's `size`, checked: "full" (the default) or "compact". */
+export function sizeOf(template?: Card): Size {
+  const size = (template as { size?: unknown } | undefined)?.size ?? "full";
+  if (size !== "full" && size !== "compact") throw new Error(`size is "full" or "compact", not ${JSON.stringify(size)}.`);
+  return size;
+}
+export type EnlargeHelp = "full" | "frame" | "none";
+/** gm13.02's `help`, checked: undefined when the template gives none (the level decides, as in v1). */
+export function enlargeHelpOf(template?: Card): EnlargeHelp | undefined {
+  const help = (template as { help?: unknown } | undefined)?.help;
+  if (help === undefined) return undefined;
+  if (help !== "full" && help !== "frame" && help !== "none") throw new Error(`help is "full", "frame" or "none", not ${JSON.stringify(help)}.`);
+  return help;
+}
+/** The compact form's template, as the sign-off samples it. */
+const COMPACT_TEMPLATE = { title: "", items: [], size: "compact" } as unknown as Card;
+const compactForm = (levels: number[]): CardForm[] => [{ name: "compact", template: COMPACT_TEMPLATE, columns: 2, levels }];
+/** Refuses the compact form at a level it cannot hold, with the reason. */
+function compactLevel(id: string, levels: readonly number[], level: number, why: string) {
+  if (!levels.includes(level)) throw new Error(`${id} has no compact card at level ${level} (compact levels: ${levels.join(", ")}): ${why}`);
+}
+
+/**
+ * P9: no corner or marked point on the grid's outer lines, unless that line is an axis (the first quadrant's x = 0
+ * and y = 0). Points past the outer lines are refused by the on-grid rules.
+ */
+export const onOuterLine = (p: Pt, g: Grid) => (p.x === g.x1 && g.x1 !== 0) || (p.x === g.x0 && g.x0 !== 0) || (p.y === g.y1 && g.y1 !== 0) || (p.y === g.y0 && g.y0 !== 0);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Shapes
@@ -267,7 +318,12 @@ function answerWorking(a: Pt[], m: Move, g: Grid): unknown[] {
 // ---------------------------------------------------------------------------------------------------------------
 // gm13.01-transformations
 
-export type TransformValues = { level: number; shape: string; a: Pt[]; move: Move };
+/** `g` is set only on a compact card (its grid); the full card's values are as in v1. */
+export type TransformValues = { level: number; shape: string; a: Pt[]; move: Move; g?: Grid };
+const tGrid = (v: { g?: Grid }) => v.g ?? FOUR_QUADRANTS;
+/** gm13.01's compact levels: the drawing levels. A describe card's answer line leaves too little height for a grid
+ * that shows both shapes, each in a quadrant clear of the axis numbers. */
+const T_COMPACT = [1, 2, 3];
 
 const T_LEVELS = [
   { level: 1, name: "Reflect and translate", adds: "Draw a reflection in a line x = a or y = b (the axes by name), or a translation by a column vector." },
@@ -282,23 +338,23 @@ const describes = (level: number) => level >= 4;
 /** The kinds of move a level asks for. */
 const KINDS: Record<number, Move["kind"][]> = { 1: ["reflect", "translate"], 2: ["reflect", "rotate"], 3: ["enlarge"], 4: ["reflect", "translate"], 5: ["rotate", "enlarge"] };
 
-/** A move of the kind a level asks for. */
-function drawMove(r: Parameters<QuestionFamily<unknown>["draw"]>[0], level: number, kind: Move["kind"], k = 2): Move {
+/** A move of the kind a level asks for. A compact card's moves are drawn on its smaller grid (the full card's as in v1). */
+function drawMove(r: Parameters<QuestionFamily<unknown>["draw"]>[0], level: number, kind: Move["kind"], k = 2, compact = false): Move {
   if (kind === "reflect") {
     // Level 4 describes any of the four mirrors; level 1 draws in x = a or y = b, level 2 in y = x or y = −x.
     const line = level === 1 ? r.pick(["x", "y"] as const) : level === 2 ? r.pick(["y=x", "y=-x"] as const) : r.pick(["x", "y", "x", "y", "y=x", "y=-x"] as const);
-    return { kind, line, at: line === "x" ? r.int(-3, 3) : line === "y" ? r.int(-2, 2) : 0 };
+    return { kind, line, at: line === "x" ? (compact ? r.int(-1, 2) : r.int(-3, 3)) : line === "y" ? (compact ? r.int(-1, 2) : r.int(-2, 2)) : 0 };
   }
   if (kind === "translate") {
-    const v = () => r.pick([-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]);
+    const v = () => r.pick(compact ? [-4, -3, -2, -1, 1, 2, 3, 4] : [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5]);
     return { kind, v: { x: v(), y: v() } };
   }
   if (kind === "rotate") {
-    const centre = r.chance(0.1) ? { x: 0, y: 0 } : { x: r.int(-3, 3), y: r.int(-2, 2) };
+    const centre = r.chance(0.1) ? { x: 0, y: 0 } : compact ? { x: r.int(-2, 3), y: r.int(-2, 3) } : { x: r.int(-3, 3), y: r.int(-2, 2) };
     const angle = r.chance(0.35) ? 180 : 90;
     return { kind, centre, angle, dir: r.pick(["clockwise", "anticlockwise"] as const) };
   }
-  return { kind: "enlarge", k: frac(k), centre: r.chance(0.08) ? { x: 0, y: 0 } : { x: r.int(-5, 5), y: r.int(-4, 4) } };
+  return { kind: "enlarge", k: frac(k), centre: r.chance(0.08) ? { x: 0, y: 0 } : compact ? { x: r.int(-2, 3), y: r.int(-2, 3) } : { x: r.int(-5, 5), y: r.int(-4, 4) } };
 }
 
 /** Which side of a mirror a point is: the sign of its distance (0 on the line). */
@@ -317,14 +373,18 @@ export const transformations: QuestionFamily<TransformValues> = {
   columns: 1,
   levels: T_LEVELS,
 
-  draw(r, level) {
+  draw(r, level, template) {
+    const compact = sizeOf(template) === "compact";
+    if (compact) compactLevel(transformations.id, T_COMPACT, level, "a describe card's answer line leaves too little room for both shapes.");
     // The kind stays as drawn, so each kind is as likely as the other; its details, the shape and its place are tried again.
     // An enlargement's scale factor stays as drawn too, so 3 is as likely as 2 (sign-off round 1: 3 hardly came up).
     const kind = r.pick(KINDS[level]);
-    const k = r.pick([2, 3]);
-    const g = FOUR_QUADRANTS;
+    // A compact grid holds scale factor 2 only: by 3 the image and A with the centre outside both need 6 squares.
+    const drawn = r.pick([2, 3]);
+    const k = compact ? 2 : drawn;
+    const g = compact ? COMPACT_FOUR_QUADRANTS : FOUR_QUADRANTS;
     for (let i = 0; i < 400; i++) {
-      const move = drawMove(r, level, kind, k);
+      const move = drawMove(r, level, kind, k, compact);
       // An enlargement needs a small shape for its image to fit the grid (its size alone tells it apart from the others):
       // by 3, a shape at most 2 by 1 to draw, 1 by 1 to describe (both shapes then fit in quadrants).
       const pool = move.kind === "enlarge" ? SMALL : ASYMMETRIC;
@@ -332,6 +392,8 @@ export const transformations: QuestionFamily<TransformValues> = {
         if (move.kind !== "enlarge") return true;
         const b = box(pool[n]), long = Math.max(b.x1, b.y1), short = Math.min(b.x1, b.y1);
         if (describes(level)) return k === 3 ? long === 1 : QUADRANT_SIZED.includes(n);
+        // A compact grid's image has 5 squares each way: by 3 a 1 by 1 shape, by 2 one at most 2 by 1.
+        if (compact) return k === 3 ? long === 1 : long <= 2 && short <= 1;
         return k === 3 ? long <= 2 && short <= 1 : true;
       };
       const shape = r.pick(Object.keys(pool).filter(fits));
@@ -339,7 +401,7 @@ export const transformations: QuestionFamily<TransformValues> = {
       const b = box(base);
       const at = { x: r.int(g.x0, g.x1 - b.x1), y: r.int(g.y0, g.y1 - b.y1) };
       const a = shift(base, at);
-      const v = { level, shape, a, move };
+      const v: TransformValues = compact ? { level, shape, a, move, g } : { level, shape, a, move };
       if (!transformations.problems(v, level).length) return v;
     }
     return null;
@@ -347,7 +409,8 @@ export const transformations: QuestionFamily<TransformValues> = {
 
   problems(v, level) {
     const out: string[] = [];
-    const g = FOUR_QUADRANTS, m = v.move;
+    const g = tGrid(v), m = v.move;
+    if (v.g && !T_COMPACT.includes(level)) out.push(`Level ${level} has no compact card.`);
     if (!KINDS[level].includes(m.kind)) out.push(`Level ${level} has no ${m.kind}.`);
     if (m.kind === "reflect" && (level === 1 ? !["x", "y"].includes(m.line) : level === 2 ? !["y=x", "y=-x"].includes(m.line) : false)) out.push("This level has other mirror lines.");
     if (m.kind === "reflect" && (m.line === "y=x" || m.line === "y=-x") && m.at !== 0) out.push("Diagonal mirrors are y = x and y = −x only.");
@@ -356,6 +419,10 @@ export const transformations: QuestionFamily<TransformValues> = {
     const img = imageByTool(v.a, m);
     if (!onGrid(img, g)) out.push("The image lies wholly on the grid, its corners on grid crossings.");
     if (sameSet(img, v.a)) out.push("The image is not shape A again.");
+    // P9 (18 Dec): no corner of A or its image, and no centre, on the grid's outer lines.
+    if (v.a.some((p) => onOuterLine(p, g))) out.push("No corner of shape A lies on the grid's outer lines.");
+    if (img.some((p) => onOuterLine(p, g))) out.push("No corner of the image lies on the grid's outer lines.");
+    if ((m.kind === "rotate" || m.kind === "enlarge") && onOuterLine(m.centre, g)) out.push("The centre is not on the grid's outer lines.");
     // Shape A (shaded) and a printed shape B never cover the axis numbers or sit their letter on an axis: each stays in
     // one quadrant (its edges may lie on an axis), and never sits just below the x-axis or just left of the y-axis,
     // where the numbers print. An image pupils draw is on the answers copy only, in outline, so it may cross an axis.
@@ -406,7 +473,9 @@ export const transformations: QuestionFamily<TransformValues> = {
   }),
 
   card(v) {
-    const g = FOUR_QUADRANTS;
+    const g = tGrid(v);
+    // A compact card prints its question below the grid (a half-width card has no room beside it).
+    const ask = v.g ? (t: string) => text(t) : beside;
     const A = shapeObject("A", v.a, { shaded: true });
     if (describes(v.level)) {
       const img = imageByTool(v.a, v.move);
@@ -414,15 +483,18 @@ export const transformations: QuestionFamily<TransformValues> = {
       const rays = m.kind === "enlarge" ? enlargementRays(v.a, m.centre, m.k.n / m.k.d).map((r) => ({ kind: "segment", start: r.start, end: r.end, strokeStyle: "dashed", answerOnly: true })) : [];
       return card([
         grid(g, [A, shapeObject("B", img), ...rays, ...answerWorking(v.a, v.move, g)]),
-        beside("Describe fully the single transformation that maps shape A onto shape B."),
+        ask("Describe fully the single transformation that maps shape A onto shape B."),
         line(describe(v.move)),
       ]);
     }
     return card([
       grid(g, [A, { id: "B", kind: "image", of: "A", transformation: specMove(v.move), ...imageName(imageByTool(v.a, v.move)), answerOnly: true, ...(v.move.kind === "enlarge" ? { rays: true } : {}) }, ...answerWorking(v.a, v.move, g)]),
-      beside(instruction(v.move)),
+      ask(instruction(v.move)),
     ]);
   },
+
+  checkTemplate: (template) => { sizeOf(template); },
+  forms: compactForm(T_COMPACT),
 };
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -432,7 +504,12 @@ export const transformations: QuestionFamily<TransformValues> = {
  * An enlargement with a fractional scale factor k = p/q, built so both shapes sit on grid crossings: shape A is the
  * small shape times q and its image the small shape times p, the same distance (in small-shape units) from the centre.
  */
-export type EnlargeValues = { level: number; shape: string; way: number; centre: Pt; /** Shape A's corner (0, 0) from the centre, in small-shape units. */ off: Pt; k: Fraction };
+export type EnlargeValues = {
+  level: number; shape: string; way: number; centre: Pt; /** Shape A's corner (0, 0) from the centre, in small-shape units. */ off: Pt; k: Fraction;
+  /** Set only on a compact card: its grid. The full card's values are as in v1. */
+  g?: Grid;
+};
+const eGrid = (v: { g?: Grid }) => v.g ?? FIRST_QUADRANT;
 
 export const objectOf = (v: EnlargeValues): Pt[] => shift(scale(shift(orient(SMALL[v.shape], v.way), v.off), v.k.d), v.centre);
 /** The image by the Graph tool. */
@@ -440,23 +517,36 @@ export const enlargedOf = (v: EnlargeValues): Pt[] => imageByTool(objectOf(v), {
 const enlargeMove = (v: EnlargeValues): Move => ({ kind: "enlarge", centre: v.centre, k: v.k });
 
 /** Draws an enlargement for a scale factor: the shape, the way it lies and where it is, so both shapes fit the grid. */
-function drawEnlargement(r: Parameters<QuestionFamily<unknown>["draw"]>[0], level: number, k: Fraction, centreAtO: boolean, family: QuestionFamily<EnlargeValues>, centreAnywhere = false): EnlargeValues | null {
-  const g = FIRST_QUADRANT;
+function drawEnlargement(r: Parameters<QuestionFamily<unknown>["draw"]>[0], level: number, k: Fraction, centreAtO: boolean, family: QuestionFamily<EnlargeValues>, centreAnywhere = false, compact?: Grid, separate = false): EnlargeValues | null {
+  const g = compact ?? FIRST_QUADRANT;
   const big = Math.max(k.n, k.d);
   // The scale factor stays as drawn (so each is as likely as the others); the shape and its place are tried again.
   // Shapes whose bigger copy would hardly ever fit (a 3-wide trapezium times 4) are left out.
-  const shapes = Object.keys(SMALL).filter((n) => { const b = box(SMALL[n]); return Math.max(b.x1, b.y1) * big <= 10; });
+  const room = compact ? Math.min(g.x1 - 1, g.y1 - 1) : 10;
+  // A compact card with two shapes a clear square apart (GM13.03, GM13.04) offers only shapes whose two copies and the
+  // gap fit side by side across or up the grid, so no shape hardly ever comes up (sign-off variety).
+  const across = g.x1 - 1 - g.x0, up = g.y1 - 1 - g.y0;
+  const sideBySide = (w: number, h: number) => (k.n + k.d) * w + 1 <= across && big * h <= up;
+  const shapes = Object.keys(SMALL).filter((n) => {
+    const b = box(SMALL[n]);
+    if (Math.max(b.x1, b.y1) * big > room) return false;
+    return !(compact && separate) || sideBySide(b.x1, b.y1) || sideBySide(b.y1, b.x1) || ((k.n + k.d) * b.y1 + 1 <= up && big * b.x1 <= across) || ((k.n + k.d) * b.x1 + 1 <= up && big * b.y1 <= across);
+  });
+  if (!shapes.length) return null;
   for (let i = 0; i < 200; i++) {
     const shape = r.pick(shapes);
     const way = r.int(0, 7);
     const b = box(orient(SMALL[shape], way));
     // GM13.03 never asks for the centre, so it may lie off the grid (a 3/4 enlargement's centre is far away).
-    const centre = centreAtO ? { x: 0, y: 0 } : centreAnywhere ? { x: r.int(g.x0 - 12, g.x1 + 12), y: r.int(g.y0 - 10, g.y1 + 10) } : { x: r.int(g.x0, g.x1), y: r.int(g.y0, g.y1) };
+    // A compact grid's centre and corners are drawn clear of the outer lines (P9); the full grid's as in v1, and the rule refuses.
+    const top = compact ? { x: g.x1 - 1, y: g.y1 - 1 } : { x: g.x1, y: g.y1 };
+    const centre = centreAtO ? { x: 0, y: 0 } : centreAnywhere ? { x: r.int(g.x0 - 12, g.x1 + 12), y: r.int(g.y0 - 10, g.y1 + 10) } : { x: r.int(g.x0, top.x), y: r.int(g.y0, top.y) };
     // The bigger shape's corner is centre + big × off; keep its box on the grid.
     const lo = (c: number, gl: number) => Math.ceil((gl - c) / big), hi = (c: number, gh: number, w: number) => Math.floor((gh - c) / big - w);
-    const xl = lo(centre.x, g.x0), xh = hi(centre.x, g.x1, b.x1), yl = lo(centre.y, g.y0), yh = hi(centre.y, g.y1, b.y1);
+    const xl = lo(centre.x, g.x0), xh = hi(centre.x, top.x, b.x1), yl = lo(centre.y, g.y0), yh = hi(centre.y, top.y, b.y1);
     if (xl > xh || yl > yh) continue;
-    const v = { level, shape, way, centre, off: { x: r.int(xl, xh), y: r.int(yl, yh) }, k };
+    const off = { x: r.int(xl, xh), y: r.int(yl, yh) };
+    const v: EnlargeValues = compact ? { level, shape, way, centre, off, k, g } : { level, shape, way, centre, off, k };
     if (!family.problems(v, level).length) return v;
   }
   return null;
@@ -494,10 +584,14 @@ export function shapeGap(a: Pt[], b: Pt[]): number {
 /** Rules every fractional enlargement keeps. */
 function enlargementProblems(v: EnlargeValues, separate: boolean, centreOnGrid = true): string[] {
   const out: string[] = [];
-  const g = FIRST_QUADRANT, a = objectOf(v), img = enlargedOf(v);
+  const g = eGrid(v), a = objectOf(v), img = enlargedOf(v);
   if (!onGrid(a, g)) out.push("Shape A lies wholly on the grid, its corners on grid crossings.");
   if (!onGrid(img, g)) out.push("The image lies wholly on the grid, its corners on grid crossings.");
   if (centreOnGrid && !onGrid([v.centre], g)) out.push("The centre is a grid crossing on the grid.");
+  // P9 (18 Dec): no corner of either shape on the grid's outer lines, nor a centre the card marks.
+  if (a.some((p) => onOuterLine(p, g))) out.push("No corner of shape A lies on the grid's outer lines.");
+  if (img.some((p) => onOuterLine(p, g))) out.push("No corner of the image lies on the grid's outer lines.");
+  if (centreOnGrid && onOuterLine(v.centre, g)) out.push("The centre is not on the grid's outer lines.");
   const A = box(a), B = box(img);
   const inside = (bx: Box) => v.centre.x >= bx.x0 && v.centre.x <= bx.x1 && v.centre.y >= bx.y0 && v.centre.y <= bx.y1;
   if (inside(A) || inside(B)) out.push("The centre is outside both shapes, so the rays are clear.");
@@ -518,6 +612,34 @@ const E_LEVELS = [
   { level: 4, name: "Other scale factors", adds: "Scale factor a quarter (a quarter of each distance) or 3 over 2 (the image is bigger)." },
 ] as const;
 const E_KS: Record<number, Fraction[]> = { 1: KS([[1, 2], [1, 3]]), 2: KS([[1, 2], [1, 3]]), 3: KS([[1, 2], [1, 3]]), 4: KS([[1, 4], [3, 2]]) };
+/** A compact card's scale factors: a quarter needs a shape 4 squares across with its image beside it, too wide. */
+const E_KS_COMPACT: Record<number, Fraction[]> = { ...E_KS, 4: KS([[3, 2]]) };
+
+/** gm13.02's compact levels: every level (level 4 with 3/2 only: a quarter does not fit). */
+const E_COMPACT = [1, 2, 3, 4];
+
+/** "6 right and 3 up": a move on the grid in words (a zero part left out). */
+function moveWords(d: Pt): string {
+  const parts = [d.x ? `${Math.abs(d.x)} ${d.x > 0 ? "right" : "left"}` : "", d.y ? `${Math.abs(d.y)} ${d.y > 0 ? "up" : "down"}` : ""].filter(Boolean);
+  return parts.join(" and ");
+}
+/**
+ * gm13.02's frame: the first corner of A and its move from the centre, written; the image corner's move from the
+ * centre to fill in (blanks, answers hidden): "Its image: ___ right, ___ up."
+ */
+function enlargeFrame(v: EnlargeValues, a: Pt[]): { sentence: string; line: Item } {
+  const p = a[0], d = { x: p.x - v.centre.x, y: p.y - v.centre.y };
+  const e = { x: (d.x * v.k.n) / v.k.d, y: (d.y * v.k.n) / v.k.d };
+  const parts: { word: string; n: number }[] = [];
+  if (d.x) parts.push({ word: e.x > 0 ? "right" : "left", n: Math.abs(e.x) });
+  if (d.y) parts.push({ word: e.y > 0 ? "up" : "down", n: Math.abs(e.y) });
+  const suffix = `${parts[parts.length - 1].word}.`;
+  // Two parts are two blanks ("___ right, ___ up."); one part is the line's own answer ("___ up.").
+  const line = parts.length === 2
+    ? { type: "answerLine", prefix: "Its image:", suffix, answer: "", inline: false, blanks: parts.map((q, i) => ({ before: i ? `${parts[0].word},` : "", answer: String(q.n) })) }
+    : { type: "answerLine", prefix: "Its image:", suffix, answer: String(parts[0].n), inline: false };
+  return { sentence: `The corner${NB}${pointInText(p)} of shape A is ${moveWords(d)} from the centre.`, line: line as Item };
+}
 
 export const enlargeFraction: QuestionFamily<EnlargeValues> = {
   id: "gm13.02-enlarge-fraction",
@@ -526,7 +648,12 @@ export const enlargeFraction: QuestionFamily<EnlargeValues> = {
   title: "Enlarge by a fractional scale factor",
   columns: 1,
   levels: E_LEVELS,
-  draw: (r, level) => drawEnlargement(r, level, r.pick(E_KS[level]), level <= 2, enlargeFraction),
+  draw(r, level, template) {
+    const compact = sizeOf(template) === "compact";
+    if (compact) compactLevel(enlargeFraction.id, E_COMPACT, level, "");
+    const g = compact ? (enlargeHelpOf(template) === "frame" ? COMPACT_LOW : COMPACT_QUADRANT) : undefined;
+    return drawEnlargement(r, level, r.pick((compact ? E_KS_COMPACT : E_KS)[level]), level <= 2, enlargeFraction, false, g);
+  },
   problems(v, level) {
     const out = enlargementProblems(v, false);
     if (!E_KS[level].some((k) => equals(k, v.k))) out.push(`Level ${level} has other scale factors.`);
@@ -537,20 +664,30 @@ export const enlargeFraction: QuestionFamily<EnlargeValues> = {
   check: (v) => `Image at ${pointsText(imageByHand(objectOf(v), enlargeMove(v)))}`,
   key: (v) => `${v.level}|${objectOf(v).map(key).join(" ")}|${v.centre.x},${v.centre.y}|${v.k.n}/${v.k.d}`,
   features: (v): Features => ({ k: `${v.k.n}/${v.k.d}`, shape: v.shape, centre: v.centre.x === 0 && v.centre.y === 0 ? "O" : "point" }),
-  card(v) {
-    const a = objectOf(v);
-    // Level 1's help: a dashed ray from O to each corner of A (the image's corners lie on them).
-    const help = v.level === 1 ? a.map((p) => ({ kind: "segment", start: v.centre, end: p, strokeStyle: "dashed" })) : [];
+  card(v, template) {
+    const a = objectOf(v), g = eGrid(v);
+    // The help: dashed rays from the centre to each corner of A (the image's corners lie on them). Without a `help`
+    // option, level 1 has them (as in v1); "frame" writes the first corner's move instead.
+    const help = enlargeHelpOf(template) ?? (v.level === 1 ? "full" : "none");
+    // A compact card's frame takes height: its values are drawn on the lower grid (draw reads the same template).
+    if (help === "frame" && v.g && v.g.y1 !== COMPACT_LOW.y1) throw new Error("A compact card with the frame is drawn on the lower grid.");
+    const rays = help === "full" ? a.map((p) => ({ kind: "segment", start: v.centre, end: p, strokeStyle: "dashed" })) : [];
     return card([
-      grid(FIRST_QUADRANT, [
+      grid(g, [
         shapeObject("A", a, { shaded: true }),
-        ...help,
-        { id: "B", kind: "image", of: "A", transformation: specMove(enlargeMove(v)), name: "B", answerOnly: true, ...(v.level === 1 ? {} : { rays: true }) },
-        ...answerWorking(a, enlargeMove(v), FIRST_QUADRANT),
+        ...rays,
+        { id: "B", kind: "image", of: "A", transformation: specMove(enlargeMove(v)), name: "B", answerOnly: true, ...(help === "full" ? {} : { rays: true }) },
+        ...answerWorking(a, enlargeMove(v), g),
       ]),
-      beside(instruction(enlargeMove(v))),
+      // The frame's sentence follows the instruction (beside the grid on a full card), its answer line below.
+      ...(help === "frame"
+        ? (() => { const f = enlargeFrame(v, a), q = `${instruction(enlargeMove(v))} ${f.sentence}`; return [v.g ? text(q) : beside(q), f.line]; })()
+        : [v.g ? text(instruction(enlargeMove(v))) : beside(instruction(enlargeMove(v)))]),
     ]);
   },
+
+  checkTemplate: (template) => { sizeOf(template); enlargeHelpOf(template); },
+  forms: [...compactForm(E_COMPACT), { name: "frame", template: { title: "", items: [], help: "frame" } as unknown as Card, columns: 1, levels: [1, 2, 3, 4] }],
 };
 
 // gm13.03-scale-factor ---------------------------------------------------------------------------------------------
@@ -561,11 +698,19 @@ const S_LEVELS = [
   { level: 3, name: "Bigger than 1", adds: "Shape B is bigger by a fraction (3 over 2, 4 over 3, 5 over 2): image ÷ object is a top-heavy fraction." },
 ] as const;
 const S_KS: Record<number, Fraction[]> = { 1: KS([[1, 2], [1, 3], [1, 4]]), 2: KS([[2, 3], [3, 4]]), 3: KS([[3, 2], [4, 3], [5, 2]]) };
+/** A compact card's scale factors: a quarter's shapes with a clear square between them are 7 squares across, too wide. */
+const S_KS_COMPACT: Record<number, Fraction[]> = { 1: KS([[1, 2], [1, 3]]) };
 
 const ratioOf = (a: Pt[], b: Pt[], dim: "x" | "y") => {
   const A = box(a), B = box(b);
   return dim === "x" ? frac(B.x1 - B.x0, A.x1 - A.x0) : frac(B.y1 - B.y0, A.y1 - A.y0);
 };
+
+/**
+ * gm13.03's compact level: level 1, with a half or a third (a quarter does not fit). Two shapes with a clear square between them on a 7 by 6 grid hold 2/3 and 3/2 at
+ * most, so levels 2 and 3 would each have one answer every time.
+ */
+const S_COMPACT = [1];
 
 export const scaleFactor: QuestionFamily<EnlargeValues> = {
   id: "gm13.03-scale-factor",
@@ -574,7 +719,11 @@ export const scaleFactor: QuestionFamily<EnlargeValues> = {
   title: "Find a fractional scale factor",
   columns: 1,
   levels: S_LEVELS,
-  draw: (r, level) => drawEnlargement(r, level, r.pick(S_KS[level]), false, scaleFactor, true),
+  draw(r, level, template) {
+    const compact = sizeOf(template) === "compact";
+    if (compact) compactLevel(scaleFactor.id, S_COMPACT, level, "the two shapes with a clear square between them fit a compact grid only for one scale factor (2/3 at level 2, 3/2 at level 3), so every card would have the same answer.");
+    return drawEnlargement(r, level, r.pick((compact ? S_KS_COMPACT : S_KS)[level]), false, scaleFactor, true, compact ? COMPACT_QUADRANT : undefined, true);
+  },
   problems(v, level) {
     const out = enlargementProblems(v, true, false);
     if (!S_KS[level].some((k) => equals(k, v.k))) out.push(`Level ${level} has other scale factors.`);
@@ -586,12 +735,16 @@ export const scaleFactor: QuestionFamily<EnlargeValues> = {
   key: (v) => `${v.level}|${objectOf(v).map(key).join(" ")}|${v.centre.x},${v.centre.y}|${v.k.n}/${v.k.d}`,
   features: (v): Features => ({ k: `${v.k.n}/${v.k.d}`, shape: v.shape }),
   card(v) {
+    const q = "Shape B is an enlargement of shape A. Write down the scale factor of the enlargement.";
     return card([
-      grid(FIRST_QUADRANT, [shapeObject("A", objectOf(v), { shaded: true }), shapeObject("B", enlargedOf(v), { shaded: true })]),
-      beside("Shape B is an enlargement of shape A. Write down the scale factor of the enlargement."),
+      grid(eGrid(v), [shapeObject("A", objectOf(v), { shaded: true }), shapeObject("B", enlargedOf(v), { shaded: true })]),
+      v.g ? text(q) : beside(q),
       { type: "answerLine", prefix: "", suffix: "", answer: answerText(v.k), inline: true } as Item,
     ]);
   },
+
+  checkTemplate: (template) => { sizeOf(template); },
+  forms: compactForm(S_COMPACT),
 };
 
 // gm13.04-find-centre ----------------------------------------------------------------------------------------------
@@ -621,6 +774,12 @@ export function raysMeet(a: Pt[], b: Pt[]): Pt | null {
 /** The pair of matching corners level 1 draws a line through: the pair farthest apart, so the line is long and clear. */
 const helpPair = (a: Pt[], b: Pt[]) => a.map((p, i) => i).sort((i, j) => Math.hypot(b[j].x - a[j].x, b[j].y - a[j].y) - Math.hypot(b[i].x - a[i].x, b[i].y - a[i].y))[0];
 
+/**
+ * gm13.04's compact levels: 1 and 2. On a 7 by 5 grid a quarter, two thirds or 3/2 leave no clear square between the
+ * shapes with the centre outside both, so level 3 has no compact card.
+ */
+const C_COMPACT = [1, 2];
+
 export const findCentre: QuestionFamily<EnlargeValues> = {
   id: "gm13.04-find-centre",
   version: 1,
@@ -628,7 +787,11 @@ export const findCentre: QuestionFamily<EnlargeValues> = {
   title: "Find the centre of a fractional enlargement",
   columns: 1,
   levels: C_LEVELS,
-  draw: (r, level) => drawEnlargement(r, level, r.pick(C_KS[level]), false, findCentre),
+  draw(r, level, template) {
+    const compact = sizeOf(template) === "compact";
+    if (compact) compactLevel(findCentre.id, C_COMPACT, level, "with a quarter, two thirds or 3/2 the two shapes and a centre outside both do not fit a compact grid with a clear square between the shapes.");
+    return drawEnlargement(r, level, r.pick(C_KS[level]), false, findCentre, false, compact ? COMPACT_LOW : undefined, true);
+  },
   problems(v, level) {
     const out = enlargementProblems(v, true);
     if (!C_KS[level].some((k) => equals(k, v.k))) out.push(`Level ${level} has other scale factors.`);
@@ -650,12 +813,16 @@ export const findCentre: QuestionFamily<EnlargeValues> = {
       .filter((_, j) => v.level !== 1 || j !== i)
       .slice(0, 3)
       .map((r) => ({ kind: "segment", start: r.start, end: r.end, strokeStyle: "dashed", answerOnly: true }));
+    const q = `Shape B is an enlargement of shape A with scale factor ${fracText(v.k)}. Find the coordinates of the centre of the enlargement.`;
     return card([
-      grid(FIRST_QUADRANT, [shapeObject("A", a, { shaded: true }), shapeObject("B", b, { shaded: true }), ...help, ...rays, { kind: "point", position: v.centre, answerOnly: true }]),
-      beside(`Shape B is an enlargement of shape A with scale factor ${fracText(v.k)}. Find the coordinates of the centre of the enlargement.`),
+      grid(eGrid(v), [shapeObject("A", a, { shaded: true }), shapeObject("B", b, { shaded: true }), ...help, ...rays, { kind: "point", position: v.centre, answerOnly: true }]),
+      v.g ? text(q) : beside(q),
       coordinateLine(v.centre),
     ]);
   },
+
+  checkTemplate: (template) => { sizeOf(template); },
+  forms: compactForm(C_COMPACT),
 };
 
 export const GM13_MOVEMENT = [transformations, enlargeFraction, scaleFactor, findCentre] as unknown as QuestionFamily<never>[];

@@ -48,8 +48,11 @@ export interface QuestionFamily<V> {
    * never change with it, so a starter form needs no new version.
    */
   starterForm?: true;
-  /** Values for a level, or null to draw again. */
-  draw(random: Random, level: number): V | null;
+  /**
+   * Values for a level, or null to draw again. A family whose template option changes what fits (a smaller grid,
+   * GM13's `size: "compact"`) reads the template here and keeps what it needs in the values; others ignore it.
+   */
+  draw(random: Random, level: number, template?: Card): V | null;
   /** Every rule the values break for that level (empty when they keep them all), in plain words. */
   problems(values: V, level: number): string[];
   /** The answer, as the booklet writes it ("2", "{3/4}"), worked out from the values. */
@@ -64,7 +67,15 @@ export interface QuestionFamily<V> {
   card(values: V, template?: Card, level?: number): Card;
   /** Refuses a template the family cannot use (an unknown option), once, before any draw. */
   checkTemplate?(template?: Card): void;
+  /**
+   * Other card forms the sign-off checks and samples as well as the family's own card (GM13's compact cards, two to a
+   * row): each a template, the section columns its cards print in, and the levels it offers.
+   */
+  forms?: readonly CardForm[];
 }
+
+/** A card form a family offers beside its own card (see QuestionFamily.forms). */
+export type CardForm = { name: string; template: Card; columns: 1 | 2; levels: readonly number[] };
 
 /** A question the engine made. */
 export type MadeQuestion<V> = { ref: QuestionRef; values: V; answer: string; card: Card };
@@ -118,7 +129,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** The values one draw makes, or every reason the draw was refused. A family's own code failing is a reason too. */
 function tryDraw<V>(family: QuestionFamily<V>, random: Random, level: number, template?: Card): { values: V; answer: string; card: Card } | { reasons: string[] } {
   try {
-    const values = family.draw(random, level);
+    const values = family.draw(random, level, template);
     if (values == null) return { reasons: ["The draw found no values."] };
     const reasons = [...family.problems(values, level)];
     const answer = family.answer(values), check = family.check(values);

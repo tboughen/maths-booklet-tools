@@ -3,12 +3,17 @@ import { createGraph, documentFromEnvelope, graphWarnings } from "../../../graph
 import { renderDiagramSvg } from "../../../graph-core/src/svg";
 import { cardSchema, type Card } from "../schema";
 import { frac } from "../engine/fraction";
-import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
+import { makeQuestion, makeSet, sampleFamily, type EngineError, type QuestionFamily } from "../engine/family";
 import { cardFit } from "./family-fit";
 import {
-  describe as describeMove, enlargeFraction, enlargedOf, findCentre, FIRST_QUADRANT, FOUR_QUADRANTS, imageByHand, imageByTool, movesBetween, objectOf,
-  raysMeet, scaleFactor, shapeGap, transformations, type Grid, type Move, type Pt,
+  COMPACT_FOUR_QUADRANTS, COMPACT_LOW, COMPACT_QUADRANT, describe as describeMove, enlargeFraction, enlargedOf, findCentre, FIRST_QUADRANT, FOUR_QUADRANTS,
+  imageByHand, imageByTool, movesBetween, objectOf, onOuterLine, raysMeet, scaleFactor, shapeGap, transformations, type Grid, type Move, type Pt,
 } from "./gm13-movement";
+import { transformVertices } from "../../../graph-core/src/transform";
+import { oneCardBooklet } from "./family-fit";
+import { renderBooklet } from "../booklet-render";
+import { blindSheet } from "./signoff";
+import { sampleSheet } from "./sample-sheet";
 
 const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 10_000);
 // [family, fewest distinct questions a level (per 10,000 samples, scaled), highest share of one answer].
@@ -17,7 +22,8 @@ const FAMILIES: [QuestionFamily<unknown>, number[], number][] = [
   [transformations as QuestionFamily<unknown>, [3000, 3000, 2000, 2000, 2000], 0.2],
   [enlargeFraction as QuestionFamily<unknown>, [500, 500, 2000, 2000], 0.05],
   [scaleFactor as QuestionFamily<unknown>, [2000, 2000, 2000], 0.6],
-  [findCentre as QuestionFamily<unknown>, [2000, 2000, 2000], 0.1],
+  // Level 3's quarter needs a shape 4 squares across: kept off the outer lines (18 Dec) it has about 1,100 questions.
+  [findCentre as QuestionFamily<unknown>, [2000, 2000, 1000], 0.1],
 ];
 type Obj = { kind: string; vertices?: Pt[]; answerOnly?: boolean; shaded?: boolean; name?: string };
 type Spec = { axes: { x: { negativeSquares: number; positiveSquares: number }; y: { negativeSquares: number; positiveSquares: number } }; objects: Obj[] };
@@ -158,7 +164,8 @@ describe("sign-off round 1 fixes (17 Dec 2026)", () => {
     for (const level of [3, 5]) {
       const ks = Array.from({ length: 600 }, (_, i) => makeQuestion(transformations, level, `k3-${i}`).values.move).filter((m) => m.kind === "enlarge").map((m) => (m as { k: { n: number } }).k.n);
       const threes = ks.filter((k) => k === 3).length / ks.length;
-      expect(threes, `level ${level}`).toBeGreaterThan(0.35);
+      // Level 5 also draws rotations; with the outer-line rule (18 Dec) a 3 fits less often there, about a third.
+      expect(threes, `level ${level}`).toBeGreaterThan(level === 5 ? 0.28 : 0.35);
       expect(threes, `level ${level}`).toBeLessThan(0.65);
     }
   });
@@ -217,4 +224,167 @@ describe("gm13.02 to gm13.04: fractional enlargements", () => {
       expect(graphOf(makeQuestion(findCentre, 2, `h${i}`).card).spec.objects.filter((o) => !o.answerOnly && o.kind !== "polygon")).toEqual([]);
     }
   });
+});
+
+// ---------------------------------------------------------------------------------------------------------------
+// 18 Dec 2026 (GM13 lesson reviews): P9 outer lines, the compact card (B12), gm13.02's fading help.
+
+const T = (o: object) => ({ title: "", items: [], ...o }) as unknown as Card;
+const COMPACT = T({ size: "compact" });
+/** Every corner and marked point a card's graph draws on either copy, the images worked by graph-core. */
+function drawnPoints(card: Card): { g: Grid; pts: Pt[] } {
+  const d = graphOf(card).spec as unknown as { axes: Spec["axes"]; objects: { kind: string; id?: string; of?: string; vertices?: Pt[]; position?: Pt; start?: Pt; end?: Pt; transformation?: Record<string, unknown> }[] };
+  const g = { x0: -d.axes.x.negativeSquares, x1: d.axes.x.positiveSquares, y0: -d.axes.y.negativeSquares, y1: d.axes.y.positiveSquares };
+  const polys: Record<string, Pt[]> = {};
+  const pts: Pt[] = [];
+  for (const o of d.objects) {
+    if (o.kind === "polygon") { polys[o.id!] = o.vertices!; pts.push(...o.vertices!); }
+    if (o.kind === "point") pts.push(o.position!);
+  }
+  for (const o of d.objects)
+    if (o.kind === "image") {
+      const t = { ...o.transformation } as Record<string, unknown>;
+      if (typeof t.scaleFactor === "string") { const [n, dd] = t.scaleFactor.split("/").map(Number); t.scaleFactor = n / dd; }
+      pts.push(...transformVertices(polys[o.of!], t as never));
+      if (t.centre) pts.push(t.centre as Pt);
+    }
+  return { g, pts };
+}
+
+describe("P9: nothing on the grid's outer lines (18 Dec)", () => {
+  it("knows the outer lines, and that an axis on the edge is not one", () => {
+    expect(onOuterLine({ x: 12, y: 3 }, FIRST_QUADRANT)).toBe(true);
+    expect(onOuterLine({ x: 2, y: 8 }, FIRST_QUADRANT)).toBe(true);
+    expect(onOuterLine({ x: 0, y: 0 }, FIRST_QUADRANT)).toBe(false);
+    expect(onOuterLine({ x: 0, y: 3 }, FIRST_QUADRANT)).toBe(false);
+    expect(onOuterLine({ x: -5, y: 0 }, FOUR_QUADRANTS)).toBe(true);
+    expect(onOuterLine({ x: 4, y: 3 }, FOUR_QUADRANTS)).toBe(false);
+  });
+  for (const [fam] of FAMILIES)
+    it(`${fam.id}: no corner of either shape, and no centre, on an outer line, full and compact cards (300 a level)`, () => {
+      for (const l of fam.levels)
+        for (const tpl of [undefined, ...(fam.forms ?? []).filter((f) => f.levels.includes(l.level)).map((f) => f.template)])
+          for (let i = 0; i < 300; i++) {
+            const { g, pts } = drawnPoints(makeQuestion(fam, l.level, `p9-${i}`, { template: tpl }).card);
+            for (const p of pts) expect(onOuterLine(p, g), `${fam.id} L${l.level} p9-${i} ${JSON.stringify(p)}`).toBe(false);
+          }
+    }, 600_000);
+});
+
+describe("compact cards (size: \"compact\", 18 Dec)", () => {
+  const offered: [QuestionFamily<unknown>, number[], Grid][] = [
+    [transformations as QuestionFamily<unknown>, [1, 2, 3], COMPACT_FOUR_QUADRANTS],
+    [enlargeFraction as QuestionFamily<unknown>, [1, 2, 3, 4], COMPACT_QUADRANT],
+    [scaleFactor as QuestionFamily<unknown>, [1], COMPACT_QUADRANT],
+    [findCentre as QuestionFamily<unknown>, [1, 2], COMPACT_LOW],
+  ];
+  it.each(offered.map(([f, l, g]) => [f.id, f, l, g] as const))("%s: offered at its levels, refused at the others with the reason", (_id, fam, levels, g) => {
+    expect(fam.forms?.find((f) => f.name === "compact")?.levels).toEqual(levels);
+    for (const l of fam.levels) {
+      if (levels.includes(l.level)) {
+        const q = makeQuestion(fam, l.level, "c1", { template: COMPACT });
+        const d = graphOf(q.card);
+        expect(d.spec.axes.x).toMatchObject({ negativeSquares: -g.x0, positiveSquares: g.x1 });
+        expect(d.spec.axes.y).toMatchObject({ negativeSquares: -g.y0, positiveSquares: g.y1 });
+        // The question goes below the grid: no item is beside it.
+        expect(q.card.items.some((i) => (i as { beside?: boolean }).beside)).toBe(false);
+      } else {
+        let reasons: string[] = [];
+        try { makeQuestion(fam, l.level, "c1", { template: COMPACT }); } catch (e) { reasons = (e as EngineError).reasons; }
+        expect(reasons.join(" ")).toMatch(new RegExp(`has no compact card at level ${l.level} \\(compact levels: ${levels.join(", ")}\\): .+`));
+      }
+    }
+    expect(() => fam.checkTemplate?.(T({ size: "small" }))).toThrow(/size is "full" or "compact"/);
+    expect(() => fam.checkTemplate?.(COMPACT)).not.toThrow();
+  });
+  it.each(offered.map(([f, l]) => [f.id, f, l] as const))("%s: every compact card fits half the width, and four fit on one page (200 samples)", (_id, fam, levels) => {
+    const cards: Card[] = [];
+    for (let i = 0; i < 200; i++) {
+      const q = makeQuestion(fam, levels[i % levels.length], `cfit${i}`, { template: COMPACT });
+      expect(cardSchema.safeParse(q.card).success).toBe(true);
+      const e = createGraph(graphOf(q.card).spec);
+      expect(graphWarnings(e)).toEqual([]);
+      const fit = cardFit(q.card, 2);
+      expect(fit.issues, `cfit${i}`).toEqual([]);
+      expect(fit.height, `cfit${i}`).toBeLessThanOrEqual(121);
+      if (i < 10) cards.push({ ...q.card, title: "" });
+    }
+    // In a two-column section a full page holds four, two to a row (the lesson's first page has its heading too).
+    const b = oneCardBooklet(cards[0], 2) as unknown as { document: { lessons: { sections: { cards: Card[] }[] }[] } };
+    b.document.lessons[0].sections[0].cards = cards;
+    const r = renderBooklet(b as never, { view: "answers", style: "mathsdock" });
+    const spots = r.cards.filter((c) => c.section === 0);
+    const perPage = new Map<number, number[]>();
+    for (const c of spots) perPage.set(c.page, [...(perPage.get(c.page) ?? []), c.y]);
+    expect([...perPage.values()].some((ys) => ys.length === 4 && new Set(ys).size === 2)).toBe(true);
+    expect(r.issues.map((i) => i.message)).toEqual([]);
+  }, 600_000);
+  it("compact values keep the rules and both answers agree; levels keep their meaning (scale factors, centre at O)", () => {
+    for (let i = 0; i < 100; i++) {
+      const q = makeQuestion(enlargeFraction as QuestionFamily<unknown>, 1 + (i % 2), `co${i}`, { template: COMPACT });
+      expect((q.values as { centre: Pt }).centre).toEqual({ x: 0, y: 0 });
+      expect(["1/2", "1/3"]).toContain(`${(q.values as { k: { n: number; d: number } }).k.n}/${(q.values as { k: { n: number; d: number } }).k.d}`);
+      const t = makeQuestion(transformations as QuestionFamily<unknown>, 3, `co${i}`, { template: COMPACT });
+      expect((t.values as { move: { kind: string } }).move.kind).toBe("enlarge");
+    }
+  });
+  it("the default card is unchanged by the option's existence: no size and size \"full\" print the same card", () => {
+    for (const [fam] of FAMILIES)
+      for (const l of fam.levels)
+        for (let i = 0; i < 10; i++) expect(JSON.stringify(makeQuestion(fam, l.level, `same${i}`, { template: T({ size: "full" }) }).card)).toBe(JSON.stringify(makeQuestion(fam, l.level, `same${i}`).card));
+  });
+  it("the sign-off's blind and review sheets carry compact cards in two-column sections", () => {
+    const { booklet, key } = blindSheet(findCentre as QuestionFamily<unknown>, { perLevel: 2, seedPrefix: "t" });
+    const sections = booklet.document.lessons[0].sections;
+    expect(sections.map((s) => s.columns)).toEqual([1, 2]);
+    expect(Object.values(key).filter((k) => k.seed.startsWith("t-compact-")).length).toBe(4);
+    const sheet = sampleSheet(findCentre as QuestionFamily<unknown>, { perLevel: 2 });
+    expect(sheet.document.lessons[0].sections.filter((s) => s.columns === 2).map((s) => s.title)).toEqual([
+      "Level 1 of 3: One line drawn (compact card)", "Level 2 of 3: Draw the lines (compact card)",
+    ]);
+  });
+});
+
+describe("gm13.02 help (18 Dec)", () => {
+  const fam = enlargeFraction as QuestionFamily<unknown>;
+  const rays = (card: Card) => graphOf(card).spec.objects.filter((o) => o.kind === "segment" && !o.answerOnly).length;
+  it("no help option keeps v1's cards: level 1 draws the rays, the others nothing", () => {
+    for (let i = 0; i < 10; i++) {
+      expect(JSON.stringify(makeQuestion(fam, 1, `h${i}`, { template: T({ help: "full" }) }).card)).toBe(JSON.stringify(makeQuestion(fam, 1, `h${i}`).card));
+      for (const level of [2, 3, 4]) expect(JSON.stringify(makeQuestion(fam, level, `h${i}`, { template: T({ help: "none" }) }).card)).toBe(JSON.stringify(makeQuestion(fam, level, `h${i}`).card));
+    }
+  });
+  it("full draws the rays at any level, none at none; the values never change with help", () => {
+    for (let i = 0; i < 10; i++)
+      for (const level of [1, 2, 3, 4]) {
+        const full = makeQuestion(fam, level, `h${i}`, { template: T({ help: "full" }) }), none = makeQuestion(fam, level, `h${i}`, { template: T({ help: "none" }) });
+        expect(rays(full.card)).toBe(objectOf(full.values as never).length);
+        expect(rays(none.card)).toBe(0);
+        expect(full.values).toEqual(none.values);
+        expect(full.answer).toBe(none.answer);
+      }
+    expect(() => fam.checkTemplate?.(T({ help: "aided" }))).toThrow(/help is "full", "frame" or "none"/);
+  });
+  it("frame writes the first corner's move and leaves the image's move blank, with the right hidden answers", () => {
+    for (const tpl of [T({ help: "frame" }), T({ help: "frame", size: "compact" })])
+      for (let i = 0; i < 60; i++) {
+        const level = 1 + (i % 4);
+        const q = makeQuestion(fam, level, `fr${i}`, { template: tpl });
+        const v = q.values as { centre: Pt; k: { n: number; d: number } };
+        const p = objectOf(q.values as never)[0], d = { x: p.x - v.centre.x, y: p.y - v.centre.y };
+        expect(texts(q.card).join(" ")).toMatch(/The corner[\s\u00a0]\(.+\) of shape A is .+ from the[\s\u00a0]centre\.$/);
+        expect(cardSchema.safeParse(q.card).success).toBe(true);
+        const line = q.card.items.find((it) => it.type === "answerLine") as unknown as { prefix: string; suffix: string; answer: string; blanks?: { before: string; answer: string }[] };
+        expect(line.prefix).toBe("Its image:");
+        const want = [d.x, d.y].filter((n) => n !== 0).map((n) => String(Math.abs((n * v.k.n) / v.k.d)));
+        expect(line.blanks ? line.blanks.map((b) => b.answer) : [line.answer]).toEqual(want);
+        // The image corner the frame leads to is a corner of the answer.
+        const e = { x: v.centre.x + (d.x * v.k.n) / v.k.d, y: v.centre.y + (d.y * v.k.n) / v.k.d };
+        expect(enlargedOf(q.values as never)).toContainEqual(e);
+        expect(rays(q.card)).toBe(0);
+        const fit = cardFit(q.card, tpl === undefined || !(tpl as { size?: string }).size ? 1 : 2);
+        expect(fit.issues, `fr${i}`).toEqual([]);
+        expect(fit.height).toBeLessThan(125);
+      }
+  }, 600_000);
 });
