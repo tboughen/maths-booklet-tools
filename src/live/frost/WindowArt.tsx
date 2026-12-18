@@ -173,7 +173,7 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
           <stop offset="0" stopColor="#fffbe8" /><stop offset=".6" stopColor="#ffe9a8" /><stop offset="1" stopColor="#f0b860" />
         </radialGradient>
         <linearGradient id="fw-sheen" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#ffffff" stopOpacity=".38" /><stop offset=".35" stopColor="#ffffff" stopOpacity=".06" /><stop offset=".6" stopColor="#ffffff" stopOpacity="0" /><stop offset=".8" stopColor="#ffffff" stopOpacity=".12" /><stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".22" /><stop offset=".35" stopColor="#ffffff" stopOpacity=".04" /><stop offset=".6" stopColor="#ffffff" stopOpacity="0" /><stop offset=".8" stopColor="#ffffff" stopOpacity=".12" /><stop offset="1" stopColor="#ffffff" stopOpacity="0" />
         </linearGradient>
         {panels.map((p) => <clipPath key={p.round} id={`fw-clip-${p.round}`}><path d={path(p.outline)} /></clipPath>)}
       </defs>
@@ -200,13 +200,14 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
               if (!isLit.has(key)) return null;
               return (
                 <g key={key}>
-                  <path d={path(pane.pts)} fill={pane.glass} className="fw-glass" />
+                  <path d={path(pane.pts)} fill={pane.bg} className="fw-glass" />
+                  {pane.pieces.map((piece, j) => <path key={j} d={path(piece.pts)} fill={piece.glass} className="fw-glass" />)}
                   <path d={path(pane.rim)} fill="none" stroke={TEAMS[pane.team].colour} className="fw-rim" />
                 </g>
               );
             })}
             <rect x={p.box[0]} y={p.box[1]} width={p.box[2] - p.box[0]} height={p.box[3] - p.box[1]} fill="url(#fw-sheen)" className="fw-sheen" />
-            <rect x={p.box[0]} y={p.box[1]} width={p.box[2] - p.box[0]} height={p.box[3] - p.box[1]} fill="url(#fw-sun)" className="fw-sun" style={{ opacity: 0.04 + 0.16 * Math.max(share, clear) }} />
+            <rect x={p.box[0]} y={p.box[1]} width={p.box[2] - p.box[0]} height={p.box[3] - p.box[1]} fill="url(#fw-sun)" className="fw-sun" style={{ opacity: 0.03 + 0.08 * Math.max(share, clear) }} />
             {p.panes.map((pane) => {
               const key = `${p.round}-${pane.team}-${pane.k}`;
               return <path key={key} d={path(pane.pts)} className={`fw-frost${isLit.has(key) ? " is-melted" : ""}`} />;
@@ -223,7 +224,7 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
       })}
 
       {/* Light blooming out of the clear glass over the leading. */}
-      <g className="fw-bloom" filter="url(#fw-glow)" style={{ opacity: 0.2 + 0.2 * clear }}>
+      <g className="fw-bloom" filter="url(#fw-glow)" style={{ opacity: 0.12 + 0.14 * clear }}>
         {panels.map((p) => (
           <g key={p.round} clipPath={`url(#fw-clip-${p.round})`}>
             {p.panes.map((pane) => isLit.has(`${p.round}-${pane.team}-${pane.k}`) && <path key={`${pane.team}-${pane.k}`} d={path(pane.pts)} fill={pane.glass} />)}

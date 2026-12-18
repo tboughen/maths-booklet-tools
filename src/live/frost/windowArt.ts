@@ -9,7 +9,9 @@
 import { PER_ROUND, seeded, shuffle } from "./frozenWindow";
 
 export type Pt = [number, number];
-export type Pane = { team: number; k: number; pts: Pt[]; c: Pt; inside: boolean; glass: string; rim: Pt[] };
+/** A piece of a pane: where the design's leading cuts it, each side is its own colour of glass. */
+export type Piece = { pts: Pt[]; glass: string };
+export type Pane = { team: number; k: number; pts: Pt[]; c: Pt; bg: string; pieces: Piece[]; glass: string; rim: Pt[] };
 export type Panel = { round: number; kind: string; outline: Pt[]; panes: Pane[]; motif: Pt[][]; paint: string; box: [number, number, number, number] };
 
 export const VIEW = { w: 800, h: 1090 };
@@ -70,6 +72,27 @@ function clip(poly: Pt[], a: Pt, b: Pt): Pt[] {
   }
   return out;
 }
+/** The part of any polygon inside a convex one (Sutherland-Hodgman, one edge of the convex polygon at a time). */
+function clipTo(subject: Pt[], convex: Pt[]): Pt[] {
+  const turn = Math.sign(area(convex)) || 1;
+  let out = subject;
+  for (let i = 0; i < convex.length && out.length; i++) {
+    const a = convex[i], b = convex[(i + 1) % convex.length];
+    const side = (p: Pt) => turn * ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]));
+    const next: Pt[] = [];
+    for (let j = 0; j < out.length; j++) {
+      const p = out[j], q = out[(j + 1) % out.length], sp = side(p), sq = side(q);
+      if (sp >= 0) next.push(p);
+      if ((sp > 0 && sq < 0) || (sp < 0 && sq > 0)) {
+        const t = sp / (sp - sq);
+        next.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    }
+    out = next;
+  }
+  return out;
+}
+
 /** Voronoi cells of the points inside a convex outline. */
 export function cells(outline: Pt[], pts: Pt[]): Pt[][] {
   return pts.map((a, i) => {
@@ -133,10 +156,11 @@ function motif(kind: string, b: [number, number, number, number]): { shapes: Pt[
     const P = (u: number, v: number): Pt => [cx + u * w, y0 + v];
     const tree: Pt[] = [P(0, 78), P(0.3, 196), P(0.17, 190), P(0.4, 300), P(0.24, 292), P(0.47, 408), P(0.08, 408), P(0.08, 462), P(-0.08, 462), P(-0.08, 408), P(-0.47, 408), P(-0.24, 292), P(-0.4, 300), P(-0.17, 190), P(-0.3, 196)];
     const top = star(cx, y0 + 62, 26, 11, 5);
+    const trunk: Pt[] = [P(-0.08, 404), P(0.08, 404), P(0.08, 462), P(-0.08, 462)];
     const balls = [[0.46, 172], [0.58, 250], [0.38, 270], [0.56, 340], [0.3, 380], [0.7, 386], [0.47, 360]]
       .map(([u, v], i) => `<circle cx="${X(u)}" cy="${y0 + v}" r="${7 + (i % 3)}" class="fw-bead"/>`).join("")
       + `<path d="M${X(0.36)} ${y0 + 215} q${0.14 * w} 22 ${0.3 * w} 4 M${X(0.28)} ${y0 + 320} q${0.22 * w} 30 ${0.46 * w} 2" class="fw-paint fw-thin"/>`;
-    return { shapes: [tree, top], paint: balls };
+    return { shapes: [tree, top, trunk], paint: balls };
   }
   if (kind === "sleigh") {
     const moon = circle(X(0.62), y0 + 150, 0.27 * w, 40);
@@ -174,42 +198,64 @@ const GOLD = ["#ffd35a", "#ffc233", "#ffe28a", "#f5b52e"], CREAM = ["#fff3c4", "
 const NIGHT = ["#1d3f9e", "#2b56c4", "#18337f", "#3a2f8f", "#2747a8"], SNOW = ["#f4f8ff", "#dfeaf7", "#eaf2fc"];
 const GREEN = ["#1f8a4c", "#2fa35e", "#187a40", "#3bb36b"], RED = ["#c8323a", "#e03a3e", "#a8222e"];
 
-/** The colour of the glass at a pane: which part of the picture its centre falls in, with a little variety. */
-function glassFor(kind: string, c: Pt, shapes: Pt[][], b: [number, number, number, number], n: number): string {
-  const [, y0, , y1] = b, inS = (i: number) => inside(c, shapes[i]);
-  if (kind === "star") {
-    const d = Math.hypot(c[0] - ROSE.cx, c[1] - ROSE.cy);
-    if (d < 34) return pick(CREAM, n);
-    if (inS(0)) return pick(GOLD, n);
-    if (d > 146) return pick(["#9e1b32", "#b8263f", "#8a1630"], n);
-    return n % 9 === 0 ? "#fff3c4" : pick(NIGHT, n);
-  }
-  if (kind === "tree") {
-    if (inS(1)) return pick(GOLD, n);
-    if (inS(0)) return c[1] > y0 + 408 ? pick(["#7a4a2a", "#8c5a3c"], n) : n % 6 === 0 ? pick(RED, n) : n % 11 === 0 ? pick(GOLD, n) : pick(GREEN, n);
-    if (c[1] > y0 + 440) return pick(SNOW, n);
-    return n % 10 === 0 ? "#fff3c4" : pick(NIGHT, n);
-  }
-  if (kind === "sleigh") {
-    if (inS(3)) return pick(["#8c5a3c", "#a0693f"], n);
-    if (inS(1)) return pick(RED, n);
-    if (inS(2)) return pick(GOLD, n);
-    if (inS(0)) return pick(CREAM, n);
-    if (c[1] > y0 + 392) return pick(SNOW, n);
-    return n % 10 === 0 ? "#fff3c4" : pick(NIGHT, n);
-  }
-  if (kind === "village") {
-    const g = y1 - 30;
-    if (inS(1)) return pick(["#8a7bb8", "#7464a8", "#9b8cc6"], n);
-    if (inS(0) || inS(2)) return pick(["#c0612b", "#a8502a", "#d9783a"], n);
-    if (c[1] > g - 4) return pick(SNOW, n);
-    if (c[1] < y0 + 110) return n % 7 === 0 ? "#fff3c4" : pick(NIGHT, n);
-    return pick(["#3a2f8f", "#4b3aa0", "#2b56c4", "#5a3f9e"], n);
-  }
-  if (inS(3)) return pick(["#2a2a35", "#3a3a48"], n);
-  if (inS(0) || inS(1) || inS(2)) return pick(SNOW, n);
-  if (c[1] > y1 - 60) return pick(SNOW, n + 1);
-  return n % 8 === 0 ? "#fff3c4" : pick(NIGHT, n);
+type Paint = (n: number) => string;
+const from = (xs: string[]): Paint => (n) => pick(xs, n);
+const sprinkle = (xs: string[], every: number, extra = "#fff3c4"): Paint => (n) => (n % every === 0 ? extra : pick(xs, n));
+const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+
+/**
+ * The stained-glass design of a panel: its regions, most important first, each with its glass colours, and the
+ * colour of the glass round them. The regions' outlines are leaded like the panes, so the design is part of the
+ * leading and cuts the panes it crosses (Tim, 18 Dec 2026).
+ */
+function design(kind: string, b: [number, number, number, number], shapes: Pt[][]): { regions: { shape: Pt[]; paint: Paint }[]; bg: Paint } {
+  const [x0, y0, x1, y1] = b;
+  if (kind === "star") return {
+    regions: [
+      { shape: circle(ROSE.cx, ROSE.cy, 34, 28), paint: from(CREAM) },
+      { shape: shapes[0], paint: from(GOLD) },
+      { shape: circle(ROSE.cx, ROSE.cy, 148, 56), paint: sprinkle(NIGHT, 9) },
+    ],
+    bg: from(["#9e1b32", "#b8263f", "#8a1630"]),
+  };
+  if (kind === "tree") return {
+    regions: [
+      { shape: shapes[1], paint: from(GOLD) },
+      { shape: shapes[2], paint: from(["#7a4a2a", "#8c5a3c"]) },
+      { shape: shapes[0], paint: (n) => (n % 6 === 0 ? pick(RED, n) : n % 11 === 0 ? pick(GOLD, n) : pick(GREEN, n)) },
+      { shape: box(x0 - 5, y0 + 446, x1 + 5, y1 + 5), paint: from(SNOW) },
+    ],
+    bg: sprinkle(NIGHT, 10),
+  };
+  if (kind === "sleigh") return {
+    regions: [
+      { shape: shapes[3], paint: from(["#8c5a3c", "#a0693f"]) },
+      { shape: shapes[1], paint: from(RED) },
+      { shape: shapes[2], paint: from(GOLD) },
+      { shape: shapes[0], paint: from(CREAM) },
+      { shape: box(x0 - 5, y0 + 392, x1 + 5, y1 + 5), paint: from(SNOW) },
+    ],
+    bg: sprinkle(NIGHT, 10),
+  };
+  if (kind === "village") return {
+    regions: [
+      { shape: shapes[1], paint: from(["#8a7bb8", "#7464a8", "#9b8cc6"]) },
+      { shape: shapes[0], paint: from(["#c0612b", "#a8502a", "#d9783a"]) },
+      { shape: shapes[2], paint: from(["#c0612b", "#a8502a", "#d9783a"]) },
+      { shape: box(x0 - 5, y1 - 34, x1 + 5, y1 + 5), paint: from(SNOW) },
+    ],
+    bg: sprinkle(["#3a2f8f", "#4b3aa0", "#2b56c4", "#5a3f9e", "#1d3f9e"], 7),
+  };
+  return {
+    regions: [
+      { shape: shapes[3], paint: from(["#2a2a35", "#3a3a48"]) },
+      { shape: shapes[2], paint: from(SNOW) },
+      { shape: shapes[1], paint: from(SNOW) },
+      { shape: shapes[0], paint: from(SNOW) },
+      { shape: box(x0 - 5, y1 - 60, x1 + 5, y1 + 5), paint: from(["#cfe0f3", "#bcd3ee"]) },
+    ],
+    bg: sprinkle(NIGHT, 8),
+  };
 }
 
 /** A pane drawn a little smaller round its centre: where the team's coloured rim sits, just inside the lead. */
@@ -234,12 +280,25 @@ export function buildWindow(code: string, teams: number, rounds: number): Panel[
     const box = bounds(outline);
     const m = motif(KINDS[round], box);
     const order = shuffle(Array.from({ length: n }, (_, i) => i), r);
+    const d = design(KINDS[round], box, m.shapes);
     const panes = polys.map((pts, i) => {
-      const slot = order[i], c = centroid(pts);
-      const glass = glassFor(KINDS[round], c, m.shapes, box, Math.floor(r() * 1000));
-      return { team: slot % teams, k: Math.floor(slot / teams), pts, c, inside: m.shapes.some((s) => inside(c, s)), glass, rim: shrink(pts, c) };
+      const slot = order[i], c = centroid(pts), n = Math.floor(r() * 1000);
+      const bg = d.bg(n), whole = Math.abs(area(pts));
+      // Painted from the back: the lowest region first, so the most important one ends on top.
+      const pieces: Piece[] = [];
+      let best = { glass: bg, size: 0 }, covered = 0;
+      for (let j = d.regions.length - 1; j >= 0; j--) {
+        const part = clipTo(d.regions[j].shape, pts), size = Math.abs(area(part));
+        if (part.length < 3 || size < 6) continue;
+        const glass = d.regions[j].paint(n + j * 7);
+        pieces.push({ pts: part, glass });
+        covered += size;
+        if (size > best.size) best = { glass, size };
+      }
+      const glass = whole - covered > best.size ? bg : best.glass;
+      return { team: slot % teams, k: Math.floor(slot / teams), pts, c, bg, pieces, glass, rim: shrink(pts, c) };
     });
-    return { round, kind: KINDS[round], outline, panes, motif: m.shapes, paint: m.paint, box };
+    return { round, kind: KINDS[round], outline, panes, motif: d.regions.map((x) => x.shape), paint: m.paint, box };
   });
 }
 

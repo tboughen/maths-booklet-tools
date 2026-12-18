@@ -59,7 +59,7 @@ svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; ov
 .fw-frost { fill: url(#fw-frost); stroke: none; opacity: .97; transform-box: fill-box; transform-origin: center; transition: opacity 1.8s ease-out, transform 1.8s ease-out; }
 .fw-frost.is-melted { opacity: 0; transform: scale(.35); }
 .fw-leads { fill: none; stroke: #1d1a18; stroke-width: 3; stroke-linejoin: round; }
-.fw-motif { fill: none; stroke: #1d1a18; stroke-width: 6.5; stroke-linejoin: round; transition: stroke 1s; }
+.fw-motif { fill: none; stroke: #1d1a18; stroke-width: 4.5; stroke-linejoin: round; transition: stroke 1s; }
 .fw-glasspanel.is-done .fw-motif { stroke: #ffd35a; animation: fw-goldlead 2.4s ease-in-out infinite alternate; }
 @keyframes fw-goldlead { from { stroke: #e2a92a; } to { stroke: #fff1a8; } }
 .fw-sun { mix-blend-mode: screen; transition: opacity 1.5s; animation: fw-breathe 6s ease-in-out infinite alternate; }
