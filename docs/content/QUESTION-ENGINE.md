@@ -291,6 +291,8 @@ The SP1 frequency-table families do not fit a four-question Year 7 starter slot 
 list families (SP1.03 to SP1.06) have starter forms that do.
 | `a13.01-expand-factorise` | A13.01 | 1 Expand a number times a bracket · 2 A letter outside the bracket · 3 Expand and simplify · 4 Factorise: a letter in common · 5 Factorise fully | new (engine-first A13, Year 10, 13 Dec 2026; review of A8; the school's grid as a table, any letter); sign-off fix 13 Dec: factorising levels leave the common factor blank at every help |
 | `a13.02-expression-words` | A13.02 | 1 Expression or equation · 2 Formulae too · 3 Identities too | new (engine-first A13): four statements a) to d), one word each; the check sorts each statement again by testing it |
+| `a13.02-identity-or-equation` | A13.02 | 1 A number times a bracket · 2 A letter times a bracket · 3 Two brackets | new (18 Dec 2026; replaces A13.02's hand-written "give a reason" cards): "Is … an identity or an equation? Give a reason."; the school's grid per bracket (full: headings, frame: empty, none: space); equations are made from misconceptions (first term only multiplied, a sign slip, a small change, a subtracted bracket's sign kept) so both kinds look alike; answers copy prints the word and "both sides are …" / "… and … are different"; check works both sides out at test values; automated sign-off (solver mismatches were wording only) |
+| `a13.02-identities` | A13.02 | 1 Show that: two brackets added · 2 Show that: a bracket subtracted · 3 Find a number inside a bracket · 4 Find the number outside a bracket | new (18 Dec 2026; replaces A13.02's hand-written stage 2): "Show that … ≡ …" (answer: the expanded line = the right side) and "… ≡ …. Find the value of *a*." (grid written with *a*); check puts each whole *a* from −20 to 20 back and needs exactly one to hold; automated sign-off |
 | `a13.03-quadratics` | A13.03 | 1 Expand: both numbers added · 2 Expand: negative numbers · 3 Expand a square · 4 Factorise: all added · 5 Factorise: negative numbers | new (engine-first A13, Year 10, 13 Dec 2026; grids in x by the expanding and factorising grid tool) |
 | `a13.04-difference-of-squares` | A13.04 | 1 x^2 minus a square number · 2 A number in front of x^2 · 3 Two letters · 4 A common factor first | new (engine-first A13); help prints the brackets' frame |
 | `a13.05-shape-expressions` | A13.05 | 1 Perimeter of a rectangle · 2 Area: a number times a bracket · 3 Area: two brackets · 4 Area of a triangle · 5 A shaded area | new (engine-first A13; pictures by the area tool, not to scale); sign-off fix 13 Dec: full help prints the working line with every length blank, frame help only what to do; area tool labels keep their spaces (x + 8) |
@@ -387,9 +389,14 @@ which questions the engine made but not where they printed, so `engine-boards.ts
 
 - **Finding a question.** The ref is made again and matched to a card, or a part a), b) ... of a card, by its hidden
   answers; else its words with its answer (a part whose instruction moved to the card, help that adds or drops steps);
-  else its layout with the card as its own template; else its words item for item (drawings laid out for their place).
-  A question changed by hand past all four is reported under `missing` and gets no board. Refs from a family version
-  the app no longer has are reported too.
+  else its words with only its own answers (help lines cut to fit); else, on a check-in card that prints two questions
+  as (i) and (ii), its words and answer (both share the card's board); else its layout with the card as its own
+  template; else the same drawing holding one of its answers (words moved to the section); else the same answer lines,
+  words beside each blank and answer ("−14 ...... −11" with no words); else its words item for item. Drawings are
+  compared built, as the saved booklet holds them (envelopes), and a leading "(i)" or "a)" is ignored in words
+  (18 Dec 2026: this placed 21 of the 25 library questions missed before). A question changed by hand past all of
+  these is reported under `missing` and gets no board; so is one found only in a Worked example or Our turn, which
+  is the Model and never a board. Refs from a family version the app no longer has are reported too.
 - **Template options.** A question made with template options (`help: "aided"`, `help: "loci drawn"`, `map: "short"`)
   saves them in its ref as `options` (`engine.py` does this from the template it was given). The ref is remade with
   them, its board's whiteboards use them, and the launch keeps them as `made.options`, so Another one on the board
@@ -495,6 +502,11 @@ button. The switch shows only on a question the bank links to a family; nowhere 
   `question-tags.json` part keys, each `{ family, level }`: the family that makes the same kind of question and the level
   nearest the exam part. A matched part (topic search) wins, else the question's first linked part. The first 107 links
   (91 questions: SP3.03/.06/.07, GM8 and three A7.03 gradients) were matched from each part's tag reason on 10 Dec 2026.
+  On 18 Dec 2026 653 more were matched the same way against every family on main (760 links, 100 families, 626
+  questions): a part is linked only when the family asks its main task. Multi-step problems, find-the-mistake,
+  explain and draw-a-graph parts stay unlinked; where the reason does not say which level fits, the link takes the level
+  most exam parts of that kind match. `src/bank/shadows.test.ts` checks every link names a real part, family and level,
+  and draws each family level once.
 - Switched on, the question pane shows the family's card (no template: the family's own card) at print size fitted to
   the pane, with a green edge and a "Shadow question" tag; the worked solution pane shows the same card with its answers;
   the mark scheme pane shows the answer. Easier, Harder and the dice make a new question (a new seed) each time.
