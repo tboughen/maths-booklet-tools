@@ -101,6 +101,12 @@ describe.each(FAMILIES.map(([f, d, s]) => [f.id, f, d, s] as const))("%s", (_id,
 });
 
 describe("gm13.01-transformations", () => {
+  it("a half turn's key ignores the direction drawn (both are one question)", () => {
+    const a: Pt[] = [{ x: 1, y: 1 }, { x: 3, y: 1 }, { x: 1, y: 2 }];
+    const v = (dir: "clockwise" | "anticlockwise", angle: 90 | 180) => ({ level: 2, shape: "small triangle", a, move: { kind: "rotate" as const, centre: { x: 0, y: 0 }, angle, dir } });
+    expect(transformations.key(v("clockwise", 180))).toBe(transformations.key(v("anticlockwise", 180)));
+    expect(transformations.key(v("clockwise", 90))).not.toBe(transformations.key(v("anticlockwise", 90)));
+  });
   const tri: Pt[] = [{ x: 1, y: 1 }, { x: 4, y: 1 }, { x: 1, y: 3 }];
   it("hand-worked images of the four kinds", () => {
     const cases: [Move, Pt[]][] = [

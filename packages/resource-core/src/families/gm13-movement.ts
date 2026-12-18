@@ -395,7 +395,8 @@ export const transformations: QuestionFamily<TransformValues> = {
     return all.length === 1 ? describe(all[0]) : `${all.length} moves`;
   },
 
-  key: (v) => `${v.level}|${v.a.map(key).join(" ")}|${JSON.stringify(v.move)}`,
+  // A half turn has no direction: both draws of dir are one question, so the key reads them as clockwise.
+  key: (v) => `${v.level}|${v.a.map(key).join(" ")}|${JSON.stringify(v.move.kind === "rotate" && v.move.angle === 180 ? { ...v.move, dir: "clockwise" } : v.move)}`,
 
   features: (v): Features => ({
     kind: v.move.kind,

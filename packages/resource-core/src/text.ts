@@ -27,11 +27,14 @@ export const FRAC_FOOT = 1;
 export const FRACTION = /\{([^{}/]{1,12})\/([^{}/]{1,12})\}/g;
 /**
  * A column vector with maths notation on: [3;−2] prints as an exam paper's column vector, its two entries stacked in
- * one pair of tall brackets (translations, GM13.01). Each entry is a short number or letter, so ordinary text with
- * square brackets is never read as one. It is a stacked pair like a fraction (a `frac` run marked `vector`), with
+ * one pair of tall brackets (translations, GM13.01). Each entry is a number (up to three digits, optionally with up
+ * to two decimal places) or a single letter, each with an optional minus sign, so ordinary text with square
+ * brackets ([see;also], [ab;cd]) is never read as one. It is a stacked pair like a fraction (a `frac` run marked `vector`), with
  * brackets in place of the bar, so it takes a fraction's line height everywhere.
  */
-export const COLUMN_VECTOR = /\[([−-]?[0-9a-z.]{1,4});([−-]?[0-9a-z.]{1,4})\]/g;
+export const COLUMN_VECTOR = /\[([−-]?(?:\d{1,3}(?:\.\d{1,2})?|[a-z]));([−-]?(?:\d{1,3}(?:\.\d{1,2})?|[a-z]))\]/g;
+/** One column vector anywhere in a text (not global, so it is safe to `test`). */
+const HAS_VECTOR = new RegExp(COLUMN_VECTOR.source);
 /** Room each side of a column vector for its bracket (mm, at 11 pt). */
 export const VECTOR_BRACKET = 1.3;
 /** A raised power prints at this share of the text size, its baseline this share of the size up. */
@@ -64,13 +67,14 @@ const VULGAR = /[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⅑⅒]/;
 const SLASHED = /(?<![\w./{])\d+ ?\/ ?\d+(?![\w/}]|\.\d)/;
 /**
  * A fraction that will not print stacked: 1/2 or ½ typed inline, or {1/2} while maths notation is
- * off (it would print with its braces). Returns the first one found, or null.
+ * off (it would print with its braces). With maths notation off, a column vector [3;−2] is found too (it would
+ * print as typed). Returns the first one found, or null.
  */
 export function inlineFraction(source: string, maths: boolean): string | null {
   // Printed text may hold no-break spaces (keepTogether): read them as ordinary spaces.
   source = source.replace(/\u00a0/g, " ");
   const rest = maths ? source.replace(FRACTION, " ") : source;
-  const m = rest.match(SLASHED) ?? rest.match(VULGAR) ?? (maths ? null : source.match(FRACTION));
+  const m = rest.match(SLASHED) ?? rest.match(VULGAR) ?? (maths ? null : source.match(FRACTION) ?? source.match(HAS_VECTOR));
   return m ? m[0] : null;
 }
 
@@ -153,8 +157,8 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
   const runs: Run[] = [];
   let at = 0;
   for (const m of source.matchAll(BOLD_PAIR)) {
-    // A bold run without a fraction stays in the plain text, which prints its ** marks as bold.
-    if (!HAS_FRACTION.test(m[1])) continue;
+    // A bold run without a fraction or column vector stays in the plain text, which prints its ** marks as bold.
+    if (!HAS_FRACTION.test(m[1]) && !HAS_VECTOR.test(m[1])) continue;
     if (m.index > at) runs.push(...fractionRuns(source.slice(at, m.index), base, false));
     runs.push(...fractionRuns(m[1], "bold", true));
     at = m.index + m[0].length;
