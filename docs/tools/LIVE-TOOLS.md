@@ -84,16 +84,23 @@ tutor group in teams. Pip's enchanted snowball froze the Grotto's great stained-
 correct answer melts one pane in the team's colour, light comes through as the window clears, and at the class target
 (default 75%) "Let the light in" plays the finale.
 
-- Set up: class code, 2 to 12 teams (default 8), 4 or 5 rounds of 12 puzzles a team, target %, minutes. Print Team
-  Packs (cover, then a page a round with letter boxes and upside-down hints) and Print answers.
-- Rounds (src/live/frost/puzzles.ts): Emoji Sound-Alikes (The Star), Say What You See (The Tree), Elf Anagrams
-  (The Sleigh), Pip's Secret Code (The Village), and optional Emoji Films and Songs (The Snowman). Each bank is dealt
-  out by the class code so no two teams share a puzzle while the bank lasts (8 teams never repeat in rounds 1 to 4).
+- Set up: class code, 2 to 12 teams (default 8), 4 or 5 rounds of 12 puzzles a team, Elf Anagrams or Cracker Jokes
+  as round 3, target %, minutes. Print Team Packs (cover, then a page a round) and Print teacher sheets (one page a
+  team: answers with the shaded letter, the letters the team types, and Percy's hint to read out when they are stuck).
+- Rounds (src/live/frost/puzzles.ts): Emoji Sound-Alikes (The Star), Say What You See (The Tree), Elf Anagrams or
+  Cracker Jokes (The Sleigh), Emoji Films and Songs (The Village), and optional Pip's Secret Code (The Snowman). Each
+  bank is dealt out by the class code so no two teams share a puzzle while the bank lasts (8 teams never repeat in
+  rounds 1 to 4).
+- Letter boxes are at least 7.6 x 8.2 mm (Tim, 18 Dec 2026): long answers take another row, and the deal spreads
+  answers that need three rows so no team's page gets more than two; each page's twelve run short to long.
 - Every answer has one shaded letter box, never a word's first letter. Teams type only their shaded letters (a random
   string) at either of two melting stations, any time, any slots. Each letter is checked on its own; a wrong letter
   frosts that slot for 15 seconds. No try limit.
-- The window (windowArt.ts) is a rose and three lancets (plus a snowman panel for round 5), cut into teams × 12 panes
-  a panel. Teacher controls: clock, time and target, undo, sound, full screen, set up, new game, per-round grid.
+- The window (windowArt.ts) is a rose and three lancets (plus a snowman panel for round 5), cut into teams x 12 panes
+  a panel. Each pane has its own stained-glass colour in a picture; a melting pane flashes its team's colour and keeps
+  a thin rim of it. Light shows through clear glass, blooms over the leading and spills round the frame; the garland's
+  bulbs light as the window clears; a finished panel comes alive. Teacher controls: clock, time and target, undo,
+  sound, full screen, set up, new game, per-round grid.
 
 ## On the board (Tim, 9 December 2026)
 
