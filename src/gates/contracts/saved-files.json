@@ -17781,6 +17781,62 @@
               "relationship",
               "line"
             ]
+          },
+          "pictures": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "enum": [
+                    "counter",
+                    "cube",
+                    "star",
+                    "ball",
+                    "pencil"
+                  ]
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "dark",
+                    "light"
+                  ]
+                },
+                "mask": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "place": {
+                  "type": "string",
+                  "enum": [
+                    "region",
+                    "sort"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 6
+                }
+              },
+              "required": [
+                "object",
+                "tone",
+                "mask",
+                "place"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pictureColours": {
+            "type": "string",
+            "enum": [
+              "grey",
+              "colour"
+            ]
           }
         },
         "required": [

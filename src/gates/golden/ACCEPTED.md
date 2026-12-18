@@ -1247,3 +1247,8 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - constructions: construction-perpendicular-at-point (worked): json ba16ab2f81697f4b -> 9bded361b40a3f5a
 - constructions: construction-perpendicular-at-point (worked): svg 06c2e785a0a4755c -> c018d21291dfb214
 - constructions: construction-perpendicular-at-point (worked): pixels 9ef338691b749fd7 -> 03a95fb0148e8f1f
+
+## 2026-12-18: Venn sorting with pictures: new plain gallery example (tooling map item 7, 18 Dec 2026)
+
+- venn: venn-plain-sorting-pictures: added
+- venn: venn-plain-sorting-pictures (worked): added
