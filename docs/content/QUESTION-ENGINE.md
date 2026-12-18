@@ -502,6 +502,11 @@ button. The switch shows only on a question the bank links to a family; nowhere 
   `question-tags.json` part keys, each `{ family, level }`: the family that makes the same kind of question and the level
   nearest the exam part. A matched part (topic search) wins, else the question's first linked part. The first 107 links
   (91 questions: SP3.03/.06/.07, GM8 and three A7.03 gradients) were matched from each part's tag reason on 10 Dec 2026.
+  On 18 Dec 2026 653 more were matched the same way against every family on main (760 links, 100 families, 626
+  questions): a part is linked only when the family asks its main task. Multi-step problems, find-the-mistake,
+  explain and draw-a-graph parts stay unlinked; where the reason does not say which level fits, the link takes the level
+  most exam parts of that kind match. `src/bank/shadows.test.ts` checks every link names a real part, family and level,
+  and draws each family level once.
 - Switched on, the question pane shows the family's card (no template: the family's own card) at print size fitted to
   the pane, with a green edge and a "Shadow question" tag; the worked solution pane shows the same card with its answers;
   the mark scheme pane shows the answer. Easier, Harder and the dice make a new question (a new seed) each time.
