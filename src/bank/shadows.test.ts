@@ -34,17 +34,23 @@ describe("shadow questions", () => {
   });
 
   // The bank's own links (private bank, so only where the checkout has it): every family is known, every level
-  // exists, and every linked part is a tagged exam part.
+  // exists, every linked part is a tagged exam part, and every family level the links use draws a card. Each family
+  // and level is drawn once (760 links share about 200 of them), so the check stays quick as links grow.
   const bankFile = "public/bank/assets/schemes/shadow-families.json", tagsFile = "public/bank/assets/schemes/question-tags.json";
   it.skipIf(!existsSync(bankFile) || !existsSync(tagsFile))("the bank's links name real families, levels and parts", () => {
     const links = parseShadowFile(JSON.parse(readFileSync(bankFile, "utf8")))!;
     const tags = JSON.parse(readFileSync(tagsFile, "utf8")) as { parts: Record<string, unknown> };
+    const drawn = new Map<string, string>();
     for (const [key, link] of Object.entries(links.parts)) {
       expect(tags.parts[key], key).toBeTruthy();
       const family = familyById(link.family);
       expect(family, key).toBeTruthy();
       expect(link.level, key).toBeLessThanOrEqual(family!.levels.length);
-      expect(makeShadow(link.family, link.level, `bank-${key}`), key).not.toBeNull();
+      if (!drawn.has(`${link.family}|${link.level}`)) drawn.set(`${link.family}|${link.level}`, key);
     }
-  });
+    for (const [pair, key] of drawn) {
+      const [family, level] = pair.split("|");
+      expect(makeShadow(family, Number(level), `bank-${key}`), key).not.toBeNull();
+    }
+  }, 60_000);
 });
