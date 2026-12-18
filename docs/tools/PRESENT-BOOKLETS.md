@@ -374,7 +374,8 @@ Tim's design (6 Dec 2026): the board ties into the booklet's own Worked example 
   launches first, since check in and retrieval questions can repeat elsewhere in the unit.
 - **Whiteboards on every engine question** (Tim, 12 Dec 2026): a launch with `whiteboards: true` is one the build
   added to an engine-made question (`engine-boards.ts`, docs/content/QUESTION-ENGINE.md). Its question carries the
-  navy "Whiteboards" button and its board offers Easier, Harder and Another one; it puts no Model button anywhere
+  navy "Whiteboards" button and its board offers Easier, Harder, Another one and, where the family has help levels,
+  Less help (docs/content/QUESTION-ENGINE.md "Levels on a Model board"); it puts no Model button anywhere
   (`launchSpots` gives it no `model`), so the worked section's Model still opens the skill's own launch. The library's
   Model board count leaves these out.
 - **Parts and working lines** (Tim, 8 Dec 2026, every lesson): in print order. A worked example's

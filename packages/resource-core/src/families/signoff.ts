@@ -50,6 +50,8 @@ export type SignoffReport = {
   samplesPerLevel: number;
   sheetPerLevel: number;
   levels: LevelSummary[];
+  /** The family's other card forms (QuestionFamily.forms), each level checked the same way. Absent when it has none. */
+  forms?: { name: string; levels: LevelSummary[] }[];
   findings: SignoffFinding[];
   /** True when no finding is a "fail". */
   passed: boolean;
@@ -129,64 +131,68 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
     if (arcs) for (const a of arcProblems(card)) add({ kind: "fail", check: "arcs", level, seed, message: a });
   };
 
-  const levels: LevelSummary[] = family.levels.map((l) => {
-    const template = options.templates?.[l.level];
-    const r = sampleFamily(family, l.level, samples, { template, seedPrefix: "signoff" });
-    for (const f of r.failed.slice(0, 3)) add({ kind: "fail", check: "samples", level: l.level, seed: f.seed, message: `No question made: ${f.reason}` });
-    if (r.failed.length > 3) add({ kind: "fail", check: "samples", level: l.level, message: `${r.failed.length} of ${samples} seeds made no question.` });
+  // One level of one card form: samples, hard checks, variety. The family's own card uses seeds signoff-N; a form
+  // (QuestionFamily.forms) uses signoff-<form>-N and names itself in each finding.
+  const summarise = (l: { level: number; name: string }, template: Card | undefined, prefix: string, tag: string): LevelSummary => {
+    const r = sampleFamily(family, l.level, samples, { template, seedPrefix: prefix });
+    for (const f of r.failed.slice(0, 3)) add({ kind: "fail", check: "samples", level: l.level, seed: f.seed, message: `${tag}No question made: ${f.reason}` });
+    if (r.failed.length > 3) add({ kind: "fail", check: "samples", level: l.level, message: `${tag}${r.failed.length} of ${samples} seeds made no question.` });
     // Every sample again (same seeds as sampleFamily): hard checks, and distinct answers for the clustering flag.
     // Arcs need the construction drawn, so they are checked on the first 600 samples a level.
     const answers = new Set<string>();
     for (let i = 0; i < samples; i++) {
-      const seed = `signoff-${i}`;
+      const seed = `${prefix}-${i}`;
       let q;
       try { q = makeQuestion(family, l.level, seed, { template }); } catch { continue; /* counted above */ }
       answers.add(q.answer);
       hardChecks(l.level, seed, q.card, q.answer, i < 600);
     }
     if (r.distinct < 20)
-      add({ kind: "flag", check: "variety", level: l.level, message: `Only ${r.distinct} different questions in ${samples} seeds: a board's "Another one" repeats soon. Fine for a small skill (numbers to 5); otherwise widen the values.` });
+      add({ kind: "flag", check: "variety", level: l.level, message: `${tag}Only ${r.distinct} different questions in ${samples} seeds: a board's "Another one" repeats soon. Fine for a small skill (numbers to 5); otherwise widen the values.` });
     const fair = Math.max(0.15, 2.5 / Math.max(1, answers.size));
     if (r.topAnswer.share > fair)
-      add({ kind: "flag", check: "variety", level: l.level, message: `The answer "${r.topAnswer.answer}" is ${Math.round(r.topAnswer.share * 100)}% of answers (${answers.size} different answers): pupils could guess it.` });
+      add({ kind: "flag", check: "variety", level: l.level, message: `${tag}The answer "${r.topAnswer.answer}" is ${Math.round(r.topAnswer.share * 100)}% of answers (${answers.size} different answers): pupils could guess it.` });
     for (const [name, counts] of Object.entries(r.features)) {
       const made = Object.values(counts).reduce((a, b) => a + b, 0);
       for (const [value, n] of Object.entries(counts))
         if (n / made < 0.005 && Object.keys(counts).length > 1)
-          add({ kind: "flag", check: "variety", level: l.level, message: `Feature ${name} = ${value} comes up in only ${n} of ${made} questions: a case the level hardly ever makes.` });
+          add({ kind: "flag", check: "variety", level: l.level, message: `${tag}Feature ${name} = ${value} comes up in only ${n} of ${made} questions: a case the level hardly ever makes.` });
     }
     return { level: l.level, name: l.name, samples, failed: r.failed.length, distinct: r.distinct, distinctAnswers: answers.size, topAnswer: r.topAnswer, features: r.features };
-  });
+  };
+  const levels: LevelSummary[] = family.levels.map((l) => summarise(l, options.templates?.[l.level], "signoff", ""));
+  const forms = family.forms?.map((f) => ({ name: f.name, levels: family.levels.filter((l) => f.levels.includes(l.level)).map((l) => summarise(l, f.template, `signoff-${f.name}`, `${f.name} card: `)) }));
 
   // Determinism and the soft text flags over the sheet's cards (the same seeds the sheet prints).
   let sheetFails = false;
-  for (const l of family.levels) {
-    const template = options.templates?.[l.level];
+  const sheetChecks = (level: number, template: Card | undefined, prefix: string, tag: string) => {
     for (let i = 1; i <= sheetPerLevel; i++) {
-      const seed = `sheet-${l.level}-${i}`;
+      const seed = `${prefix}-${level}-${i}`;
       let q, again;
       try {
-        q = makeQuestion(family, l.level, seed, { template });
+        q = makeQuestion(family, level, seed, { template });
       } catch (e) {
         sheetFails = true;
-        add({ kind: "fail", check: "samples", level: l.level, seed, message: `No question made: ${String(e).slice(0, 160)}` });
+        add({ kind: "fail", check: "samples", level, seed, message: `${tag}No question made: ${String(e).slice(0, 160)}` });
         continue;
       }
       try {
-        again = makeQuestion(family, l.level, seed, { template });
+        again = makeQuestion(family, level, seed, { template });
       } catch {
         again = undefined;
       }
       if (!again || JSON.stringify(again.card) !== JSON.stringify(q.card) || again.answer !== q.answer)
-        add({ kind: "fail", check: "determinism", level: l.level, seed, message: "The same seed made a different question the second time (Math.random or shared state?)." });
-      hardChecks(l.level, seed, q.card, q.answer, true);
+        add({ kind: "fail", check: "determinism", level, seed, message: `${tag}The same seed made a different question the second time (Math.random or shared state?).` });
+      hardChecks(level, seed, q.card, q.answer, true);
       for (const s of [...cardStrings(q.card), { path: "answer", text: q.answer }])
         for (const rule of TEXT_RULES)
-          if (rule.kind === "flag" && rule.re.test(s.text)) add({ kind: "flag", check: "text", level: l.level, seed, message: `${rule.why} (e.g. "${s.text.trim().slice(0, 60)}" at ${s.path})` });
+          if (rule.kind === "flag" && rule.re.test(s.text)) add({ kind: "flag", check: "text", level, seed, message: `${tag}${rule.why} (e.g. "${s.text.trim().slice(0, 60)}" at ${s.path})` });
     }
-  }
+  };
+  for (const l of family.levels) sheetChecks(l.level, options.templates?.[l.level], "sheet", "");
+  for (const f of family.forms ?? []) for (const level of f.levels) sheetChecks(level, f.template, `sheet-${f.name}`, `${f.name} card: `);
   // A sheet seed that makes no question cannot be drawn: the failures above say why.
-  if (sheetFails) return { family: family.id, version: family.version, objective: family.objective, title: family.title, samplesPerLevel: samples, sheetPerLevel, levels, findings, passed: false };
+  if (sheetFails) return { family: family.id, version: family.version, objective: family.objective, title: family.title, samplesPerLevel: samples, sheetPerLevel, levels, ...(forms ? { forms } : {}), findings, passed: false };
 
   // The rendered sheet: renderer issues (overflow, clipping, shrinking) and the card-level booklet script checks.
   let sheet: Booklet;
@@ -194,7 +200,7 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
     sheet = sampleSheet(family, { perLevel: sheetPerLevel, templates: options.templates, seedPrefix: "sheet" });
   } catch (e) {
     add({ kind: "fail", check: "fit", message: `The sample sheet cannot be built: ${String(e).slice(0, 200)}` });
-    return { family: family.id, version: family.version, objective: family.objective, title: family.title, samplesPerLevel: samples, sheetPerLevel, levels, findings, passed: false };
+    return { family: family.id, version: family.version, objective: family.objective, title: family.title, samplesPerLevel: samples, sheetPerLevel, levels, ...(forms ? { forms } : {}), findings, passed: false };
   }
   for (const view of ["pupil", "answers"] as const) {
     const rendered = renderBooklet(sheet, { view, style: "mathsdock" });
@@ -217,6 +223,7 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
     samplesPerLevel: samples,
     sheetPerLevel,
     levels,
+    ...(forms ? { forms } : {}),
     findings,
     passed: !findings.some((f) => f.kind === "fail"),
   };
@@ -225,7 +232,8 @@ export function signOffChecks<V>(family: QuestionFamily<V>, options: SignoffOpti
 /** The level a sheet section belongs to (sections of 10 cards a level, or 16 for many levels; 1-based numbers). */
 function levelOfSection(family: QuestionFamily<unknown>, perLevel: number, section?: number): number | undefined {
   if (!section) return undefined;
-  const per = Math.ceil(perLevel / sheetSectionSize(family.levels.length, perLevel));
+  const formLevels = (family.forms ?? []).reduce((t, f) => t + f.levels.length, 0);
+  const per = Math.ceil(perLevel / sheetSectionSize(family.levels.length + formLevels, perLevel));
   return family.levels[Math.floor((section - 1) / per)]?.level;
 }
 
@@ -260,28 +268,42 @@ export type SolverKey = Record<string, { level: number; seed: string; answer: st
 
 /** The pupil copy a blind solver answers: `perLevel` cards a level, numbered Q1, Q2 ..., with nothing that names the
  * level, the seed or the answer. The key stays with the sign-off, never with the solver. */
-export function blindSheet<V>(family: QuestionFamily<V>, options: { perLevel?: number; templates?: Record<number, Card>; year?: number } = {}): { booklet: Booklet; key: SolverKey } {
+export function blindSheet<V>(family: QuestionFamily<V>, options: { perLevel?: number; templates?: Record<number, Card>; year?: number; /** Seeds start with this ("blind" by default): a new round's solver gets new questions. */ seedPrefix?: string } = {}): { booklet: Booklet; key: SolverKey } {
   const per = options.perLevel ?? 5;
   const key: SolverKey = {};
   let n = 0;
-  const cards: Card[] = [];
-  for (const l of family.levels)
-    for (let i = 1; i <= per; i++) {
-      const seed = `blind-${l.level}-${i}`;
-      let q;
-      try { q = makeQuestion(family, l.level, seed, { template: options.templates?.[l.level] }); } catch { continue; }
-      n++;
-      key[`Q${n}`] = { level: l.level, seed, answer: q.answer };
-      cards.push({ ...q.card, title: `Q${n}` });
-    }
+  // The family's own cards, then each other card form's (QuestionFamily.forms) in sections of its own columns.
+  // A form's seeds name it (blind-compact-1-1), so its key entry makes the same question again with that template.
+  const groups: { columns: 1 | 2; cards: Card[] }[] = [];
+  const run = (levels: readonly number[], template: (level: number) => Card | undefined, prefix: string, columns: 1 | 2) => {
+    const cards: Card[] = [];
+    for (const level of levels)
+      for (let i = 1; i <= per; i++) {
+        const seed = `${prefix}-${level}-${i}`;
+        let q;
+        try { q = makeQuestion(family, level, seed, { template: template(level) }); } catch { continue; }
+        n++;
+        key[`Q${n}`] = { level, seed, answer: q.answer };
+        cards.push({ ...q.card, title: `Q${n}` });
+      }
+    groups.push({ columns, cards });
+  };
+  const base = options.seedPrefix ?? "blind";
+  run(family.levels.map((l) => l.level), (level) => options.templates?.[level], base, family.columns ?? 2);
+  for (const f of family.forms ?? []) run(f.levels, () => f.template, `${base}-${f.name}`, f.columns);
   const lesson = a7Booklet.document.lessons[0];
-  const sections = Array.from({ length: Math.ceil(cards.length / 10) }, (_, k) => ({
-    kind: "practice" as const,
-    title: `Questions ${k * 10 + 1} to ${Math.min(cards.length, k * 10 + 10)}`,
-    instruction: "",
-    columns: family.columns ?? 2,
-    cards: cards.slice(k * 10, k * 10 + 10),
-  }));
+  let first = 0;
+  const sections = groups.flatMap((g) => {
+    const out = Array.from({ length: Math.ceil(g.cards.length / 10) }, (_, k) => ({
+      kind: "practice" as const,
+      title: `Questions ${first + k * 10 + 1} to ${first + Math.min(g.cards.length, k * 10 + 10)}`,
+      instruction: "",
+      columns: g.columns,
+      cards: g.cards.slice(k * 10, k * 10 + 10),
+    }));
+    first += g.cards.length;
+    return out;
+  });
   const booklet = validateBooklet({
     ...a7Booklet,
     document: {
@@ -402,6 +424,7 @@ export function signoffRecord(report: SignoffReport, solver: SolverResult | null
 
 /** The report as short Markdown for the reviewer and the thread. */
 export function reportMarkdown(r: SignoffReport, solver?: SolverResult | null): string {
+  const row = (l: LevelSummary, form = "") => `| ${l.level}${form} | ${l.name} | ${l.samples} | ${l.failed} | ${l.distinct} | ${l.distinctAnswers}${l.distinctAnswers >= 600 ? "+" : ""} | ${l.topAnswer.answer.slice(0, 20)} (${Math.round(l.topAnswer.share * 100)}%) |`;
   const lines = [
     `# Sign-off checks: ${r.family} v${r.version} (${r.objective}, ${r.title})`,
     "",
@@ -409,7 +432,8 @@ export function reportMarkdown(r: SignoffReport, solver?: SolverResult | null): 
     "",
     "| Level | Name | Samples | No question | Different questions | Different answers | Commonest answer |",
     "| --- | --- | --- | --- | --- | --- | --- |",
-    ...r.levels.map((l) => `| ${l.level} | ${l.name} | ${l.samples} | ${l.failed} | ${l.distinct} | ${l.distinctAnswers}${l.distinctAnswers >= 600 ? "+" : ""} | ${l.topAnswer.answer.slice(0, 20)} (${Math.round(l.topAnswer.share * 100)}%) |`),
+    ...r.levels.map((l) => row(l)),
+    ...(r.forms ?? []).flatMap((f) => f.levels.map((l) => row(l, ` (${f.name} card)`))),
     "",
   ];
   const fails = r.findings.filter((f) => f.kind === "fail"), flags = r.findings.filter((f) => f.kind === "flag");

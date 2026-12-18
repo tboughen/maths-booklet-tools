@@ -6,12 +6,12 @@
 import { misconceptionLines, renderBooklet } from "./booklet-render";
 import type { Booklet, Misconception } from "./booklet";
 import type { GetDocument } from "./page-check";
-import type { Run } from "./text";
+import { flatStacked, type Run } from "./text";
 import { typesetForPrint } from "./typeset";
 import { bandBoxes, noteMarkup, type NoteItem, type NoteToken } from "./teacher-notes-read";
 
 const runTokens = (runs: readonly Run[]): NoteToken[] =>
-  runs.map((r) => ({ kind: r.sup ? "sup" : r.style === "maths" ? "maths" : "text", text: r.frac ? `${r.frac.num}/${r.frac.den}` : r.text }));
+  runs.map((r) => ({ kind: r.sup ? "sup" : r.style === "maths" ? "maths" : "text", text: r.frac ? flatStacked(r.frac) : r.text }));
 
 /** What one misconception prints, both boxes with their labels, marked as `boxNote` reads it back; null if it cannot print. */
 export function printedNote(m: Misconception, maths: boolean): { left: string; right: string } | null {

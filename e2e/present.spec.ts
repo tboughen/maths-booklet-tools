@@ -1539,6 +1539,8 @@ test("whiteboards from the question engine say their level and make another one 
   // The saved whiteboards say the level the engine made them at.
   await expect(level).toHaveText("Level 1 of 3");
   await expect(wb.getByRole("button", { name: /^Easier/ })).toBeDisabled();
+  // Gradients on a grid have no help levels, so there is no Less help.
+  await expect(wb.getByRole("button", { name: /help$/ })).toHaveCount(0);
   await wb.getByRole("button", { name: "Next whiteboard" }).click();
   await expect(level).toHaveText("Level 2 of 3");
   const saved = await wb.locator(".present-launch-picture").innerHTML();
@@ -1583,6 +1585,70 @@ test("whiteboards from the question engine say their level and make another one 
   await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
   await wb.getByRole("button", { name: "Next whiteboard" }).click();
   await expect(wb.locator(".qb-annotations")).toHaveAttribute("data-strokes", "1");
+});
+
+test("Less help makes the same whiteboard again with headings only, then no help, and Full help puts it back (Tim, 17 Dec 2026)", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
+  const { validateBooklet } = await import("../packages/resource-core/src/booklet");
+  const { launchSpots, readLaunchSource } = await import("../packages/resource-core/src/booklet-launch");
+  const { makeQuestion } = await import("../packages/resource-core/src/engine/family");
+  const { familyById } = await import("../packages/resource-core/src/families");
+  const family = familyById("a4.04-multiply-powers")!;
+  const card = (seed: string) => makeQuestion(family, 2, seed).card;
+  const booklet = validateBooklet({ ...a7Booklet, document: { ...a7Booklet.document, lessons: [structuredClone(exampleLessonSource)] } });
+  const lesson = booklet.document.lessons[0];
+  const section = lesson.sections.findIndex((s) => s.kind === "practice" && s.title === "Your turn");
+  const base = lesson.sections[section].cards[0];
+  const made = { family: family.id, version: family.version, level: 2, youDo: [{ level: 2, seed: "AAAA" }, { level: 2 }] };
+  const source = { code: "A7.04", booklet, launches: [{ section, card: 0, iDo: base, weDo: base, youDo: [card("AAAA"), card("ZZZZ")], made }] };
+  const spot = launchSpots(readLaunchSource(source)!)[0];
+  const list = JSON.parse(fixture);
+  const a704 = list.resources.find((r: { id: string }) => r.id === "y9-a7-04-lesson-booklet");
+  a704.files.push({ role: "source", format: "json", name: "y9-a7-04-lesson-booklet_source.json", bytes: 100, href: "library-data/files/abc/y9-a7-04-lesson-booklet_source.json" });
+  await page.route("**/library-data/library.json", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify(list) }));
+  await page.route("**/library-data/files/**", (route) => route.request().url().endsWith("_source.json")
+    ? route.fulfill({ contentType: "application/json", body: JSON.stringify(source) })
+    : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
+  await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
+  await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
+  const ticks = page.getByRole("complementary", { name: "Present controls" }).getByRole("group", { name: "Board" });
+  await ticks.getByRole("button", { name: "Whiteboards" }).click();
+  const wb = board.locator(".present-model-card").nth(1);
+  const from = wb.locator(".present-model-from");
+  const words = () => wb.locator(".present-launch-picture").textContent();
+  const full = await wb.locator(".present-launch-picture").innerHTML();
+  // Saved whiteboard 1 has its seed: Less help makes the same question with headings only, then with none.
+  await wb.getByRole("button", { name: "Less help" }).click();
+  await expect(from).toHaveText(`like ${spot.label} · new 1`);
+  const frame = await wb.locator(".present-launch-picture").innerHTML();
+  expect(frame).not.toBe(full);
+  const question = (await words())!.slice(0, 20);
+  await wb.getByRole("button", { name: "Less help" }).click();
+  await expect(from).toHaveText(`like ${spot.label} · new 2`);
+  expect(await wb.locator(".present-launch-picture").innerHTML()).not.toBe(frame);
+  expect((await words())!.slice(0, 20)).toBe(question);
+  await page.screenshot({ path: test.info().outputPath("less-help-none.png") });
+  // At no help the button puts the help back; Another one keeps the help chosen until then.
+  await expect(wb.getByRole("button", { name: "Less help" })).toHaveCount(0);
+  await wb.getByRole("button", { name: "Another one" }).click();
+  await expect(from).toHaveText(`like ${spot.label} · new 3`);
+  await expect(wb.getByRole("button", { name: "Full help" })).toBeVisible();
+  await wb.getByRole("button", { name: "Full help" }).click();
+  await expect(from).toHaveText(`like ${spot.label} · new 4`);
+  await expect(wb.getByRole("button", { name: "Less help" })).toBeVisible();
+  // Saved whiteboard 2 was written without a seed: Less help gives a new question at its level instead.
+  await wb.getByRole("button", { name: "Previous whiteboard" }).click();
+  await wb.getByRole("button", { name: "Previous whiteboard" }).click();
+  await wb.getByRole("button", { name: "Previous whiteboard" }).click();
+  await wb.getByRole("button", { name: "Previous whiteboard" }).click();
+  await expect(from).toHaveText(`like ${spot.label} · 2 of 2`);
+  await wb.getByRole("button", { name: "Less help" }).click();
+  await expect(from).toHaveText(`like ${spot.label} · new 5`);
 });
 
 test.describe("Model board on a high-resolution screen", () => {

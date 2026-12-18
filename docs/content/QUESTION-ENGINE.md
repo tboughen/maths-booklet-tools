@@ -76,7 +76,15 @@ node scripts/engine/engine.mjs signoff-compare <dir>                 #    compar
 node scripts/engine/engine.mjs signoff-record <dir>                  #    writes signoffs.json, or says what blocks it
 ```
 
-`--year` also sets the year group on the covers of both sheets.
+`--year` also sets the year group on the covers of both sheets. `--blind-seed <prefix>` gives a later round's blind solver new questions (seeds `<prefix>-<level>-<n>`
+instead of `blind-…`), so a solver never meets the questions an earlier round settled.
+
+**Other card forms** (18 Dec 2026). A family may list `forms`: other cards it makes from a template option (GM13's
+`size: "compact"`, gm13.02's `help: "frame"`), each with the section columns its cards print in and the levels it
+offers. The sign-off checks each form's levels as it does the family's own (seeds `signoff-<form>-N`, findings named
+"<form> card: …"), prints a section of each on the review sheet, and adds each form's cards to the blind sheet in
+sections of the form's columns (seeds `<prefix>-<form>-<level>-<n>`). A family whose template option changes what fits
+reads the template in `draw(random, level, template)` and keeps what it needs in the values.
 
 1. **Free checks** (`signOffChecks`, no model): 3,000 samples a level (no failures, the two answers agree);
    the same seed makes the same card twice; variety (fewer than 20 different questions a level, an answer that
@@ -272,6 +280,10 @@ Code: `packages/resource-core/src/families/` (registry `index.ts`; a family is l
 | `sp1.10-range-spread` | SP1.10 | 1 Who is more consistent? · 2 Range from a frequency table · 3 Decimals and times | new (engine-first SP1, Year 7, 13 Dec 2026; lists and ungrouped card tables, no charts (SP2 later); `help` full/frame/none; free sign-off checks passed, blind solver and review to run) |
 | `sp1.11-compare-data` | SP1.11 | 1 Compare given averages and ranges · 2 Work out, then compare · 3 Which average? | new (engine-first SP1, Year 7, 13 Dec 2026; lists and ungrouped card tables, no charts (SP2 later); `help` full/frame/none; free sign-off checks passed, blind solver and review to run); comparisons asked as a choice of group, so each has one answer |
 | `sp1.12-median-frequency` | SP1.12 | 1 An odd total · 2 An even total · 3 Middle values in two rows | new (engine-first SP1, Year 7, 13 Dec 2026; lists and ungrouped card tables, no charts (SP2 later); `help` full/frame/none; free sign-off checks passed, blind solver and review to run); frame adds a running-total column and prints full width |
+| `gm13.01-transformations` | GM13.01 (review of GM5) | 1 Reflect and translate · 2 Diagonal mirrors and rotations · 3 Enlarge · 4 Describe: reflection or translation · 5 Describe: rotation or enlargement | new (engine-first GM13, Year 10 Foundation, 17 Dec 2026; the Graph tool's polygons and `image` objects on a −5 to 5 by −4 to 4 grid, one card across, two a page, the question beside the grid): draws "On the grid, reflect shape A in the line x = 2." (the axes by name), translate by a column vector (`[3;−2]`, new renderer markup), rotate 90° or 180° about a point, enlarge by 2 or 3 from a centre (each as likely, sign-off round 1); the image is `answerOnly` with its working (mirror line, centre, rays, arrow); "Describe fully" levels use shapes with no symmetry and refuse any pair that more than one move of the four kinds (any mirror of slope 0, ±1 or vertical, any 90°/180° centre, any translation or positive enlargement) maps, so each has one answer, found again by search; shape A (and a printed B) stays in one quadrant clear of the axis numbers. 18 Dec (lesson reviews, still v1, never live): no corner of A or its image and no centre on the grid's outer lines (P9; an outer line that is an axis is fine, so O stays); `size: "compact"` at levels 1 to 3 (a −3 to 4 by −3 to 4 grid, the question below it, half-width, four a side; scale factor 2 only at level 3; describe levels have no compact card: their answer line leaves too little height for both shapes) |
+| `gm13.02-enlarge-fraction` | GM13.02 | 1 Centre (0, 0), rays drawn · 2 Centre (0, 0) · 3 Centre not at O · 4 Other scale factors ({1/4}, {3/2}) | new (GM13, 17 Dec 2026; first-quadrant grid 0 to 12 by 0 to 8): "On the grid, enlarge shape A by scale factor {1/2}, centre (2, 1)."; shape A is a small shape times the denominator so every image corner is a grid crossing; level 1 prints dashed rays from O to A's corners; the answers copy draws the image, rays and centre. 18 Dec (still v1, never live): P9 outer lines as gm13.01; `size: "compact"` at every level (0 to 7 by 0 to 6, the question below, half-width, four a side; level 4 with {3/2} only, a quarter does not fit); `help` "full" (rays at any level) / "frame" (the first corner's move from the centre written, "Its image: ___ right, ___ up." with hidden answers; a compact frame card uses a 0 to 7 by 0 to 5 grid) / "none"; without `help` level 1 has the rays as before |
+| `gm13.03-scale-factor` | GM13.03 | 1 Unit fractions · 2 Other fractions ({2/3}, {3/4}) · 3 Bigger than 1 ({3/2}, {4/3}, {5/2}) | new (GM13, 17 Dec 2026): two shaded shapes A and B, "Shape B is an enlargement of shape A. Write down the scale factor of the enlargement."; a genuine enlargement whose centre may lie off the grid (never asked); the two shapes stand at least one square apart (sign-off round 1, also GM13.04); the answer is a level's few scale factors, so one answer has up to half a level (signed off as inherent). 18 Dec (still v1, never live): P9 outer lines; `size: "compact"` at level 1 only, with {1/2} or {1/3} (0 to 7 by 0 to 6): with a clear square between the shapes a compact grid holds only {2/3} at level 2 and {3/2} at level 3, one answer every time |
+| `gm13.04-find-centre` | GM13.04 | 1 One line drawn · 2 Draw the lines · 3 Other scale factors ({1/4}, {2/3}, {3/2}) | new (GM13, 17 Dec 2026): "Shape B is an enlargement of shape A with scale factor {1/2}. Find the coordinates of the centre of the enlargement." (worded so it wraps beside the grid with no word alone, sign-off round 2) with a ( ____ , ____ ) frame; the centre is a grid crossing outside both shapes, checked by intersecting the lines through matching corners in exact fractions; level 1 prints one dashed line through a pair of matching corners; the answers copy draws three rays and the centre. 18 Dec (still v1, never live): P9 outer lines (the centre too); `size: "compact"` at levels 1 and 2 (0 to 7 by 0 to 5, the question and its coordinates frame below); level 3's factors leave no clear square between the shapes on a compact grid |
 
 SP1.01 (the data handling cycle, hypotheses, types of data, asking good questions) and SP1.02 (population and sample)
 have no family: they are discussion and project objectives whose answers are explanations, not drill (13 Dec 2026).
@@ -340,6 +352,14 @@ the levels its question's layout can make (Tim, 9 Dec 2026), so the numbers are 
 family's level number and name are in the tooltip. Easier and Harder move between those levels. Another one never
 repeats a whiteboard made on the board until every question that level can make has been shown; then they come round
 again and the board says "All used: starting again".
+
+**Less help** (Tim, 17 Dec 2026). A whiteboard opens as the booklet printed its question. Where the family takes `help`
+"full", "frame" and "none" and they print differently on the board's layout (`launchHelps` in `engine-launch.ts`),
+the foot has Less help: it makes the question showing again with headings only, then with no help, added after the
+last whiteboard like Another one. The numbers stay the same when the engine saved the whiteboard's seed; a whiteboard
+written by hand (no seed) gets a new question at its level instead. At no help the button reads Full help and puts the
+booklet's own help back. Another one, Easier and Harder keep the help chosen. Families without help levels (a7.03's
+grid, constructions) show no Less help. Ink on these whiteboards is board-only, as for Another one.
 
 Levels each live board offers (distinct questions in brackets, counted from 3,000 seeds):
 

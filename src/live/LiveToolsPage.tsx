@@ -13,6 +13,9 @@ import "./live.css";
 
 const LiveDisplay = lazy(() => import("./LiveDisplay").then((m) => ({ default: m.LiveDisplay })));
 const EscapeRoom = lazy(() => import("./escape/EscapeRoom").then((m) => ({ default: m.EscapeRoom })));
+const FrozenWindow = lazy(() => import("./frost/FrozenWindow").then((m) => ({ default: m.FrozenWindow })));
+/** Whole-class games: their own screen with their own full screen button, never a board. */
+const isGame = (t: LiveToolId) => t === "escape" || t === "frost";
 
 const firstViews = (): Record<LiveToolId, LiveView> => {
   const here = readLiveState(location);
@@ -20,6 +23,7 @@ const firstViews = (): Record<LiveToolId, LiveView> => {
     nets: { href: liveStateHref(here.tool === "nets" ? here : { tool: "nets", envelope: startNet() }) },
     graph: { href: liveStateHref(here.tool === "graph" ? here : { tool: "graph", setup: readSetup(new URLSearchParams()) }) },
     escape: { href: liveStateHref({ tool: "escape" }) },
+    frost: { href: liveStateHref({ tool: "frost" }) },
   };
 };
 
@@ -42,7 +46,7 @@ export default function LiveToolsPage({ active = true }: { active?: boolean }) {
 
   return (
     <main className="live-tools" id="main-content" tabIndex={-1}>
-      <PageHeading title="Live tools" description="Fold nets, build straight-line graphs and run the Christmas escape room in front of the class. A lesson opens the tool set up for its question.">
+      <PageHeading title="Live tools" description="Fold nets, build straight-line graphs and run the Christmas escape room and puzzle quiz in front of the class. A lesson opens the tool set up for its question.">
         <div className="live-tabs" role="tablist" aria-label="Live tools">
           {LIVE_TOOLS.map((t) => (
             <button key={t.id} type="button" role="tab" aria-selected={tool === t.id} onClick={() => setTool(t.id)}>
@@ -50,13 +54,14 @@ export default function LiveToolsPage({ active = true }: { active?: boolean }) {
             </button>
           ))}
         </div>
-        {tool !== "escape" && <button type="button" className="qb-button qb-present" onClick={() => setPresenting(true)}><MonitorPlay size={16} aria-hidden="true" />Present</button>}
+        {!isGame(tool) && <button type="button" className="qb-button qb-present" onClick={() => setPresenting(true)}><MonitorPlay size={16} aria-hidden="true" />Present</button>}
       </PageHeading>
       {/* The escape room is its own whole-class screen, with its own full screen button (teacher controls). */}
       {tool === "escape" && active && <Suspense fallback={null}><div className="live-page-escape"><EscapeRoom /></div></Suspense>}
+      {tool === "frost" && active && <Suspense fallback={null}><div className="live-page-escape"><FrozenWindow /></div></Suspense>}
       {/* Keyed by what is on the board, so Display hands it back as it left it. */}
-      {tool !== "escape" && !presenting && active && <div className="live-page-board"><LiveBoard key={`${tool}|${presenting}`} title={name} url={view.href} saved={view} onView={setView} inPage /></div>}
-      {presenting && tool !== "escape" && (
+      {!isGame(tool) && !presenting && active && <div className="live-page-board"><LiveBoard key={`${tool}|${presenting}`} title={name} url={view.href} saved={view} onView={setView} inPage /></div>}
+      {presenting && !isGame(tool) && (
         <Suspense fallback={null}>
           <LiveDisplay tool={tool} title={name} view={view} onView={setView} onExit={() => setPresenting(false)} />
         </Suspense>

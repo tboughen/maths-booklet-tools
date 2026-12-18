@@ -69,3 +69,32 @@ describe("only levels taught so far", () => {
     expect(launchLevels(open).map((x) => x.level)).toEqual([1, 2, 3]);
   });
 });
+
+describe("Less help on a board (Tim, 17 Dec 2026)", () => {
+  it("steps full help to headings only to none, keeping the numbers", async () => {
+    const { launchHelps, sameWhiteboard, remadeWhiteboard } = await import("./engine-launch");
+    const { makeQuestion } = await import("./engine/family");
+    const { familyById } = await import("./families");
+    const family = familyById("a4.04-multiply-powers")!;
+    const card = makeQuestion(family, 2, "T").card;
+    const l = launch(card, { family: family.id, version: family.version, level: 2, youDo: [{ level: 2, seed: "A" }, { level: 2 }] });
+    expect(launchHelps(l)).toEqual({ own: "full", less: ["frame", "none"] });
+    const frame = sameWhiteboard(l, 1, "frame")!, none = sameWhiteboard(l, 1, "none")!;
+    const full = remadeWhiteboard(l, frame.ref, "full")!;
+    expect(new Set([frame.key, none.key, full.key]).size).toBe(1);
+    expect(new Set([frame.card, none.card, full.card].map((c) => JSON.stringify(c))).size).toBe(3);
+    // A whiteboard with no seed cannot be made again: the board makes a new question at that help instead.
+    expect(sameWhiteboard(l, 2, "none")).toBeNull();
+    expect(anotherWhiteboard(l, 2, [], "S", "none")).not.toBeNull();
+    // Printed with headings only, only "none" is less.
+    expect(launchHelps(launch(card, { family: family.id, version: family.version, level: 2, options: { help: "frame" } }))?.less).toEqual(["none"]);
+    // Printed with no help: nothing to take away, so no button.
+    expect(launchHelps(launch(card, { family: family.id, version: family.version, level: 2, options: { help: "none" } }))).toBeNull();
+  });
+
+  it("is not offered where the family has no help levels", async () => {
+    const { launchHelps } = await import("./engine-launch");
+    expect(launchHelps(launch(q1Template, { family: "a7.03-gradient-grid", version: 1, level: 1 }))).toBeNull();
+    expect(launchHelps(launch(q1Template))).toBeNull();
+  });
+});

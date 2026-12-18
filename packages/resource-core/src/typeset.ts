@@ -13,7 +13,7 @@
  * function names (sin) stay upright. A power other than 2 or 3 keeps its caret (x^4), because
  * Inter holds no other superscript digits.
  */
-import { FRACTION } from "./text";
+import { COLUMN_VECTOR, FRACTION } from "./text";
 import { advance } from "./metrics";
 import { UPRIGHT, WORDS } from "./prose-words";
 
@@ -120,8 +120,8 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
   return out.join("");
 }
 
-/** Markup segments (**bold**, *italic*) and fractions: their letters are left as they are. */
-const PROTECTED = new RegExp(`(\\*\\*.+?\\*\\*|\\*.+?\\*|${FRACTION.source})`, "g");
+/** Markup segments (**bold**, *italic*), fractions and column vectors: their letters are left as they are. */
+const PROTECTED = new RegExp(`(\\*\\*.+?\\*\\*|\\*.+?\\*|${FRACTION.source}|${COLUMN_VECTOR.source})`, "g");
 
 /** Web addresses print exactly as typed. */
 const ADDRESS = /(?:https?:\/\/|www\.)\S+/g;

@@ -2,7 +2,7 @@ import { test, expect } from "./release-fixtures";
 import { hubNames, mainSections as nav, navLink } from "./site-nav";
 
 // On a phone every page is listed under its hub once Sections is open.
-const phoneNames = ["Question bank", "Paper builder", "Assessment follow-up", "Resource library", "Booklet builder", "Worksheet builder", "Starter builder", "Diagram builder", "Live tools", "Folding nets", "Straight-line graphs", "Christmas escape room"];
+const phoneNames = ["Question bank", "Paper builder", "Assessment follow-up", "Resource library", "Booklet builder", "Worksheet builder", "Starter builder", "Diagram builder", "Live tools", "Folding nets", "Straight-line graphs", "Christmas escape room", "Christmas puzzle quiz"];
 const tagline = "Turn question-level assessment results into personalised practice for each pupil.";
 
 test("home and the top bar share the same four hubs, and each hub holds its quieter pages", async ({ page }) => {
@@ -17,7 +17,7 @@ test("home and the top bar share the same four hubs, and each hub holds its quie
   await expect(bank.getByRole("link")).toHaveText(["Open question bank", /^Paper builder/, /^Assessment follow-up/]);
   const library = page.getByRole("region", { name: "Resource library", exact: true });
   await expect(library.getByRole("link")).toHaveText(["Open resource library", /^Booklet builder/, /^Worksheet builder/, /^Starter builder/]);
-  await expect(page.getByRole("region", { name: "Live tools", exact: true }).getByRole("link")).toHaveText(["Open live tools", /^Folding nets/, /^Straight-line graphs/, /^Christmas escape room/]);
+  await expect(page.getByRole("region", { name: "Live tools", exact: true }).getByRole("link")).toHaveText(["Open live tools", /^Folding nets/, /^Straight-line graphs/, /^Christmas escape room/, /^Christmas puzzle quiz/]);
   // The search and the four hubs fit a 1366 x 768 laptop without scrolling.
   expect(await page.locator(".home-hubs").evaluate((hubs) => hubs.getBoundingClientRect().bottom)).toBeLessThanOrEqual(657);
   await bank.getByRole("link", { name: /^Paper builder/ }).click();

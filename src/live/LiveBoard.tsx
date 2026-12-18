@@ -28,11 +28,11 @@ export type LiveView = { href: string; graph?: GraphView; nets?: NetsView };
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
 
 /** What a board can show: the escape room is a page of its own, never on a board. */
-type BoardState = Exclude<LiveState, { tool: "escape" }>;
+type BoardState = Exclude<LiveState, { tool: "escape" } | { tool: "frost" }>;
 const stateOf = (href: string): BoardState => {
   const u = new URL(href, "https://mathsdock.co.uk/live-tools");
   const s = readLiveState({ search: u.search, hash: u.hash });
-  return s.tool === "escape" ? { tool: "nets", envelope: startNet() } : s;
+  return s.tool === "escape" || s.tool === "frost" ? { tool: "nets", envelope: startNet() } : s;
 };
 
 type Props = {
