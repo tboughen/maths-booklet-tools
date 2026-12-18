@@ -74,12 +74,16 @@ function PipFace() {
   );
 }
 
+/** Which stations have a team typing, and when each was last touched: a laptop keyboard types into the latest one. */
+const stationsNow: Record<string, { active: boolean; touch: number }> = {};
+const keyOwner = () => Object.entries(stationsNow).filter(([, v]) => v.active).sort((a, b) => b[1].touch - a[1].touch)[0]?.[0];
+
 type Msg = { kind: "ok" | "no" | "mixed" | "info"; head: string; body?: string } | null;
 
 /** A carved frame round each melting station: a brass lamp, a name plate and a frosted glass panel. */
-function StationFrame({ name, teams, children }: { name: string; teams: string; children: ReactNode }) {
+function StationFrame({ name, teams, onTouch, children }: { name: string; teams: string; onTouch: () => void; children: ReactNode }) {
   return (
-    <section className="fw-station" aria-label={name}>
+    <section className="fw-station" aria-label={name} onPointerDown={onTouch}>
       <header className="fw-plate"><span className="fw-lamp-icon" aria-hidden="true">🕯️</span><b>{name}</b><small>{teams}</small></header>
       <div className="fw-stationin">{children}</div>
     </section>
@@ -154,12 +158,29 @@ function Station({ side, first, last, game, all, onMelt }: {
     const firstOpen = Array.from({ length: PER_ROUND }, (_, k) => k).find((k) => !right.includes(k) && !wrong.includes(k) && !game.lit[round][t].includes(k));
     setAt(firstOpen ?? 0);
   };
+  // A real keyboard works too (laptops without a touch board): letters, Backspace, and Enter to melt.
+  stationsNow[side] = { active: t !== null, touch: stationsNow[side]?.touch ?? 0 };
+  const keys = useRef({ press, check });
+  keys.current = { press, check };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (keyOwner() !== side || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable]") || document.querySelector(".fw-overlay")) return;
+      if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); keys.current.press(e.key.toUpperCase()); }
+      else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); keys.current.press("del"); }
+      else if (e.key === "Enter") { e.preventDefault(); keys.current.check(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); delete stationsNow[side]; };
+  }, [side]);
+  const touch = () => { stationsNow[side] = { active: t !== null, touch: Date.now() }; };
+
   const range = last - first === 1 ? `Team ${TEAMS[first].name}` : `Teams ${TEAMS[first].name} to ${TEAMS[last - 1].name}`;
   const name = `${side} melting station`;
 
   if (t === null)
     return (
-      <StationFrame name={name} teams={range}>
+      <StationFrame name={name} teams={range} onTouch={touch}>
         <p className="fw-lead">Tap your team’s lantern</p>
         <div className="fw-lanterns">
           {TEAMS.slice(first, last).map((tm, i) => {
@@ -179,7 +200,7 @@ function Station({ side, first, last, game, all, onMelt }: {
 
   const tm = TEAMS[t];
   return (
-    <StationFrame name={name} teams={range}>
+    <StationFrame name={name} teams={range} onTouch={touch}>
       <div className="fw-teamplate" style={{ ["--c" as string]: tm.colour, color: inkOn(tm.colour) }}>
         <b>Team {tm.name}</b>
         <button type="button" onClick={() => { setTeam(null); setMsg(null); }}>Done ✓</button>

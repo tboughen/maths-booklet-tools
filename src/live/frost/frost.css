@@ -340,3 +340,32 @@ svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; ov
 .fw-k-sleigh.is-done .fw-ride { animation: fw-ride 7s linear infinite; }
 @keyframes fw-ride { 0% { opacity: 1; transform: translate(-140px, 30px); } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(240px, -60px); } }
 @media (prefers-reduced-motion: reduce) { .fw-glasspanel *, .fw-bulb ellipse, .fw-stocking, .fw-ride { animation: none !important; } }
+
+/* Short screens (a 15-inch laptop is about 720-770 px tall): tighten everything so a team's keypad and the
+   Melt button fit without scrolling. The story moves off screen; the clock, meter and window stay. */
+@media (max-height: 900px) {
+  .fw-story { display: none; }
+  .fw-top { padding: 8px 14px 0; gap: 8px 14px; }
+  .fw-top h1 { font-size: 28px; }
+  .fw-top h1 small { display: none; }
+  .fw-main { padding: 8px 14px 10px; }
+  .fw-station { padding: 8px 8px 10px; }
+  .fw-plate { padding-top: 4px; padding-bottom: 4px; }
+  .fw-plate small { display: none; }
+  .fw-stationin { padding: 8px; }
+  .fw-lead { font-size: 14px; margin-bottom: 6px; }
+  .fw-teamplate { margin-bottom: 6px; padding: 3px 4px 3px 12px; }
+  .fw-teamplate b { font-size: 20px; }
+  .fw-teamplate button { min-height: 38px; padding: 6px 14px; }
+  .fw-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; }
+  .fw-tabs button { grid-template-columns: 1fr; justify-items: center; text-align: center; min-height: 44px; padding: 4px 2px; }
+  .fw-tabs button .fw-icon { grid-row: auto; }
+  .fw-tabs button span { display: none; }
+  .fw-slots { gap: 5px 4px; margin-bottom: 8px; }
+  .fw-slot { min-height: 46px; padding-top: 12px; font-size: 24px; }
+  .fw-keys { gap: 4px; margin-bottom: 8px; }
+  .fw-keyrow { gap: 3px; }
+  .fw-keyrow button { min-height: 44px; font-size: 19px; }
+  .fw-go { min-height: 48px; font-size: 21px; }
+  .fw-msg { padding: 8px 10px; font-size: 14px; margin-bottom: 6px; }
+}
