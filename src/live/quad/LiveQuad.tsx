@@ -8,9 +8,12 @@ import { renderDiagramSvg } from "../../../packages/graph-core/src/svg";
 import { tableXs, valueText } from "../graph/liveGraph";
 import { quadAt, quadAtStep, quadBack, quadDocument, quadFacts, quadNext, quadNextName, quadSteps, type QuadSetup, type QuadView } from "./liveQuad";
 import type { LiveFrame } from "../liveFrame";
+import { Frac } from "../Frac";
 
 /** x and y as letters print italic, as the papers print them, also after a number (2x); "symmetry" keeps its y. */
-const mathsLetters = (t: string) => t.split(/(?<![A-Za-z])([xy])(?![A-Za-z])/).map((p, i) => (i % 2 ? <i key={i}>{p}</i> : p));
+const letters = (t: string, k: string) => t.split(/(?<![A-Za-z])([xy])(?![A-Za-z])/).map((p, i) => (i % 2 ? <i key={`${k}${i}`}>{p}</i> : p));
+/** A fact as the board writes it: fractions such as 1/3 stacked, x and y italic. */
+const mathsLetters = (t: string) => t.split(/(\d+\/\d+)/).flatMap((p, i) => (i % 2 ? [<Frac key={`f${i}`} top={p.split("/")[0]} bottom={p.split("/")[1]} />] : letters(p, `t${i}`)));
 
 const GRAPH_H = 640, FACTS_W = 400;
 const PAD = 16, GAP = 20;

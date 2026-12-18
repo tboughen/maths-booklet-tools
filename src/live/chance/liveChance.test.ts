@@ -52,3 +52,12 @@ describe("live relative frequency", () => {
     expect(renderSvg(chancePicture(at("obj=bag&red=10&blue=10")))).toContain("<svg");
   });
 });
+
+describe("spinner sections in Set up", () => {
+  it("never leaves every section counting, or none", async () => {
+    const { fewerSections } = await import("./liveChance");
+    expect(fewerSections([1, 2], 2)).toEqual([1]);
+    expect(fewerSections([3], 2)).toEqual([1]);
+    expect(fewerSections([1, 3], 4)).toEqual([1, 3]);
+  });
+});

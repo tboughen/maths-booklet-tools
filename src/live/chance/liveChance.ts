@@ -145,3 +145,9 @@ export function eventName(s: ChanceSetup): string {
   const list = s.hit.map(String);
   return list.length === 1 ? `a ${list[0]}` : `${list.slice(0, -1).join(", ")} or ${list[list.length - 1]}`;
 }
+
+/** The sections that still count after the spinner loses some: never none, never all of them (then success is certain). */
+export function fewerSections(hit: readonly number[], n: number): number[] {
+  const kept = hit.filter((h) => h <= n);
+  return kept.length && kept.length < n ? kept : kept.length ? kept.slice(0, n - 1) : [1];
+}

@@ -113,7 +113,7 @@ export const siteSections = [
   { id: "starters", name: "Starter builder", href: pageHref("starters"), icon: StarterBuilderIcon, short: "Run of six silent starters", description: "Make a run of six silent starters whose questions keep their type while the numbers change, and print two A5 copies on each A4 sheet." },
   { id: "booklets", name: "Booklet builder", href: pageHref("booklets"), icon: BookletBuilderIcon, short: "Unit or lesson booklet", description: "Make an A4 unit booklet from a scheme of work unit with AI: a check-in, worked examples, practice and diagnostics for every lesson." },
   { id: "library", name: "Resource library", href: pageHref("library"), icon: ResourceLibraryIcon, short: "Every lesson by year and unit", description: "Find every booklet, A3 worksheet, starter and skill sheet we have made, by year and unit, and send a colleague the link." },
-  { id: "live-tools", name: "Live tools", href: pageHref("live-tools"), icon: LiveToolsIcon, short: "Model maths live in front of the class", description: "Fold nets and build straight-line graphs in front of the class, opened from a lesson or on their own." },
+  { id: "live-tools", name: "Live tools", href: pageHref("live-tools"), icon: LiveToolsIcon, short: "Model maths live in front of the class", description: "Fold nets, build straight-line and quadratic graphs and watch relative frequency settle in front of the class, opened from a lesson or on their own." },
 ] as const;
 type SiteSectionId = (typeof siteSections)[number]["id"];
 /** The live tools, as the Live tools page names them (src/live/liveLinks.ts LIVE_TOOLS; a test keeps them equal).
@@ -121,6 +121,8 @@ type SiteSectionId = (typeof siteSections)[number]["id"];
 export const liveToolLinks = [
   { id: "nets", name: "Folding nets", href: `${pageHref("live-tools")}?live=nets`, short: "Fold a net and see if it makes the solid" },
   { id: "graph", name: "Straight-line graphs", href: `${pageHref("live-tools")}?live=graph`, short: "y = mx + c with sliders and a table" },
+  { id: "quad", name: "Quadratic graphs", href: `${pageHref("live-tools")}?live=quad`, short: "y = ax² + bx + c: table, curve, turning point and roots" },
+  { id: "chance", name: "Relative frequency", href: `${pageHref("live-tools")}?live=chance`, short: "Roll, spin or pick many times and watch it settle" },
   { id: "escape", name: "Christmas escape room", href: `${pageHref("live-tools")}?live=escape`, short: "Lights Out at the North Pole: Year 11 Higher or Foundation tier, on the board" },
   { id: "frost", name: "Christmas puzzle quiz", href: `${pageHref("live-tools")}?live=frost`, short: "The Frozen Window: tutor-time emoji and word puzzles, up to 12 teams" },
 ] as const;

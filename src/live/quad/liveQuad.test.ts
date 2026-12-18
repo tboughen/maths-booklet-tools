@@ -53,3 +53,22 @@ describe("live quadratic graph", () => {
     expect(renderDiagramSvg(quadDocument(s, runAll(s).v))).toContain("<svg");
   });
 });
+
+describe("live quadratic graph, changed while the class watches", () => {
+  it("never shows a step the class has not reached when the steps change", () => {
+    const s = at("a=1&b=-2&c=-3&from=-2&to=4");
+    let v = quadStart(s);
+    for (let i = 0; i < 7 + 4; i++) v = quadNext(s, v); // plot, curve, symmetry, turning point
+    const moved = { ...s, b: -10 }; // turning point at x = 5, outside the table: steps are plot, curve, roots, equation
+    const w = fitQuadView(moved, v, s.from, s);
+    expect(w.stage).toBe(2);
+    expect(quadFacts(moved, w)).toEqual([]);
+  });
+  it("writes exact fractions, never ≈ for a rational value", () => {
+    const s = at("a=3&b=-2&c=0&from=-2&to=2");
+    const facts = quadFacts(s, runAll(s).v).map((f) => f.text);
+    expect(facts[0]).toBe("Line of symmetry: x = 1/3");
+    expect(facts[1]).toBe("Turning point: (1/3, −1/3)");
+    expect(facts[2]).toBe("Roots: x = 0 and x = 2/3");
+  });
+});

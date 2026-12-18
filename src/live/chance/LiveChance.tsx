@@ -8,12 +8,11 @@ import { renderSvg } from "../../../packages/probability-objects-core/src/index"
 import { valueText } from "../graph/liveGraph";
 import { chanceAt, chanceBack, chanceDocument, chanceNext, chanceNextName, chancePicture, chanceSteps, chanceTotals, eventName, fairProbability, type ChanceSetup, type ChanceView } from "./liveChance";
 import type { LiveFrame } from "../liveFrame";
+import { Frac } from "../Frac";
 
 const GRAPH_H = 640, SIDE_W = 420;
 const PAD = 16, GAP = 28;
 
-/** A fraction stacked, as MathsDock always prints one. */
-const Frac = ({ top, bottom }: { top: number; bottom: number }) => <span className="live-frac" aria-label={`${top} over ${bottom}`}><span>{top}</span><span>{bottom}</span></span>;
 const fixed = (v: number) => valueText(Math.round(v * 1000) / 1000);
 const strip = (svg: string, cls: string) => svg.replace(/^<\?xml[^>]*>\s*/, "").replace(/ width="[\d.]+(cm|mm)" height="[\d.]+(cm|mm)"/, ` class="${cls}" preserveAspectRatio="xMidYMid meet"`);
 

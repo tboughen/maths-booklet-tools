@@ -52,11 +52,21 @@ export function writeQuad(s: QuadSetup): URLSearchParams {
   return new URLSearchParams({ a: String(s.a), b: String(s.b), c: String(s.c), from: String(s.from), to: String(s.to), ymin: String(s.yMin), ymax: String(s.yMax) });
 }
 
-/** A value as the board prints it: exact to two decimal places, or rounded with ≈. */
+/**
+ * A value as the board prints it: a whole number or a short decimal (0.5, 0.25) as it is, an exact fraction such as
+ * 1/3 (drawn stacked on the board), or, when it is neither (an irrational root), rounded to 1 dp after ≈.
+ */
 export function quadText(v: number): string {
   const r = Math.round(v * 100) / 100;
-  return Math.abs(r - v) < 1e-9 ? valueText(r) : `≈ ${valueText(Math.round(v * 10) / 10)}`;
+  if (Math.abs(r - v) < 1e-9) return `= ${valueText(r)}`;
+  for (let d = 3; d <= 24; d++) {
+    const top = Math.round(v * d);
+    if (Math.abs(v * d - top) < 1e-9) return `= ${top < 0 ? "−" : ""}${Math.abs(top)}/${d}`;
+  }
+  return `≈ ${valueText(Math.round(v * 10) / 10)}`;
 }
+/** A value inside brackets, with no = sign: (1/3, −4). */
+const bare = (v: number) => quadText(v).replace(/^= /, "");
 export const turningPoint = (s: Pick<QuadSetup, "a" | "b" | "c">) => { const x = -s.b / (2 * s.a); return { x, y: s.a * x * x + s.b * x + s.c }; };
 /** Where the curve crosses the x-axis, smallest first: none, one (touching) or two. */
 export function roots(s: Pick<QuadSetup, "a" | "b" | "c">): number[] {
@@ -79,11 +89,21 @@ export function quadStages(s: QuadSetup): QuadStage[] {
 
 export type QuadView = { filled: boolean[]; stage: number };
 export const quadStart = (s: Pick<QuadSetup, "from" | "to">): QuadView => ({ filled: tableXs(s).map(() => false), stage: 0 });
-export function fitQuadView(s: QuadSetup, v: unknown, fromBefore = s.from): QuadView {
+/**
+ * A saved or carried-over view made to fit this setup. A table that now starts at another x keeps each value with its
+ * own x. When the coefficients change (`before` was the old setup), the steps are matched by name, not by number: the
+ * new curve may have no roots or no turning point in the table, and a step the class has not been shown never appears.
+ */
+export function fitQuadView(s: QuadSetup, v: unknown, fromBefore = s.from, before?: QuadSetup): QuadView {
   const n = tableXs(s).length, shift = s.from - fromBefore;
   const raw = (v && typeof v === "object" ? v : {}) as { filled?: unknown; stage?: unknown };
   const filled = Array.from({ length: n }, (_, i) => Array.isArray(raw.filled) && raw.filled[i + shift] === true);
-  const stage = Number.isInteger(raw.stage) ? Math.max(0, Math.min(quadStages(s).length, raw.stage as number)) : 0;
+  let stage = Number.isInteger(raw.stage) ? Math.max(0, Math.min(quadStages(before ?? s).length, raw.stage as number)) : 0;
+  if (before) {
+    const seen = new Set(quadStages(before).slice(0, stage)), next = quadStages(s);
+    stage = 0;
+    while (stage < next.length && seen.has(next[stage])) stage++;
+  }
   return { filled, stage: filled.every(Boolean) ? stage : 0 };
 }
 export const quadSteps = (s: QuadSetup) => tableXs(s).length + quadStages(s).length;
@@ -108,9 +128,9 @@ export const quadShown = (s: QuadSetup, v: QuadView) => new Set(quadStages(s).sl
 export function quadFacts(s: QuadSetup, v: QuadView): { key: QuadStage; text: string }[] {
   const done = quadShown(s, v), t = turningPoint(s), r = shownRoots(s);
   const out: { key: QuadStage; text: string }[] = [];
-  if (done.has("symmetry")) out.push({ key: "symmetry", text: `Line of symmetry: x = ${quadText(t.x)}` });
-  if (done.has("turning")) out.push({ key: "turning", text: `Turning point: (${quadText(t.x)}, ${quadText(t.y)})` });
-  if (done.has("roots")) out.push({ key: "roots", text: `Roots: ${r.map((x) => `x ${quadText(x).startsWith("≈") ? quadText(x) : `= ${quadText(x)}`}`).join(" and ")}` });
+  if (done.has("symmetry")) out.push({ key: "symmetry", text: `Line of symmetry: x ${quadText(t.x)}` });
+  if (done.has("turning")) out.push({ key: "turning", text: `Turning point: (${bare(t.x)}, ${bare(t.y)})` });
+  if (done.has("roots")) out.push({ key: "roots", text: `Roots: ${r.map((x) => `x ${quadText(x)}`).join(" and ")}` });
   if (done.has("equation")) out.push({ key: "equation", text: formatFunction({ family: "polynomial", a: s.a, b: s.b, c: s.c }) });
   return out;
 }
