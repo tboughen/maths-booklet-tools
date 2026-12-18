@@ -4,6 +4,7 @@ import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../eng
 import { A13_EXPAND, commonBracket, differenceOfSquares, expandFactorise, factoriseCompositeA, factorisePrimeA, quadratics, surdBrackets, threeBinomials } from "./a13-expand";
 import { A13_FRACTIONS, addFractions, multiplyFractions, simplifyFraction } from "./a13-fractions";
 import { A13_FORMULAE, changeSubjectThree, expressionWords, shapeExpressions, subjectTwice } from "./a13-formulae";
+import { A13_IDENTITIES, identities, identityOrEquation } from "./a13-identities";
 import { cardFit } from "./family-fit";
 import { parseRuns, stackAnswerText } from "../text";
 
@@ -25,6 +26,8 @@ const FAMILIES: [QuestionFamily<unknown>, number[], number][] = [
   [shapeExpressions as QuestionFamily<unknown>, [1200, 300, 160, 70, 350], 0.15],
   [changeSubjectThree as QuestionFamily<unknown>, [1900, 2000, 1600, 2000], 0.15],
   [subjectTwice as QuestionFamily<unknown>, [1900, 1900, 1900], 0.15],
+  [identityOrEquation as QuestionFamily<unknown>, [300, 60, 1500], 0.15], // level 2: x(x ± 1..9), each true or one of three slips
+  [identities as QuestionFamily<unknown>, [500, 500, 500, 500], 0.15],
 ];
 const TEMPLATES: Card[] = (["full", "frame", "none"] as const).flatMap((help) =>
   (["card", "part"] as const).map((form) => ({ title: "", items: [], help, form }) as unknown as Card));
@@ -74,9 +77,9 @@ for (const [fam, distinct, share] of FAMILIES) {
 }
 
 describe("A13: hand-worked answers", () => {
-  it("has 15 families with A13 ids", () => {
-    const all = [...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE];
-    expect(all).toHaveLength(15);
+  it("has 17 families with A13 ids", () => {
+    const all = [...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE, ...A13_IDENTITIES];
+    expect(all).toHaveLength(17);
     for (const f of all) expect(f.id).toMatch(/^a13\.(0[1-9]|1[0-6])-/);
   });
   it("expanding and factorising", () => {
@@ -113,6 +116,34 @@ describe("A13: hand-worked answers", () => {
     expect(changeSubjectThree.answer({ form: "bracket", S: "y", X: "x", a: 4, b: "3", c: "2", s1: -1, s2: 1 })).toBe("{y − 2/4} + 3");
     expect(changeSubjectThree.answer({ form: "square", S: "y", X: "x", a: 3, b: "5", c: "", s1: -1, s2: 1 })).toBe("√({y + 5/3})");
     expect(subjectTwice.answer({ form: "fraction", X: "x", S: "y", k: "", j: "", a: 2, b: 1, c: -3 })).toBe("{3y + 1/y − 2}");
+  });
+});
+
+describe("A13.02: identities (18 Dec 2026)", () => {
+  it("identity or equation: the word and the reason", () => {
+    expect(identityOrEquation.answer({ kind: "single", left: [{ k: 5, q: -1 }], right: [0, 5, -5], identity: true, slip: "none" }))
+      .toBe("identity: both sides are 5*x* − 5");
+    expect(identityOrEquation.check({ kind: "single", left: [{ k: 6, q: 2 }], right: [0, 6, 2], identity: false, slip: "first" }))
+      .toBe("equation: 6*x* + 12 and 6*x* + 2 are different");
+    expect(identityOrEquation.check({ kind: "two", left: [{ k: 3, q: 4 }, { k: -2, q: 1 }], right: [0, 1, 10], identity: true, slip: "none" }))
+      .toBe("identity: both sides are *x* + 10");
+    expect(identityOrEquation.check({ kind: "letter", left: [{ k: 1, q: 3, kx: true }], right: [1, 0, 3], identity: false, slip: "first" }))
+      .toBe("equation: *x*^2 + 3*x* and *x*^2 + 3 are different");
+  });
+  it("identities: show that and find a", () => {
+    expect(identities.check({ kind: "showSubtract", left: [{ k: 3, q: 4 }, { k: -2, q: 1 }] })).toBe("3*x* + 12 − 2*x* − 2 = *x* + 10");
+    expect(identities.check({ kind: "findInside", left: [{ k: 3, q: 6 }, { k: 2, q: -1 }] })).toBe("a = 6");
+    expect(identities.check({ kind: "findOutside", left: [{ k: 5, q: 3 }, { k: 2, q: -1 }] })).toBe("a = 5");
+  });
+  it("both words and every slip come up; the pupil copy never prints the word", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const q = makeQuestion(identityOrEquation, 1 + (i % 3), `w${i}`);
+      seen.add(`${q.values.identity}|${q.values.slip}`);
+      const texts = q.card.items.filter((it) => (it as { type: string }).type === "text").map((it) => (it as unknown as { text: string }).text).join(" ");
+      expect(texts).not.toMatch(/both sides are|are different/);
+    }
+    for (const k of ["true|none", "false|first", "false|sign", "false|add", "false|minus"]) expect(seen).toContain(k);
   });
 });
 
