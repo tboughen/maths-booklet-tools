@@ -126,6 +126,7 @@ export function boxLines(answer: string): number {
   let lines = 1, x = 0;
   for (const w of answer.split(" ")) {
     const ww = w.length * box;
+    if (ww > width) { lines += (x > 0 ? 1 : 0) + Math.ceil(ww / width) - 1; x = ww % width; continue; }
     if (x > 0 && x + gap + ww > width) { lines++; x = ww; } else x += (x > 0 ? gap : 0) + ww;
   }
   return lines;
