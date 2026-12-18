@@ -1901,6 +1901,13 @@
   "plain": true
  },
  {
+  "id": "figures-plain-vectors-oabc",
+  "title": "Parallelogram with vectors",
+  "description": "A parallelogram OABC with OA = a and OC = b arrowed, M the midpoint of AB and N dividing BC in the ratio 1 : 2.",
+  "tool": "figures",
+  "plain": true
+ },
+ {
   "id": "figures-tangent-cyclic",
   "title": "Tangent and cyclic quadrilateral",
   "description": "A, B, C and D on a circle with the tangent SBT and angle ABD given.",
@@ -1928,6 +1935,12 @@
   "id": "figures-parallel-in-triangle",
   "title": "Parallel lines in a triangle",
   "description": "ABC and EDC are straight lines and EA is parallel to DB.",
+  "tool": "figures"
+ },
+ {
+  "id": "figures-vector-parallelogram",
+  "title": "Vectors in a parallelogram",
+  "description": "Parallelogram ABCD with diagonals meeting at O, and the vectors OA = a and OB = b arrowed.",
   "tool": "figures"
  },
  {

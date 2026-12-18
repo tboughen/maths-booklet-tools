@@ -35,6 +35,8 @@ const segmentInput = z
     arrows: z.number().int().min(0).max(3).optional(),
     label: labelInput.optional(),
     side: z.enum(core.SIDES).optional(),
+    direction: z.enum(core.DIRECTIONS).optional(),
+    vector: z.boolean().optional(),
   })
   .strict();
 const angleInput = z
@@ -57,7 +59,7 @@ export const specSchema = z
     worked: z.boolean().optional().describe("With example: also save the mark scheme's answers, printed only on the answers copy."),
     points: z.array(pointInput).max(core.LIMITS.points).optional().describe("The points: each {id, place, name?, show?}. Every other object refers to points by id."),
     circles: z.array(circleInput).max(core.LIMITS.circles).optional().describe("Circles: {id, centre (a point id), r in mm, style?}."),
-    segments: z.array(segmentInput).max(core.LIMITS.segments).optional().describe("Straight lines between two points, with optional extension, ticks, parallel arrows and a length label."),
+    segments: z.array(segmentInput).max(core.LIMITS.segments).optional().describe("Straight lines between two points, with optional extension, ticks, parallel arrows, a vector arrow and a length or vector label."),
     angles: z.array(angleInput).max(core.LIMITS.angles).optional().describe("Marked angles: vertex at, sweeping anticlockwise from the arm to from to the arm to to."),
     fills: z.array(fillInput).max(core.LIMITS.fills).optional().describe("Grey regions: {id, points: [point ids in order]}."),
     captions: z.array(captionInput).max(core.LIMITS.captions).optional().describe("Free text such as \"Triangle A\": {id, x, y, text, bold?}."),
@@ -121,6 +123,8 @@ function setSegment(d: core.FigureDocument, s: z.infer<typeof segmentInput>) {
       ticks: s.ticks ?? base.ticks,
       arrows: s.arrows ?? base.arrows,
       side: s.side ?? base.side,
+      direction: s.direction === undefined ? base.direction : s.direction === "none" ? undefined : s.direction,
+      vector: s.vector === undefined ? base.vector : s.vector || undefined,
       label: toLabel(s.label, base.label),
     };
   });

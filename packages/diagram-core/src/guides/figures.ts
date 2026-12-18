@@ -10,6 +10,7 @@ export const figuresConfig = {
       free: "{type:'free', x, y}",
       on: "{type:'on', circle, deg}: on a circle, deg anticlockwise from the right of its centre (90 is the top)",
       along: "{type:'along', a, b, t}: on the line through a and b; t 0 at a, 1 at b, 0.5 the midpoint, beyond 0-1 extends past the ends",
+      ratio: "{type:'ratio', a, b, m, n}: divides side ab as m : n (1:1 midpoint)",
       meet: "{type:'meet', a, b, c, d}: where line ab meets line cd (chords crossing, a point on two straight lines)",
       tangent: "{type:'tangent', at, mm}: mm along the tangent at point at (which must be 'on' a circle); positive goes anticlockwise round the circle",
       tangents: "{type:'tangents', a, b}: where the tangents at a and b (on the same circle) meet",
@@ -29,8 +30,8 @@ export const figuresConfig = {
   },
   createDescription:
     'Geometry figures in Edexcel style, "Diagram NOT accurately drawn" by default: named points, circles, chords, tangents, straight lines, side lengths and marked angles. Use for circle theorems, similar and congruent shapes, parallel lines in triangles and geometric proofs. spec: {example?|points, circles?, segments?, angles?, fills?, captions?, settings?}. ' +
-    "points: [{id, place, name?:'A', show?:'dot'|'cross'}]; ids are short lower case (a, b2, o). Place each point exactly by its geometry (placeTypes in diagram_capabilities) so the figure stays true when points move: points on a circle 'on', a tangent's ends 'tangent', the external point of two tangents 'tangents', chords crossing 'meet', a point on a side 'along'. A circle's centre is a 'free' point, usually with show:'dot' and name 'O'. " +
-    "circles: [{id, centre, r}] (mm). segments: [{id, a, b, label?, style?:'dashed', extend?:[mm past a, mm past b], ticks?:1-3 (equal sides), arrows?:1-3 (parallel, pointing a to b), side?}]. Draw only lines the paper's diagram draws. label {text:'9 cm'} is a given length (state value); {text:'x'} a letter; no text a blank; give answer only if the user asks. " +
+    "points: [{id, place, name?:'A', show?:'dot'|'cross'}]; ids are short lower case (a, b2, o). Place each point exactly by its geometry (placeTypes in diagram_capabilities) so the figure stays true when points move: points on a circle 'on', a tangent's ends 'tangent', the external point of two tangents 'tangents', chords crossing 'meet', a point on a side 'along', a midpoint or a point dividing a side 'ratio'. A circle's centre is a 'free' point, usually with show:'dot' and name 'O'. " +
+    "circles: [{id, centre, r}] (mm). segments: [{id, a, b, label?, style?:'dashed', extend?:[mm past a, mm past b], ticks?:1-3 (equal sides), arrows?:1-3 (parallel, pointing a to b), direction?:'ab'|'ba' (mid-side vector arrow), vector?:true (bold vector letters), side?}]; show:'tick' marks a point on a side. Draw only lines the paper's diagram draws. label {text:'9 cm'} is a given length (state value); {text:'x'} a letter; no text a blank; give answer only if the user asks. " +
     "angles: [{id, at, from, to, label?, mark?}] the angle at vertex at, sweeping ANTICLOCKWISE from the arm towards from to the arm towards to (swap from and to for the other side). label {text:'62'} prints 62°; a letter {text:'x'} prints x°. mark arc (default), double, triple (matching angles in similar shapes), right, none. " +
     "fills: [{id, points:[...]}] grey regions. captions: [{id, x, y, text:'Triangle A', bold?}] (mm, the text's centre). Two separate shapes (similar pairs) are just points set side by side. Never calculate or fill answers unless asked. outputView pupil (default) or answer.",
   reviseDescription:
