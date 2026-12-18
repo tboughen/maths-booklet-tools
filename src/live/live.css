@@ -337,3 +337,111 @@
   font-size: 14px;
 }
 .live-page-escape { margin-top: 12px; }
+
+/* The predict question (Tim, 18 Dec 2026): shown only when the teacher taps Predict, in large type, edged in live blue. */
+.live-ask {
+  margin: 0 12px 6px;
+  padding: 10px 16px;
+  border-left: 6px solid #0a72c9;
+  background: #0a72c912;
+  font-size: clamp(20px, 2.2vw, 30px);
+  line-height: 1.25;
+  color: #17212e;
+}
+.live-ask span {
+  display: block;
+  font-size: 0.6em;
+  font-weight: 600;
+  color: #0a72c9;
+}
+.live-setup-ask {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid #d6dde6;
+  padding-top: 10px;
+}
+.live-setup-ask textarea {
+  font: inherit;
+  font-size: 16px;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
+/* Quadratic graphs: the graph and, beside it, what the class has been shown. */
+.live-quad-row {
+  display: flex;
+  align-self: stretch;
+  justify-content: center;
+}
+.live-facts {
+  list-style: none;
+  margin: 0;
+  padding: 24px 0 0;
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  font-size: 30px;
+  line-height: 1.2;
+  color: #17212e;
+}
+.live-facts i,
+.live-chance-table i {
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+}
+.present-live-board.is-colour .live-equation {
+  color: #cc0000;
+}
+.live-facts .live-equation {
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  font-size: 36px;
+}
+
+/* Relative frequency: the object and its running totals, beside the graph. */
+.live-chance {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+}
+.live-chance-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.live-chance-picture {
+  height: 260px;
+  display: flex;
+  justify-content: center;
+}
+.live-chance-svg {
+  width: 100%;
+  height: 100%;
+}
+.live-chance-table {
+  border-collapse: collapse;
+  font-size: 24px;
+}
+.live-chance-table th,
+.live-chance-table td {
+  border: 2px solid black;
+  padding: 8px 12px;
+  height: 78px;
+  font-weight: normal;
+  text-align: left;
+}
+.live-chance-table td {
+  width: 170px;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  font-size: 28px;
+  white-space: nowrap;
+}
+.live-frac {
+  display: inline-grid;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.1;
+}
+.live-frac span:first-child {
+  border-bottom: 2px solid currentColor;
+  padding: 0 4px;
+}

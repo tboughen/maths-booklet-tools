@@ -58,6 +58,43 @@ same tool set up for its question, over the booklet in Present.
 - The query key is `live`, never `tool`: `?tool=` is the old diagram-tool link form and is upgraded to
   `/tools/<id>`.
 
+## Quadratic graphs (Tim, 18 Dec 2026)
+
+- `y = ax² + bx + c` with the table along the page, above the graph. The steps are each value in turn, then `Plot`,
+  `Draw curve`, `Line of symmetry` and `Turning point` (only when the turning point is inside the table), `Roots`
+  (only when the curve crosses or touches the x-axis inside the table) and `Equation`. `Step back` undoes one; tapping
+  a cell fills or empties it, as on the straight-line graph.
+- Beside the graph, each step writes what it showed: `Line of symmetry: x = 1`, `Turning point: (1, −4)`,
+  `Roots: x = −1 and x = 3` (irrational roots to 1 dp with ≈) and the equation in red. Nothing shows before its step.
+- Set up: `a` (−3 to 3, never 0), `b` (−10 to 10), `c` (−12 to 12) sliders, the table's range and Fit the y-axis.
+  Moving a slider keeps what the class has seen, so the curve moves while they watch.
+- Links: `/live-tools?live=quad&a=1&b=-2&c=-3&from=-2&to=4&ymin=-5&ymax=6`. Anything missing or out of range falls
+  back to y = x² − 2x − 3 from −2 to 4. Code: `src/live/quad/`.
+
+## Relative frequency (Tim, 18 Dec 2026)
+
+- A dice, a spinner (2 to 8 equal sections numbered from 1) or a bag of red and blue counters, drawn by the Spinners,
+  dice and bags tool; the spinner's sections that count are shaded. Each step runs a batch of trials (1, 5, 10, 20 or
+  50, set in Set up) and plots a cross at its relative frequency; crosses are joined. After 20 batches, `Probability`
+  draws the probability as a dashed line and writes it, unsimplified (N15), in red in the table.
+- The table beside the object shows the number of trials, the frequency of the event and the relative frequency as a
+  stacked fraction and a decimal.
+- Trials come from the seed in the address, so the same link, Step back and the saved view always show the same
+  results. `New results` picks a new seed. `Biased: real probability` (`p=`) secretly draws the trials with another
+  probability, for "is it fair?" lessons; the dashed line still shows the fair probability.
+- Any change in Set up is a new experiment: its trials start again.
+- Links: `/live-tools?live=chance&obj=dice&hit=6&batch=10&seed=1`; `obj=spinner&n=4&hit=1-2`;
+  `obj=bag&red=3&blue=2`; optional `p=0.3`. Code: `src/live/chance/`.
+
+## Predict question (Tim, 18 Dec 2026)
+
+Any board tool's address may carry `ask=…` (up to 160 characters): one sentence the teacher writes for the class,
+such as "What happens to the curve when a is negative?". Set up has a `Predict question` box that writes it into the
+address, so a lesson's Live tool link carries it. A `Predict` button then appears on the tool card's heading; the
+question shows in a blue band only when the teacher taps it (rule 6: nothing shows by itself). Pupils write a
+prediction on mini whiteboards, then the teacher steps the tool or moves a slider to check. With no question, the board
+looks exactly as before (rule 2).
+
 ## Christmas escape room: Lights Out at the North Pole (Tim, 16 December 2026)
 
 `/live-tools?live=escape`. One screen for the whole class on the touch board, for pairs, about 45 minutes, on the

@@ -137,3 +137,56 @@ test("the Christmas escape room lights a team's bulb for its own answer and name
   await expect(page.getByRole("dialog", { name: "Merry Christmas!" })).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+// Visualisation tools (Tim, 18 Dec 2026): quadratic graphs, relative frequency and the predict question.
+test("a quadratic graph shows its features one step at a time, and Predict shows the link's question", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(`/live-tools?live=quad&a=1&b=-2&c=-3&from=-2&to=4&ask=${encodeURIComponent("Where is the lowest point?")}`);
+  await expect(page.getByRole("tab", { name: "Quadratic graphs" })).toHaveAttribute("aria-selected", "true");
+  const board = page.getByRole("region", { name: "Live tool: Quadratic graphs" });
+  // The question shows only when the teacher asks for it.
+  await expect(board.getByText("Where is the lowest point?")).toHaveCount(0);
+  await board.getByRole("button", { name: "Predict" }).click();
+  await expect(board.getByRole("note")).toContainText("Where is the lowest point?");
+  for (let i = 0; i < 7; i++) await board.getByRole("button", { name: "Next value" }).click();
+  await expect(board.getByRole("button", { name: "y is −4 when x is 1" })).toBeVisible();
+  await expect(board.locator(".live-facts li")).toHaveCount(0);
+  for (const step of ["Plot", "Draw curve", "Line of symmetry", "Turning point", "Roots", "Equation"]) await board.getByRole("button", { name: step }).click();
+  await expect(board.locator(".live-facts")).toContainText("Turning point: (1, −4)");
+  await expect(board.locator(".live-facts .live-equation")).toContainText("y = x² − 2x − 3");
+  await board.getByRole("button", { name: "Step back", exact: true }).click();
+  await expect(board.locator(".live-facts .live-equation")).toHaveCount(0);
+  // Set up keeps the question and writes the new values into the address.
+  await board.getByRole("button", { name: "Set up" }).click();
+  await board.getByRole("slider").first().fill("2");
+  await expect(page).toHaveURL(/live=quad&a=2&.*ask=Where/);
+  expect(errors).toEqual([]);
+});
+
+test("relative frequency runs a batch a step and draws the probability only when asked", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto("/live-tools?live=chance&obj=dice&hit=6&batch=10&seed=5");
+  const board = page.getByRole("region", { name: "Live tool: Relative frequency" });
+  await expect(board.getByRole("button", { name: "Predict" })).toHaveCount(0);
+  await board.getByRole("button", { name: "Next 10 trials" }).click();
+  await expect(board.locator(".live-chance-table")).toContainText("10");
+  for (let i = 1; i < 20; i++) await board.getByRole("button", { name: "Next 10 trials" }).click();
+  await expect(board.locator(".live-chance-table")).toContainText("200");
+  await expect(board.locator(".live-chance-table .live-equation")).toBeEmpty();
+  await board.getByRole("button", { name: "Probability" }).click();
+  await expect(board.getByRole("img", { name: "Step 21 of 21" })).toBeVisible();
+  await expect(board.locator(".live-chance-table .live-equation")).toContainText("16");
+  // A teacher-written question goes into the address and brings the Predict button.
+  await board.getByRole("button", { name: "Set up" }).click();
+  await board.getByRole("textbox", { name: "Predict question" }).fill("Will it reach 1/6?");
+  await expect(page).toHaveURL(/ask=Will\+it\+reach/);
+  await board.getByRole("button", { name: "Spinner" }).click();
+  await expect(page).toHaveURL(/obj=spinner/);
+  await expect(board.getByRole("img", { name: "Not started" })).toBeVisible();
+  await expect(board.getByRole("button", { name: "Predict" })).toBeVisible();
+  expect(errors).toEqual([]);
+});
