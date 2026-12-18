@@ -389,9 +389,14 @@ which questions the engine made but not where they printed, so `engine-boards.ts
 
 - **Finding a question.** The ref is made again and matched to a card, or a part a), b) ... of a card, by its hidden
   answers; else its words with its answer (a part whose instruction moved to the card, help that adds or drops steps);
-  else its layout with the card as its own template; else its words item for item (drawings laid out for their place).
-  A question changed by hand past all four is reported under `missing` and gets no board. Refs from a family version
-  the app no longer has are reported too.
+  else its words with only its own answers (help lines cut to fit); else, on a check-in card that prints two questions
+  as (i) and (ii), its words and answer (both share the card's board); else its layout with the card as its own
+  template; else the same drawing holding one of its answers (words moved to the section); else the same answer lines,
+  words beside each blank and answer ("−14 ...... −11" with no words); else its words item for item. Drawings are
+  compared built, as the saved booklet holds them (envelopes), and a leading "(i)" or "a)" is ignored in words
+  (18 Dec 2026: this placed 21 of the 25 library questions missed before). A question changed by hand past all of
+  these is reported under `missing` and gets no board; so is one found only in a Worked example or Our turn, which
+  is the Model and never a board. Refs from a family version the app no longer has are reported too.
 - **Template options.** A question made with template options (`help: "aided"`, `help: "loci drawn"`, `map: "short"`)
   saves them in its ref as `options` (`engine.py` does this from the template it was given). The ref is remade with
   them, its board's whiteboards use them, and the launch keeps them as `made.options`, so Another one on the board
