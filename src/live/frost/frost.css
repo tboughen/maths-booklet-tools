@@ -56,6 +56,8 @@
 /* The window. */
 .fw-mid { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; overflow: visible; }
+.fw-windowwrap { position: relative; width: 100%; }
+svg.fw-deco { position: absolute; inset: 0; height: 100%; max-height: none; pointer-events: none; }
 .fw-frost { fill: url(#fw-frost); stroke: none; opacity: .97; transform-box: fill-box; transform-origin: center; transition: opacity 1.8s ease-out, transform 1.8s ease-out; }
 .fw-frost.is-melted { opacity: 0; transform: scale(.35); }
 .fw-leads { fill: none; stroke: #1d1a18; stroke-width: 3; stroke-linejoin: round; }

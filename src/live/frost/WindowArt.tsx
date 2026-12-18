@@ -150,6 +150,7 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
   const freshSet = useMemo(() => new Set(fresh), [fresh]);
   const lancets = panels.length - 1;
   return (
+    <div className="fw-windowwrap">
     <svg className="fw-window" viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} role="img" aria-label={`The great window of Santa’s Grotto: ${Math.round(clear * 100)}% of the frost has melted`}>
       <defs>
         <linearGradient id="fw-stone" x1="0" y1="0" x2="1" y2="1">
@@ -245,19 +246,23 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
 
       <Frame lancets={lancets} />
 
+    </svg>
+    {/* The moving decoration sits in its own layer on top, so its animations never repaint the glass and its blurs. */}
+    <svg className="fw-window fw-deco" viewBox={`0 0 ${VIEW.w} ${VIEW.h}`} aria-hidden="true">
       {/* Sunbeams into the Grotto, with dust glittering in them. */}
-      <g className="fw-beams" style={{ opacity: Math.min(0.75, clear * 0.9) }}>
+      {clear > 0 && <g className="fw-beams" style={{ opacity: Math.min(0.75, clear * 0.9) }}>
         {[[230, 60], [400, 90], [560, 70]].map(([x, w], i) => (
           <path key={x} d={`M${x - w / 2} 300 L${x + w / 2} 300 L${x + w * 2.6} ${VIEW.h} L${x - w * 0.4} ${VIEW.h}Z`} fill="url(#fw-beam)" className="fw-beam" style={{ animationDelay: `${i * 1.3}s` }} />
         ))}
         {Array.from({ length: Math.round(8 + clear * 34) }, (_, i) => (
           <circle key={i} cx={180 + ((i * 97) % 470)} cy={160 + ((i * 211) % 800)} r={1 + (i % 3) * 0.7} className="fw-mote" style={{ animationDelay: `${-(i % 9) * 1.1}s`, animationDuration: `${7 + (i % 5)}s` }} />
         ))}
-      </g>
+      </g>}
 
       <Sill clear={clear} />
       <Stockings />
     </svg>
+    </div>
   );
 }
 
