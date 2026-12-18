@@ -26,7 +26,7 @@ const FAMILIES: [QuestionFamily<unknown>, number[], number][] = [
   [shapeExpressions as QuestionFamily<unknown>, [1200, 300, 160, 70, 350], 0.15],
   [changeSubjectThree as QuestionFamily<unknown>, [1900, 2000, 1600, 2000], 0.15],
   [subjectTwice as QuestionFamily<unknown>, [1900, 1900, 1900], 0.15],
-  [identityOrEquation as QuestionFamily<unknown>, [300, 60, 1500], 0.15], // level 2: x(x ± 1..9), each true or one of three slips
+  [identityOrEquation as QuestionFamily<unknown>, [300, 120, 1500], 0.15], // level 2: x(x ± 1..9), each true or one of three slips
   [identities as QuestionFamily<unknown>, [500, 500, 500, 500], 0.15],
 ];
 const TEMPLATES: Card[] = (["full", "frame", "none"] as const).flatMap((help) =>

@@ -116,7 +116,7 @@ export const identityOrEquation: QuestionFamily<IdentityOrEquationValues> = {
     let slip: IdentityOrEquationValues["slip"] = "none";
     if (!identity) {
       const b = left[left.length - 1];
-      if (kind === "two" && b.k < 0 && r.chance(0.6)) {
+      if (kind === "two" && b.k < 0) {
         // The subtracted bracket's second term keeps its sign.
         slip = "minus"; right[2] -= 2 * b.k * b.q;
       } else {
@@ -139,7 +139,7 @@ export const identityOrEquation: QuestionFamily<IdentityOrEquationValues> = {
     if (!v.identity && v.slip === "none") out.push("An equation is made from a slip.");
     if (v.kind === "two" && v.left[0].q === v.left[1].q && Math.abs(v.left[0].k) === Math.abs(v.left[1].k)) out.push("Two different brackets.");
     if ([...l, ...v.right].some((c) => Math.abs(c) > 60)) out.push("Every number is at most 60.");
-    if (l[1] < 0) out.push("The left side collects to a positive x term.");
+    if (v.kind !== "letter" && l[1] < 0) out.push("A linear left side collects to a positive x term.");
     return out;
   },
   answer: (v) => `${ieWord(v)}: ${ieReason(v)}`,
