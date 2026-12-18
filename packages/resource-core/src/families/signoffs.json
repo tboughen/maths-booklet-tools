@@ -360,18 +360,18 @@
   },
   "gm13.02-enlarge-fraction": {
     "version": 1,
-    "date": "2026-12-17",
+    "date": "2026-12-18",
     "checks": {
       "passed": true,
       "flags": 0
     },
     "solver": {
       "agreed": 0,
-      "compared": 20
+      "compared": 60
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-17"
+      "reviewer": "Claude Opus 5.5, 2026-12-18"
     },
     "forTim": []
   },
@@ -388,7 +388,7 @@
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-18"
+      "reviewer": "Claude Opus 5.5, 2026-12-18"
     },
     "forTim": []
   },
