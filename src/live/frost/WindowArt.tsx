@@ -1,13 +1,15 @@
 /**
- * The great window on the board. Frosted panes melt into their team's colour (a sparkle and a drip as each one goes),
- * the picture painted across each panel glows brighter than the glass round it, and as more of the window clears the
- * low winter sun comes through: the glass warms, beams of light fall into the Grotto, dust glitters in them, coloured
- * light spills onto the stone, and the icicles on the sill shrink. A panel whose panes are all clear turns its leading
- * gold. Only fixed shapes, numbers and team colours go into the markup.
+ * The great window of Santa's Grotto on the board. A frosted pane melts with a flash of its team's colour, a sparkle
+ * and a drip, then settles into its stained-glass colour with a thin rim of the team's colour, so the picture (star,
+ * tree, sleigh, village, snowman) appears as the class melts the frost. Light comes through the clear glass: it glows,
+ * blooms over the leading and spills coloured light onto the stone; as more clears, sunbeams fall into the Grotto, the
+ * garland round the arch lights up bulb by bulb and the icicles shrink. A finished panel comes alive (the star
+ * twinkles, the tree's lights flash, a sleigh crosses the moon, the village windows glow, the snowman tips his hat).
+ * Only fixed shapes, numbers and colours go into the markup.
  */
 import { memo, useMemo } from "react";
 import { TEAMS } from "./frozenWindow";
-import { ARCH, mix, path, pointedArch, VIEW, type Panel } from "./windowArt";
+import { ARCH, path, pointedArch, VIEW, type Panel } from "./windowArt";
 
 type Props = {
   panels: Panel[];
@@ -96,6 +98,49 @@ function Sill({ clear }: { clear: number }) {
   );
 }
 
+const BULBS = ["#e03a3e", "#ffc233", "#3fbf6e", "#5cc8ff", "#e0558a", "#ff8a3d", "#a66bff"];
+
+/** A fir garland round the arch whose bulbs light one by one as the window clears. */
+function Garland({ clear }: { clear: number }) {
+  const arch = pointedArch(ARCH.left - 50, ARCH.right + 50, ARCH.spring, ARCH.top - 56, ARCH.spring + 90, 40);
+  const line = arch.slice(1, -1);
+  const d = `M${line.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join("L")}`;
+  const every = 3, bulbs = line.filter((_, i) => i % every === 1);
+  return (
+    <g className="fw-garland">
+      <path d={d} className="fw-fir" />
+      <path d={d} className="fw-fir is-tips" />
+      <path d={d} className="fw-wire" />
+      {bulbs.map(([x, y], i) => {
+        const on = clear >= (i + 1) / (bulbs.length + 1);
+        const colour = BULBS[i % BULBS.length];
+        return (
+          <g key={i} transform={`translate(${x.toFixed(1)} ${(y + 10).toFixed(1)})`} className={on ? "fw-bulb is-on" : "fw-bulb"} style={{ ["--b" as string]: colour, animationDelay: `${(i % 5) * 0.4}s` }}>
+            <rect x="-3.5" y="-5" width="7" height="5" rx="1" fill="#5a5048" />
+            <ellipse cx="0" cy="5" rx="6" ry="8.5" />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** Two stockings hanging from the sill, waiting for Christmas morning. */
+function Stockings() {
+  return (
+    <g className="fw-stockings">
+      {[[260, "#c8323a", "#f4f8ff"], [540, "#1f7a4d", "#f4f8ff"]].map(([x, body, cuff]) => (
+        <g key={x as number} transform={`translate(${x} ${ARCH.bottom + 24})`}><g className="fw-stocking">
+          <path d="M-4 0 v-6 M4 0 v-6" stroke="#2c2621" strokeWidth="2" />
+          <path d="M-14 10 h28 v26 q0 10 8 12 l10 3 q8 4 4 11 q-4 6 -14 4 l-20 -6 q-16 -4 -16 -20z" fill={body as string} stroke="#2c2621" strokeWidth="2" />
+          <rect x="-16" y="0" width="32" height="12" rx="4" fill={cuff as string} stroke="#2c2621" strokeWidth="2" />
+          <circle cx="0" cy="34" r="3" fill="#ffd35a" />
+        </g></g>
+      ))}
+    </g>
+  );
+}
+
 function WindowArtInner({ panels, lit, fresh, clear }: Props) {
   const isLit = useMemo(() => {
     const s = new Set<string>();
@@ -123,13 +168,22 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
           <circle cx="45" cy="45" r="3" fill="#fff" /><circle cx="12" cy="60" r="1.6" fill="#fff" /><circle cx="76" cy="38" r="1.4" fill="#fff" />
         </pattern>
         <filter id="fw-blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="22" /></filter>
+        <filter id="fw-glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="7" /></filter>
+        <radialGradient id="fw-back" cx=".5" cy=".35" r=".75">
+          <stop offset="0" stopColor="#fffbe8" /><stop offset=".6" stopColor="#ffe9a8" /><stop offset="1" stopColor="#f0b860" />
+        </radialGradient>
+        <linearGradient id="fw-sheen" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#ffffff" stopOpacity=".38" /><stop offset=".35" stopColor="#ffffff" stopOpacity=".06" /><stop offset=".6" stopColor="#ffffff" stopOpacity="0" /><stop offset=".8" stopColor="#ffffff" stopOpacity=".12" /><stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+        </linearGradient>
         {panels.map((p) => <clipPath key={p.round} id={`fw-clip-${p.round}`}><path d={path(p.outline)} /></clipPath>)}
       </defs>
 
-      {/* Coloured light spilling round the frame onto the Grotto's stone. */}
-      <g className="fw-spill" filter="url(#fw-blur)" style={{ opacity: Math.min(0.85, clear * 1.1) }}>
+      <Garland clear={clear} />
+
+      {/* Coloured light through the glass, spilling round the frame onto the Grotto's stone. */}
+      <g className="fw-spill" filter="url(#fw-blur)" style={{ opacity: Math.min(0.9, 0.15 + clear * 1.1) }}>
         {panels.map((p) => p.panes.map((pane) => isLit.has(`${p.round}-${pane.team}-${pane.k}`) && (
-          <path key={`${p.round}-${pane.team}-${pane.k}`} d={path(pane.pts)} fill={TEAMS[pane.team].colour} transform="translate(400 540) scale(1.12) translate(-400 -540)" />
+          <path key={`${p.round}-${pane.team}-${pane.k}`} d={path(pane.pts)} fill={pane.glass} transform="translate(400 540) scale(1.12) translate(-400 -540)" />
         )))}
       </g>
 
@@ -137,25 +191,45 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
         const done = p.panes.every((pane) => isLit.has(`${p.round}-${pane.team}-${pane.k}`));
         const share = p.panes.filter((pane) => isLit.has(`${p.round}-${pane.team}-${pane.k}`)).length / p.panes.length;
         return (
-          <g key={p.round} clipPath={`url(#fw-clip-${p.round})`} className={`fw-panel${done ? " is-done" : ""}`}>
+          <g key={p.round} clipPath={`url(#fw-clip-${p.round})`} className={`fw-glasspanel fw-k-${p.kind}${done ? " is-done" : ""}`}>
             <path d={path(p.outline)} fill="#0d1530" />
-            {p.panes.map((pane, i) => {
+            {/* Daylight behind the glass: it shows through every clear pane, brighter as the panel clears. */}
+            <rect x={p.box[0]} y={p.box[1]} width={p.box[2] - p.box[0]} height={p.box[3] - p.box[1]} fill="url(#fw-back)" style={{ opacity: 0.35 + 0.45 * Math.max(share, clear) }} />
+            {p.panes.map((pane) => {
               const key = `${p.round}-${pane.team}-${pane.k}`;
               if (!isLit.has(key)) return null;
-              const base = TEAMS[pane.team].colour, shade = (i % 3) * 0.05;
-              return <path key={key} d={path(pane.pts)} fill={pane.inside ? mix(base, "#ffffff", 0.14 + shade / 2) : mix(base, "#0b1330", 0.5 + shade)} />;
+              return (
+                <g key={key}>
+                  <path d={path(pane.pts)} fill={pane.glass} className="fw-glass" />
+                  <path d={path(pane.rim)} fill="none" stroke={TEAMS[pane.team].colour} className="fw-rim" />
+                </g>
+              );
             })}
-            <rect x={p.box[0]} y={p.box[1]} width={p.box[2] - p.box[0]} height={p.box[3] - p.box[1]} fill="url(#fw-sun)" className="fw-sun" style={{ opacity: 0.06 + 0.2 * Math.max(share, clear) }} />
+            <rect x={p.box[0]} y={p.box[1]} width={p.box[2] - p.box[0]} height={p.box[3] - p.box[1]} fill="url(#fw-sheen)" className="fw-sheen" />
+            <rect x={p.box[0]} y={p.box[1]} width={p.box[2] - p.box[0]} height={p.box[3] - p.box[1]} fill="url(#fw-sun)" className="fw-sun" style={{ opacity: 0.04 + 0.16 * Math.max(share, clear) }} />
             {p.panes.map((pane) => {
               const key = `${p.round}-${pane.team}-${pane.k}`;
               return <path key={key} d={path(pane.pts)} className={`fw-frost${isLit.has(key) ? " is-melted" : ""}`} />;
             })}
-            <path d={p.panes.map((pane) => path(pane.pts)).join(" ")} className="fw-lead" />
+            {p.panes.map((pane) => {
+              const key = `${p.round}-${pane.team}-${pane.k}`;
+              return freshSet.has(key) ? <path key={`f${key}`} d={path(pane.pts)} fill={TEAMS[pane.team].colour} className="fw-flash" /> : null;
+            })}
+            <path d={p.panes.map((pane) => path(pane.pts)).join(" ")} className="fw-leads" />
             <path d={p.motif.map(path).join(" ")} className="fw-motif" />
             <g dangerouslySetInnerHTML={{ __html: p.paint }} />
           </g>
         );
       })}
+
+      {/* Light blooming out of the clear glass over the leading. */}
+      <g className="fw-bloom" filter="url(#fw-glow)" style={{ opacity: 0.2 + 0.2 * clear }}>
+        {panels.map((p) => (
+          <g key={p.round} clipPath={`url(#fw-clip-${p.round})`}>
+            {p.panes.map((pane) => isLit.has(`${p.round}-${pane.team}-${pane.k}`) && <path key={`${pane.team}-${pane.k}`} d={path(pane.pts)} fill={pane.glass} />)}
+          </g>
+        ))}
+      </g>
 
       {/* A sparkle and a drip on every pane that has just melted. */}
       {panels.map((p) => p.panes.map((pane) => {
@@ -182,6 +256,7 @@ function WindowArtInner({ panels, lit, fresh, clear }: Props) {
       </g>
 
       <Sill clear={clear} />
+      <Stockings />
     </svg>
   );
 }

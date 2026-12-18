@@ -58,9 +58,9 @@
 svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; overflow: visible; }
 .fw-frost { fill: url(#fw-frost); stroke: none; opacity: .97; transform-box: fill-box; transform-origin: center; transition: opacity 1.8s ease-out, transform 1.8s ease-out; }
 .fw-frost.is-melted { opacity: 0; transform: scale(.35); }
-.fw-lead { fill: none; stroke: #1d1a18; stroke-width: 3; stroke-linejoin: round; }
+.fw-leads { fill: none; stroke: #1d1a18; stroke-width: 3; stroke-linejoin: round; }
 .fw-motif { fill: none; stroke: #1d1a18; stroke-width: 6.5; stroke-linejoin: round; transition: stroke 1s; }
-.fw-panel.is-done .fw-motif { stroke: #ffd35a; animation: fw-goldlead 2.4s ease-in-out infinite alternate; }
+.fw-glasspanel.is-done .fw-motif { stroke: #ffd35a; animation: fw-goldlead 2.4s ease-in-out infinite alternate; }
 @keyframes fw-goldlead { from { stroke: #e2a92a; } to { stroke: #fff1a8; } }
 .fw-sun { mix-blend-mode: screen; transition: opacity 1.5s; animation: fw-breathe 6s ease-in-out infinite alternate; }
 @keyframes fw-breathe { from { filter: brightness(.9); } to { filter: brightness(1.15); } }
@@ -305,3 +305,41 @@ svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; ov
   .fw-tans b { color: #c8323a; text-decoration: underline; font-size: 10pt; }
   .fw-typed td { font: 800 9pt "Courier New", monospace; letter-spacing: .6mm; background: #fff6cf; }
 }
+
+/* Stained glass (Tim, 18 Dec 2026): picture colours, a team rim, light through the glass. */
+.fw-glass { fill-opacity: .93; animation: fw-settle 3.2s ease-out; }
+@keyframes fw-settle { from { fill-opacity: .2; } to { fill-opacity: .93; } }
+.fw-rim { stroke-width: 2.6; stroke-linejoin: round; opacity: .95; }
+.fw-sheen { pointer-events: none; mix-blend-mode: screen; }
+.fw-flash { animation: fw-flash 3s ease-out forwards; pointer-events: none; }
+@keyframes fw-flash { 0% { opacity: 1; } 35% { opacity: .9; } 100% { opacity: 0; } }
+.fw-bloom { mix-blend-mode: screen; pointer-events: none; transition: opacity 2s; }
+.fw-garland .fw-fir { fill: none; stroke: #1f5a36; stroke-width: 18; stroke-linecap: round; stroke-linejoin: round; }
+.fw-garland .fw-fir.is-tips { stroke: #2f7d4a; stroke-width: 12; stroke-dasharray: 3 5; }
+.fw-garland .fw-wire { fill: none; stroke: #3a2f25; stroke-width: 1.5; }
+.fw-bulb ellipse { fill: #4a4a55; stroke: #1d1a18; stroke-width: 1.5; transition: fill 1s; }
+.fw-bulb.is-on ellipse { fill: var(--b); filter: drop-shadow(0 0 6px var(--b)) drop-shadow(0 0 12px var(--b)); animation: fw-bulb 2.6s ease-in-out infinite alternate; }
+@keyframes fw-bulb { from { opacity: 1; } to { opacity: .72; } }
+.fw-stocking { transform-box: fill-box; transform-origin: top center; animation: fw-sway 5s ease-in-out infinite alternate; }
+.fw-stockings > g:nth-child(2) .fw-stocking { animation-delay: -2.2s; }
+@keyframes fw-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+
+/* A finished panel comes alive. */
+.fw-k-star.is-done .fw-gem { animation: fw-gem 1.6s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: center; }
+@keyframes fw-gem { from { fill: #ffd35a; transform: scale(1); } to { fill: #fff8d6; transform: scale(1.25); } }
+.fw-k-star.is-done .fw-glass { animation: fw-twinkle 2.4s ease-in-out infinite alternate; }
+.fw-k-star.is-done g:nth-child(3n) .fw-glass { animation-delay: -.8s; }
+.fw-k-star.is-done g:nth-child(5n) .fw-glass { animation-delay: -1.6s; }
+@keyframes fw-twinkle { from { fill-opacity: .93; } to { fill-opacity: .6; } }
+.fw-k-tree.is-done .fw-bead { animation: fw-tree 1.2s steps(2) infinite; }
+.fw-k-tree.is-done .fw-bead:nth-of-type(2n) { animation-delay: -.6s; }
+@keyframes fw-tree { 0% { fill: #ff5a5a; } 50% { fill: #ffe066; } 100% { fill: #6ee7a0; } }
+.fw-ride { opacity: 0; }
+.fw-k-sleigh.is-done .fw-ride { animation: fw-ride 7s linear infinite; }
+@keyframes fw-ride { 0% { opacity: 1; transform: translate(-140px, 30px); } 90% { opacity: 1; } 100% { opacity: 0; transform: translate(240px, -60px); } }
+.fw-k-village.is-done .fw-lamp { animation: fw-lampglow 1.8s ease-in-out infinite alternate; }
+@keyframes fw-lampglow { from { fill: #ffd35a; } to { fill: #fff6cf; filter: drop-shadow(0 0 8px #ffd35a); } }
+.fw-hat { transform-box: fill-box; transform-origin: bottom left; }
+.fw-k-snowman.is-done .fw-hat { animation: fw-hat 3s ease-in-out infinite; }
+@keyframes fw-hat { 0%, 60%, 100% { transform: rotate(0); } 70%, 85% { transform: rotate(-14deg) translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .fw-glasspanel *, .fw-bulb ellipse, .fw-stocking, .fw-ride { animation: none !important; } }

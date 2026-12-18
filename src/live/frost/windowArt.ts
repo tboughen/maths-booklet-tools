@@ -2,14 +2,15 @@
  * The great window of Santa's Grotto, as geometry: a pointed arch with a rose window (The Star) above three or four
  * lancets (The Tree, The Sleigh, The Village, The Snowman). Each panel is cut into one pane for every puzzle every
  * team will solve in its round (teams x 12), like real leaded glass: the panes are Voronoi cells of evenly spread
- * points, relaxed so they are even in size. A picture painted across each panel (the star, the tree...) makes the
- * panes inside it shine brighter than the ones around it, so the picture appears as the panes melt.
+ * points, relaxed so they are even in size. Every pane has its own colour in a stained-glass picture (a gold star on
+ * deep blue, a green tree with baubles, a red sleigh under the moon, a snowy village, a snowman), so the picture
+ * appears as the panes melt; the team that melted a pane shows as a thin rim of its colour (Tim, 18 Dec 2026).
  */
 import { PER_ROUND, seeded, shuffle } from "./frozenWindow";
 
 export type Pt = [number, number];
-export type Pane = { team: number; k: number; pts: Pt[]; c: Pt; inside: boolean };
-export type Panel = { round: number; outline: Pt[]; panes: Pane[]; motif: Pt[][]; paint: string; box: [number, number, number, number] };
+export type Pane = { team: number; k: number; pts: Pt[]; c: Pt; inside: boolean; glass: string; rim: Pt[] };
+export type Panel = { round: number; kind: string; outline: Pt[]; panes: Pane[]; motif: Pt[][]; paint: string; box: [number, number, number, number] };
 
 export const VIEW = { w: 800, h: 1090 };
 export const ARCH = { left: 92, right: 708, spring: 400, top: 52, bottom: 1000 };
@@ -143,7 +144,9 @@ function motif(kind: string, b: [number, number, number, number]): { shapes: Pt[
     const runner: Pt[] = [[X(0.06), y0 + 372], [X(0.88), y0 + 372], [X(0.95), y0 + 350], [X(0.9), y0 + 348], [X(0.86), y0 + 362], [X(0.1), y0 + 362]];
     const sack: Pt[] = [[X(0.34), y0 + 300], [X(0.4), y0 + 248], [X(0.5), y0 + 238], [X(0.6), y0 + 250], [X(0.64), y0 + 300]];
     const paint = `<path d="M${X(0.26)} ${y0 + 330} L${X(0.22)} ${y0 + 366} M${X(0.72)} ${y0 + 330} L${X(0.7)} ${y0 + 366}" class="fw-paint"/>`
-      + [[0.2, 60], [0.36, 110], [0.18, 200], [0.86, 70], [0.3, 430], [0.8, 450]].map(([u, v]) => `<circle cx="${X(u)}" cy="${y0 + v}" r="3" fill="#fff6cf" opacity=".85"/>`).join("");
+      + [[0.2, 60], [0.36, 110], [0.18, 200], [0.86, 70], [0.3, 430], [0.8, 450]].map(([u, v]) => `<circle cx="${X(u)}" cy="${y0 + v}" r="3" fill="#fff6cf" opacity=".85"/>`).join("")
+      + `<g transform="translate(${X(0.5)} ${y0 + 150})"><g class="fw-ride"><path d="M-30 6 h34 l6 -10 h-6 l-4 4 h-24 l-4 -6 h-6z M-34 12 h44 q6 0 8 -6" fill="#14110f" stroke="#14110f" stroke-width="2"/>`
+      + `<path d="M14 0 l14 -4 M30 -6 l8 -2 l3 -8 M41 -8 l4 3 M30 -6 l-3 8 M38 -6 l3 8" stroke="#14110f" stroke-width="3" fill="none" stroke-linecap="round"/></g></g>`;
     return { shapes: [moon, body, runner, sack], paint };
   }
   if (kind === "village") {
@@ -159,11 +162,61 @@ function motif(kind: string, b: [number, number, number, number]): { shapes: Pt[
   const s = [circle(cx, y1 - 105, 0.36 * w, 36), circle(cx, y1 - 240, 0.27 * w, 32), circle(cx, y1 - 340, 0.19 * w, 28)];
   const hat: Pt[] = [[cx - 0.22 * w, y1 - 372], [cx + 0.22 * w, y1 - 372], [cx + 0.22 * w, y1 - 380], [cx + 0.13 * w, y1 - 380], [cx + 0.13 * w, y1 - 440], [cx - 0.13 * w, y1 - 440], [cx - 0.13 * w, y1 - 380], [cx - 0.22 * w, y1 - 380]];
   const paint = [[0, 260], [0, 228], [0, 196]].map(([du, v]) => `<circle cx="${cx + du}" cy="${y1 - v}" r="5" class="fw-bead"/>`).join("")
-    + `<path d="M${cx} ${y1 - 336} l${0.2 * w} 6 l${-0.2 * w} 4z" fill="#ff8a3d" stroke="#1d1a18" stroke-width="2"/>`;
+    + `<path d="M${cx} ${y1 - 336} l${0.2 * w} 6 l${-0.2 * w} 4z" fill="#ff8a3d" stroke="#1d1a18" stroke-width="2"/>`
+    + `<path d="M${cx - 0.22 * w} ${y1 - 372}h${0.44 * w}v-8h${-0.09 * w}v-60h${-0.26 * w}v60h${-0.09 * w}z" class="fw-hat" fill="#2a2a35" stroke="#1d1a18" stroke-width="3"/>`;
   return { shapes: [...s, hat], paint };
 }
 
-const KINDS = ["star", "tree", "sleigh", "village", "snowman"];
+export const KINDS = ["star", "tree", "sleigh", "village", "snowman"];
+
+const pick = (xs: string[], n: number) => xs[((n % xs.length) + xs.length) % xs.length];
+const GOLD = ["#ffd35a", "#ffc233", "#ffe28a", "#f5b52e"], CREAM = ["#fff3c4", "#f8e6a0", "#fff8dc"];
+const NIGHT = ["#1d3f9e", "#2b56c4", "#18337f", "#3a2f8f", "#2747a8"], SNOW = ["#f4f8ff", "#dfeaf7", "#eaf2fc"];
+const GREEN = ["#1f8a4c", "#2fa35e", "#187a40", "#3bb36b"], RED = ["#c8323a", "#e03a3e", "#a8222e"];
+
+/** The colour of the glass at a pane: which part of the picture its centre falls in, with a little variety. */
+function glassFor(kind: string, c: Pt, shapes: Pt[][], b: [number, number, number, number], n: number): string {
+  const [, y0, , y1] = b, inS = (i: number) => inside(c, shapes[i]);
+  if (kind === "star") {
+    const d = Math.hypot(c[0] - ROSE.cx, c[1] - ROSE.cy);
+    if (d < 34) return pick(CREAM, n);
+    if (inS(0)) return pick(GOLD, n);
+    if (d > 146) return pick(["#9e1b32", "#b8263f", "#8a1630"], n);
+    return n % 9 === 0 ? "#fff3c4" : pick(NIGHT, n);
+  }
+  if (kind === "tree") {
+    if (inS(1)) return pick(GOLD, n);
+    if (inS(0)) return c[1] > y0 + 408 ? pick(["#7a4a2a", "#8c5a3c"], n) : n % 6 === 0 ? pick(RED, n) : n % 11 === 0 ? pick(GOLD, n) : pick(GREEN, n);
+    if (c[1] > y0 + 440) return pick(SNOW, n);
+    return n % 10 === 0 ? "#fff3c4" : pick(NIGHT, n);
+  }
+  if (kind === "sleigh") {
+    if (inS(3)) return pick(["#8c5a3c", "#a0693f"], n);
+    if (inS(1)) return pick(RED, n);
+    if (inS(2)) return pick(GOLD, n);
+    if (inS(0)) return pick(CREAM, n);
+    if (c[1] > y0 + 392) return pick(SNOW, n);
+    return n % 10 === 0 ? "#fff3c4" : pick(NIGHT, n);
+  }
+  if (kind === "village") {
+    const g = y1 - 30;
+    if (inS(1)) return pick(["#8a7bb8", "#7464a8", "#9b8cc6"], n);
+    if (inS(0) || inS(2)) return pick(["#c0612b", "#a8502a", "#d9783a"], n);
+    if (c[1] > g - 4) return pick(SNOW, n);
+    if (c[1] < y0 + 110) return n % 7 === 0 ? "#fff3c4" : pick(NIGHT, n);
+    return pick(["#3a2f8f", "#4b3aa0", "#2b56c4", "#5a3f9e"], n);
+  }
+  if (inS(3)) return pick(["#2a2a35", "#3a3a48"], n);
+  if (inS(0) || inS(1) || inS(2)) return pick(SNOW, n);
+  if (c[1] > y1 - 60) return pick(SNOW, n + 1);
+  return n % 8 === 0 ? "#fff3c4" : pick(NIGHT, n);
+}
+
+/** A pane drawn a little smaller round its centre: where the team's coloured rim sits, just inside the lead. */
+const shrink = (pts: Pt[], c: Pt, by = 4.5): Pt[] => pts.map(([x, y]) => {
+  const dx = x - c[0], dy = y - c[1], d = Math.hypot(dx, dy) || 1, t = Math.max(0, (d - by) / d);
+  return [c[0] + dx * t, c[1] + dy * t];
+});
 
 /** The whole window for this many teams and rounds; the class code decides where each team's panes are. */
 export function buildWindow(code: string, teams: number, rounds: number): Panel[] {
@@ -183,9 +236,10 @@ export function buildWindow(code: string, teams: number, rounds: number): Panel[
     const order = shuffle(Array.from({ length: n }, (_, i) => i), r);
     const panes = polys.map((pts, i) => {
       const slot = order[i], c = centroid(pts);
-      return { team: slot % teams, k: Math.floor(slot / teams), pts, c, inside: m.shapes.some((s) => inside(c, s)) };
+      const glass = glassFor(KINDS[round], c, m.shapes, box, Math.floor(r() * 1000));
+      return { team: slot % teams, k: Math.floor(slot / teams), pts, c, inside: m.shapes.some((s) => inside(c, s)), glass, rim: shrink(pts, c) };
     });
-    return { round, outline, panes, motif: m.shapes, paint: m.paint, box };
+    return { round, kind: KINDS[round], outline, panes, motif: m.shapes, paint: m.paint, box };
   });
 }
 
