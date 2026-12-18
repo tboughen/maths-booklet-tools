@@ -1,11 +1,12 @@
 /**
  * The printed sheets for The Frozen Window: a Team Pack for each team (a cover with the story, four elf names, how to
  * play and a round tracker, then one page a round: twelve puzzles with letter boxes, the shaded box in each, a strip
- * to collect the twelve frost letters and Percy the penguin's hints printed upside down) and one answer sheet for the
- * teacher. Both come from the class code, so they always match the board.
+ * to collect the twelve frost letters) and a teacher sheet for each team: every puzzle's answer, shaded letter and
+ * Percy the penguin's hint, to read out when a team is stuck (Tim, 18 Dec 2026). Both come from the class code, so
+ * they always match the board.
  */
 import { Fragment } from "react";
-import { boxes, PER_ROUND, roundLetters, ROUNDS, TEAMS, type Made } from "./frozenWindow";
+import { boxes, PER_ROUND, roundLetters, TEAMS, type Made, type Round } from "./frozenWindow";
 import { PanelIcon } from "./PanelIcon";
 import { WordArt } from "./WordArt";
 
@@ -15,9 +16,9 @@ const inkOn = (hex: string) => {
 };
 
 function Boxes({ m }: { m: Made }) {
-  const words = boxes(m), n = m.answer.replace(/ /g, "").length;
+  const words = boxes(m);
   return (
-    <div className={`fw-boxes${n > 16 ? " is-tight" : ""}`}>
+    <div className="fw-boxes">
       {words.map((w, i) => (
         <span key={i} className="fw-word">
           {w.map((b, j) => <i key={j} className={b.shaded ? "is-shaded" : undefined} />)}
@@ -36,6 +37,7 @@ function Puzzle({ m, n, id }: { m: Made; n: number; id: string }) {
         {m.art && <WordArt art={m.art} id={id} />}
         {m.muddle && <span className="fw-tiles">{m.muddle.split("").map((c, i) => <b key={i}>{c}</b>)}</span>}
         {m.muddle && <small className="fw-clue">{m.hint}</small>}
+        {m.joke && <span className="fw-joke"><span aria-hidden="true">🎉</span>{m.joke}</span>}
         {m.coded && <span className="fw-coded">{m.coded.split(" ").map((w, i) => <span key={i}>{w.split("").map((c, j) => <b key={j}>{c}</b>)}</span>)}</span>}
       </div>
       <Boxes m={m} />
@@ -45,9 +47,8 @@ function Puzzle({ m, n, id }: { m: Made; n: number; id: string }) {
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
-function RoundPage({ made, r, t, code }: { made: Made[]; r: number; t: number; code: string }) {
-  const round = ROUNDS[r], tm = TEAMS[t];
-  const hints = made.map((m, k) => (round.id === "anagram" ? `${k + 1}. Starts with ${m.answer[0]}` : round.id === "code" ? `${k + 1}. ${m.hint}` : `${k + 1}. ${m.hint}`));
+function RoundPage({ made, r, t, code, round }: { made: Made[]; r: number; t: number; code: string; round: Round }) {
+  const tm = TEAMS[t];
   return (
     <section className="fw-page">
       <header className="fw-pagehead" style={{ ["--c" as string]: tm.colour }}>
@@ -55,7 +56,7 @@ function RoundPage({ made, r, t, code }: { made: Made[]; r: number; t: number; c
         <div><small>Round {r + 1} · {round.panel}</small><h3>{round.name}</h3></div>
         <span className="fw-badge" style={{ background: tm.colour, color: inkOn(tm.colour) }}>Team {tm.name}</span>
       </header>
-      <p className="fw-how">{round.how} Write every answer in its boxes; the shaded box is your <b>frost letter</b>.</p>
+      <p className="fw-how">{round.how} The shaded box is your <b>frost letter</b>.</p>
       {round.id === "code" && made[0].shift && (
         <div className="fw-alpha">
           <p>Pip moved every letter <b>{made[0].shift} place{made[0].shift > 1 ? "s" : ""} forward</b>, so move each one <b>{made[0].shift} back</b>. A ← B means B was A.</p>
@@ -71,15 +72,11 @@ function RoundPage({ made, r, t, code }: { made: Made[]; r: number; t: number; c
         <div>{Array.from({ length: PER_ROUND }, (_, k) => <span key={k}><small>{k + 1}</small><i /></span>)}</div>
         <small>Copy each shaded letter here, then take them to a melting station. Gaps are fine: come back with more.</small>
       </div>
-      <div className="fw-hints">
-        <b>Percy the penguin’s hints (turn the page round to read them)</b>
-        <ol>{hints.map((h) => <li key={h}>{h}</li>)}</ol>
-      </div>
     </section>
   );
 }
 
-function Cover({ t, rounds, code }: { t: number; rounds: number; code: string }) {
+function Cover({ t, rounds, code }: { t: number; rounds: Round[]; code: string }) {
   const tm = TEAMS[t];
   return (
     <section className="fw-cover" style={{ ["--c" as string]: tm.colour }}>
@@ -108,57 +105,63 @@ function Cover({ t, rounds, code }: { t: number; rounds: number; code: string })
           <li>The <span className="fw-shadedbox" /> shaded box is your <b>frost letter</b>. Copy it into the strip at the bottom of the page.</li>
           <li>Whenever you have some letters, take your pack to a <b>melting station</b>. Tap your lantern, pick the round and type the letters you have. Gaps are fine.</li>
           <li>A correct letter melts your pane. A wrong one frosts that slot over for 15 seconds: check the puzzle, then try again.</li>
-          <li>Stuck? Percy the penguin has printed a hint for every puzzle upside down at the bottom of the page.</li>
+          <li>Stuck? Percy the penguin has a hint for every puzzle: ask your teacher for one.</li>
         </ol>
       </div>
       <div className="fw-tracker">
         <b>Our rounds</b>
-        {ROUNDS.slice(0, rounds).map((r, i) => <div key={r.id}><PanelIcon round={i} size={22} /><span>{i + 1}. {r.name} · {r.panel}</span><i /></div>)}
+        {rounds.map((r, i) => <div key={r.id}><PanelIcon round={i} size={22} /><span>{i + 1}. {r.name} · {r.panel}</span><i /></div>)}
       </div>
       <p className="fw-code">Class code {code} · Team {t + 1}</p>
     </section>
   );
 }
 
-export function TeamPacks({ all, teams, rounds, code }: { all: Made[][][]; teams: number; rounds: number; code: string }) {
+export function TeamPacks({ all, teams, rounds, code }: { all: Made[][][]; teams: number; rounds: Round[]; code: string }) {
   return (
     <>
       {TEAMS.slice(0, teams).map((tm, t) => (
         <Fragment key={tm.name}>
           <Cover t={t} rounds={rounds} code={code} />
-          {ROUNDS.slice(0, rounds).map((r, i) => <RoundPage key={r.id} made={all[i][t]} r={i} t={t} code={code} />)}
+          {rounds.map((r, i) => <RoundPage key={r.id} made={all[i][t]} r={i} t={t} code={code} round={r} />)}
         </Fragment>
       ))}
     </>
   );
 }
 
-export function AnswerSheet({ all, teams, rounds, code }: { all: Made[][][]; teams: number; rounds: number; code: string }) {
+/** Percy's hint for a puzzle: anagrams already print their clue, so his hint is the first letter. */
+const percy = (m: Made) => (m.round === "anagram" ? `Starts with ${m.answer[0]}` : m.hint);
+
+function Marked({ m }: { m: Made }) {
+  let n = -1;
+  return <>{m.answer.split("").map((c, j) => (c === " " ? " " : (++n === m.shade ? <b key={j}>{c}</b> : c)))}</>;
+}
+
+/** One page a team for the teacher: every round's answers with the shaded letter in red, Percy's hints, and the letters the team types. */
+export function AnswerSheet({ all, teams, rounds, code }: { all: Made[][][]; teams: number; rounds: Round[]; code: string }) {
   return (
-    <div className="fw-answers">
-      <h1>The Frozen Window · answers</h1>
-      <p>Class code {code}. The shaded letter of each answer is in red; the row under each round is what the team types.</p>
+    <>
       {TEAMS.slice(0, teams).map((tm, t) => (
-        <section key={tm.name} className="fw-ateam">
-          <h2><span style={{ background: tm.colour }} /> Team {tm.name}</h2>
-          <table>
-            <thead><tr><th>#</th>{ROUNDS.slice(0, rounds).map((r) => <th key={r.id}>{r.name}</th>)}</tr></thead>
-            <tbody>
-              {Array.from({ length: PER_ROUND }, (_, k) => (
-                <tr key={k}>
-                  <td>{k + 1}</td>
-                  {ROUNDS.slice(0, rounds).map((r, i) => {
-                    const m = all[i][t][k];
-                    let n = -1;
-                    return <td key={r.id}>{m.answer.split("").map((c, j) => (c === " " ? " " : (++n === m.shade ? <b key={j}>{c}</b> : c)))}</td>;
-                  })}
-                </tr>
-              ))}
-              <tr className="fw-typed"><td>Type</td>{ROUNDS.slice(0, rounds).map((r, i) => <td key={r.id}>{roundLetters(all[i][t])}</td>)}</tr>
-            </tbody>
-          </table>
+        <section key={tm.name} className={`fw-tsheet${rounds.length > 4 ? " is-five" : ""}`} style={{ ["--c" as string]: tm.colour }}>
+          <header>
+            <h1>Team {tm.name} <small>· teacher sheet</small></h1>
+            <p>The Frozen Window · class code {code} · team {t + 1}. Shaded letters in red. Read Percy’s hint out when the team is stuck.</p>
+          </header>
+          <div className="fw-tgrid">
+            {rounds.map((r, i) => (
+              <table key={r.id}>
+                <caption><PanelIcon round={i} size={16} /> {i + 1}. {r.name} <span>types <b>{roundLetters(all[i][t])}</b></span></caption>
+                <tbody>
+                  {all[i][t].map((m, k) => (
+                    <tr key={k}><td>{k + 1}</td><td className="fw-tans"><Marked m={m} /></td><td>{percy(m)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            ))}
+          </div>
         </section>
       ))}
-    </div>
+    </>
   );
 }

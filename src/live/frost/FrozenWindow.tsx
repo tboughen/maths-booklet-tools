@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { bonk, bzzt, chorus, jingle, melt, wakeSound } from "../escape/sounds";
-import { buildClass, CHEERS, checkLetters, DEFAULT_CODE, MAX_TEAMS, OOPS, PER_ROUND, ROUNDS, TEAMS, type Made } from "./frozenWindow";
+import { buildClass, CHEERS, checkLetters, DEFAULT_CODE, MAX_TEAMS, OOPS, PER_ROUND, ROUNDS, roundList, TEAMS, type Made } from "./frozenWindow";
 import { AnswerSheet, TeamPacks } from "./TeamPacks";
 import { PanelIcon } from "./PanelIcon";
 import { WindowArt } from "./WindowArt";
@@ -24,6 +24,8 @@ type Game = {
   code: string;
   teams: number;
   rounds: number;
+  /** Cracker Jokes in place of Elf Anagrams. */
+  jokes?: boolean;
   minutes: number;
   left: number;
   running: boolean;
@@ -183,7 +185,7 @@ function Station({ side, first, last, game, all, onMelt }: {
         <button type="button" onClick={() => { setTeam(null); setMsg(null); }}>Done ✓</button>
       </div>
       <div className="fw-tabs" role="tablist" aria-label="Rounds">
-        {ROUNDS.slice(0, game.rounds).map((r, i) => {
+        {roundList(game.jokes).slice(0, game.rounds).map((r, i) => {
           const n = game.lit[i][t].length;
           return (
             <button key={r.id} type="button" role="tab" aria-selected={round === i} className={`${round === i ? "is-on" : ""}${n === PER_ROUND ? " is-full" : ""}`} onClick={() => { touched.current = Date.now(); choose(i); }}>
@@ -192,7 +194,7 @@ function Station({ side, first, last, game, all, onMelt }: {
           );
         })}
       </div>
-      <p className="fw-lead">{ROUNDS[round].panel}: type the shaded letters you have</p>
+      <p className="fw-lead">{roundList(game.jokes)[round].panel}: type the shaded letters you have</p>
       <div className="fw-slots">
         {Array.from({ length: PER_ROUND }, (_, k) => {
           const isLit = lit(k), cool = coolLeft(k);
@@ -213,7 +215,7 @@ function Station({ side, first, last, game, all, onMelt }: {
         </div>
       )}
       {game.lit[round][t].length === PER_ROUND ? (
-        <div className="fw-msg is-ok"><div><b>Every pane of {ROUNDS[round].panel} is clear for Team {tm.name}!</b><br />Pick another round.</div></div>
+        <div className="fw-msg is-ok"><div><b>Every pane of {roundList(game.jokes)[round].panel} is clear for Team {tm.name}!</b><br />Pick another round.</div></div>
       ) : (
         <>
           <div className="fw-keys">
@@ -316,7 +318,7 @@ export function FrozenWindow() {
   const [sure, setSure] = useState(false);
   const [finale, setFinale] = useState(false);
   const [printing, setPrinting] = useState<"" | "packs" | "answers">("");
-  const [draft, setDraft] = useState({ code: game.code, teams: game.teams, rounds: game.rounds, minutes: game.minutes, need: game.need });
+  const [draft, setDraft] = useState({ code: game.code, teams: game.teams, rounds: game.rounds, jokes: !!game.jokes, minutes: game.minutes, need: game.need });
   const [notReady, setNotReady] = useState(0);
   const [isFull, setIsFull] = useState(false);
   const [sparks, setSparks] = useState<string[]>([]);
@@ -326,10 +328,10 @@ export function FrozenWindow() {
     document.addEventListener("fullscreenchange", on);
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
-  const all = useMemo(() => buildClass(game.code, ROUNDS.length, MAX_TEAMS), [game.code]);
+  const all = useMemo(() => buildClass(game.code, roundList(game.jokes), MAX_TEAMS), [game.code, game.jokes]);
   const panels = useMemo(() => buildWindow(game.code, game.teams, game.rounds), [game.code, game.teams, game.rounds]);
   const draftCode = draft.code.trim().toUpperCase() || DEFAULT_CODE;
-  const printAll = useMemo(() => (printing ? buildClass(draftCode, ROUNDS.length, MAX_TEAMS) : null), [printing, draftCode]);
+  const printAll = useMemo(() => (printing ? buildClass(draftCode, roundList(draft.jokes), MAX_TEAMS) : null), [printing, draftCode, draft.jokes]);
 
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(game)); } catch { /* only a convenience */ }
@@ -376,7 +378,7 @@ export function FrozenWindow() {
     else if (right.length && (mine || panelDone)) jingle(game.mute);
     else if (right.length) melt(game.mute, right.length);
     else bonk(game.mute);
-    const panel = ROUNDS[r].panel;
+    const panel = roundList(game.jokes)[r].panel;
     const recheck = wrong.length ? `Recheck puzzle${wrong.length > 1 ? "s" : ""} ${wrong.map((k) => k + 1).join(", ").replace(/, (\d+)$/, " and $1")}: ${wrong.length > 1 ? "they are" : "it is"} frosted over for 15 seconds.` : "";
     if (!right.length) return { kind: "no", head: pick(OOPS), body: recheck };
     const head = panelDone ? `${panel} is completely clear!` : mine ? `Team ${TEAMS[t].name} has melted all of ${panel}!` : `${right.length} pane${right.length > 1 ? "s" : ""} melted! ${pick(CHEERS)}`;
@@ -405,10 +407,10 @@ export function FrozenWindow() {
   };
   const start = () => {
     wakeSound(game.mute);
-    setGame({ ...fresh(draftCode, draft.teams, draft.rounds, draft.minutes, draft.need, game.mute), started: true, running: true });
+    setGame({ ...fresh(draftCode, draft.teams, draft.rounds, draft.minutes, draft.need, game.mute), jokes: draft.jokes, started: true, running: true });
     setSetup(false);
   };
-  const back = () => ({ code: game.code, teams: game.teams, rounds: game.rounds, minutes: game.minutes, need: game.need });
+  const back = () => ({ code: game.code, teams: game.teams, rounds: game.rounds, jokes: !!game.jokes, minutes: game.minutes, need: game.need });
   const step = (k: "teams" | "minutes" | "need", d: number) => setDraft((x) => ({
     ...x,
     [k]: k === "teams" ? Math.min(MAX_TEAMS, Math.max(2, x.teams + d)) : k === "minutes" ? Math.min(90, Math.max(10, x.minutes + d)) : Math.min(100, Math.max(10, x.need + d)),
@@ -432,7 +434,7 @@ export function FrozenWindow() {
         <div className="fw-mid">
           <WindowArt panels={panels} lit={litView} fresh={sparks} clear={clear} />
           <div className="fw-legend">
-            {ROUNDS.slice(0, game.rounds).map((r, i) => {
+            {roundList(game.jokes).slice(0, game.rounds).map((r, i) => {
               const n = game.lit[i].slice(0, game.teams).reduce((s, k) => s + k.length, 0), of = game.teams * PER_ROUND;
               return <span key={r.id} className={n === of ? "is-done" : undefined}><PanelIcon round={i} size={20} />{r.panel} <small>{n}/{of}</small></span>;
             })}
@@ -466,13 +468,19 @@ export function FrozenWindow() {
               <div className="fw-choice" role="radiogroup" aria-label="Rounds">
                 {[4, 5].map((n) => <button key={n} type="button" role="radio" aria-checked={draft.rounds === n} className={draft.rounds === n ? "is-on" : undefined} onClick={() => setDraft((x) => ({ ...x, rounds: n }))}>{n} rounds · {n * PER_ROUND} puzzles</button>)}
               </div>
-              <span className="fw-note">{ROUNDS.slice(0, draft.rounds).map((r) => r.name).join(", ")}</span>
+              <span className="fw-note">{roundList(draft.jokes).slice(0, draft.rounds).map((r) => r.name).join(", ")}</span>
+            </div>
+            <div className="fw-row"><span className="fw-label">Round 3</span>
+              <div className="fw-choice" role="radiogroup" aria-label="Round 3">
+                {[false, true].map((j) => <button key={String(j)} type="button" role="radio" aria-checked={draft.jokes === j} className={draft.jokes === j ? "is-on" : undefined} onClick={() => setDraft((x) => ({ ...x, jokes: j }))}>{j ? "Cracker Jokes" : "Elf Anagrams"}</button>)}
+              </div>
+              <span className="fw-note">{draft.jokes ? "Write the punchline of a Christmas cracker joke." : "Unmuddle a Christmas word from its clue."}</span>
             </div>
             <div className="fw-row"><span className="fw-label">Light needs</span><div className="fw-step"><button type="button" aria-label="Lower target" onClick={() => step("need", -5)}>−</button><b>{draft.need}%</b><button type="button" aria-label="Raise target" onClick={() => step("need", 5)}>+</button></div><span className="fw-note">of the window clear before the light can come in.</span></div>
             <div className="fw-row"><span className="fw-label">Minutes</span><div className="fw-step"><button type="button" aria-label="Fewer minutes" onClick={() => step("minutes", -5)}>−</button><b>{draft.minutes}</b><button type="button" aria-label="More minutes" onClick={() => step("minutes", 5)}>+</button></div></div>
             <div className="fw-row">
               <button type="button" className="fw-plain" onClick={() => setPrinting("packs")}>Print Team Packs</button>
-              <button type="button" className="fw-plain" onClick={() => setPrinting("answers")}>Print answers</button>
+              <button type="button" className="fw-plain" onClick={() => setPrinting("answers")}>Print teacher sheets</button>
               <span className="fw-note">Colour printing shows the emoji best.</span>
             </div>
             <div className="fw-row">
@@ -508,7 +516,7 @@ export function FrozenWindow() {
             </div>
             <p>Tap a square to melt or refreeze a team’s pane by hand. Class code {game.code}.</p>
             <div className="fw-tabs is-teacher" role="tablist" aria-label="Round">
-              {ROUNDS.slice(0, game.rounds).map((r, i) => <button key={r.id} type="button" role="tab" aria-selected={grid === i} className={grid === i ? "is-on" : undefined} onClick={() => setGrid(i)}><PanelIcon round={i} size={20} /><span>{r.name}</span></button>)}
+              {roundList(game.jokes).slice(0, game.rounds).map((r, i) => <button key={r.id} type="button" role="tab" aria-selected={grid === i} className={grid === i ? "is-on" : undefined} onClick={() => setGrid(i)}><PanelIcon round={i} size={20} /><span>{r.name}</span></button>)}
             </div>
             <div className="fw-grid">
               <table>
@@ -535,7 +543,7 @@ export function FrozenWindow() {
             <h2 id="fw-sure-title">Start a new game?</h2>
             <p>Every pane freezes over again and the clock resets.</p>
             <div className="fw-row">
-              <button type="button" className="fw-plain is-danger" onClick={() => { setSure(false); setTeacher(false); setDraft(back()); setGame(fresh(game.code, game.teams, game.rounds, game.minutes, game.need, game.mute)); setSetup(true); }}>Yes, start again</button>
+              <button type="button" className="fw-plain is-danger" onClick={() => { setSure(false); setTeacher(false); setDraft(back()); setGame({ ...fresh(game.code, game.teams, game.rounds, game.minutes, game.need, game.mute), jokes: game.jokes }); setSetup(true); }}>Yes, start again</button>
               <button type="button" className="fw-plain" onClick={() => setSure(false)}>Keep this game</button>
             </div>
           </div>
@@ -545,8 +553,8 @@ export function FrozenWindow() {
       {printing && printAll && createPortal(
         <div className="fw-print">
           {printing === "packs"
-            ? <TeamPacks all={printAll} teams={draft.teams} rounds={draft.rounds} code={draftCode} />
-            : <AnswerSheet all={printAll} teams={draft.teams} rounds={draft.rounds} code={draftCode} />}
+            ? <TeamPacks all={printAll} teams={draft.teams} rounds={roundList(draft.jokes).slice(0, draft.rounds)} code={draftCode} />
+            : <AnswerSheet all={printAll} teams={draft.teams} rounds={roundList(draft.jokes).slice(0, draft.rounds)} code={draftCode} />}
         </div>,
         document.body,
       )}

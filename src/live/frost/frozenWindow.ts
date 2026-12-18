@@ -9,7 +9,7 @@
  * boxes with one shaded box (never a word's first letter); the twelve shaded letters of a round are what the team
  * types on the board, so nobody can copy the board and nobody can guess a word from the letters around it.
  */
-import { ANAGRAMS, CODE_WORDS, EMOJI_SOUNDS, EMOJI_TITLES, SAY_WHAT, type Art, type Level } from "./puzzles";
+import { ANAGRAMS, CODE_WORDS, CRACKER_JOKES, EMOJI_SOUNDS, EMOJI_TITLES, SAY_WHAT, type Art, type Level } from "./puzzles";
 
 export const TEAMS = [
   { name: "Holly", colour: "#e03a3e" }, { name: "Tinsel", colour: "#ffc233" }, { name: "Sprout", colour: "#3fbf6e" }, { name: "Pudding", colour: "#b0662f" },
@@ -21,15 +21,18 @@ export const MAX_TEAMS: number = TEAMS.length;
 export const PER_ROUND = 12;
 export const DEFAULT_CODE = "FROST-2026";
 
-export type RoundId = "emoji" | "see" | "anagram" | "code" | "titles";
+export type RoundId = "emoji" | "see" | "anagram" | "joke" | "code" | "titles";
 export type Round = { id: RoundId; name: string; panel: string; how: string };
 export const ROUNDS: Round[] = [
   { id: "emoji", name: "Emoji Sound-Alikes", panel: "The Star", how: "Say the emoji out loud. Together they sound like the answer." },
   { id: "see", name: "Say What You See", panel: "The Tree", how: "Look at where and how the words sit. The picture says a phrase." },
   { id: "anagram", name: "Elf Anagrams", panel: "The Sleigh", how: "The elves muddled the letters of every answer. Use the clue to put them back in order." },
-  { id: "code", name: "Pip’s Secret Code", panel: "The Village", how: "Pip moved every letter along the alphabet. Move each one back to read the word." },
-  { id: "titles", name: "Emoji Films and Songs", panel: "The Snowman", how: "Name the film, song, story or nursery rhyme." },
+  { id: "titles", name: "Emoji Films and Songs", panel: "The Village", how: "Name the film, song, story or nursery rhyme." },
+  { id: "code", name: "Pip’s Secret Code", panel: "The Snowman", how: "Pip moved every letter along the alphabet. Move each one back to read the word." },
 ];
+/** Tim can swap Elf Anagrams for Cracker Jokes in set up (18 Dec 2026): same panel, same place. */
+export const JOKE_ROUND: Round = { id: "joke", name: "Cracker Jokes", panel: "The Sleigh", how: "Pull the cracker! Write the punchline in the boxes." };
+export const roundList = (jokes = false): Round[] => ROUNDS.map((r) => (jokes && r.id === "anagram" ? JOKE_ROUND : r));
 
 /** One of a team's puzzles, as its Team Pack prints it and the board checks it. */
 export type Made = {
@@ -45,6 +48,8 @@ export type Made = {
   art?: Art;
   /** Elf Anagrams: the muddled letters, word by word as the answer's letter boxes are. */
   muddle?: string;
+  /** Cracker Jokes: the joke; the punchline is the answer. */
+  joke?: string;
   /** Pip's Secret Code: the coded word and how far Pip moved each letter. */
   coded?: string;
   shift?: number;
@@ -103,35 +108,56 @@ export function caesar(text: string, shift: number): string {
   return text.replace(/[A-Z]/g, (c) => String.fromCharCode(((c.charCodeAt(0) - 65 + shift + 26) % 26) + 65));
 }
 
-type Source = { answer: string; hint: string; level: Level; emoji?: string; art?: Art };
+type Source = { answer: string; hint: string; level: Level; emoji?: string; art?: Art; joke?: string };
+const firstWord = (answer: string) => (answer.includes(" ") ? `First word: ${answer.split(" ")[0]}` : `Starts with ${answer[0]}`);
 function bank(id: RoundId): Source[] {
   if (id === "emoji") return EMOJI_SOUNDS;
   if (id === "titles") return EMOJI_TITLES;
   if (id === "see") return SAY_WHAT;
+  if (id === "joke") return CRACKER_JOKES.map((w) => ({ answer: w.answer, hint: firstWord(w.answer), level: w.level, joke: w.clue }));
   if (id === "anagram") return ANAGRAMS.map((w) => ({ answer: w.answer, hint: w.clue, level: w.level }));
   return CODE_WORDS.map((w) => ({ answer: w.answer, hint: w.clue, level: w.level }));
 }
 export const bankSize = (id: RoundId) => bank(id).length;
 
+/** Rows of letter boxes an answer needs on a Team Pack card (8 mm boxes, words never split). */
+export function boxLines(answer: string): number {
+  const width = 82, box = 7.3, gap = 2.6;
+  let lines = 1, x = 0;
+  for (const w of answer.split(" ")) {
+    const ww = w.length * box;
+    if (x > 0 && x + gap + ww > width) { lines++; x = ww; } else x += (x > 0 ? gap : 0) + ww;
+  }
+  return lines;
+}
+
+/** Spaces the long answers evenly through a shuffled deck, so no team's page gets a pile of three-line answers. */
+function spreadLong<T extends { answer: string }>(deck: T[]): T[] {
+  const long = deck.filter((p) => boxLines(p.answer) >= 3), rest = deck.filter((p) => boxLines(p.answer) < 3);
+  const at = new Set(long.map((_, j) => Math.floor(((j + 0.5) * deck.length) / long.length)));
+  let l = 0, o = 0;
+  return deck.map((_, i) => (at.has(i) ? long[l++] : rest[o++]));
+}
+
 /**
  * Every team's twelve puzzles for one round. The bank is shuffled by the class code and dealt out in turn, so no two
  * teams share a puzzle until the bank runs out (then a repeat has its shade in a different box). Each team's twelve
- * run from warm-up to stretch.
+ * run from short answers to long ones (then warm-up to stretch), so cards with similar room share a row of the page.
  */
 export function dealRound(code: string, id: RoundId, teams = MAX_TEAMS): Made[][] {
   const r = seeded(`${code}|${id}`);
-  const deck = shuffle(bank(id), r);
+  const deck = spreadLong(shuffle(bank(id), r));
   return Array.from({ length: teams }, (_, t) => {
     const mine = Array.from({ length: PER_ROUND }, (_, k) => deck[(t * PER_ROUND + k) % deck.length]);
     const lap = Math.floor((t * PER_ROUND) / deck.length);
     const shift = 1 + ((t * 2 + ROUNDS.findIndex((x) => x.id === id)) % 4);
     return mine
       .map((p, k) => ({ p, k }))
-      .sort((a, b) => a.p.level - b.p.level || a.k - b.k)
+      .sort((a, b) => boxLines(a.p.answer) - boxLines(b.p.answer) || a.p.level - b.p.level || a.k - b.k)
       .map(({ p }) => {
         const spots = shadeable(p.answer);
         const shade = spots[Math.floor(r() * spots.length + lap) % spots.length];
-        const made: Made = { round: id, answer: p.answer, shade, letter: lettersOf(p.answer)[shade], hint: p.hint, level: p.level, emoji: p.emoji, art: p.art };
+        const made: Made = { round: id, answer: p.answer, shade, letter: lettersOf(p.answer)[shade], hint: p.hint, level: p.level, emoji: p.emoji, art: p.art, joke: p.joke };
         if (id === "anagram") made.muddle = muddle(p.answer, r);
         if (id === "code") Object.assign(made, { coded: caesar(p.answer, shift), shift });
         return made;
@@ -140,8 +166,8 @@ export function dealRound(code: string, id: RoundId, teams = MAX_TEAMS): Made[][
 }
 
 /** The whole class: [round][team][puzzle]. */
-export function buildClass(code: string, rounds: number, teams = MAX_TEAMS): Made[][][] {
-  return ROUNDS.slice(0, rounds).map((r) => dealRound(code, r.id, teams));
+export function buildClass(code: string, rounds: Round[], teams = MAX_TEAMS): Made[][][] {
+  return rounds.map((r) => dealRound(code, r.id, teams));
 }
 
 /** What a team types for a round: its twelve shaded letters in order. */
