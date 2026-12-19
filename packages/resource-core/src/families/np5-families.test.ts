@@ -198,8 +198,10 @@ describe("NP5 sign-off round 1 fixes (19 Dec 2026)", () => {
   it("np5.11: counted ingredients ask how many; level 4's amount for one divides easily", () => {
     const q = { card: fam(recipe).card({ mode: "times", recipe: 3, who: 0, amounts: [120, 240, 2], n: 24, ask: 2, have: 0 }, undefined) };
     expect(words(q.card)).toContain("Work out how many eggs");
+    const s = { card: fam(recipe).card({ mode: "times", recipe: 6, who: 0, amounts: [2, 200, 250, 250], n: 8, ask: 1, have: 0 }, undefined) };
+    expect(words(s.card)).toContain("how many grams of strawberries");
     for (let i = 0; i < 2000; i++)
-      for (const level of [1, 2]) expect(words(makeQuestion(fam(recipe), level, `c${i}`).card)).not.toMatch(/how much (eggs|bananas)/);
+      for (const level of [1, 2]) expect(words(makeQuestion(fam(recipe), level, `c${i}`).card)).not.toMatch(/how much (eggs|bananas|strawberries|chocolate chips|oats)/);
     for (let i = 0; i < 500; i++) {
       const v = makeQuestion(fam(recipe), 4, `p${i}`).values as { recipe: number; amounts: number[]; ask: number };
       const base = [12, 20, 10, 8, 24, 4, 4][v.recipe], per = v.amounts[v.ask] / base;

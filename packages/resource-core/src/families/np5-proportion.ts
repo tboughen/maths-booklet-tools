@@ -150,6 +150,13 @@ export const RECIPES: readonly Recipe[] = [
   { what: "pizzas", head: "Pizzas", base: 4, ingredients: [["strong flour", "g", 400, 500, 25], ["water", "ml", 260, 320, 10], ["olive oil", "ml", 20, 40, 5]] },
   { what: "smoothies", head: "Smoothies", base: 4, ingredients: [["bananas", "", 2, 4, 1], ["strawberries", "g", 150, 250, 10], ["yoghurt", "g", 200, 300, 10], ["milk", "ml", 200, 300, 10]] },
 ];
+/** "how much flour", "how many eggs"; a plural weighed ingredient asks for its unit: "how many grams of strawberries" (round 2 review). */
+const UNIT_WORD: Record<string, string> = { g: "grams", ml: "millilitres" };
+const askWord = (ingredient: string, unit: string, name: string) =>
+  !unit ? `Work out how many ${ingredient} ${name} needs.`
+    : ingredient.endsWith("s") ? `Work out how many ${UNIT_WORD[unit] ?? unit} of ${ingredient} ${name} needs.`
+    : `Work out how much ${ingredient} ${name} needs.`;
+
 const RECIPE_MODES = ["times", "scale", "all", "most"] as const;
 /**
  * Level 4's amount for one (sign-off round 1, 19 Dec 2026): the pupil divides what there is by it without a calculator
@@ -281,7 +288,7 @@ export const recipe: QuestionFamily<RecipeValues> = {
     }
     const x = needed(v, v.ask);
     return np5Card(template, {
-      ask: [intro, box, make, t(ing[1] ? `Work out how much ${ing[0]} ${name} needs.` : `Work out how many ${ing[0]} ${name} needs.`)],
+      ask: [intro, box, make, t(askWord(ing[0], ing[1], name))],
       table: table([rc.head, ing[1] || cap(ing[0])], [[String(rc.base), String(v.amounts[v.ask])], [String(v.n), h(cell(x))]], [h(stepText)]),
       answers: [line(dec(x), unitOf(ing))],
     });
