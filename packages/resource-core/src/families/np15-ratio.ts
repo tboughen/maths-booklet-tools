@@ -80,7 +80,17 @@ export const mixing: QuestionFamily<MixValues> = {
     const unit = m.unit === "kg" ? 1 : r.pick([5, 10, 25, 50]);
     if (mode === "part") return { ...base, x: (base.askB ? ra : rb) * unit * r.int(2, 30), y: 0 };
     if (mode === "total") return { ...base, x: (ra + rb) * unit * r.int(2, 30), y: 0 };
-    if (mode === "most") return { ...base, x: unit * r.int(2, 60), y: unit * r.int(2, 60) };
+    if (mode === "most") {
+      // Believable amounts, roughly in the ratio: a full mix needs ra × c and rb × c; the scarce one is ra × w (or
+      // rb × w), w from half to nine tenths of c; the other is enough for the full mix, sometimes a little more.
+      const big = Math.max(ra, rb), most2 = m.unit === "kg" ? 60 : 3000, stepC = m.unit === "kg" ? 1 : 10, stepW = m.unit === "kg" ? 1 : 5;
+      const cHi = Math.floor(most2 / big / stepC), cLo = Math.min(cHi, Math.ceil((m.unit === "kg" ? 3 : 20) / stepC));
+      const c = stepC * r.int(cLo, cHi);
+      const wLo = Math.ceil((0.5 * c) / stepW), wHi = Math.floor((0.9 * c) / stepW);
+      if (wHi < wLo) return null;
+      const w = stepW * r.int(wLo, wHi), extra = m.unit === "kg" ? r.pick([0, 0, 1, 2]) : r.pick([0, 0, 10, 20, 50]);
+      return r.chance(0.5) ? { ...base, x: ra * w, y: rb * c + extra } : { ...base, x: ra * c + extra, y: rb * w };
+    }
     const k = unit * r.int(2, 20);
     const strongerA = r.chance(0.5);
     return { ...base, x: ra * k, y: rb * k, na: strongerA ? ra + r.int(1, 2) : ra, nb: strongerA ? rb : rb + r.int(1, 3) };
@@ -115,6 +125,13 @@ export const mixing: QuestionFamily<MixValues> = {
       if (usedOther.d !== 1) out.push("The amount used of the other is whole.");
       // The common wrong answer (adding both amounts) must differ clearly.
       if (compare(g, F(0.9 * (v.x + v.y))) > 0) out.push("Adding both amounts is clearly wrong.");
+      // Believable (sign-off round 1): the amounts are roughly in the ratio, never 185 ml of feed with 15 ml of water.
+      const lotsA = v.x / v.ra, lotsB = v.y / v.rb;
+      if (Math.min(lotsA, lotsB) < 0.5 * Math.max(lotsA, lotsB)) out.push("The scarce amount is at least half of what the other needs.");
+      if ((v.ra < v.rb && v.x >= v.y) || (v.ra > v.rb && v.x <= v.y)) out.push("There is more of the ingredient with more parts in the ratio (never more concentrate than water).");
+      const least = m.unit === "kg" ? 2 : 20;
+      if (Math.min(v.x, v.y) < least || compare(g, F(m.unit === "kg" ? 8 : 200)) < 0) out.push("Amounts are sensible quantities (at least 20 ml or 2 kg, at least 200 ml or 8 kg made).");
+      if (m.unit !== "kg" && (v.x % 5 || v.y % 5)) out.push("Amounts in ml are multiples of 5.");
     }
     if (v.mode === "change") {
       if (gcd(v.na, v.nb) !== 1) out.push("The new ratio is in its simplest form.");

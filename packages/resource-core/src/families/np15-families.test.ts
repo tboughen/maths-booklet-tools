@@ -3,7 +3,10 @@ import { cardSchema, type Card } from "../schema";
 import { makeQuestion, makeSet, sampleFamily, type QuestionFamily } from "../engine/family";
 import { cardFit } from "./family-fit";
 import { directOrInverse, inverseProblems, proportionFormula } from "./np15-proportion";
-import { exchangeRate, offers, pay } from "./np15-money";
+import { exchangeRate, MIN_PAY, offers, pay, unitPrice } from "./np15-money";
+import { F } from "./np15-helpers";
+import { printedDocument, renderRatioSvg } from "../../../ratio-table-core/src/svg";
+import { createRatioTable } from "../../../ratio-table-core/src/interchange";
 import { combineRatios, fractionRatio, mixing } from "./np15-ratio";
 import { FAMILIES } from "./index";
 
@@ -176,5 +179,75 @@ describe("NP15 hand-worked answers (Edexcel questions)", () => {
     expect(fractionRatio.answer({ ...base, mode: "to-ratio", a: 1, b: 4 })).toBe("1 : 3");
     expect(fractionRatio.answer({ ...base, mode: "linked", a: 3, b: 2, ask: 1 })).toBe("{3/10}");
     expect(fractionRatio.check({ ...base, mode: "linked", a: 3, b: 2, ask: 1 })).toBe("{3/10}");
+  });
+});
+
+describe("NP15 sign-off round 1 fixes (19 Dec 2026)", () => {
+  const n = 3000;
+  it("np15.06-mixing level 3: the amounts are believable and roughly in the ratio", () => {
+    for (let i = 0; i < n; i++) {
+      const v = makeQuestion(mixing, 3, `m${i}`).values;
+      const lotsA = v.x / v.ra, lotsB = v.y / v.rb;
+      expect(Math.min(lotsA, lotsB) / Math.max(lotsA, lotsB)).toBeGreaterThanOrEqual(0.5);
+      if (v.ra < v.rb) expect(v.x).toBeLessThan(v.y);
+      if (v.ra > v.rb) expect(v.x).toBeGreaterThan(v.y);
+      const greatest = Number(mixing.answer(v).split(" ")[0].replace(/\s/g, ""));
+      const ml = mixing.answer(v).endsWith("ml");
+      expect(greatest).toBeGreaterThanOrEqual(ml ? 200 : 8);
+      expect(Math.max(v.x, v.y)).toBeLessThanOrEqual(ml ? 3000 : 60);
+      expect(Math.min(v.x, v.y)).toBeGreaterThanOrEqual(ml ? 20 : 2);
+    }
+    // The round-1 faults are refused: 185 ml of feed with 15 ml of water (1 : 15); 210 ml squash with 60 ml water.
+    const bad = { mode: "most" as const, mix: 5, who: 3, ra: 1, rb: 15, x: 185, y: 15, askB: false, na: 0, nb: 0 };
+    expect(mixing.problems(bad, 3).length).toBeGreaterThan(0);
+    expect(mixing.problems({ ...bad, mix: 2, ra: 1, rb: 6, x: 210, y: 60 }, 3).length).toBeGreaterThan(0);
+  });
+
+  it("np15.05-pay: every basic, by-the-item and implied hourly rate is at least £12.75 at every level", () => {
+    expect(MIN_PAY).toBeGreaterThanOrEqual(1271);
+    for (const level of [1, 2, 3])
+      for (let i = 0; i < n; i++) {
+        const v = makeQuestion(pay, level, `w${i}`).values;
+        const rates = v.mode === "compare" ? [v.a, v.kind === "hour" ? v.per : v.kind === "item" ? v.per * v.count : v.per / 52 / v.count] : v.mode === "rates" ? [v.a, v.b] : [v.a];
+        for (const r of rates) expect(r, JSON.stringify(v)).toBeGreaterThanOrEqual(MIN_PAY);
+      }
+  });
+
+  it("np15.05-exchange-rate: ratio tables print money and rates as the question writes them", () => {
+    // £1 = 1.90 Canadian dollars: 820.80 dollars back into pounds is £432.
+    const v = { mode: "from" as const, cur: 2, place: 0, who: 0, rate: 190, p: 43200, q: 0, good: 0 };
+    expect(exchangeRate.problems(v, 2)).toEqual([]);
+    const spec = (exchangeRate.card(v) as unknown as { items: { type: string; diagram?: { tool: string; spec: unknown } }[] }).items.find((x) => x.diagram?.tool === "ratio-table")!.diagram!.spec;
+    const svg = renderRatioSvg(createRatioTable(spec).document, "answer");
+    for (const text of ["1.90", "820.80", "432"]) expect(svg).toContain(`>${text}<`);
+    expect(svg).not.toContain(">1.9<");
+    expect(svg).not.toContain("432.00");
+    // Every level's tables: no money or rate printed to 1 decimal place (the steps are multipliers, printed as they are).
+    for (const level of [1, 2, 3])
+      for (let i = 0; i < 200; i++) {
+        const q = makeQuestion(exchangeRate, level, `x${i}`);
+        const d = (q.card.items as unknown as { diagram?: { tool: string; spec: unknown } }[]).find((x) => x.diagram?.tool === "ratio-table");
+        if (!d) continue;
+        const doc = createRatioTable(d.diagram!.spec).document;
+        for (const row of printedDocument(doc).rows) for (const c of row.cells) if (c.kind === "number" || c.kind === "hidden") expect(c.value, JSON.stringify(d)).not.toMatch(/\.\d$/);
+      }
+  });
+
+  it("np15.08-offers level 3: unit prices of £1 or more read in pounds, below £1 in pence", () => {
+    expect(unitPrice(F(104))).toBe("£1.04");
+    expect(unitPrice(F(100))).toBe("£1");
+    expect(unitPrice(F(43, 2))).toBe("21.5p");
+    const v = { mode: "three" as const, shops: 0, item: 3, who: 0, p: [], offers: [], buy: 0, sizes: [250, 500, 1000], prices: [275, 580, 1000], off: 0, extra: 0 };
+    expect(offers.problems(v, 3)).toEqual([]);
+    expect(offers.answer(v)).toBe("Large, £1 for 100 ml");
+    expect(offers.check(v)).toBe("Large, £1 for 100 ml");
+    const lines = offers.card(v).items.filter((x) => x.type === "answerLine") as unknown as { prefix: string; suffix: string; answer: string }[];
+    expect(lines.slice(0, 3).map((l) => [l.prefix, l.answer, l.suffix])).toEqual([["Small, 100 ml: £", "1.10", ""], ["Medium, 100 ml: £", "1.16", ""], ["Large, 100 ml: £", "1", ""]]);
+    for (let i = 0; i < n; i++) {
+      const q = makeQuestion(offers, 3, `s${i}`);
+      expect(q.answer).not.toMatch(/\d{3}(?:\.\d)?p/);
+      for (const l of q.card.items.filter((x) => x.type === "answerLine") as unknown as { prefix: string; suffix: string; answer: string }[])
+        if (l.suffix === "p") expect(Number(l.answer), q.answer).toBeLessThan(100);
+    }
   });
 });

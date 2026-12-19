@@ -1,6 +1,6 @@
 /**
  * NP15 families for money (Year 9, taught from 3 February 2027). Prices and pay are believable for the UK in 2026 to
- * 2027: the National Living Wage is £12.71 an hour from April 2026, so hourly pay here is £11.50 to £18; exchange rates
+ * 2027: the National Living Wage is £12.71 an hour from April 2026, so hourly pay here (basic, by the item and from a total or a salary) is £12.75 to £18; exchange rates
  * sit near late-2026 rates (£1 = 1.12 to 1.20 euros, 1.25 to 1.38 US dollars).
  *
  * - np15.05-pay (NP15.05): two rates of pay in a week (JUN 2018 3F Q10: weekday £8.40, weekend £11.20 an hour),
@@ -29,6 +29,8 @@ const PLACES = ["a café", "a restaurant", "a shop", "a garden centre", "a cinem
 const PAY_MODES = ["rates", "overtime", "compare"] as const;
 // The second person's pay: by the hour, by the item, or by the year.
 const OTHER = ["hour", "item", "year"] as const;
+/** The lowest hourly pay in pence: just above the adult National Living Wage (£12.71 from April 2026). */
+export const MIN_PAY = 1275;
 const ITEMS_MADE = [["hats", "hat"], ["badges", "badge"], ["cards", "card"], ["candles", "candle"]] as const;
 
 export type PayValues = {
@@ -61,9 +63,9 @@ export const pay: QuestionFamily<PayValues> = {
     const mode = PAY_MODES[level - 1];
     const [who, other] = r.shuffle(PEOPLE.map((_, i) => i)).slice(0, 2);
     const base = { mode, who, other, place: r.int(0, PLACES.length - 1), times: 0, kind: "hour" as const, per: 0, count: 0 };
-    if (mode === "rates") { const a = 10 * r.int(115, 145); return { ...base, a, b: a + 20 * r.int(5, 20), x: r.int(12, 30), y: r.int(4, 12) }; }
-    if (mode === "overtime") return { ...base, a: 20 * r.int(60, 85), b: 0, x: r.pick([35, 36, 37, 40]), y: r.int(2, 10), times: r.pick([3, 4]) };
-    const x = r.int(8, 40), a = 5 * r.int(240, 340);
+    if (mode === "rates") { const a = 10 * r.int(128, 150); return { ...base, a, b: a + 20 * r.int(5, 20), x: r.int(12, 30), y: r.int(4, 12) }; }
+    if (mode === "overtime") return { ...base, a: 20 * r.int(64, 85), b: 0, x: r.pick([35, 36, 37, 40]), y: r.int(2, 10), times: r.pick([3, 4]) };
+    const x = r.int(8, 40), a = 5 * r.int(256, 340);
     const kind = r.pick(OTHER);
     const near = a + 10 * r.int(-15, 15);
     if (kind === "hour") return { ...base, a, b: x * a, x, y: 0, kind, per: near, count: 0 };
@@ -80,15 +82,15 @@ export const pay: QuestionFamily<PayValues> = {
     if (v.mode !== PAY_MODES[level - 1]) out.push("The question type belongs to another level.");
     if (v.mode === "rates") {
       if (v.y >= v.x || v.x - v.y < 4) out.push("Some hours are on weekdays and some at the weekend.");
-      if (v.a < 1150 || v.b > 1800) out.push("Pay is £11.50 to £18 an hour.");
+      if (v.a < MIN_PAY || v.b > 1800) out.push("Pay is £12.75 to £18 an hour (at least the National Living Wage).");
     }
-    if (v.mode === "overtime" && (v.a < 1150 || v.a > 1800 || v.a % 2)) out.push("Basic pay is £11.50 to £18 an hour, in whole pence when multiplied by 1.5.");
+    if (v.mode === "overtime" && (v.a < MIN_PAY || v.a > 1800 || v.a % 2)) out.push("Basic pay is £12.75 to £18 an hour, in whole pence when multiplied by 1.5.");
     if (v.mode === "compare") {
       const r2 = otherRate(v);
       if (!wholePence(div(r2, F(100))) && v.kind !== "year") out.push("The second person's hourly pay is whole pence.");
       if (v.kind === "year" && !wholePence(div(r2, F(100)))) out.push("A yearly salary works out at whole pence an hour.");
-      if (compare(r2, F(1150)) < 0 || compare(r2, F(1800)) > 0) out.push("Both hourly rates are £11.50 to £18.");
-      if (v.a < 1150 || v.a > 1800) out.push("Both hourly rates are £11.50 to £18.");
+      if (compare(r2, F(MIN_PAY)) < 0 || compare(r2, F(1800)) > 0) out.push("Both hourly rates are £12.75 to £18.");
+      if (v.a < MIN_PAY || v.a > 1800) out.push("Both hourly rates are £12.75 to £18.");
       const gap = Math.abs(r2.n / r2.d - v.a);
       if (gap < 10 || gap > 150) out.push("The rates differ by 10p to £1.50, so the working decides.");
       if (v.kind === "item" && (v.per < 30 || v.per > 95)) out.push("Pay for one item is 30p to 95p.");
@@ -189,6 +191,17 @@ const rateText = (v: ExchangeValues) => `£1${"\u00a0"}=${"\u00a0"}${v.rate % 10
 /** "50 euro notes", "20 dollar notes", "1000 yen notes". */
 const noteText = (v: ExchangeValues) => `${dec(F(v.q))} ${CURRENCIES[v.cur][0].split(" ").pop()!.replace(/s$/, "")} notes`;
 const inForeign = (v: ExchangeValues, pence: number) => mul(F(pence, 100), F(v.rate)); // in hundredths of the currency
+/**
+ * A ratio table of money and a rate whose decimals print to 2 places as the question writes them (1.90, 820.60) and
+ * whole amounts whole (480, 39 600): the ratio table tool's `twoPlaces` columns.
+ */
+/** A table cell as a `twoPlaces` column prints it: "1014.80", "480". */
+const twoPlaces = (f: ReturnType<typeof F>) => cell(f).replace(/\.(\d)$/, ".$10");
+const moneyTable = (...args: Parameters<typeof table>) => {
+  const item = table(...args) as unknown as { diagram: { spec: { headings: { twoPlaces?: boolean }[] } } };
+  for (const heading of item.diagram.spec.headings) heading.twoPlaces = true;
+  return item as unknown as ReturnType<typeof table>;
+};
 
 export const exchangeRate: QuestionFamily<ExchangeValues> = {
   id: "np15.05-exchange-rate",
@@ -232,7 +245,7 @@ export const exchangeRate: QuestionFamily<ExchangeValues> = {
     const got = inForeign(v, v.p);
     if (v.mode === "to" || v.mode === "from") {
       if (got.d !== 1) out.push("The amount of the other currency is whole cents.");
-      if (cell(div(got, F(100))).length > 6) out.push("Every number fits a ratio table cell.");
+      if (twoPlaces(div(got, F(100))).length > 6) out.push("Every number fits a ratio table cell (as printed, to 2 decimal places).");
       if (v.mode === "from" && got.n % 100 && got.n % 10) out.push("The amount given is a sensible price (at most one decimal place).");
     }
     if (v.mode === "cheaper") {
@@ -241,6 +254,7 @@ export const exchangeRate: QuestionFamily<ExchangeValues> = {
       const gap = Math.abs(v.p - v.q) / v.p;
       if (gap < 0.03 || gap > 0.16) out.push("The prices differ by 3% to 16%, so the working decides.");
       if (CURRENCIES[v.cur][0] === "Japanese yen" && abroad.n % 10000) out.push("A price in yen is whole yen.");
+      if (twoPlaces(div(abroad, F(100))).length > 6 || twoPlaces(F(v.q, 100)).length > 6) out.push("Every number fits a ratio table cell (as printed, to 2 decimal places).");
     }
     if (v.mode === "notes") {
       const units = got.n / got.d / 100;
@@ -289,7 +303,7 @@ export const exchangeRate: QuestionFamily<ExchangeValues> = {
       const got = div(inForeign(v, v.p), F(100));
       return np15Card(template, {
         ask: [t(`${n} is going on holiday to ${places[v.place]}. ${PEOPLE[v.who][1] === "she" ? "She" : "He"} changes ${money(v.p)} into ${cur}. The exchange rate is ${rateText(v)}. How many ${cur} does ${he} get?`)],
-        table: table(["£", head], [["1", cell(r)], [String(v.p / 100), h(cell(got))]], [h(step(F(1), F(v.p / 100)))]),
+        table: moneyTable(["£", head], [["1", cell(r)], [String(v.p / 100), h(cell(got))]], [h(step(F(1), F(v.p / 100)))]),
         answers: [line(foreign(got.n * 100 / got.d), ` ${cur}`)],
       });
     }
@@ -297,7 +311,7 @@ export const exchangeRate: QuestionFamily<ExchangeValues> = {
       const amount = div(inForeign(v, v.p), F(100));
       return np15Card(template, {
         ask: [t(`${n} comes back from ${places[v.place]} with ${foreign(amount.n * 100 / amount.d)} ${cur}. ${PEOPLE[v.who][1] === "she" ? "She" : "He"} changes them into pounds. The exchange rate is ${rateText(v)}. How many pounds does ${he} get?`)],
-        table: table(["£", head], [["1", cell(r)], [h(String(v.p / 100)), cell(amount)]], [h(step(F(1), F(v.p / 100)))]),
+        table: moneyTable(["£", head], [["1", cell(r)], [h(String(v.p / 100)), cell(amount)]], [h(step(F(1), F(v.p / 100)))]),
         answers: [line(pounds(v.p), "", "£")],
       });
     }
@@ -313,7 +327,7 @@ export const exchangeRate: QuestionFamily<ExchangeValues> = {
     const abroad = inForeign(v, v.q);
     return np15Card(template, {
       ask: [t(`In the UK, ${good} costs ${money(v.p)}. In ${places[v.place]}, the same ${good.replace(/^a /, "")} costs ${foreign(abroad.n)} ${cur}. The exchange rate is ${rateText(v)}. Where is it cheaper, and by how much in pounds? You must show your working.`)],
-      table: table(["£", head], [["1", cell(r)], [h(cell(F(v.q, 100))), cell(div(abroad, F(100)))]], [h(step(F(1), F(v.q, 100)))]),
+      table: moneyTable(["£", head], [["1", cell(r)], [h(cell(F(v.q, 100))), cell(div(abroad, F(100)))]], [h(step(F(1), F(v.q, 100)))]),
       answers: [line(exchangeRate.answer(v))],
     });
   },
@@ -354,6 +368,10 @@ const offerText = (o: Offer, one: string, many: string) =>
 const perPound = (v: OffersValues, i: number) => (i === 0 ? div(F(v.sizes[0] * 100), F(v.prices[0] * (100 - v.off), 100)) : div(F(v.sizes[1] * (100 + v.extra), 100), F(v.prices[1], 100)));
 /** Pence for 100 g (or ml): level 3's comparison. */
 const per100 = (v: OffersValues, i: number) => F(v.prices[i] * 100, v.sizes[i]);
+/** A unit price as written: pence below £1 ("95p", "21.5p"), pounds from £1 ("£1.04", "£1"). */
+export const unitPrice = (f: ReturnType<typeof F>) => (compare(f, F(100)) < 0 ? `${dec(f)}p` : money(f.n / f.d));
+/** The answer line for a unit price: "...p" below £1, "£..." from £1 (the unit follows the value). */
+const unitPriceLine = (f: ReturnType<typeof F>, label: string) => (compare(f, F(100)) < 0 ? line(dec(f), "p", label) : line(pounds(f.n / f.d), "", `${label} £`));
 const sizeText = (a: number, unit: string) => (a >= 1000 ? `${dec(F(a, 1000))} ${unit === "g" ? "kg" : "litres"}`.replace(/^1 litres/, "1 litre") : `${a} ${unit}`);
 const LABELS = ["Small", "Medium", "Large"];
 
@@ -435,6 +453,7 @@ export const offers: QuestionFamily<OffersValues> = {
     if (v.mode === "three") {
       const u = [0, 1, 2].map((i) => per100(v, i));
       if (u.some((x) => mul(x, F(10)).d !== 1)) out.push("The price of 100 g has at most 1 decimal place of a penny.");
+      if (u.some((x) => compare(x, F(100)) >= 0 && x.d !== 1)) out.push("A price of 100 g of £1 or more is whole pence, so it reads in pounds (£1.04).");
       const vals = u.map((x) => x.n / x.d), best = Math.min(...vals);
       if (vals.filter((x) => x === best).length > 1) out.push("One size is the best buy.");
       const second = Math.min(...vals.filter((x) => x !== best));
@@ -459,7 +478,7 @@ export const offers: QuestionFamily<OffersValues> = {
     }
     const u = [0, 1, 2].map((i) => per100(v, i));
     const i = u.reduce((best, x, j) => (compare(x, u[best]) < 0 ? j : best), 0);
-    return `${LABELS[i]}, ${dec(u[i])}p for 100 ${SIZES[v.item][1]}`;
+    return `${LABELS[i]}, ${unitPrice(u[i])} for 100 ${SIZES[v.item][1]}`;
   },
 
   // A second way: multibuy by counting the items one at a time; percent by the price of 1 kg (lower wins); three by
@@ -485,7 +504,7 @@ export const offers: QuestionFamily<OffersValues> = {
     }
     const beats = (i: number, j: number) => v.prices[i] * v.sizes[j] < v.prices[j] * v.sizes[i];
     const i = [0, 1, 2].find((x) => [0, 1, 2].every((y) => y === x || beats(x, y))) ?? -1;
-    return i < 0 ? "no best buy" : `${LABELS[i]}, ${dec(per100(v, i))}p for 100 ${SIZES[v.item][1]}`;
+    return i < 0 ? "no best buy" : `${LABELS[i]}, ${unitPrice(F(v.prices[i] * 100, v.sizes[i]))} for 100 ${SIZES[v.item][1]}`;
   },
 
   key: (v) => `${v.mode}|${v.p.join(",")}|${v.offers.map((o) => `${o.kind}${o.n},${o.x}`).join("|")}|${v.buy}|${v.sizes.join(",")}|${v.prices.join(",")}|${v.off}|${v.extra}`,
@@ -535,7 +554,7 @@ export const offers: QuestionFamily<OffersValues> = {
         ...[0, 1, 2].map((i) => t(`${LABELS[i]}: ${sizeText(v.sizes[i], unit)} for ${price(v.prices[i])}`)),
         t("Which size is the best value for money? You must show your working."),
       ],
-      lines: [0, 1, 2].map((i) => line(dec(per100(v, i)), "p", `${LABELS[i]}, 100 ${unit}:`)),
+      lines: [0, 1, 2].map((i) => unitPriceLine(per100(v, i), `${LABELS[i]}, 100 ${unit}:`)),
       frame: [t(`Work out the price of 100 ${unit} for each size.`)],
       answers: [line(offers.answer(v))],
     });
