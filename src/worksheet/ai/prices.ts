@@ -10,7 +10,7 @@ import type { Provider, Usage } from "./types";
  * A worksheet prompt is far below every long-context threshold (200K to 272K tokens), so only the
  * short-context rates are listed. Thinking tokens are billed as output by all three providers.
  */
-export const PRICES_CHECKED = "2026-11-10";
+export const PRICES_CHECKED = "2026-12-14";
 
 export interface Rate {
   /** First day (UTC, YYYY-MM-DD) this rate applies; absent means "until the next dated rate". */
@@ -18,7 +18,7 @@ export interface Rate {
   input: number;
   output: number;
   cacheRead: number;
-  /** Prompt-cache writes. Only Anthropic bills them (1.25 times input for the 5-minute cache). */
+  /** Prompt-cache writes, where billed (1.25 times input for the shortest cache). Absent means input rate. */
   cacheWrite?: number;
 }
 
@@ -31,7 +31,12 @@ export interface Price {
 }
 
 const claude = (id: string, input: number, output: number, cacheRead: number): Price => ({ provider: "anthropic", id, rates: [{ input, output, cacheRead, cacheWrite: input * 1.25 }] });
-const gpt = (id: string, input: number, cacheRead: number, output: number): Price => ({ provider: "openai", id, rates: [{ input, output, cacheRead }] });
+const gpt = (id: string, input: number, cacheRead: number, output: number, cacheWrite?: number): Price => ({ provider: "openai", id, rates: [{ input, output, cacheRead, ...(cacheWrite === undefined ? {} : { cacheWrite }) }] });
+/** Gemini 4 bills cache writes at 1.25 times input from 12 Jan 2027; the last rate is otherwise unchanged. */
+const gemini4 = (id: string, ...rates: Rate[]): Price => {
+  const last = rates[rates.length - 1];
+  return gemini(id, ...rates, { ...last, from: "2027-01-12", cacheWrite: last.input * 1.25 });
+};
 const gemini = (id: string, ...rates: Rate[]): Price => ({ provider: "gemini", id, rates });
 
 export const prices: Price[] = [
@@ -40,14 +45,17 @@ export const prices: Price[] = [
   claude("claude-sonnet-5-5", 2, 10, 0.1),
   claude("claude-haiku-5-5", 0.1, 0.5, 0.01),
 
-  gpt("gpt-6-astra", 10, 1, 50),
-  gpt("gpt-6.1-sol", 2, 0.1, 10),
-  gpt("gpt-6.1-terra", 1, 0.05, 5),
-  gpt("gpt-6-sol", 2, 0.2, 10),
-  gpt("gpt-6-luna", 0.1, 0.01, 0.5),
-  gpt("gpt-5.6-sol", 4, 0.4, 20),
-  gpt("gpt-5.6-terra", 2, 0.2, 12),
-  gpt("gpt-5.6-luna", 0.2, 0.02, 1.2),
+  gpt("gpt-6.3-astra", 8, 0.4, 40, 10),
+  gpt("gpt-6.2-astra", 8, 0.4, 40, 10),
+  gpt("gpt-6-astra", 10, 1, 50, 12.5),
+  gpt("gpt-6.2-sol", 2, 0.1, 10, 2.5),
+  gpt("gpt-6.1-sol", 2, 0.1, 10, 2.5),
+  gpt("gpt-6.1-terra", 1, 0.05, 5, 1.25),
+  gpt("gpt-6-sol", 2, 0.2, 10, 2.5),
+  gpt("gpt-6-luna", 0.1, 0.01, 0.5, 0.125),
+  gpt("gpt-5.6-sol", 5, 0.5, 30, 6.25),
+  gpt("gpt-5.6-terra", 2, 0.2, 12, 2.5),
+  gpt("gpt-5.6-luna", 0.2, 0.02, 1.2, 0.25),
   gpt("gpt-5.5", 5, 0.5, 30),
   gpt("gpt-5.4", 2.5, 0.25, 15),
   gpt("gpt-5.4-mini", 0.75, 0.075, 4.5),
@@ -63,8 +71,10 @@ export const prices: Price[] = [
   gpt("gpt-4o-mini", 0.15, 0.075, 0.6),
   gpt("o3", 2, 0.5, 8),
 
-  gemini("gemini-4-argon", { input: 2, output: 10, cacheRead: 0.1 }, { from: "2026-12-01", input: 4, output: 20, cacheRead: 0.2 }),
-  gemini("gemini-4-carbon", { input: 2, output: 10, cacheRead: 0.1 }, { from: "2026-12-01", input: 4, output: 20, cacheRead: 0.2 }),
+  gemini4("gemini-4-argon", { input: 2, output: 10, cacheRead: 0.1 }, { from: "2026-12-01", input: 4, output: 20, cacheRead: 0.2 }),
+  gemini4("gemini-4-carbon", { input: 2, output: 10, cacheRead: 0.1 }, { from: "2026-12-01", input: 4, output: 20, cacheRead: 0.2 }),
+  gemini4("gemini-4-neon", { input: 3, output: 15, cacheRead: 0.15 }),
+  gemini4("gemini-4-hydrogen", { input: 1.5, output: 7.5, cacheRead: 0.075 }),
   gemini("gemini-3.8-flash", { input: 0.75, output: 3.75, cacheRead: 0.075 }, { from: "2027-01-01", input: 1.5, output: 7.5, cacheRead: 0.15 }),
   gemini("gemini-3.6-flash", { input: 0.75, output: 3.75, cacheRead: 0.075 }, { from: "2027-01-01", input: 1.5, output: 7.5, cacheRead: 0.15 }),
   gemini("gemini-3.5-flash-lite", { input: 0.3, output: 2.5, cacheRead: 0.03 }),
