@@ -35,6 +35,11 @@ const NO_FORM: Record<string, number[]> = {
   "np4.11-order-fractions": [2],
   "np4.12-order-fractions": [1, 2],
   "np4.13-order-mixed": [1],
+  // ELC2: only the number line levels have a form (a 6.2 cm 0 to 10 line); the picture levels' cards already fit.
+  "elc2.add": [1],
+  "elc2.take-away": [1],
+  "elc2.how-many-more": [1, 2],
+  "elc2.add-or-take": [1],
 };
 /** Levels where only some seeds have the form (np3.03 level 4: a line worth 0.05 an interval has 20 intervals). */
 const SOME_SEEDS: Record<string, number[]> = { "np3.03-number-line": [4] };
