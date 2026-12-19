@@ -12,7 +12,7 @@ const drag = (id: string, i: number, p: MmPoint) => { const c = shapeById(id)!.c
 
 describe("the shape tool's shapes", () => {
   it("has every shape Tim asked for, in its group, each drawable", () => {
-    for (const id of ["line", "arrow", "double-arrow", "triangle", "isosceles", "right-triangle", "square", "rectangle", "parallelogram", "rhombus", "kite", "trapezium", "isosceles-trapezium", "right-trapezium", "arrowhead", "pentagon", "octagon", "decagon", "circle", "axes", "axes-grid", "ratio-table", "single-bracket", "double-bracket"]) expect(shapeById(id), id).toBeDefined();
+    for (const id of ["line", "arrow", "double-arrow", "triangle", "isosceles", "right-triangle", "square", "rectangle", "parallelogram", "rhombus", "kite", "trapezium", "isosceles-trapezium", "right-trapezium", "arrowhead", "pentagon", "octagon", "decagon", "circle", "ratio-table", "single-bracket", "double-bracket"]) expect(shapeById(id), id).toBeDefined();
     for (const shape of SHAPES) {
       expect(SHAPE_GROUPS).toContain(shape.group);
       const parts = shape.parts();
@@ -31,10 +31,8 @@ describe("the shape tool's shapes", () => {
     // No outer border: no line runs along the grid's edge.
     expect(double.filter(p => p.points.every(q => Math.abs(q[0]) === 22.5 || Math.abs(q[1]) === 22.5) && p.points[0][0] === p.points[1][0] && Math.abs(p.points[0][0]) === 22.5)).toHaveLength(0);
   });
-  it("puts the coordinate grid's squares 1 cm apart, faint behind the axes", () => {
-    const grid = shapeById("axes-grid")!.parts();
-    expect(grid.filter(p => p.faint)).toHaveLength(18);
-    expect(grid.filter(p => !p.faint)).toHaveLength(2);
+  it("leaves coordinate axes and grids to the Maths button (mathsObjects.ts)", () => {
+    for (const id of ["axes", "axes-grid", "axes-first"]) expect(shapeById(id), id).toBeUndefined();
   });
 });
 
