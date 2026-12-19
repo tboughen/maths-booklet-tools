@@ -196,7 +196,7 @@ export const patternNext: QuestionFamily<PatternValues> = {
   levels: [
     { level: 1, name: "What comes next?", adds: "Two shapes take turns (AB): draw the next one." },
     { level: 2, name: "The next two", adds: "Three in the repeat (ABC, ABB, AAB): draw the next two." },
-    { level: 3, name: "Fill the gaps", adds: "One or two gaps inside the pattern, after the first repeat." },
+    { level: 3, name: "Fill the gaps", adds: "One or two gaps inside the pattern, after the first repeat and before the last shape." },
   ],
   draw(r, level) {
     const unit = level === 1 ? "AB" : r.pick(level === 2 ? (["ABC", "ABB", "AAB"] as const) : (["AB", "ABC", "ABB", "AAB"] as const));
@@ -209,8 +209,11 @@ export const patternNext: QuestionFamily<PatternValues> = {
     if (level === 1) return { lv: level, unit, pieces, length: r.int(4, 7), gaps: [], next: 1 };
     if (level === 2) return { lv: level, unit, pieces, length: r.pick([6, 7, 8]), gaps: [], next: 2 };
     const length = size === 2 ? 8 : 9;
-    const places = r.shuffle(range(length).filter((k) => k >= size));
-    return { lv: level, unit, pieces, length, gaps: places.slice(0, r.int(1, 2)).sort((a, b) => a - b), next: 0 };
+    // Gaps sit inside the pattern: after the first repeat (so it can be seen) and never last (that would be "what comes next").
+    const first = r.pick(range(length - 1).filter((k) => k >= size));
+    const second = r.chance(0.5) ? range(length - 1).filter((k) => k >= size && Math.abs(k - first) > 1) : [];
+    const gaps = second.length ? [first, r.pick(second)] : [first];
+    return { lv: level, unit, pieces, length, gaps: gaps.sort((a, b) => a - b), next: 0 };
   },
   problems(v, level) {
     const out: string[] = [];
@@ -221,6 +224,7 @@ export const patternNext: QuestionFamily<PatternValues> = {
     if (v.gaps.some((g) => g < unit.length || g >= v.length)) out.push("Gaps come after the first repeat.");
     if (v.gaps.some((g, i) => i > 0 && g === v.gaps[i - 1] + 1)) out.push("Two gaps never sit side by side.");
     if (level === 3 && !v.gaps.length) out.push("Level 3 has a gap.");
+    if (level === 3 && v.gaps.includes(v.length - 1)) out.push("Level 3 never hides the last shape: gaps sit inside the pattern.");
     return out;
   },
   // The hidden places, read by their place in the repeat.

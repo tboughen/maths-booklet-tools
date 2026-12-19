@@ -106,4 +106,19 @@ describe("ELC3 answers", () => {
     expect(patternNext.answer(v)).toBe("grey square");
     expect(patternNext.answer({ ...v, lv: 3, length: 8, gaps: [2, 5], next: 0 })).toBe("white circle, grey square");
   });
+  it("level 3 gaps sit inside the pattern: never in the first repeat or the last place", () => {
+    const seen = new Set<number>();
+    for (let i = 0; i < 2_000; i++) {
+      const v = makeQuestion(patternNext, 3, `gap-${i}`).values as { unit: string; length: number; gaps: number[] };
+      const size = { AB: 2, ABC: 3, ABB: 3, AAB: 3 }[v.unit] as number;
+      expect(v.gaps.length, `seed gap-${i}`).toBeGreaterThan(0);
+      for (const g of v.gaps) {
+        expect(g, `seed gap-${i}`).toBeGreaterThanOrEqual(size);
+        expect(g, `seed gap-${i}`).toBeLessThan(v.length - 1);
+        seen.add(v.length - 1 - g);
+      }
+    }
+    expect(patternNext.problems({ lv: 3, unit: "AB", pieces: [{ shape: "circle", fill: "white" }, { shape: "square", fill: "grey" }], length: 8, gaps: [7], next: 0 }, 3)).not.toEqual([]);
+    expect(seen.has(1)).toBe(true); // the place just before the last is still used
+  });
 });
