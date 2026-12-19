@@ -110,7 +110,9 @@
 /* Santa's sleigh: parked in the snow, then on launch it takes off, crosses the moon and keeps flying over the village. */
 .lo-trailset { opacity: 0; }
 .lo-sleigh.is-flying .lo-trailset { opacity: 1; }
-.lo-trail { animation: lo-trail .9s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+/* The trail is hidden until Santa flies, so it only twinkles then: hidden, it still repainted the village every frame. */
+.lo-trail { transform-box: fill-box; transform-origin: center; }
+.lo-sleigh.is-flying .lo-trail, .lo-grand .lo-trail { animation: lo-trail .9s ease-in-out infinite; }
 @keyframes lo-trail { 50% { opacity: .2; transform: scale(.5) rotate(30deg); } }
 .lo-wave { transform-box: fill-box; transform-origin: 0% 100%; }
 .lo-sleigh.is-flying .lo-wave { animation: lo-wave .7s ease-in-out infinite alternate; }

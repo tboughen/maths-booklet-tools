@@ -56,6 +56,8 @@
 /* The window. */
 .fw-mid { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; overflow: visible; }
+.fw-windowwrap { position: relative; width: 100%; }
+svg.fw-deco { position: absolute; inset: 0; height: 100%; max-height: none; pointer-events: none; }
 .fw-frost { fill: url(#fw-frost); stroke: none; opacity: .97; transform-box: fill-box; transform-origin: center; transition: opacity 1.8s ease-out, transform 1.8s ease-out; }
 .fw-frost.is-melted { opacity: 0; transform: scale(.35); }
 .fw-leads { fill: none; stroke: #1d1a18; stroke-width: 3; stroke-linejoin: round; }
@@ -84,8 +86,9 @@ svg.fw-window { width: 100%; max-height: calc(100vh - 290px); display: block; ov
 .fw-icicle { fill: #e7f2ff; stroke: #9dc0e6; stroke-width: 1; transition: d .8s; }
 .fw-flame { fill: #ffd35a; transform-box: fill-box; transform-origin: 50% 100%; animation: fw-flicker .18s ease-in-out infinite alternate; filter: drop-shadow(0 0 6px #ffb347); }
 @keyframes fw-flicker { from { transform: scale(1, 1) rotate(-2deg); } to { transform: scale(.92, 1.08) rotate(2deg); } }
+/* Opacity, not fill: an animated fill repaints the whole window picture every frame (about 30% of the page's idle work on a slow laptop). .22 x .45 is the old .1 low point. */
 .fw-halo { fill: rgba(255, 200, 110, .22); animation: fw-halo 2.4s ease-in-out infinite alternate; }
-@keyframes fw-halo { to { fill: rgba(255, 200, 110, .1); } }
+@keyframes fw-halo { to { opacity: .45; } }
 .fw-robin { animation: fw-hop 9s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
 @keyframes fw-hop { 0%, 86%, 100% { transform: translateY(0); } 89% { transform: translateY(-9px); } 92% { transform: translateY(0); } 95% { transform: translateY(-5px); } }
 @media (prefers-reduced-motion: reduce) { .fw-root *, .fw-root *::before { animation: none !important; transition: none !important; } }
