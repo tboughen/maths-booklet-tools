@@ -19,7 +19,7 @@ const UNDER_TEST: [QuestionFamily<unknown>, number[], number][] = [
   [fam(nthTermTerms), [120, 1900, 1400], 0.04],
   [fam(findNthTerm), [160, 75, 420, 180], 0.06],
   [fam(isItATerm), [2200, 2200, 2500, 2500], 0.01],
-  [fam(specialSequences), [32, 38, 22], 0.15],
+  [fam(specialSequences), [32, 38, 34], 0.15],
   [fam(fibonacci), [100, 140, 45, 450], 0.15],
   [fam(growingPattern), [30, 380, 450, 30], 0.15],
 ];
@@ -147,7 +147,7 @@ describe("A5 hand-worked answers (Edexcel questions)", () => {
     const x = { level: 1, a: 4, b: -1, N: 62 };
     expect([isItATerm.answer(x), isItATerm.check(x)]).toEqual(["No: 4*n* − 1 = 62 gives *n* = 15{3/4}, not a whole number", "No: 4*n* − 1 = 62 gives *n* = 15{3/4}, not a whole number"]);
   });
-  it("A5.14: NOV 2019 3F Q8 (1 3 6 10 15: 21, 28); NOV 2021 1F Q13b (8th triangle number 36)", () => {
+  it("A5.14: NOV 2019 3F Q8 (1 3 6 10 15: 21, 28); NOV 2021 1F Q13b (8th triangular number 36)", () => {
     const v = { level: 2, kind: "triangular" as const, start: 1, shown: 5, k: 0 };
     expect([specialSequences.answer(v), specialSequences.check(v)]).toEqual(["21, 28", "21, 28"]);
     const w = { level: 3, kind: "triangular" as const, start: 1, shown: 4, k: 8 };
@@ -183,5 +183,91 @@ describe("A5 hand-worked answers (Edexcel questions)", () => {
         expect(growingPattern.problems(v, 2).filter((p) => p.includes("count is wrong")), DESIGNS[design].name).toEqual([]);
       }
     expect(countOf).toBeTypeOf("function");
+  });
+});
+
+/** Everything the pupil copy prints: the card with every hidden answer (answer fields, hidden cells) taken out. */
+function pupilText(card: Card): string {
+  const strip = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(strip);
+    if (x && typeof x === "object") {
+      const o = x as Record<string, unknown>;
+      if (o.state === "hidden") return null;
+      return Object.fromEntries(Object.entries(o).filter(([k]) => k !== "answer").map(([k, v]) => [k, strip(v)]));
+    }
+    return x;
+  };
+  return JSON.stringify(strip(card.items));
+}
+const ALL_FORMS = [...TEMPLATES, STARTER];
+
+describe("A5 sign-off round 1 fixes (19 Dec 2026)", () => {
+  it("a5.07 level 2: a No reason states the conclusion, as answer and check both write it", () => {
+    const v = { level: 2, seqs: [{ kind: "double" as const, a: 2, b: 0 }], answer: 0, t1: 0, d: 0, times: 0 };
+    expect([findRule.answer(v), findRule.check(v)]).toEqual(["No: the differences 2, 4, 8, 16 are not all the same", "No: the differences 2, 4, 8, 16 are not all the same"]);
+    for (let i = 0; i < 40; i++) {
+      const q = makeQuestion(findRule, 2, `no${i}`);
+      if (q.answer.startsWith("No")) expect(q.answer).toMatch(/^No: the differences .* are not all the same$/);
+    }
+  });
+
+  it("a5.07 level 4: the ×0.5 answers copy also accepts divide by 2 or halve, on the answers copy only", () => {
+    const half = Array.from({ length: 60 }, (_, i) => makeQuestion(findRule, 4, `h${i}`)).find((x) => x.answer.startsWith("multiply by 0.5"))!;
+    expect(JSON.stringify(half.card)).toContain("divide by 2");
+    expect(pupilText(half.card)).not.toContain("divide by 2");
+  });
+
+  it("a5.09 level 2 is named for what it asks", () => {
+    expect(useRule.levels[1].name).toBe("A later term");
+  });
+
+  it("a5.10 levels 2 and 3: the pupil copy never prints the substitution, at any help or the starter form", () => {
+    for (const level of [2, 3])
+      for (let i = 0; i < 60; i++)
+        for (const template of ALL_FORMS) {
+          const q = makeQuestion(nthTermTerms, level, `sub${i}`, { template });
+          const v = q.values as { k: number };
+          const shown = pupilText(q.card);
+          if (v.k) {
+            expect(shown, shown).not.toMatch(/\d\s*×\s*\d/);
+            expect(shown).not.toMatch(/\d\s*=/);
+            if (template === TEMPLATES[0]) expect(JSON.stringify(q.card)).toMatch(/\d × \d+.* = /);
+          } else if (template === TEMPLATES[0]) {
+            expect(shown).toContain("1st term:");
+            expect(shown).toMatch(/× 1/);
+          }
+        }
+  });
+
+  it("a5.11 level 3 only works backwards", () => {
+    for (let i = 0; i < 300; i++) expect((makeQuestion(growingPattern, 3, `b${i}`).values as { ask: string }).ask).not.toBe("after");
+  });
+
+  it("a5.14 level 3: a plain labelled answer line, the method on the answers copy only, triangular numbers", () => {
+    const ks = new Set<number>();
+    for (let i = 0; i < 300; i++)
+      for (const template of ALL_FORMS) {
+        const q = makeQuestion(specialSequences, 3, `m${i}`, { template });
+        const v = q.values as { k: number };
+        ks.add(v.k);
+        const shown = pupilText(q.card);
+        expect(shown).not.toMatch(/\d\s*×\s*\d|1 \+ 2 \+/);
+        expect(shown).toContain(`${v.k}${v.k % 10 === 1 && v.k !== 11 ? "st" : v.k % 10 === 2 && v.k !== 12 ? "nd" : v.k % 10 === 3 && v.k !== 13 ? "rd" : "th"} term =`);
+        expect(JSON.stringify(q.card)).not.toContain("triangle");
+      }
+    expect(Math.max(...ks)).toBe(20);
+  });
+
+  it("a5.17 level 3: the answer line is labelled with the term asked", () => {
+    for (let i = 0; i < 60; i++)
+      for (const template of ALL_FORMS) {
+        const q = makeQuestion(fibonacci, 3, `lab${i}`, { template });
+        const v = q.values as { k: number };
+        const lines = (q.card.items as unknown as { type: string; prefix?: string; answer?: string }[]).filter((x) => x.type === "answerLine");
+        const last = lines.at(-1)!;
+        expect(last.answer).toBe(q.answer);
+        expect(last.prefix).toBe(`${v.k}th term =`);
+      }
+    expect(fibonacci.levels[2].adds).toContain("two multiples of a");
   });
 });

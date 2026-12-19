@@ -88,12 +88,16 @@ export const nthTermTerms: QuestionFamily<NthTermsV> = {
         answers: [frame("", t.map((x, i) => ({ before: i ? "," : "", answer: sn(x) })))],
       });
     }
+    // A later term: putting n into the rule is the skill, so the pupil copy never prints the substitution (sign-off
+    // round 1, 19 Dec 2026). Full help names the step only; the worked substitution is on the answers copy only.
+    const value = sn(nthValue(v.a, v.b, v.k));
     return a5Card(template, {
       ask,
-      full: [line(sn(nthValue(v.a, v.b, v.k)), subst(v.a, v.b, v.k))],
-      frame: [text(`Put *n* = ${v.k} into the rule.`)],
-      work: [8, 10, 12],
-      answers: [line(sn(nthValue(v.a, v.b, v.k)))],
+      full: [text(`Put *n* = ${v.k} into the rule.`)],
+      frame: [text("Replace *n* in the rule with the term number.")],
+      work: [12, 14, 16],
+      answers: [line(value, `${ordinal(v.k)} term =`)],
+      worked: `${subst(v.a, v.b, v.k)} ${value}`,
     });
   },
   checkTemplate,

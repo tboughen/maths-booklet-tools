@@ -14,6 +14,8 @@ const hidden = (card: Card): string => {
     if (!x || typeof x !== "object") return;
     const o = x as Record<string, unknown>;
     if (o.type === "diagram") return;
+    // Model working in a working space (answers copy only) is not an answer: the starter form has no working space.
+    if (o.type === "space") return;
     if (typeof o.answer === "string" && o.answer) out.push(o.answer);
     Object.values(o).forEach(walk);
   };

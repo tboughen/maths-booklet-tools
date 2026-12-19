@@ -82,6 +82,8 @@ export type Parts = {
   work?: [number, number, number];
   /** The answer line(s), always last. */
   answers: Item[];
+  /** Model working written in the working space on the answers copy only (the pupil copy keeps the space empty). */
+  worked?: string;
   /** Ruled reason lines after the working (printed at every help, and in the starter form). */
   reason?: Item[];
   /**
@@ -100,9 +102,10 @@ export function a5Card(template: Card | undefined, p: Parts): Card {
   const help = helpOf(template);
   const [wf, wr, wn] = p.work ?? [10, 16, 20];
   const items: Item[] = [...p.ask];
-  if (help === "full") items.push(...(p.full ?? []), working(wf));
-  else if (help === "frame") items.push(...(p.frame ?? []), working(wr));
-  else items.push(working(wn));
+  const space = (mm: number): Item => (p.worked ? ({ ...working(mm), answer: p.worked } as Item) : working(mm));
+  if (help === "full") items.push(...(p.full ?? []), space(wf));
+  else if (help === "frame") items.push(...(p.frame ?? []), space(wr));
+  else items.push(space(wn));
   items.push(...p.answers, ...reason);
   return card(items);
 }

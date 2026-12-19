@@ -64,7 +64,7 @@ export const growingPattern: QuestionFamily<PatternV> = {
   levels: [
     { level: 1, name: "Draw the next pattern", adds: "Draw Pattern number 4 on the grid or dotty paper, and count what it has." },
     { level: 2, name: "A later pattern", adds: "How many in Pattern number 6 to 20: keep adding what each pattern adds." },
-    { level: 3, name: "Work backwards", adds: "Which pattern has a given number, or the pattern next to Pattern number 50 or 100." },
+    { level: 3, name: "Work backwards", adds: "Which pattern has a given number, or the pattern before Pattern number 50 or 100." },
     { level: 4, name: "The nth pattern", adds: "Find an expression, in terms of n, for the number in Pattern number n." },
   ],
 
@@ -73,7 +73,9 @@ export const growingPattern: QuestionFamily<PatternV> = {
     if (level === 1) return { level, design, e, k: 4, ask: "", big: 0 };
     if (level === 2) return { level, design, e, k: r.int(6, 20), ask: "", big: 0 };
     if (level === 4) return { level, design, e, k: 0, ask: "", big: 0 };
-    const ask = r.pick(["which", "which", "before", "after"] as const);
+    // Only backwards asks: "Pattern number 50 has N, find Pattern number 51" works forwards in one step, easier than
+    // level 2 (dropped in sign-off round 1, 19 Dec 2026).
+    const ask = r.pick(["which", "which", "before"] as const);
     return ask === "which" ? { level, design, e, k: r.int(8, 40), ask, big: 0 } : { level, design, e, k: 0, ask, big: r.pick([50, 100]) };
   },
 
@@ -89,6 +91,7 @@ export const growingPattern: QuestionFamily<PatternV> = {
     if (level === 2 && (v.k < 6 || v.k > 20)) out.push("Level 2 asks Pattern number 6 to 20.");
     if (level === 3 && v.ask === "which" && v.k < 8) out.push("The pattern number is beyond those shown.");
     if (level === 3 && v.ask !== "which" && v.big < 50) out.push("A big pattern number.");
+    if (level === 3 && v.ask === "after") out.push("Level 3 works backwards: never the pattern after a big one.");
     return out;
   },
 

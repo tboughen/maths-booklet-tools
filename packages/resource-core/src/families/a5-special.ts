@@ -5,7 +5,7 @@
  * - a5.14-special-sequences (A5.14): name square, cube and triangular number sequences, their next terms ("Here are the
  *   first five terms of a sequence. 1 3 6 10 15. Write down the next two terms of the sequence.", NOV 2019 3F Q8) and a
  *   later term ("Here are the first four terms of the sequence of triangle numbers. Find the 8th term of this
- *   sequence.", NOV 2021 1F Q13b; JUN 2017 1F Q11).
+ *   sequence.", NOV 2021 1F Q13b, worded "triangular numbers" here as at levels 1 and 2; JUN 2017 1F Q11).
  * - a5.17-fibonacci (A5.17; serves A5.15, A5.16): the next two terms of a Fibonacci sequence (JUN 2019 2F Q28a,
  *   3 3 6 9 15), the first two terms working backwards, a later term in letters ("The first three terms of a different
  *   Fibonacci sequence are a a 2a. Find the 6th term", JUN 2019 2F Q28b) and the value of a from a term or a sum
@@ -49,12 +49,12 @@ export const specialSequences: QuestionFamily<SpecialV> = {
   levels: [
     { level: 1, name: "Name the sequence", adds: "Circle square, cube or triangular numbers for terms in a row, then write the next term." },
     { level: 2, name: "The next two terms", adds: "Terms in a row from further on, not named: write the next two (triangular numbers add one more each time)." },
-    { level: 3, name: "A later term", adds: "The sequence is named: work out the 5th to 15th term." },
+    { level: 3, name: "A later term", adds: "The sequence is named: work out the 5th to 20th term (cubes to the 12th)." },
   ],
 
   draw(r, level) {
     const kind = r.pick(level === 2 ? (["square", "triangular", "triangular", "cube"] as const) : KINDS);
-    if (level === 3) return { level, kind, start: 1, shown: 4, k: kind === "cube" ? r.int(5, 10) : r.int(6, 15) };
+    if (level === 3) return { level, kind, start: 1, shown: 4, k: kind === "cube" ? r.int(5, 12) : r.int(6, 20) };
     return { level, kind, start: kind === "cube" ? r.int(1, 3) : r.int(1, level === 1 ? 8 : 10), shown: r.pick([4, 5]), k: 0 };
   },
 
@@ -113,15 +113,19 @@ export const specialSequences: QuestionFamily<SpecialV> = {
         starter: (b) => [text("Write down the next two terms of this sequence."), text(termsText(t)), b(frame("", [{ answer: String(n0) }, { before: ",", answer: String(n1) }]))],
       });
     }
-    const named = v.kind === "triangular" ? "triangle numbers" : NAMES[v.kind];
-    const help = v.kind === "square" ? `${v.k} × ${v.k} =` : v.kind === "cube" ? `${v.k} × ${v.k} × ${v.k} =` : `1 + 2 + 3 + ... + ${v.k} =`;
+    // Knowing the nth square, cube or triangular number is the skill, so the pupil copy never prints the method
+    // ("13 × 13 =") (sign-off round 1, 19 Dec 2026): a plain labelled answer line, the worked line on the answers copy.
+    const value = sn(nthSpecial(v.kind, v.k));
+    const label = `${ordinal(v.k)} term =`;
+    const worked = v.kind === "square" ? `${v.k} × ${v.k} = ${value}` : v.kind === "cube" ? `${v.k} × ${v.k} × ${v.k} = ${value}` : `1 + 2 + 3 + ... + ${v.k} = ${value}`;
     return a5Card(template, {
-      ask: [text(`Here are the first four terms of the sequence of ${named}.`), text(termsText(t)), text(`Find the ${ordinal(v.k)} term of this sequence.`)],
-      full: [line(sn(nthSpecial(v.kind, v.k)), help)],
-      frame: [text(v.kind === "triangular" ? "Each term adds one more than the last time." : v.kind === "square" ? "The 3rd square number is 3 × 3." : "The 3rd cube number is 3 × 3 × 3.")],
-      work: [8, 12, 14],
-      answers: [line(sn(nthSpecial(v.kind, v.k)))],
-      starter: (b) => [text(`The first four ${named}: find the ${ordinal(v.k)} one.`), text(termsText(t)), b(line(sn(nthSpecial(v.kind, v.k))))],
+      ask: [text(`Here are the first four terms of the sequence of ${NAMES[v.kind]}.`), text(termsText(t)), text(`Find the ${ordinal(v.k)} term of this sequence.`)],
+      full: [diffFrame],
+      frame: [text(v.kind === "triangular" ? "Each term adds one more than the last time." : v.kind === "square" ? "How is each square number made from its position?" : "How is each cube number made from its position?")],
+      work: [12, 14, 16],
+      answers: [line(value, label)],
+      worked,
+      starter: (b) => [text(`The first four ${NAMES[v.kind]}: find the ${ordinal(v.k)} one.`), text(termsText(t)), b(line(value, label))],
     });
   },
   checkTemplate,
@@ -158,7 +162,7 @@ export const fibonacci: QuestionFamily<FibV> = {
   levels: [
     { level: 1, name: "The next two terms", adds: "Add the two terms before: the next two terms of a Fibonacci sequence (1 1 2 3 5 or other starts)." },
     { level: 2, name: "Work backwards", adds: "Only the 3rd, 4th and 5th terms are given: subtract to find the first two." },
-    { level: 3, name: "Terms in letters", adds: "The first terms are a and b, or a and 3a: write a later term in letters, simplified." },
+    { level: 3, name: "Terms in letters", adds: "The first terms are a and b, or two multiples of a: write a later term in letters, simplified." },
     { level: 4, name: "Find a", adds: "The first terms are in a; a later term or the sum of the first five is given: work out a." },
   ],
 
@@ -249,13 +253,15 @@ export const fibonacci: QuestionFamily<FibV> = {
     if (v.level === 3) {
       const first = v.letters === "ab" ? ["*a*", "*b*"] : [lt(v.p, "a"), lt(v.q, "a")];
       const third = v.letters === "ab" ? expr(ca, cb) : lt(v.p + v.q, "a");
+      // The answer line names the term asked; the 3rd term is only a first working step (sign-off round 1, 19 Dec 2026).
+      const asked = `${ordinal(v.k)} term =`;
       return a5Card(template, {
         ask: [text(`The first two terms of a Fibonacci sequence are`), text(termsText(first)), text(`Find the ${ordinal(v.k)} term of this sequence. Simplify your answer.`)],
-        full: [line(third, "3rd term:")],
+        full: [line(third, "First step, the 3rd term:")],
         frame: [text("Add the two terms before, collecting like terms.")],
         work: [12, 16, 18],
-        answers: [line(this.answer(v))],
-        starter: (b) => [text(`A Fibonacci sequence starts ${termsText(first)}`), text(`Find the ${ordinal(v.k)} term. Simplify your answer.`), b(line(this.answer(v)))],
+        answers: [line(this.answer(v), asked)],
+        starter: (b) => [text(`A Fibonacci sequence starts ${termsText(first)}`), text(`Find the ${ordinal(v.k)} term. Simplify your answer.`), b(line(this.answer(v), asked))],
       });
     }
     const t = [lt(v.p, "a"), lt(v.q, "a"), lt(v.p + v.q, "a")];

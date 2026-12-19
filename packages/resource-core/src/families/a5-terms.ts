@@ -139,14 +139,29 @@ function drawSeq(r: { int(a: number, b: number): number; chance(p: number): bool
 }
 const diffs = (xs: readonly number[]) => xs.slice(1).map((x, i) => x - xs[i]);
 
-/** Level 4's multiply rules: [multiplier, the rule in words]. */
+/**
+ * Level 4's multiply rules: [multiplier, the rule in words]. The model answer for ×0.5 is "multiply by 0.5" (the
+ * scheme's A5.09 wording); Edexcel marks ÷2, "divide by 2", "halve" and ×½ as equivalent, so mark them right too
+ * (sign-off round 1 review, 19 Dec 2026). The family has no accept list: the answers copy says so in the working space.
+ */
 const TIMES: readonly (readonly [Fraction, string])[] = [[frac(2), "multiply by 2"], [frac(3), "multiply by 3"], [frac(1, 2), "multiply by 0.5"]];
 export type FindRuleV = { level: number; seqs: Seq[]; answer: number; t1: number; d: number; times: number };
 const LETTERS = ["A", "B", "C"];
+/** Level 2's answer: Yes or No with a reason that states the conclusion (Edexcel credits "the difference is not constant"). */
+const notArithmetic = (ds: readonly number[]) => `No: the differences ${ds.map(sn).join(", ")} are not all the same`;
 const reasonOf = (xs: readonly number[]) => {
   const ds = diffs(xs);
-  return ds.every((x) => x === ds[0]) ? `Yes: it goes ${ds[0] > 0 ? "up" : "down"} by ${Math.abs(ds[0])} each time` : `No: the differences are ${ds.map(sn).join(", ")}`;
+  return ds.every((x) => x === ds[0]) ? `Yes: it goes ${ds[0] > 0 ? "up" : "down"} by ${Math.abs(ds[0])} each time` : notArithmetic(ds);
 };
+
+/** The reason on two ruled lines, split at the space nearest the middle (Yes and No alike, so the lines give no cue). */
+function reasonLines(xs: readonly number[]): Item[] {
+  const words = reasonOf(xs).replace(/^(Yes|No): /, "").split(" ");
+  const half = words.join(" ").length / 2;
+  let cut = 1;
+  for (let i = 1, len = words[0].length; i < words.length; len += 1 + words[i].length, i++) if (Math.abs(len - half) < Math.abs(words.slice(0, cut).join(" ").length - half)) cut = i;
+  return [ruled(words.slice(0, cut).join(" ")), ruled(words.slice(cut).join(" "))];
+}
 
 export const findRule: QuestionFamily<FindRuleV> = {
   id: "a5.07-find-rule",
@@ -156,7 +171,7 @@ export const findRule: QuestionFamily<FindRuleV> = {
   starterForm: true,
   levels: [
     { level: 1, name: "Which is arithmetic?", adds: "Three sequences: pick the one that goes up or down by the same amount each time." },
-    { level: 2, name: "Arithmetic? Give a reason", adds: "One sequence: say whether it is arithmetic, with the differences as the reason." },
+    { level: 2, name: "Arithmetic? Give a reason", adds: "One sequence: say whether it is arithmetic, giving the differences and whether they are all the same." },
     { level: 3, name: "The term-to-term rule", adds: "Write down the rule for a linear sequence going up or down, some past zero." },
     { level: 4, name: "Multiply rules", adds: "The rule is multiply by 2, by 3 or by 0.5: write it down and work out the next term." },
   ],
@@ -215,7 +230,7 @@ export const findRule: QuestionFamily<FindRuleV> = {
     if (v.level === 1) return LETTERS[v.seqs.findIndex((s) => arithmetic(makeSeq(s)))];
     if (v.level === 2) {
       const t = makeSeq(v.seqs[0]);
-      if (!arithmetic(t)) return `No: the differences are ${diffs(t).map(sn).join(", ")}`;
+      if (!arithmetic(t)) return `No: the differences ${t.slice(1).map((x, i) => sn(x - t[i])).join(", ")} are not all the same`;
       const d = (t[4] - t[0]) / 4;
       return `Yes: it goes ${d > 0 ? "up" : "down"} by ${Math.abs(d)} each time`;
     }
@@ -256,8 +271,8 @@ export const findRule: QuestionFamily<FindRuleV> = {
         frame: [text("Work out the differences between terms next to each other.")],
         work: [8, 10, 12],
         answers: [choice(["Yes", "No"], v.seqs[0].kind === "arithmetic" ? 0 : 1)],
-        reason: [ruled(reasonOf(t).replace(/^(Yes|No): /, ""))],
-        starter: (b) => [text("Is this sequence arithmetic? Give a reason."), text(termsText(t)), b(choice(["Yes", "No"], v.seqs[0].kind === "arithmetic" ? 0 : 1)), ruled(reasonOf(t).replace(/^(Yes|No): /, ""))],
+        reason: reasonLines(t),
+        starter: (b) => [text("Is this sequence arithmetic? Give a reason."), text(termsText(t)), b(choice(["Yes", "No"], v.seqs[0].kind === "arithmetic" ? 0 : 1)), ...reasonLines(t)],
       });
     }
     if (v.level === 3) {
@@ -277,6 +292,7 @@ export const findRule: QuestionFamily<FindRuleV> = {
       frame: [text("The differences are not the same: what do you multiply each term by?")],
       work: [8, 10, 12],
       answers: [line(TIMES[v.times][1], "Rule:"), line(sn(t[4].n), "Next term:")],
+      ...(v.times === 2 ? { worked: "Also right: divide by 2, or halve." } : {}),
       starter: () => [text("Write down the term-to-term rule and the next term."), text(termsText(t.slice(0, 4).map((f) => f.n))), line(TIMES[v.times][1], "Rule:"), line(sn(t[4].n), "Next term:")],
     });
   },
@@ -315,7 +331,7 @@ export const useRule: QuestionFamily<UseRuleV> = {
   starterForm: true,
   levels: [
     { level: 1, name: "From the first term and rule", adds: "The first term and an add or subtract rule (or its description): write the next three terms." },
-    { level: 2, name: "The 10th term", adds: "From the first four terms, work out a later term (8th to 15th) by adding on the difference." },
+    { level: 2, name: "A later term", adds: "From the first four terms, work out a later term (8th to 15th) by adding on the difference." },
     { level: 3, name: "Multiply rules", adds: "The rule is multiply by 2, by 3 or by 0.5 (a non-linear sequence): write the next three terms." },
     { level: 4, name: "Two-step rules", adds: "Multiply the previous term, then add or subtract: work out the 4th or 5th term." },
   ],
