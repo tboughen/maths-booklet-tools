@@ -324,14 +324,19 @@ const UNITS = [
 ] as const;
 /** Level 2's same units (June 2022 3F Q12). */
 const SAME = ["metres", "grams", "litres", "minutes", "pupils", "cm"] as const;
-/** Level 4: a group of `total`, `part` of them one kind; the question asks for the rest. */
+/**
+ * Level 4: a group of `min` to `max`, `part` of them one kind (a share from `lo` to `hi` of the group, so the numbers are
+ * believable: a class of 20 to 32 with roughly a third to two thirds boys (0.3 to 0.7); boxes of chocolates in the sizes shops sell; sign-off
+ * review 19 Dec 2026); the question asks for the rest.
+ */
 const GROUPS = [
-  { intro: (t: number) => `There are ${t} pupils in a class.`, part: (p: number) => `${p} of the pupils are boys.`, ask: "What fraction of the pupils are girls?", max: 32 },
-  { intro: (t: number) => `There are ${t} cars in a car park.`, part: (p: number) => `${p} of the cars are red.`, ask: "What fraction of the cars are not red?", max: 60 },
-  { intro: (t: number) => `A bag holds ${t} counters.`, part: (p: number) => `${p} of the counters are blue.`, ask: "What fraction of the counters are not blue?", max: 40 },
-  { intro: (t: number) => `A box holds ${t} chocolates.`, part: (p: number) => `${p} of the chocolates have been eaten.`, ask: "What fraction of the chocolates are left?", max: 36 },
-  { intro: (t: number) => `A team played ${t} matches.`, part: (p: number) => `They won ${p} of the matches.`, ask: "What fraction of the matches did they not win?", max: 40 },
+  { intro: (t: number) => `There are ${t} pupils in a class.`, part: (p: number) => `${p} of the pupils are boys.`, ask: "What fraction of the pupils are girls?", min: 20, max: 32, lo: 0.3, hi: 0.7 },
+  { intro: (t: number) => `There are ${t} cars in a car park.`, part: (p: number) => `${p} of the cars are red.`, ask: "What fraction of the cars are not red?", min: 20, max: 60, lo: 0.1, hi: 0.4 },
+  { intro: (t: number) => `A bag holds ${t} counters.`, part: (p: number) => `${p} of the counters are blue.`, ask: "What fraction of the counters are not blue?", min: 12, max: 40, lo: 0.2, hi: 0.8 },
+  { intro: (t: number) => `A box holds ${t} chocolates.`, part: (p: number) => `${p} of the chocolates have been eaten.`, ask: "What fraction of the chocolates are left?", min: 12, max: 36, lo: 0.2, hi: 0.8, sizes: [12, 15, 16, 18, 20, 24, 30, 36] },
+  { intro: (t: number) => `A team played ${t} matches.`, part: (p: number) => `They won ${p} of the matches.`, ask: "What fraction of the matches did they not win?", min: 12, max: 40, lo: 0.25, hi: 0.75 },
 ] as const;
+const partRange = (ctx: number, q: number): [number, number] => [Math.ceil(GROUPS[ctx].lo * q), Math.floor(GROUPS[ctx].hi * q)];
 
 /** p as a fraction of q (level 3: q in the whole's unit, `wholes` of them; level 4: the rest of a group). */
 export type FractionOfV = { level: number; p: number; q: number; ctx: number; wholes: number };
@@ -365,8 +370,9 @@ export const fractionOf: QuestionFamily<FractionOfV> = {
       return { level, p: step * r.int(1, (wholes * u.per) / step - 1), q: 0, ctx, wholes };
     }
     const ctx = r.int(0, GROUPS.length - 1);
-    const q = r.int(12, GROUPS[ctx].max);
-    return { level, p: r.int(1, q - 1), q, ctx, wholes: 1 };
+    const g = GROUPS[ctx] as { min: number; max: number; sizes?: readonly number[] };
+    const q = g.sizes ? r.pick(g.sizes) : r.int(g.min, g.max), [lo, hi] = partRange(ctx, q);
+    return { level, p: r.int(lo, hi), q, ctx, wholes: 1 };
   },
   problems(v, level) {
     const out: string[] = [];
@@ -378,6 +384,11 @@ export const fractionOf: QuestionFamily<FractionOfV> = {
     if (level >= 2 && b / gcd(t, b) > 50) out.push("The simplest form's bottom is at most 50.");
     if (level === 2 && SAME[v.ctx] === "pupils" && v.q > 60) out.push("A class or year group of at most 60 pupils.");
     if (level === 4 && v.p * 2 === v.q) out.push("Not exactly half: the rest equals the part.");
+    if (level === 4) {
+      const g = GROUPS[v.ctx], [lo, hi] = partRange(v.ctx, v.q);
+      const sizes = (g as { sizes?: readonly number[] }).sizes;
+      if (v.q < g.min || v.q > g.max || (sizes && !sizes.includes(v.q)) || v.p < lo || v.p > hi) out.push("A believable group: its size and the part's share in the context's range.");
+    }
     return out;
   },
   answer: (v) => { const [t, b] = parts(v); return ft(t / gcd(t, b), b / gcd(t, b)); },

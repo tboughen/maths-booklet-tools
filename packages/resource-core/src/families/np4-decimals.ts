@@ -11,7 +11,7 @@
  *                           denominator's prime factors, only 2s and 5s for terminating; small denominators, large
  *                           ones, and fractions to simplify first.
  * np4.09-decimal-fraction   Uncommon terminating decimals as fractions in their simplest form (0.42 = {21/50}):
- *                           cancel by 2, by 4, 5, 20 or 25, thousandths, over 1.
+ *                           cancel by 2, by 4 or 5, thousandths, over 1.
  *
  * A decimal a pupil turns into a fraction (NP4.05) has a top with no common factor with its bottom, so the fraction
  * over 10 or 100 is the only answer; NP4.06 and NP4.09 ask for the simplest form. NP4.10 (recurring dot notation)
@@ -101,7 +101,9 @@ export const tenthsHundredths: QuestionFamily<TenthsV> = {
     const b = 10 ** v.dp, over = v.u >= b;
     const shown = v.to === "decimal" ? (v.level === 1 ? tenthsFraction(v) : ft(v.u, b)) : dec(v.u, v.dp);
     const words = v.to === "decimal" ? `Write ${shown} as a decimal.` : over ? `Write ${shown} as a mixed number.` : `Write ${shown} as a fraction.`;
-    const places = v.dp === 1 || v.u % 10 === 0 ? 1 : 2;
+    // Over 100 the table always has both the 0.1 and 0.01 columns, so its headings never tell a pupil that {50/100} is
+    // 0.5 and not 0.05 (sign-off review 19 Dec 2026); the hundredths cell then holds a 0.
+    const places = v.dp;
     const full = v.to === "decimal" ? [text("Fill in the place value table."), placeTable(dec(v.u, v.dp), places, true)] : [placeTable(dec(v.u, v.dp), places, false), line(String(v.u % b), "", v.dp === 1 ? "tenths" : "hundredths")];
     return card([
       ...(formOf(template) === "part" ? [text(shown)] : [text(words)]),
@@ -190,6 +192,11 @@ function divides(n: number, d: number): "terminating" | "recurring" {
 }
 const TERMINATING_SMALL = [2, 4, 5, 8, 10];
 const RECURRING_SMALL = [3, 6, 7, 9, 11, 12];
+/** Every proper fraction in its simplest form over the bottoms: level 1 picks one evenly, so {1/2} is not 1 in 10. */
+const simplestPairs = (bottoms: readonly number[]) =>
+  bottoms.flatMap((d) => Array.from({ length: d - 1 }, (_, i) => i + 1).filter((n) => gcd(n, d) === 1).map((n) => [n, d] as const));
+const TERMINATING_PAIRS = simplestPairs(TERMINATING_SMALL);
+const RECURRING_PAIRS = simplestPairs(RECURRING_SMALL);
 const TERMINATING_LARGE = [16, 20, 25, 32, 40, 50, 64, 80, 125, 160, 200];
 const RECURRING_LARGE = [14, 15, 18, 21, 24, 30, 35, 36, 45, 48, 60, 70, 75, 90, 120, 150];
 
@@ -205,7 +212,7 @@ export const terminating: QuestionFamily<TerminatingV> = {
   ],
   draw(r, level) {
     const term = r.chance(0.5);
-    if (level === 1) { const d = r.pick(term ? TERMINATING_SMALL : RECURRING_SMALL); return { level, n: r.int(1, d - 1), d }; }
+    if (level === 1) { const [n, d] = r.pick(term ? TERMINATING_PAIRS : RECURRING_PAIRS); return { level, n, d }; }
     if (level === 2) { const d = r.pick(term ? TERMINATING_LARGE : RECURRING_LARGE); return { level, n: r.int(1, Math.min(d - 1, 99)), d }; }
     // A simplest bottom of only 2s and 5s (or not) times a factor that cancels; half of the terminating ones hide a 3 or 7.
     const base = r.pick(term ? [2, 4, 5, 8, 10, 20, 25] : [3, 6, 7, 9, 12, 15]);
@@ -231,14 +238,22 @@ export const terminating: QuestionFamily<TerminatingV> = {
     const f = ft(v.n, v.d), sb = simplestBottom(v);
     const factors = primeFactors(sb).join(" × ");
     const isT = onlyTwosAndFives(sb);
-    const reason = `${v.level === 3 ? `${f} = ${ft(v.n / gcd(v.n, v.d), sb)}. ` : ""}${sb} = ${factors}: ${isT ? "only 2s and 5s, so it terminates." : `it has a prime factor other than 2 and 5, so it recurs.`}`;
+    const other = primeFactors(sb).find((p) => p !== 2 && p !== 5);
+    // The reason earns the mark: two ruled answer lines for it below the working space, as gm8's reasons and Edexcel
+    // give (sign-off review 19 Dec 2026). The answers copy writes the bottom's prime factors (after the simplest form
+    // at level 3) on the first and what they show on the second.
+    const reasonLines = [
+      `${v.level === 3 ? `${f} = ${ft(v.n / gcd(v.n, v.d), sb)},  ` : ""}${sb} = ${factors}`,
+      isT ? "Only 2s and 5s, so it terminates." : `It has a prime factor ${other}, so it recurs.`,
+    ].map((a) => ({ type: "answerLine", prefix: "", suffix: "", answer: a, inline: false }) as Item);
     return card([
       ...ask(template, `Will ${f} be a terminating decimal or a recurring decimal?`),
       ...(formOf(template) === "part" ? [text(f)] : []),
       choice(["terminating", "recurring"], isT ? 0 : 1),
       text("Give a reason for your answer."),
       ...byHelp(help, [text(v.level === 3 ? "Write the fraction in its simplest form, then write the bottom as a product of primes." : "Write the bottom as a product of prime factors.")], [text("Terminating: the bottom has only 2s and 5s as prime factors.")]),
-      { type: "space", kind: "working", heightMm: v.level === 3 ? 22 : 14, answer: reason } as unknown as Item,
+      { type: "space", kind: "working", heightMm: v.level === 3 ? 22 : 14 } as unknown as Item,
+      ...reasonLines,
     ]);
   },
   checkTemplate: checkA4Template,
@@ -259,7 +274,7 @@ export const decimalFraction: QuestionFamily<DecFracV> = {
   title: "Write a decimal as a fraction",
   levels: [
     { level: 1, name: "Cancel by 2", adds: "0.42 = {42/100} = {21/50}: hundredths that halve once." },
-    { level: 2, name: "Cancel by 4, 5, 20 or 25", adds: "0.35 = {7/20}, 0.64 = {16/25}: a bigger common factor." },
+    { level: 2, name: "Cancel by 4 or 5", adds: "0.35 = {7/20}, 0.64 = {16/25}: a bigger common factor." },
     { level: 3, name: "Thousandths", adds: "0.125 = {1/8}, 0.045 = {9/200}: three decimal places over 1000, cancelling by 4 or more." },
     { level: 4, name: "Over 1", adds: "2.35 = 2{7/20}: the whole number stays, cancel the decimal part." },
   ],
@@ -276,7 +291,7 @@ export const decimalFraction: QuestionFamily<DecFracV> = {
     if (v.dp === 3 && v.u % 10 === 0) out.push("Three decimal places at level 3.");
     if (v.dp === 2 && v.u % 10 === 0) out.push("Two decimal places.");
     if (level === 1 && g !== 2) out.push("Level 1 cancels by 2 only.");
-    if ((level === 2 || level === 4) && ![4, 5, 20, 25].includes(g)) out.push("Cancel by 4, 5, 20 or 25.");
+    if ((level === 2 || level === 4) && ![4, 5].includes(g)) out.push("Cancel by 4 or 5.");
     if (level === 3 && g < 4) out.push("The thousandths cancel by 4 or more (0.426 = {213/500} only halves).");
     // Halves, quarters, fifths and tenths are NP4.05 and NP4.06.
     if ([1, 2, 4, 5, 10].includes(b / g)) out.push("Not a half, quarter, fifth or tenth (NP4.06).");

@@ -3,8 +3,8 @@
  * on a number line" (Year 7, engine-first NP4, 19 Dec 2026). Card form and number text: ./np4-helpers.ts.
  *
  * np4.01-fraction-shaded  What fraction of the shape is shaded? A circle, polygon or bar cut into equal parts, then a
- *                         grid shaded anywhere, then a grid whose fraction is asked in its simplest form (June 2023 1F
- *                         Q2 decagon, Nov 2023 3F Q4 grid, Nov 2020 3F Q7 simplest form).
+ *                         grid shaded anywhere, then the fraction of a grid that is not shaded (June 2023 1F Q2
+ *                         decagon, Nov 2023 3F Q4 grid).
  * np4.01-shade-fraction   Shade a fraction of a shape: the shape has as many parts as the denominator, then a grid
  *                         with a multiple of it (Mock Set 6 2F Q3 "Shade {1/5} of this shape", Mock Set 8 2F Q3).
  * np4.01-number-line      A fraction on a 0 to 1 number line: read the arrow, then a line with more parts, then mark
@@ -12,9 +12,9 @@
  *
  * Every picture is the Fraction shapes tool's or the Number line tool's. The check reads the picture the card really
  * draws (the tool's built envelope: shaded parts and part count; the line's tick under the arrow), never the values.
- * Up to NP4.01 nothing is simplified unless the question asks for its simplest form (level 3 of the first family:
- * cancelling is NP4.03, the same unit, taught after); levels 1 and 2 shade a fraction already in its simplest form, so
- * the answer a pupil writes is the only one.
+ * NP4.01 never asks for a simplest form (cancelling is NP4.03, taught after: sign-off review 19 Dec 2026 took the
+ * first family's "In its simplest form" level out); every shaded and unshaded fraction is already in its simplest
+ * form, so the answer a pupil writes is the only one.
  */
 import type { Features, QuestionFamily } from "../engine/family";
 import type { Random } from "../engine/random";
@@ -37,11 +37,6 @@ function countDrawn(c: Card, which: "shaded" | "answer"): [number, number] {
   const e = createShapes({ spec: diagramOf(c, "fraction-shapes") });
   const item = e.document.items[0];
   return [item[which].length, partCount(item)];
-}
-/** The smallest-denominator fraction equal to top/bottom, found by trying each denominator in turn (no HCF). */
-function bySearch(top: number, bottom: number): string {
-  for (let d = 1; d <= bottom; d++) if ((top * d) % bottom === 0) return ft((top * d) / bottom, d);
-  return ft(top, bottom);
 }
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -85,7 +80,7 @@ export const fractionShaded: QuestionFamily<ShadedV> = {
   levels: [
     { level: 1, name: "Count the equal parts", adds: "A circle, a regular polygon or a bar cut into 2 to 12 equal parts, the shaded parts next to each other." },
     { level: 2, name: "A grid shaded anywhere", adds: "A grid of 6 to 30 squares with the shaded squares spread out: count both." },
-    { level: 3, name: "In its simplest form", adds: "A grid whose shaded fraction cancels: give it in its simplest form (NP4.03)." },
+    { level: 3, name: "Not shaded", adds: "A grid of 6 to 30 squares shaded anywhere: what fraction is not shaded? Count the squares left white." },
   ],
   draw(r, level) {
     if (level === 1) {
@@ -105,16 +100,15 @@ export const fractionShaded: QuestionFamily<ShadedV> = {
     const n = partsOf(v.shape), k = v.shaded.length;
     if (k < 1 || k >= n) out.push("Some parts shaded and some not.");
     if (new Set(v.shaded).size !== k || v.shaded.some((p) => p < 0 || p >= n)) out.push("Each shaded part is a part of the shape.");
-    if (level < 3 && gcd(k, n) !== 1) out.push("The shaded fraction is already in its simplest form (simplifying is NP4.03).");
-    if (level === 3 && gcd(k, n) === 1) out.push("The shaded fraction cancels.");
+    if (gcd(k, n) !== 1) out.push("The shaded and unshaded fractions are already in their simplest form (simplifying is NP4.03).");
     if (level >= 2 && (n < 6 || n > 30)) out.push("A grid of 6 to 30 squares.");
     if (level >= 2 && v.shape.rows > v.shape.cols) out.push("Grids are wider than they are tall (fits a column).");
     return out;
   },
-  answer: (v) => (v.level === 3 ? ft(v.shaded.length / gcd(v.shaded.length, partsOf(v.shape)), partsOf(v.shape) / gcd(v.shaded.length, partsOf(v.shape))) : ft(v.shaded.length, partsOf(v.shape))),
+  answer: (v) => (v.level === 3 ? ft(partsOf(v.shape) - v.shaded.length, partsOf(v.shape)) : ft(v.shaded.length, partsOf(v.shape))),
   check(v) {
     const [k, n] = countDrawn(fractionShaded.card(v), "shaded");
-    return v.level === 3 ? bySearch(k, n) : ft(k, n);
+    return v.level === 3 ? ft(n - k, n) : ft(k, n);
   },
   key: (v) => `${v.level}|${v.shape.kind}|${v.shape.rows}x${v.shape.cols}|${[...v.shaded].sort((a, b) => a - b).join(",")}`,
   features: (v): Features => ({ shape: v.shape.kind, parts: partsOf(v.shape) <= 6 ? "up to 6" : partsOf(v.shape) <= 12 ? "7 to 12" : "13 or more" }),
@@ -122,7 +116,7 @@ export const fractionShaded: QuestionFamily<ShadedV> = {
     const help = helpOf(template);
     const n = partsOf(v.shape), k = v.shaded.length;
     const name = SHAPE_NAME[v.shape.kind];
-    const words = v.level === 1 ? `What fraction of this ${name} is shaded?` : "What fraction of the grid is shaded?";
+    const words = v.level === 1 ? `What fraction of this ${name} is shaded?` : `What fraction of the grid is ${v.level === 3 ? "not " : ""}shaded?`;
     // Edexcel asks a shape's question above it (June 2023 1F Q2) and a grid's below "Here is a grid of squares."
     // (Nov 2023 3F Q4).
     // A silent starter's slot draws the shape smaller: pupils count its parts, never measure (Tim, 13 Dec 2026).
@@ -130,13 +124,13 @@ export const fractionShaded: QuestionFamily<ShadedV> = {
     const picture = shapes([shapeItem(v.shape, v.shaded, [], small)]);
     const items: Item[] = [
       ...(v.level >= 2 ? [...(starterOf(template) ? [] : [text("Here is a grid of squares.")]), picture, ...ask(template, words)] : [...ask(template, words), picture]),
-      ...(v.level === 3 && !small ? [text("Give your answer in its simplest form.")] : []),
       ...byHelp(
         help,
-        [frame("Shaded:", [{ answer: String(k) }, { before: "out of", answer: String(n) }]), ...(v.level === 3 ? [text("Divide the top and the bottom by the same number.")] : [])],
-        [text(v.level === 3 ? "Count the shaded parts and all the parts, then simplify." : "Count the shaded parts and all the equal parts.")],
+        [v.level === 3 ? frame("Not shaded:", [{ answer: String(n - k) }, { before: "out of", answer: String(n) }]) : frame("Shaded:", [{ answer: String(k) }, { before: "out of", answer: String(n) }])],
+        [text(v.level === 3 ? "Count the white squares and all the squares." : "Count the shaded parts and all the equal parts.")],
       ),
-      small && v.level === 3 ? line(this.answer(v), "Simplest form:") : line(this.answer(v)),
+      // A part under another instruction still says which fraction it asks for.
+      v.level === 3 ? line(this.answer(v), "Not shaded:") : line(this.answer(v)),
     ];
     return card(items);
   },

@@ -13,19 +13,19 @@ const SAMPLES = Number(process.env.FAMILY_SAMPLES ?? 3_000);
 const fam = (f: unknown) => f as QuestionFamily<unknown>;
 // [family, fewest distinct questions a level (from 3,000 seeds), highest share of one answer].
 const UNDER_TEST: [QuestionFamily<unknown>, number[], number][] = [
-  [fam(fractionShaded), [400, 1800, 2200], 0.15],
+  [fam(fractionShaded), [400, 1800, 2000], 0.15],
   [fam(shadeFraction), [70, 31, 34], 0.15],
   [fam(fractionNumberLine), [21, 24, 30], 0.2],
   [fam(equivalent), [150, 380, 2700, 360], 0.15],
   [fam(simplify), [80, 340, 440], 0.1],
   [fam(mixedImproper), [100, 100, 650, 900], 0.15],
-  [fam(fractionOf), [880, 1550, 430, 1050], 0.1],
+  [fam(fractionOf), [880, 1550, 430, 670], 0.1],
   [fam(tenthsHundredths), [75, 115, 22, 1050], 0.13],
   [fam(fifthsQuarters), [14, 120, 54], 0.15],
   [fam(terminating), [44, 520, 290], 0.62],
   [fam(decimalFraction), [20, 28, 280, 130], 0.1],
   [fam(orderSameFamily), [2400, 380, 2500], 0.15],
-  [fam(orderUnrelated), [330, 1000, 2600], 0.56],
+  [fam(orderUnrelated), [360, 1000, 2600], 0.56],
   [fam(orderMixed), [1800, 2800, 2800], 0.45],
   [fam(orderNumbers), [2800, 2800, 2800], 0.05],
 ];
@@ -113,9 +113,9 @@ describe("NP4 hand-worked answers", () => {
   });
   it("pictures", () => {
     const grid = { kind: "grid" as const, rows: 4, cols: 4 };
-    // Nov 2020 3F Q7: 11 of 16 squares... and 12 of 16 is {3/4} in its simplest form.
-    expect(fractionShaded.answer({ level: 3, shape: grid, shaded: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] })).toBe("{3/4}");
-    expect(fractionShaded.check({ level: 3, shape: grid, shaded: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] })).toBe("{3/4}");
+    // 11 of 16 squares shaded: {5/16} is not shaded (never simplified at NP4.01).
+    expect(fractionShaded.answer({ level: 3, shape: grid, shaded: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] })).toBe("{5/16}");
+    expect(fractionShaded.check({ level: 3, shape: grid, shaded: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] })).toBe("{5/16}");
     // June 2023 1F Q2: 3 of a decagon's 10 triangles.
     expect(fractionShaded.answer({ level: 1, shape: { kind: "polygon", rows: 1, cols: 10 }, shaded: [4, 5, 6] })).toBe("{3/10}");
     // Mock Set 6 2F Q3: shade {1/5} of a 4 by 5 grid.
@@ -151,6 +151,12 @@ describe("NP4 hand-worked answers", () => {
     expect(decimalFraction.answer({ level: 1, u: 42, dp: 2 })).toBe("{21/50}");
     expect(decimalFraction.check({ level: 3, u: 45, dp: 3 })).toBe("{9/200}");
     expect(decimalFraction.answer({ level: 4, u: 235, dp: 2 })).toBe("2{7/20}");
+    // Sign-off review 19 Dec 2026: over 100 the place-value table always has the 0.01 column ({50/100} is 0.5, not 0.05).
+    const table = tenthsHundredths.card({ level: 3, u: 50, dp: 2, to: "decimal" }).items.find((i) => i.type === "table") as unknown as { columns: string[] };
+    expect(table.columns).toEqual(["1", ".", "0.1", "0.01"]);
+    // The reason has ruled answer lines (two), not just working space.
+    const reason = terminating.card({ level: 3, n: 9, d: 12 }).items.filter((i) => i.type === "answerLine") as unknown as { answer: string }[];
+    expect(reason.map((l) => l.answer)).toEqual(["{9/12} = {3/4},  4 = 2 × 2", "Only 2s and 5s, so it terminates."]);
   });
   it("ordering", () => {
     const f = (n: number, d: number): Num => ({ kind: "frac", n, d });
@@ -162,5 +168,12 @@ describe("NP4 hand-worked answers", () => {
     expect(orderMixed.answer({ level: 1, xs: [{ kind: "mixed", w: 2, n: 1, d: 4 }, f(9, 4)], way: "up" })).toBe("=");
     const mixed: Num[] = [{ kind: "dec", u: -7, dp: 1 }, f(-3, 4), { kind: "int", v: 1 }, { kind: "mixed", w: 1, n: 1, d: 2, neg: true }, { kind: "dec", u: 35, dp: 2 }];
     expect(orderNumbers.answer({ level: 3, xs: mixed, way: "up" })).toBe("−1{1/2},   −{3/4},   −0.7,   0.35,   1");
+    // Sign-off review 19 Dec 2026: a working blank beside each number the help says to rewrite, its value hidden.
+    const blanks = (c: Card) => (c.items.filter((i) => i.type === "answerLine" && (i as unknown as { prefix: string }).prefix.endsWith("=")) as unknown as { prefix: string; answer: string }[]).map((l) => `${l.prefix} ${l.answer}`);
+    expect(blanks(orderSameFamily.card({ level: 2, xs: [f(1, 4), f(3, 16)], way: "down" }))).toEqual(["{1/4} = {4/16}", "{3/16} = {3/16}"]);
+    expect(blanks(orderUnrelated.card({ level: 1, xs: [f(2, 3), f(3, 5)], way: "up" }))).toEqual(["{2/3} = {10/15}", "{3/5} = {9/15}"]);
+    expect(blanks(orderMixed.card({ level: 1, xs: [{ kind: "mixed", w: 2, n: 1, d: 4 }, f(13, 5)], way: "up" }))).toEqual(["{13/5} = 2{3/5}"]);
+    expect(blanks(orderNumbers.card({ level: 3, xs: mixed, way: "up" }))).toEqual(["−{3/4} = −0.75", "−1{1/2} = −1.5"]);
+    expect(texts(orderNumbers.card({ level: 1, xs: [f(1, 4), { kind: "dec", u: 3, dp: 1 }], way: "up" }))).not.toContain("mixed");
   });
 });

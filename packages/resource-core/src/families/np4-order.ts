@@ -19,7 +19,7 @@
 import type { Features, QuestionFamily } from "../engine/family";
 import type { Random } from "../engine/random";
 import type { Card } from "../schema";
-import { LIST, MINUS, SPACED, ask, byHelp, card, checkA4Template, dec, ft, gcd, helpOf, lcmAll, line, longLine, starterOf, text, type Item } from "./np4-helpers";
+import { LIST, MINUS, SPACED, ask, byHelp, card, checkA4Template, dec, ft, gcd, helpOf, lcmAll, line, longLine, mixedText, shortDivision, starterOf, text, type Item } from "./np4-helpers";
 
 /** A number as written: an integer, a decimal (u units of 10^−dp), a fraction (proper or improper) or a mixed number. */
 export type Num =
@@ -63,6 +63,14 @@ function orderLines(list: string[], template?: Card): Item[] {
   if (starterOf(template) && list.length > 3) return [longLine(list.slice(0, 3).join(LIST)), longLine(list.slice(3).join(LIST))];
   return [longLine(list.join(LIST))];
 }
+/**
+ * The working row: one short blank beside each number to rewrite, "{1/4} = ____", in full and frame help (sign-off
+ * review 19 Dec 2026: the help says to write them, so the card gives the room). Each blank's value prints only on the
+ * answers copy.
+ */
+const workingBlanks = (pairs: [Num, string][]): Item[] => pairs.map(([x, a]) => line(a, `${show(x)} =`));
+/** A fraction over the common denominator L, not cancelled: {3/4} over 12 is {9/12}. */
+const overL = (x: Num, L: number) => { const [t, b] = value(x); return ft(t * (L / b), L); };
 const orderWords = (what: "fractions" | "numbers", way: "up" | "down") =>
   `Write these ${what} in order of size. Start with the ${way === "up" ? "smallest" : "largest"} ${what === "fractions" ? "fraction" : "number"}.`;
 /** An ordering question's values: the numbers in the order printed, and which way. */
@@ -138,16 +146,18 @@ export const orderSameFamily: QuestionFamily<OrderV> = {
     const L = lcmAll(v.xs.map((x) => value(x)[1]));
     if (v.level === 2) {
       const [a, b] = v.xs.map(show);
+      const blanks = workingBlanks(v.xs.map((x) => [x, overL(x, L)]));
       return card([
         text(`Which is larger, ${a} or ${b}?`),
-        ...byHelp(help, [text(`Write both fractions with denominator ${L}.`)], [text("Write them with the same denominator.")]),
+        ...byHelp(help, [text(`Write both fractions with denominator ${L}.`), ...blanks], [text("Write them with the same denominator."), ...blanks]),
         line(this.answer(v)),
       ]);
     }
+    const blanks = v.level === 3 ? workingBlanks(v.xs.map((x) => [x, overL(x, L)])) : [];
     return card([
       ...ask(template, orderWords("fractions", v.way)),
       text(v.xs.map(show).join(SPACED)),
-      ...byHelp(help, v.level === 1 ? [text("The denominators are the same: compare the tops.")] : [text(`Write each fraction with denominator ${L}.`)], [text(v.level === 1 ? "Compare the tops." : "Write them with the same denominator.")]),
+      ...byHelp(help, v.level === 1 ? [text("The denominators are the same: compare the tops.")] : [text(`Write each fraction with denominator ${L}.`), ...blanks], [text(v.level === 1 ? "Compare the tops." : "Write them with the same denominator."), ...blanks]),
       ...orderLines(this.answer(v).split(LIST), template),
     ]);
   },
@@ -158,6 +168,18 @@ export const orderSameFamily: QuestionFamily<OrderV> = {
 /* np4.12-order-fractions                                                                                       */
 
 const UNRELATED = [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15];
+/** Level 1's pool: every pair of simplest proper fractions over unrelated bottoms (common denominator at most 60) within 0.2. */
+const UNRELATED_PAIRS: [Num, Num][] = (() => {
+  const fs = UNRELATED.flatMap((d) => Array.from({ length: d - 1 }, (_, i) => i + 1).filter((n) => gcd(n, d) === 1).map((n) => frac(n, d)));
+  const out: [Num, Num][] = [];
+  fs.forEach((a, i) => fs.slice(i + 1).forEach((b) => {
+    const da = value(a)[1], db = value(b)[1];
+    if (da % db === 0 || db % da === 0 || lcmAll([da, db]) > 60) return;
+    if (Math.abs(value(a)[0] / da - value(b)[0] / db) > 0.2) return;
+    out.push([a, b]);
+  }));
+  return out;
+})();
 
 export const orderUnrelated: QuestionFamily<OrderV> = {
   id: "np4.12-order-fractions",
@@ -171,7 +193,13 @@ export const orderUnrelated: QuestionFamily<OrderV> = {
     { level: 3, name: "Order four", adds: "Four fractions, no denominator a multiple of another (Nov 2018 2F Q6)." },
   ],
   draw(r, level) {
-    const count = level === 1 ? 2 : level === 2 ? 3 : 4;
+    if (level === 1) {
+      // Every pair of the pool as likely as another, either one first, < and > about even (sign-off review 19 Dec 2026).
+      const [a, b] = r.pick(UNRELATED_PAIRS);
+      const lessFirst = r.chance(0.5);
+      return { level, xs: lessFirst === cmp(a, b) < 0 ? [a, b] : [b, a], way: "up" };
+    }
+    const count = level === 2 ? 3 : 4;
     let ds = r.shuffle(UNRELATED).slice(0, count);
     // Denominators no one of which is a multiple of another, with a common denominator a pupil can reach.
     for (let i = 0; i < 60 && (!noneMultiples(ds) || lcmAll(ds) > (level === 3 ? 120 : 60)); i++) ds = r.shuffle(UNRELATED).slice(0, count);
@@ -197,12 +225,13 @@ export const orderUnrelated: QuestionFamily<OrderV> = {
     return orderByCommon(v.xs, v.way).join(LIST);
   },
   key: orderKey,
-  features: (v): Features => ({ way: v.way, lcd: lcmAll(v.xs.map((x) => value(x)[1])) <= 30 ? "up to 30" : "over 30" }),
+  features: (v): Features => ({ ...(v.level === 1 ? { sign: SIGN[cmp(v.xs[0], v.xs[1])] } : { way: v.way }), lcd: lcmAll(v.xs.map((x) => value(x)[1])) <= 30 ? "up to 30" : "over 30" }),
   card(v, template) {
     const help = helpOf(template);
     const L = lcmAll(v.xs.map((x) => value(x)[1]));
-    const full = [text(`Write each fraction with denominator ${L}, the lowest common multiple of ${v.xs.map((x) => value(x)[1]).join(", ").replace(/, (\d+)$/, " and $1")}.`)];
-    const frame = [text("Write them with a common denominator: use common multiples.")];
+    const blanks = workingBlanks(v.xs.map((x) => [x, overL(x, L)]));
+    const full = [text(`Write each fraction with denominator ${L}, the lowest common multiple of ${v.xs.map((x) => value(x)[1]).join(", ").replace(/, (\d+)$/, " and $1")}.`), ...blanks];
+    const frame = [text("Write them with a common denominator: use common multiples."), ...blanks];
     if (v.level === 1) {
       const [a, b] = v.xs.map(show);
       return card([...ask(template, "Write < or > to make this true."), ...byHelp(help, full, frame), line(this.answer(v), a, b)]);
@@ -281,8 +310,9 @@ export const orderMixed: QuestionFamily<OrderV> = {
   features: (v): Features => (v.level === 1 ? { sign: SIGN[cmp(v.xs[0], v.xs[1])] } : { way: v.way }),
   card(v, template) {
     const help = helpOf(template);
-    const full = [text("Write each improper fraction as a mixed number, then compare the whole parts, then the fractions.")];
-    const frame = [text("Compare the whole numbers first.")];
+    const blanks = workingBlanks(v.xs.filter((x) => x.kind === "frac" && x.n > x.d).map((x) => [x, mixedText(value(x)[0], value(x)[1])]));
+    const full = [text("Write each improper fraction as a mixed number, then compare the whole parts, then the fractions."), ...blanks];
+    const frame = [text("Compare the whole numbers first."), ...blanks];
     if (v.level === 1) {
       const [a, b] = v.xs.map(show);
       return card([...ask(template, "Write <, > or = to make this true."), ...byHelp(help, full, frame), line(this.answer(v), a, b)]);
@@ -358,10 +388,11 @@ export const orderNumbers: QuestionFamily<OrderV> = {
   features: (v): Features => ({ way: v.way }),
   card(v, template) {
     const help = helpOf(template);
+    const blanks = workingBlanks(v.xs.filter((x) => x.kind === "frac" || x.kind === "mixed").map((x) => { const [t, b] = value(x); return [x, shortDivision(t, b) ?? "recurring"]; }));
     return card([
       ...ask(template, orderWords("numbers", v.way)),
       text(v.xs.map(show).join(SPACED)),
-      ...byHelp(help, [text("Write each fraction and mixed number as a decimal first.")], [text("Write them all as decimals.")]),
+      ...byHelp(help, [text(v.level === 1 ? "Write each fraction as a decimal first." : "Write each fraction and mixed number as a decimal first."), ...blanks], [text("Write them all as decimals."), ...blanks]),
       ...orderLines(this.answer(v).split(LIST), template),
     ]);
   },
