@@ -13,7 +13,7 @@ import { RoundToolButton, TracingPaperTool } from "./TracingPaper";
 import type { PaperUndo } from "./inkGuide";
 import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
-import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, handleScale, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
+import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, handleScale, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, LOUPE_HANDLE, loupeHandleAngle, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
 
 interface Props {
   state: MathsToolsState;
@@ -159,6 +159,8 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
   const [readout, setReadout] = useState("");
   const [arc, setArc] = useState<P[]>();
   const [loupe, setLoupe] = useState<P>();
+  // Where the magnifier last was on the pointer, so putting it down leaves it there.
+  const lastLoupe = useRef<P>(undefined);
   // The tools keep their own copy of where they are. While a tool is dragged only the tools redraw, and the page is told
   // a few times a second and when the drag ends (Tim, 1 Dec 2026: on a school laptop every move redrew the whole
   // question bank, so the compasses' parts lagged behind each other). A change from outside (the rail) is taken at once.
@@ -223,9 +225,18 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     return () => setInkGuide(f, undefined);
   }, [frame]);
 
-  // The magnifier follows the pointer anywhere over the question area, whatever tool is in hand (Tim, 9 Dec 2026).
+  // The magnifier follows the pointer anywhere over the question area, whatever tool is in hand (Tim, 9 Dec 2026),
+  // centred on it, until it is put down (Tim, 19 Dec 2026). Put down, it is drawn again as ink is written or the page
+  // scrolls under it.
+  const loupeDown = !!own.loupeDown;
   useEffect(() => {
     if (!own.loupe) { setLoupe(undefined); return; }
+    const refresh = () => redraw(n => n + 1);
+    if (loupeDown) {
+      const writing = (e: PointerEvent) => { if (e.buttons) refresh(); };
+      window.addEventListener("pointermove", writing); window.addEventListener("pointerup", refresh); window.addEventListener("scroll", refresh, true);
+      return () => { window.removeEventListener("pointermove", writing); window.removeEventListener("pointerup", refresh); window.removeEventListener("scroll", refresh, true); };
+    }
     const move = (e: PointerEvent) => {
       // A board with no page stages (Live tools) is magnified across the whole frame.
       const f = frame(), area = f && (stagesBox(f) ?? { left: 0, top: 0, right: 0, bottom: 0 });
@@ -234,11 +245,35 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
       const over = e.clientX >= r.left + area.left && e.clientX <= r.right - area.right && e.clientY >= r.top + area.top && e.clientY <= r.bottom - area.bottom;
       // Not over the rail or a pop-up floating above the question.
       const covered = (e.target as Element | null)?.closest?.(".qb-annotate-bar, .qb-pen-menu");
-      setLoupe(over && !covered ? [e.clientX - ox, e.clientY - oy] : undefined);
+      const at: P | undefined = over && !covered ? [e.clientX - ox, e.clientY - oy] : undefined;
+      if (at) lastLoupe.current = at;
+      setLoupe(at);
     };
     window.addEventListener("pointermove", move);
     return () => window.removeEventListener("pointermove", move);
-  }, [frame, own.loupe]);
+  }, [frame, own.loupe, loupeDown]);
+
+  /** The put-down magnifier is dragged by its handle, its middle kept over the question area; a tap on the handle
+   *  without dragging picks it up again, onto the pointer. */
+  const grabLoupe = (e: ReactPointerEvent) => {
+    const from = live.current.loupeDown, start: P = [e.clientX, e.clientY], f = frame(), box = svg.current?.getBoundingClientRect();
+    if (!from || !f || !box) return;
+    const area = stagesBox(f) ?? { left: 0, top: 0, right: 0, bottom: 0 };
+    let moved = false;
+    follow(e, (x, y) => {
+      if (!moved && Math.hypot(x - start[0], y - start[1]) < 5) return;
+      moved = true;
+      const at: P = [Math.max(area.left, Math.min(box.width - area.right, from[0] + x - start[0])), Math.max(area.top, Math.min(box.height - area.bottom, from[1] + y - start[1]))];
+      change({ ...live.current, loupeDown: at });
+    }, () => {
+      if (moved) return;
+      const at: P = [start[0] - box.left, start[1] - box.top];
+      lastLoupe.current = at; setLoupe(at);
+      const next = { ...live.current, loupe: true };
+      delete next.loupeDown;
+      change(next);
+    });
+  };
 
   // A tool just put out has no place until the first layout puts it near the middle.
   const placed = <T extends { x: number }>(tool?: T) => tool && !Number.isNaN(tool.x) ? tool : undefined;
@@ -375,18 +410,22 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     if (s.protractor && Number.isNaN(s.protractor.x)) { next.protractor = { x: w * 0.45, y: h * 0.65, t: 0 }; changed = true; }
     if (s.trace && Number.isNaN(s.trace.x)) { next.trace = { ...s.trace, x: w * 0.4, y: h * 0.45 }; changed = true; }
     if (s.compasses && Number.isNaN(s.compasses.x)) { next.compasses = { x: w * 0.35, y: h * 0.6, r: 50, a: rad(-20) }; changed = true; }
+    // The magnifier is put down where it last was on the pointer (the middle if it never was).
+    if (s.loupeDown && Number.isNaN(s.loupeDown[0])) { next.loupeDown = lastLoupe.current ?? [w * 0.5, h * 0.45]; changed = true; }
     if (changed) change(next);
   });
 
   // The tools are placed in the whole frame, so they stay put on the page when a pane or header changes the stages'
   // box, and are shown over the pages' stages only, never over the pen rail or the foot bar.
   const f = frame(), area = f ? stagesBox(f) : undefined;
+  const put = own.loupeDown && !Number.isNaN(own.loupeDown[0]) ? own.loupeDown : undefined;
+  const loupeAt = !own.loupe ? undefined : loupeDown ? put : loupe;
   return <>
     <svg ref={svg} className="qb-maths-tools" aria-label="Maths tools (screen only)" style={area && { clipPath: `inset(${area.top}px ${area.right}px ${area.bottom}px ${area.left}px)` }}>
       <g id={scene} fontFamily="Inter, sans-serif">{parts}</g>
     </svg>
     {readout && <div className="qb-maths-readout" role="status" style={area && { left: area.left + 12, top: area.top + 10 }}>{readout}</div>}
-    {loupe && <Loupe at={loupe} scene={scene} svg={svg.current} k={k(loupe[0], loupe[1])} size={loupeSettings.size} zoom={loupeSettings.zoom}/>}
+    {loupeAt && <Loupe at={loupeAt} down={loupeDown} onGrab={grabLoupe} area={area} scene={scene} svg={svg.current} k={k(loupeAt[0], loupeAt[1])} size={loupeSettings.size} zoom={loupeSettings.zoom}/>}
   </>;
 }
 
@@ -415,10 +454,11 @@ function inkPicture(layer: SVGSVGElement, onReady: () => void): HTMLImageElement
   return held?.ready ? held.image : undefined;
 }
 /**
- * A round close-up beside the pointer, three times larger: the page and its ink copied from the screen, with the tools
- * drawn over them, so a scale can be read against a line exactly.
+ * A magnifying glass centred on the spot it enlarges (three times by default): the page and its ink copied from the
+ * screen, with the tools drawn over them, so a scale can be read against a line exactly. It has a handle, which moves
+ * it once it is put down (Tim, 19 Dec 2026). Shown over the question area only, like the tools.
  */
-function Loupe({ at, scene, svg, k, size: LOUPE, zoom: ZOOM }: { at: P; scene: string; svg: SVGSVGElement | null; k: number; size: number; zoom: number }) {
+function Loupe({ at, down, onGrab, area, scene, svg, k, size: LOUPE, zoom: ZOOM }: { at: P; down: boolean; onGrab: (e: ReactPointerEvent) => void; area?: { left: number; top: number; right: number; bottom: number }; scene: string; svg: SVGSVGElement | null; k: number; size: number; zoom: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [, setInkReady] = useState(0);
   const span = LOUPE / ZOOM;
@@ -456,10 +496,21 @@ function Loupe({ at, scene, svg, k, size: LOUPE, zoom: ZOOM }: { at: P; scene: s
       x.globalCompositeOperation = "multiply"; x.drawImage(group, 0, 0); x.globalCompositeOperation = "source-over";
     }
   });
-  const box = svg?.getBoundingClientRect();
-  const left = Math.max(8, Math.min((box?.width ?? 0) - LOUPE - 8, at[0] - LOUPE / 2)), top = at[1] - LOUPE - 40 < 8 ? at[1] + 40 : at[1] - LOUPE - 40;
-  return <div className="qb-maths-loupe" style={{ left, top: Math.max(8, top), width: LOUPE, height: LOUPE }} aria-hidden="true" data-mm={(span / k).toFixed(1)}>
-    <canvas ref={canvas}/>
-    <svg viewBox={`${at[0] - span / 2} ${at[1] - span / 2} ${span} ${span}`}><use href={`#${scene}`}/></svg>
+  const box = svg?.getBoundingClientRect(), a = area ?? { left: 0, top: 0, right: 0, bottom: 0 };
+  const turn = loupeHandleAngle([at[0] - a.left, at[1] - a.top], [(box?.width ?? 0) - a.left - a.right, (box?.height ?? 0) - a.top - a.bottom], LOUPE);
+  const rim = LOUPE / 2 - 2, hx = at[0] + rim * Math.cos(turn), hy = at[1] + rim * Math.sin(turn);
+  return <div className={`qb-maths-loupe-area${down ? " is-down" : ""}`} style={area && { clipPath: `inset(${area.top}px ${area.right}px ${area.bottom}px ${area.left}px)` }}>
+    <div className="qb-maths-loupe" style={{ left: at[0] - LOUPE / 2, top: at[1] - LOUPE / 2, width: LOUPE, height: LOUPE }} aria-hidden="true" data-mm={(span / k).toFixed(1)}>
+      <canvas ref={canvas}/>
+      <svg viewBox={`${at[0] - span / 2} ${at[1] - span / 2} ${span} ${span}`}><use href={`#${scene}`}/></svg>
+    </div>
+    <svg className="qb-maths-loupe-handle" width={LOUPE_HANDLE + 6} height={34} viewBox={`0 0 ${LOUPE_HANDLE + 6} 34`} style={{ left: hx, top: hy - 17, transform: `rotate(${turn}rad)` }}
+      role={down ? "button" : undefined} aria-label={down ? "Magnifier handle: drag to move it, tap to pick it up" : undefined} aria-hidden={down ? undefined : true} onPointerDown={down ? onGrab : undefined}>
+      {down && <title>Drag to move the magnifier · tap to pick it up</title>}
+      <rect x={0} y={11} width={26} height={12} rx={3} fill="#8794a8"/>
+      <rect x={24} y={7} width={12} height={20} rx={3} fill="#5b6a84"/>
+      <rect x={34} y={4} width={LOUPE_HANDLE - 28} height={26} rx={13} fill="#1f2c45"/>
+      <path d={`M48 10h${LOUPE_HANDLE - 56}`} stroke="#ffffff33" strokeWidth={3} strokeLinecap="round"/>
+    </svg>
   </div>;
 }
