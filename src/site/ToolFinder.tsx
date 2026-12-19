@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Check, Star } from "lucide-react";
 import { bookletTools, pageHref } from "./registry";
 import { useFavouriteToolList } from "./favouriteTools";
-import { catalogue, searchTool, strands } from "./toolCatalogue";
+import { byFamily, catalogue, searchTool, strands } from "./toolCatalogue";
 import "./tool-switcher.css";
 
 type Tool = (typeof bookletTools)[number];
@@ -30,7 +30,11 @@ export function ToolFinder({ id, search, current, foot, quiet, arrowsOnly }: {
   const query = search.trim();
   const results = bookletTools.map((item) => ({ item, ...searchTool(item, search) })).filter((r) => r.found);
   // One column for each strand that still holds a tool, in the scheme's order.
-  const groups = strands.map((strand) => ({ ...strand, list: results.filter((r) => catalogue[r.item.id].strand === strand.id) })).filter((group) => group.list.length);
+  // Inside a column, the tools sit under their families' headings, as on the Diagram builder page.
+  const groups = strands
+    .map((strand) => ({ ...strand, families: byFamily(strand.id, results.filter((r) => catalogue[r.item.id].strand === strand.id).map((r) => ({ ...r, id: r.item.id }))) }))
+    .map((group) => ({ ...group, list: group.families.flatMap((f) => f.list) }))
+    .filter((group) => group.list.length);
   // While searching, Enter opens the first tool drawn.
   const first = query ? groups[0]?.list[0]?.item.id : undefined;
 
@@ -57,10 +61,15 @@ export function ToolFinder({ id, search, current, foot, quiet, arrowsOnly }: {
       )}
       {results.length ? (
         <div className="tool-switcher-groups">
-          {groups.map(({ id: strand, name, list }) => (
+          {groups.map(({ id: strand, name, families }) => (
             <section key={strand} aria-labelledby={`${id}-${strand}`}>
               <h2 id={`${id}-${strand}`}>{name}</h2>
-              <ul>{list.map((r) => link(r.item, r.matched))}</ul>
+              {families.map((f) => (
+                <div key={f.id} className="tool-switcher-family">
+                  <h3 id={`${id}-${f.id}`}>{f.name}</h3>
+                  <ul aria-labelledby={`${id}-${f.id}`}>{f.list.map((r) => link(r.item, r.matched))}</ul>
+                </div>
+              ))}
             </section>
           ))}
         </div>
