@@ -5,7 +5,8 @@
 import type { LaunchSource, LaunchSpot } from "../../../packages/resource-core/src/booklet-launch";
 
 /** Letters and digits only, lower case: printed words as a PDF's text gives them back (fractions, spacing and italics vary). */
-export const plain = (t: string) => t.replace(/\*\*|[{}]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Superscript digits fold to plain ones (NFKC), as a PDF's text gives x² back as "x2". */
+export const plain = (t: string) => t.normalize("NFKC").replace(/\*\*|[{}]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 /**
  * How many pages into a unit booklet a lesson's own side 1 falls. Every Worked example, Our turn and launched question
  * of the lesson is looked for by its first words; each card found gives the offsets it allows (its words can open cards on
