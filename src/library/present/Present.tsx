@@ -14,6 +14,8 @@ import { AnnotationBar } from "../../bank/AnnotationBar";
 import type { RailPlace } from "../../bank/railPlace";
 import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationLayer";
 import { MathsTools } from "../../bank/MathsTools";
+import type { MathsTool, P } from "../../bank/mathsToolsGeometry";
+import { finishBoardStep, useBoardTools } from "./constructionTools";
 import { Spotlight } from "../../bank/Spotlight";
 import { usePen } from "../../bank/usePen";
 import { annotationReducer, hasInk, type AnnotationAction, type AnnotationState, layerOf, type Stroke } from "../../bank/annotations";
@@ -738,6 +740,25 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     setModelOpen({ launch, start, model: start !== "y", boards: start === "y" });
   };
   const openLive = (open: LiveOpen) => { setLiveOpen(open); };
+  // The Model board's steps and the pen share the ruler and compasses (Tim, 19 Dec 2026): while a step has them the
+  // rail shows them out, and pressing one ends the step and puts that tool away; after a step they lie on the board as
+  // the pen's own, with the pen down too (they move, turn and open; swinging the compasses picks the pen up).
+  const boardTools = useBoardTools();
+  const stepTool = (t: MathsTool | "loupe") => !!modelOpen && boardTools.playing && (t === "ruler" || t === "compasses");
+  const railTools = {
+    on: (t: MathsTool | "loupe") => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t] || stepTool(t),
+    onToggle: (t: MathsTool | "loupe") => {
+      if (!stepTool(t)) { pen.toggleMathsTool(t); return; }
+      finishBoardStep();
+      pen.setMathsTools((m) => { const next = { ...m }; delete next[t as MathsTool]; return next; });
+    },
+  };
+  const { ruler: penRuler, compasses: penCompasses } = pen.mathsTools;
+  const boardOnlyTools = useMemo(() => ({ loupe: false, ruler: penRuler, compasses: penCompasses }), [penRuler, penCompasses]);
+  /** A Model board's marked points on screen, which the compasses' needle snaps to. */
+  const boardPoints = (): P[] => [...document.querySelectorAll<SVGGraphicsElement>(".present-model .present-launch-picture path[data-part], .present-model .present-launch-picture circle[data-part]")]
+    .map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.width < 30 && r.height > 0 && r.height < 30 && r.width / r.height > 0.6 && r.width / r.height < 1.7)
+    .map((r): P => [r.left + r.width / 2, r.top + r.height / 2]);
   const boardSpot = modelOpen && launches ? launches.spots.find((l) => l.launch === modelOpen.launch) : undefined;
   const boardWhiteboards = modelOpen && launches ? launches.launch(modelOpen.launch)?.youDo.length ?? 0 : 0;
   const boardSide = !modelOpen || !boardSpot ? undefined
@@ -924,7 +945,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               draw={launches.draw(modelOpen.launch)} start={modelOpen.start} engine={launches.engine(modelOpen.launch)} model={modelOpen.model} boards={modelOpen.boards}
               inkKey={(card: ModelKey) => `${build.key}|L${launches.ink(modelOpen.launch)}${card}`} strokes={(key) => layerOf(ink, key).strokes} onCommit={commit}
               active={annotating} settings={settings} tint={tint} cursor={cursor} onShowing={setLaunchShowing} onLocalInk={setLocalInk}
-              tools={annotating && ready ? { state: pen.mathsTools, set: pen.setMathsTools } : undefined}
+              tools={ready ? { state: pen.mathsTools, set: pen.setMathsTools } : undefined}
               penTools={pen.mathsTools}
               resetTools={(before) => pen.setMathsTools((s) => ({ ...s, ruler: before.ruler, compasses: before.compasses }))}
               onClose={closeBoard} />;
@@ -934,9 +955,11 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             pageStrokes={layerOf(ink, inkKey(liveOpen.side)).strokes} saved={liveViews[liveInkSide(liveOpen.url)]} onView={(v) => setLiveViews((all) => sameView(all[liveInkSide(liveOpen.url)], v) ? all : { ...all, [liveInkSide(liveOpen.url)]: v })}
             strokes={layerOf(ink, inkKey(liveInkSide(liveOpen.url))).strokes} active={annotating} drawing={drawing} settings={settings} cursor={cursor} tint={tint} onCommit={(s) => commit(inkKey(liveInkSide(liveOpen.url)), s)} />}
           </div>
-          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={local?.canUndo || pen.canUndo(onBuild)} canRedo={!local && pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => (local?.canUndo ? local.undo() : pen.undo(onBuild))} onRedo={() => { if (!local) pen.redo(onBuild); }} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ on: (t) => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t], onToggle: pen.toggleMathsTool }} spotlight={{ spot: pen.spot, onToggle: pen.toggleSpot, onChange: pen.setSpot }} />}
+          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={local?.canUndo || pen.canUndo(onBuild)} canRedo={!local && pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => (local?.canUndo ? local.undo() : pen.undo(onBuild))} onRedo={() => { if (!local) pen.redo(onBuild); }} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ ...railTools, onPutAway: pen.putAwayMathsTools }} spotlight={{ spot: pen.spot, onToggle: pen.toggleSpot, onChange: pen.setSpot }} />}
           {annotating && ready && pen.spot && <Spotlight spot={pen.spot} onSpot={pen.setSpot} active={prefs.tool === "spotlight"} />}
-          {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} loupeSettings={prefs.loupe} />}
+          {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} loupeSettings={prefs.loupe} snapPoints={modelOpen ? boardPoints : undefined} />}
+          {!annotating && ready && modelOpen && boardTools.handed && (pen.mathsTools.ruler || pen.mathsTools.compasses) && <MathsTools state={boardOnlyTools}
+            onChange={(next) => pen.setMathsTools((m) => ({ ...m, ruler: next.ruler, compasses: next.compasses }))} settings={settings} penUp={pen.toggle} snapPoints={boardPoints} />}
         </div>
         {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} code={build.resource.starter ? "Starters" : ribbonCode(build.resource)} board={ribbonBoard} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
           sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}

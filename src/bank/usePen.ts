@@ -27,6 +27,8 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
     return { ...m, [tool]: tool === "compasses" ? { x: NaN, y: NaN, r: 50, a: 0 } : tool === "trace" ? newTracingPaper() : { x: NaN, y: NaN, t: 0 } };
   }), []);
+  /** One press puts the ruler, protractor and compasses away together (Tim, 19 Dec 2026); the tracing paper keeps its ink. */
+  const putAwayMathsTools = useCallback(() => setMathsTools(m => ({ loupe: m.loupe, ...(m.trace ? { trace: m.trace } : {}) })), []);
   // The pens follow the teacher's sign-in: a change is kept on this device at once and on the site two seconds later
   // (or straight away if the page is closing); on opening, whichever of this device's and the site's copies changed
   // last wins, and a newer copy here is sent up. The Question Bank and Present each have a pen: a change in one
@@ -150,5 +152,5 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
     return true;
   }, [undo, redo, close, chooseTool]);
 
-  return { annotating, now, prefs, setPrefs, spot, setSpot: changeSpot, toggleSpot, mathsTools, setMathsTools, toggleMathsTool, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, paperUndo, drawing: annotating && prefs.tool !== "hand" };
+  return { annotating, now, prefs, setPrefs, spot, setSpot: changeSpot, toggleSpot, mathsTools, setMathsTools, toggleMathsTool, putAwayMathsTools, settings, cursor, chooseTool, close, toggle, handleKey, commit, undo, redo, canUndo, canRedo, clear, resetHistory, paperUndo, drawing: annotating && prefs.tool !== "hand" };
 }

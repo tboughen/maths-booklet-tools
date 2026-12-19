@@ -431,6 +431,23 @@ A construction drawn with the Construction tool steps the way a pupil draws it, 
 - **Tools ready** on a whiteboard with a construction sets the compasses to the first width against the ruler and
   turns them to the first arc, then leaves the drawing to the teacher.
 - Arc style (one long arc or two short ones) comes from the drawing; GM8 is moving to one long arc (Tim, 12 Dec).
+- **One tool, belonging to the step** (Tim, 19 Dec 2026; review https://claude.ai/artifact/VmyRAR4Mo8uuj5byp11RZy):
+  - *One look*: the compasses carry a radius tag beside the swing handle (`compassesTagAt`, `RadiusTag`) while a step
+    plays and in the teacher's hand, everywhere the pen's compasses are used, in the same place, so nothing jumps at
+    the hand-over; only the handles appear, fading in (`.qb-tool-handle`). The nib is the colour it draws.
+  - *Held inside the card*: a step's tools are clipped to the card they work on, and the ruler is laid (and slid
+    along the line) so as much of it as possible stays inside the card (`rulerOverflow`).
+  - *Pen up or down*: after a step the tools are always the pen's own (`useBoardTools().handed`). With the pen down,
+    Present shows just the ruler and compasses on the board: they move, turn and open, and the swing handle ("Pick up
+    the pen to draw an arc") picks the pen up, since an arc is ink.
+  - *Put away by the steps*: stepping back on a construction, another card or whiteboard and closing the board put
+    back the teacher's own tools from before the first step (`toolsBeforeSteps`, `toolsBeforeBoard`).
+  - *Rail*: while a step plays the rail shows the ruler and compasses out; pressing one ends the step at once and puts
+    that tool away. **Put tools away** on the rail puts the ruler, protractor and compasses away together.
+  - *By hand, the animation's way*: the compasses' needle snaps to a Model drawing's marked points and the ruler's 0
+    within 3 mm; with the needle on the ruler's 0 the pencil lies along the ruler's edge when opened near it.
+- The Model card's drawing keeps one `dangerouslySetInnerHTML` object per frame: a new object each render made React
+  set the HTML again, wiping the step lighting on every frame of a tool step and whenever the pen opened.
 
 ## Getting around (Tim, 9 Dec 2026)
 
