@@ -1844,7 +1844,8 @@ test("a booklet without launches shows no Model buttons", async ({ page }) => {
   await expect(page.locator(".present-model-open")).toHaveCount(0);
 });
 
-test("a construction's Model board steps the drawing a pupil's step at a time, and the ruler and compasses walk through each step (Tim, 12 Dec 2026)", async ({ page }) => {
+/** Present on a booklet whose worked example and Our turn are a perpendicular bisector construction. */
+async function constructionBooklet(page: Page) {
   await page.setViewportSize({ width: 1920, height: 1080 });
   const { a7Booklet, exampleLessonSource } = await import("../packages/resource-core/src/booklet-fixtures");
   const { validateBooklet } = await import("../packages/resource-core/src/booklet");
@@ -1874,6 +1875,10 @@ test("a construction's Model board steps the drawing a pupil's step at a time, a
     : route.fulfill({ contentType: "application/pdf", body: pdf(route.request().url().includes("answers") ? "Answers" : "Pupil", spot.sides) }));
   await page.route("**/api/library/feedback", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ threads: [], checks: {}, canAct: false }) }));
   await page.goto("/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+}
+
+test("a construction's Model board steps the drawing a pupil's step at a time, and the ruler and compasses walk through each step (Tim, 12 Dec 2026)", async ({ page }) => {
+  await constructionBooklet(page);
   const open = page.getByRole("button", { name: "Model the Worked example" });
   await open.scrollIntoViewIfNeeded();
   await open.click();
@@ -1912,4 +1917,62 @@ test("a construction's Model board steps the drawing a pupil's step at a time, a
   await expect(page.locator(".present-model")).toHaveCount(0);
   await expect(penCompasses).toHaveCount(0);
   await expect(tools).toHaveCount(0);
+});
+
+test("the Model board's compasses look the same in a step and in the hand, are put away by stepping back, move with the pen down and snap to points (Tim, 19 Dec 2026)", async ({ page }) => {
+  test.setTimeout(120_000);
+  await constructionBooklet(page);
+  const open = page.getByRole("button", { name: "Model the Worked example" });
+  await open.scrollIntoViewIfNeeded();
+  await open.click();
+  const we = page.locator(".present-model-card").first();
+  const tools = page.locator("svg.present-construction-tools");
+  const penCompasses = page.getByRole("button", { name: "Move the compasses" });
+  const tag = page.locator(".qb-radius-tag");
+  const rail = page.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+  const lit = we.locator(".present-launch-picture [data-model-light]");
+  // In a step: the radius tag, the step lit the whole time, the rail showing the tools out, everything inside the card.
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(tools.locator(".qb-radius-tag")).toHaveCount(1);
+  await page.waitForTimeout(600);
+  await expect(lit).toHaveCount(1);
+  await expect(rail.getByRole("button", { name: "Compasses" })).toHaveAttribute("aria-pressed", "true");
+  const clip = await tools.evaluate((el) => (el as SVGElement).style.clipPath);
+  expect(clip).toMatch(/^inset\(/);
+  // After it, in the teacher's hand: the same tag, in the same place, and the step still lit.
+  await expect(penCompasses).toHaveCount(1, { timeout: 15_000 });
+  await expect(tag).toHaveCount(1);
+  await expect(tag).toHaveText(/^\d\.\d cm$/);
+  await expect(lit).toHaveCount(1);
+  // Stepping back puts away what the steps brought out, with the pen out too.
+  await we.getByRole("button", { name: "Step back" }).click();
+  await expect(penCompasses).toHaveCount(0);
+  await expect(tools).toHaveCount(0);
+  // With the pen down the tools left after a step can be moved, and swinging them picks the pen up.
+  await page.getByRole("complementary", { name: "Present controls" }).getByRole("button", { name: "Annotate" }).click();
+  await expect(rail).toHaveCount(0);
+  await we.getByRole("button", { name: "Next step" }).click();
+  await expect(penCompasses).toHaveCount(1, { timeout: 15_000 });
+  await expect(tools).toHaveCount(0);
+  const grip = (await penCompasses.boundingBox())!;
+  const tagBefore = (await tag.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 + 120, grip.y + grip.height / 2 + 60, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => (await tag.boundingBox())!.x).toBeGreaterThan(tagBefore.x + 100);
+  // The needle snaps to a marked point put down near it: drag it back to within a few pixels of where it was (on A).
+  const g2 = (await penCompasses.boundingBox())!;
+  await page.mouse.move(g2.x + g2.width / 2, g2.y + g2.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(g2.x + g2.width / 2 - 117, g2.y + g2.height / 2 - 63, { steps: 6 });
+  await page.mouse.up();
+  await expect.poll(async () => Math.round((await tag.boundingBox())!.x - tagBefore.x)).toBe(0);
+  await page.getByRole("button", { name: "Pick up the pen to draw an arc" }).dispatchEvent("pointerdown");
+  await expect(rail).toHaveCount(1);
+  // One button puts every tool away; nothing reached the page's ink.
+  await rail.getByRole("button", { name: "Put tools away" }).click();
+  await expect(penCompasses).toHaveCount(0);
+  await expect(rail.getByRole("button", { name: "Put tools away" })).toHaveCount(0);
+  await expect(we.locator(".qb-annotations")).toHaveAttribute("data-strokes", "0");
 });

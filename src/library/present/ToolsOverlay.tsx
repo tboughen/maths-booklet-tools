@@ -1,18 +1,22 @@
 import { createPortal } from "react-dom";
 import { PT_PER_MM } from "../../bank/annotations";
-import { CompassesBody, Ruler } from "../../bank/MathsTools";
-import { RULER, RULER_H, RULER_PAD, RULER_TOP } from "../../bank/mathsToolsGeometry";
-import { compassesParts, inkPath, type ToolScene } from "./constructionTools";
+import { CompassesBody, RadiusTag, Ruler } from "../../bank/MathsTools";
+import { compassesTagAt, handleScale, RULER, RULER_H, RULER_PAD, RULER_TOP } from "../../bank/mathsToolsGeometry";
+import { inkPath, type ToolScene } from "./constructionTools";
 import { MODEL_COLOUR } from "./modelColour";
 
-/** The tools drawn over the board at screen pixels, with the step's pencil lines so far. */
-export function ToolsOverlay({ scene }: { scene: ToolScene }) {
+/**
+ * The tools drawn over the board at screen pixels, with the step's pencil lines so far, held inside the card they work
+ * on (`clip`, its box on screen) so they never cover the other card or leave the board (Tim, 19 Dec 2026).
+ */
+export function ToolsOverlay({ scene, clip }: { scene: ToolScene; clip?: DOMRect }) {
   const { comp, rul, k } = scene;
-  // The label follows the drawn hinge, which turns over at once (the toolbar's compasses flip, never half-way).
-  const parts = compassesParts({ ...comp, f: comp.f >= 0 ? 1 : -1 }, k);
+  // The tag sits where the pen's compasses put it, turning over at once with the drawing (never half-way).
+  const flip: 1 | -1 = comp.f >= 0 ? 1 : -1, tag = compassesTagAt(comp.r, comp.a, flip, handleScale(k));
   const w = Math.max(1.2, 0.35 * k);
+  const inset = clip && `inset(${Math.max(0, clip.top)}px ${Math.max(0, innerWidth - clip.right)}px ${Math.max(0, innerHeight - clip.bottom)}px ${Math.max(0, clip.left)}px)`;
   return createPortal(
-    <svg className="present-construction-tools" aria-hidden="true">
+    <svg className="present-construction-tools" aria-hidden="true" style={inset ? { clipPath: inset } : undefined}>
       {scene.ink.map((i, n) => i.kind === "mark"
         ? <path key={n} d={`M${i.at[0] - 1.1 * k} ${i.at[1] - 1.1 * k}L${i.at[0] + 1.1 * k} ${i.at[1] + 1.1 * k}M${i.at[0] - 1.1 * k} ${i.at[1] + 1.1 * k}L${i.at[0] + 1.1 * k} ${i.at[1] - 1.1 * k}`} stroke={MODEL_COLOUR.construct} strokeWidth={w} opacity={i.p}/>
         : <path key={n} d={inkPath(i)} fill="none" stroke={MODEL_COLOUR.construct} strokeWidth={w} strokeLinecap="round"/>)}
@@ -24,9 +28,9 @@ export function ToolsOverlay({ scene }: { scene: ToolScene }) {
       {/* The toolbar's own compasses drawing, so they look the same before, during and after a step. */}
       {comp.vis > 0.01 && <g opacity={comp.vis}>
         <g transform={`translate(${comp.x} ${comp.y}) scale(${k})`}>
-          <CompassesBody r={comp.r} a={comp.a} flip={comp.f >= 0 ? 1 : -1} colour={MODEL_COLOUR.construct} width={(w / k) * PT_PER_MM}/>
+          <CompassesBody r={comp.r} a={comp.a} flip={flip} colour={MODEL_COLOUR.construct} width={(w / k) * PT_PER_MM} handle={handleScale(k)}/>
         </g>
-        <text x={parts.hinge[0] + 4 * k} y={parts.hinge[1] - 3 * k} fontSize={Math.max(13, 3.6 * k)} fontWeight={600} fill="#1565c0" stroke="white" strokeWidth={3} paintOrder="stroke">{(comp.r / 10).toFixed(1)} cm</text>
+        <RadiusTag at={[comp.x + tag.at[0] * k, comp.y + tag.at[1] * k]} end={tag.end} r={Math.round(comp.r)}/>
       </g>}
     </svg>,
     // Inside Present's own element: when it fills the screen, only it and what it holds show.
