@@ -8047,6 +8047,10 @@
             ],
             "description": "1cm squares (default), or a fine grid of 5mm or 2mm squares inside heavier 1 cm lines. Scales still count 1 cm squares. none draws sketch axes, as exam sketch questions print them: no grid and no axis numbers, only the axes with arrowheads, x, y and the origin (use originLabel O). Mark values on a sketch with a line's labels."
           },
+          "axesHidden": {
+            "type": "boolean",
+            "const": true
+          },
           "originLabel": {
             "type": "string",
             "enum": [

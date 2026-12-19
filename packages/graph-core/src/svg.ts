@@ -1,6 +1,7 @@
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 import { BOLD_LINE_FACTOR, boldLines } from "../../envelope-core/src/house-style";
 import {
+  axesHidden,
   axisOrigin,
   coordinateToSvg,
   getBounds,
@@ -77,6 +78,10 @@ const UNITS_PER_CM = 100;
 const FIXED_PADDING = { right: 75, top: 70 };
 const EXPORT_CONTENT_MARGIN = 18;
 const POINT_MARK_HALF_SIZE = 14;
+/** A plain grid (no axes) keeps the same margin on every side: room for a cross on its edge. */
+const PLAIN_GRID_PADDING = Math.ceil(
+  EXPORT_CONTENT_MARGIN + POINT_MARK_HALF_SIZE + pointsToDiagramUnits(GRID_STROKE_POINTS, UNITS_PER_CM) / 2,
+);
 /** The answers copy's colour for hidden answers, shared with ratio tables. */
 export const GRAPH_ANSWER_COLOUR = "#cc0000";
 /** Region shading: light grey on the pupil copy, so grid lines and B/W print stay clear. */
@@ -198,7 +203,8 @@ function yAxisTextGeometry(document: DiagramDocumentV1) {
       numbersLeft,
       yNumberFromPlotLeft - axisLabelBoxWidth(label, AXIS_LABEL_FONT_SIZE),
     );
-  const above = !!document.axes.y.title && document.axes.y.titleAbove === true;
+  const hidden = axesHidden(document);
+  const above = !hidden && !!document.axes.y.title && document.axes.y.titleAbove === true;
   if (above) {
     // Above the axis, the title starts at the y numbers' left edge and runs over the plot,
     // wrapping only if it is wider than the graph.
@@ -207,7 +213,7 @@ function yAxisTextGeometry(document: DiagramDocumentV1) {
     const title = wrapTitle(document.axes.y.title!, Math.max(horizontal - left, 3 * UNITS_PER_CM));
     return { originFromPlotLeft, yNumberFromPlotLeft, title, titleLeft: left, above };
   }
-  const title = document.axes.y.title
+  const title = document.axes.y.title && !hidden
     ? wrapTitle(document.axes.y.title, Y_TITLE_MAX_WIDTH)
     : [];
   const titleWidth = Math.max(0, ...title.map((l) => proseWidth(l, AXIS_LABEL_FONT_SIZE)));
@@ -239,6 +245,7 @@ function yTitleAboveFirstBaseline(document: DiagramDocumentV1, lines: number) {
 
 /** Room above the plot: fixed, or more for a y title printed above the axis. */
 function exportTopPadding(document: DiagramDocumentV1): number {
+  if (axesHidden(document)) return PLAIN_GRID_PADDING;
   const y = yAxisTextGeometry(document);
   if (!y.above) return FIXED_PADDING.top;
   const capTop = -yTitleAboveFirstBaseline(document, y.title.length) + AXIS_LABEL_FONT_SIZE * 0.8;
@@ -247,7 +254,7 @@ function exportTopPadding(document: DiagramDocumentV1): number {
 
 /** The x title's lines and first baseline, measured down from the plot's bottom edge. */
 function xTitleGeometry(document: DiagramDocumentV1) {
-  if (!document.axes.x.title) return null;
+  if (!document.axes.x.title || axesHidden(document)) return null;
   const horizontalSquares =
     document.axes.x.negativeSquares + document.axes.x.positiveSquares;
   const lines = wrapTitle(
@@ -284,6 +291,7 @@ export function axisTextPlacement(document: DiagramDocumentV1) {
 export { NAME_SUBSCRIPT_FONT_POINTS };
 
 function exportLeftPadding(document: DiagramDocumentV1): number {
+  if (axesHidden(document)) return PLAIN_GRID_PADDING;
   const { originFromPlotLeft, yNumberFromPlotLeft, title, titleLeft } =
     yAxisTextGeometry(document);
   let contentLeft = -POINT_MARK_HALF_SIZE - GRID_STROKE_WIDTH / 2;
@@ -319,6 +327,7 @@ function exportLeftPadding(document: DiagramDocumentV1): number {
 }
 
 function exportBottomPadding(document: DiagramDocumentV1): number {
+  if (axesHidden(document)) return PLAIN_GRID_PADDING;
   let contentBottom = POINT_MARK_HALF_SIZE + GRID_STROKE_WIDTH / 2;
 
   for (const { index } of axisTicks(document, "y")) {
@@ -346,6 +355,7 @@ function exportBottomPadding(document: DiagramDocumentV1): number {
 
 /** Room right of the plot: the arrow and x name, or a wide last number such as 14 30. */
 function exportRightPadding(document: DiagramDocumentV1): number {
+  if (axesHidden(document)) return PLAIN_GRID_PADDING;
   const fixed = document.styleProfile === "portable-v1" ? 90 : FIXED_PADDING.right;
   const total = document.axes.x.negativeSquares + document.axes.x.positiveSquares;
   let extent = 0;
@@ -599,6 +609,7 @@ function crossBoxes(document: DiagramDocumentV1, layout: SvgLayout): { l: number
 }
 
 function axesMarkup(document: DiagramDocumentV1, layout: SvgLayout): { lines: string; labels: string } {
+  if (axesHidden(document)) return { lines: "", labels: "" };
   const origin = coordinateToSvg(axisOrigin(document), layout);
   const xLabels: string[] = [];
   const yLabels: string[] = [];
@@ -931,7 +942,7 @@ export const GRADIENT_BLANK = "………";
 /** The bands the axis numbers print in, in the same units as the layout: under the x-axis and
  * left of the y-axis. Sketch axes have no numbers. */
 export function axisNumberBands(document: DiagramDocumentV1, layout: SvgLayout, font: number) {
-  if (isSketch(document)) return null;
+  if (isSketch(document) || axesHidden(document)) return null;
   const o = coordinateToSvg(axisOrigin(document), layout);
   return { xAxisY: o.y, xBottom: o.y + font * 1.65, yAxisX: o.x, yLeft: o.x - font * 2.4 };
 }
@@ -1071,7 +1082,7 @@ export function onAxisStep(
   document: DiagramDocumentV1,
   object: { start: Coordinate; end: Coordinate; display?: string; strokeStyle?: string; arrow?: string },
 ): boolean {
-  if (object.display !== "segment" || object.strokeStyle !== "dashed" || object.arrow) return false;
+  if (object.display !== "segment" || object.strokeStyle !== "dashed" || object.arrow || axesHidden(document)) return false;
   const o = axisOrigin(document);
   return (object.start.y === o.y && object.end.y === o.y && object.start.x !== object.end.x) || (object.start.x === o.x && object.end.x === o.x && object.start.y !== object.end.y);
 }
@@ -1314,6 +1325,10 @@ function answerMarkup(document: DiagramDocumentV1, points: string[], labels: str
 }
 
 function gridDescription(document: DiagramDocumentV1): string {
+  if (axesHidden(document))
+    return document.grid === "5mm" || document.grid === "2mm"
+      ? `A ${document.grid === "5mm" ? "5" : "2"} mm fine grid with heavier 1 cm lines and no axes`
+      : "A one centimetre square grid with no axes";
   if (document.grid === "5mm") return "A 5 mm fine grid with heavier 1 cm lines";
   if (document.grid === "2mm") return "A 2 mm fine grid with heavier 1 cm lines";
   if (document.grid === "none") return "Sketch axes with no grid or numbers";

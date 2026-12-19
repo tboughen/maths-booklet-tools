@@ -103,6 +103,25 @@ test("sketch axes show no grid or numbers, with the line's labels in the answer 
   expect((await saved(page)).objects[0].labels).toHaveLength(2);
 });
 
+test("No axes leaves a plain centimetre grid for transformations, as one undoable edit", async ({ page }) => {
+  await page.goto("/tools/graph");
+  const canvas = page.locator(".graph-canvas");
+  await expect(canvas.locator(".graph-axes")).toHaveCount(1);
+  await page.getByText("Exam-style axes and grid").click();
+  const axes = page.getByRole("group", { name: "Axes" });
+  await axes.getByRole("button", { name: "No axes" }).click();
+  await expect.poll(async () => (await saved(page))?.axesHidden).toBe(true);
+  await expect(canvas.locator(".graph-axes")).toHaveCount(0);
+  await expect(canvas.locator(".axis-number, .axis-name")).toHaveCount(0);
+  await expect(canvas.locator(".grid-lines line")).toHaveCount(11 + 11);
+  // Sketch axes need their axes, so the choice that would leave a blank page is off.
+  await expect(page.getByRole("group", { name: "Grid squares" }).getByRole("button", { name: "Sketch" })).toBeDisabled();
+  if (SHOTS) await page.locator(".graph-stage").screenshot({ path: `${SHOTS}/editor-plain-grid.png` });
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(async () => "axesHidden" in ((await saved(page)) ?? {})).toBe(false);
+  await expect(canvas.locator(".graph-axes")).toHaveCount(1);
+});
+
 test("a point prints its coordinates or a pupil blank, as an undoable edit", async ({ page }) => {
   const envelope = createGraph({ objects: [{ kind: "point", id: "p", position: { x: 2, y: -3 }, name: "A" }] });
   const raw = JSON.stringify(envelope);

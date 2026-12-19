@@ -1252,3 +1252,8 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 
 - venn: venn-plain-sorting-pictures: added
 - venn: venn-plain-sorting-pictures (worked): added
+
+## 2026-12-18: Plain grid with no axes gallery example (tooling map item 8, Tim 18 Dec 2026)
+
+- graph: graph-plain-plain-grid: added
+- graph: graph-plain-plain-grid (worked): added

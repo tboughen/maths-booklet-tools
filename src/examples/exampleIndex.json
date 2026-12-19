@@ -42,6 +42,13 @@
   "plain": true
  },
  {
+  "id": "graph-plain-plain-grid",
+  "title": "Enlarge on a plain grid",
+  "description": "A shaded shape on centimetre squares with no axes, to enlarge by scale factor 2.",
+  "tool": "graph",
+  "plain": true
+ },
+ {
   "id": "graph-plain-region",
   "title": "Inequality region",
   "description": "The region y ≥ 1, x < 4 and y ≤ x + 1 shaded, with its boundary lines.",

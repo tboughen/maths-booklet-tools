@@ -200,6 +200,11 @@ export interface DiagramDocumentV1 {
   };
   /** Omitted means "1cm". */
   grid?: GridSize;
+  /** A plain grid with no axes (Edexcel Foundation transformation questions print shapes on
+   * centimetre squares with no axes, numbers or origin). The axes still set the grid's size and
+   * place objects on its crossings; nothing about them prints. Omitted draws the axes. Not with
+   * grid "none", which would leave a blank page. */
+  axesHidden?: true;
   /** "O" prints an italic O at the origin, as exam papers do. Omitted prints 0. */
   /** The origin mark; absent means an italic O, as Edexcel papers print it. */
   originLabel?: "0" | "O";
