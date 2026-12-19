@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterQuestions, matchingParts, emptyRoute, readRoute, routeQuery, type BankCatalogue, type BankListQuestion } from "./model";
-import { mightBeSchemeCode, normalizeSchemeCode, rankSuggestions, schemeUnits, unitSummary, withinUnits, withSchemeCodes } from "./schemeSearch";
+import { mightBeSchemeCode, normalizeSchemeCode, rankSuggestions, schemePaperCatalogue, schemeUnits, unitSummary, withinUnits, withSchemeCodes } from "./schemeSearch";
 
 const part = (label: string, codes: string[]) => ({label, marks: 1, codes, sourceCodes: codes, mappingStatus: "", notes: []});
 const question = (id: string, parts: ReturnType<typeof part>[], extra: Partial<BankListQuestion> = {}): BankListQuestion => ({
@@ -98,5 +98,26 @@ describe("terms and units", () => {
     expect(routeQuery(route)).toBe("?code=A7&tier=F&units=NP10,GM3&taught=any");
     expect(readRoute("?taught=any").anyTaught).toBeUndefined();
     expect(readRoute("?paper=1MA1_NOV_2023_2H&units=A7").units).toBeUndefined();
+  });
+});
+
+describe("paper builder catalogue", () => {
+  const searched = withSchemeCodes(catalogue, tags);
+  const units = schemeUnits(tags, {A7: "Straight line graphs"});
+  it("keeps only scheme codes and lists every unit and objective in teaching order, those without questions too", () => {
+    const paper = schemePaperCatalogue(searched, tags, units);
+    expect(paper.questions[0].parts.map(p => p.codes)).toEqual([["A7.03", "A7"], ["A8.02", "A8"]]);
+    expect(paper.questions[0].codes).toEqual(["A7.03", "A7", "A8.02", "A8"]);
+    expect(paper.topics.map(t => [t.code, t.title])).toEqual([["A7", "Straight line graphs"], ["A7.01", "Plot straight line graphs"], ["A7.03", "Find the gradient of a line"], ["A8", "Unit A8"], ["A8.02", "Substitute"]]);
+    expect(paper.aliases).toEqual({});
+  });
+  it("with units chosen, keeps every question but matches codes only on parts inside the window", () => {
+    const later = {...tags, parts: {...tags.parts, "q2#2": {on: ["A7.01"], readyAfter: "A8.02"}}};
+    const paper = schemePaperCatalogue(withSchemeCodes(catalogue, later), later, units, new Set(["A7"]));
+    expect(paper.questions.map(q => [q.id, q.codes])).toEqual([["q1", ["A7.03", "A7"]], ["q2", []], ["q3", ["A7.01", "A7"]]]);
+    expect(paper.topics.map(t => t.code)).toEqual(["A7", "A7.01", "A7.03"]);
+    // A ticked code outside the chosen units stays listed, so it can be unticked.
+    expect(schemePaperCatalogue(withSchemeCodes(catalogue, later), later, units, new Set(["A7"]), false, ["A8.02"]).topics.map(t => t.code)).toEqual(["A7", "A7.01", "A7.03", "A8", "A8.02"]);
+    expect(schemePaperCatalogue(withSchemeCodes(catalogue, later), later, units, new Set(["A7"]), true).questions[1].codes).toEqual(["A7.01", "A7"]);
   });
 });
