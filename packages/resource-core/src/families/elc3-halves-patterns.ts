@@ -21,7 +21,7 @@ const range = (n: number) => Array.from({ length: n }, (_, k) => k);
 
 /* ---------- elc3.shade-half ---------- */
 
-/** A shape cut into equal parts: a circle (sectors), a regular polygon (triangles from its centre) or a rectangle. */
+/** A shape cut into equal parts: a circle (sectors), a regular polygon (triangles from its centre) or a grid of squares (a rectangle, or a square when it is 2 by 2). */
 export type Shape = { type: "circle"; parts: number } | { type: "polygon"; sides: number } | { type: "rectangle"; columns: number; rows: number };
 const SHAPES_TWO_FOUR: Shape[] = [
   { type: "circle", parts: 2 }, { type: "rectangle", columns: 2, rows: 1 }, { type: "rectangle", columns: 1, rows: 2 },
@@ -33,7 +33,13 @@ const SHAPES_MORE: Shape[] = [
   { type: "rectangle", columns: 6, rows: 1 }, { type: "rectangle", columns: 2, rows: 3 }, { type: "circle", parts: 10 },
 ];
 export const partsOf = (s: Shape) => (s.type === "circle" ? s.parts : s.type === "polygon" ? s.sides : s.columns * s.rows);
-const SHAPE_WORD = (s: Shape) => (s.type === "circle" ? "circle" : s.type === "polygon" ? (s.sides === 4 ? "square" : s.sides === 6 ? "hexagon" : "octagon") : "rectangle");
+/** Square cells in a rectangle (big enough to shade with a pencil: a 5 by 2 is 70 mm wide). */
+const CELL_MM = 14;
+/** The shape's name as Entry 1 pupils learn it: a grid as wide as it is tall (2 by 2) is a square, not a rectangle. */
+export const SHAPE_WORD = (s: Shape) =>
+  s.type === "circle" ? "circle"
+  : s.type === "polygon" ? (s.sides === 4 ? "square" : s.sides === 6 ? "hexagon" : "octagon")
+  : s.columns * CELL_MM === s.rows * CELL_MM ? "square" : "rectangle";
 /** The parts that make one half: the first half of the sectors or triangles; the left half of a rectangle (or its top half when it has one column). */
 export function halfParts(s: Shape): number[] {
   const n = partsOf(s);
@@ -42,10 +48,10 @@ export function halfParts(s: Shape): number[] {
   return range(n / 2);
 }
 function shapeItem(s: Shape, shaded: number[], answer: number[]): Record<string, unknown> {
-  // Big enough to shade with a pencil: 45 mm round shapes, 14 mm squares in a rectangle (a 5 by 2 is 70 mm wide).
+  // Big enough to shade with a pencil: 45 mm round shapes, 14 mm squares in a rectangle.
   if (s.type === "circle") return { type: "circle", parts: s.parts, sizeMm: 45, shaded, answer };
   if (s.type === "polygon") return { type: "polygon", sides: s.sides, sizeMm: 45, shaded, answer };
-  return { type: "rectangle", columns: s.columns, rows: s.rows, cellMm: { w: 14, h: 14 }, shaded, answer };
+  return { type: "rectangle", columns: s.columns, rows: s.rows, cellMm: { w: CELL_MM, h: CELL_MM }, shaded, answer };
 }
 
 export type HalfShapeValues = { lv: number; shape: number; shaded: number };

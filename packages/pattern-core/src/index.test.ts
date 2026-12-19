@@ -42,6 +42,20 @@ describe("patterns core", () => {
     expect(p.renderSvg(e).split("stroke-dasharray").length - 1).toBe(2);
     const answer = p.renderSvg(p.forView(e, "answer", true));
     expect(answer.split(`stroke="${p.ANSWER_COLOUR}"`).length - 1).toBe(2);
+    // Answer shapes keep their real shade (only the outline is in the answer colour), so shade-only patterns stay clear.
+    expect(answer).not.toContain(`fill="${p.ANSWER_COLOUR}"`);
+    const shades = (fill: "white" | "grey" | "black") => {
+      const e2 = structuredClone(e);
+      const pat = e2.document.pattern as p.Repeating;
+      pat.unit = [{ shape: "square", fill }, { shape: "square", fill: fill === "black" ? "grey" : "black" }];
+      pat.gaps = [];
+      pat.next = 1;
+      pat.length = 4;
+      return p.renderSvg(p.forView(e2, "answer", true)).match(new RegExp(`<path [^>]*stroke="${p.ANSWER_COLOUR}"[^>]*>`, "g")) ?? [];
+    };
+    expect(shades("black")[0]).toContain('fill="#1a1a1a"');
+    expect(shades("grey")[0]).toContain(`fill="${p.SHADE}"`);
+    expect(shades("white")[0]).toContain('fill="white"');
     const next = ex("what-comes-next");
     expect(p.layout(next).hits).toHaveLength(8);
     const worked = p.forView(next, "answer").document.pattern as p.Repeating;

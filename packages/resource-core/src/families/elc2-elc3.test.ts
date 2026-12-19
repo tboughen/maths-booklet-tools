@@ -88,6 +88,18 @@ describe("ELC3 answers", () => {
     }
     expect(shadeHalf.answer({ lv: 3, shape: 0, shaded: 2 })).toBe("Yes");
   });
+  it("half of a shape: every shape is named as it looks (a 2 by 2 grid of squares is a square)", () => {
+    const pools = { 1: 7, 2: 10, 3: 14 } as Record<number, number>;
+    for (const lv of [1, 2, 3]) for (let shape = 0; shape < pools[lv]; shape++) {
+      const c = shadeHalf.card({ lv, shape, shaded: 1 });
+      const words = c.items.find((i) => i.type === "text") as { text: string };
+      const spec = (c.items.find((i) => i.type === "diagram") as unknown as { diagram: { spec: { items: Record<string, number | string>[] } } }).diagram.spec.items[0];
+      const looks = spec.type === "circle" ? "circle"
+        : spec.type === "polygon" ? ({ 4: "square", 6: "hexagon", 8: "octagon" } as Record<number, string>)[spec.sides as number]
+        : (spec.columns as number) * (spec.cellMm as unknown as { w: number }).w === (spec.rows as number) * (spec.cellMm as unknown as { h: number }).h ? "square" : "rectangle";
+      expect(words.text, `level ${lv} shape ${shape}`).toContain(`the ${looks}`);
+    }
+  });
   it("half of a set and patterns", () => {
     expect(halfOfSet.answer({ lv: 3, n: 8, perRow: 8, object: 0, who: 0, other: 1, form: 0 })).toBe("4");
     const v = { lv: 1, unit: "AB" as const, pieces: [{ shape: "circle" as const, fill: "white" as const }, { shape: "square" as const, fill: "grey" as const }], length: 5, gaps: [], next: 1 };

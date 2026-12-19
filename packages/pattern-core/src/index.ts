@@ -290,6 +290,8 @@ const num = (v: number) => String(Math.round(v * 1000) / 1000);
 const escText = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const textWidth = (t: string, size = FONT) => [...t].reduce((a, c) => a + glyphAdvance(c), 0) * size;
 const LINE = 0.35;
+/** A repeating pattern's answer shapes: outlined in the answer colour, heavy enough to show round a black shape. */
+const ANSWER_LINE = 0.7;
 const MARGIN = 1;
 const GAP = 10;
 const CAPTION_ROW = FONT * 2;
@@ -475,7 +477,9 @@ export function renderSvg(e: Envelope): string {
         hidden = p.gaps.includes(k) || k >= p.length;
       if (hidden) {
         out.push(`<rect x="${num(h.x)}" y="${num(h.y)}" width="${num(s)}" height="${num(s)}" fill="none" stroke="black" stroke-width="0.3" stroke-dasharray="1.2 0.8"/>`);
-        if (marked) out.push(`<path d="${shapePath(u.shape, h.x + s * 0.12, h.y + s * 0.12, s * 0.76)}" fill="${u.fill === "white" ? "white" : ANSWER_COLOUR}"${u.fill === "white" ? "" : ' fill-opacity="0.45"'} stroke="${ANSWER_COLOUR}" stroke-width="${LINE}"/>`);
+        // The answer keeps its real shade (white, grey or black), so a pattern that changes only by shade still has
+        // one answer; the answer-colour outline, a little heavier than the row's, shows it is the answer.
+        if (marked) out.push(`<path d="${shapePath(u.shape, h.x + s * 0.12, h.y + s * 0.12, s * 0.76)}" fill="${FILL[u.fill]}" stroke="${ANSWER_COLOUR}" stroke-width="${ANSWER_LINE}" stroke-linejoin="round"/>`);
       } else out.push(`<path d="${shapePath(u.shape, h.x, h.y, s)}" fill="${FILL[u.fill]}" stroke="black" stroke-width="${LINE}" stroke-linejoin="round"/>`);
     });
     label = `Repeating pattern of ${p.unit.map((u) => `${u.fill} ${u.shape}`).join(", ")}; ${p.length} places shown, ${p.gaps.length} gaps, ${p.next} to continue`;

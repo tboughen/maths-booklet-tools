@@ -35,7 +35,8 @@ for pupils; the editor shows counts for the teacher only.
 
 A unit of 1 to 6 shapes (circle, square, triangle, star, hexagon, heart; white, grey or black) repeats along 2 to 16
 places. Any place can be a gap (a dashed box) and up to 4 dashed boxes can follow for "what comes next"; their
-shapes print only on the answers copy.
+shapes print only on the answers copy, in their own shade (white, grey or black) with a red outline, so a pattern
+that changes only by shade still shows which shape is the answer.
 
 ## Editor
 
