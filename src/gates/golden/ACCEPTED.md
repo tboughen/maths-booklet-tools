@@ -1257,3 +1257,10 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 
 - graph: graph-plain-plain-grid: added
 - graph: graph-plain-plain-grid (worked): added
+
+## 2026-12-18: Vector diagrams in geometry figures: two new gallery examples (vector parallelogram from 1MA1_JUN_2017_1F_Q27, plain OABC with vectors); no existing output changed
+
+- geometry figures: figures-plain-vectors-oabc: added
+- geometry figures: figures-plain-vectors-oabc (worked): added
+- geometry figures: figures-vector-parallelogram: added
+- geometry figures: figures-vector-parallelogram (worked): added

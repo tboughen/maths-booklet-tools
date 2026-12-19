@@ -74,12 +74,13 @@ type View = "pupil" | "answer";
 type Kind = "point" | "circle" | "segment" | "angle";
 const MARK_NAMES: Record<Mark, string> = { none: "No mark", arc: "Arc", double: "Double arc", triple: "Triple arc", right: "Right angle" };
 const STYLE_NAMES: Record<(typeof STYLES)[number], string> = { solid: "Solid", dashed: "Dashed", dotted: "Dotted" };
-const SHOW_NAMES: Record<(typeof SHOWS)[number], string> = { none: "Nothing", dot: "Dot", cross: "Cross" };
+const SHOW_NAMES: Record<(typeof SHOWS)[number], string> = { none: "Nothing", dot: "Dot", cross: "Cross", tick: "Tick across its side" };
 const SIDE_NAMES: Record<(typeof SIDES)[number], string> = { auto: "Outside the shape", left: "Left (looking along it)", right: "Right (looking along it)" };
 const PLACE_NAMES: Record<PlaceType, string> = {
   free: "Anywhere",
   on: "On a circle",
   along: "On a line through two points",
+  ratio: "Dividing a side in a ratio",
   meet: "Where two lines cross",
   tangent: "Along the tangent at a point",
   tangents: "Where two tangents meet",
@@ -99,6 +100,12 @@ const PLACE_FIELDS: Record<PlaceType, Field[]> = {
     { key: "a", label: "From", ref: "point" },
     { key: "b", label: "Towards", ref: "point" },
     { key: "t", label: "Fraction along", min: -3, max: 4 },
+  ],
+  ratio: [
+    { key: "a", label: "Side from", ref: "point" },
+    { key: "b", label: "Side to", ref: "point" },
+    { key: "m", label: "Ratio part from", min: 0.1, max: 99 },
+    { key: "n", label: "Ratio part to", min: 0.1, max: 99 },
   ],
   meet: [
     { key: "a", label: "Line 1 from", ref: "point" },
@@ -536,6 +543,9 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
       case "along":
         place = { type: "along", a: addA, b: addB, t: 0.5 };
         break;
+      case "ratio":
+        place = { type: "ratio", a: addA, b: addB, m: 1, n: 1 };
+        break;
       case "meet": {
         const four = pointIds.slice(0, 4);
         if (four.length < 4) return setMessage("Two crossing lines need four points.");
@@ -750,6 +760,26 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                     {x || "None"}
                   </option>
                 ))}
+              </select>,
+            )}
+            {labelled(
+              "Vector arrow",
+              <select
+                aria-label="Vector arrow"
+                value={s.direction ?? "none"}
+                disabled={blocked}
+                onChange={(ev) => set((x) => void (x.direction = ev.target.value === "none" ? undefined : (ev.target.value as "ab" | "ba")), "vector arrow")}
+              >
+                <option value="none">None</option>
+                <option value="ab">{`${nameOf(s.a)} to ${nameOf(s.b)}`}</option>
+                <option value="ba">{`${nameOf(s.b)} to ${nameOf(s.a)}`}</option>
+              </select>,
+            )}
+            {labelled(
+              "Label letters",
+              <select aria-label="Label letters" value={s.vector ? "vector" : "plain"} disabled={blocked} onChange={(ev) => set((x) => void (x.vector = ev.target.value === "vector" || undefined), "label letters")}>
+                <option value="plain">Ordinary</option>
+                <option value="vector">Bold vector (a, b)</option>
               </select>,
             )}
             {labelled(`Beyond ${nameOf(s.a)} (mm)`, mmField(`Extend beyond ${nameOf(s.a)}`, s.extend[0], (v) => set((x) => void (x.extend = [v, x.extend[1]]), "extend line"), 0, 80))}
@@ -1072,7 +1102,7 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                 </button>
               </div>
               <p className="pt-note">
-                A point on a line through the first and second points starts halfway. A foot of a perpendicular goes from the third point to the line through the first two. Change any of it once the point is
+                A point on a line through the first and second points starts halfway; a point dividing a side starts at its midpoint (1 : 1). A foot of a perpendicular goes from the third point to the line through the first two. Change any of it once the point is
                 added.
               </p>
             </FoldCard>
