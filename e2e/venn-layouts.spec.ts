@@ -612,7 +612,7 @@ test("combined Examples has plain shapes then teaching, all six verified source 
       .locator(".example-gallery-group-title")
       .allTextContents(),
   ).toEqual(["Plain shapes", "Exam-style examples", "Past-paper examples"]);
-  await expect(examplesPanel.locator("article")).toHaveCount(15);
+  await expect(examplesPanel.locator("article")).toHaveCount(16);
   await expect(
     examplesPanel.getByRole("link", {
       name: "View source question",
@@ -743,3 +743,28 @@ for (const width of [320, 1440])
       ),
     ).toBe(true);
   });
+
+test("sorting pictures: add, place, pupils sort and undo, with the answers copy showing each in its region", async ({ page }) => {
+  await boot(page);
+  await page.getByRole("button", { name: "Sorting pictures", exact: true }).click();
+  await page.getByRole("button", { name: "Add a picture", exact: true }).click();
+  await page.getByRole("button", { name: "Add a picture", exact: true }).click();
+  await page.getByLabel("Picture 2 object", { exact: true }).selectOption("ball");
+  await page.getByLabel("Picture 2 region", { exact: true }).selectOption("0");
+  await page.getByLabel("Picture 2 label", { exact: true }).fill("7");
+  await page.getByLabel("Picture 2 label", { exact: true }).press("Enter");
+  await expect.poll(async () => (await saved(page)).document.pictures).toEqual([
+    { object: "star", tone: "dark", mask: 1, place: "sort" },
+    { object: "ball", tone: "dark", mask: 0, place: "sort", label: "7" },
+  ]);
+  const art = page.getByTestId("venn-resource").locator("svg");
+  await expect(art.locator("[data-sort-pictures] > g")).toHaveCount(2);
+  await expect(art.locator('circle[stroke="#cc0000"]')).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /answer/i }).first().check();
+  await expect(art.locator('circle[stroke="#cc0000"]')).toHaveCount(2);
+  await page.getByRole("checkbox", { name: /answer/i }).first().uncheck();
+  await page.getByRole("button", { name: "Remove picture 2", exact: true }).click();
+  await expect.poll(async () => (await saved(page)).document.pictures).toHaveLength(1);
+  await page.keyboard.press("Control+z");
+  await expect.poll(async () => (await saved(page)).document.pictures).toHaveLength(2);
+});
