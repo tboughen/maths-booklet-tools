@@ -207,3 +207,47 @@ export function useTouchScroll(stage: RefObject<HTMLElement | null>, active: boo
     };
   }, [stage, active, zoomBy]);
 }
+
+/** What a drag with the Move page tool must leave alone: controls, cards and the pen rail. */
+const NOT_THE_PAGE = "button, a, input, select, textarea, label, summary, [role=dialog], .qb-annotate-bar, .qb-grid-card";
+
+/**
+ * Move page (Tim, 19 Dec 2026): with the hand tool chosen a mouse drag moves the booklet, as the Question Bank's
+ * drag does when zoomed in. Touch already scrolls under the finger, so only a mouse (or a pen used as one) is taken.
+ */
+export function useMouseGrab(stage: RefObject<HTMLElement | null>, on: boolean) {
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || !on) return;
+    el.classList.add("qb-pannable");
+    let from: { id: number; x: number; y: number } | undefined;
+    const down = (e: PointerEvent) => {
+      if (e.pointerType === "touch" || e.button !== 0 || (e.target as Element | null)?.closest?.(NOT_THE_PAGE)) return;
+      from = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      el.setPointerCapture?.(e.pointerId);
+      el.classList.add("qb-grabbing");
+      e.preventDefault();
+    };
+    const move = (e: PointerEvent) => {
+      if (!from || e.pointerId !== from.id) return;
+      el.scrollBy(from.x - e.clientX, from.y - e.clientY);
+      from = { ...from, x: e.clientX, y: e.clientY };
+    };
+    const up = (e: PointerEvent) => {
+      if (!from || e.pointerId !== from.id) return;
+      from = undefined;
+      el.classList.remove("qb-grabbing");
+    };
+    el.addEventListener("pointerdown", down);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+    return () => {
+      el.removeEventListener("pointerdown", down);
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+      el.classList.remove("qb-pannable", "qb-grabbing");
+    };
+  }, [stage, on]);
+}

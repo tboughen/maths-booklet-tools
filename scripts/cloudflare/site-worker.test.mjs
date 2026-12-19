@@ -5,6 +5,7 @@ import { ukToday } from './cover-requests.mjs';
 import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, serveTeacherSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
 import { schoolYear } from './teacher-settings.mjs';
 import { soundRecord } from './present-ink.mjs';
+import { soundPens } from './pen-settings.mjs';
 import { gatedCache as verifierCache } from './upload-core.mjs';
 import { assertGatedWorker } from './gated-config.mjs';
 
@@ -1194,4 +1195,21 @@ test('Present ink keeps the Model board\'s cards, Working paper and board ink', 
     assert.equal(soundRecord({ schema: 1, updated: '2026-12-12T06:00:00Z', sides: { [good]: [] } }), true, good);
   for (const bad of ['L0y1', 'L10000y1', 'L01y1'])
     assert.equal(soundRecord({ schema: 1, updated: '2026-12-12T06:00:00Z', sides: { [bad]: [] } }), false, bad);
+});
+
+test('Present ink keeps coordinate grids from the Maths button, and the writing that belongs to them', () => {
+  const spec = { xMin: -5, xMax: 5, yMin: -5, yMax: 5, step: 1, grid: '1cm', axes: true, origin: 'O' };
+  const grid = { id: 'o1', kind: 'object', colour: '#000000', size: 0, scale: 1, points: [[10, 10], [330, 330]], object: { kind: 'grid', spec, origin: [170, 170] } };
+  const record = (strokes) => ({ schema: 1, updated: '2026-12-19T10:00:00Z', sides: { 1: strokes } });
+  assert.equal(soundRecord(record([grid, { id: 's1', kind: 'pen', points: [[170, 170]], on: 'o1' }])), true);
+  for (const bad of [{ object: undefined }, { object: { ...grid.object, kind: 'table' } }, { object: { ...grid.object, origin: [1] } }, { object: { ...grid.object, spec: { ...spec, grid: '3mm' } } }, { points: [] }, { points: [[1, 2], [3]] }, { points: [[1, 2], [3, 'x']] }])
+    assert.equal(soundRecord(record([{ ...grid, ...bad }])), false, JSON.stringify(bad));
+});
+
+test('pens keep the teacher\'s default coordinate grid, and refuse odd ones', () => {
+  const base = { schema: 1, updated: '2026-12-19T10:00:00Z', pens: [{ colour: '#1b1b1b', size: 3 }], highlighters: [{ colour: '#fffc00', size: 2 }], pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [] };
+  const grid = { xMin: 0, xMax: 10, yMin: 0, yMax: 10, step: 1, grid: '5mm', axes: true, origin: '0' };
+  assert.equal(soundPens({ ...base, grid }), true);
+  for (const bad of [{ step: 3 }, { xMin: 2 }, { grid: '3mm' }, { axes: 'yes' }, { origin: 'o' }, { yMax: Infinity }])
+    assert.equal(soundPens({ ...base, grid: { ...grid, ...bad } }), false, JSON.stringify(bad));
 });
