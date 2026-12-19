@@ -26,7 +26,21 @@ const withStarter = Object.values(FAMILIES).filter((f) => f.starterForm);
  * only the family's reading levels have a form. Elsewhere a seed may keep its card (a reading line of 20 intervals stays
  * true size), but every other level uses the form for some seeds.
  */
-const NO_FORM: Record<string, number[]> = { "np3.03-number-line": [3] };
+const NO_FORM: Record<string, number[]> = {
+  "np3.03-number-line": [3],
+  // NP4 (19 Dec 2026): these levels' least-help card already fits a slot; the form changes only the family's other
+  // levels (a list of fractions, working space, two answer rows).
+  "np4.02-equivalent": [1, 2],
+  "np4.07-fraction-of": [1, 2, 3],
+  "np4.11-order-fractions": [2],
+  "np4.12-order-fractions": [1, 2],
+  "np4.13-order-mixed": [1],
+  // ELC2: only the number line levels have a form (a 6.2 cm 0 to 10 line); the picture levels' cards already fit.
+  "elc2.add": [1],
+  "elc2.take-away": [1],
+  "elc2.how-many-more": [1, 2],
+  "elc2.add-or-take": [1],
+};
 /** Levels where only some seeds have the form (np3.03 level 4: a line worth 0.05 an interval has 20 intervals). */
 const SOME_SEEDS: Record<string, number[]> = { "np3.03-number-line": [4] };
 
