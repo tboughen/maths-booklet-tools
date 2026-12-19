@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, clipToBox, paperSides, resizePaperBox, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools } from "./mathsToolsGeometry";
+import { compassesShape, flipPaperAbout, newTracingPaper, paperLocal, paperWorld, pushOutProtractor, pushOutRuler, rad, RULER_TOP, RULER_H, PROT_BASE, PROT_R, snapAngle, snapQuarter, angleText, turnedText, turnPaperAbout, keepOnPaper, clipToBox, paperSides, resizePaperBox, rulerPivot, rulerPivotText, turnRulerAbout, rot, noMathsTools, nextLoupe, loupeHandleAngle } from "./mathsToolsGeometry";
 
 describe("maths tools geometry", () => {
   it("snaps level and upright within 5° only", () => {
@@ -128,5 +128,25 @@ describe("tracing paper geometry", () => {
 
   it("starts with the magnifier off", () => {
     expect(noMathsTools.loupe).toBe(false);
+  });
+
+  it("goes round off, on the pointer, put down, off; other tools stay", () => {
+    const ruler = { x: 1, y: 2, t: 0 };
+    const following = nextLoupe({ ...noMathsTools, ruler });
+    expect(following).toEqual({ loupe: true, ruler });
+    const down = nextLoupe(following);
+    expect(down.loupe).toBe(true);
+    expect(down.loupeDown?.every(Number.isNaN)).toBe(true);
+    expect(nextLoupe({ ...down, loupeDown: [50, 60] })).toEqual({ loupe: false, ruler });
+  });
+
+  it("points the handle down and right unless it would leave the question area", () => {
+    const size = 190, room: [number, number] = [1000, 700];
+    expect(loupeHandleAngle([300, 300], room, size)).toBeCloseTo(Math.PI / 4);
+    expect(loupeHandleAngle([950, 300], room, size)).toBeCloseTo(3 * Math.PI / 4);
+    expect(loupeHandleAngle([300, 680], room, size)).toBeCloseTo(-Math.PI / 4);
+    expect(loupeHandleAngle([950, 680], room, size)).toBeCloseTo(-3 * Math.PI / 4);
+    // A room too small either way keeps the usual way.
+    expect(loupeHandleAngle([100, 100], [200, 200], size)).toBeCloseTo(Math.PI / 4);
   });
 });

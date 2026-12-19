@@ -9,6 +9,9 @@ export interface MathsToolsState {
   compasses?: { x: number; y: number; r: number; a: number; flip?: 1 | -1 };
   trace?: TracingPaper;
   loupe: boolean;
+  /** Where the magnifier was put down (frame pixels, its middle); NaN until it takes the place it was last at. While
+   *  absent the magnifier sits on the pointer (Tim, 19 Dec 2026). */
+  loupeDown?: P;
 }
 export type MathsTool = "ruler" | "protractor" | "compasses" | "trace";
 
@@ -110,6 +113,28 @@ export function snapQuarter(t: number, base: number) {
 }
 /** The magnifier stays off until the teacher turns it on; putting out a tool never turns it on (Tim, 29 Nov 2026). */
 export const noMathsTools: MathsToolsState = { loupe: false };
+/**
+ * The magnifier's rail button goes round: off, then on the pointer, then put down where it was last, then off
+ * (Tim, 19 Dec 2026: a real magnifying glass that follows the pointer, can be put down and is moved by its handle).
+ */
+export function nextLoupe(m: MathsToolsState): MathsToolsState {
+  const { loupeDown, ...rest } = m;
+  if (!m.loupe) return { ...rest, loupe: true };
+  if (!loupeDown) return { ...rest, loupe: true, loupeDown: [NaN, NaN] };
+  return { ...rest, loupe: false };
+}
+/** How far the magnifier's handle reaches past its rim, in screen pixels: it ends 34 px from where it meets the glass. */
+export const LOUPE_HANDLE = 128;
+/**
+ * The way the handle points from the glass's middle: down and to the right, like a glass held in the right hand, unless
+ * the handle would run past the right or bottom edge of the question area, when it points the other way.
+ * `room` is the question area's width and height; `at` the glass's middle in it.
+ */
+export function loupeHandleAngle(at: P, room: P, size: number): number {
+  const reach = (size / 2 + LOUPE_HANDLE) * Math.SQRT1_2;
+  const right = at[0] + reach <= room[0] || at[0] - reach < 0, down = at[1] + reach <= room[1] || at[1] - reach < 0;
+  return Math.atan2(down ? 1 : -1, right ? 1 : -1);
+}
 
 export const RULER = 150, RULER_PAD = 6, RULER_H = 30, RULER_TOP = -19;
 /**
