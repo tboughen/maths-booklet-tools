@@ -16,6 +16,7 @@ import type { Booklet } from "./booklet";
 import type { Launch } from "./booklet-launch";
 import { LAUNCH_YOU_DO } from "./booklet-launch";
 import type { Card, Item } from "./schema";
+import { resolveCard } from "./schema";
 import { EngineError, makeSet, remakeQuestion, type MadeQuestion, type QuestionFamily } from "./engine/family";
 import { familyById } from "./families";
 
@@ -67,7 +68,37 @@ function textsOf(node: unknown, out = new Set<string>()): Set<string> {
 }
 
 /** Words as compared: letters, digits and maths signs only (spacing, italics and fraction braces vary). */
-const plainWords = (t: string) => t.replace(/[*{}\s]/g, "").toLowerCase();
+const plainWords = (t: string) => t.replace(/^\s*\((?:i{1,3}|iv|v|[a-h])\)\s*/i, "").replace(/[*{}\s]/g, "").toLowerCase();
+
+/** A card's items with every drawing given as a spec built into its envelope, as a saved booklet holds them. */
+const builtItems = (items: unknown[]): unknown[] => resolveCard({ title: "", items } as unknown as Card).items;
+
+/** Every drawing a card holds, at any depth, as JSON (envelopes; a spec is never equal to a saved envelope). */
+function diagramsOf(node: unknown, out: string[] = []): string[] {
+  if (Array.isArray(node)) node.forEach((n) => diagramsOf(n, out));
+  else if (node && typeof node === "object") {
+    const o = node as Record<string, unknown>;
+    if (o.type === "diagram" && o.diagram && typeof o.diagram === "object" && (o.diagram as { envelope?: unknown }).envelope !== undefined)
+      out.push(JSON.stringify((o.diagram as { envelope: unknown }).envelope));
+    else Object.values(o).forEach((v) => diagramsOf(v, out));
+  }
+  return out;
+}
+
+/** A card's answer lines as one key (words before and after each blank, and its answer), or "" when no line has words. */
+function lineKey(items: unknown[]): string {
+  const lines: string[] = [];
+  const walk = (node: unknown) => {
+    if (Array.isArray(node)) node.forEach(walk);
+    else if (node && typeof node === "object") {
+      const o = node as Record<string, unknown>;
+      if (o.type === "answerLine") lines.push(JSON.stringify([plainWords(String(o.prefix ?? "")), plainWords(String(o.suffix ?? "")), String(o.answer ?? "")]));
+      else Object.values(o).forEach(walk);
+    }
+  };
+  walk(items);
+  return lines.some((l) => { const [p, x] = JSON.parse(l) as string[]; return p.length + x.length > 0; }) ? JSON.stringify(lines.sort()) : "";
+}
 
 function candidates(booklet: Booklet, lesson: number): Candidate[] {
   const out: Candidate[] = [];
@@ -107,12 +138,30 @@ export function placeEngineQuestions(booklet: Booklet, made: readonly MadeRef[])
     let hits = key === "[]" ? [] : free.filter((c) => c.answers === key && sameWords(c));
     // 2. Its words and its answer (a part with the instruction moved to the card, help that adds or drops steps).
     if (!hits.length && q.answer) hits = free.filter((c) => sameWords(c) && answersOf(c.items).includes(q.answer));
-    // 3. Its layout, the card being its own template (drawings, whose answers are in the picture).
+    // 2c. Its words, and only its answers (help lines such as "493 ≈ ..." cut to fit: the card keeps some of them).
+    if (!hits.length) { const ours = answersOf(q.card.items); hits = free.filter((c) => { const theirs = answersOf(c.items); return theirs.length > 0 && sameWords(c) && theirs.every((a) => ours.includes(a)); }); }
+    // 2b. The same, on a card already holding another question: a check-in card that prints two questions as (i) and
+    // (ii), each with its own answer line. Both questions then share the card's board.
+    if (!hits.length && q.answer) hits = pool.filter((c) => c.at.part == null && used.some((u) => sameAt(u, c.at)) && answersOf(c.items).length > 1 && sameWords(c) && answersOf(c.items).includes(q.answer));
+    // 3. Its layout, the card being its own template (drawings, whose answers are in the picture). A saved booklet holds
+    // its drawings as envelopes, so the remade card's specs are built into envelopes before comparing.
     if (!hits.length) hits = free.filter((c) => {
       if (c.at.part != null) return false;
-      try { return JSON.stringify(remakeQuestion(family, ref, { template: withOptions({ title: "", items: c.items }, ref.options) }).card.items) === JSON.stringify(c.items); } catch { return false; }
+      try { return JSON.stringify(builtItems(remakeQuestion(family, ref, { template: withOptions({ title: "", items: c.items }, ref.options) }).card.items)) === JSON.stringify(c.items); } catch { return false; }
     });
-    // 4. The same words, item for item (a drawing laid out for its place: its words stay the family's own).
+    // 4. The same drawing (a picture question whose words moved to the section or were cut to fit): one of the
+    // question's drawings, built, is one of the card's, and the card hides at least one of the question's answers.
+    const drawings = diagramsOf(builtItems(q.card.items));
+    if (!hits.length && drawings.length) hits = free.filter((c) => {
+      const theirs = diagramsOf(c.items);
+      const ours = answersOf(q.card.items);
+      return drawings.some((d) => theirs.includes(d)) && (!ours.length || answersOf(c.items).some((a) => ours.includes(a)));
+    });
+    // 5. The same answer lines (a compact card with no words: "−14 ...... −11"): every line's words beside the blank
+    // and its answer match, and at least one line has words beside its blank.
+    const lines = lineKey(q.card.items);
+    if (!hits.length && lines) hits = free.filter((c) => lineKey(c.items) === lines);
+    // 6. The same words, item for item (a drawing laid out for its place: its words stay the family's own).
     const words = q.card.items.filter((i) => i.type === "text").map((i) => (i as { text: string }).text.trim());
     if (!hits.length && words.some((w) => w.length > 20))
       hits = free.filter((c) => c.at.part == null && JSON.stringify((c.items as Item[]).filter((i) => i.type === "text").map((i) => (i as { text: string }).text.trim())) === JSON.stringify(words));

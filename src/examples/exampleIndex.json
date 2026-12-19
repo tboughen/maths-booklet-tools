@@ -426,6 +426,13 @@
   "plain": true
  },
  {
+  "id": "venn-plain-sorting-pictures",
+  "title": "Sorting with pictures",
+  "description": "One loop labelled stars; six pictures under the diagram for pupils to sort. The answers copy shows each in its place.",
+  "tool": "venn",
+  "plain": true
+ },
+ {
   "id": "venn-one-set",
   "title": "One set · even numbers",
   "description": "Membership and complement in a finite universe.",

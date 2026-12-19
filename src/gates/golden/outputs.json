@@ -5182,6 +5182,20 @@
    "png600": "2835x2008",
    "pixels": "b68f0405d33a6c93"
   },
+  "venn: venn-plain-sorting-pictures": {
+   "json": "ad1e7d6935829ef4",
+   "svg": "0ad3a927f9c93897",
+   "mm": "120x101.2",
+   "png600": "2835x2391",
+   "pixels": "18ac35418747144f"
+  },
+  "venn: venn-plain-sorting-pictures (worked)": {
+   "json": "ad1e7d6935829ef4",
+   "svg": "0ad3a927f9c93897",
+   "mm": "120x101.2",
+   "png600": "2835x2391",
+   "pixels": "18ac35418747144f"
+  },
   "venn: venn-plain-three-sets": {
    "json": "d6fe4bca40a2361b",
    "svg": "46f013912f2e3708",
