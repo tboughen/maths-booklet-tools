@@ -310,7 +310,10 @@ export const orderMixed: QuestionFamily<OrderV> = {
   features: (v): Features => (v.level === 1 ? { sign: SIGN[cmp(v.xs[0], v.xs[1])] } : { way: v.way }),
   card(v, template) {
     const help = helpOf(template);
-    const blanks = workingBlanks(v.xs.filter((x) => x.kind === "frac" && x.n > x.d).map((x) => [x, mixedText(value(x)[0], value(x)[1])]));
+    const improper = v.xs.filter((x) => x.kind === "frac" && x.n > x.d).map((x): [Num, string] => [x, mixedText(value(x)[0], value(x)[1])]);
+    // Level 1's one working blank takes a row of its own above "A ____ B": beside it, pupils misread which number
+    // is first (sign-off review round 2, 19 Dec 2026). Inline lines would share the comparison's row.
+    const blanks = v.level === 1 ? improper.map(([x, a]) => longLine(a, `${show(x)} =`)) : workingBlanks(improper);
     const full = [text("Write each improper fraction as a mixed number, then compare the whole parts, then the fractions."), ...blanks];
     const frame = [text("Compare the whole numbers first."), ...blanks];
     if (v.level === 1) {
