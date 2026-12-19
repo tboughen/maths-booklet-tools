@@ -52,6 +52,18 @@ describe("N50 front pages", () => {
     expect(r.lessonPages).toEqual([3, 4]);
   });
 
+  it("gives every word picture its own SVG ids, so a taller grid keeps its own clip path", () => {
+    const f = { ...front(2), words: [{ word: "short", meaning: "A short grid.", picture: [graph(2)] }, { word: "tall", meaning: "A tall grid.", picture: [graph(4)] }] };
+    const r = renderBooklet(booklet(f));
+    const words = r.pages[1];
+    const ids = [...words.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(new Set(ids).size).toBe(ids.length);
+    // The cover picture's ids differ from the words' too.
+    const coverIds = new Set([...r.pages[0].matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+    expect(ids.filter((i) => coverIds.has(i))).toEqual([]);
+  });
+
   it("prints the ANSWERS band in place of the name line on the answers copy", () => {
     const pupil = renderBooklet(booklet());
     const answers = renderBooklet(booklet(), { view: "answers" });

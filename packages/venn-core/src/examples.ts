@@ -294,4 +294,25 @@ export const plainShapes: { id: string; title: string; note: string; make: () =>
     },
   },
   { id: "three-sets", title: "Three sets", note: "Three overlapping sets A, B and C inside ξ, all regions empty.", make: () => validate(create(3)) },
+  {
+    // ELC7.01 sorting (Entry 1 spec 17.1, sort by one rule): pictures, not numbers, for pupils to sort.
+    id: "sorting-pictures",
+    title: "Sorting with pictures",
+    note: "One loop labelled stars; six pictures under the diagram for pupils to sort. The answers copy shows each in its place.",
+    make: () => {
+      const e = create(1);
+      e.document.labels[1].text = "stars";
+      e.document.pictures = (
+        [
+          ["star", "dark", 1],
+          ["ball", "dark", 0],
+          ["star", "light", 1],
+          ["cube", "light", 0],
+          ["star", "dark", 1],
+          ["pencil", "dark", 0],
+        ] as const
+      ).map(([object, tone, mask]) => ({ object, tone, mask, place: "sort" as const }));
+      return validate(e);
+    },
+  },
 ];

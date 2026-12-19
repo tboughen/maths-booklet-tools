@@ -205,6 +205,10 @@ const gradientTriangleInput = z
 const linesSchema = z
   .enum(LINE_WEIGHTS)
   .describe("normal (default) or bold: bold makes the axes and everything plotted 1.5 times as heavy; the grid keeps its weight.");
+const axesHiddenSchema = z
+  .literal(true)
+  .describe("A plain grid with no axes, numbers or origin, as Foundation transformation questions print shapes on centimetre squares. axes still set the grid's size in squares and place objects on its crossings. Not with grid none.");
+const NO_AXES_ON_SKETCH = "A sketch (grid none) needs its axes: show the grid or the axes.";
 const originLabelSchema = z
   .enum(["0", "O"])
   .describe("The origin mark: an italic O, as Edexcel papers print it (default), or 0.");
@@ -455,11 +459,13 @@ export const graphSpecSchema = z
     schemaVersion: z.literal(1).default(1),
     axes: axesSchema.optional(),
     grid: gridSchema.optional(),
+    axesHidden: axesHiddenSchema.optional(),
     originLabel: originLabelSchema.optional(),
     lines: linesSchema.optional(),
     objects: z.array(objectInputSchema).max(50),
   })
-  .strict();
+  .strict()
+  .refine((spec) => !(spec.axesHidden && spec.grid === "none"), { message: NO_AXES_ON_SKETCH, path: ["axesHidden"] });
 const objectSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -571,11 +577,13 @@ const documentSchema = z
     objects: z.array(objectSchema),
     styleProfile: z.enum(["legacy", "portable-v1"]).optional(),
     grid: gridSchema.optional(),
+    axesHidden: z.literal(true).optional(),
     originLabel: originLabelSchema.optional(),
     lines: z.literal("bold").optional(),
   })
   .strict()
   .superRefine((d, c) => {
+    if (d.axesHidden && d.grid === "none") c.addIssue({ code: "custom", path: ["axesHidden"], message: NO_AXES_ON_SKETCH });
     const ids = new Set<string>();
     for (const o of d.objects) {
       if (ids.has(o.id))
@@ -851,6 +859,7 @@ export function createGraph(value: unknown): GraphEnvelope {
   const document = cloneDefaultDocument();
   if (input.axes) document.axes = input.axes;
   if (input.grid) document.grid = input.grid;
+  if (input.axesHidden) document.axesHidden = true;
   if (input.originLabel === "0") document.originLabel = "0";
   if (input.lines === "bold") document.lines = "bold";
   document.styleProfile = "portable-v1";
@@ -875,6 +884,7 @@ const operationSchema = z.discriminatedUnion("op", [
     .object({
       op: z.literal("set_grid"),
       grid: gridSchema.optional(),
+      axesHidden: z.boolean().optional().describe("true: a plain grid with no axes; false: draw the axes."),
       originLabel: originLabelSchema.optional(),
     })
     .strict(),
@@ -1039,6 +1049,7 @@ export function canonicalEnvelope(envelope: GraphEnvelope): string {
       styleProfile: envelope.styleProfile,
       // New settings join the hash only when present, so older graphs keep their hashes.
       ...(document.grid ? { grid: document.grid } : {}),
+      ...(document.axesHidden ? { axesHidden: true } : {}),
       // O is the default (Edexcel), so only a 0 origin mark is part of the hash.
       ...(document.originLabel === "0" ? { originLabel: "0" } : {}),
       ...(document.lines ? { lines: document.lines } : {}),
@@ -1072,6 +1083,10 @@ export async function reviseGraph(value: unknown): Promise<GraphEnvelope> {
       if (op.grid !== undefined) {
         if (op.grid === "1cm") delete document.grid;
         else document.grid = op.grid;
+      }
+      if (op.axesHidden !== undefined) {
+        if (op.axesHidden) document.axesHidden = true;
+        else delete document.axesHidden;
       }
       if (op.originLabel !== undefined) {
         if (op.originLabel === "O") delete document.originLabel;
@@ -1149,7 +1164,9 @@ export function graphWarnings(envelope: GraphEnvelope): string[] {
       : [],
   );
   const readings = envelope.document.objects.flatMap((o) =>
-    o.kind === "reading" && readingVisible(o, bounds) && !readingLegs(o, axesCrossing(envelope.document.axes)).some((l) => l.head)
+    o.kind === "reading" && envelope.document.axesHidden && readingVisible(o, bounds)
+      ? [`${o.id}: reading lines run to the axes, which a plain grid (axesHidden) does not print. Show the axes or remove the reading.`]
+      : o.kind === "reading" && readingVisible(o, bounds) && !readingLegs(o, axesCrossing(envelope.document.axes)).some((l) => l.head)
       ? [`${o.id}: this reading sits on the axis it reads, so it has no arrowhead. Move it onto the graph or choose the other value.`]
       : [],
   );
@@ -1219,6 +1236,7 @@ export function describeGraph(envelope: GraphEnvelope): string {
       : `${axis} ${min} to ${max}`;
   };
   const extras = [
+    d.axesHidden ? " Plain grid: no axes, numbers or origin." : "",
     d.grid === "none"
       ? " Sketch axes: no grid or axis numbers."
       : d.grid && d.grid !== "1cm"

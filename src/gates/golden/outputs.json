@@ -3138,6 +3138,20 @@
    "png600": "2691x2627",
    "pixels": "2c80133e76b04209"
   },
+  "graph: graph-plain-plain-grid": {
+   "json": "7a41fa08ca726c4b",
+   "svg": "159d821d340e9d91",
+   "mm": "147x107",
+   "png600": "3472x2528",
+   "pixels": "d45503d8519264bb"
+  },
+  "graph: graph-plain-plain-grid (worked)": {
+   "json": "7a41fa08ca726c4b",
+   "svg": "159d821d340e9d91",
+   "mm": "147x107",
+   "png600": "3472x2528",
+   "pixels": "d45503d8519264bb"
+  },
   "graph: graph-plain-region": {
    "json": "d861880bf0237b6f",
    "svg": "7a7932ab8e2528dd",
@@ -5195,6 +5209,20 @@
    "mm": "120x85",
    "png600": "2835x2008",
    "pixels": "b68f0405d33a6c93"
+  },
+  "venn: venn-plain-sorting-pictures": {
+   "json": "ad1e7d6935829ef4",
+   "svg": "0ad3a927f9c93897",
+   "mm": "120x101.2",
+   "png600": "2835x2391",
+   "pixels": "18ac35418747144f"
+  },
+  "venn: venn-plain-sorting-pictures (worked)": {
+   "json": "ad1e7d6935829ef4",
+   "svg": "0ad3a927f9c93897",
+   "mm": "120x101.2",
+   "png600": "2835x2391",
+   "pixels": "18ac35418747144f"
   },
   "venn: venn-plain-three-sets": {
    "json": "d6fe4bca40a2361b",

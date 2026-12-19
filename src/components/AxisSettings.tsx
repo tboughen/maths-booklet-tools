@@ -178,7 +178,8 @@ export function AxisSettings({
               return (
                 <button
                   key={grid.value}
-                  disabled={disabled || drafts.pending}
+                  // A plain grid with no axes cannot also drop its grid.
+                  disabled={disabled || drafts.pending || (grid.value === "none" && document.axesHidden === true)}
                   className={active ? "active" : ""}
                   aria-pressed={active}
                   onClick={() => {
@@ -189,6 +190,36 @@ export function AxisSettings({
                   }}
                 >
                   {grid.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="exam-axes-row">
+          <span>Axes</span>
+          <div
+            className="segmented"
+            role="group"
+            aria-label="Axes"
+            title="No axes: a plain centimetre grid with no axes, numbers or origin, as Foundation transformation questions print it"
+          >
+            {([false, true] as const).map((hidden) => {
+              const active = (document.axesHidden === true) === hidden;
+              return (
+                <button
+                  key={String(hidden)}
+                  // A sketch is only its axes, so it keeps them.
+                  disabled={disabled || drafts.pending || (hidden && document.grid === "none")}
+                  className={active ? "active" : ""}
+                  aria-pressed={active}
+                  onClick={() => {
+                    const next = { ...document };
+                    if (hidden) next.axesHidden = true;
+                    else delete next.axesHidden;
+                    onDocument(next);
+                  }}
+                >
+                  {hidden ? "No axes" : "Show"}
                 </button>
               );
             })}

@@ -54,12 +54,17 @@ export function axisOrigin(document: DiagramDocumentV1): Coordinate {
   return { x: document.axes.x.origin ?? 0, y: document.axes.y.origin ?? 0 };
 }
 
-/** Fine squares per 1 cm square. */
+/** True for a plain grid: the axes, their numbers, names, titles and origin mark do not print. */
+export function axesHidden(document: Pick<DiagramDocumentV1, "axesHidden">): boolean {
+  return document.axesHidden === true;
+}
+
 /** True for sketch axes: no grid lines and no axis numbers. */
 export function isSketch(document: Pick<DiagramDocumentV1, "grid">): boolean {
   return document.grid === "none";
 }
 
+/** Fine squares per 1 cm square. */
 export function gridDivisions(document: Pick<DiagramDocumentV1, "grid">): 1 | 2 | 5 {
   return document.grid === "5mm" ? 2 : document.grid === "2mm" ? 5 : 1;
 }
