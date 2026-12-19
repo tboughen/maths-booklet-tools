@@ -139,3 +139,71 @@ describe("NP5 hand-worked answers (Edexcel questions)", () => {
     expect(both(fam(compareRatio), { level: 1, thing: 0, who: [0, 1, 2], m: 6, n: 0, phrase: "times", aFirst: false, pair: 0, g: [] })).toEqual(["6 : 1", "6 : 1"]);
   });
 });
+
+describe("NP5 sign-off round 1 fixes (19 Dec 2026)", () => {
+  type Line = { type: string; prefix?: string; answer?: string };
+  const itemsOf = (c: Card) => c.items as unknown as Line[];
+  const prefixes = (c: Card) => itemsOf(c).filter((x) => x.type === "answerLine").map((x) => x.prefix ?? "");
+  const words = (c: Card) => JSON.stringify(c.items);
+
+  it("np5.01: the help lines follow the sentence's order, not the order asked, and no count of 1 prints", () => {
+    const q = { card: fam(writeRatio).card({ level: 2, ctx: 4, rows: 0, cols: 0, shaded: [], amounts: [7, 3], order: [1, 0] }, undefined) };
+    expect(prefixes(q.card).slice(0, 2)).toEqual(["Milk chocolates:", "Dark chocolates:"]);
+    const r = { card: fam(writeRatio).card({ level: 2, ctx: 100, rows: 0, cols: 0, shaded: [], amounts: [12, 7], order: [1, 0] }, undefined) };
+    expect(prefixes(r.card).slice(0, 2)).toEqual(["Rod A:", "Rod B:"]);
+    expect(fam(writeRatio).problems({ level: 3, ctx: 2, rows: 0, cols: 0, shaded: [], amounts: [1, 4, 6], order: [0, 1, 2] }, 3)).toContain("Each amount is at least 2 (the group names are plural).");
+    for (let i = 0; i < 300; i++)
+      for (const level of [2, 3, 4]) {
+        const m = makeQuestion(fam(writeRatio), level, `one${i}`);
+        expect(words(m.card)).not.toMatch(/\b1 (lorries|chocolates|milk|dark|white|red|blue|green|boys|girls|adults|cars|vans|cows|sheep|pigs|rabbits|hamsters|gerbils)\b/);
+        if (level !== 4) {
+          const v = m.values as { amounts: number[] };
+          expect(itemsOf(m.card).filter((x) => x.type === "answerLine").slice(0, v.amounts.length).map((x) => x.answer)).toEqual(v.amounts.map(String));
+        }
+      }
+  });
+
+  it("np5.02 level 4: the unit change comes under the question, above the ratio table", () => {
+    for (let i = 0; i < 20; i++) {
+      const items = itemsOf(makeQuestion(fam(simplifyRatio), 4, `u${i}`).card);
+      const change = items.findIndex((x) => x.type === "answerLine" && /=$/.test(x.prefix ?? ""));
+      const tableAt = items.findIndex((x) => x.type === "diagram");
+      expect(change).toBeGreaterThan(0);
+      expect(change).toBeLessThan(tableAt);
+    }
+  });
+
+  it("np5.03 and np5.04: every box is 10 to 12 mm on one shared unit; a long bar makes the card full width", () => {
+    for (const f of [fam(shareBar), fam(ratioOneValue)])
+      for (const l of f.levels)
+        for (let i = 0; i < 200; i++) {
+          const q = makeQuestion(f, l.level, `bar${i}`);
+          const bar = (q.card.items as unknown as { type: string; diagram?: { tool: string; spec: { bars: { parts: unknown[] }[]; presentation: { unitMm: number } } } }[]).find((x) => x.diagram?.tool === "bar-model")!;
+          const { unitMm } = bar.diagram!.spec.presentation;
+          const widest = Math.max(...bar.diagram!.spec.bars.map((b) => b.parts.length));
+          expect(unitMm).toBeGreaterThanOrEqual(10);
+          expect(unitMm).toBeLessThanOrEqual(12);
+          expect(!!q.card.wide, `${widest} boxes at ${unitMm} mm`).toBe(widest * unitMm > 65);
+        }
+  });
+
+  it("np5.09 levels 1 and 2: the ratio answer line is labelled and names no one", () => {
+    for (const level of [1, 2]) {
+      const q = makeQuestion(fam(compareRatio), level, "label");
+      const last = prefixes(q.card).at(-1);
+      expect(last).toBe("Ratio:");
+    }
+  });
+
+  it("np5.11: counted ingredients ask how many; level 4's amount for one divides easily", () => {
+    const q = { card: fam(recipe).card({ mode: "times", recipe: 3, who: 0, amounts: [120, 240, 2], n: 24, ask: 2, have: 0 }, undefined) };
+    expect(words(q.card)).toContain("Work out how many eggs");
+    for (let i = 0; i < 2000; i++)
+      for (const level of [1, 2]) expect(words(makeQuestion(fam(recipe), level, `c${i}`).card)).not.toMatch(/how much (eggs|bananas)/);
+    for (let i = 0; i < 500; i++) {
+      const v = makeQuestion(fam(recipe), 4, `p${i}`).values as { recipe: number; amounts: number[]; ask: number };
+      const base = [12, 20, 10, 8, 24, 4, 4][v.recipe], per = v.amounts[v.ask] / base;
+      expect(Number.isInteger(per) ? per <= 12 || per % 5 === 0 : per === 2.5 || per === 12.5, `${v.amounts[v.ask]} for ${base}`).toBe(true);
+    }
+  });
+});

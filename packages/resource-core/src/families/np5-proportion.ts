@@ -12,8 +12,8 @@
  *   and the greatest number one ingredient makes (JUN 2026 1F Q15: 2 pancakes use 50 ml of milk, Jamie has 160 ml).
  */
 import type { Features, QuestionFamily } from "../engine/family";
-import { compare, div, mul } from "../engine/fraction";
-import { cap, cell, checkTemplate, dec, F, gcd, givenTable, h, isShort, line, money, moneyTable, np5Card, PEOPLE, pounds, step, t, table, type Item } from "./np5-helpers";
+import { compare, div, mul, type Fraction } from "../engine/fraction";
+import { cap, cell, checkTemplate, dec, F, gcd, givenTable, h, line, money, moneyTable, np5Card, PEOPLE, pounds, step, t, table, type Item } from "./np5-helpers";
 
 /* ------------------------------------------------------------------------------------------------------------ */
 /* np5.06-multiplier                                                                                            */
@@ -151,6 +151,12 @@ export const RECIPES: readonly Recipe[] = [
   { what: "smoothies", head: "Smoothies", base: 4, ingredients: [["bananas", "", 2, 4, 1], ["strawberries", "g", 150, 250, 10], ["yoghurt", "g", 200, 300, 10], ["milk", "ml", 200, 300, 10]] },
 ];
 const RECIPE_MODES = ["times", "scale", "all", "most"] as const;
+/**
+ * Level 4's amount for one (sign-off round 1, 19 Dec 2026): the pupil divides what there is by it without a calculator
+ * (JUN 2026 1F Q15: 25 ml a pancake, 160 ml). A whole number up to 12 or a multiple of 5, or 2.5 or 12.5 (4 or 8 of
+ * them make a whole number); never 106.25 or 17.5.
+ */
+const easyPer = (per: Fraction) => (per.d === 1 ? per.n <= 12 || per.n % 5 === 0 : per.d === 2 && (per.n === 5 || per.n === 25));
 
 export type RecipeValues = {
   mode: (typeof RECIPE_MODES)[number];
@@ -222,7 +228,7 @@ export const recipe: QuestionFamily<RecipeValues> = {
     }
     if (v.mode === "most") {
       const per = F(v.amounts[v.ask], rc.base);
-      if (!isShort(per, 2)) out.push("The amount for one is a short decimal.");
+      if (!easyPer(per)) out.push("The amount for one divides easily without a calculator: a whole number up to 12 or a multiple of 5, or 2.5 or 12.5.");
       if ((v.have * rc.base) % v.amounts[v.ask] === 0) out.push("The amount is not used up exactly, so the answer rounds down.");
       if (mostOf(v) <= rc.base) out.push("There is enough for more than the recipe makes.");
       if (!rc.ingredients[v.ask][1]) out.push("The ingredient is measured, not counted.");
@@ -275,7 +281,7 @@ export const recipe: QuestionFamily<RecipeValues> = {
     }
     const x = needed(v, v.ask);
     return np5Card(template, {
-      ask: [intro, box, make, t(`Work out how much ${ing[0]} ${name} needs.`)],
+      ask: [intro, box, make, t(ing[1] ? `Work out how much ${ing[0]} ${name} needs.` : `Work out how many ${ing[0]} ${name} needs.`)],
       table: table([rc.head, ing[1] || cap(ing[0])], [[String(rc.base), String(v.amounts[v.ask])], [String(v.n), h(cell(x))]], [h(stepText)]),
       answers: [line(dec(x), unitOf(ing))],
     });

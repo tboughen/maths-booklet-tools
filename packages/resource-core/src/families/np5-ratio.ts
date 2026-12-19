@@ -85,7 +85,8 @@ export const writeRatio: QuestionFamily<WriteValues> = {
       return { ...base, ctx, amounts: [r.int(2, most), r.int(2, most)], order: r.chance(0.5) ? [0, 1] : [1, 0] };
     }
     const ctx = r.int(0, GROUPS.length - 1), most = GROUPS[ctx][3];
-    if (level === 3) return { ...base, ctx, amounts: [r.int(1, most), r.int(1, most), r.int(1, most)], order: r.shuffle([0, 1, 2]) };
+    // Every count at least 2, so every group's name is plural ("1 lorries" never prints).
+    if (level === 3) return { ...base, ctx, amounts: [r.int(2, most), r.int(2, most), r.int(2, most)], order: r.shuffle([0, 1, 2]) };
     const total = r.int(12, 2 * most), a = r.int(2, total - 2);
     return { ...base, ctx, amounts: [a, total - a], order: r.chance(0.5) ? [0, 1] : [1, 0] };
   },
@@ -102,6 +103,7 @@ export const writeRatio: QuestionFamily<WriteValues> = {
       if (n < 6 || n > 24) out.push("A grid of 6 to 24 squares.");
       if (v.shaded.length !== v.amounts[0] || v.amounts[0] + v.amounts[1] !== n) out.push("The counts match the grid.");
     }
+    if ((level === 2 || level === 3) && Math.min(...v.amounts) < 2) out.push("Each amount is at least 2 (the group names are plural).");
     if (level === 4 && Math.min(...v.amounts) < 3) out.push("Each group has at least 3.");
     return out;
   },
@@ -143,7 +145,8 @@ export const writeRatio: QuestionFamily<WriteValues> = {
       const [x, y] = v.order.map((i) => ["**A**", "**B**"][i]);
       return np5Card(template, {
         ask: [t(`${thing} **A** has length ${v.amounts[0]} ${unit}. ${thing} **B** has length ${v.amounts[1]} ${unit}.`), t(`Write the length of ${thing.toLowerCase()} ${x} to the length of ${thing.toLowerCase()} ${y} as a ratio.`)],
-        lines: [line(String(v.amounts[v.order[0]]), ` ${unit}`, `${thing} ${x.replace(/\*/g, "")}:`), line(String(v.amounts[v.order[1]]), ` ${unit}`, `${thing} ${y.replace(/\*/g, "")}:`)],
+        // The help lines follow the sentence (A, then B), so the pupil still puts them in the order asked.
+        lines: [line(String(v.amounts[0]), ` ${unit}`, `${thing} A:`), line(String(v.amounts[1]), ` ${unit}`, `${thing} B:`)],
         frame: [t("Write the lengths in the order the question asks for them.")],
         answers: [line(ans)],
       });
@@ -164,7 +167,8 @@ export const writeRatio: QuestionFamily<WriteValues> = {
     const listed = v.amounts.map((a, i) => `${a} ${groups[i]}`);
     return np5Card(template, {
       ask: [t(`${where} there are ${listed.slice(0, -1).join(", ")} and ${listed[listed.length - 1]}.`), t(ofEach)],
-      lines: asked.map((g, i) => line(String(v.amounts[v.order[i]]), "", `${cap(g)}:`)),
+      // The help lines follow the sentence's order, not the order asked: putting them in order is the pupil's step.
+      lines: v.amounts.map((a, i) => line(String(a), "", `${cap(groups[i])}:`)),
       frame: order,
       answers: [line(ans)],
     });
@@ -290,8 +294,9 @@ export const simplifyRatio: QuestionFamily<SimplifyValues> = {
     const first = unitText(v, v.bigFirst ? v.big : v.small, v.bigFirst), second = unitText(v, v.bigFirst ? v.small : v.big, !v.bigFirst);
     return np5Card(template, {
       ask: [t(`Write ${first} to ${second} as a ratio in its simplest form.`)],
+      // The unit change comes first, under the question: the table needs the changed amount.
+      first: [line(String(v.big), s === "p" ? "p" : ` ${s}`, `${unitText(v, v.big, true)} =`)],
       table: tbl([s, s]),
-      lines: [line(String(v.big), s === "p" ? "p" : ` ${s}`, `${unitText(v, v.big, true)} =`)],
       answers,
     });
   },
@@ -423,7 +428,8 @@ export const compareRatio: QuestionFamily<CompareValues> = {
         ask: [t(said), t(`Write down the ratio of the number of ${thing} ${x} has to the number of ${thing} ${y} has.`)],
         lines: [t(`Give ${A} 1 part.`), line(String(v.m), " parts", `${B}:`)],
         frame: [t(`Who has more ${thing}? Give the other person 1 part.`)],
-        answers: [line(ans)],
+        // Labelled, so the parts above read as working and the ratio as the answer; the label names no one (the order is the pupil's).
+        answers: [line(ans, "", "Ratio:")],
       });
     }
     if (v.level === 2) {
@@ -436,7 +442,7 @@ export const compareRatio: QuestionFamily<CompareValues> = {
           : [t(`${A}, ${B} and ${C} each have some ${thing}.`), t(`${B} has ${TIMES[v.m]} as many ${thing} as ${A}. ${second}`), t(`Write down the ratio of the number of ${thing} ${A} has to the number ${B} has to the number ${C} has.`)],
         lines: [t(`Give ${A} 1 part.`), line(String(b), " parts", `${B}:`), line(String(c), " parts", `${C}:`)],
         frame: [t(`Give ${A} 1 part first.`)],
-        answers: [line(ans)],
+        answers: [line(ans, "", "Ratio:")],
       });
     }
     const [x, y, intro, name, word] = PAIRS[v.pair];
