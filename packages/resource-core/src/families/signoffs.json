@@ -3780,5 +3780,158 @@
       "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-19"
     },
     "forTim": []
+  },
+  "np15.01-direct-or-inverse": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "claude-opus-5-5, 2026-12-19"
+    },
+    "forTim": []
+  },
+  "np15.03-proportion-formula": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 10
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "claude-opus-5-5, 2026-12-19"
+    },
+    "forTim": []
+  },
+  "np15.04-inverse-problems": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "claude-opus-5-5, 2026-12-19"
+    },
+    "forTim": []
+  },
+  "np15.05-exchange-rate": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-19"
+    },
+    "forTim": []
+  },
+  "np15.05-pay": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-19"
+    },
+    "forTim": []
+  },
+  "np15.06-mixing": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-19"
+    },
+    "forTim": []
+  },
+  "np15.07-combine-ratios": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 19,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-19"
+    },
+    "forTim": []
+  },
+  "np15.08-offers": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 0,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-19"
+    },
+    "forTim": []
+  },
+  "np15.10-fraction-ratio": {
+    "version": 1,
+    "date": "2026-12-19",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 19,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-19"
+    },
+    "forTim": []
   }
 }

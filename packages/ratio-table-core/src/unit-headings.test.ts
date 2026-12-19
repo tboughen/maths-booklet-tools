@@ -48,3 +48,19 @@ describe("money columns (NP17 sign-off, 14 Dec 2026)", () => {
     expect(renderRatioSvg(d, "pupil")).not.toContain("13.90");
   });
 });
+
+describe("two-place columns (NP15 exchange rates, 19 Dec 2026)", () => {
+  it("print decimals to 2 places and whole numbers whole, keep the saved values, and save only true", () => {
+    const d = createRatioTable({ columns: ["£", "Euros"], table: [["1", "1.9"], ["480", "[912]"], ["45.5", "[86.45]"], ["2", "[820.6]"]] }).document;
+    d.headings[0].twoPlaces = true;
+    d.headings[1].twoPlaces = true;
+    const svg = renderRatioSvg(d, "answer");
+    for (const v of ["1.90", "820.60", "45.50", "86.45", ">480<", ">912<", ">1<"]) expect(svg).toContain(v.startsWith(">") ? v : `>${v}<`);
+    expect(svg).not.toContain("480.00");
+    expect(d.rows.map((r) => r.cells[1])).toEqual([{ kind: "number", value: "1.9" }, { kind: "hidden", value: "912" }, { kind: "hidden", value: "86.45" }, { kind: "hidden", value: "820.6" }]);
+    expect(renderRatioSvg(d, "pupil")).not.toContain("820.60");
+    const saved = createRatioTable({ headings: [{ text: "£", italic: false, direction: "none", twoPlaces: true }, { text: "Yen", italic: false, direction: "none", twoPlaces: false }], table: [["1", "188"]] } as never).document;
+    expect(saved.headings[0].twoPlaces).toBe(true);
+    expect("twoPlaces" in saved.headings[1] && saved.headings[1].twoPlaces !== undefined).toBe(false);
+  });
+});

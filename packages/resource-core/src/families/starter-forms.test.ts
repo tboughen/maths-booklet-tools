@@ -40,6 +40,9 @@ const NO_FORM: Record<string, number[]> = {
   "elc2.take-away": [1],
   "elc2.how-many-more": [1, 2],
   "elc2.add-or-take": [1],
+  // NP15 (19 Dec 2026): level 1 circles direct or inverse for three situations; its card has no working space or help
+  // to take away, so the starter form is the card itself.
+  "np15.01-direct-or-inverse": [1],
 };
 /** Levels where only some seeds have the form (np3.03 level 4: a line worth 0.05 an interval has 20 intervals). */
 const SOME_SEEDS: Record<string, number[]> = { "np3.03-number-line": [4] };
