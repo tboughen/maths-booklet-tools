@@ -5,7 +5,7 @@
  */
 import type { Features } from "../engine/family";
 import { add, answerText, div, frac, mul, sub, type Fraction } from "../engine/fraction";
-import { decimalOf, examFamily, line, signed, type Shown } from "./exam-helpers";
+import { decimalOf, examFamily, line, NB, signed, type Shown } from "./exam-helpers";
 
 /** "3*x* − 2", "−*x* + 4", "5*x*": a linear expression in x. */
 function lin(m: number, c: number, x = "*x*"): string {
@@ -69,8 +69,8 @@ export const lineEquation = examFamily<LineValues>({
   key: (v) => `${v.level}|${v.m}|${v.c}|${v.level >= 2 ? v.x1 : ""}|${v.level === 3 ? v.x2 : ""}`,
   features: (v): Features => ({ level: v.level }),
   show(v): Shown {
-    const pt = (x: number) => `(${signed(x)}, ${signed(v.m * x + v.c)})`;
-    if (v.level === 1) return { ask: `A straight line has gradient ${signed(v.m)} and passes through the point (0, ${signed(v.c)}). Find an equation of the line.`, answer: line(lineEquation.answer(v)) };
+    const pt = (x: number) => `(${signed(x)},${NB}${signed(v.m * x + v.c)})`;
+    if (v.level === 1) return { ask: `A straight line has gradient ${signed(v.m)} and passes through the point (0,${NB}${signed(v.c)}). Find an equation of the line.`, answer: line(lineEquation.answer(v)) };
     if (v.level === 2) return { ask: `A straight line has gradient ${signed(v.m)} and passes through the point ${pt(v.x1)}. Find an equation of the line.`, answer: line(lineEquation.answer(v)) };
     return { ask: `A straight line passes through the points ${pt(v.x1)} and ${pt(v.x2)}. Find an equation of the line.`, full: [line(signed(v.m), "", "Gradient =")], answer: line(lineEquation.answer(v)) };
   },
@@ -231,6 +231,7 @@ export const simultaneousLinear = examFamily<SimValues>({
     if (v.x === 0 || v.y === 0 || v.x === v.y) out.push("Two different non-zero answers.");
     if (v.a * v.d - v.b * v.c === 0) out.push("One solution.");
     if (v.level === 2 && v.b === v.d) out.push("The y terms differ.");
+    if (v.level === 2 && v.d === -v.b) out.push("Not opposite y terms (that is level 1's adding).");
     if (v.level === 3 && (v.a === v.c || Math.abs(v.b) === Math.abs(v.d))) out.push("Needs a multiplication first.");
     if (Math.abs(v.a * v.x + v.b * v.y) > 60 || Math.abs(v.c * v.x + v.d * v.y) > 60) out.push("Small right-hand sides.");
     return out;
@@ -293,7 +294,7 @@ function inequalityFamily(both: boolean) {
       if (!both) {
         if (level === 1) { const one = r.chance(0.5); const a = one ? 1 : r.int(2, 6), b = one ? r.int(-9, 9) : 0; return { level, a, b, c: a * k + b, d: 0, k, op }; }
         if (level === 2) { const a = r.int(2, 7), b = r.int(-12, 12); return { level, a, b, c: a * k + b, d: 0, k, op }; }
-        const a = r.int(1, 5), b = r.int(-6, 15); return { level, a, b, c: b - a * k, d: 0, k, op };
+        const a = r.int(1, 5), b = r.pick([-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]); return { level, a, b, c: b - a * k, d: 0, k, op };
       }
       if (level === 3) { const a = r.int(2, 5), b = r.int(-5, 5), c = r.int(1, a - 1 || 1); return { level, a, b, c, d: a * (k + b) - c * k, k, op }; }
       const [big, small] = [r.int(3, 9), r.int(1, 6)];
@@ -503,7 +504,7 @@ export const expandBinomials = examFamily<ExpValues>({
   title: "Expanding two brackets with x terms",
   starterForm: true,
   levels: [
-    { level: 1, name: "One bracket starts 2x or 3x", adds: "(2x + 3)(x + 4): the grid's four products, then collect the x terms." },
+    { level: 1, name: "One bracket starts with a number of x", adds: "(2x + 3)(x + 4): the grid's four products, then collect the x terms." },
     { level: 2, name: "With negatives", adds: "(2x + 3)(x − 4) = 2x² − 5x − 12: keep the signs in the grid." },
     { level: 3, name: "Both brackets start with a number of x", adds: "(3x − 2)(2x + 5) = 6x² + 11x − 10." },
   ],

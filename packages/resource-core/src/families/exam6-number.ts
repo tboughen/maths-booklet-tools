@@ -88,7 +88,7 @@ export const subtractDecimals = examFamily<SubValues>({
   levels: [
     { level: 1, name: "Same decimal places", adds: "Line up the points and subtract: 8.45 − 3.72." },
     { level: 2, name: "Different decimal places", adds: "Fill the gap with a zero first: 12.5 − 3.68 = 12.50 − 3.68." },
-    { level: 3, name: "Change from a whole amount", adds: "Change from £10 or £20: 20.00 − 7.36." },
+    { level: 3, name: "Change from a whole amount", adds: "Change from £10, £20 or £50: 20.00 − 7.36." },
   ],
   draw(r, level) {
     if (level === 1) { const a = r.int(300, 2000); return { level, a, b: r.int(100, a - 50), ctx: 0 }; }
@@ -187,7 +187,7 @@ export const estimate = examFamily<EstValues>({
   key: (v) => `${v.level}|${v.a}|${v.b}|${v.c}`,
   features: (v): Features => ({ level: v.level }),
   show(v): Shown {
-    const expr = v.level === 1 ? `${v.a} × ${v.b}` : `{${v.a} × ${v.b}/${v.c}}`;
+    const expr = v.level === 1 ? `${v.a}${NB}×${NB}${v.b}` : `{${v.a} × ${v.b}/${v.c}}`;
     const lead = v.level === 1 ? `${plain(v.A)} × ${plain(v.B)}` : `{${plain(v.A)} × ${plain(v.B)}/${plain(v.C)}}`;
     return { ask: `Work out an estimate for the value of ${expr}`, full: [line(lead, "", "Rounded:")], answer: line(estimate.answer(v)) };
   },
@@ -312,7 +312,13 @@ export const hcfSimple = examFamily<HcfValues>({
     { level: 3, name: "Three numbers", adds: "The biggest factor shared by all three numbers, such as 18, 30 and 42." },
   ],
   draw(r, level) {
-    const h = level === 1 ? r.int(2, 12) : r.int(3, 24), top = level === 1 ? 50 : 120;
+    const top = level === 1 ? 50 : 120;
+    // Now and then (levels 1 and 2) two co-prime numbers, whose HCF is 1 (NP1.08 includes co-prime examples).
+    if (level < 3 && r.chance(0.15)) {
+      const [p, q] = [r.int(4, top), r.int(4, top)];
+      return gcdOf(p, q) === 1 && p !== q ? { level, nums: [p, q].sort((a, b) => a - b) } : null;
+    }
+    const h = level === 1 ? r.int(2, 12) : r.int(3, 24);
     const k = Math.floor(top / h);
     if (k < 3) return null;
     const ms = r.shuffle(Array.from({ length: k - 1 }, (_, i) => i + 2)).slice(0, level === 3 ? 3 : 2);
@@ -321,7 +327,7 @@ export const hcfSimple = examFamily<HcfValues>({
   problems(v) {
     const out: string[] = [];
     const h = v.nums.reduce(gcdOf);
-    if (h === 1) out.push("Not co-prime.");
+    if (h === 1 && v.level === 3) out.push("Three numbers with a common factor.");
     if (v.nums.includes(h)) out.push("The HCF is not one of the numbers.");
     if (new Set(v.nums).size < v.nums.length) out.push("Different numbers.");
     return out;

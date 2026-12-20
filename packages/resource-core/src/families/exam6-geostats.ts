@@ -90,7 +90,7 @@ export const surfaceArea = examFamily<SurfaceValues>({
     if (v.level === 1) {
       const k = 44 / v.s, h = Math.sqrt(v.t * v.t - (v.s / 2) ** 2) * k, S = v.s * k;
       const pic = diagram("solids", {
-        solids: [{ id: "p", type: "pyramid", at: { x: 0, y: 0, z: 0 }, base: [{ x: 0, y: 0 }, { x: S, y: 0 }, { x: S, y: S }, { x: 0, y: S }], apex: { x: S / 2, y: Math.round(Math.min(h, 70) * 100) / 100, z: -S / 2 }, top: 0 }],
+        solids: [{ id: "p", type: "pyramid", at: { x: 0, y: 0, z: 0 }, base: [{ x: 0, y: 0 }, { x: S, y: 0 }, { x: S, y: S }, { x: 0, y: S }], apex: { x: S / 2, y: Math.round(Math.min(Math.max(h, 32), 66) * 100) / 100, z: -S / 2 }, top: 0 }],
         points: [{ id: "m", place: { type: "along", a: "p1", b: "p2", t: 0.5 }, show: "none" }],
         lines: [{ id: "vm", a: "pt", b: "m", style: "dotted" }],
         dims: [
@@ -347,16 +347,15 @@ export const verticalLineChart = examFamily<VlineValues>({
   answer(v) {
     const c = VLINE_CTX[v.ctx];
     if (v.level === 1 || v.level === 3) return String(v.vals[v.ask[0]]);
-    if (v.ask[1] === -1) return c.asWord(c.cats[modeOf(v.vals)]);
+    if (v.ask[1] === -1) return c.cats[modeOf(v.vals)];
     return String(Math.abs(v.vals[v.ask[0]] - v.vals[v.ask[1]]));
   },
   check(v) {
-    const c = VLINE_CTX[v.ctx];
     const doc = vlineEnvelope(v).document;
     const read = doc.series[0].values.map((x) => Number(x.value));
     if (v.level === 3) { let rest = 0; read.forEach((x, i) => { if (i !== v.ask[0]) rest += x; }); return String(sum(v.vals) - rest); }
     if (v.level === 1) return String(read[v.ask[0]]);
-    if (v.ask[1] === -1) { let best = 0; for (let i = 1; i < read.length; i++) if (read[i] > read[best]) best = i; return c.asWord(doc.categories[best]); }
+    if (v.ask[1] === -1) { let best = 0; for (let i = 1; i < read.length; i++) if (read[i] > read[best]) best = i; return doc.categories[best]; }
     const [p, q] = [read[v.ask[0]], read[v.ask[1]]];
     return String(p > q ? p - q : q - p);
   },
@@ -418,6 +417,7 @@ export const multiplicationLaw = examFamily<MultValues>({
     const out: string[] = [];
     if (v.level === 2 && v.kA % 5 && v.nA === 100) out.push("A count in fives out of 100.");
     if (v.level === 3 && v.kA === v.kB) out.push("Two different probabilities.");
+    if (v.level === 1 && OBJECTS[v.nA].name.includes("spinner") && OBJECTS[v.nB].name.includes("spinner")) out.push("Two different kinds of object.");
     return out;
   },
   answer(v) {
@@ -442,11 +442,18 @@ export const multiplicationLaw = examFamily<MultValues>({
   show(v): Shown {
     if (v.level === 1) {
       const A = OBJECTS[v.nA], B = OBJECTS[v.nB];
-      return { ask: `Sam throws a ${A.name} and spins or throws a ${B.name}. Work out the probability that Sam gets ${A.events[v.kA][0]} on the ${A.name.replace(/^fair /, "").replace(/ with .*| numbered .*/, "")} and ${B.events[v.kB][0]} on the ${B.name.replace(/^fair /, "").replace(/ with .*| numbered .*/, "")}.`, answer: line(multiplicationLaw.answer(v)) };
+      // Each object with its own verb: a dice is thrown, a coin flipped, a spinner spun.
+      const verb = (o: { name: string }) => (o.name.includes("spinner") ? "spins" : o.name.includes("coin") ? "flips" : "throws");
+      const short = (o: { name: string }) => (o.name.includes("spinner") ? "spinner" : o.name.includes("coin") ? "coin" : "dice");
+      return { ask: `Sam ${verb(A)} a ${A.name} and ${verb(B)} a ${B.name}. Work out the probability that Sam gets ${A.events[v.kA][0]} on the ${short(A)} and ${B.events[v.kB][0]} on the ${short(B)}.`, answer: line(multiplicationLaw.answer(v)) };
     }
     if (v.level === 2) {
-      const [thing, did, both] = [["a biased spinner", "it landed on 5", "it lands on 5"], ["a biased dice", "it landed on 6", "it lands on 6"], ["a drawing pin", "it landed point up", "it lands point up"]][v.ctx];
-      return { ask: `Kai spun or dropped ${thing} ${v.nA} times. ${did[0].toUpperCase() + did.slice(1)} ${v.kA} times. Kai is going to use ${thing} two more times. Work out an estimate for the probability that ${both} both times.`, answer: line(multiplicationLaw.answer(v)) };
+      const [did, thing, landed, goes, again, both] = [
+        ["spun", "a biased spinner", "landed on 5", "spins", "spin", "it lands on 5"],
+        ["threw", "a biased dice", "landed on a 6", "throws", "throw", "it lands on a 6"],
+        ["dropped", "a drawing pin", "landed point up", "drops", "drop", "it lands point up"],
+      ][v.ctx];
+      return { ask: `Kai ${did} ${thing} ${v.nA} times. It ${landed} on ${v.kA} of these ${again}s. Kai ${goes} ${thing.replace(/^a /, "the ")} two more times. Work out an estimate for the probability that ${both} both times.`, answer: line(multiplicationLaw.answer(v)) };
     }
     const p = dec(frac(v.kA, 10)), q = dec(frac(v.kB, 10));
     const ask = v.ctx === 0 ? "both A and B happen" : "A happens and B does not happen";
