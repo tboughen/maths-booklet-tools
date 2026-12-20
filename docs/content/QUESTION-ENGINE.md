@@ -401,6 +401,32 @@ graph; the quartiles' running totals land on class ends, so the reading is exact
 np17.13-density-two, gm10.11-distance-points and np13.08-reverse-percent. The escape room also uses np17.01-convert-units
 (level 3) and np17.09-inverse-context. They are not yet in FAMILIES: each goes in once its automated sign-off is recorded.
 
+### Exam-first families (20 December 2026)
+
+Tim, 20 Dec 2026: build families exam-first, so the work booklets will need anyway is done before it is needed. These
+25 cover the scheme objectives that the most Edexcel exam parts practise and that had no family (3,703 unique tagged
+parts on 488 objectives: families covered 32% of parts, these take it to about 51%). Each family names its exam parts
+in its comment and makes a one-question card in the retrieval form (`help` full/frame/none, `form` card/part, most
+with a starter form), shared through `families/exam-helpers.ts` (`examFamily`). Tests: `families/exam-families.test.ts`
+(every family: variety, fit, help forms, sets, plus Edexcel parts worked by hand; `EXAM_ONLY=<ids>` runs a few).
+All 25 are signed off (blind Sonnet solver + one Opus reviewer; 15 needed fixes, two or three rounds).
+
+- Number (`exam-number.ts`): np6.05-fdp, np6.07-fraction-of, np6.08-percent-of, np3.08-round-whole, np1.01-multiples,
+  np2.12-written-division, np2.13-order-of-operations, np5.07-ratio-fraction (overlaps `np15.10-fraction-ratio` levels
+  1 and 2; level 4, the form *n* : 1, is a question for Tim), np16.07-fractional-indices, np18.03-growth-decay.
+- Algebra (`exam-algebra.ts`): a1.07-notation, a1.08-collect-like-terms, a2.02-substitute, a2.03-function-machine,
+  a3.02-one-step-equations, a13.17-proof.
+- Statistics, probability, time (`exam-stats.ts`): sp3.04-probability, sp9.02-product-rule, gm1.02-clock-times
+  (digital times only: no clock tool yet), sp7.07-dependent-trees, sp2.01-pictogram, sp8.07-pie-chart-angles,
+  sp10.05-box-plot, sp11.05-histogram (Charts tool), a22.06-graph-transformations.
+- Rules the reviews settled: help lines never print the step the objective teaches (the substituted formula, the
+  working, the second branch): such a step is a labelled answer line, filled only in the answer copy. Every context has
+  believable values (bacteria grow by the hour, apples weigh 80 to 250 g, cinema ages stop at 80). Sweets have
+  flavours, not colours. A fraction index is written `^{2/3}`: `text.ts` raises a braced fraction after `^` whole
+  instead of stacking it.
+- Shadows: 270 more Question Bank links (1,030 in all) to these families, matched from tag reasons by the rule below
+  and checked by an independent reviewer (11 dropped: timetable reads, multi-step parts).
+
 ## Levels on a Model board
 
 Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only
