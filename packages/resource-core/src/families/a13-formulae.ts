@@ -387,15 +387,23 @@ function twiceEquation(v: TwiceValues): string {
 /** Terms in the usual order: positive letter terms, positive numbers, then the rest (3y + 1, 5 − 2y, 3y − 1). */
 const rank = (t: { c: number; v: string }) => (t.c > 0 ? (t.v ? 0 : 1) : t.v ? 2 : 3);
 const tidyTerms = (ts: { c: number; v: string }[]) => exprText([...ts].sort((a, b) => rank(a) - rank(b)));
-function twiceAnswer(v: TwiceValues): string {
+/**
+ * The factorised line X(bottom) = top, the answer's own top and bottom (plain algebra): the answer is {top/bottom}, so
+ * the full and frame help's "x(____) = ____" holds the same two expressions as hidden answers.
+ */
+function twiceParts(v: TwiceValues): { top: string; bottom: string } {
   const { S, k, j, a, b, c } = v;
-  if (v.form === "letters") return `{${tidyTerms([{ c: 1, v: j }, { c: -b, v: "" }])}/${k} - ${c}}`;
+  if (v.form === "letters") return { top: tidyTerms([{ c: 1, v: j }, { c: -b, v: "" }]), bottom: `${k} - ${c}` };
   // bracket: S·X + aS = bX + c  ->  X(S − b) = c − aS.  fraction: S(X + c) = aX + b  ->  X(S − a) = b − cS.
   const top = v.form === "bracket" ? [{ c, v: "" }, { c: -a, v: S }] : [{ c: b, v: "" }, { c: -c, v: S }];
   const n = v.form === "bracket" ? b : a;
   // A top with no positive term is multiplied by −1 above and below: (10 + 5P) over (7 − P), not (−10 − 5P) over (P − 7).
-  if (top.every((t) => t.c <= 0)) return `{${tidyTerms(top.map((t) => ({ c: -t.c, v: t.v })))}/${n} - ${S}}`;
-  return `{${tidyTerms(top)}/${S} - ${n}}`;
+  if (top.every((t) => t.c <= 0)) return { top: tidyTerms(top.map((t) => ({ c: -t.c, v: t.v }))), bottom: `${n} - ${S}` };
+  return { top: tidyTerms(top), bottom: `${S} - ${n}` };
+}
+function twiceAnswer(v: TwiceValues): string {
+  const { top, bottom } = twiceParts(v);
+  return `{${top}/${bottom}}`;
 }
 /** Second method: the answer at test values, put back into the printed equation, makes both sides equal. */
 function solvesEquation(v: TwiceValues): boolean {
@@ -412,7 +420,7 @@ function solvesEquation(v: TwiceValues): boolean {
 
 export const subjectTwice: QuestionFamily<TwiceValues> = {
   id: "a13.16-subject-twice",
-  version: 1,
+  version: 2,
   objective: "A13.16",
   title: "Change the subject: the subject appears twice",
   levels: [
@@ -449,8 +457,10 @@ export const subjectTwice: QuestionFamily<TwiceValues> = {
     const items: Item[] = [text(formOf(template) === "part" ? `${eq}, make ${m(v.X)}` : `Make ${m(v.X)} the subject of ${eq}`)];
     if (starterOf(template)) return card([...items, working(12), answerLine(m(twiceAnswer(v)), "", `${m(v.X)} =`)]);
     const first = v.form === "bracket" ? "Expand the bracket. " : v.form === "fraction" ? `Multiply both sides by the bottom. ` : "";
-    // About 19 mm in the bracket and 22 mm after the equals sign, to write w − 4 and 2 − 5w (sign-off 13 Dec 2026).
-    const frame = text(`${m(v.X)}(${NB.repeat(17)}) = ${NB.repeat(20)}`);
+    // An answer frame (v2): 20 mm blanks or wider (sign-off 13 Dec 2026 asked for about 19 mm and 22 mm, to write
+    // w − 4 and 2 − 5w) holding the factorised line as hidden answers, so the answers copy prints it.
+    const parts = twiceParts(v);
+    const frame = { type: "answerLine", prefix: `${m(v.X)}(`, suffix: "", answer: "", inline: false, blanks: [{ before: "", answer: m(parts.bottom) }, { before: ") =", answer: m(parts.top) }] } as unknown as Item;
     if (help === "full") items.push(text(`${first}Get every ${m(v.X)} term on one side and the rest on the other, then factorise.`), frame);
     if (help === "frame") items.push(frame);
     items.push(working(help === "none" ? 20 : 14), answerLine(m(twiceAnswer(v)), "", `${m(v.X)} =`));
