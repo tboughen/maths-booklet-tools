@@ -492,6 +492,28 @@ ask (plotting, drawing, iteration and subscript objectives left for later). On t
   bounds in a working line are cut, not rounded, and end in "…"; "at least one of these days" names the days; set
   notation (∩, ∪, ′) is printed by the worksheet font; a two-way table level that only reads one cell is too easy, so
   level 3 completes a part-filled table first.
+
+Batch 5 (same day, Tim "continue with the next ~125 objectives"): 25 new families, the first with graphs, charts,
+number lines and Venn diagrams drawn by the tools. On the same 4,601 parts, coverage went from 67.7% to 74.1%; with
+shadow links counted too (parts whose objective has no family of its own but an existing family under another code
+practises the skill, such as transformations under GM5), 75.6%. Tests: `families/exam5-families.test.ts`. All 25
+signed off (14 first time, 6 after one round of fixes, 5 after two).
+
+- Number and algebra (`exam5-number.ts`): np10.03-hcf-prime-factors, np1.14-square-roots, np6.02-simple-percentages,
+  a6.05-brackets-both-sides, a15.06-quadratic-nth-term, a21.04-simultaneous-quadratic.
+- Graphs (`exam5-graphs.ts`): gm5.01-coordinates-first-quadrant, gm5.02-coordinates-four-quadrants,
+  gm5.05-parallel-axes-lines, a12.10-turning-point-graph, a12.11-roots-from-graph, a16.04-region-inequalities,
+  a17.10-area-under-graph.
+- Geometry (`exam5-geo.ts`): gm3.01-rectilinear-area, gm6.01-circle-parts, gm7.01-angles-at-point, gm10.03-sector-area,
+  gm17.05-line-plane-angle, gm17.09-sine-rule-side.
+- Statistics (`exam5-stats.ts`): sp3.02-probability-scale, sp2.02-bar-chart, sp2.06-comparative-bar-chart,
+  sp8.04-frequency-polygon, sp4.04-median-class, sp5.05-venn-probability.
+- Rules the reviews settled: frequency-polygon grids are 2 mm a frequency so every point is on a grid line; a
+  probability scale has plain ends labelled 0, ½, 1; a region's label never sits on a grid line; coordinate letters
+  just under the x-axis move clear of the scale numbers; a chord is "a straight line joining two points on the
+  circumference" (a diameter is a chord); GM6.01 is only centre, radius, diameter, circumference and chord (tangent,
+  arc, sector and segment are GM10.01); sale reductions at most 50%; when a level picks from a few words, the
+  extreme ones (impossible, certain) come up rarely.
 - Shadows: 117 more links (1,594 in all), checked by an independent reviewer (1 moved to another level). Composite
   circle shapes and perimeters of compound shapes in the papers are bigger problems than one card and stay unlinked.
 
