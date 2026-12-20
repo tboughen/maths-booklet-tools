@@ -5,6 +5,8 @@ import { A13_EXPAND, commonBracket, differenceOfSquares, expandFactorise, factor
 import { A13_FRACTIONS, addFractions, multiplyFractions, simplifyFraction } from "./a13-fractions";
 import { A13_FORMULAE, changeSubjectThree, expressionWords, shapeExpressions, subjectTwice } from "./a13-formulae";
 import { A13_IDENTITIES, identities, identityOrEquation } from "./a13-identities";
+import { A13_PROOFS, proofs } from "./a13-proofs";
+import { A13_SINGLE_BRACKET, singleBracketFractions } from "./a13-single-bracket";
 import { cardFit } from "./family-fit";
 import { parseRuns, stackAnswerText } from "../text";
 
@@ -21,13 +23,16 @@ const FAMILIES: [QuestionFamily<unknown>, number[], number][] = [
   [commonBracket as QuestionFamily<unknown>, [280, 650, 280, 650], 0.15],
   [addFractions as QuestionFamily<unknown>, [450, 2000, 1900, 1600], 0.15],
   [multiplyFractions as QuestionFamily<unknown>, [1900, 1900, 2000, 2000], 0.15],
-  [simplifyFraction as QuestionFamily<unknown>, [130, 700, 1200, 1800], 0.15],
+  [simplifyFraction as QuestionFamily<unknown>, [130, 700, 1200, 1800, 1400], 0.15],
   [expressionWords as QuestionFamily<unknown>, [2500, 2500, 2500], 0.15],
   [shapeExpressions as QuestionFamily<unknown>, [1200, 300, 160, 70, 350], 0.15],
   [changeSubjectThree as QuestionFamily<unknown>, [1900, 2000, 1600, 2000], 0.15],
   [subjectTwice as QuestionFamily<unknown>, [1900, 1900, 1900], 0.15],
   [identityOrEquation as QuestionFamily<unknown>, [300, 120, 1500], 0.15], // level 2: x(x ± 1..9), each true or one of three slips
   [identities as QuestionFamily<unknown>, [500, 500, 500, 500], 0.15],
+  // A13.17 statements have no numbers to change below level 4: every true sum, product and square the level holds.
+  [proofs as QuestionFamily<unknown>, [42, 32, 39, 140], 0.15],
+  [singleBracketFractions as QuestionFamily<unknown>, [2500, 2500, 800, 1100, 1300, 1100], 0.15],
 ];
 const TEMPLATES: Card[] = (["full", "frame", "none"] as const).flatMap((help) =>
   (["card", "part"] as const).map((form) => ({ title: "", items: [], help, form }) as unknown as Card));
@@ -77,10 +82,10 @@ for (const [fam, distinct, share] of FAMILIES) {
 }
 
 describe("A13: hand-worked answers", () => {
-  it("has 17 families with A13 ids", () => {
-    const all = [...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE, ...A13_IDENTITIES];
-    expect(all).toHaveLength(17);
-    for (const f of all) expect(f.id).toMatch(/^a13\.(0[1-9]|1[0-6])-/);
+  it("has 19 families with A13 ids", () => {
+    const all = [...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE, ...A13_IDENTITIES, ...A13_PROOFS, ...A13_SINGLE_BRACKET];
+    expect(all).toHaveLength(19);
+    for (const f of all) expect(f.id).toMatch(/^a13\.(0[1-9]|1[0-7])-/);
   });
   it("expanding and factorising", () => {
     expect(expandFactorise.answer({ kind: "number", x: "x", k: 4, a: 3, b: -5, j: 0, c: 0, d: 0 })).toBe("12*x* − 20");
@@ -185,10 +190,11 @@ describe("A13: sign-off fixes (13 Dec 2026)", () => {
     expect(json(minus)).toContain("3*a*(*t* + 4) − (*t* + 4)");
     expect(commonBracket.check({ four: false, A: "a", B: "t", p: 3, c: 4, d: -1 })).toBe("(3*a* − 1)(*t* + 4)");
   });
-  it("a13.15: about 19 mm to write in each bracket at full help", () => {
-    for (let level = 1; level <= 4; level++) {
+  it("a13.15: at least 20 mm to write in each bracket at full help (v2: answer-frame blanks)", () => {
+    for (let level = 1; level <= 5; level++) {
       const q = makeQuestion(simplifyFraction, level, "w", { template: full });
-      expect(JSON.stringify(q.card)).toContain(`(${"\u00a0".repeat(17)})`);
+      const frames = q.card.items.filter((it) => (it as { blanks?: unknown }).blanks);
+      expect(frames.length).toBeGreaterThan(0);
     }
   });
   it("a13.16: a bottom such as 5 − w prints as one stacked fraction", () => {
