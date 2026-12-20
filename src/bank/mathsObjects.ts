@@ -1,132 +1,98 @@
-import type { DiagramDocumentV1, GridSize } from "../../packages/graph-core/src/types";
 import type { Stroke } from "./annotations";
+import { isKind, kindDef, thingFrom, type Geometry, type MathsCore, type Thing } from "./mathsKinds";
+
+export { DEFAULT_GRID, GRID_PRESETS, GRID_SQUARES, GRID_STEPS, gridDocument, gridSpecFrom, KIND_ORDER, KINDS, isKind, kindDef, sameThing, thingFrom } from "./mathsKinds";
+export type { Field, FieldValue, Geometry, GridSpec, KindDef, MathsCore, ObjectKind, Thing } from "./mathsKinds";
 
 /** Page units (PDF points) in a millimetre, as annotations.ts has it (kept here so neither module needs the other first). */
 const PT_PER_MM = 72 / 25.4;
 
 /**
- * Maths objects on the board (Tim, 19 Dec 2026, docs/tools/PRESENT-MATHS-OBJECTS.md): a coordinate grid dropped from
- * the rail's Maths button is one object, drawn by graph-core exactly as the Diagram Builder draws it, at printed size.
- * It lives in the page's ink list as a stroke of kind "object", so undo, saving per class and Clear all work as for
- * ink, but the eraser never touches it. Its two points are its box's corners; `object.origin` is where its axes cross.
+ * Maths objects on the board (Tim, 19-20 Dec 2026, docs/tools/PRESENT-MATHS-OBJECTS.md): a coordinate grid, number
+ * line, squared or dotty paper, table, bar model or Venn diagram dropped from the rail's Maths button is one object,
+ * drawn by the Diagram Builder's renderer at printed size (src/bank/mathsKinds.ts). It lives in the page's ink list as
+ * a stroke of kind "object", so undo, saving per class and Clear all work as for ink, but the eraser never touches
+ * it. Its two points are its box's corners; `object.origin` is the point its writing is measured from (a grid's
+ * axes crossing; otherwise its top-left).
  *
- * Writing belongs to a grid when the stroke starts on it (`on` names the grid): it moves, copies and goes with the
- * grid. Changing a grid's settings keeps its origin where it is, so writing stays on its coordinates while the scale
- * is the same, and stays exactly as drawn when the scale changes. Nothing is ever recalculated.
+ * Writing belongs to an object when the stroke starts on it (`on` names the object): it moves, copies and goes with
+ * the object. Changing an object's settings keeps its origin where it is, so writing stays exactly as drawn.
+ * Nothing is ever recalculated.
  */
-export interface GridSpec {
-  /** Axis ends in axis units; each range contains 0, where the axes cross. */
-  xMin: number; xMax: number; yMin: number; yMax: number;
-  /** What each 1 cm square is worth on both axes. */
-  step: number;
-  grid: GridSize;
-  /** False draws plain 1 cm squares with no axes or numbers. */
-  axes: boolean;
-  origin: "O" | "0";
-}
-export interface MathsObject { kind: "grid"; spec: GridSpec; /** Where the axes cross, in page units. */ origin: [number, number] }
+export type MathsObject = Thing & { /** Where its writing is measured from, in page units. */ origin: [number, number] };
 
-export const GRID_STEPS = [0.5, 1, 2, 5, 10] as const;
-/** graph-core's own limits: up to 18 squares across and 26 down. */
-export const GRID_SQUARES = { x: 18, y: 26 } as const;
-/** Tim, 19 Dec 2026: square, −5 to 5 on both axes, x and y labelled (graph-core's DEFAULT_DOCUMENT). */
-export const DEFAULT_GRID: GridSpec = { xMin: -5, xMax: 5, yMin: -5, yMax: 5, step: 1, grid: "1cm", axes: true, origin: "O" };
-export const GRID_PRESETS: { id: string; name: string; spec: GridSpec }[] = [
-  { id: "four", name: "Four quadrants", spec: DEFAULT_GRID },
-  { id: "first", name: "First quadrant", spec: { ...DEFAULT_GRID, xMin: 0, xMax: 10, yMin: 0, yMax: 10 } },
-  { id: "tens", name: "−10 to 10", spec: { ...DEFAULT_GRID, xMin: -10, xMax: 10, yMin: -10, yMax: 10, step: 2 } },
-  { id: "sketch", name: "Sketch axes", spec: { ...DEFAULT_GRID, grid: "none" } },
-  { id: "plain", name: "Plain 1 cm squares", spec: { ...DEFAULT_GRID, axes: false } },
-];
-export const sameSpec = (a: GridSpec, b: GridSpec) => JSON.stringify(gridSpecFrom(a)) === JSON.stringify(gridSpecFrom(b));
-
-const GRIDS: readonly GridSize[] = ["1cm", "5mm", "2mm", "none"];
-const num = (v: unknown) => typeof v === "number" && Number.isFinite(v) ? v : NaN;
-/** A sound spec from anything (a saved default, a record from another computer), or undefined. Ranges snap to whole squares. */
-export function gridSpecFrom(value: unknown): GridSpec | undefined {
-  const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
-  const step = num(v.step);
-  if (!(GRID_STEPS as readonly number[]).includes(step) || !GRIDS.includes(v.grid as GridSize) || typeof v.axes !== "boolean" || (v.origin !== "O" && v.origin !== "0")) return undefined;
-  const squares = (low: unknown, high: unknown, most: number): [number, number] | undefined => {
-    const lo = num(low), hi = num(high);
-    if (Number.isNaN(lo) || Number.isNaN(hi)) return undefined;
-    let neg = Math.max(0, Math.round(-Math.min(0, lo) / step)), pos = Math.max(0, Math.round(Math.max(0, hi) / step));
-    if (neg + pos < 2) pos = 2 - neg;
-    if (neg + pos > most) { const k = most / (neg + pos); neg = Math.floor(neg * k); pos = most - neg; }
-    return [neg, pos];
-  };
-  const x = squares(v.xMin, v.xMax, GRID_SQUARES.x), y = squares(v.yMin, v.yMax, GRID_SQUARES.y);
-  if (!x || !y) return undefined;
-  const clean = (n: number) => Math.round(n * 1000) / 1000 || 0;
-  // A plain grid has no axes, so sketch axes (no squares) would leave nothing at all.
-  const grid = v.axes === false && v.grid === "none" ? "1cm" : v.grid as GridSize;
-  return { xMin: clean(-x[0] * step), xMax: clean(x[1] * step), yMin: clean(-y[0] * step), yMax: clean(y[1] * step), step, grid, axes: v.axes, origin: v.origin };
-}
-
-/** The graph-core document a grid is drawn from: no plotted objects, only the grid, axes and numbers. */
-export function gridDocument(spec: GridSpec): DiagramDocumentV1 {
-  const axis = (lo: number, hi: number) => ({ negativeSquares: Math.round(-lo / spec.step), positiveSquares: Math.round(hi / spec.step), unitsPerSquare: spec.step });
-  return { version: 1, axes: { x: axis(spec.xMin, spec.xMax), y: axis(spec.yMin, spec.yMax) }, ...(spec.grid === "1cm" ? {} : { grid: spec.grid }), ...(spec.axes ? {} : { axesHidden: true as const }), ...(spec.origin === "0" ? { originLabel: "0" as const } : {}), objects: [] };
-}
-
-type GraphCore = typeof import("./graphCoreLazy");
-let corePromise: Promise<GraphCore | undefined> | undefined, core: GraphCore | undefined;
-/** graph-core is loaded the first time a grid is needed, so pages without grids stay light. A failed load (a network
- *  blip) is tried again next time, and grids show as frames meanwhile. */
-export function loadGraphCore(): Promise<GraphCore | undefined> {
-  corePromise ??= import("./graphCoreLazy").then(m => (core = m)).catch((error: unknown) => {
+let corePromise: Promise<MathsCore | undefined> | undefined, core: MathsCore | undefined;
+/** The renderers load the first time an object is needed, so pages without them stay light. A failed load (a
+ *  network blip) is tried again next time, and objects show as frames meanwhile. */
+export function loadMathsCore(): Promise<MathsCore | undefined> {
+  corePromise ??= import("./mathsCoreLazy").then(m => (core = m)).catch((error: unknown) => {
     corePromise = undefined;
-    console.warn("Coordinate grids could not load", error);
+    console.warn("Maths objects could not load", error);
     return undefined;
   });
   return corePromise;
 }
-export const graphCore = () => core;
+export const mathsCore = () => core;
 
-/** A grid's size and where its axes cross, in millimetres from its top-left corner. */
-export interface GridGeometry { w: number; h: number; ox: number; oy: number }
-const sizes = new Map<string, GridGeometry>(), images = new Map<string, string>();
-export function gridSize(c: GraphCore, spec: GridSpec): GridGeometry {
-  const key = JSON.stringify(spec), known = sizes.get(key);
-  if (known) return known;
-  const m = c.getExportMetrics(gridDocument(spec)), o = c.coordinateToSvg({ x: 0, y: 0 }, m.layout), mm = 10 / (m.width / m.widthCm);
-  const size = { w: m.widthCm * 10, h: m.heightCm * 10, ox: o.x * mm, oy: o.y * mm };
-  sizes.set(key, size);
-  return size;
-}
-/** The grid as graph-core draws it, as an image for the ink layer. */
-export function gridImage(c: GraphCore, spec: GridSpec): string {
-  const key = JSON.stringify(spec), known = images.get(key);
-  if (known) return known;
-  const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(c.renderDiagramSvg(gridDocument(spec)).replace(/^<\?xml[^>]*>\s*/, ""))}`;
+const sizes = new Map<string, Geometry>(), images = new Map<string, string | undefined>();
+const keyOf = (thing: Thing) => `${thing.kind}:${JSON.stringify(thing.spec)}`;
+/** The object's picture as an image for the ink layer, or undefined if it cannot be drawn. */
+export function objectImage(c: MathsCore, thing: Thing): string | undefined {
+  const key = keyOf(thing);
+  if (images.has(key)) return images.get(key);
+  const svg = kindDef(thing.kind).svg(c, thing.spec), url = svg && `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   images.set(key, url);
   return url;
 }
+/** A sound object that its renderer can also draw (some checks, such as labels crowding at a print width, belong to
+ * the renderer alone); before the renderers load, a sound spec is enough. */
+export function drawable(kind: unknown, spec: unknown): Thing | undefined {
+  const thing = thingFrom(kind, spec), c = core;
+  return thing && (!c || objectImage(c, thing)) ? thing : undefined;
+}
+const LENGTH = /^([\d.]+)(mm|cm)$/;
+const mm = (v: string | undefined) => { const m = v && LENGTH.exec(v); return m ? Number(m[1]) * (m[2] === "cm" ? 10 : 1) : 40; };
+/** Its printed size and measuring point, in millimetres from its top-left corner. */
+export function objectSize(c: MathsCore, thing: Thing): Geometry {
+  const key = keyOf(thing), known = sizes.get(key);
+  if (known) return known;
+  const def = kindDef(thing.kind);
+  let size: Geometry;
+  if (def.size) size = def.size(c, thing.spec);
+  else {
+    const svg = def.svg(c, thing.spec) ?? "";
+    size = { w: mm(/<svg[^>]* width="([^"]+)"/.exec(svg)?.[1]), h: mm(/<svg[^>]* height="([^"]+)"/.exec(svg)?.[1]), ox: 0, oy: 0 };
+  }
+  sizes.set(key, size);
+  return size;
+}
+/** The object's kind and settings, if it is a sound object. */
+export const thingOf = (stroke: Stroke): Thing | undefined => stroke.object && thingFrom(stroke.object.kind, stroke.object.spec);
 
 const finitePair = (p: unknown) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
 /** A maths object with its box (two corners) and settings; anything else on the layer is writing. */
-export const isObject = (s: Stroke) => s.kind === "object" && !!s.object && s.points.length === 2 && s.points.every(finitePair) && finitePair(s.object.origin);
+export const isObject = (s: Stroke) => s.kind === "object" && !!s.object && isKind(s.object.kind) && s.points.length === 2 && s.points.every(finitePair) && finitePair(s.object.origin);
 /** The page ink without the objects, for everything that only deals with writing. */
 export const inkOnly = (strokes: Stroke[]) => strokes.some(isObject) ? strokes.filter(s => !isObject(s)) : strokes;
 
 let made = 0;
 const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}-${made++}`;
 
-/** A grid stroke placed so its axes cross at `origin` (page units). */
-export function gridStroke(size: GridGeometry, spec: GridSpec, origin: [number, number], id = newId("o")): Stroke {
+/** An object stroke placed so its measuring point is at `origin` (page units). */
+export function objectStroke(size: Geometry, thing: Thing, origin: [number, number], id = newId("o")): Stroke {
   const k = PT_PER_MM, x = origin[0] - size.ox * k, y = origin[1] - size.oy * k;
-  return { id, kind: "object", colour: "#000000", size: 0, scale: 1, points: [[x, y], [x + size.w * k, y + size.h * k]], object: { kind: "grid", spec, origin } };
+  return { id, kind: "object", colour: "#000000", size: 0, scale: 1, points: [[x, y], [x + size.w * k, y + size.h * k]], object: { ...thing, origin } as MathsObject };
 }
-/** A new grid centred on a point, kept on the page where it fits. */
-export function placeGrid(size: GridGeometry, spec: GridSpec, centre: [number, number], page: { width: number; height: number }): Stroke {
+/** A new object centred on a point, kept on the page where it fits. */
+export function placeObject(size: Geometry, thing: Thing, centre: [number, number], page: { width: number; height: number }): Stroke {
   const k = PT_PER_MM, w = size.w * k, h = size.h * k;
   const fit = (c: number, half: number, span: number) => span < 2 * half ? span / 2 : Math.max(half, Math.min(span - half, c));
   const cx = fit(centre[0], w / 2, page.width), cy = fit(centre[1], h / 2, page.height);
-  return gridStroke(size, spec, [cx - w / 2 + size.ox * k, cy - h / 2 + size.oy * k]);
+  return objectStroke(size, thing, [cx - w / 2 + size.ox * k, cy - h / 2 + size.oy * k]);
 }
-/** The grid with new settings, its axes still crossing at the same place, so its writing keeps its coordinates. */
-export function respec(stroke: Stroke, size: GridGeometry, spec: GridSpec): Stroke {
-  return stroke.object ? gridStroke(size, spec, stroke.object.origin, stroke.id) : stroke;
+/** The object with new settings, its measuring point where it was, so its writing stays as drawn. */
+export function respec(stroke: Stroke, size: Geometry, thing: Thing): Stroke {
+  return stroke.object ? objectStroke(size, thing, stroke.object.origin, stroke.id) : stroke;
 }
 
 const inBox = (s: Stroke, [x, y]: [number, number]) => {
@@ -155,7 +121,7 @@ export function rebind(strokes: Stroke[], ids: ReadonlySet<string>): Stroke[] {
   const next = strokes.map(s => { if (!ids.has(s.id) || isObject(s)) return s; const b = bind(strokes.filter(o => o.id !== s.id), s); if (b !== s) changed = true; return b; });
   return changed ? next : strokes;
 }
-/** A chosen grid takes its writing with it. */
+/** A chosen object takes its writing with it. */
 export function withBound(strokes: Stroke[], ids: Iterable<string>): Set<string> {
   const chosen = new Set(ids), grids = new Set(strokes.filter(s => isObject(s) && chosen.has(s.id)).map(s => s.id));
   if (grids.size) for (const s of strokes) if (s.on && grids.has(s.on)) chosen.add(s.id);
@@ -207,18 +173,18 @@ export function keepOnPage(strokes: Stroke[], ids: ReadonlySet<string>, page: { 
     ...(s.shape ? { shape: { ...s.shape, v: s.shape.v.map(move) } } : {}), ...(s.object ? { object: { ...s.object, origin: move(s.object.origin) } } : {}) });
 }
 
-/** Half squares (Tim, 19 Dec 2026): straight lines on a grid snap to the nearest crossing or midpoint within 2 mm. */
-const HALF = 5, SNAP_MM = 2;
-export function gridSnap(strokes: Stroke[], point: [number, number]): [number, number] {
-  const grid = objectAt(strokes, point);
-  if (!grid?.object || grid.object.spec.grid === "none") return point;
-  const k = PT_PER_MM, [ox, oy] = grid.object.origin, mx = (point[0] - ox) / k, my = (point[1] - oy) / k;
-  const sx = Math.round(mx / HALF) * HALF, sy = Math.round(my / HALF) * HALF;
-  return Math.hypot(mx - sx, my - sy) <= SNAP_MM ? [ox + sx * k, oy + sy * k] : point;
+/** Straight lines snap to an object's points (a grid's half squares, paper's crossings and dots) within 2 mm. */
+const SNAP_MM = 2;
+export function objectSnap(strokes: Stroke[], point: [number, number]): [number, number] {
+  const found = objectAt(strokes, point), thing = found && thingOf(found), snap = thing && kindDef(thing.kind).snap;
+  if (!found?.object || !thing || !snap) return point;
+  const k = PT_PER_MM, [ox, oy] = found.object.origin, mx = (point[0] - ox) / k, my = (point[1] - oy) / k;
+  const to = snap(thing.spec, [mx, my]);
+  return to && Math.hypot(mx - to[0], my - to[1]) <= SNAP_MM ? [ox + to[0] * k, oy + to[1] * k] : point;
 }
 
-/** Sent by the rail's Maths button: the page in the middle of the view drops this grid there. */
+/** Sent by the rail's Maths button: the page in the middle of the view drops this object there. */
 export const MATHS_EVENT = "qb-maths-object";
-export interface MathsDrop { spec: GridSpec; x: number; y: number }
-/** Sent by a grid's card: "Use as my default" (the pen keeps it with the pens). */
-export const GRID_DEFAULT_EVENT = "qb-grid-default";
+export type MathsDrop = Thing & { x: number; y: number };
+/** Sent by an object's card: "Use as my default" (the pen keeps it with the pens). */
+export const MATHS_DEFAULT_EVENT = "qb-maths-default";

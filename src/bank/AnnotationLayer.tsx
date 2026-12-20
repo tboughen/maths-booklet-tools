@@ -11,8 +11,8 @@ import { penProbe } from "./penProbe";
 import { wetInk, type WetInk } from "./wetInk";
 import { delegatedInk, trailColour, type DelegatedInk } from "./delegatedInk";
 import { TRAIL_WIDTH } from "./inkShape";
-import { besideOffset, bind, clearWriting, copies, deleteObject, graphCore, gridImage, gridSize, gridSnap, gridSpecFrom, isObject, keepOnPage, loadGraphCore, objectAt, placeGrid, rebind, respec, withBound, GRID_DEFAULT_EVENT, MATHS_EVENT, type GridSpec, type MathsDrop } from "./mathsObjects";
-import { GridOptions } from "./GridOptions";
+import { besideOffset, bind, clearWriting, copies, deleteObject, drawable, isKind, isObject, keepOnPage, kindDef, loadMathsCore, mathsCore, objectAt, objectImage, objectSize, objectSnap, placeObject, rebind, respec, thingOf, withBound, MATHS_DEFAULT_EVENT, MATHS_EVENT, type MathsDrop, type Thing } from "./mathsObjects";
+import { ObjectOptions } from "./ObjectOptions";
 
 export interface AnnotationSettings {
   tool: AnnotationTool;
@@ -112,7 +112,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
   // A page with a grid on it loads graph-core to draw it (once for the whole site).
   const [, setCoreReady] = useState(0);
   const hasObjects = strokes.some(isObject);
-  useEffect(() => { if (hasObjects && !graphCore()) void loadGraphCore().then(() => setCoreReady(n => n + 1)); }, [hasObjects]);
+  useEffect(() => { if (hasObjects && !mathsCore()) void loadMathsCore().then(() => setCoreReady(n => n + 1)); }, [hasObjects]);
   useEffect(() => { if (!selecting) setChosen(c => c.size ? new Set() : c); }, [selecting]);
   // Choosing ink here lets go of ink chosen on another page; Delete or Backspace removes what is chosen.
   useEffect(() => {
@@ -286,10 +286,12 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // The Maths button drops a grid at printed size in the middle of the view, on the page nearest the middle. The
     // pen stays as it was, so the teacher carries on writing (Tim, 19 Dec 2026: the card stays shut on a drop).
     const dropMaths = (event: Event) => {
-      const { spec, x: cx, y: cy } = (event as CustomEvent<MathsDrop>).detail, core = graphCore();
-      if (!core || nearestLayer(cx, cy) !== el) return;
+      const { x: cx, y: cy, ...sent } = (event as CustomEvent<MathsDrop>).detail, core = mathsCore();
+      // A saved default the renderer cannot draw drops the kind's own default instead of an empty frame.
+      const thing = drawable(sent.kind, sent.spec) ?? (isKind(sent.kind) ? drawable(sent.kind, kindDef(sent.kind).fallback) : undefined);
+      if (!core || !thing || nearestLayer(cx, cy) !== el) return;
       const { strokes: existing, onCommit: commit, scale: z, width, height } = live.current, scale = z || 1, rect = el.getBoundingClientRect();
-      commit([...existing, placeGrid(gridSize(core, spec), spec, [(cx - rect.left) / scale, (cy - rect.top) / scale], { width, height })]);
+      commit([...existing, placeObject(objectSize(core, thing), thing, [(cx - rect.left) / scale, (cy - rect.top) / scale], { width, height })]);
     };
     window.addEventListener(MATHS_EVENT, dropMaths);
     // Ctrl+V puts the copy on the page nearest the middle of the window: in the same place on another page, or a
@@ -370,7 +372,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     // or upright within 5°, as before.
     const ruledLine = (start: Point, end: Point): [number, number][] => {
       const all = live.current.strokes, level = snapLevel(start, end);
-      return objectAt(all, start) ? [gridSnap(all, start), gridSnap(all, level)] : [start, level];
+      return objectAt(all, start) ? [objectSnap(all, start), objectSnap(all, level)] : [start, level];
     };
     const holdStill = () => { clearTimeout(hold); hold = window.setTimeout(snap, HOLD_MS); };
     const move = (event: PointerEvent) => {
@@ -549,7 +551,7 @@ export function AnnotationLayer({ strokes, width, height, scale, active, setting
     {draft?.tool === "erase" && draft.at && draft.type !== "mouse" && <EraserMark at={draft.at} scale={scale || 1}/>}
     <g className="qb-ink-laser">{trails.map(trail => <path key={trail.id} d={strokePath(trail.points.map(p => [p[0], p[1]]))} stroke="#ff2a2a" strokeWidth={5 / Math.max(scale, 0.01)} fill="none" strokeLinecap="round" strokeLinejoin="round"/>)}</g>
   </svg>{active && !dryOnly && <canvas ref={wetCanvas} className="qb-wet-ink" aria-hidden="true"/>}</div>
-  {selecting && !draft && cardFor && <GridCard grid={cardFor} strokes={strokes} page={{ width, height }} onCommit={onCommit} onChoose={setChosen}/>}</>;
+  {selecting && !draft && cardFor && <ObjectCard grid={cardFor} strokes={strokes} page={{ width, height }} onCommit={onCommit} onChoose={setChosen}/>}</>;
 }
 
 /** The live stroke is on the wet ink canvas from start to lift, whenever the layer has one. */
@@ -609,25 +611,25 @@ const InkPath = memo(function InkPath({ stroke }: { stroke: Stroke }) {
   return <path d={penOutline(stroke.points, stroke.size, stroke.scale)} fill={stroke.colour} stroke={stroke.colour} strokeWidth={0.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>;
 });
 
-/** A maths object as graph-core draws it, at printed size in its box; a faint frame until graph-core has loaded. */
+/** A maths object as its renderer draws it, at printed size in its box; a faint frame until the renderers have loaded. */
 function MathsObjectView({ stroke }: { stroke: Stroke }) {
-  const core = graphCore(), spec = gridSpecFrom(stroke.object?.spec);
+  const core = mathsCore(), thing = thingOf(stroke), src = core && thing && objectImage(core, thing);
   const [[x0, y0], [x1, y1]] = stroke.points, x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
-  if (!core || !spec) return <rect x={x} y={y} width={w} height={h} fill="none" stroke="#c8d4e2" strokeDasharray="4 3" data-object="grid"/>;
-  return <image href={gridImage(core, spec)} x={x} y={y} width={w} height={h} preserveAspectRatio="none" data-object="grid"/>;
+  if (!src) return <rect x={x} y={y} width={w} height={h} fill="none" stroke="#c8d4e2" strokeDasharray="4 3" data-object={stroke.object?.kind}/>;
+  return <image href={src} x={x} y={y} width={w} height={h} preserveAspectRatio="none" data-object={stroke.object?.kind}/>;
 }
 
 /**
- * A chosen grid's card, just above it: its settings (presets and More settings, changed in place with undo), Copy (an
- * exact copy beside it, writing included), Clear writing and Delete (the grid and its writing). Tim, 19 Dec 2026.
+ * A chosen object's card, just above it: its settings (presets and More settings, changed in place with undo), Copy
+ * (an exact copy beside it, writing included), Clear writing and Delete (the object and its writing). Tim, 19 Dec 2026.
  */
-function GridCard({ grid, strokes, page, onCommit, onChoose }: { grid: Stroke; strokes: Stroke[]; page: { width: number; height: number }; onCommit: (strokes: Stroke[]) => void; onChoose: (ids: Set<string>) => void }) {
+function ObjectCard({ grid, strokes, page, onCommit, onChoose }: { grid: Stroke; strokes: Stroke[]; page: { width: number; height: number }; onCommit: (strokes: Stroke[]) => void; onChoose: (ids: Set<string>) => void }) {
   const [open, setOpen] = useState(false);
-  const spec = gridSpecFrom(grid.object?.spec);
+  const thing = thingOf(grid);
   const [[x0, y0], [x1]] = grid.points, left = Math.min(x0, x1), top = y0;
-  if (!spec) return null;
+  if (!thing) return null;
   const only = new Set([grid.id]);
-  const change = (next: GridSpec) => { const core = graphCore(); if (!core) return; onCommit(keepOnPage(strokes.map(stroke => stroke.id === grid.id ? respec(stroke, gridSize(core, next), next) : stroke), only, page)); };
+  const change = (next: Thing) => { const core = mathsCore(); if (!core || !objectImage(core, next)) return; onCommit(keepOnPage(strokes.map(stroke => stroke.id === grid.id ? respec(stroke, objectSize(core, next), next) : stroke), only, page)); };
   const copy = () => {
     const [dx, dy] = besideOffset(grid, page), made = copies(strokes.filter(stroke => stroke.id === grid.id || stroke.on === grid.id), dx, dy);
     onCommit(keepOnPage([...strokes, ...made], new Set(made.map(stroke => stroke.id)), page));
@@ -635,7 +637,7 @@ function GridCard({ grid, strokes, page, onCommit, onChoose }: { grid: Stroke; s
   };
   const writing = strokes.some(stroke => stroke.on === grid.id);
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
-  return <div className="qb-grid-card" role="toolbar" aria-label="Coordinate grid" onPointerDown={stop}
+  return <div className="qb-grid-card" role="toolbar" aria-label={kindDef(thing.kind).name} onPointerDown={stop}
     style={{ position: "absolute", left: `${left / page.width * 100}%`, top: `${top / page.height * 100}%`, transform: top > 40 ? "translateY(calc(-100% - 10px))" : "translateY(10px)", zIndex: 6, pointerEvents: "auto", display: "grid", gap: 4 }}>
     <div className="qb-segment" style={{ background: "#fff", borderRadius: 8, boxShadow: "0 2px 6px rgba(20,40,70,.18)", width: "max-content" }}>
       <button type="button" className="qb-button qb-switch" aria-expanded={open} onClick={() => setOpen(o => !o)}>Settings</button>
@@ -643,11 +645,11 @@ function GridCard({ grid, strokes, page, onCommit, onChoose }: { grid: Stroke; s
       <button type="button" className="qb-button qb-switch" disabled={!writing} onClick={() => onCommit(clearWriting(strokes, grid.id))}>Clear writing</button>
       <button type="button" className="qb-button qb-switch" onClick={() => { onCommit(deleteObject(strokes, grid.id)); onChoose(new Set()); }}>Delete</button>
     </div>
-    {/* The settings open downwards over the grid, so they stay on the page however near its top the grid is. */}
-    {open && <div className="qb-pen-menu" role="dialog" aria-label="Grid settings" style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, width: 290 }}>
-      <GridOptions spec={spec} onChange={change} onPreset={change}>
-        <button type="button" className="qb-pen-row" onClick={() => window.dispatchEvent(new CustomEvent<GridSpec>(GRID_DEFAULT_EVENT, { detail: spec }))}>Use as my default</button>
-      </GridOptions>
+    {/* The settings open downwards over the object, so they stay on the page however near its top it is. */}
+    {open && <div className="qb-pen-menu" role="dialog" aria-label={`${kindDef(thing.kind).name} settings`} style={{ position: "absolute", top: "calc(100% + 4px)", left: 0, width: 290 }}>
+      <ObjectOptions thing={thing} onChange={change} onPreset={change}>
+        <button type="button" className="qb-pen-row" onClick={() => window.dispatchEvent(new CustomEvent<Thing>(MATHS_DEFAULT_EVENT, { detail: thing }))}>Use as my default</button>
+      </ObjectOptions>
     </div>}
   </div>;
 }

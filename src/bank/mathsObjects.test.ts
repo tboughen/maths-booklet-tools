@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import type { Stroke } from "./annotations";
-import * as core from "./graphCoreLazy";
+import * as core from "./mathsCoreLazy";
 import { strokesIn, transformStrokes, NO_CHANGE } from "./inkSelect";
 import {
-  besideOffset, bind, isObject, keepOnPage, cleared, clearWriting, copies, DEFAULT_GRID, deleteObject, gridImage, gridSize, gridSnap, gridSpecFrom,
-  GRID_PRESETS, placeGrid, rebind, respec, withBound,
+  besideOffset, bind, isObject, keepOnPage, cleared, clearWriting, copies, DEFAULT_GRID, deleteObject, drawable, gridSpecFrom,
+  GRID_PRESETS, KIND_ORDER, KINDS, loadMathsCore, objectImage, objectSize, objectSnap, placeObject, rebind, respec, thingFrom, withBound,
+  type GridSpec, type Thing,
 } from "./mathsObjects";
+import { mathsDefaultsFrom, mineOf, defaultAnnotationPreferences } from "./annotations";
+
+const G = (spec: GridSpec): Thing => ({ kind: "grid", spec });
+const gridSize = (c: typeof core, spec: GridSpec) => objectSize(c, G(spec));
+const gridImage = (c: typeof core, spec: GridSpec) => objectImage(c, G(spec));
+const placeGrid = (size: ReturnType<typeof gridSize>, spec: GridSpec, centre: [number, number], p: typeof page) => placeObject(size, G(spec), centre, p);
+const gridSnap = objectSnap;
 
 const K = 72 / 25.4;
 const page = { width: 595, height: 842 };
@@ -57,7 +65,7 @@ describe("writing on a grid", () => {
     expect(strokesIn([g], [ox - 1, oy - 1], [ox + 1, oy + 1])).toEqual([]);
   });
   it("keeps the axes where they cross when the range changes", () => {
-    const g = grid(), spec = { ...DEFAULT_GRID, xMin: 0, xMax: 10 }, next = respec(g, gridSize(core, spec), spec);
+    const g = grid(), spec = { ...DEFAULT_GRID, xMin: 0, xMax: 10 }, next = respec(g, gridSize(core, spec), G(spec));
     expect(next.object!.origin).toEqual(g.object!.origin);
     expect(next.id).toBe(g.id);
   });
@@ -107,5 +115,59 @@ describe("clearing, deleting and copying", () => {
     expect(besideOffset(g, { width: 2000, height: 842 })[0]).toBeCloseTo(w + 5 * K);
     expect(besideOffset(g, { width: 595, height: 2000 })[1]).toBeCloseTo(h + 5 * K);
     expect(besideOffset(g, page)).toEqual([10 * K, 10 * K]);
+  });
+});
+
+describe("the other maths objects", () => {
+  it("draws every preset of every kind at a printed size, with no white page behind it", () => {
+    for (const kind of KIND_ORDER) for (const preset of KINDS[kind].presets) {
+      const thing = thingFrom(kind, preset.spec);
+      expect(thing, `${kind} ${preset.id}`).toBeDefined();
+      const url = objectImage(core, thing!), size = objectSize(core, thing!);
+      expect(url, `${kind} ${preset.id}`).toMatch(/^data:image\/svg\+xml/);
+      expect(decodeURIComponent(url!)).not.toMatch(/<rect (?:x="0" y="0" )?width="[\d.]+" height="[\d.]+" fill="white"/);
+      expect(size.w, `${kind} ${preset.id}`).toBeGreaterThan(20);
+      expect(size.h, `${kind} ${preset.id}`).toBeGreaterThan(10);
+    }
+  });
+  it("refuses settings the renderer cannot draw, such as crowded labels, once the renderers have loaded", async () => {
+    const crowded = { ...KINDS.line.fallback, from: 0, to: 100, step: 1, every: 1 };
+    expect(thingFrom("line", crowded)).toBeDefined();
+    await loadMathsCore();
+    expect(objectImage(core, thingFrom("line", crowded)!)).toBeUndefined();
+    expect(drawable("line", crowded)).toBeUndefined();
+    expect(drawable("line", KINDS.line.fallback)).toBeDefined();
+  });
+  it("keeps the printed sizes the Diagram Builder uses", () => {
+    expect(objectSize(core, { kind: "line", spec: KINDS.line.fallback }).w).toBe(140);
+    expect(objectSize(core, { kind: "paper", spec: KINDS.paper.fallback })).toEqual({ w: 122, h: 102, ox: 1, oy: 1 });
+    expect(objectSize(core, { kind: "venn", spec: { sets: 2 } })).toMatchObject({ w: 120, h: 85 });
+  });
+  it("refuses settings the renderers cannot draw", () => {
+    expect(thingFrom("line", { ...KINDS.line.fallback, from: 0, to: 0.5, step: 1 })).toBeUndefined();
+    expect(thingFrom("line", { ...KINDS.line.fallback, from: 0.5, to: 10 })).toBeUndefined();
+    expect(thingFrom("bar", { style: "comparison", a: 3, b: 5 })).toBeUndefined();
+    expect(thingFrom("bar", { style: "ratio", a: 20, b: 5 })).toBeUndefined();
+    expect(thingFrom("table", { cols: 6, rows: 2, totals: true })).toBeUndefined();
+    expect(thingFrom("venn", { sets: 4 })).toBeUndefined();
+    expect(thingFrom("paper", { style: "squares", spacing: 10, cols: 40, rows: 5 })).toBeUndefined();
+    expect(thingFrom("nope", {})).toBeUndefined();
+  });
+  it("snaps straight lines to paper's crossings and dots, isometric dots on their offset rows", () => {
+    const sq = placeObject(objectSize(core, { kind: "paper", spec: KINDS.paper.fallback }), { kind: "paper", spec: KINDS.paper.fallback }, [300, 400], page);
+    const [ox, oy] = sq.object!.origin, at = objectSnap([sq], [ox + 9 * K, oy + 21.5 * K]);
+    expect(at[0]).toBeCloseTo(ox + 10 * K); expect(at[1]).toBeCloseTo(oy + 20 * K);
+    const iso: Thing = { kind: "paper", spec: { style: "iso", spacing: 10, cols: 12, rows: 12 } }, ip = placeObject(objectSize(core, iso), iso, [300, 400], page);
+    const [ix, iy] = ip.object!.origin, row = 10 * Math.sqrt(3) / 2, snapped = objectSnap([ip], [ix + 6 * K, iy + (row + 1) * K]);
+    expect(snapped[0]).toBeCloseTo(ix + 5 * K); expect(snapped[1]).toBeCloseTo(iy + row * K);
+    // A table or Venn diagram never snaps.
+    const venn = placeObject(objectSize(core, { kind: "venn", spec: { sets: 2 } }), { kind: "venn", spec: { sets: 2 } }, [300, 400], page);
+    const p: [number, number] = [venn.points[0][0] + 33, venn.points[0][1] + 41];
+    expect(objectSnap([venn], p)).toEqual(p);
+  });
+  it("keeps each teacher's own default per kind, and drops unsound ones", () => {
+    expect(mathsDefaultsFrom({ line: { ...KINDS.line.fallback, from: 0, to: 20 }, venn: { sets: 9 }, grid: DEFAULT_GRID, odd: 1 })).toEqual({ line: { ...KINDS.line.fallback, from: 0, to: 20 } });
+    expect(mineOf({ ...defaultAnnotationPreferences, maths: { venn: { sets: 3 } } }, "venn")).toEqual({ kind: "venn", spec: { sets: 3 } });
+    expect(mineOf(defaultAnnotationPreferences, "table")).toEqual({ kind: "table", spec: KINDS.table.fallback });
   });
 });
