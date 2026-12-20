@@ -72,19 +72,20 @@ test.describe("question viewer annotations", () => {
     await expect(pane(page, "Mark scheme").locator("canvas").first()).toBeVisible();
     await page.keyboard.press("p");
     const rail = page.getByRole("toolbar", { name: "Annotation tools (screen only)" });
-    await rail.getByRole("button", { name: "Shapes" }).click();
-    await page.getByRole("dialog", { name: "Shapes" }).getByRole("button", { name: "Coordinate grid", exact: true }).click();
+    await rail.getByRole("button", { name: "Maths", exact: true }).click();
+    await page.getByRole("dialog", { name: "Maths" }).getByRole("button", { name: /^Coordinate grid(?! options)/ }).click();
+    await expect(page.locator(".qb-stage .qb-ink-objects image")).toHaveCount(1);
     const counts = await page.locator(".qb-stage .qb-annotations").evaluateAll(els => els.map(e => Number(e.getAttribute("data-strokes"))));
-    expect(counts.filter(n => n > 0)).toEqual([20]);
+    expect(counts.filter(n => n > 0)).toEqual([1]);
     // The whole grid is on the view it landed on (centred when the view is shorter than the grid).
-    const layer = page.locator(".qb-stage .qb-annotations[data-strokes='20']");
-    const view = (await layer.boundingBox())!, grid = (await layer.locator(".qb-ink-pen").boundingBox())!;
+    const layer = page.locator(".qb-stage .qb-annotations[data-strokes='1']");
+    const view = (await layer.boundingBox())!, grid = (await layer.locator(".qb-ink-objects image").boundingBox())!;
     expect(grid.x).toBeGreaterThanOrEqual(view.x - 2);
     expect(grid.x + grid.width).toBeLessThanOrEqual(view.x + view.width + 2);
     if (grid.height <= view.height) { expect(grid.y).toBeGreaterThanOrEqual(view.y - 2); expect(grid.y + grid.height).toBeLessThanOrEqual(view.y + view.height + 2); }
     else expect(Math.abs((grid.y + grid.height / 2) - (view.y + view.height / 2))).toBeLessThan(3);
     await page.keyboard.press("Control+z");
-    await expect(page.locator(".qb-stage .qb-annotations[data-strokes='20']")).toHaveCount(0);
+    await expect(page.locator(".qb-stage .qb-annotations[data-strokes='1']")).toHaveCount(0);
   });
 
   test("the overlay is colour squares shared with Present, and the chosen one can be altered", async ({ page }) => {
@@ -836,6 +837,51 @@ test.describe("question viewer annotations", () => {
   });
 });
 
+test.describe("maths objects from the Maths button", () => {
+  test("a coordinate grid drops, keeps the writing that starts on it, and the eraser and Clear leave it until last", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    await bar.getByRole("button", { name: "Maths", exact: true }).click();
+    await page.getByRole("dialog", { name: "Maths" }).getByRole("button", { name: /^Coordinate grid(?! options)/ }).click();
+    const grid = page.locator(".qb-stage .qb-ink-objects image");
+    await expect(grid).toHaveCount(1);
+    expect(await strokes(page)).toBe(1);
+    // Printed size: 1 cm squares, -5 to 5, so a little over 10 cm wide whatever the zoom.
+    const scale = Number(await page.locator(".qb-stage").getAttribute("data-scale"));
+    const box = (await grid.boundingBox())!;
+    expect(box.width / scale / (72 / 25.4)).toBeGreaterThan(105);
+    // Write across the grid, then rub over the writing and the grid: only the writing goes.
+    const at = (fx: number, fy: number): [number, number] => [box.x + box.width * fx, box.y + box.height * fy];
+    await page.mouse.move(...at(0.3, 0.3)); await page.mouse.down(); await page.mouse.move(...at(0.7, 0.35), { steps: 8 }); await page.mouse.up();
+    await expect.poll(() => strokes(page)).toBe(2);
+    await page.keyboard.press("e");
+    await page.mouse.move(...at(0.5, 0.1)); await page.mouse.down(); await page.mouse.move(...at(0.5, 0.9), { steps: 10 }); await page.mouse.up();
+    await expect.poll(() => strokes(page)).toBe(1);
+    await expect(grid).toHaveCount(1);
+    // Select the grid: its card copies it exactly beside or below it.
+    await page.keyboard.press("p");
+    await page.mouse.move(...at(0.2, 0.6)); await page.mouse.down(); await page.mouse.move(...at(0.4, 0.62), { steps: 8 }); await page.mouse.up();
+    await expect.poll(() => strokes(page)).toBe(2);
+    await page.keyboard.press("s");
+    await page.mouse.click(...at(0.85, 0.15));
+    const card = page.getByRole("toolbar", { name: "Coordinate grid" });
+    await expect(card).toBeVisible();
+    await card.getByRole("button", { name: "Copy" }).click();
+    await expect(grid).toHaveCount(2);
+    await expect.poll(() => strokes(page)).toBe(4);
+    await page.keyboard.press("Control+z");
+    await expect(grid).toHaveCount(1);
+    // Clear takes the writing and keeps the grid; a second Clear takes the grid.
+    await bar.getByRole("button", { name: "Clear this view" }).click();
+    await expect.poll(() => strokes(page)).toBe(1);
+    await expect(grid).toHaveCount(1);
+    await bar.getByRole("button", { name: "Clear this view" }).click();
+    await expect.poll(() => strokes(page)).toBe(0);
+  });
+});
+
 test.describe("question viewer annotations on touch boards", () => {
   test.use({ viewport: { width: 1920, height: 1080 }, hasTouch: true });
 
@@ -946,9 +992,9 @@ test.describe("spotlight and magnifier", () => {
     await open(page);
     await page.keyboard.press("p");
     const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
-    // Pairs down the rail: eraser and magnifier, laser and spotlight, Select and Move.
+    // Pairs down the rail: eraser and magnifier, laser and spotlight, Select and Move page.
     const names = await bar.getByRole("group", { name: /Tools/ }).getByRole("button").evaluateAll(b => b.map(x => x.getAttribute("aria-label")));
-    expect(names.slice(0, 6)).toEqual(["Eraser", "Magnifier", "Laser pointer", "Spotlight", "Select, move, turn and resize ink", "Move"]);
+    expect(names.slice(0, 6)).toEqual(["Eraser", "Magnifier", "Laser pointer", "Spotlight", "Select, move, turn and resize ink", "Move page"]);
     const spot = bar.getByRole("button", { name: "Spotlight", exact: true });
     const stage = (await page.locator(".qb-stage").boundingBox())!;
     await spot.click();

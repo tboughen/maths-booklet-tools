@@ -16,6 +16,11 @@ export async function teacherFolder(email) {
 }
 const objectKey = (folder, cls, build) => `${inkPrefix}${folder}/${cls}/${encodeURIComponent(build)}.json`;
 
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+const soundObject = (o) => !!o && typeof o === 'object' && o.kind === 'grid' && Array.isArray(o.origin) && o.origin.length === 2 && o.origin.every(finite)
+  && !!o.spec && typeof o.spec === 'object' && ['xMin', 'xMax', 'yMin', 'yMax', 'step'].every(k => finite(o.spec[k])) && ['1cm', '5mm', '2mm', 'none'].includes(o.spec.grid)
+  && typeof o.spec.axes === 'boolean' && ['O', '0'].includes(o.spec.origin);
+
 /** A saved record is sound when it has the shape Present writes (presentStore.ts). */
 export function soundRecord(record) {
   if (!record || record.schema !== 1 || typeof record.updated !== 'string' || !record.sides || typeof record.sides !== 'object' || Array.isArray(record.sides)) return false;
@@ -24,7 +29,8 @@ export function soundRecord(record) {
     // L1by1 to L1by10 and L1bw1 to L1bw10; the old L1i and L1w: docs/tools/PRESENT-BOOKLETS.md "Model board"), or a
     // live tool's (live-…, docs/tools/LIVE-TOOLS.md).
     if (!/^(\d{1,3}|L[1-9]\d{0,3}(e|o|i|w|b?[wy]([1-9]|10)|b)|live-[0-9a-z]{1,8})$/.test(side) || !Array.isArray(strokes)) return false;
-    for (const s of strokes) if (!s || typeof s.id !== 'string' || !Array.isArray(s.points) || (s.kind !== 'pen' && s.kind !== 'highlighter')) return false;
+    // Ink, or a maths object such as a coordinate grid (src/bank/mathsObjects.ts), which has its own small settings.
+    for (const s of strokes) if (!s || typeof s.id !== 'string' || !Array.isArray(s.points) || !(s.kind === 'pen' || s.kind === 'highlighter' || (s.kind === 'object' && s.points.length === 2 && s.points.every(p => Array.isArray(p) && p.length === 2 && p.every(finite)) && soundObject(s.object)))) return false;
   }
   // What the class saw on each live tool (its address and step): small plain objects under the tool's ink key.
   if (record.live !== undefined) {

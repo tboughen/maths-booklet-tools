@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Menu, X } from "lucide-react";
-import { hubOf, liveToolLinks, pageHref, sectionName, hubsFor, siteSection, type PageId, type SectionId } from "./registry";
+import { hubOf, liveToolGroups, liveToolLinks, pageHref, sectionName, hubsFor, siteSection, type PageId, type SectionId } from "./registry";
 import { useFavouriteToolList } from "./favouriteTools";
 import { useRebuiltCount } from "./rebuiltCount";
 import type { Icon } from "./homeSearch";
@@ -81,10 +81,10 @@ export function SiteHeader({ page, section }: { page: PageId; section: SectionId
                   : <p className="site-menu-note">Star a diagram tool to keep it here.</p>}
                 {favourites.length > 6 && <a className="site-menu-more" href={pageHref("booklet-tools")}>All {favourites.length} favourites</a>}
               </div>}
-              {id === "live-tools" && <div className="site-menu-group">
-                <p className="site-menu-heading">Open on the board</p>
-                {liveToolLinks.map((tool) => <MenuLink key={tool.id} href={tool.href} icon={s.icon} name={tool.name} note={tool.short} />)}
-              </div>}
+              {id === "live-tools" && liveToolGroups.map((g) => <div key={g.id} className="site-menu-group">
+                <p className="site-menu-heading">{g.heading}</p>
+                {liveToolLinks.filter((tool) => tool.group === g.id).map((tool) => <MenuLink key={tool.id} href={tool.href} icon={s.icon} name={tool.name} note={tool.short} />)}
+              </div>)}
             </div>
           </div>;
         })}

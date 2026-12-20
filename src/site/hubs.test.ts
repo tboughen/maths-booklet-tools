@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hubOf, liveToolLinks, readSection, siteHubs, siteSections } from "./registry";
+import { hubOf, liveToolGroups, liveToolLinks, readSection, siteHubs, siteSections } from "./registry";
 import { LIVE_TOOLS, readLiveState } from "../live/liveLinks";
 
 const at = (href: string) => new URL(href, "https://mathsdock.co.uk");
@@ -23,6 +23,8 @@ describe("home and top bar hubs", () => {
 
   it("names the live tools as the Live tools page does, and each link opens its tool", () => {
     expect(liveToolLinks.map(({ id, name }) => ({ id, name }))).toEqual(LIVE_TOOLS.map(({ id, name }) => ({ id, name })));
+    // Every live tool sits under one of the two headings, and each heading holds one.
+    for (const g of liveToolGroups) expect(liveToolLinks.some((tool) => tool.group === g.id)).toBe(true);
     for (const tool of liveToolLinks) {
       const url = at(tool.href);
       expect(readSection(url)).toBe("live-tools");

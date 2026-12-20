@@ -1,6 +1,5 @@
 /**
- * The shape tool's shapes (Tim, 29 Nov 2026): lines and arrows, triangles, quadrilaterals, polygons, coordinate axes
- * and grids, a ratio table and grids for expanding single and double brackets drawn as the Diagram Builder draws them.
+ * The shape tool's shapes (Tim, 29 Nov 2026): lines and arrows, triangles, quadrilaterals, polygons, a ratio table and grids for expanding single and double brackets drawn as the Diagram Builder draws them.
  * Each is drawn in millimetres about its centre at printed size, as straight ruled strokes in the chosen pen's colour
  * at 0.5 mm, so Select can move, turn and resize it like any other ink. Faint lines (grid squares) are the thinnest
  * pen in grey.
@@ -124,21 +123,6 @@ const rightTrapeziumOutline: Corners["outline"] = (v, unit) => [...polygon(v), r
 
 const arrowOutline = (heads: 0 | 1 | 2): Corners["outline"] => (v, unit) => [line(v[0], v[1]), ...(heads >= 1 ? [{ points: head(v[1], v[0], 4 * unit) }] : []), ...(heads === 2 ? [{ points: head(v[0], v[1], 4 * unit) }] : [])];
 
-/** Axes through the origin with 1 cm ticks; with grid, faint 1 cm squares behind. */
-function axes(x0: number, x1: number, y0: number, y1: number, grid: boolean): ShapePart[] {
-  const parts: ShapePart[] = [];
-  if (grid) {
-    for (let x = x0; x <= x1; x += 10) if (x !== 0) parts.push(line([x, -y1], [x, -y0], true));
-    for (let y = y0; y <= y1; y += 10) if (y !== 0) parts.push(line([x0, -y], [x1, -y], true));
-  }
-  parts.push(line([x0, 0], [x1, 0]), line([0, -y0], [0, -y1]));
-  if (!grid) {
-    for (let x = x0; x <= x1; x += 10) if (x !== 0) parts.push(line([x, -1.5], [x, 1.5]));
-    for (let y = y0; y <= y1; y += 10) if (y !== 0) parts.push(line([-1.5, -y], [1.5, -y]));
-  }
-  return parts;
-}
-
 /** A table of cells with every line drawn. */
 /**
  * The Diagram Builder's ratio table (packages/ratio-table-core `renderRatioSvg`): 15 mm columns, a 10 mm heading band
@@ -151,16 +135,19 @@ function ratioTable(rows: number): ShapePart[] {
 }
 
 /**
- * The Diagram Builder's expanding and factorising grid (packages/algebra-grid-core `create` and `renderSvg`): 15 mm
- * cells with only the inside lines drawn, no outer border, and × in the corner cell.
+ * Grids for expanding and factorising, after the Diagram Builder's (packages/algebra-grid-core `create` and
+ * `renderSvg`): only the inside lines drawn, no outer border, and × in the corner cell. Rows are 15 mm. The single
+ * bracket grid keeps the builder's 15 mm square cells. The double bracket grids are wider than tall (Tim, 19 Dec 2026):
+ * 25 mm term columns, so handwritten terms like +4x² fit, beside a 15 mm heading column, which only holds short terms
+ * like x or −3.
  */
-export const BRACKET_CELL = 15;
-function bracketGrid(rows: number, cols: number): ShapePart[] {
-  const w = cols * BRACKET_CELL, h = rows * BRACKET_CELL, left = -w / 2, top = -h / 2, parts: ShapePart[] = [];
-  for (let c = 1; c < cols; c++) parts.push(line([left + c * BRACKET_CELL, top], [left + c * BRACKET_CELL, top + h]));
+export const BRACKET_CELL = 15, BRACKET_WIDE = 25;
+function bracketGrid(rows: number, cols: number, cellW = BRACKET_CELL, headW = BRACKET_CELL): ShapePart[] {
+  const w = headW + (cols - 1) * cellW, h = rows * BRACKET_CELL, left = -w / 2, top = -h / 2, parts: ShapePart[] = [];
+  for (let c = 1; c < cols; c++) { const x = left + headW + (c - 1) * cellW; parts.push(line([x, top], [x, top + h])); }
   for (let r = 1; r < rows; r++) parts.push(line([left, top + r * BRACKET_CELL], [left + w, top + r * BRACKET_CELL]));
   // × at the size of the builder's 12 pt heading text, in the middle of the corner cell.
-  const cx = left + BRACKET_CELL / 2, cy = top + BRACKET_CELL / 2, s = 1.1;
+  const cx = left + headW / 2, cy = top + BRACKET_CELL / 2, s = 1.1;
   parts.push(line([cx - s, cy - s], [cx + s, cy + s]), line([cx + s, cy - s], [cx - s, cy + s]));
   return parts;
 }
@@ -216,12 +203,10 @@ export const SHAPES: ShapeDef[] = [
   { ...shapeOf("irregular-hexagon", "Irregular hexagon", "Polygons", corners([[-12, -20], [16, -22], [28, 0], [14, 20], [-16, 18], [-28, -2]])), sides: 6 },
   { id: "circle", label: "Circle", group: "Polygons", parts: () => [{ points: ellipse(20, 20) }] },
   { id: "ellipse", label: "Ellipse", group: "Polygons", parts: () => [{ points: ellipse(30, 18) }] },
-  { id: "axes", label: "Coordinate axes", group: "Maths", parts: () => axes(-50, 50, -40, 40, false) },
-  { id: "axes-grid", label: "Coordinate grid", group: "Maths", parts: () => axes(-50, 50, -40, 40, true) },
-  { id: "axes-first", label: "First quadrant axes", group: "Maths", parts: () => axes(0, 80, 0, 60, true).map(p => ({ ...p, points: p.points.map(([x, y]) => [x - 40, y + 30] as MmPoint) })) },
   { id: "ratio-table", label: "Ratio table", group: "Maths", parts: () => ratioTable(3) },
   { id: "single-bracket", label: "Grid for a single bracket", group: "Maths", parts: () => bracketGrid(2, 3) },
-  { id: "double-bracket", label: "Grid for double brackets", group: "Maths", parts: () => bracketGrid(3, 3) },
+  { id: "double-bracket", label: "Grid for double brackets", group: "Maths", parts: () => bracketGrid(3, 3, BRACKET_WIDE) },
+  { id: "three-by-two-bracket", label: "Grid for a three-term bracket (3 by 2)", group: "Maths", parts: () => bracketGrid(3, 4, BRACKET_WIDE) },
 ];
 
 export const shapeById = (id: string) => SHAPES.find(s => s.id === id);
