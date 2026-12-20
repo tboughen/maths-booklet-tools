@@ -108,3 +108,7 @@
 @media (min-width: 1500px) { .home-fav-more[data-wide="false"] { display: none; } }
 @media (prefers-reduced-motion: reduce) { .home-card { transition: none; } }
 @media (forced-colors: active) { .home-tool-icon { border: 1px solid; } }
+/* Six live tools (Dec 2026) still fit a 1366 x 768 laptop: smaller pictures, the name alone, the line as its title. */
+.home-live { padding: 4px 8px; }
+.home-live svg { width: 48px; height: 33px; }
+.home-live small { display: none; }
