@@ -749,8 +749,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     on: (t: MathsTool | "loupe") => t === "loupe" ? pen.mathsTools.loupe : !!pen.mathsTools[t] || stepTool(t),
     onToggle: (t: MathsTool | "loupe") => {
       if (!stepTool(t)) { pen.toggleMathsTool(t); return; }
-      finishBoardStep();
-      pen.setMathsTools((m) => { const next = { ...m }; delete next[t as MathsTool]; return next; });
+      // Hidden after a step, the teacher's own tools have just come back: leave them.
+      if (finishBoardStep()) pen.setMathsTools((m) => { const next = { ...m }; delete next[t as MathsTool]; return next; });
     },
   };
   const { ruler: penRuler, compasses: penCompasses } = pen.mathsTools;
@@ -955,7 +955,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             pageStrokes={layerOf(ink, inkKey(liveOpen.side)).strokes} saved={liveViews[liveInkSide(liveOpen.url)]} onView={(v) => setLiveViews((all) => sameView(all[liveInkSide(liveOpen.url)], v) ? all : { ...all, [liveInkSide(liveOpen.url)]: v })}
             strokes={layerOf(ink, inkKey(liveInkSide(liveOpen.url))).strokes} active={annotating} drawing={drawing} settings={settings} cursor={cursor} tint={tint} onCommit={(s) => commit(inkKey(liveInkSide(liveOpen.url)), s)} />}
           </div>
-          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={local?.canUndo || pen.canUndo(onBuild)} canRedo={!local && pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => (local?.canUndo ? local.undo() : pen.undo(onBuild))} onRedo={() => { if (!local) pen.redo(onBuild); }} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ ...railTools, onPutAway: pen.putAwayMathsTools }} spotlight={{ spot: pen.spot, onToggle: pen.toggleSpot, onChange: pen.setSpot }} />}
+          {annotating && <AnnotationBar preferences={prefs} onChange={pen.setPrefs} canUndo={local?.canUndo || pen.canUndo(onBuild)} canRedo={!local && pen.canRedo(onBuild)} hasInk={sideHasInk} anyInk={hasInk(buildInk)} onUndo={() => (local?.canUndo ? local.undo() : pen.undo(onBuild))} onRedo={() => { if (!local) pen.redo(onBuild); }} onClear={clearSide} onClearAll={clearAll} onClose={pen.close} movable={{ place: rail, onPlace: setRail }} mathsTools={{ ...railTools, onPutAway: () => { finishBoardStep(); pen.putAwayMathsTools(); } }} spotlight={{ spot: pen.spot, onToggle: pen.toggleSpot, onChange: pen.setSpot }} />}
           {annotating && ready && pen.spot && <Spotlight spot={pen.spot} onSpot={pen.setSpot} active={prefs.tool === "spotlight"} />}
           {annotating && ready && <MathsTools state={pen.mathsTools} onChange={pen.setMathsTools} settings={settings} paperUndo={pen.paperUndo} loupeSettings={prefs.loupe} snapPoints={modelOpen ? boardPoints : undefined} />}
           {!annotating && ready && modelOpen && boardTools.handed && (pen.mathsTools.ruler || pen.mathsTools.compasses) && <MathsTools state={boardOnlyTools}

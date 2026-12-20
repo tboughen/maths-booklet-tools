@@ -88,8 +88,12 @@ const packUp = (f: Frame, d: number) => tween(d, (s) => ({ comp: { y: Math.max(s
 let entry: Pick<MathsToolsState, "ruler" | "compasses"> | null = null;
 /** The tools to put back as the board closes (none when nothing animated), and forget them. */
 export function toolsBeforeBoard() { const e = entry; entry = null; setBoardTools({ handed: false }); return e; }
-/** The tools to put back when the steps' tools are put away with the board still open (none when nothing animated). */
-export function toolsBeforeSteps() { if (entry) setBoardTools({ handed: false }); return entry; }
+/**
+ * The tools to put back when the steps' tools are put away with the board still open (none when nothing animated), and
+ * forget them, so tools the teacher puts out afterwards are theirs. A step still playing on another card ends first, so
+ * it can't hand its tools back afterwards.
+ */
+export function toolsBeforeSteps() { endStep?.(); const e = entry; entry = null; setBoardTools({ handed: false }); return e; }
 
 /**
  * What the board's steps are doing with the pen's tools: `playing`, a step has them (the rail shows them out, and its
@@ -108,9 +112,12 @@ function setBoardTools(next: Partial<BoardTools>) {
 export function useBoardTools(): BoardTools {
   return useSyncExternalStore((l) => { boardListeners.add(l); return () => boardListeners.delete(l); }, () => boardTools, () => boardTools);
 }
-/** Ends the step that is playing at once (its drawing shows, the tools go to the pen), as if it had finished. */
+/**
+ * Ends the step that is playing at once (its drawing shows, the tools go to the pen), as if it had finished. True when
+ * the step left its tools with the pen (stay put), false when they went away (hide).
+ */
 let endStep: (() => void) | null = null;
-export function finishBoardStep() { endStep?.(); }
+export function finishBoardStep() { endStep?.(); return boardTools.handed; }
 /** Reads the pen's tools whether the pen is out or not (the board registers it), so `entry` is the teacher's own. */
 let peekPen: (() => MathsToolsState) | null = null;
 export function setPenPeek(peek: (() => MathsToolsState) | null) { peekPen = peek; }
