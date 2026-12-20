@@ -191,7 +191,7 @@ export function LiveNets({
     envelope.document.nets.length > 1 ? (
       <span className="present-model-segment" role="group" aria-label="Net">
         {envelope.document.nets.map((_, i) => (
-          <button key={i} type="button" aria-pressed={i === netIndex} onClick={() => i !== netIndex && onView(netsStart(i))}>
+          <button key={i} type="button" aria-pressed={i === netIndex} onClick={() => i !== netIndex && onView({ ...netsStart(i), build: view.build })}>
             {netName(envelope, i)}
           </button>
         ))}

@@ -7,6 +7,7 @@ import trianglePreview from "../assets/tool-previews/triangles.svg";
 import vennPreview from "../assets/tool-previews/venn.svg";
 import numberLinePreview from "../assets/tool-previews/number-lines.svg";
 import { AnglesIcon, AreaIcon, AssessmentIcon, BarModelIcon, BookletBuilderIcon, ChartsIcon, ConstructionIcon, MapIcon, CuboidsIcon, DiagramBuilderIcon, ElevationsIcon, ExpandingFactorisingIcon, FactorTreeIcon, FiguresIcon, WrittenMethodIcon, FunctionMachineIcon, BubbleMethodIcon, AlgebraTilesIcon, FrequencyTreeIcon, NetsIcon, GraphIcon, NumberLineIcon, PaperBuilderIcon, ProbabilityTreeIcon, QuestionBankIcon, RatioTableIcon, ProbabilityObjectsIcon, MoneyIcon, EarlyNumberIcon, FractionShapesIcon, PatternsIcon, CalculatorDisplayIcon, MeasuresIcon, SampleSpaceIcon, SolidsIcon, TriangleIcon, TwoWayTableIcon, ValueTableGraphIcon, VennIcon, WorksheetBuilderIcon, StarterBuilderIcon, ResourceLibraryIcon, LiveToolsIcon } from "./MathsDockIcons";
+import { LIVE_TOOLS } from "../live/liveToolList";
 import cuboidPreview from "../assets/tool-previews/cuboids.svg";
 import graphPreview from "../assets/tool-previews/graph-tool.svg";
 import ratioPreview from "../assets/tool-previews/ratio-tables.svg";
@@ -121,16 +122,8 @@ export const liveToolGroups = [
   { id: "teaching", heading: "Teaching" },
   { id: "games", heading: "Games and quizzes" },
 ] as const;
-/** The live tools, as the Live tools page names them (src/live/liveLinks.ts LIVE_TOOLS; a test keeps them equal).
- * Written out here so Home and the top bar do not load the tools' code. */
-export const liveToolLinks = [
-  { id: "nets", group: "teaching", name: "Folding nets", href: `${pageHref("live-tools")}?live=nets`, short: "Fold a net and see if it makes the solid" },
-  { id: "graph", group: "teaching", name: "Straight-line graphs", href: `${pageHref("live-tools")}?live=graph`, short: "y = mx + c with sliders and a table" },
-  { id: "quad", group: "teaching", name: "Quadratic graphs", href: `${pageHref("live-tools")}?live=quad`, short: "y = ax² + bx + c: table, curve, turning point and roots" },
-  { id: "chance", group: "teaching", name: "Relative frequency", href: `${pageHref("live-tools")}?live=chance`, short: "Roll, spin or pick many times and watch it settle" },
-  { id: "escape", group: "games", name: "Christmas escape room", href: `${pageHref("live-tools")}?live=escape`, short: "Lights Out at the North Pole: Year 11 Higher or Foundation tier, on the board" },
-  { id: "frost", group: "games", name: "Christmas puzzle quiz", href: `${pageHref("live-tools")}?live=frost`, short: "The Frozen Window: tutor-time emoji and word puzzles, up to 12 teams" },
-] as const;
+/** The live tools, from the one list (src/live/liveToolList.ts, which imports nothing), with their links. */
+export const liveToolLinks = LIVE_TOOLS.map((t) => ({ ...t, href: `${pageHref("live-tools")}?live=${t.id}` }));
 /**
  * The four hubs of Home and the top bar (Tim, 5 Dec 2026): the pages used most, each holding the quieter
  * pages that belong with it. Paper builder and Assessment follow-up sit with the Question bank; the three

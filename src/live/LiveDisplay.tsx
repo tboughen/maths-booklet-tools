@@ -14,7 +14,7 @@ import { DisplayRibbon } from "../library/present/DisplayRibbon";
 import { useDisplayClock } from "../library/present/useDisplayClock";
 import "../library/present/present.css";
 import { LiveBoard, type LiveView } from "./LiveBoard";
-import type { LiveToolId } from "./liveLinks";
+import type { LiveToolId } from "./liveToolList";
 
 const INK_KEY = "live-tools-ink";
 const readInk = (): AnnotationState => {

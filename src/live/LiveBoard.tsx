@@ -8,36 +8,34 @@
  * - What the class has seen (the step, the net, the setup) is a `LiveView`: Present keeps it with the class's ink.
  * - Set up only changes the address's own named values (m, c, from, to, ymin, ymax; the net), so the address always
  *   opens what is on the board.
+ * - Each tool is a `BoardTool` in its own folder (boardTool.ts, boardTools.ts); the board never names a tool.
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { AnnotationLayer, type AnnotationSettings } from "../bank/AnnotationLayer";
 import type { Stroke } from "../bank/annotations";
-import { addSquare, CUBE_NET_NAMES, makeNet, type Envelope } from "../../packages/net-core/src/index";
-import { LiveGraph } from "./graph/LiveGraph";
-import { axesFor, fitGraphView, readSetup, type GraphSetup, type GraphView } from "./graph/liveGraph";
-import { LiveNets } from "./nets/LiveNets";
-import { LiveQuad } from "./quad/LiveQuad";
-import { fitQuadView, quadAxesFor, readQuad, A_RANGE, B_RANGE, QC_RANGE, type QuadSetup, type QuadView } from "./quad/liveQuad";
-import { LiveChance } from "./chance/LiveChance";
-import { BATCHES, chanceStart, fewerSections, fitChanceView, type ChanceSetup, type ChanceView } from "./chance/liveChance";
-import { fitNetsView, netsStart, type NetsView } from "./nets/netsView";
-import { ASK_MAX, liveStateHref, oneSquare, readLiveState, startNet, type LiveState } from "./liveLinks";
+import { BOARD_TOOLS } from "./boardTools";
+import type { BoardTool } from "./boardTool";
+import { ASK_MAX, liveStateHref, readLiveState, startSetup, type BoardState, type BoardToolId } from "./liveLinks";
 import type { LiveFrame } from "./liveFrame";
 import "./live.css";
 
-/** What the class has seen on a live tool: its address (the setup) and its step. */
-export type LiveView = { href: string; graph?: GraphView; nets?: NetsView; quad?: QuadView; chance?: ChanceView };
+/**
+ * What the class has seen on a live tool: its address (the setup) and its step, under the tool's id
+ * (`{ href, graph: {…} }`), as Present saves it with the class's ink.
+ */
+export type LiveView = { href: string } & Partial<Record<BoardToolId, unknown>>;
 
 const ZOOMS = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.25, 1.5, 1.75, 2];
 
-/** What a board can show: the escape room is a page of its own, never on a board. */
-type BoardState = Exclude<LiveState, { tool: "escape" } | { tool: "frost" }>;
+/** What a board can show: a game is a page of its own, never on a board, so its address opens the nets. */
 const stateOf = (href: string): BoardState => {
   const u = new URL(href, "https://mathsdock.co.uk/live-tools");
   const s = readLiveState({ search: u.search, hash: u.hash });
-  return s.tool === "escape" || s.tool === "frost" ? { tool: "nets", envelope: startNet() } : s;
+  return "setup" in s ? s : startSetup("nets");
 };
+/** The board works through the tool's contract only (boardTool.ts), whichever tool it is. */
+const toolOf = (s: BoardState) => BOARD_TOOLS[s.tool] as BoardTool<unknown, unknown>;
 
 type Props = {
   /** The section's heading, or the tool's name. */
@@ -59,13 +57,10 @@ type Props = {
 
 export function LiveBoard({ title, url, saved, onView, question, ink, inPage = false, cursor, tint }: Props) {
   const [state, setState] = useState<BoardState>(() => stateOf(saved?.href ?? url));
-  const [graph, setGraph] = useState<GraphView>(() => (state.tool === "graph" ? fitGraphView(state.setup, saved?.graph) : fitGraphView(readSetup(new URLSearchParams()), null)));
-  const [nets, setNets] = useState<NetsView>(() => fitNetsView(saved?.nets, state.tool === "nets" ? state.envelope.document.nets.length : 1));
-  const [quad, setQuad] = useState<QuadView>(() => fitQuadView(state.tool === "quad" ? state.setup : readQuad(new URLSearchParams()), state.tool === "quad" ? saved?.quad : null));
-  const [chance, setChance] = useState<ChanceView>(() => (state.tool === "chance" ? fitChanceView(saved?.chance) : chanceStart()));
+  const tool = toolOf(state);
+  const [view, setView] = useState<unknown>(() => tool.startView(state.setup, saved?.[state.tool]));
   /** The predict question on show (it never shows by itself: rule 6). */
   const [asking, setAsking] = useState(false);
-  const [build, setBuild] = useState(false);
   const [setup, setSetup] = useState(false);
   const [zoom, setZoom] = useState(1);
   /** What the lesson's link opens: its nets lead the picker, so the board's link to the page is plain. */
@@ -75,33 +70,22 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
   const report = useRef(onView);
   report.current = onView;
   useEffect(() => {
-    report.current?.({ href, ...(state.tool === "graph" ? { graph } : state.tool === "quad" ? { quad } : state.tool === "chance" ? { chance } : { nets }) });
-  }, [href, graph, nets, quad, chance, state.tool]);
+    report.current?.({ href, [state.tool]: view });
+  }, [href, view, state.tool]);
 
   const ask = state.ask;
-  const keepAsk = ask ? { ask } : {};
-  const changeGraph = (s: GraphSetup) => {
-    const before = state.tool === "graph" ? state.setup.from : s.from;
-    setState({ tool: "graph", setup: s, ...keepAsk });
-    setGraph((v) => fitGraphView(s, v, before));
+  /** A new setup from Set up (or the tool itself): what the class has seen is kept where it still fits. */
+  const changeSetup = (next: unknown, nextView?: unknown) => {
+    const before = state.setup;
+    setState({ ...state, setup: next } as BoardState);
+    setView((v: unknown) => (nextView !== undefined ? nextView : tool.keepView(next, before, v)));
   };
-  const changeQuad = (s: QuadSetup) => {
-    const old = state.tool === "quad" ? state.setup : s;
-    setState({ tool: "quad", setup: s, ...keepAsk });
-    setQuad((v) => fitQuadView(s, v, old.from, old));
-  };
-  /** A new object, event or seed is a new experiment: its trials start again. */
-  const changeChance = (s: ChanceSetup) => {
-    setState({ tool: "chance", setup: s, ...keepAsk });
-    setChance(chanceStart());
-  };
-  const changeNets = (e: Envelope, fresh = false) => { setState({ tool: "nets", envelope: e, ...keepAsk }); if (fresh) setNets((v) => netsStart(v.net)); };
   const changeAsk = (a: string) => {
     const clean = a.slice(0, ASK_MAX);
     setState((st) => {
-      const rest = { ...st } as BoardState & { ask?: string };
+      const rest = { ...st };
       delete rest.ask;
-      return (clean.trim() ? { ...rest, ask: clean } : rest) as BoardState;
+      return clean.trim() ? { ...rest, ask: clean } : rest;
     });
     if (!clean.trim()) setAsking(false);
   };
@@ -143,17 +127,17 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
 
   const card = (frame: LiveFrame) => {
     steps.current = frame.steps;
-    const setupButton = <button ref={setupButtonRef} type="button" className={`present-model-button${setup ? " is-on" : ""}`} data-popup="setup" aria-expanded={setup} onClick={() => setSetup(!setup)}>{state.tool === "nets" ? "Choose net" : "Set up"}</button>;
+    const setupButton = <button ref={setupButtonRef} type="button" className={`present-model-button${setup ? " is-on" : ""}`} data-popup="setup" aria-expanded={setup} onClick={() => setSetup(!setup)}>{tool.setupLabel ?? "Set up"}</button>;
     const askButton = ask?.trim() ? <button type="button" className={`present-model-button${asking ? " is-on" : ""}`} aria-pressed={asking} onClick={() => setAsking(!asking)}>Predict</button> : null;
     return <ToolCard frame={frame} zoom={zoom} setZoom={setZoom} ink={ink} tint={tint} setup={<>{askButton}{setupButton}</>} ask={asking && ask?.trim() ? ask : undefined} />;
   };
+  const { Tool, Setup } = tool;
 
   return (
     <div className={`present-model present-live-board is-colour${inPage ? " is-in-page" : ""}`} style={{ cursor }} role="region" onKeyDown={inPage ? stepKey : undefined} aria-label={`Live tool: ${title}`}>
       <div className="present-model-sheet">
-        {setup && <div ref={setupBox} className={`live-setup${state.tool === "nets" ? " is-nets" : ""}`} role="group" aria-label={state.tool === "nets" ? "Choose net" : "Set up"}>
-          {state.tool === "graph" ? <GraphSetupCard setup={state.setup} onSetup={changeGraph} /> : state.tool === "quad" ? <QuadSetupCard setup={state.setup} onSetup={changeQuad} /> : state.tool === "chance" ? <ChanceSetupCard setup={state.setup} onSetup={changeChance} /> : <NetsPicker envelope={state.envelope} netIndex={nets.net} lesson={question && origin.tool === "nets" ? origin.envelope : null} build={build}
-            onPick={(e, net = 0, drawing = false) => { setBuild(drawing); changeNets(e); setNets(netsStart(net)); closeSetup(); }} onBuild={(b) => { setBuild(b); closeSetup(); }} />}
+        {setup && <div ref={setupBox} className={`live-setup${tool.wideSetup ? " is-nets" : ""}`} role="group" aria-label={tool.setupLabel ?? "Set up"}>
+          <Setup setup={state.setup} view={view} onView={setView} onSetup={changeSetup} lesson={question && origin.tool === state.tool ? origin.setup : null} close={closeSetup} />
           <AskField ask={ask ?? ""} onAsk={changeAsk} />
         </div>}
         <div className={`present-model-cards is-live${question ? "" : " is-alone"}`}>
@@ -161,13 +145,7 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
             <div className="present-model-card-head"><h3>{question.title}</h3>{question.from && <span className="present-model-from">{question.from}</span>}</div>
             <div className="present-model-bodywrap"><div className="present-model-body live-question">{question.body}</div></div>
           </section>}
-          {state.tool === "graph"
-            ? <LiveGraph setup={state.setup} view={graph} onView={setGraph}>{card}</LiveGraph>
-            : state.tool === "quad"
-            ? <LiveQuad setup={state.setup} view={quad} onView={setQuad}>{card}</LiveQuad>
-            : state.tool === "chance"
-            ? <LiveChance setup={state.setup} view={chance} onView={setChance}>{card}</LiveChance>
-            : <LiveNets envelope={state.envelope} view={nets} onView={setNets} build={build} onEnvelope={(e) => changeNets(e)}>{card}</LiveNets>}
+          <Tool setup={state.setup} view={view} onView={setView} onSetup={(next) => changeSetup(next)}>{card}</Tool>
         </div>
       </div>
     </div>
@@ -224,24 +202,6 @@ function ToolCard({ frame, zoom, setZoom, ink, tint, setup, ask }: { frame: Live
   );
 }
 
-function GraphSetupCard({ setup, onSetup }: { setup: GraphSetup; onSetup: (s: GraphSetup) => void }) {
-  // A box being cleared to type a new number is empty, not 0: the table waits for a whole number.
-  const table = (from: number, to: number) => {
-    if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from || from < -8 || to > 8) return;
-    onSetup({ ...setup, from, to });
-  };
-  const num = (v: string) => (v.trim() === "" ? NaN : +v);
-  return <>
-    <label className="live-setup-row"><i>m</i><input type="range" min={-5} max={5} step={0.5} value={setup.m} onChange={(e) => onSetup({ ...setup, m: +e.target.value })} /><output>{String(setup.m).replace("-", "−")}</output></label>
-    <label className="live-setup-row"><i>c</i><input type="range" min={-10} max={10} step={1} value={setup.c} onChange={(e) => onSetup({ ...setup, c: +e.target.value })} /><output>{String(setup.c).replace("-", "−")}</output></label>
-    <div className="live-setup-row">
-      <label>Table from <input type="number" min={-8} max={setup.to - 1} defaultValue={setup.from} key={`f${setup.from}`} onChange={(e) => table(num(e.target.value), setup.to)} /></label>
-      <label>to <input type="number" min={setup.from + 1} max={8} defaultValue={setup.to} key={`t${setup.to}`} onChange={(e) => table(setup.from, num(e.target.value))} /></label>
-    </div>
-    <button type="button" onClick={() => onSetup({ ...setup, ...axesFor(setup) })}>Fit the y-axis</button>
-  </>;
-}
-
 /**
  * The predict question (Tim, 18 Dec 2026): one sentence the teacher writes for the class, such as "What happens to the
  * curve when a is negative?". Pupils write their prediction on whiteboards before the teacher moves the tool. It goes
@@ -249,146 +209,4 @@ function GraphSetupCard({ setup, onSetup }: { setup: GraphSetup; onSetup: (s: Gr
  */
 function AskField({ ask, onAsk }: { ask: string; onAsk: (a: string) => void }) {
   return <label className="live-setup-ask">Predict question<textarea rows={2} maxLength={ASK_MAX} value={ask} placeholder="What will happen when…?" onChange={(e) => onAsk(e.target.value)} /></label>;
-}
-
-/** Signed numbers on a slider's readout, with a true minus sign. */
-const signed = (v: number) => String(v).replace("-", "−");
-
-function QuadSetupCard({ setup, onSetup }: { setup: QuadSetup; onSetup: (s: QuadSetup) => void }) {
-  const table = (from: number, to: number) => {
-    if (!Number.isInteger(from) || !Number.isInteger(to) || to <= from || from < -8 || to > 8) return;
-    onSetup({ ...setup, from, to });
-  };
-  const num = (v: string) => (v.trim() === "" ? NaN : +v);
-  // a is never 0: the slider steps over it, so a quadratic stays a quadratic.
-  const setA = (v: number) => onSetup({ ...setup, a: v === 0 ? (setup.a > 0 ? -1 : 1) : v });
-  return <>
-    <label className="live-setup-row"><i>a</i><input type="range" min={A_RANGE.min} max={A_RANGE.max} step={1} value={setup.a} onChange={(e) => setA(+e.target.value)} /><output>{signed(setup.a)}</output></label>
-    <label className="live-setup-row"><i>b</i><input type="range" min={B_RANGE.min} max={B_RANGE.max} step={1} value={setup.b} onChange={(e) => onSetup({ ...setup, b: +e.target.value })} /><output>{signed(setup.b)}</output></label>
-    <label className="live-setup-row"><i>c</i><input type="range" min={QC_RANGE.min} max={QC_RANGE.max} step={1} value={setup.c} onChange={(e) => onSetup({ ...setup, c: +e.target.value })} /><output>{signed(setup.c)}</output></label>
-    <div className="live-setup-row">
-      <label>Table from <input type="number" min={-8} max={setup.to - 1} defaultValue={setup.from} key={`f${setup.from}`} onChange={(e) => table(num(e.target.value), setup.to)} /></label>
-      <label>to <input type="number" min={setup.from + 1} max={8} defaultValue={setup.to} key={`t${setup.to}`} onChange={(e) => table(setup.from, num(e.target.value))} /></label>
-    </div>
-    <button type="button" onClick={() => onSetup({ ...setup, ...quadAxesFor(setup) })}>Fit the y-axis</button>
-  </>;
-}
-
-const DICE_EVENTS: { label: string; hit: number[] }[] = [
-  { label: "A 6", hit: [6] }, { label: "An even number", hit: [2, 4, 6] }, { label: "1 or 2", hit: [1, 2] }, { label: "More than 4", hit: [5, 6] },
-];
-function ChanceSetupCard({ setup, onSetup }: { setup: ChanceSetup; onSetup: (s: ChanceSetup) => void }) {
-  const max = setup.obj === "dice" ? 6 : setup.n;
-  const toggleHit = (h: number) => {
-    const hit = setup.hit.includes(h) ? setup.hit.filter((x) => x !== h) : [...setup.hit, h].sort((a, b) => a - b);
-    if (hit.length && hit.length < max) onSetup({ ...setup, hit });
-  };
-  const obj = (o: ChanceSetup["obj"]) => onSetup({ ...setup, obj: o, hit: o === "dice" ? [6] : [1] });
-  return <>
-    <div className="live-setup-row" role="group" aria-label="Object">
-      {(["dice", "spinner", "bag"] as const).map((o) => <button key={o} type="button" aria-pressed={setup.obj === o} onClick={() => obj(o)}>{o === "dice" ? "Dice" : o === "spinner" ? "Spinner" : "Bag"}</button>)}
-    </div>
-    {setup.obj === "dice" && <label className="live-setup-row">Success
-      <select value={DICE_EVENTS.findIndex((d) => d.hit.join() === setup.hit.join())} onChange={(e) => onSetup({ ...setup, hit: DICE_EVENTS[+e.target.value].hit })}>
-        {DICE_EVENTS.findIndex((d) => d.hit.join() === setup.hit.join()) < 0 && <option value={-1}>{setup.hit.join(", ")}</option>}
-        {DICE_EVENTS.map((d, i) => <option key={d.label} value={i}>{d.label}</option>)}
-      </select>
-    </label>}
-    {setup.obj === "spinner" && <>
-      <label className="live-setup-row">Sections<input type="range" min={2} max={8} step={1} value={setup.n} onChange={(e) => onSetup({ ...setup, n: +e.target.value, hit: fewerSections(setup.hit, +e.target.value) })} /><output>{setup.n}</output></label>
-      <div className="live-setup-row" role="group" aria-label="Sections that count">
-        {Array.from({ length: setup.n }, (_, i) => i + 1).map((h) => <button key={h} type="button" aria-pressed={setup.hit.includes(h)} onClick={() => toggleHit(h)}>{h}</button>)}
-      </div>
-    </>}
-    {setup.obj === "bag" && <>
-      <label className="live-setup-row">Red<input type="range" min={1} max={10} step={1} value={setup.red} onChange={(e) => onSetup({ ...setup, red: +e.target.value })} /><output>{setup.red}</output></label>
-      <label className="live-setup-row">Blue<input type="range" min={1} max={10} step={1} value={setup.blue} onChange={(e) => onSetup({ ...setup, blue: +e.target.value })} /><output>{setup.blue}</output></label>
-    </>}
-    <label className="live-setup-row">Trials a step
-      <select value={setup.batch} onChange={(e) => onSetup({ ...setup, batch: +e.target.value })}>{BATCHES.map((b) => <option key={b} value={b}>{b}</option>)}</select>
-    </label>
-    <label className="live-setup-row">Biased: real probability
-      <input type="number" min={0.01} max={0.99} step={0.01} placeholder="fair" defaultValue={setup.p ?? ""}
-        onChange={(e) => { const v = e.target.value.trim() === "" ? undefined : +e.target.value; if (v === undefined) { const fair = { ...setup }; delete fair.p; onSetup(fair); } else if (v > 0 && v < 1) onSetup({ ...setup, p: Math.round(v * 100) / 100 }); }} />
-    </label>
-    <button type="button" onClick={() => onSetup({ ...setup, seed: 1 + Math.floor(Math.random() * 999999) })}>New results</button>
-  </>;
-}
-
-/** Nets that are not nets of a cube, for "will it fold?": each folds and stops short on the board. */
-const NOT_NETS: [number, number][][] = [
-  [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [3, 1]],
-  [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
-  [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [2, 1]],
-];
-
-/** One net of an envelope drawn small, from its faces' corners, so every kind of net has a picture. */
-function NetPicture({ envelope, index }: { envelope: Envelope; index: number }) {
-  const faces = (envelope.document.nets[index] ?? envelope.document.nets[0]).faces.filter((f) => f.show === "show");
-  const pts = faces.flatMap((f) => f.points);
-  if (!pts.length) return <svg viewBox="0 0 80 56" aria-hidden="true" />;
-  const xs = pts.map((p) => p[0]),
-    ys = pts.map((p) => p[1]);
-  const x0 = Math.min(...xs),
-    y0 = Math.min(...ys),
-    w = Math.max(...xs) - x0 || 1,
-    h = Math.max(...ys) - y0 || 1;
-  const u = Math.min(76 / w, 52 / h),
-    ox = (80 - w * u) / 2,
-    oy = (56 - h * u) / 2;
-  return (
-    <svg viewBox="0 0 80 56" aria-hidden="true">
-      {faces.map((f) => <polygon key={f.id} points={f.points.map(([x, y]) => `${(ox + (x - x0) * u).toFixed(1)},${(oy + (y - y0) * u).toFixed(1)}`).join(" ")} />)}
-    </svg>
-  );
-}
-
-function cellsNet(e: Envelope, netIndex: number, cells: readonly (readonly [number, number])[]): Envelope {
-  let n = oneSquare(e, netIndex);
-  const id = n.document.nets[netIndex].id;
-  for (const [x, y] of cells.slice(1)) n = addSquare(n, id, 1 + x - cells[0][0], 1 + y - cells[0][1]);
-  return n;
-}
-
-/**
- * Choose net (Tim, 12 Dec 2026: the old Set up was "quite obtuse"): pictures, never names. A lesson's own nets come
- * first, then the eleven cube nets and a cuboid, some that are not nets, and drawing one from a single square.
- */
-function NetsPicker({ envelope, netIndex, lesson, build, onPick, onBuild }: { envelope: Envelope; netIndex: number; lesson: Envelope | null; build: boolean; onPick: (e: Envelope, net?: number, drawing?: boolean) => void; onBuild: (b: boolean) => void }) {
-  const at = envelope.document.nets[netIndex] ? netIndex : 0;
-  const id = envelope.document.nets[at].id;
-  const presets = useMemo(
-    () => [
-      ...CUBE_NET_NAMES.map((name, i) => ({ name, label: i === 4 ? "Cross" : i === 9 ? "Staircase" : name.split(",")[0], e: makeNet(envelope, id, { type: "cube", net: i + 1, side: 1 }) })),
-      { name: "Cuboid", label: "Cuboid", e: makeNet(envelope, id, { type: "cuboid", length: 3, width: 1, height: 2 }) },
-    ],
-    [envelope, id],
-  );
-  const notNets = useMemo(() => NOT_NETS.flatMap((c) => {
-    try {
-      return [cellsNet(envelope, at, c)];
-    } catch {
-      return [];
-    }
-  }), [envelope, at]);
-  const pick = (key: string, label: string, name: string, e: Envelope, index: number, onClick: () => void, not = false) => (
-    <button key={key} type="button" className={`live-pick${not ? " is-not" : ""}`} aria-label={name} onClick={onClick}>
-      <NetPicture envelope={e} index={index} />
-      <small>{label}</small>
-    </button>
-  );
-  return <>
-    {lesson && <>
-      <h4>This question</h4>
-      <div className="live-picks">{lesson.document.nets.map((n, i) => pick(n.id, String.fromCharCode(65 + i), `This question's net ${String.fromCharCode(65 + i)}`, lesson, i, () => onPick(lesson, i)))}</div>
-    </>}
-    <h4>Cube nets</h4>
-    <div className="live-picks">{presets.map((o) => pick(o.name, o.label, o.name, o.e, at, () => onPick(o.e, at)))}</div>
-    <h4>Not nets</h4>
-    <div className="live-picks">{notNets.map((e, i) => pick(`not${i}`, "Not a net", `Not a net ${i + 1}`, e, at, () => onPick(e, at), true))}</div>
-    <div className="live-setup-row">
-      <button type="button" onClick={() => onPick(oneSquare(envelope, at), at, true)}>Draw your own</button>
-      <button type="button" aria-pressed={build} onClick={() => onBuild(!build)}>Add or take away squares</button>
-    </div>
-  </>;
 }

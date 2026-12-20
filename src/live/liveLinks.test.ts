@@ -12,16 +12,16 @@ describe("live tool links", () => {
   it("opens the cross net of a cube by default", () => {
     const s = readLiveState(at("/live-tools"));
     expect(s.tool).toBe("nets");
-    if (s.tool === "nets") expect(s.envelope.document.nets[0].faces).toHaveLength(6);
+    if (s.tool === "nets") expect(s.setup.document.nets[0].faces).toHaveLength(6);
   });
   it("round-trips a nets link with several nets", () => {
     const e = addNet(startNet(), { type: "cuboid", length: 3, width: 2, height: 1 }, "B");
-    const s = readLiveState(at(liveStateHref({ tool: "nets", envelope: e })));
-    expect(s.tool === "nets" && s.envelope).toEqual(e);
+    const s = readLiveState(at(liveStateHref({ tool: "nets", setup: e })));
+    expect(s.tool === "nets" && s.setup).toEqual(e);
   });
   it("opens the starting net when a link is broken", () => {
     const s = readLiveState(at("/live-tools?live=nets#nets=!!"));
-    expect(s.tool === "nets" && s.envelope.document.nets[0].faces.length).toBe(6);
+    expect(s.tool === "nets" && s.setup.document.nets[0].faces.length).toBe(6);
   });
   it("round-trips a graph link", () => {
     const setup = { m: -0.5, c: 3, from: -3, to: 4, yMin: -2, yMax: 6 };
