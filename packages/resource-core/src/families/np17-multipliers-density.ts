@@ -109,7 +109,7 @@ const volumeB = (v: DensityTwoValues) => div(div(densityMassA(v), F(v.k)), F(v.d
 
 export const densityTwo: QuestionFamily<DensityTwoValues> = {
   id: "np17.13-density-two",
-  version: 1,
+  version: 2,
   objective: "NP17.13",
   title: "Density with two objects",
   levels: [
@@ -137,7 +137,7 @@ export const densityTwo: QuestionFamily<DensityTwoValues> = {
   key: (v) => `${v.level}|${v.va}|${v.da}|${v.db}|${v.k}`,
   features: (v): Features => ({ level: v.level, k: v.k }),
   card(v, template) {
-    const rel = v.level === 1 ? "Cube A and cube B have the same mass" : `mass of cube A = ${v.k} × mass of cube B`;
+    const rel = v.level === 1 ? "Cube A and cube B have the same mass" : `The mass of cube A is ${v.k} times the mass of cube B`;
     return oneQuestion(template, {
       ask: `Cube A has a volume of ${v.va} cm³ and a density of ${dec(F(v.da, 10))} g/cm³. Cube B has a density of ${dec(F(v.db, 100))} g/cm³. ${rel}. Work out the volume of cube B.`,
       full: [line(`${dec(densityMassA(v))}`, "g", "Mass of A ="), line(`${dec(div(densityMassA(v), F(v.k)))}`, "g", "Mass of B =")],

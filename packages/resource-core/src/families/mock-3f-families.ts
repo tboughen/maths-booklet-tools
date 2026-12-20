@@ -8,7 +8,7 @@
  * - sp7.04-independent-tree (SP7.04): both or neither of two independent events from a tree (3F Q29b, 4%).
  * - gm7.07-isosceles-ratio (GM7.07): the angles of an isosceles triangle from a ratio (3F Q19, 35%).
  *
- * Not in FAMILIES until they are signed off (docs/content/QUESTION-ENGINE.md).
+ * All five are registered in FAMILIES and signed off (docs/content/QUESTION-ENGINE.md, exam-first batch 3).
  */
 import type { Features, QuestionFamily } from "../engine/family";
 import { frac, mul, sub, type Fraction } from "../engine/fraction";
@@ -21,31 +21,42 @@ const signed = (n: number) => (n < 0 ? `${MINUS}${-n}` : String(n));
 export type TempValues = { level: number; low: number; high: number };
 export const temperatureChange: QuestionFamily<TempValues> = {
   id: "np7.01-temperature-change",
-  version: 1,
+  version: 2,
   objective: "NP7.01",
   title: "A temperature change across zero",
   levels: [
     { level: 1, name: "A rise from below zero", adds: "From a negative temperature up past zero: count up to 0, then on to the new temperature." },
-    { level: 2, name: "A fall below zero", adds: "From a positive temperature down past zero: count down to 0, then on below it." },
+    { level: 2, name: "A fall to below zero", adds: "The temperature falls by a number of degrees from above zero: count down to 0, then on below it, to find the new temperature." },
   ],
   draw(r, level) {
-    return { level, low: -r.int(2, 18), high: r.int(1, 16) };
+    return { level, low: -r.int(1, 15), high: r.int(1, 17) };
   },
   problems(v, level) {
     const out: string[] = [];
     if (v.level !== level) out.push("The values are for another level.");
     if (!(v.low < 0 && v.high > 0)) out.push("One temperature is below zero and the other above it.");
+    if (v.high - v.low > 18) out.push("A believable change: at most 18 degrees.");
+    if (v.level === 2 && v.high === -v.low) out.push("The fall is not twice the starting temperature (the new temperature is not its negative).");
     return out;
   },
-  answer: (v) => String(v.high - v.low),
-  check: (v) => String(-v.low + v.high),
+  answer: (v) => (v.level === 1 ? String(v.high - v.low) : signed(v.low)),
+  check: (v) => {
+    // Step one degree at a time along the thermometer.
+    if (v.level === 1) { let t = v.low, k = 0; while (t < v.high) { t++; k++; } return String(k); }
+    let t = v.high;
+    for (let k = 0; k < v.high - v.low; k++) t--;
+    return signed(t);
+  },
   key: (v) => `${v.level}|${v.low}|${v.high}`,
-  features: (v): Features => ({ level: v.level, size: v.high - v.low > 15 ? "big" : "small" }),
+  features: (v): Features => ({ level: v.level, size: v.high - v.low > 12 ? "big" : "small" }),
   card(v, template) {
-    const ask = v.level === 1
-      ? `At 6 am the temperature was ${signed(v.low)} °C. At noon it was ${v.high} °C. By how many degrees did the temperature rise?`
-      : `At noon the temperature was ${v.high} °C. At midnight it was ${signed(v.low)} °C. By how many degrees did the temperature fall?`;
-    return oneQuestion(template, { ask, full: [line(`${-v.low} + ${v.high}`, "", "Up to 0, then on:")], answer: line(temperatureChange.answer(v), "°C") });
+    if (v.level === 1) {
+      const ask = `At 6 am the temperature was ${signed(v.low)} °C. At noon it was ${v.high} °C. By how many degrees did the temperature rise?`;
+      return oneQuestion(template, { ask, full: [line(`${-v.low} + ${v.high}`, "", "Up to 0, then on:")], answer: line(temperatureChange.answer(v), "°C") });
+    }
+    const fall = v.high - v.low;
+    const ask = `At noon the temperature was ${v.high} °C. By midnight the temperature had fallen by ${fall} degrees. Work out the temperature at midnight.`;
+    return oneQuestion(template, { ask, full: [line(`${v.high} + ${-v.low}`, "", "Down to 0, then on:")], answer: line(temperatureChange.answer(v), "°C") });
   },
   checkTemplate: checkA4Template,
 };
@@ -55,11 +66,11 @@ export type PowersValues = { level: number; base: number; a: number; b: number; 
 export const powersOf = (v: PowersValues) => v.a + v.b - v.c;
 export const multiplyDividePowers: QuestionFamily<PowersValues> = {
   id: "a4.05-multiply-divide-powers",
-  version: 1,
+  version: 2,
   objective: "A4.05",
   title: "Multiply and divide powers of a number",
   levels: [
-    { level: 1, name: "Multiply, then divide", adds: "Add the powers when you multiply, take away when you divide: 5⁷ × 5⁴ ÷ 5³ = 5⁸." },
+    { level: 1, name: "Multiply, then divide", adds: "Add the powers when you multiply, take away when you divide (seven add four take away three)." },
   ],
   draw(r, level) {
     const v = { level, base: r.pick([2, 3, 5, 6, 7, 9]), a: r.int(2, 15), b: r.int(2, 12), c: r.int(2, 12) };
@@ -70,6 +81,7 @@ export const multiplyDividePowers: QuestionFamily<PowersValues> = {
     if (v.level !== level) out.push("The values are for another level.");
     if (powersOf(v) < 2) out.push("The answer's power is at least 2.");
     if (v.a === v.b) out.push("The two powers multiplied are different.");
+    if (v.c === v.a || v.c === v.b) out.push("The dividing power differs from both multiplied powers (no cancelling shortcut).");
     return out;
   },
   answer: (v) => `${v.base}^${powersOf(v)}`,
@@ -93,9 +105,12 @@ export const multiplyDividePowers: QuestionFamily<PowersValues> = {
 export type DiscountValues = { level: number; /** pounds */ a: number; /** 1/d off */ d: number; /** pounds */ b: number; p: number };
 const pence = (pounds: number, keep: Fraction) => { const f = mul(frac(pounds * 100), keep); return f.n / f.d; };
 export const discountPrices = (v: DiscountValues) => ({ a: pence(v.a, sub(frac(1), frac(1, v.d))), b: pence(v.b, frac(100 - v.p, 100)) });
+/** Items and their believable full prices in pounds: a card names an item whose range holds both prices. */
+const DISCOUNT_ITEMS: [string, number, number][] = [["jumper", 18, 60], ["pair of headphones", 18, 150], ["pair of trainers", 30, 130], ["coat", 40, 200], ["camera", 60, 260], ["bike", 80, 260], ["tablet", 80, 260], ["games console", 120, 260]];
+const itemsFor = (v: DiscountValues) => DISCOUNT_ITEMS.filter(([, lo, hi]) => Math.min(v.a, v.b) >= lo && Math.max(v.a, v.b) <= hi);
 export const compareDiscounts: QuestionFamily<DiscountValues> = {
   id: "np6.10-compare-discounts",
-  version: 1,
+  version: 4,
   objective: "NP6.10",
   title: "Which is cheaper: a fraction off or a percentage off",
   levels: [
@@ -103,8 +118,15 @@ export const compareDiscounts: QuestionFamily<DiscountValues> = {
   ],
   draw(r, level) {
     const d = r.pick([3, 4, 5]), p = r.pick([10, 15, 20, 25, 30, 35, 40]);
-    const a = d * r.int(6, 40), b = r.int(14, 150) * (p % 10 ? 4 : 2);
-    return { level, a, d, b, p };
+    const a = d * r.int(6, 40), step = p % 10 ? 4 : 2;
+    // Shop B's price within 30% of shop A's (the same item); half the time the dearer price is cheaper in the sale.
+    const trap = r.chance(0.5);
+    for (let t = 0; t < 40; t++) {
+      const b = step * Math.round((a * (0.7 + 0.6 * r.next())) / step);
+      const s = discountPrices({ level, a, d, b, p });
+      if (b !== a && (a > b) === (s.a < s.b) === trap) return { level, a, d, b, p };
+    }
+    return null;
   },
   problems(v, level) {
     const out: string[] = [];
@@ -113,19 +135,22 @@ export const compareDiscounts: QuestionFamily<DiscountValues> = {
     if (!Number.isInteger(s.a) || !Number.isInteger(s.b)) out.push("Both sale prices are whole pence.");
     if (Math.abs(s.a - s.b) < 100) out.push("The sale prices differ by at least £1.");
     if (v.a === v.b) out.push("The two prices before the sales are different.");
-    if ((v.a > v.b) === (s.a > s.b)) out.push("The dearer price before the sale is the cheaper one after it.");
+    if (Math.max(v.a, v.b) > 1.45 * Math.min(v.a, v.b)) out.push("The two prices are close (the same item in two shops).");
+    if (!itemsFor(v).length) out.push("An item in DISCOUNT_ITEMS has a believable price range holding both prices.");
     return out;
   },
-  answer: (v) => { const s = discountPrices(v); return money(Math.min(s.a, s.b)); },
+  answer: (v) => { const s = discountPrices(v); return `${s.a < s.b ? "Shop A" : "Shop B"}: ${money(Math.min(s.a, s.b))}`; },
   check: (v) => {
     const a = v.a * 100 - (v.a * 100) / v.d, b = v.b * 100 - (v.b * v.p);
-    return money(Math.min(a, b));
+    return `${a < b ? "Shop A" : "Shop B"}: ${money(Math.min(a, b))}`;
   },
   key: (v) => `${v.a}|${v.d}|${v.b}|${v.p}`,
-  features: (v): Features => ({ level: v.level, cheaper: discountPrices(v).a < discountPrices(v).b ? "fraction" : "percentage" }),
+  features: (v): Features => ({ level: v.level, cheaper: discountPrices(v).a < discountPrices(v).b ? "fraction" : "percentage", trap: (v.a > v.b) === (discountPrices(v).a < discountPrices(v).b) ? "dearer first" : "cheaper first" }),
   card(v, template) {
-    const ask = `Shop A: £${v.a}, {1/${v.d}} off. Shop B: £${v.b}, ${v.p}% off. Which sale price is cheaper? Write down the cheaper price.`;
-    return oneQuestion(template, { ask, full: [line("", "", "Shop A:"), line("", "", "Shop B:")], answer: line(compareDiscounts.answer(v)) });
+    const fits = itemsFor(v), item = fits.length ? fits[(v.a + v.b + v.d) % fits.length][0] : "item";
+    const s = discountPrices(v);
+    const ask = `Two shops sell the same ${item}. Shop A: £${v.a}, {1/${v.d}} off in a sale. Shop B: £${v.b}, ${v.p}% off in a sale. In which shop is the sale price lower? Write down the shop and its sale price.`;
+    return oneQuestion(template, { ask, full: [line(money(s.a), "", "Shop A:"), line(money(s.b), "", "Shop B:")], answer: line(compareDiscounts.answer(v)) });
   },
   checkTemplate: checkA4Template,
 };
