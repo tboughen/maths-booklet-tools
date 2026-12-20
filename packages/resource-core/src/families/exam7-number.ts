@@ -44,6 +44,7 @@ export const subtractMixed = examFamily<MixValues>({
     if (v.level === 2 && v.d1 === v.d2) out.push("Different denominators.");
     const ans = sub(mixOf(v.w1, v.n1, v.d1), mixOf(v.w2, v.n2, v.d2));
     if (ans.d === 1) out.push("A fraction part in the answer.");
+    if (ans.n <= ans.d) out.push("An answer above 1 (a mixed number).");
     return out;
   },
   answer: (v) => mixedText(sub(mixOf(v.w1, v.n1, v.d1), mixOf(v.w2, v.n2, v.d2))),
@@ -103,6 +104,7 @@ export const writtenSubtract = examFamily<WsValues>({
     if (v.level === 2 && exchanges < 2) out.push("At least two exchanges.");
     if (v.b % 10 === 0) out.push("The number taken away does not end in 0.");
     if (v.ctx === 0 && (v.a > 2000 || v.a < 600)) out.push("A believable school (600 to 2000 students).");
+    if (v.ctx === 0 && (v.b < 0.35 * v.a || v.b > 0.65 * v.a)) out.push("Key Stage 3 about 35% to 65% of the school.");
     if (v.ctx === 1 && (v.a > 3000 || v.a < 300)) out.push("A believable theatre (300 to 3000 seats).");
     if (v.ctx === 2 && v.a > 10000) out.push("A believable amount of money.");
     return out;
@@ -245,7 +247,7 @@ export const surdBrackets = examFamily<SurdValues>({
     const square = v.level === 2 && v.c === v.a;
     const diff = v.level === 2 && v.c === -v.a;
     const expr = diff ? `(√${v.p} + ${v.a})(√${v.p} − ${v.a})` : square ? `${bracket(v.a, v.b, v.p)}²` : `${bracket(v.a, v.b, v.p)}${bracket(v.c, v.d, v.p)}`;
-    const form = expandSurd(v)[1] === 0 ? "Give your answer as a whole number." : `Give your answer in the form *a* + *b*√${v.p} where *a* and *b* are integers.`;
+    const form = expandSurd(v)[1] === 0 ? "Give your answer as an integer." : `Give your answer in the form *a* + *b*√${v.p} where *a* and *b* are integers.`;
     return { ask: `Expand and simplify ${expr}. ${form}`, answer: line(surdBrackets.answer(v)) };
   },
 });
@@ -280,13 +282,15 @@ export const percentMultiplier = examFamily<MultValues>({
   draw(r, level) {
     const up = level === 1 ? r.chance(0.5) : level === 2;
     const ctx = up ? r.int(0, 1) : r.int(2, 3);
-    const r10 = level === 3 && r.chance(0.3) ? r.int(11, 299) : 10 * r.int(1, level === 1 ? 60 : 40);
+    const r10 = level === 3 && ctx === 3 && r.chance(0.5) ? r.int(11, 299) : ctx === 1 ? 10 * r.int(2, 12) : 10 * r.int(1, level === 1 ? 60 : 40);
     const P = ctx === 0 ? 10 * r.int(15, 120) : ctx === 1 ? 10 * r.int(25, 90) : ctx === 2 ? 10 * r.int(25, 150) : 500 * r.int(6, 60);
     return { level, P, r10, up, ctx };
   },
   problems(v) {
     const out: string[] = [];
     if (!v.up && v.r10 >= 500) out.push("A decrease under 50%.");
+    if (v.ctx === 1 && (v.r10 < 20 || v.r10 > 120)) out.push("A believable pay rise (2% to 12%).");
+    if (v.ctx === 2 && (v.r10 % 10 || v.r10 < 50)) out.push("A believable sale: a whole percentage of at least 5%.");
     if (v.level === 1 && v.r10 % 10 === 0 && v.r10 % 100 === 0) out.push("Not a multiple of 10% (multiplier 1.3 is too easy).");
     if (v.level > 1 && (v.P * v.r10) % 10) out.push("Whole pence.");
     return out;

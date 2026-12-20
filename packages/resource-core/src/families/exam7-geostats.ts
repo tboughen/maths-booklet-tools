@@ -39,7 +39,7 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 // [axis title, the graph's subject, the question's thing, the month of the peak]
 const TS_CTX: readonly [string, string, string, number][] = [
   ["Gas used (units)", "the number of units of gas a family used each month last year", "units of gas did the family use", 0],
-  ["Number of ice creams sold", "the number of ice creams a café sold each month last year", "ice creams did the café sell", 6],
+  ["Number of weddings", "the number of weddings held in a town each month last year", "weddings were held in the town", 5],
   ["Rainfall (mm)", "the rainfall, in mm, in a town each month last year", "mm of rain fell", 10],
 ];
 function tsEnvelope(v: TsValues): ChartEnvelope {
@@ -123,12 +123,12 @@ export const timeSeries = examFamily<TsValues>({
     if (v.level === 1) return { before, ask: `How many ${thing} in ${MONTH_NAMES[v.m]}?`, answer: line(timeSeries.answer(v)) };
     if (v.level === 2 && v.m >= 100) {
       const [i, j] = pairOf(v.m);
-      const more = v.ctx === 0 ? "units of gas did the family use" : v.ctx === 1 ? "ice creams did the café sell" : "mm of rain fell";
+      const more = v.ctx === 0 ? "units of gas did the family use" : v.ctx === 1 ? "weddings were held in the town" : "mm of rain fell";
       return { before, ask: `How many more ${more} in ${MONTH_NAMES[i]} than in ${MONTH_NAMES[j]}?`, answer: line(timeSeries.answer(v)) };
     }
     if (v.level === 2) {
       const t = Math.abs(v.m), less = v.m > 0;
-      const what = v.ctx === 0 ? `did the family use ${less ? "less" : "more"} than ${t} units of gas` : v.ctx === 1 ? `did the café sell ${less ? "fewer" : "more"} than ${t} ice creams` : `did ${less ? "less" : "more"} than ${t}${NB}mm of rain fall`;
+      const what = v.ctx === 0 ? `did the family use ${less ? "less" : "more"} than ${t} units of gas` : v.ctx === 1 ? `were ${less ? "fewer" : "more"} than ${t} weddings held in the town` : `did ${less ? "less" : "more"} than ${t}${NB}mm of rain fall`;
       return { before, ask: `In how many months ${what}?`, answer: line(timeSeries.answer(v)) };
     }
     return { before, ask: "Between which two months was the biggest increase?", answer: line(timeSeries.answer(v)) };
@@ -303,19 +303,25 @@ type HdValues = { level: number; edges: number[]; freq: number[]; ctx: number };
 const HD_CTX: readonly [string, string, string][] = [
   ["Time (*t* minutes)", "t", "the times, in minutes, that some people waited at a doctor's surgery"],
   ["Height (*h* cm)", "h", "the heights, in cm, of some plants"],
-  ["Mass (*m* grams)", "m", "the masses, in grams, of some apples"],
+  ["Age (*a* years)", "a", "the ages, in years, of some people living in a village"],
 ];
+/** The density axis step: every density must sit on a 2 mm line (a fifth of a 10 mm step). */
+const onLine = (x: number, step: number) => Math.abs(Math.round((x * 5) / step) - (x * 5) / step) < 1e-9;
+const hdStep = (fd: number[]) => { const top = Math.max(...fd); return [0.2, 0.5, 1, 2].find((s) => top <= s * 10 && fd.every((x) => onLine(x, s))) ?? 2; };
+/** The x axis: 10 units per 20 mm up to 60, else 25 per 20 mm, so every class edge (a multiple of 5) is on a 2 mm line. */
+const hdXStep = (xmax: number) => (xmax <= 60 ? 10 : 25);
+const HD_MAX = [60, 120, 90] as const;
 const fdText = (f: number, w: number) => decimalOf(Math.round((f * 100) / w), 2);
 function hdEnvelope(v: HdValues): ChartEnvelope {
   const e = createChart();
   e.document.kind = "histogram";
   const fd = v.freq.map((f, i) => f / (v.edges[i + 1] - v.edges[i]));
-  const top = Math.max(...fd), step = top <= 2 ? 0.2 : top <= 5 ? 0.5 : 1;
-  const xmax = v.edges[v.edges.length - 1], xstep = xmax <= 60 ? 10 : 20;
+  const top = Math.max(...fd), step = hdStep(fd);
+  const xmax = v.edges[v.edges.length - 1], xstep = hdXStep(xmax);
   e.document.grouped = {
     ...structuredClone(GROUPED_DEFAULTS),
     variable: HD_CTX[v.ctx][1],
-    xAxis: { min: "0", max: String(Math.ceil(xmax / xstep) * xstep), step: String(xstep), stepMm: xmax <= 60 ? 20 : 16, title: HD_CTX[v.ctx][0].replace(/\*/g, "") },
+    xAxis: { min: "0", max: String(Math.ceil(xmax / xstep) * xstep), step: String(xstep), stepMm: 20, title: HD_CTX[v.ctx][0].replace(/\*/g, "") },
     table: "none",
     histogram: { yAxis: { min: "0", max: String(Math.round((Math.ceil(top / step) * step + step) * 10) / 10), step: String(step), stepMm: 10, title: "Frequency density" }, fill: "grey" },
     classes: v.freq.map((f, i) => ({ lower: String(v.edges[i]), upper: String(v.edges[i + 1]), frequency: String(f), table: "show" as const, graph: "hidden" as const, frequency2: "", graph2: "show" as const })),
@@ -348,7 +354,11 @@ export const histogramDraw = examFamily<HdValues>({
     if (v.freq.some((f, i) => f < 1 || (f * 100) % ws[i] !== 0)) out.push("Whole frequencies and densities with at most 2 decimal places.");
     if (v.level > 1 && v.freq.every((f, i) => f % ws[i] === 0)) out.push("At least one decimal density.");
     if (new Set(v.freq.map((f, i) => f / ws[i])).size < 3) out.push("At least three different densities.");
-    if (v.edges[v.edges.length - 1] > 120) out.push("A short axis.");
+    if (v.edges[v.edges.length - 1] > HD_MAX[v.ctx]) out.push("A believable top class (waits to 60 minutes, heights to 120 cm, ages to 90).");
+    const mmPer = 20 / hdXStep(v.edges[v.edges.length - 1]);
+    if (v.edges.some((e) => Math.abs((e * mmPer) / 2 - Math.round((e * mmPer) / 2)) > 1e-9)) out.push("Every class edge on a 2 mm line.");
+    const fd = v.freq.map((f, i) => f / ws[i]);
+    if (!fd.every((x) => onLine(x, hdStep(fd)))) out.push("Every density on a 2 mm line of the axis.");
     return out;
   },
   answer: (v) => join(v.freq.map((f, i) => fdText(f, v.edges[i + 1] - v.edges[i]))),
@@ -385,7 +395,7 @@ export const cuboidSurface = examFamily<CubValues>({
   starterForm: true,
   levels: [
     { level: 1, name: "A cuboid", adds: "Three pairs of faces: 2 × (length × width + width × height + length × height)." },
-    { level: 2, name: "A cube from its volume", adds: "Volume 64 cm³: the edge is ∛64 = 4 cm, so the surface area is 6 × 4² = 96 cm²." },
+    { level: 2, name: "A cube from its volume", adds: "Volume 64 cm³: the edge is the cube root of 64, 4 cm, so the surface area is 6 × 4² = 96 cm²." },
     { level: 3, name: "A cube from its surface area", adds: "Surface area 150 cm²: one face is 25 cm², the edge 5 cm, the volume 125 cm³." },
   ],
   draw(r, level) {
@@ -520,6 +530,7 @@ export const setNotation = examFamily<SetValues>({
     if (k < 2 || k > 9) out.push("Two to nine members in the answer.");
     const A = SET_RULES[v.a][2](v.n), B = SET_RULES[v.b][2](v.n);
     if (A.every((x) => B.includes(x)) || B.every((x) => A.includes(x))) out.push("Neither set inside the other.");
+    if (v.op >= 3 && !A.some((x) => B.includes(x))) out.push("A and B share a member (so B matters).");
     return out;
   },
   answer: (v) => join(setMembers(v)),
@@ -528,11 +539,11 @@ export const setNotation = examFamily<SetValues>({
     const lists = [A.filter((x) => B.includes(x)), [...A, ...B.filter((x) => !A.includes(x))].sort((p, q) => p - q), all.filter((x) => !A.includes(x)), A.filter((x) => !B.includes(x)), all.filter((x) => !A.includes(x) && !B.includes(x))];
     return join(lists[v.op]);
   },
-  key: (v) => `${v.level}|${v.n}|${v.a}|${v.b}|${v.op}`,
+  key: (v) => `${v.level}|${v.n}|${v.a}|${v.op === 2 ? "" : v.b}|${v.op}`,
   features: (v): Features => ({ level: v.level }),
   show(v): Shown {
     return {
-      before: [text(`ξ = {whole numbers from 1 to ${v.n}}`), text(`*A* = {${SET_RULES[v.a][0]}}`), text(`*B* = {${SET_RULES[v.b][0]}}`)],
+      before: [text(`ξ = {whole numbers from 1 to ${v.n}}`), text(`*A* = {${SET_RULES[v.a][0]}}`), ...(v.op === 2 ? [] : [text(`*B* = {${SET_RULES[v.b][0]}}`)])],
       ask: `List the members of the set ${SET_OPS[v.op]}.`,
       answer: line(setNotation.answer(v)),
     };
@@ -551,7 +562,7 @@ type CondValues = { level: number; ctx: number; f: number[]; ask: number };
 // Two-way tables: [row names, column names, people, the given row's words, column words]
 const TW_CTX: readonly [[string, string], [string, string, string], string][] = [
   [["Boys", "Girls"], ["Football", "Netball", "Swimming"], "students chose their favourite sport"],
-  [["Year 10", "Year 11"], ["Bus", "Car", "Walk"], "students said how they travel to school"],
+  [["Year 10", "Year 11"], ["Bus", "Car", "Walk"], "students travel to school"],
   [["Adults", "Children"], ["Comedy", "Action", "Cartoon"], "people chose a film to watch"],
 ];
 // Venn diagrams: [the two sets, people, likes words]
@@ -662,7 +673,7 @@ export const iqrList = examFamily<IqrValues>({
   title: "Interquartile range of a list",
   levels: [
     { level: 1, name: "In order", adds: "11 values in order: the lower quartile is the 3rd value, the upper quartile the 9th." },
-    { level: 2, name: "Order first", adds: "15 values not in order: write them in order first, then the 4th and 12th values." },
+    { level: 2, name: "Order first", adds: "15 or 19 values not in order: write them in order first, then the (n + 1)/4th and 3(n + 1)/4th values." },
     { level: 3, name: "Between two values", adds: "9 or 13 values: the quartile is halfway between two values." },
   ],
   draw(r, level) {
@@ -725,7 +736,7 @@ export const volumeSolids = examFamily<VolValues>({
     { level: 3, name: "A hemisphere from its diameter", adds: "Halve the diameter for r, then half of {4/3}πr³." },
   ],
   draw(r, level) {
-    return { level, r: r.int(2, level === 2 ? 15 : 20), h: level === 2 ? r.int(4, 20) : 0 };
+    return { level, r: level === 1 ? r.int(4, 50) / 2 : level === 3 ? r.int(5, 40) / 2 : r.int(2, 15), h: level === 2 ? r.int(4, 20) : 0 };
   },
   problems(v) {
     const out: string[] = [];
@@ -853,7 +864,7 @@ export const trapeziumArea = examFamily<TrapValues>({
   show(v): Shown {
     const unit = v.level === 2 ? "m" : "cm";
     const L = (n: number) => `${n}${NB}${unit}`;
-    const labels = [{ id: "e1", text: L(v.a), state: "value" }, { id: "e3", text: L(v.b), state: "value" }, ...(v.level === 3 ? [{ id: "h1", text: "*h*", state: "value" }] : [{ id: "h1", text: L(v.h), state: "value" }])];
+    const labels = [{ id: "e1", text: L(v.a), state: "value" }, { id: "e3", text: L(v.b), state: "value" }, ...(v.level === 3 ? [{ id: "h1", text: "h", state: "value" }] : [{ id: "h1", text: L(v.h), state: "value" }])];
     const pic = diagram("area", { preset: "trapezium", labels, settings: { notToScale: true } });
     if (v.level === 1) return { before: [pic], ask: "Work out the area of the trapezium.", answer: line(trapeziumArea.answer(v)) };
     if (v.level === 2) {

@@ -37,7 +37,7 @@ export const exponentialGraph = examFamily<ExpValues>({
   levels: [
     { level: 1, name: "Where it crosses the y-axis", adds: "y = 3 × 2^x crosses the y-axis at (0, 3), because 2^0 = 1." },
     { level: 2, name: "Find k from a point", adds: "y = 5 × k^x through (3, 320): 5k³ = 320, so k³ = 64 and k = 4." },
-    { level: 3, name: "Find p and q", adds: "y = pq^x through (0, 5) and (4, 405): p = 5 from x = 0, then 5q⁴ = 405." },
+    { level: 3, name: "Find p and q", adds: "y = pq^x through (0, 5) and (4, 405): p = 5 from x = 0, then 5 × q to the power 4 = 405, so q = 3." },
   ],
   draw(r, level) {
     if (level === 1) return { level, a: r.pick([1, 2, 3, 4, 5, 6, 7, 8, 10, 12]), k: r.int(2, 6), n: 0 };
@@ -466,7 +466,7 @@ export const nthTermAx2b = examFamily<AxbValues>({
 type FacValues = { level: number; l: number; g: number; p: number; q: number; rev: number };
 function facAnswer(L: string, g: number, p: number, q: number, rev: number): string {
   const lead = `${g === 1 ? "" : g}${L}`;
-  if (rev) return `${lead}(${q} − ${p === 1 ? "" : p}${L})`;
+  if (rev) return `${lead}(${q} − ${p === 1 ? "" : p}${L})`; // q is the bracket's number, printed even when 1
   return `${lead}(${p === 1 ? "" : p}${L} ${q < 0 ? "−" : "+"} ${Math.abs(q)})`;
 }
 export const factoriseCommon = examFamily<FacValues>({
@@ -506,7 +506,7 @@ export const factoriseCommon = examFamily<FacValues>({
   features: (v): Features => ({ level: v.level }),
   show(v): Shown {
     const L = `*${LETTERS[v.l]}*`, A = v.g * v.p, B = v.g * v.q;
-    const expr = v.rev ? `${B}${L} − ${A === 1 ? "" : A}${L}²` : `${A === 1 ? "" : A}${L}²${term(B, L)}`;
+    const expr = v.rev ? `${B === 1 ? "" : B}${L} − ${A === 1 ? "" : A}${L}²` : `${A === 1 ? "" : A}${L}²${term(B, L)}`;
     return { ask: `${v.level === 1 ? "Factorise" : "Factorise fully"} ${expr}`, answer: line(factoriseCommon.answer(v)) };
   },
 });
