@@ -75,6 +75,9 @@ import { A5_TERMS } from "./a5-terms";
 import { A5_NTH } from "./a5-nth-term";
 import { A5_SPECIAL } from "./a5-special";
 import { A5_PATTERNS } from "./a5-patterns";
+import { EXAM_NUMBER } from "./exam-number";
+import { EXAM_ALGEBRA } from "./exam-algebra";
+import { EXAM_STATS } from "./exam-stats";
 
 export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [gradientGrid.id]: gradientGrid as unknown as QuestionFamily<never>,
@@ -124,7 +127,7 @@ export const FAMILIES: Record<string, QuestionFamily<never>> = {
   [bestBuy.id]: bestBuy as unknown as QuestionFamily<never>,
   [ratioTotal.id]: ratioTotal as unknown as QuestionFamily<never>,
   [similarSides.id]: similarSides as unknown as QuestionFamily<never>,
-  ...Object.fromEntries([...A2_EXPAND, ...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP12_RATES, ...NP12_UNITS, ...NP12_PROBLEMS, ...NP5_SHARE, ...NP5_RATIO, ...NP5_BAR, ...NP5_PROPORTION, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION, ...A7_CONVERSION, ...A7_TRAVEL, ...A7_GRADIENT, ...NP17_PROPORTION_EQUATIONS, ...NP17_PROBLEMS, ...A13_DOTS, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE, ...A13_IDENTITIES, ...NP9_FRACTIONS, ...NP9_PROBLEMS, ...GM13_MOVEMENT, ...NP4_PICTURES, ...NP4_FRACTIONS, ...NP4_DECIMALS, ...NP4_ORDER, ...ELC2_FAMILIES, ...ELC3_FAMILIES, ...NP15_PROPORTION, ...NP15_MONEY, ...NP15_RATIO, ...A5_TERMS, ...A5_NTH, ...A5_SPECIAL, ...A5_PATTERNS].map((f) => [f.id, f])),
+  ...Object.fromEntries([...A2_EXPAND, ...A4_NUMBER_TERMS, ...A4_INDEX_LAWS, ...A4_FORMULAE, ...GM2_PLANE, ...GM2_SOLIDS, ...GM2_PROPERTIES, ...NP3_ORDER, ...NP3_DECIMALS, ...NP3_ROUNDING, ...NP14_CONVERT, ...NP14_STANDARD_FORM, ...NP14_CALCULATOR, ...NP14_BOUNDS, ...NP12_RATES, ...NP12_UNITS, ...NP12_PROBLEMS, ...NP5_SHARE, ...NP5_RATIO, ...NP5_BAR, ...NP5_PROPORTION, ...NP2_METRIC, ...NP6_PERCENT, ...GM7_ANGLES, ...A6_EQUATION, ...A7_CONVERSION, ...A7_TRAVEL, ...A7_GRADIENT, ...NP17_PROPORTION_EQUATIONS, ...NP17_PROBLEMS, ...A13_DOTS, ...SP1_LISTS, ...SP1_TABLES, ...SP1_COMPARE, ...A13_EXPAND, ...A13_FRACTIONS, ...A13_FORMULAE, ...A13_IDENTITIES, ...NP9_FRACTIONS, ...NP9_PROBLEMS, ...GM13_MOVEMENT, ...NP4_PICTURES, ...NP4_FRACTIONS, ...NP4_DECIMALS, ...NP4_ORDER, ...ELC2_FAMILIES, ...ELC3_FAMILIES, ...NP15_PROPORTION, ...NP15_MONEY, ...NP15_RATIO, ...A5_TERMS, ...A5_NTH, ...A5_SPECIAL, ...A5_PATTERNS, ...(EXAM_NUMBER as unknown as QuestionFamily<never>[]), ...(EXAM_ALGEBRA as unknown as QuestionFamily<never>[]), ...(EXAM_STATS as unknown as QuestionFamily<never>[])].map((f) => [f.id, f])),
 };
 
 /** A family by id, or undefined. */

@@ -130,8 +130,11 @@ function plainRuns(source: string, base: FontStyle): Run[] {
 /** Bold pairs in reading order, so the closing ** of one run never pairs with the opening ** of the next. */
 const BOLD_PAIR = /\*\*((?:(?!\*\*).)+?)\*\*/g;
 const HAS_FRACTION = /\{[^{}/]{1,12}\/[^{}/]{1,12}\}/;
-/** A fraction or a column vector, in reading order. */
-const STACKED = new RegExp(`${FRACTION.source}|${COLUMN_VECTOR.source}`, "g");
+/**
+ * A fraction or a column vector, in reading order. A braced fraction straight after ^ is a fraction index (27^{−2/3},
+ * NP16.07): it stays in the text, and powerRuns raises it whole as "−2/3", as a stacked fraction cannot be raised.
+ */
+const STACKED = new RegExp(`(?<!\\^)${FRACTION.source}|${COLUMN_VECTOR.source}`, "g");
 
 function fractionRuns(source: string, base: FontStyle, bold: boolean): Run[] {
   const runs: Run[] = [];
