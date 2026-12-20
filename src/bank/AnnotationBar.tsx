@@ -30,7 +30,8 @@ interface Props {
   onClearAll: () => void;
   onClose: () => void;
   /** Which maths tools are out, and how to put one out or away. */
-  mathsTools?: { on: (tool: MathsTool | "loupe") => boolean; onToggle: (tool: MathsTool | "loupe") => void };
+  /** `onPutAway`: one button puts the ruler, protractor and compasses away together, shown while any is out. */
+  mathsTools?: { on: (tool: MathsTool | "loupe") => boolean; onToggle: (tool: MathsTool | "loupe") => void; onPutAway?: () => void };
   /** The spotlight: whether it is on and where, turning it on or off, changing it, and keeping it as the default. */
   spotlight?: { spot?: SpotState; onToggle: (pointer: string) => void; onChange: (next: SpotState) => void };
   /** Present lets the rail be dragged by a grip (Tim, 28 Nov 2026); the Question Bank keeps it fixed. */
@@ -482,6 +483,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); setMaths(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
       <button type="button" className="qb-annotate-tool" aria-pressed={!!maths} aria-haspopup="dialog" title="Maths: coordinate grid (the eraser leaves it alone)" aria-label="Maths" onClick={(e) => { setMenu(undefined); setShapes(undefined); const el = e.currentTarget; void loadGraphCore(); setMaths(m => m ? undefined : el); }}>{mathsIcon}</button>
       {mathsTools && MATHS_TOOLS.filter(tool => tool !== LOUPE_TOOL).map(mathsButton)}
+      {mathsTools?.onPutAway && (["ruler", "protractor", "compasses"] as const).some(t => mathsTools.on(t)) && <button type="button" className="qb-annotate-text qb-annotate-putaway" title="Put the ruler, protractor and compasses away" onClick={press(mathsTools.onPutAway)}>Put tools away</button>}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
       {/* The tracing paper's ink is undone and redone here too, when its change is the latest. */}

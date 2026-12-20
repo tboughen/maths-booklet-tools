@@ -28,7 +28,7 @@ import type { ModelPictures, ModelSpot } from "../../../packages/resource-core/s
 import { prefixSvgIds } from "../../../packages/resource-core/src/svg-ids";
 import { colourFrames } from "./modelColour";
 import { useTouchScroll } from "./touchScroll";
-import { drawingFrame, readySegments, setPenPeek, stepSegments, toolsBeforeBoard, useConstructionTools, type PenTools } from "./constructionTools";
+import { drawingFrame, readySegments, setPenPeek, stepSegments, toolsBeforeBoard, toolsBeforeSteps, useConstructionTools, type PenTools } from "./constructionTools";
 import type { MathsToolsState } from "../../bank/mathsToolsGeometry";
 import { ToolsOverlay } from "./ToolsOverlay";
 import { chooseRows } from "./modelLayout";
@@ -98,6 +98,9 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
     setPenPeek(() => own.current ?? { loupe: false });
     return () => { setPenPeek(null); const before = toolsBeforeBoard(); if (before) reset.current?.(before); };
   }, []);
+  // Stepping back or moving to another card or whiteboard puts away the tools the steps brought out, pen up or down
+  // (Tim, 19 Dec 2026): they belong to the step that left them.
+  const tidy = useCallback(() => { const before = toolsBeforeSteps(); if (before) reset.current?.(before); }, []);
   const example = cards.find((c) => c.card === 0), ourTurn = cards.find((c) => c.card === 1);
   const [wb, setWb] = useState(1);
   const [left, setLeft] = useState<"e" | "o">(start === "o" && ourTurn ? "o" : example ? "e" : "o");
@@ -282,7 +285,7 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
                 onStep={(by) => step(k, by)} onFocus={() => setFocus(k)}
                 pager={isWb ? { at: n, of: whiteboards, go: (to) => { setWb(to); setFocus(`y${to}`); setMadeError(""); } } : undefined}
                 extra={isWb && (anotherButton || madeError || readyButton || helpButton) ? <>{readyButton}{helpButton}{anotherButton}{madeError && <span className="present-model-note" role="status">{madeError}</span>}</> : undefined}
-                strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} tools={tools} ready={isWb ? readyTick : 0} />
+                strokes={strokes(inkKey(k))} onCommit={(s) => onCommit(inkKey(k), s)} active={active} settings={settings} tint={tint} tools={tools} ready={isWb ? readyTick : 0} tidy={tidy} />
             );
           })}
         </div>
@@ -355,9 +358,10 @@ type CardProps = {
   /** More controls for the foot, before the pager (a whiteboard's level, Another one). */ extra?: React.ReactNode;
   strokes: Stroke[]; onCommit: (s: Stroke[]) => void; active: boolean; settings: AnnotationSettings; tint?: string;
   /** The pen's tools, and a count that goes up each time Tools ready is pressed for this card. */ tools?: PenTools; ready?: number;
+  /** Puts away the tools the board's steps brought out. */ tidy?: () => void;
 };
 
-function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFocus, pager, extra, strokes, onCommit, active, settings, tint, tools, ready = 0 }: CardProps) {
+function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFocus, pager, extra, strokes, onCommit, active, settings, tint, tools, ready = 0, tidy }: CardProps) {
   const body = useRef<HTMLDivElement>(null), wrap = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 0, height: 0 });
@@ -396,7 +400,7 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
   useLayoutEffect(() => {
     const before = was.current;
     was.current = { now, key: cardKey, ready };
-    if (before.key !== cardKey) { player.finish(); player.drop(); setHeld(null); return; }
+    if (before.key !== cardKey) { player.finish(); player.drop(); setHeld(null); tidy?.(); return; }
     const f = frames[now];
     if (before.ready !== ready && ready && picture.current) {
       const first = frames.find((x) => x.moves?.moves.some((m) => m.kind === "measure"));
@@ -409,8 +413,8 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
     // A step still playing hands on to the next one where it stands (play does that); otherwise it ends here.
     if (!place || !f?.moves) {
       player.finish();
-      // Stepping back takes away tools left over a drawing that no longer has those parts.
-      if (now < before.now) player.drop();
+      // Stepping back on a construction takes away the tools its steps left, pen up or down.
+      if (now < before.now) { player.drop(); setHeld(null); if (frames.some((x) => x.moves)) tidy?.(); }
       return;
     }
     {
@@ -420,6 +424,10 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now, cardKey, ready]);
+  // One object per drawing: React sets the HTML again whenever this object is new, which wiped the step lighting on
+  // every render (each frame of a tool step, the pen opening), so the steps stopped lighting (19 Dec 2026).
+  const source = drawn[showing];
+  const html = useMemo(() => (source === undefined ? undefined : { __html: prefixSvgIds(source, prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${height * scale}"`) }), [source, prefix, width, height, scale]);
   const labels = useMemo(() => (pictures?.steps ?? []).map((s, i) => `${s.label.trim() || `Step ${i + 1}`}:`), [pictures]);
   // The steps light where the booklet prints them: steps still to come are grey, the step now is highlighted.
   useLayoutEffect(() => { if (picture.current) lightSteps(picture.current, labels, lit); }, [labels, lit, drawn, showing, scale]);
@@ -452,14 +460,14 @@ function ModelCardView({ cardKey, head, pictures, at, colour, next, onStep, onFo
           <div className="present-model-content" style={{ width: Math.max(room.width, width * scale), height: Math.max(room.height, tall) }}>
             <div ref={content} className="present-model-flow" style={{ width: width * scale }}>
               {!frame ? <p className="present-warning" role="alert">This card could not be drawn.</p>
-                : <div ref={picture} className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={{ __html: prefixSvgIds(drawn[showing], prefix).replace(/width="[\d.]+mm" height="[\d.]+mm"/, `width="${width * scale}" height="${height * scale}"`) }} />}
+                : <div ref={picture} className="present-launch-picture is-model" style={{ width: width * scale, height: height * scale }} dangerouslySetInnerHTML={html} />}
             </div>
             {tint && <div className="qb-coloured-overlay" aria-hidden="true" style={{ backgroundColor: tint }} />}
             <div className="present-model-ink"><AnnotationLayer strokes={strokes} width={ink.width} height={ink.height} scale={scale} active={active} settings={settings} onCommit={onCommit} /></div>
           </div>
         </div>
       </div>
-      {player.scene && <ToolsOverlay scene={player.scene} />}
+      {player.scene && <ToolsOverlay scene={player.scene} clip={wrap.current?.getBoundingClientRect()} />}
       <div className="present-model-foot">
         <button type="button" className="present-model-button" disabled={now === 0} onClick={() => onStep(-1)}>Step back</button>
         <button type="button" className="present-model-button is-solid" disabled={now >= last} onClick={() => onStep(1)}>{next}</button>
