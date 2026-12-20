@@ -60,6 +60,7 @@ function coordinatesFamily(id: string, objective: string, title: string, g: Grid
         if (p.x === 0 || p.y === 0) out.push("Not on an axis.");
         if (v.pts.some((q, i) => i !== v.which && q.x === p.y && q.y === p.x)) out.push("No point at the swapped coordinates.");
       }
+      if (four && all.some((p) => p.x === 0 || p.y === 0)) out.push("Every point off the axes (clear of O and the scale numbers).");
       if (level === 2 && four) { const d = fourth(v.pts); if (d.x > 0 && d.y > 0) out.push("The fourth corner has a negative coordinate."); if (d.x === 0 || d.y === 0) out.push("Not on an axis."); }
       return out;
     },
@@ -75,11 +76,13 @@ function coordinatesFamily(id: string, objective: string, title: string, g: Grid
     key: (v) => `${v.level}|${v.pts.map(point).join("")}|${v.which}`,
     features: (v): Features => ({ level: v.level }),
     show(v): Shown {
+      // Just below the x-axis the letter would sit on the scale numbers: print it below and to the right instead.
+      const named = (id: string, p: Pt) => (p.y === -1 ? { ...pointObject(id, p), namePosition: { x: p.x + 0.35, y: p.y - 0.45 } } : pointObject(id, p));
       if (v.level === 1) {
-        const objects = v.pts.map((p, i) => pointObject(LETTERS[i], p));
+        const objects = v.pts.map((p, i) => named(LETTERS[i], p));
         return { before: [grid(g, objects)], ask: `Write down the coordinates of point ${LETTERS[v.which]}.`, answer: coordinateLine(v.pts[v.which]) };
       }
-      const objects = v.pts.map((p, i) => pointObject(LETTERS[i], p));
+      const objects = v.pts.map((p, i) => named(LETTERS[i], p));
       return { before: [grid(g, objects)], ask: "*A*, *B* and *C* are three corners of a rectangle *ABCD*. Write down the coordinates of the fourth corner, *D*.", answer: coordinateLine(fourth(v.pts)) };
     },
   });
@@ -125,7 +128,12 @@ export const parallelAxesLines = examFamily<AxisLineValues>({
     return `*${v.vertical ? "x" : "y"}* = ${signed(v.at)}`;
   },
   check(v) {
-    if (v.level === 2) { const xLine = v.vertical ? v.at : v.other, yLine = v.vertical ? v.other : v.at; return point({ x: xLine, y: yLine }); }
+    if (v.level === 2) {
+      // Test every whole-number point against the two printed equations, and write the one on both.
+      const onFirst = (x: number, y: number) => (v.vertical ? x === v.at : y === v.at), onSecond = (x: number, y: number) => (v.vertical ? y === v.other : x === v.other);
+      for (let x = -10; x <= 10; x++) for (let y = -10; y <= 10; y++) if (onFirst(x, y) && onSecond(x, y)) return `(${x < 0 ? "−" + -x : x}, ${y < 0 ? "−" + -y : y})`;
+      return "none";
+    }
     // Two points on the line: the coordinate they share names it.
     const a: Pt = v.vertical ? { x: v.at, y: v.ends[0] } : { x: v.ends[0], y: v.at }, b: Pt = v.vertical ? { x: v.at, y: v.ends[1] } : { x: v.ends[1], y: v.at };
     return a.x === b.x ? `*x* = ${signed(a.x)}` : `*y* = ${signed(a.y)}`;
@@ -271,6 +279,35 @@ function corners(v: RegionValues): Pt[] {
   // y = a meets x = b; y = a meets the line; x = b meets the line.
   return [{ x: v.b, y: v.a }, { x: (v.a - v.c) / v.m, y: v.a }, { x: v.b, y: v.m * v.b + v.c }];
 }
+function regionProblems(v: RegionValues): string[] {
+  const out: string[] = [];
+  const cs = corners(v);
+  if (cs.some((p) => !Number.isInteger(p.x) || !Number.isInteger(p.y))) out.push("Every corner on a grid crossing.");
+  if (cs.some((p) => p.x <= RG.x0 || p.x >= RG.x1 || p.y <= RG.y0 || p.y >= RG.y1)) out.push("The whole region inside the grid.");
+  // A real triangle on the left of x = b, above y = a.
+  if (!(cs[1].x < v.b && cs[2].y > v.a) && !(v.m < 0)) out.push("A triangle.");
+  if (v.m < 0 && !(cs[1].x > v.b || cs[2].y > v.a)) out.push("A triangle.");
+  const area = Math.abs((cs[1].x - cs[0].x) * (cs[2].y - cs[0].y)) / 2;
+  if (area < 3) out.push("A region big enough to see.");
+  if (v.a === 0 && v.c === 0) out.push("Not every line through the origin.");
+  // R is printed at the triangle's centre: never on a grid line or an axis.
+  const mid = { x: (cs[0].x + cs[1].x + cs[2].x) / 3, y: (cs[0].y + cs[1].y + cs[2].y) / 3 };
+  if (Number.isInteger(mid.x) || Number.isInteger(mid.y)) out.push("The label R clear of the grid lines.");
+  return out;
+}
+/** Every region that keeps the rules, listed once a level (random draws mostly miss: few lines cut a grid crossing). */
+const REGION_CHOICES = new Map<number, RegionValues[]>();
+function regionChoices(level: number): RegionValues[] {
+  if (!REGION_CHOICES.has(level)) {
+    const out: RegionValues[] = [];
+    for (const m of level === 1 ? [1] : [2, -1, -2]) for (let a = -1; a <= 4; a++) for (let b = 0; b <= 5; b++) for (let c = -6; c <= 12; c++) {
+      const v = { level, a, b, m, c };
+      if (regionProblems(v).length === 0) out.push(v);
+    }
+    REGION_CHOICES.set(level, out);
+  }
+  return REGION_CHOICES.get(level)!;
+}
 export const regionInequalities = examFamily<RegionValues>({
   id: "a16.04-region-inequalities",
   version: 1,
@@ -279,24 +316,12 @@ export const regionInequalities = examFamily<RegionValues>({
   columns: 1,
   levels: [
     { level: 1, name: "Gradient 1", adds: "A region bounded by y = a, x = b and y = x + c: write down the three inequalities, with ≤ and ≥." },
-    { level: 2, name: "Steeper lines", adds: "The same with a sloping side y = 2x + c or y = −x + c." },
+    { level: 2, name: "Other gradients", adds: "The same with a sloping side y = 2x + c, y = −x + c or y = −2x + c." },
   ],
   draw(r, level) {
-    return { level, a: r.int(-1, 2), b: r.int(1, 5), m: level === 1 ? 1 : r.pick([2, -1, -2]), c: r.int(-2, 5) };
+    return r.pick(regionChoices(level));
   },
-  problems(v) {
-    const out: string[] = [];
-    const cs = corners(v);
-    if (cs.some((p) => !Number.isInteger(p.x) || !Number.isInteger(p.y))) out.push("Every corner on a grid crossing.");
-    if (cs.some((p) => p.x <= RG.x0 || p.x >= RG.x1 || p.y <= RG.y0 || p.y >= RG.y1)) out.push("The whole region inside the grid.");
-    // A real triangle on the left of x = b, above y = a.
-    if (!(cs[1].x < v.b && cs[2].y > v.a) && !(v.m < 0)) out.push("A triangle.");
-    if (v.m < 0 && !(cs[1].x > v.b || cs[2].y > v.a)) out.push("A triangle.");
-    const area = Math.abs((cs[1].x - cs[0].x) * (cs[2].y - cs[0].y)) / 2;
-    if (area < 3) out.push("A region big enough to see.");
-    if (v.a === 0 && v.c === 0) out.push("Not every line through the origin.");
-    return out;
-  },
+  problems: regionProblems,
   answer(v) {
     const op = v.m > 0 ? "≤" : "≥";
     if (v.m < 0) return [`*y* ≥ ${signed(v.a)}`, `*x* ≥ ${signed(v.b)}`, lineIneq(v.m, v.c, "≤")].join(",   ");
@@ -316,7 +341,8 @@ export const regionInequalities = examFamily<RegionValues>({
   features: (v): Features => ({ m: String(v.m) }),
   show(v): Shown {
     const inequalities = plain(regionInequalities.answer(v)).split(",   ");
-    const region = { id: "R", kind: "region", inequalities, shade: "wanted", boundaries: true, name: "R" };
+    const cs = corners(v), namePosition = { x: (cs[0].x + cs[1].x + cs[2].x) / 3, y: (cs[0].y + cs[1].y + cs[2].y) / 3 };
+    const region = { id: "R", kind: "region", inequalities, shade: "wanted", boundaries: true, name: "R", namePosition };
     return { before: [grid(RG, [region])], ask: "Write down the three inequalities that define the shaded region *R*.", answer: line(regionInequalities.answer(v)) };
   },
 });

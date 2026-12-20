@@ -158,6 +158,7 @@ export const simplePercentages = examFamily<PctValues>({
     if (!PCT_CTX[v.ctx][1] && hundredths % 100 !== 0) out.push("A whole number of things.");
     if (PCT_CTX[v.ctx][1] && hundredths % 1 !== 0) out.push("Whole pence.");
     if (v.amount === 100) out.push("Not out of 100.");
+    if (v.ctx === 2 && v.p > 50) out.push("A believable sale: at most 50% off.");
     return out;
   },
   answer(v) {
@@ -335,7 +336,7 @@ export const simultaneousQuadratic = examFamily<SimQValues>({
   levels: [
     { level: 1, name: "Line and parabola", adds: "Solve y = x² + px + q and y = mx + k: set them equal, rearrange to = 0 and factorise." },
     { level: 2, name: "Line and circle", adds: "Solve x² + y² = r² and y = x + k: substitute, expand the bracket, factorise." },
-    { level: 3, name: "Steeper line and circle", adds: "Solve x² + y² = r² and y = mx + k with m = 2, 3 or −2: the bracket squares to m²x²." },
+    { level: 3, name: "Steeper line and circle", adds: "Solve x² + y² = r² and y = mx + k with m = 2, 3, −2 or −3: the bracket squares to m²x²." },
   ],
   draw(r, level) {
     if (level === 1) return { level, p: r.int(-6, 6), q: r.int(-8, 8), m: r.int(-3, 3), k: r.int(-8, 8) };

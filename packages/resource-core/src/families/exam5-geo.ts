@@ -62,7 +62,7 @@ export const rectilinearArea = examFamily<RectValues>({
     }
     // Sides: e1 bottom W, e2 right h1, e3 step w2, e4 upper H − h1, e5 top W − w2, e6 left H.
     const labels = v.level === 2
-      ? [{ id: "e1", text: cm(v.W) }, { id: "e2", text: cm(v.h1) }, { id: "e5", text: cm(v.W - v.w2) }, { id: "e6", text: cm(v.H) }]
+      ? [{ id: "e1", text: cm(v.W) }, { id: "e2", text: cm(v.h1) }, { id: "e4", text: cm(v.H - v.h1) }, { id: "e5", text: cm(v.W - v.w2) }]
       : [{ id: "e1", text: cm(v.W) }, { id: "e2", text: cm(v.h1) }, { id: "e3", text: cm(v.w2) }, { id: "e6", text: cm(v.H) }];
     const pic = diagram("area", { shape: { type: "polygon", outline: lOutline(v, 5) }, labels, settings: { notToScale: true } });
     return { before: [pic], ask: "The diagram shows an L-shape. All the corners are right angles. Work out the area of the shape.", answer: line(rectilinearArea.answer(v)) };
@@ -77,15 +77,13 @@ export const rectilinearArea = examFamily<RectValues>({
  * Answer, two ways: the name from the description; and the description looked up from the list of names.
  */
 type PartsValues = { level: number; which: number; d: number };
+// GM6.01's words only (tangent, arc, sector and segment are GM10.01).
 const PARTS: readonly [string, string][] = [
+  ["The point in the middle of a circle that is the same distance from every point on the circumference.", "centre"],
   ["A straight line from the centre of a circle to its circumference.", "radius"],
-  ["A straight line across a circle that passes through its centre, with both ends on the circumference.", "diameter"],
+  ["A chord that passes through the centre of a circle.", "diameter"],
   ["The distance all the way round a circle.", "circumference"],
-  ["A straight line joining two points on the circumference that does not pass through the centre.", "chord"],
-  ["A straight line outside a circle that touches it at exactly one point.", "tangent"],
-  ["A part of the circumference between two points on it.", "arc"],
-  ["The region inside a circle between two radii and an arc.", "sector"],
-  ["The region inside a circle between a chord and an arc.", "segment"],
+  ["A straight line joining two points on the circumference of a circle.", "chord"],
 ];
 export const circleParts = examFamily<PartsValues>({
   id: "gm6.01-circle-parts",
@@ -94,29 +92,36 @@ export const circleParts = examFamily<PartsValues>({
   title: "Parts of a circle",
   starterForm: true,
   levels: [
-    { level: 1, name: "Radius, diameter, circumference", adds: "Name a part of a circle from its description, or find the radius from the diameter." },
-    { level: 2, name: "Chord, tangent, arc, sector, segment", adds: "Name the other parts of a circle from their descriptions." },
+    { level: 1, name: "Name the part", adds: "Name a part of a circle from its description: centre, radius, diameter, circumference or chord." },
+    { level: 2, name: "Radius and diameter", adds: "The diameter is twice the radius: find one from the other." },
   ],
   draw(r, level) {
-    if (level === 1) return { level, which: r.int(0, 4), d: r.int(3, 40) };
-    return { level, which: r.int(3, PARTS.length - 1), d: 0 };
+    if (level === 1) return { level, which: r.int(0, PARTS.length - 1), d: 0 };
+    return { level, which: r.int(0, 1), d: r.int(3, 40) };
   },
   problems: () => [],
   answer(v) {
-    if (v.level === 1 && v.which === 3) return `${num(v.d / 2)}${NB}cm`;
-    if (v.level === 1 && v.which === 4) return `${num(v.d * 2)}${NB}cm`;
+    if (v.level === 2) return v.which === 0 ? `${num(v.d / 2)}${NB}cm` : `${num(v.d * 2)}${NB}cm`;
     return PARTS[v.which][1];
   },
   check(v) {
-    if (v.level === 1 && v.which === 3) { let r = 0; while (r + r < v.d) r += 0.5; return `${num(r)}${NB}cm`; }
-    if (v.level === 1 && v.which === 4) return `${num(v.d + v.d)}${NB}cm`;
-    return PARTS.find(([desc]) => desc === PARTS[v.which][0])![1];
+    if (v.level === 2) {
+      if (v.which === 0) { let r = 0; while (r + r < v.d) r += 0.5; return `${num(r)}${NB}cm`; }
+      return `${num(v.d + v.d)}${NB}cm`;
+    }
+    // Read the description's own words.
+    const t = PARTS[v.which][0];
+    if (t.startsWith("The point")) return "centre";
+    if (t.startsWith("The distance")) return "circumference";
+    if (t.startsWith("A chord")) return "diameter";
+    if (t.includes("joining two points")) return "chord";
+    return t.includes("from the centre") ? "radius" : "unknown";
   },
-  key: (v) => `${v.level}|${v.which}|${v.level === 1 && v.which >= 3 ? v.d : ""}`,
+  key: (v) => `${v.level}|${v.which}|${v.level === 2 ? v.d : ""}`,
   features: (v): Features => ({ which: String(v.which) }),
   show(v): Shown {
-    if (v.level === 1 && v.which === 3) return { ask: `The diameter of a circle is ${num(v.d)}${NB}cm. Write down the radius of the circle.`, answer: line(circleParts.answer(v)) };
-    if (v.level === 1 && v.which === 4) return { ask: `The radius of a circle is ${num(v.d)}${NB}cm. Write down the diameter of the circle.`, answer: line(circleParts.answer(v)) };
+    if (v.level === 2 && v.which === 0) return { ask: `The diameter of a circle is ${num(v.d)}${NB}cm. Write down the radius of the circle.`, answer: line(circleParts.answer(v)) };
+    if (v.level === 2) return { ask: `The radius of a circle is ${num(v.d)}${NB}cm. Write down the diameter of the circle.`, answer: line(circleParts.answer(v)) };
     return { ask: `Write down the mathematical name for this part of a circle: ${PARTS[v.which][0]}`, answer: line(circleParts.answer(v)) };
   },
 });
@@ -206,7 +211,9 @@ export const sectorArea = examFamily<SectorValues>({
     { level: 3, name: "The angle", adds: "The area is given as a multiple of π: work out the angle of the sector." },
   ],
   draw(r, level) {
-    return { level, r: r.int(3, 15), angle: level === 1 ? r.int(25, 330) : r.pick([30, 40, 45, 60, 72, 80, 90, 120, 135, 150, 210, 240, 270, 300]) };
+    // Mostly sectors under a half turn, as Edexcel draws them; now and then a reflex one.
+    const reflex = r.chance(0.2);
+    return { level, r: r.int(3, 15), angle: level === 1 ? (reflex ? r.int(190, 330) : r.int(25, 170)) : r.pick(reflex ? [210, 240, 270, 300] : [30, 40, 45, 60, 72, 80, 90, 120, 135, 150]) };
   },
   problems(v, level) {
     const out: string[] = [];
@@ -222,9 +229,15 @@ export const sectorArea = examFamily<SectorValues>({
     return `${v.angle}°`;
   },
   check(v) {
-    const whole = Math.PI * v.r * v.r;
-    if (v.level === 1) return `${oneDp((whole * v.angle) / 360)}${NB}cm²`;
-    if (v.level === 2) { const g = gcdOf(v.r * v.r * v.angle, 360); return `${piFraction((v.r * v.r * v.angle) / g, 360 / g)}${NB}cm²`; }
+    // Half the radius times the arc length (arc = angle/360 × 2πr), with its own cancelling and writing.
+    if (v.level === 1) { const arc = (v.angle / 360) * 2 * Math.PI * v.r; return `${oneDp(0.5 * v.r * arc)}${NB}cm²`; }
+    if (v.level === 2) {
+      // Area = r × (2 r × angle) / 720 lots of π: cancel by trying every common divisor.
+      let n = v.r * 2 * v.r * v.angle, d = 720;
+      for (let k = Math.min(n, d); k > 1; k--) if (n % k === 0 && d % k === 0) { n /= k; d /= k; }
+      const coeff = d === 1 ? (n === 1 ? "" : String(n)) : `{${n}/${d}}`;
+      return `${coeff}π${NB}cm²`;
+    }
     // The angle whose sector has this many π: try every whole degree.
     const k = (v.angle * v.r * v.r) / 360;
     for (let a = 1; a < 360; a++) if (a * v.r * v.r === k * 360) return `${a}°`;

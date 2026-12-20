@@ -29,7 +29,7 @@ const WORDS = ["impossible", "unlikely", "evens", "likely", "certain"] as const;
 const SPIN_CTX = ["red", "blue", "green", "yellow"] as const;
 function scaleLine(marks: readonly number[]): Item {
   return diagram("number-line", {
-    axis: { minimum: "0", maximum: "1", step: "0.5", labelEvery: 1, variable: "" },
+    axis: { minimum: "0", maximum: "1", step: "0.5", labelEvery: 1, variable: "", numberFormat: "fraction", ends: "plain" },
     widthCm: 8.5,
     markers: marks.map((m, i) => ({ id: `m${i}`, value: String(m), label: LETTERS[i] })),
   });
@@ -59,7 +59,8 @@ export const probabilityScale = examFamily<ScaleValues>({
       return { level, marks: r.shuffle([k / n, ...others]), word: 0, k, n, ctx };
     }
     // The word first (so the five answers come up evenly), then a probability it describes, as a fraction, decimal or percentage.
-    const word = r.int(0, 4), n = r.pick([4, 5, 8, 10, 20, 100]);
+    // Impossible and certain (0 and 1) only now and then: about one card in ten each.
+    const word = r.pick([0, 1, 1, 1, 2, 2, 3, 3, 3, 4]), n = r.pick([4, 5, 8, 10, 20, 100]);
     const k = word === 0 ? 0 : word === 4 ? n : word === 2 ? n / 2 : word === 1 ? r.int(1, Math.ceil(n / 2) - 1) : r.int(Math.floor(n / 2) + 1, n - 1);
     return { level, marks: [], word, k, n, ctx };
   },
@@ -103,7 +104,7 @@ export const probabilityScale = examFamily<ScaleValues>({
     }
     if (v.level === 2) {
       const colour = SPIN_CTX[v.ctx];
-      return { before: [text(`A fair spinner has ${v.n} equal sections. ${v.k} of the sections are ${colour}. The arrows show some probabilities on a probability scale.`), scaleLine(v.marks)], ask: `The spinner is spun once. Which letter shows the probability that it lands on ${colour}?`, answer: line(probabilityScale.answer(v)) };
+      return { before: [text(`A fair spinner has ${v.n} equal sections. ${v.k === 1 ? `1 of the sections is` : `${v.k} of the sections are`} ${colour}. The arrows show some probabilities on a probability scale.`), scaleLine(v.marks)], ask: `The spinner is spun once. Which letter shows the probability that it lands on ${colour}?`, answer: line(probabilityScale.answer(v)) };
     }
     // 0 and 1 print as numbers; tenths and hundredths of 10 and 20 print as decimals, of 100 as a percentage.
     const forms = v.k === 0 ? "0" : v.k === v.n ? "1" : v.n === 100 ? `${v.k}%` : v.n === 10 || v.n === 20 ? String(v.k / v.n) : `{${v.k}/${v.n}}`;
@@ -145,7 +146,7 @@ const barSentence = (v: BarValues, i: number) => {
   const [, cats, what, verb] = BAR_CTX[v.ctx];
   if (v.ctx === 0) return `${what} ${verb} ${cats[i].toLowerCase()}`;
   if (v.ctx === 1) return `${what} ${verb} ${cats[i].toLowerCase()}`;
-  return `${what} ${verb} ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][i]}`;
+  return `books were borrowed on ${["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"][i]}`;
 };
 export const barChart = examFamily<BarValues>({
   id: "sp2.02-bar-chart",
@@ -197,7 +198,8 @@ export const barChart = examFamily<BarValues>({
       const ask = v.ctx === 2 ? `How many more books were borrowed on ${name(hi)} than on ${name(lo)}?` : v.ctx === 0 ? `How many more students chose ${name(hi)} than chose ${name(lo)}?` : `How many more students have a ${name(hi)} than have a ${name(lo)}?`;
       return { before, ask, answer: line(barChart.answer(v)) };
     }
-    return { before, ask: v.ctx === 2 ? "Work out the total number of books borrowed on these five days." : `Work out the total number of ${what} in the bar chart.`, answer: line(barChart.answer(v)) };
+    const totalAsk = v.ctx === 2 ? `Work out the total number of books borrowed on these ${["", "", "", "", "four", "five"][v.vals.length]} days.` : v.ctx === 1 ? "Each student has one pet. Work out the total number of students." : `Work out the total number of ${what} in the bar chart.`;
+    return { before, ask: totalAsk, answer: line(barChart.answer(v)) };
   },
 });
 
@@ -209,10 +211,10 @@ export const barChart = examFamily<BarValues>({
  * Answer, two ways: the values the chart was drawn from; and the chart's two series read back.
  */
 type DualValues = { level: number; g: number[][]; ctx: number; ask: [number, number] };
-const DUAL_CTX: readonly [string, string[], [string, string], string][] = [
-  ["How they travel", ["Car", "Bus", "Walk", "Cycle"], ["boys", "girls"], "travel to school by"],
-  ["Favourite sport", ["Football", "Tennis", "Swim", "Hockey"], ["Year 7", "Year 8"], "chose"],
-  ["Drink", ["Tea", "Coffee", "Juice", "Water"], ["adults", "children"], "chose"],
+const DUAL_CTX: readonly [string, string[], [string, string]][] = [
+  ["How they travel", ["Car", "Bus", "Walk", "Cycle"], ["boys", "girls"]],
+  ["Favourite sport", ["Football", "Tennis", "Swim", "Hockey"], ["Year 7", "Year 8"]],
+  ["Drink", ["Tea", "Coffee", "Juice", "Water"], ["adults", "children"]],
 ];
 function dualEnvelope(v: DualValues): ChartEnvelope {
   const e = createChart();
@@ -230,7 +232,17 @@ function dualEnvelope(v: DualValues): ChartEnvelope {
   e.document.barMm = 7;
   return validateChart(e);
 }
-const catWord = (ctx: number, c: string) => (ctx === 1 && c === "Swim" ? "swimming" : c.toLowerCase());
+/** Two categories joined by "or", the shared start said once ("chose tea or juice", "travel to school by bus or by car"). */
+const both = (ctx: number, a: string, b: string) => {
+  const pa = act(ctx, a), pb = act(ctx, b);
+  for (const start of ["travel to school ", "chose "]) if (pa.startsWith(start) && pb.startsWith(start)) return `${pa} or ${pb.slice(start.length)}`;
+  return `${pa} or ${pb}`;
+};
+/** What the people in a category did, as a phrase after "how many boys …". */
+const act = (ctx: number, c: string) => {
+  if (ctx === 0) return { Car: "travel to school by car", Bus: "travel to school by bus", Walk: "walk to school", Cycle: "cycle to school" }[c] ?? c;
+  return `chose ${ctx === 1 && c === "Swim" ? "swimming" : c.toLowerCase()}`;
+};
 export const comparativeBarChart = examFamily<DualValues>({
   id: "sp2.06-comparative-bar-chart",
   version: 1,
@@ -271,17 +283,17 @@ export const comparativeBarChart = examFamily<DualValues>({
   key: (v) => `${v.level}|${v.g.map((x) => x.join(",")).join("/")}|${v.ctx}|${v.ask.join(",")}`,
   features: (v): Features => ({ ctx: String(v.ctx) }),
   show(v): Shown {
-    const [, cats, names, verb] = DUAL_CTX[v.ctx];
+    const [, cats, names] = DUAL_CTX[v.ctx];
     const intro = v.ctx === 0 ? "The dual bar chart shows how some boys and girls travel to school." : v.ctx === 1 ? "The dual bar chart shows the favourite sport of some students in Year 7 and Year 8." : "The dual bar chart shows the drinks chosen by some adults and children at a café.";
     const before = [text(intro), chartItem(dualEnvelope(v))];
     const who = (s: number) => (v.ctx === 1 ? `students in ${names[s]}` : names[s]);
-    if (v.level === 1) { const s = v.ask[1] % 2; return { before, ask: `How many ${who(s)} ${verb} ${catWord(v.ctx, cats[v.ask[0]])}?`, answer: line(comparativeBarChart.answer(v)) }; }
+    if (v.level === 1) { const s = v.ask[1] % 2; return { before, ask: `How many ${who(s)} ${act(v.ctx, cats[v.ask[0]])}?`, answer: line(comparativeBarChart.answer(v)) }; }
     if (v.level === 2) {
       const c = v.ask[0], [hi, lo] = v.g[0][c] > v.g[1][c] ? [0, 1] : [1, 0];
-      return { before, ask: `How many more ${who(hi)} than ${who(lo)} ${verb} ${catWord(v.ctx, cats[c])}?`, answer: line(comparativeBarChart.answer(v)) };
+      return { before, ask: `How many more ${who(hi)} than ${who(lo)} ${act(v.ctx, cats[c])}?`, answer: line(comparativeBarChart.answer(v)) };
     }
     const [a, b] = v.ask, ta = v.g[0][a] + v.g[0][b], tb = v.g[1][a] + v.g[1][b], [hi, lo] = ta > tb ? [0, 1] : [1, 0];
-    return { before, ask: `Altogether, how many more ${who(hi)} than ${who(lo)} ${verb} ${catWord(v.ctx, cats[a])} or ${catWord(v.ctx, cats[b])}?`, full: [line(String(ta), "", `${names[0][0].toUpperCase()}${names[0].slice(1)}:`)], answer: line(comparativeBarChart.answer(v)) };
+    return { before, ask: `Altogether, how many more ${who(hi)} than ${who(lo)} ${both(v.ctx, cats[a], cats[b])}?`, full: [line(String(ta), "", `Total for ${who(0)}:`), line(String(tb), "", `Total for ${who(1)}:`)], answer: line(comparativeBarChart.answer(v)) };
   },
 });
 
@@ -303,14 +315,15 @@ const POLY_RANGE: readonly [number, number][] = [[0, 70], [0, 60], [80, 180]];
 function polyEnvelope(v: PolyValues): ChartEnvelope {
   const e = createChart();
   e.document.kind = "polygon";
-  const top = Math.max(...v.f), ystep = top <= 10 ? 2 : top <= 25 ? 5 : 10;
+  // 2 mm a frequency (5 a centimetre), so every point sits on a line of the 2 mm grid.
+  const top = Math.max(...v.f), ystep = 5;
   const end = v.start + v.width * v.f.length;
   e.document.grouped = {
     ...structuredClone(GROUPED_DEFAULTS),
     variable: POLY_CTX[v.ctx][1],
     xAxis: { min: String(v.start), max: String(end), step: String(v.width), stepMm: 20, title: POLY_CTX[v.ctx][0] },
     table: "none",
-    polygon: { ...GROUPED_DEFAULTS.polygon, yAxis: { min: "0", max: String(Math.ceil(top / ystep) * ystep + (top % ystep === 0 ? ystep : 0)), step: String(ystep), stepMm: ystep === 2 ? 10 : 16, title: "Frequency" } },
+    polygon: { ...GROUPED_DEFAULTS.polygon, yAxis: { min: "0", max: String(Math.ceil(top / ystep) * ystep + (top % ystep === 0 ? ystep : 0)), step: String(ystep), stepMm: 10, title: "Frequency" } },
     classes: v.f.map((f, i) => ({ lower: String(v.start + i * v.width), upper: String(v.start + (i + 1) * v.width), frequency: String(f), table: "show" as const, graph: "show" as const, frequency2: "", graph2: "show" as const })),
   };
   return validateChart(e);

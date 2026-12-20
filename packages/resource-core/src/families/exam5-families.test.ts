@@ -17,7 +17,7 @@ const ALL = [...EXAM5_NUMBER, ...EXAM5_GRAPHS, ...EXAM5_GEO, ...EXAM5_STATS] as 
 const ONLY = process.env.EXAM_ONLY?.split(",");
 const UNDER_TEST = ALL.filter((f) => !ONLY || ONLY.includes(f.id));
 // Fewest distinct questions a level from 3,000 seeds; families not listed need 20 (the sign-off's own floor).
-const DISTINCT: Record<string, number[]> = { "gm6.01-circle-parts": [20, 5] };
+const DISTINCT: Record<string, number[]> = { "gm6.01-circle-parts": [5, 20] };
 // Answers picked from a few words or letters (the probability scale's five words, a circle's parts): a looser cap.
 const TOP_SHARE: Record<string, number> = { "sp3.02-probability-scale": 0.35, "gm6.01-circle-parts": 0.3 };
 const TEMPLATES: Card[] = (["full", "frame", "none"] as const).map((help) => ({ title: "", items: [], help }) as unknown as Card);
