@@ -31,7 +31,7 @@ const table = (columns: string[], rows: string[][]): Item => ({ type: "table", c
 const classText = (lo: Fraction, hi: Fraction, letter = "t") => `${dec(lo)} < *${letter}* ≤ ${dec(hi)}`;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 /** A random split of `total` into `parts` whole numbers, each at least `min`. */
-function split(r: Random, total: number, parts: number, min: number): number[] | null {
+export function split(r: Random, total: number, parts: number, min: number): number[] | null {
   if (total < parts * min) return null;
   const cuts = Array.from({ length: parts - 1 }, () => r.int(0, total - parts * min)).sort((a, b) => a - b);
   const out: number[] = [];
@@ -151,7 +151,7 @@ export function quartileEnds(v: IqrValues): [number, number] {
   return [cf.indexOf(n / 4), cf.indexOf((3 * n) / 4)];
 }
 /** Method 2: walk along the plotted points (start, 0), (end of class i, cf[i]) to the running total wanted. */
-function readAt(v: IqrValues, target: Fraction): Fraction {
+export function readAt(v: IqrValues, target: Fraction): Fraction {
   let x0 = F(v.start), y0 = F(0);
   for (let i = 0; i < v.f.length; i++) {
     const x1 = add(x0, F(v.width)), y1 = add(y0, F(v.f[i]));

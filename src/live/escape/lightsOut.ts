@@ -405,7 +405,7 @@ const FOUNDATION: Spec<unknown>[] = [
   spec<DiscountValues>({
     n: 4, room: 1, topic: "Compare a fraction off with a percentage off", paper: "18", family: compareDiscounts, level: 1, space: 22,
     make(v: DiscountValues) {
-      const s = discountPrices(v), answer = compareDiscounts.answer(v);
+      const s = discountPrices(v), answer = money(Math.min(s.a, s.b));
       return {
         answer, value: Math.min(s.a, s.b) / 100, tol: 0,
         pips: [

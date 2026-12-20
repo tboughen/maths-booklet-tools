@@ -16,11 +16,12 @@ import { checkA4Template, line, oneQuestion } from "./retrieval-helpers";
 export type ReciprocalValues = { level: number; /** The number as top/bottom (level 3: bottom a power of 10). */ n: number; d: number };
 
 const fracText = (f: Fraction) => (f.d === 1 ? String(f.n) : `{${f.n}/${f.d}}`);
-/** Every decimal for level 3: from 0.004 to 8, at most 4 places, whose reciprocal has at most 3 places and is not itself. */
+/** Every decimal for level 3: from 0.004 to 8, at most 3 places, whose reciprocal has at most 3 places and is not itself
+ * (3.125, 0.032, 0.064 and 0.32 left out: they or their reciprocals need long division). */
 export const RECIPROCAL_DECIMALS: number[] = (() => {
   const out: number[] = [];
   for (let n = 40; n <= 80000; n++) {
-    if (n % 10000 === 0) continue;
+    if (n % 10000 === 0 || n % 10 !== 0 || [31250, 320, 640, 3200].includes(n)) continue;
     const x = frac(n, 10000), r = div(frac(1), x);
     if (isShort(r, 3) && n !== 10000) out.push(n);
   }
@@ -31,7 +32,7 @@ const written = (v: ReciprocalValues, x: Fraction) => (v.level === 3 ? dec(x) : 
 
 export const reciprocal: QuestionFamily<ReciprocalValues> = {
   id: "np9.11-reciprocal",
-  version: 1,
+  version: 3,
   objective: "NP9.11",
   title: "The reciprocal of a number",
   starterForm: true,
