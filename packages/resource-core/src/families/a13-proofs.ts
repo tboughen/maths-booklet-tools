@@ -11,7 +11,8 @@
  * Every statement is TRUE and the STRONGEST natural one (review 20 Dec 2026). The values' own pattern is found by brute
  * force: K = the gcd of f(n) − f(0) over many n, r = f(0) mod K, so f(n) ≡ r (mod K) and nothing stronger holds. The
  * claim is then "a multiple of K" (r = 0; K = 2 is "even"), "odd" (K = 2), "1 more" (r = 1), "1 less" (r = K − 1) or
- * "2 more" (r = 2) "than a multiple of K"; for any other r, "a multiple of gcd(K, r)" (the gcd of the values) or "odd".
+ * "2 more" (r = 2) "than a multiple of K"; for any other r, "a multiple of gcd(K, r)" (the gcd of the values, 3 or
+ * more), or "odd" only when the values share no factor at all (7(2n + 1) is a multiple of 7, never just odd).
  * Refused: a multiple the numbers make anyway (a sum of multiples of 5 is a multiple of 5; 2n × 2n is a multiple of 4),
  * an odd or even claim from parity alone (every number even or every number odd), and a claim the pupil's factorised
  * line cannot show. The line takes out the coefficients' common factor k0 (k0 = K), or k0 = K / 2 with n(n + a) left,
@@ -104,7 +105,8 @@ export function strongestClaims(f: (n: number) => number): { claim: Claim; k: nu
   const out: { claim: Claim; k: number }[] = [];
   const G = gcd(K, r);
   if (G >= 3) out.push({ claim: "multiple", k: G });
-  if (K % 2 === 0 && r % 2 === 1) out.push({ claim: "odd", k: 2 });
+  // "Odd" only when the values share no factor (review round 2: 7(2n + 1) is a multiple of 7, not just odd).
+  if (G === 1 && K % 2 === 0 && r % 2 === 1) out.push({ claim: "odd", k: 2 });
   return out;
 }
 /** p − offset, the part divided by k. */
@@ -167,29 +169,30 @@ const range = (lo: number, hi: number) => Array.from({ length: hi - lo + 1 }, (_
 /** Level 1: sums of consecutive integers, even numbers, odd numbers and multiples (A13.17 stage 1, Q2 to Q4). */
 const SUMS: Base[] = [
   ...range(2, 7).map((c) => ({ op: "sum" as const, nums: run([1, 0], 1, c), words: `the sum of any ${COUNT[c]} consecutive integers` })),
-  ...range(2, 5).map((c) => ({ op: "sum" as const, nums: run([2, 0], 2, c), words: `the sum of any ${COUNT[c]} consecutive even numbers` })),
-  ...range(2, 5).map((c) => ({ op: "sum" as const, nums: run([2, 1], 2, c), words: `the sum of any ${COUNT[c]} consecutive odd numbers` })),
-  ...[3, 5, 7].map((mm) => ({ op: "sum" as const, nums: run([mm, 0], mm, 2), words: `the sum of any two consecutive multiples of ${mm}` })),
-  ...[3, 4, 5, 6].flatMap((mm) => [3, 4, 5].map((c) => ({ op: "sum" as const, nums: run([mm, 0], mm, c), words: `the sum of any ${COUNT[c]} consecutive multiples of ${mm}` }))),
+  ...range(2, 6).map((c) => ({ op: "sum" as const, nums: run([2, 0], 2, c), words: `the sum of any ${COUNT[c]} consecutive even numbers` })),
+  ...range(2, 6).map((c) => ({ op: "sum" as const, nums: run([2, 1], 2, c), words: `the sum of any ${COUNT[c]} consecutive odd numbers` })),
+  ...range(3, 9).flatMap((mm) => range(3, 6).map((c) => ({ op: "sum" as const, nums: run([mm, 0], mm, c), words: `the sum of any ${COUNT[c]} consecutive multiples of ${mm}` }))),
 ];
 /** Level 2: products of two numbers (A13.17 Q10), expanded with the grid. */
 const PRODUCTS: Base[] = [
   { op: "product", nums: [[2, 0], [2, 2]], words: "the product of any two consecutive even numbers" },
   { op: "product", nums: [[2, 1], [2, 3]], words: "the product of any two consecutive odd numbers" },
-  ...[6, 10, 14, 18].map((d) => ({ op: "product" as const, nums: [[2, 0], [2, d]] as Num[], words: `the product of any two even numbers that differ by ${d}` })),
-  ...[4, 6, 8, 10, 12, 14, 16, 18, 20].map((d) => ({ op: "product" as const, nums: [[2, 1], [2, 1 + d]] as Num[], words: `the product of any two odd numbers that differ by ${d}` })),
-  ...[3, 4, 5, 6, 7, 8, 9, 10].map((mm) => ({ op: "product" as const, nums: [[mm, 0], [mm, mm]] as Num[], words: `the product of any two consecutive multiples of ${mm}` })),
-  ...[3, 4, 5].flatMap((mm) => [3, 5].map((t) => ({ op: "product" as const, nums: [[mm, 0], [mm, t * mm]] as Num[], words: `the product of any two multiples of ${mm} that differ by ${t * mm}` }))),
+  ...[6, 10, 14, 18, 22].map((d) => ({ op: "product" as const, nums: [[2, 0], [2, d]] as Num[], words: `the product of any two even numbers that differ by ${d}` })),
+  ...range(2, 12).map((h) => 2 * h).map((d) => ({ op: "product" as const, nums: [[2, 1], [2, 1 + d]] as Num[], words: `the product of any two odd numbers that differ by ${d}` })),
+  ...range(3, 12).map((mm) => ({ op: "product" as const, nums: [[mm, 0], [mm, mm]] as Num[], words: `the product of any two consecutive multiples of ${mm}` })),
+  ...range(3, 7).flatMap((mm) => [3, 5].map((t) => ({ op: "product" as const, nums: [[mm, 0], [mm, t * mm]] as Num[], words: `the product of any two multiples of ${mm} that differ by ${t * mm}` }))),
+  ...[3, 4].map((mm) => ({ op: "product" as const, nums: [[mm, 0], [mm, 7 * mm]] as Num[], words: `the product of any two multiples of ${mm} that differ by ${7 * mm}` })),
 ];
 /** Level 3: squares, differences and sums of squares (A13.17 stage 2, Q9, the Our turn and the worked example). */
 const SQUARES: Base[] = [
   { op: "square", nums: [[2, 1]], words: "the square of any odd number" },
-  ...[[3, 1], [3, 2], [4, 1], [4, 3], [5, 1], [5, 4]].map(([mm, a]) => ({ op: "square" as const, nums: [[mm, a]] as Num[], words: `the square of any number that is ${a === mm - 1 ? "1 less" : `${a} more`} than a multiple of ${mm}` })),
+  // Numbers written as the booklet does: 1 less than a multiple of 4 is 4n − 1, not 4n + 3.
+  ...[[3, 1], [3, -1], [4, 1], [4, -1], [5, 1], [5, -1], [5, 2], [5, -2], [7, 1], [7, -1], [9, 1], [9, -1]].map(([mm, a]) => ({ op: "square" as const, nums: [[mm, a]] as Num[], words: `the square of any number that is ${Math.abs(a)} ${a > 0 ? "more" : "less"} than a multiple of ${mm}` })),
   { op: "diff", nums: [[1, 1], [1, 0]], words: "the difference between the squares of any two consecutive integers" },
   { op: "diff", nums: [[2, 3], [2, 1]], words: "the difference between the squares of any two consecutive odd numbers" },
-  ...range(2, 7).map((d) => ({ op: "diff" as const, nums: [[1, d], [1, 0]] as Num[], words: `the difference between the squares of any two integers that differ by ${d}` })),
-  ...[4, 6, 8, 10].map((d) => ({ op: "diff" as const, nums: [[2, d], [2, 0]] as Num[], words: `the difference between the squares of any two even numbers that differ by ${d}` })),
-  ...[4, 6, 8, 10].map((d) => ({ op: "diff" as const, nums: [[2, 1 + d], [2, 1]] as Num[], words: `the difference between the squares of any two odd numbers that differ by ${d}` })),
+  ...range(2, 10).map((d) => ({ op: "diff" as const, nums: [[1, d], [1, 0]] as Num[], words: `the difference between the squares of any two integers that differ by ${d}` })),
+  ...range(2, 8).map((h) => 2 * h).map((d) => ({ op: "diff" as const, nums: [[2, d], [2, 0]] as Num[], words: `the difference between the squares of any two even numbers that differ by ${d}` })),
+  ...range(2, 8).map((h) => 2 * h).map((d) => ({ op: "diff" as const, nums: [[2, 1 + d], [2, 1]] as Num[], words: `the difference between the squares of any two odd numbers that differ by ${d}` })),
   { op: "sumSquares", nums: [[1, 0], [1, 1]], words: "the sum of the squares of any two consecutive integers" },
   { op: "sumSquares", nums: [[1, 0], [1, 1], [1, 2]], words: "the sum of the squares of any three consecutive integers" },
   { op: "sumSquares", nums: [[2, 1], [2, 3]], words: "the sum of the squares of any two consecutive odd numbers" },
@@ -339,7 +342,11 @@ export const proofs: QuestionFamily<ProofValues> = {
     }
     const full = help === "full";
     const value = line(m(polyText(p, "n")), `${subject} =`);
-    const bracketSquares = (v.op === "diff" || v.op === "sumSquares" ? v.nums.filter((x) => !isMono(x)) : []).map((x) => line(m(polyText(sq(x), "n")), `${m(squareText(x))} =`));
+    // Neutral labels (review round 2): "First square =", never "(2n + 1)^2 =", which would give step 1 away.
+    const ORD = ["First", "Second", "Third", "Fourth"];
+    const bracketSquares = v.op === "diff" || v.op === "sumSquares"
+      ? v.nums.flatMap((x, i) => (isMono(x) ? [] : [line(m(polyText(sq(x), "n")), `${ORD[i]} square =`)]))
+      : [];
     // Step 3's line: full help gives the factor (= 3(____), = 2(____) + 1, = 8 × ____) and, when n(n + a) is what
     // shows it, a second "=" line for 4n(n + 1); frame gives only "=".
     const plus = plusText(v.claim).replace("-", "−").trim();

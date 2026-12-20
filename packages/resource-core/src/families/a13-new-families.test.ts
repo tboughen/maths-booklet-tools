@@ -54,6 +54,11 @@ describe("a13.17-proofs", () => {
         expect([k, kUp], proofs.key(v)).toEqual([2, 2]);
         expect(v.nums.every(([p]) => p % 2 === 0), proofs.key(v)).toBe(false);
       } else expect(k, proofs.key(v)).toBe(v.k);
+      // "Odd" only when the values share no factor; a claimed multiple is the gcd of the values.
+      let all = 0;
+      for (let n = -200; n <= 200; n++) all = g(all, valueOf(v, n));
+      if (v.claim === "odd") expect(all, proofs.key(v)).toBe(1);
+      if (v.claim === "multiple") expect(all, proofs.key(v)).toBe(v.k);
       if (v.claim === "multiple" && v.k === 2) expect(v.nums.every(([p]) => p % 2 === 0)).toBe(false);
     }
   });
@@ -67,8 +72,15 @@ describe("a13.17-proofs", () => {
     expect(claims("product", [[4, 0], [4, 4]])).toEqual([{ claim: "multiple", k: 32 }]);
     // 2n × (2n + 4) is a multiple of 4 because each number is even: refused.
     expect(claims("product", [[2, 0], [2, 4]])).toEqual([]);
-    // The sum of two consecutive multiples of 5 is a multiple of 5 anyway; it is odd.
-    expect(claims("sum", [[5, 0], [5, 5]])).toEqual([{ claim: "odd", k: 2 }]);
+    // The sum of two consecutive multiples of 7 is 7(2n + 1): a multiple of 7 the numbers make anyway, and not "odd"
+    // (the values share 7): no claim at all (review round 2).
+    expect(claims("sum", [[7, 0], [7, 7]])).toEqual([]);
+    expect(claims("diff", [[1, 7], [1, 0]])).toEqual([{ claim: "multiple", k: 7 }]);
+    expect(claims("diff", [[1, 8], [1, -3]])).toEqual([{ claim: "multiple", k: 11 }]);
+    // (n + 1)^2 − n^2 = 2n + 1 stays odd: the classic proof.
+    expect(claims("diff", [[1, 1], [1, 0]])).toEqual([{ claim: "odd", k: 2 }]);
+    // Odd + odd is even from parity alone: refused (the claim is "a multiple of 4").
+    expect(claims("sum", [[2, 1], [2, 3]])).toEqual([{ claim: "multiple", k: 4 }]);
     // Sums of squares of two consecutive odd numbers: not "even" (parity alone) but 2 more than a multiple of 8.
     expect(claims("sumSquares", [[2, 1], [2, 3]])).toEqual([{ claim: "more2", k: 8 }]);
     expect(claims("sum", [[2, 1], [2, 3], [2, 5]])).toEqual([{ claim: "multiple", k: 3 }]);
@@ -102,6 +114,23 @@ describe("a13.17-proofs", () => {
     expect(proofs.check({ ...three, claim: "multiple", k: 2 })).toMatch(/false when n/);
     expect(proofs.check({ ...square, k: 4 })).toBe("not the strongest claim");
     expect(proofs.problems({ ...square, k: 4 }, 3)).toContain("The claim is the strongest true one, not trivial, and shown by the factorised line.");
+  });
+
+  it("step 2's square lines are labelled First / Second / Third square, the expressions only hidden answers", () => {
+    for (let level = 3; level <= 4; level++) for (let i = 0; i < 200; i++) for (const help of ["full", "frame"]) {
+      const q = makeQuestion(proofs, level, `lab${level}-${i}`, { template: tpl(help) });
+      for (const l of lines(q.card)) if (l.type === "answerLine") expect(l.prefix ?? "", proofs.key(q.values)).not.toMatch(/\^2|²/);
+      const v = q.values;
+      const want = v.op === "diff" || v.op === "sumSquares" ? v.nums.filter(([, c]) => c !== 0).length : 0;
+      expect(lines(q.card).filter((l) => /^(First|Second|Third) square =$/.test(l.prefix ?? ""))).toHaveLength(want);
+    }
+  });
+
+  it("numbers are written the natural way: 4n − 1, not 4n + 3", () => {
+    const q = makeQuestion(proofs, 3, "x", { template: tpl("full") });
+    const four = { ...q.values, op: "square", nums: [[4, -1]], words: "the square of any number that is 1 less than a multiple of 4", claim: "more", k: 8 } as ProofValues;
+    expect(proofs.problems(four, 3)).toEqual([]);
+    expect(lines(proofs.card(four, tpl("full"))).find((l) => l.prefix === "Number:")?.answer).toBe("4*n* − 1");
   });
 
   it("levels 1 to 3 say 'Prove algebraically'; level 4 'Prove that'", () => {
