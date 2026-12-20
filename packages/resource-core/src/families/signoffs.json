@@ -289,25 +289,25 @@
     "forTim": []
   },
   "a13.15-simplify-fraction": {
-    "version": 1,
-    "date": "2026-12-13",
+    "version": 2,
+    "date": "2026-12-20",
     "checks": {
       "passed": true,
       "flags": 0
     },
     "solver": {
       "agreed": 5,
-      "compared": 20
+      "compared": 25
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-13"
+      "reviewer": "Opus 5.5, 2026-12-20"
     },
     "forTim": []
   },
   "a13.16-subject-twice": {
-    "version": 1,
-    "date": "2026-12-13",
+    "version": 2,
+    "date": "2026-12-20",
     "checks": {
       "passed": true,
       "flags": 0
@@ -318,7 +318,7 @@
     },
     "review": {
       "verdict": "pass",
-      "reviewer": "Claude Opus 5.5, 2026-12-13"
+      "reviewer": "Opus 5.5, 2026-12-20"
     },
     "forTim": []
   },
@@ -4203,6 +4203,40 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5, 2026-12-19"
+    },
+    "forTim": []
+  },
+  "a13.14-single-bracket-fractions": {
+    "version": 1,
+    "date": "2026-12-20",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 30
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Opus 5.5, 2026-12-20"
+    },
+    "forTim": []
+  },
+  "a13.17-proofs": {
+    "version": 1,
+    "date": "2026-12-20",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 20,
+      "compared": 20
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Opus 5.5, 2026-12-20"
     },
     "forTim": []
   }
