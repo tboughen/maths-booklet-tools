@@ -43,13 +43,13 @@ function scaleAt(frame: HTMLElement, x: number, y: number): number {
 }
 
 /** Follows one pointer from a pointerdown on a tool part until it lifts, even if the part is redrawn meanwhile. */
-function followPointer(e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) {
+function followPointer(e: ReactPointerEvent, move: (x: number, y: number) => void, end?: (cancelled: boolean) => void) {
   e.stopPropagation(); e.preventDefault();
   const id = e.pointerId;
   // Captured, so a drag ends even when the pointer lifts outside the window.
   try { (e.target as Element).setPointerCapture(id); } catch { /* Capture is optional. */ }
   const onMove = (ev: PointerEvent) => { if (ev.pointerId === id) move(ev.clientX, ev.clientY); };
-  const onUp = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); end?.(); };
+  const onUp = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); end?.(ev.type === "pointercancel"); };
   window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
 }
 
@@ -180,11 +180,11 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     if (!dragging.current.size) flush();
     else pending.current ??= setTimeout(flush, 250);
   };
-  const follow = (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => {
+  const follow = (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: (cancelled: boolean) => void) => {
     // Held drags by pointer, so a drag whose release never came is replaced by that pointer's next drag.
     const id = e.pointerId;
     dragging.current.add(id);
-    followPointer(e, move, () => { dragging.current.delete(id); if (!dragging.current.size) flush(); end?.(); });
+    followPointer(e, move, (cancelled) => { dragging.current.delete(id); if (!dragging.current.size) flush(); end?.(cancelled); });
   };
   useEffect(() => flush, [flush]);
   const [frame] = useState(() => () => svg.current?.parentElement as HTMLElement | undefined);
@@ -256,17 +256,17 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
   /** The put-down magnifier is dragged by its handle, its middle kept over the question area; a tap on the handle
    *  without dragging picks it up again, onto the pointer. */
   const grabLoupe = (e: ReactPointerEvent) => {
-    const from = live.current.loupeDown, start: P = [e.clientX, e.clientY], f = frame(), box = svg.current?.getBoundingClientRect();
-    if (!from || !f || !box) return;
-    const area = stagesBox(f) ?? { left: 0, top: 0, right: 0, bottom: 0 };
+    const start: P = [e.clientX, e.clientY], f = frame(), box = svg.current?.getBoundingClientRect();
+    if (!live.current.loupeDown || !f || !box) return;
+    const area = stagesBox(f) ?? { left: 0, top: 0, right: 0, bottom: 0 }, from = keepInArea(live.current.loupeDown, box, area);
     let moved = false;
     follow(e, (x, y) => {
       if (!moved && Math.hypot(x - start[0], y - start[1]) < 5) return;
       moved = true;
-      const at: P = [Math.max(area.left, Math.min(box.width - area.right, from[0] + x - start[0])), Math.max(area.top, Math.min(box.height - area.bottom, from[1] + y - start[1]))];
-      change({ ...live.current, loupeDown: at });
-    }, () => {
-      if (moved) return;
+      change({ ...live.current, loupeDown: keepInArea([from[0] + x - start[0], from[1] + y - start[1]], box, area) });
+    }, (cancelled) => {
+      // A cancelled touch (palm rejection, a system gesture) is not a tap.
+      if (moved || cancelled) return;
       const at: P = [start[0] - box.left, start[1] - box.top];
       lastLoupe.current = at; setLoupe(at);
       const next = { ...live.current, loupe: true };
@@ -418,7 +418,9 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
   // The tools are placed in the whole frame, so they stay put on the page when a pane or header changes the stages'
   // box, and are shown over the pages' stages only, never over the pen rail or the foot bar.
   const f = frame(), area = f ? stagesBox(f) : undefined;
-  const put = own.loupeDown && !Number.isNaN(own.loupeDown[0]) ? own.loupeDown : undefined;
+  // Kept over the question area when the rail moves, a pane closes or the window shrinks, so the handle can be caught.
+  const svgBox = svg.current?.getBoundingClientRect();
+  const put = own.loupeDown && !Number.isNaN(own.loupeDown[0]) ? (svgBox ? keepInArea(own.loupeDown, svgBox, area ?? { left: 0, top: 0, right: 0, bottom: 0 }) : own.loupeDown) : undefined;
   const loupeAt = !own.loupe ? undefined : loupeDown ? put : loupe;
   return <>
     <svg ref={svg} className="qb-maths-tools" aria-label="Maths tools (screen only)" style={area && { clipPath: `inset(${area.top}px ${area.right}px ${area.bottom}px ${area.left}px)` }}>
@@ -429,6 +431,11 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
   </>;
 }
 
+
+/** A point in the frame kept over the question area (the frame less the area's insets). */
+function keepInArea([x, y]: P, box: { width: number; height: number }, area: { left: number; top: number; right: number; bottom: number }): P {
+  return [Math.max(area.left, Math.min(box.width - area.right, x)), Math.max(area.top, Math.min(box.height - area.bottom, y))];
+}
 
 /** Sends an arc to the page layer under (or nearest) the needle, which draws it with the chosen pen. */
 function addInk(frame: HTMLElement | undefined, needle: P, points: P[]) {
