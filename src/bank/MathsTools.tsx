@@ -13,7 +13,7 @@ import { RoundToolButton, TracingPaperTool } from "./TracingPaper";
 import type { PaperUndo } from "./inkGuide";
 import { INK_ADD, setInkGuide, type InkAddDetail } from "./inkGuide";
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
-import { angleText, compassesShape, COMP_MAX, COMP_MIN, deg, handleScale, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
+import { angleText, compassesShape, compassesTagAt, rulerMark, swingAt, COMP_MAX, COMP_MIN, deg, handleScale, PROT_BASE, PROT_R, pushOutProtractor, pushOutRuler, rad, rot, RULER, RULER_H, RULER_PAD, RULER_TOP, rulerPivot, rulerPivotText, snapAngle, turnRulerAbout, LOUPE_HANDLE, loupeHandleAngle, type MathsToolsState, type P, type TracingPaper } from "./mathsToolsGeometry";
 
 interface Props {
   state: MathsToolsState;
@@ -24,6 +24,12 @@ interface Props {
   paperUndo?: PaperUndo;
   /** The magnifier's size across and zoom. */
   loupeSettings?: LoupeSettings;
+  /** The pen is down (a Model board's tools left after a step): the tools move, turn and open, and swinging the
+   *  compasses, which draws, picks the pen up with this instead (Tim, 19 Dec 2026). */
+  penUp?: () => void;
+  /** Points on screen (client pixels) the compasses' needle snaps to when put down within 3 mm: a Model board's marked
+   *  points. The ruler's 0 is always one. */
+  snapPoints?: () => P[];
 }
 
 /** The scale (screen pixels per view unit) of the page under a point: each stage says its own in data-scale. A surface
@@ -43,20 +49,20 @@ function scaleAt(frame: HTMLElement, x: number, y: number): number {
 }
 
 /** Follows one pointer from a pointerdown on a tool part until it lifts, even if the part is redrawn meanwhile. */
-function followPointer(e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) {
+function followPointer(e: ReactPointerEvent, move: (x: number, y: number) => void, end?: (cancelled: boolean) => void) {
   e.stopPropagation(); e.preventDefault();
   const id = e.pointerId;
   // Captured, so a drag ends even when the pointer lifts outside the window.
   try { (e.target as Element).setPointerCapture(id); } catch { /* Capture is optional. */ }
   const onMove = (ev: PointerEvent) => { if (ev.pointerId === id) move(ev.clientX, ev.clientY); };
-  const onUp = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); end?.(); };
+  const onUp = (ev: PointerEvent) => { if (ev.pointerId !== id) return; window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); end?.(ev.type === "pointercancel"); };
   window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp); window.addEventListener("pointercancel", onUp);
 }
 
 /** The blue round turn handle, drawn at a point in mm. */
 /** A turn handle at `at` (printed mm in its tool), `u` handle mm to the printed mm, so it is the same size at any zoom. */
 function TurnHandle({ at, u, label, onPointerDown }: { at: P; u: number; label: string; onPointerDown: (e: ReactPointerEvent) => void }) {
-  return <g className="qb-tool-grip" transform={`translate(${at[0]} ${at[1]}) scale(${u})`} role="button" aria-label={label} onPointerDown={onPointerDown}>
+  return <g className="qb-tool-grip qb-tool-handle" transform={`translate(${at[0]} ${at[1]}) scale(${u})`} role="button" aria-label={label} onPointerDown={onPointerDown}>
     <title>{label}</title>
     {/* A little more to grab than is drawn. */}
     <circle r={6.5} fill="transparent"/>
@@ -66,10 +72,16 @@ function TurnHandle({ at, u, label, onPointerDown }: { at: P; u: number; label: 
   </g>;
 }
 
-/** The compasses' swing handle: beyond the hinge, along the line to the shape's top, by 3.5 mm and a handle radius. */
-function swingAt(hinge: P, top: P, u: number): P {
-  const d = Math.hypot(top[0] - hinge[0], top[1] - hinge[1]) || 1, a = 3.5 + 5.5 * u;
-  return [hinge[0] + (top[0] - hinge[0]) / d * a, hinge[1] + (top[1] - hinge[1]) / d * a];
+/**
+ * The compasses' radius, on a tag beside the swing handle (compassesTagAt), at `at` in screen pixels: the same tag on
+ * the animated compasses and the pen's own, shown all the time, so the class always sees the width (Tim, 19 Dec 2026).
+ */
+export function RadiusTag({ at, end, r }: { at: P; end: boolean; r: number }): ReactNode {
+  const text = `${(r / 10).toFixed(1)} cm`, w = 12 + text.length * 8.2;
+  return <g className="qb-radius-tag" pointerEvents="none" transform={`translate(${at[0] - (end ? w : 0)} ${at[1] - 12})`}>
+    <rect width={w} height={24} rx={12} fill="#fff" stroke="#1e6fe8" strokeWidth={1.5}/>
+    <text x={w / 2} y={16.5} textAnchor="middle" fontSize={14} fontWeight={600} fill="#1565c0" fontFamily="Inter, sans-serif">{text}</text>
+  </g>;
 }
 
 export function Ruler(): ReactNode {
@@ -151,7 +163,7 @@ function Protractor(): ReactNode {
   </g>;
 }
 
-export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings = DEFAULT_LOUPE }: Props) {
+export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings = DEFAULT_LOUPE, penUp, snapPoints }: Props) {
   const pen = { colour: settings.penColour, width: settings.penSize };
   const svg = useRef<SVGSVGElement>(null);
   const scene = `qb-maths-tools-${useId().replace(/:/g, "")}`;
@@ -159,6 +171,8 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
   const [readout, setReadout] = useState("");
   const [arc, setArc] = useState<P[]>();
   const [loupe, setLoupe] = useState<P>();
+  // Where the magnifier last was on the pointer, so putting it down leaves it there.
+  const lastLoupe = useRef<P>(undefined);
   // The tools keep their own copy of where they are. While a tool is dragged only the tools redraw, and the page is told
   // a few times a second and when the drag ends (Tim, 1 Dec 2026: on a school laptop every move redrew the whole
   // question bank, so the compasses' parts lagged behind each other). A change from outside (the rail) is taken at once.
@@ -178,11 +192,11 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     if (!dragging.current.size) flush();
     else pending.current ??= setTimeout(flush, 250);
   };
-  const follow = (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: () => void) => {
+  const follow = (e: ReactPointerEvent, move: (x: number, y: number) => void, end?: (cancelled: boolean) => void) => {
     // Held drags by pointer, so a drag whose release never came is replaced by that pointer's next drag.
     const id = e.pointerId;
     dragging.current.add(id);
-    followPointer(e, move, () => { dragging.current.delete(id); if (!dragging.current.size) flush(); end?.(); });
+    followPointer(e, move, (cancelled) => { dragging.current.delete(id); if (!dragging.current.size) flush(); end?.(cancelled); });
   };
   useEffect(() => flush, [flush]);
   const [frame] = useState(() => () => svg.current?.parentElement as HTMLElement | undefined);
@@ -223,9 +237,18 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     return () => setInkGuide(f, undefined);
   }, [frame]);
 
-  // The magnifier follows the pointer anywhere over the question area, whatever tool is in hand (Tim, 9 Dec 2026).
+  // The magnifier follows the pointer anywhere over the question area, whatever tool is in hand (Tim, 9 Dec 2026),
+  // centred on it, until it is put down (Tim, 19 Dec 2026). Put down, it is drawn again as ink is written or the page
+  // scrolls under it.
+  const loupeDown = !!own.loupeDown;
   useEffect(() => {
     if (!own.loupe) { setLoupe(undefined); return; }
+    const refresh = () => redraw(n => n + 1);
+    if (loupeDown) {
+      const writing = (e: PointerEvent) => { if (e.buttons) refresh(); };
+      window.addEventListener("pointermove", writing); window.addEventListener("pointerup", refresh); window.addEventListener("scroll", refresh, true);
+      return () => { window.removeEventListener("pointermove", writing); window.removeEventListener("pointerup", refresh); window.removeEventListener("scroll", refresh, true); };
+    }
     const move = (e: PointerEvent) => {
       // A board with no page stages (Live tools) is magnified across the whole frame.
       const f = frame(), area = f && (stagesBox(f) ?? { left: 0, top: 0, right: 0, bottom: 0 });
@@ -234,11 +257,35 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
       const over = e.clientX >= r.left + area.left && e.clientX <= r.right - area.right && e.clientY >= r.top + area.top && e.clientY <= r.bottom - area.bottom;
       // Not over the rail or a pop-up floating above the question.
       const covered = (e.target as Element | null)?.closest?.(".qb-annotate-bar, .qb-pen-menu");
-      setLoupe(over && !covered ? [e.clientX - ox, e.clientY - oy] : undefined);
+      const at: P | undefined = over && !covered ? [e.clientX - ox, e.clientY - oy] : undefined;
+      if (at) lastLoupe.current = at;
+      setLoupe(at);
     };
     window.addEventListener("pointermove", move);
     return () => window.removeEventListener("pointermove", move);
-  }, [frame, own.loupe]);
+  }, [frame, own.loupe, loupeDown]);
+
+  /** The put-down magnifier is dragged by its handle, its middle kept over the question area; a tap on the handle
+   *  without dragging picks it up again, onto the pointer. */
+  const grabLoupe = (e: ReactPointerEvent) => {
+    const start: P = [e.clientX, e.clientY], f = frame(), box = svg.current?.getBoundingClientRect();
+    if (!live.current.loupeDown || !f || !box) return;
+    const area = stagesBox(f) ?? { left: 0, top: 0, right: 0, bottom: 0 }, from = keepInArea(live.current.loupeDown, box, area);
+    let moved = false;
+    follow(e, (x, y) => {
+      if (!moved && Math.hypot(x - start[0], y - start[1]) < 5) return;
+      moved = true;
+      change({ ...live.current, loupeDown: keepInArea([from[0] + x - start[0], from[1] + y - start[1]], box, area) });
+    }, (cancelled) => {
+      // A cancelled touch (palm rejection, a system gesture) is not a tap.
+      if (moved || cancelled) return;
+      const at: P = [start[0] - box.left, start[1] - box.top];
+      lastLoupe.current = at; setLoupe(at);
+      const next = { ...live.current, loupe: true };
+      delete next.loupeDown;
+      change(next);
+    });
+  };
 
   // A tool just put out has no place until the first layout puts it near the middle.
   const placed = <T extends { x: number }>(tool?: T) => tool && !Number.isNaN(tool.x) ? tool : undefined;
@@ -284,7 +331,7 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     parts.push(<g key="ruler" className="qb-maths-tool" transform={`translate(${ruler.x} ${ruler.y}) rotate(${deg(ruler.t)}) scale(${scale})`}>
       <rect className="qb-tool-grip" x={-RULER / 2 - RULER_PAD} y={RULER_TOP} width={RULER + 2 * RULER_PAD} height={RULER_H} rx={1.5} fill="rgba(214,232,255,.6)" stroke="#3c5f8f" strokeWidth={0.3} onPointerDown={move} aria-label="Move the ruler"/>
       <Ruler/>
-      <g className="qb-tool-grip" transform={`translate(${c[0]} ${c[1]})`} onPointerDown={movePivot} role="button" aria-label="Ruler's centre of rotation">
+      <g className="qb-tool-grip qb-tool-handle" transform={`translate(${c[0]} ${c[1]})`} onPointerDown={movePivot} role="button" aria-label="Ruler's centre of rotation">
         <title>Drag to choose where the ruler turns about</title>
         {/* It is picked up only inside the ruler, so a pen put down beside it at an edge still draws along that edge. */}
         <rect x={hit.x} y={hit.y} width={hit.w} height={hit.h} fill="transparent"/>
@@ -316,17 +363,37 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     // Beside the swing handle, on the side away from the pencil, clear of both legs.
     const axis = unit(hinge, tip), across: P = [axis[1], -axis[0]], toPencil = (p[0] - hinge[0]) * across[0] + (p[1] - hinge[1]) * across[1] > 0 ? -1 : 1;
     const flipAt: P = [top[0] + across[0] * toPencil * 14 * u, top[1] + across[1] * toPencil * 14 * u];
-    const moveNeedle = (e: ReactPointerEvent) => { const start = [e.clientX, e.clientY], from = { ...live.current.compasses! }; follow(e, (x, y) => change({ ...live.current, compasses: { ...from, x: from.x + x - start[0], y: from.y + y - start[1] } })); };
+    // The needle snaps to a marked point or the ruler's 0 put down within 3 mm, as a pupil feels the needle go in.
+    const moveNeedle = (e: ReactPointerEvent) => {
+      const start = [e.clientX, e.clientY], from = { ...live.current.compasses! };
+      follow(e, (x, y) => {
+        let nx = from.x + x - start[0], ny = from.y + y - start[1];
+        const [ox, oy] = origin(), reach = Math.max(10, 3 * k(nx, ny)), rl = live.current.ruler;
+        const targets = [...(snapPoints?.() ?? []).map(([px, py]): P => [px - ox, py - oy]), ...(rl && !Number.isNaN(rl.x) ? [rulerMark([rl.x, rl.y], rl.t, k(rl.x, rl.y))] : [])];
+        let best = reach;
+        for (const [tx, ty] of targets) { const d = Math.hypot(tx - nx, ty - ny); if (d < best) { best = d; [nx, ny] = [tx, ty]; } }
+        change({ ...live.current, compasses: { ...from, x: nx, y: ny } });
+      });
+    };
     // The pencil leg sets the radius: a whole number of millimetres, shown as it changes.
     const setRadius = (e: ReactPointerEvent) => follow(e, (x, y) => {
       // The handle sits up the pencil leg from the point, measured from the leg as it is now.
       const [ox, oy] = origin(), c = live.current.compasses!, s = k(c.x, c.y), now = compassesShape(c.r, c.a, c.flip), d = unit(now.p, now.hinge), a = Math.min(Math.hypot(...now.hinge) / 2, 8 + 4 * handleScale(s)), off = [d[0] * a, d[1] * a];
       const q: P = [(x - ox - c.x) / s - off[0], (y - oy - c.y) / s - off[1]];
       const radius = Math.max(COMP_MIN, Math.min(COMP_MAX, Math.round(Math.hypot(...q))));
-      change({ ...live.current, compasses: { ...c, r: radius, a: Math.atan2(q[1], q[0]) } }); setReadout(`Radius ${(radius / 10).toFixed(1)} cm`);
-    }, () => setReadout(""));
+      // With the needle on the ruler's 0, the pencil lies along the ruler's edge when it is near it, as a pupil opens
+      // the compasses against the ruler; the tag shows the radius.
+      let angle = Math.atan2(q[1], q[0]);
+      const rl = live.current.ruler;
+      if (rl && !Number.isNaN(rl.x)) {
+        const zero = rulerMark([rl.x, rl.y], rl.t, k(rl.x, rl.y)), off = Math.atan2(Math.sin(angle - rl.t), Math.cos(angle - rl.t));
+        if (Math.hypot(zero[0] - c.x, zero[1] - c.y) < 1 && Math.abs(off) * radius < 3) angle = rl.t;
+      }
+      change({ ...live.current, compasses: { ...c, r: radius, a: angle } });
+    });
     // Swinging by the top draws an arc with the chosen pen, onto the page under the needle.
     const swing = (e: ReactPointerEvent) => {
+      if (penUp) { e.stopPropagation(); e.preventDefault(); penUp(); return; }
       const c0 = live.current.compasses!, s0 = compassesShape(c0.r, c0.a, c0.flip), t0 = swingAt(s0.hinge, s0.top, handleScale(k(c0.x, c0.y))), offset = Math.atan2(t0[1], t0[0]) - c0.a;
       let last = c0.a, sweep = 0;
       const points: P[] = [[c0.r * Math.cos(c0.a), c0.r * Math.sin(c0.a)]];
@@ -352,16 +419,18 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
       <CompassesBody r={comp.r} a={comp.a} flip={comp.flip} colour={colour} width={pen.width} handle={u}/>
       {/* Grab handles sit up each leg, just clear of the points, so a finger never hides the needle or the pencil. */}
       {/* Moved by the same 6-dot grip as the tracing paper and the pen rail, in line with the needle leg (Tim, 30 Nov 2026). */}
-      <g className="qb-tool-grip" transform={`translate(${grip[0]} ${grip[1]}) rotate(${deg(Math.atan2(un[1], un[0]))}) scale(${u})`} onPointerDown={moveNeedle} role="button" aria-label="Move the compasses">
+      <g className="qb-tool-grip qb-tool-handle" transform={`translate(${grip[0]} ${grip[1]}) rotate(${deg(Math.atan2(un[1], un[0]))}) scale(${u})`} onPointerDown={moveNeedle} role="button" aria-label="Move the compasses">
         <title>Move the compasses</title>
         <rect x={-12} y={-4.25} width={24} height={8.5} fill="transparent"/>
         <rect x={-11} y={-3.25} width={22} height={6.5} rx={2} fill="#fff" stroke="#9fb0c6" strokeWidth={0.3}/>
         {[-4, 0, 4].flatMap(dx => [-1, 1].map(dy => <circle key={`${dx}${dy}`} cx={dx} cy={dy} r={0.55} fill="#6c808c"/>))}
       </g>
-      <circle className="qb-tool-grip" cx={ph[0]} cy={ph[1]} r={4 * u} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4 * u} strokeDasharray={`${u} ${0.8 * u}`} onPointerDown={setRadius} role="button" aria-label={`Set the radius, now ${(r / 10).toFixed(1)} cm`}/>
-      <TurnHandle at={top} u={u} label="Swing the compasses to draw an arc" onPointerDown={swing}/>
+      <circle className="qb-tool-grip qb-tool-handle" cx={ph[0]} cy={ph[1]} r={4 * u} fill="rgba(30,111,232,.12)" stroke="#1e6fe8" strokeWidth={0.4 * u} strokeDasharray={`${u} ${0.8 * u}`} onPointerDown={setRadius} role="button" aria-label={`Set the radius, now ${(r / 10).toFixed(1)} cm`}/>
+      <TurnHandle at={top} u={u} label={penUp ? "Pick up the pen to draw an arc" : "Swing the compasses to draw an arc"} onPointerDown={swing}/>
       <RoundToolButton transform={`translate(${flipAt[0]} ${flipAt[1]}) scale(${u})`} icon="flip" label="Flip the compasses over" pressed={comp.flip === -1} onPress={flipCompasses}/>
     </g>);
+    const tag = compassesTagAt(comp.r, comp.a, comp.flip, u);
+    parts.push(<RadiusTag key="compasses-tag" at={[comp.x + tag.at[0] * scale, comp.y + tag.at[1] * scale]} end={tag.end} r={r}/>);
   }
 
   // Tools first come out near the middle of the frame.
@@ -375,21 +444,32 @@ export function MathsTools({ state, onChange, settings, paperUndo, loupeSettings
     if (s.protractor && Number.isNaN(s.protractor.x)) { next.protractor = { x: w * 0.45, y: h * 0.65, t: 0 }; changed = true; }
     if (s.trace && Number.isNaN(s.trace.x)) { next.trace = { ...s.trace, x: w * 0.4, y: h * 0.45 }; changed = true; }
     if (s.compasses && Number.isNaN(s.compasses.x)) { next.compasses = { x: w * 0.35, y: h * 0.6, r: 50, a: rad(-20) }; changed = true; }
+    // The magnifier is put down where it last was on the pointer (the middle if it never was).
+    if (s.loupeDown && Number.isNaN(s.loupeDown[0])) { next.loupeDown = lastLoupe.current ?? [w * 0.5, h * 0.45]; changed = true; }
     if (changed) change(next);
   });
 
   // The tools are placed in the whole frame, so they stay put on the page when a pane or header changes the stages'
   // box, and are shown over the pages' stages only, never over the pen rail or the foot bar.
   const f = frame(), area = f ? stagesBox(f) : undefined;
+  // Kept over the question area when the rail moves, a pane closes or the window shrinks, so the handle can be caught.
+  const svgBox = svg.current?.getBoundingClientRect();
+  const put = own.loupeDown && !Number.isNaN(own.loupeDown[0]) ? (svgBox ? keepInArea(own.loupeDown, svgBox, area ?? { left: 0, top: 0, right: 0, bottom: 0 }) : own.loupeDown) : undefined;
+  const loupeAt = !own.loupe ? undefined : loupeDown ? put : loupe;
   return <>
     <svg ref={svg} className="qb-maths-tools" aria-label="Maths tools (screen only)" style={area && { clipPath: `inset(${area.top}px ${area.right}px ${area.bottom}px ${area.left}px)` }}>
       <g id={scene} fontFamily="Inter, sans-serif">{parts}</g>
     </svg>
     {readout && <div className="qb-maths-readout" role="status" style={area && { left: area.left + 12, top: area.top + 10 }}>{readout}</div>}
-    {loupe && <Loupe at={loupe} scene={scene} svg={svg.current} k={k(loupe[0], loupe[1])} size={loupeSettings.size} zoom={loupeSettings.zoom}/>}
+    {loupeAt && <Loupe at={loupeAt} down={loupeDown} onGrab={grabLoupe} area={area} scene={scene} svg={svg.current} k={k(loupeAt[0], loupeAt[1])} size={loupeSettings.size} zoom={loupeSettings.zoom}/>}
   </>;
 }
 
+
+/** A point in the frame kept over the question area (the frame less the area's insets). */
+function keepInArea([x, y]: P, box: { width: number; height: number }, area: { left: number; top: number; right: number; bottom: number }): P {
+  return [Math.max(area.left, Math.min(box.width - area.right, x)), Math.max(area.top, Math.min(box.height - area.bottom, y))];
+}
 
 /** Sends an arc to the page layer under (or nearest) the needle, which draws it with the chosen pen. */
 function addInk(frame: HTMLElement | undefined, needle: P, points: P[]) {
@@ -415,10 +495,11 @@ function inkPicture(layer: SVGSVGElement, onReady: () => void): HTMLImageElement
   return held?.ready ? held.image : undefined;
 }
 /**
- * A round close-up beside the pointer, three times larger: the page and its ink copied from the screen, with the tools
- * drawn over them, so a scale can be read against a line exactly.
+ * A magnifying glass centred on the spot it enlarges (three times by default): the page and its ink copied from the
+ * screen, with the tools drawn over them, so a scale can be read against a line exactly. It has a handle, which moves
+ * it once it is put down (Tim, 19 Dec 2026). Shown over the question area only, like the tools.
  */
-function Loupe({ at, scene, svg, k, size: LOUPE, zoom: ZOOM }: { at: P; scene: string; svg: SVGSVGElement | null; k: number; size: number; zoom: number }) {
+function Loupe({ at, down, onGrab, area, scene, svg, k, size: LOUPE, zoom: ZOOM }: { at: P; down: boolean; onGrab: (e: ReactPointerEvent) => void; area?: { left: number; top: number; right: number; bottom: number }; scene: string; svg: SVGSVGElement | null; k: number; size: number; zoom: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [, setInkReady] = useState(0);
   const span = LOUPE / ZOOM;
@@ -456,10 +537,21 @@ function Loupe({ at, scene, svg, k, size: LOUPE, zoom: ZOOM }: { at: P; scene: s
       x.globalCompositeOperation = "multiply"; x.drawImage(group, 0, 0); x.globalCompositeOperation = "source-over";
     }
   });
-  const box = svg?.getBoundingClientRect();
-  const left = Math.max(8, Math.min((box?.width ?? 0) - LOUPE - 8, at[0] - LOUPE / 2)), top = at[1] - LOUPE - 40 < 8 ? at[1] + 40 : at[1] - LOUPE - 40;
-  return <div className="qb-maths-loupe" style={{ left, top: Math.max(8, top), width: LOUPE, height: LOUPE }} aria-hidden="true" data-mm={(span / k).toFixed(1)}>
-    <canvas ref={canvas}/>
-    <svg viewBox={`${at[0] - span / 2} ${at[1] - span / 2} ${span} ${span}`}><use href={`#${scene}`}/></svg>
+  const box = svg?.getBoundingClientRect(), a = area ?? { left: 0, top: 0, right: 0, bottom: 0 };
+  const turn = loupeHandleAngle([at[0] - a.left, at[1] - a.top], [(box?.width ?? 0) - a.left - a.right, (box?.height ?? 0) - a.top - a.bottom], LOUPE);
+  const rim = LOUPE / 2 - 2, hx = at[0] + rim * Math.cos(turn), hy = at[1] + rim * Math.sin(turn);
+  return <div className={`qb-maths-loupe-area${down ? " is-down" : ""}`} style={area && { clipPath: `inset(${area.top}px ${area.right}px ${area.bottom}px ${area.left}px)` }}>
+    <div className="qb-maths-loupe" style={{ left: at[0] - LOUPE / 2, top: at[1] - LOUPE / 2, width: LOUPE, height: LOUPE }} aria-hidden="true" data-mm={(span / k).toFixed(1)}>
+      <canvas ref={canvas}/>
+      <svg viewBox={`${at[0] - span / 2} ${at[1] - span / 2} ${span} ${span}`}><use href={`#${scene}`}/></svg>
+    </div>
+    <svg className="qb-maths-loupe-handle" width={LOUPE_HANDLE + 6} height={34} viewBox={`0 0 ${LOUPE_HANDLE + 6} 34`} style={{ position: "absolute", left: hx, top: hy - 17, transform: `rotate(${turn}rad)`, transformOrigin: "0 50%", touchAction: "none", pointerEvents: down ? "auto" : "none", cursor: down ? "grab" : undefined, filter: "drop-shadow(0 4px 6px #141e3240)" }}
+      role={down ? "button" : undefined} aria-label={down ? "Magnifier handle: drag to move it, tap to pick it up" : undefined} aria-hidden={down ? undefined : true} onPointerDown={down ? onGrab : undefined}>
+      {down && <title>Drag to move the magnifier · tap to pick it up</title>}
+      <rect x={0} y={11} width={26} height={12} rx={3} fill="#8794a8"/>
+      <rect x={24} y={7} width={12} height={20} rx={3} fill="#5b6a84"/>
+      <rect x={34} y={4} width={LOUPE_HANDLE - 28} height={26} rx={13} fill="#1f2c45"/>
+      <path d={`M48 10h${LOUPE_HANDLE - 56}`} stroke="#ffffff33" strokeWidth={3} strokeLinecap="round"/>
+    </svg>
   </div>;
 }

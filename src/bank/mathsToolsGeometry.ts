@@ -9,6 +9,9 @@ export interface MathsToolsState {
   compasses?: { x: number; y: number; r: number; a: number; flip?: 1 | -1 };
   trace?: TracingPaper;
   loupe: boolean;
+  /** Where the magnifier was put down (frame pixels, its middle); NaN until it takes the place it was last at. While
+   *  absent the magnifier sits on the pointer (Tim, 19 Dec 2026). */
+  loupeDown?: P;
 }
 export type MathsTool = "ruler" | "protractor" | "compasses" | "trace";
 
@@ -110,6 +113,28 @@ export function snapQuarter(t: number, base: number) {
 }
 /** The magnifier stays off until the teacher turns it on; putting out a tool never turns it on (Tim, 29 Nov 2026). */
 export const noMathsTools: MathsToolsState = { loupe: false };
+/**
+ * The magnifier's rail button goes round: off, then on the pointer, then put down where it was last, then off
+ * (Tim, 19 Dec 2026: a real magnifying glass that follows the pointer, can be put down and is moved by its handle).
+ */
+export function nextLoupe(m: MathsToolsState): MathsToolsState {
+  const { loupeDown, ...rest } = m;
+  if (!m.loupe) return { ...rest, loupe: true };
+  if (!loupeDown) return { ...rest, loupe: true, loupeDown: [NaN, NaN] };
+  return { ...rest, loupe: false };
+}
+/** How far the magnifier's handle reaches past its rim, in screen pixels: it ends 34 px from where it meets the glass. */
+export const LOUPE_HANDLE = 128;
+/**
+ * The way the handle points from the glass's middle: down and to the right, like a glass held in the right hand, unless
+ * the handle would run past the right or bottom edge of the question area, when it points the other way.
+ * `room` is the question area's width and height; `at` the glass's middle in it.
+ */
+export function loupeHandleAngle(at: P, room: P, size: number): number {
+  const reach = (size / 2 + LOUPE_HANDLE) * Math.SQRT1_2;
+  const right = at[0] + reach <= room[0] || at[0] - reach < 0, down = at[1] + reach <= room[1] || at[1] - reach < 0;
+  return Math.atan2(down ? 1 : -1, right ? 1 : -1);
+}
 
 export const RULER = 150, RULER_PAD = 6, RULER_H = 30, RULER_TOP = -19;
 /**
@@ -154,6 +179,40 @@ export function compassesShape(r: number, a: number, flip: 1 | -1 = 1) {
   const h = Math.sqrt(Math.max(9, L * L - (r / 2) ** 2));
   const hinge: P = [mid[0] + perp[0] * h, mid[1] + perp[1] * h], top: P = [hinge[0] + perp[0] * 9, hinge[1] + perp[1] * 9];
   return { p, hinge, top, r };
+}
+
+/** The compasses' swing handle: beyond the hinge, along the line to the shape's top, by 3.5 mm and a handle radius. */
+export function swingAt(hinge: P, top: P, u: number): P {
+  const d = Math.hypot(top[0] - hinge[0], top[1] - hinge[1]) || 1, a = 3.5 + 5.5 * u;
+  return [hinge[0] + (top[0] - hinge[0]) / d * a, hinge[1] + (top[1] - hinge[1]) / d * a];
+}
+
+/**
+ * Where the compasses' radius tag sits, in mm from the needle (`u` handle mm to the printed mm): beside the swing handle
+ * on the pencil's side, clear of the legs and of the flip button (which is on the other side). The animated compasses
+ * and the pen's own put it in the same place, so it never jumps when a step hands them over (Tim, 19 Dec 2026).
+ * `end`: the tag runs leftwards from the point.
+ */
+export function compassesTagAt(r: number, a: number, flip: 1 | -1 = 1, u = 1): { at: P; end: boolean } {
+  const { p, hinge, top: tip } = compassesShape(r, a, flip), top = swingAt(hinge, tip, u);
+  const d = Math.hypot(tip[0] - hinge[0], tip[1] - hinge[1]) || 1, axis: P = [(tip[0] - hinge[0]) / d, (tip[1] - hinge[1]) / d];
+  const across: P = [axis[1], -axis[0]], side = (p[0] - hinge[0]) * across[0] + (p[1] - hinge[1]) * across[1] > 0 ? 1 : -1;
+  const at: P = [top[0] + across[0] * side * 8 * u, top[1] + across[1] * side * 8 * u];
+  return { at, end: across[0] * side < 0 };
+}
+
+/** The ruler's centre when its edge mark `mm` lies at `p` (screen px), turned to `t`, at `k` px per mm. */
+export const rulerAt = (p: P, t: number, k: number, mm = 0): P => { const [dx, dy] = rot([(-RULER / 2 + mm) * k, RULER_TOP * k], t); return [p[0] - dx, p[1] - dy]; };
+/** Where the ruler's edge mark `mm` lies on screen, the ruler centred at `c`, turned to `t`, at `k` px per mm. */
+export const rulerMark = (c: P, t: number, k: number, mm = 0): P => { const [dx, dy] = rot([(-RULER / 2 + mm) * k, RULER_TOP * k], t); return [c[0] + dx, c[1] + dy]; };
+/** How far (px) the ruler's corners lie outside `box`: 0 when it is all inside. */
+export function rulerOverflow(c: P, t: number, k: number, box: { left: number; top: number; right: number; bottom: number }) {
+  let out = 0;
+  for (const x of [-RULER / 2 - RULER_PAD, RULER / 2 + RULER_PAD]) for (const y of [RULER_TOP, RULER_TOP + RULER_H]) {
+    const [dx, dy] = rot([x * k, y * k], t), px = c[0] + dx, py = c[1] + dy;
+    out += Math.max(0, box.left - px, px - box.right) + Math.max(0, box.top - py, py - box.bottom);
+  }
+  return out;
 }
 
 /**

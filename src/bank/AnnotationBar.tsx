@@ -30,7 +30,8 @@ interface Props {
   onClearAll: () => void;
   onClose: () => void;
   /** Which maths tools are out, and how to put one out or away. */
-  mathsTools?: { on: (tool: MathsTool | "loupe") => boolean; onToggle: (tool: MathsTool | "loupe") => void };
+  /** `onPutAway`: one button puts the ruler, protractor and compasses away together, shown while any is out. */
+  mathsTools?: { on: (tool: MathsTool | "loupe") => boolean; onToggle: (tool: MathsTool | "loupe") => void; onPutAway?: () => void; loupeDown?: boolean };
   /** The spotlight: whether it is on and where, turning it on or off, changing it, and keeping it as the default. */
   spotlight?: { spot?: SpotState; onToggle: (pointer: string) => void; onChange: (next: SpotState) => void };
   /** Present lets the rail be dragged by a grip (Tim, 28 Nov 2026); the Question Bank keeps it fixed. */
@@ -460,8 +461,11 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       style={spot && p.tool !== "spotlight" ? { borderColor: "#1d6fd6" } : undefined}
       onClick={(e) => { setMenu(undefined); setOptions(undefined); spotlight.onToggle(e.detail === 0 ? "keyboard" : (e.nativeEvent as PointerEvent).pointerType || "mouse"); if (e.detail > 0) e.currentTarget.blur(); }}>{spotIcon}</button>}/>;
   const mathsButton = (tool: typeof MATHS_TOOLS[number]) => tool === LOUPE_TOOL
+    // Lit while it sits on the pointer; outlined once put down, like the spotlight under a pen (Tim, 19 Dec 2026).
     ? <SplitTool key={tool.value} on={mathsTools!.on("loupe")} open={options?.tool === "loupe"} menuLabel="Magnifier options" onMenu={(anchor) => setOptions(o => o?.tool === "loupe" ? undefined : { tool: "loupe", anchor })}
-      main={<button type="button" aria-pressed={mathsTools!.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => { setOptions(undefined); mathsTools!.onToggle(tool.value); })}>{tool.icon}</button>}/>
+      main={<button type="button" aria-pressed={mathsTools!.on(tool.value) && !mathsTools!.loupeDown} className="qb-annotate-tool qb-annotate-maths" title={!mathsTools!.on("loupe") ? tool.label : mathsTools!.loupeDown ? "Magnifier: press to put it away" : "Magnifier: press to put it down"} aria-label={tool.label}
+        aria-description={mathsTools!.on("loupe") ? (mathsTools!.loupeDown ? "Put down: drag its handle to move it, tap the handle to pick it up" : "On the pointer") : undefined}
+        style={mathsTools!.loupeDown ? { borderColor: "#1d6fd6" } : undefined} onClick={press(() => { setOptions(undefined); mathsTools!.onToggle(tool.value); })}>{tool.icon}</button>}/>
     : <button key={tool.value} type="button" aria-pressed={mathsTools!.on(tool.value)} className="qb-annotate-tool qb-annotate-maths" title={tool.label} aria-label={tool.label} onClick={press(() => mathsTools!.onToggle(tool.value))}>{tool.icon}</button>;
   const across = place === "top" || place === "bottom";
   return <div className={`qb-annotate-bar${place === "left" ? " is-left" : ""}${across ? ` is-horizontal is-${place}` : ""}${floating ? " is-floating" : ""}`} role="toolbar" aria-orientation={across ? "horizontal" : "vertical"} aria-label="Annotation tools (screen only)" data-drawing={drawing} onKeyDown={moveAlongRail} style={floating ? { left: `clamp(0px, ${floating.x}px, calc(100% - 64px))`, top: `clamp(0px, ${floating.y}px, calc(100% - 160px))` } : undefined}>
@@ -482,6 +486,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); setMaths(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
       <button type="button" className="qb-annotate-tool" aria-pressed={!!maths} aria-haspopup="dialog" title="Maths: coordinate grid (the eraser leaves it alone)" aria-label="Maths" onClick={(e) => { setMenu(undefined); setShapes(undefined); const el = e.currentTarget; void loadGraphCore(); setMaths(m => m ? undefined : el); }}>{mathsIcon}</button>
       {mathsTools && MATHS_TOOLS.filter(tool => tool !== LOUPE_TOOL).map(mathsButton)}
+      {mathsTools?.onPutAway && (["ruler", "protractor", "compasses"] as const).some(t => mathsTools.on(t)) && <button type="button" className="qb-annotate-text qb-annotate-putaway" title="Put the ruler, protractor and compasses away" onClick={press(mathsTools.onPutAway)}>Put tools away</button>}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
       {/* The tracing paper's ink is undone and redone here too, when its change is the latest. */}

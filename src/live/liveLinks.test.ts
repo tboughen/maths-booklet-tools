@@ -63,3 +63,26 @@ describe("live straight-line graph", () => {
     expect(l.kind === "straight" && [l.equationVisible, !!l.gradientTriangle]).toEqual([false, true]);
   });
 });
+
+// The predict question (Tim, 18 Dec 2026): any board tool's address may carry one; the games never do.
+describe("predict questions in live tool links", () => {
+  const where = (href: string) => { const u = new URL(href, "https://mathsdock.co.uk/live-tools"); return { search: u.search, hash: u.hash }; };
+  it("round-trips the question with every board tool", () => {
+    for (const q of ["?live=graph&m=1&c=0", "?live=quad&a=-1", "?live=chance&obj=bag", "?live=nets"]) {
+      const s = readLiveState(where(`${q}&ask=${encodeURIComponent("What happens when a is negative?")}`));
+      expect("ask" in s && s.ask).toBe("What happens when a is negative?");
+      expect(readLiveState(where(liveStateHref(s)))).toEqual(s);
+    }
+  });
+  it("keeps a net's hash after the question", () => {
+    const s = { ...readLiveState(where("?live=nets")), ask: "Will it fold?" };
+    const href = liveStateHref(s);
+    expect(href).toMatch(/^\?live=nets&ask=Will\+it\+fold%3F#nets=/);
+    expect(readLiveState(where(href))).toEqual(s);
+  });
+  it("leaves out an empty question and cuts a long one", () => {
+    expect("ask" in readLiveState(where("?live=quad&ask=%20%20"))).toBe(false);
+    const long = readLiveState(where(`?live=quad&ask=${"a".repeat(400)}`));
+    expect("ask" in long && long.ask?.length).toBe(160);
+  });
+});
