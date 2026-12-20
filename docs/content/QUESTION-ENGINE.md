@@ -477,6 +477,24 @@ two, 1 after three).
   13 moved to another level). Most density, cumulative-frequency-table and percentage-change parts ask more than one
   family level and stay unlinked.
 
+Batch 4 (same day, Tim "merge and continue"): 18 new families for the next most-practised objectives that a card can
+ask (plotting, drawing, iteration and subscript objectives left for later). On the same 4,601 parts, coverage went from
+62.6% to 67.7%. Tests: `families/exam4-families.test.ts`. All 18 signed off (7 first time, 11 after one round of fixes).
+
+- Number (`exam4-number.ts`): np2.11-long-multiplication, np2.14-decimal-multiply, np6.06-percentage-of,
+  np16.06-negative-index, np16.05-bounds-calculation, np16.14-bounds-accuracy.
+- Geometry and algebra (`exam4-geoalg.ts`): gm16.03-vector-scalar, gm14.10-scale-factors, gm3.07-triangle-area,
+  gm3.02-perimeter, gm6.09-composite-circle, a21.02-quadratic-inequality, a18.02-perpendicular-line.
+- Statistics (`exam4-stats.ts`): sp7.05-at-least-one, sp9.04-two-way-table, sp10.01-capture-recapture,
+  sp10.06-compare-box-plots (two Charts box plots on one scale), sp5.03-venn-regions.
+- Rules the reviews settled: a value given "correct to 1 decimal place" prints its final zero (13.0); a measure to
+  the nearest 10 is a multiple of 10; similar solids must be able to exist (surface area 7 to 14 times volume^(2/3));
+  bounds in a working line are cut, not rounded, and end in "…"; "at least one of these days" names the days; set
+  notation (∩, ∪, ′) is printed by the worksheet font; a two-way table level that only reads one cell is too easy, so
+  level 3 completes a part-filled table first.
+- Shadows: 117 more links (1,594 in all), checked by an independent reviewer (1 moved to another level). Composite
+  circle shapes and perimeters of compound shapes in the papers are bigger problems than one card and stay unlinked.
+
 ## Levels on a Model board
 
 Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only
