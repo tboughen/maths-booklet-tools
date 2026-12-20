@@ -511,7 +511,7 @@ function Loupe({ at, down, onGrab, area, scene, svg, k, size: LOUPE, zoom: ZOOM 
       <canvas ref={canvas}/>
       <svg viewBox={`${at[0] - span / 2} ${at[1] - span / 2} ${span} ${span}`}><use href={`#${scene}`}/></svg>
     </div>
-    <svg className="qb-maths-loupe-handle" width={LOUPE_HANDLE + 6} height={34} viewBox={`0 0 ${LOUPE_HANDLE + 6} 34`} style={{ left: hx, top: hy - 17, transform: `rotate(${turn}rad)` }}
+    <svg className="qb-maths-loupe-handle" width={LOUPE_HANDLE + 6} height={34} viewBox={`0 0 ${LOUPE_HANDLE + 6} 34`} style={{ position: "absolute", left: hx, top: hy - 17, transform: `rotate(${turn}rad)`, transformOrigin: "0 50%", touchAction: "none", pointerEvents: down ? "auto" : "none", cursor: down ? "grab" : undefined, filter: "drop-shadow(0 4px 6px #141e3240)" }}
       role={down ? "button" : undefined} aria-label={down ? "Magnifier handle: drag to move it, tap to pick it up" : undefined} aria-hidden={down ? undefined : true} onPointerDown={down ? onGrab : undefined}>
       {down && <title>Drag to move the magnifier · tap to pick it up</title>}
       <rect x={0} y={11} width={26} height={12} rx={3} fill="#8794a8"/>
