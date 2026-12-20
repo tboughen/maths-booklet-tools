@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRACKET_CELL, dragCorner, shapeById, shapeIcon, SHAPES, SHAPE_GROUPS, type MmPoint } from "./inkShapes";
+import { BRACKET_CELL, BRACKET_WIDE, dragCorner, shapeById, shapeIcon, SHAPES, SHAPE_GROUPS, type MmPoint } from "./inkShapes";
 import { chosenShape, reshape, transformStrokes } from "./inkSelect";
 import type { Stroke } from "./annotations";
 
@@ -12,7 +12,7 @@ const drag = (id: string, i: number, p: MmPoint) => { const c = shapeById(id)!.c
 
 describe("the shape tool's shapes", () => {
   it("has every shape Tim asked for, in its group, each drawable", () => {
-    for (const id of ["line", "arrow", "double-arrow", "triangle", "isosceles", "right-triangle", "square", "rectangle", "parallelogram", "rhombus", "kite", "trapezium", "isosceles-trapezium", "right-trapezium", "arrowhead", "pentagon", "octagon", "decagon", "circle", "axes", "axes-grid", "ratio-table", "single-bracket", "double-bracket"]) expect(shapeById(id), id).toBeDefined();
+    for (const id of ["line", "arrow", "double-arrow", "triangle", "isosceles", "right-triangle", "square", "rectangle", "parallelogram", "rhombus", "kite", "trapezium", "isosceles-trapezium", "right-trapezium", "arrowhead", "pentagon", "octagon", "decagon", "circle", "ratio-table", "single-bracket", "double-bracket", "three-by-two-bracket"]) expect(shapeById(id), id).toBeDefined();
     for (const shape of SHAPES) {
       expect(SHAPE_GROUPS).toContain(shape.group);
       const parts = shape.parts();
@@ -21,20 +21,26 @@ describe("the shape tool's shapes", () => {
       expect(shapeIcon(shape).d, shape.id).toMatch(/^M/);
     }
   });
-  it("draws bracket grids as the Diagram Builder does: 15 mm cells, inside lines only, × in the corner", () => {
-    const single = shapeById("single-bracket")!.parts(), double = shapeById("double-bracket")!.parts();
-    // 2 upright + 1 across + the two strokes of ×; 2 + 2 + 2.
+  it("draws bracket grids with inside lines only, × in the corner, double bracket grids wider than tall", () => {
+    const single = shapeById("single-bracket")!.parts(), double = shapeById("double-bracket")!.parts(), three = shapeById("three-by-two-bracket")!.parts();
+    // 2 upright + 1 across + the two strokes of ×; 2 + 2 + 2; 3 + 2 + 2.
     expect(single).toHaveLength(5);
     expect(double).toHaveLength(6);
-    const xs = double.flatMap(p => p.points.map(q => q[0]));
-    expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(3 * BRACKET_CELL);
-    // No outer border: no line runs along the grid's edge.
-    expect(double.filter(p => p.points.every(q => Math.abs(q[0]) === 22.5 || Math.abs(q[1]) === 22.5) && p.points[0][0] === p.points[1][0] && Math.abs(p.points[0][0]) === 22.5)).toHaveLength(0);
+    expect(three).toHaveLength(7);
+    const size = (parts: typeof double) => {
+      const xs = parts.flatMap(p => p.points.map(q => q[0])), ys = parts.flatMap(p => p.points.map(q => q[1]));
+      return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+    };
+    expect(size(single)).toEqual([3 * BRACKET_CELL, 2 * BRACKET_CELL]);
+    expect(size(double)).toEqual([BRACKET_CELL + 2 * BRACKET_WIDE, 3 * BRACKET_CELL]);
+    expect(size(three)).toEqual([BRACKET_CELL + 3 * BRACKET_WIDE, 3 * BRACKET_CELL]);
+    // The uprights: heading column 15 mm, then 25 mm term columns; no outer border.
+    const uprights = (parts: typeof double) => parts.filter(p => p.points[0][0] === p.points[1][0] && Math.abs(p.points[0][1] - p.points[1][1]) > 5).map(p => p.points[0][0]).sort((a, b) => a - b);
+    expect(uprights(double)).toEqual([-32.5 + BRACKET_CELL, -32.5 + BRACKET_CELL + BRACKET_WIDE]);
+    expect(uprights(three)).toEqual([-45 + BRACKET_CELL, -45 + BRACKET_CELL + BRACKET_WIDE, -45 + BRACKET_CELL + 2 * BRACKET_WIDE]);
   });
-  it("puts the coordinate grid's squares 1 cm apart, faint behind the axes", () => {
-    const grid = shapeById("axes-grid")!.parts();
-    expect(grid.filter(p => p.faint)).toHaveLength(18);
-    expect(grid.filter(p => !p.faint)).toHaveLength(2);
+  it("leaves coordinate axes and grids to the Maths button (mathsObjects.ts)", () => {
+    for (const id of ["axes", "axes-grid", "axes-first"]) expect(shapeById(id), id).toBeUndefined();
   });
 });
 

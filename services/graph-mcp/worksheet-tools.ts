@@ -622,7 +622,7 @@ export function worksheetTools(raster: RasterQueue, downloads: WorksheetDownload
             tool: "create_booklet",
             rendererVersion: BOOKLET_RENDERER_VERSION,
             layout: BOOKLET_LAYOUT,
-            limits: { lessons: 16, sectionsPerLesson: 20, cardsPerSection: 16, keyIdeaChars: 500, keywords: 24 },
+            limits: { lessons: 18, sectionsPerLesson: 20, cardsPerSection: 16, keyIdeaChars: 500, keywords: 24 },
             sectionKinds: ["check-in", "worked", "practice", "diagnostic", "mistake", "challenge", "discover", "notes"],
             cardWidthsMm: { full: 186, half: 90.5 },
             outputs: ["pupil PDF", "answers PDF", "editable JSON", "a pupil and answers PDF per lesson", "page previews"],

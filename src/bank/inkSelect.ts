@@ -14,10 +14,11 @@ export function boxOf(strokes: Stroke[]): Box | undefined {
   return x0 === Infinity ? undefined : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
-/** The strokes a dragged box catches: any with a point inside it. */
+/** The strokes a dragged box catches: any with a point inside it; a maths object only when the box takes all of it. */
 export function strokesIn(strokes: Stroke[], a: Point, b: Point): string[] {
   const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
-  return strokes.filter(s => s.points.some(([x, y]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)).map(s => s.id);
+  const inside = ([x, y]: Point) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  return strokes.filter(s => s.kind === "object" ? s.points.every(inside) : s.points.some(inside)).map(s => s.id);
 }
 
 /** Choosing one stroke of a shape chooses the whole shape. */
@@ -51,7 +52,9 @@ export function transformStrokes(strokes: Stroke[], ids: ReadonlySet<string>, c:
   // Freehand pen ink takes its width from how fast it was drawn (point spacing × scale), so its scale changes
   // against the resize to keep the same look.
   // A shape's corners move with it, and its arrowheads and right-angle marks grow or shrink with a resize.
-  return strokes.map(s => ids.has(s.id) ? { ...s, points: s.points.map(p => transformPoint(p, c)), ...(c.factor !== 1 && s.kind === "pen" && !s.ruled ? { scale: s.scale / c.factor } : {}), ...(s.shape ? { shape: { ...s.shape, v: s.shape.v.map(p => transformPoint(p, c)), unit: s.shape.unit * c.factor } } : {}) } : s);
+  return strokes.map(s => ids.has(s.id) ? { ...s, points: s.points.map(p => transformPoint(p, c)), ...(c.factor !== 1 && s.kind === "pen" && !s.ruled ? { scale: s.scale / c.factor } : {}), ...(s.shape ? { shape: { ...s.shape, v: s.shape.v.map(p => transformPoint(p, c)), unit: s.shape.unit * c.factor } } : {}),
+    // A maths object only ever moves (it has no turn or resize handles); where its axes cross moves with it.
+    ...(s.object ? { object: { ...s.object, origin: transformPoint(s.object.origin, c) } } : {}) } : s);
 }
 
 /** The turn from where the handle was grabbed to where it is now, snapping to level or upright within 5°. */

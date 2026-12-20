@@ -3,7 +3,7 @@
  * connector, so every copy of a graph numbers and names things the same way.
  */
 import { axisNumberText, axisNumbersTouch, axisTickValues } from "./axis-scale";
-import { gridDivisions, isSketch } from "./diagram";
+import { axesHidden, gridDivisions, isSketch } from "./diagram";
 import { AXIS_LABEL_FONT_POINTS, axisLabelBoxWidth, pointsToDiagramUnits } from "./graphStyle";
 import type { AxisConfig, DiagramDocumentV1 } from "./types";
 
@@ -43,6 +43,7 @@ export function formatAxisValue(value: number, axis: Pick<AxisConfig, "format">)
 /** True when the shared origin mark (0 or O) replaces both axes' own numbers at the corner. */
 export function sharedOriginLabel(document: DiagramDocumentV1): boolean {
   return (
+    !axesHidden(document) &&
     Math.abs(document.axes.x.origin ?? 0) < 1e-9 &&
     Math.abs(document.axes.y.origin ?? 0) < 1e-9 &&
     document.axes.x.format !== "time" &&
@@ -70,7 +71,7 @@ export function originLabelSlot(document: DiagramDocumentV1): "corner" | "x" | "
  * returns left to right; the y-axis returns bottom to top.
  */
 export function axisTicks(document: DiagramDocumentV1, axis: "x" | "y"): AxisTick[] {
-  if (isSketch(document)) return [];
+  if (isSketch(document) || axesHidden(document)) return [];
   const config = document.axes[axis];
   const origin = config.origin ?? 0;
   const total = config.negativeSquares + config.positiveSquares;

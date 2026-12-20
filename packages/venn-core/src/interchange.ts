@@ -14,6 +14,9 @@ import {
   forView,
   hasRegionData,
   labelSchema,
+  lostPictures,
+  MAX_PICTURES,
+  pictureSchema,
   regionSchema,
   renderSvg,
   validate,
@@ -46,6 +49,8 @@ export const specSchema = z
     widthCm: widthCm.optional(),
     fontPt: fontPt.optional(),
     lines: lines.optional(),
+    pictures: z.array(pictureSchema).max(MAX_PICTURES).optional(),
+    pictureColours: z.enum(["grey", "colour"]).optional(),
   })
   .strict();
 export const outputViewSchema = z.enum(["pupil", "answer"]);
@@ -75,6 +80,8 @@ export function createVenn(raw: unknown = {}): Envelope {
   const { labels, definitions, regions, ...settings } = s;
   Object.assign(e.document, settings);
   if (e.document.lines === "normal") delete e.document.lines;
+  if (!e.document.pictures?.length) delete e.document.pictures;
+  if (e.document.pictureColours === "grey" || !e.document.pictures) delete e.document.pictureColours;
   unique(labels ?? [], (v) => v.set);
   unique(definitions ?? [], (v) => v.set);
   unique(regions ?? [], (v) => v.mask);
@@ -138,6 +145,13 @@ export const operationSchema = z.discriminatedUnion("op", [
     })
     .strict(),
   z.object({ op: z.literal("clear_shading") }).strict(),
+  z
+    .object({
+      op: z.literal("set_pictures"),
+      pictures: z.array(pictureSchema).max(MAX_PICTURES),
+      pictureColours: specSchema.shape.pictureColours,
+    })
+    .strict(),
   z
     .object({
       op: z.literal("set_print"),
@@ -206,7 +220,7 @@ export function apply(raw: Envelope, operations: unknown): Envelope {
         before.document.caption !== "off" &&
         before.document.caption !== next.document.caption &&
         o.caption === undefined;
-      if ((lost || removedSets || lostCaption) && !o.discardIncompatible)
+      if ((lost || removedSets || lostCaption || lostPictures(before, next) > 0) && !o.discardIncompatible)
         throw Error(
           "This layout change would discard or deactivate saved contents, answers, shading or definitions. Retain the current layout, or explicitly request discardIncompatible=true.",
         );
@@ -222,6 +236,12 @@ export function apply(raw: Envelope, operations: unknown): Envelope {
       if (o.mode === "replace")
         for (const m of allowed) next.document.regions[m].shade = "none";
       for (const m of selected) next.document.regions[m].shade = o.style;
+    }
+    if (o.op === "set_pictures") {
+      if (o.pictures.length) next.document.pictures = o.pictures;
+      else delete next.document.pictures;
+      if (o.pictureColours === "colour" && o.pictures.length) next.document.pictureColours = "colour";
+      else if (o.pictureColours === "grey" || !o.pictures.length) delete next.document.pictureColours;
     }
     if (o.op === "clear_shading")
       next.document.regions.forEach((r) => (r.shade = "none"));

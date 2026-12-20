@@ -1028,6 +1028,41 @@
                       "properties": {
                         "type": {
                           "type": "string",
+                          "const": "ratio"
+                        },
+                        "a": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]{0,7}$"
+                        },
+                        "b": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]{0,7}$"
+                        },
+                        "m": {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 99
+                        },
+                        "n": {
+                          "type": "number",
+                          "minimum": 0.1,
+                          "maximum": 99
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "a",
+                        "b",
+                        "m",
+                        "n"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
                           "const": "meet"
                         },
                         "a": {
@@ -1142,7 +1177,8 @@
                   "enum": [
                     "none",
                     "dot",
-                    "cross"
+                    "cross",
+                    "tick"
                   ]
                 }
               },
@@ -1274,6 +1310,17 @@
                     "left",
                     "right"
                   ]
+                },
+                "direction": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "ab",
+                    "ba"
+                  ]
+                },
+                "vector": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -8047,6 +8094,10 @@
             ],
             "description": "1cm squares (default), or a fine grid of 5mm or 2mm squares inside heavier 1 cm lines. Scales still count 1 cm squares. none draws sketch axes, as exam sketch questions print them: no grid and no axis numbers, only the axes with arrowheads, x, y and the origin (use originLabel O). Mark values on a sketch with a line's labels."
           },
+          "axesHidden": {
+            "type": "boolean",
+            "const": true
+          },
           "originLabel": {
             "type": "string",
             "enum": [
@@ -9470,6 +9521,9 @@
                   "type": "boolean"
                 },
                 "money": {
+                  "type": "boolean"
+                },
+                "twoPlaces": {
                   "type": "boolean"
                 }
               },
@@ -17780,6 +17834,62 @@
               "off",
               "relationship",
               "line"
+            ]
+          },
+          "pictures": {
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "enum": [
+                    "counter",
+                    "cube",
+                    "star",
+                    "ball",
+                    "pencil"
+                  ]
+                },
+                "tone": {
+                  "type": "string",
+                  "enum": [
+                    "dark",
+                    "light"
+                  ]
+                },
+                "mask": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 7
+                },
+                "place": {
+                  "type": "string",
+                  "enum": [
+                    "region",
+                    "sort"
+                  ]
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 6
+                }
+              },
+              "required": [
+                "object",
+                "tone",
+                "mask",
+                "place"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "pictureColours": {
+            "type": "string",
+            "enum": [
+              "grey",
+              "colour"
             ]
           }
         },

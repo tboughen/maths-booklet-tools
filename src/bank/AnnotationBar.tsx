@@ -4,6 +4,8 @@ import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
 import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, shapeTakers, type ShapeDrop } from "./inkShapes";
+import { loadGraphCore, MATHS_EVENT, type GridSpec, type MathsDrop } from "./mathsObjects";
+import { GridOptions } from "./GridOptions";
 export type { RailPlace } from "./railPlace";
 import type { SpotState } from "./Spotlight";
 import { colourName, LOUPE_SIZES, LOUPE_ZOOMS, SPOT_SIZES, HIGHLIGHTER_PALETTE, movePen, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
@@ -12,7 +14,7 @@ const tools: { value: AnnotationTool; label: string; key: string; icon: typeof E
   { value: "eraser", label: "Eraser", key: "E", icon: Eraser },
   { value: "laser", label: "Laser pointer", key: "L", icon: Zap },
   { value: "select", label: "Select, move, turn and resize ink", key: "S", icon: MousePointer2 },
-  { value: "hand", label: "Move", key: "V", icon: Hand },
+  { value: "hand", label: "Move page", key: "V", icon: Hand },
 ];
 
 interface Props {
@@ -158,14 +160,22 @@ const spotIcon = lineArt(<><circle cx="16" cy="16" r="6.5"/><path d="M16 3v4M16 
 function RailPopup({ anchor, label, onClose, children, width }: { anchor: HTMLElement; label: string; onClose: () => void; children: ReactNode; width?: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number }>();
-  useLayoutEffect(() => { if (box.current) setAt(popupPlace(anchor, box.current)); }, [anchor]);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setAt(popupPlace(anchor, el));
+    // A pop-up that grows (the Maths menu's options) moves to stay in the window.
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => setAt(popupPlace(anchor, el))) : undefined;
+    watch?.observe(el);
+    return () => watch?.disconnect();
+  }, [anchor]);
   useEffect(() => {
     const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !anchor.parentElement?.contains(t)) onClose(); };
     const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); onClose(); anchor.focus(); } };
     window.addEventListener("pointerdown", away, true); window.addEventListener("keydown", key, true);
     return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("keydown", key, true); };
   }, [anchor, onClose]);
-  return <div ref={box} className="qb-pen-menu" role="dialog" aria-label={label} style={{ ...(at ? { left: at.left, top: at.top } : { visibility: "hidden" }), width }}>{children}</div>;
+  return <div ref={box} className="qb-pen-menu" role="dialog" aria-label={label} style={{ ...(at ? { left: at.left, top: at.top } : { visibility: "hidden" }), width, maxHeight: "calc(100vh - 16px)", overflowY: "auto" }}>{children}</div>;
 }
 
 /** Two to four choices side by side, one pressed. */
@@ -213,7 +223,15 @@ function ShapeMenu({ anchor, line, onLine, onPick, onClose }: { anchor: HTMLElem
   const box = useRef<HTMLDivElement>(null);
   const [at, setAt] = useState<{ left: number; top: number }>();
   const choose = onLine;
-  useLayoutEffect(() => { if (box.current) setAt(popupPlace(anchor, box.current)); }, [anchor]);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    setAt(popupPlace(anchor, el));
+    // A pop-up that grows (the Maths menu's options) moves to stay in the window.
+    const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => setAt(popupPlace(anchor, el))) : undefined;
+    watch?.observe(el);
+    return () => watch?.disconnect();
+  }, [anchor]);
   useEffect(() => {
     const away = (e: PointerEvent) => { const t = e.target as Node; if (!box.current?.contains(t) && !anchor.contains(t)) onClose(); };
     const key = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); onClose(); anchor.focus(); } };
@@ -240,6 +258,38 @@ function ShapeMenu({ anchor, line, onLine, onPick, onClose }: { anchor: HTMLElem
       </div>
     </div>)}
   </div>;
+}
+
+/** The Maths button: axes and a grid with a line through them. */
+const mathsIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 3v17h17"/><path d="M4 12h17M12 3v17" strokeWidth="1" opacity=".55"/><path d="M6 18 19 6"/></svg>;
+/** A coordinate grid for the Maths menu's row. */
+const gridIcon = <svg viewBox="0 0 34 26" width="34" height="26" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 5h30M2 21h30M7 1v24M27 1v24" strokeWidth=".8" opacity=".5"/><path d="M2 13h30M17 1v24" strokeWidth="1.8"/></svg>;
+
+/**
+ * The Maths button's pop-up (Tim, 19 Dec 2026): maths objects, which the eraser leaves alone. Tapping a row drops the
+ * teacher's default at once; its arrow opens the presets and More settings first, with Use as my default. More
+ * objects (number line, tables, Venn) join this list later.
+ */
+function MathsMenu({ anchor, mine, onMine, onDrop, onClose }: { anchor: HTMLElement; mine: GridSpec; onMine: (spec: GridSpec) => void; onDrop: (spec: GridSpec) => void; onClose: () => void }) {
+  const [options, setOptions] = useState(false), [spec, setSpec] = useState(mine);
+  const describe = (g: GridSpec) => !g.axes ? "plain 1 cm squares" : `${g.grid === "none" ? "sketch axes, " : ""}x ${g.xMin} to ${g.xMax}, y ${g.yMin} to ${g.yMax}`.replace(/-/g, "−");
+  return <RailPopup anchor={anchor} label="Maths" onClose={onClose} width={options ? 290 : 250}>
+    <p className="qb-pen-label">Maths · the eraser leaves these alone</p>
+    <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+      <button type="button" className="qb-pen-row" style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, textAlign: "left" }} onClick={() => onDrop(mine)}>
+        {gridIcon}<span>Coordinate grid<br/><small style={{ color: "#5a6878" }}>{describe(mine)}</small></span>
+      </button>
+      <button type="button" className="qb-annotate-tool" aria-expanded={options} aria-label="Coordinate grid options" title="Coordinate grid options" onClick={() => setOptions(o => !o)}>
+        <svg viewBox="0 0 12 12" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>
+      </button>
+    </div>
+    {options && <GridOptions spec={spec} mine={mine} onChange={setSpec} onPreset={onDrop}>
+      <div className="qb-segment" style={{ marginTop: 6 }}>
+        <button type="button" className="qb-button qb-switch" onClick={() => onMine(spec)} disabled={JSON.stringify(spec) === JSON.stringify(mine)}>Use as my default</button>
+        <button type="button" className="qb-button qb-switch" aria-pressed="true" onClick={() => onDrop(spec)}>Drop this</button>
+      </div>
+    </GridOptions>}
+  </RailPopup>;
 }
 
 /**
@@ -362,6 +412,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
     requestAnimationFrame(() => group?.querySelectorAll<HTMLElement>(".qb-annotate-pen")[to]?.focus());
   };
   const [shapes, setShapes] = useState<HTMLElement>();
+  const [maths, setMaths] = useState<HTMLElement>();
   const chosenIndex = (kind: StrokeKind) => kind === "highlighter" ? p.highlighter : p.pen;
   // Picking up another tool or pen (by key or button) closes the pop-up, so it never edits a pen that isn't chosen.
   const menuChosen = menu?.kind === "highlighter" ? p.highlighter : p.pen;
@@ -428,14 +479,15 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       {toolButton(tools[1])}{spotButton ?? <span aria-hidden="true"/>}
       {tools.slice(2).map(toolButton)}
       <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
-      <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, axes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
+      <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); setMaths(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
+      <button type="button" className="qb-annotate-tool" aria-pressed={!!maths} aria-haspopup="dialog" title="Maths: coordinate grid (the eraser leaves it alone)" aria-label="Maths" onClick={(e) => { setMenu(undefined); setShapes(undefined); const el = e.currentTarget; void loadGraphCore(); setMaths(m => m ? undefined : el); }}>{mathsIcon}</button>
       {mathsTools && MATHS_TOOLS.filter(tool => tool !== LOUPE_TOOL).map(mathsButton)}
     </div>
     <div className="qb-annotate-group" role="group" aria-label="Undo and clear">
       {/* The tracing paper's ink is undone and redone here too, when its change is the latest. */}
       <button type="button" className="qb-annotate-tool" disabled={!canUndo} title="Undo · Ctrl+Z" aria-label="Undo annotation" onClick={press(onUndo)}><Undo2 size={18}/></button>
       <button type="button" className="qb-annotate-tool" disabled={!canRedo} title="Redo · Ctrl+Shift+Z" aria-label="Redo annotation" onClick={press(onRedo)}><Redo2 size={18}/></button>
-      <button type="button" className="qb-annotate-tool" disabled={!hasInk} title="Clear this view" aria-label="Clear this view" onClick={press(onClear)}><Trash2 size={18}/></button>
+      <button type="button" className="qb-annotate-tool" disabled={!hasInk} title="Clear this view: the writing, then any grids left" aria-label="Clear this view" onClick={press(onClear)}><Trash2 size={18}/></button>
       <button type="button" className="qb-annotate-tool" title="Close annotation tools · Esc" aria-label="Close annotation tools" onClick={onClose}><X size={18}/></button>
       <button type="button" className="qb-annotate-text" disabled={!anyInk} title="Clear annotations on every question" onClick={press(onClearAll)}>Clear all</button>
     </div>
@@ -445,6 +497,12 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       // On the tracing paper the pen stays chosen, to carry on drawing there; on a page Select is chosen to place it.
       if ([...shapeTakers].some(take => take(detail))) return;
       set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail }));
+    }}/>}
+    {maths && <MathsMenu anchor={maths} mine={p.grid} onMine={(grid) => onChange({ ...p, grid })} onClose={() => setMaths(undefined)} onDrop={(spec) => {
+      const detail: MathsDrop = { spec, ...viewMiddle(maths) };
+      setMaths(undefined);
+      // The pen stays as it was, to carry on writing on the grid (Tim, 19 Dec 2026).
+      void loadGraphCore().then(() => window.dispatchEvent(new CustomEvent<MathsDrop>(MATHS_EVENT, { detail })));
     }}/>}
     {options?.tool === "spot" && spotlight && spot && <RailPopup anchor={options.anchor} label="Spotlight options" onClose={() => setOptions(undefined)}>
       <Choice label="Shape" value={spot.shape} options={[["circle", "Circle"], ["strip", "Strip"]]} onPick={(shape) => spotlight.onChange({ ...spot, shape })}/>

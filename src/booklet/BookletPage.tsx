@@ -870,7 +870,7 @@ export default function BookletPage({ active = true }: { active?: boolean }) {
           <button className="icon-button" aria-label={`Move lesson ${li + 1 + shift} down`} disabled={blocked || li === d.lessons.length - 1} onClick={() => lessonsChange(edit.moveLesson(b, li, li + 1))}>
             <ArrowDown size={16} aria-hidden="true" />
           </button>
-          <button className="icon-button" aria-label={`Duplicate lesson ${li + 1 + shift}`} disabled={blocked || d.lessons.length >= 16} onClick={() => lessonsChange(edit.duplicateLesson(b, li))}>
+          <button className="icon-button" aria-label={`Duplicate lesson ${li + 1 + shift}`} disabled={blocked || d.lessons.length >= 18} onClick={() => lessonsChange(edit.duplicateLesson(b, li))}>
             <Copy size={16} aria-hidden="true" />
           </button>
           <button className="icon-button" aria-label={`Delete lesson ${li + 1 + shift}`} disabled={blocked || d.lessons.length < 2} onClick={() => lessonsChange(edit.removeLesson(b, li))}>

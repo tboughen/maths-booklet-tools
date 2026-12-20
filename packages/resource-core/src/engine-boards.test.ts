@@ -101,4 +101,48 @@ describe("whiteboards on every engine question", () => {
     for (const c of launch.youDo) expect(height(c)).toBeLessThanOrEqual(3);
     for (const seed of ["a", "b", "c"]) expect(height(anotherWhiteboard(launch, 2, [], seed)!.card)).toBeLessThanOrEqual(3);
   });
+
+  describe("questions a lesson laid out for its place (Dec 2026 library backfill)", () => {
+    /** The A7 fixture with these cards as its first Your turn, and the refs of the questions they print. */
+    const place = (cards: unknown[], refs: MadeRef[]) => {
+      const booklet = JSON.parse(JSON.stringify(a7Booklet)) as Booklet;
+      booklet.document.lessons[0].sections[SECTION].cards = cards as Card[];
+      return placeEngineQuestions(validateBooklet(booklet), refs);
+    };
+    const made = (id: string, level: number, seed: string) => {
+      const f = familyById(id)!;
+      const q = makeQuestion(f, level, seed);
+      return { q, ref: { lesson: a7Booklet.document.lessons[0].code, ...q.ref, key: f.key(q.values), answer: q.answer } as MadeRef };
+    };
+    const at = (card: number) => ({ lesson: 0, section: SECTION, card });
+
+    it("finds a drawing whose words moved to the section (a saved booklet holds the drawing as an envelope)", () => {
+      const { q, ref } = made("gm2.01-name-triangle", 2, "DRAW-1");
+      const card = { title: "", items: q.card.items.filter((i) => i.type !== "text") };
+      expect(place([card], [ref])).toEqual([at(0)]);
+    });
+
+    it("finds a compact card with no words by its answer line, and not a look-alike with another pair", () => {
+      const { q, ref } = made("np3.04-compare", 3, "LINE-1");
+      const line = q.card.items.find((i) => i.type === "answerLine")!;
+      const other = { ...line, prefix: "1.11", suffix: "1.12" };
+      const cards = [{ title: "", items: [{ type: "space", kind: "working", heightMm: 8 }, other] }, { title: "", items: [{ type: "space", kind: "working", heightMm: 8 }, line] }];
+      expect(place(cards, [ref])).toEqual([at(1)]);
+    });
+
+    it("finds two questions printed as (i) and (ii) on one check-in card", () => {
+      const a = made("a4.08-change-subject", 1, "CHK-1"), b = made("a4.08-change-subject", 2, "CHK-2");
+      const words = (q: typeof a.q) => (q.card.items[0] as { text: string }).text;
+      const lineOf = (q: typeof a.q) => q.card.items.find((i) => i.type === "answerLine")!;
+      const card = { title: "", items: [{ type: "text", text: `(i) ${words(a.q)}` }, lineOf(a.q), { type: "text", text: `(ii) ${words(b.q)}` }, lineOf(b.q)] };
+      expect(place([card], [a.ref, b.ref])).toEqual([at(0), at(0)]);
+    });
+
+    it("finds a question whose help lines were cut to fit, keeping only its own answers", () => {
+      const { q, ref } = made("np3.13-check-answer", 3, "CUT-1");
+      const lines = q.card.items.filter((i) => i.type === "answerLine");
+      const card = { title: "", items: [...q.card.items.filter((i) => i.type === "text").slice(0, 2), ...lines.slice(-2)] };
+      expect(place([card], [ref])).toEqual([at(0)]);
+    });
+  });
 });

@@ -132,6 +132,36 @@ export const examples: { id: string; title: string; note: string; sourceId: stri
     }),
   },
   {
+    id: "vector-parallelogram",
+    title: "Vectors in a parallelogram",
+    note: "Parallelogram ABCD with diagonals meeting at O, and the vectors OA = a and OB = b arrowed.",
+    sourceId: "1MA1_JUN_2017_1F_Q27",
+    worked: true,
+    make: make((d) => {
+      d.points = [
+        point("dd", free(0, 0), "D"),
+        point("c1", free(60, 0), "C"),
+        point("a", free(16, 35), "A"),
+        point("b", free(76, 35), "B"),
+        point("o", { type: "meet", a: "a", b: "c1", c: "b", d: "dd" }, "O"),
+      ];
+      d.segments = [
+        segment("ab", "a", "b"),
+        segment("bc", "b", "c1"),
+        segment("cd", "c1", "dd"),
+        segment("da", "dd", "a"),
+        segment("oa", "o", "a", s("a"), { direction: "ab", vector: true }),
+        segment("ob", "o", "b", s("b"), { direction: "ab", vector: true }),
+        segment("oc", "o", "c1"),
+        segment("od", "o", "dd"),
+      ];
+    }, (d) => {
+      // Mark scheme: AB = b − a, AD = −a − b (vectors, printed bold).
+      Object.assign(d.segments.find((x) => x.id === "ab")!, { label: hidden("b - a"), vector: true });
+      Object.assign(d.segments.find((x) => x.id === "da")!, { label: hidden("-a - b"), vector: true });
+    }),
+  },
+  {
     id: "congruent-four",
     title: "Which triangles are congruent?",
     note: "Four triangles, each with two angles and a side or two sides and an angle given.",
@@ -280,6 +310,27 @@ export const plainShapes: { id: string; title: string; note: string; make: () =>
     make: plain((d) => {
       d.points = [point("a", free(0, 0), "A"), point("b", free(60, 0), "B"), point("c1", free(80, 32), "C"), point("dd", free(20, 32), "D")];
       d.segments = [segment("ab", "a", "b", label(), { arrows: 1 }), segment("bc", "b", "c1", label(), { arrows: 2 }), segment("dc", "dd", "c1", label(), { arrows: 1 }), segment("ad", "a", "dd", label(), { arrows: 2 }), segment("ac", "a", "c1", label(), { style: "dashed" })];
+    }),
+  },
+  {
+    id: "vectors-oabc",
+    title: "Parallelogram with vectors",
+    note: "A parallelogram OABC with OA = a and OC = b arrowed, M the midpoint of AB and N dividing BC in the ratio 1 : 2.",
+    make: plain((d) => {
+      d.points = [
+        point("o", free(0, 0), "O"),
+        point("a", free(22, 34), "A"),
+        point("b", free(82, 34), "B"),
+        point("c1", free(60, 0), "C"),
+        point("m", { type: "ratio", a: "a", b: "b", m: 1, n: 1 }, "M", "tick"),
+        point("nn", { type: "ratio", a: "b", b: "c1", m: 1, n: 2 }, "N", "tick"),
+      ];
+      d.segments = [
+        segment("oa", "o", "a", s("a"), { direction: "ab", vector: true }),
+        segment("ab", "a", "b"),
+        segment("bc", "b", "c1"),
+        segment("oc", "o", "c1", s("b"), { direction: "ab", vector: true }),
+      ];
     }),
   },
 ];

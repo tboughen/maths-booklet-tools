@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactElement } from "react";
 import { ArrowRight, Search } from "lucide-react";
-import { bookletTools, liveToolLinks, pageHref, hubsFor, siteSection } from "./registry";
+import { bookletTools, liveToolGroups, liveToolLinks, pageHref, hubsFor, siteSection } from "./registry";
 import { useFavouriteToolList } from "./favouriteTools";
 import { useIsGuest } from "./siteSettings";
 import { searchHome, type Icon } from "./homeSearch";
@@ -160,14 +160,14 @@ export default function Home() {
                   )}
                 </div>
               )}
-              {id === "live-tools" && (
-                <div className="home-hub-group">
-                  <h3>Open on the board</h3>
-                  {liveToolLinks.map((tool) => (
+              {id === "live-tools" && liveToolGroups.map((g) => (
+                <div key={g.id} className="home-hub-group">
+                  <h3>{g.heading}</h3>
+                  {liveToolLinks.filter((tool) => tool.group === g.id).map((tool) => (
                     <a key={tool.id} className="home-live" href={tool.href} title={tool.short}>{livePictures[tool.id]}<span><b>{tool.name}</b><small>{tool.short}</small></span></a>
                   ))}
                 </div>
-              )}
+              ))}
             </section>
           );
         })}

@@ -4,6 +4,7 @@ import { MIN_TEXT_PT, LINE_WEIGHTS, boldLines } from "../../envelope-core/src/ho
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 import { parseNumber } from "../../ratio-table-core/src/numbers";
 import { withFields } from "../../envelope-core/src/errors";
+import { OBJECTS, OBJECT_MM, TONES, objectSvg } from "../../early-number-core/src/pictures";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
 export const RENDERER_VERSION = "venn-2" as const;
@@ -29,6 +30,26 @@ export const regionSchema = z
     shade: z.enum(["none", "grey", "hatch"]),
   })
   .strict();
+/**
+ * Sorting with pictures (tooling map item 7, Tim's go 18 Dec 2026; ELC7.01, Entry 1 spec 17.1 and Entry 2 17.3):
+ * the early number tool's objects in the loops instead of numbers. Each picture belongs to one region (`mask`).
+ * "region" draws it there on both copies; "sort" leaves it in a row under the diagram for pupils to sort, and
+ * the answers copy also draws it in its region, ringed in the answer colour. Nothing is ever sorted for the teacher.
+ */
+export const PICTURE_PLACES = ["region", "sort"] as const;
+export const PICTURE_TONES = ["dark", "light"] as const;
+export const MAX_PICTURES = 20;
+export const pictureSchema = z
+  .object({
+    object: z.enum(OBJECTS),
+    tone: z.enum(PICTURE_TONES),
+    mask: z.number().int().min(0).max(7),
+    place: z.enum(PICTURE_PLACES),
+    /** A short word or number printed under the picture, such as 7 or red. */
+    label: z.string().max(6).optional(),
+  })
+  .strict();
+export type Picture = z.infer<typeof pictureSchema>;
 export const arrangements = [
   "overlap",
   "separate",
@@ -54,6 +75,10 @@ export const envelopeSchema = z
         lines: z.enum(LINE_WEIGHTS).optional(),
         arrangement: z.enum(arrangements),
         caption: z.enum(["off", "relationship", "line"]),
+        /** Optional, so files saved before pictures (18 Dec 2026) open unchanged. */
+        pictures: z.array(pictureSchema).max(MAX_PICTURES).optional(),
+        /** Grey (dark grey and white, for photocopying; the default) or colour (dark blue and amber). */
+        pictureColours: z.enum(["grey", "colour"]).optional(),
       })
       .strict(),
     ...aboutShape,
@@ -117,7 +142,21 @@ export function changeArrangement(e: Envelope, value: Arrangement) {
   n.document.regions = n.document.regions.map((r, i) =>
     active.includes(i) ? r : emptyRegion(),
   );
+  keepPictures(n, (p) => active.includes(p.mask));
   return validate(n);
+}
+/** Keeps the pictures `keep` allows; an empty list is dropped, so the saved file reads as before pictures. */
+function keepPictures(e: Envelope, keep: (p: Picture) => boolean) {
+  const kept = (e.document.pictures ?? []).filter(keep);
+  if (kept.length) e.document.pictures = kept;
+  else {
+    delete e.document.pictures;
+    delete e.document.pictureColours;
+  }
+}
+/** Pictures a layout change would remove: the editor and the connector ask before losing them. */
+export function lostPictures(before: Envelope, after: Envelope) {
+  return (before.document.pictures?.length ?? 0) - (after.document.pictures?.length ?? 0);
 }
 /** A view is temporary presentation; never save this copy over the pupil document. */
 /**
@@ -133,6 +172,9 @@ export function forView(e: Envelope, view: "pupil" | "answer", mark = false): En
       r.visibility = "show";
     }
   });
+  n.document.pictures?.forEach((p) => {
+    if (p.place === "sort") SORTED.add(p);
+  });
   n.document.labels.forEach((l) => {
     if (l.text.trim() && l.visibility !== "omit") {
       if (mark && l.visibility !== "show") REVEALED.add(l);
@@ -143,6 +185,8 @@ export function forView(e: Envelope, view: "pupil" | "answer", mark = false): En
 }
 /** Regions and labels an answer view shows only because they were saved hidden or as answer lines. */
 const REVEALED = new WeakSet<object>();
+/** Pictures for pupils to sort that an answer view also draws in their regions. */
+const SORTED = new WeakSet<Picture>();
 /** The house answer colour, as on graphs, ratio tables, trees and worksheet answer lines. */
 export const VENN_ANSWER_COLOUR = "#cc0000";
 const inkAnswer = (svg: string, item: object) =>
@@ -181,6 +225,10 @@ export function validate(input: unknown): Envelope {
       throw withFields(Error("Choose a print width from 8 to 16 cm."), parsed.error);
     if (path.includes("fontPt"))
       throw withFields(Error("Choose a text size from 10 to 14 pt."), parsed.error);
+    if (path.includes("pictures"))
+      throw withFields(Error(
+        `Use at most ${MAX_PICTURES} pictures, each a counter, cube, star, ball or pencil, dark or light, with a label of at most 6 characters.`,
+      ), parsed.error);
     if (path.includes("regions"))
       throw withFields(Error(
         "A region has unsupported content or display settings. Keep member lists within 660 characters.",
@@ -231,6 +279,14 @@ export function validate(input: unknown): Envelope {
       throw Error("Use a simple algebraic label such as 3x + 2 or x - 1.");
   }
   if (count > 40) throw Error("Use at most 40 members across the diagram.");
+  for (const p of e.document.pictures ?? []) {
+    if (!activeMasks(e).includes(p.mask))
+      throw Error("A picture belongs to a region this layout does not have. Choose one of the diagram's regions.");
+    if (e.document.regions[p.mask].text.trim())
+      throw Error(`${regionName(p.mask, e)} has pictures, so it cannot also hold text. Clear its text or move the pictures.`);
+    if (p.label !== undefined && [...p.label].some((c) => c.charCodeAt(0) < 32 || c === "<" || c === ">"))
+      throw Error("Use ordinary text for a picture label, without markup.");
+  }
   if (e.document.sets === 2 && e.document.regions.slice(4).some(hasRegionData))
     throw Error("A two-set document cannot contain third-set region data.");
   {
@@ -271,6 +327,8 @@ export function changeSets(e: Envelope, sets: 1 | 2 | 3) {
     n.document.regions = Array.from({ length: 8 }, emptyRegion);
   else if (sets === 2)
     n.document.regions.splice(4, 4, ...Array.from({ length: 4 }, emptyRegion));
+  // One set and two or three sets number their regions differently: no picture keeps its meaning.
+  keepPictures(n, (p) => e.document.sets !== 1 && sets !== 1 && p.mask < 1 << sets);
   return validate(n);
 }
 export function hasThirdData(e: Envelope) {
@@ -389,7 +447,8 @@ export function geometry(e: Envelope) {
   const head = definitions.length ? definitions.length * (font + 2) + 4 : 0;
   const caption = e.document.caption;
   const footer = caption === "off" ? 0 : 12;
-  const height = (d.sets === 3 ? 105 : 85) * scale + head + footer;
+  const tray = trayLayout(e, font);
+  const height = (d.sets === 3 ? 105 : 85) * scale + head + footer + tray.height;
   const points =
     d.sets === 2
       ? [
@@ -506,13 +565,59 @@ export function geometry(e: Envelope) {
     }),
     footer,
     caption,
+    tray,
     box: {
       x: 2,
       y: head + 2,
       width: d.widthCm * 10 - 4,
-      height: height - head - footer - 4,
+      height: height - head - footer - tray.height - 4,
     },
   };
+}
+/** Room round each picture: its answer ring fits inside, so ringed pictures never touch. */
+const PICTURE_CELL = OBJECT_MM + 2;
+const PICTURE_GAP = 1.6;
+const pictureLabelHeight = (pictures: Picture[], font: number) =>
+  pictures.some((p) => p.label) ? font * 1.2 : 0;
+const pictureWidth = (p: Picture, font: number) =>
+  Math.max(PICTURE_CELL, p.label ? textWidth(p.label, font) + 1 : 0);
+/**
+ * The pictures for pupils to sort sit in rows under the universal set, centred, at full size. The row
+ * prints on both copies, so the pupil and answer copies are the same size.
+ */
+function trayLayout(e: Envelope, font: number) {
+  const pictures = (e.document.pictures ?? []).filter((p) => p.place === "sort");
+  if (!pictures.length) return { height: 0, places: [] as { picture: Picture; x: number; y: number }[] };
+  const width = e.document.widthCm * 10 - 8,
+    rowHeight = PICTURE_CELL + pictureLabelHeight(pictures, font) + PICTURE_GAP,
+    rows: Picture[][] = [[]];
+  let used = 0;
+  for (const p of pictures) {
+    const w = pictureWidth(p, font) + (rows[rows.length - 1].length ? PICTURE_GAP : 0);
+    if (used + w > width && rows[rows.length - 1].length) {
+      rows.push([]);
+      used = 0;
+    }
+    used += rows[rows.length - 1].length ? w : pictureWidth(p, font);
+    rows[rows.length - 1].push(p);
+  }
+  const places: { picture: Picture; x: number; y: number }[] = [];
+  rows.forEach((row, r) => {
+    const total = row.reduce((n, p, i) => n + pictureWidth(p, font) + (i ? PICTURE_GAP : 0), 0);
+    let x = (width + 8 - total) / 2;
+    for (const p of row) {
+      const w = pictureWidth(p, font);
+      places.push({ picture: p, x: x + w / 2, y: 3 + r * rowHeight + PICTURE_CELL / 2 });
+      x += w + PICTURE_GAP;
+    }
+  });
+  return { height: 5 + rows.length * rowHeight, places };
+}
+function pictureSvg(e: Envelope, p: Picture, x: number, y: number, font: number) {
+  const T = TONES[e.document.pictureColours ?? "grey"];
+  let svg = objectSvg(p.object, x, y, p.tone === "dark" ? T.a : T.b, T.edge);
+  if (p.label) svg += textSvg(p.label, x, y + PICTURE_CELL / 2 + font * 0.85, font);
+  return svg;
 }
 export type Geometry = ReturnType<typeof geometry>;
 function ellipseInside(p: Point, c: Ellipse, margin = 0) {
@@ -616,6 +721,9 @@ function content(
   const r = e.document.regions[mask],
     a = g.anchors[mask],
     f = g.font;
+  // A region with pictures holds no text. Its pictures are fitted on both copies, so a pupil copy never
+  // exports when its answers copy could not.
+  if ((e.document.pictures ?? []).some((p) => p.mask === mask)) return pictureContent(e, g, mask);
   if (
     r.visibility === "hidden" ||
     r.visibility === "omit" ||
@@ -675,6 +783,61 @@ function content(
   return {
     svg: "",
     issue: `${regionName(mask, e)} does not fit. Increase print width, reduce font size or shorten the contents.`,
+  };
+}
+/**
+ * Pictures in a region: cells on a grid through the region's anchor, every cell clear of the loops, the
+ * universal set's edge and the labels; the cells nearest the anchor are used, read row by row. A grid, not
+ * rows round the anchor, so the outside region also uses its corners.
+ */
+function pictureContent(e: Envelope, g: Geometry, mask: number): { svg: string; issue?: string } {
+  // Cells are sized and found for every picture of the region, given or to sort, and the given ones take
+  // the nearest: so the pupil and answer copies draw the given pictures in the same places.
+  const all = (e.document.pictures ?? []).filter((p) => p.mask === mask),
+    given = all.filter((p) => p.place === "region"),
+    pictures = [...given, ...all.filter((p) => p.place === "sort" && SORTED.has(p))],
+    a = g.anchors[mask],
+    f = g.font,
+    labelHeight = pictureLabelHeight(all, f),
+    w = Math.max(...all.map((p) => pictureWidth(p, f))),
+    h = PICTURE_CELL + labelHeight,
+    px = w + PICTURE_GAP,
+    py = h + PICTURE_GAP;
+  const clear = (x: number, y: number) =>
+    [-0.5, 0, 0.5].every((i) => [-0.5, 0, 0.5].every((j) => safe(g, mask, x + i * w, y + j * h)));
+  for (const [ox, oy] of [[0, 0], [0.5, 0], [0, 0.5], [0.5, 0.5]]) {
+    const cells: { x: number; y: number; d: number }[] = [];
+    for (let i = -Math.ceil(g.width / px); i <= Math.ceil(g.width / px); i++)
+      for (let j = -Math.ceil(g.height / py); j <= Math.ceil(g.height / py); j++) {
+        const x = a.x + (i + ox) * px,
+          y = a.y + (j + oy) * py;
+        if (clear(x, y)) cells.push({ x, y, d: Math.abs(x - a.x) + 1.6 * Math.abs(y - a.y) });
+      }
+    if (cells.length < all.length) continue;
+    const near = cells.sort((p, q) => p.d - q.d),
+      reading = (p: { x: number; y: number }, q: { x: number; y: number }) => p.y - q.y || p.x - q.x,
+      used = [
+        ...near.slice(0, given.length).sort(reading),
+        ...near.slice(given.length, pictures.length).sort(reading),
+      ];
+    return {
+      svg: used
+        .map((c, i) => {
+          const p = pictures[i],
+            cy = c.y - h / 2 + PICTURE_CELL / 2;
+          return (
+            pictureSvg(e, p, c.x, cy, f) +
+            (SORTED.has(p)
+              ? `<circle cx="${c.x}" cy="${cy}" r="${PICTURE_CELL / 2 - 0.15}" fill="none" stroke="${VENN_ANSWER_COLOUR}" stroke-width=".3" stroke-dasharray="1 .6"/>`
+              : "")
+          );
+        })
+        .join(""),
+    };
+  }
+  return {
+    svg: "",
+    issue: `The pictures in ${regionName(mask, e)} do not fit. Increase print width or use fewer pictures there.`,
   };
 }
 export function layout(e: Envelope) {
@@ -803,5 +966,12 @@ function renderDocument(e: Envelope) {
       : g.caption === "line"
         ? `<path d="M${g.width * 0.25},${g.height - 5}h${g.width * 0.5}" stroke="black" stroke-width=".22"/>`
         : textSvg(relationship(e), g.width / 2, g.height - 5, g.font);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${g.width / 10}cm" height="${g.height / 10}cm" viewBox="0 0 ${g.width} ${g.height}" role="img" aria-label="Venn diagram with ${d.sets} ${d.sets === 1 ? "set" : "sets"}"><defs>${defs}</defs><rect width="${g.width}" height="${g.height}" fill="white"/>${definitions}${shading}${rect} fill="none" stroke="black" stroke-width=".3"/>${g.circles.map((c) => ellipse(c, "none", "black")).join("")}${g.contents}${labels}${caption}</svg>`;
+  const trayTop = b.y + b.height + 2,
+    tray = g.tray.places.length
+      ? `<g data-sort-pictures="">${g.tray.places.map((p) => pictureSvg(e, p.picture, p.x, trayTop + p.y, g.font)).join("")}</g>`
+      : "";
+  const sorting = g.tray.places.length
+    ? `, and ${g.tray.places.length} ${g.tray.places.length === 1 ? "picture" : "pictures"} to sort`
+    : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${g.width / 10}cm" height="${g.height / 10}cm" viewBox="0 0 ${g.width} ${g.height}" role="img" aria-label="Venn diagram with ${d.sets} ${d.sets === 1 ? "set" : "sets"}${sorting}"><defs>${defs}</defs><rect width="${g.width}" height="${g.height}" fill="white"/>${definitions}${shading}${rect} fill="none" stroke="black" stroke-width=".3"/>${g.circles.map((c) => ellipse(c, "none", "black")).join("")}${g.contents}${tray}${labels}${caption}</svg>`;
 }

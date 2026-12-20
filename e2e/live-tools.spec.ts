@@ -77,7 +77,7 @@ test("with the pen out, the Move hand handles the net and a pen draws over it", 
   await expect(bar).toHaveAttribute("data-drawing", "true");
   await shown.locator(".live-nets-face").first().click({ force: true });
   await expect(shown.getByRole("button", { name: "Take the dot off this face" })).toHaveCount(0);
-  await bar.getByRole("button", { name: "Move", exact: true }).click();
+  await bar.getByRole("button", { name: "Move page", exact: true }).click();
   await expect(bar).toHaveAttribute("data-drawing", "false");
   await shown.locator(".live-nets-face").first().click();
   await expect(shown.getByRole("button", { name: "Take the dot off this face" })).toHaveCount(1);

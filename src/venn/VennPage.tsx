@@ -34,6 +34,7 @@ import {
   arrangement,
   changeArrangement,
   hasRegionData,
+  lostPictures,
   forView,
   relationship,
   type Arrangement,
@@ -55,6 +56,7 @@ import { houseStyled, setLines } from "../site/houseStyle";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, MIN_TEXT_PT, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { printPng, downloadImage, copyWord, downloadEditable, downloadBoth } from "./export";
 import { VennFloatingEditor } from "./VennFloatingEditor";
+import { VennPictures } from "./VennPictures";
 import { LiveText } from "../site/LiveText";
 import { OptionsBox } from "../site/OptionsBox";
 import { FoldCard } from "../site/CardHelp";
@@ -235,11 +237,17 @@ export default function VennPage({ active = true }: { active?: boolean }) {
   function selectCount(sets: 1 | 2 | 3) {
     if (blocked || sets === d.sets) return;
     const n = changeSets(e, sets);
-    if ((sets === 1 || d.sets === 1) && d.regions.some(hasRegionData))
+    if ((sets === 1 || d.sets === 1) && (d.regions.some(hasRegionData) || lostPictures(e, n) > 0))
       replacement(
         n,
         "Start a blank layout?",
-        "Changing to or from one set changes the meaning of the regions. This clears all region contents, hidden answers, answer lines and shading; labels, definitions and print settings are retained. No values are combined. You can undo it.",
+        "Changing to or from one set changes the meaning of the regions. This clears all region contents, hidden answers, answer lines, shading and sorting pictures; labels, definitions and print settings are retained. No values are combined. You can undo it.",
+      );
+    else if (lostPictures(e, n) > 0)
+      replacement(
+        n,
+        "Remove the pictures in the third set?",
+        "This removes the third set's regions and the sorting pictures that belong in them. Other pictures are retained. You can undo it.",
       );
     else if (d.sets === 3 && sets === 2 && hasThirdData(e))
       replacement(
@@ -258,11 +266,11 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     const removed = activeMasks(e).filter(
       (i) => !activeMasks(n).includes(i) && hasRegionData(d.regions[i]),
     );
-    if (removed.length)
+    if (removed.length || lostPictures(e, n) > 0)
       replacement(
         n,
         "Discard incompatible regions?",
-        `The ${arrangementNames[value]} layout removes: ${removed.map((i) => regionName(i, e)).join("; ")}. Their contents, hidden answers, answer lines and shading will be cleared. Other regions are retained. No values are moved or combined. You can undo it.`,
+        `The ${arrangementNames[value]} layout removes: ${[...new Set([...removed, ...(d.pictures ?? []).filter((p) => !activeMasks(n).includes(p.mask)).map((p) => p.mask)])].map((i) => regionName(i, e)).join("; ")}. Their contents, hidden answers, answer lines, shading and sorting pictures will be cleared. Other regions are retained. No values are moved or combined. You can undo it.`,
       );
     else {
       commit(n);
@@ -1100,6 +1108,9 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                             : d.regions[mask].visibility === "omit"
                               ? "Left out"
                               : d.regions[mask].text ||
+                              ((d.pictures ?? []).some((p) => p.mask === mask)
+                                ? `${(d.pictures ?? []).filter((p) => p.mask === mask).length} sorting pictures`
+                                : "") ||
                               (d.regions[mask].kind === "members"
                                 ? "Empty member list"
                                 : "Empty space")}
@@ -1109,6 +1120,23 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 </div>
                 {help}
               </FoldCard>
+            )}
+            {mode === "edit" && (
+              <VennPictures
+                e={e}
+                disabled={blocked}
+                onEdit={(update, label) => {
+                  if (blocked) return "Finish the open edit first.";
+                  try {
+                    const n = structuredClone(e);
+                    update(n.document);
+                    commit(n, label);
+                    return null;
+                  } catch (err) {
+                    return err instanceof Error ? err.message : String(err);
+                  }
+                }}
+              />
             )}
             {mode === "shade" && (
               <FoldCard tool="venn" title="Region shading" icon={Paintbrush} defaultOpen summary={shade === "hatch" ? "Monochrome hatching" : "Neutral grey"}>

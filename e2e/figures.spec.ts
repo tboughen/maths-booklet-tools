@@ -133,3 +133,28 @@ test("What pupils see: double-click a label for a pupil space, leave every label
   await page.getByRole("button", { name: "Clear pupil spaces" }).click();
   expect((await saved(page)).document.angles.find((a: { id: string }) => a.id === "abd").label).toEqual(before);
 });
+
+test("vector diagrams: a mid-side arrow and a bold vector letter on a side, and a point dividing a side in a ratio", async ({ page }) => {
+  await boot(page, example("two-tangents"));
+  await page.getByRole("button", { name: "Select side AD (ad)" }).click();
+  await box(page).getByRole("combobox", { name: "Vector arrow" }).selectOption({ label: "A to D" });
+  await box(page).getByRole("combobox", { name: "Label letters" }).selectOption("vector");
+  const text = box(page).getByRole("textbox", { name: "Text of line AD" });
+  await text.fill("a");
+  await text.press("Enter");
+  const ad = (await saved(page)).document.segments.find((s: { id: string }) => s.id === "ad");
+  expect([ad.direction, ad.vector, ad.label.text]).toEqual(["ab", true, "a"]);
+  await expect(art(page).locator("path.vector-arrow")).toHaveCount(1);
+  await expect(art(page).locator("text[stroke]")).toHaveText(["a"]);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(art(page).locator("path.vector-arrow")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Place the new point" }).selectOption("ratio");
+  await page.getByRole("button", { name: "Add the point" }).click();
+  const added = (await saved(page)).document.points.at(-1);
+  expect(added.place).toMatchObject({ type: "ratio", m: 1, n: 1 });
+  await page.getByRole("button", { name: `Select point ${added.id}` }).click();
+  await box(page).getByRole("combobox", { name: "Point mark" }).selectOption("tick");
+  expect((await saved(page)).document.points.at(-1).show).toBe("tick");
+});

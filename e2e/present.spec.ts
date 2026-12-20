@@ -733,7 +733,7 @@ test("Select chooses ink to move, turn about its centre, resize, undo and delete
   await expect(layer).toHaveAttribute("data-strokes", "1");
 });
 
-test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids at printed size, ready to move", async ({ page }) => {
+test("the shape tool drops lines, shapes, a ratio table and bracket grids at printed size, ready to move", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
   const present = page.getByRole("region", { name: /^Present A7\.04/ });
@@ -742,7 +742,7 @@ test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids 
   await expect(present.locator(".present-side").first().locator("svg.qb-annotations")).toHaveCount(1);
   await rail.getByRole("button", { name: "Shapes" }).click();
   const menu = page.getByRole("dialog", { name: "Shapes" });
-  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon, 8 sides", "Irregular pentagon, 5 sides", "Coordinate grid", "Ratio table", "Grid for a single bracket", "Grid for double brackets"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon, 8 sides", "Irregular pentagon, 5 sides", "Ratio table", "Grid for a single bracket", "Grid for double brackets", "Grid for a three-term bracket (3 by 2)"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("present-shapes-menu.png") });
   await menu.getByRole("button", { name: "Grid for double brackets", exact: true }).click();
   await expect(menu).toHaveCount(0);
@@ -750,13 +750,14 @@ test("the shape tool drops lines, shapes, axes, a ratio table and bracket grids 
   // As the Diagram Builder draws it: two lines down, two across, no border, and × in the corner.
   await expect(layer).toHaveAttribute("data-strokes", "6");
   await expect(rail.getByRole("button", { name: "Select, move, turn and resize ink" })).toHaveAttribute("aria-pressed", "true");
-  // Printed size: three 15 mm cells, 45 mm wide at this zoom.
+  // Printed size, wider than tall: a 15 mm heading column and two 25 mm columns (65 mm) by three 15 mm rows (45 mm).
   const scale = Number(await present.locator(".qb-stage").first().getAttribute("data-scale"));
   const grid = (await layer.locator(".qb-ink-pen").boundingBox())!;
-  expect(Math.abs(grid.width - 45 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
+  expect(Math.abs(grid.width - 65 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
+  expect(Math.abs(grid.height - 45 * scale * 72 / 25.4)).toBeLessThan(12);
   await expect(layer.locator("[data-handle=size]")).toHaveCount(1);
   // It moves as one: drag one line and every line goes with it.
-  const from = { x: grid.x + grid.width / 3, y: grid.y + grid.height / 2 + 20 };
+  const from = { x: grid.x + grid.width * 15 / 65, y: grid.y + grid.height / 2 + 20 }; // on the heading column's line
   await page.mouse.click(grid.x - 200, grid.y - 100);
   await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(from.x - 100, from.y + 40, { steps: 5 }); await page.mouse.up();
   const after = (await layer.locator(".qb-ink-pen").boundingBox())!;
@@ -1912,4 +1913,22 @@ test("a construction's Model board steps the drawing a pupil's step at a time, a
   await expect(page.locator(".present-model")).toHaveCount(0);
   await expect(penCompasses).toHaveCount(0);
   await expect(tools).toHaveCount(0);
+});
+
+test("Move page: with the hand chosen a mouse drag moves the booklet", async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await open(page, "/library?year=9&unit=A7&present=y9-a7-04-lesson-booklet");
+  const present = page.getByRole("region", { name: /^Present A7\.04/ });
+  await pen(page, true);
+  const rail = present.getByRole("toolbar", { name: "Annotation tools (screen only)" });
+  await rail.getByRole("button", { name: "Move page", exact: true }).click();
+  const stage = present.locator(".qb-stage").first();
+  await expect(stage).toHaveClass(/qb-pannable/);
+  const box = (await stage.boundingBox())!, before = await stage.evaluate(el => el.scrollTop);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.7);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.3, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => stage.evaluate(el => el.scrollTop)).toBeGreaterThan(before + 100);
+  await expect(present.locator(".present-side svg.qb-annotations[data-strokes]:not([data-strokes='0'])")).toHaveCount(0);
 });
