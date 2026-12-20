@@ -38,7 +38,7 @@ import { ribbonCode } from "./ribbonParts";
 import { useDisplayClock } from "./useDisplayClock";
 
 import { bookletSections, buildLabel, buildUrl, classNext, findBuild, fitScale, starterPage, stepZoom, type BookletSection, type PresentBuild, type ZoomFit } from "./presentModel";
-import { useTouchScroll } from "./touchScroll";
+import { useMouseGrab, useTouchScroll } from "./touchScroll";
 import { plain, unitInk, unitOffset } from "./unitLaunches";
 import { ModelBoard, WhiteboardIcon, type LocalInk, type ModelDrawer, type ModelEngine, type ModelKey, type ModelStart } from "./ModelBoard";
 import type { Launch, LaunchSource, LaunchSpot, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
@@ -810,6 +810,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   // While the pen draws, two fingers scroll and pinch (one finger too once a stylus is in use).
   const pinch = useCallback((ratio: number) => changeZoom((z) => Math.min(4, Math.max(0.5, z * ratio))), [changeZoom]);
   useTouchScroll(stage, drawing, pinch);
+  useMouseGrab(stage, annotating && prefs.tool === "hand");
 
   if (!build) return <div className="present present-missing" role="alert"><p>This booklet is no longer in the library.</p><button type="button" className="qb-button" onClick={onClose}><ChevronLeft size={16} aria-hidden="true" />Back to the library</button></div>;
   const title = build.resource.lesson ? `${build.resource.lesson} ${build.resource.title}` : build.resource.title;

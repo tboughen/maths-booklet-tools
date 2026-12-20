@@ -62,14 +62,14 @@ one scrolling column of sides with the Question Bank's tools and a settings colu
   corner keeping the shape; Delete removes them; each change is one undo step (`inkSelect.ts`). Shapes (Tim 29 Nov 2026, `inkShapes.ts`): lines (line,
   arrow, double arrow); triangles (any, equilateral, isosceles, right-angled, obtuse); quadrilaterals (square,
   rectangle, parallelogram, rhombus, kite, trapezium, isosceles and right-angled trapezium, arrowhead, any); polygons
-  (regular pentagon to decagon, irregular pentagon and hexagon, each button showing its number of sides; circle, ellipse); maths (coordinate axes with 1 cm
-  ticks, a coordinate grid, first-quadrant axes, a ratio table drawn as the Diagram Builder draws it (two 15 mm columns, a 10 mm heading band and three 10 mm rows, inside rules only), and grids for expanding a single or double
+  (regular pentagon to decagon, irregular pentagon and hexagon, each button showing its number of sides; circle, ellipse); maths (a ratio table drawn as the Diagram Builder draws it (two 15 mm columns, a 10 mm heading band and three 10 mm rows, inside rules only), and grids for expanding a single or double
   bracket drawn as the Diagram Builder draws them: 15 mm cells, inside lines only, × in the corner). Each drops at
   printed size in the middle of the view in the line chosen at the top of the Shapes menu (thickness from the pen's six, colour from the pen palette; black and Medium 0.8 mm unless changed, kept with the pens), already chosen with Select, and moves,
   turns and resizes as one. A chosen shape with corners shows a yellow dot on each movable corner: dragging one moves
   that corner and the shape keeps its kind (a parallelogram stays a parallelogram, a rectangle keeps its right angles,
   an isosceles triangle stays isosceles; a right-angled triangle's sharp corners slide along their sides). The corners
   are kept on the strokes (`Stroke.shape`) and follow every move, turn and resize; each drag is one undo step.
+  Coordinate grids come from the Maths button instead, as maths objects the eraser leaves alone, and the hand is **Move page**: a mouse drag moves the booklet (`PRESENT-MATHS-OBJECTS.md`).
   Also eraser, laser,
   move, straight lines, shape snapping, level and upright within 5°,
   stylus-end erase, and undo and redo across sides. Maths tools (`MathsTools.tsx`, geometry in

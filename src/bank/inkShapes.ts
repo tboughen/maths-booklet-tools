@@ -1,6 +1,5 @@
 /**
- * The shape tool's shapes (Tim, 29 Nov 2026): lines and arrows, triangles, quadrilaterals, polygons, coordinate axes
- * and grids, a ratio table and grids for expanding single and double brackets drawn as the Diagram Builder draws them.
+ * The shape tool's shapes (Tim, 29 Nov 2026): lines and arrows, triangles, quadrilaterals, polygons, a ratio table and grids for expanding single and double brackets drawn as the Diagram Builder draws them.
  * Each is drawn in millimetres about its centre at printed size, as straight ruled strokes in the chosen pen's colour
  * at 0.5 mm, so Select can move, turn and resize it like any other ink. Faint lines (grid squares) are the thinnest
  * pen in grey.
@@ -124,21 +123,6 @@ const rightTrapeziumOutline: Corners["outline"] = (v, unit) => [...polygon(v), r
 
 const arrowOutline = (heads: 0 | 1 | 2): Corners["outline"] => (v, unit) => [line(v[0], v[1]), ...(heads >= 1 ? [{ points: head(v[1], v[0], 4 * unit) }] : []), ...(heads === 2 ? [{ points: head(v[0], v[1], 4 * unit) }] : [])];
 
-/** Axes through the origin with 1 cm ticks; with grid, faint 1 cm squares behind. */
-function axes(x0: number, x1: number, y0: number, y1: number, grid: boolean): ShapePart[] {
-  const parts: ShapePart[] = [];
-  if (grid) {
-    for (let x = x0; x <= x1; x += 10) if (x !== 0) parts.push(line([x, -y1], [x, -y0], true));
-    for (let y = y0; y <= y1; y += 10) if (y !== 0) parts.push(line([x0, -y], [x1, -y], true));
-  }
-  parts.push(line([x0, 0], [x1, 0]), line([0, -y0], [0, -y1]));
-  if (!grid) {
-    for (let x = x0; x <= x1; x += 10) if (x !== 0) parts.push(line([x, -1.5], [x, 1.5]));
-    for (let y = y0; y <= y1; y += 10) if (y !== 0) parts.push(line([-1.5, -y], [1.5, -y]));
-  }
-  return parts;
-}
-
 /** A table of cells with every line drawn. */
 /**
  * The Diagram Builder's ratio table (packages/ratio-table-core `renderRatioSvg`): 15 mm columns, a 10 mm heading band
@@ -219,9 +203,6 @@ export const SHAPES: ShapeDef[] = [
   { ...shapeOf("irregular-hexagon", "Irregular hexagon", "Polygons", corners([[-12, -20], [16, -22], [28, 0], [14, 20], [-16, 18], [-28, -2]])), sides: 6 },
   { id: "circle", label: "Circle", group: "Polygons", parts: () => [{ points: ellipse(20, 20) }] },
   { id: "ellipse", label: "Ellipse", group: "Polygons", parts: () => [{ points: ellipse(30, 18) }] },
-  { id: "axes", label: "Coordinate axes", group: "Maths", parts: () => axes(-50, 50, -40, 40, false) },
-  { id: "axes-grid", label: "Coordinate grid", group: "Maths", parts: () => axes(-50, 50, -40, 40, true) },
-  { id: "axes-first", label: "First quadrant axes", group: "Maths", parts: () => axes(0, 80, 0, 60, true).map(p => ({ ...p, points: p.points.map(([x, y]) => [x - 40, y + 30] as MmPoint) })) },
   { id: "ratio-table", label: "Ratio table", group: "Maths", parts: () => ratioTable(3) },
   { id: "single-bracket", label: "Grid for a single bracket", group: "Maths", parts: () => bracketGrid(2, 3) },
   { id: "double-bracket", label: "Grid for double brackets", group: "Maths", parts: () => bracketGrid(3, 3, BRACKET_WIDE) },
