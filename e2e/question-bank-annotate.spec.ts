@@ -1074,7 +1074,11 @@ test.describe("spotlight and magnifier", () => {
     await page.mouse.move(stage.x + 300, stage.y + 300, { steps: 3 });
     const loupe = page.locator(".qb-maths-loupe");
     await expect(loupe).toBeVisible();
-    expect((await loupe.boundingBox())!.width).toBe(190);
+    const lens = (await loupe.boundingBox())!;
+    expect(lens.width).toBe(190);
+    // Centred on the pointer (Tim, 19 Dec 2026).
+    expect(Math.abs(lens.x + lens.width / 2 - (stage.x + 300))).toBeLessThan(2);
+    expect(Math.abs(lens.y + lens.height / 2 - (stage.y + 300))).toBeLessThan(2);
     // Over the rail it goes away.
     const rail = (await bar.boundingBox())!;
     await page.mouse.move(rail.x + 20, rail.y + 20, { steps: 3 });
@@ -1087,5 +1091,58 @@ test.describe("spotlight and magnifier", () => {
     await page.mouse.move(stage.x + 320, stage.y + 320, { steps: 3 });
     expect((await loupe.boundingBox())!.width).toBe(260);
     await expect(loupe).toHaveAttribute("data-mm", /\d/);
+  });
+
+  test("the magnifier is put down where it was, moved by its handle, picked up by a tap and put away", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    const button = bar.getByRole("button", { name: "Magnifier", exact: true });
+    await button.click();
+    const stage = (await page.locator(".qb-stage").boundingBox())!;
+    const middle = async () => { const b = (await page.locator(".qb-maths-loupe").boundingBox())!; return [b.x + b.width / 2, b.y + b.height / 2]; };
+    await page.mouse.move(stage.x + 260, stage.y + 240, { steps: 3 });
+    await expect(page.locator(".qb-maths-loupe")).toBeVisible();
+    // Following, the handle cannot be caught.
+    await expect(page.getByRole("button", { name: /Magnifier handle/ })).toHaveCount(0);
+    // Pressing the rail button again puts it down where it last was, outlined on the rail.
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    await expect(button).toHaveAttribute("title", "Magnifier: press to put it away");
+    const handle = page.getByRole("button", { name: /Magnifier handle/ });
+    await expect(handle).toBeVisible();
+    let [x, y] = await middle();
+    expect(Math.abs(x - (stage.x + 260))).toBeLessThan(2);
+    expect(Math.abs(y - (stage.y + 240))).toBeLessThan(2);
+    // It stays put while the pointer moves about the page.
+    await page.mouse.move(stage.x + 600, stage.y + 500, { steps: 3 });
+    [x, y] = await middle();
+    expect(Math.abs(x - (stage.x + 260))).toBeLessThan(2);
+    // Dragged by its handle.
+    const h = (await handle.boundingBox())!, hx = h.x + h.width / 2, hy = h.y + h.height / 2;
+    await page.mouse.move(hx, hy);
+    await page.mouse.down();
+    await page.mouse.move(hx + 150, hy + 60, { steps: 6 });
+    await page.mouse.up();
+    [x, y] = await middle();
+    expect(Math.abs(x - (stage.x + 410))).toBeLessThan(3);
+    expect(Math.abs(y - (stage.y + 300))).toBeLessThan(3);
+    // A tap on the handle picks it up: it is on the pointer again.
+    const h2 = (await handle.boundingBox())!;
+    await page.mouse.click(h2.x + h2.width / 2, h2.y + h2.height / 2);
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.move(stage.x + 300, stage.y + 320, { steps: 3 });
+    [x, y] = await middle();
+    expect(Math.abs(x - (stage.x + 300))).toBeLessThan(2);
+    expect(Math.abs(y - (stage.y + 320))).toBeLessThan(2);
+    // Down again, then a third press puts it away.
+    await button.click();
+    await button.click();
+    await expect(page.locator(".qb-maths-loupe")).toHaveCount(0);
+    await expect(button).toHaveAttribute("aria-pressed", "false");
+    expect(errors).toEqual([]);
   });
 });

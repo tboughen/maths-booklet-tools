@@ -520,11 +520,13 @@ html:has(.site-page:not([hidden]) .qb-app), body:has(.site-page:not([hidden]) .q
 @keyframes qb-handle-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .qb-maths-tool .qb-tool-handle, .qb-maths-tool .qb-paper-button { animation: none; } }
 .qb-maths-readout { position: absolute; z-index: 8; padding: 4px 9px; border: 1px solid #cad4df; border-radius: 6px; background: #fff; color: #253e59; font-size: 13px; font-variant-numeric: tabular-nums; pointer-events: none; }
-.qb-maths-loupe { position: absolute; z-index: 8; width: 190px; height: 190px; overflow: hidden; border: 3px solid #fff; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #cad4df, 0 6px 20px #141e3247; pointer-events: none; }
+/* The magnifier glass (its handle is styled in MathsTools.tsx). */
+.qb-maths-loupe-area { position: absolute; inset: 0; z-index: 8; pointer-events: none; }
+.qb-maths-loupe { position: absolute; width: 190px; height: 190px; overflow: hidden; border: 6px solid #2f3d57; border-radius: 50%; background: #fff; box-shadow: 0 6px 20px #141e3247; }
 .qb-maths-loupe canvas, .qb-maths-loupe svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .qb-maths-loupe::after { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 1.5px solid #1e6fe8; border-radius: 50%; }
 .qb-annotate-maths svg { display: block; }
-@media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe { display: none !important; } }
+@media print { .qb-maths-tools, .qb-maths-readout, .qb-maths-loupe-area { display: none !important; } }
 /* Filters: terms and units; the picker's own styles load with it (scheme-unit-picker.css). */
 .qb-units-filter { display: grid; gap: 6px; font-size: 14px; }
 .qb-units-filter > span { color: #4a6078; font-size: 13px; }

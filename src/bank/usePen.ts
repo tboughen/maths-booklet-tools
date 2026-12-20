@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { AnnotationSettings } from "./AnnotationLayer";
 import { PAPER_KEY, type PaperUndo } from "./inkGuide";
-import { newTracingPaper, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
+import { newTracingPaper, nextLoupe, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { loadPensSite, savePensSite } from "./penSync";
 import { cleared, GRID_DEFAULT_EVENT, gridSpecFrom } from "./mathsObjects";
 import type { SpotState } from "./Spotlight";
@@ -24,12 +24,12 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
   // The spotlight, while it is on; it is turned off with the pen.
   const [spot, setSpot] = useState<SpotState>();
   const toggleMathsTool = useCallback((tool: MathsTool | "loupe") => setMathsTools(m => {
-    if (tool === "loupe") return { ...m, loupe: !m.loupe };
+    if (tool === "loupe") return nextLoupe(m);
     if (m[tool]) { const next = { ...m }; delete next[tool]; return next; }
     return { ...m, [tool]: tool === "compasses" ? { x: NaN, y: NaN, r: 50, a: 0 } : tool === "trace" ? newTracingPaper() : { x: NaN, y: NaN, t: 0 } };
   }), []);
   /** One press puts the ruler, protractor and compasses away together (Tim, 19 Dec 2026); the tracing paper keeps its ink. */
-  const putAwayMathsTools = useCallback(() => setMathsTools(m => ({ loupe: m.loupe, ...(m.trace ? { trace: m.trace } : {}) })), []);
+  const putAwayMathsTools = useCallback(() => setMathsTools(m => ({ loupe: m.loupe, ...(m.loupeDown ? { loupeDown: m.loupeDown } : {}), ...(m.trace ? { trace: m.trace } : {}) })), []);
   // The pens follow the teacher's sign-in: a change is kept on this device at once and on the site two seconds later
   // (or straight away if the page is closing); on opening, whichever of this device's and the site's copies changed
   // last wins, and a newer copy here is sent up. The Question Bank and Present each have a pen: a change in one

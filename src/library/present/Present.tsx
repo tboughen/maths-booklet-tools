@@ -752,6 +752,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       // Hidden after a step, the teacher's own tools have just come back: leave them.
       if (finishBoardStep()) pen.setMathsTools((m) => { const next = { ...m }; delete next[t as MathsTool]; return next; });
     },
+    loupeDown: !!pen.mathsTools.loupeDown,
   };
   const { ruler: penRuler, compasses: penCompasses } = pen.mathsTools;
   const boardOnlyTools = useMemo(() => ({ loupe: false, ruler: penRuler, compasses: penCompasses }), [penRuler, penCompasses]);
