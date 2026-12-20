@@ -427,6 +427,30 @@ All 25 are signed off (blind Sonnet solver + one Opus reviewer; 15 needed fixes,
 - Shadows: 270 more Question Bank links (1,030 in all) to these families, matched from tag reasons by the rule below
   and checked by an independent reviewer (11 dropped: timetable reads, multi-step parts).
 
+Batch 2 (same day, Tim "merge, then continue with the next 25"): 23 new families plus three escape-room families now
+registered (np13.08-reverse-percent, sp7.04-independent-tree, sp10.11-cf-iqr). Counted on 4,601 unique tagged parts
+(deduped by tag reason, no KS2), registered families covered 45.2% of parts before and 57.1% after. Tests:
+`families/exam2-families.test.ts`. All 26 signed off (6 passed first time, 15 after one round of fixes, 5 after two).
+
+- Number (`exam2-number.ts`): np13.07-compound-interest, np13.11-percent-change, np10.08-standard-form-large,
+  np10.09-standard-form-small, np10.02-prime-factors, np1.10-lcm, np1.13-powers, np1.04-factors, np16.13-rationalise.
+- Algebra (`exam2-algebra.ts`): a3.03-two-step-equations, a3.04-bracket-equations, a7.01-table-of-values,
+  a12.08-quadratic-table, a8.10-form-expression, a10.02-inequality-number-line, a20.02-composite-functions,
+  a20.04-inverse-functions.
+- Geometry and statistics (`exam2-geostats.ts`): gm10.12-pythagoras, gm7.11-polygon-angles, sp6.03-correlation,
+  sp6.04-line-of-best-fit (Charts scatter; the hidden line of best fit is the least-squares line of the printed points),
+  sp8.05-stem-and-leaf, sp5.06-expected-outcomes.
+- Left out: NP18.06 recurring decimals (the worksheet font has no recurring dots), A17.10, SP3.02.
+- Rules the reviews settled: every context keeps its own believable range (prices per item, walks under 50 minutes, a
+  ladder's foot at most a third of its length, test-mark axes stop at 100); scatter points sit on grid lines so an
+  outlier can be read exactly; graph labels sit on the 10 mm major lines, so a small square is 1, 2 or 5 × 10^k (the
+  cumulative frequency graph changed for this, and the Lights Out room still makes 16 answers); a `check` reads the
+  printed question back or uses a different formula, never the answer's helper; "to the nearest penny" always prints
+  pence; levels get harder in order (counting before the median, one end before two).
+- Shadows: 295 more links (1,325 in all), matched from tag reasons and checked by an independent reviewer (4 dropped:
+  multi-step profit, a cubed composite, a derive part). Matching was strict: most scatter, Pythagoras and
+  cumulative-frequency parts ask more than one family level and stay unlinked.
+
 ## Levels on a Model board
 
 Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only

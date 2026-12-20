@@ -136,7 +136,7 @@ const tenth = (n: number) => frac(n, 10);
 export const treeProbability = (v: TreeValues): Fraction => (v.level === 1 ? mul(tenth(v.p), tenth(v.q)) : mul(sub(frac(1), tenth(v.p)), sub(frac(1), tenth(v.q))));
 export const independentTree: QuestionFamily<TreeValues> = {
   id: "sp7.04-independent-tree",
-  version: 1,
+  version: 2,
   objective: "SP7.04",
   title: "Both or neither of two independent events",
   levels: [
@@ -162,7 +162,9 @@ export const independentTree: QuestionFamily<TreeValues> = {
   features: (v): Features => ({ level: v.level }),
   card(v, template) {
     const ask = `P(A) = ${dec(tenth(v.p))} and P(B) = ${dec(tenth(v.q))}. A and B are independent. Work out the probability that ${v.level === 1 ? "both A and B happen" : "neither A nor B happens"}.`;
-    return oneQuestion(template, { ask, full: [line("", "", v.level === 1 ? `${dec(tenth(v.p))} × ${dec(tenth(v.q))} =` : "(1 − P(A)) × (1 − P(B)) =")], answer: line(independentTree.answer(v)) });
+    // The multiplication is the taught step, so it is a working line filled only in the answer copy (never printed).
+    const working = v.level === 1 ? `${dec(tenth(v.p))} × ${dec(tenth(v.q))}` : `${dec(tenth(10 - v.p))} × ${dec(tenth(10 - v.q))}`;
+    return oneQuestion(template, { ask, full: [line(working, "", v.level === 1 ? "P(A and B) =" : "P(not A and not B) =")], answer: line(independentTree.answer(v)) });
   },
   checkTemplate: checkA4Template,
 };
