@@ -882,6 +882,42 @@ test.describe("maths objects from the Maths button", () => {
   });
 });
 
+test.describe("the other maths objects", () => {
+  test("number line, paper, table, bar model and Venn diagram drop from the Maths menu at printed size, each with its card", async ({ page }) => {
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await open(page);
+    await page.keyboard.press("p");
+    const bar = page.getByRole("toolbar", { name: /Annotation tools/ });
+    const objects = page.locator(".qb-stage .qb-ink-objects image");
+    const kinds = [["Number line", "line", 140], ["Squares and dots", "paper", 122], ["Table", "table", 84], ["Bar model", "bar", 0], ["Venn diagram", "venn", 120]] as const;
+    for (const [name, kind] of kinds) {
+      await bar.getByRole("button", { name: "Maths", exact: true }).click();
+      await page.getByRole("dialog", { name: "Maths" }).getByRole("button", { name: new RegExp(`^${name}(?! options)`) }).click();
+      await expect(page.locator(`.qb-stage .qb-ink-objects image[data-object=${kind}]`)).toHaveCount(1);
+      // Each new one is taken away again, so the next lands on a clear page.
+      await page.keyboard.press("Control+z");
+      await expect(objects).toHaveCount(0);
+    }
+    // Printed size, whatever the zoom: the number line is 14 cm long.
+    await bar.getByRole("button", { name: "Maths", exact: true }).click();
+    await page.getByRole("dialog", { name: "Maths" }).getByRole("button", { name: "Number line options" }).click();
+    await page.getByRole("dialog", { name: "Maths" }).getByRole("button", { name: "0 to 20", exact: true }).click();
+    const line = page.locator(".qb-stage .qb-ink-objects image[data-object=line]");
+    const scale = Number(await page.locator(".qb-stage").getAttribute("data-scale"));
+    expect(Math.round((await line.boundingBox())!.width / scale / (72 / 25.4))).toBe(180);
+    // Its card changes it in place, one undo step: 0 to 20 becomes 0 to 10 (14 cm).
+    await page.keyboard.press("s");
+    const box = (await line.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3);
+    const card = page.getByRole("toolbar", { name: "Number line" });
+    await card.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("dialog", { name: "Number line settings" }).getByRole("button", { name: "0 to 10", exact: true }).click();
+    await expect.poll(async () => Math.round((await line.boundingBox())!.width / scale / (72 / 25.4))).toBe(140);
+    await page.keyboard.press("Control+z");
+    await expect.poll(async () => Math.round((await line.boundingBox())!.width / scale / (72 / 25.4))).toBe(180);
+  });
+});
+
 test.describe("question viewer annotations on touch boards", () => {
   test.use({ viewport: { width: 1920, height: 1080 }, hasTouch: true });
 

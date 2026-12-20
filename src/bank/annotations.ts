@@ -1,6 +1,6 @@
 import { isSparkle, sparkleSwatch } from "./sparkleColours";
 import { isRailPlace, type RailPlace } from "./railPlace";
-import { cleared, DEFAULT_GRID, gridSpecFrom, type GridSpec, type MathsObject } from "./mathsObjects";
+import { cleared, DEFAULT_GRID, gridSpecFrom, thingFrom, type GridSpec, type MathsObject, type ObjectKind, type Thing, KINDS } from "./mathsObjects";
 /**
  * Screen-only teacher annotations for the question viewer. Ink lives in memory for the session, one layer per
  * view (question, mark scheme and worked solution never share a layer). It is never saved, linked or exported.
@@ -196,6 +196,8 @@ export interface AnnotationPreferences {
   shapeLine: ShapeLine;
   /** The coordinate grid the Maths button drops with one tap (Use as my default). */
   grid: GridSpec;
+  /** The teacher's own default for each other maths object (Use as my default); the kind's own default otherwise. */
+  maths?: MathsDefaults;
   tool: AnnotationTool;
   pens: PenTool[];
   highlighters: PenTool[];
@@ -241,7 +243,20 @@ const index = (value: unknown, length: number) => Number.isInteger(value) && (va
  * The pens as saved: on this device (`qb-pens`) and, behind staff sign-in, on the site (/api/pens), so they follow the
  * teacher between computers; the copy changed most recently wins. The ink itself is never saved with them.
  */
-export interface SavedPens { schema: 1; updated: string; pens: PenTool[]; highlighters: PenTool[]; pen: number; highlighter: number; recentPens: string[]; recentHighlighters: string[]; rail?: RailPlace; shapeLine?: ShapeLine; spot?: SpotDefault; loupe?: LoupeSettings; grid?: GridSpec }
+/** Each maths object's own default (the coordinate grid's is `grid`). */
+export type MathsDefaults = { [K in Exclude<ObjectKind, "grid">]?: Extract<Thing, { kind: K }>["spec"] };
+/** The sound defaults among saved ones; unknown kinds and unsound settings are dropped. */
+export function mathsDefaultsFrom(value: unknown): MathsDefaults | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const kept = Object.fromEntries(Object.entries(value).flatMap(([kind, spec]) => { const thing = kind !== "grid" && thingFrom(kind, spec); return thing ? [[kind, thing.spec]] : []; }));
+  return Object.keys(kept).length ? kept as MathsDefaults : undefined;
+}
+/** The object the Maths menu drops with one tap: the teacher's default for that kind, else the kind's own. */
+export function mineOf(prefs: Pick<AnnotationPreferences, "grid" | "maths">, kind: ObjectKind): Thing {
+  if (kind === "grid") return { kind, spec: prefs.grid };
+  return thingFrom(kind, prefs.maths?.[kind]) ?? thingFrom(kind, KINDS[kind].fallback)!;
+}
+export interface SavedPens { schema: 1; updated: string; pens: PenTool[]; highlighters: PenTool[]; pen: number; highlighter: number; recentPens: string[]; recentHighlighters: string[]; rail?: RailPlace; shapeLine?: ShapeLine; spot?: SpotDefault; loupe?: LoupeSettings; grid?: GridSpec; maths?: MathsDefaults }
 
 /** Saved pens, checked: anything unknown falls back to the defaults. */
 export function pensFrom(value: unknown, base: AnnotationPreferences = defaultAnnotationPreferences): AnnotationPreferences {
@@ -250,9 +265,9 @@ export function pensFrom(value: unknown, base: AnnotationPreferences = defaultAn
   if (!highlighters.length) highlighters.push(...DEFAULT_HIGHLIGHTERS);
   return { ...base, pens, highlighters, pen: index(saved.pen, pens.length), highlighter: index(saved.highlighter, highlighters.length), recentPens: colours(saved.recentPens), recentHighlighters: colours(saved.recentHighlighters).filter(c => c.startsWith("#")),
     // A copy saved before the rail and shape line were kept leaves this device's as they are.
-    rail: isRailPlace(saved.rail) ? saved.rail : base.rail, shapeLine: shapeLineFrom(saved.shapeLine, base.shapeLine), spot: spotFrom(saved.spot, base.spot), loupe: loupeFrom(saved.loupe, base.loupe), grid: gridSpecFrom(saved.grid) ?? base.grid };
+    rail: isRailPlace(saved.rail) ? saved.rail : base.rail, shapeLine: shapeLineFrom(saved.shapeLine, base.shapeLine), spot: spotFrom(saved.spot, base.spot), loupe: loupeFrom(saved.loupe, base.loupe), grid: gridSpecFrom(saved.grid) ?? base.grid, maths: mathsDefaultsFrom(saved.maths) ?? base.maths };
 }
-export const savedPens = ({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine, spot, loupe, grid }: AnnotationPreferences, updated: string): SavedPens => ({ schema: 1, updated, pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine, spot, loupe, grid });
+export const savedPens = ({ pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine, spot, loupe, grid, maths }: AnnotationPreferences, updated: string): SavedPens => ({ schema: 1, updated, pens, highlighters, pen, highlighter, recentPens, recentHighlighters, rail, shapeLine, spot, loupe, grid, ...(maths ? { maths } : {}) });
 /** True when two sets of preferences have the same pens (the tool chosen and straight lines are not saved). */
 export const samePens = (a: AnnotationPreferences, b: AnnotationPreferences) => JSON.stringify(savedPens(a, "")) === JSON.stringify(savedPens(b, ""));
 

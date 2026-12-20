@@ -1202,7 +1202,7 @@ test('Present ink keeps coordinate grids from the Maths button, and the writing 
   const grid = { id: 'o1', kind: 'object', colour: '#000000', size: 0, scale: 1, points: [[10, 10], [330, 330]], object: { kind: 'grid', spec, origin: [170, 170] } };
   const record = (strokes) => ({ schema: 1, updated: '2026-12-19T10:00:00Z', sides: { 1: strokes } });
   assert.equal(soundRecord(record([grid, { id: 's1', kind: 'pen', points: [[170, 170]], on: 'o1' }])), true);
-  for (const bad of [{ object: undefined }, { object: { ...grid.object, kind: 'table' } }, { object: { ...grid.object, origin: [1] } }, { object: { ...grid.object, spec: { ...spec, grid: '3mm' } } }, { points: [] }, { points: [[1, 2], [3]] }, { points: [[1, 2], [3, 'x']] }])
+  for (const bad of [{ object: undefined }, { object: { ...grid.object, kind: 'clock' } }, { object: { ...grid.object, origin: [1] } }, { object: { ...grid.object, spec: { ...spec, grid: '3mm' } } }, { points: [] }, { points: [[1, 2], [3]] }, { points: [[1, 2], [3, 'x']] }])
     assert.equal(soundRecord(record([{ ...grid, ...bad }])), false, JSON.stringify(bad));
 });
 
@@ -1212,4 +1212,16 @@ test('pens keep the teacher\'s default coordinate grid, and refuse odd ones', ()
   assert.equal(soundPens({ ...base, grid }), true);
   for (const bad of [{ step: 3 }, { xMin: 2 }, { grid: '3mm' }, { axes: 'yes' }, { origin: 'o' }, { yMax: Infinity }])
     assert.equal(soundPens({ ...base, grid: { ...grid, ...bad } }), false, JSON.stringify(bad));
+});
+
+test('Present ink and pens keep the other maths objects (number line, paper, table, bar model, Venn) and refuse odd ones', () => {
+  const object = (kind, spec) => ({ id: 'o2', kind: 'object', colour: '#000000', size: 0, scale: 1, points: [[10, 10], [300, 80]], object: { kind, spec, origin: [10, 10] } });
+  const record = (strokes) => ({ schema: 1, updated: '2026-12-20T06:00:00Z', sides: { 1: strokes } });
+  for (const [kind, spec] of [['line', { from: -5, to: 5, step: 1, every: 1, numbers: true, widthCm: 14 }], ['paper', { style: 'iso', spacing: 10, cols: 12, rows: 12 }], ['table', { cols: 2, rows: 2, totals: true }], ['bar', { style: 'ratio', a: 3, b: 5 }], ['venn', { sets: 3 }]])
+    assert.equal(soundRecord(record([object(kind, spec)])), true, kind);
+  for (const [kind, spec] of [['clock', { sets: 1 }], ['venn', null], ['venn', { sets: { deep: 1 } }], ['table', { 'bad key': 1 }], ['line', { text: 'x'.repeat(40) }]])
+    assert.equal(soundRecord(record([object(kind, spec)])), false, `${kind} ${JSON.stringify(spec)}`);
+  const base = { schema: 1, updated: '2026-12-20T06:00:00Z', pens: [{ colour: '#1b1b1b', size: 3 }], highlighters: [{ colour: '#fffc00', size: 2 }], pen: 0, highlighter: 0, recentPens: [], recentHighlighters: [] };
+  assert.equal(soundPens({ ...base, maths: { venn: { sets: 3 }, line: { from: 0, to: 20, step: 1, every: 2, numbers: true, widthCm: 18 } } }), true);
+  for (const bad of [{ grid: { sets: 1 } }, { venn: [1] }, { clock: {} }, []]) assert.equal(soundPens({ ...base, maths: bad }), false, JSON.stringify(bad));
 });
