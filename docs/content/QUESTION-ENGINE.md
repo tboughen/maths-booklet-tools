@@ -517,6 +517,25 @@ signed off (14 first time, 6 after one round of fixes, 5 after two).
 - Shadows: 117 more links (1,594 in all), checked by an independent reviewer (1 moved to another level). Composite
   circle shapes and perimeters of compound shapes in the papers are bigger problems than one card and stay unlinked.
 
+Batch 6 (same day): 25 more families. Coverage on the same 4,601 parts went from 74.1% to 78.3% (80.0% counting shadow
+links). Tests: `families/exam6-families.test.ts`. All 25 signed off (17 first time, 8 after one round of fixes).
+
+- Number (`exam6-number.ts`): np2.16-decimal-divide, np2.04-subtract-decimals, np10.07-estimate,
+  np9.02-multiply-fractions, np9.04-add-fractions, np9.06-subtract-fractions, np1.08-hcf, np13.04-simple-interest.
+- Algebra (`exam6-algebra.ts`): a7.06-line-equation, a20.01-function-notation, a14.13-sign-change,
+  a11.06-simultaneous-linear, a10.03-linear-inequality, a10.04-inequality-both-sides, a15.04-quadratic-terms,
+  a14.03-solve-factorising, a18.05-circle-tangent, a8.03-expand-binomials.
+- Geometry and statistics (`exam6-geostats.ts`): gm14.03-surface-area, gm16.02-add-vectors, sp10.09-cf-table,
+  sp2.04-vertical-line-chart, sp7.02-multiplication-law, sp3.01-probability-words, gm6.04-prism-volume.
+- Rules the reviews settled: a calculation or a coordinate pair is joined with no-break spaces so it never splits
+  across lines; HCF levels include co-prime pairs (NP1.08); a constant term of 0 is never printed ("−x ≤ −9", not
+  "0 − x ≤ −9"); a "subtract to eliminate" level never has opposite terms; each probability object has its own verb
+  (throw a dice, flip a coin, spin a spinner) and two spinners never share a card; the mode from a chart is the bare
+  category.
+- Shadows: 137 more links (1,935 in all), checked by an independent reviewer; 5 inequalities with a fractional x term
+  were left out, because no level puts a fraction in front of x. New cross links: NP13.10 to np13.11-percent-change and
+  GM10.09 to gm10.12-pythagoras.
+
 ## Levels on a Model board
 
 Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only
