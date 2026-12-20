@@ -742,7 +742,7 @@ test("the shape tool drops lines, shapes, a ratio table and bracket grids at pri
   await expect(present.locator(".present-side").first().locator("svg.qb-annotations")).toHaveCount(1);
   await rail.getByRole("button", { name: "Shapes" }).click();
   const menu = page.getByRole("dialog", { name: "Shapes" });
-  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon, 8 sides", "Irregular pentagon, 5 sides", "Ratio table", "Grid for a single bracket", "Grid for double brackets"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
+  for (const name of ["Line", "Arrow", "Rectangle", "Circle", "Right-angled triangle", "Isosceles triangle", "Isosceles trapezium", "Arrowhead", "Octagon, 8 sides", "Irregular pentagon, 5 sides", "Ratio table", "Grid for a single bracket", "Grid for double brackets", "Grid for a three-term bracket (3 by 2)"]) await expect(menu.getByRole("button", { name, exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("present-shapes-menu.png") });
   await menu.getByRole("button", { name: "Grid for double brackets", exact: true }).click();
   await expect(menu).toHaveCount(0);
@@ -750,13 +750,14 @@ test("the shape tool drops lines, shapes, a ratio table and bracket grids at pri
   // As the Diagram Builder draws it: two lines down, two across, no border, and × in the corner.
   await expect(layer).toHaveAttribute("data-strokes", "6");
   await expect(rail.getByRole("button", { name: "Select, move, turn and resize ink" })).toHaveAttribute("aria-pressed", "true");
-  // Printed size: three 15 mm cells, 45 mm wide at this zoom.
+  // Printed size, wider than tall: a 15 mm heading column and two 25 mm columns (65 mm) by three 15 mm rows (45 mm).
   const scale = Number(await present.locator(".qb-stage").first().getAttribute("data-scale"));
   const grid = (await layer.locator(".qb-ink-pen").boundingBox())!;
-  expect(Math.abs(grid.width - 45 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
+  expect(Math.abs(grid.width - 65 * scale * 72 / 25.4)).toBeLessThan(12); // the ruled lines add their own width
+  expect(Math.abs(grid.height - 45 * scale * 72 / 25.4)).toBeLessThan(12);
   await expect(layer.locator("[data-handle=size]")).toHaveCount(1);
   // It moves as one: drag one line and every line goes with it.
-  const from = { x: grid.x + grid.width / 3, y: grid.y + grid.height / 2 + 20 };
+  const from = { x: grid.x + grid.width * 15 / 65, y: grid.y + grid.height / 2 + 20 }; // on the heading column's line
   await page.mouse.click(grid.x - 200, grid.y - 100);
   await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(from.x - 100, from.y + 40, { steps: 5 }); await page.mouse.up();
   const after = (await layer.locator(".qb-ink-pen").boundingBox())!;

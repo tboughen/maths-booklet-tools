@@ -135,16 +135,19 @@ function ratioTable(rows: number): ShapePart[] {
 }
 
 /**
- * The Diagram Builder's expanding and factorising grid (packages/algebra-grid-core `create` and `renderSvg`): 15 mm
- * cells with only the inside lines drawn, no outer border, and × in the corner cell.
+ * Grids for expanding and factorising, after the Diagram Builder's (packages/algebra-grid-core `create` and
+ * `renderSvg`): only the inside lines drawn, no outer border, and × in the corner cell. Rows are 15 mm. The single
+ * bracket grid keeps the builder's 15 mm square cells. The double bracket grids are wider than tall (Tim, 19 Dec 2026):
+ * 25 mm term columns, so handwritten terms like +4x² fit, beside a 15 mm heading column, which only holds short terms
+ * like x or −3.
  */
-export const BRACKET_CELL = 15;
-function bracketGrid(rows: number, cols: number): ShapePart[] {
-  const w = cols * BRACKET_CELL, h = rows * BRACKET_CELL, left = -w / 2, top = -h / 2, parts: ShapePart[] = [];
-  for (let c = 1; c < cols; c++) parts.push(line([left + c * BRACKET_CELL, top], [left + c * BRACKET_CELL, top + h]));
+export const BRACKET_CELL = 15, BRACKET_WIDE = 25;
+function bracketGrid(rows: number, cols: number, cellW = BRACKET_CELL, headW = BRACKET_CELL): ShapePart[] {
+  const w = headW + (cols - 1) * cellW, h = rows * BRACKET_CELL, left = -w / 2, top = -h / 2, parts: ShapePart[] = [];
+  for (let c = 1; c < cols; c++) { const x = left + headW + (c - 1) * cellW; parts.push(line([x, top], [x, top + h])); }
   for (let r = 1; r < rows; r++) parts.push(line([left, top + r * BRACKET_CELL], [left + w, top + r * BRACKET_CELL]));
   // × at the size of the builder's 12 pt heading text, in the middle of the corner cell.
-  const cx = left + BRACKET_CELL / 2, cy = top + BRACKET_CELL / 2, s = 1.1;
+  const cx = left + headW / 2, cy = top + BRACKET_CELL / 2, s = 1.1;
   parts.push(line([cx - s, cy - s], [cx + s, cy + s]), line([cx + s, cy - s], [cx - s, cy + s]));
   return parts;
 }
@@ -202,7 +205,8 @@ export const SHAPES: ShapeDef[] = [
   { id: "ellipse", label: "Ellipse", group: "Polygons", parts: () => [{ points: ellipse(30, 18) }] },
   { id: "ratio-table", label: "Ratio table", group: "Maths", parts: () => ratioTable(3) },
   { id: "single-bracket", label: "Grid for a single bracket", group: "Maths", parts: () => bracketGrid(2, 3) },
-  { id: "double-bracket", label: "Grid for double brackets", group: "Maths", parts: () => bracketGrid(3, 3) },
+  { id: "double-bracket", label: "Grid for double brackets", group: "Maths", parts: () => bracketGrid(3, 3, BRACKET_WIDE) },
+  { id: "three-by-two-bracket", label: "Grid for a three-term bracket (3 by 2)", group: "Maths", parts: () => bracketGrid(3, 4, BRACKET_WIDE) },
 ];
 
 export const shapeById = (id: string) => SHAPES.find(s => s.id === id);
