@@ -181,6 +181,40 @@ export function compassesShape(r: number, a: number, flip: 1 | -1 = 1) {
   return { p, hinge, top, r };
 }
 
+/** The compasses' swing handle: beyond the hinge, along the line to the shape's top, by 3.5 mm and a handle radius. */
+export function swingAt(hinge: P, top: P, u: number): P {
+  const d = Math.hypot(top[0] - hinge[0], top[1] - hinge[1]) || 1, a = 3.5 + 5.5 * u;
+  return [hinge[0] + (top[0] - hinge[0]) / d * a, hinge[1] + (top[1] - hinge[1]) / d * a];
+}
+
+/**
+ * Where the compasses' radius tag sits, in mm from the needle (`u` handle mm to the printed mm): beside the swing handle
+ * on the pencil's side, clear of the legs and of the flip button (which is on the other side). The animated compasses
+ * and the pen's own put it in the same place, so it never jumps when a step hands them over (Tim, 19 Dec 2026).
+ * `end`: the tag runs leftwards from the point.
+ */
+export function compassesTagAt(r: number, a: number, flip: 1 | -1 = 1, u = 1): { at: P; end: boolean } {
+  const { p, hinge, top: tip } = compassesShape(r, a, flip), top = swingAt(hinge, tip, u);
+  const d = Math.hypot(tip[0] - hinge[0], tip[1] - hinge[1]) || 1, axis: P = [(tip[0] - hinge[0]) / d, (tip[1] - hinge[1]) / d];
+  const across: P = [axis[1], -axis[0]], side = (p[0] - hinge[0]) * across[0] + (p[1] - hinge[1]) * across[1] > 0 ? 1 : -1;
+  const at: P = [top[0] + across[0] * side * 8 * u, top[1] + across[1] * side * 8 * u];
+  return { at, end: across[0] * side < 0 };
+}
+
+/** The ruler's centre when its edge mark `mm` lies at `p` (screen px), turned to `t`, at `k` px per mm. */
+export const rulerAt = (p: P, t: number, k: number, mm = 0): P => { const [dx, dy] = rot([(-RULER / 2 + mm) * k, RULER_TOP * k], t); return [p[0] - dx, p[1] - dy]; };
+/** Where the ruler's edge mark `mm` lies on screen, the ruler centred at `c`, turned to `t`, at `k` px per mm. */
+export const rulerMark = (c: P, t: number, k: number, mm = 0): P => { const [dx, dy] = rot([(-RULER / 2 + mm) * k, RULER_TOP * k], t); return [c[0] + dx, c[1] + dy]; };
+/** How far (px) the ruler's corners lie outside `box`: 0 when it is all inside. */
+export function rulerOverflow(c: P, t: number, k: number, box: { left: number; top: number; right: number; bottom: number }) {
+  let out = 0;
+  for (const x of [-RULER / 2 - RULER_PAD, RULER / 2 + RULER_PAD]) for (const y of [RULER_TOP, RULER_TOP + RULER_H]) {
+    const [dx, dy] = rot([x * k, y * k], t), px = c[0] + dx, py = c[1] + dy;
+    out += Math.max(0, box.left - px, px - box.right) + Math.max(0, box.top - py, py - box.bottom);
+  }
+  return out;
+}
+
 /**
  * A point inside the ruler or protractor (tool-local mm) moved out to an edge; undefined if outside. The edge is the
  * nearest one, or `edge` when given, so a stroke that has met one edge stays on it instead of jumping across the tool.
