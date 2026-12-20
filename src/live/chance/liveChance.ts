@@ -5,7 +5,7 @@
  * link (and Step back, and the saved view) always gives the same results.
  */
 import type { DiagramDocumentV1, GraphObject } from "../../../packages/graph-core/src/types";
-import { newBag, newDice, newSpinner, validate, value, type Envelope } from "../../../packages/probability-objects-core/src/index";
+import { newBag, newDice, newSpinner, RENDERER_VERSION, validate, value, type Envelope } from "../../../packages/probability-objects-core/src/index";
 
 export type ChanceObject = "dice" | "spinner" | "bag";
 export type ChanceSetup = {
@@ -137,7 +137,7 @@ export function chancePicture(s: ChanceSetup): Envelope {
         ? { ...newSpinner("o1", Array.from({ length: s.n }, (_, i) => String(i + 1))), sizeMm: 50 }
         : { ...newDice("o1", "faces"), sizeMm: 16 };
   if (o.type === "spinner") o.sectors = o.sectors.map((sec, i) => ({ ...sec, fill: s.hit.includes(i + 1) ? ("grey" as const) : ("none" as const) }));
-  return validate({ kind: "probability-objects", schemaVersion: 1, rendererVersion: "probability-objects-1", document: { objects: [o] } });
+  return validate({ kind: "probability-objects", schemaVersion: 1, rendererVersion: RENDERER_VERSION, document: { objects: [o] } });
 }
 /** What counts as a success, in words for the table's heading. */
 export function eventName(s: ChanceSetup): string {
