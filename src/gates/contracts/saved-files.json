@@ -9522,6 +9522,9 @@
                 },
                 "money": {
                   "type": "boolean"
+                },
+                "twoPlaces": {
+                  "type": "boolean"
                 }
               },
               "required": [

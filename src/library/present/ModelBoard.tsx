@@ -23,6 +23,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useSta
 import { ChevronLeft, ChevronRight, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
 import { AnnotationLayer, type AnnotationSettings } from "../../bank/AnnotationLayer";
 import type { Stroke } from "../../bank/annotations";
+import { cleared } from "../../bank/mathsObjects";
 import type { ModelPictures, ModelSpot } from "../../../packages/resource-core/src/booklet-launch";
 import { prefixSvgIds } from "../../../packages/resource-core/src/svg-ids";
 import { colourFrames } from "./modelColour";
@@ -154,10 +155,11 @@ export function ModelBoard({ title, cards, whiteboards: saved, like, draw, start
       },
       clear: () => {
         const { localShowing: keys, localInk: now } = localLive.current;
+        // As the pen's Clear: the writing goes, then any grids left (src/bank/mathsObjects.ts).
         const changed = keys.filter((k) => (now[k]?.length ?? 0) > 0);
         if (!changed.length) return;
         setLocalUndo((u) => [...u, ...changed.map((key) => ({ key, before: now[key] }))]);
-        setLocalInk((o) => ({ ...o, ...Object.fromEntries(changed.map((k) => [k, []])) }));
+        setLocalInk((o) => ({ ...o, ...Object.fromEntries(changed.map((k) => [k, cleared(now[k])])) }));
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

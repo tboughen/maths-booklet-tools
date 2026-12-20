@@ -67,6 +67,15 @@ export const headingSchema = z
       .boolean()
       .transform((v) => (v ? (true as const) : undefined))
       .optional(),
+    /**
+     * Two decimal places (money and exchange rates written as the question writes them): its decimals print to
+     * 2 places (1.9 prints 1.90, 820.6 prints 820.60) and whole numbers print whole (480 stays 480). Saved values
+     * are unchanged. Only true is saved.
+     */
+    twoPlaces: z
+      .boolean()
+      .transform((v) => (v ? (true as const) : undefined))
+      .optional(),
   })
   .strict();
 /** Typed powers become the saved form: "x²" is "x^2", "x³" is "x^3". */

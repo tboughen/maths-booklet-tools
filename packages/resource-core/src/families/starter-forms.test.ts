@@ -14,6 +14,8 @@ const hidden = (card: Card): string => {
     if (!x || typeof x !== "object") return;
     const o = x as Record<string, unknown>;
     if (o.type === "diagram") return;
+    // Model working in a working space (answers copy only) is not an answer: the starter form has no working space.
+    if (o.type === "space") return;
     if (typeof o.answer === "string" && o.answer) out.push(o.answer);
     Object.values(o).forEach(walk);
   };
@@ -40,6 +42,12 @@ const NO_FORM: Record<string, number[]> = {
   "elc2.take-away": [1],
   "elc2.how-many-more": [1, 2],
   "elc2.add-or-take": [1],
+  // NP15 (19 Dec 2026): level 1 circles direct or inverse for three situations; its card has no working space or help
+  // to take away, so the starter form is the card itself.
+  "np15.01-direct-or-inverse": [1],
+  // NP5 (19 Dec 2026): every NP5 family with a form changes every level's card (question and answer lines only, no
+  // working space, table or bar model). np5.11-recipe has no starter form: its recipe box alone is taller than a Year 7
+  // four-question slot. np5.09-compare-ratio level 3 (two groups and a claim) has a form but fits no Year 7 slot.
 };
 /** Levels where only some seeds have the form (np3.03 level 4: a line worth 0.05 an interval has 20 intervals). */
 const SOME_SEEDS: Record<string, number[]> = { "np3.03-number-line": [4] };
