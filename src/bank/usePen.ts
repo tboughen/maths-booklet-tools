@@ -9,7 +9,7 @@ import type { AnnotationSettings } from "./AnnotationLayer";
 import { PAPER_KEY, type PaperUndo } from "./inkGuide";
 import { newTracingPaper, nextLoupe, noMathsTools, type MathsTool, type MathsToolsState } from "./mathsToolsGeometry";
 import { loadPensSite, savePensSite } from "./penSync";
-import { cleared, GRID_DEFAULT_EVENT, gridSpecFrom } from "./mathsObjects";
+import { cleared, MATHS_DEFAULT_EVENT, thingFrom, type Thing } from "./mathsObjects";
 import type { SpotState } from "./Spotlight";
 import { currentPen, layerOf, localPensUpdated, pensFrom, readAnnotationPreferences, samePens, saveAnnotationPreferences, savedPens, sizeWidth, toolCursor, withTool, type AnnotationAction, type SavedPens, type AnnotationPreferences, type AnnotationState, type AnnotationTool, type Stroke } from "./annotations";
 
@@ -52,11 +52,15 @@ export function usePen(ink: AnnotationState, dispatch: (action: AnnotationAction
       setPrefs(p => pensFrom(pens, p));
     };
     window.addEventListener(PENS_CHANGED, changed);
-    // A grid's card: Use as my default (kept with the pens, so it follows the sign-in).
-    const gridDefault = (e: Event) => { const grid = gridSpecFrom((e as CustomEvent<unknown>).detail); if (grid) setPrefs(p => ({ ...p, grid })); };
-    window.addEventListener(GRID_DEFAULT_EVENT, gridDefault);
+    // A maths object's card or menu: Use as my default (kept with the pens, so it follows the sign-in).
+    const gridDefault = (e: Event) => {
+      const sent = (e as CustomEvent<Thing>).detail, thing = sent && thingFrom(sent.kind, sent.spec);
+      if (!thing) return;
+      setPrefs(p => thing.kind === "grid" ? { ...p, grid: thing.spec } : { ...p, maths: { ...p.maths, [thing.kind]: thing.spec } });
+    };
+    window.addEventListener(MATHS_DEFAULT_EVENT, gridDefault);
     window.addEventListener("pagehide", flush);
-    return () => { live = false; window.removeEventListener(PENS_CHANGED, changed); window.removeEventListener(GRID_DEFAULT_EVENT, gridDefault); window.removeEventListener("pagehide", flush); flush(); };
+    return () => { live = false; window.removeEventListener(PENS_CHANGED, changed); window.removeEventListener(MATHS_DEFAULT_EVENT, gridDefault); window.removeEventListener("pagehide", flush); flush(); };
   }, [flush]);
   useEffect(() => {
     if (samePens(prefs, saved.current.prefs)) { saveAnnotationPreferences(prefs, saved.current.updated); return; }

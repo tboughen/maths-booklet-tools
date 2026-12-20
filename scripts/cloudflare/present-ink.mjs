@@ -17,9 +17,16 @@ export async function teacherFolder(email) {
 const objectKey = (folder, cls, build) => `${inkPrefix}${folder}/${cls}/${encodeURIComponent(build)}.json`;
 
 const finite = (v) => typeof v === 'number' && Number.isFinite(v);
-const soundObject = (o) => !!o && typeof o === 'object' && o.kind === 'grid' && Array.isArray(o.origin) && o.origin.length === 2 && o.origin.every(finite)
-  && !!o.spec && typeof o.spec === 'object' && ['xMin', 'xMax', 'yMin', 'yMax', 'step'].every(k => finite(o.spec[k])) && ['1cm', '5mm', '2mm', 'none'].includes(o.spec.grid)
-  && typeof o.spec.axes === 'boolean' && ['O', '0'].includes(o.spec.origin);
+// A coordinate grid's settings in full; the other maths objects' small flat settings (src/bank/mathsKinds.ts), which
+// the page checks in full before it draws them.
+/** The maths objects other than the grid (src/bank/mathsKinds.ts); each keeps a flat spec. */
+export const objectKinds = ['line', 'paper', 'table', 'bar', 'venn'];
+const flatSpec = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length <= 12
+  && Object.entries(o).every(([k, v]) => /^[a-zA-Z]{1,16}$/.test(k) && (typeof v === 'boolean' || finite(v) || (typeof v === 'string' && v.length <= 16)));
+const soundObject = (o) => !!o && typeof o === 'object' && Array.isArray(o.origin) && o.origin.length === 2 && o.origin.every(finite)
+  && (objectKinds.includes(o.kind) ? flatSpec(o.spec) : o.kind === 'grid' && soundGrid(o.spec));
+const soundGrid = (spec) => !!spec && typeof spec === 'object' && ['xMin', 'xMax', 'yMin', 'yMax', 'step'].every(k => finite(spec[k])) && ['1cm', '5mm', '2mm', 'none'].includes(spec.grid)
+  && typeof spec.axes === 'boolean' && ['O', '0'].includes(spec.origin);
 
 /** A saved record is sound when it has the shape Present writes (presentStore.ts). */
 export function soundRecord(record) {
