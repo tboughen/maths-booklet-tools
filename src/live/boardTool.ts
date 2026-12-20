@@ -12,6 +12,8 @@ export type BoardTool<S, V> = {
   wideSetup?: boolean;
   /** What the class has seen, rebuilt from a saved view (anything odd starts again). */
   startView: (setup: S, saved: unknown) => V;
+  /** What is saved with the class's ink, when part of the view is for this lesson only (the nets' build mode). */
+  saveView?: (view: V) => unknown;
   /** What the class has seen after Set up changes the setup: keep what still makes sense. */
   keepView: (next: S, before: S, view: V) => V;
   /** The tool: it draws its stage and hands the board its frame (drawing, size and steps). */

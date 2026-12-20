@@ -70,14 +70,14 @@ export function LiveBoard({ title, url, saved, onView, question, ink, inPage = f
   const report = useRef(onView);
   report.current = onView;
   useEffect(() => {
-    report.current?.({ href, [state.tool]: view });
-  }, [href, view, state.tool]);
+    report.current?.({ href, [state.tool]: tool.saveView ? tool.saveView(view) : view });
+  }, [href, view, state.tool, tool]);
 
   const ask = state.ask;
   /** A new setup from Set up (or the tool itself): what the class has seen is kept where it still fits. */
   const changeSetup = (next: unknown, nextView?: unknown) => {
     const before = state.setup;
-    setState({ ...state, setup: next } as BoardState);
+    setState((st) => ({ ...st, setup: next }) as BoardState);
     setView((v: unknown) => (nextView !== undefined ? nextView : tool.keepView(next, before, v)));
   };
   const changeAsk = (a: string) => {

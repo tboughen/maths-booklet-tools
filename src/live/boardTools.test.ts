@@ -36,4 +36,9 @@ describe("board tools", () => {
       expect(tool.keepView(setup, setup, fresh)).toEqual(fresh);
     }
   });
+  it("never saves the nets' build mode with the class's ink", () => {
+    const { setup } = startSetup("nets");
+    const view = { ...BOARD_TOOLS.nets.startView(setup as never, undefined), build: true };
+    expect(BOARD_TOOLS.nets.saveView?.(view)).not.toHaveProperty("build");
+  });
 });

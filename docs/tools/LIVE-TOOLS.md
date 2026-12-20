@@ -78,7 +78,8 @@ answers red.
 9. **One idea per tool, one tool per topic.** A tool shows one relationship. A new question type in the same topic is
    an option in Set up (two graphs crossing is an option on the graph tools), not a new tool.
 10. **At most three controls in Set up** beyond the table's range and Fit (sliders or one picker). More means two
-    tools. The predict question box is the board's own and doesn't count.
+    tools. The predict question box is the board's own and doesn't count. Relative frequency (18 Dec) predates this
+    rule and has more; it is trimmed only if Tim's hand check finds Set up crowded.
 11. **Everything is a step.** Each step shows one thing; `Step back` undoes exactly one; the clicker keys step it.
 12. **The address is the setup.** Set up only changes plain named values in the address (`m=2&c=1`), so a question
     engine family can link to the tool set up for its question. Missing or broken values fall back to the tool's
@@ -100,8 +101,8 @@ in a list until then.
 
 ## Build contract
 
-Every Teaching tool is one folder in `src/live/<id>/`, and the board (`LiveBoard.tsx`), the Live tools page, Home, the
-top bar and Present never name a tool:
+Every Teaching tool is one folder in `src/live/<id>/`, and the board (`LiveBoard.tsx`), Home, the top bar and Present
+never name a tool (the Live tools page names only the two games, which have screens of their own):
 
 - **`src/live/liveToolList.ts`** lists every tool once: id, group (`teaching` or `games`), name, short line, the V3.1
   scheme units it serves (`units`, school.json codes) and the matching Diagram builder tool (`diagram`). It imports
@@ -111,7 +112,7 @@ top bar and Present never name a tool:
 - **The tool** (`BoardTool` in `src/live/boardTool.ts`, listed in `boardTools.ts`): `startView` (what the class has
   seen, rebuilt from a saved view), `keepView` (after Set up changes the setup), `Tool` (draws the stage and hands the
   board a `LiveFrame`: drawing, fixed size, steps) and `Setup` (the Set up card). Optional `setupLabel` and
-  `wideSetup`.
+  `wideSetup`, and `saveView` when part of the view is for this lesson only (the nets' build mode is never saved).
 - A saved view is `{ href, <tool id>: view }`, kept with the class's ink (Present, `live-…` keys).
 
 `boardTools.test.ts` checks that every Teaching tool has a board tool, that each starting setup round-trips through its
@@ -290,6 +291,6 @@ a tool.
 - The pen draws over the tool. That ink is kept with the class's ink for the build under its own key (`live-…`,
   `liveInkSide` in `src/library/present/teacherNotes.ts`) and saved to the site like page ink
   (`scripts/cloudflare/present-ink.mjs` accepts those keys). What the class saw (the board's address and step) is
-  saved in the same record under `live` (`{ "live-…": { href, graph | nets } }`), so the tool reopens where the class
+  saved in the same record under `live` (`{ "live-…": { href, <tool id>: view } }`), so the tool reopens where the class
   left it. A view whose address is over 20,000 characters (a huge built net) is left out of the save. Changing the
   table's range keeps each value with its own x.
