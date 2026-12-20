@@ -8,7 +8,7 @@ import { FavouriteStar } from "./FavouriteStar";
 import { ToolFinder } from "./ToolFinder";
 import { finderKeys, focusLeft, useFinderDismiss } from "./toolFinderBehaviour";
 import { useFavouriteToolList } from "./favouriteTools";
-import { catalogue, isNew, searchTool, strands, type StrandId } from "./toolCatalogue";
+import { byFamily, catalogue, isNew, searchTool, strands, type StrandId } from "./toolCatalogue";
 import { HOUSE_STYLES, HOUSE_STYLE_NAMES, LINE_WEIGHTS, LINE_WEIGHT_NAMES, type HouseStyle, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { EXAMPLE_PARAM, previewUrl } from "../examples/examplePreviews";
 import { searchExamples, type ExampleIndexEntry } from "../examples/galleryTools";
@@ -59,7 +59,7 @@ function useExampleIndex(wanted: boolean) {
 }
 
 
-/** The Diagram builder page: every diagram tool as a picture, grouped by GCSE strand. */
+/** The Diagram builder page: every diagram tool as a picture, grouped by GCSE strand and then by family. */
 export function DiagramBuilder() {
   const [search, setSearch] = useState("");
   const [strand, setStrand] = useState<StrandId | "all">("all");
@@ -294,9 +294,15 @@ export function DiagramBuilder() {
           return (
             <section key={s.id} className="tool-strand" aria-labelledby={`strand-${s.id}`}>
               <h2 id={`strand-${s.id}`}>{s.name}<small>{list.length} {list.length === 1 ? "tool" : "tools"}</small></h2>
-              {view === "topics"
-                ? <div className="tool-topic-grid">{list.map((r) => topicRow(r.tool))}</div>
-                : <div className="tool-grid">{list.map((r) => tile(r.tool, r.matched, "strand"))}</div>}
+              {/* Each family under a small heading, so a long strand scans by heading (toolCatalogue.ts). */}
+              {byFamily(s.id, list.map((r) => ({ ...r, id: r.tool.id }))).map((f) => (
+                <div key={f.id} className="tool-family" role="group" aria-labelledby={`family-${f.id}`}>
+                  <h3 id={`family-${f.id}`} className="tool-family-name">{f.name}</h3>
+                  {view === "topics"
+                    ? <div className="tool-topic-grid">{f.list.map((r) => topicRow(r.tool))}</div>
+                    : <div className="tool-grid">{f.list.map((r) => tile(r.tool, r.matched, "strand"))}</div>}
+                </div>
+              ))}
             </section>
           );
         })}
