@@ -365,7 +365,9 @@ export const singleBracketFractions: QuestionFamily<SingleValues> = {
       if (help === "full") items.push(text("Write the top and the bottom as products (factorise where you can), then cancel."));
       items.push(partLine("Top", v.top), partLine("Bottom", v.bottom));
     }
-    items.push(working(help === "none" ? 16 : 10), answerLine(m(simplifyAnswer(v)), "", ""));
+    const ans = simplifyAnswer(v);
+    // The words "does not simplify" stay plain text: m() would set them as italic maths letters.
+    items.push(working(help === "none" ? 16 : 10), answerLine(ans === "does not simplify" ? ans : m(ans), "", ""));
     return card(items);
   },
   checkTemplate: checkA4Template,
