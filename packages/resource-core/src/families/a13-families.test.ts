@@ -31,7 +31,7 @@ const FAMILIES: [QuestionFamily<unknown>, number[], number][] = [
   [identityOrEquation as QuestionFamily<unknown>, [300, 120, 1500], 0.15], // level 2: x(x ± 1..9), each true or one of three slips
   [identities as QuestionFamily<unknown>, [500, 500, 500, 500], 0.15],
   // A13.17 statements have no numbers to change below level 4: every true sum, product and square the level holds.
-  [proofs as QuestionFamily<unknown>, [23, 20, 21, 150], 0.15],
+  [proofs as QuestionFamily<unknown>, [28, 24, 27, 150], 0.15],
   [singleBracketFractions as QuestionFamily<unknown>, [2500, 2500, 800, 1100, 1300, 1100], 0.15],
 ];
 const TEMPLATES: Card[] = (["full", "frame", "none"] as const).flatMap((help) =>

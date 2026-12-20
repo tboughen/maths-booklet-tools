@@ -8,10 +8,10 @@ import { renderBooklet } from "../booklet-render";
 import { styles } from "../style";
 import { evaluate } from "./a4-formulae";
 import { oneCardBooklet } from "./family-fit";
-import { claimsOf, proofPoly, proofs, type ProofValues } from "./a13-proofs";
+import { claimsFor, holds, proofForm, proofPoly, proofs, type ProofValues } from "./a13-proofs";
 import { simplifyFraction } from "./a13-fractions";
 import { subjectTwice } from "./a13-formulae";
-import { singleBracketFractions, sidePoly, type SingleValues } from "./a13-single-bracket";
+import { sameParts, singleBracketFractions, sidePoly, type SingleValues } from "./a13-single-bracket";
 import { SIMPLIFY_V1 } from "./a13-15-fixtures";
 
 const tpl = (help: string) => ({ title: "", items: [], help, form: "card" }) as unknown as Card;
@@ -25,33 +25,60 @@ type Line = { type: string; prefix?: string; answer?: string; blanks?: { answer:
 const lines = (card: Card) => card.items as unknown as Line[];
 
 describe("a13.17-proofs", () => {
+  const valueOf = (v: Pick<ProofValues, "op" | "nums">, n: number) => {
+    const xs = v.nums.map(([p, q]) => p * n + q);
+    return v.op === "sum" ? xs.reduce((s, x) => s + x, 0) : v.op === "product" ? xs[0] * xs[1] : v.op === "square" ? xs[0] ** 2
+      : v.op === "diff" ? xs[0] ** 2 - xs[1] ** 2 : xs.reduce((s, x) => s + x * x, 0);
+  };
+  const g = (a: number, b: number): number => (b === 0 ? Math.abs(a) : g(b, a % b));
+  const seen = new Map<string, ProofValues>();
+  for (let level = 1; level <= 4; level++) for (let i = 0; i < 3000; i++) {
+    const q = makeQuestion(proofs, level, `true${level}-${i}`);
+    seen.set(proofs.key(q.values), q.values);
+  }
+
   it("every statement any level makes is true for every integer n from −300 to 300 (brute force)", () => {
-    const seen = new Map<string, ProofValues>();
-    for (let level = 1; level <= 4; level++) for (let i = 0; i < 3000; i++) {
-      const q = makeQuestion(proofs, level, `true${level}-${i}`);
-      seen.set(proofs.key(q.values), q.values);
-    }
-    expect(seen.size).toBeGreaterThan(150);
-    for (const v of seen.values()) {
-      for (let n = -300; n <= 300; n++) {
-        const xs = v.nums.map(([p, q]) => p * n + q);
-        const value = v.op === "sum" ? xs.reduce((s, x) => s + x, 0) : v.op === "product" ? xs[0] * xs[1] : v.op === "square" ? xs[0] ** 2
-          : v.op === "diff" ? xs[0] ** 2 - xs[1] ** 2 : xs.reduce((s, x) => s + x * x, 0);
-        const r = ((value % v.k) + v.k) % v.k;
-        const want = v.claim === "multiple" ? 0 : v.claim === "less" ? v.k - 1 : 1;
-        if (r !== want) throw new Error(`${proofs.key(v)} is false at n = ${n}`);
-      }
+    expect(seen.size).toBeGreaterThan(250);
+    for (const v of seen.values()) for (let n = -300; n <= 300; n++) {
+      if (!holds(v.claim, v.k, valueOf(v, n))) throw new Error(`${proofs.key(v)} is false at n = ${n}`);
     }
   });
 
-  it("every claim is proved by the coefficients (the pupil's factorised line)", () => {
-    for (let level = 1; level <= 4; level++) for (let i = 0; i < 400; i++) {
-      const v = makeQuestion(proofs, level, `alg${level}-${i}`).values;
-      const p = proofPoly(v);
-      const shifted = [...p];
-      shifted[0] = (shifted[0] ?? 0) + (v.claim === "multiple" ? 0 : v.claim === "less" ? 1 : -1);
-      for (const c of shifted) expect(Math.abs(c % v.k)).toBe(0);
-      expect(claimsOf(p)).toContainEqual({ claim: v.claim, k: v.k });
+  it("every claim is the strongest: k is the gcd of the values (less the 1 or 2) over n from −200 to 200", () => {
+    for (const v of seen.values()) {
+      const off = v.claim === "multiple" ? 0 : v.claim === "less" ? -1 : v.claim === "more2" ? 2 : 1;
+      let k = 0, kUp = 0;
+      for (let n = -200; n <= 200; n++) { k = g(k, valueOf(v, n) - off); kUp = g(kUp, valueOf(v, n) + 1); }
+      if (v.claim === "odd") {
+        // Odd, and not 1 more or 1 less than a multiple of 4 or more; never from parity alone.
+        expect([k, kUp], proofs.key(v)).toEqual([2, 2]);
+        expect(v.nums.every(([p]) => p % 2 === 0), proofs.key(v)).toBe(false);
+      } else expect(k, proofs.key(v)).toBe(v.k);
+      if (v.claim === "multiple" && v.k === 2) expect(v.nums.every(([p]) => p % 2 === 0)).toBe(false);
+    }
+  });
+
+  it("the review's cases: strongest claims, trivial and parity-only claims refused", () => {
+    const claims = (op: ProofValues["op"], nums: [number, number][]) => claimsFor({ op, nums });
+    expect(claims("product", [[2, 0], [2, 2]])).toEqual([{ claim: "multiple", k: 8 }]);
+    expect(claims("product", [[2, 0], [2, 6]])).toEqual([{ claim: "multiple", k: 8 }]);
+    expect(claims("product", [[2, 0], [2, 10]])).toEqual([{ claim: "multiple", k: 8 }]);
+    expect(claims("product", [[3, 0], [3, 3]])).toEqual([{ claim: "multiple", k: 18 }]);
+    expect(claims("product", [[4, 0], [4, 4]])).toEqual([{ claim: "multiple", k: 32 }]);
+    // 2n × (2n + 4) is a multiple of 4 because each number is even: refused.
+    expect(claims("product", [[2, 0], [2, 4]])).toEqual([]);
+    // The sum of two consecutive multiples of 5 is a multiple of 5 anyway; it is odd.
+    expect(claims("sum", [[5, 0], [5, 5]])).toEqual([{ claim: "odd", k: 2 }]);
+    // Sums of squares of two consecutive odd numbers: not "even" (parity alone) but 2 more than a multiple of 8.
+    expect(claims("sumSquares", [[2, 1], [2, 3]])).toEqual([{ claim: "more2", k: 8 }]);
+    expect(claims("sum", [[2, 1], [2, 3], [2, 5]])).toEqual([{ claim: "multiple", k: 3 }]);
+  });
+
+  it("every claim is shown by the pupil's factorised line", () => {
+    for (const v of seen.values()) {
+      const f = proofForm(proofPoly(v), v.claim, v.k);
+      expect(f, proofs.key(v)).not.toBeNull();
+      expect(claimsFor(v)).toContainEqual({ claim: v.claim, k: v.k });
     }
   });
 
@@ -59,28 +86,40 @@ describe("a13.17-proofs", () => {
     const three = { op: "sum", nums: [[1, 0], [1, 1], [1, 2]], words: "the sum of any three consecutive integers", claim: "multiple", k: 3 } as ProofValues;
     expect(proofs.answer(three)).toBe("3(*n* + 1)");
     expect(proofs.check(three)).toBe("3(*n* + 1)");
-    const odd = { op: "sum", nums: [[2, 1], [2, 3], [2, 5]], words: "the sum of any three consecutive odd numbers", claim: "odd", k: 2 } as ProofValues;
-    expect(proofs.answer(odd)).toBe("2(3*n* + 4) + 1");
-    const square = { op: "square", nums: [[2, 1]], words: "the square of any odd number", claim: "more", k: 4 } as ProofValues;
-    expect(proofs.answer(square)).toBe("4(*n*^2 + *n*) + 1");
-    const product = { op: "product", nums: [[2, 1], [2, 3]], words: "the product of any two consecutive odd numbers", claim: "odd", k: 2 } as ProofValues;
-    expect(proofs.answer(product)).toBe("2(2*n*^2 + 4*n* + 1) + 1");
+    const square = { op: "square", nums: [[2, 1]], words: "the square of any odd number", claim: "more", k: 8 } as ProofValues;
+    expect(proofs.answer(square)).toBe("4*n*(*n* + 1) + 1");
+    expect(proofs.check(square)).toBe("4*n*(*n* + 1) + 1");
+    const evens = { op: "product", nums: [[2, 0], [2, 2]], words: "the product of any two consecutive even numbers", claim: "multiple", k: 8 } as ProofValues;
+    expect(proofs.answer(evens)).toBe("4*n*(*n* + 1)");
+    const product = { op: "product", nums: [[2, 1], [2, 3]], words: "the product of any two consecutive odd numbers", claim: "less", k: 4 } as ProofValues;
+    expect(proofs.answer(product)).toBe("4(*n*^2 + 2*n* + 1) − 1");
     const given = { op: "diff", nums: [[1, 5], [1, 1]], words: "", claim: "multiple", k: 8 } as ProofValues;
     expect(proofs.answer(given)).toBe("8(*n* + 3)");
     expect(proofs.problems(given, 4)).toEqual([]);
     const eight = { op: "diff", nums: [[2, 1], [2, -1]], words: "", claim: "multiple", k: 8 } as ProofValues;
     expect(proofs.answer(eight)).toBe("8 × *n*");
-    // A false claim is refused by the check: n(n + 1) + 1 is odd, never a multiple of 3.
+    // A false claim is refused by the check; a true but weaker one too.
     expect(proofs.check({ ...three, claim: "multiple", k: 2 })).toMatch(/false when n/);
-    expect(proofs.problems({ ...three, claim: "multiple", k: 6 }, 1)).toContain("The claim is what the expanded coefficients prove.");
+    expect(proofs.check({ ...square, k: 4 })).toBe("not the strongest claim");
+    expect(proofs.problems({ ...square, k: 4 }, 3)).toContain("The claim is the strongest true one, not trivial, and shown by the factorised line.");
   });
 
-  it("full help: steps, Numbers, Sum and the factor line, every blank a hidden answer (red on answers, blank on pupil)", () => {
+  it("levels 1 to 3 say 'Prove algebraically'; level 4 'Prove that'", () => {
+    for (let level = 1; level <= 4; level++) {
+      const q = makeQuestion(proofs, level, `stem${level}`, { template: tpl("none") });
+      expect((q.card.items[0] as unknown as { text: string }).text).toMatch(level < 4 ? /^Prove algebraically that / : /^Prove that /);
+    }
+  });
+
+  it("full help: steps, Numbers, where n is an integer, Sum and the factor line, every blank a hidden answer", () => {
     for (let level = 1; level <= 4; level++) for (let i = 0; i < 3; i++) {
       const q = makeQuestion(proofs, level, `help${level}-${i}`, { template: tpl("full") });
       const L = lines(q.card).filter((x) => x.type === "answerLine");
       expect(L.every((x) => (x.answer ?? "") !== "")).toBe(true);
-      if (level < 4) expect(L.some((x) => /^Numbers?:$/.test(x.prefix ?? ""))).toBe(true);
+      if (level < 4) {
+        expect(L.some((x) => /^Numbers?:$/.test(x.prefix ?? ""))).toBe(true);
+        expect(L.find((x) => x.prefix === "where")?.answer).toBe("*n* is an integer");
+      }
       expect(L.some((x) => /^= \d+(\(| ×)$/.test(x.prefix ?? ""))).toBe(true);
       expect(lines(q.card).filter((x) => x.type === "steps")).toHaveLength(4);
       const marks = redMarks(q.card);
@@ -89,15 +128,18 @@ describe("a13.17-proofs", () => {
     }
   });
 
-  it("frame help drops the steps and the factor; none keeps the = line and the conclusion", () => {
+  it("frame help drops the steps and the factor; none keeps the = line, the conclusion and model working", () => {
     for (let level = 1; level <= 4; level++) {
       const frame = makeQuestion(proofs, level, `fr${level}`, { template: tpl("frame") });
       expect(lines(frame.card).some((x) => x.type === "steps")).toBe(false);
       expect(lines(frame.card).some((x) => x.prefix === "=" && x.answer === frame.answer)).toBe(true);
+      if (level < 4) expect(lines(frame.card).some((x) => x.prefix === "where")).toBe(true);
       const none = makeQuestion(proofs, level, `fr${level}`, { template: tpl("none") });
       const L = lines(none.card).filter((x) => x.type === "answerLine");
       expect(L).toHaveLength(3);
       expect(L[0]).toMatchObject({ prefix: "=", answer: none.answer });
+      const model = lines(none.card).find((x) => x.type === "space")?.answer ?? "";
+      if (level < 4) expect(model).toMatch(/where \*n\* is an integer/);
       expect(redMarks(none.card).pupil).toBe(0);
     }
   });
@@ -209,22 +251,45 @@ describe("a13.14-single-bracket-fractions", () => {
     }
   });
 
-  it("help frames: full gives the factor, frame hides both blanks; hidden answers red on answers only", () => {
-    for (let level = 3; level <= 6; level++) for (let i = 0; i < 6; i++) {
-      const full = makeQuestion(singleBracketFractions, level, `h${level}-${i}`, { template: tpl("full") });
-      if (full.answer === "does not simplify") continue;
-      const fullLines = lines(full.card).filter((x) => /^(Top|Bottom) = /.test(x.prefix ?? ""));
-      expect(fullLines.length).toBeGreaterThan(0);
-      for (const l of fullLines) expect(l.answer).not.toBe("");
-      const frame = makeQuestion(singleBracketFractions, level, `h${level}-${i}`, { template: tpl("frame") });
-      const frames = lines(frame.card).filter((x) => x.blanks);
-      expect(frames).toHaveLength(fullLines.length);
-      for (const f of frames) for (const b of f.blanks ?? []) expect(b.answer).not.toBe("");
-      for (const c of [full.card, frame.card]) {
-        const marks = redMarks(c);
-        expect(marks.pupil).toBe(0);
-        expect(marks.answers).toBeGreaterThan(0);
+  it("help: full and frame print Top and Bottom on EVERY simplify card (even 'does not simplify'), answers red on answers only", () => {
+    for (let level = 3; level <= 6; level++) for (let i = 0; i < 40; i++) {
+      for (const help of ["full", "frame"]) {
+        const q = makeQuestion(singleBracketFractions, level, `h${level}-${i}`, { template: tpl(help) });
+        const parts = lines(q.card).filter((x) => /^(Top|Bottom) =$/.test(x.prefix ?? ""));
+        expect(parts.map((x) => x.prefix)).toEqual(["Top =", "Bottom ="]);
+        for (const l of parts) expect(l.answer).not.toBe("");
+        if (i < 4) {
+          const marks = redMarks(q.card);
+          expect(marks.pupil).toBe(0);
+          expect(marks.answers).toBeGreaterThan(0);
+        }
+      }
+      const none = makeQuestion(singleBracketFractions, level, `h${level}-${i}`, { template: tpl("none") });
+      expect(lines(none.card).some((x) => /^(Top|Bottom) =$/.test(x.prefix ?? ""))).toBe(false);
+    }
+  });
+
+  it("no fraction at any level has a top equal to its bottom or minus it", () => {
+    const at = (p: number[], x: number) => p.reduce((s, c, k) => s + c * x ** k, 0);
+    for (let level = 1; level <= 6; level++) for (let i = 0; i < 2000; i++) {
+      const v = makeQuestion(singleBracketFractions, level, `g${level}-${i}`).values as SingleValues;
+      for (const f of v.kind === "simplify" ? [v] : v.items) {
+        expect(sameParts(f), JSON.stringify(f)).toBe(false);
+        const t = sidePoly(f.top), b = sidePoly(f.bottom);
+        const ratio = [2.5, 7.25, -3.5].map((x) => at(t, x) / at(b, x));
+        expect(ratio.every((r) => Math.abs(Math.abs(r) - 1) < 1e-9), JSON.stringify(f)).toBe(false);
       }
     }
+    expect(sameParts({ top: { c: 9, e: 0, br: [1, -6] }, bottom: { c: 9, e: 0, br: [1, -6] } })).toBe(true);
+  });
+
+  it("level 1: the hint's rule (whole top and whole bottom share a factor as written) gives every key", () => {
+    const c = (t: Partial<SingleValues & { kind: "cancel" }>["items"]) => singleBracketFractions.answer({ kind: "cancel", items: t! });
+    expect(c([
+      { top: { c: 3, e: 0, br: [1, 7], written: true }, bottom: { c: 15, e: 0, br: null } },
+      { top: { c: 1, e: 0, br: [1, -4] }, bottom: { c: 9, e: 0, br: [1, -4], written: true } },
+      { top: { c: 2, e: 0, br: [1, 4] }, bottom: { c: 6, e: 0, br: null } },
+      { top: { c: 1, e: 0, br: [1, 5] }, bottom: { c: 5, e: 0, br: null } },
+    ])).toBe("Yes, Yes, No, No");
   });
 });

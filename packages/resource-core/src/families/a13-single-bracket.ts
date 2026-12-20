@@ -19,10 +19,10 @@
  * question out at test values; "does not simplify" is checked by finding no common factor at all in the printed parts
  * (number, x, or a shared root found by trying every rational root).
  *
- * Card form: A4's (`help` full / frame / none, `form` card / part). Simplify levels: full help asks "Is the top a
- * product? Is the bottom a product?" and prints "Top = 4(____)" for each part that needs factorising (the factor given,
- * the bracket a hidden answer); frame prints "Top = ___(___)" with both blanks hidden answers; none prints working space
- * only. A part that is one bracket or a number already gets no line.
+ * Card form: A4's (`help` full / frame / none, `form` card / part). Simplify levels: full and frame print "Top = ____"
+ * and "Bottom = ____" on every card, each part written as a product (factorised into one bracket where it can be) as a
+ * hidden answer; full first says "Write the top and the bottom as products (factorise where you can), then cancel.";
+ * none prints working space only. No fraction at any level has a top equal to its bottom (or minus it).
  */
 import type { Card } from "../schema";
 import type { QuestionFamily } from "../engine/family";
@@ -191,7 +191,10 @@ function whichFrac(r: Random, which: string): Frac {
   const other = (): Side => (r.chance(0.5) ? bare(B) : num(k * r.int(1, 3)));
   if (which === "top") return { top: r.chance(0.75) ? sum(k) : sum(1, 1), bottom: other() };
   if (which === "bottom") return { top: r.chance(0.5) ? bare(B) : num(k), bottom: sum(k) };
-  if (which === "both") return r.chance(0.7) ? { top: sum(k), bottom: sum(j) } : { top: sum(1, 1), bottom: sum(k) };
+  // Different number factors on the top and the bottom (review 20 Dec 2026: never (9x − 54) over (9x − 54)).
+  let jj = j;
+  while (jj === k) jj = r.int(2, 9);
+  if (which === "both") return r.chance(0.7) ? { top: sum(k), bottom: sum(jj) } : { top: sum(1, 1), bottom: sum(k) };
   const [c, e] = r.pick([[k, 0], [1, 1], [k, 1]]);
   return r.chance(0.5) ? { top: { c, e, br: B, written: true }, bottom: bare(B) } : { top: bare(B), bottom: { c, e, br: B, written: true } };
 }
@@ -234,13 +237,17 @@ function drawSimplify(r: Random, level: number): { top: Side; bottom: Side; minu
 
 /* ---------- The card ---------- */
 
-/** "Top = 4(____)" (full: the factor given) or "Top = ___(___)" (frame), hidden answers; null for a part that needs none. */
-function factorLine(label: string, s: Side, full: boolean): Item | null {
-  if (!mustFactorise(sideText(s)) || !s.br) return null;
-  const lead = s.c === -1 && s.e === 0 ? "-" : productText({ c: s.c, e: s.e, br: null });
-  const inner = m(brInner(s.br, true));
-  if (full) return answerLine(inner, ")", `${label} = ${m(lead)}(`);
-  return { type: "answerLine", prefix: `${label} =`, suffix: ")", answer: "", inline: false, blanks: [{ before: "", answer: m(lead) }, { before: "(", answer: inner }] } as unknown as Item;
+/**
+ * "Top = ________": the part written as a product (factorised into one bracket where it can be: 4(x + 3), 2x(x − 3),
+ * −3(x − 2); else as it is: x + 3, 6) as a hidden answer. Every simplify card prints both lines (review 20 Dec 2026: a
+ * line only where a part factorises gave "does not simplify" away).
+ */
+const partLine = (label: string, s: Side): Item =>
+  ({ type: "answerLine", prefix: `${label} =`, suffix: "", answer: m(productText(s, true)), inline: false }) as unknown as Item;
+/** Fractions whose top is the bottom or minus the bottom (the answer 1 or −1), refused at every level. */
+export function sameParts(f: { top: Side; bottom: Side }): boolean {
+  const t = sidePoly(f.top), b = sidePoly(f.bottom);
+  return t.length === b.length && (t.every((c, i) => c === b[i]) || t.every((c, i) => c === -b[i]));
 }
 const besideLine = (answer: string): Item => ({ type: "answerLine", prefix: "", suffix: "", answer, inline: false, beside: true }) as unknown as Item;
 
@@ -270,6 +277,7 @@ export const singleBracketFractions: QuestionFamily<SingleValues> = {
   },
   problems(v, level) {
     const out: string[] = [];
+    if ((v.kind === "simplify" ? [v] : v.items).some(sameParts)) out.push("No fraction has a top equal to its bottom (or minus it).");
     if (v.kind !== LEVEL_KIND[level]) out.push(`Level ${level} is a ${LEVEL_KIND[level]} question.`);
     if (v.kind === "cancel" || v.kind === "which") {
       const texts = v.items.map(fracText);
@@ -344,8 +352,8 @@ export const singleBracketFractions: QuestionFamily<SingleValues> = {
     if (v.kind === "cancel" || v.kind === "which") {
       const items: Item[] = [];
       if (!part) items.push(text(v.kind === "cancel" ? "Can you cancel a common factor as it is written? Write Yes or No." : "Which part must you factorise before cancelling? Write top, bottom, both or neither."));
-      if (help === "full") items.push(text(v.kind === "cancel" ? "Yes only when the whole top and the whole bottom are products with a factor in common." : "A part with terms added that share a factor must be factorised."));
-      if (help === "frame") items.push(text(v.kind === "cancel" ? "Is the top a product? Is the bottom a product?" : "Look for terms added that share a factor."));
+      if (help === "full") items.push(text(v.kind === "cancel" ? "Yes only when the whole top and the whole bottom share a factor as written. Terms added, such as 2x + 8, are one factor until you factorise." : "A part with terms added that share a factor must be factorised."));
+      if (help === "frame") items.push(text(v.kind === "cancel" ? "Look for a factor of the whole top that is also a factor of the whole bottom." : "Look for terms added that share a factor."));
       for (const f of v.items) {
         items.push(text(`${m(fracText(f))} :`), besideLine(v.kind === "cancel" ? (cancelsAsPrinted(f) ? "Yes" : "No") : WHICH(f)));
       }
@@ -353,10 +361,9 @@ export const singleBracketFractions: QuestionFamily<SingleValues> = {
     }
     const items: Item[] = [text(part ? m(simplifyQuestion(v)) : `Simplify fully, if you can. ${m(simplifyQuestion(v))}`)];
     if (help !== "none") {
-      const lines = [factorLine("Top", v.top, help === "full"), factorLine("Bottom", v.bottom, help === "full")].filter((x): x is Item => !!x);
-      // Full help always asks the questions first, so a card with no factor line does not give "does not simplify" away.
-      if (help === "full") items.push(text("Is the top a product? Is the bottom a product?"));
-      items.push(...lines);
+      // Full and frame: both parts' lines on every card, so the help never shows which cards simplify.
+      if (help === "full") items.push(text("Write the top and the bottom as products (factorise where you can), then cancel."));
+      items.push(partLine("Top", v.top), partLine("Bottom", v.bottom));
     }
     items.push(working(help === "none" ? 16 : 10), answerLine(m(simplifyAnswer(v)), "", ""));
     return card(items);
