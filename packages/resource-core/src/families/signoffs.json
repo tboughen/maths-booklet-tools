@@ -271,6 +271,23 @@
     },
     "forTim": []
   },
+  "a12.15-graph-shapes": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
+    },
+    "forTim": []
+  },
   "a13.01-expand-factorise": {
     "version": 1,
     "date": "2026-12-13",
@@ -1118,6 +1135,23 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-21"
+    },
+    "forTim": []
+  },
+  "a22.04-tan-graph": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 5,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
     },
     "forTim": []
   },
@@ -2228,6 +2262,23 @@
     },
     "forTim": []
   },
+  "gm14.07-tank-volume": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
+    },
+    "forTim": []
+  },
   "gm14.10-scale-factors": {
     "version": 2,
     "date": "2026-12-20",
@@ -2344,6 +2395,23 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-20"
+    },
+    "forTim": []
+  },
+  "gm17.13-cosine-rule-angle": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
     },
     "forTim": []
   },
@@ -4231,6 +4299,23 @@
     },
     "forTim": []
   },
+  "np15.02-proportion-graphs": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 2
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
+    },
+    "forTim": []
+  },
   "np15.03-proportion-formula": {
     "version": 1,
     "date": "2026-12-19",
@@ -5003,6 +5088,23 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-20"
+    },
+    "forTim": []
+  },
+  "np2.03-add-money": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 14,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
     },
     "forTim": []
   },

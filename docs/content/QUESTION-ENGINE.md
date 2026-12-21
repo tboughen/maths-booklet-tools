@@ -578,6 +578,21 @@ shadow links). Tests: `families/exam8-families.test.ts`. All 19 signed off (10 f
   New cross links: A11.07 to a11.06, A8.04 to a8.02, GM5.09 to gm13.01 (translation vectors), SP5.07 to sp5.06,
   GM14.08/GM14.11 to gm14.10.
 
+Batch 9 (21 Dec 2026): 6 more families, the last that suit a single-step family (the objectives left are mostly
+multi-step problems, proofs and iteration). Coverage on the same 4,601 parts went from 83.7% to 84.3% (86.6% counting
+shadow links). Tests: `families/exam9-families.test.ts`. All 6 signed off (4 first time, gm14.07 after one round of
+fixes, a12.15 after two).
+
+- `exam9-mixed.ts`: a12.15-graph-shapes, np15.02-proportion-graphs, a22.04-tan-graph, np2.03-add-money,
+  gm14.07-tank-volume, gm17.13-cosine-rule-angle.
+- Rules the reviews settled: exponential graphs (y = 2^x) are A22.01, later than A12.15, so graph-shape questions
+  stop at cubics and reciprocals; a sketched line stops clear of the axis arrowheads; fish tanks are never taller than
+  they are long; a three-quarters depth can end on a half centimetre, so a layer-counting check uses half-centimetre
+  layers. Graph coordinates are rounded to 4 decimal places (no float tails like 4.6000000000000005).
+- Shadows: 32 more links (2,120 in all), 3 levels corrected by an independent reviewer. New cross links: A5.02 to
+  a5.03, A12.14 to a12.15, SP7.06 to sp7.07, GM11.09 to gm11.08, NP9.10 to np9.11 (other cross candidates for A8.06,
+  NP10.04, A12.07 and A12.02 were all left out: bigger numbers or a different step).
+
 ## Levels on a Model board
 
 Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only
