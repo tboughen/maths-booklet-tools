@@ -140,10 +140,26 @@ jobs:
         run: npx playwright test --project=gates
         env:
           PLAYWRIGHT_CHANNEL: chromium
-      - name: Keep browser-gate traces
+      # The app repo is public, so failure uploads are public. Keep only screenshot comparisons and
+      # page snapshots: never traces, downloads, PDFs or pages that show Question Bank, papers or
+      # library content (licensed exam material and the private bank must stay gated).
+      - name: Keep browser-gate screenshots
         if: failure() && steps.plan.outputs.build == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: browser-gates
-          path: test-results
+          if-no-files-found: ignore
+          path: |
+            test-results/**/*-actual.png
+            test-results/**/*-expected.png
+            test-results/**/*-diff.png
+            test-results/**/error-context.md
+            !**/*question-bank*/**
+            !**/*paper*/**
+            !**/*assessment*/**
+            !**/*present*/**
+            !**/*library*/**
+            !**/*shadow*/**
+            !**/*.zip
+            !**/*.pdf
           retention-days: 7
