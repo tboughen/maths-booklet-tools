@@ -186,7 +186,7 @@
 }
 .ag-floating {
   position: fixed;
-  z-index: 90;
+  z-index: 35;
   width: min(300px, calc(100vw - 16px));
   box-sizing: border-box;
   padding: 14px;
