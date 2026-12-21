@@ -389,7 +389,7 @@ const trigOf = (fn: number, x: number) => [Math.sin, Math.cos, Math.tan][fn](x *
 function ctValue(v: CtValues): number {
   if (v.level === 1) return trigOf(v.fn, v.x);
   if (v.level === 2) return (v.a * Math.sin(v.x * DEG)) / Math.tan(v.z * DEG) + Math.cos(v.y * DEG);
-  return Math.sqrt((v.a * v.a * Math.sin(v.x * DEG)) / (v.b * Math.cos(v.y * DEG)));
+  return Math.sqrt(v.a * v.a + v.b * Math.sin(v.x * DEG) * Math.cos(v.y * DEG));
 }
 export const calculatorTrig = examFamily<CtValues>({
   id: "gm11.06-calculator-trig",
@@ -398,8 +398,8 @@ export const calculatorTrig = examFamily<CtValues>({
   title: "Sine, cosine and tangent on a calculator",
   levels: [
     { level: 1, name: "One value", adds: "sin, cos or tan of an angle on the calculator, to 3 significant figures." },
-    { level: 2, name: "A fraction", adds: "Work out the fraction first, then add: brackets round the top and the bottom on the calculator." },
-    { level: 3, name: "Under a square root", adds: "A square, a sine and a cosine under a square root: brackets on the calculator." },
+    { level: 2, name: "Several values", adds: "Divide before you add: 7 sin 51° ÷ tan 25° + cos 67°, keyed in that order." },
+    { level: 3, name: "Under a square root", adds: "A square, a sine and a cosine under a square root: close the bracket before =." },
   ],
   draw(r, level) {
     if (level === 1) return { level, fn: r.int(0, 2), x: r.int(5, 85), y: 0, z: 0, a: 0, b: 0 };
@@ -418,15 +418,15 @@ export const calculatorTrig = examFamily<CtValues>({
     const s = (x: number) => Math.cos((90 - x) * DEG), c = (x: number) => Math.sin((90 - x) * DEG), t = (x: number) => s(x) / c(x);
     if (v.level === 1) return sf3([s, c, t][v.fn](v.x));
     if (v.level === 2) return sf3((v.a * s(v.x)) / t(v.z) + c(v.y));
-    return sf3(Math.sqrt((v.a * v.a * s(v.x)) / (v.b * c(v.y))));
+    return sf3(Math.sqrt(v.a * v.a + v.b * s(v.x) * c(v.y)));
   },
   key: (v) => `${v.level}|${v.fn}|${v.x}|${v.y}|${v.z}|${v.a}|${v.b}`,
   features: (v): Features => ({ fn: v.level === 1 ? FN_NAMES[v.fn] : `level ${v.level}` }),
   show(v): Shown {
     const tail = "Give your answer correct to 3 significant figures.";
     if (v.level === 1) return { ask: `Use your calculator to work out ${FN_NAMES[v.fn]}${NB}${v.x}°. ${tail}`, answer: line(calculatorTrig.answer(v)) };
-    if (v.level === 2) return { before: [text(`Use your calculator to work out {${v.a}${NB}sin${NB}${v.x}°/tan${NB}${v.z}°} + cos${NB}${v.y}°`)], ask: tail, answer: line(calculatorTrig.answer(v)) };
-    return { before: [text(`Use your calculator to work out √({${v.a}²${NB}sin${NB}${v.x}°/${v.b}${NB}cos${NB}${v.y}°})`)], ask: tail, answer: line(calculatorTrig.answer(v)) };
+    if (v.level === 2) return { before: [text(`Use your calculator to work out ${v.a}${NB}sin${NB}${v.x}° ÷ tan${NB}${v.z}° + cos${NB}${v.y}°`)], ask: tail, answer: line(calculatorTrig.answer(v)) };
+    return { before: [text(`Use your calculator to work out √(${v.a}² + ${v.b}${NB}sin${NB}${v.x}° × cos${NB}${v.y}°)`)], ask: tail, answer: line(calculatorTrig.answer(v)) };
   },
 });
 
@@ -685,7 +685,7 @@ export const angleTypes = examFamily<AtValues>({
   show(v): Shown {
     if (v.level === 1) return { ask: `What type of angle is ${v.angles[0]}°?`, answer: line(angleTypes.answer(v)) };
     if (v.level === 2) {
-      const pic = diagram("angles", { figure: { type: "point", rays: [15, 15 + v.angles[0]] }, angles: [{ id: "s1", text: "x", state: "symbol" }], settings: { sizeMm: 45 } });
+      const pic = diagram("angles", { figure: { type: "point", rays: [15, 15 + v.angles[0]] }, angles: [{ id: "s1", text: "x", state: "symbol" }], settings: { notToScale: false, sizeMm: 45 } });
       return { before: [pic], ask: "What type of angle is the angle marked *x*?", answer: line(angleTypes.answer(v)) };
     }
     const word = ["acute", "", "obtuse", "reflex"][v.type];
