@@ -536,6 +536,27 @@ links). Tests: `families/exam6-families.test.ts`. All 25 signed off (17 first ti
   were left out, because no level puts a fraction in front of x. New cross links: NP13.10 to np13.11-percent-change and
   GM10.09 to gm10.12-pythagoras.
 
+Batch 7 (same day): 25 more families. Coverage on the same 4,601 parts went from 78.3% to 81.5% (83.2% counting shadow
+links). Tests: `families/exam7-families.test.ts`. All 25 signed off (13 first time, 10 after one round of fixes, 2 after
+two).
+
+- Number (`exam7-number.ts`): np9.07-subtract-mixed, np2.02-written-subtract, np5.10-mixing-ratio,
+  np16.11-surd-brackets, np13.05-percent-multiplier.
+- Algebra (`exam7-algebra.ts`): a22.01-exponential-graph, a18.04-circle-equation, a11.08-simultaneous-both,
+  a8.02-expand-simple, a10.01-integer-solutions, a12.04-parallel-lines, a15.05-nth-term-ax2b, a8.05-factorise-common.
+- Geometry and statistics (`exam7-geostats.ts`): sp8.02-time-series, gm14.05-composite-solid, gm3.04-polygon-symmetry,
+  sp11.02-histogram-draw, gm3.11-cuboid-surface, gm10.02-arc-length, sp5.04-set-notation, sp9.08-conditional,
+  sp10.04-iqr-list, gm14.04-volume-solids, gm17.12-cosine-rule-side, gm3.08-trapezium-area.
+- Rules the reviews settled: answers to 3 significant figures keep their zeros (8.60 cm, 30.0 cm); level descriptions
+  avoid characters the worksheet font lacks (superscript 4, the cube-root sign); labels passed to the Area tool are
+  plain text (it sets single letters in italic itself); a histogram for pupils to draw puts every class edge and every
+  frequency density on a 2 mm line (x axis 10 units or 25 units per 20 mm); contexts stay believable (pay rises 2% to
+  12%, whole-percentage sale reductions, weddings counted in a town, not one hotel); a set-notation question with B′
+  always has A and B sharing a member, and an A′ question prints no set B.
+- Shadows: 88 more links (2,023 in all), with 7 levels corrected by an independent reviewer from the worked solutions
+  (subtracting mixed numbers with and without an exchange, an obtuse cosine-rule angle). New cross links: A5.08 to
+  a5.09-use-rule and A20.03 to a20.02-composite-functions.
+
 ## Levels on a Model board
 
 Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only
