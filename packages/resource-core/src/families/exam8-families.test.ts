@@ -88,6 +88,7 @@ describe("Edexcel parts worked by hand", () => {
   const both = (id: string, v: unknown) => { const f = FAMILIES[id] as unknown as QuestionFamily<unknown>; return [f.answer(v), f.check(v)]; };
   it("number and algebra", () => {
     expect(both("a14.04-rearrange-factorise", { level: 1, a: 1, p: -3, q: 8, s: 1 })).toEqual(["*x* = −3 or *x* = 8", "*x* = −3 or *x* = 8"]); // NOV 2021 1H Q8: x² = 5x + 24
+    expect(both("a14.04-rearrange-factorise", { level: 2, a: 1, p: -6, q: -5, s: 1 })).toEqual(["*x* = −6 or *x* = −5", "*x* = −6 or *x* = −5"]); // x(x + 11) = −30
     expect(both("a19.01-complete-square", { level: 1, b: -6, c: 1 })).toEqual(["(*x* − 3)² − 8", "(*x* − 3)² − 8"]); // JUN 2019 1H Q19
     expect(both("a10.07-double-inequality", { level: 1, a: 1, b: 3, lo: -2, hi: 4, los: 1, his: 0, letter: 0 })).toEqual(["−5 < *x* ≤ 1", "−5 < *x* ≤ 1"]); // JUN 2019 2H Q1b
   });

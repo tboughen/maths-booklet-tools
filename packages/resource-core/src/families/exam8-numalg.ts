@@ -247,7 +247,7 @@ export const rearrangeFactorise = examFamily<RfValues>({
     if (v.level === 3 && gcdOf(v.p, v.s) !== 1) out.push("A fraction root (s x − p with no common factor).");
     const [, b, c] = rfCoeffs(v);
     if (b === 0 || c === 0) out.push("Three terms.");
-    if (v.level === 2 && (v.p + v.q) <= 0) out.push("x(x + k) with k positive (a positive bracket).");
+    if (v.level === 2 && v.p + v.q >= 0) out.push("x(x + k) with k positive (a positive bracket).");
     if (Math.abs(c) > 72) out.push("A small number term.");
     return out;
   },
@@ -263,8 +263,8 @@ export const rearrangeFactorise = examFamily<RfValues>({
   show(v): Shown {
     const [A, B, C] = rfCoeffs(v);
     if (v.level === 2) {
-      // x(x + k) = c with k = −B: x² + kx = −C.
-      return { ask: `Solve *x*(*x* + ${-B}) = ${signed(-C)}`, answer: line(rearrangeFactorise.answer(v)) };
+      // x² + Bx + C = 0 written x(x + B) = −C.
+      return { ask: `Solve *x*(*x* + ${B}) = ${signed(-C)}`, answer: line(rearrangeFactorise.answer(v)) };
     }
     const lead = A === 1 ? "*x*²" : `${A}*x*²`;
     const rhs = `${term(-B, "*x*", true)}${term(-C, "")}`;
