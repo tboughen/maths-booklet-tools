@@ -557,6 +557,27 @@ two).
   (subtracting mixed numbers with and without an exchange, an obtuse cosine-rule angle). New cross links: A5.08 to
   a5.09-use-rule and A20.03 to a20.02-composite-functions.
 
+Batch 8 (21 Dec 2026): 19 more families. Coverage on the same 4,601 parts went from 81.5% to 83.7% (85.6% counting
+shadow links). Tests: `families/exam8-families.test.ts`. All 19 signed off (10 first time, 8 after one round of fixes,
+1 after two).
+
+- Number and algebra (`exam8-numalg.ts`): np5.05-ratio-table, np2.01-written-add, np16.12-rationalise,
+  a14.04-rearrange-factorise, a21.01-quadratic-inequality, a11.09-derive-simultaneous, a19.01-complete-square,
+  a10.07-double-inequality, a14.09-fraction-quadratic.
+- Geometry and statistics (`exam8-geostats.ts`): a22.02-sin-graph, a22.03-cos-graph, sp8.03-compound-bar,
+  sp9.03-venn-sort, gm11.06-calculator-trig, gm3.13-paint-surface, gm17.10-sine-rule-angle, gm11.04-exact-trig,
+  gm1.07-angle-types, gm7.02-straight-line.
+- Rules the reviews settled: a blind solver catches a printed equation that disagrees with the values (a14.04 printed
+  x(x − k) for x(x + k)), so `check` must never be trusted to catch display bugs; stacked fractions set every letter in
+  italic, so trigonometry on a calculator is written flat with ÷; a value given "correct to 3 decimal places" keeps its
+  zeros (0.940) and an exact tenth prints as it is (0.5); trig graphs on 0 to 720 use 1 cm = 45° so every number is a
+  multiple of 90; GM11.04 is sin and cos only (tan is GM11.05); right-angled triangles in words are always ABC with the
+  right angle at B; a labelled angle a pupil only names (not measures) is marked "not accurately drawn"; paint problems
+  use sizes believable for each object, in half metres.
+- Shadows: 65 more links (2,088 in all), 2 levels corrected by an independent reviewer (angles named from a diagram).
+  New cross links: A11.07 to a11.06, A8.04 to a8.02, GM5.09 to gm13.01 (translation vectors), SP5.07 to sp5.06,
+  GM14.08/GM14.11 to gm14.10.
+
 ## Levels on a Model board
 
 Since 8 Dec 2026, Tim's rule is that every board tells the teacher which level a whiteboard is at. A board counts only
