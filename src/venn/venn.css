@@ -174,7 +174,7 @@
 }
 .vn-floating {
   position: fixed;
-  z-index: 120;
+  z-index: 35;
   width: 300px;
   max-width: calc(100vw - 24px);
   overflow: auto;
