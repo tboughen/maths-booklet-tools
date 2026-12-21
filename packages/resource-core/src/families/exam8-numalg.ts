@@ -46,7 +46,8 @@ export const ratioTable = examFamily<PropValues>({
     { level: 3, name: "How many?", adds: "6 tickets cost £15: how many tickets can you buy with £40? Find one first, then divide." },
   ],
   draw(r, level) {
-    const ctx = r.int(0, PROP_CTX.length - 1), [lo, hi] = PROP_CTX[ctx][2];
+    // Level 3 counts whole things, so never kg of apples there.
+    const ctx = level === 3 ? r.pick([0, 2, 3]) : r.int(0, PROP_CTX.length - 1), [lo, hi] = PROP_CTX[ctx][2];
     const unit = 5 * r.int(Math.ceil(lo / 5), Math.floor(hi / 5)), n1 = r.int(2, 9);
     if (level === 1) return { level, n1, unit, n2: n1 * r.int(2, 5), ctx };
     return { level, n1, unit, n2: r.int(2, 15), ctx };
@@ -57,6 +58,7 @@ export const ratioTable = examFamily<PropValues>({
     if (v.level >= 2 && v.n2 % v.n1 === 0) out.push("Not a whole-number multiple (needs one first).");
     if (v.level >= 2 && v.n1 % v.n2 === 0) out.push("Not a simple fraction of the first amount.");
     if (v.level === 3 && v.n2 < 4) out.push("At least four to buy.");
+    if (v.level === 3 && v.ctx === 1) out.push("Whole things to count at level 3.");
     return out;
   },
   answer: (v) => (v.level === 3 ? String(v.n2) : money(v.unit * v.n2)),
@@ -64,7 +66,7 @@ export const ratioTable = examFamily<PropValues>({
     const g = gcdOf(v.n1, v.n2), cost = v.unit * v.n1;
     if (v.level === 3) {
       // How many fit in the money: count up in steps of g items.
-      const money2 = v.unit * v.n2 + Math.floor(v.unit / 2);
+      const spend = v.unit * v.n2 + Math.floor(v.unit / 2), money2 = spend - (spend % 5); // the amount printed
       let n = 0;
       while ((cost / v.n1) * (n + g) <= money2) n += g;
       while ((cost / v.n1) * (n + 1) <= money2) n += 1;
@@ -363,6 +365,7 @@ export const deriveSimultaneous = examFamily<DsValues>({
     if (v.x === v.y) out.push("Two different prices.");
     if (v.a * v.d - v.b * v.c === 0) out.push("One solution.");
     if (v.d < 1 || v.c < 1) out.push("Positive numbers of each.");
+    if (v.level === 1 && v.d === v.b) out.push("Not already a shared coefficient (pupils must multiply).");
     if (v.level === 1 && v.c % v.a !== 0 && v.a % v.c !== 0 && v.d % v.b !== 0 && v.b % v.d !== 0) out.push("One equation multiplied is enough.");
     if (v.level >= 2) {
       const mult = (p: number, q: number) => p % q === 0 || q % p === 0;
@@ -536,7 +539,7 @@ export const fractionQuadratic = examFamily<FqValues>({
   levels: [
     { level: 1, name: "x + c/x = b", adds: "x + 6/x = 5: multiply by x, so x² − 5x + 6 = 0, x = 2 or x = 3." },
     { level: 2, name: "A bracket underneath", adds: "12/(x + 1) = x − 3: multiply by (x + 1), expand, make one side 0." },
-    { level: 3, name: "Two fractions", adds: "6/x + 4/(x + 2) = 1: multiply by x(x + 2), then factorise." },
+    { level: 3, name: "Two fractions", adds: "3/x + 2/(x + 4) = 1: multiply by x(x + 4), so x² − x − 12 = 0 = (x − 4)(x + 3)." },
   ],
   draw(r, level) {
     const p = r.int(-8, 8), q = r.int(-8, 8);

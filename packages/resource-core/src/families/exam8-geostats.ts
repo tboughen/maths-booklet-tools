@@ -22,7 +22,9 @@ const oneDp = (x: number) => (Math.round(x * 10) / 10).toFixed(1);
 const nearEdge1dp = (x: number) => Math.abs(((x * 10) % 1) - 0.5) < 0.05;
 const minus = (s: string) => s.replace(/^-/, "−");
 /** A decimal to 3 places with a true minus, as a calculator shows it rounded: 0.643, −0.5. */
-const dp3 = (x: number) => minus(String(Math.round(x * 1000) / 1000));
+/** A tenth is written exactly (0.5, −0.6); anything else to 3 decimal places with its zeros (0.940), as a calculator rounds it. */
+const exactTenth = (x: number) => Math.abs(x * 10 - Math.round(x * 10)) < 1e-9;
+const dp3 = (x: number) => minus(exactTenth(x) ? String(Math.round(x * 10) / 10) : x.toFixed(3));
 const deg = (x: number | string) => `${typeof x === "number" ? minus(String(x)) : x}°`;
 
 /* ------------------------------------------------------------------------------------------------------------ */
@@ -87,8 +89,8 @@ function trigGraph(fn: TrigFn, id: string, objective: string) {
     return join(zeros.map((x) => `${x}°`));
   }
   const graph = (lo: number, hi: number, sketch: boolean): Item => {
-    const per = (hi - lo) / 12;
-    const x = { negativeSquares: Math.round(-lo / per), positiveSquares: Math.round(hi / per), unitsPerSquare: per, labelEvery: 90 / per > 1 ? Math.round(90 / per) : 1 };
+    const per = hi - lo > 360 ? 45 : 30; // 1 cm = 30°, or 45° on 0 to 720, so every number is a multiple of 90
+    const x = { negativeSquares: Math.round(-lo / per), positiveSquares: Math.round(hi / per), unitsPerSquare: per, labelEvery: 90 / per };
     const y = { negativeSquares: 2, positiveSquares: 2, unitsPerSquare: 0.5 };
     return diagram("graph", { axes: { x, y }, grid: sketch ? "none" : "2mm", originLabel: "O", objects: [{ id: "f", kind: "function", equation: { family: "trig", fn, amplitude: 1, multiplier: 1, shift: 0, c: 0 }, from: lo, to: hi }] });
   };
@@ -168,7 +170,7 @@ function trigGraph(fn: TrigFn, id: string, objective: string) {
       const intro = text(`Here is the graph of ${eq} for 0${NB}≤${NB}*x*${NB}≤${NB}360.`);
       if (v.level === 2) {
         const s = f(v.a);
-        const given = `${F}${NB}${v.a}° = ${dp3(s)}${Number.isInteger(Math.round(s * 1e6) / 1e6 * 2) ? "" : " correct to 3 decimal places"}.`;
+        const given = `${F}${NB}${v.a}° = ${dp3(s)}${exactTenth(s) ? "" : " correct to 3 decimal places"}.`;
         if (v.kind <= 2) return { before: [intro, pic], ask: `${given} Use the graph to write down the value of ${F}${NB}${L2_ANGLE(v)}°.`, answer: line(fam.answer(v)) };
         if (v.kind === 3) return { before: [intro, pic], ask: `${given} Use the graph to find another value of *x* between 0 and 360 for which ${F}${NB}*x* = ${dp3(s)}.`, answer: line(fam.answer(v), "", "*x* =") };
         const [lo, hi] = fn === "sin" ? [180, 270] : [90, 180];
@@ -314,7 +316,7 @@ export const vennSort = examFamily<VsValues>({
   levels: [
     { level: 1, name: "How many in neither", adds: "Put both in the middle first, then A only, B only, and what is left is neither." },
     { level: 2, name: "A probability", adds: "Sort the information, then the probability of one region, such as only one of the two." },
-    { level: 3, name: "Work back to the middle", adds: "With neither given, both = A total + B total + neither − everyone." },
+    { level: 3, name: "Work back from the totals", adds: "Both = A total + B total + neither − everyone; or neither from both, A only and the B total." },
   ],
   draw(r, level) {
     const n = r.int(4, 12) * 5;
@@ -356,9 +358,9 @@ export const vennSort = examFamily<VsValues>({
       regions: [],
       widthCm: 8.5,
     });
-    const venn = text(`You may use the Venn diagram to help you. ξ = all ${v.n} ${c.people}, ${c.letters[0]} = those who ${c.A}, ${c.letters[1]} = those who ${c.B}.`);
+    const venn = text(`You may use the Venn diagram to help you. ξ${NB}=${NB}all ${v.n} ${c.people}, ${c.letters[0]}${NB}=${NB}those who ${c.A}, ${c.letters[1]}${NB}=${NB}those who ${c.B}.`);
     const facts = `There are ${v.n} ${c.people}. ${v.a} of them ${c.A}. ${v.b} of them ${c.B}. ${v.both} of them ${c.A.split(" ")[0]} ${c.A.split(" ").slice(1).join(" ")} and ${c.B.split(" ").slice(1).join(" ")}.`;
-    if (v.level === 1) return { before: [text(facts), venn, pic], ask: `How many of the ${c.people} ${c.A.startsWith("have") ? "have neither" : `${c.A.split(" ")[0]} neither`} ${c.A.split(" ").slice(1).join(" ")} nor ${c.B.split(" ").slice(1).join(" ")}?`, answer: line(vennSort.answer(v)) };
+    if (v.level === 1) return { before: [text(facts), venn, pic], ask: `How many of the ${c.people.split(" ")[0]} ${c.A.startsWith("have") ? "have neither" : `${c.A.split(" ")[0]} neither`} ${c.A.split(" ").slice(1).join(" ")} nor ${c.B.split(" ").slice(1).join(" ")}?`, answer: line(vennSort.answer(v)) };
     if (v.level === 2) {
       const verb = c.A.split(" ")[0], x = c.A.split(" ").slice(1).join(" "), y = c.B.split(" ").slice(1).join(" ");
       const v3 = verb === "study" ? "studies" : verb === "have" ? "has" : `${verb}s`;
@@ -425,8 +427,8 @@ export const calculatorTrig = examFamily<CtValues>({
   show(v): Shown {
     const tail = "Give your answer correct to 3 significant figures.";
     if (v.level === 1) return { ask: `Use your calculator to work out ${FN_NAMES[v.fn]}${NB}${v.x}°. ${tail}`, answer: line(calculatorTrig.answer(v)) };
-    if (v.level === 2) return { before: [text(`Use your calculator to work out ${v.a}${NB}sin${NB}${v.x}° ÷ tan${NB}${v.z}° + cos${NB}${v.y}°`)], ask: tail, answer: line(calculatorTrig.answer(v)) };
-    return { before: [text(`Use your calculator to work out √(${v.a}² + ${v.b}${NB}sin${NB}${v.x}° × cos${NB}${v.y}°)`)], ask: tail, answer: line(calculatorTrig.answer(v)) };
+    if (v.level === 2) return { before: [text("Use your calculator to work out"), text(`${v.a} sin ${v.x}° ÷ tan ${v.z}° + cos ${v.y}°`.replace(/ /g, NB))], ask: tail, answer: line(calculatorTrig.answer(v)) };
+    return { before: [text("Use your calculator to work out"), text(`√(${v.a}² + ${v.b} sin ${v.x}° × cos ${v.y}°)`.replace(/ /g, NB))], ask: tail, answer: line(calculatorTrig.answer(v)) };
   },
 });
 
@@ -439,11 +441,17 @@ export const calculatorTrig = examFamily<CtValues>({
  * up until they cover it.
  */
 type PsValues = { level: number; l: number; w: number; h: number; n: number; cover: number; price: number; ctx: number };
-const psArea = (v: PsValues) => 2 * (v.l * v.w + v.w * v.h + v.l * v.h) * v.n; // m² (levels 1, 3) or cm² (level 2)
-const psSquareMetres = (v: PsValues) => (v.level === 2 ? psArea(v) / 10000 : psArea(v));
+// Levels 1-2: lengths in half metres. Level 3: cushions in cm.
+const psArea = (v: PsValues) => 2 * (v.l * v.w + v.w * v.h + v.l * v.h) * v.n; // quarter m² (levels 1-2) or cm² (level 3)
+const psSquareMetres = (v: PsValues) => (v.level === 3 ? psArea(v) / 10000 : psArea(v) / 4);
 const psTins = (v: PsValues) => Math.ceil(psSquareMetres(v) / v.cover - 1e-9);
-// level 1/3: [thing, what covers it, tin word]; level 2 cushions
-const PS_CTX: readonly [string, string][] = [["wooden storage box", "paint"], ["garden shed", "wood stain"], ["metal container", "paint"]];
+const metres = (halves: number) => `${num(halves / 2)}${NB}m`;
+// [thing, coat, [l, w, h] ranges in half metres, what one tin covers (m²)]
+const PS_CTX: readonly { thing: string; coat: string; l: [number, number]; w: [number, number]; h: [number, number]; cover: number[] }[] = [
+  { thing: "wooden storage box", coat: "paint", l: [3, 5], w: [2, 3], h: [1, 2], cover: [1, 2, 3] },
+  { thing: "garden shed", coat: "wood stain", l: [4, 6], w: [3, 5], h: [4, 5], cover: [5, 6, 8, 10] },
+  { thing: "metal shipping container", coat: "paint", l: [10, 12], w: [4, 5], h: [4, 5], cover: [8, 10, 12, 15] },
+];
 export const paintSurface = examFamily<PsValues>({
   id: "gm3.13-paint-surface",
   version: 1,
@@ -451,41 +459,44 @@ export const paintSurface = examFamily<PsValues>({
   title: "Surface area problems: tins of paint",
   levels: [
     { level: 1, name: "How many tins", adds: "Total surface area of the cuboid, divided by what one tin covers, rounded up." },
-    { level: 2, name: "Change cm² to m²", adds: "Several cuboids measured in cm: 10 000 cm² = 1 m², then the number of cans." },
-    { level: 3, name: "The cost", adds: "The number of tins, rounded up, then the total cost." },
+    { level: 2, name: "The cost", adds: "The number of tins, rounded up, then the total cost." },
+    { level: 3, name: "Change cm² to m²", adds: "Several cuboids measured in cm: 10 000 cm² = 1 m², then the number of cans." },
   ],
   draw(r, level) {
-    if (level === 2) return { level, l: r.int(4, 10) * 10, w: r.int(3, 8) * 10, h: r.pick([5, 10, 15, 20]), n: r.int(4, 12), cover: r.pick([2, 3, 4]), price: 0, ctx: 0 };
-    return { level, l: r.int(2, 6), w: r.int(1, 4), h: r.int(1, 3), n: 1, cover: r.pick([5, 8, 10, 12, 15]), price: level === 3 ? r.pick([899, 1250, 1499, 1875, 2299, 2450]) : 0, ctx: r.int(0, PS_CTX.length - 1) };
+    if (level === 3) return { level, l: r.int(4, 10) * 10, w: r.int(3, 8) * 10, h: r.pick([5, 10, 15, 20]), n: r.int(4, 12), cover: r.pick([2, 3, 4]), price: 0, ctx: 0 };
+    const ctx = r.int(0, PS_CTX.length - 1), c = PS_CTX[ctx];
+    return { level, l: r.int(...c.l), w: r.int(...c.w), h: r.int(...c.h), n: 1, cover: r.pick(c.cover), price: level === 2 ? r.pick([899, 1250, 1499, 1875, 2299, 2450]) : 0, ctx };
   },
   problems(v) {
     const out: string[] = [];
-    if (v.level === 2 && v.l <= v.w) out.push("Length longer than width.");
-    if (v.level !== 2 && (v.l <= v.w || v.w < v.h - 1)) out.push("A box-like cuboid: length longest.");
+    if (v.l <= v.w) out.push("Length longer than width.");
     const t = psSquareMetres(v) / v.cover;
     if (Number.isInteger(Math.round(t * 1e9) / 1e9)) out.push("A part tin needed (round up).");
     if (t < 1.5 || t > 15) out.push("Two to fifteen tins.");
     return out;
   },
-  answer: (v) => (v.level === 3 ? money(psTins(v) * v.price) : String(psTins(v))),
+  answer: (v) => (v.level === 2 ? money(psTins(v) * v.price) : String(psTins(v))),
   check(v) {
-    const faces = [v.l * v.w, v.l * v.w, v.w * v.h, v.w * v.h, v.l * v.h, v.l * v.h];
-    const total = faces.reduce((a, b) => a + b, 0) * v.n / (v.level === 2 ? 10000 : 1);
+    // Six faces in metres (or cm), added, then tins counted up until they cover it.
+    const k = v.level === 3 ? 1 : 0.5;
+    const [L, W, H] = [v.l * k, v.w * k, v.h * k];
+    const faces = [L * W, L * W, W * H, W * H, L * H, L * H];
+    const total = (faces.reduce((a, b) => a + b, 0) * v.n) / (v.level === 3 ? 10000 : 1);
     let tins = 0;
     while (tins * v.cover < total - 1e-9) tins++;
-    return v.level === 3 ? money(tins * v.price) : String(tins);
+    return v.level === 2 ? money(tins * v.price) : String(tins);
   },
   key: (v) => `${v.level}|${v.l}|${v.w}|${v.h}|${v.n}|${v.cover}|${v.price}|${v.ctx}`,
-  features: (v): Features => ({ level: v.level }),
+  features: (v): Features => ({ level: v.level, ctx: v.ctx }),
   show(v): Shown {
-    if (v.level === 2) {
+    if (v.level === 3) {
       return {
         ask: `Jo is making ${v.n} cushions. Each cushion is a cuboid ${cm(v.l)} long, ${cm(v.w)} wide and ${cm(v.h)} high. Jo is going to cover every face of all ${v.n} cushions with a fabric spray. One can of spray covers ${v.cover}${NB}m². Work out the number of cans Jo needs.`,
         answer: line(paintSurface.answer(v)),
       };
     }
-    const [thing, coat] = PS_CTX[v.ctx];
-    const box = `A ${thing} is a cuboid ${v.l}${NB}m long, ${v.w}${NB}m wide and ${v.h}${NB}m high. All six outside faces are going to be covered with ${coat}. One tin of ${coat} covers ${v.cover}${NB}m².`;
+    const { thing, coat } = PS_CTX[v.ctx];
+    const box = `A ${thing} is a cuboid ${metres(v.l)} long, ${metres(v.w)} wide and ${metres(v.h)} high. All six outside faces are going to be covered with ${coat}. One tin of ${coat} covers ${v.cover}${NB}m².`;
     if (v.level === 1) return { ask: `${box} How many tins of ${coat} are needed?`, answer: line(paintSurface.answer(v)) };
     return { ask: `${box} Each tin costs ${money(v.price)}. Work out the total cost of the tins needed.`, answer: line(paintSurface.answer(v)) };
   },
@@ -576,11 +587,11 @@ export const exactTrig = examFamily<EtValues>({
   title: "Exact values of sin, cos and tan",
   levels: [
     { level: 1, name: "Recall", adds: "sin 30° = ½, cos 60° = ½, tan 45° = 1, sin 60° = √3/2 and the rest of the table." },
-    { level: 2, name: "A side with ½ or 1", adds: "Opposite 30° = ½ × hypotenuse; with 45°, the two shorter sides are equal." },
+    { level: 2, name: "A side with ½ or 1", adds: "Opposite 30° = ½ × hypotenuse; next to 60° = ½ × hypotenuse; with 45°, the two shorter sides are equal." },
     { level: 3, name: "An exact side with a surd", adds: "Opposite 60° = hypotenuse × √3/2; opposite 60° = adjacent × √3." },
   ],
   draw(r, level) {
-    const names = r.int(0, TRI_NAMES.length - 1);
+    const names = 0; // always triangle ABC
     if (level === 1) { const fn = r.int(0, 2); return { level, fn, angle: r.pick(fn === 2 ? [0, 30, 45, 60] : [0, 30, 45, 60, 90]), h: 0, kind: 0, names: 0 }; }
     return { level, fn: 0, angle: 0, h: r.int(2, 15) * 2, kind: r.int(0, 2), names };
   },
@@ -617,17 +628,12 @@ export const exactTrig = examFamily<EtValues>({
   features: (v): Features => ({ level: v.level, kind: v.kind }),
   show(v): Shown {
     if (v.level === 1) return { ask: `Write down the exact value of ${FN_NAMES[v.fn]}${NB}${v.angle}°.`, answer: line(exactTrig.answer(v)) };
-    const [P, Q, R] = TRI_NAMES[v.names].split("");
-    const right = `*${P}${Q}${R}* is a right-angled triangle with angle *${P}${Q}${R}* = 90°.`;
+    // Always triangle ABC with the right angle at B and the angle given at A, as the other trigonometry families.
+    const right = "*ABC* is a right-angled triangle with angle *ABC* = 90°.";
     const tail = v.level === 2 ? "Do not use a calculator." : "Give your answer as an exact value in its simplest form. Do not use a calculator.";
-    if (v.level === 2) {
-      if (v.kind === 0) return { ask: `${right} Angle *${Q}${P}${R}* = 30° and *${P}${R}* = ${cm(v.h)}. Work out the length of *${Q}${R}*. ${tail}`, answer: line(exactTrig.answer(v)) };
-      if (v.kind === 1) return { ask: `${right} Angle *${Q}${R}${P}* = 60° and *${P}${R}* = ${cm(v.h)}. Work out the length of *${Q}${R}*. ${tail}`, answer: line(exactTrig.answer(v)) };
-      return { ask: `${right} Angle *${Q}${P}${R}* = 45° and *${P}${Q}* = ${cm(v.h / 2)}. Work out the length of *${Q}${R}*. ${tail}`, answer: line(exactTrig.answer(v)) };
-    }
-    if (v.kind === 0) return { ask: `${right} Angle *${Q}${P}${R}* = 60° and *${P}${R}* = ${cm(v.h)}. Work out the length of *${Q}${R}*. ${tail}`, answer: line(exactTrig.answer(v)) };
-    if (v.kind === 1) return { ask: `${right} Angle *${Q}${P}${R}* = 45° and *${P}${R}* = ${cm(v.h)}. Work out the length of *${Q}${R}*. ${tail}`, answer: line(exactTrig.answer(v)) };
-    return { ask: `${right} Angle *${Q}${P}${R}* = 60° and *${P}${Q}* = ${cm(v.h / 2)}. Work out the length of *${Q}${R}*. ${tail}`, answer: line(exactTrig.answer(v)) };
+    const ask = (angle: number, side: string, len: number, want: string) => ({ ask: `${right} Angle *BAC* = ${angle}° and *${side}* = ${cm(len)}. Work out the length of *${want}*. ${tail}`, answer: line(exactTrig.answer(v)) });
+    if (v.level === 2) return [ask(30, "AC", v.h, "BC"), ask(60, "AC", v.h, "AB"), ask(45, "AB", v.h / 2, "BC")][v.kind];
+    return [ask(60, "AC", v.h, "BC"), ask(45, "AC", v.h, "BC"), ask(60, "AB", v.h / 2, "BC")][v.kind];
   },
 });
 
