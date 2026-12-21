@@ -651,7 +651,7 @@ export const angleTypes = examFamily<AtValues>({
   starterForm: true,
   levels: [
     { level: 1, name: "Name the type", adds: "Acute is less than 90°, obtuse between 90° and 180°, reflex between 180° and 360°." },
-    { level: 2, name: "From a picture", adds: "Judge the marked angle against a right angle and a straight line." },
+    { level: 2, name: "From a picture", adds: "The marked angle's size against 90°, 180° and 360°, as on a diagram." },
     { level: 3, name: "Pick them out", adds: "From a list of angles, write down every one of a given type." },
   ],
   draw(r, level) {
@@ -685,11 +685,11 @@ export const angleTypes = examFamily<AtValues>({
   show(v): Shown {
     if (v.level === 1) return { ask: `What type of angle is ${v.angles[0]}°?`, answer: line(angleTypes.answer(v)) };
     if (v.level === 2) {
-      const pic = diagram("angles", { figure: { type: "point", rays: [15, 15 + v.angles[0]] }, angles: [{ id: "s1", text: "x", state: "symbol" }], settings: { notToScale: false, sizeMm: 45 } });
-      return { before: [pic], ask: "What type of angle is the angle marked *x*?", answer: line(angleTypes.answer(v)) };
+      const pic = diagram("angles", { figure: { type: "point", rays: [15, 15 + v.angles[0]] }, angles: [{ id: "s1", text: String(v.angles[0]) }], settings: { notToScale: true, sizeMm: 45 } });
+      return { before: [pic], ask: "Write down the type of angle marked in the diagram.", answer: line(angleTypes.answer(v)) };
     }
     const word = ["acute", "", "obtuse", "reflex"][v.type];
-    return { before: [text(`Here are five angles.   ${v.angles.map((a) => `${a}°`).join("      ")}`)], ask: `Write down all the ${word} angles.`, answer: line(angleTypes.answer(v)) };
+    return { before: [text("Here are five angles."), text(v.angles.map((a) => `${a}°`).join(NB.repeat(4)))], ask: `Write down all the ${word} angles.`, answer: line(angleTypes.answer(v)) };
   },
 });
 
