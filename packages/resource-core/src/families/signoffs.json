@@ -2041,6 +2041,23 @@
     },
     "forTim": []
   },
+  "gm11.04-exact-trig": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
+    },
+    "forTim": []
+  },
   "gm11.06-calculator-trig": {
     "version": 1,
     "date": "2026-12-21",
