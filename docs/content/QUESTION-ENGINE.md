@@ -325,7 +325,7 @@ list families (SP1.03 to SP1.06) have starter forms that do.
 | `np5.06-multiplier` | NP5.06 (NP5.05) | 1 Multiply up · 2 Divide down · 3 Down, then up · 4 Amounts in halves | new (engine-first NP5, Year 7 (taught from 9 Feb 2027), 19 Dec 2026; free sign-off checks passed (0 failures, 0 flags), blind solver and review to run; `help` full/frame/none (ratio table kg \| £, Pens \| £, m \| £, Litres \| £, the £ column `twoPlaces`; frame headings only and none blank paper ask the pupil to set the table up, NP5.05); JUN 2018 1F Q8, JUN 2026 3F Q16, NOV 2017 3F Q12, MOCK SET 06 1F Q16): late-2026 prices (potatoes 70p to £1.30 a kg, cheese £8 to £13 a kg, pens 50p to £1.50, cinema tickets £7 to £12, petrol £1.36 to £1.52 a litre, fabric £4 to £12 a metre); level 3 goes through the common factor (or 1), level 4 through 0.5 (2.5 kg to 3.5 kg; kg and metres only); every price in the table whole pence, both prices at least £1; starter form at every level |
 | `np5.09-compare-ratio` | NP5.09 | 1 Times as many · 2 Three people · 3 The same ratio? | new (engine-first NP5, Year 7 (taught from 9 Feb 2027), 19 Dec 2026; free sign-off checks passed (0 failures, 0 flags), blind solver and review to run; `help` full/frame/none (labelled lines "Give Amir 1 part.", the simplest forms hidden); NOV 2022 3F Q12, NOV 2021 1F Q12): "6 times as many" or "half (a third, a quarter) as many" in either order; three people (1 : 6 : 3); two groups (drama groups, bags of counters, coaches, rescue centres) of 10 to 70, Yes or No circled with the two simplest forms as the reason, a "No" from a near ratio within a quarter; levels 1 and 2 are small by design (24 and 21 questions); starter form (level 2 drops its first sentence; level 3 fits no Year 7 slot); sign-off round 1 fixes 19 Dec 2026, still v1 (never live): levels 1 and 2 label the answer line "Ratio:" (naming no one) so the parts lines read as working |
 | `np5.11-recipe` | NP5.11 | 1 Times as many · 2 Not a whole number of times · 3 Every ingredient · 4 The greatest number | new (engine-first NP5, Year 7 (taught from 9 Feb 2027), 19 Dec 2026; free sign-off checks passed (0 failures, 0 flags), blind solver and review to run; `help` full/frame/none (ratio table Flapjacks \| g with the step hidden; level 3 the multiplier as a hidden line; level 4 the amount for 1); JUN 2023 1F Q16, JUN 2022 1F Q18, JUN 2024 3F Q17, NOV 2025 1F Q18, JUN 2026 1F Q15, JUN 2018 2F Q17): flapjacks, shortbread, scones, pancakes, cookies, pizzas and smoothies with believable amounts (eggs and bananas counted, at least 2); the recipe box an Amount \| Ingredient table; multipliers in halves (× 1.5, × 2.5), ÷ a whole number or ÷ 1.5, make 2 to 60 and at most 3 times the recipe; level 4 one ingredient runs short, never exactly, so the answer rounds down; no starter form (the recipe box is taller than a Year 7 slot); sign-off round 1 fixes 19 Dec 2026, still v1 (never live): "how many eggs" for counted ingredients; level 4's amount for one is a whole number up to 12 or a multiple of 5, or 2.5 or 12.5, so the division is non-calculator friendly |
-| (NP5 served by other families) | NP5.05, NP5.07, NP5.08, NP5.10, NP5.12 | | Checked 19 Dec 2026 for Year 7 level. NP5.05 (set up a ratio table): `np5.06-multiplier` at frame and no help, and `np17.05-scale-rate` levels 1 and 2. NP5.07: `np15.10-fraction-ratio` levels 1 and 2 (ratio to fraction, fraction to ratio; levels 3 and 4 are NP15). NP5.08: `np5.08-share-ratio`, used as it is (NP5.03 adds the bar model). NP5.10: `np15.06-mixing` levels 1 and 2 (one amount given, the total given; levels 3 and 4 are NP15). NP5.12: `np17.05-best-buy` levels 1 and 2 (packs of items, masses and volumes) and `np17.05-scale-rate` level 2 (costs of items). Too hard for Year 7: `np17.04-proportion-table` (algebraic *x* and *y*, inverse), `np17.06-ratio-total` (angles and perimeters), `np17.12-*` (a percentage or fraction then a ratio), `np15.08-offers` (special offers, three sizes) |
+| (NP5 served by other families) | NP5.05, NP5.07, NP5.08, NP5.10, NP5.12 | | Checked 19 Dec 2026 for Year 7 level. NP5.05 (set up a ratio table): `np5.06-multiplier` at frame and no help, and `np17.05-scale-rate` levels 1 and 2. NP5.07: `np15.10-fraction-ratio` levels 1 and 2 (ratio to fraction, fraction to ratio; levels 3 and 4 are NP15). NP5.08: `np5.08-share-ratio`, used as it is (NP5.03 adds the bar model). NP5.10: `np15.06-mixing` levels 1 and 2 (one amount given, the total given; levels 3 and 4 are NP15). NP5.12: `np5.12-unit-pricing` (exam-first batch 3, Year 7), also `np17.05-best-buy` levels 1 and 2 and `np17.05-scale-rate` level 2. Too hard for Year 7: `np17.04-proportion-table` (algebraic *x* and *y*, inverse), `np17.06-ratio-total` (angles and perimeters), `np17.12-*` (a percentage or fraction then a ratio), `np15.08-offers` (special offers, three sizes) |
 | `np2.10-metric-units` | NP2.10 | 1 Into a smaller unit · 2 Into a bigger unit · 3 Decimals into a smaller unit · 4 Small answers · 5 Hours and minutes | new (Year 9 starter run 4; digit strings against exact division; automated sign-off, 2 rounds) |
 | `np6.09-percent-change` | NP6.09 | 1 Multiples of 10% · 2 With 5% · 3 With 1% | new (Year 9 starter run 4; the multiplier against the 10%, 5%, 1% pieces; automated sign-off, 2 rounds) |
 | `gm7.10-polygon-angles` | GM7.10 | 1 Triangle · 2 Quadrilateral · 3 Isosceles triangle | new (Year 9 starter run 4; construction-tool sketch with the angles it states, not accurately drawn; no two angle labels closer than 10 mm, 9.5 mm on a quadrilateral, which keeps its booklet size in a starter; automated sign-off, 3 rounds) |
@@ -426,6 +426,172 @@ All 25 are signed off (blind Sonnet solver + one Opus reviewer; 15 needed fixes,
   instead of stacking it.
 - Shadows: 270 more Question Bank links (1,030 in all) to these families, matched from tag reasons by the rule below
   and checked by an independent reviewer (11 dropped: timetable reads, multi-step parts).
+
+Batch 2 (same day, Tim "merge, then continue with the next 25"): 23 new families plus three escape-room families now
+registered (np13.08-reverse-percent, sp7.04-independent-tree, sp10.11-cf-iqr). Counted on 4,601 unique tagged parts
+(deduped by tag reason, no KS2), registered families covered 45.2% of parts before and 57.1% after. Tests:
+`families/exam2-families.test.ts`. All 26 signed off (6 passed first time, 15 after one round of fixes, 5 after two).
+
+- Number (`exam2-number.ts`): np13.07-compound-interest, np13.11-percent-change, np10.08-standard-form-large,
+  np10.09-standard-form-small, np10.02-prime-factors, np1.10-lcm, np1.13-powers, np1.04-factors, np16.13-rationalise.
+- Algebra (`exam2-algebra.ts`): a3.03-two-step-equations, a3.04-bracket-equations, a7.01-table-of-values,
+  a12.08-quadratic-table, a8.10-form-expression, a10.02-inequality-number-line, a20.02-composite-functions,
+  a20.04-inverse-functions.
+- Geometry and statistics (`exam2-geostats.ts`): gm10.12-pythagoras, gm7.11-polygon-angles, sp6.03-correlation,
+  sp6.04-line-of-best-fit (Charts scatter; the hidden line of best fit is the least-squares line of the printed points),
+  sp8.05-stem-and-leaf, sp5.06-expected-outcomes.
+- Left out: NP18.06 recurring decimals (the worksheet font has no recurring dots), A17.10, SP3.02.
+- Rules the reviews settled: every context keeps its own believable range (prices per item, walks under 50 minutes, a
+  ladder's foot at most a third of its length, test-mark axes stop at 100); scatter points sit on grid lines so an
+  outlier can be read exactly; graph labels sit on the 10 mm major lines, so a small square is 1, 2 or 5 × 10^k (the
+  cumulative frequency graph changed for this, and the Lights Out room still makes 16 answers); a `check` reads the
+  printed question back or uses a different formula, never the answer's helper; "to the nearest penny" always prints
+  pence; levels get harder in order (counting before the median, one end before two).
+- Shadows: 295 more links (1,325 in all), matched from tag reasons and checked by an independent reviewer (4 dropped:
+  multi-step profit, a cubed composite, a derive part). Matching was strict: most scatter, Pythagoras and
+  cumulative-frequency parts ask more than one family level and stay unlinked.
+
+Batch 3 (same day, Tim "merge then continue"): 13 new families plus 12 older families now registered
+(gm10.11-distance-points, gm6.06-volume-units, np7.01-temperature-change, a4.05-multiply-divide-powers,
+np6.10-compare-discounts, gm7.07-isosceles-ratio, np10.06-calculate-3sf, np17.12-formula-change, np17.13-density-two,
+np9.11-reciprocal, sp4.05-grouped-mean, sp10.08-cf-between). On the same 4,601 parts, coverage went from 57.1% to
+62.6%. Tests: `families/exam3-families.test.ts`. All 25 signed off (14 first time, 8 after one round of fixes, 2 after
+two, 1 after three).
+
+- Number (`exam3-number.ts`): np5.12-unit-pricing (Year 7 cost of one, better value, per 100 g), np8.09-calculator-order,
+  np1.06-primes, np1.12-special-numbers.
+- Geometry and algebra (`exam3-geoalg.ts`): gm3.10-cuboid-volume, gm11.08-trig-side, gm11.10-trig-angle,
+  gm5.04-midpoint, gm17.15-area-sine, a19.05-turning-point, a12.12-cubic-table, a12.13-reciprocal-table,
+  sp10.10-cf-quartiles.
+- Dropped: np15.09-similar-ratio (it repeated np17.06-similar-sides, which already serves NP15.09).
+- Older families changed by the reviews: np7.01 v2 (level 2 finds the new temperature after a fall; changes at most
+  18 degrees), a4.05 v2 (the dividing power is never one of the multiplied powers), np6.10 v4 (the answer names the
+  shop; shop B within 30% of shop A; about half the cards have the dearer price cheaper in the sale; each item has a
+  believable price range; Lights Out keeps only the price), np9.11 v3 (level 3 decimals have at most 3 places, and
+  numbers needing long division are left out), np17.13 v2 (the mass relation is a sentence).
+- Rules the reviews settled: a card table holds at most five *x* values (so a cubic table out to ±3 runs −3 to 1 or
+  −1 to 3); a "Primes in a list" list mixes traps (1, 2, an even number, an odd number that looks prime); "is it
+  prime?" is about half yes, half no; 3 significant figures keeps a trailing zero (27.0); "between" never uses a prime
+  end number; a rounding level always hides a value that needs rounding.
+- Shadows: 152 more links (1,477 in all), matched from tag reasons and checked by an independent reviewer (2 dropped,
+  13 moved to another level). Most density, cumulative-frequency-table and percentage-change parts ask more than one
+  family level and stay unlinked.
+
+Batch 4 (same day, Tim "merge and continue"): 18 new families for the next most-practised objectives that a card can
+ask (plotting, drawing, iteration and subscript objectives left for later). On the same 4,601 parts, coverage went from
+62.6% to 67.7%. Tests: `families/exam4-families.test.ts`. All 18 signed off (7 first time, 11 after one round of fixes).
+
+- Number (`exam4-number.ts`): np2.11-long-multiplication, np2.14-decimal-multiply, np6.06-percentage-of,
+  np16.06-negative-index, np16.05-bounds-calculation, np16.14-bounds-accuracy.
+- Geometry and algebra (`exam4-geoalg.ts`): gm16.03-vector-scalar, gm14.10-scale-factors, gm3.07-triangle-area,
+  gm3.02-perimeter, gm6.09-composite-circle, a21.02-quadratic-inequality, a18.02-perpendicular-line.
+- Statistics (`exam4-stats.ts`): sp7.05-at-least-one, sp9.04-two-way-table, sp10.01-capture-recapture,
+  sp10.06-compare-box-plots (two Charts box plots on one scale), sp5.03-venn-regions.
+- Rules the reviews settled: a value given "correct to 1 decimal place" prints its final zero (13.0); a measure to
+  the nearest 10 is a multiple of 10; similar solids must be able to exist (surface area 7 to 14 times volume^(2/3));
+  bounds in a working line are cut, not rounded, and end in "…"; "at least one of these days" names the days; set
+  notation (∩, ∪, ′) is printed by the worksheet font; a two-way table level that only reads one cell is too easy, so
+  level 3 completes a part-filled table first.
+
+Batch 5 (same day, Tim "continue with the next ~125 objectives"): 25 new families, the first with graphs, charts,
+number lines and Venn diagrams drawn by the tools. On the same 4,601 parts, coverage went from 67.7% to 74.1%; with
+shadow links counted too (parts whose objective has no family of its own but an existing family under another code
+practises the skill, such as transformations under GM5), 75.6%. Tests: `families/exam5-families.test.ts`. All 25
+signed off (14 first time, 6 after one round of fixes, 5 after two).
+
+- Number and algebra (`exam5-number.ts`): np10.03-hcf-prime-factors, np1.14-square-roots, np6.02-simple-percentages,
+  a6.05-brackets-both-sides, a15.06-quadratic-nth-term, a21.04-simultaneous-quadratic.
+- Graphs (`exam5-graphs.ts`): gm5.01-coordinates-first-quadrant, gm5.02-coordinates-four-quadrants,
+  gm5.05-parallel-axes-lines, a12.10-turning-point-graph, a12.11-roots-from-graph, a16.04-region-inequalities,
+  a17.10-area-under-graph.
+- Geometry (`exam5-geo.ts`): gm3.01-rectilinear-area, gm6.01-circle-parts, gm7.01-angles-at-point, gm10.03-sector-area,
+  gm17.05-line-plane-angle, gm17.09-sine-rule-side.
+- Statistics (`exam5-stats.ts`): sp3.02-probability-scale, sp2.02-bar-chart, sp2.06-comparative-bar-chart,
+  sp8.04-frequency-polygon, sp4.04-median-class, sp5.05-venn-probability.
+- Rules the reviews settled: frequency-polygon grids are 2 mm a frequency so every point is on a grid line; a
+  probability scale has plain ends labelled 0, ½, 1; a region's label never sits on a grid line; coordinate letters
+  just under the x-axis move clear of the scale numbers; a chord is "a straight line joining two points on the
+  circumference" (a diameter is a chord); GM6.01 is only centre, radius, diameter, circumference and chord (tangent,
+  arc, sector and segment are GM10.01); sale reductions at most 50%; when a level picks from a few words, the
+  extreme ones (impossible, certain) come up rarely.
+- Shadows: 117 more links (1,594 in all), checked by an independent reviewer (1 moved to another level). Composite
+  circle shapes and perimeters of compound shapes in the papers are bigger problems than one card and stay unlinked.
+
+Batch 6 (same day): 25 more families. Coverage on the same 4,601 parts went from 74.1% to 78.3% (80.0% counting shadow
+links). Tests: `families/exam6-families.test.ts`. All 25 signed off (17 first time, 8 after one round of fixes).
+
+- Number (`exam6-number.ts`): np2.16-decimal-divide, np2.04-subtract-decimals, np10.07-estimate,
+  np9.02-multiply-fractions, np9.04-add-fractions, np9.06-subtract-fractions, np1.08-hcf, np13.04-simple-interest.
+- Algebra (`exam6-algebra.ts`): a7.06-line-equation, a20.01-function-notation, a14.13-sign-change,
+  a11.06-simultaneous-linear, a10.03-linear-inequality, a10.04-inequality-both-sides, a15.04-quadratic-terms,
+  a14.03-solve-factorising, a18.05-circle-tangent, a8.03-expand-binomials.
+- Geometry and statistics (`exam6-geostats.ts`): gm14.03-surface-area, gm16.02-add-vectors, sp10.09-cf-table,
+  sp2.04-vertical-line-chart, sp7.02-multiplication-law, sp3.01-probability-words, gm6.04-prism-volume.
+- Rules the reviews settled: a calculation or a coordinate pair is joined with no-break spaces so it never splits
+  across lines; HCF levels include co-prime pairs (NP1.08); a constant term of 0 is never printed ("−x ≤ −9", not
+  "0 − x ≤ −9"); a "subtract to eliminate" level never has opposite terms; each probability object has its own verb
+  (throw a dice, flip a coin, spin a spinner) and two spinners never share a card; the mode from a chart is the bare
+  category.
+- Shadows: 137 more links (1,935 in all), checked by an independent reviewer; 5 inequalities with a fractional x term
+  were left out, because no level puts a fraction in front of x. New cross links: NP13.10 to np13.11-percent-change and
+  GM10.09 to gm10.12-pythagoras.
+
+Batch 7 (same day): 25 more families. Coverage on the same 4,601 parts went from 78.3% to 81.5% (83.2% counting shadow
+links). Tests: `families/exam7-families.test.ts`. All 25 signed off (13 first time, 10 after one round of fixes, 2 after
+two).
+
+- Number (`exam7-number.ts`): np9.07-subtract-mixed, np2.02-written-subtract, np5.10-mixing-ratio,
+  np16.11-surd-brackets, np13.05-percent-multiplier.
+- Algebra (`exam7-algebra.ts`): a22.01-exponential-graph, a18.04-circle-equation, a11.08-simultaneous-both,
+  a8.02-expand-simple, a10.01-integer-solutions, a12.04-parallel-lines, a15.05-nth-term-ax2b, a8.05-factorise-common.
+- Geometry and statistics (`exam7-geostats.ts`): sp8.02-time-series, gm14.05-composite-solid, gm3.04-polygon-symmetry,
+  sp11.02-histogram-draw, gm3.11-cuboid-surface, gm10.02-arc-length, sp5.04-set-notation, sp9.08-conditional,
+  sp10.04-iqr-list, gm14.04-volume-solids, gm17.12-cosine-rule-side, gm3.08-trapezium-area.
+- Rules the reviews settled: answers to 3 significant figures keep their zeros (8.60 cm, 30.0 cm); level descriptions
+  avoid characters the worksheet font lacks (superscript 4, the cube-root sign); labels passed to the Area tool are
+  plain text (it sets single letters in italic itself); a histogram for pupils to draw puts every class edge and every
+  frequency density on a 2 mm line (x axis 10 units or 25 units per 20 mm); contexts stay believable (pay rises 2% to
+  12%, whole-percentage sale reductions, weddings counted in a town, not one hotel); a set-notation question with B′
+  always has A and B sharing a member, and an A′ question prints no set B.
+- Shadows: 88 more links (2,023 in all), with 7 levels corrected by an independent reviewer from the worked solutions
+  (subtracting mixed numbers with and without an exchange, an obtuse cosine-rule angle). New cross links: A5.08 to
+  a5.09-use-rule and A20.03 to a20.02-composite-functions.
+
+Batch 8 (21 Dec 2026): 19 more families. Coverage on the same 4,601 parts went from 81.5% to 83.7% (85.6% counting
+shadow links). Tests: `families/exam8-families.test.ts`. All 19 signed off (10 first time, 8 after one round of fixes,
+1 after two).
+
+- Number and algebra (`exam8-numalg.ts`): np5.05-ratio-table, np2.01-written-add, np16.12-rationalise,
+  a14.04-rearrange-factorise, a21.01-quadratic-inequality, a11.09-derive-simultaneous, a19.01-complete-square,
+  a10.07-double-inequality, a14.09-fraction-quadratic.
+- Geometry and statistics (`exam8-geostats.ts`): a22.02-sin-graph, a22.03-cos-graph, sp8.03-compound-bar,
+  sp9.03-venn-sort, gm11.06-calculator-trig, gm3.13-paint-surface, gm17.10-sine-rule-angle, gm11.04-exact-trig,
+  gm1.07-angle-types, gm7.02-straight-line.
+- Rules the reviews settled: a blind solver catches a printed equation that disagrees with the values (a14.04 printed
+  x(x − k) for x(x + k)), so `check` must never be trusted to catch display bugs; stacked fractions set every letter in
+  italic, so trigonometry on a calculator is written flat with ÷; a value given "correct to 3 decimal places" keeps its
+  zeros (0.940) and an exact tenth prints as it is (0.5); trig graphs on 0 to 720 use 1 cm = 45° so every number is a
+  multiple of 90; GM11.04 is sin and cos only (tan is GM11.05); right-angled triangles in words are always ABC with the
+  right angle at B; a labelled angle a pupil only names (not measures) is marked "not accurately drawn"; paint problems
+  use sizes believable for each object, in half metres.
+- Shadows: 65 more links (2,088 in all), 2 levels corrected by an independent reviewer (angles named from a diagram).
+  New cross links: A11.07 to a11.06, A8.04 to a8.02, GM5.09 to gm13.01 (translation vectors), SP5.07 to sp5.06,
+  GM14.08/GM14.11 to gm14.10.
+
+Batch 9 (21 Dec 2026): 6 more families, the last that suit a single-step family (the objectives left are mostly
+multi-step problems, proofs and iteration). Coverage on the same 4,601 parts went from 83.7% to 84.3% (86.6% counting
+shadow links). Tests: `families/exam9-families.test.ts`. All 6 signed off (4 first time, gm14.07 after one round of
+fixes, a12.15 after two).
+
+- `exam9-mixed.ts`: a12.15-graph-shapes, np15.02-proportion-graphs, a22.04-tan-graph, np2.03-add-money,
+  gm14.07-tank-volume, gm17.13-cosine-rule-angle.
+- Rules the reviews settled: exponential graphs (y = 2^x) are A22.01, later than A12.15, so graph-shape questions
+  stop at cubics and reciprocals; a sketched line stops clear of the axis arrowheads; fish tanks are never taller than
+  they are long; a three-quarters depth can end on a half centimetre, so a layer-counting check uses half-centimetre
+  layers. Graph coordinates are rounded to 4 decimal places (no float tails like 4.6000000000000005).
+- Shadows: 32 more links (2,120 in all), 3 levels corrected by an independent reviewer. New cross links: A5.02 to
+  a5.03, A12.14 to a12.15, SP7.06 to sp7.07, GM11.09 to gm11.08, NP9.10 to np9.11 (other cross candidates for A8.06,
+  NP10.04, A12.07 and A12.02 were all left out: bigger numbers or a different step).
 
 ## Levels on a Model board
 

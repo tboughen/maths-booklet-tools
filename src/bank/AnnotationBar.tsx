@@ -4,11 +4,11 @@ import { isSparkle } from "./sparkleColours";
 import type { MathsTool } from "./mathsToolsGeometry";
 import { dropPlace, type RailPlace } from "./railPlace";
 import { SHAPE_EVENT, SHAPE_GROUPS, SHAPES, shapeIcon, shapeTakers, type ShapeDrop } from "./inkShapes";
-import { loadGraphCore, MATHS_EVENT, type GridSpec, type MathsDrop } from "./mathsObjects";
-import { GridOptions } from "./GridOptions";
+import { KIND_ORDER, kindDef, loadMathsCore, MATHS_EVENT, sameThing, type MathsDrop, type ObjectKind, type Thing } from "./mathsObjects";
+import { ObjectOptions } from "./ObjectOptions";
 export type { RailPlace } from "./railPlace";
 import type { SpotState } from "./Spotlight";
-import { colourName, LOUPE_SIZES, LOUPE_ZOOMS, SPOT_SIZES, HIGHLIGHTER_PALETTE, movePen, PEN_PALETTE, penName, SIZES, withRecent, withTool, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
+import { colourName, LOUPE_SIZES, LOUPE_ZOOMS, SPOT_SIZES, HIGHLIGHTER_PALETTE, movePen, PEN_PALETTE, penName, SIZES, withRecent, withTool, mineOf, type AnnotationPreferences, type AnnotationTool, type PenTool, type ShapeLine, type StrokeKind, SHAPE_COLOURS } from "./annotations";
 
 const tools: { value: AnnotationTool; label: string; key: string; icon: typeof Eraser }[] = [
   { value: "eraser", label: "Eraser", key: "E", icon: Eraser },
@@ -263,33 +263,42 @@ function ShapeMenu({ anchor, line, onLine, onPick, onClose }: { anchor: HTMLElem
 
 /** The Maths button: axes and a grid with a line through them. */
 const mathsIcon = <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 3v17h17"/><path d="M4 12h17M12 3v17" strokeWidth="1" opacity=".55"/><path d="M6 18 19 6"/></svg>;
-/** A coordinate grid for the Maths menu's row. */
-const gridIcon = <svg viewBox="0 0 34 26" width="34" height="26" fill="none" stroke="currentColor" aria-hidden="true"><path d="M2 5h30M2 21h30M7 1v24M27 1v24" strokeWidth=".8" opacity=".5"/><path d="M2 13h30M17 1v24" strokeWidth="1.8"/></svg>;
+/** Each maths object's picture for the Maths menu's row. */
+const kindIcons: Record<ObjectKind, ReactNode> = {
+  grid: <><path d="M2 5h30M2 21h30M7 1v24M27 1v24" strokeWidth=".8" opacity=".5"/><path d="M2 13h30M17 1v24" strokeWidth="1.8"/></>,
+  line: <><path d="M2 13h29M28 10l3 3-3 3" strokeWidth="1.6"/><path d="M5 10v6M11 10v6M17 10v6M23 10v6" strokeWidth="1.2"/></>,
+  paper: <><path d="M3 3h28v20H3zM10 3v20M17 3v20M24 3v20M3 10h28M3 16h28" strokeWidth=".9"/></>,
+  table: <><path d="M3 4h28v18H3zM3 10h28M3 16h28M12 4v18M21 4v18" strokeWidth="1.1"/></>,
+  bar: <><path d="M3 9h28v10H3zM10 9v10M17 9v10M24 9v10" strokeWidth="1.3"/></>,
+  venn: <><path d="M2 2h30v22H2z" strokeWidth=".9"/><circle cx="13" cy="13" r="7" strokeWidth="1.3"/><circle cx="21" cy="13" r="7" strokeWidth="1.3"/></>,
+};
 
 /**
- * The Maths button's pop-up (Tim, 19 Dec 2026): maths objects, which the eraser leaves alone. Tapping a row drops the
- * teacher's default at once; its arrow opens the presets and More settings first, with Use as my default. More
- * objects (number line, tables, Venn) join this list later.
+ * The Maths button's pop-up (Tim, 19-20 Dec 2026): maths objects, which the eraser leaves alone. Tapping a row drops
+ * the teacher's default for it at once; its arrow opens the presets and More settings first, with Use as my default.
  */
-function MathsMenu({ anchor, mine, onMine, onDrop, onClose }: { anchor: HTMLElement; mine: GridSpec; onMine: (spec: GridSpec) => void; onDrop: (spec: GridSpec) => void; onClose: () => void }) {
-  const [options, setOptions] = useState(false), [spec, setSpec] = useState(mine);
-  const describe = (g: GridSpec) => !g.axes ? "plain 1 cm squares" : `${g.grid === "none" ? "sketch axes, " : ""}x ${g.xMin} to ${g.xMax}, y ${g.yMin} to ${g.yMax}`.replace(/-/g, "−");
-  return <RailPopup anchor={anchor} label="Maths" onClose={onClose} width={options ? 290 : 250}>
+function MathsMenu({ anchor, prefs, onMine, onDrop, onClose }: { anchor: HTMLElement; prefs: AnnotationPreferences; onMine: (thing: Thing) => void; onDrop: (thing: Thing) => void; onClose: () => void }) {
+  const [open, setOpen] = useState<ObjectKind>(), [draft, setDraft] = useState<Thing>();
+  const toggle = (kind: ObjectKind) => { setOpen(o => o === kind ? undefined : kind); setDraft(mineOf(prefs, kind)); };
+  return <RailPopup anchor={anchor} label="Maths" onClose={onClose} width={open ? 290 : 260}>
     <p className="qb-pen-label">Maths · the eraser leaves these alone</p>
-    <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
-      <button type="button" className="qb-pen-row" style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, textAlign: "left" }} onClick={() => onDrop(mine)}>
-        {gridIcon}<span>Coordinate grid<br/><small style={{ color: "#5a6878" }}>{describe(mine)}</small></span>
-      </button>
-      <button type="button" className="qb-annotate-tool" aria-expanded={options} aria-label="Coordinate grid options" title="Coordinate grid options" onClick={() => setOptions(o => !o)}>
-        <svg viewBox="0 0 12 12" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>
-      </button>
-    </div>
-    {options && <GridOptions spec={spec} mine={mine} onChange={setSpec} onPreset={onDrop}>
-      <div className="qb-segment" style={{ marginTop: 6 }}>
-        <button type="button" className="qb-button qb-switch" onClick={() => onMine(spec)} disabled={JSON.stringify(spec) === JSON.stringify(mine)}>Use as my default</button>
-        <button type="button" className="qb-button qb-switch" aria-pressed="true" onClick={() => onDrop(spec)}>Drop this</button>
+    {KIND_ORDER.map(kind => { const def = kindDef(kind), mine = mineOf(prefs, kind); return <div key={kind}>
+      <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+        <button type="button" className="qb-pen-row" style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, textAlign: "left" }} onClick={() => onDrop(mine)}>
+          <svg viewBox="0 0 34 26" width="34" height="26" fill="none" stroke="currentColor" aria-hidden="true" style={{ flex: "none" }}>{kindIcons[kind]}</svg>
+          <span>{def.name}<br/><small style={{ color: "#5a6878" }}>{def.describe(mine.spec)}</small></span>
+        </button>
+        <button type="button" className="qb-annotate-tool" aria-expanded={open === kind} aria-label={`${def.name} options`} title={`${def.name} options`} onClick={() => toggle(kind)}>
+          <svg viewBox="0 0 12 12" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2.5 4.5L6 8l3.5-3.5"/></svg>
+        </button>
       </div>
-    </GridOptions>}
+      {open === kind && draft?.kind === kind && <ObjectOptions thing={draft} mine={mine} onChange={setDraft} onPreset={onDrop}>
+        <div className="qb-segment" style={{ marginTop: 6 }}>
+          <button type="button" className="qb-button qb-switch" onClick={() => onMine(draft)} disabled={sameThing(draft, mine)}>Use as my default</button>
+          <button type="button" className="qb-button qb-switch" aria-pressed="true" onClick={() => onDrop(draft)}>Drop this</button>
+        </div>
+      </ObjectOptions>}
+    </div>; })}
   </RailPopup>;
 }
 
@@ -484,7 +493,7 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       {tools.slice(2).map(toolButton)}
       <button type="button" className="qb-annotate-tool" aria-pressed={p.straight} title="Straight lines (or hold Shift, or draw and hold still)" aria-label="Straight lines" onClick={press(() => set({ straight: !p.straight }))}><Slash size={18}/></button>
       <button type="button" className="qb-annotate-tool" aria-pressed={!!shapes} aria-haspopup="dialog" title="Shapes: lines, shapes, ratio table, bracket grids" aria-label="Shapes" onClick={(e) => { setMenu(undefined); setMaths(undefined); const el = e.currentTarget; setShapes(open => open ? undefined : el); if (e.detail > 0) el.blur(); }}><Shapes size={18}/></button>
-      <button type="button" className="qb-annotate-tool" aria-pressed={!!maths} aria-haspopup="dialog" title="Maths: coordinate grid (the eraser leaves it alone)" aria-label="Maths" onClick={(e) => { setMenu(undefined); setShapes(undefined); const el = e.currentTarget; void loadGraphCore(); setMaths(m => m ? undefined : el); }}>{mathsIcon}</button>
+      <button type="button" className="qb-annotate-tool" aria-pressed={!!maths} aria-haspopup="dialog" title="Maths: grids, number lines, paper, tables, bar models and Venn diagrams (the eraser leaves them alone)" aria-label="Maths" onClick={(e) => { setMenu(undefined); setShapes(undefined); const el = e.currentTarget; void loadMathsCore(); setMaths(m => m ? undefined : el); }}>{mathsIcon}</button>
       {mathsTools && MATHS_TOOLS.filter(tool => tool !== LOUPE_TOOL).map(mathsButton)}
       {mathsTools?.onPutAway && (["ruler", "protractor", "compasses"] as const).some(t => mathsTools.on(t)) && <button type="button" className="qb-annotate-text qb-annotate-putaway" title="Put the ruler, protractor and compasses away" onClick={press(mathsTools.onPutAway)}>Put tools away</button>}
     </div>
@@ -503,11 +512,11 @@ export function AnnotationBar({ preferences: p, onChange, canUndo, canRedo, hasI
       if ([...shapeTakers].some(take => take(detail))) return;
       set({ tool: "select" }); window.dispatchEvent(new CustomEvent<ShapeDrop>(SHAPE_EVENT, { detail }));
     }}/>}
-    {maths && <MathsMenu anchor={maths} mine={p.grid} onMine={(grid) => onChange({ ...p, grid })} onClose={() => setMaths(undefined)} onDrop={(spec) => {
-      const detail: MathsDrop = { spec, ...viewMiddle(maths) };
+    {maths && <MathsMenu anchor={maths} prefs={p} onMine={(thing) => onChange(thing.kind === "grid" ? { ...p, grid: thing.spec } : { ...p, maths: { ...p.maths, [thing.kind]: thing.spec } })} onClose={() => setMaths(undefined)} onDrop={(thing) => {
+      const detail = { ...thing, ...viewMiddle(maths) } as MathsDrop;
       setMaths(undefined);
-      // The pen stays as it was, to carry on writing on the grid (Tim, 19 Dec 2026).
-      void loadGraphCore().then(() => window.dispatchEvent(new CustomEvent<MathsDrop>(MATHS_EVENT, { detail })));
+      // The pen stays as it was, to carry on writing on the object (Tim, 19 Dec 2026).
+      void loadMathsCore().then(() => window.dispatchEvent(new CustomEvent<MathsDrop>(MATHS_EVENT, { detail })));
     }}/>}
     {options?.tool === "spot" && spotlight && spot && <RailPopup anchor={options.anchor} label="Spotlight options" onClose={() => setOptions(undefined)}>
       <Choice label="Shape" value={spot.shape} options={[["circle", "Circle"], ["strip", "Strip"]]} onPick={(shape) => spotlight.onChange({ ...spot, shape })}/>

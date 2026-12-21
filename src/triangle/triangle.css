@@ -291,7 +291,7 @@
 }
 .tr-floating {
   position: fixed;
-  z-index: 150;
+  z-index: 35;
   width: min(340px, calc(100vw - 24px));
   padding: 15px;
   border: 1px solid #8faac4;

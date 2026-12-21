@@ -31,7 +31,7 @@ const table = (columns: string[], rows: string[][]): Item => ({ type: "table", c
 const classText = (lo: Fraction, hi: Fraction, letter = "t") => `${dec(lo)} < *${letter}* ≤ ${dec(hi)}`;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 /** A random split of `total` into `parts` whole numbers, each at least `min`. */
-function split(r: Random, total: number, parts: number, min: number): number[] | null {
+export function split(r: Random, total: number, parts: number, min: number): number[] | null {
   if (total < parts * min) return null;
   const cuts = Array.from({ length: parts - 1 }, () => r.int(0, total - parts * min)).sort((a, b) => a - b);
   const out: number[] = [];
@@ -151,7 +151,7 @@ export function quartileEnds(v: IqrValues): [number, number] {
   return [cf.indexOf(n / 4), cf.indexOf((3 * n) / 4)];
 }
 /** Method 2: walk along the plotted points (start, 0), (end of class i, cf[i]) to the running total wanted. */
-function readAt(v: IqrValues, target: Fraction): Fraction {
+export function readAt(v: IqrValues, target: Fraction): Fraction {
   let x0 = F(v.start), y0 = F(0);
   for (let i = 0; i < v.f.length; i++) {
     const x1 = add(x0, F(v.width)), y1 = add(y0, F(v.f[i]));
@@ -164,28 +164,32 @@ export const iqrOf = (v: IqrValues) => {
   const [i, j] = quartileEnds(v);
   return F((j - i) * v.width);
 };
-const IQR_N = [40, 60, 80, 100, 120];
+// n/4 and 3n/4 must land on a whole small square: 100 (25, 75) needs squares of 5 or 1, which no readable scale gives.
+const IQR_N = [40, 60, 80, 120];
 
 /** The cumulative frequency graph, true size, as the Charts tool draws it (no table; the curve through every point). */
+/** 20 mm a class, or 10 mm for seven classes (the graph stays under 18 cm) and for classes 25 wide. */
+const iqrXStepMm = (v: IqrValues) => (v.f.length > 6 || v.width === 25 ? 10 : 20);
 export function iqrEnvelope(v: IqrValues, xTitle = "Time (t minutes)", yTitle = "Cumulative frequency"): ChartEnvelope {
   const e = createChart();
   e.document.kind = "cumulative";
   const n = sum(v.f);
+  // Labels 10 or 20 mm apart, so the 10 mm major lines sit on labels and a 2 mm square is 1, 2 or 5 × 10^k.
   const yStep = n <= 60 ? 10 : 20;
   e.document.grouped = {
     ...structuredClone(GROUPED_DEFAULTS),
     variable: "t",
     classes: v.f.map((f, i) => ({ lower: String(v.start + i * v.width), upper: String(v.start + (i + 1) * v.width), frequency: String(f), table: "show", graph: "show", frequency2: "", graph2: "show" })),
-    xAxis: { min: String(v.start), max: String(v.start + v.f.length * v.width), step: String(v.width), stepMm: v.f.length > 6 ? 18 : 20, title: xTitle },
+    xAxis: { min: String(v.start), max: String(v.start + v.f.length * v.width), step: String(v.width), stepMm: iqrXStepMm(v), title: xTitle },
     table: "none",
-    cumulative: { yAxis: { min: "0", max: String(n), step: String(yStep), stepMm: yStep === 10 ? 12 : 14, title: yTitle }, curve: "smooth", fromZero: true, crosses: true, readings: [] },
+    cumulative: { yAxis: { min: "0", max: String(n), step: String(yStep), stepMm: 20, title: yTitle }, curve: "smooth", fromZero: true, crosses: true, readings: [] },
   };
   return validateChart(e);
 }
 
 export const cfIqr: QuestionFamily<IqrValues> = {
   id: "sp10.11-cf-iqr",
-  version: 1,
+  version: 3,
   objective: "SP10.11",
   title: "Interquartile range from a cumulative frequency graph",
   columns: 1,
@@ -195,18 +199,22 @@ export const cfIqr: QuestionFamily<IqrValues> = {
     const i = r.int(1, K - 3), j = r.int(i + 1, Math.min(K - 1, i + 4));
     const a = split(r, n / 4, i, 1), b = split(r, n / 2, j - i, 2), c = split(r, n / 4, K - j, 1);
     if (!a || !b || !c) return null;
-    return { level, start: r.pick([0, 10, 20, 40]), width: r.pick([1, 2, 3, 4, 5, 10, 15, 20, 25]), f: [...a, ...b, ...c] };
+    return { level, start: r.pick([0, 10, 20, 40]), width: r.pick([1, 2, 5, 10, 20, 25]), f: [...a, ...b, ...c] };
   },
   problems(v, level) {
     const out: string[] = [];
     if (v.level !== level) out.push("The values are for another level.");
     const n = sum(v.f);
-    if (!IQR_N.includes(n)) out.push("n is 40, 60, 80, 100 or 120.");
+    if (!IQR_N.includes(n)) out.push("n is 40, 60, 80 or 120.");
     if (v.f.length < 5 || v.f.length > 7) out.push("Five to seven classes.");
+    // A small square is width × 2 ÷ the class's mm: 1, 2 or 5 × 10^k only.
+    if (![1, 2, 5, 10, 20, 50].includes((v.width * 2 * 10) / iqrXStepMm(v))) out.push("Each small square across is a readable amount.");
     if (v.f.some((x) => x < 1)) out.push("Every class has someone in it.");
     const [i, j] = quartileEnds(v);
     if (i < 0 || j < 0) out.push("Both quartiles land on a class end.");
     if (Math.max(...v.f) > n / 2) out.push("No class holds more than half.");
+    // A curve shaped like Edexcel's: no inner class under half the smaller of its neighbours (no flat step mid-curve).
+    if (v.f.some((x, i) => i > 0 && i < v.f.length - 1 && 2 * x < Math.min(v.f[i - 1], v.f[i + 1]))) out.push("No flat step between two steep parts.");
     return out;
   },
   answer: (v) => dec(iqrOf(v)),
