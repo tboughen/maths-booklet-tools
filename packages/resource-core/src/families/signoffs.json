@@ -152,6 +152,23 @@
     },
     "forTim": []
   },
+  "a11.09-derive-simultaneous": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-21"
+    },
+    "forTim": []
+  },
   "a12.04-parallel-lines": {
     "version": 1,
     "date": "2026-12-20",
@@ -645,6 +662,40 @@
     },
     "forTim": []
   },
+  "a14.04-rearrange-factorise": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
+    },
+    "forTim": []
+  },
+  "a14.09-fraction-quadratic": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-21"
+    },
+    "forTim": []
+  },
   "a14.13-sign-change": {
     "version": 1,
     "date": "2026-12-20",
@@ -1033,6 +1084,40 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5, 2026-12-20"
+    },
+    "forTim": []
+  },
+  "a22.02-sin-graph": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 2
+    },
+    "solver": {
+      "agreed": 10,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-21"
+    },
+    "forTim": []
+  },
+  "a22.03-cos-graph": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 2
+    },
+    "solver": {
+      "agreed": 8,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-21"
     },
     "forTim": []
   },
@@ -1956,6 +2041,23 @@
     },
     "forTim": []
   },
+  "gm11.06-calculator-trig": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 15,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
+    },
+    "forTim": []
+  },
   "gm11.08-trig-side": {
     "version": 1,
     "date": "2026-12-20",
@@ -2871,6 +2973,23 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5, 2026-12-20"
+    },
+    "forTim": []
+  },
+  "gm3.13-paint-surface": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 14,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
     },
     "forTim": []
   },
@@ -5941,6 +6060,23 @@
     },
     "forTim": []
   },
+  "np5.05-ratio-table": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 1
+    },
+    "solver": {
+      "agreed": 13,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5 (claude-opus-5-5), 2026-12-21"
+    },
+    "forTim": []
+  },
   "np5.06-multiplier": {
     "version": 1,
     "date": "2026-12-19",
@@ -7231,6 +7367,23 @@
     "review": {
       "verdict": "pass",
       "reviewer": "Claude Opus 5.5, 2026-12-20"
+    },
+    "forTim": []
+  },
+  "sp9.03-venn-sort": {
+    "version": 1,
+    "date": "2026-12-21",
+    "checks": {
+      "passed": true,
+      "flags": 0
+    },
+    "solver": {
+      "agreed": 11,
+      "compared": 15
+    },
+    "review": {
+      "verdict": "pass",
+      "reviewer": "Claude Opus 5.5, 2026-12-21"
     },
     "forTim": []
   },

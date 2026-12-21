@@ -584,15 +584,15 @@ export const exactTrig = examFamily<EtValues>({
   id: "gm11.04-exact-trig",
   version: 1,
   objective: "GM11.04",
-  title: "Exact values of sin, cos and tan",
+  title: "Exact values of sin and cos",
   levels: [
-    { level: 1, name: "Recall", adds: "sin 30° = ½, cos 60° = ½, tan 45° = 1, sin 60° = √3/2 and the rest of the table." },
+    { level: 1, name: "Recall", adds: "sin 30° = ½, cos 60° = ½, sin 45° = √2/2, sin 60° = √3/2 and the rest of the table." },
     { level: 2, name: "A side with ½ or 1", adds: "Opposite 30° = ½ × hypotenuse; next to 60° = ½ × hypotenuse; with 45°, the two shorter sides are equal." },
-    { level: 3, name: "An exact side with a surd", adds: "Opposite 60° = hypotenuse × √3/2; opposite 60° = adjacent × √3." },
+    { level: 3, name: "An exact side with a surd", adds: "Opposite 60° = hypotenuse × √3/2; opposite 45° = hypotenuse × √2/2; next to 30° = hypotenuse × √3/2." },
   ],
   draw(r, level) {
     const names = 0; // always triangle ABC
-    if (level === 1) { const fn = r.int(0, 2); return { level, fn, angle: r.pick(fn === 2 ? [0, 30, 45, 60] : [0, 30, 45, 60, 90]), h: 0, kind: 0, names: 0 }; }
+    if (level === 1) return { level, fn: r.int(0, 1), angle: r.pick([0, 30, 45, 60, 90]), h: 0, kind: 0, names: 0 }; // sin and cos (tan is GM11.05)
     return { level, fn: 0, angle: 0, h: r.int(2, 15) * 2, kind: r.int(0, 2), names };
   },
   problems() {
@@ -620,7 +620,7 @@ export const exactTrig = examFamily<EtValues>({
       return v.fn === 0 ? tidy(o, h) : v.fn === 1 ? tidy(a, h) : tidy(o, a);
     }
     // The length as a decimal, then k√p (p = 1, 2 or 3) with whole k.
-    const len = v.kind === 0 ? v.h * Math.sin((v.level === 2 ? 30 : 60) * DEG) : v.kind === 1 ? (v.level === 2 ? v.h / 2 : v.h * Math.sin(45 * DEG)) : v.level === 2 ? (v.h / 2) * Math.tan(45 * DEG) : (v.h / 2) * Math.tan(60 * DEG);
+    const len = v.kind === 0 ? v.h * Math.sin((v.level === 2 ? 30 : 60) * DEG) : v.kind === 1 ? (v.level === 2 ? v.h / 2 : v.h * Math.sin(45 * DEG)) : v.level === 2 ? (v.h / 2) * Math.tan(45 * DEG) : v.h * Math.cos(30 * DEG);
     for (const p of [1, 2, 3]) { const k = len / Math.sqrt(p); if (Math.abs(k - Math.round(k)) < 1e-9) return cm(p === 1 ? String(Math.round(k)) : surd(Math.round(k), p)); }
     return "?";
   },
@@ -629,11 +629,11 @@ export const exactTrig = examFamily<EtValues>({
   show(v): Shown {
     if (v.level === 1) return { ask: `Write down the exact value of ${FN_NAMES[v.fn]}${NB}${v.angle}°.`, answer: line(exactTrig.answer(v)) };
     // Always triangle ABC with the right angle at B and the angle given at A, as the other trigonometry families.
-    const right = "*ABC* is a right-angled triangle with angle *ABC* = 90°.";
+    const right = `*ABC* is a right-angled triangle with angle${NB}*ABC*${NB}=${NB}90°.`;
     const tail = v.level === 2 ? "Do not use a calculator." : "Give your answer as an exact value in its simplest form. Do not use a calculator.";
-    const ask = (angle: number, side: string, len: number, want: string) => ({ ask: `${right} Angle *BAC* = ${angle}° and *${side}* = ${cm(len)}. Work out the length of *${want}*. ${tail}`, answer: line(exactTrig.answer(v)) });
+    const ask = (angle: number, side: string, len: number, want: string) => ({ ask: `${right} Angle${NB}*BAC*${NB}=${NB}${angle}° and *${side}*${NB}=${NB}${cm(len)}. Work out the length of *${want}*. ${tail}`, answer: line(exactTrig.answer(v)) });
     if (v.level === 2) return [ask(30, "AC", v.h, "BC"), ask(60, "AC", v.h, "AB"), ask(45, "AB", v.h / 2, "BC")][v.kind];
-    return [ask(60, "AC", v.h, "BC"), ask(45, "AC", v.h, "BC"), ask(60, "AB", v.h / 2, "BC")][v.kind];
+    return [ask(60, "AC", v.h, "BC"), ask(45, "AC", v.h, "BC"), ask(30, "AC", v.h, "AB")][v.kind];
   },
 });
 

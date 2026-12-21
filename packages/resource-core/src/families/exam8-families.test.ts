@@ -15,7 +15,7 @@ const ALL = [...EXAM8_NUMALG, ...EXAM8_GEOSTATS] as unknown as QuestionFamily<un
 const ONLY = process.env.EXAM_ONLY?.split(",");
 const UNDER_TEST = ALL.filter((f) => !ONLY || ONLY.includes(f.id));
 // Fewest distinct questions a level from 3,000 seeds; families not listed need 20 (the sign-off's own floor).
-const DISTINCT: Record<string, number[]> = { "a22.02-sin-graph": [7, 20, 20], "a22.03-cos-graph": [4, 20, 20], "gm11.04-exact-trig": [14, 20, 20] };
+const DISTINCT: Record<string, number[]> = { "a22.02-sin-graph": [7, 20, 20], "a22.03-cos-graph": [4, 20, 20], "gm11.04-exact-trig": [10, 20, 20] };
 // Answers picked from a few (inside, on or outside a circle; polygon names and orders; one pair of six): a looser cap.
 // Few answers by nature (key features of a graph, exact values, types of angle, small numbers of tins): a looser cap.
 const TOP_SHARE: Record<string, number> = { "a22.02-sin-graph": 0.4, "a22.03-cos-graph": 0.4, "gm11.04-exact-trig": 0.25, "gm1.07-angle-types": 0.4, "gm3.13-paint-surface": 0.35 };
