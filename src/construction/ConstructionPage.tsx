@@ -772,7 +772,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                     </details>
                     <label className="pt-hide">
                       <input type="checkbox" disabled={blocked} checked={selectedPoint.role === "answer"} onChange={(ev) => commit(() => setRole(e, [selectedPoint.id], ev.target.checked ? "answer" : "given"))} />
-                      Answer (answers copy only, with anything drawn from it)
+                      This point is an answer (answers copy only, with anything drawn from it)
                     </label>
                     <div className="md-options-actions">
                       <button

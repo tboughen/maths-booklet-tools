@@ -387,3 +387,21 @@ describe("line lengths for measuring (rule N43)", () => {
     expect(c.measureArms(square.document)).toEqual([]);
   });
 });
+
+describe("neighbouring arcs stay apart (audit GEO-06)", () => {
+  it("two marked angles on a straight line get different arc radii", () => {
+    for (const ex of examples) {
+      const e = ex.make(true);
+      const g = c.layout(e);
+      const arcs = g.labels.filter((l) => l.arc !== undefined);
+      for (const a of arcs)
+        for (const b of arcs) {
+          if (a === b || Math.hypot(a.slot.vertex.x - b.slot.vertex.x, a.slot.vertex.y - b.slot.vertex.y) > 0.01) continue;
+          const turn = (x: number) => ((x % 360) + 360) % 360;
+          const meet = Math.min(turn(a.slot.start + a.slot.sweep - b.slot.start), 360 - turn(a.slot.start + a.slot.sweep - b.slot.start)) < 0.5;
+          const marked = (id: string) => !["none", "right"].includes(e.document.angles.find((x) => x.id === id)!.mark);
+          if (meet && marked(a.id) && marked(b.id)) expect(Math.abs(a.arc! - b.arc!), `${ex.title}: ${a.id} and ${b.id}`).toBeGreaterThan(1.5);
+        }
+    }
+  });
+});

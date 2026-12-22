@@ -1427,3 +1427,34 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - plans and elevations: elevations-steps (worked): mm 260.4x86 -> 150.4x152.9
 - plans and elevations: elevations-steps (worked): png600 6151x2031 -> 3553x3612
 - plans and elevations: elevations-steps (worked): pixels a932cd5e3754fc5d -> c76f240693f15de2
+
+## 2026-12-22: Angles: neighbouring marked angles at one vertex step their arcs out 2.5 mm so two arcs no longer join into one semicircle or three-quarter circle (audit GEO-06)
+
+- angle diagrams: angles-algebra-line: svg d53627a4ebf83720 -> 25607aa02a226142
+- angle diagrams: angles-algebra-line: pixels c111ac7ecf43ce1e -> 186a835842135ef7
+- angle diagrams: angles-algebra-line (worked): svg d53627a4ebf83720 -> 25607aa02a226142
+- angle diagrams: angles-algebra-line (worked): pixels c111ac7ecf43ce1e -> 186a835842135ef7
+- angle diagrams: angles-parallel: svg a615968dd1fea637 -> 7d3b6acc151b357e
+- angle diagrams: angles-parallel: pixels 5e1429c93ad21c3a -> 11bebacd8fa69000
+- angle diagrams: angles-parallel (worked): svg 27ecdc2322ceb83b -> f2eaccbdca617054
+- angle diagrams: angles-parallel (worked): pixels 3493147bd571721a -> 589463b6c87cc6cc
+- angle diagrams: angles-plain-point: svg 9a2dbb79badd8516 -> dd01f53312817cf0
+- angle diagrams: angles-plain-point: pixels c460c2eb19f5a079 -> 7546c6548497a470
+- angle diagrams: angles-plain-point (worked): svg 9a2dbb79badd8516 -> dd01f53312817cf0
+- angle diagrams: angles-plain-point (worked): pixels c460c2eb19f5a079 -> 7546c6548497a470
+- angle diagrams: angles-plain-straight-line: svg d05ff450a8b3f96f -> 264dba929f4d0c62
+- angle diagrams: angles-plain-straight-line: pixels 2801603a78c2c082 -> 45122679d84001eb
+- angle diagrams: angles-plain-straight-line (worked): svg d05ff450a8b3f96f -> 264dba929f4d0c62
+- angle diagrams: angles-plain-straight-line (worked): pixels 2801603a78c2c082 -> 45122679d84001eb
+- angle diagrams: angles-point: svg ca0ccde576163e3a -> 13b3e6abff5a0e59
+- angle diagrams: angles-point: pixels 1964f0b739f9f90c -> 2cbc862b7ff86bae
+- angle diagrams: angles-point (worked): svg 95ed34e9c7b75496 -> a945af0b32997a5e
+- angle diagrams: angles-point (worked): pixels 5678f89654830a49 -> 2a639333378e79f4
+- angle diagrams: angles-straight-line: svg 8b8c3c7186970334 -> a1201b28003a46aa
+- angle diagrams: angles-straight-line: pixels 6986c1dbb8f6edc4 -> df089fd951124ad4
+- angle diagrams: angles-straight-line (worked): svg d189c241cad74d65 -> 2edefcfd7d09bf00
+- angle diagrams: angles-straight-line (worked): pixels 27322f284843fa58 -> 05244141501169ce
+- angle diagrams: angles-vertically-opposite: svg 0903ceebe401907a -> d959f18e2bb38ff7
+- angle diagrams: angles-vertically-opposite: pixels cb0de7db313d76e8 -> b97cb7d6ccac85d5
+- angle diagrams: angles-vertically-opposite (worked): svg 471f1cb14cf219e5 -> 2250f0453a43b3a0
+- angle diagrams: angles-vertically-opposite (worked): pixels 700f281cb8248521 -> b5e2afb54f6656d2

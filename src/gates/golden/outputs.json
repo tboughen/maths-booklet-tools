@@ -536,17 +536,17 @@
   },
   "angle diagrams: angles-algebra-line": {
    "json": "591a54c3fc52c161",
-   "svg": "d53627a4ebf83720",
+   "svg": "25607aa02a226142",
    "mm": "74x41.9",
    "png600": "1748x990",
-   "pixels": "c111ac7ecf43ce1e"
+   "pixels": "186a835842135ef7"
   },
   "angle diagrams: angles-algebra-line (worked)": {
    "json": "591a54c3fc52c161",
-   "svg": "d53627a4ebf83720",
+   "svg": "25607aa02a226142",
    "mm": "74x41.9",
    "png600": "1748x990",
-   "pixels": "c111ac7ecf43ce1e"
+   "pixels": "186a835842135ef7"
   },
   "angle diagrams: angles-co-interior": {
    "json": "147f998aaf17bc36",
@@ -578,17 +578,17 @@
   },
   "angle diagrams: angles-parallel": {
    "json": "79102fba45a9e137",
-   "svg": "a615968dd1fea637",
+   "svg": "7d3b6acc151b357e",
    "mm": "84x57.4",
    "png600": "1984x1356",
-   "pixels": "5e1429c93ad21c3a"
+   "pixels": "11bebacd8fa69000"
   },
   "angle diagrams: angles-parallel (worked)": {
    "json": "a5dbb583b4b1d941",
-   "svg": "27ecdc2322ceb83b",
+   "svg": "f2eaccbdca617054",
    "mm": "84x57.4",
    "png600": "1984x1356",
-   "pixels": "3493147bd571721a"
+   "pixels": "589463b6c87cc6cc"
   },
   "angle diagrams: angles-plain-hexagon": {
    "json": "348b20d722fe77f7",
@@ -634,17 +634,17 @@
   },
   "angle diagrams: angles-plain-point": {
    "json": "33b462f4d8eed2c4",
-   "svg": "9a2dbb79badd8516",
+   "svg": "dd01f53312817cf0",
    "mm": "55.2x56.5",
    "png600": "1304x1335",
-   "pixels": "c460c2eb19f5a079"
+   "pixels": "7546c6548497a470"
   },
   "angle diagrams: angles-plain-point (worked)": {
    "json": "33b462f4d8eed2c4",
-   "svg": "9a2dbb79badd8516",
+   "svg": "dd01f53312817cf0",
    "mm": "55.2x56.5",
    "png600": "1304x1335",
-   "pixels": "c460c2eb19f5a079"
+   "pixels": "7546c6548497a470"
   },
   "angle diagrams: angles-plain-polygons": {
    "json": "f4b9dda62f25a485",
@@ -676,17 +676,17 @@
   },
   "angle diagrams: angles-plain-straight-line": {
    "json": "a9789cff9f76295d",
-   "svg": "d05ff450a8b3f96f",
+   "svg": "264dba929f4d0c62",
    "mm": "74x39.9",
    "png600": "1748x943",
-   "pixels": "2801603a78c2c082"
+   "pixels": "45122679d84001eb"
   },
   "angle diagrams: angles-plain-straight-line (worked)": {
    "json": "a9789cff9f76295d",
-   "svg": "d05ff450a8b3f96f",
+   "svg": "264dba929f4d0c62",
    "mm": "74x39.9",
    "png600": "1748x943",
-   "pixels": "2801603a78c2c082"
+   "pixels": "45122679d84001eb"
   },
   "angle diagrams: angles-plain-triangle": {
    "json": "5123c478dade29c8",
@@ -718,17 +718,17 @@
   },
   "angle diagrams: angles-point": {
    "json": "f84d3f6389289bb3",
-   "svg": "ca0ccde576163e3a",
+   "svg": "13b3e6abff5a0e59",
    "mm": "61.8x66.9",
    "png600": "1460x1580",
-   "pixels": "1964f0b739f9f90c"
+   "pixels": "2cbc862b7ff86bae"
   },
   "angle diagrams: angles-point (worked)": {
    "json": "f882eaeb73b5da89",
-   "svg": "95ed34e9c7b75496",
+   "svg": "a945af0b32997a5e",
    "mm": "61.8x66.9",
    "png600": "1460x1580",
-   "pixels": "5678f89654830a49"
+   "pixels": "2a639333378e79f4"
   },
   "angle diagrams: angles-polygon-sum": {
    "json": "3d9c564941147229",
@@ -774,17 +774,17 @@
   },
   "angle diagrams: angles-straight-line": {
    "json": "2b51bdfd80a8db24",
-   "svg": "8b8c3c7186970334",
+   "svg": "a1201b28003a46aa",
    "mm": "82.2x46.4",
    "png600": "1942x1096",
-   "pixels": "6986c1dbb8f6edc4"
+   "pixels": "df089fd951124ad4"
   },
   "angle diagrams: angles-straight-line (worked)": {
    "json": "8511379e26dc1597",
-   "svg": "d189c241cad74d65",
+   "svg": "2edefcfd7d09bf00",
    "mm": "82.2x46.4",
    "png600": "1942x1096",
-   "pixels": "27322f284843fa58"
+   "pixels": "05244141501169ce"
   },
   "angle diagrams: angles-two-transversals": {
    "json": "f166b56a0bb2f03a",
@@ -802,17 +802,17 @@
   },
   "angle diagrams: angles-vertically-opposite": {
    "json": "8b06a8f31c990d71",
-   "svg": "0903ceebe401907a",
+   "svg": "d959f18e2bb38ff7",
    "mm": "69.8x76.6",
    "png600": "1649x1809",
-   "pixels": "cb0de7db313d76e8"
+   "pixels": "b97cb7d6ccac85d5"
   },
   "angle diagrams: angles-vertically-opposite (worked)": {
    "json": "50bb536cece37732",
-   "svg": "471f1cb14cf219e5",
+   "svg": "2250f0453a43b3a0",
    "mm": "69.8x76.6",
    "png600": "1649x1809",
-   "pixels": "700f281cb8248521"
+   "pixels": "b5e2afb54f6656d2"
   },
   "angle diagrams: angles-z-shape": {
    "json": "7882ba2c37b7387d",

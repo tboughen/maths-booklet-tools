@@ -17,6 +17,8 @@ test("constructions: adds a hidden perpendicular bisector, shows it only on the 
   await page.getByRole("button", { name: "Add point" }).click();
   const doc = (await saved(page, cKey)).document;
   const [a, b] = doc.points.slice(-2).map((p: { id: string }) => p.id);
+  // The builders sit in the folded More options card (the campaign's focused first screen).
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   const section = page.getByRole("region", { name: "Ruler and compass constructions" });
   await section.getByRole("combobox", { name: "Construction to add" }).selectOption("perpendicular-bisector");
   await section.getByRole("combobox", { name: "Perpendicular bisector of a line: From" }).selectOption(a);
@@ -39,6 +41,7 @@ test("constructions: a shape, the locus round its edge and the not-to-scale note
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Add point" }).click();
   const ids: string[] = (await saved(page, cKey)).document.points.filter((p: { group?: string }) => !p.group).map((p: { id: string }) => p.id).slice(-3);
   const before = await saved(page, cKey);
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("combobox", { name: "Line or mark to add" }).selectOption("polygon");
   await page.getByRole("textbox", { name: "Corners of the shape in order" }).fill(ids.join(" "));
   await page.getByRole("button", { name: /^Add shape/ }).click();
@@ -53,7 +56,6 @@ test("constructions: a shape, the locus round its edge and the not-to-scale note
   expect(locus.length).toBeGreaterThanOrEqual(6);
   expect(locus.every((o: { role: string }) => o.role === "answer")).toBe(true);
   const drawing = page.getByRole("region", { name: "Drawing" });
-  await drawing.getByRole("button", { name: "Drawing", exact: true }).click();
   await drawing.getByLabel("Print “Diagram NOT accurately drawn”").check();
   await expect(art).toContainText("Diagram NOT accurately drawn");
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Undo" }).click();

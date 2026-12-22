@@ -216,8 +216,8 @@ const TREES: [string, string, string[], string[], number][] = [
   ["/tools/figures", "Add to the figure", ["What pupils see"], ["Shading and captions", "Printing"], 2],
   ["/tools/solids", "Solids and lines", ["What pupils see"], ["View", "Add to the drawing", "Printing"], 3],
   ["/tools/nets", "Shape", ["What pupils see"], ["Nets", "Paper"], 2],
-  ["/tools/construction", "Points", ["What pupils see"], ["Lines and marks", "Ruler and compass constructions", "Shaded regions", "Drawing"], 3],
-  ["/tools/map", "Points", ["What pupils see"], ["Map features", "Scale", "Lines and marks", "Ruler and compass constructions", "Shaded regions", "Drawing"], 3],
+  ["/tools/construction", "Points", ["What pupils see"], ["On the drawing", "More options"], 3],
+  ["/tools/map", "Points", ["What pupils see"], ["Map features", "Scale", "On the map", "More options"], 3],
 ];
 
 test("the tree tools use the kit: the tree's own values on the left, what is done with them on the right, all in view", async ({ page }) => {
@@ -251,7 +251,7 @@ test("the tree tools use the kit: the tree's own values on the left, what is don
     if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
     if (["/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"].includes(path)) {
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" ? "Drawing" : "Printing", exact: true }).click();
+      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" ? "More options" : "Printing", exact: true }).click();
     }
     const sizes = await kitSizes(page);
     expect(sizes, path).toMatchObject({ buttons: [32], fields: [32], ticks: [16], faded: 0, cut: [] });
@@ -958,8 +958,10 @@ test("Constructions and loci: a line's label shares its row, and the selected po
   const colours = (chip: number) => chips.nth(chip).evaluate((el) => [getComputedStyle(el).backgroundColor, getComputedStyle(el).borderColor]);
   expect(await colours(0)).not.toEqual(await colours(1));
   // A list with long choices has the whole row, so "Perpendicular bisector of a line" is not cut short.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   const kind = page.getByRole("combobox", { name: "Construction to add", exact: true });
-  const card = await chartCard(page, "Ruler and compass constructions");
+  const card = await chartCard(page, "More options");
   expect((await kind.boundingBox())!.width).toBeGreaterThan(card.width - 40);
 });
 
