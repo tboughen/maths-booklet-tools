@@ -48,15 +48,16 @@ registered again (Tim, 15 November 2026). Their files stay in the bank.
 
 ## Regenerating
 
-The paper cutter writes one `<paperId>.units.json` per paper. With the bank checked out:
+The paper cutter (`scripts/bank/cutter/`, see [PAPER-CUTTER.md](PAPER-CUTTER.md)) writes one
+`<paperId>.units.json` per paper. With the bank checked out:
 
 ```
 python3 -I scripts/bank/apply-recut.py <manifest-dir> public/bank/assets
 ```
 
 It rewrites `public/bank/catalogue.json` and stops, writing nothing, on any missing file, any part
-label that does not match the catalogue or any broken link. The cutter, the original papers and the
-manifests stay outside the repositories.
+label that does not match the catalogue or any broken link. The original papers, the cuts and the
+manifests stay outside the repositories; only the cutter's code is here.
 
 ### Lost-lines fix (17 November 2026)
 
