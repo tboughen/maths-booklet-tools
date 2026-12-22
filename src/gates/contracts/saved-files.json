@@ -3131,56 +3131,106 @@
                           "const": "range"
                         },
                         "from": {
-                          "type": "object",
-                          "properties": {
-                            "barId": {
-                              "type": "string",
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "barId": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                                },
+                                "partId": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                                },
+                                "edge": {
+                                  "type": "string",
+                                  "enum": [
+                                    "start",
+                                    "end"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "barId",
+                                "partId",
+                                "edge"
+                              ],
+                              "additionalProperties": false
                             },
-                            "partId": {
-                              "type": "string",
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
-                            },
-                            "edge": {
-                              "type": "string",
-                              "enum": [
-                                "start",
-                                "end"
-                              ]
+                            {
+                              "type": "object",
+                              "properties": {
+                                "barId": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                                },
+                                "edge": {
+                                  "type": "string",
+                                  "enum": [
+                                    "bar-start",
+                                    "bar-end"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "barId",
+                                "edge"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "barId",
-                            "partId",
-                            "edge"
-                          ],
-                          "additionalProperties": false
+                          ]
                         },
                         "to": {
-                          "type": "object",
-                          "properties": {
-                            "barId": {
-                              "type": "string",
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "barId": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                                },
+                                "partId": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                                },
+                                "edge": {
+                                  "type": "string",
+                                  "enum": [
+                                    "start",
+                                    "end"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "barId",
+                                "partId",
+                                "edge"
+                              ],
+                              "additionalProperties": false
                             },
-                            "partId": {
-                              "type": "string",
-                              "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
-                            },
-                            "edge": {
-                              "type": "string",
-                              "enum": [
-                                "start",
-                                "end"
-                              ]
+                            {
+                              "type": "object",
+                              "properties": {
+                                "barId": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,31}$"
+                                },
+                                "edge": {
+                                  "type": "string",
+                                  "enum": [
+                                    "bar-start",
+                                    "bar-end"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "barId",
+                                "edge"
+                              ],
+                              "additionalProperties": false
                             }
-                          },
-                          "required": [
-                            "barId",
-                            "partId",
-                            "edge"
-                          ],
-                          "additionalProperties": false
+                          ]
                         }
                       },
                       "required": [

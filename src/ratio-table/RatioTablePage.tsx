@@ -375,9 +375,6 @@ export default function RatioTablePage({
     });
     setExportsOpen(false);
   }
-  function replace(next: RatioEnvelope, title: string) {
-    setPending({ envelope: next, title, confirmLabel: "Replace table" });
-  }
   const structureDisabled = !!recovery;
   useEffect(() => {
     if (!active) return;

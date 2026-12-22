@@ -4,9 +4,6 @@ import { comparativeBarCharts } from "../packages/resource-core/src/fixtures";
 
 // The settings kit (docs/tools/APP-HOUSE-STYLE.md, "The settings kit"), on Bar modelling, Statistical charts, the tree tools, Plans and elevations
 // and the other tools that share the tree tools' settings classes.
-const card = (page: Page, heading: string) =>
-  page.locator(".md-kit .site-panel").filter({ has: page.getByRole("heading", { name: heading, exact: true }) });
-const box = async (page: Page, heading: string) => (await card(page, heading).boundingBox())!;
 
 // Bar modelling's cards since 22 Dec 2026 (campaign change 3): Type the maths, What pupils see, Bars, then everything
 // else folded in More options.

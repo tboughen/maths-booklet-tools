@@ -480,6 +480,8 @@ export function ratioWarnings(envelope: RatioEnvelope): string[] {
   const rowName = (id: string) => `row ${document.rows.findIndex((r) => r.id === id) + 1}`;
   const Row = (id: string) => rowName(id).replace(/^r/, "R");
   const show = (v: string) => v.replace("-", "−");
+  // A hidden answer is never quoted: warnings reach the pupil copy's description too.
+  const say = (c: { kind: string; value: string }) => (c.kind === "hidden" ? "the hidden answer" : show(c.value));
   for (const step of document.transitions) {
     const source = document.rows.find((r) => r.id === step.from)!,
       target = document.rows.find((r) => r.id === step.to)!;
@@ -495,7 +497,7 @@ export function ratioWarnings(envelope: RatioEnvelope): string[] {
           : a.n * factor.d * b.d === b.n * a.d * factor.n;
       if (!matches)
         warnings.push(
-          `${Row(step.from)} to ${rowName(step.to)} (${document.headings[column]?.text || `column ${column + 1}`}): ${step.operation === "multiply" ? "×" : "÷"} ${show(step.factor)} does not take ${show(cell.value)} to ${show(other.value)}. The values are kept as typed.`,
+          `${Row(step.from)} to ${rowName(step.to)} (${document.headings[column]?.text || `column ${column + 1}`}): ${step.operation === "multiply" ? "×" : "÷"} ${show(step.factor)} does not take ${say(cell)} to ${say(other)}. The values are kept as typed.`,
         );
     });
   }

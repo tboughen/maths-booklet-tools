@@ -17,6 +17,7 @@ import {
   perpendicularBisector,
   perpendicularFromPoint,
   validate,
+  RENDERER_VERSION,
   type ConstructionDocument,
   type Envelope,
   type Obj,
@@ -154,7 +155,7 @@ function candidates(d: ConstructionDocument, g: string): Recipe[] {
   }
   return out;
 }
-const wrap = (d: ConstructionDocument): Envelope => ({ tool: "construction", schemaVersion: 1, rendererVersion: "construction-1", document: structuredClone(d) });
+const wrap = (d: ConstructionDocument): Envelope => ({ tool: "construction", schemaVersion: 1, rendererVersion: RENDERER_VERSION, document: structuredClone(d) });
 const without = (e: Envelope, g: string): Envelope => {
   const n = structuredClone(e);
   n.document.points = n.document.points.filter((p) => p.group !== g);
