@@ -244,7 +244,7 @@ describe("sketch axes", () => {
 
   it("refuses labels that are too long, padded or off the axes", () => {
     const line = (labels: unknown) => ({ ...sketch, objects: [{ ...sketch.objects[0], labels }] });
-    expect(() => createGraph(line([{ at: { x: 0, y: 3 }, text: "x".repeat(17) }]))).toThrow();
+    expect(() => createGraph(line([{ at: { x: 0, y: 3 }, text: "x".repeat(61) }]))).toThrow();
     expect(() => createGraph(line([{ at: { x: 0, y: 3 }, text: " 3" }]))).toThrow();
     expect(() => createGraph(line([{ at: { x: 9, y: 3 }, text: "3" }]))).toThrow(/outside the axes/);
     expect(() => createGraph(line([{ at: { x: 0, y: 3 }, text: "3", side: "middle" }]))).toThrow();

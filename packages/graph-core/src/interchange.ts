@@ -6,12 +6,14 @@ import {
   MAX_AXIS_TITLE_LENGTH,
   cloneDefaultDocument,
   getBounds,
+  isSquareMm,
   isUnitsPerSquare,
   pointInBounds,
   visibleStraightPoints,
 } from "./diagram";
 import {
   LABEL_SIDES,
+  MAX_LABEL_EVERY,
   MAX_LABEL_TEXT_LENGTH,
   OBJECT_NAME_PATTERN,
   coordinatesPrintable,
@@ -26,9 +28,10 @@ import {
   pointsForEquation,
   equationForObject,
 } from "./equations";
-import type { AxisConfig, DiagramDocumentV1, FunctionEquation, GraphObject, StraightObject } from "./types";
+import type { AxisConfig, DiagramDocumentV1, FunctionEquation, GraphObject, GraphText, StraightObject } from "./types";
 import { POLYGON_MAX_VERTICES, POLYGON_MIN_VERTICES, formatVertices, polygonInBounds, polygonProblem } from "./polygon";
 import { gradientTriangleProblem } from "./gradient-triangle";
+import { plainText } from "./rich-text";
 import { axesCrossing, circleVisible, curveProblem, curveVisible, readingLegs, readingVisible } from "./curve";
 import { stripObjects, tangentObject } from "./working";
 import { formatFunction, functionProblem, functionVisible } from "./function";
@@ -94,6 +97,30 @@ const nameInput = z
   .describe(
     "Exam-style name printed beside the object: a capital letter, optional prime and optional subscript number (A, B, P′, L, L1, L2). Lines print bold (L₁), points italic beside their cross (A).",
   );
+const nameStyleSchema = z
+  .enum(["bold", "italic", "upright"])
+  .describe("Overrides the name's style. Default: lines bold, points italic, shapes and regions upright.");
+const MAX_TEXTS = 20;
+export const MAX_CAPTION_LENGTH = 120;
+const oneLine = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((t) => t.trim() === t, "Text cannot start or end with a space.")
+    .refine((t) => ![...t].some((c) => c.charCodeAt(0) < 32), "Text must be one line.");
+const textStyleSchema = z.enum(["italic", "bold"]);
+const originPositionSchema = z
+  .enum(["below-left", "below-right", "above-left", "above-right"])
+  .describe("Where the origin mark sits beside the crossing. Default: Edexcel placement (below-left, or in the 0's place).");
+const squareMmSchema = z
+  .number()
+  .refine(isSquareMm, "Use a square of 4 to 20 mm, to 0.1 mm.")
+  .describe("Printed size of one grid square in mm (default 10). Exam grids are often 8. Text keeps its size.");
+const halosSchema = z
+  .literal(false)
+  .describe("false: no white boxes behind axis numbers and no white outline round text, so grid and plotted lines run through them.");
+const captionSchema = oneLine(MAX_CAPTION_LENGTH).describe("One line printed centred under the graph. *word* italic, **word** bold.");
 const answerOnlyInput = z
   .boolean()
   .optional()
@@ -120,7 +147,10 @@ const functionSaved = z.discriminatedUnion("family", [
 const titleSchema = z
   .string()
   .max(MAX_AXIS_TITLE_LENGTH)
-  .refine((t) => t.trim().length > 0 && t.trim() === t && ![...t].some((c) => c.charCodeAt(0) < 32), "Use a short single-line title without leading or trailing spaces.");
+  .refine(
+    (t) => t.split("\n").length <= 3 && t.split("\n").every((line) => line.trim().length > 0 && line.trim() === line && ![...line].some((c) => c.charCodeAt(0) < 32)),
+    "Use a short title of up to 3 lines (\\n between lines) without leading or trailing spaces.",
+  );
 export const axisSchema = z
   .object({
     negativeSquares: z.number().int().nonnegative(),
@@ -140,9 +170,10 @@ export const axisSchema = z
       .number()
       .int()
       .min(1)
-      .max(10)
+      .max(MAX_LABEL_EVERY)
       .optional()
       .describe("Number every nth 1 cm line from the origin. Omit for every line (every second line at 0.5 a square)."),
+    numbersHidden: z.literal(true).optional().describe("No numbers on this axis, as a histogram with no frequency density scale."),
     format: z
       .enum(["number", "time"])
       .optional()
@@ -154,7 +185,7 @@ export const axisSchema = z
       .describe("Italic letter at the arrow, such as t."),
     title: titleSchema
       .optional()
-      .describe("Axis title in words with its unit in brackets, such as \"Distance from home (km)\" or \"Time of day\". Replaces the italic x or y."),
+      .describe("Axis title in words with its unit in brackets, such as \"Distance from home (km)\". Replaces the italic x or y. \\n breaks the line (\"Frequency\\ndensity\"); *t* prints t italic (\"Time (*t* seconds)\")."),
     titleAbove: z
       .literal(true)
       .optional()
@@ -202,6 +233,19 @@ const gradientTriangleInput = z
   .strict()
   .optional()
   .describe("A right-angled gradient triangle drawn with dashed legs between the line and a horizontal and vertical leg. Not for vertical or horizontal lines.");
+const textInput = z
+  .object({
+    at: inputCoordinate.describe("The point the text sits beside (or is centred on), in graph units; may be off the grid."),
+    text: oneLine(MAX_LABEL_TEXT_LENGTH).describe("Free text, such as \"Graph A\" or \"y = f(x)\". *word* italic, **word** bold."),
+    side: labelSideSchema.optional().describe("Side of at the text sits on. Omit to centre it on at."),
+    style: textStyleSchema.optional().describe("The whole text italic or bold."),
+    answerOnly: z.boolean().optional().describe("true prints it only on the answers copy."),
+  })
+  .strict();
+const textsInput = z.array(textInput).max(MAX_TEXTS).describe("Free text labels anywhere on the graph, such as a curve's label beside it.");
+const textSaved = z
+  .object({ at: coordinate, text: oneLine(MAX_LABEL_TEXT_LENGTH), side: labelSideSchema.optional(), style: textStyleSchema.optional(), answerOnly: z.literal(true).optional() })
+  .strict();
 const linesSchema = z
   .enum(LINE_WEIGHTS)
   .describe("normal (default) or bold: bold makes the axes and everything plotted 1.5 times as heavy; the grid keeps its weight.");
@@ -253,7 +297,8 @@ const straightInput = {
       "Print the equation on the diagram only when the user explicitly asks to show or label it. Plotting an equation alone does not request a printed label. Default false.",
     ),
   equationLabelPosition: inputCoordinate.optional(),
-  name: nameInput.optional(),
+  nameStyle: nameStyleSchema.optional(),
+      name: nameInput.optional(),
   namePosition: inputCoordinate
     .optional()
     .describe("Centre of the printed name in graph coordinates. Omit to place it automatically."),
@@ -297,6 +342,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
         .max(POLYGON_MAX_VERTICES)
         .describe("3 to 12 corners in order, such as a triangle (1, 1), (4, 1), (1, 3). The shape closes itself."),
       shaded: z.boolean().optional().describe("true shades the shape grey. Default unshaded."),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate
         .optional()
@@ -309,6 +355,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       id: identifier.optional(),
       kind: z.literal("point"),
       position: inputCoordinate,
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate
         .optional()
@@ -318,6 +365,8 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
         .describe(
           'Print the coordinates after the name, as A(2, 3): "show" prints them; "blank" leaves ( ……… , ……… ) for pupils to write ("write down the coordinates of A") and prints them only on the answers copy. Omit for none.',
         ),
+      nameSide: labelSideSchema.optional().describe("Side of the cross the name prints on. Omit to place it automatically."),
+      coordinatesSide: labelSideSchema.optional().describe("Print the coordinates apart from the name, on this side of the cross."),
       answerOnly: answerOnlyInput,
     })
     .strict(),
@@ -347,6 +396,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       points: z.array(inputCoordinate).min(2).max(MAX_CURVE_POINTS).describe("2 to 40 points in order."),
       smooth: z.boolean().optional().describe("Smooth through every point; omitted joins with straight pieces."),
       strokeStyle: z.enum(["solid", "dashed"]).optional(),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -371,6 +421,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       from: numeric.optional().describe("Start x; omitted is the grid's left edge."),
       to: numeric.optional(),
       strokeStyle: z.enum(["solid", "dashed"]).optional(),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -384,6 +435,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       centre: inputCoordinate,
       radius: numeric,
       strokeStyle: z.enum(["solid", "dashed"]).optional(),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -422,6 +474,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       of: identifier.describe("An earlier polygon's id."),
       transformation: transformationSchema,
       shaded: z.boolean().optional(),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -447,6 +500,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
         .boolean()
         .default(true)
         .describe("Draw each boundary line across the grid. Set false when the lines are already separate line objects."),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional().describe("Region name printed upright in the middle of the region, usually R."),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -462,6 +516,11 @@ export const graphSpecSchema = z
     axesHidden: axesHiddenSchema.optional(),
     originLabel: originLabelSchema.optional(),
     lines: linesSchema.optional(),
+    originPosition: originPositionSchema.optional(),
+    squareMm: squareMmSchema.optional(),
+    halos: halosSchema.optional(),
+    texts: textsInput.optional(),
+    caption: captionSchema.optional(),
     objects: z.array(objectInputSchema).max(50),
   })
   .strict()
@@ -474,6 +533,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       vertices: z.array(coordinate).min(POLYGON_MIN_VERTICES).max(POLYGON_MAX_VERTICES),
       shaded: z.literal(true).optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -484,8 +544,11 @@ const objectSchema = z.discriminatedUnion("kind", [
       kind: z.literal("point"),
       position: coordinate,
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       coordinates: coordinatesSchema.optional(),
+      nameSide: labelSideSchema.optional(),
+      coordinatesSide: labelSideSchema.optional(),
       answerOnly: z.literal(true).optional(),
     })
     .strict(),
@@ -500,6 +563,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       equationVisible: z.boolean(),
       equationLabelPosition: coordinate.optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
       labels: z
@@ -519,6 +583,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       shade: z.enum(["wanted", "unwanted"]),
       boundaries: z.boolean(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -531,6 +596,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       smooth: z.literal(true).optional(),
       strokeStyle: z.literal("dashed").optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -544,6 +610,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       to: finite.optional(),
       strokeStyle: z.literal("dashed").optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -556,6 +623,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       radius: finite.positive(),
       strokeStyle: z.literal("dashed").optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -580,6 +648,11 @@ const documentSchema = z
     axesHidden: z.literal(true).optional(),
     originLabel: originLabelSchema.optional(),
     lines: z.literal("bold").optional(),
+    originPosition: originPositionSchema.optional(),
+    squareMm: squareMmSchema.optional(),
+    halos: z.literal(false).optional(),
+    texts: z.array(textSaved).min(1).max(MAX_TEXTS).optional(),
+    caption: captionSchema.optional(),
   })
   .strict()
   .superRefine((d, c) => {
@@ -742,6 +815,7 @@ function makeObjects(
     rays: input.rays,
   });
   if (input.namePosition) objects[0].namePosition = input.namePosition;
+  if (input.nameStyle) objects[0].nameStyle = input.nameStyle;
   return objects;
 }
 function makeObject(
@@ -754,9 +828,18 @@ function makeObject(
     ...("name" in input && input.name ? { name: input.name } : {}),
     ...("namePosition" in input && input.namePosition ? { namePosition: input.namePosition } : {}),
     ...(input.answerOnly ? { answerOnly: true as const } : {}),
+    ...("nameStyle" in input && input.nameStyle ? { nameStyle: input.nameStyle } : {}),
   };
   if (input.kind === "point")
-    return { id, kind: "point", position: input.position, ...named, ...(input.coordinates ? { coordinates: input.coordinates } : {}) };
+    return {
+      id,
+      kind: "point",
+      position: input.position,
+      ...named,
+      ...(input.coordinates ? { coordinates: input.coordinates } : {}),
+      ...(input.nameSide ? { nameSide: input.nameSide } : {}),
+      ...(input.coordinatesSide ? { coordinatesSide: input.coordinatesSide } : {}),
+    };
   if (input.kind === "polygon")
     return {
       id,
@@ -854,6 +937,15 @@ function makeObject(
     ...(input.arrow ? { arrow: input.arrow } : {}),
   };
 }
+function savedText(t: z.output<typeof textInput>): GraphText {
+  return {
+    at: { x: t.at.x, y: t.at.y },
+    text: t.text,
+    ...(t.side ? { side: t.side } : {}),
+    ...(t.style ? { style: t.style } : {}),
+    ...(t.answerOnly ? { answerOnly: true as const } : {}),
+  };
+}
 export function createGraph(value: unknown): GraphEnvelope {
   const input = parse(graphSpecSchema, value);
   const document = cloneDefaultDocument();
@@ -862,6 +954,11 @@ export function createGraph(value: unknown): GraphEnvelope {
   if (input.axesHidden) document.axesHidden = true;
   if (input.originLabel === "0") document.originLabel = "0";
   if (input.lines === "bold") document.lines = "bold";
+  if (input.originPosition) document.originPosition = input.originPosition;
+  if (input.squareMm !== undefined && input.squareMm !== 10) document.squareMm = input.squareMm;
+  if (input.halos === false) document.halos = false;
+  if (input.texts?.length) document.texts = input.texts.map(savedText);
+  if (input.caption) document.caption = input.caption;
   document.styleProfile = "portable-v1";
   // One at a time, so an image can refer to a shape made before it.
   document.objects = [];
@@ -886,8 +983,13 @@ const operationSchema = z.discriminatedUnion("op", [
       grid: gridSchema.optional(),
       axesHidden: z.boolean().optional().describe("true: a plain grid with no axes; false: draw the axes."),
       originLabel: originLabelSchema.optional(),
+      originPosition: originPositionSchema.nullable().optional().describe("null restores the default placement."),
+      squareMm: squareMmSchema.nullable().optional().describe("null restores 10 mm."),
+      halos: z.boolean().optional().describe("false removes number boxes and text outlines; true restores them."),
     })
     .strict(),
+  z.object({ op: z.literal("set_texts"), texts: textsInput.describe("Replaces every free text; [] removes them.") }).strict(),
+  z.object({ op: z.literal("set_caption"), caption: captionSchema.nullable() }).strict(),
   z
     .object({
       op: z.literal("set_name"),
@@ -923,6 +1025,7 @@ function canonicalAxis(a: AxisConfig): AxisConfig {
     ...(a.title !== undefined ? { title: a.title } : {}),
     ...(a.titleAbove ? { titleAbove: true as const } : {}),
     ...(a.name !== undefined ? { name: a.name } : {}),
+    ...(a.numbersHidden ? { numbersHidden: true as const } : {}),
   };
 }
 function canonicalName(o: GraphObject) {
@@ -930,6 +1033,8 @@ function canonicalName(o: GraphObject) {
     ...(o.name ? { name: o.name } : {}),
     ...(o.namePosition ? { namePosition: { x: o.namePosition.x, y: o.namePosition.y } } : {}),
     ...(o.answerOnly ? { answerOnly: true as const } : {}),
+    // Later settings join only when present, so older graphs keep their hashes.
+    ...(o.nameStyle ? { nameStyle: o.nameStyle } : {}),
   };
 }
 /** A saved equation with every term present, in a fixed order. */
@@ -989,6 +1094,8 @@ export function canonicalEnvelope(envelope: GraphEnvelope): string {
           position: { x: o.position.x, y: o.position.y },
           ...canonicalName(o),
           ...(o.coordinates ? { coordinates: o.coordinates } : {}),
+          ...(o.nameSide ? { nameSide: o.nameSide } : {}),
+          ...(o.coordinatesSide ? { coordinatesSide: o.coordinatesSide } : {}),
         }
       : o.kind === "polygon"
       ? {
@@ -1053,6 +1160,11 @@ export function canonicalEnvelope(envelope: GraphEnvelope): string {
       // O is the default (Edexcel), so only a 0 origin mark is part of the hash.
       ...(document.originLabel === "0" ? { originLabel: "0" } : {}),
       ...(document.lines ? { lines: document.lines } : {}),
+      ...(document.originPosition ? { originPosition: document.originPosition } : {}),
+      ...(document.squareMm !== undefined ? { squareMm: document.squareMm } : {}),
+      ...(document.halos === false ? { halos: false as const } : {}),
+      ...(document.texts?.length ? { texts: document.texts.map((t) => ({ at: { x: t.at.x, y: t.at.y }, text: t.text, ...(t.side ? { side: t.side } : {}), ...(t.style ? { style: t.style } : {}), ...(t.answerOnly ? { answerOnly: true as const } : {}) })) } : {}),
+      ...(document.caption ? { caption: document.caption } : {}),
     }),
     ...aboutOf(envelope),
   });
@@ -1092,6 +1204,22 @@ export async function reviseGraph(value: unknown): Promise<GraphEnvelope> {
         if (op.originLabel === "O") delete document.originLabel;
         else document.originLabel = "0";
       }
+      if (op.originPosition === null) delete document.originPosition;
+      else if (op.originPosition) document.originPosition = op.originPosition;
+      if (op.squareMm === null || op.squareMm === 10) delete document.squareMm;
+      else if (op.squareMm !== undefined) document.squareMm = op.squareMm;
+      if (op.halos === true) delete document.halos;
+      else if (op.halos === false) document.halos = false;
+      continue;
+    }
+    if (op.op === "set_texts") {
+      if (op.texts.length) document.texts = op.texts.map(savedText);
+      else delete document.texts;
+      continue;
+    }
+    if (op.op === "set_caption") {
+      if (op.caption) document.caption = op.caption;
+      else delete document.caption;
       continue;
     }
     if (op.op === "add_object") {
@@ -1243,6 +1371,13 @@ export function describeGraph(envelope: GraphEnvelope): string {
         ? ` ${d.grid} fine grid.`
         : "",
     d.originLabel === "0" ? " Origin labelled 0." : "",
+    d.originPosition ? ` Origin mark ${d.originPosition} of the crossing.` : "",
+    d.squareMm !== undefined ? ` Squares ${d.squareMm} mm.` : "",
+    d.axes.x.numbersHidden ? " No x-axis numbers." : "",
+    d.axes.y.numbersHidden ? " No y-axis numbers." : "",
+    d.halos === false ? " No white boxes or outlines behind text." : "",
+    d.texts?.length ? ` Text: ${d.texts.map((t) => `"${plainText(t.text)}" at (${t.at.x}, ${t.at.y})${t.answerOnly ? " (answer only)" : ""}`).join(", ")}.` : "",
+    d.caption ? ` Caption "${plainText(d.caption)}".` : "",
   ].join("");
   return `Coordinate graph: ${range("x", b.xMin, b.xMax)}, ${range("y", b.yMin, b.yMax)}; scales ${d.axes.x.unitsPerSquare} and ${d.axes.y.unitsPerSquare} units per 1 cm square.${extras} ${objects || "Empty grid."}`;
 }
