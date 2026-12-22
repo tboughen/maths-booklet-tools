@@ -43,11 +43,8 @@ async function useExample(
     await galleryCard(p, title).getByRole("button", { name: "Use worked version", exact: true }).click();
     await expect(p.locator('dialog.example-gallery[open]')).toHaveCount(0);
   } else {
+    // Examples load at once; the notice offers Undo (USE-55).
     await chooseExample(p, title);
-    await p
-      .getByRole("dialog")
-      .getByRole("button", { name: "Use these cuboids", exact: true })
-      .click();
   }
 }
 test.beforeEach(async ({ page }) => {

@@ -147,10 +147,8 @@ async function section(page: Page, title: string) {
 }
 async function loadExample(page: Page, title: string) {
   await chooseExample(page, title);
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page
-    .getByRole("button", { name: "Use this diagram", exact: true })
-    .click();
+  // Loads at once; the notice offers Undo (USE-55).
+  await expect(page.locator(".editor-reset-notice")).toContainText("Example loaded:");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 }
 async function pixels(page: Page, src: string) {
@@ -346,7 +344,7 @@ test("worked version replaces immediately and Undo restores the complete pupil s
 }) => {
   await boot(page, example("right-trig"));
   const original = canonical(await saved(page));
-  await page.getByLabel("Teacher preview: show answers", { exact: true }).check();
+  await page.getByLabel("Teacher copy: show answers", { exact: true }).check();
   await expect(page.locator(".tr-art")).toContainText("33.6°");
   expect((await download(page, "Download SVG")).toString()).not.toContain(
     "33.6°",

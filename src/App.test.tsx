@@ -310,10 +310,8 @@ describe("graph builder", () => {
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: "Start again" }));
-    // The same in-page confirmation as the other editors, never the browser's own dialog.
-    const dialog = screen.getByRole("dialog", { name: "Reset the diagram?" });
-    expect(dialog).toHaveTextContent("You can undo it.");
-    await user.click(within(dialog).getByRole("button", { name: "Reset diagram" }));
+    // Start again happens at once with an Undo notice (USE-55), never the browser's own dialog.
+    expect(screen.queryByRole("dialog", { name: "Reset the diagram?" })).not.toBeInTheDocument();
     expect(confirm).not.toHaveBeenCalled();
     expect(screen.getByText("✓ Started again.")).toBeInTheDocument();
     expect(screen.getByText("0 objects")).toBeInTheDocument();

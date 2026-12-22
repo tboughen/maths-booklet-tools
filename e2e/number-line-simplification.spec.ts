@@ -270,9 +270,6 @@ test("toggled endpoints agree in actual SVG, print PNG, clipboard, Word HTML and
   });
   await writeFile(info.outputPath("word.html"), html);
   await page.getByRole("button", { name: "Start again", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Open resource", exact: true })
-    .click();
   await expect(resource(page).locator("circle")).toHaveCount(0);
   await page.locator('.nl-editor input[type="file"]').setInputFiles({
     name: "toggled.json",
