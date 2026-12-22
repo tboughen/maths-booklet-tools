@@ -53,7 +53,7 @@ export function BankSearch({catalogue, value, onChange, topics, input, onTopic, 
     </div>}
     {browse && <div ref={grid} className="qb-suggest qb-browse" role="group" aria-label="All papers">
       {sets.map(set => <div key={set} className="qb-browse-row"><span>{set}</span>
-        {papers.filter(p => p.set === set).map(p => <button type="button" key={p.id} className="qb-button" aria-label={paperName(p)} onMouseDown={e => e.preventDefault()} onClick={() => {close(); onPaper(p.id);}}>{p.paper}{p.tier}</button>)}
+        {papers.filter(p => p.set === set).map(p => <button type="button" key={p.id} className="qb-button" aria-label={paperName(p)} onMouseDown={e => e.preventDefault()} onClick={() => {close(); onPaper(p.id);}}>{p.elc ? p.title : `${p.paper}${p.tier}`}</button>)}
       </div>)}
     </div>}
   </form>;

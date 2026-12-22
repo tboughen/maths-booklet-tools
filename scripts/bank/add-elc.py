@@ -136,7 +136,11 @@ def main():
             q["contextQuestions"] = context_questions
         cuts = []
         labels = [p["label"] for p in parts]
+        if len(a["parts"]) > 1 and not a["cuts"]:
+            fail(f"{qid} has {len(a['parts'])} parts but no cuts")
         for c in a["cuts"]:
+            if (c["kind"] == "stem") != (not c["parts"]):
+                fail(f"{qid} cut {c['id']}: a stem has no parts and every other cut has some")
             pdf, pdf_full = asset(qid, f"{'stem' if c['kind'] == 'stem' else 'part-' + c['id']}.pdf")
             stem = "stem" if c["kind"] == "stem" else f"part-{c['id']}"
             role = f"Question {number} stem" if c["kind"] == "stem" else f"Part {c['label']}"
