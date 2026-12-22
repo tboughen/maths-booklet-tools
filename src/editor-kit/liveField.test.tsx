@@ -77,6 +77,32 @@ describe("useLiveField", () => {
     expect((box as HTMLInputElement).value).toBe("5");
   });
 
+  it("Escape cancels the whole visit, even after clicking away from unusable text, and leaves no step", () => {
+    render(<Probe />);
+    const box = screen.getByLabelText("max");
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "1" } });
+    fireEvent.change(box, { target: { value: "1/0" } });
+    expect(screen.getByTestId("present").textContent).toBe("1");
+    fireEvent.blur(box);
+    fireEvent.focus(box);
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.getByTestId("present").textContent).toBe("5");
+    expect((box as HTMLInputElement).value).toBe("5");
+    expect(screen.getByTestId("steps").textContent).toBe("0");
+  });
+
+  it("Enter on a usable value ends the visit, so Escape afterwards keeps it", () => {
+    render(<Probe />);
+    const box = screen.getByLabelText("max");
+    fireEvent.focus(box);
+    fireEvent.change(box, { target: { value: "8" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(screen.getByTestId("present").textContent).toBe("8");
+    expect(screen.getByTestId("steps").textContent).toBe("1");
+  });
+
   it("keeps unusable text with its message after a pause, and the last good value drawn", () => {
     vi.useFakeTimers();
     render(<Probe />);

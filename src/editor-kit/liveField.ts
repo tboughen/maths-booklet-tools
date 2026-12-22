@@ -9,7 +9,9 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FocusE
  * - Every change one field makes while it has the focus is one undo step (see `History.merge`).
  * - The message waits until the teacher pauses, presses Enter or leaves the field, so "-" on the way to "-5" is
  *   not flagged mid-word.
- * - Escape puts the field back to the diagram's value.
+ * - Escape cancels the visit: the field and the diagram go back to the value they had when the teacher came
+ *   into the field, and the visit leaves no undo step. A visit whose text cannot be used lasts until it is fixed
+ *   or put back, even if the teacher clicks elsewhere in between.
  */
 
 let session: string | null = null,
@@ -76,7 +78,9 @@ export function useLiveField({ id, value, apply, store, resetKey }: LiveFieldOpt
   );
   const key = useRef<string | null>(null),
     timer = useRef<number | undefined>(undefined),
-    focused = useRef(false);
+    focused = useRef(false),
+    // The diagram's value when the visit began, which Escape goes back to.
+    start = useRef<string | null>(null);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   // A good draft that is not being typed in follows the diagram (undo, a drag, another field).
   useEffect(() => {
@@ -122,6 +126,15 @@ export function useLiveField({ id, value, apply, store, resetKey }: LiveFieldOpt
 
   const restore = useCallback(() => {
     window.clearTimeout(timer.current);
+    const before = start.current;
+    if (key.current && before !== null && before !== latest.current.value) {
+      try {
+        // In the same session, so the history drops the visit's step rather than adding one.
+        runLiveEdit(key.current, () => latest.current.apply(before));
+      } catch {
+        /* The diagram keeps its last good value. */
+      }
+    }
     put(undefined);
   }, [put]);
 
@@ -143,19 +156,27 @@ export function useLiveField({ id, value, apply, store, resetKey }: LiveFieldOpt
       "data-live-invalid": draft?.error ? "true" : undefined,
       onFocus: () => {
         focused.current = true;
-        key.current = null;
+        // A visit still holding text that can't be used carries on; otherwise a new visit begins.
+        if (!latest.current.draft?.error) {
+          key.current = null;
+          start.current = latest.current.value;
+        }
       },
       onChange: (event: ChangeEvent<HTMLInputElement>) => change(event.target.value),
       onBlur: (_event: FocusEvent<HTMLInputElement>) => {
         focused.current = false;
-        key.current = null;
         settle();
+        if (!latest.current.draft?.error) key.current = null;
       },
       onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
         if (event.key === "Enter") {
           event.preventDefault();
-          key.current = null;
           settle();
+          // Enter on a usable value ends the visit: what was typed stays, and Escape no longer takes it back.
+          if (!latest.current.draft?.error) {
+            key.current = null;
+            start.current = latest.current.value;
+          }
         }
         if (event.key === "Escape" && latest.current.draft) {
           event.preventDefault();

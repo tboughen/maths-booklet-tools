@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import App from "./App";
 import { cloneDefaultDocument } from "./domain/diagram";
 import { saveDiagram } from "./domain/persistence";
+import { newBrowserGraph } from "./domain/browserGraph";
 
 
 /** Selection is editor state (U35): it is never saved, so a test selects through the Objects list. */
@@ -42,6 +43,8 @@ describe("graph builder", () => {
   });
 
   it("adds and independently changes multiple equation-defined lines", async () => {
+    // With nothing saved the tool opens on a plain example; this test starts from a blank graph.
+    saveDiagram(newBrowserGraph());
     const user = userEvent.setup();
     render(<App />);
 
@@ -90,6 +93,7 @@ describe("graph builder", () => {
   }, 20_000); // many typed steps; took 3.7-5 s on the release runner, past the 5 s default
 
   it("shows a useful error for an invalid equation", async () => {
+    saveDiagram(newBrowserGraph());
     const user = userEvent.setup();
     render(<App />);
 
@@ -385,12 +389,15 @@ describe("graph builder", () => {
       screen.getByRole("menuitem", { name: /Download PNG/ }),
     ).toBeInTheDocument();
   });
-  it("retains invalid equation edits and blocks stale exports until cancelled", async () => {
+  it("retains invalid equation edits while exports keep the last good graph, until cancelled", async () => {
+    saveDiagram(newBrowserGraph());
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Line by equation" }));
     await user.click(screen.getByRole("button", { name: "Use m and c" }));
     await user.click(screen.getByRole("button", { name: "Add line" }));
+    // A typed line is drawn with its box shut (ALG-07); choosing it opens the box.
+    await selectObject(user, "Line 1");
     await user.click(screen.getByRole("button", { name: "Edit equation" }));
     await user.click(screen.getByRole("button", { name: "Use m and c" }));
     const input = screen.getByRole("textbox", { name: "Gradient m" });
@@ -401,12 +408,12 @@ describe("graph builder", () => {
     );
     expect(input).toHaveValue("1/0");
     expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByRole("button", { name: "Copy image" })).toBeDisabled();
+    // Nothing locks: copies and files use the last good graph.
+    expect(screen.getByRole("button", { name: "Copy image" })).toBeEnabled();
     expect(
       screen.getByRole("button", { name: "Copy for Word" }),
-    ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "File" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
+    ).toBeEnabled();
+    expect(screen.getByRole("button", { name: "File" })).toBeEnabled();
     await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Copy image" })).toBeEnabled();
     expect(screen.getByText("1 object")).toBeInTheDocument();
@@ -417,7 +424,7 @@ describe("graph builder", () => {
       ).toHaveFocus(),
     );
   });
-  it("retains invalid coordinates and allows keyboard Cancel without blur-committing a valid draft", async () => {
+  it("keeps invalid coordinates in the field, applies valid ones as typed, and Escape puts the last good value back", async () => {
     const e = cloneDefaultDocument();
     e.objects = [{ id: "p", kind: "point", position: { x: 2, y: 3 } }];
     saveDiagram(e);
@@ -429,17 +436,9 @@ describe("graph builder", () => {
     await user.type(input, "1/0");
     await user.tab();
     expect(input).toHaveValue("1/0");
-    await user.click(screen.getByRole("button", { name: "Apply" }));
     expect(input).toHaveAttribute("aria-invalid", "true");
-    await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(input).toHaveValue("2");
-    expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
-    await user.clear(input);
-    await user.type(input, "-3/2");
-    await user.tab();
-    await user.tab();
-    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
-    await user.keyboard("{Enter}");
+    await user.click(input);
+    await user.keyboard("{Escape}");
     expect(input).toHaveValue("2");
     expect(screen.getByRole("button", { name: "Undo" })).toBeDisabled();
     await user.clear(input);
