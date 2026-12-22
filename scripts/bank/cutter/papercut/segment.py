@@ -13,6 +13,7 @@ import re
 LETTER = re.compile(r'^(?:(\d+)\s+)?\(([a-h])\)\s*(?:\((i{1,3}|iv|v|vi)\))?')
 ROMANL = re.compile(r'^(?:(\d+)\s+)?\((i{1,3}|iv|v|vi)\)')
 QSTART = re.compile(r'^(\d+)\b\.?')  # A level prints '12.'
+MARKER = re.compile(r'^[*\u02e0]+\s*')  # problem-solving sets print '*12.', '*\u02e0 1.' (crossover/calculator markers)
 # words that tie a part to an earlier one
 REF_PART = re.compile(r'part \(([a-h])\)(?:\s*\((i{1,3}|iv|v)\))?', re.I)
 REF_ROMAN = re.compile(r'answer to \((i{1,3}|iv|v)\)', re.I)
@@ -47,12 +48,19 @@ def cut(paper, first_page=None):
         first_page = 2 if len(paper['pages']) > 1 else 1
     starts = []
     expect = 1
+    # Word-made papers (Emporium practice tests) draw no page frame (frame_of falls back to 30 pt; a big
+    # diagram can pass for one), and print numbers at 44-45 pt or at the 72 pt body margin
+    fallback = [p for p in paper['pages'] if list(p['frame'][:3]) == [30, 30, p['w'] - 30]]  # bottom may end above a footer
+    frameless = len(fallback) * 2 > len(paper['pages'])
     for k, r in enumerate(rows):
         if r['page'] < first_page:
             continue
-        m = QSTART.match(r['text'])
+        m = QSTART.match(MARKER.sub('', r['text']))
         fr = paper['pages'][r['page'] - 1]['frame']
-        if m and r['boldfirst'] and int(m.group(1)) == expect and r['x0first'] - fr[0] < 15:
+        # Word-made papers (Emporium practice tests) draw no page frame, so the frame is the 30 pt fallback and
+        # their numbers sit at 44-45 pt, or at the 72 pt body margin on some pages
+        if m and r['boldfirst'] and int(m.group(1)) == expect and \
+                (r['x0first'] - fr[0] < 15 or (frameless and r['x0first'] < 76)):
             starts.append((k, expect))
             expect += 1
     uses_totals = any(r['total'] for r in rows)
@@ -118,7 +126,8 @@ def cut(paper, first_page=None):
         for j in range(k, end + 1):
             t = rows[j]['text']
             if j == k:
-                t = QSTART.sub('', t, count=1).strip()
+                t = QSTART.sub('', MARKER.sub('', t), count=1).strip()
+                t = re.sub(r'^\*?\.?\s*', '', t) if t[:1] in '*.' else t  # '3*. ...'
             m = LETTER.match(t)
             if m and rows[j]['x0first'] - fx0 < 105:
                 letter = m.group(2)
@@ -126,6 +135,13 @@ def cut(paper, first_page=None):
                 labels.append((j, lab))
                 continue
             m = ROMANL.match(t)
+            if m and m.group(2) == 'i' and letter == 'h' and labels and labels[-1][1] == 'h' and \
+                    abs(rows[j]['x0first'] - rows[labels[-1][0]]['x0first']) < 3 and \
+                    any(rows[x]['mark'] for x in range(labels[-1][0], j)):
+                # '(i)' after a finished part (h), printed where the letters are: part i, not h(i)
+                letter = 'i'
+                labels.append((j, 'i'))
+                continue
             if m and rows[j]['x0first'] - fx0 < 125:
                 lab = (letter + f'({m.group(2)})') if letter else m.group(2)
                 # a bare letter label immediately followed by (i): the letter row has no mark -> replace
@@ -138,7 +154,7 @@ def cut(paper, first_page=None):
                         labels.append((j, lab))
                 else:
                     labels.append((j, lab))
-        letters = [l[1][0] for l in labels if l[1][0] in 'abcdefgh']
+        letters = [l[1][0] for l in labels if l[1][0] in 'abcdefgh' or (l[1] == 'i' and any(x[1][0] == 'h' for x in labels))]
         uniq = sorted(set(letters), key=letters.index)
         if uniq and uniq != [chr(97 + i) for i in range(len(uniq))]:
             flags.append(f'part letters out of order: {uniq}')

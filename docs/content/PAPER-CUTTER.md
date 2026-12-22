@@ -89,7 +89,38 @@ lost-lines fault) is caught as it happens.
 - Speed: 6–10 s for a GCSE paper (20–28 s for the larger 2024 files), about 4 papers at once. The old
   per-letter redaction took over 50 s a paper.
 
+## Further Maths fixes (Dec 2026)
+
+Found while cutting the 9FM0/8FM0 Further Maths papers.
+
+- A part "(i)" printed after a finished part (h), where the letters are, is part (i), not h(i): roman or
+  letter is decided by context.
+- "Way 2", "Method 3", "ALT" and similar lines in a mark scheme are another way of the same question,
+  not a new question number.
+- Scheme images left in a question's folder by an earlier, longer run are cleared before writing.
+- A scheme is cut at its next header's top rule, so a last line printed right on the rule stays whole
+  above it and none of it shows over the header.
+- A header row left alone at the foot of a page joins the table on the next page.
+- Answer space inside a question ("Question N continues on page 4", answer lines and "continued" pages
+  before more of its parts) is left out of every unit.
+- Words inside a figure's box (such as a table's column headings in wide ruled cells) join the figure.
+- An outline with no words of its own is kept when a caption names it ("Diagram 1" under a shape to shade).
+- The answer-line mask under a part's last line covers only the line's ink, not the glyphs above it.
+- Regression: A level, 11 questions changed, all fixes (question cuts 8MA0 June 2023 21 Q2, 9MA0 June
+  2023 32 Q5, 9MA0 June 2025 32 Q6; schemes 8MA0 June 2019 01 Q1, June 2022 21 Q4, June 2025 01 Q14 and
+  Q15, October 2021 01 Q8, Q9 and Q11, 9MA0 June 2019 01 Q4); every other A level cut is the same picture.
+  GCSE: 500 of 500 units unchanged.
+
 ## Self-test
 
 `python3 -I scripts/bank/cutter/test_cutter.py` draws a small paper and checks the cut (no exam content).
 `compare.py NEW REF ids…` compares a new cut with an earlier reviewed one.
+
+### Word-made papers (Dec 2026)
+
+Emporium practice tests and problem-solving sets are Word files converted to PDF (LibreOffice, with LibreOffice Math
+installed so equations render, and only first table rows marked as repeat headers in mark schemes). They draw no page
+frame, so where most pages have none the cutter uses a fixed 30 pt frame and treats big diagrams as content; it
+ignores the running footer, rows of underscores, black rules drawn in forms, "Answer ALL ... questions" and "TOTAL
+MARK FOR PAPER" lines, and the `*`/`ˠ` markers problem-solving sets print before question numbers. Regression: 211
+papers (GCSE, A level, Further Maths) unchanged.
