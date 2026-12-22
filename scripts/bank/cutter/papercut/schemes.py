@@ -127,10 +127,11 @@ def cut_schemes(src, pages, outroot, pid, numbers=None):
 
 QLABEL = re.compile(r'^Q?(\d{1,2})\.?(\(.*|[a-h](\(.*)?)?$')
 QWORDS = {'Question', 'Questions', 'Qu', 'Qu.', 'Qn', 'Qn.', 'Q', 'Q.', 'Que', 'Que.', 'Ques', 'Ques.', 'Number', 'No.', 'No'}
+QGLUED = re.compile(r'^(?:Qu|Qn|Que|Ques|Question)\.?(\d{1,2})$')  # 'Qu6': the header word and number run together
 
 
 def isq(t):
-    return t in QWORDS or t.startswith('Que')
+    return t in QWORDS or t.startswith('Que') or bool(QGLUED.match(t))
 
 
 def _scheme_heads(page, words):
@@ -138,13 +139,28 @@ def _scheme_heads(page, words):
     the page. The header may span two lines ('Question / Number') and the question column may be headed
     'Qu', 'Question' or nothing at all."""
     heads = []
+    rules = [(it[1].x, min(it[1].y, it[2].y), max(it[1].y, it[2].y)) for d in page.get_drawings() for it in d['items']
+             if it[0] == 'l' and abs(it[1].x - it[2].x) < 0.8 and abs(it[1].y - it[2].y) > 10] + \
+            [(it[1].x0, it[1].y0, it[1].y1) for d in page.get_drawings() for it in d['items']
+             if it[0] == 're' and it[1].width < 2 and it[1].height > 10]
     for s in sorted(words, key=lambda w: w[1]):
-        if s[4] not in ('Scheme', 'Schemes'):
+        if s[4] not in ('Scheme', 'Schemes', 'Answer', 'Answers'):
             continue
         row = [x for x in words if abs(x[1] - s[1]) < 10]
-        if not [x for x in row if x[4].rstrip('s') == 'Mark' and x[0] > s[2] + 40]:
+        # 'Marks' (or 'Mark'), or the 'AOs' column after it when 'Marks' is clipped to 'M' or split
+        if not [x for x in row if x[4].rstrip('s') in ('Mark', 'AO') and x[0] > s[2] + 40]:
             continue
         qw = [x for x in words if isq(x[4]) and x[2] < s[0] - 5 and abs(x[1] - s[1]) < 14]
+        if s[4].startswith('Answer') and not (qw and [x for x in row if x[4].rstrip('s') == 'AO' and x[0] > s[2]]):
+            continue  # 'Qu | Answer | Marks | AO'; a stray 'Question | Answer | Mark' page of another subject is not one
+        grew = bool(qw)
+        while grew:  # a narrow column wraps its header: 'Que / stio / n'
+            grew = False
+            for x in words:
+                if x not in qw and re.match(r'^[a-z]{1,5}$', x[4]) and 0 < x[1] - max(q[1] for q in qw) < 16 and \
+                        min(q[0] for q in qw) - 10 < x[0] < max(q[2] for q in qw):
+                    qw.append(x)
+                    grew = True
         band = row + qw
         top, bottom = min(x[1] for x in band), max(min(x[3], x[1] + 16) for x in band)
         if heads and abs(heads[-1][0] - top) < 14:
@@ -153,19 +169,28 @@ def _scheme_heads(page, words):
             c0, c1 = min(x[0] for x in qw) - 30, max(x[2] for x in qw) + 15
         else:
             c0, c1 = 0, min(s[0] - 40, 140)
+        # the rule drawn down the right of the question column: a table or diagram in the scheme column
+        # can reach left of the header's word box + 15, but never across that rule
+        mid = (top + bottom) / 2
+        edge = [x for x, y0, y1 in rules if qw and y0 <= mid <= y1 and max(q[0] for q in qw) + 10 < x < s[0] - 5]
+        if edge:
+            c1 = min(c1, min(edge))
         beside = None  # 'Question 10': the number written on the header row
         for q in qw:
+            g = QGLUED.match(q[4])
+            if g:
+                beside = int(g.group(1))
             for x in sorted(row, key=lambda x: x[0]):
                 if q[2] < x[0] < q[2] + 40 and re.match(r'^\d{1,2}$', x[4]):
                     beside = int(x[4])
-        heads.append((top, bottom, c0, c1, beside))
+        heads.append((top, bottom, c0, c1, beside, {x[:5] for x in qw}))
     return heads
 
 
-def _label(words, y0, y1, c0, c1):
-    """The question number first in the question column between y0 and y1, or None."""
+def _label(words, y0, y1, c0, c1, skip=()):
+    """The question number first in the question column between y0 and y1, or None. skip: header words."""
     col = sorted([w for w in words if y0 < w[1] < y1 and c0 <= w[0] < c1
-           and not isq(w[4])], key=lambda w: (w[1], w[0]))
+           and not isq(w[4]) and w[:5] not in skip], key=lambda w: (w[1], w[0]))
     if not col:
         return None, False
     x = min(w[0] for w in col)  # the number is the leftmost thing in its row
@@ -179,12 +204,8 @@ def _label(words, y0, y1, c0, c1):
     return None, True
 
 
-def cut_page_schemes(src, outroot, pid, numbers=None):
-    """A level mark schemes: every question starts with a 'Question | Scheme | Marks | AOs' header and runs,
-    notes included, until the next question's header (often mid-page, under the last notes of the question
-    before). Each page piece is cropped to its content and kept as one page of <pid>_Q<n>/scheme.pdf
-    (scheme-<i>.png). Returns {n: [source pages]}."""
-    doc = pymupdf.open(src)
+def _page_starts(doc):
+    """(words per page, {page index: [top of each question's header]})."""
     pages = []
     for page in doc:
         words = page.get_text('words')
@@ -199,8 +220,11 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
     for pi, words in enumerate(pages):
         h = doc[pi].rect.height
         events = []
-        for top, bottom, c0, c1, beside in _scheme_heads(doc[pi], words):
-            n, seen = (beside, True) if beside else _label(words, top - 2, bottom + 55, c0, c1)
+        for top, bottom, c0, c1, beside, hdr in _scheme_heads(doc[pi], words):
+            n, seen = (beside, True) if beside else _label(words, top - 2, bottom + 55, c0, c1, hdr)
+            if not seen:  # a tall first row prints its number half-way down: the first thing in the column
+                below = [t for t, *_ in _scheme_heads(doc[pi], words) if t > bottom]
+                n, seen = _label(words, bottom, min(below + [h - 40]), c0, c1, hdr)
             if not seen and bottom > h - 110:
                 for pj in range(pi + 1, min(pi + 3, len(pages))):
                     if pages[pj]:
@@ -223,15 +247,110 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
                 edge = [r.y0 for r in cells if top - 20 < r.y0 <= top and r.y1 >= top - 1]
                 starts.setdefault(pi, []).append(min(edge + [top]) - 1)
                 expected += 1
+    return pages, starts
+
+
+FOOTER = re.compile(r'Pearson Education Limited|Registered company number|registered office', re.I)
+DATE = re.compile(r'\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+(19|20)\d\d\b')
+MARK_CODE = re.compile(r'^\(?[a-z]?\)?\s*(d{0,3}[MABE]\d|B\d|SC|NB|N\.B\.?)', re.I)
+
+
+def _lines(words, skip=()):
+    """Text lines of a page, top to bottom: (y0, y1, x0, x1, text, words)."""
+    lines = {}
+    for w in words:
+        if w[:7] not in skip:
+            lines.setdefault(w[5:7], []).append(w)
+    out = [(min(w[1] for w in ln), max(w[3] for w in ln), min(w[0] for w in ln), max(w[2] for w in ln),
+            ' '.join(w[4] for w in sorted(ln, key=lambda w: w[0])), ln) for ln in lines.values()]
+    return sorted(out, key=lambda l: (l[0], l[2]))
+
+
+def _skipped(page, words):
+    """Words that belong to no question: 'Section B: Mechanics' headings, the Pearson registered-office
+    footer and a signature line ('Greg Attwood 23rd Oct 2021') under everything else on the page."""
+    skip = set()
+    lines = _lines(words)
+    for y0, y1, x0, x1, t, ln in lines:
+        if (len(ln) <= 6 and ln[0][4].lower() == 'section') or FOOTER.search(t):
+            skip |= {w[:7] for w in ln}
+    rest = [l for l in lines if not ({w[:7] for w in l[5]} & skip)]
+    if rest:
+        y0, y1, x0, x1, t, ln = max(rest, key=lambda l: l[1])
+        if DATE.search(t) and len(ln) <= 7 and not [l for l in rest if l[5] is not ln and l[0] > y1 - 2]:
+            skip |= {w[:7] for w in ln}
+    return skip
+
+
+def _is_prose(lines):
+    return any(sum(bool(re.search('[A-Za-z]{2,}', w[4])) for w in l[5]) >= 5 for l in lines)
+
+
+def _lead_ins(doc, pages, starts, skips):
+    """Move a question's start up to take the lines printed for it before its header:
+    - a note between the top of the page and the header ('In Q11 there are a lot of parts ...', 'If they
+      use g = 9.81 ... penalise once for whole question'), when nothing of the question before is on
+      that page above it;
+    - a heading left alone at the foot of the page before ('Via firstly integrating'), when the header
+      opens the next page: a heading heads what follows it, so it is the next question's."""
+    flat = [(pi, y) for pi in sorted(starts) for y in starts[pi]]
+    for n, (pi, y) in enumerate(flat, 1):
+        if n == 1:
+            continue
+        page, words = doc[pi], pages[pi]
+        above = [l for l in _lines(words, skips[pi]) if l[1] <= y + 1]
+        cells = [d['rect'] for d in page.get_drawings() if d['rect'].height > 1 and d['rect'].y1 <= y + 1]
+        if above:
+            block = [above[-1]]
+            for l in reversed(above[:-1]):
+                if block[0][0] - l[1] < 26:
+                    block.insert(0, l)
+                else:
+                    break
+            if len(block) == len(above) and y - block[-1][1] < 40 and _is_prose(block) and \
+                    not [r for r in cells if r.y0 < block[-1][1]]:
+                starts[pi][starts[pi].index(y)] = block[0][0] - 4
+            continue
+        if y > 130 or pi == 0 or not pages[pi - 1]:
+            continue
+        prev = doc[pi - 1]
+        lines = [l for l in _lines(pages[pi - 1], skips[pi - 1]) if l[1] < prev.rect.height - 20]
+        if len(lines) < 2:
+            continue
+        y0, y1, x0, x1, t, ln = lines[-1]
+        if lines[-2][1] > y0 - 8 or len(ln) > 6 or re.search(r'\d', t) or MARK_CODE.match(t) or \
+                not re.search('[A-Za-z]{3}', t):
+            continue
+        spans = [s for b in prev.get_text('dict')['blocks'] for l in b.get('lines', []) for s in l['spans']
+                 if s['text'].strip() and pymupdf.Rect(s['bbox']).intersects(pymupdf.Rect(x0, y0, x1, y1))]
+        bold = spans and all('Bold' in s['font'] or s['flags'] & 16 for s in spans)
+        below = [d['rect'] for d in prev.get_drawings() if d['rect'].y1 > y1 - 1 and d['rect'].y0 < prev.rect.height - 20]
+        under = [r for r in below if r.height < 3 and r.y0 < y1 + 6 and r.x0 < x1 and r.x1 > x0]
+        pics = [b for b in prev.get_text('dict')['blocks'] if b['type'] == 1 and b['bbox'][3] > y1]
+        if (bold or under) and not pics and len(below) == len(under):
+            starts[pi].remove(y)
+            starts.setdefault(pi - 1, []).append(y0 - 4)
+            starts[pi - 1].sort()
+
+
+def cut_page_schemes(src, outroot, pid, numbers=None):
+    """A level mark schemes: every question starts with a 'Question | Scheme | Marks | AOs' header and runs,
+    notes included, until the next question's header (often mid-page, under the last notes of the question
+    before). Each page piece is cropped to its content and kept as one page of <pid>_Q<n>/scheme.pdf
+    (scheme-<i>.png). Returns {n: [source pages]}."""
+    doc = pymupdf.open(src)
+    pages, starts = _page_starts(doc)
+    skips = [_skipped(page, pages[pi]) for pi, page in enumerate(doc)]
+    _lead_ins(doc, pages, starts, skips)
     owner, current = {}, 0
     for pi, page in enumerate(doc):
         words = pages[pi]
-        if not words:
+        pictures = [pymupdf.Rect(b['bbox']) for b in page.get_text('dict')['blocks'] if b['type'] == 1]
+        # a page holding only a picture (a Gantt chart printed as an image) goes on with the question before
+        drawn = not page.get_text('words') and [r for r in pictures if r.width > 100 and r.height > 100]
+        if not words and not drawn:
             continue
-        lines = {}
-        for w in words:
-            lines.setdefault(w[5:7], []).append(w)
-        headings = {w[:7] for ln in lines.values() if len(ln) <= 6 and ln[0][4].lower() == 'section' for w in ln}
+        headings = skips[pi]
         cuts = [(0, current)] + [(y, None) for y in starts.get(pi, [])]
         for k, (y0, n) in enumerate(cuts):
             if k:
@@ -244,15 +363,21 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
             inside = lambda b: b.y0 >= top and b.y1 <= y1 - 2 and b.y1 < page.rect.height - 20 and \
                 b.height < page.rect.height * 0.9
             texts = [pymupdf.Rect(w[:4]) for w in words if w[:7] not in headings]
-            if not [b for b in texts if inside(b) and b.height > 0]:
+            if not [b for b in texts + (pictures if drawn else []) if inside(b) and b.height > 0]:
                 continue  # nothing but a 'Section B: Mechanics' heading or rules
-            boxes = [b for b in texts + [d['rect'] for d in page.get_drawings()] if inside(b)]
+            # pictures too: a diagram under a 'Helpful diagram:' heading, below the last words of the page
+            boxes = [b for b in texts + [d['rect'] for d in page.get_drawings()] + pictures if inside(b)]
             box = pymupdf.Rect(boxes[0])
             for b in boxes[1:]:
                 box |= b
             if box.height < 12:
                 continue
+            raw_bottom = box.y1
             box = (box + (-4, -4, 4, 4)) & page.rect
+            # the padding stops short of a footer or signature line just under the content
+            low = [w[1] for w in words if w[:7] in headings and w[1] >= raw_bottom - 1 and w[0] < box.x1 and w[2] > box.x0]
+            if low:
+                box.y1 = min(box.y1, max(raw_bottom + 0.5, min(low) - 0.5))
             box.y0, box.y1 = max(box.y0, top), min(box.y1, y1 - 1)  # never show the question before or after
             owner.setdefault(n, []).append((pi, box))
     os.makedirs(outroot, exist_ok=True)

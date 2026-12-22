@@ -6,29 +6,22 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { MonitorPlay } from "lucide-react";
 import { PageHeading } from "../site/PageHeading";
 import { LiveBoard, type LiveView } from "./LiveBoard";
-import { LIVE_TOOLS, liveStateHref, readLiveState, startNet, type LiveToolId } from "./liveLinks";
-import { readSetup } from "./graph/liveGraph";
-import { readQuad } from "./quad/liveQuad";
-import { readChance } from "./chance/liveChance";
+import { liveStateHref, readLiveState, startSetup } from "./liveLinks";
+import { isGame, LIVE_TOOLS, liveToolName, type BoardToolId, type LiveToolId } from "./liveToolList";
 import "../library/present/present.css";
 import "./live.css";
 
 const LiveDisplay = lazy(() => import("./LiveDisplay").then((m) => ({ default: m.LiveDisplay })));
 const EscapeRoom = lazy(() => import("./escape/EscapeRoom").then((m) => ({ default: m.EscapeRoom })));
 const FrozenWindow = lazy(() => import("./frost/FrozenWindow").then((m) => ({ default: m.FrozenWindow })));
-/** Whole-class games: their own screen with their own full screen button, never a board. */
-const isGame = (t: LiveToolId) => t === "escape" || t === "frost";
-
+/** Each tool's board as the page opens: the address's own tool as the address says, every other at its start. */
 const firstViews = (): Record<LiveToolId, LiveView> => {
   const here = readLiveState(location);
-  return {
-    nets: { href: liveStateHref(here.tool === "nets" ? here : { tool: "nets", envelope: startNet() }) },
-    graph: { href: liveStateHref(here.tool === "graph" ? here : { tool: "graph", setup: readSetup(new URLSearchParams()) }) },
-    quad: { href: liveStateHref(here.tool === "quad" ? here : { tool: "quad", setup: readQuad(new URLSearchParams()) }) },
-    chance: { href: liveStateHref(here.tool === "chance" ? here : { tool: "chance", setup: readChance(new URLSearchParams()) }) },
-    escape: { href: liveStateHref({ tool: "escape" }) },
-    frost: { href: liveStateHref({ tool: "frost" }) },
+  const first = (id: LiveToolId): LiveView => {
+    if (here.tool === id) return { href: liveStateHref(here) };
+    return { href: isGame(id) ? `?live=${id}` : liveStateHref(startSetup(id as BoardToolId)) };
   };
+  return Object.fromEntries(LIVE_TOOLS.map((t) => [t.id, first(t.id)])) as Record<LiveToolId, LiveView>;
 };
 
 export default function LiveToolsPage({ active = true }: { active?: boolean }) {
@@ -36,7 +29,7 @@ export default function LiveToolsPage({ active = true }: { active?: boolean }) {
   const [views, setViews] = useState(firstViews);
   const [presenting, setPresenting] = useState(false);
   const view = views[tool];
-  const name = LIVE_TOOLS.find((t) => t.id === tool)!.name;
+  const name = liveToolName(tool);
   const setView = (v: LiveView) => setViews((all) => ({ ...all, [tool]: v }));
 
   // The address always opens what is on the board, so it can be copied into a lesson.
