@@ -40,7 +40,6 @@ import {
   addSeries,
   axisKind,
   canonical,
-  hasHidden,
   create,
   drawnSeries,
   fillNames,
@@ -92,7 +91,6 @@ import {
   removeCategory,
   removeSeries,
   renderSvg,
-  setAllShown,
   singleSet,
   validate,
   type Envelope,
@@ -108,9 +106,19 @@ import { BoxPlotCards } from "./BoxPlotCards";
 import { StemLeafCards } from "./StemLeafCards";
 import { TimeSeriesCards } from "./TimeSeriesCards";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
-import { PupilSpaceHint } from "../site/LabelTargets";
+import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
+import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
+import { OptionsBox } from "../site/OptionsBox";
 import { FoldCard } from "../site/CardHelp";
-import { Eye } from "lucide-react";
+import { BarChart3, Eye, SlidersHorizontal } from "lucide-react";
+import { axisNeeds, changeKind, fittedAxis, readClasses, readTable, withClasses, withTable } from "../../packages/chart-core/src/quick";
+import { plainShapes } from "../../packages/chart-core/src/examples";
+import { StartFrom, UndoNote } from "./QuickStart";
+import { svgThumb, useUndoNote } from "./quickStartHooks";
+import { fieldTyping } from "./fieldTyping";
+import { LiveField } from "./LiveField";
+import { singleSetNote } from "../../packages/chart-core/src/shared";
+import "../probability-tree/probability-tree.css";
 import { commonVisibility, togglePupilSpace, type Visibility } from "../editor-kit/visibility";
 import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
 
@@ -459,11 +467,32 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const [scaleDraftError, setScaleDraftError] = useState<string | null>(null);
+  const undoNote = useUndoNote(),
+    quick = useQuickTip(),
+    tip = quick.tip,
+    coarse = useCoarsePointer();
+  // Change 5: the axis fits the data until the teacher types an axis of their own (editor state, not saved).
+  const [axisAuto, setAxisAuto] = useState(true);
+  const axisAutoRef = useRef(true);
+  axisAutoRef.current = axisAuto;
+  /** The field whose typing made the last undo step (see fieldTyping). */
+  const lastTyped = useRef<string | null>(null);
+  const [startId, setStartId] = useState<string | null>(() => (canonical(startup.e) === canonical(fresh()) ? "dual" : null));
+  const [kindsOpen, setKindsOpen] = useState(false);
+  const [typedData, setTypedData] = useState("");
+  const [typedClasses, setTypedClasses] = useState("");
+  /** The options box beside a clicked bar, line, sector, row or category label (change 6). */
+  const [box, setBox] = useState<{ key: string; series: number; category: number; label: boolean } | null>(null);
+  const [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null);
   const e = history.present,
     d = e.document,
     displayed = forView(e, view, true),
     g = layout(displayed),
     blocked = busy || recovery !== null || pending !== null;
+  // The Start from strip marks a start only while the diagram is still that start (an edit or Undo moves the mark).
+  const startedAs = useRef<string | null>(null);
+  if (startId && startedAs.current === null) startedAs.current = canonical(e);
+  const startNow = startId && startedAs.current === canonical(e) ? startId : null;
   const fitted = useResourceFit(
     (g.width * 96) / 25.4,
     (g.height * 96) / 25.4,
@@ -472,7 +501,17 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   );
   const answerSvg = renderSvg(forView(e, "answer", true));
   const issue = [...g.issues, workedIssue(answerSvg, e), d.wrongScale ? scaleDraftError : null].filter(Boolean).join(" ");
+  // Change 2: while a value is wrong the chart keeps its message, and Copy and Download use the last good chart.
+  const lastGood = useRef<Envelope | null>(null);
+  if (!issue) lastGood.current = e;
+  const out = issue ? lastGood.current : e,
+    outShown = out ? forView(out, view, true) : displayed,
+    exportOff = blocked || !out;
+  const need = axisKind(d.kind) && !d.wrongScale ? axisNeeds(e) : null,
+    above = need ? g.issues.filter((x) => / is outside the axis | is above the axis end/.test(x)) : [];
   const series = drawnSeries(e);
+  const categorical = !groupedKind(d.kind) && !["scatter", "boxplot", "stemleaf", "timeseries"].includes(d.kind);
+  const typedTable = typedData.trim() ? readTable(typedData) : null;
   const line = d.kind === "vline" || d.kind === "line",
     pie = d.kind === "pie",
     pictogram = d.kind === "pictogram",
@@ -487,6 +526,13 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     timeseries = d.kind === "timeseries",
     ts = timeseriesOf(d),
     mark = timeseries ? "time" : stemleaf ? "row" : boxplot ? "box plot" : pie ? "sector" : pictogram ? "row" : scatter ? "point" : grouped === "histogram" ? "bar" : grouped ? "point" : d.kind === "line" ? "point" : line ? "line" : "bar";
+  const moreSummary = axisKind(d.kind)
+    ? `Axis ${d.axis.min} to ${d.axis.max} by ${d.axis.step}${axisAuto ? " (fits the data)" : ""} · ${d.yTitle || "no axis title"}${series.length > 1 ? ` · key ${d.key ? "on" : "off"}` : ""}`
+    : pie
+      ? `Radius ${pieOf(d).radiusMm} mm · labels`
+      : pictogram
+        ? `One symbol = ${pictogramOf(d).key.value} · symbols and key`
+        : "Axes, grid, titles and print size";
   /** Teacher-facing sector angles for the Data table (exact; the chart draws them). */
   const pieAngles = pie ? pieLayout(e) : null,
     angles = pieAngles?.valuesValid ? pieAngles.sectors.map((x) => x.end - x.start) : [];
@@ -508,12 +554,12 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     }
   }
   /** Double-click a bar, line point or plotted point: pupils draw it, and again it is drawn. */
-  function toggleDrawn(seriesIndex: number, category: number, point: boolean) {
+  function toggleDrawn(seriesIndex: number, category: number, point: boolean, to?: Visibility) {
     if (blocked) return;
     const n = structuredClone(e),
       cell = point ? n.document.scatter?.points[category] : n.document.series[seriesIndex]?.values[category];
     if (!cell) return;
-    cell.show = togglePupilSpace(cell.show === "hidden" ? "hidden" : "show") === "hidden" ? "hidden" : "show";
+    cell.show = (to ?? togglePupilSpace(cell.show === "hidden" ? "hidden" : "show")) === "hidden" ? "hidden" : "show";
     try {
       commit(n, cell.show === "hidden" ? "pupils draw a value" : "draw a value");
     } catch (err) {
@@ -534,10 +580,94 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   }
   function commit(next: Envelope, label?: string) {
     if (recovery !== null) return;
-    const valid = validate(next);
-    documentHistory.commit(valid, label);
+    let valid = validate(next);
+    // The axis grows to fit the data while it is fitting itself (layout only: nothing is worked out for pupils).
+    const grow = axisAutoRef.current && axisKind(valid.document.kind) && !valid.document.wrongScale ? axisNeeds(valid) : null;
+    if (grow) {
+      valid = structuredClone(valid);
+      valid.document.axis = { ...valid.document.axis, ...grow };
+    }
+    // One field's typing is one undo step.
+    const typed = fieldTyping.key;
+    if (typed && typed === lastTyped.current) documentHistory.replace(valid);
+    else documentHistory.commit(valid, label);
+    lastTyped.current = typed;
     setMessage("");
   }
+  /** A change typed in an options box or the Type the data box: returns an error in teacher words, or null. */
+  function liveTry(key: string, update: (n: Doc) => void, label?: string): string | null {
+    if (blocked) return "Finish the open step first.";
+    try {
+      const n = structuredClone(e);
+      update(n.document);
+      fieldTyping.key = `${key}#${typingSession.current}`;
+      commit(n, label);
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+  }
+  const typingSession = useRef(0);
+  const endTyping = () => {
+    fieldTyping.key = null;
+    typingSession.current++;
+  };
+  /** An axis value the teacher types: the axis stops fitting itself. */
+  function axisEdit(update: (n: Doc) => void) {
+    axisAutoRef.current = false;
+    setAxisAuto(false);
+    patch(update);
+  }
+  /** An undoable step that used to ask "Are you sure?": it happens at once, with Undo beside it (change 1). */
+  function applyNow(next: Envelope, label: string, said: string) {
+    if (blocked) return;
+    setBox(null);
+    setBoxAnchor(null);
+    axisAutoRef.current = true;
+    setAxisAuto(true);
+    commit(next, label);
+    setSelected(null);
+    setView("pupil");
+    setTypedData("");
+    undoNote.say(said);
+  }
+  /** Text pasted into the data table from a spreadsheet: spread from the cell it was pasted in (one undo step). */
+  function pasteTable(row: number, col: number, text: string) {
+    if (blocked) return;
+    const table = readTable(text);
+    if (row === 0 && col === 0 && table) {
+      applyNow(withTable(e, table), "paste a table", `Pasted ${table.categories.length} rows · ${table.columns.length} ${table.columns.length === 1 ? "data set" : "data sets"}${table.dropped.length ? ` · left out ${table.dropped.join(", ")}` : ""}`);
+      return;
+    }
+    const rows = text.replace(/\r/g, "").replace(/\n$/, "").split("\n").map((r) => r.split(r.includes("\t") ? "\t" : ","));
+    const n = structuredClone(e),
+      doc = n.document;
+    rows.forEach((cells, r) => {
+      const ci = row + r;
+      if (ci >= MAX_CATEGORIES) return;
+      while (doc.categories.length <= ci) {
+        doc.categories.push("");
+        for (const ser of doc.series) ser.values.push({ value: "", show: "show" });
+      }
+      cells.forEach((cell, c) => {
+        const at = col + c;
+        if (at === 0) doc.categories[ci] = cell.trim().replace(/[<>]/g, "").slice(0, 16);
+        else if (at - 1 < doc.series.length) doc.series[at - 1].values[ci].value = cell.trim().replace(/,(?=\d{3}\b)/g, "").slice(0, 12);
+      });
+    });
+    try {
+      commit(n, "paste a table");
+      undoNote.say(`Pasted ${rows.length} ${rows.length === 1 ? "row" : "rows"}`);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    }
+  }
+  /** Enter in the data table moves down a column, as in a spreadsheet. */
+  const down = (prefix: string, ci: number) => () => {
+    const next = document.getElementById(`${prefix}${ci + 1}`) as HTMLInputElement | null;
+    next?.focus();
+    next?.select();
+  };
   function patch(update: (n: Doc) => void) {
     if (blocked) return;
     const n = structuredClone(e);
@@ -610,6 +740,16 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     field?.select();
   }
 
+  // A box whose bar or label has gone (fewer categories, another chart type, undo) closes.
+  useEffect(() => {
+    if (!box) return;
+    // A sector or bar typed blank loses its target for a moment: the box stays while its value is being typed.
+    const gone = (!boxAnchor?.isConnected && !fieldTyping.key?.startsWith(`${box.key}#`)) || box.category >= d.categories.length || (!box.label && !d.series[box.series]);
+    if (gone) {
+      setBox(null);
+      setBoxAnchor(null);
+    }
+  }, [box, boxAnchor, d.categories.length, d.series]);
   // Autosave with protection for another tab's newer draft.
   const savedText = useMemo(() => canonical(history.present), [history.present]);
   const { saveState, keepStored } = useDraftAutosave({
@@ -635,7 +775,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     action: () => Promise<void>,
     success = "Image copied. Paste with Ctrl+V.",
   ) {
-    if (blocked || issue) return;
+    if (blocked || !out) return;
     setBusy(true);
     setMessage("");
     try {
@@ -694,6 +834,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     return g.issues.some((x) => x.startsWith(name));
   };
   const px = (mm: number, of: number) => `${(mm / of) * 100}%`;
+  const reach = useTargetReach(g.targets, (96 / 25.4) * fitted.scale, coarse);
 
   const linesControl = (
     <label>
@@ -733,7 +874,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
       >
         <PageHeading
           title="Statistical charts"
-          description="Make bar, dual, composite and vertical line charts and line graphs on exam-style axes, pie charts at true size, pictograms, scatter graphs, histograms, frequency polygons, cumulative frequency graphs, box plots, stem-and-leaf diagrams and time series graphs."
+          description="Every GCSE statistical chart, from bar charts and pie charts to histograms and box plots, on exam-style axes at true size."
         >
           <ResourceSaveStatus text={saveState} />
         </PageHeading>
@@ -745,9 +886,11 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                   examples={chartGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) =>
-                    replacement(resource, `Open ${title}?`)
-                  }
+                  onUse={(resource, title) => {
+                    applyNow(resource, stepName(`Open ${title}?`), `${title} loaded`);
+                    setStartId(null);
+                    startedAs.current = null;
+                  }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -766,21 +909,25 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replacement(fresh(), "Reset the chart?")}
+              onReset={() => {
+                applyNow(fresh(), "start again", "Started again from the dual bar chart");
+                setStartId("dual");
+                startedAs.current = null;
+              }}
               resetDisabled={blocked}
-              exportDisabled={blocked || !!issue}
+              exportDisabled={exportOff}
               menuDisabled={blocked}
               busy={busy}
               onCopy={() =>
                 void run(
-                  () => copyWord(displayed, view === "answer"),
+                  () => copyWord(outShown, view === "answer"),
                   "Copied for Word at " +
                     formatResourceSize(g.width / 10, g.height / 10) +
                     ". Paste with Ctrl+V.",
                 )
               }
               onCopyClipboard={() =>
-                void run(() => copyPngToClipboard(() => printPng(displayed, view === "answer")))
+                void run(() => copyPngToClipboard(() => printPng(outShown, view === "answer")))
               }
               menuId="chart-downloads"
               menuOpen={menu}
@@ -797,20 +944,20 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               actions={diagramFileMenu({
                 about: titleNote.item,
                 worked: worked.item,
-                both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
+                both: { action: () => downloadBoth(out ?? e), disabled: exportOff, success: "Pupil and answers ZIP download started." },
                 svg: {
-                  action: () => downloadImage(displayed, "svg", view === "answer"),
-                  disabled: blocked || !!issue,
+                  action: () => downloadImage(outShown, "svg", view === "answer"),
+                  disabled: exportOff,
                   success: "SVG download started.",
                 },
                 png: {
-                  action: () => downloadImage(displayed, "png", view === "answer"),
-                  disabled: blocked || !!issue,
+                  action: () => downloadImage(outShown, "png", view === "answer"),
+                  disabled: exportOff,
                   success: "PNG download started.",
                 },
                 pdf: {
-                  action: () => downloadImage(displayed, "pdf", view === "answer"),
-                  disabled: blocked || !!issue,
+                  action: () => downloadImage(outShown, "pdf", view === "answer"),
+                  disabled: exportOff,
                   success: "PDF download started.",
                 },
                 save: {
@@ -846,7 +993,44 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFrom
+              current={startNow}
+              disabled={blocked}
+              items={["dual", "bar", "pie", "line", "pictogram", "histogram"].map((id) => {
+                const shape = plainShapes.find((x) => x.id === id)!;
+                return {
+                  id,
+                  title: shape.title,
+                  svg: () => renderSvg(shape.make()),
+                  use: () => {
+                    applyNow(shape.make(), `open ${shape.title.toLowerCase()}`, `${shape.title} loaded`);
+                    setStartId(id);
+                    startedAs.current = null;
+                  },
+                };
+              })}
+            />
+            {undoNote.note && <UndoNote text={undoNote.note} onUndo={undo} onClose={undoNote.close} />}
             <div className="ch-scroll editor-stage" ref={fitted.ref}>
+              {need && above.length > 0 && (
+                // STA-07: the fix sits beside the cause, and Copy and Download stay on (they use the last good chart).
+                <div className="qs-offer ch-axis-offer" role="status">
+                  <span>
+                    {above.length === 1 ? above[0] : `${above.length} values are above the axis end (${d.axis.max}).`}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={blocked}
+                    onClick={() => {
+                      axisAutoRef.current = true;
+                      setAxisAuto(true);
+                      patch((n) => void (n.axis = { ...n.axis, ...need }));
+                    }}
+                  >
+                    Extend to {need.max}
+                  </button>
+                </div>
+              )}
               <div className="ch-stage">
                 <div
                   className="ch-resource"
@@ -860,9 +1044,48 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     className="ch-art"
                     dangerouslySetInnerHTML={{ __html: previewArt(renderSvg(displayed), e, view === "answer") }}
                   />
-                  {g.targets.map((t) => {
+                  {g.targets.map((t, ti) => {
                     const point = scatter ? sc.points[t.category] : null;
                     const klass = grouped ? gr.classes[t.category] : null;
+                    // Bars, lines, points of a line graph, sectors and pictogram rows: the shared click-a-label model
+                    // (change 6): a click opens the options box beside the chart, a double-click leaves it for pupils.
+                    if (!klass && !point && !timeseries && !stemleaf && !boxplot) {
+                      const c = d.series[t.series]?.values[t.category];
+                      if (!c) return null;
+                      const key = `v-${t.series}-${t.category}`,
+                        state: Visibility = c.show === "hidden" ? "hidden" : "show";
+                      return (
+                        <LabelHit
+                          key={key}
+                          what={`${mark}: ${d.categories[t.category] || `category ${t.category + 1}`}${series.length > 1 ? `, ${d.series[t.series].name}` : ""}`}
+                          state={state}
+                          text={c.value}
+                          selected={box?.key === key}
+                          boxOpen={box !== null}
+                          pupilView={view === "pupil"}
+                          tipId="ch-quick-tip"
+                          tipShown={tip?.key === key}
+                          tipHandlers={quick.bind(key, state)}
+                          disabled={blocked}
+                          coarse={coarse}
+                          reach={reach[ti]}
+                          ghostFontPx={12 * fitted.scale}
+                          className="ch-target"
+                          style={{ left: px(t.x, g.width), top: px(t.y, g.height), width: px(t.width, g.width), height: px(t.height, g.height) }}
+                          onOpen={(anchor) => {
+                            setBox({ key, series: t.series, category: t.category, label: false });
+                            setBoxAnchor(anchor);
+                            setSelected(`ch-value-${t.series}-${t.category}`);
+                          }}
+                          onVisibility={(v) => {
+                            toggleDrawn(t.series, t.category, false, v);
+                            // STA-19: a double-click closes the box, so a run of double-clicks along the bars never lands on it.
+                            setBox(null);
+                            setBoxAnchor(null);
+                          }}
+                        />
+                      );
+                    }
                     if (timeseries) {
                       const id = `ch-time-value-${t.category}`;
                       const pt = ts.points[t.category];
@@ -956,9 +1179,16 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                         width: px(box.width, g.width),
                         height: px(box.height, g.height),
                       }}
-                      onClick={() => focusField(`ch-cat-${i}`)}
+                      data-options-anchor=""
+                      aria-haspopup="dialog"
+                      onClick={(ev) => {
+                        setBox({ key: `cat-${i}`, series: 0, category: i, label: true });
+                        setBoxAnchor(ev.currentTarget);
+                        setSelected(`ch-cat-${i}`);
+                      }}
                     />
                   ))}
+                  <QuickTip id="ch-quick-tip" tip={tip && !(box && box.key === tip.key) ? tip : null} />
                 </div>
                 {timeseries ? (
                 <StructureStepper
@@ -1099,22 +1329,27 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               status={message}
               hint={
                 <EditorHint tool="charts">
-                  Click a {pie ? "sector" : pictogram ? "row or category" : scatter || grouped || boxplot || stemleaf || timeseries ? mark : "bar, line or category label"} to edit its value. Enter
-                  applies; Escape restores.
+                  Click a {pie ? "sector" : pictogram ? "row or category" : scatter || grouped || boxplot || stemleaf || timeseries ? mark : "bar, line or category label"} to edit it. Double-click one for pupils to draw it.
                 </EditorHint>
               }
             >
             </EditorFoot>
-            {(issue || g.notes.length > 0) && (
+            {(issue || g.notes.some((x) => x !== singleSetNote(kindNames[d.kind]))) && (
               <div className="ch-status" aria-live="polite">
-                {g.issues.map((x) => (
-                  <p key={x} className="ch-error" role="alert">
-                    {x}
-                  </p>
-                ))}
-                {g.notes.map((x) => (
-                  <p key={x}>Teacher note: {x}</p>
-                ))}
+                {g.issues
+                  .filter((x) => !above.includes(x))
+                  .map((x) => (
+                    <p key={x} className="ch-error" role="alert">
+                      {x}
+                      {out && " Copy and Download use the last good chart until this is fixed."}
+                    </p>
+                  ))}
+                {/* STA-12: the one-data-set note lives in Chart and data, not here for good. */}
+                {g.notes
+                  .filter((x) => x !== singleSetNote(kindNames[d.kind]))
+                  .map((x) => (
+                    <p key={x}>Teacher note: {x}</p>
+                  ))}
               </div>
             )}
           </Panel>
@@ -1139,34 +1374,134 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               </PupilSpaceHint>
             </FoldCard>
             )}
-            <section className="panel-card ch-panel">
-              <h2>Chart type</h2>
-              <div className="ch-kinds" role="group" aria-label="Chart type">
-                {kinds.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    disabled={blocked}
-                    aria-pressed={d.kind === k}
-                    onClick={() =>
-                      patch((n) => {
-                        n.kind = k;
-                        if (!axisKind(k)) delete n.wrongScale;
-                        if (!singleSet(k) && n.series.length < 2) {
-                          const two = addSeries({ ...e, document: n });
-                          n.series = two.document.series;
-                        }
-                      })
-                    }
-                  >
-                    {kindNames[k]}
-                  </button>
-                ))}
+            <FoldCard
+              tool="charts"
+              title="Chart and data"
+              icon={BarChart3}
+              defaultOpen
+              summary={`${kindNames[d.kind]}${categorical ? ` · ${d.categories.length} ${d.categories.length === 1 ? "category" : "categories"}${series.length > 1 ? ` · ${series.length} data sets` : ""}` : ""}`}
+              help="Type or paste your data, or edit the table. Click a bar on the chart to change it there; double-click one for pupils to draw it."
+            >
+              {/* STA-05/11: the chart type is one line; Change… shows this data as each chart (maths P9). */}
+              <div className="ch-kind-line">
+                <b>{kindNames[d.kind]}</b>
+                <button type="button" aria-expanded={kindsOpen} disabled={blocked} onClick={() => setKindsOpen((o) => !o)}>
+                  {kindsOpen ? "Close" : "Change…"}
+                </button>
               </div>
-            </section>
-            {!scatter && !grouped && !boxplot && !stemleaf && !timeseries && (
-            <section className="panel-card ch-panel">
-              <h2>Data</h2>
+              {kindsOpen && (
+                <div className="ch-kinds-pick" role="group" aria-label="Chart type">
+                  {kinds.map((k) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className="ch-kind-thumb"
+                      disabled={blocked}
+                      aria-pressed={d.kind === k}
+                      onClick={() => {
+                        try {
+                          commit(changeKind(e, k), kindNames[k].toLowerCase());
+                          setKindsOpen(false);
+                          setStartId(null);
+                          startedAs.current = null;
+                        } catch (err) {
+                          setMessage(err instanceof Error ? err.message : String(err));
+                        }
+                      }}
+                    >
+                      <KindThumb e={e} kind={k} />
+                      <span>{kindNames[k]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              {singleSet(d.kind) && d.series.length > 1 && categorical && (
+                <p className="ch-note">
+                  Shows the first data set. {d.series.slice(1).map((x) => x.name || "The others").join(", ")} {d.series.length === 2 ? "is" : "are"} kept for dual and composite bar charts.
+                </p>
+              )}
+            {grouped && (
+              <label className="qs-type">
+                Type or paste the classes
+                <LiveField
+                  label="Type or paste the classes"
+                  multiline
+                  value={typedClasses}
+                  maxLength={2000}
+                  placeholder="0 < t ≤ 10: 8, 10 < t ≤ 15: 12 (or 0-10 8 on a line each, or paste rows)"
+                  disabled={blocked}
+                  onType={(t) => {
+                    setTypedClasses(t);
+                    const read = readClasses(t);
+                    if (!read) return t.trim() ? "Type each class with its frequency, such as 0 < t ≤ 10: 8, 10 < t ≤ 15: 12." : null;
+                    return liveTry("type-classes", (n) => void Object.assign(n, withClasses({ ...e, document: n }, read).document), "type the classes");
+                  }}
+                  onDone={endTyping}
+                />
+                {(() => {
+                  const read = readClasses(typedClasses);
+                  return read ? (
+                    <span className="qs-field-note">
+                      {read.classes.length} {read.classes.length === 1 ? "class" : "classes"}
+                      {read.dropped.length ? ` · left out: ${read.dropped.join("; ")}` : ""}. The axes grow to fit; pupil spaces stay where they were.
+                    </span>
+                  ) : null;
+                })()}
+              </label>
+            )}
+            {categorical && (
+            <>
+              <label className="qs-type">
+                Type or paste your data
+                <LiveField
+                  label="Type or paste your data"
+                  multiline
+                  value={typedData}
+                  maxLength={2000}
+                  placeholder="Apple 12, Banana 7, Orange 9 (or paste rows from a spreadsheet)"
+                  disabled={blocked}
+                  onType={(t) => {
+                    setTypedData(t);
+                    const table = readTable(t);
+                    if (!table) return t.trim() ? "Type a name and a number for each item, such as Apple 12, Banana 7." : null;
+                    axisAutoRef.current = true;
+                    setAxisAuto(true);
+                    return liveTry("type-data", (n) => void Object.assign(n, withTable({ ...e, document: n }, table).document), "type the data");
+                  }}
+                  onDone={endTyping}
+                />
+              </label>
+              {typedTable && (
+                <ul className="qs-chips" aria-label="How MathsDock read it">
+                  <li className="qs-chip">
+                    <b>{typedTable.categories.length} {typedTable.categories.length === 1 ? "category" : "categories"}</b>
+                  </li>
+                  <li className="qs-chip">
+                    <b>
+                      {typedTable.columns.length === 1 ? "1 data set" : `${typedTable.columns.length} data sets`}
+                      {typedTable.header ? `: ${typedTable.header.slice(1, typedTable.columns.length + 1).join(", ")}` : ""}
+                    </b>
+                  </li>
+                  {typedTable.header?.[0] && (
+                    <li className="qs-chip">
+                      Heading <b>{typedTable.header[0]}</b>
+                    </li>
+                  )}
+                  <li className="qs-chip">
+                    <b>{kindNames[d.kind]}</b>
+                  </li>
+                  {axisKind(d.kind) && (
+                    <li className="qs-chip">
+                      Axis <b>{d.axis.min} to {d.axis.max}, step {d.axis.step}</b>
+                    </li>
+                  )}
+                  {typedTable.dropped.map((x) => (
+                    <li key={x} className="qs-chip qs-chip--unread">
+                      Left out {x}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="ch-table-wrap">
                 <table className="ch-table">
                   <thead>
@@ -1183,26 +1518,6 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                               patch((n) => void (n.series[si].name = v))
                             }
                           />
-                          {!line && !pie && !pictogram && (
-                            <select
-                              aria-label={`Fill for ${s.name || `data set ${si + 1}`}`}
-                              value={s.fill}
-                              disabled={blocked}
-                              onChange={(ev) =>
-                                patch(
-                                  (n) =>
-                                    void (n.series[si].fill = ev.target
-                                      .value as Fill),
-                                )
-                              }
-                            >
-                              {fills.map((f) => (
-                                <option key={f} value={f}>
-                                  {fillNames[f]}
-                                </option>
-                              ))}
-                            </select>
-                          )}
                         </th>
                       ))}
                       {pie && <th scope="col">Angle</th>}
@@ -1223,6 +1538,8 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                             value={c}
                             maxLength={16}
                             disabled={blocked}
+                            onEnter={down("ch-cat-", ci)}
+                            onPasteTable={(text) => pasteTable(ci, 0, text)}
                             onCommit={(v) =>
                               patch((n) => void (n.categories[ci] = v))
                             }
@@ -1246,6 +1563,8 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                                 inputMode="decimal"
                                 invalid={valueInvalid(si, ci)}
                                 disabled={blocked}
+                                onEnter={down(`ch-value-${si}-`, ci)}
+                                onPasteTable={(text) => pasteTable(ci, si + 1, text)}
                                 onCommit={(v) =>
                                   patch(
                                     (n) =>
@@ -1253,24 +1572,6 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                                   )
                                 }
                               />
-                              <label className="ch-hide">
-                                <input
-                                  type="checkbox"
-                                  disabled={blocked}
-                                  checked={cell.show === "hidden"}
-                                  aria-label={`Hide ${name} for pupils`}
-                                  onChange={(ev) =>
-                                    patch(
-                                      (n) =>
-                                        void (n.series[si].values[ci].show = ev
-                                          .target.checked
-                                          ? "hidden"
-                                          : "show"),
-                                    )
-                                  }
-                                />
-                                Hide
-                              </label>
                             </td>
                           );
                         })}
@@ -1290,12 +1591,26 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               </div>
               <p className="ch-note">
                 {pie
-                  ? "Every category needs a value; 0 is a value. Angles are 360 × value ÷ total, rounded here to 1 decimal place. Hide keeps a sector as a saved answer for pupils to draw; its angle shows here only on the teacher copy."
+                  ? "Every category needs a value; 0 is a value. Angles are 360 × value ÷ total (1 decimal place here). Double-click a sector for pupils to draw it; its angle shows only on the teacher copy."
                   : pictogram
-                    ? "Leave a value blank for an empty row; 0 is a value. Each row draws value ÷ key symbols. Hide keeps a row as a saved answer for pupils to draw."
-                    : `Leave a value blank for no ${mark}; 0 is a value. Hide keeps the value as a saved answer for pupils to draw.`}
+                    ? "Leave a value blank for an empty row; 0 is a value. Double-click a row for pupils to draw it."
+                    : `Leave a value blank for no ${mark}; 0 is a value. Double-click a ${mark} on the chart for pupils to draw it. Enter moves down; paste rows from a spreadsheet into any box.`}
               </p>
               <div className="ch-row">
+                {/* STA-08: add a category where the data is, as well as beside the chart. */}
+                <button
+                  type="button"
+                  disabled={blocked || d.categories.length >= MAX_CATEGORIES}
+                  onClick={() => {
+                    commit(addCategory(e), "add a category");
+                    requestAnimationFrame(() => focusField(`ch-cat-${d.categories.length}`));
+                  }}
+                >
+                  + Add a category
+                </button>
+                <button type="button" disabled={blocked || d.categories.length <= 1} onClick={() => commit(removeCategory(e), "remove the last category")}>
+                  Remove last
+                </button>
                 {!singleSet(d.kind) && (
                   <>
                     <button
@@ -1314,26 +1629,35 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     </button>
                   </>
                 )}
-                <button
-                  type="button"
-                  disabled={blocked}
-                  onClick={() => commit(setAllShown(e, "hidden"))}
-                >
-                  Hide all (pupils draw)
-                </button>
-                <button
-                  type="button"
-                  disabled={blocked || !hasHidden(e)}
-                  onClick={() => commit(setAllShown(e, "show"))}
-                >
-                  Show all
-                </button>
               </div>
-            </section>
+            </>
             )}
+            </FoldCard>
             {variantCards("data")}
             </div>
             <div>
+            {/* One folded card for everything after the data (change 3), its header summing it up. */}
+            <FoldCard tool="charts" title="More options" icon={SlidersHorizontal} summary={moreSummary}>
+            <div className="ch-more">
+            {categorical && !line && !pie && !pictogram && (
+              <section className="panel-card ch-panel">
+                <h2>Fills</h2>
+                <div className="ch-fields">
+                  {series.map((x, si) => (
+                    <label key={si}>
+                      {x.name || `Data set ${si + 1}`}
+                      <select aria-label={`Fill for ${x.name || `data set ${si + 1}`}`} value={x.fill} disabled={blocked} onChange={(ev) => patch((n) => void (n.series[si].fill = ev.target.value as Fill))}>
+                        {fills.map((f) => (
+                          <option key={f} value={f}>
+                            {fillNames[f]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ))}
+                </div>
+              </section>
+            )}
             {variantCards("rest")}
             {pie && (
               <section className="panel-card ch-panel">
@@ -1477,7 +1801,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     maxLength={12}
                     inputMode="decimal"
                     disabled={blocked}
-                    onCommit={(v) => patch((n) => void (n.axis.min = v))}
+                    onCommit={(v) => axisEdit((n) => void (n.axis.min = v))}
                   />
                 </label>
                 <label>
@@ -1488,7 +1812,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     maxLength={12}
                     inputMode="decimal"
                     disabled={blocked}
-                    onCommit={(v) => patch((n) => void (n.axis.max = v))}
+                    onCommit={(v) => axisEdit((n) => void (n.axis.max = v))}
                   />
                 </label>
                 <label>
@@ -1499,9 +1823,25 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                     maxLength={12}
                     inputMode="decimal"
                     disabled={blocked}
-                    onCommit={(v) => patch((n) => void (n.axis.step = v))}
+                    onCommit={(v) => axisEdit((n) => void (n.axis.step = v))}
                   />
                 </label>
+                <p className="ch-note ch-wide">
+                  {axisAuto ? "The axis fits the data: it grows when a value needs it. Type an end or step to fix it." : "You set this axis."}{" "}
+                  {!axisAuto && !d.wrongScale && (
+                    <button
+                      type="button"
+                      disabled={blocked}
+                      onClick={() => {
+                        axisAutoRef.current = true;
+                        setAxisAuto(true);
+                        patch((n) => void (n.axis = fittedAxis({ ...e, document: n })));
+                      }}
+                    >
+                      Fit the axis to the data
+                    </button>
+                  )}
+                </p>
                 <label>
                   Grid
                   <select
@@ -1681,9 +2021,9 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               <details>
                 <summary>Editing and printing help</summary>
                 <p className="ch-note">
-                  Click a bar, line, sector or category label to edit its value in the
-                  Data table. Enter applies; Escape restores. Switching chart
-                  type keeps every data set. Pie charts draw sector angles from
+                  Click a bar, line, sector or category label to edit it beside the chart; changes show as you
+                  type and each field is one undo step. Escape puts a field back. Switching chart type keeps every
+                  data set. Pie charts draw sector angles from
                   the values; nothing else is calculated or filled in for you.
                 </p>
                 <p className="ch-note">
@@ -1693,6 +2033,8 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                 </p>
               </details>
             </section>
+            </div>
+            </FoldCard>
             </div>
             </div>
           </aside>
@@ -1739,6 +2081,74 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               Keep this chart and start saving
             </button>
           </section>
+        )}
+        {box && boxAnchor && (
+          <OptionsBox
+            anchor={boxAnchor}
+            anchorKey={box.key}
+            hidden={!active}
+            focusField={!coarse}
+            // Beside the bar itself, inside the chart's area, so it never covers the toolbar or the settings.
+            bounds={boxAnchor.closest<HTMLElement>(".ch-scroll")}
+            title={
+              box.label
+                ? `Category ${box.category + 1} label`
+                : `${d.categories[box.category] || `Category ${box.category + 1}`}${series.length > 1 ? `, ${d.series[box.series]?.name || `data set ${box.series + 1}`}` : ""}`
+            }
+            onClose={() => {
+              setBox(null);
+              setBoxAnchor(null);
+              setSelected(null);
+              endTyping();
+            }}
+          >
+            <div className="ch-box">
+              {box.label ? (
+                <label>
+                  Label
+                  <LiveField
+                    key={box.key}
+                    label="Category label"
+                    value={d.categories[box.category] ?? ""}
+                    maxLength={16}
+                    onType={(t) => liveTry(box.key, (n) => void (n.categories[box.category] = t), "edit a category label")}
+                    onDone={endTyping}
+                  />
+                </label>
+              ) : (
+                (() => {
+                  const c = d.series[box.series]?.values[box.category];
+                  if (!c) return null;
+                  return (
+                    <>
+                      <label>
+                        Value
+                        <LiveField
+                          key={box.key}
+                          label="Value"
+                          value={c.value}
+                          maxLength={12}
+                          inputMode="decimal"
+                          onType={(t) => liveTry(box.key, (n) => void (n.series[box.series].values[box.category].value = t), "edit a value")}
+                          onDone={endTyping}
+                        />
+                      </label>
+                      <VisibilitySwitch
+                        name="What pupils see"
+                        caption="What pupils see"
+                        choices={["show", "hidden"]}
+                        disabled={blocked}
+                        value={c.show === "hidden" ? "hidden" : "show"}
+                        help={{ hidden: "Pupils draw it. The answers copy draws it." }}
+                        onChange={(v) => toggleDrawn(box.series, box.category, false, v)}
+                      />
+                      {pie && angles[box.category] !== undefined && <p className="ch-note">Angle {round1(angles[box.category])}° (teacher copy only)</p>}
+                    </>
+                  );
+                })()
+              )}
+            </div>
+          </OptionsBox>
         )}
         {active && pending && (
           <RatioDialog
@@ -1826,4 +2236,16 @@ function WrongScaleField({ value, disabled, onCommit, onError }: { value: string
       {error && <span className="ch-error" role="alert">{error}</span>}
     </label>
   );
+}
+
+/** This chart's data drawn as another chart type, for Change… (maths P9: "your data as…"). Drawn once, when shown. */
+function KindThumb({ e, kind }: { e: Envelope; kind: Envelope["document"]["kind"] }) {
+  const [src] = useState(() => {
+    try {
+      return svgThumb(renderSvg(changeKind(e, kind)));
+    } catch {
+      return "";
+    }
+  });
+  return src ? <img src={src} alt="" aria-hidden="true" /> : <span className="qs-thumb-blank" aria-hidden="true" />;
 }

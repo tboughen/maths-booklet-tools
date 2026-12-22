@@ -18,7 +18,7 @@ describe("bearing line lengths for measuring (rule N43)", () => {
   });
   it("notes a bearing's own short north line, and passes a long one", () => {
     expect(warnings(bearings(7))).toContainEqual(expect.stringMatching(/^The bearing of B from A has arms of 70 mm and \d+(\.\d)? mm: too short/));
-    expect(warnings(bearings(7, 6)).filter((w) => /N43/.test(w))).toEqual([]);
+    expect(warnings(bearings(7, 6)).filter((w) => /protractor/.test(w))).toEqual([]);
   });
   it("leaves drawings marked not accurately drawn alone", () => {
     const e = structuredClone(bearings(3, 1));

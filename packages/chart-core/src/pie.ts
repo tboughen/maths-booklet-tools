@@ -124,13 +124,14 @@ export function pieLayout(e: Envelope) {
   // Edges print beside drawn sectors; the starting radius (0° and 360°) always prints.
   const printed = [0, 360, ...sectors.slice(0, -1).filter((x, i) => s.values[i].show === "show" || s.values[i + 1].show === "show").map((x) => x.end)];
   const prints = (angle: number) => printed.some((a) => Math.abs(a - angle) < 1e-6);
-  sectors.forEach((x, i) => {
-    if (s.values[i].show !== "hidden" || x.value <= 0 || x.end - x.start >= 360 - 1e-6) return;
-    if (prints(x.start) && prints(x.end))
-      notes.push(
-        `${d.categories[i] || `Category ${i + 1}`}: both edges of this hidden sector print, so pupils only label it. Hide a neighbouring sector too to leave it for pupils to draw.`,
-      );
-  });
+  // One note for every such sector (STA-12), not one each.
+  const labelOnly = sectors.flatMap((x, i) =>
+    s.values[i].show !== "hidden" || x.value <= 0 || x.end - x.start >= 360 - 1e-6 || !(prints(x.start) && prints(x.end)) ? [] : [d.categories[i] || `Category ${i + 1}`],
+  );
+  if (labelOnly.length)
+    notes.push(
+      `${labelOnly.join(", ")}: both edges of ${labelOnly.length === 1 ? "this hidden sector" : "these hidden sectors"} print, so pupils only label ${labelOnly.length === 1 ? "it" : "them"}. Hide a neighbouring sector too to leave one for pupils to draw.`,
+    );
 
   // An edge prints in this view when a sector on either side is drawn. It is pink when neither
   // neighbour would be drawn on the pupil copy. The starting radius always prints in black.

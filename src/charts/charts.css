@@ -201,3 +201,69 @@
   padding-right: 2px;
 }
 
+/* Campaign changes 3 and 6 (22 Dec 2026): the chart type as one line, Change… as pictures of this data, More
+   options as one folded card, and the shared click targets. Editor only. */
+.ch-kind-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ch-kinds-pick {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.booklet-editor.booklet-editor .ch-kind-thumb {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px;
+  min-height: 0;
+  font-size: 11px;
+  line-height: 1.15;
+  text-align: center;
+}
+.ch-kind-thumb img,
+.ch-kind-thumb .qs-thumb-blank {
+  width: 84px;
+  height: 56px;
+  object-fit: contain;
+  background: white;
+}
+.ch-more {
+  display: grid;
+  gap: 12px;
+}
+.ch-more > .panel-card,
+.ch-more > section.panel-card {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.ch-more > .panel-card + .panel-card {
+  padding-top: 10px;
+  border-top: 1px solid var(--line, #dbe3ee);
+}
+.ch-axis-offer {
+  margin: 0 auto 10px;
+  width: max-content;
+  max-width: 100%;
+}
+.ch-box {
+  display: grid;
+  gap: 8px;
+  min-width: 240px;
+}
+.ch-box label {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+}
+@media (hover: hover) {
+  .ch-resource:hover .ch-target:not(.pt-hidden-answer):not(:hover) {
+    outline: 1px dotted #9fb3cc;
+  }
+}
