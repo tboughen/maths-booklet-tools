@@ -48,6 +48,7 @@ Per-tool records:
 - [Resource library](content/RESOURCE-LIBRARY.md): the page listing every booklet, A3 worksheet, starter and skill sheet by year and unit, its list in the private bank, and how to add and publish resources.
 - [Booklet maker](tools/BOOKLET-MAKER.md): the A4 unit booklet document, its layout and the AI lesson standard.
 - [Silent starter tool](tools/SILENT-STARTER-TOOL.md): runs of six silent starters, A5 cards printed two per A4, and the board view.
+- [Paper cutter](content/PAPER-CUTTER.md): how a new exam paper (GCSE, ELC test or task, A level) is cut into question-bank files, code first with a model only for flagged questions.
 - [Worked solutions: the standard](content/WORKED-SOLUTIONS.md) and [their files and registration](content/WORKED-SOLUTION-REGISTRATION.md).
 - [Automatic question accessibility](content/ACCESSIBILITY-TESTING.md).
 - [Question engine](content/QUESTION-ENGINE.md): question families, difficulty levels, seeds and planned sets, the shared way MathsDock makes new-numbers questions (shadows, Model board whiteboards, starters, practice).
