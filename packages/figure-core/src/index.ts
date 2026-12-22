@@ -34,6 +34,11 @@ export type LineStyle = (typeof STYLES)[number];
 export const SIDES = ["auto", "left", "right"] as const;
 /** tick: a short mark across the side the point lies on, as Edexcel marks a midpoint or a point dividing a side. */
 export const SHOWS = ["none", "dot", "cross", "tick"] as const;
+/** Fixed sides for a point's name: compass directions on the page (n is up, e is right). */
+export const LABEL_AT = ["n", "ne", "e", "se", "s", "sw", "w", "nw"] as const;
+export type LabelAt = (typeof LABEL_AT)[number];
+/** A compass side or an angle (degrees anticlockwise from the right, as an "on" place) as a direction in degrees. */
+export const labelAtDeg = (v: LabelAt | number): number => (typeof v === "number" ? v : LABEL_AT.indexOf(v) * -45 + 90 + 360) % 360;
 export const PLACES = ["free", "on", "along", "ratio", "meet", "tangent", "tangents", "foot"] as const;
 /** A vector's direction arrow: one filled arrowhead at the middle of a side, pointing a to b or b to a. */
 export const DIRECTIONS = ["none", "ab", "ba"] as const;
@@ -87,6 +92,14 @@ export const pointSchema = z
     name: plain(3),
     /** A dot (a circle's centre, a marked point) or a cross (a plotted point). */
     show: z.enum(SHOWS),
+    /**
+     * Which side of the point its name goes: a compass side (n, ne ... nw; n is up) or degrees anticlockwise
+     * from the right (as an "on" place). Left out (or auto, never saved) puts it in the widest gap between the lines.
+     */
+    labelAt: z
+      .union([z.enum([...LABEL_AT, "auto"]), z.number().finite().min(0).max(360)])
+      .transform((v) => (v === "auto" ? undefined : v === 360 ? 0 : v))
+      .optional(),
   })
   .strict();
 export const circleSchema = z.object({ id, centre: id, r: z.number().finite().min(5).max(90), style: z.enum(STYLES) }).strict();
@@ -857,10 +870,12 @@ export function layout(e: Envelope): Layout {
     const at = g.points.get(p.id)!;
     const w = textWidth(p.name, font),
       h = font * 1.05;
-    const best = roomiest(directionsAt(d, g, p.id, tickDirs.get(p.id)));
+    // A chosen side (labelAt) is kept, nudged at most 20° to clear a line; otherwise the widest gap, searched more widely.
+    const fixed = p.labelAt !== undefined;
+    const best = fixed ? labelAtDeg(p.labelAt!) : roomiest(directionsAt(d, g, p.id, tickDirs.get(p.id)));
     let centre: P | null = null;
     search: for (let dist = 0.9; dist < 12; dist += 0.3)
-      for (const off of [0, -12, 12, -24, 24, -36, 36, -50, 50]) {
+      for (const off of fixed ? [0, -10, 10, -20, 20] : [0, -12, 12, -24, 24, -36, 36, -50, 50]) {
         const u = dir(best + off);
         const c = add(at, mul(u, dist + reachOf(u, w, h)));
         if (clearOf(boxAt(c, w, h), 0.3)) {
@@ -871,7 +886,7 @@ export function layout(e: Envelope): Layout {
     if (!centre) {
       const u = dir(best);
       centre = add(at, mul(u, 1.5 + reachOf(u, w, h)));
-      issues.push(`Point ${p.name} (${p.id}) has no clear space for its name. Make the figure larger.`);
+      issues.push(`Point ${p.name} (${p.id}) has no clear space for its name${fixed ? " on the chosen side. Choose another side or Auto" : ". Make the figure larger"}.`);
     }
     placed.push(boxAt(centre, w, h));
     names.push({ id: p.id, text: p.name, centre });

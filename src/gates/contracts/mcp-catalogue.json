@@ -874,6 +874,15 @@
                                               "default": false,
                                               "type": "boolean"
                                             },
+                                            "right": {
+                                              "type": "boolean",
+                                              "const": true
+                                            },
+                                            "widthMm": {
+                                              "type": "number",
+                                              "minimum": 18,
+                                              "maximum": 120
+                                            },
                                             "blanks": {
                                               "minItems": 2,
                                               "maxItems": 4,
@@ -1425,6 +1434,15 @@
                                                         "default": false,
                                                         "type": "boolean"
                                                       },
+                                                      "right": {
+                                                        "type": "boolean",
+                                                        "const": true
+                                                      },
+                                                      "widthMm": {
+                                                        "type": "number",
+                                                        "minimum": 18,
+                                                        "maximum": 120
+                                                      },
                                                       "blanks": {
                                                         "minItems": 2,
                                                         "maxItems": 4,
@@ -1736,6 +1754,11 @@
                                         }
                                       ]
                                     }
+                                  },
+                                  "firstPart": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
                                   },
                                   "stage": {
                                     "type": "string",
@@ -2958,6 +2981,15 @@
                                               "default": false,
                                               "type": "boolean"
                                             },
+                                            "right": {
+                                              "type": "boolean",
+                                              "const": true
+                                            },
+                                            "widthMm": {
+                                              "type": "number",
+                                              "minimum": 18,
+                                              "maximum": 120
+                                            },
                                             "blanks": {
                                               "minItems": 2,
                                               "maxItems": 4,
@@ -3509,6 +3541,15 @@
                                                         "default": false,
                                                         "type": "boolean"
                                                       },
+                                                      "right": {
+                                                        "type": "boolean",
+                                                        "const": true
+                                                      },
+                                                      "widthMm": {
+                                                        "type": "number",
+                                                        "minimum": 18,
+                                                        "maximum": 120
+                                                      },
                                                       "blanks": {
                                                         "minItems": 2,
                                                         "maxItems": 4,
@@ -3820,6 +3861,11 @@
                                         }
                                       ]
                                     }
+                                  },
+                                  "firstPart": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
                                   },
                                   "stage": {
                                     "type": "string",
@@ -4312,6 +4358,15 @@
                                             "inline": {
                                               "default": false,
                                               "type": "boolean"
+                                            },
+                                            "right": {
+                                              "type": "boolean",
+                                              "const": true
+                                            },
+                                            "widthMm": {
+                                              "type": "number",
+                                              "minimum": 18,
+                                              "maximum": 120
                                             },
                                             "blanks": {
                                               "minItems": 2,
@@ -4876,6 +4931,15 @@
                                                         "default": false,
                                                         "type": "boolean"
                                                       },
+                                                      "right": {
+                                                        "type": "boolean",
+                                                        "const": true
+                                                      },
+                                                      "widthMm": {
+                                                        "type": "number",
+                                                        "minimum": 18,
+                                                        "maximum": 120
+                                                      },
                                                       "blanks": {
                                                         "minItems": 2,
                                                         "maxItems": 4,
@@ -5199,6 +5263,11 @@
                                         }
                                       ]
                                     }
+                                  },
+                                  "firstPart": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 7
                                   },
                                   "stage": {
                                     "type": "string",

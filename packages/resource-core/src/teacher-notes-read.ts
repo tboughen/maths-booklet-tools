@@ -6,7 +6,7 @@
  * on screen (Tim, 16 December 2026).
  *
  * A note is written here as plain text with two marks, the same marks the booklet sources use: `*x*` for a maths letter and
- * `^{3}` for a raised power. `noteTokens` splits that back into runs for the screen.
+ * `^{3}` for a raised power, and `_{n}` for a subscript. `noteTokens` splits that back into runs for the screen.
  *
  * The build check (`teacherNoteProblems` in teacher-notes.ts) reads every note back from the written answers PDF this same
  * way and compares it with what the source asked to print, so a note Present would show wrongly fails the build.
@@ -22,9 +22,9 @@ export const NOTE_BAND = { top: 284.3 - 0.3, bottom: 284.3 + 8.7 + 0.3, left: 12
 
 /** One pdf.js text item: its text, its transform (size and position in PDF points) and its width in points. */
 export type NoteItem = { str: string; transform: number[]; width?: number };
-export type NoteToken = { kind: "text" | "maths" | "sup"; text: string };
+export type NoteToken = { kind: "text" | "maths" | "sup" | "sub"; text: string };
 
-/** Tokens written with the marks: `*x*` maths letter, `^{3}` power. Neighbouring tokens of one kind are merged. */
+/** Tokens written with the marks: `*x*` maths letter, `^{3}` power, `_{n}` subscript. Neighbouring tokens of one kind are merged. */
 export function noteMarkup(tokens: readonly NoteToken[]): string {
   const merged: NoteToken[] = [];
   for (const t of tokens) {
@@ -34,19 +34,19 @@ export function noteMarkup(tokens: readonly NoteToken[]): string {
     else merged.push({ ...t });
   }
   return merged
-    .map((t) => (t.kind === "sup" ? `^{${t.text}}` : t.kind === "maths" ? `*${t.text}*` : t.text))
+    .map((t) => (t.kind === "sup" ? `^{${t.text}}` : t.kind === "sub" ? `_{${t.text}}` : t.kind === "maths" ? `*${t.text}*` : t.text))
     .join("")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-/** A note's text split back into runs for the screen: plain text, maths letters and raised powers. */
+/** A note's text split back into runs for the screen: plain text, maths letters, raised powers and subscripts. */
 export function noteTokens(note: string): NoteToken[] {
   const out: NoteToken[] = [];
   let at = 0;
-  for (const m of note.matchAll(/\^\{([^{}]*)\}|\*([^*\s][^*]*?)\*/g)) {
+  for (const m of note.matchAll(/\^\{([^{}]*)\}|_\{([^{}]*)\}|\*([^*\s][^*]*?)\*/g)) {
     if (m.index > at) out.push({ kind: "text", text: note.slice(at, m.index) });
-    out.push(m[1] !== undefined ? { kind: "sup", text: m[1] } : { kind: "maths", text: m[2] });
+    out.push(m[1] !== undefined ? { kind: "sup", text: m[1] } : m[2] !== undefined ? { kind: "sub", text: m[2] } : { kind: "maths", text: m[3] });
     at = m.index + m[0].length;
   }
   if (at < note.length) out.push({ kind: "text", text: note.slice(at) });
@@ -57,7 +57,7 @@ const size = (it: NoteItem) => Math.hypot(it.transform[0], it.transform[1]);
 
 /**
  * One box's text items (in drawing order) as marked text. The box's commonest size is its text size: a smaller item is a
- * raised power, a larger one a maths letter (the maths serif prints 1.15 times larger). A gap wider than a sixth of the
+ * raised power (or a subscript, when its baseline is below the line's), a larger one a maths letter (the maths serif prints 1.15 times larger). A gap wider than a sixth of the
  * text size between two items on a line is a space; a new line is a space.
  */
 export function boxNote(items: readonly NoteItem[]): string {
@@ -76,13 +76,14 @@ export function boxNote(items: readonly NoteItem[]): string {
   let end: number | undefined;
   for (const it of shown) {
     const s = size(it);
-    const kind: NoteToken["kind"] = s < base * 0.85 ? "sup" : s > base * 1.08 ? "maths" : "text";
     const x = it.transform[4], y = it.transform[5];
-    const newLine = kind !== "sup" && lineY !== undefined && Math.abs(y - lineY) > base * 0.5;
+    // PDF y grows upwards: a small item whose baseline is below the line's is a subscript.
+    const kind: NoteToken["kind"] = s < base * 0.85 ? (lineY !== undefined && y < lineY - base * 0.05 ? "sub" : "sup") : s > base * 1.08 ? "maths" : "text";
+    const newLine = kind !== "sup" && kind !== "sub" && lineY !== undefined && Math.abs(y - lineY) > base * 0.5;
     const gap = end === undefined ? 0 : x - end;
     if (tokens.length && (newLine || gap > base / 6)) tokens.push({ kind: "text", text: " " });
     tokens.push({ kind, text: kind === "text" ? it.str : it.str.trim() });
-    if (kind !== "sup") lineY = y;
+    if (kind !== "sup" && kind !== "sub") lineY = y;
     // pdf.js gives each item's width; without one, half the size a character is a fair guess.
     end = x + (it.width ?? it.str.length * s * 0.5);
   }

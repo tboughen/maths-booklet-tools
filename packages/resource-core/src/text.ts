@@ -8,9 +8,13 @@ const MATHS_ATTR = ` font-family="'${MATHS_FONT}'" font-style="italic"`;
  * A run of text in one style. Markup: **bold** and *italic*; everything else prints as typed.
  * With maths notation on (a worksheet's `notation: "maths"`), {3/4} is a stacked fraction: a run
  * whose `frac` holds the numerator and denominator, printed one above the other; and a power
- * x^5, x^-2, x^n or x^{2n} is a raised run (`sup`), printed smaller above the baseline.
+ * x^5, x^-2, x^n or x^{2n} is a raised run (`sup`), printed smaller above the baseline; and a subscript
+ * h_n, x_1 or h_{n+1} on a single letter is a lowered run (`sub`), printed smaller below it; a recurring-decimal digit
+ * dot{4} (0.3dot{4}dot{6} is 0.3464646...) is a run marked `dot`, printed with a dot above it; and a vector vec{CA}
+ * (or a typeset *CA* followed by the combining arrow U+20D7) is a maths-letter run marked `arrow`, printed with one
+ * arrow across all its letters.
  */
-export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean };
+export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean; sub?: boolean; dot?: true; arrow?: true };
 export type Line = Run[];
 
 /** Stacked fractions: digits at this share of the body size, with this much side padding (mm). */
@@ -42,26 +46,115 @@ export const SUP_SCALE = 0.7;
 export const SUP_RAISE = 0.36;
 /** A power with maths notation on: ^5, ^-2, ^n, or a braced one such as ^{2n} or ^{-1}. */
 const POWER = /\^(?:\{([^{}]{1,8})\}|([−-]?\d{1,3}(?!\d)|[−-]?[a-z](?![a-z])))/g;
-/** Splits each plain run at its powers: the power becomes a raised run in the same style. */
+/** A subscript prints at a raised power's size, its baseline this share of the text size down. */
+export const SUB_DROP = 0.2;
+/**
+ * A subscript with maths notation on: _n, _1, _12, or a braced one such as _{n+1}. It counts only straight after a single
+ * letter (h_n, x_1, u_{n−1}, *h*_*n*, 0.45h_n), never inside a word, so snake_case words (total_score, x_axis, file_2)
+ * print as typed.
+ */
+const SCRIPT = new RegExp(`${POWER.source}|_(?:\\{([^{}]{1,8})\\}|(\\d{1,2}(?!\\d)|[a-z](?![a-z])))`, "g");
+/**
+ * A lone letter at the end of a run's text: no letter or underscore before it, though a number may be (0.45h_n, 2x_1), as
+ * long as that number does not follow a letter (h2o_x stays as typed).
+ */
+const LONE_BASE = /(?<![A-Za-z_][\d.]*)[A-Za-z]$/;
+/** A subscript's typeset letters on a lone (or typeset) letter: x_*n*, *h*_{*n*+1}. */
+const SUB_BASE_ITALIC = /((?<![A-Za-z_][\d.]*)\*[A-Za-z]\*|(?<![A-Za-z_][\d.]*)[A-Za-z])_\*([a-z])\*/g;
+const SUB_BASE_BRACED = /((?<![A-Za-z_][\d.]*)\*[A-Za-z]\*|(?<![A-Za-z_][\d.]*)[A-Za-z])_\{([^{}]{1,16})\}/g;
+/** Splits each plain run at its powers and subscripts: each becomes a raised or lowered run in the same style. */
 function powerRuns(runs: Run[]): Run[] {
   const out: Run[] = [];
   for (const r of runs) {
-    if (r.frac || !r.text.includes("^")) {
+    if (r.frac || !/[\^_]/.test(r.text)) {
       out.push(r);
       continue;
     }
     let at = 0;
-    for (const m of r.text.matchAll(POWER)) {
-      if (m.index > at) out.push({ text: r.text.slice(at, m.index), style: r.style });
-      // Letters in a power print in italic, as maths letters do; digits and signs stay upright.
-      for (const piece of (m[1] ?? m[2]).replace(/-/g, "−").match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [])
-        out.push({ text: piece, style: /[A-Za-z]/.test(piece) ? "maths" : r.style, sup: true });
+    for (const m of r.text.matchAll(SCRIPT)) {
+      const sub = m[0][0] === "_";
+      let before = r.text.slice(at, m.index);
+      if (sub) {
+        // The base is a lone letter just before the underscore in this run, or a typeset letter (*h*) that is the run before.
+        const prev = out[out.length - 1];
+        const inText = LONE_BASE.test(r.text.slice(0, m.index));
+        const typesetBase = m.index === 0 && !!prev && !prev.frac && !prev.sup && !prev.sub && (prev.style === "italic" || prev.style === "maths") && /^[A-Za-z]$/.test(prev.text);
+        if (!inText && !typesetBase) continue;
+        if (inText) {
+          // The base letter prints as a maths letter, as a typeset letter does.
+          if (before.length > 1) out.push({ text: before.slice(0, -1), style: r.style });
+          out.push({ text: before.slice(-1), style: r.style === "bold" ? "bold" : "maths" });
+          before = "";
+        }
+      }
+      if (before) out.push({ text: before, style: r.style });
+      // Letters in a power or subscript print in italic, as maths letters do; digits and signs stay upright.
+      const script = sub ? m[3] ?? m[4] : m[1] ?? m[2];
+      for (const piece of script.replace(/-/g, "−").match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [])
+        out.push({ text: piece, style: /[A-Za-z]/.test(piece) ? "maths" : r.style, ...(sub ? { sub: true } : { sup: true }) });
       at = m.index + m[0].length;
     }
     if (at < r.text.length) out.push({ text: r.text.slice(at), style: r.style });
   }
   return out;
 }
+
+/**
+ * Recurring-decimal dots and vector arrows with maths notation on, written as worked-core writes them: dot{4} is one
+ * digit with a dot above it (0.3dot{4}dot{6} prints 0.346 with dots over the 4 and the 6), vec{CA} is one to four
+ * letters with a single arrow across them all. A leading backslash (\dot{4}, \vec{CA}) is allowed and dropped. Neither
+ * counts straight after a letter, so words such as "anecdot{" never match.
+ */
+const ACCENT = /(?<![A-Za-z])\\?(?:dot\{(\d)\}|vec\{([A-Za-z]{1,4})\})/g;
+/** The combining right arrow above (U+20D7) that some sources type after a vector's letters (*CA*⃗). */
+const COMBINING_ARROW = "\u20d7";
+/** Splits plain runs at dot{d} and vec{AB}, and turns a typeset vector followed by U+20D7 into one arrow run. */
+function accentRuns(runs: Run[]): Run[] {
+  const out: Run[] = [];
+  const plain = (r: Run) => !r.frac && !r.sup && !r.sub && !r.dot && !r.arrow;
+  for (const r of runs) {
+    let text = r.text;
+    if (plain(r) && text.startsWith(COMBINING_ARROW)) {
+      // The arrow follows typeset letters: *CA*, or *A*\u2060*T* (letters kept apart by a word joiner).
+      const letterRun = (x: Run) => plain(x) && (x.style === "italic" || x.style === "maths") && /^[A-Za-z]{1,4}$/.test(x.text);
+      let k = out.length;
+      if (k > 0 && letterRun(out[k - 1])) {
+        k--;
+        while (k >= 2 && out[k - 1].text === "\u2060" && letterRun(out[k - 2])) k -= 2;
+      }
+      const letters = out.slice(k).filter((x) => x.text !== "\u2060").map((x) => x.text).join("");
+      if (k < out.length && /^[A-Za-z]{1,4}$/.test(letters)) {
+        out.splice(k, out.length - k, { text: letters, style: "maths", arrow: true });
+        text = text.slice(1);
+        if (!text) continue;
+      }
+    }
+    if (!plain(r) || !/dot\{|vec\{|\u20d7/.test(text)) {
+      // Runs this pass does not change (fractions, which have no text, included) are kept as they are.
+      if (text === r.text) out.push(r);
+      else if (text) out.push({ ...r, text });
+      continue;
+    }
+    // Plain letters typed straight before the combining arrow (CA⃗) are a vector too.
+    const re = new RegExp(`${ACCENT.source}|(?<![A-Za-z])([A-Za-z]{1,4})${COMBINING_ARROW}`, "g");
+    let at = 0;
+    for (const m of text.matchAll(re)) {
+      if (m.index > at) out.push({ text: text.slice(at, m.index), style: r.style });
+      if (m[1] !== undefined) out.push({ text: m[1], style: r.style, dot: true });
+      else out.push({ text: m[2] ?? m[3], style: r.style === "bold" ? "bold" : "maths", arrow: true });
+      at = m.index + m[0].length;
+    }
+    if (at < text.length) out.push({ text: text.slice(at), style: r.style });
+  }
+  return out;
+}
+/** A recurring-decimal dot: its radius and the height of its centre above the baseline, as shares of the text size. */
+export const DOT_RADIUS = 0.06;
+export const DOT_RISE = 0.9;
+/** A vector arrow: its height above the baseline, stroke and head, as shares of the text size. */
+export const ARROW_RISE = 0.93;
+export const ARROW_STROKE = 0.065;
+export const ARROW_HEAD = { length: 0.22, half: 0.1 } as const;
 
 const VULGAR = /[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞⅑⅒]/;
 const SLASHED = /(?<![\w./{])\d+ ?\/ ?\d+(?![\w/}]|\.\d)/;
@@ -157,6 +250,10 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
   // Straight before a letter or digit (a title's untypeset x²y) the glyph stays: ^2y would not read as a power.
   source = source.replace(/([²³])(?![A-Za-z\d])/g, (c) => (c === "²" ? "^2" : "^3"));
   source = source.replace(/\^\*([a-z])\*/g, "^$1").replace(/\^\{([^{}]{1,16})\}/g, (_, p: string) => `^{${p.replace(/\*/g, "")}}`);
+  // A subscript's letters too (*h*_*n*, *h*_{*n*+1}): only after a letter, so a word's underscore is left alone.
+  source = source.replace(SUB_BASE_ITALIC, "$1_$2").replace(SUB_BASE_BRACED, (_, b: string, p: string) => `${b}_{${p.replace(/\*/g, "")}}`);
+  // A vector's letters may come typeset (vec{*CA*}): the arrow run styles its own letters.
+  source = source.replace(/(vec\{)([^{}]{1,16})\}/g, (_, v: string, p: string) => `${v}${p.replace(/\*/g, "")}}`);
   const runs: Run[] = [];
   let at = 0;
   for (const m of source.matchAll(BOLD_PAIR)) {
@@ -167,7 +264,7 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
     at = m.index + m[0].length;
   }
   if (at < source.length) runs.push(...fractionRuns(source.slice(at), base, false));
-  return mathsLetters(powerRuns(runs));
+  return mathsLetters(accentRuns(powerRuns(runs)));
 }
 
 /**
@@ -223,7 +320,7 @@ const fracPartWidth = (s: string, size: number, bold = false) =>
  * LibreOffice set equations with their own spacing: the layout must never under-measure a line.
  */
 export const runWidth = (r: Run, size: number) =>
-  r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup ? SUP_SCALE : 1);
+  r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup || r.sub ? SUP_SCALE : 1);
 /** A column vector's bracket room at this text size (mm). */
 const vectorBracket = (size: number) => VECTOR_BRACKET * (size / (11 * (25.4 / 72)));
 export const lineWidth = (l: Line, size: number) => l.reduce((w, r) => w + runWidth(r, size), 0);
@@ -248,7 +345,7 @@ export function wrap(source: string, size: number, width: number, base: FontStyl
       if (part === " ") {
         if (words[words.length - 1].length) { words.push([]); gaps.push(1); }
         else gaps[gaps.length - 1]++;
-      } else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}) });
+      } else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}), ...(run.sub ? { sub: true } : {}), ...(run.dot ? { dot: true } : {}), ...(run.arrow ? { arrow: true } : {}) });
     }
   }
   const lines: Line[] = [];
@@ -301,20 +398,47 @@ export function textSvg(line: Line, x: number, y: number, size: number, fill: st
 
 function plainTextSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end" = "start"): string {
   if (hasFraction(line)) return fractionLineSvg(line, x, y, size, fill, anchor);
-  // A raised power is a smaller tspan moved up by dy; the next run moves back down to the baseline.
-  let raised = false;
+  // A raised power is a smaller tspan moved up by dy, a subscript one moved down; the next run moves back to the baseline.
+  let shift = 0;
   const spans = line
     .map((r) => {
       let attr = r.style === "bold" ? ' font-weight="600"' : r.style === "italic" ? ' font-style="italic"' : r.style === "maths" ? MATHS_ATTR : "";
-      const scale = (r.sup ? SUP_SCALE : 1) * (r.style === "maths" ? MATHS_SCALE : 1);
+      const scale = (r.sup || r.sub ? SUP_SCALE : 1) * (r.style === "maths" ? MATHS_SCALE : 1);
       if (scale !== 1) attr += ` font-size="${n(size * scale)}"`;
-      if (r.sup) attr += raised ? "" : ` dy="${n(-size * SUP_RAISE)}"`;
-      else if (raised) attr += ` dy="${n(size * SUP_RAISE)}"`;
-      raised = !!r.sup;
+      // shift: how far the baseline is above the line's own (a power up, a subscript down).
+      const target = r.sup ? SUP_RAISE : r.sub ? -SUB_DROP : 0;
+      if (target !== shift) attr += ` dy="${n((shift - target) * size)}"`;
+      shift = target;
       return attr ? `<tspan${attr}>${esc(r.text)}</tspan>` : esc(r.text);
     })
     .join("");
-  return `<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" fill="${fill}"${answerStroke(fill, size)}${anchor === "start" ? "" : ` text-anchor="${anchor}"`} xml:space="preserve">${spans}</text>`;
+  return `<text x="${n(x)}" y="${n(y)}" font-size="${n(size)}" fill="${fill}"${answerStroke(fill, size)}${anchor === "start" ? "" : ` text-anchor="${anchor}"`} xml:space="preserve">${spans}</text>${accentMarks(line, x, y, size, fill, anchor)}`;
+}
+
+/**
+ * The drawn marks of a line's recurring-decimal dots and vector arrows (nothing when it has none): each dot a filled
+ * circle centred over its digit, each arrow one stroke with a filled head across all its letters, shifted right a little
+ * for the italic lean. They sit above the letters and below the line above (DOT_RISE, ARROW_RISE).
+ */
+function accentMarks(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end"): string {
+  if (!line.some((r) => r.dot || r.arrow)) return "";
+  const total = lineWidth(line, size);
+  let at = anchor === "start" ? x : anchor === "middle" ? x - total / 2 : x - total;
+  const out: string[] = [];
+  for (const r of line) {
+    const w = runWidth(r, size);
+    if (r.dot) out.push(`<circle data-mark="recurring" cx="${n(at + w / 2)}" cy="${n(y - DOT_RISE * size)}" r="${n(DOT_RADIUS * size)}" fill="${fill}"/>`);
+    if (r.arrow) {
+      const ay = y - ARROW_RISE * size, x1 = at + 0.1 * size, x2 = at + w + 0.06 * size;
+      const hl = ARROW_HEAD.length * size, hh = ARROW_HEAD.half * size;
+      out.push(
+        `<g data-mark="vector"><line x1="${n(x1)}" y1="${n(ay)}" x2="${n(x2 - hl * 0.6)}" y2="${n(ay)}" stroke="${fill}" stroke-width="${n(ARROW_STROKE * size)}"/>` +
+          `<path d="M ${n(x2)} ${n(ay)} L ${n(x2 - hl)} ${n(ay - hh)} L ${n(x2 - hl)} ${n(ay + hh)} Z" fill="${fill}"/></g>`,
+      );
+    }
+    at += w;
+  }
+  return out.join("");
 }
 
 /** A line with stacked fractions: plain pieces as text, each fraction as two centred parts and a bar. */
@@ -393,6 +517,12 @@ export const ANSWER_SLOT_GAP = 6;
  */
 export const SHORT_ANSWER_LINE = 30;
 export const loneSlot = (pre: number, post: number, answerW: number, w: number) => Math.min(w, pre + post + Math.max(SHORT_ANSWER_LINE, answerW ? answerW + 2 : 0));
+/**
+ * A right-hand answer line (right: true): its prefix, a line RIGHT_ANSWER_LINE mm long (or widthMm; longer only if its
+ * saved answer needs it) and its suffix, together at the right margin, as Edexcel prints "Answer ........ cm³".
+ */
+export const RIGHT_ANSWER_LINE = 40;
+export const rightSlot = (pre: number, post: number, answerW: number, w: number, widthMm = RIGHT_ANSWER_LINE) => Math.min(w, pre + post + Math.max(widthMm, answerW ? answerW + 2 : 0));
 /**
  * An answer frame: fixed text with two or more short blanks on one left-aligned line, as Edexcel
  * prints "( ____ , ____ )" or "y = ____ x + ____" (Tim, A7.05 marking, 16 Nov 2026). Each blank is

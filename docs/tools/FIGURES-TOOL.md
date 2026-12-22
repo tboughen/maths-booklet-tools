@@ -19,8 +19,13 @@ triangle, a set of rays, a polygon), while a bank diagram needs any number of po
 Everything is built from points. Other objects refer to points by id (lower-case letter then up to 7 letters or
 digits). Coordinates are mm with y up, within 150 mm of the origin.
 
-- `points` (1 to 40): `{id, place, name, show}`. `name` is the letter printed beside it (up to 3 characters, italic
-  capitals as in the papers); `show` is none, a dot (a circle's centre) or a cross. `place` says where it goes:
+- `points` (1 to 40): `{id, place, name, show, labelAt?}`. `name` is the letter printed beside it (up to 3 characters,
+  italic capitals as in the papers); `show` is none, a dot (a circle's centre) or a cross. `labelAt` (optional, added
+  22 December 2026) fixes the side the name prints on: a compass side `n`, `ne`, `e`, `se`, `s`, `sw`, `w`, `nw` (`n`
+  is up the page) or a number of degrees anticlockwise from the right, as in `on` places (0 to 360). Left out, the
+  name goes in the widest gap as before; `auto` is accepted and never saved. Use it where the widest gap is the wrong
+  side: an inner shape's vertex names inside that shape (otherwise P prints next to the outer shape's A), or a centre
+  O below left of its dot. `place` says where it goes:
   - `free {x, y}`;
   - `on {circle, deg}`: on a circle, deg anticlockwise from the right of its centre;
   - `along {a, b, t}`: on the line through a and b (t = 0 at a, 1 at b; below 0 or above 1 is beyond the ends);
@@ -56,7 +61,8 @@ calculated or filled in: the worked versions of the examples copy their answers 
 Lines and circles 0.26 mm (0.75 pt), marks 0.2 mm; dashed 1.6/1.1 mm; labels 11 pt STIX Two, point names italic,
 "Diagram NOT accurately drawn" 10 pt. Arcs have a 5 mm radius (7 mm under 45°, 9 mm under 25°); a right-angle square
 is 2.6 mm. Angle labels sit inside the angle, at the nearest clear spot; side labels sit outside the shape; point
-names take the widest gap between the lines meeting at the point. A label with no clear space is an export issue.
+names take the widest gap between the lines meeting at the point, unless `labelAt` chooses the side (the name then
+moves at most 20° off that side to clear a line). A label with no clear space is an export issue.
 
 Teacher notes (never printed): a right-angle mark more than 10° from square, and two points with the same name.
 
@@ -66,7 +72,7 @@ Click a line, an angle or a point on the preview, or choose it in the Selected o
 the examples. Drag the round handles to move free points, points on circles (they stay on the circle, in 5° steps;
 1° with Shift), points on lines and tangent ends; arrow keys move a focused handle. Delete removes the selected object
 as one undo step, and also removes everything built on it (the message says how many; Undo restores them). Escape
-deselects. "Add to the figure" adds a line between two points, an angle at a middle point, a circle round a point,
+deselects. A selected point's "Name side" chooses Auto (the widest gap) or one of eight sides. "Add to the figure" adds a line between two points, an angle at a middle point, a circle round a point,
 or a new point of any place type. Shading and captions are under their own heading.
 
 Examples (each redrawn from a Question Bank question in the same layout; the question's words stay in the question):
@@ -77,7 +83,7 @@ parallel lines in a triangle and "which triangles are congruent?".
 
 `spec`: `{example?, worked?, points?, circles?, segments?, angles?, fills?, captions?, settings?}`. Labels default
 from their text: a digit makes a given value, letters alone a letter, an answer alone a hidden label. Revisions:
-`set_point`, `set_circle`, `set_segment`, `set_angle`, `set_fill`, `set_caption`, `remove`, `set_settings`; set
+`set_point` (`labelAt: "auto"` clears a chosen side; other point edits keep it), `set_circle`, `set_segment`, `set_angle`, `set_fill`, `set_caption`, `remove`, `set_settings`; set
 operations merge into an existing object with the same id. Every set operation applies first, in order, then every
 `remove`, and the result is checked once, so objects can arrive in any order. `remove` refuses a point or circle that
 other objects are built on, naming them (the editor instead removes them too, with a message and Undo).
