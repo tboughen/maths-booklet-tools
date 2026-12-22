@@ -108,6 +108,9 @@ def cut_schemes(src, pages, outroot, pid, numbers=None):
     for n, blocks in by_q.items():
         od = os.path.join(outroot, f'{pid}_Q{n}')
         os.makedirs(od, exist_ok=True)
+        for f in os.listdir(od):
+            if re.fullmatch(r'scheme-\d+\.png', f):
+                os.remove(os.path.join(od, f))
         out = pymupdf.open()
         for label, pieces in blocks:
             w = max(r.width for _, r in pieces)
@@ -126,6 +129,7 @@ def cut_schemes(src, pages, outroot, pid, numbers=None):
 
 
 QLABEL = re.compile(r'^Q?(\d{1,2})\.?(\(.*|[a-h](\(.*)?)?$')
+LABEL_ANY = re.compile(r'^Q?\d{1,2}\b')
 QWORDS = {'Question', 'Questions', 'Qu', 'Qu.', 'Qn', 'Qn.', 'Q', 'Q.', 'Que', 'Que.', 'Ques', 'Ques.', 'Number', 'No.', 'No'}
 QGLUED = re.compile(r'^(?:Qu|Qn|Que|Ques|Question)\.?(\d{1,2})$')  # 'Qu6': the header word and number run together
 
@@ -187,6 +191,9 @@ def _scheme_heads(page, words):
     return heads
 
 
+WAYWORDS = {'way', 'method', 'alt', 'alternative', 'case', 'option'}
+
+
 def _label(words, y0, y1, c0, c1, skip=()):
     """The question number first in the question column between y0 and y1, or None. skip: header words."""
     col = sorted([w for w in words if y0 < w[1] < y1 and c0 <= w[0] < c1
@@ -195,7 +202,11 @@ def _label(words, y0, y1, c0, c1, skip=()):
         return None, False
     x = min(w[0] for w in col)  # the number is the leftmost thing in its row
     col = [w for w in col if w[0] < x + 25]
+    after_way = {w[:7] for w in col for v in col if v[5:7] == w[5:7] and v[7] == w[7] - 1
+                 and v[4].rstrip(':').lower() in WAYWORDS}
     for w in col:  # a note may come first ('N.B. ...'); a part label '(c)' means the question goes on
+        if w[:7] in after_way:
+            continue  # 'Way 2', 'Method 3', 'Alt 2': another way of the same question, not question 2
         m = QLABEL.match(w[4])
         if m:
             return int(m.group(1)), True
@@ -244,7 +255,9 @@ def _page_starts(doc):
         for top, n in sorted(events):
             if n == expected:
                 # cut at the top of the header's drawn cell (its shading and top rule), not at its words
-                edge = [r.y0 for r in cells if top - 20 < r.y0 <= top and r.y1 >= top - 1]
+                # (a cell that ends just under the header's words is the last row of the question before)
+                edge = [r.y0 for r in cells if top - 20 < r.y0 <= top and r.y1 >= top - 1
+                        and not (r.height > 3 and r.y1 < top + 5)]
                 starts.setdefault(pi, []).append(min(edge + [top]) - 1)
                 expected += 1
     return pages, starts
@@ -352,6 +365,9 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
             continue
         headings = skips[pi]
         cuts = [(0, current)] + [(y, None) for y in starts.get(pi, [])]
+        # a last line printed right on the next header's top rule (descenders reach it): the cut is made at
+        # the rule itself, the line kept whole above it and none of it shown over the header
+        tight = {y for y, _ in cuts[1:] if [w for w in words if w[:7] not in headings and w[1] < y - 4 and y - 1 < w[3] < y + 3]}
         for k, (y0, n) in enumerate(cuts):
             if k:
                 current += 1
@@ -359,8 +375,9 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
             y1 = cuts[k + 1][0] if k + 1 < len(cuts) else page.rect.height
             if not n:
                 continue
-            top = y0 if k else 0
-            inside = lambda b: b.y0 >= top and b.y1 <= y1 - 2 and b.y1 < page.rect.height - 20 and \
+            top = (y0 + 0.95 if y0 in tight else y0) if k else 0
+            lim = y1 + 0.95 if y1 in tight else y1 - 1  # where this piece stops
+            inside = lambda b: b.y0 >= top and b.y1 <= (lim + 0.5 if y1 in tight else lim - 1) and b.y1 < page.rect.height - 20 and \
                 b.height < page.rect.height * 0.9
             texts = [pymupdf.Rect(w[:4]) for w in words if w[:7] not in headings]
             if not [b for b in texts + (pictures if drawn else []) if inside(b) and b.height > 0]:
@@ -378,8 +395,13 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
             low = [w[1] for w in words if w[:7] in headings and w[1] >= raw_bottom - 1 and w[0] < box.x1 and w[2] > box.x0]
             if low:
                 box.y1 = min(box.y1, max(raw_bottom + 0.5, min(low) - 0.5))
-            box.y0, box.y1 = max(box.y0, top), min(box.y1, y1 - 1)  # never show the question before or after
-            owner.setdefault(n, []).append((pi, box))
+            box.y0, box.y1 = max(box.y0, top), min(box.y1, lim)  # never show the question before or after
+            own = [w for w in words if w[:7] not in headings and inside(pymupdf.Rect(w[:4]))]
+            # a header row left alone at the foot of a page: stacked above the rows on the next page
+            alone = bool(k and own and max(w[3] for w in own) - min(w[1] for w in own) < 30
+                         and any(w[4] in ('Scheme', 'Schemes', 'Answer', 'Answers') for w in own)
+                         and not [w for w in own if LABEL_ANY.match(w[4])])
+            owner.setdefault(n, []).append((pi, box, alone))
     os.makedirs(outroot, exist_ok=True)
     result = {}
     for n, pieces in sorted(owner.items()):
@@ -387,12 +409,24 @@ def cut_page_schemes(src, outroot, pid, numbers=None):
             continue
         qdir = os.path.join(outroot, f'{pid}_Q{n}')
         os.makedirs(qdir, exist_ok=True)
+        for f in os.listdir(qdir):  # pictures left by an earlier run with more pages are not this scheme's
+            if re.fullmatch(r'scheme-\d+\.png', f):
+                os.remove(os.path.join(qdir, f))
         out = pymupdf.open()
-        for i, (pi, box) in enumerate(pieces):
-            pg = out.new_page(width=box.width, height=box.height)
-            pg.show_pdf_page(pg.rect, doc, pi, clip=box)
+        groups = []
+        for pi, box, alone in pieces:
+            if groups and groups[-1][-1][2] and groups[-1][-1][0] == pi - 1:
+                groups[-1].append((pi, box, alone))
+            else:
+                groups.append([(pi, box, alone)])
+        for i, g in enumerate(groups):
+            pg = out.new_page(width=max(b.width for _, b, _ in g), height=sum(b.height for _, b, _ in g))
+            y = 0
+            for pi, box, _ in g:
+                pg.show_pdf_page(pymupdf.Rect(0, y, box.width, y + box.height), doc, pi, clip=box)
+                y += box.height
             pg.get_pixmap(dpi=150).save(os.path.join(qdir, f'scheme-{i + 1}.png'))
         out.save(os.path.join(qdir, 'scheme.pdf'), garbage=3, deflate=True)
-        result[n] = [pi + 1 for pi, _ in pieces]
+        result[n] = [pi + 1 for pi, _, _ in pieces]
     write_json(os.path.join(outroot, f'{pid}.schemes.json'), {str(k): v for k, v in result.items()})
     return result

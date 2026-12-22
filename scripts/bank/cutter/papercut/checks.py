@@ -30,6 +30,13 @@ def masked(s, b):
                for R in s.get('mask', []))
 
 
+def masked_line(s, row):
+    """A ruled answer line (underscores) whose ink, at the foot of its box, is painted out."""
+    b = row['bbox']
+    return bool(re.fullmatch(r'_+', row['text'].replace(' ', ''))) and \
+        any(R[0] <= b[0] + 0.5 and R[2] >= b[2] - 0.5 and R[3] >= b[3] - 0.5 and R[1] < b[3] for R in s.get('mask', []))
+
+
 def check(P, U, spec, expected=None):
     """U: geometry() units. spec: the segmentation (its per-question flags are carried over).
     expected: optional {question number: {printed label: marks}} from a catalogue or mark scheme."""
@@ -70,7 +77,7 @@ def check(P, U, spec, expected=None):
                     if row['page'] == pg and row['total'] and inter_area(c, shrink_row(row['bbox'])) > 0:
                         flag(u['key'], 'question total shows in part')
             for row in P.p['rows']:
-                if row['page'] != pg or any(o[0] == 'row' and o[1] == row['id'] for o in s['objs']) or masked(s, row['bbox']):
+                if row['page'] != pg or any(o[0] == 'row' and o[1] == row['id'] for o in s['objs']) or masked(s, row['bbox']) or masked_line(s, row):
                     continue
                 b = shrink_row(row['bbox'])
                 a = (b[2] - b[0]) * (b[3] - b[1])

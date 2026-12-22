@@ -324,6 +324,18 @@ class Paper:
                     # my graphic's box covers it; mask only if the graphic's ink does not actually reach it
                     if not is_row or strip_ink(R[0], R[1] - 2.5, R[2], R[1] - 0.6) or strip_ink(R[0], R[3] + 0.6, R[2], R[3] + 2.5):
                         continue
+                if is_row and any(meets([R[0], R[1] - 0.8, R[2], R[3]], x[:4]) for r in mine for x in r['spans'] if x[4].strip()):
+                    # a ruled answer line just under my last line (a denominator): its ink is at the foot of
+                    # its box, so only that is painted out
+                    ya_, xa_ = max(0, int(R[1] * Z)), max(0, int(R[0] * Z))
+                    blk = full[ya_:int(R[3] * Z) + 1, xa_:int(R[2] * Z) + 1].copy()
+                    for r in mine:  # the line's own ink, not my glyphs that reach into its box
+                        for x in r['spans']:
+                            if x[4].strip():
+                                blk[:, max(0, int(x[0] * Z) - 2 - xa_):max(0, int(x[2] * Z) + 3 - xa_)] = False
+                    ink_rows = np.nonzero(blk.any(axis=1))[0]
+                    if len(ink_rows) and any(ch == '_' for ch in ''.join(x[4] for r in foreign for x in r['spans'] if x[:4] == R)):
+                        R = [R[0], (ya_ + ink_rows.min()) / Z, R[2], R[3]]
                 mask.append([R[0] - 0.8, R[1] - 0.8, R[2] + 0.8, R[3] + 0.8])
             segs.append({'page': pg, 'band': [y0, y1], 'objs': objs, 'mask': mask})
         return segs

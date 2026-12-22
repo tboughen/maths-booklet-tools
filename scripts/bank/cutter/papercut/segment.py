@@ -126,6 +126,13 @@ def cut(paper, first_page=None):
                 labels.append((j, lab))
                 continue
             m = ROMANL.match(t)
+            if m and m.group(2) == 'i' and letter == 'h' and labels and labels[-1][1] == 'h' and \
+                    abs(rows[j]['x0first'] - rows[labels[-1][0]]['x0first']) < 3 and \
+                    any(rows[x]['mark'] for x in range(labels[-1][0], j)):
+                # '(i)' after a finished part (h), printed where the letters are: part i, not h(i)
+                letter = 'i'
+                labels.append((j, 'i'))
+                continue
             if m and rows[j]['x0first'] - fx0 < 125:
                 lab = (letter + f'({m.group(2)})') if letter else m.group(2)
                 # a bare letter label immediately followed by (i): the letter row has no mark -> replace
@@ -138,7 +145,7 @@ def cut(paper, first_page=None):
                         labels.append((j, lab))
                 else:
                     labels.append((j, lab))
-        letters = [l[1][0] for l in labels if l[1][0] in 'abcdefgh']
+        letters = [l[1][0] for l in labels if l[1][0] in 'abcdefgh' or (l[1] == 'i' and any(x[1][0] == 'h' for x in labels))]
         uniq = sorted(set(letters), key=letters.index)
         if uniq and uniq != [chr(97 + i) for i in range(len(uniq))]:
             flags.append(f'part letters out of order: {uniq}')
