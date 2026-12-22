@@ -254,7 +254,25 @@ export function scatterLayout(e: Envelope) {
   if (width > 180) issues.push("The scatter graph is wider than 18 cm. Use a shorter horizontal axis or a shorter title.");
   if (height > 260) issues.push("The scatter graph and its table are taller than 26 cm. Use a shorter vertical axis or fewer points in the table.");
   const targets: Target[] = points.map((p) => ({ series: 0, category: p.index, x: p.x - 2.5, y: p.y - 2.5, width: 5, height: 5 }));
-  return { width, height, plot: { x: x0, y: y0, width: W, height: H }, corner: { x: ax, y: ay }, table, xs, ys, xTicks, yTicks, X, Y, yTitle, xTitle, xLabelY, xTitleY, points, line, readings, targets, issues, notes, settings: sc };
+  // Darker lines at whole units: every axis needs whole units on its small squares' lines.
+  const unitLines = { x: [] as number[], y: [] as number[] };
+  if (sc.unitLines) {
+    if (!fine) issues.push("Darker whole-unit lines need the fine grid.");
+    else
+      for (const [s, name, out] of [[xs, "horizontal", unitLines.x], [ys, "vertical", unitLines.y]] as const) {
+        if (!s.ok) continue;
+        // Small squares per unit, and units per step: both whole numbers.
+        const perUnit = sc.minor / s.step;
+        if (s.step <= 1 || Math.abs(perUnit - Math.round(perUnit)) > 1e-9 || Math.abs(s.lo - Math.round(s.lo)) > 1e-9) {
+          if (s.step > 1 || Math.abs(perUnit - Math.round(perUnit)) > 1e-9)
+            issues.push(`Darker whole-unit lines need whole units on the small squares of the ${name} axis: a step of more than 1 split into a whole number of small squares per unit.`);
+          continue;
+        }
+        for (let v = Math.ceil(s.lo); v < s.hi - 1e-9; v++)
+          if (v > s.lo + 1e-9 && Math.abs((v - s.lo) / s.step - Math.round((v - s.lo) / s.step)) > 1e-9) out.push(v);
+      }
+  }
+  return { width, height, plot: { x: x0, y: y0, width: W, height: H }, corner: { x: ax, y: ay }, table, xs, ys, xTicks, yTicks, unitLines, X, Y, yTitle, xTitle, xLabelY, xTitleY, points, line, readings, targets, issues, notes, settings: sc };
 }
 
 export function scatterSvg(e: Envelope): string {
@@ -272,6 +290,8 @@ export function scatterSvg(e: Envelope): string {
     for (let i = 1; i < g.xs.count * sc.minor; i++) lines.push(`M${n(p.x + (i * stepX) / sc.minor)},${n(p.y)}V${n(bottom)}`);
     for (let i = 1; i < g.ys.count * sc.minor; i++) lines.push(`M${n(p.x)},${n(bottom - (i * stepY) / sc.minor)}H${n(right)}`);
     out.push(`<path d="${lines.join("")}" stroke="#cfcfcf" stroke-width="0.15" fill="none"/>`);
+    const units = [...g.unitLines.x.map((v) => `M${n(g.X(v))},${n(p.y)}V${n(bottom)}`), ...g.unitLines.y.map((v) => `M${n(p.x)},${n(g.Y(v))}H${n(right)}`)];
+    if (units.length) out.push(`<path d="${units.join("")}" stroke="#b5b5b5" stroke-width="0.2" fill="none"/>`);
   }
   if (sc.grid !== "none") {
     const lines: string[] = [];

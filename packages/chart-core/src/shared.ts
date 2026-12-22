@@ -125,6 +125,9 @@ export const scatterSchema = z
     readings: z.array(z.object({ axis: z.enum(["x", "y"]), value: z.string().max(12), show: shown }).strict()).max(MAX_READINGS),
     /** A table of the points' values above the graph, as the papers print the data to plot. */
     table: z.enum(scatterTableChoices),
+    /** On a fine grid, the lines at every whole unit drawn darker than the other small squares'
+     * lines, as on graph paper numbered in fives or tens (J23 1H Q6). Absent means one weight. */
+    unitLines: z.boolean().optional(),
   })
   .strict();
 export type ScatterSettings = z.infer<typeof scatterSchema>;
