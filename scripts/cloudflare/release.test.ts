@@ -140,6 +140,10 @@ describe("Cloudflare release construction", () => {
     writeFileSync(join(root, "bank/assets/data/catalogue.json"), JSON.stringify({version: "test", questions: [{...question}]}));
     expect(() => prepareRelease(root, "commit")).toThrow(/GCSE catalogue holds a question from another qualification/);
     expect(gcse.questions).toHaveLength(1);
+    // A level Maths is listed first, then Further Maths, then any other qualification by id.
+    mkdirSync(join(root, "bank/assets/data/post16/core-maths"), {recursive: true});
+    for (const id of ["alevel-further", "core-maths"]) writeFileSync(join(root, `bank/assets/data/post16/${id}/catalogue.json`), "{}");
+    expect(post16Qualifications(root)).toEqual(["alevel-maths", "alevel-further", "core-maths"]);
     mkdirSync(join(root, "bank/assets/data/post16/Bad_Name"), {recursive: true});
     writeFileSync(join(root, "bank/assets/data/post16/Bad_Name/catalogue.json"), "{}");
     expect(() => post16Qualifications(root)).toThrow(/not a qualification id/);

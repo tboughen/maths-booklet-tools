@@ -20,6 +20,7 @@ SPARE_NOTE = re.compile(r'(spare (grid|diagram|copy)|if you need to redraw|only 
 ONLY_THIS = re.compile(r'only use this', re.I)
 CAPTION = re.compile(r'^(copy of\s+)?(figure|diagram|table|graph)\s*\d+[a-z]?$', re.I)
 COPY = re.compile(r'^copy of\b', re.I)
+CONTINUES = re.compile(r'^Question \d+ continues (on|over)\b.*$', re.I)  # 'Question 1 continues on page 4'
 LOCATION = re.compile(r'\b(opposite|on page \d+|next page|overleaf)\b', re.I)
 JOIN_GAP = 30.0  # as geometry: spans further apart are separate pieces (side-by-side diagrams)
 NEAR = 12.0      # drawings and labels this close form one figure
@@ -102,9 +103,21 @@ def figures_on(paper, page, rows, top, bottom):
         R = g[0]['rect']
         for e in g[1:]:
             R = union(R, e['rect'])
-        if not any(e['text'] for e in g):
-            continue  # drawing with no words at all: answer space (a box, a blank grid), not a figure
-        figs.append({'page': page, 'rect': R, 'els': g, 'caption': None})
+        # drawing with no words at all: answer space (a box, a blank grid), not a figure, unless a caption
+        # names it ('Diagram 1' under an outline to shade)
+        figs.append({'page': page, 'rect': R, 'els': g, 'caption': None, 'bare': not any(e['text'] for e in g)})
+    # words inside a figure's box are the figure's, however far from its lines (a table's column headings
+    # in the middle of wide ruled cells)
+    figs.sort(key=lambda f: -(f['rect'][2] - f['rect'][0]) * (f['rect'][3] - f['rect'][1]))
+    kept = []
+    for f in figs:
+        host = None if f['bare'] else next((h for h in kept if not h['bare'] and h['rect'][0] - 1 <= f['rect'][0] and h['rect'][1] - 1 <= f['rect'][1]
+                     and f['rect'][2] <= h['rect'][2] + 1 and f['rect'][3] <= h['rect'][3] + 1), None)
+        if host:
+            host['els'] += f['els']
+        else:
+            kept.append(f)
+    figs = kept
     for c in [e for e in els if e['cap']]:  # a caption names the figure just above it
         cx = (c['rect'][0] + c['rect'][2]) / 2
         best = None
@@ -118,6 +131,7 @@ def figures_on(paper, page, rows, top, bottom):
             f['caption'] = c['text']
             f['els'].append(c)
             f['rect'] = union(f['rect'], c['rect'])
+    figs = [f for f in figs if f['caption'] or not f.pop('bare')]
     return sorted(figs, key=lambda f: (f['rect'][1], f['rect'][0]))
 
 
@@ -213,7 +227,45 @@ def trim(paper, spec):
         if dropped:
             note += '; spare copy left out: ' + ', '.join(f"p{f['page']} ({f['spare']})" for f in dropped)
         q.setdefault('notes', []).append(note)
+    for q in spec['questions']:
+        inner_answer_space(rows, index, q)
     return spec
+
+
+def inner_answer_space(rows, index, q):
+    """Answer space inside a question, before more of its parts: 'Question N continues on page 4', the
+    answer lines and 'Question N continued' pages up to the next content line are left out of every unit."""
+    if not q.get('ranges'):
+        return
+    ids = sorted({x for a, b in q['ranges'] for x in range(index[a], index[b] + 1)})
+    lo, hi = ids[0], ids[-1]
+    gap = set()
+    for i in ids:
+        t = rows[i]['text'].strip()
+        if i in gap or not (CONTINUES.match(t) or CONTINUED.match(t)) or i == lo:
+            continue
+        run = [i]
+        j = i + 1
+        while j <= hi and (CONTINUES.match(rows[j]['text'].strip()) or kind(rows[j], q['number']) in ('head', 'furn')):
+            run.append(j)
+            j += 1
+        if j > hi:
+            continue  # the tail after the last part: trim's own business
+        j = i - 1
+        while j > lo and kind(rows[j], q['number']) == 'furn':
+            run.append(j)
+            j -= 1
+        gap |= set(run)
+    if not gap:
+        return
+    q['ranges'] = clip(rows, index, q['ranges'], lambda i: i not in gap)
+    if q.get('stem'):
+        q['stem'] = clip(rows, index, q['stem'], lambda i: i not in gap)
+    for p in q.get('parts', []):
+        p['ranges'] = clip(rows, index, p['ranges'], lambda i: i not in gap)
+    q['left_out'] = q.get('left_out', []) + [rows[i]['id'] for i in sorted(gap)]
+    pages = {rows[i]['page'] for i in gap}
+    q.setdefault('notes', []).append(f'answer space inside the question left out ({len(gap)} lines on {len(pages)} page(s))')
 
 
 def clip(rows, index, ranges, keep):

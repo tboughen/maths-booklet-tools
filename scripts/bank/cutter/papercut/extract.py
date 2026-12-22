@@ -37,8 +37,31 @@ def extract(doc):
     if isinstance(doc, str):
         doc = pymupdf.open(doc)
     pages, rows, drawings, images = [], [], [], []
+    frames = [frame_of(page) for page in doc]
+    fallback = [pymupdf.Rect(30, 30, p.rect.width - 30, p.rect.height - 45) for p in doc]
+    # Word-made papers (Emporium practice tests) draw no page frame: where most pages have none, a large
+    # diagram or grid on another page is content, not a frame
+    frameless = sum(a == b for a, b in zip(frames, fallback)) * 2 > len(frames)
+    if frameless:
+        frames = fallback
+        # their running footer ("Edexcel GCSE Mathematics (9-1) Practice Tests Set 23: Paper 1F ... 16") can sit
+        # inside the fallback frame: end every frame above a line printed at the same height on most pages
+        feet = {}
+        for p in doc:
+            for b in p.get_text('dict')['blocks']:
+                for l in b.get('lines', []):
+                    y0 = l['bbox'][1]
+                    lt = ''.join(sp['text'] for sp in l['spans']).strip()
+                    # a question's Total line and the rule under it can sit this low on most pages (problem-solving set 1
+                    # Higher): not a footer
+                    if y0 > p.rect.height - 90 and lt and not re.match(r'\(?\s*Total\s+for\s+question|_+$', lt, re.I):
+                        feet.setdefault(round(y0), set()).add(p.number)
+        common = [y for y, pg in feet.items() if len(pg) * 2 > len(frames)]
+        if common:
+            top = min(common) - 2
+            frames = [pymupdf.Rect(f.x0, f.y0, f.x1, min(f.y1, top)) for f in frames]
     for pno, page in enumerate(doc):
-        fr = frame_of(page)
+        fr = frames[pno]
         inner = pymupdf.Rect(fr.x0 + 2, fr.y0 + 2, fr.x1 - 2, fr.y1 - 2)
         pages.append({'n': pno + 1, 'w': page.rect.width, 'h': page.rect.height, 'frame': list(fr)})
         spans = []
@@ -71,13 +94,17 @@ def extract(doc):
             for s in cur[1:]: r |= s['r']
             txt = ''
             last = None
-            for s in cur:
+            for i, s in enumerate(cur):
                 if last is not None and s['r'].x0 - last > 2: txt += ' '
+                elif frameless and i == 1 and cur[0]['bold'] and re.fullmatch(r'\d{1,2}\.?', cur[0]['t'].strip()) \
+                        and (re.match(r'[A-Z(]', s['t']) or not s['bold']):
+                    txt += ' '  # Word papers through LibreOffice: '1' + tab + 'The ...' printed with no gap
                 txt += s['t'].replace('\t', ' ')
                 last = s['r'].x1
             txt = re.sub(r'\s+', ' ', txt).strip()
             rows.append({'page': pno + 1, 'bbox': [round(v, 2) for v in r], 'text': txt,
-                         'x0first': round(cur[0]['r'].x0, 2), 'boldfirst': cur[0]['bold'],
+                         'x0first': round(cur[0]['r'].x0, 2), 'boldfirst': cur[0]['bold'] or (frameless and any(
+                             x['bold'] for x in cur[1:2]) and bool(re.fullmatch(r'[*\u02e0\s]+', cur[0]['t']))),
                          'grey': all(s['grey'] for s in cur), 'spans': [[round(v, 2) for v in s['r']] + [s['t']] for s in cur]})
             cur.clear()
         for s in spans:
@@ -125,10 +152,20 @@ def extract(doc):
             mm = re.match(r'^\(\s*(\d+)\s*\)$', last[4].strip()) if last else None
             if mm and (row['grey'] or last[0] > fr[0] + 0.8 * (fr[2] - fr[0])):
                 row['mark'] = int(mm.group(1))
+            elif frameless and row['spans']:
+                # Word papers through LibreOffice print part marks in black, split into spans '(' + '2)'
+                tail = ''
+                for sp in reversed(row['spans']):
+                    tail = sp[4] + tail
+                    if '(' in sp[4]:
+                        break
+                mm = re.match(r'^\s*\(\s*(\d+)\s*\)\s*$', tail)
+                if mm and sp[0] > fr[0] + 0.8 * (fr[2] - fr[0]):
+                    row['mark'] = int(mm.group(1))
     for d in drawings:
-        if d['kind'] != 'content' or not d['grey']: continue
+        if d['kind'] != 'content' or not (d['grey'] or frameless): continue  # Word-made papers rule it in black
         x0, y0, x1, y1 = d['rect']
-        if y1 - y0 > 2 or x1 - x0 < 300: continue
+        if y1 - y0 > (3.5 if frameless else 2) or x1 - x0 < 300: continue
         for row in rows:
             if row['page'] == d['page'] and (row['total'] or row['part_total'] or row['paper_total']) and -3 <= y0 - row['bbox'][3] <= 10:
                 d['kind'] = 'rule'

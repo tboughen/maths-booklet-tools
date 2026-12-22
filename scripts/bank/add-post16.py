@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Adds post-16 questions (A level Maths now; Further Maths later) to a qualification's own catalogue,
+"""Adds post-16 questions (A level Maths and A level Further Maths) to a qualification's own catalogue,
 data/post16/<qualification>/catalogue.json in the bank. Post-16 questions never go in the GCSE catalogue:
 the site serves each qualification's catalogue under bank/post16/<qualification>/, which guest teachers
 cannot open (docs/content/QUESTION-CUTS.md, "Post-16 qualifications").
