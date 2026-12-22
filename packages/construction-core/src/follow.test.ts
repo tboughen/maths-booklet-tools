@@ -77,3 +77,20 @@ describe("a bearing is one well-formed unit (GEO-23)", () => {
     for (const w of c.warnings(e)) expect(w).not.toMatch(/rule|N43/);
   });
 });
+
+describe("labels that disagree with the true-size drawing (GEO-27)", () => {
+  it("names a length labelled 8 cm but drawn 7 cm, and is quiet once the note is printed", () => {
+    const e = c.create();
+    const ab = e.document.objects.find((o) => o.id === "AB")!;
+    if (ab.type === "segment") ab.label = c.label("8 cm");
+    expect(c.drawnMismatches(e)).toEqual(["AB is labelled 8 cm but drawn 7 cm long."]);
+    e.document.notAccurate = true;
+    expect(c.drawnMismatches(e)).toEqual([]);
+  });
+  it("never measures a pupil space", () => {
+    const e = c.create();
+    const ab = e.document.objects.find((o) => o.id === "AB")!;
+    if (ab.type === "segment") ab.label = c.label("8 cm", "hidden");
+    expect(c.drawnMismatches(e)).toEqual([]);
+  });
+});

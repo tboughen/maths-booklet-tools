@@ -62,7 +62,7 @@ import {
   type SimpleRule,
 } from "../../packages/construction-core/src";
 import { LINK_PREFIX, constructionLink, parseConstructionLink } from "./links";
-import { addBearing } from "../../packages/construction-core/src";
+import { addBearing, drawnMismatches } from "../../packages/construction-core/src";
 import { movePointWithConstructions } from "../../packages/construction-core/src/follow";
 import { PointActions } from "./PointActions";
 import { constructionName } from "./constructionNames";
@@ -255,6 +255,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
   const polygons = d.objects.filter((o): o is Extract<Obj, { type: "polygon" }> => o.type === "polygon" && !o.group);
   // Teacher text names a point by its printed label, never an internal id (GEO-24).
   const pointName = (p: Point) => p.label.text.trim() || `unlabelled point ${ownPoints.indexOf(p) + 1}`;
+  const mismatches = useMemo(() => drawnMismatches(e), [e]);
   const onDrawingCount = d.objects.filter((o) => !o.group).length + groups.length;
   const onDrawingSummary = onDrawingCount === 0 ? "Nothing yet" : onDrawingCount === 1 ? "1 line, mark or construction" : `${onDrawingCount} lines, marks and constructions`;
   /** The builders start from the selected point and the next points, never from "Choose" (GEO-22). */
@@ -823,6 +824,16 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
               }
             >
             </EditorFoot>
+            {mismatches.length > 0 && (
+              <div className="pt-status cn-mismatch" role="status">
+                <p>
+                  {mismatches.join(" ")} Exam papers print “Diagram NOT accurately drawn” under a diagram like this.{" "}
+                  <button type="button" disabled={blocked} onClick={() => patch((n) => void (n.notAccurate = true), "mark not accurately drawn")}>
+                    Print “Diagram NOT accurately drawn”
+                  </button>
+                </p>
+              </div>
+            )}
             {(issue || g.notes.length > 0) && (
               <div className="pt-status" aria-live="polite">
                 {g.issues.map((x) => (

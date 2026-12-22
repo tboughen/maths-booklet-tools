@@ -90,3 +90,9 @@
   width: 4.5em;
   min-width: 0;
 }
+.cn-mismatch p {
+  color: #8a4b00;
+}
+.cn-mismatch button {
+  margin-left: 4px;
+}

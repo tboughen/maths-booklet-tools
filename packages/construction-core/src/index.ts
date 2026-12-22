@@ -1447,6 +1447,36 @@ export const measureNotes = (e: Envelope): string[] =>
     return !note ? [] : shortNorth ? `${note} The bearing's own north line is short: add a north line at ${at} (5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level).` : note;
   });
 
+/**
+ * Where a printed length or angle disagrees with the true-size drawing (audit GEO-27): Edexcel prints "Diagram NOT
+ * accurately drawn" under such a diagram. Only labels pupils see are checked (a pupil space is never measured here, so
+ * no answer is shown), and only plain "7 cm", "7.5cm" or "64°" text. The editor offers the note; nothing changes until
+ * the teacher presses it.
+ */
+export function drawnMismatches(e: Envelope): string[] {
+  const d = e.document;
+  if (d.notAccurate) return [];
+  const out: string[] = [];
+  const name = (ref: string) => pointById(d, ref)?.label.text.trim() || "";
+  for (const o of d.objects) {
+    if (o.role !== "given" || !("label" in o) || o.label.show !== "show") continue;
+    const t = o.label.text.trim();
+    if (o.type === "segment" && !o.group) {
+      const m = /^(\d+(?:\.\d+)?)\s*cm$/i.exec(t);
+      if (!m) continue;
+      const drawn = dist(requirePoint(d, o.from), requirePoint(d, o.to));
+      if (Math.abs(drawn - Number(m[1])) > 0.05) out.push(`${name(o.from)}${name(o.to) ? name(o.to) : ""} is labelled ${t} but drawn ${round(drawn, 1)} cm long.`);
+    }
+    if (o.type === "angle" && o.style === "arc") {
+      const m = /^(\d+(?:\.\d+)?)\s*°$/.exec(t);
+      if (!m) continue;
+      const drawn = angleSpan(d, o).size;
+      if (Math.abs(drawn - Number(m[1])) > 0.5) out.push(`The angle at ${name(o.at) || "its vertex"} is labelled ${t} but drawn ${Math.round(drawn)}°.`);
+    }
+  }
+  return out;
+}
+
 /** Tests whether a point (in cm, y up) meets every rule of a region. */
 function regionTest(d: ConstructionDocument, o: Of<"region">) {
   const byId = new Map(d.points.map((p) => [p.id, p]));
