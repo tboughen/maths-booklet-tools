@@ -7,17 +7,18 @@ import { bankPapers, emptyReason, emptyRoute, filterQuestions, matchPapers, pape
 const catalogue = JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue<BankListQuestion>;
 
 describe("opening one paper", () => {
-  it("lists all 163 papers: exam series newest first, then mock sets, then KS2 tests, then ELC, each Foundation 1-3 then Higher 1-3", () => {
+  it("lists all 227 papers: exam series newest first, then mock sets, practice sets, KS2 tests, then ELC, each Foundation 1-3 then Higher 1-3", () => {
     const papers = bankPapers(catalogue);
-    expect(papers).toHaveLength(163);
+    expect(papers).toHaveLength(227);
     expect(papers.reduce((n, p) => n + p.questions, 0)).toBe(catalogue.questions.length);
     const sets = [...new Set(papers.map(p => p.set))];
     expect(sets[0]).toBe("June 2026");
     expect(sets.slice(0, 4)).toEqual(["June 2026", "November 2025", "June 2025", "November 2024"]);
     expect(sets.indexOf("June 2017")).toBe(sets.findIndex(s => s.startsWith("Mock")) - 1);
-    expect(sets.slice(-4)).toEqual(["Mock Set 8", "KS2 2026", "ELC Specimen", "ELC SAMs"]);
+    expect(sets.slice(sets.indexOf("Mock Set 8"), sets.indexOf("Mock Set 8") + 4)).toEqual(["Mock Set 8", "Practice set 12", "Practice set 13A", "Practice set 13B"]);
+    expect(sets.slice(-8)).toEqual(["Practice set 24", "Problem-solving set 1", "Problem-solving set 2", "Problem-solving set 3", "Problem-solving set 4", "KS2 2026", "ELC Specimen", "ELC SAMs"]);
     expect(papers.slice(0, 6).map(paperName)).toEqual(["June 2026 1F", "June 2026 2F", "June 2026 3F", "June 2026 1H", "June 2026 2H", "June 2026 3H"]);
-    for (const p of papers.filter(p => !p.elc)) expect(p.marks, p.id).toBe(p.ks2 ? (p.paper === "1" ? 40 : 35) : 80);
+    for (const p of papers.filter(p => !p.elc && !p.practice)) expect(p.marks, p.id).toBe(p.ks2 ? (p.paper === "1" ? 40 : 35) : 80);
     expect(papers.filter(p => p.ks2).map(paperName)).toEqual(["KS2 2026 Paper 1", "KS2 2026 Paper 2", "KS2 2026 Paper 3"]);
   });
 
