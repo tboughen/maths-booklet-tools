@@ -109,6 +109,19 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
     g = layout(e, view),
     blocked = busy || recovery !== null || pending !== null;
   const fitted = useResourceFit((g.width * 96) / 25.4, (g.height * 96) / 25.4, zoom, (w) => (w < 500 ? 72 : 120));
+  // Building zooms a small preview to 150% so each cube face is a comfortable target; Done puts the fit back.
+  // Preview zoom only: the print size never changes.
+  const [buildZoomed, setBuildZoomed] = useState(false);
+  const toggleBuilding = () => {
+    if (!building && zoom === 0 && fitted.scale < 1.5) {
+      setZoom(1.5);
+      setBuildZoomed(true);
+    } else if (building && buildZoomed) {
+      if (zoom === 1.5) setZoom(0);
+      setBuildZoomed(false);
+    }
+    setBuilding(!building);
+  };
   const answerSvg = renderSvg(e, "answer");
   const issue = [...g.issues, workedIssue(answerSvg, e)].filter(Boolean).join(" ");
   const cubes = d.heights,
@@ -585,8 +598,8 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
               </label>
               {cubes ? (
                 <>
-<div className="pt-row">
-                <button type="button" className={building ? "ev-build-on" : ""} aria-pressed={building} disabled={blocked} onClick={() => setBuilding((b) => !b)}>
+              <div className="pt-row">
+                <button type="button" className={building ? "ev-build-on" : ""} aria-pressed={building} disabled={blocked} onClick={toggleBuilding}>
                   {building ? "Done building" : "Build on the 3D drawing"}
                 </button>
               </div>
