@@ -61,6 +61,9 @@ import {
   type SimpleRule,
 } from "../../packages/construction-core/src";
 import { LINK_PREFIX, constructionLink, parseConstructionLink } from "./links";
+import { addBearing } from "../../packages/construction-core/src";
+import { movePointWithConstructions } from "../../packages/construction-core/src/follow";
+import { PointActions, constructionName } from "./PointActions";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
 import { downloadName } from "../export/filenames";
@@ -195,16 +198,6 @@ function describe(o: Obj, objects: Obj[] = []): string {
 }
 const ruleText = (r: SimpleRule) =>
   r.kind === "distance" ? `${r.side} ${r.distance} cm of ${r.from}` : r.kind === "closer" ? `closer to ${r.to} than ${r.than}` : `${r.side} ${r.shape}`;
-const GROUP_NAMES: Record<string, string> = {
-  pb: "Perpendicular bisector",
-  ab: "Angle bisector",
-  pf: "Perpendicular from a point",
-  pa: "Perpendicular at a point",
-  lp: "Locus round a point",
-  ls: "Locus round a line",
-  lg: "Locus round a shape",
-};
-const groupName = (g: string) => `${GROUP_NAMES[g.replace(/\d+$/, "")] ?? "Construction"} (${g})`;
 
 export default function ConstructionPage({ active = true }: { active?: boolean }) {
   const [startup] = useState(initial),
@@ -254,7 +247,18 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
   const ownPoints = d.points.filter((p) => !p.group);
   const segments = d.objects.filter((o): o is Extract<Obj, { type: "segment" }> => o.type === "segment" && !o.group);
   const polygons = d.objects.filter((o): o is Extract<Obj, { type: "polygon" }> => o.type === "polygon" && !o.group);
-  const pointName = (p: Point) => (p.label.text.trim() && p.label.text.trim() !== p.id ? `${p.label.text} (${p.id})` : p.id);
+  // Teacher text names a point by its printed label, never an internal id (GEO-24).
+  const pointName = (p: Point) => p.label.text.trim() || `unlabelled point ${ownPoints.indexOf(p) + 1}`;
+  const onDrawingCount = d.objects.filter((o) => !o.group).length + groups.length;
+  const onDrawingSummary = onDrawingCount === 0 ? "Nothing yet" : onDrawingCount === 1 ? "1 line, mark or construction" : `${onDrawingCount} lines, marks and constructions`;
+  /** The builders start from the selected point and the next points, never from "Choose" (GEO-22). */
+  const withDefaults = (chosen: string[], count: number, pool: Point[]) => {
+    const order = [...(selectedPoint && pool.includes(selectedPoint) ? [selectedPoint.id] : []), ...pool.map((p) => p.id)];
+    const out: string[] = [];
+    for (let i = 0; i < count; i++) out.push(chosen[i] || order.find((id) => !out.includes(id) && !chosen.includes(id)) || "");
+    return out;
+  };
+  const objectPool = d.points.filter((p) => !p.group || p.mark !== "none");
   useEffect(() => {
     if (boxAnchor && (!selectedPoint || !boxAnchor.isConnected)) setBoxAnchor(null);
   }, [boxAnchor, selectedPoint]);
@@ -300,23 +304,21 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
       if (p) update(p);
     });
   }
-  /** Moving a point would leave saved constructions built from its old place wrong, so it waits until they are removed. */
+  /** Moving a point redraws the saved constructions built from it (GEO-20), as one undo step. */
   function movePoint(id: string, x: number, y: number) {
     const p = d.points.find((q) => q.id === id);
-    if (!p || (p.x === x && p.y === y)) return;
-    if (p.group || groups.length) {
-      setMessage(
-        p.group
-          ? `${p.id} is part of a construction. Remove the construction and add it again instead.`
-          : `Remove the saved construction${groups.length > 1 ? "s" : ""} (${groups.join(", ")}) before moving points, then add ${groups.length > 1 ? "them" : "it"} again.`,
-      );
-      return;
-    }
-    setPointField(id, (q) => {
-      q.x = Math.round(x * 10) / 10;
-      q.y = Math.round(y * 10) / 10;
-    });
+    if (!p || (p.x === x && p.y === y) || blocked) return;
+    const r = movePointWithConstructions(e, id, Math.round(x * 10) / 10, Math.round(y * 10) / 10, (grp) => constructionName(e, grp, false));
+    if ("refused" in r) return setMessage(r.refused);
+    const name = p.label.text.trim() || "point";
+    if (commit(r.envelope, `move ${name}`)) setMessage(r.redrawn.length ? `Moved ${name}; ${r.redrawn.map((grp) => constructionName(r.envelope, grp, false)).join(" and ")} redrawn. Undo puts it back.` : "");
   }
+  /** While a point is dragged, the drawing shows it moved with its constructions following. */
+  const dragged = useMemo(() => {
+    if (!drag || !dragMoved.current) return null;
+    const r = movePointWithConstructions(e, drag.id, drag.x, drag.y);
+    return "refused" in r ? null : r.envelope;
+  }, [drag, e]);
   const undo = () => !blocked && documentHistory.undo();
   const redo = () => !blocked && documentHistory.redo();
   function replace(next: Envelope, title: string, explanation = "This replaces the current drawing. You can undo the replacement.") {
@@ -395,7 +397,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
   // Page millimetres of a saved point, and back from a pointer position.
   const pageX = (x: number) => g.frame.x + x * 10,
     pageY = (y: number) => g.frame.y + g.frame.height - y * 10;
-  function pointerToDoc(ev: ReactPointerEvent) {
+  function pointerToDoc(ev: { clientX: number; clientY: number }) {
     const box = stage.current!.getBoundingClientRect();
     const mmX = ((ev.clientX - box.left) / box.width) * g.width,
       mmY = ((ev.clientY - box.top) / box.height) * g.height;
@@ -418,20 +420,20 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
       }
     return [cx, cy];
   }
-  function addPoint() {
+  function addPoint(at?: [number, number]) {
     if (d.points.length >= MAX_POINTS) return setMessage(`A drawing holds at most ${MAX_POINTS} points.`);
     const used = new Set(d.points.map((p) => p.id));
     const id = "ABCDEFGHJKLMNPQRSTUVWXYZ".split("").find((l) => !used.has(l)) ?? freshId(d, "P");
     if (commit(() => {
       const n = structuredClone(e);
-      n.document.points.push(newPoint(id, ...freeSpot()));
+      n.document.points.push(newPoint(id, ...(at ?? freeSpot())));
       return n;
     }, `add point ${id}`))
       setSelected(id);
   }
   function addObject() {
     const spec = OBJECTS[oType];
-    const pts: string[] = spec.needs.map((_, i) => oPoints[i]);
+    const pts: string[] = withDefaults(oPoints, spec.needs.length, objectPool);
     if (pts.some((p) => !p)) return setMessage(`Choose ${spec.needs.length === 1 ? "a point" : "every point"} for the ${spec.name.toLowerCase()}.`);
     const corners = oCorners.split(/[\s,]+/).filter(Boolean);
     if (oType === "polygon" && (corners.length < 3 || corners.length > 12)) return setMessage("Type 3 to 12 corners in order, for example A B C D.");
@@ -453,7 +455,14 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
     else if (oType === "north-angle") made = { id: freshId(doc, "angle"), type: "angle", at: pts[0], from: north!.id, to: pts[1], style: "arc", reflex: false, label: makeLabel(""), role };
     else if (oType === "polygon") made = { id: freshId(doc, "shape"), type: "polygon", points: corners, dash: false, role };
     else if (oType === "north") made = { id: freshId(doc, "north"), type: "north", at: pts[0], length: 2, role };
-    else made = { id: freshId(doc, "bearing"), type: "bearing", from: pts[0], to: pts[1], northLine: true, label: makeLabel(""), role };
+    else {
+      // A bearing reuses a north line already at the point and joins the two points (GEO-23).
+      if (commit(() => addBearing(e, { from: pts[0], to: pts[1], role }), "add bearing")) {
+        setOPoints([]);
+        setOCorners("");
+      }
+      return;
+    }
     doc.objects.push(made);
     if (commit(n, `add ${spec.name.toLowerCase()}`)) {
       setOPoints([]);
@@ -462,7 +471,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
   }
   function addConstruction() {
     const spec = CONSTRUCTIONS[cType];
-    const pts: string[] = spec.needs.map((_, i) => cPoints[i]);
+    const pts: string[] = withDefaults(cPoints, spec.needs.length, ownPoints);
     if (pts.some((p) => !p)) return setMessage(`Choose every point for the ${spec.name.toLowerCase()}.`);
     if ("shape" in spec && !cShape) return setMessage("Choose the shape whose edge the locus follows.");
     const role: Role = cShown ? "given" : "answer";
@@ -644,8 +653,14 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                     setDrag(null);
                   }}
                   onPointerCancel={() => setDrag(null)}
+                  onDoubleClick={(ev) => {
+                    // Double-click on empty paper puts a new point there (GEO-22); on a point it is still a pupil space.
+                    if (blocked || (ev.target as HTMLElement).closest("button")) return;
+                    const at = pointerToDoc(ev);
+                    addPoint([at.x, at.y]);
+                  }}
                 >
-                  <div className="pt-art" dangerouslySetInnerHTML={{ __html: previewArt(renderSvg(e, view), e, view === "answer") }} />
+                  <div className="pt-art" dangerouslySetInnerHTML={{ __html: previewArt(renderSvg(dragged ?? e, view), dragged ?? e, view === "answer") }} />
                   {d.points
                     // An answer point keeps its target in the pupil view (marked as an answer), so its box stays open when it is ticked.
                     .filter((p) => !p.group)
@@ -702,8 +717,13 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                         Label
                         <DraftField label="Point label" onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })} value={selectedPoint.label.text} disabled={blocked} maxLength={40} onCommit={(v) => setPointField(selectedPoint.id, (p) => void (p.label.text = v))} />
                       </label>
+                    </div>
+                    <PointActions e={e} point={selectedPoint} disabled={blocked} onCommit={(next, step) => commit(next, step)} />
+                    <details className="cn-place">
+                      <summary>Position and mark</summary>
+                    <div className="pt-fields">
                       <label>
-                        Across (cm)
+                        Across from the left (cm)
                         <DraftField
                           label="Distance across in centimetres"
                           inputMode="decimal"
@@ -717,7 +737,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                         />
                       </label>
                       <label>
-                        Up (cm)
+                        Up from the bottom (cm)
                         <DraftField
                           label="Distance up in centimetres"
                           inputMode="decimal"
@@ -749,6 +769,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                         </select>
                       </label>
                     </div>
+                    </details>
                     <label className="pt-hide">
                       <input type="checkbox" disabled={blocked} checked={selectedPoint.role === "answer"} onChange={(ev) => commit(() => setRole(e, [selectedPoint.id], ev.target.checked ? "answer" : "given"))} />
                       Answer (answers copy only, with anything drawn from it)
@@ -758,7 +779,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                         type="button"
                         disabled={blocked}
                         onClick={() => {
-                          if (commit(() => remove(e, [selectedPoint.id]), `remove point ${selectedPoint.id}`)) {
+                          if (commit(() => remove(e, [selectedPoint.id]), `remove point ${pointName(selectedPoint)}`)) {
                             setSelected(null);
                             setBoxAnchor(null);
                           }
@@ -777,7 +798,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
               size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
-                <EditorHint tool="construction">Click a point for its options; drag it to move it. Double-click it for a pupil space on its label. Add constructions and measurements in the settings.</EditorHint>
+                <EditorHint tool="construction">Click a point to draw from it (join, bisect, bearing, circle); drag it and its constructions follow. Double-click empty paper for a new point, or a point for a pupil space on its label.</EditorHint>
               }
             >
             </EditorFoot>
@@ -849,13 +870,14 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                 ))}
               </div>
               <div className="pt-row">
-                <button type="button" disabled={blocked} onClick={addPoint}>
+                <button type="button" disabled={blocked} onClick={() => addPoint()}>
                   Add point
                 </button>
               </div>
-              <p className="pt-note">Drag a point on the drawing, or select it and use the arrow keys (Shift moves 1 cm). Positions are in centimetres from the bottom-left corner.</p>
+              <p className="pt-note">Double-click empty paper to put a point there. Drag a point to move it: its constructions follow. Click a point to join, bisect, add a bearing or a circle.</p>
             </FoldCard>
-            <FoldCard tool="construction" title="Lines and marks" icon={PenLine} defaultOpen summary={(() => { const k = d.objects.filter((o) => !o.group && o.type !== "region").length; return k === 0 ? "None yet" : k === 1 ? "1 line or mark" : `${k} lines and marks`; })()}>
+            <FoldCard tool="construction" title="On the drawing" icon={PenLine} defaultOpen summary={onDrawingSummary}>
+              {onDrawingCount === 0 && <p className="pt-note">Nothing yet. Click a point on the drawing to join it, bisect, add a bearing or a circle.</p>}
               {d.objects.filter((o) => !o.group && o.type !== "region").map((o) => (
                 <div key={o.id} className="cn-item">
                   <span>{describe(o, d.objects)}</span>
@@ -885,6 +907,51 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                   </span>
                 </div>
               ))}
+              {groups.map((grp) => {
+                const parts = [...d.points, ...d.objects].filter((x) => x.group === grp);
+                const answer = parts.every((x) => x.role === "answer");
+                return (
+                  <div key={grp} className="cn-item">
+                    <span>{constructionName(e, grp)}</span>
+                    <span className="pt-row">
+                      <label className="pt-hide">
+                        <input type="checkbox" disabled={blocked} checked={answer} onChange={(ev) => commit(() => setRole(e, [grp], ev.target.checked ? "answer" : "given"))} />
+                        Answer
+                      </label>
+                      <button type="button" disabled={blocked} onClick={() => commit(() => removeGroup(e, grp), "remove construction")}>
+                        Remove
+                      </button>
+                    </span>
+                  </div>
+                );
+              })}
+              {d.objects.filter((o): o is Extract<Obj, { type: "region" }> => o.type === "region").map((o) => (
+                <div key={o.id} className="cn-item">
+                  <span>
+                    Shaded where{" "}
+                    {o.rules.map((r) => (r.kind === "either" ? `(${r.rules.map(ruleText).join(" or ")})` : ruleText(r))).join(" and ")}
+                  </span>
+                  <span className="pt-row">
+                    <label className="pt-hide">
+                      <input type="checkbox" disabled={blocked} checked={o.role === "answer"} onChange={(ev) => commit(() => setRole(e, [o.id], ev.target.checked ? "answer" : "given"))} />
+                      Answer
+                    </label>
+                    <button type="button" disabled={blocked || o.rules.length >= 6} onClick={() => narrowRegion(o.id)}>
+                      Also require the condition below
+                    </button>
+                    <button type="button" disabled={blocked || (o.rules[o.rules.length - 1].kind === "either" && (o.rules[o.rules.length - 1] as { rules: unknown[] }).rules.length >= MAX_EITHER)} onClick={() => widenRegion(o.id)}>
+                      Or the condition below
+                    </button>
+                    <button type="button" disabled={blocked} onClick={() => commit(() => remove(e, [o.id]), "remove region")}>
+                      Remove
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </FoldCard>
+            <FoldCard tool="construction" title="More options" icon={Frame} summary={`${d.width} × ${d.height} cm · ${d.grid === "cm" ? "cm grid" : "plain paper"} · add any line, construction or shading`}>
+              <section className="cn-more" aria-label="Lines and marks">
+                <h3>Add a line or mark</h3>
               <div className="pt-fields">
                 <label>
                   Add
@@ -899,7 +966,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                 {OBJECTS[oType].labels.map((l, i) => (
                   <label key={i}>
                     {l}
-                    <select aria-label={`${OBJECTS[oType].name}: ${l}`} value={oPoints[i] ?? ""} disabled={blocked} onChange={(ev) => setOPoints((s) => Object.assign([...s], { [i]: ev.target.value }))}>
+                    <select aria-label={`${OBJECTS[oType].name}: ${l}`} value={withDefaults(oPoints, OBJECTS[oType].needs.length, objectPool)[i] ?? ""} disabled={blocked} onChange={(ev) => setOPoints((s) => Object.assign([...s], { [i]: ev.target.value }))}>
                       {pointOptions(d.points.filter((p) => !p.group || p.mark !== "none"))}
                     </select>
                   </label>
@@ -926,27 +993,10 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                   Add {OBJECTS[oType].name.toLowerCase()}
                 </button>
               </div>
-            </FoldCard>
-            <FoldCard tool="construction" title="Ruler and compass constructions" icon={DraftingCompass} defaultOpen summary={groups.length === 0 ? "None yet" : groups.length === 1 ? "1 construction" : `${groups.length} constructions`}>
+              </section>
+              <section className="cn-more" aria-label="Ruler and compass constructions">
+                <h3>Add a construction</h3>
               <p className="pt-note">Each construction draws its compass arcs and is saved as an answer, so pupils see only the starting lines. Tick “Show on the pupil copy” for a worked example.</p>
-              {groups.map((grp) => {
-                const parts = [...d.points, ...d.objects].filter((x) => x.group === grp);
-                const answer = parts.every((x) => x.role === "answer");
-                return (
-                  <div key={grp} className="cn-item">
-                    <span>{groupName(grp)}</span>
-                    <span className="pt-row">
-                      <label className="pt-hide">
-                        <input type="checkbox" disabled={blocked} checked={answer} onChange={(ev) => commit(() => setRole(e, [grp], ev.target.checked ? "answer" : "given"))} />
-                        Answer
-                      </label>
-                      <button type="button" disabled={blocked} onClick={() => commit(() => removeGroup(e, grp), "remove construction")}>
-                        Remove
-                      </button>
-                    </span>
-                  </div>
-                );
-              })}
               <div className="pt-fields">
                 <label className="pt-wide">
                   Construction
@@ -961,7 +1011,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                 {CONSTRUCTIONS[cType].labels.map((l, i) => (
                   <label key={i}>
                     {l}
-                    <select aria-label={`${CONSTRUCTIONS[cType].name}: ${l}`} value={cPoints[i] ?? ""} disabled={blocked} onChange={(ev) => setCPoints((s) => Object.assign([...s], { [i]: ev.target.value }))}>
+                    <select aria-label={`${CONSTRUCTIONS[cType].name}: ${l}`} value={withDefaults(cPoints, CONSTRUCTIONS[cType].needs.length, ownPoints)[i] ?? ""} disabled={blocked} onChange={(ev) => setCPoints((s) => Object.assign([...s], { [i]: ev.target.value }))}>
                       {pointOptions(ownPoints)}
                     </select>
                   </label>
@@ -1023,31 +1073,9 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                   Add construction
                 </button>
               </div>
-            </FoldCard>
-            <FoldCard tool="construction" title="Shaded regions" icon={PaintBucket} summary={(() => { const k = d.objects.filter((o) => o.type === "region").length; return k === 0 ? "None yet" : k === 1 ? "1 region" : `${k} regions`; })()}>
-              {d.objects.filter((o): o is Extract<Obj, { type: "region" }> => o.type === "region").map((o) => (
-                <div key={o.id} className="cn-item">
-                  <span>
-                    Shaded where{" "}
-                    {o.rules.map((r) => (r.kind === "either" ? `(${r.rules.map(ruleText).join(" or ")})` : ruleText(r))).join(" and ")}
-                  </span>
-                  <span className="pt-row">
-                    <label className="pt-hide">
-                      <input type="checkbox" disabled={blocked} checked={o.role === "answer"} onChange={(ev) => commit(() => setRole(e, [o.id], ev.target.checked ? "answer" : "given"))} />
-                      Answer
-                    </label>
-                    <button type="button" disabled={blocked || o.rules.length >= 6} onClick={() => narrowRegion(o.id)}>
-                      Also require the condition below
-                    </button>
-                    <button type="button" disabled={blocked || (o.rules[o.rules.length - 1].kind === "either" && (o.rules[o.rules.length - 1] as { rules: unknown[] }).rules.length >= MAX_EITHER)} onClick={() => widenRegion(o.id)}>
-                      Or the condition below
-                    </button>
-                    <button type="button" disabled={blocked} onClick={() => commit(() => remove(e, [o.id]), "remove region")}>
-                      Remove
-                    </button>
-                  </span>
-                </div>
-              ))}
+              </section>
+              <section className="cn-more" aria-label="Shaded regions">
+                <h3>Shade a region</h3>
               <div className="pt-fields">
                 <label className="pt-wide">
                   Condition
@@ -1107,25 +1135,10 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                   Add shaded region
                 </button>
               </div>
-            </FoldCard>
-            <FoldCard
-              tool="construction"
-              title="Drawing"
-              icon={Frame}
-              summary={`${d.width} by ${d.height} cm`}
-              help={
-                <>
-                  <p className="pt-note">
-                    The drawing prints at true size: 1 cm on the sheet is 1 cm, so pupils can construct, measure and shade on it. Nothing is
-                    measured or written for you; Measure writes a length, angle or bearing only when you press it, and can be undone.
-                  </p>
-                  <p className="pt-note">
-                    Copy for Word carries the physical size shown above the drawing; preview zoom never changes it. Download PNG (600 ppi) or
-                    PDF if your browser blocks copying, and print at 100% (actual size).
-                  </p>
-                </>
-              }
-            >
+              </section>
+              <section className="cn-more" aria-label="Drawing">
+                <h3>Drawing and paper</h3>
+                <p className="pt-note">The drawing prints at true size: 1 cm on the sheet is 1 cm. Nothing is measured or written for you; Measure writes a length, angle or bearing only when you press it.</p>
               <div className="pt-fields">
                 <label>
                   Width (cm)
@@ -1191,6 +1204,7 @@ export default function ConstructionPage({ active = true }: { active?: boolean }
                   <input aria-label="Real unit" maxLength={12} value={scale.unit} disabled={blocked} onChange={(ev) => setScale({ ...scale, unit: ev.target.value })} />
                 </label>
               </div>
+              </section>
             </FoldCard>
           </aside>
         </section>
