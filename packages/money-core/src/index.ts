@@ -588,7 +588,14 @@ export function warnings(e: Envelope): string[] {
 /* ---------- SVG ---------- */
 
 const LETTERS = "ABCDEFGHIJKL";
+/**
+ * An item in words, for the SVG's label (screen readers, and Word's alt text after Copy for Word). A coin or note
+ * the pupil names on its line is not named here (review USE-01).
+ */
 function describe(i: Item): string {
+  const toName = i.type !== "space" && (i.label.show === "hidden" || (i.label.show === "show" && !i.label.text));
+  if (i.type === "coin" && toName) return `${COINS[i.coin].shape === "round" ? "a round" : `a ${COINS[i.coin].shape === "heptagon" ? "seven" : "twelve"}-sided`} coin to name`;
+  if (i.type === "note" && toName) return "a note to name";
   if (i.type === "coin") return i.face === "heads" ? `${COINS[i.coin].shape === "round" ? "a" : `a ${COINS[i.coin].shape === "heptagon" ? "seven" : "twelve"}-sided`} coin, heads up` : `${i.coin} coin`;
   if (i.type === "note") return `${i.note} note`;
   return "a space to draw a coin";

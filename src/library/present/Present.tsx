@@ -237,6 +237,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const [modelOpen, setModelOpen] = useState<{ launch: number; start: ModelStart; model: boolean; boards: boolean } | null>(null);
   const launchOpen = modelOpen?.launch ?? null;
   useEffect(() => setModelOpen(null), [build?.key]);
+  // A live tool open over the lesson (docs/tools/LIVE-TOOLS.md). Its ink is kept with the class's ink for this build.
+  const [liveOpen, setLiveOpen] = useState<LiveOpen | null>(null);
   const [answers, setAnswers] = useState(false);
   const [fit, setFit] = useState<ZoomFit>("width");
   const [zoom, setZoom] = useState(1);
@@ -322,7 +324,13 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   const [stageSize, setStageSize] = useState<Size>({ width: 1200, height: 800 });
 
   const ready = docs.key === build?.key && !!docs.pupil;
-  const showAnswers = answers && !!docs.answers;
+  // A board or live tool over the page shows no answers, so the eye is off there, and the page always comes
+  // back as the pupil copy: answers left on behind a board would show the class when the teacher goes Back
+  // (review USE-02). A different booklet also opens as the pupil copy.
+  const overPage = modelOpen !== null || liveOpen !== null;
+  useEffect(() => setAnswers(false), [overPage, build?.key]);
+  const overPageRef = useRef(overPage); overPageRef.current = overPage;
+  const showAnswers = answers && !!docs.answers && !overPage;
   const pdf = showAnswers ? docs.answers : docs.pupil;
   const sizes = useMemo(() => (ready ? docs.sizes : []), [ready, docs.sizes]);
   // The side count saved with a place (My classes reads "of 8" and "finished"), read through a ref so a count still
@@ -382,8 +390,6 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
   useLayoutEffect(() => { oneSide.current = starterBoard; }, [starterBoard]);
   const scale = sizes.length ? fitScale(starterBoard ? "side" : fit, sizes[0], stageSize) * zoom : 1;
   const inkKey = (n: number | string) => `${build?.key}|${n}`;
-  // A live tool open over the lesson (docs/tools/LIVE-TOOLS.md). Its ink is kept with the class's ink for this build.
-  const [liveOpen, setLiveOpen] = useState<LiveOpen | null>(null);
   const liveUrl = liveOpen?.url ?? null;
   const liveRef = useRef(liveUrl);
   liveRef.current = liveUrl;
@@ -788,7 +794,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
     return false;
   };
 
-  // Keys, as in the Question Bank: arrows or Page Up/Down step sides, + − 0 zoom, P pen, A answers. Escape puts the
+  // Keys, as in the Question Bank: arrows or Page Up/Down step sides, + − 0 zoom, P pen, Shift+A answers. Escape puts the
   // pen down, closes a board or stops pinning, and never leaves Present (only Exit does, Tim 15 Dec 2026).
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -815,7 +821,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
       if (k === "n" && !feedbackOff) { e.preventDefault(); const at = lastPoint.current?.side === side ? lastPoint.current : { side, x: (sizes[side - 1]?.width ?? 595) - 40, y: 60 }; addPin(at.side, at.x, at.y, true); return; }
       if (k === "t" && !now.current.annotating) { e.preventDefault(); setNotesShown(toggleAllNotes); return; }
       if ((k === "l" || k === "s") && next && (k === "l") === !!build?.resource.starter) { e.preventDefault(); goNext(); return; }
-      if (k === "a" && docs.answers) { e.preventDefault(); setAnswers((v) => !v); return; }
+      // Shift+A, never a bare A: a stray key press at the board must not show the class the answers (review USE-03).
+      if (k === "a" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && docs.answers && !overPageRef.current) { e.preventDefault(); setAnswers((v) => !v); return; }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -952,6 +959,8 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
               resetTools={(before) => pen.setMathsTools((s) => ({ ...s, ruler: before.ruler, compasses: before.compasses }))}
               onClose={closeBoard} />;
           })()}
+          {/* Answers are never on without a sign on the page itself, not only the pink eye (review USE-03). */}
+          {ready && showAnswers && <p className="present-answers-chip" role="status">Answers showing</p>}
           {ready && <PageOverview stage={stage} side={side} active={zoom > 1.001} redrawKey={`${showAnswers}|${scale}|${overlay}`} />}
           {liveOpen && ready && <LiveOverlay key={`${liveOpen.url}|${liveOpen.side}|${readyFor}`} open={liveOpen} spot={liveSpots?.find((l) => l.url === liveOpen.url && l.side === liveOpen.side)} pdf={docs.pupil ?? null} page={sizes[liveOpen.side - 1] ?? sizes[0]}
             pageStrokes={layerOf(ink, inkKey(liveOpen.side)).strokes} saved={liveViews[liveInkSide(liveOpen.url)]} onView={(v) => setLiveViews((all) => sameView(all[liveInkSide(liveOpen.url)], v) ? all : { ...all, [liveInkSide(liveOpen.url)]: v })}
@@ -964,7 +973,7 @@ export default function Present({ list, id, at, page, onPageUsed, onClose, onPic
             onChange={(next) => pen.setMathsTools((m) => ({ ...m, ruler: next.ruler, compasses: next.compasses }))} settings={settings} penUp={pen.toggle} snapPoints={boardPoints} />}
         </div>
         {display && <DisplayRibbon kind={build.resource.starter ? "starter" : "booklet"} code={build.resource.starter ? "Starters" : ribbonCode(build.resource)} board={ribbonBoard} pages={sizes.length} numbers={starterNumbers(build.resource).slice(0, sizes.length)}
-          sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers} setAnswers={setAnswers}
+          sections={sections.key === docs.key ? sections.list ?? undefined : undefined} page={side} goTo={goTo} answers={showAnswers} canAnswer={!!build.answers && !overPage} setAnswers={setAnswers}
           annotating={annotating} toggleAnnotate={pen.toggle} clock={displayClock} exit={exitPresent} zoom={starterBoard ? undefined : zoomControls}
           overlays={<OverlaySquares value={overlay} onChange={setOverlay} size={30} />}
           next={next ? (build.resource.starter ? { label: "Go to the lesson", title: `${nextLabel} · L`, go: goNext } : { label: "Back to the starter", title: `${nextLabel} · S`, go: goNext }) : undefined}

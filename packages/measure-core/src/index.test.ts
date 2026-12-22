@@ -123,3 +123,18 @@ describe("measures core", () => {
     expect(io.create({ spec: { picture: { type: "dial", max: 5, major: 1, value: 3 } } }).document.picture).toMatchObject({ unit: "kg", minor: 2 });
   });
 });
+
+describe("the picture's words in the pupil copy (review USE-01)", () => {
+  const label = (e: m.Envelope) => m.renderSvg(e).match(/aria-label="([^"]*)"/)![1];
+  it("never give a reading the pupil writes, blank or hidden", () => {
+    const blank = m.create();
+    expect(label(blank)).toBe("Measures: a pencil on a 10 cm ruler, from 0 cm, to measure");
+    expect(label(m.setReading(blank, { text: "7", show: "hidden" }))).not.toMatch(/7/);
+    expect(label(m.setReading(blank, { text: "7", show: "show" }))).toContain("to 7 cm");
+    const dial = m.envelopeOf(m.newDial());
+    expect(label(dial)).toBe("Measures: a scale dial from 0 to 10 kg, to read");
+    expect(label(m.setReading(dial, { text: "4", show: "hidden" }))).not.toMatch(/pointer/);
+    expect(label(m.setReading(dial, { text: "4", show: "show" }))).toContain("pointer at 4 kg");
+    expect(label(m.envelopeOf({ ...m.newRuler(), ruler: false }))).not.toMatch(/7/);
+  });
+});
