@@ -56,6 +56,7 @@ import {
   type Under,
 } from "../../packages/bubble-method-core/src";
 import { terms } from "../../packages/bubble-method-core/src/maths";
+import { itemsOf, type Kind } from "./groups";
 import { LINK_PREFIX, parseBubbleMethodLink, bubbleMethodLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
@@ -291,9 +292,6 @@ export default function BubbleMethodPage({ active = true }: { active?: boolean }
     if (v === "hidden" && !l.text) return setMessage("This is a blank with no answer: pupils already see a space. Type the answer first.");
     commit(() => setSlot(e, slot, { show: v }), visibilityStep(v, l.text || "blank"));
   }
-  type Kind = "sides" | "bubbles";
-  const itemsOf = (n: Doc, kind: Kind) =>
-    kind === "sides" ? [n.first.lhs, n.first.rhs, ...n.steps.flatMap((s) => [s.line.lhs, s.line.rhs])] : n.steps.flatMap((s) => [s.left.op, s.right.op]);
   /** Every item of one kind at once: one undo step. Blanks stay blank spaces. */
   function setKind(kind: Kind, v: Visibility) {
     patch((n) => {
