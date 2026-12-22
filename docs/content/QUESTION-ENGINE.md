@@ -737,6 +737,11 @@ Code: `packages/resource-core/src/engine-cards.ts` (loaded only when a teacher u
   and writes the rest by hand: it never adds a family (an unattended 15-minute build cannot), unlike a library lesson
   build (N49). See docs/content/COVER-REQUESTS.md.
 
+## Exam records
+
+A past-paper question rebuilt as a faithful copy plus same-difficulty variants, for shadow papers and class sets,
+is an exam record, not a family: see `EXAM-RECORDS.md`.
+
 ## Shadow questions in the Question Bank
 
 Tim, 10 Dec 2026. A **Shadow question** switch sits first in the Question Bank's answer controls, in the same order on the

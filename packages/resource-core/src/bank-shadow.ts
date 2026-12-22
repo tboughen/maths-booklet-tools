@@ -51,7 +51,7 @@ function oneCard(card: Card, columns: 1 | 2) {
 const TITLE_ROW = 8;
 
 /** The card as it prints, cropped to the card. Null if the renderer cannot place it. */
-function picture(card: Card, columns: 1 | 2, view: "pupil" | "answers"): ShadowPicture | null {
+export function cardPicture(card: Card, columns: 1 | 2, view: "pupil" | "answers"): ShadowPicture | null {
   const rendered = renderBooklet(oneCard(card, columns), { view, style: "mathsdock", natural: true });
   const spot = rendered.cards.find((c) => c.section === 0 && c.card === 0);
   const page = spot ? rendered.pages[spot.page - 1] : undefined;
@@ -79,7 +79,7 @@ export function makeShadow(familyId: string, level: number, seed: string = newSe
   try {
     const q = makeQuestion(family, level, seed);
     const columns = family.columns ?? 2;
-    const question = picture(q.card, columns, "pupil"), answers = picture(q.card, columns, "answers");
+    const question = cardPicture(q.card, columns, "pupil"), answers = cardPicture(q.card, columns, "answers");
     if (!question || !answers) return null;
     return { family: family.id, version: family.version, level, seed, levels: levels.map((l) => ({ level: l.level, name: l.name })), question, answers, answer: q.answer };
   } catch (e) {
