@@ -114,3 +114,8 @@
   stroke: #c27c00;
   fill: color-mix(in srgb, #f0a500 14%, transparent);
 }
+/* On a phone the status line drops its icon and divider, so a short line can share the row with Actual size. */
+@container editor-foot (max-width: 440px) {
+  .site-app .booklet-editor .editor-foot .md-copy-status { gap: 4px; padding-left: 0; border-left: 0; }
+  .site-app .booklet-editor .editor-foot .md-copy-status > svg { display: none; }
+}

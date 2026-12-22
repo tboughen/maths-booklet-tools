@@ -51,7 +51,7 @@ export function CopyStatus({
       </span>
       <ResourceSize width={width} height={height} pending={pending} error={error} />
       {missing && (
-        <span className="md-copy-missing" role="status">
+        <span className="md-copy-missing" aria-live="polite">
           <AlertTriangle size={14} aria-hidden="true" />
           <span>{missing}</span>
           <button
