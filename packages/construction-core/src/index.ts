@@ -50,6 +50,8 @@ export const pointSchema = z
     /** Printed beside the point in italics, as on exam papers. */
     label: labelSchema,
     labelAt: compass,
+    /** true prints the label upright (roman), for a word such as "Port" beside italic letters (J19 3H Q22). Absent means italic. */
+    upright: z.literal(true).optional(),
     mark: z.enum(["cross", "dot", "none"]),
     role,
     group,
@@ -68,6 +70,8 @@ export const segmentSchema = z
     dash: z.boolean(),
     /** Printed beside the middle of the segment, for example "7 cm" or "40 m". */
     label: labelSchema,
+    /** Filled arrowheads at the drawn ends (after any extension): a ray or a direction. Absent means none. */
+    arrow: z.enum(["start", "end", "both"]).optional(),
   })
   .strict();
 export const arcSchema = z
@@ -97,7 +101,14 @@ export const angleSchema = z
   })
   .strict();
 export const northSchema = z
-  .object({ ...base, type: z.literal("north"), at: id, length: cm(0.8, 12) })
+  .object({
+    ...base,
+    type: z.literal("north"),
+    at: id,
+    length: cm(0.8, 12),
+    /** Where the letter N sits: beside the arrow's tip on the left or right (J22), or above it when absent. */
+    letterAt: z.enum(["left", "right"]).optional(),
+  })
   .strict();
 export const bearingSchema = z
   .object({
@@ -112,7 +123,14 @@ export const bearingSchema = z
   })
   .strict();
 export const polygonSchema = z
-  .object({ ...base, type: z.literal("polygon"), points: z.array(id).min(3).max(12), dash: z.boolean() })
+  .object({
+    ...base,
+    type: z.literal("polygon"),
+    points: z.array(id).min(3).max(12),
+    dash: z.boolean(),
+    /** true fills the shape 25% grey (#bfbfbf) under its outline, as papers shade a shape. Absent means unfilled. */
+    fill: z.literal(true).optional(),
+  })
   .strict();
 export const textSchema = z
   .object({ ...base, type: z.literal("text"), x: coord, y: coord, label: labelSchema, italic: z.boolean() })
@@ -1111,6 +1129,10 @@ function draw(e: Envelope, reserve?: Box) {
     if (o.type !== "region") continue;
     as(o.id, () => { if (o.pattern === "solid") shade(d, o, Wmm, Hmm, shades); else hatch(d, o, Wmm, Hmm, paths); });
   }
+  // Filled shapes, in the same grey and also under everything.
+  for (const o of objects)
+    if (o.type === "polygon" && o.fill)
+      as(o.id, () => shades.push(o.points.map((k, i) => { const q = P(byId.get(k)!); return `${i ? "L" : "M"}${f(q.x)} ${f(q.y)}`; }).join("") + "Z"));
 
   // 2. Lines, arcs and shapes.
   const incident = new Map<string, number[]>();
@@ -1130,7 +1152,14 @@ function draw(e: Envelope, reserve?: Box) {
           u = unit(sub(b, a));
         const s = sub(a, mul(u, o.extend[0])),
           t = add(b, mul(u, o.extend[1]));
-        line(P(s), P(t), STROKE, o.dash);
+        if (o.arrow) {
+          // The line runs a little way into each arrowhead, not to its tip (as on a north line).
+          const ps = P(s), pt = P(t), v = unit(sub(pt, ps)), into = 1.8 * 1.6 - 0.6;
+          const head = o.arrow === "both" || o.arrow === "start", tail = o.arrow === "both" || o.arrow === "end";
+          line(head ? add(ps, mul(v, into)) : ps, tail ? sub(pt, mul(v, into)) : pt, STROKE, o.dash);
+          if (head) arrowhead(ps, mul(v, -1), 1.8);
+          if (tail) arrowhead(pt, v, 1.8);
+        } else line(P(s), P(t), STROKE, o.dash);
         touch(o.from, b);
         touch(o.to, a);
         if (o.extend[0] > 0) touch(o.from, s);
@@ -1187,7 +1216,7 @@ function draw(e: Envelope, reserve?: Box) {
         break;
       }
       case "north":
-        north(P(byId.get(o.at)!), o.length * 10);
+        north(P(byId.get(o.at)!), o.length * 10, o.letterAt);
         touch(o.at, add(byId.get(o.at)!, { x: 0, y: 1 }));
         break;
       case "bearing": {
@@ -1237,12 +1266,14 @@ function draw(e: Envelope, reserve?: Box) {
       p2 = sub(back, side);
     paths.push({ d: `M${f(tip.x)} ${f(tip.y)}L${f(p1.x)} ${f(p1.y)}L${f(p2.x)} ${f(p2.y)}Z`, width: 0.1, dash: false, fill: true });
   }
-  function north(c: Vec, lmm: number) {
+  function north(c: Vec, lmm: number, letterAt?: "left" | "right") {
     const top = { x: c.x, y: c.y - lmm };
     // The line runs a little way into the arrowhead, not to its tip.
     line(c, { x: top.x, y: top.y + 1.8 * 1.6 - 0.6 }, STROKE);
     arrowhead(top, { x: 0, y: -1 }, 1.8);
-    placeText("N", top.x, top.y - 2.2, false, false);
+    if (!letterAt) placeText("N", top.x, top.y - 2.2, false, false);
+    // Beside the tip: clear of the arrowhead's half-width, level with its middle.
+    else placeText("N", top.x + (letterAt === "right" ? 1 : -1) * (1.9 + textWidth("N") / 2), top.y + 1.6 + FONT * 0.34, false, false);
   }
 
   // 3. Points and their labels.
@@ -1268,10 +1299,11 @@ function draw(e: Envelope, reserve?: Box) {
         { a: choices[0], gap: -1 },
       ).a;
     }
-    const w = textWidth(typeset(p.label.text), true);
+    const italic = !p.upright;
+    const w = textWidth(typeset(p.label.text), italic);
     const off = offsetFor(w, ang, p.mark === "cross" ? 2.1 : p.mark === "dot" ? 1.6 : 1.2);
-    placeText(p.label.text, c.x + off.dx, c.y + off.dy + FONT * 0.34, true, false);
-    texts[texts.length - 1].italic = true;
+    placeText(p.label.text, c.x + off.dx, c.y + off.dy + FONT * 0.34, italic, false);
+    texts[texts.length - 1].italic = italic;
     texts[texts.length - 1].part = p.id;
   }
 

@@ -42,3 +42,18 @@ that changes only by shade still shows which shape is the answer.
 
 Click a pattern to leave it for pupils to draw (click again to draw it); in a repeating pattern click a shape to
 make it a gap. The Growing pattern card edits the tiles, the rule and the pattern numbers shown.
+
+## Exam diagram options (22 Dec 2026)
+
+Optional fields on a growing pattern; patterns without them print exactly as before. The connector
+takes them in `pattern`; the editor does not offer them yet.
+
+- **Fixed grid to draw on.** `drawGrid: {columns, rows}` gives every "draw" pattern a fixed paper of
+  that many cells, as exam papers print a 12 × 7 grid (Mock Set 8, Jun 2022). The answers copy puts
+  the answer in the middle, moved to whole cells so square tiles sit on the grid lines. A grid the
+  answer does not fit is refused.
+- **Gap between patterns.** `gapMm` (2 to 60, default 10) spaces the patterns in a row, as Nov 2017
+  3F Q18 spaces its counters widely. Rows still wrap at the 180 mm row width.
+- **Flat-topped hexagons.** `hexagons: "flat"` (hexagon tile only) draws hexagons with flat tops in
+  columns that share their sloping sides; cell x is the column and odd columns sit half a hexagon
+  lower (Nov 2025 3F Q9). Pointed tops in rows stay the default.

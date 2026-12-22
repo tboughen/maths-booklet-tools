@@ -30,6 +30,14 @@ STIX Two at 11 pt; single letters are italic, place names upright. Only two real
 papers (Nov 2017 2F Q9, Mock set 2 3H Q11); lakes, rivers and roads are included for older-style and textbook
 questions.
 
+- `accuracyAt: [x, y]` (optional, cm) prints "Diagram accurately drawn" (or NOT) inside the map, left-aligned on its
+  baseline there, as November 2017 2F Q9 does; absent keeps it under the map on the right. A note that runs outside
+  the map is an export issue. Connector: `accuracyAt` in the spec and `set_map` (null puts it back under the map).
+- Fixed 22 December 2026: a cross's thin white edge was drawn over the map's lines, so a road or line meeting a place
+  along a cross's arm stopped about 1.5 mm short of it. The edge now goes under the lines and only on a grid (where
+  it keeps the cross readable), so lines run into their crosses as on Edexcel maps. Maps without a grid no longer draw
+  the edge at all.
+
 ## Wobble
 
 Natural features (coast, island, lake, river) are a Catmull-Rom curve through the control points with a deterministic

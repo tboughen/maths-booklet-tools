@@ -24,10 +24,14 @@ export interface AxisConfig {
   /** Number every nth 1 cm line, counted from the origin. Omitted keeps the classic rule:
    * every line, or every second line at 0.5 units a square. */
   labelEvery?: number;
+  /** No numbers on this axis at all, as a histogram prints no frequency-density scale (Nov 2025
+   * 2H Q17). The origin mark still prints. Omitted numbers the axis as usual. */
+  numbersHidden?: true;
   /** Omitted means "number". */
   format?: AxisNumberFormat;
   /** Words and unit in brackets, such as "Distance from home (km)". Replaces the italic axis
-   * letter when present, unless the axis also has a name. */
+   * letter when present, unless the axis also has a name. A line break (\n) starts a new line,
+   * as "Frequency\ndensity", and *t* prints t in italic, as "Time (*t* seconds)" (see richText). */
   title?: string;
   /** y-axis only: the title prints above the top of the axis, as many Edexcel graphs print it,
    * instead of beside it, so a titled graph stays narrow (Tim, A3 worksheets, 16 Nov 2026). */
@@ -35,6 +39,16 @@ export interface AxisConfig {
   /** The italic letter at the arrow, such as t or v, in place of x or y. With a title, both
    * print: the letter at the arrow and the title beside the axis, as velocity–time graphs do. */
   name?: string;
+  /** Numbers printed at chosen values in place of the automatic numbering, such as an axis
+   * numbered only at 0, 3 and 7.5 or with words (Nov 2018 2H Q2). Each number sits at its value
+   * on the axis; text, when given, prints in place of the value. Not with numbersHidden. */
+  numbers?: AxisNumber[];
+}
+
+/** One chosen axis number: its value on the axis and, optionally, the text printed there. */
+export interface AxisNumber {
+  at: number;
+  text?: string;
 }
 
 interface BaseObject {
@@ -52,7 +66,12 @@ export interface NamedObject {
   name?: string;
   /** Centre of the printed name in graph coordinates. Omitted places it automatically. */
   namePosition?: Coordinate;
+  /** Overrides the exam style of the name: bold, italic or upright. Omitted: lines bold, points
+   * italic, shapes and regions upright. Bold shape names: Nov 2025 3H Q11. */
+  nameStyle?: NameStyle;
 }
+
+export type NameStyle = "bold" | "italic" | "upright";
 
 /** Coordinates printed after a point's name, as exam papers write A(2, 3). "show" prints them;
  * "blank" leaves ( ……… , ……… ) for the pupil on the pupil copy, and prints the point's own
@@ -63,6 +82,15 @@ export interface PointObject extends BaseObject, NamedObject {
   kind: "point";
   position: Coordinate;
   coordinates?: PointCoordinates;
+  /** The side of the cross the name prints on. Omitted: up and to the right, or wherever fits.
+   * namePosition, when given, wins. */
+  nameSide?: LabelSide;
+  /** Prints the coordinates apart from the name, on this side of the cross (mock 7 1H Q21 prints
+   * the name above and the coordinates below). Omitted: the coordinates follow the name, A(2, 3). */
+  coordinatesSide?: LabelSide;
+  /** "none" prints the name (and coordinates) without the cross, as papers name grid points
+   * (Nov 2017 and Jun 2019 3H Q8). Omitted draws the cross. */
+  marker?: "none";
 }
 
 /** Where a short label sits beside the point it labels. */
@@ -175,7 +203,18 @@ export type FunctionEquation =
   | { family: "polynomial"; a: number; b: number; c: number; cubic?: number }
   | { family: "reciprocal"; k: number; c: number }
   | { family: "exponential"; coefficient: number; base: number; c: number }
-  | { family: "trig"; fn: "sin" | "cos" | "tan"; amplitude: number; multiplier: number; shift: number; c: number };
+  | { family: "trig"; fn: "sin" | "cos" | "tan"; amplitude: number; multiplier: number; shift: number; c: number }
+  | SumEquation;
+
+/** One part of a sum: any family but another sum. */
+export type FunctionTerm = Exclude<FunctionEquation, SumEquation>;
+
+/** The sum of 2 to 4 curves, such as y = x² + 1/x (Jun 2023 3H Q17): the polynomial part may be
+ * linear here (y = x + 1/x). */
+export interface SumEquation {
+  family: "sum";
+  terms: FunctionTerm[];
+}
 
 /** An equation curve drawn exactly (quadratic, cubic, reciprocal, exponential, trig in degrees),
  * between from and to when given, else across the grid. */
@@ -187,6 +226,24 @@ export interface FunctionObject extends BaseObject, NamedObject {
   /** Omitted means solid. */
   strokeStyle?: "dashed";
 }
+
+/** Free text printed on the graph, such as a label beside a curve or a note in a corner. Not an
+ * object (nothing selects or moves it in the editor); it is saved in the document's texts list.
+ * *word* prints italic and **word** bold, everywhere in the text. */
+export interface GraphText {
+  /** The point the text is placed beside, in graph coordinates. */
+  at: Coordinate;
+  text: string;
+  /** Where the text sits beside at. Omitted: centred on at. */
+  side?: LabelSide;
+  /** The whole text italic or bold. Omitted: upright, with any *italic* or **bold** runs. */
+  style?: "italic" | "bold";
+  /** Printed only on the answers copy, in the answer colour. */
+  answerOnly?: true;
+}
+
+/** Where the origin mark sits beside the crossing of the axes. */
+export type OriginPosition = "below-left" | "below-right" | "above-left" | "above-right";
 
 export type GraphObject = PointObject | StraightObject | PolygonObject | RegionObject | CurveObject | ReadingObject | CircleObject | FunctionObject;
 
@@ -210,6 +267,29 @@ export interface DiagramDocumentV1 {
   originLabel?: "0" | "O";
   /** Bold lines (U111): the axes and everything plotted are 1.5 times as heavy; the grid keeps its weight. Omitted is normal. */
   lines?: "bold";
+  /** The origin mark beside the crossing: below-right, above-left or above-right, as some papers
+   * print it. Omitted keeps the Edexcel placement (below-left, or in the 0's place on the axis
+   * that runs both ways). */
+  originPosition?: OriginPosition;
+  /** The printed size of one grid square in millimetres, such as 8 for exam grids of about 8 mm
+   * (Nov 2025 2H Q15). Type, crosses and line weights keep their sizes. Omitted means 10 (1 cm). */
+  squareMm?: number;
+  /** The fine grid's pitch in millimetres, such as 2 with squareMm 20 for 2 mm lines in 2 cm
+   * squares (Jun 2023 3H Q19). It must divide the square into 2 to 10 equal parts. Overrides the
+   * fine pitch of grid "5mm" or "2mm"; not with grid "1cm" or "none". Omitted: the grid's own. */
+  fineMm?: number;
+  /** The number of line weights on a fine grid. 2: fine lines and heavy square lines (no heavier
+   * lines every 2 squares), as 2 mm paper ruled in 2 cm squares (Jun 2023 3H Q19). 1: every line
+   * one weight, the 1 cm grid's, as a plain 5 mm grid (Jun 2019 3H Q8). Omitted: three weights. */
+  gridWeights?: 1 | 2;
+  /** false prints axis numbers without their white boxes and text without its white outline, so
+   * grid lines and plotted lines run up to and through them. Omitted keeps both. */
+  halos?: false;
+  /** Free text on the graph (see GraphText). Omitted means none. */
+  texts?: GraphText[];
+  /** A line of text printed centred under the graph, such as "Diagram NOT accurately drawn".
+   * *word* italic and **word** bold. Omitted means none. */
+  caption?: string;
   objects: GraphObject[];
 }
 

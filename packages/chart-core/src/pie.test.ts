@@ -158,4 +158,80 @@ describe("pie chart sectors pupils draw (rule N43)", () => {
     read.document.pie = { radiusMm: 40, labels: "name-percent" };
     expect(pieLayout(read).notes.filter((n) => /protractor/.test(n))).toEqual([]);
   });
+
+  it("angle marks: an arc at the centre with the angle inside the sector, apart from the names", () => {
+    const e = pie([["11", "show"], ["17", "show"], ["8", "hidden"]], ["burger", "pie", "hot dog"]);
+    const before = renderSvg(e);
+    e.document.pie = { radiusMm: 40, labels: "name", angleMarks: [{ category: 0 }, { category: 1, label: "x" }, { category: 2 }] };
+    expect(parseFile(canonical(e))).toEqual(e);
+    const g = pieLayout(e);
+    expect(g.issues).toEqual([]);
+    expect(g.marks.map((m) => m.label)).toEqual(["110°", "x", "80°"]);
+    // Names and angles never overlap.
+    for (const m of g.marks) for (const l of g.labels) expect(m.x + m.width <= l.x || l.x + l.width <= m.x || m.y + m.height <= l.y || l.y + l.height <= m.y).toBe(true);
+    const pupil = renderSvg(e);
+    expect(pupil).toContain(">110°<");
+    expect(pupil).toContain(">x<");
+    expect(pupil).toMatch(/A5,5 0 0 1 /);
+    // The hidden sector's arc and angle print only on the answers copy, in pink.
+    expect(pupil).not.toContain(">80°<");
+    expect(renderSvg(forView(e, "answer", true))).toContain(`fill="${PINK}">80°<`);
+    // Absent marks draw exactly as before.
+    delete e.document.pie.angleMarks;
+    expect(renderSvg(e)).toBe(before);
+    e.document.pie = { radiusMm: 25, labels: "name", angleMarks: [{ category: 7 }] };
+    expect(pieLayout(e).issues.join(" ")).toMatch(/no category 8/);
+  });
+
+  it("a tiny sector's angle that cannot fit is an issue", () => {
+    const e = pie([["1", "show"], ["359", "show"]]);
+    e.document.pie = { radiusMm: 25, labels: "none", angleMarks: [{ category: 0 }] };
+    expect(pieLayout(e).issues.join(" ")).toMatch(/c1: the angle does not fit/);
+  });
+});
+
+describe("exam pie options", () => {
+  it("starts the first sector at a chosen angle and draws the starting radius there", () => {
+    const e = pie([["11", "show"], ["17", "show"], ["8", "show"]]);
+    e.document.pie = { radiusMm: 40, labels: "name", startAngle: 90 };
+    const g = pieLayout(e);
+    expect(g.issues).toEqual([]);
+    expect(g.sectors.map((s) => [s.start, s.end])).toEqual([[90, 200], [200, 370], [370, 450]]);
+    expect(g.edges.map((x) => x.angle)).toEqual([90, 200, 370]);
+    // The starting radius points right (3 o'clock).
+    expect(renderSvg(e)).toContain(`M${g.cx},${g.cy}L${g.cx + 40},${g.cy}`);
+    // Absent and 0 draw the same chart.
+    const zero = pie([["11", "show"], ["17", "show"], ["8", "show"]]);
+    const z = structuredClone(zero);
+    z.document.pie = { radiusMm: 40, labels: "name", startAngle: 0 };
+    expect(renderSvg(z)).toBe(renderSvg(zero));
+  });
+
+  it("an angle can print without its arc, and a 90° sector can carry a right-angle mark instead", () => {
+    const e = pie([["90", "show"], ["150", "show"], ["120", "show"]], ["A", "B", "C"]);
+    e.document.pie = { radiusMm: 40, labels: "name", angleMarks: [{ category: 0, right: true }, { category: 1, arc: false }, { category: 2 }] };
+    const g = pieLayout(e);
+    expect(g.issues).toEqual([]);
+    const svg = renderSvg(e);
+    expect((svg.match(/A5,5 /g) ?? []).length).toBe(1);
+    expect(svg).toContain(">150°<");
+    expect(svg).toContain(">120°<");
+    expect(svg).not.toContain(">90°<");
+    // The right-angle square's corners: 3.5 mm along each edge and the far corner between them.
+    expect(svg).toMatch(new RegExp(`<path d="M${g.cx},${g.cy - 3.5}L${g.cx + 3.5},${g.cy - 3.5}L${g.cx + 3.5},${g.cy}"`));
+    e.document.pie.angleMarks = [{ category: 1, right: true }];
+    expect(pieLayout(e).issues).toEqual(["B: a right-angle mark needs a 90° sector; this one is 150°."]);
+  });
+
+  it("a sector name over 16 characters prints on two lines; other kinds still refuse long labels", () => {
+    const e = pie([["3", "show"], ["5", "show"]], ["Science fiction books", "Crime"]);
+    const g = pieLayout(e);
+    expect(g.issues).toEqual([]);
+    expect(g.labels[0].lines).toEqual(["Science", "fiction books"]);
+    expect(g.labels[1].lines).toEqual(["Crime"]);
+    expect(parseFile(canonical(e)).document.categories[0]).toBe("Science fiction books");
+    const bar = structuredClone(e);
+    bar.document.kind = "bar";
+    expect(() => canonical(bar)).toThrow(/at most 16 characters/);
+  });
 });

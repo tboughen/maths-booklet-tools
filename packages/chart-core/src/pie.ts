@@ -36,6 +36,22 @@ export type Sector = {
 export type PieLabel = { category: number; lines: string[]; x: number; y: number; width: number; height: number; drawn: boolean; revealed: boolean };
 /** A sector edge, clockwise from 12 o'clock. Pink edges print only on answers copies. */
 export type Edge = { angle: number; revealed: boolean };
+/** An angle arc at the centre (radius arc) and its angle's box inside the sector. */
+export type AngleMark = { category: number; label: string; arc: number; start: number; end: number; x: number; y: number; width: number; height: number; drawn: boolean; revealed: boolean; arcShown: boolean; right: boolean };
+/** Radius of an angle arc at the centre, in millimetres. */
+const ARC = 5;
+/** Side of a right-angle mark at the centre: its far corner stays inside the angle arcs' clear zone. */
+const RIGHT = 3.5;
+/** Category names longer than this print on two lines, split at the space nearest the middle (J19 3H Q21). */
+const NAME_LINE = 16;
+function nameLines(name: string): string[] {
+  const t = name.trim();
+  if (t.length <= NAME_LINE) return [t];
+  const spaces = [...t].flatMap((c, i) => (c === " " ? [i] : []));
+  if (!spaces.length) return [t];
+  const at = spaces.reduce((a, b) => (Math.abs(b - t.length / 2) < Math.abs(a - t.length / 2) ? b : a));
+  return [t.slice(0, at).trim(), t.slice(at + 1).trim()];
+}
 
 const LINE_HEIGHT = FONT * 1.2;
 const GAP = 0.8;
@@ -111,7 +127,8 @@ export function pieLayout(e: Envelope) {
   /** Every value is a number and the total is positive, so the angles are known. */
   const valuesValid = !issues.length;
   const sectors: Sector[] = [];
-  let at = 0;
+  const start = settings.startAngle ?? 0;
+  let at = start;
   values.forEach((v, ci) => {
     const angle = total > 0 ? (360 * v) / total : 0,
       cell = s.values[ci];
@@ -122,7 +139,7 @@ export function pieLayout(e: Envelope) {
     notes.push("Some sector angles are not whole numbers, so pupils can draw them only to the nearest degree.");
   // A hidden sector with both edges printed on the pupil copy leaves pupils only a label to add.
   // Edges print beside drawn sectors; the starting radius (0° and 360°) always prints.
-  const printed = [0, 360, ...sectors.slice(0, -1).filter((x, i) => s.values[i].show === "show" || s.values[i + 1].show === "show").map((x) => x.end)];
+  const printed = [start, start + 360, ...sectors.slice(0, -1).filter((x, i) => s.values[i].show === "show" || s.values[i + 1].show === "show").map((x) => x.end)];
   const prints = (angle: number) => printed.some((a) => Math.abs(a - angle) < 1e-6);
   // One note for every such sector (STA-12), not one each.
   const labelOnly = sectors.flatMap((x, i) =>
@@ -135,7 +152,7 @@ export function pieLayout(e: Envelope) {
 
   // An edge prints in this view when a sector on either side is drawn. It is pink when neither
   // neighbour would be drawn on the pupil copy. The starting radius always prints in black.
-  const edges: Edge[] = [{ angle: 0, revealed: false }];
+  const edges: Edge[] = [{ angle: start, revealed: false }];
   const pupil = (x: Sector) => x.drawn && !x.revealed;
   sectors.slice(0, -1).forEach((x, i) => {
     const next = sectors[i + 1];
@@ -146,13 +163,58 @@ export function pieLayout(e: Envelope) {
     else edges.push({ angle: x.end, revealed: pink });
   });
 
+  // Angle arcs at the centre, each with its angle inside the sector, placed before the names so
+  // the names keep clear of them.
+  const marks: AngleMark[] = [];
+  for (const m of settings.angleMarks ?? []) {
+    const x = sectors[m.category];
+    if (!x) {
+      issues.push(`Angle mark ${m.category + 1}: there is no category ${m.category + 1}.`);
+      continue;
+    }
+    const span = x.end - x.start;
+    if (x.value <= 0 || span >= 360 - 1e-6) continue;
+    if (m.right) {
+      // A right-angle square in the corner of a 90° sector; no angle is written.
+      if (Math.abs(span - 90) > 1e-6) {
+        issues.push(`${d.categories[x.category] || `Category ${x.category + 1}`}: a right-angle mark needs a 90° sector; this one is ${round1(span)}°.`);
+        continue;
+      }
+      const pts = [polar(RIGHT, x.start), polar(RIGHT * Math.SQRT2, x.start + 45), polar(RIGHT, x.end), { x: 0, y: 0 }];
+      const bx = Math.min(...pts.map((q) => q.x)),
+        by = Math.min(...pts.map((q) => q.y));
+      marks.push({ category: x.category, label: "", arc: RIGHT, start: x.start, end: x.end, x: bx, y: by, width: Math.max(...pts.map((q) => q.x)) - bx, height: Math.max(...pts.map((q) => q.y)) - by, drawn: x.drawn, revealed: x.revealed, arcShown: false, right: true });
+      continue;
+    }
+    const label = m.label?.trim() || `${round1(span)}°`,
+      width = textWidth(label) + 0.6,
+      height = LINE_HEIGHT,
+      mid = (x.start + x.end) / 2,
+      arc = Math.min(ARC, r / 4);
+    let box: Box | null = null;
+    for (let at = arc + 1; at <= r - 1; at += 0.25) {
+      const u = polar(1, mid),
+        reach = Math.abs(u.x) * width * 0.5 + Math.abs(u.y) * height * 0.5,
+        p = polar(at + reach, mid),
+        b = { x: p.x - width / 2, y: p.y - height / 2, width, height };
+      if (nearest(b) >= arc + 0.6 && fits(b, r, x.start, x.end) && !marks.some((l) => overlaps(l, b))) {
+        box = b;
+        break;
+      }
+    }
+    if (!box) {
+      issues.push(`${d.categories[x.category] || `Category ${x.category + 1}`}: the angle does not fit inside its sector. Use a larger radius or a shorter angle label.`);
+      continue;
+    }
+    marks.push({ category: x.category, label, arc, start: x.start, end: x.end, ...box, drawn: x.drawn, revealed: x.revealed, arcShown: m.arc !== false, right: false });
+  }
   // Labels sit inside their sector when they fit, otherwise just outside the circle beside
   // its middle, without a leader line. Every label is placed (drawn or not) so the pupil and
   // answers copies are the same size.
   const labels: PieLabel[] = [];
   for (const x of sectors) {
     if (settings.labels === "none" || x.value <= 0) continue;
-    const lines = [d.categories[x.category]].filter((l) => l.trim());
+    const lines = nameLines(d.categories[x.category]).filter((l) => l.trim());
     const angle = x.end - x.start;
     if (settings.labels === "name-angle") lines.push(`${round1(angle)}°`);
     if (settings.labels === "name-percent") lines.push(`${round1((x.value / total) * 100)}%`);
@@ -164,7 +226,7 @@ export function pieLayout(e: Envelope) {
     for (const f of [0.6, 0.5, 0.7, 0.4, 0.78, 0.3]) {
       const p = polar(r * f, mid),
         b = { x: p.x - width / 2, y: p.y - height / 2, width, height };
-      if (fits(b, r, x.start, x.end) && !labels.some((l) => overlaps(l, b))) {
+      if (fits(b, r, x.start, x.end) && !labels.some((l) => overlaps(l, b)) && (!marks.length || (!marks.some((l) => overlaps(l, b)) && nearest(b) >= ARC + 0.6))) {
         box = b;
         break;
       }
@@ -201,7 +263,7 @@ export function pieLayout(e: Envelope) {
     bottom = Math.max(r, ...labels.map((l) => l.y + l.height));
   const cx = MARGIN - left,
     cy = MARGIN - top;
-  for (const l of labels) {
+  for (const l of [...labels, ...marks]) {
     l.x += cx;
     l.y += cy;
   }
@@ -218,7 +280,7 @@ export function pieLayout(e: Envelope) {
     const p = polar(r * 0.6, (x.start + x.end) / 2);
     return { series: 0, category: x.category, x: cx + p.x - 3, y: cy + p.y - 3, width: 6, height: 6 };
   });
-  return { width, height, cx, cy, r, total, valuesValid, sectors, edges, labels, targets, issues, notes };
+  return { width, height, cx, cy, r, total, valuesValid, sectors, edges, labels, marks, targets, issues, notes };
 }
 
 export function pieSvg(e: Envelope): string {
@@ -235,6 +297,25 @@ export function pieSvg(e: Envelope): string {
   out.push(`<path d="${black.map((x) => ray(x.angle)).join("")}" stroke="black" stroke-width="0.35" fill="none"/>`);
   if (pink.length)
     out.push(`<path d="${pink.map((x) => ray(x.angle)).join("")}" stroke="${CHART_ANSWER_COLOUR}" stroke-width="0.35" fill="none"/>`);
+  for (const m of g.marks) {
+    if (!m.drawn) continue;
+    const ink = m.revealed ? CHART_ANSWER_COLOUR : "black",
+      a = polar(m.arc, m.start),
+      b = polar(m.arc, m.end);
+    if (m.right) {
+      const c = polar(RIGHT * Math.SQRT2, m.start + 45);
+      out.push(`<path d="M${n(g.cx + a.x)},${n(g.cy + a.y)}L${n(g.cx + c.x)},${n(g.cy + c.y)}L${n(g.cx + b.x)},${n(g.cy + b.y)}" stroke="${ink}" stroke-width="0.3" fill="none"/>`);
+      continue;
+    }
+    if (m.arcShown)
+      out.push(
+        `<path d="M${n(g.cx + a.x)},${n(g.cy + a.y)}A${n(m.arc)},${n(m.arc)} 0 ${m.end - m.start > 180 ? 1 : 0} 1 ${n(g.cx + b.x)},${n(g.cy + b.y)}" stroke="${ink}" stroke-width="0.3" fill="none"/>`,
+      );
+    out.push(
+      // A letter for an unknown angle is a maths letter, in italics.
+      text(m.label, m.x + m.width / 2, m.y + FONT * 0.92, "middle", ink).replace(/^<text /, /^[A-Za-z]$/.test(m.label) ? `<text font-style="italic" ` : "<text "),
+    );
+  }
   for (const l of g.labels) {
     if (!l.drawn) continue;
     l.lines.forEach((line, i) =>

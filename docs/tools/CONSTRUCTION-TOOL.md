@@ -73,6 +73,19 @@ area; `caption` prints in a box underneath ("Scale: 1 cm represents 4 km."), as 
   answers copy. Labels also have `show`/`hidden`, so a given segment can keep its length as a hidden answer. Blank
   (empty shown label) and hidden stay distinct.
 
+## Exam options (22 December 2026)
+
+All optional; a drawing without them is saved and drawn as before. The map family takes the same fields.
+
+- Segment `arrow`: `start`, `end` or `both` draws filled arrowheads at the drawn ends (after any extension), as for a
+  ray or a direction; absent means none. Connector: `arrow` in `add_object` and `set_object` (`none` removes it).
+- Polygon `fill: true` shades the shape 25% grey (#bfbfbf) under its outline. Connector: `fill` (false removes it).
+- Point `upright: true` prints its label upright (roman), for a word such as "Port" beside italic letters (June 2019
+  3H Q22). Connector: `upright` on a point in `add_point` and `set_point`.
+- North `letterAt`: `left` or `right` puts the letter N beside the arrow's tip instead of above it (June 2022).
+  Connector: `letterAt` (`above` restores the default).
+- Lines, arcs and points shown only on the answers copy were already possible: `answer: true` (role `answer`).
+
 ## Explicit actions only
 
 Nothing is constructed, measured or shaded implicitly. The helpers add one group each (removable as a group) and

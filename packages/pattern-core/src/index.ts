@@ -76,6 +76,16 @@ export const growingSchema = z
     paper: z.enum(["grid", "dots", "none"]),
     /** "Pattern number" (the default, as Edexcel), or another word, or nothing. */
     caption: z.string().max(24),
+    /** Every "draw" pattern's paper as a fixed grid of columns × rows cells, as exam papers print a 12 × 7 grid for
+     * "draw pattern number 4" (Mock Set 8, Jun 2022). The answer sits in the middle of it. Omitted: the answer's own
+     * size plus a cell all round. */
+    drawGrid: z.object({ columns: z.number().int().min(2).max(40), rows: z.number().int().min(2).max(30) }).strict().optional(),
+    /** The space between neighbouring patterns in a row, in mm (Nov 2017 3F Q18 spaces a growing row widely).
+     * Omitted: 10 mm. */
+    gapMm: z.number().min(2).max(60).optional(),
+    /** Hexagons with flat tops in columns sharing their sloping sides; odd columns sit half a hexagon lower
+     * (Nov 2025 3F Q9). Cell x is the column, y the place in it. Omitted: pointed tops in rows. */
+    hexagons: z.literal("flat").optional(),
   })
   .strict();
 export const shapeSchema = z.object({ shape: z.enum(SHAPES), fill: z.enum(FILLS) }).strict();
@@ -188,6 +198,17 @@ export function validate(input: unknown): Envelope {
       if (c.length > MAX_CELLS) throw Error(`Pattern number ${s.n} has ${c.length} tiles; at most ${MAX_CELLS} print.`);
     }
     p.caption = p.caption.trim();
+    if (p.hexagons && p.tile !== "hexagon") throw Error("Flat hexagons need the hexagon tile.");
+    if (p.drawGrid) {
+      const W = p.drawGrid.columns * p.cellMm,
+        H = p.drawGrid.rows * p.cellMm;
+      for (const st of p.steps) {
+        if (st.state !== "draw") continue;
+        const z = patternSize(p, st.n);
+        if (z.w > W + 1e-6 || z.h > H + 1e-6)
+          throw Error(`Pattern number ${st.n} does not fit a ${p.drawGrid.columns} × ${p.drawGrid.rows} grid: use a larger grid.`);
+      }
+    }
   } else {
     if (new Set(p.gaps).size !== p.gaps.length) throw Error("Each gap appears once.");
     if (p.gaps.some((g) => g >= p.length)) throw Error(`Gaps are places 0 to ${p.length - 1}.`);
@@ -293,7 +314,7 @@ const LINE = 0.35;
 /** A repeating pattern's answer shapes: outlined in the answer colour, heavy enough to show round a black shape. */
 const ANSWER_LINE = 0.7;
 const MARGIN = 1;
-const GAP = 10;
+const DEFAULT_GAP = 10;
 const CAPTION_ROW = FONT * 2;
 type Pt = [number, number];
 const path = (pts: Pt[]) => `M${pts.map((p) => `${num(p[0])} ${num(p[1])}`).join("L")}Z`;
@@ -309,10 +330,18 @@ function bounds(cells: Cell[]) {
  * 1.5 R apart (R = s / sqrt 3) and odd rows sit half a hexagon to the right, so rows nest like a honeycomb.
  */
 const hexR = (s: number) => s / Math.sqrt(3);
+/** True when a flat-topped pattern mixes odd and even columns, so odd columns drop half a hexagon. */
+const mixedColumns = (cells: Cell[]) => cells.some((c) => Math.abs(c.x) % 2 === 1) && cells.some((c) => Math.abs(c.x) % 2 === 0);
 function patternSize(p: Growing, n: number) {
   const cells = cellsOf(p.rule, n),
     b = bounds(cells),
     s = p.cellMm;
+  if (p.tile === "hexagon" && p.hexagons === "flat") {
+    // Flat tops: a hexagon is s tall (side to side) and 2R wide; columns are 1.5 R apart.
+    const w = (b.x1 - b.x0 - 1) * 1.5 * hexR(s) + 2 * hexR(s),
+      h = (b.y1 - b.y0) * s + (mixedColumns(cells) ? s / 2 : 0);
+    return { w, h, cells, b };
+  }
   if (p.tile === "hexagon") {
     const odd = cells.some((c) => Math.abs(c.y) % 2 === 1) && cells.some((c) => Math.abs(c.y) % 2 === 0);
     const w = (b.x1 - b.x0) * s + (odd ? s / 2 : 0),
@@ -348,7 +377,13 @@ function patternSvg(p: Growing, n: number, ink: string, answer: boolean): string
     if (p.tile === "square") out.push(`<rect x="${num(X(c.x))}" y="${num(Y(c.y))}" width="${num(s)}" height="${num(s)}" fill="${fill(c.shade)}"${op(c.shade)} stroke="${ink}" stroke-width="${LINE}"/>`);
     else if (p.tile === "dot") out.push(`<circle cx="${num(X(c.x) + s / 2)}" cy="${num(Y(c.y) + s / 2)}" r="${num(s * 0.18)}" fill="${ink}"/>`);
     else if (p.tile === "counter") out.push(`<circle cx="${num(X(c.x) + s / 2)}" cy="${num(Y(c.y) + s / 2)}" r="${num(s * 0.42)}" fill="${fill(c.shade)}"${op(c.shade)} stroke="${ink}" stroke-width="${LINE}"/>`);
-    else {
+    else if (p.hexagons === "flat") {
+      const drop = mixedColumns(cells) && Math.abs(c.x) % 2 === 1 ? s / 2 : 0;
+      const cx = (c.x - b.x0) * 1.5 * hexR(s) + hexR(s),
+        cy = (b.y1 - 1 - c.y) * s + drop + s / 2;
+      const pts: Pt[] = Array.from({ length: 6 }, (_, k) => [cx + hexR(s) * Math.cos((Math.PI / 3) * k), cy + hexR(s) * Math.sin((Math.PI / 3) * k)]);
+      out.push(`<path d="${path(pts)}" fill="${fill(c.shade)}"${op(c.shade)} stroke="${ink}" stroke-width="${LINE}" stroke-linejoin="round"/>`);
+    } else {
       // Odd rows sit half a hexagon right, only when the pattern mixes odd and even rows.
       const mixed = cells.some((d) => Math.abs(d.y) % 2 === 1) && cells.some((d) => Math.abs(d.y) % 2 === 0);
       const cx = (c.x - b.x0) * s + (mixed && Math.abs(c.y) % 2 === 1 ? s / 2 : 0) + s / 2,
@@ -413,9 +448,11 @@ export function layout(e: Envelope) {
   const sizes = p.steps.map((st) => {
     const z = patternSize(p, st.n);
     // A "draw" pattern's paper is its answer plus a cell all round, so pupils have room and both copies match.
+    if (st.state === "draw" && p.drawGrid) return { w: p.drawGrid.columns * p.cellMm, h: p.drawGrid.rows * p.cellMm };
     return st.state === "draw" ? { w: z.w + 2 * p.cellMm, h: z.h + 2 * p.cellMm } : { w: z.w, h: z.h };
   });
-  const captioned = !!p.caption;
+  const captioned = !!p.caption,
+    GAP = p.gapMm ?? DEFAULT_GAP;
   // Rows wrap at the page width; patterns in a row stand on one base line, as on the paper.
   const rows: number[][] = [];
   let row: number[] = [],
@@ -463,6 +500,14 @@ export function warnings(e: Envelope): string[] {
   return out;
 }
 
+/** Where a "draw" pattern's answer sits on its paper: a cell in from the corner, or in the middle of a fixed grid,
+ * moved to whole cells so square tiles land on the grid lines. */
+function answerOffset(p: Growing, pl: Placed) {
+  if (!p.drawGrid) return { x: p.cellMm, y: p.cellMm };
+  const z = patternSize(p, pl.n),
+    s = p.cellMm;
+  return { x: Math.floor((pl.w - z.w) / 2 / s + 1e-9) * s, y: Math.floor((pl.h - z.h) / 2 / s + 1e-9) * s };
+}
 export function renderSvg(e: Envelope): string {
   const p = e.document.pattern,
     g = layout(e),
@@ -488,7 +533,8 @@ export function renderSvg(e: Envelope): string {
       const cx = pl.x + pl.w / 2;
       if (pl.state === "draw") {
         out.push(`<g transform="translate(${num(pl.x)} ${num(pl.y)})">${paperSvg(p, pl.w, pl.h)}</g>`);
-        if (marked) out.push(`<g transform="translate(${num(pl.x + p.cellMm)} ${num(pl.y + p.cellMm)})">${patternSvg(p, pl.n, ANSWER_COLOUR, true)}</g>`);
+        const at = answerOffset(p, pl);
+        if (marked) out.push(`<g transform="translate(${num(pl.x + at.x)} ${num(pl.y + at.y)})">${patternSvg(p, pl.n, ANSWER_COLOUR, true)}</g>`);
       } else out.push(`<g transform="translate(${num(pl.x)} ${num(pl.y)})">${patternSvg(p, pl.n, "black", false)}</g>`);
       if (p.caption) out.push(`<text x="${num(cx)}" y="${num(pl.captionY)}" font-family="${FAMILY}" font-size="${num(FONT)}" text-anchor="middle" fill="black">${escText(`${p.caption} ${pl.n}`)}</text>`);
     }

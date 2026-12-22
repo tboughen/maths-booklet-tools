@@ -43,7 +43,7 @@ digits). Coordinates are mm with y up, within 150 mm of the origin.
 - `angles` (up to 40): `{id, at, from, to, label, mark, shade}`. The angle sweeps anticlockwise from the arm to `from`
   to the arm to `to` (swap them for the other side). `mark` is none, a single, double or triple arc (matching angles in
   similar shapes), or a right-angle square. `shade` greys the sector.
-- `fills` (up to 8): grey regions through points in order, drawn under every line.
+- `fills` (up to 8): grey regions through up to 40 points in order, drawn under every line; `holes` cuts circles out.
 - `captions` (up to 8): free text such as "Triangle A", optionally bold.
 - `notToScale` ("Diagram NOT accurately drawn", on by default), and the U111 overrides `fontPt` (10 to 14, 11 not saved)
   and `lines` (bold only saved).
@@ -88,8 +88,59 @@ operations merge into an existing object with the same id. Every set operation a
 `remove`, and the result is checked once, so objects can arrive in any order. `remove` refuses a point or circle that
 other objects are built on, naming them (the editor instead removes them too, with a message and Undo).
 
+## Exam diagram features (22 December 2026)
+
+Added so exam records can redraw Edexcel diagrams faithfully. Every field is optional; a figure without them saves
+and prints exactly as before (empty lists and default values are never saved). Connector only for now: the editor
+keeps these objects and prints them, but has no controls for them yet, and deleting a point in the editor does not
+yet remove the dimension lines, arcs, regions or curves built on it (`dependents` lists them).
+
+- Dimension lines, `dimensions` (up to 16): `{id, a, b, label, heads?, offset?, inline?, side?}`. A 0.26 mm line
+  with filled 2.5 mm arrowheads (`heads` a, b or both, the default). `offset` (mm, positive to the left looking from
+  a to b, up to 60) moves it beside the points, with thin extension lines that leave a 1 mm gap at the figure and run
+  1.5 mm past the line. The label goes beside the line, away from the figure (or on `side`); `inline` puts it in a
+  gap in the middle of the line. Labels take the five states, so a hidden length prints only on the answers copy.
+  Example: `{id:"w", a:"a", b:"b", offset:-8, label:{text:"12 cm"}}`.
+- Arrowheads on ordinary lines: a segment's `heads` (a, b or both) puts filled heads on its drawn ends, pointing
+  outwards; the line stops inside the head.
+- Arcs, `arcs` (up to 12): `{id, centre, from, to, r?, style?, weight?}`, anticlockwise from the direction of
+  `from` to the direction of `to`; `r` left out passes through `from`. A semicircle is centre O from B to A.
+- Regions, `regions` (up to 8): 25% grey (#bfbfbf), no outline, under every line. `boundary` lists points in order;
+  an `{arc: centre, cw?}` step between two points follows the circle round that centre (anticlockwise unless `cw`).
+  The circular segment between chord PQ and its arc is `["p", {arc:"o"}, "q"]`; a sector `["o", "a", {arc:"o"}, "b"]`.
+  `circle` shades a whole circle instead. An arc step between points at different distances from its centre is
+  refused. Hatching is not offered.
+- Holes: `holes` (circle ids) on a fill or a region leaves those circles white (even-odd fill): a plate with a hole,
+  a ring between two circles.
+- Regular polygons: the connector's `regular` spec list and `add_regular` operation
+  (`{id (up to 5 characters), centre:{x,y}, sides 3-20, r or side, rotate?, names?, style?}`) add free points
+  id1..idN and sides ide1..ideN, so the polygon edits and prints as an ordinary one. Unturned, its bottom side is
+  level (corner 1 bottom left, anticlockwise). `regularCorners` in the core gives the corners.
+- Curves, `curves` (up to 8): `{id, points, closed?, style?, weight?}`, a smooth curve through the points (the Graph
+  tool's Catmull-Rom curve, `smoothCurveSegments` from graph-core).
+- Line weight: `weight: "bold"` on a segment, arc or curve draws it 0.52 mm (twice the ordinary line), solid or
+  dashed. Dashed and dotted per line were already there (`style`).
+- Angles: `radius` (3 to 40 mm) gives a larger arc (shading then reaches the arc); `inside: true` puts the label
+  between the vertex and the arc, the nearest clear place to the arc (a teacher note says when it cannot fit, and it
+  prints outside as before); `degree: false` prints the label as typed, without the degree sign (x, 2y).
+- Tick position: a segment's `tickAt` (0 to 1 along a to b; 0.5 is the middle) moves its equal-side ticks. A tick at a
+  point on a side was already there (`show: "tick"`).
+- Polygons with many corners: a fill takes up to 80 points (was 12, then 40); a figure takes 80 points and 120 sides,
+  and the connector up to 10 regular polygons, so a ring of eight octagons (June 2023 2H Q24) fits.
+
+### Exam features, batch 2 (22 December 2026)
+
+- Ticks on a circle: a point with `show: "tick"` that is on no side but lies on a circle (or an arc) gets its tick
+  across the curve, along the radius (November 2017 2H Q3). Before, it printed no tick, with a note.
+- Fixed angle label place: an angle's `labelAt: {deg?, mm}` puts the label's middle `mm` from the vertex in direction
+  `deg` (anticlockwise from the right); without `deg` it goes on the bisector, so `{mm: 4}` sits the label near the
+  vertex. It is kept even when it touches a line, with a teacher note. The connector clears it with `"auto"`.
+- Inside labels with no radius: `inside: true` without a `radius` grows the arc (up to 30 mm) until the label fits
+  between it and the vertex, and the arc and shading are drawn at that radius. With a `radius`, nothing changes.
+- Ticks and arrows on one side: equal-side ticks on a side that also has parallel arrows move back towards a, 1.2 mm
+  clear of the arrows (November 2023 2F Q19); before, they printed on top of each other. `tickAt` still places them.
+
 ## Not yet supported
 
-Arcs of circles other than whole circles (semicircles drawn as part of a figure), curved region fills, labels on
-circles and arcs, dimension lines with arrows, 3D solids (the next family), and dragging points placed where lines
-meet (edit their lines instead).
+Labels on circles and arcs, hatched shading, editor controls for the December 2026 exam features, 3D solids (the
+next family), and dragging points placed where lines meet (edit their lines instead).

@@ -157,4 +157,16 @@ describe("function machines", () => {
     expect(e.document.machines[0].end).toEqual({ text: "", show: "omit" });
     expect(dots(fm.renderSvg(e))).toBe(dots(fm.renderSvg(fm.setSlot(e, id, "end", { show: "show" }))) - 1);
   });
+
+  it("prints a sign before a box's pupil blank, and the saved operation on the answers copy", async () => {
+    const plain = io.create({ spec: { start: "4", ops: ["", "− 3"], end: "17" } });
+    const e = io.create({ spec: { start: "4", ops: [{ text: "", sign: "×" }, "− 3"], end: "17" } });
+    expect(e.document.machines[0].steps[0].sign).toBe("×");
+    const svg = fm.renderSvg(e);
+    expect(svg).toContain("×");
+    expect(fm.renderSvg(plain)).not.toContain("×");
+    const back = await io.revise({ envelope: e, baseHash: await fm.hash(e), operations: [{ op: "set_item", machineId: "m1", slot: "op:0", sign: "none" }] });
+    expect(fm.canonical(back)).toBe(fm.canonical(plain));
+  });
 });
+

@@ -23,6 +23,7 @@ const dimInput = z
     offset: z.number().finite().min(-40).max(40).optional(),
     gap: z.boolean().optional(),
     side: z.enum(core.SIDES).optional(),
+    heads: z.enum(core.HEADS).optional(),
     label: labelInput.optional(),
   })
   .strict();
@@ -45,9 +46,9 @@ export const specSchema = z
     example: z.enum(exampleIds).optional().describe("A starting drawing redrawn from a Question Bank question; revise the result to change it."),
     solids: z.array(core.solidSchema).min(1).max(core.LIMITS.solids).optional().describe("The solids (prism, pyramid, cylinder, cone, sphere, hemisphere), each with an id of 1-3 letters that names its corners and centres."),
     points: z.array(pointInput).max(core.LIMITS.points).optional().describe("Extra points: {id, place: at {x,y,z} | along {a,b,t} | rim {solid, end, deg}}."),
-    names: z.array(core.nameSchema).max(40).optional().describe("Letters printed beside points: {id, text} such as {id:'p1', text:'A'}."),
+    names: z.array(core.nameSchema).max(40).optional().describe("Letters beside points: {id, text, bold?, side?} such as {id:'p1', text:'A'}; side centre puts a letter on an 'at' point."),
     lines: z.array(lineInput).max(core.LIMITS.lines).optional().describe("Extra lines between points (diagonals, heights, radii): {id, a, b, style?}."),
-    dims: z.array(dimInput).max(core.LIMITS.dims).optional().describe("Lengths: {id, a, b, label, kind beside|arrow, offset?, gap?, side?}."),
+    dims: z.array(dimInput).max(core.LIMITS.dims).optional().describe("Lengths: {id, a, b, label, kind beside|arrow, offset?, gap?, side?, heads? both|a|b}."),
     angles: z.array(angleInput).max(core.LIMITS.angles).optional().describe("Marked angles: {id, at, from, to, mark arc|right|none, label}."),
     settings: settings.optional().describe("view (oblique or turned), hidden (dashed or none), notToScale, fontPt (10-14), lines (normal or bold)."),
   })
@@ -99,7 +100,11 @@ const setLine = (d: Doc, l: z.infer<typeof lineInput>) =>
 const setDim = (d: Doc, m: z.infer<typeof dimInput>) =>
   upsert(d.dims, m, (b) => {
     const base = b ?? core.dim(m.id, need(m.a, `length (${m.id}: a)`), need(m.b, `length (${m.id}: b)`), core.label());
-    return { ...base, a: m.a ?? base.a, b: m.b ?? base.b, kind: m.kind ?? base.kind, offset: m.offset ?? base.offset, gap: m.gap ?? base.gap, side: m.side ?? base.side, label: toLabel(m.label, base.label) };
+    const next: core.Dim = { ...base, a: m.a ?? base.a, b: m.b ?? base.b, kind: m.kind ?? base.kind, offset: m.offset ?? base.offset, gap: m.gap ?? base.gap, side: m.side ?? base.side, label: toLabel(m.label, base.label) };
+    // Both heads is the standard arrow, saved by leaving heads out.
+    if (m.heads === "both") delete next.heads;
+    else if (m.heads) next.heads = m.heads;
+    return next;
   });
 const setAngle = (d: Doc, a: z.infer<typeof angleInput>) =>
   upsert(d.angles, a, (b) => {

@@ -20,6 +20,27 @@ export const pieSchema = z
   .object({
     radiusMm: z.number().int().min(PIE_RADIUS.minimum).max(PIE_RADIUS.maximum),
     labels: z.enum(pieLabelChoices),
+    /** Angle arcs at the centre: a small arc in each listed sector with its angle written inside the
+     * sector, apart from the sector names. label replaces the worked angle (e.g. "x" or "?"). Absent
+     * means none. A sector left for pupils draws its arc only on answers copies, in pink. */
+    angleMarks: z
+      .array(
+        z
+          .object({
+            category: z.number().int().min(0).max(11),
+            label: z.string().max(8).refine((t) => ![...t].some((c) => c.charCodeAt(0) < 32 || c === "<" || c === ">"), "Use ordinary text without markup.").optional(),
+            /** false prints the angle without its arc (N19). Absent means the arc prints. */
+            arc: z.boolean().optional(),
+            /** A right-angle square at the centre instead of the arc and angle, for a 90° sector (N17 2F Q5). */
+            right: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .max(12)
+      .optional(),
+    /** Where the first sector starts, in whole degrees clockwise from 12 o'clock (N25 3F Q6). The
+     * starting radius is drawn there. Absent means 0, straight up. */
+    startAngle: z.number().int().min(0).max(359).optional(),
   })
   .strict();
 export type PieSettings = z.infer<typeof pieSchema>;
@@ -27,11 +48,14 @@ export type PieSettings = z.infer<typeof pieSchema>;
 export const PIE_DEFAULTS: PieSettings = { radiusMm: PIE_RADIUS.standard, labels: "name" };
 export const pieOf = (d: { pie?: PieSettings }): PieSettings => d.pie ?? PIE_DEFAULTS;
 
-/** Pictogram symbols. Parts are exact: a sector of a circle, or the left part of a square drawn
- * open on its right, as Edexcel prints them. */
-export const symbolChoices = ["circle", "square"] as const;
+/** Pictogram symbols. Parts are exact: a sector of a circle, the left part of a square (a closed
+ * rectangle), or whole small squares of a square divided 2 by 2 (a quarter is one small square). */
+export const symbolChoices = ["circle", "square", "grid", "quartered"] as const;
 export type PictogramSymbol = (typeof symbolChoices)[number];
-export const symbolNames: Record<PictogramSymbol, string> = { circle: "Circle", square: "Square" };
+export const symbolNames: Record<PictogramSymbol, string> = { circle: "Circle", square: "Square", grid: "Square in quarters", quartered: "Circle in quarters" };
+/** The quarters of a symbol, for part symbols that show chosen quarters. */
+export const quarterNames = ["top-left", "top-right", "bottom-right", "bottom-left"] as const;
+export type QuarterName = (typeof quarterNames)[number];
 export const SYMBOL_MM = { minimum: 6, maximum: 14, standard: 10 } as const;
 export const MAX_SYMBOLS = 20;
 export const pictogramSchema = z
@@ -45,6 +69,17 @@ export const pictogramSchema = z
       .string()
       .max(24)
       .refine((s) => ![...s].some((c) => c.charCodeAt(0) < 32 || c === "<" || c === ">"), "Use ordinary text without markup."),
+    /** An empty key box: pupils copy only "Key:" and draw the symbol and its value themselves. Answers
+     * copies print the whole key. Absent means the key prints as `key.show` says. */
+    emptyKey: z.boolean().optional(),
+    /** Which quarters a row's part symbol shows (N23 3F Q6, N18 1F Q7): one entry per category
+     * whose value needs a quarter, a half or three quarters of a symbol; as many quarters as the
+     * part needs. Absent means the usual parts (a circle's anticlockwise from 12 o'clock, a square's
+     * left part). */
+    parts: z
+      .array(z.object({ category: z.number().int().min(0).max(11), quarters: z.array(z.enum(quarterNames)).min(1).max(3) }).strict())
+      .max(12)
+      .optional(),
   })
   .strict();
 export type PictogramSettings = z.infer<typeof pictogramSchema>;
@@ -101,6 +136,9 @@ export const scatterSchema = z
     readings: z.array(z.object({ axis: z.enum(["x", "y"]), value: z.string().max(12), show: shown }).strict()).max(MAX_READINGS),
     /** A table of the points' values above the graph, as the papers print the data to plot. */
     table: z.enum(scatterTableChoices),
+    /** On a fine grid, the lines at every whole unit drawn darker than the other small squares'
+     * lines, as on graph paper numbered in fives or tens (J23 1H Q6). Absent means one weight. */
+    unitLines: z.boolean().optional(),
   })
   .strict();
 export type ScatterSettings = z.infer<typeof scatterSchema>;
@@ -134,7 +172,7 @@ export const markToPlot = (c: object) => void TO_PLOT.add(c);
 export const toPlot = (c: object) => TO_PLOT.has(c);
 /** A pictogram whose key value is hidden for pupils to complete. */
 export const pictogramKeyHidden = (d: { kind: string; pictogram?: PictogramSettings }) =>
-  d.kind === "pictogram" && d.pictogram?.key.show === "hidden";
+  d.kind === "pictogram" && (d.pictogram?.key.show === "hidden" || !!d.pictogram?.emptyKey);
 /** The note every single-set kind gives when other data sets exist. */
 export const singleSetNote = (name: string) =>
   `A ${name.toLowerCase()} draws only the first data set. The other data sets are kept for dual and composite bar charts.`;
@@ -159,6 +197,8 @@ export const textWidth = (text: string, font = FONT) =>
 export const n = (v: number) => String(Math.round(v * 1000) / 1000);
 export const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Axis titles in bold when the document asks for them (boldTitles). */
+export const boldTitle = (svg: string, on: boolean | undefined) => (on ? svg.replace(/<text /g, `<text font-weight="bold" `) : svg);
 export const text = (t: string, x: number, y: number, anchor = "middle", fill = "black") =>
   `<text x="${n(x)}" y="${n(y)}" text-anchor="${anchor}" font-family="STIX Two Text,STIX Two Math,serif" font-size="${n(FONT)}" fill="${fill}">${esc(t)}</text>`;
 
@@ -227,7 +267,15 @@ export const groupedSchema = z
     table: z.enum(groupedTableChoices),
     /** The table to the right of the graph instead of above it, for a shorter worksheet card. */
     tableBeside: z.boolean(),
-    histogram: z.object({ yAxis: paperAxisSchema, fill: z.enum(histogramFillChoices) }).strict(),
+    histogram: z
+      .object({
+        yAxis: paperAxisSchema,
+        fill: z.enum(histogramFillChoices),
+        /** An unnumbered frequency density axis (N23 2H Q15, N18 3H Q17): no numbers or tick marks on
+         * the vertical axis, so pupils work out its scale from a bar. Absent means numbered. */
+        numbersHidden: z.boolean().optional(),
+      })
+      .strict(),
     polygon: z
       .object({
         yAxis: paperAxisSchema,
@@ -251,6 +299,10 @@ export const groupedSchema = z
         crosses: z.boolean(),
         /** Dashed guides from a value on one axis to the curve and across (or down) to the other. */
         readings: z.array(z.object({ axis: z.enum(["x", "y"]), value: z.string().max(12), show: shown }).strict()).max(MAX_GROUPED_READINGS),
+        /** A smooth curve that leaves its first point flat (start), comes into its last point flat
+         * (end), or both, as hand-drawn S-shaped curves do (N17 3H Q11). Absent means the usual
+         * monotone curve. Straight lines ignore it. */
+        flat: z.enum(["start", "end", "both"]).optional(),
       })
       .strict(),
   })
@@ -364,8 +416,9 @@ export const stemKeyNames: Record<(typeof stemKeyChoices)[number], string> = { s
 export const stemleafSchema = z
   .object({
     rows: z.array(stemRowSchema).min(1).max(MAX_STEM_ROWS),
-    /** "Key: 1 | 2 represents 12 points" */
-    key: z.object({ stem: plain(6), leaf: plain(1), represents: plain(32), show: z.enum(stemKeyChoices) }).strict(),
+    /** "Key: 1 | 2 represents 12 points". answersOnly with show "hidden": the pupil copy prints no
+     * key box at all (pupils write their own key, J18 3F Q14); answers copies print the key. */
+    key: z.object({ stem: plain(6), leaf: plain(1), represents: plain(32), show: z.enum(stemKeyChoices), answersOnly: z.boolean().optional() }).strict(),
     /** Width of the leaves column, in millimetres. */
     leafMm: z.number().int().min(STEM_LEAF_MM.minimum).max(STEM_LEAF_MM.maximum),
   })
@@ -432,6 +485,12 @@ export const timeseriesSchema = z
     /** A second time series on the same axes, drawn dashed, with a key naming both. */
     second: z.boolean(),
     names: z.array(plain(24)).length(2),
+    /** Deliberately uneven scale for "what is misleading" questions (J19 3H Q4): the numbers printed
+     * instead of the even ones, bottom to top, one per vertical axis step. Values are still placed
+     * on the even scale. Absent means the true scale. */
+    wrongScale: z.array(plain(12)).max(41).optional(),
+    /** false leaves out the tick marks under the times (J19 3F Q27). Absent means a tick at each time. */
+    timeTicks: z.boolean().optional(),
   })
   .strict();
 export type TimeseriesSettings = z.infer<typeof timeseriesSchema>;

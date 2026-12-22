@@ -1265,6 +1265,98 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - geometry figures: figures-vector-parallelogram: added
 - geometry figures: figures-vector-parallelogram (worked): added
 
+## 2026-12-22: Exam parity: closed part squares in pictograms; cone-sculpture slant-height arrow 8 mm from its edge
+
+- 3D solids: solids-cone-sculpture: json 4118530d46bfbb51 -> b1e3eb5dce738bed
+- 3D solids: solids-cone-sculpture: svg 36649a263e436fdc -> 5f44b69b28e6ae5c
+- 3D solids: solids-cone-sculpture: mm 72x114.3 -> 72x115.2
+- 3D solids: solids-cone-sculpture: png600 1701x2700 -> 1701x2721
+- 3D solids: solids-cone-sculpture: pixels ca19400314674626 -> 36c13faf53ffc2cd
+- 3D solids: solids-cone-sculpture (worked): json 4118530d46bfbb51 -> b1e3eb5dce738bed
+- 3D solids: solids-cone-sculpture (worked): svg 36649a263e436fdc -> 5f44b69b28e6ae5c
+- 3D solids: solids-cone-sculpture (worked): mm 72x114.3 -> 72x115.2
+- 3D solids: solids-cone-sculpture (worked): png600 1701x2700 -> 1701x2721
+- 3D solids: solids-cone-sculpture (worked): pixels ca19400314674626 -> 36c13faf53ffc2cd
+- charts: chart-pictogram-pictures: svg a98a8b00bfe225f0 -> 553c1ba23690c271
+- charts: chart-pictogram-pictures: pixels 633e6a1ee5958d3e -> 3730574fdbd80886
+- charts: chart-pictogram-pictures (worked): svg 1e2f3add5421580a -> 6ad9410fe1fbfcca
+- charts: chart-pictogram-pictures (worked): pixels cc641a11718967a5 -> 56fefc8e246173a5
+
+## 2026-12-22: Area tool: curved edges print as true circular arcs instead of straight pieces (reported bug: sector arcs printed faceted); straight-sided shapes unchanged
+
+- area and perimeter: area-circle: svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-circle: pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-circle (worked): svg 6913f4f22560894b -> d7a72b5dc4b16223
+- area and perimeter: area-circle (worked): pixels 8856c9c09bbf871d -> 9321c9e26af7477c
+- area and perimeter: area-plain-circle: svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-plain-circle: pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-plain-circle (worked): svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-plain-circle (worked): pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-plain-quarter: svg 671c63e7e06aa084 -> 29bec37a0ac2d30f
+- area and perimeter: area-plain-quarter: pixels ebafc3b797e228d4 -> bcd5d3d748775b09
+- area and perimeter: area-plain-quarter (worked): svg 671c63e7e06aa084 -> 29bec37a0ac2d30f
+- area and perimeter: area-plain-quarter (worked): pixels ebafc3b797e228d4 -> bcd5d3d748775b09
+- area and perimeter: area-plain-rectangle-cut: svg 07634c02e1d6191c -> 942f4c657fdd54c3
+- area and perimeter: area-plain-rectangle-cut: pixels 0e0663d80209a38b -> 866e39166331dc6f
+- area and perimeter: area-plain-rectangle-cut (worked): svg 07634c02e1d6191c -> 942f4c657fdd54c3
+- area and perimeter: area-plain-rectangle-cut (worked): pixels 0e0663d80209a38b -> 866e39166331dc6f
+- area and perimeter: area-plain-rectangle-semicircle: svg 2e3e87af35d42ff8 -> ff794c88f99637c9
+- area and perimeter: area-plain-rectangle-semicircle: pixels 89584ee716471e1e -> fe44c4442a2e4a5b
+- area and perimeter: area-plain-rectangle-semicircle (worked): svg 2e3e87af35d42ff8 -> ff794c88f99637c9
+- area and perimeter: area-plain-rectangle-semicircle (worked): pixels 89584ee716471e1e -> fe44c4442a2e4a5b
+- area and perimeter: area-plain-sector: svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-plain-sector: pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-plain-sector (worked): svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-plain-sector (worked): pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-plain-semicircle: svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-plain-semicircle: pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-plain-semicircle (worked): svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-plain-semicircle (worked): pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-rectangle-semicircle: svg 66991c5a10e6c626 -> 5b5f10310e90b4ce
+- area and perimeter: area-rectangle-semicircle: pixels dfb3bc8c466be2cf -> 93ef86b2f9a99207
+- area and perimeter: area-rectangle-semicircle (worked): svg 66991c5a10e6c626 -> 5b5f10310e90b4ce
+- area and perimeter: area-rectangle-semicircle (worked): pixels dfb3bc8c466be2cf -> 93ef86b2f9a99207
+- area and perimeter: area-sector: svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-sector: pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-sector (worked): svg 2f6bbc567824c186 -> 1e10b2e93e1c1fc9
+- area and perimeter: area-sector (worked): pixels 526823b96a3a555c -> ef747dbdad1a104a
+- area and perimeter: area-semicircle: svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-semicircle: pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-semicircle (worked): svg 38203022feb638c7 -> 28bab5530536dd16
+- area and perimeter: area-semicircle (worked): pixels 2908943c5815a52e -> 4ed96a7daeab0009
+- Saved-envelope corpus (`packages/envelope-core/fixtures/golden.json`): pupil and answer SVG hashes of area/example-circle, example-rectangle-semicircle, example-sector, example-semicircle (and their -worked files) change for the same reason; contentHashes and every straight-sided area file unchanged.
+
+## 2026-12-22: Maps: cross white edge no longer cuts lines ending at a place (exam diagram batch 2 bug fix)
+
+- maps: map-coastguard: svg e59973dd5014bff3 -> b38dff13654cfe55
+- maps: map-field-bearing: svg 3e8182dab98900f8 -> ac78c5f818921245
+- maps: map-field-bearing: pixels 7221021bf7aa82e3 -> 7eb63f44742c47d1
+- maps: map-field-bearing (worked): svg 15372cf77b3cae14 -> 7509eb8bd4bdf71b
+- maps: map-field-bearing (worked): pixels e5a7c8413434d76b -> 912ac66132f6bc44
+- maps: map-island-villages: svg 23664d946760386c -> 8c16e6384457bcc1
+- maps: map-island-villages: pixels d622b10b2bc4a566 -> e20247945be33eed
+- maps: map-island-villages (worked): svg cce0e9287ee3c6db -> 60168c1bb7154a9e
+- maps: map-island-villages (worked): pixels 79ae4d2d3ce829a7 -> 2fa0fe1f3114b9c9
+- maps: map-lake-and-roads: svg d9b84a4bdd411ee7 -> 056b54be84775d28
+- maps: map-lake-and-roads: pixels df4f6063a1e1ee4c -> 22edef3ce8aaa5e1
+- maps: map-lake-and-roads (worked): svg 4d1f0b45d37edf18 -> 71d8630864fa7886
+- maps: map-lake-and-roads (worked): pixels dacfae8100346fb3 -> 5380eb84daf7db21
+- maps: map-towns-in-a-box: svg 1b5967cbe2e4d521 -> 68edf95cfc5b852d
+- maps: map-towns-in-a-box (worked): svg a3a53139341c663b -> bd14412cf755ae37
+- maps: map-towns-in-a-box (worked): pixels 1dc951927bb33caa -> 5bf6b35c11087b31
+- maps: map-treasure-island: svg 4292b9708bb86630 -> aeaf7ace76d5a30a
+- maps: map-treasure-island: pixels e8c96f2923885e3f -> 3d3fc717520446da
+- maps: map-treasure-island (worked): svg 68cd4fcd92ed5e1f -> 0fa277b70f010126
+- maps: map-treasure-island (worked): pixels e79dafa2f0d0900e -> 70e32cfc3931f194
+- Saved-envelope corpus (`packages/envelope-core/fixtures/golden.json`): pupil and answer SVG hashes of map/default and every map example (and -worked) change for the same reason (the cross's white edge is drawn under the lines, so roads reach the cross); contentHashes unchanged; no other family changed.
+
+## 2026-12-22: Exam diagram batch 2: deliberate behaviour fixes with no gallery golden change
+
+- Geometry figures: equal-length ticks move clear of parallel-line arrows on the same side, instead of printing over them.
+- Geometry figures: an inside angle label with no radius given grows its arc, up to 30 mm, until the label fits inside.
+- Geometry figures: equal-length ticks on circles now print (they were dropped).
+- Charts: box plots with no row labels start further right, so the first axis number is no longer clipped.
+- No output golden changed: no gallery example uses these cases.
 ## 2026-12-22: New plain example: straight line from a table of values (ALG-01, Plotting quadratics allows linear equations)
 
 - plotting quadratics: quadratic-plain-straight-line-table: added

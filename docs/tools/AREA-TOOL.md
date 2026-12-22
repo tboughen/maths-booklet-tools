@@ -75,6 +75,21 @@ first; the last move must bring the outline back to its start). Labels default f
 length, letters alone a letter, an answer alone a hidden label. Revisions: `set_shape`, `set_label`, `remove_label`,
 `set_name`, `set_settings`.
 
+## Exam features (22 December 2026)
+
+Optional fields for faithful copies of exam diagrams; absent, nothing changes.
+
+- Curved edges print as true circular arcs (SVG `A` commands, each at most 90°) instead of straight pieces sampled
+  every 6°, which showed as facets on large sectors. A reported bug: area goldens with curved edges were accepted
+  again; straight-sided shapes print byte-identical.
+- `startDeg` on a circle shape (−360 to 360, 0 never saved) turns the circle part anticlockwise about its centre, with
+  its labels and points. A sector with `startDeg: -angleDeg / 2` is symmetric about the horizontal (June 2019 2H Q12).
+- `angleMark: false` on a sector leaves out its angle arc (only a sector has one).
+- `nameStyle: "italic"` on the document prints point names (O, A, B) in italic; upright is never saved. The connector
+  takes it in `settings`.
+- `diameters` on a polygon: sides (1 to n) with a semicircle that also draw the straight side, the semicircle's
+  diameter (mock set 8). A straight side is refused.
+
 ## Not yet supported
 
 Segments and chords, tangents and labelled circle parts, quarter circles on a corner of a polygon, trapezium and

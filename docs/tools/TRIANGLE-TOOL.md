@@ -174,6 +174,11 @@ refuse invalid numerical requests. Helpers do not solve arbitrary symbolic text.
 
 ## Print and files
 
+Italic letters (22 December 2026, exam parity, June 2018 3F Q17 and November 2018 1H Q8):
+`labelLetters: "italic"` prints single letters in side, angle, height and area labels italic
+(x, 2y + 1) while numbers, words and units (cm, and m, g, l after a number) stay upright. Upright is
+the default and is never saved. The connector takes it in the create spec and in `set_print`.
+
 Print width is 5–18 cm; defaults are 12 cm single and 16 cm paired. Text is 11 pt by
 default (11–14 pt, saved as `fontPt` only when not 11; never below 11 because fraction
 parts print at 85%) and independent of view zoom.

@@ -17,18 +17,18 @@
    "pixels": "38130a46d3279f27"
   },
   "3D solids: solids-cone-sculpture": {
-   "json": "4118530d46bfbb51",
-   "svg": "36649a263e436fdc",
-   "mm": "72x114.3",
-   "png600": "1701x2700",
-   "pixels": "ca19400314674626"
+   "json": "b1e3eb5dce738bed",
+   "svg": "5f44b69b28e6ae5c",
+   "mm": "72x115.2",
+   "png600": "1701x2721",
+   "pixels": "36c13faf53ffc2cd"
   },
   "3D solids: solids-cone-sculpture (worked)": {
-   "json": "4118530d46bfbb51",
-   "svg": "36649a263e436fdc",
-   "mm": "72x114.3",
-   "png600": "1701x2700",
-   "pixels": "ca19400314674626"
+   "json": "b1e3eb5dce738bed",
+   "svg": "5f44b69b28e6ae5c",
+   "mm": "72x115.2",
+   "png600": "1701x2721",
+   "pixels": "36c13faf53ffc2cd"
   },
   "3D solids: solids-cuboid-diagonal": {
    "json": "5d11b3c7298423c7",
@@ -830,17 +830,17 @@
   },
   "area and perimeter: area-circle": {
    "json": "269a09be64b4943e",
-   "svg": "427a19962534035b",
+   "svg": "4208f97df1a8a421",
    "mm": "64x69",
    "png600": "1512x1630",
-   "pixels": "54df19a7cf653f4b"
+   "pixels": "a556065f24ca3ed5"
   },
   "area and perimeter: area-circle (worked)": {
    "json": "3ce1c8c05a2ba6d2",
-   "svg": "6913f4f22560894b",
+   "svg": "d7a72b5dc4b16223",
    "mm": "66.1x69",
    "png600": "1561x1630",
-   "pixels": "8856c9c09bbf871d"
+   "pixels": "9321c9e26af7477c"
   },
   "area and perimeter: area-frame": {
    "json": "d0023182a62e8f21",
@@ -900,17 +900,17 @@
   },
   "area and perimeter: area-plain-circle": {
    "json": "7cd5836aa769f0f1",
-   "svg": "427a19962534035b",
+   "svg": "4208f97df1a8a421",
    "mm": "64x69",
    "png600": "1512x1630",
-   "pixels": "54df19a7cf653f4b"
+   "pixels": "a556065f24ca3ed5"
   },
   "area and perimeter: area-plain-circle (worked)": {
    "json": "7cd5836aa769f0f1",
-   "svg": "427a19962534035b",
+   "svg": "4208f97df1a8a421",
    "mm": "64x69",
    "png600": "1512x1630",
-   "pixels": "54df19a7cf653f4b"
+   "pixels": "a556065f24ca3ed5"
   },
   "area and perimeter: area-plain-frame": {
    "json": "eb6704f8b8b63ae2",
@@ -984,17 +984,17 @@
   },
   "area and perimeter: area-plain-quarter": {
    "json": "77a62f52f15ed96a",
-   "svg": "671c63e7e06aa084",
+   "svg": "29bec37a0ac2d30f",
    "mm": "51.8x54.3",
    "png600": "1224x1283",
-   "pixels": "ebafc3b797e228d4"
+   "pixels": "bcd5d3d748775b09"
   },
   "area and perimeter: area-plain-quarter (worked)": {
    "json": "77a62f52f15ed96a",
-   "svg": "671c63e7e06aa084",
+   "svg": "29bec37a0ac2d30f",
    "mm": "51.8x54.3",
    "png600": "1224x1283",
-   "pixels": "ebafc3b797e228d4"
+   "pixels": "bcd5d3d748775b09"
   },
   "area and perimeter: area-plain-rectangle": {
    "json": "4f7235449e369e04",
@@ -1012,31 +1012,31 @@
   },
   "area and perimeter: area-plain-rectangle-cut": {
    "json": "535fb852099ea9a1",
-   "svg": "07634c02e1d6191c",
+   "svg": "942f4c657fdd54c3",
    "mm": "81x54.3",
    "png600": "1913x1283",
-   "pixels": "0e0663d80209a38b"
+   "pixels": "866e39166331dc6f"
   },
   "area and perimeter: area-plain-rectangle-cut (worked)": {
    "json": "535fb852099ea9a1",
-   "svg": "07634c02e1d6191c",
+   "svg": "942f4c657fdd54c3",
    "mm": "81x54.3",
    "png600": "1913x1283",
-   "pixels": "0e0663d80209a38b"
+   "pixels": "866e39166331dc6f"
   },
   "area and perimeter: area-plain-rectangle-semicircle": {
    "json": "70fda9d29a365dac",
-   "svg": "2e3e87af35d42ff8",
+   "svg": "ff794c88f99637c9",
    "mm": "80.1x48.3",
    "png600": "1892x1141",
-   "pixels": "89584ee716471e1e"
+   "pixels": "fe44c4442a2e4a5b"
   },
   "area and perimeter: area-plain-rectangle-semicircle (worked)": {
    "json": "70fda9d29a365dac",
-   "svg": "2e3e87af35d42ff8",
+   "svg": "ff794c88f99637c9",
    "mm": "80.1x48.3",
    "png600": "1892x1141",
-   "pixels": "89584ee716471e1e"
+   "pixels": "fe44c4442a2e4a5b"
   },
   "area and perimeter: area-plain-rhombus": {
    "json": "857ef8e9c11585db",
@@ -1054,31 +1054,31 @@
   },
   "area and perimeter: area-plain-sector": {
    "json": "3c43b895a2212fec",
-   "svg": "81137c7e6dd7ce5e",
+   "svg": "0f66c300374157ba",
    "mm": "55x52.2",
    "png600": "1299x1233",
-   "pixels": "70f6d1a7df95fa3d"
+   "pixels": "86794f7285832e9c"
   },
   "area and perimeter: area-plain-sector (worked)": {
    "json": "3c43b895a2212fec",
-   "svg": "81137c7e6dd7ce5e",
+   "svg": "0f66c300374157ba",
    "mm": "55x52.2",
    "png600": "1299x1233",
-   "pixels": "70f6d1a7df95fa3d"
+   "pixels": "86794f7285832e9c"
   },
   "area and perimeter: area-plain-semicircle": {
    "json": "7b8fe8a7f7d57a0e",
-   "svg": "01ba9b147addfc2a",
+   "svg": "537f41ecc3e7f8a4",
    "mm": "68x46.3",
    "png600": "1606x1094",
-   "pixels": "9277d06de91f758b"
+   "pixels": "411490d39076a2e5"
   },
   "area and perimeter: area-plain-semicircle (worked)": {
    "json": "7b8fe8a7f7d57a0e",
-   "svg": "01ba9b147addfc2a",
+   "svg": "537f41ecc3e7f8a4",
    "mm": "68x46.3",
    "png600": "1606x1094",
-   "pixels": "9277d06de91f758b"
+   "pixels": "411490d39076a2e5"
   },
   "area and perimeter: area-plain-t-shape": {
    "json": "0d5546066ed6769b",
@@ -1138,45 +1138,45 @@
   },
   "area and perimeter: area-rectangle-semicircle": {
    "json": "09aa2314a01b0ada",
-   "svg": "66991c5a10e6c626",
+   "svg": "5b5f10310e90b4ce",
    "mm": "80.1x48.3",
    "png600": "1892x1141",
-   "pixels": "dfb3bc8c466be2cf"
+   "pixels": "93ef86b2f9a99207"
   },
   "area and perimeter: area-rectangle-semicircle (worked)": {
    "json": "a631c219b25e2bd9",
-   "svg": "66991c5a10e6c626",
+   "svg": "5b5f10310e90b4ce",
    "mm": "80.1x48.3",
    "png600": "1892x1141",
-   "pixels": "dfb3bc8c466be2cf"
+   "pixels": "93ef86b2f9a99207"
   },
   "area and perimeter: area-sector": {
    "json": "16ad880ae97261a7",
-   "svg": "81137c7e6dd7ce5e",
+   "svg": "0f66c300374157ba",
    "mm": "55x52.2",
    "png600": "1299x1233",
-   "pixels": "70f6d1a7df95fa3d"
+   "pixels": "86794f7285832e9c"
   },
   "area and perimeter: area-sector (worked)": {
    "json": "5f25d37ef83de85b",
-   "svg": "2f6bbc567824c186",
+   "svg": "1e10b2e93e1c1fc9",
    "mm": "55x52.8",
    "png600": "1299x1247",
-   "pixels": "526823b96a3a555c"
+   "pixels": "ef747dbdad1a104a"
   },
   "area and perimeter: area-semicircle": {
    "json": "e746859e45324600",
-   "svg": "01ba9b147addfc2a",
+   "svg": "537f41ecc3e7f8a4",
    "mm": "68x46.3",
    "png600": "1606x1094",
-   "pixels": "9277d06de91f758b"
+   "pixels": "411490d39076a2e5"
   },
   "area and perimeter: area-semicircle (worked)": {
    "json": "d6bfe6d91715c6bc",
-   "svg": "38203022feb638c7",
+   "svg": "28bab5530536dd16",
    "mm": "68x51.5",
    "png600": "1606x1217",
-   "pixels": "2908943c5815a52e"
+   "pixels": "4ed96a7daeab0009"
   },
   "area and perimeter: area-trapezium": {
    "json": "ccaf9819240a36d1",
@@ -1642,17 +1642,17 @@
   },
   "charts: chart-pictogram-pictures": {
    "json": "643e48944e9c0cdb",
-   "svg": "a98a8b00bfe225f0",
+   "svg": "553c1ba23690c271",
    "mm": "145.9x60",
    "png600": "3446x1417",
-   "pixels": "633e6a1ee5958d3e"
+   "pixels": "3730574fdbd80886"
   },
   "charts: chart-pictogram-pictures (worked)": {
    "json": "4294c1f1ffd65b91",
-   "svg": "1e2f3add5421580a",
+   "svg": "6ad9410fe1fbfcca",
    "mm": "145.9x60",
    "png600": "3446x1417",
-   "pixels": "cc641a11718967a5"
+   "pixels": "56fefc8e246173a5"
   },
   "charts: chart-pie-complete": {
    "json": "afefc206d2a7a4bd",
@@ -3210,7 +3210,7 @@
   },
   "maps: map-coastguard": {
    "json": "a3251b6399e816b9",
-   "svg": "e59973dd5014bff3",
+   "svg": "b38dff13654cfe55",
    "mm": "133x108.1",
    "png600": "3142x2554",
    "pixels": "90f1d4c1e4effc57"
@@ -3224,45 +3224,45 @@
   },
   "maps: map-field-bearing": {
    "json": "49a5086ed650dc92",
-   "svg": "3e8182dab98900f8",
+   "svg": "ac78c5f818921245",
    "mm": "123x80.1",
    "png600": "2906x1892",
-   "pixels": "7221021bf7aa82e3"
+   "pixels": "7eb63f44742c47d1"
   },
   "maps: map-field-bearing (worked)": {
    "json": "6f3a0b742c65d49f",
-   "svg": "15372cf77b3cae14",
+   "svg": "7509eb8bd4bdf71b",
    "mm": "123x80.1",
    "png600": "2906x1892",
-   "pixels": "e5a7c8413434d76b"
+   "pixels": "912ac66132f6bc44"
   },
   "maps: map-island-villages": {
    "json": "ba09ca4db16481f2",
-   "svg": "23664d946760386c",
+   "svg": "8c16e6384457bcc1",
    "mm": "143x110.1",
    "png600": "3378x2601",
-   "pixels": "d622b10b2bc4a566"
+   "pixels": "e20247945be33eed"
   },
   "maps: map-island-villages (worked)": {
    "json": "efe3224ab3912c88",
-   "svg": "cce0e9287ee3c6db",
+   "svg": "60168c1bb7154a9e",
    "mm": "143x110.1",
    "png600": "3378x2601",
-   "pixels": "79ae4d2d3ce829a7"
+   "pixels": "2fa0fe1f3114b9c9"
   },
   "maps: map-lake-and-roads": {
    "json": "b784ce95a6b1a7c7",
-   "svg": "d9b84a4bdd411ee7",
+   "svg": "056b54be84775d28",
    "mm": "143x93.6",
    "png600": "3378x2211",
-   "pixels": "df4f6063a1e1ee4c"
+   "pixels": "22edef3ce8aaa5e1"
   },
   "maps: map-lake-and-roads (worked)": {
    "json": "47e1529a3cbdb36c",
-   "svg": "4d1f0b45d37edf18",
+   "svg": "71d8630864fa7886",
    "mm": "143x93.6",
    "png600": "3378x2211",
-   "pixels": "dacfae8100346fb3"
+   "pixels": "5380eb84daf7db21"
   },
   "maps: map-plain-box": {
    "json": "f05af5b55a9d1eb5",
@@ -3308,31 +3308,31 @@
   },
   "maps: map-towns-in-a-box": {
    "json": "d8e8e26974d5bc49",
-   "svg": "1b5967cbe2e4d521",
+   "svg": "68edf95cfc5b852d",
    "mm": "103x55.1",
    "png600": "2433x1302",
    "pixels": "eddea291c4c3558d"
   },
   "maps: map-towns-in-a-box (worked)": {
    "json": "7a355d4717936b51",
-   "svg": "a3a53139341c663b",
+   "svg": "bd14412cf755ae37",
    "mm": "103x55.1",
    "png600": "2433x1302",
-   "pixels": "1dc951927bb33caa"
+   "pixels": "5bf6b35c11087b31"
   },
   "maps: map-treasure-island": {
    "json": "31b8bc45a5ce4669",
-   "svg": "4292b9708bb86630",
+   "svg": "aeaf7ace76d5a30a",
    "mm": "133x95.1",
    "png600": "3142x2246",
-   "pixels": "e8c96f2923885e3f"
+   "pixels": "3d3fc717520446da"
   },
   "maps: map-treasure-island (worked)": {
    "json": "c882981d4d13210e",
-   "svg": "68cd4fcd92ed5e1f",
+   "svg": "0fa277b70f010126",
    "mm": "133x95.1",
    "png600": "3142x2246",
-   "pixels": "e79dafa2f0d0900e"
+   "pixels": "70e32cfc3931f194"
   },
   "nets: nets-complete-cube-net": {
    "json": "9bdb79bfb126a32e",

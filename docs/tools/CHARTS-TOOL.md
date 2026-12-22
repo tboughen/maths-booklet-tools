@@ -117,9 +117,9 @@ A pictogram is another kind of the same document: one row per category from the 
 - **Drawing (Edexcel style):** a ruled table with the categories on the left and the symbols on
   the right, and a framed key beside it: "Key: [symbol] represents 8 pictures". If side by side
   would be wider than 18 cm, the key goes under the table. Each row draws value ÷ key symbols
-  (at most 20). Part symbols are exact: part of a square is its left part drawn open on the right,
-  and part of a circle is a sector anticlockwise from 12 o'clock, so a half is the left half,
-  as in the papers.
+  (at most 20). Part symbols are exact: part of a square is its left part, a closed rectangle
+  (open right edges were changed to closed, 22 Dec 2026, to match the papers), and part of a
+  circle is a sector anticlockwise from 12 o'clock, so a half is the left half, as in the papers.
 - **Settings (`pictogram`):** symbol (circle or square), symbol size 6–14 mm (default 10), the
   key value (`key: {value, show}`) and the unit printed after it. The horizontal and vertical
   axis titles become the category and symbol column headings; with both empty there is no
@@ -326,6 +326,62 @@ labelled grid only.
   each misleading feature.
 - **More examples:** two shops' quarterly sales with a key, and June 2019 3F Q27 (axis from 6,
   quarter 1 missing, a curve).
+
+## Exam parity options (22 December 2026)
+
+Optional fields for faithful copies of exam diagrams. Absent, a chart draws exactly as before.
+
+- **Square in quarters (`pictogram.symbol: "grid"`):** a square divided 2 by 2. A quarter is one
+  small closed square (top left), a half the left column, three quarters three small squares.
+  Parts that are not whole quarters draw the closed left part with the quarter lines, with a note.
+- **Empty key box (`pictogram.emptyKey: true`):** the key box keeps its size but prints only
+  "Key:" on the pupil copy (mock set 7 3F Q6); answers copies print the whole key in pink. A
+  blank key value is allowed while no row has a value.
+- **Pie angle arcs (`pie.angleMarks: [{category, label?}]`):** a 5 mm arc at the centre in each
+  listed sector, with its angle written inside the sector, separate from the sector names (names
+  move clear of it). `label` replaces the worked angle, such as `x` (printed in italics). A hidden
+  sector's arc and angle print only on answers copies, in pink. A pie drawn on the answers copy
+  only (mock set 7 2F Q14) was already possible: hide every value.
+- **Vertical grid lines (`verticalGrid: true`):** bar, dual and composite charts on a major grid
+  get a vertical line every axis step, a square grid behind the bars.
+- **Bold axis titles (`boldTitles: true`):** axis titles (pictogram column headings) in bold, on
+  every kind that prints them.
+
+The connector takes `verticalGrid` and `boldTitles` in `presentation`, and the pictogram and pie
+fields inside `presentation.pictogram` and `presentation.pie`.
+
+### Batch 2 (22 December 2026)
+
+All optional; absent, a chart draws exactly as before.
+
+- **Unnumbered frequency density axis (`grouped.histogram.numbersHidden: true`):** no numbers or
+  ticks on a histogram's vertical axis (N23 2H Q15, N18 3H Q17); pupils find the scale from a bar.
+  A horizontal title wider than a short graph now moves the graph right instead of blocking export.
+- **Box plot first number (bug fix):** the grid starts far enough in for half of the first scale
+  number, so it is no longer clipped when a plot has no label (J18 1H Q10, N23 1H Q11).
+- **Pie start angle (`pie.startAngle`, 0–359):** sectors and the starting radius begin at that
+  angle clockwise from 12 o'clock (N25 3F Q6).
+- **Pie angle without arc (`angleMarks[].arc: false`)** (N19) and **right-angle mark
+  (`angleMarks[].right: true`)**: a 3.5 mm square in a 90° sector, no angle written (N17 2F Q5); any
+  other angle is an issue.
+- **Long sector names:** pie categories may have up to 32 characters; over 16 print on two lines,
+  split at the space nearest the middle (J19 3H Q21). Other kinds still refuse labels over 16.
+- **Deliberately uneven time series scale (`timeseries.wrongScale`):** the numbers printed bottom
+  to top, one per step; values stay on the even scale (J19 3H Q4). `timeseries.timeTicks: false`
+  leaves out the ticks under the times (J19 3F Q27).
+- **Horizontal-only grid on line charts (`verticalGrid: false`)**, **arrowed axes
+  (`axisArrows: "vertical" | "both"`)** (J19 1F Q7) and **bars on whole grid squares
+  (`barsOnGrid: true`)**: bar widths and the gaps either side are whole squares (N25 2F Q7).
+- **Darker whole-unit lines (`scatter.unitLines: true`):** on the fine grid, lines at every whole
+  unit between the numbered steps are darker (J23 1H Q6).
+- **Key for answers only (`stemleaf.key.answersOnly: true` with `show: "hidden"`):** no key box on
+  the pupil copy; answers copies print the key (J18 3F Q14).
+- **Circle in quarters (`pictogram.symbol: "quartered"`) and chosen quarters
+  (`pictogram.parts: [{category, quarters}]`):** a circle with its quarter lines; a row's part
+  symbol can show chosen quarters (`top-left`, `top-right`, `bottom-right`, `bottom-left`) for any
+  symbol (N23 3F Q6, N18 1F Q7).
+- **Flat-ended cumulative frequency curve (`grouped.cumulative.flat: "start" | "end" | "both"`):**
+  the smooth curve leaves its first point or meets its last point level (N17 3H Q11).
 
 ## Line weight (U111)
 
