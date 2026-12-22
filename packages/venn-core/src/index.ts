@@ -227,7 +227,7 @@ export function validate(input: unknown): Envelope {
       throw withFields(Error("Choose a text size from 10 to 14 pt."), parsed.error);
     if (path.includes("pictures"))
       throw withFields(Error(
-        `Use at most ${MAX_PICTURES} pictures, each a counter, cube, star, ball or pencil, dark or light, with a label of at most 6 characters.`,
+        `Use at most ${MAX_PICTURES} pictures, each an early number object (a counter, cube, star, ball, pencil, apple, cup, tree, car or person), dark or light, with a label of at most 6 characters.`,
       ), parsed.error);
     if (path.includes("regions"))
       throw withFields(Error(
