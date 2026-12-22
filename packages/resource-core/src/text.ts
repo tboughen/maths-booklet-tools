@@ -15,7 +15,7 @@ const MATHS_ATTR = ` font-family="'${MATHS_FONT}'" font-style="italic"`;
  * arrow across all its letters; and a square root sqrt{43.56} is a run marked `root` holding the radicand, printed
  * after a drawn radical sign whose bar (vinculum) runs across the whole radicand.
  */
-export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean; sub?: boolean; dot?: true; arrow?: true; root?: true };
+export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true; paren?: true }; sup?: boolean; sub?: boolean; dot?: true; arrow?: true; root?: true; box?: true };
 export type Line = Run[];
 
 /** Stacked fractions: digits at this share of the body size, with this much side padding (mm). */
@@ -179,6 +179,45 @@ function rootRuns(runs: Run[]): Run[] {
   return out;
 }
 /**
+ * A small answer box with maths notation on: box{} is an empty square in running text where the pupil writes one symbol
+ * (<, >, = or a digit), as exam papers print "3 □ 5". box{<} keeps the saved symbol (up to 3 characters, no braces),
+ * which prints in the box on the answers copy only: renderers empty every box on the pupil copy (pupilBoxes). parseRuns
+ * rewrites each box to its symbol between BOX_OPEN and BOX_CLOSE; boxRuns makes each a `box` run. A line holding a box
+ * takes a fraction's line height (hasFraction), so the square has handwriting room above and below the words.
+ */
+const BOX_MARKUP = /(?<![A-Za-z])\\?box\{([^{}\ue002\ue003]{0,3})\}/g;
+export const BOX_OPEN = "\ue002";
+export const BOX_CLOSE = "\ue003";
+const BOX_RUN = /\ue002([^\ue003]*)\ue003/g;
+/** The pupil copy's text: every box{…} emptied, so a saved symbol never prints there. */
+export const pupilBoxes = (source: string) => (source.includes("box{") ? source.replace(BOX_MARKUP, (m) => m.replace(/\{.*\}$/, "{}")) : source);
+/** An answer box as shares of the text size: its side, the gap each side of it, its foot below the baseline and stroke. */
+export const ANSWER_BOX = { side: 1.5, gap: 0.2, foot: 0.32, stroke: 0.09 } as const;
+/** Splits plain runs at each answer box: the box becomes a `box` run holding its saved symbol (maybe empty). */
+function boxRuns(runs: Run[]): Run[] {
+  const out: Run[] = [];
+  for (const r of runs) {
+    if (r.frac || !r.text.includes(BOX_OPEN)) {
+      out.push(r);
+      continue;
+    }
+    let at = 0;
+    for (const m of r.text.matchAll(BOX_RUN)) {
+      if (m.index > at) out.push({ text: r.text.slice(at, m.index), style: r.style });
+      out.push({ text: m[1].replace(/-/g, "−"), style: "regular", box: true });
+      at = m.index + m[0].length;
+    }
+    if (at < r.text.length) out.push({ text: r.text.slice(at), style: r.style });
+  }
+  return out;
+}
+/**
+ * A stacked fraction in tall round brackets with maths notation on: paren{3/4} prints (3 over 4) with brackets as tall as
+ * the fraction, as in paren{2/3}^2. It is a `frac` run marked `paren`. Plain ({3/4}) keeps ordinary brackets.
+ */
+const PAREN_FRACTION = /(?<![A-Za-z])paren\{([^{}/]{1,12})\/([^{}/]{1,12})\}/;
+
+/**
  * A drawn radical sign, as shares of the text size: the room before the radicand (`sign`), the bar's overhang after it
  * (`after`), the bar's height above the baseline (`top`; `raisedTop` when the radicand holds a power) and the stroke.
  */
@@ -265,7 +304,7 @@ const HAS_FRACTION = /\{[^{}/]{1,12}\/[^{}/]{1,12}\}/;
  * A fraction or a column vector, in reading order. A braced fraction straight after ^ is a fraction index (27^{−2/3},
  * NP16.07): it stays in the text, and powerRuns raises it whole as "−2/3", as a stacked fraction cannot be raised.
  */
-const STACKED = new RegExp(`(?<!\\^)${FRACTION.source}|${COLUMN_VECTOR.source}`, "g");
+const STACKED = new RegExp(`${PAREN_FRACTION.source}|(?<!\\^)${FRACTION.source}|${COLUMN_VECTOR.source}`, "g");
 
 function fractionRuns(source: string, base: FontStyle, bold: boolean): Run[] {
   const runs: Run[] = [];
@@ -273,8 +312,9 @@ function fractionRuns(source: string, base: FontStyle, bold: boolean): Run[] {
   for (const m of source.matchAll(STACKED)) {
     if (m.index > at) runs.push(...plainRuns(source.slice(at, m.index), base));
     const style = bold ? "bold" : "regular";
-    if (m[1] !== undefined) runs.push({ text: "", style, frac: { num: m[1].trim(), den: m[2].trim() } });
-    else runs.push({ text: "", style, frac: { num: m[3].replace(/-/g, "−"), den: m[4].replace(/-/g, "−"), vector: true } });
+    if (m[1] !== undefined) runs.push({ text: "", style, frac: { num: m[1].trim(), den: m[2].trim(), paren: true } });
+    else if (m[3] !== undefined) runs.push({ text: "", style, frac: { num: m[3].trim(), den: m[4].trim() } });
+    else runs.push({ text: "", style, frac: { num: m[5].replace(/-/g, "−"), den: m[6].replace(/-/g, "−"), vector: true } });
     at = m.index + m[0].length;
   }
   if (at < source.length) runs.push(...plainRuns(source.slice(at), base));
@@ -294,6 +334,8 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
   source = source.replace(/(vec\{)([^{}]{1,16})\}/g, (_, v: string, p: string) => `${v}${p.replace(/\*/g, "")}}`);
   // A square root's radicand may come typeset too (sqrt{2*x*}): the root styles its own letters.
   if (source.includes("sqrt{")) source = source.replace(ROOT_MARKUP, (_, p: string) => ROOT_OPEN + p.replace(/\*/g, "") + ROOT_CLOSE);
+  // An answer box's symbol may come typeset (box{*x*}): it prints upright in the box.
+  if (source.includes("box{")) source = source.replace(BOX_MARKUP, (_, p: string) => BOX_OPEN + p.replace(/\*/g, "") + BOX_CLOSE);
   const runs: Run[] = [];
   let at = 0;
   for (const m of source.matchAll(BOLD_PAIR)) {
@@ -304,7 +346,7 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
     at = m.index + m[0].length;
   }
   if (at < source.length) runs.push(...fractionRuns(source.slice(at), base, false));
-  return mathsLetters(accentRuns(powerRuns(rootRuns(runs))));
+  return mathsLetters(accentRuns(powerRuns(boxRuns(rootRuns(runs)))));
 }
 
 /**
@@ -336,7 +378,7 @@ export const lineRuns = (source: string, maths: boolean, base: FontStyle = "bold
 /** A line's stacked fractions written flat (3/4), so a reported fraction never spills out of its one-line row. */
 export const flatFractions = (runs: Run[]): Run[] => runs.map((r) => (r.frac ? { text: flatStacked(r.frac), style: r.style } : r));
 /** A fraction written flat (3/4), or a column vector written as a row in brackets ((3, −2)). */
-export const flatStacked = (f: NonNullable<Run["frac"]>) => (f.vector ? `(${f.num}, ${f.den})` : `${f.num}/${f.den}`);
+export const flatStacked = (f: NonNullable<Run["frac"]>) => (f.vector ? `(${f.num}, ${f.den})` : f.paren ? `(${f.num}/${f.den})` : `${f.num}/${f.den}`);
 
 const textWidth = (text: string, style: FontStyle, size: number) => [...text].reduce((w, c) => w + advance(c, style), 0) * size;
 /** Letters in a fraction print in italic, as maths letters do; digits and signs stay upright. */
@@ -383,7 +425,7 @@ const rootPieces = (r: Run) => fracPieces(ROOT_OPEN + r.text + ROOT_CLOSE);
  * LibreOffice set equations with their own spacing: the layout must never under-measure a line.
  */
 export const runWidth = (r: Run, size: number) =>
-  r.root ? piecesWidth(rootPieces(r), size, r.style === "bold") / FRAC_SCALE : r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup || r.sub ? SUP_SCALE : 1);
+  r.box ? (ANSWER_BOX.side + 2 * ANSWER_BOX.gap) * size : r.root ? piecesWidth(rootPieces(r), size, r.style === "bold") / FRAC_SCALE : r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector || r.frac.paren ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup || r.sub ? SUP_SCALE : 1);
 /** A column vector's bracket room at this text size (mm). */
 const vectorBracket = (size: number) => VECTOR_BRACKET * (size / (11 * (25.4 / 72)));
 export const lineWidth = (l: Line, size: number) => l.reduce((w, r) => w + runWidth(r, size), 0);
@@ -410,7 +452,7 @@ export function wrap(source: string, size: number, width: number, base: FontStyl
   // gaps[i]: how many spaces come before words[i].
   const gaps: number[] = [0];
   for (const run of parseRuns(source, base, maths)) {
-    if (run.frac || run.root) {
+    if (run.frac || run.root || run.box) {
       words[words.length - 1].push(run);
       continue;
     }
@@ -449,7 +491,8 @@ export function wrap(source: string, size: number, width: number, base: FontStyl
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 export const n = (v: number) => String(Math.round(v * 100) / 100);
 
-export const hasFraction = (line: Line) => line.some((r) => r.frac);
+/** True when a line is drawn a fraction's height: it holds a stacked fraction or an answer box. */
+export const hasFraction = (line: Line) => line.some((r) => r.frac || r.box);
 
 /**
  * Saved answers on an answers copy (Tim, 30 November 2026, option A): red, 8% larger than the text
@@ -597,6 +640,16 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
     return `<text x="${n(cx)}" y="${n(baseline)}" font-size="${n(fs)}" fill="${fill}"${answerStroke(fill, fs)} text-anchor="middle"${bold ? ' font-weight="600"' : ""} xml:space="preserve">${spans}</text>`;
   };
   for (const r of line) {
+    if (r.box) {
+      // An answer box: a square on the baseline; its saved symbol centred in it (answers copy only, in the answer style).
+      flush();
+      const side = ANSWER_BOX.side * size, left = at + ANSWER_BOX.gap * size, foot = y + ANSWER_BOX.foot * size;
+      out.push(`<g data-answer="box"><rect x="${n(left)}" y="${n(foot - side)}" width="${n(side)}" height="${n(side)}" fill="none" stroke="${fill}" stroke-width="${n(ANSWER_BOX.stroke * size)}"/>`);
+      if (r.text.trim()) out.push(textSvg([{ text: r.text.trim(), style: "regular" }], left + side / 2, foot - side / 2 + size * 0.34, size, ANSWER_INK, "middle"));
+      out.push("</g>");
+      at += runWidth(r, size);
+      continue;
+    }
     if (r.root) {
       // A square root: its radical sign and bar drawn, the radicand as text.
       flush();
@@ -625,6 +678,13 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
       out.push(`<g data-fraction="vector">${bracket(cx - wide, 1)}${part(r.frac.num, cx, top, bold)}${part(r.frac.den, cx, bottom, bold)}${bracket(cx + wide, -1)}</g>`);
       at += w;
       continue;
+    }
+    if (r.frac.paren) {
+      // paren{3/4}: round brackets as tall as the fraction, drawn as a column vector's are.
+      const hi = axis - 0.55 - fs * 0.78, lo = axis + 0.55 + fs * 0.728 + fs * 0.22, mid = (hi + lo) / 2, b = vectorBracket(size);
+      const wide = half + b * 0.35, sw = bold || fill.toLowerCase() === ANSWER_INK ? 0.4 : 0.28;
+      const bracket = (x0: number, dir: 1 | -1) => `<path d="M ${n(x0)} ${n(hi)} Q ${n(x0 - dir * b * 0.75)} ${n(mid)} ${n(x0)} ${n(lo)}" fill="none" stroke="${fill}" stroke-width="${sw}"/>`;
+      out.push(`<g data-fraction="brackets">${bracket(cx - wide, 1)}${bracket(cx + wide, -1)}</g>`);
     }
     // A part holding a square root is drawn piece by piece from its left edge, its radical drawn; a denominator holding
     // one moves down a little so the radical's bar clears the fraction bar.
@@ -671,7 +731,8 @@ export const rightSlot = (pre: number, post: number, answerW: number, w: number,
  */
 export const FRAME_BLANK = 20;
 export type FramePiece = { kind: "text"; x: number; text: string } | { kind: "blank"; x: number; end: number; answer: string };
-export function answerFrame(widthOf: (s: string) => number, prefix: string, blanks: readonly { before: string; answer: string }[], suffix: string) {
+/** `blankMm` (answerLine blankMm) and each blank's own widthMm replace the 20 mm; a saved answer may still lengthen a blank. */
+export function answerFrame(widthOf: (s: string) => number, prefix: string, blanks: readonly { before: string; answer: string; widthMm?: number }[], suffix: string, blankMm?: number) {
   const pieces: FramePiece[] = [];
   let x = 0;
   // A comma or closing bracket sits close to the blank before it.
@@ -686,7 +747,7 @@ export function answerFrame(widthOf: (s: string) => number, prefix: string, blan
   for (const b of blanks) {
     addText(b.before);
     if (pieces.length) x += 1.2;
-    const w = Math.max(FRAME_BLANK, b.answer ? widthOf(b.answer) + 4 : 0);
+    const w = Math.max(b.widthMm ?? blankMm ?? FRAME_BLANK, b.answer ? widthOf(b.answer) + 4 : 0);
     pieces.push({ kind: "blank", x, end: x + w, answer: b.answer });
     x += w;
   }

@@ -122,3 +122,19 @@ Added 22 Dec 2026 (maths notation, which booklet cards use; all optional, old ca
   Radicand up to 16 characters, no braces (and no slash inside a fraction).
 - Point names: `*ABCD*`, `*AN*`, `*OACB*` (any italic run of 2 to 5 capitals) print in maths italic like single
   letters; `*AN*` is never read as the word "an".
+- Blank column-vector frame: `{ "type": "answerLine", "prefix": "**p** =", "vector": {}, "right": true }` (or
+  `"top": null` / `""`) prints the brackets with two empty dotted blanks on both copies; saved entries print only on
+  the answers copy. Word gives the same column vector of dots.
+- Blank widths: `"blankMm": 12` (10 to 80) on an answer frame (`blanks`) or a `vector` sets every blank's length; a
+  blank's own `"widthMm": 30` overrides it: `{ "type": "answerLine", "prefix": "(", "blanks": [{ "widthMm": 30 },
+  { "before": "," }], "suffix": ")", "blankMm": 12, "right": true }`. A saved answer can still lengthen a blank.
+  `"right": true` puts any frame ("…… , ……", "( …… , …… )") flush with the card's right margin, on worksheet and
+  booklet cards and in Word.
+- Tables: 1 to 10 columns. `"columnWidthsMm": [10, 25, 15]` (6 to 160 each, one a column) sets the widths exactly; a
+  table wider than its card, or a column narrower than its text, is reported (type is never shrunk). A headerless
+  table is `rows` only with `"plainHeader": true` (no shaded or bold row).
+- Answer box: `"Write <, > or = in the box. 0.5 box{>} 0.45"` prints a square for one symbol; the pupil copy is
+  always empty and the saved symbol (up to 3 characters, optional: `box{}`) prints in red on the answers copy, in text,
+  table cells or options. The line takes a fraction line's height. Word prints an equation border box.
+- Bracketed fraction: `paren{2/3}^2` prints the stacked fraction inside round brackets as tall as it (Word: growing
+  equation brackets). `({2/3})` keeps ordinary brackets.
