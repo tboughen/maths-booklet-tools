@@ -31,7 +31,7 @@ describe("serving parts on their own", () => {
     expect(servedParts({...question, cuts: undefined}, ["7a"])).toBeUndefined();
   });
   it("finds every needs-answer part in the real catalogue", () => {
-    const bank = verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")));
+    const bank = verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")));
     let needing = 0;
     for (const q of bank.questions) for (const c of q.cuts ?? []) {
       if (c.kind !== "part" || !c.requiresAnswerTo.length) continue;

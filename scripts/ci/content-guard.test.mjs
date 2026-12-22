@@ -26,6 +26,15 @@ test('names that look like originals, mark schemes, masters or pupil data are re
   ]);
 });
 
+test('exam data that lives in the private bank is rejected at its old public paths', () => {
+  assert.deepEqual(kinds(['public/bank/catalogue.json', 'public/bank/performance-parts.json', 'src/bank/performance-data.json',
+    'scripts/performance-supplements/mock-set-03.json', 'docs/mock-set-02/maths-and-mappings.json']), [
+    'public/bank/catalogue.json:bank-data', 'public/bank/performance-parts.json:bank-data', 'src/bank/performance-data.json:bank-data',
+    'scripts/performance-supplements/mock-set-03.json:bank-data', 'docs/mock-set-02/maths-and-mappings.json:bank-data',
+  ]);
+  assert.deepEqual(kinds(['public/bank/schemes.json', 'bankData.ts', 'docs/content/QUESTION-CUTS.md']), []);
+});
+
 test('pupil versions of examples, question-ID previews and master scripts stay allowed', () => {
   assert.deepEqual(kinds(['docs/bar-model-examples/lesson-v3/R1-pupil.json', 'src/assets/example-previews/graph-1MA1_JUN_2019_2H_Q2.svg', 'scripts/brand/trace-master.py', 'src/originality.ts']), []);
 });

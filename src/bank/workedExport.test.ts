@@ -6,7 +6,7 @@ import { PDFDocument } from "pdf-lib";
 import { makeWorkedPdf, type WorkedRenderer } from "./workedExport";
 import { verifyCatalogue, type BankQuestion } from "./model";
 vi.mock("./pdf",()=>({assetUrl:(p:string)=>p}));
-const catalogue=verifyCatalogue(JSON.parse(await readFile("public/bank/catalogue.json","utf8")));
+const catalogue=verifyCatalogue(JSON.parse(await readFile("public/bank/assets/data/catalogue.json","utf8")));
 // A 1 × 1 transparent PNG stands in for the drawn working: the browser draws the real one.
 const PNG=Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="),c=>c.charCodeAt(0));
 const render:WorkedRenderer=async(_q,plan)=>plan.items.map((item,i)=>({...item,bands:i===0?[{at:Math.round(item.view.height/2),size:60}]:[],footer:plan.total&&i===plan.items.length-1?20:0,png:PNG}));

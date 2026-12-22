@@ -97,8 +97,9 @@ every step, so anything a pull-request plan skipped is still checked within a da
 - **Affected tests** use `vitest --changed HEAD^1`, which follows the import graph. Files that
   tests read from disk instead of importing (docs examples, `public/`) always run every test.
 - **Lite bank.** `scripts/ci/lite-bank.txt` lists the question folders (about 37 MB) that the
-  unit tests read. The job checks out only those folders instead of the whole private bank. If a
-  new test reads another bank folder, add it to the list (keep it sorted) in the same pull request.
+  unit tests read. The job checks out only those folders, plus the bank's `data/` folder (the
+  catalogue and Pearson data, `bankData.ts`), instead of the whole private bank. If a new test
+  reads another bank folder, add it to the list (keep it sorted) in the same pull request.
 - **Solution-file check.** The build normally verifies every registered worked solution against
   the bank. With the lite bank it sets `MATHSDOCK_SKIP_SOLUTION_FILES=1`, which `vite.config.ts`
   refuses in release (`cloudflare`) builds.
@@ -122,5 +123,5 @@ GitHub's merge queue needs an organisation-owned repository, so batches are made
 ```
 node scripts/ci/plan.mjs --event=pull_request --base=origin/main
 npm test -- --changed origin/main --passWithNoTests
-git submodule update --init --depth 1   # or a sparse checkout of scripts/ci/lite-bank.txt
+git submodule update --init --depth 1   # or a sparse checkout of data/ plus scripts/ci/lite-bank.txt
 ```

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { checkWorked, parseWorked } from "../../packages/worked-core/src/index";
 import type { BankCatalogue, BankQuestion } from "./model";
 
-const catalogue = JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")) as BankCatalogue;
+const catalogue = JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue;
 const attached = catalogue.questions.filter(q => q.workedSolution);
 
 /** Every surface a question's working may be drawn on: its cuts' views and its own views. */

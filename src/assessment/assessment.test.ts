@@ -8,7 +8,7 @@ import { A4, BOTTOM, TOP, blockHeading, layoutPack } from "./layout";
 import { defaults, type AssessmentItem, type Pupil } from "./types";
 import { approvedPresets, assessmentPresets, fullHppPresets } from "./presets";
 
-const bank = withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8"))));
+const bank = withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8"))));
 const paper = "1MA1_NOV_2019_1H";
 const mappings = paperMappings(bank, paper);
 const makePupil = (identifier: string, score: number | null): Pupil => ({ identifier, key: identifier, profile: {}, scores: Object.fromEntries(mappings.map(i => [questionLabel(i.label), score === null ? null : Math.min(i.marks, score)])) });

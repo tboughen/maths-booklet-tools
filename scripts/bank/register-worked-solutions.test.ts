@@ -42,16 +42,17 @@ describe("worked solution registration and release closure", () => {
     const f = fixture(), before = readFileSync(f.cataloguePath);
     const receipt = await stageWorkedSolutions(f);
     expect(receipt.state).toBe("staged_not_published"); expect(receipt.registrations[0].action).toBe("added");
-    const proposed = JSON.parse(readFileSync(join(f.output, "public/bank/catalogue.json"), "utf8"));
+    const proposed = JSON.parse(readFileSync(join(f.output, "public/bank/assets/data/catalogue.json"), "utf8"));
     expect(proposed.questions[0].workedSolution).toEqual(f.solution);
     expect(proposed.questions[1]).toEqual(f.catalogue.questions[1]);
     expect(readFileSync(f.cataloguePath)).toEqual(before);
     expect(readFileSync(join(f.output, "public", f.solution.data))).toEqual(readFileSync(join(f.publicRoot, f.solution.data)));
-    const repeated = await stageWorkedSolutions({ ...f, cataloguePath: join(f.output, "public/bank/catalogue.json"), output: join(f.root, "repeat") });
+    const repeated = await stageWorkedSolutions({ ...f, cataloguePath: join(f.output, "public/bank/assets/data/catalogue.json"), output: join(f.root, "repeat") });
     expect(repeated.registrations[0].action).toBe("unchanged"); expect(repeated.version).toBe(receipt.version);
     await expect(stageWorkedSolutions(f)).rejects.toThrow("already exists");
     await verifyCatalogueSolutionFiles(f.publicRoot, proposed);
-    writeFileSync(join(f.publicRoot, "bank/catalogue.json"), JSON.stringify(proposed));
+    mkdirSync(join(f.publicRoot, "bank/assets/data"), { recursive: true });
+    writeFileSync(join(f.publicRoot, "bank/assets/data/catalogue.json"), JSON.stringify(proposed));
     const release = prepareRelease(f.publicRoot, "commit"), q = JSON.parse(release.catalogueJson).questions[0];
     expect(q.workedSolution.data).toBe(`bank/assets/sha256/${f.solution.dataSha256}.json`);
     expect(release.manifest.assets.find(a => a.key === q.workedSolution.data)?.contentType).toBe("application/json");
@@ -84,10 +85,10 @@ describe("worked solution registration and release closure", () => {
   it("guards a catalogue rebuild against silent attachment loss or a changed question", async () => {
     const f = fixture(); await stageWorkedSolutions(f);
     const proposed = join(f.root, "rebuilt.json"); writeFileSync(proposed, JSON.stringify(f.catalogue));
-    const receipt = await stageWorkedSolutions({ ...f, cataloguePath: join(f.output, "public/bank/catalogue.json"), proposedCataloguePath: proposed, output: join(f.root, "rebuilt") });
+    const receipt = await stageWorkedSolutions({ ...f, cataloguePath: join(f.output, "public/bank/assets/data/catalogue.json"), proposedCataloguePath: proposed, output: join(f.root, "rebuilt") });
     expect(receipt.registrations[0].action).toBe("unchanged");
     f.catalogue.questions[0].revision = "changed"; writeFileSync(proposed, JSON.stringify(f.catalogue));
-    await expect(stageWorkedSolutions({ ...f, cataloguePath: join(f.output, "public/bank/catalogue.json"), proposedCataloguePath: proposed, output: join(f.root, "bad-rebuild") })).rejects.toThrow();
+    await expect(stageWorkedSolutions({ ...f, cataloguePath: join(f.output, "public/bank/assets/data/catalogue.json"), proposedCataloguePath: proposed, output: join(f.root, "bad-rebuild") })).rejects.toThrow();
   });
   it("replaces exactly the expected attachment and repeats without changing its version", async () => {
     const f = fixture("sol-2");
@@ -97,7 +98,7 @@ describe("worked solution registration and release closure", () => {
     writeFileSync(f.batchPath, JSON.stringify({ ...f.batch, registrations: [{ ...f.batch.registrations[0], expectedPreviousSolution: old }] }));
     const result = await stageWorkedSolutions(f), entry = result.registrations[0];
     expect(entry.action).toBe("replaced"); expect(entry.previousSolution).toEqual(old); expect(entry.solution).toEqual(f.solution);
-    const proposal = join(f.output, "public/bank/catalogue.json");
+    const proposal = join(f.output, "public/bank/assets/data/catalogue.json");
     expect(JSON.parse(readFileSync(proposal, "utf8")).questions[1]).toEqual(before.questions[1]);
     const repeated = await stageWorkedSolutions({ ...f, cataloguePath: proposal, output: join(f.root, "repeat-replacement") });
     expect(repeated.registrations[0].action).toBe("unchanged"); expect(repeated.version).toBe(result.version);

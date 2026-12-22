@@ -6,9 +6,9 @@ import { compareAccessibility, estimatePercentage, percentageColour, performance
 import { emptyRoute, filterQuestions, questionIdentity, verifyCatalogue } from "./model";
 import { catalogueCoverage } from "./coverage";
 import { draftEntries, draftReducer, emptyDraft } from "./paper-builder";
-import data from "./performance-data.json";
+import data from "../../public/bank/assets/data/performance-data.json";
 
-const bank = withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json","utf8"))));
+const bank = withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json","utf8"))));
 afterEach(cleanup);
 const q = (id:string, percentage?:number, tier:"F"|"H"="F") => ({...bank.questions[0], id, tier, equivalentId:undefined, order:Number(id), performance:percentage===undefined?undefined:{percentage,kind:"measured" as const}});
 
@@ -33,7 +33,7 @@ describe("automatic accessibility",()=>{
     expect(performanceFor({...q("99"),paperId:"new_partial",number:2},24)?.kind).toBe("estimated");
   });
   it("enriches every appearance without mutating catalogue content or Sparx mappings",()=>{
-    const raw=JSON.parse(readFileSync("public/bank/catalogue.json","utf8"));
+    const raw=JSON.parse(readFileSync("public/bank/assets/data/catalogue.json","utf8"));
     expect(bank.questions).toHaveLength(3809);
     expect(bank.questions.filter(q=>q.collection!=="ks2").every(q=>q.performance&&q.performance.percentage>=0&&q.performance.percentage<=100)).toBe(true);
     expect(bank.questions.filter(q=>q.performance?.kind==="measured")).toHaveLength(2835);

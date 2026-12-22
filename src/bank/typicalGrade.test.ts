@@ -144,8 +144,8 @@ describe("typical grade words and filters", () => {
 });
 
 describe("typical grades across the bank", () => {
-  const data = verifyPartPerformance(JSON.parse(readFileSync("public/bank/performance-parts.json", "utf8")));
-  const catalogue = verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")) as BankCatalogue);
+  const data = verifyPartPerformance(JSON.parse(readFileSync("public/bank/assets/data/performance-parts.json", "utf8")));
+  const catalogue = verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue);
   const byId = new Map(catalogue.questions.map(q => [q.id, q]));
   const graded = catalogue.questions.map(q => ({ q, parts: questionTypicalGrades(data, q, q.equivalentId ? byId.get(q.equivalentId) : undefined) }));
 

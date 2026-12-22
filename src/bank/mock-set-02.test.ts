@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import {describe,it,expect} from "vitest";
 import {verifyCatalogue,emptyRoute,filterQuestions,exportSelection} from "./model";
 import {withPerformance} from "./performance";
-const bank=withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json","utf8"))));
+const bank=withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json","utf8"))));
 const questions=bank.questions.filter(q=>q.set==="Mock Set 2");
 describe("complete reviewed Mock Set 2",()=>{
   it("retains all original questions, marks and independently measured percentages",()=>{

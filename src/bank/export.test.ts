@@ -8,7 +8,7 @@ import { auditPaperPdf } from "../../packages/resource-core/src/pdf-audit";
 import { exportSelection, verifyCatalogue } from "./model";
 vi.mock("./pdf",()=>({assetUrl:(p:string)=>p}));
 const root=path.resolve(process.cwd());
-const catalogue=verifyCatalogue(JSON.parse(await readFile("public/bank/catalogue.json","utf8")));
+const catalogue=verifyCatalogue(JSON.parse(await readFile("public/bank/assets/data/catalogue.json","utf8")));
 beforeEach(()=>{
   vi.stubGlobal("Blob",NodeBlob);
   vi.stubGlobal("fetch",vi.fn(async(p:string)=>{const bytes=await readFile(path.join("public",p));return{ok:true,arrayBuffer:async()=>new Uint8Array(bytes).buffer};}));

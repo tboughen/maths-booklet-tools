@@ -27,7 +27,7 @@ function steps(bottom = 300) {
 }
 
 async function seed(page: Page, body = steps()) {
-  const catalogue = JSON.parse(await readFile("public/bank/catalogue.json", "utf8")) as BankCatalogue;
+  const catalogue = JSON.parse(await readFile("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue;
   const bodies = new Map<string, Buffer>();
   async function pdf(name: string) {
     const document = await PDFDocument.create(), font = await document.embedFont(StandardFonts.Helvetica);
@@ -171,7 +171,7 @@ test("narrow screens and a crossover occurrence", async ({ page }) => {
 test("a part found by its topic code shows its working over its own cut, and the whole question on request", async ({ page }) => {
   const { matchingParts } = await import("../src/bank/model");
   const { servedParts } = await import("../src/bank/cuts");
-  const catalogue = JSON.parse(await readFile("public/bank/catalogue.json", "utf8")) as BankCatalogue;
+  const catalogue = JSON.parse(await readFile("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue;
   let found: { question: BankQuestion; code: string; cut: NonNullable<BankQuestion["cuts"]>[number] } | undefined;
   for (const question of catalogue.questions) {
     if (!question.cuts?.length || question.tier !== "F") continue;

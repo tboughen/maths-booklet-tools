@@ -74,10 +74,10 @@ def read_grid(path, tier):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('higher', type=Path); parser.add_argument('foundation', type=Path)
-    parser.add_argument('--catalogue', type=Path, default=ROOT/'public/bank/catalogue.json')
-    parser.add_argument('--output', type=Path, default=ROOT/'src/bank/performance-data.json')
-    parser.add_argument('--report', type=Path, default=ROOT/'docs/performance-import-report.json')
-    parser.add_argument('--supplements', type=Path, default=ROOT/'scripts/performance-supplements',
+    parser.add_argument('--catalogue', type=Path, default=ROOT/'public/bank/assets/data/catalogue.json')
+    parser.add_argument('--output', type=Path, default=ROOT/'public/bank/assets/data/performance-data.json')
+    parser.add_argument('--report', type=Path, default=ROOT/'public/bank/assets/data/performance-import-report.json')
+    parser.add_argument('--supplements', type=Path, default=ROOT/'public/bank/assets/data/performance-supplements',
                         help='Directory of reviewed report supplements, reapplied after grid import')
     args = parser.parse_args()
     catalogue = json.loads(args.catalogue.read_text(encoding='utf-8'))

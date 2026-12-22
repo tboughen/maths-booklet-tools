@@ -4,7 +4,7 @@ import { catalogueCoverage } from "./coverage";
 import { draftEntries, draftReducer, emptyDraft, entryParts } from "./paper-builder";
 import { emptyRoute, questionIdentity, readRoute, routeQuery, verifyCatalogue, type BankCatalogue, type BankQuestion } from "./model";
 
-const bank=verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json","utf8")));
+const bank=verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json","utf8")));
 const all=catalogueCoverage(bank,{...emptyRoute,revision:"include"});
 const q=(id:string,codes:string[],tier:"F"|"H"="F",other?:string)=>({id,order:Number(id.replace(/\D/g,""))||1,source:id,paperId:`series_1${tier}`,codes,tier,equivalentId:other,calculator:false,collection:"Exam",marks:4,parts:[{label:"a",codes,marks:4}]} as BankQuestion);
 const f=q("q1",["U1"],"F","q2"),h=q("q2",["U2"],"H","q1"),shared=q("q3",["U1","U2"]),extra=q("q4",["U3"]);

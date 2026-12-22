@@ -4,7 +4,7 @@ import { emptyRoute as defaultRoute, exportSelection, filterQuestions, readRoute
 
 // These checks cover the whole bank, so Year 11 revision papers are included.
 const emptyRoute = {...defaultRoute, revision: "include" as const};
-const catalogue = verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")) as BankCatalogue);
+const catalogue = verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue);
 const identity = (q: BankQuestion) => q.equivalentId ? [q.id, q.equivalentId].sort().join("|") : q.id;
 const shared = catalogue.questions.filter(q => q.tier === "F" && q.equivalentId);
 
