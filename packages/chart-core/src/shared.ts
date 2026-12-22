@@ -405,8 +405,9 @@ export const stemKeyNames: Record<(typeof stemKeyChoices)[number], string> = { s
 export const stemleafSchema = z
   .object({
     rows: z.array(stemRowSchema).min(1).max(MAX_STEM_ROWS),
-    /** "Key: 1 | 2 represents 12 points" */
-    key: z.object({ stem: plain(6), leaf: plain(1), represents: plain(32), show: z.enum(stemKeyChoices) }).strict(),
+    /** "Key: 1 | 2 represents 12 points". answersOnly with show "hidden": the pupil copy prints no
+     * key box at all (pupils write their own key, J18 3F Q14); answers copies print the key. */
+    key: z.object({ stem: plain(6), leaf: plain(1), represents: plain(32), show: z.enum(stemKeyChoices), answersOnly: z.boolean().optional() }).strict(),
     /** Width of the leaves column, in millimetres. */
     leafMm: z.number().int().min(STEM_LEAF_MM.minimum).max(STEM_LEAF_MM.maximum),
   })
