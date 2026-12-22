@@ -26,7 +26,7 @@ export function catalogueCoverage<Q extends BankListQuestion>(catalogue: BankCat
         const found = index.get(code) || new Set<string>(); found.add(key); index.set(code, found);
       }
     }
-    const mock = /^mock/i.test(q.collection), series = collectionKind(q) === "elc" ? q.set : q.paperId.replace(/_(?:[123][FH]|P\d)$/, ""); // ELC paper ids carry no paper number
+    const mock = /^mock/i.test(q.collection), series = collectionKind(q) === "elc" || collectionKind(q) === "practice" ? q.set : q.paperId.replace(/_(?:[123][FH]|P\d)$/, ""); // ELC and practice paper ids carry no GCSE paper number
     (mock ? mockSeries : examSeries).add(series);
     (mock ? mockPapers : examPapers).add(q.paperId);
   }

@@ -139,9 +139,9 @@ describe("A level Maths catalogue", () => {
 });
 
 describe("GCSE catalogue with post-16 qualifications beside it", () => {
-  it("is unchanged: 3929 questions, none from A level", () => {
+  it("is unchanged: 5245 questions, none from A level", () => {
     const gcse = verifyCatalogueIndex(JSON.parse(gcseSplit.index));
-    expect(gcse.questions).toHaveLength(3929);
+    expect(gcse.questions).toHaveLength(5245);
     expect(gcse.questions.some(q => /^[89]MA0_/.test(q.id) || q.qualification !== undefined || q.tier === "A" || q.tier === "AS")).toBe(false);
     expect(Object.values(gcse.papers).every(path => path.startsWith("bank/catalogue-papers/"))).toBe(true);
     expect(() => checkQualification(JSON.parse(gcseSource))).not.toThrow();

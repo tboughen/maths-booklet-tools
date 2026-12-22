@@ -149,10 +149,14 @@ describe("typical grades across the bank", () => {
   const byId = new Map(catalogue.questions.map(q => [q.id, q]));
   const graded = catalogue.questions.map(q => ({ q, parts: questionTypicalGrades(data, q, q.equivalentId ? byId.get(q.equivalentId) : undefined) }));
 
-  it("grades every measured part of the real exam papers, and nothing else", () => {
+  it("grades every measured part of the real exam papers and the practice papers' averages, and nothing else", () => {
     const parts = graded.flatMap(g => g.parts);
     expect(parts.length).toBeGreaterThan(3500);
-    expect(graded.filter(g => g.parts.length).every(g => /^1MA1_(JUN|NOV)_\d{4}_\d[FH]$/.test(g.q.paperId))).toBe(true);
+    expect(graded.filter(g => g.parts.length).every(g => /^1MA1_(JUN|NOV)_\d{4}_\d[FH]$/.test(g.q.paperId) || (g.q.collection === "practice" && g.q.gradeRates))).toBe(true);
+    // A practice question's averages are for the whole question: every part takes its grade.
+    const practice = graded.filter(g => g.q.collection === "practice" && g.parts.length);
+    expect(practice.length).toBeGreaterThan(1000);
+    for (const { q, parts: list } of practice) expect(list.map(p => p.label), q.id).toEqual(q.parts.map(p => p.label));
     for (const { q, parts: list } of graded) for (const p of list) {
       expect(p.typical.grade, `${q.id} ${p.label}`).toBeGreaterThanOrEqual(1);
       expect(p.typical.grade, `${q.id} ${p.label}`).toBeLessThanOrEqual(10);
