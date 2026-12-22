@@ -15,7 +15,7 @@ size, order) and print settings. The connector returns an editor link to it.
 
 - `heights[row][column]`: cubes on each square, row 0 at the front, column 0 at the left; up to 6 × 6 squares and
   6 cubes high.
-- `panels` (1-6), printed left to right and wrapped at `maxWidthCm`: `isometric`, `plan`, `front` or `side`, each
+- `panels` (1-6), printed left to right and wrapped at `maxWidthCm` (default 17 cm since December 2026, so a new diagram fits A4 portrait; saved files keep their own width): `isometric`, `plan`, `front` or `side`, each
   `drawn` (both copies), `blank` (empty grid only) or `answer` (empty grid for pupils, drawn on the answer copy),
   with a label (default Plan, Front elevation, Side elevation) and an optional empty-grid size in squares.
 - `unitCm` (0.5, 1 or 2): printed cube edge on the cm-square grids. The isometric drawing uses 1 cm isometric paper;

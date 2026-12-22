@@ -130,3 +130,15 @@ describe("review fixes", () => {
     expect(c.warnings(e, "answer")).toEqual(c.warnings(e, "pupil"));
   });
 });
+
+describe("default print size (audit GEO-18 / USE-41)", () => {
+  it("the starting solid and every example print on A4 portrait, with type size unchanged", async () => {
+    const { sheetFor } = await import("../../resource-core/src/diagram-page");
+    expect(c.blank().document.maxWidthCm).toBe(17);
+    for (const e of [c.create(), ...examples.flatMap((x) => [x.make(false), x.make(true)])]) {
+      const g = c.layout(e);
+      expect(g.width).toBeLessThanOrEqual(180);
+      expect(sheetFor(g.width, g.height).name).toBe("A4 portrait");
+    }
+  });
+});

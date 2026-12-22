@@ -187,7 +187,7 @@ export function blank(): Envelope {
     tool: "elevations",
     schemaVersion: 1,
     rendererVersion: RENDERER_VERSION,
-    document: { heights: [[1]], panels: [panel("isometric")], unitCm: 1, arrows: true, isoDots: false, maxWidthCm: 26 },
+    document: { heights: [[1]], panels: [panel("isometric")], unitCm: 1, arrows: true, isoDots: false, maxWidthCm: 17 },
   };
 }
 /** The starting solid: an L of five cubes with a tower; plan, front and side are hidden answers. */
