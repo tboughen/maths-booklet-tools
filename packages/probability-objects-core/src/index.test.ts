@@ -135,5 +135,14 @@ describe("spinners, dice and bags", () => {
     e.document.objects = [{ ...s, sectors: s.sectors.slice(0, 3) }];
     expect(() => po.validate(e)).toThrow(/4 sectors/);
   });
+
+  it("keeps a parallelogram spinner from the connector and describes it as one", () => {
+    const e = spinner(["A", "B", "C", "D"], { shape: "parallelogram" });
+    const s = e.document.objects[0] as po.Spinner;
+    expect(s.shape).toBe("parallelogram");
+    const svg = po.renderSvg(e);
+    expect(svg).toContain("parallelogram spinner with 4 equal sectors");
+    expect(svg).not.toContain("circular spinner");
+  });
 });
 

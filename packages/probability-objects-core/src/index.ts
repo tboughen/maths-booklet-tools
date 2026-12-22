@@ -730,7 +730,7 @@ export const exportIssue = (e: Envelope) => layout(e).issues[0] ?? null;
 function describe(o: ProbabilityObject): string {
   const list = (vs: Value[], blank: string) => vs.map((v) => printed(v) || blank).join(", ");
   if (o.type === "spinner")
-    return `${o.shape === "polygon" ? `${o.sectors.length}-sided` : "circular"} spinner with ${o.sectors.length} ${o.sectors.some((s) => s.angle !== null) ? "" : "equal "}sectors: ${list(o.sectors.map((s) => s.label), "blank")}`;
+    return `${o.shape === "polygon" ? `${o.sectors.length}-sided` : o.shape === "parallelogram" ? "parallelogram" : "circular"} spinner with ${o.sectors.length} ${o.sectors.some((s) => s.angle !== null) ? "" : "equal "}sectors: ${list(o.sectors.map((s) => s.label), "blank")}`;
   if (o.type === "dice") return `${o.view === "cube" ? "dice showing" : "dice faces"} ${list(o.faces, "blank")}`;
   return `bag of ${o.groups.reduce((a, g) => a + g.count, 0)} counters: ${o.groups.map((g) => `${g.count} ${printed(g.label) || (g.fill === "none" ? "plain" : g.fill)}`).join(", ")}`;
 }
