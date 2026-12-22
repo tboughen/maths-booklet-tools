@@ -31,7 +31,24 @@ def frame_of(page):
                 best = r
     if best is None:
         best = pymupdf.Rect(30, 30, page.rect.width - 30, page.rect.height - 45)
+    else:
+        best = _widen_column(page, best)
     return best
+
+def _widen_column(page, r):
+    """Papers with a separate answer book (AS Decision 2018-2021) draw no grey frame: their biggest drawing is
+    an unstroked white text-column box whose edges touch the text, so cutting inside it clips the question
+    numbers and the "(n)" marks. Treat such a box as the frame it stands for: 7.5 pt outside the column at the
+    sides, the margin a drawn frame keeps round its text, and far enough above and below the column that the
+    11 pt corner squares the crops ignore (frame corner marks) hold none of its text."""
+    ws = page.get_text('words')
+    touch = [w for w in ws if r.y0 < w[1] < r.y1 and (w[0] < r.x0 + 2.5 or w[2] > r.x1 - 2.5)]
+    if len(touch) < 2:
+        return r
+    for d in page.get_drawings():
+        if d['rect'] == r and d.get('color') is None and d.get('fill') and min(d['fill']) > 0.95:
+            return pymupdf.Rect(r.x0 - 7.5, r.y0 - 18, r.x1 + 7.5, r.y1 + 15) & page.rect
+    return r
 
 def extract(doc):
     if isinstance(doc, str):
@@ -168,6 +185,29 @@ def extract(doc):
         if y1 - y0 > (3.5 if frameless else 2) or x1 - x0 < 300: continue
         for row in rows:
             if row['page'] == d['page'] and (row['total'] or row['part_total'] or row['paper_total']) and -3 <= y0 - row['bbox'][3] <= 10:
+                d['kind'] = 'rule'
+    if frameless:
+        # Word-made papers also rule off the end of the paper a little further from the Total line (set 16 1F:
+        # 16 pt, a 3 pt rule above 'TOTAL FOR PAPER'), and a rule under a page's last Total line can fall to the
+        # top of the next page: neither is a question's content
+        for d in drawings:
+            if d['kind'] != 'content':
+                continue
+            x0, y0, x1, y1 = d['rect']
+            if y1 - y0 > 3.5 or x1 - x0 < 300:
+                continue
+            prow = [r for r in rows if r['page'] == d['page']]
+            above = [r for r in prow if r['bbox'][3] <= y0 + 1]
+            below = [r for r in prow if r['bbox'][1] >= y1 - 1]
+            if len(above) + len(below) < len(prow):
+                continue  # a row beside the rule: part of a figure or table
+            la = max(above, key=lambda r: r['bbox'][3]) if above else None
+            fb = min(below, key=lambda r: r['bbox'][1]) if below else None
+            prev = [r for r in rows if r['page'] == d['page'] - 1]
+            if (la and (la['total'] or la['paper_total']) and y0 - la['bbox'][3] <= 25) or \
+                    (fb and fb['paper_total'] and fb['bbox'][1] - y1 <= 30 and (not la or la['total'])) or \
+                    (not above and prev and max(prev, key=lambda r: r['bbox'][3])['total'] and
+                     (not fb or fb['bbox'][1] - y1 > 3)):
                 d['kind'] = 'rule'
     return {'pages': pages, 'rows': rows, 'drawings': drawings, 'images': images}
 

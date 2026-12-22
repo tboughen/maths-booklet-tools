@@ -129,6 +129,12 @@ def cut(paper, first_page=None):
                 t = QSTART.sub('', MARKER.sub('', t), count=1).strip()
                 t = re.sub(r'^\*?\.?\s*', '', t) if t[:1] in '*.' else t  # '3*. ...'
             m = LETTER.match(t)
+            if m and rows[j]['x0first'] - fx0 < 105 and letter and m.group(2) <= letter and labels \
+                    and labels[-1][1] == letter and rows[j]['x0first'] > rows[labels[-1][0]]['x0first'] + 8 \
+                    and not any(rows[x]['mark'] for x in range(labels[-1][0], j)):
+                # '(c)' wrapped to the start of a line inside running text ("the value found in / (c) to
+                # approximate ..."): an earlier letter while the current part has no mark yet is a reference
+                m = None
             if m and rows[j]['x0first'] - fx0 < 105:
                 letter = m.group(2)
                 lab = letter + (f'({m.group(3)})' if m.group(3) else '')
@@ -215,3 +221,24 @@ def cut(paper, first_page=None):
     totals = {r['total'][0] for r in rows if r['total']}
     missing = sorted(totals - found)
     return {'questions': qs, 'missing': missing}
+
+
+def drop_lead_rule(paper, spec):
+    """A Word-made paper's rule under a Total line ('______' typed as text) can fall to the top of the next page,
+    where it opens the next question's lines: start the question (its stem or first part) on the line after."""
+    rows = paper['rows']
+    idx = {r['id']: i for i, r in enumerate(rows)}
+    for q in spec['questions']:
+        a = q['ranges'][0][0]
+        i = idx[a]
+        r = rows[i]
+        if not re.fullmatch(r'_{10,}', r['text'].strip()) or i + 1 >= len(rows) or rows[i + 1]['page'] != r['page']:
+            continue
+        if [x for x in rows if x['page'] == r['page'] and x['bbox'][3] <= r['bbox'][1] + 1 and x is not r]:
+            continue  # not the page's first line
+        nxt = rows[i + 1]['id']
+        for rg in [q['ranges'][0]] + [x['ranges'][0] for x in (q.get('stem') and [{'ranges': q['stem']}] or [])] + \
+                [p_['ranges'][0] for p_ in q.get('parts') or []]:
+            if rg[0] == a:
+                rg[0] = nxt
+    return spec

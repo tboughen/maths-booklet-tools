@@ -18,6 +18,8 @@ class Paper:
     """paper: extract() output. doc: the (hidden-layer-stripped) PDF it came from.
     codes: optional {question number: {printed label: [codes]}} used to keep (i)/(ii) together."""
 
+    claims = {}  # job overrides: {question: {part label: [[page, top y of a graphic]]}}
+
     def __init__(self, paper, doc, codes=None):
         self.p = index_paper(paper)
         self._split_rows()
@@ -284,9 +286,18 @@ class Paper:
                     if cand: best = max(cand)[1]
                 return best
             foreign_g = []
+            # a job can give a graphic to one part ("graphics": {"b": [[page, top y]]}): a diagram printed just
+            # above its part's first line, nearer the part before (set 21 2F/3F Q6(b))
+            claims = {} if unit['kind'] != 'part' else \
+                {(pg_, round(y_)): lab for lab, at in (self.claims.get(unit['q']) or {}).items() for pg_, y_ in at if pg_ == pg}
             for o in graphics:
                 gy0, gy1 = o[2][1], o[2][3]
                 own = row_owner(o)
+                cl = [lab for (pg_, y_), lab in claims.items() if abs(y_ - gy0) < 2]
+                if cl:
+                    own = cl[0] == unit['label']
+                    if own:
+                        objs.append((o[0], o[1], o[3])); yy0 = min(yy0, gy0 - 0.25); yy1 = max(yy1, gy1 + 0.25); continue
                 if own is True:
                     objs.append((o[0], o[1], o[3])); yy0 = min(yy0, gy0 - 0.25); yy1 = max(yy1, gy1 + 0.25); continue
                 if own is False:
@@ -374,6 +385,14 @@ class Paper:
             for cy in (fr[1], fr[3] - 11):
                 xa, xb = px(cx) - ox, px(cx + 11) - ox; ya, yb = px(cy) - oy, px(cy + 11) - oy
                 ink[max(0, ya):max(0, yb), max(0, xa):max(0, xb)] = False
+        # a full-width rule that the band's bottom edge runs through (the rule under the last Total line, with
+        # the paper's TOTAL line just below it: AS Decision 2018-2021) belongs to the page, not the question
+        yb = px(y1) - oy
+        if 0 < yb < ink.shape[0] and ink[yb - 1].mean() > 0.8 and full[px(y1), px(inn[0]):px(inn[2])].mean() > 0.8:
+            k = yb - 1
+            while k > 0 and ink[k - 1].mean() > 0.8:
+                k -= 1
+            ink[k:] = False
         ys, xs = np.nonzero(ink)
         if len(ys) == 0:
             return None
@@ -456,10 +475,23 @@ class Paper:
 
     def geometry(self, spec):
         res = []
+        # a question whose printed working space is blank paper (no answer line under it) keeps that space when a
+        # job sets "keep_space": [labels] ('' = the whole question): crops reach the band's edges, not the ink's
+        keep = {q['number']: set(q.get('keep_space') or []) for q in spec['questions']}
+        self.claims = {q['number']: q.get('graphics') for q in spec['questions'] if q.get('graphics')}
         for u in self.units(spec):
             segs = self.owned(u, drop_total=(u['kind'] != 'question'))
             for s in segs:
                 s['crop'] = self.crop_for(s)
+            if (u['label'] if u['kind'] == 'part' else '') in keep.get(u['q'], ()) and u['kind'] in ('question', 'part'):
+                for i, s in enumerate(segs):
+                    if not s['crop']:
+                        continue
+                    inn = self.inner(s['page'])
+                    if i < len(segs) - 1 or u['kind'] == 'part':
+                        s['crop'][3] = round(max(s['crop'][3], min(s['band'][1], inn[3])), 2)
+                    if i > 0:
+                        s['crop'][1] = round(min(s['crop'][1], max(s['band'][0], inn[1])), 2)
             for f in u.get('figures') or []:
                 s = self.figure_segment(f)
                 if s:
