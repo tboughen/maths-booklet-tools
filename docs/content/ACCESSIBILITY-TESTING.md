@@ -24,7 +24,7 @@ Clearing the draft restores automatic ordering. No order selector was added.
 ## Data maintenance
 
 The original catalogue, question assets and Sparx mappings are unchanged.
-`src/bank/performance-data.json` supplies marks and calibration metadata;
+`public/bank/assets/data/performance-data.json` supplies marks and calibration metadata;
 `withPerformance` enriches catalogue records in memory. A catalogue rebuild
 does not erase the generated data. New measured questions match by paper ID
 and original question number, with a maximum-marks check.

@@ -1,5 +1,5 @@
 // A question part's typical grade: the lowest grade at which students got at least half of its marks,
-// read from Pearson's success rates by grade (public/bank/performance-parts.json). It replaces the raw
+// read from Pearson's success rates by grade (public/bank/assets/data/performance-parts.json). It replaces the raw
 // national percentage when choosing questions, because that percentage depends on who sat the paper:
 // November is mostly a resit cohort. Plan: typical-grade tags, agreed by Tim on 5 December 2026.
 import type { BankListQuestion } from "./model";

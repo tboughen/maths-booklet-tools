@@ -330,9 +330,6 @@
   stroke: #111;
   stroke-width: 1.5;
 }
-.live-pick.is-not polygon {
-  fill: #f6dede;
-}
 .live-pick small {
   font-size: 14px;
 }

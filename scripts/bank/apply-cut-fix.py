@@ -28,7 +28,7 @@ def fail(message):
 
 def main():
     bank, qids = sys.argv[1], sys.argv[2:]
-    path = "public/bank/catalogue.json"
+    path = "public/bank/assets/data/catalogue.json"
     catalogue = json.load(open(path, encoding="utf-8"))
     questions = {q["id"]: q for q in catalogue["questions"]}
     removed = []

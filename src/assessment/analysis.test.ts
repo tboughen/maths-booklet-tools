@@ -7,7 +7,7 @@ import { ALL_GROUPS, analyseResults, analysisCsv, topicPattern } from "./analysi
 import { itemRate, sourceRate } from "./select";
 import type { Pupil } from "./types";
 
-const bank = withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8"))));
+const bank = withPerformance(verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8"))));
 const items = paperMappings(bank, "1MA1_NOV_2019_1H");
 const pupil = (id: string, group: string, score: (marks: number, i: number) => number): Pupil => ({ identifier: id, key: id, group, profile: {}, scores: Object.fromEntries(items.map((item, i) => [questionLabel(item.label), score(item.marks, i)])) });
 
@@ -50,7 +50,7 @@ describe("class analysis", () => {
 describe("part-level national rates", () => {
   it("uses a part's own rate when performance-parts.json is loaded", async () => {
     const { verifyPartPerformance } = await import("../bank/partPerformance");
-    const parts = verifyPartPerformance(JSON.parse(readFileSync("public/bank/performance-parts.json", "utf8")));
+    const parts = verifyPartPerformance(JSON.parse(readFileSync("public/bank/assets/data/performance-parts.json", "utf8")));
     const withParts = { ...bank, partPerformance: parts };
     const partItems = paperMappings(bank, "1MA1_JUN_2017_1H", true);
     const item = partItems.find(i => i.label === "Q1a")!;

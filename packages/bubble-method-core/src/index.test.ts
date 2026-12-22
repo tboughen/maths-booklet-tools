@@ -208,3 +208,49 @@ describe("bubble method", () => {
     expect(bubbles(bm.renderSvg(bm.forView(left, "answer")))).toBe(bubbles(bm.renderSvg(e)) - 1);
   });
 });
+
+describe("saved lines that no longer follow (review MCB-04)", () => {
+  const worked = () =>
+    bm.validate({
+      ...bm.create(bm.line("3x − 5", "16"), [
+        { left: bm.bubble("+5"), right: bm.bubble("+5"), line: { lhs: bm.value("3x"), rel: "=", rhs: bm.value("21", "hidden") } },
+        { left: bm.bubble("÷3"), right: bm.bubble("÷3"), line: { lhs: bm.value("x"), rel: "=", rhs: bm.value("7", "hidden") } },
+      ]),
+    });
+
+  it("says nothing while every line follows, and warns when the question changes under old answers", async () => {
+    const e = worked();
+    expect(bm.warnings(e)).toEqual([]);
+    const changed = await io.revise({ envelope: e, baseHash: await bm.hash(e), operations: [{ op: "set_item", slot: "first:rhs", text: "19" }] });
+    const notes = bm.warnings(changed);
+    expect(notes).toEqual([expect.stringContaining('Step 1: "3x = 21" does not follow from "3x − 5 = 19" with +5 and +5')]);
+    // Nothing is recalculated: the saved answers stay as they were.
+    expect(hiddenText(changed)).toEqual(["21", "7"]);
+  });
+
+  it("checks fractions, brackets and letters, and leaves what it cannot read alone", () => {
+    const step = (op: string, lhs: string, rhs: string) => ({ left: bm.bubble(op), right: bm.bubble(op), line: bm.line(lhs, rhs) });
+    expect(bm.warnings(bm.create(bm.line("2(x + 4)", "18"), [step("÷2", "x + 4", "9"), step("−4", "x", "5")]))).toEqual([]);
+    expect(bm.warnings(bm.create(bm.line("x/4 + 1", "3"), [step("−1", "x/4", "2"), step("×4", "x", "8")]))).toEqual([]);
+    expect(bm.warnings(bm.create(bm.line("5x + 2", "2x + 11"), [step("−2x", "3x + 2", "11")]))).toEqual([]);
+    expect(bm.warnings(bm.create(bm.line("5x + 2", "2x + 11"), [step("−2x", "3x + 2", "13")]))).toHaveLength(1);
+    // Squares, roots and products of letters are not checked.
+    expect(bm.warnings(bm.create(bm.line("x²", "49"), [step("√", "x", "8")]))).toEqual([]);
+    expect(bm.warnings(bm.create(bm.line("v", "u + at"), [step("−u", "v − u", "a")]))).toEqual([]);
+    // A blank bubble (no saved answer) stops the check for that step.
+    expect(bm.warnings(bm.create(bm.line("2x", "10"), [step("", "x", "6")]))).toEqual([]);
+    // An error-spotting task raises no note.
+    const spot = bm.create(bm.line("2x + 1", "9"), [step("−1", "2x", "10")]);
+    expect(bm.warnings(spot)).toHaveLength(1);
+    expect(bm.warnings({ ...spot, document: { ...spot.document, intentionalError: true } })).toEqual([]);
+  });
+});
+
+describe("rounded answers in the bubble check", () => {
+  it("accepts a decimal rounded to its own places and still flags a wrong one", () => {
+    const step = (op: string, lhs: string, rhs: string) => ({ left: bm.bubble(op), right: bm.bubble(op), line: bm.line(lhs, rhs) });
+    expect(bm.warnings(bm.create(bm.line("3x", "7"), [step("÷3", "x", "2.33")]))).toEqual([]);
+    expect(bm.warnings(bm.create(bm.line("3x", "7"), [step("÷3", "x", "2.3")]))).toEqual([]);
+    expect(bm.warnings(bm.create(bm.line("3x", "7"), [step("÷3", "x", "2.34")]))).toHaveLength(1);
+  });
+});

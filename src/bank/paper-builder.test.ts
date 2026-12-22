@@ -4,7 +4,7 @@ import { catalogueCoverage } from "./coverage";
 import { draftEntries, draftReducer, emptyDraft, entryParts } from "./paper-builder";
 import { emptyRoute, questionIdentity, readRoute, routeQuery, verifyCatalogue, type BankCatalogue, type BankQuestion } from "./model";
 
-const bank=verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json","utf8")));
+const bank=verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json","utf8")));
 const all=catalogueCoverage(bank,{...emptyRoute,revision:"include"});
 const q=(id:string,codes:string[],tier:"F"|"H"="F",other?:string)=>({id,order:Number(id.replace(/\D/g,""))||1,source:id,paperId:`series_1${tier}`,codes,tier,equivalentId:other,calculator:false,collection:"Exam",marks:4,parts:[{label:"a",codes,marks:4}]} as BankQuestion);
 const f=q("q1",["U1"],"F","q2"),h=q("q2",["U2"],"H","q1"),shared=q("q3",["U1","U2"]),extra=q("q4",["U3"]);
@@ -13,11 +13,11 @@ const scope=catalogueCoverage(fixture,emptyRoute);
 const tick=(code:string)=>({type:"code" as const,code,checked:true});
 
 describe("shared paper draft",()=>{
-  it("matches independent catalogue counts for every topic in all 36 filter combinations, and with Crossover only for each tier",()=>{
-    for(const tier of ["all","F","H"] as const)for(const collection of ["all","past","mock","ks2"] as const)for(const calculator of ["all","yes","no"] as const)for(const crossover of (collection==="all"&&calculator==="all"?["all","only"]:["all"]) as ("all"|"only")[]){
+  it("matches independent catalogue counts for every topic in all 45 filter combinations, and with Crossover only for each tier",()=>{
+    for(const tier of ["all","F","H"] as const)for(const collection of ["all","past","mock","ks2","elc"] as const)for(const calculator of ["all","yes","no"] as const)for(const crossover of (collection==="all"&&calculator==="all"?["all","only"]:["all"]) as ("all"|"only")[]){
       const filters={tier,collection,calculator,crossover,revision:"include" as const},coverage=catalogueCoverage(bank,filters);
       for(const topic of bank.topics){
-        const raw=bank.questions.filter(q=>(tier==="all"||q.tier===tier)&&(collection==="all"||(q.collection==="ks2"?"ks2":/^mock/i.test(q.collection)?"mock":"past")===collection)&&(calculator==="all"||q.calculator===(calculator==="yes"))&&(crossover==="all"||Boolean(q.equivalentId))&&q.codes.includes(topic.code));
+        const raw=bank.questions.filter(q=>(tier==="all"||q.tier===tier)&&(collection==="all"||(q.collection==="ks2"||q.collection==="elc"?q.collection:/^mock/i.test(q.collection)?"mock":"past")===collection)&&(calculator==="all"||q.calculator===(calculator==="yes"))&&(crossover==="all"||Boolean(q.equivalentId))&&q.codes.includes(topic.code));
         const expected=new Set(raw.map(q=>q.equivalentId?[q.id,q.equivalentId].sort().join("|"):q.id));
         expect(coverage.codes.get(topic.code)||new Set(),`${topic.code} ${JSON.stringify(filters)}`).toEqual(expected);
         const entries=draftEntries(coverage,draftReducer(emptyDraft(),tick(topic.code)));
@@ -27,7 +27,7 @@ describe("shared paper draft",()=>{
     }
   },30000);
   it("derives series and papers from component IDs",()=>{
-    expect([all.examSeries,all.examPapers,all.mockSeries,all.mockPapers,all.groups.size]).toEqual([18,105,8,48,3267]);
+    expect([all.examSeries,all.examPapers,all.mockSeries,all.mockPapers,all.groups.size]).toEqual([20,115,8,48,3387]); // 17 GCSE series + KS2 2026 + ELC Specimen and SAMs
   });
   it("combines overlapping codes and both crossover mappings, retaining an eligible source",()=>{
     const state=draftReducer(draftReducer(emptyDraft(),tick("U1")),tick("U2"));
@@ -59,10 +59,10 @@ describe("shared paper draft",()=>{
     expect(draftEntries(scope,state).map(e=>e.key)).toEqual(expected);
     expect(expected).toEqual([keys[0],keys[2],keys[1]]);
   });
-  it("reconciles aliases and removed questions when the catalogue changes",()=>{
-    let state=draftReducer(draftReducer(emptyDraft("old"),tick("OLD")),{type:"add",questions:[h,extra]});
+  it("keeps scheme codes, drops Sparx codes and removed questions when the catalogue changes",()=>{
+    let state=[tick("OLD"),tick("U1"),tick("a7.3"),tick("SP3")].reduce(draftReducer,draftReducer(emptyDraft("old"),{type:"add",questions:[h,extra]}));
     state=draftReducer(state,{type:"reconcile",catalogue:{...fixture,version:"new",questions:[f,h,shared]}});
-    expect(state.codes).toEqual(["U1"]);expect(state.version).toBe("new");expect(Object.values(state.manual)).toEqual(["q2"]);
+    expect(state.codes).toEqual(["A7.03","SP3"]);expect(state.version).toBe("new");expect(Object.values(state.manual)).toEqual(["q2"]);
   });
   it("preserves topics routes and defaults old direct links to the viewer",()=>{
     expect(readRoute("?tool=question-bank&code=U1&question=q1",fixture).bankView).toBe("questions");

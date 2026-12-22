@@ -1,7 +1,7 @@
 import {test,expect} from "./release-fixtures";
 import {readFile,mkdir,writeFile} from "node:fs/promises";
 import {PDFDocument} from "pdf-lib";
-const bank=JSON.parse(await readFile("public/bank/catalogue.json","utf8")) as {questions:{id:string;paperId:string;source:string;number:number;codes:string[];marks:number;parts:{label:string;marks:number;codes:string[]}[];equivalentId?:string;schemeSourceNote?:string;questionViews:unknown[];schemeViews:unknown[]}[]};
+const bank=JSON.parse(await readFile("public/bank/assets/data/catalogue.json","utf8")) as {questions:{id:string;paperId:string;source:string;number:number;codes:string[];marks:number;parts:{label:string;marks:number;codes:string[]}[];equivalentId?:string;schemeSourceNote?:string;questionViews:unknown[];schemeViews:unknown[]}[]};
 const report="coverage/mock-set-04";
 export function registerPaper(component:string){
  test(`Mock Set 4 ${component}: every question route, full native question and scheme, labelled estimated percentage`,async({page})=>{

@@ -4,17 +4,17 @@ import { emptyRoute as defaultRoute, exportSelection, filterQuestions, readRoute
 
 // These checks cover the whole bank, so Year 11 revision papers are included.
 const emptyRoute = {...defaultRoute, revision: "include" as const};
-const catalogue = verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json", "utf8")) as BankCatalogue);
+const catalogue = verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json", "utf8")) as BankCatalogue);
 const identity = (q: BankQuestion) => q.equivalentId ? [q.id, q.equivalentId].sort().join("|") : q.id;
 const shared = catalogue.questions.filter(q => q.tier === "F" && q.equivalentId);
 
 describe("reviewed Foundation/Higher crossover catalogue", () => {
   it("retains all paper appearances with 542 reciprocal reviewed pairs across all 75 Foundation components", () => {
-    expect(catalogue.questions).toHaveLength(3809);
-    expect(new Set(catalogue.questions.map(q => q.paperId)).size).toBe(153);
+    expect(catalogue.questions).toHaveLength(3929);
+    expect(new Set(catalogue.questions.map(q => q.paperId)).size).toBe(163);
     expect(shared).toHaveLength(542);
     expect(new Set(shared.map(q => q.paperId)).size).toBe(75);
-    expect(filterQuestions(catalogue, emptyRoute)).toHaveLength(3809);
+    expect(filterQuestions(catalogue, emptyRoute)).toHaveLength(3929);
   });
 
   it("shows every mapped identity exactly once for every Sparx code and every individual filter", () => {
@@ -55,7 +55,7 @@ describe("reviewed Foundation/Higher crossover catalogue", () => {
       }
     }
     const all = exportSelection(catalogue, catalogue.questions.map(q => q.id));
-    expect(all.questions).toHaveLength(3267);
+    expect(all.questions).toHaveLength(3387);
     expect(all.marks).toBe(catalogue.questions.reduce((sum, q) => sum + q.marks, 0) - shared.reduce((sum, q) => sum + q.marks, 0));
   });
 

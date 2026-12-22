@@ -4,6 +4,7 @@ import { resolve, sep } from "node:path";
 import { catalogueAssetPaths, type CatalogueAssets } from "../../bankAssets.ts";
 import { bankAssetPath } from "../../workedSolution.ts";
 import { parseSchemeIndex, schemeIds, schemeSourcePath, SCHEMES_PATH } from "../../bankSchemes.ts";
+import { CATALOGUE_SOURCE } from "../../bankData.ts";
 
 // Question files are served by the website's own Worker at /bank/assets/*, behind
 // Cloudflare Access. There is no separate public asset origin.
@@ -32,7 +33,7 @@ export function assetFile(publicRoot: string, path: string): string {
 }
 
 export function sourceFingerprint(root: string): string {
-  const files = ["package.json", "package-lock.json", "vite.config.ts", "bankAssets.ts", "bankSchemes.ts", "bankCatalogueSplit.ts", "workedSolution.ts", "index.html", "scripts/cloudflare/release.ts", "scripts/bank/solution-files.ts"];
+  const files = ["package.json", "package-lock.json", "vite.config.ts", "bankAssets.ts", "bankSchemes.ts", "bankCatalogueSplit.ts", "bankData.ts", "workedSolution.ts", "index.html", "scripts/cloudflare/release.ts", "scripts/bank/solution-files.ts"];
   const walk = (directory: string) => {
     for (const item of readdirSync(resolve(root, directory), {withFileTypes: true})) {
       const path = `${directory}/${item.name}`;
@@ -72,7 +73,7 @@ export function prepareSchemes(publicRoot: string): { schemesJson: string; asset
 const contentTypes = { pdf: "application/pdf", png: "image/png", json: "application/json" } as const;
 
 export function prepareRelease(publicRoot: string, sourceCommit: string, fingerprint = "") {
-  const source = readFileSync(resolve(publicRoot, "bank/catalogue.json"));
+  const source = readFileSync(resolve(publicRoot, CATALOGUE_SOURCE));
   const catalogue = JSON.parse(source.toString()) as CatalogueAssets;
   const paths = catalogueAssetPaths(catalogue);
   const pathMap = new Map<string, string>();

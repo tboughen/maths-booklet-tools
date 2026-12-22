@@ -20,12 +20,17 @@ export function NetsSetup({ setup, view, onView, onSetup, lesson, close }: Setup
   );
 }
 
-/** Nets that are not nets of a cube, for "will it fold?": each folds and stops short on the board. */
+/**
+ * Nets that are not nets of a cube, for "will it fold?": each folds on the board until two faces meet, so the class
+ * sees it fail (review USE-08). A 2 by 3 block was dropped: every hinge sits in a loop, so it never folded at all.
+ */
 const NOT_NETS: [number, number][][] = [
   [[0, 0], [1, 0], [0, 1], [1, 1], [2, 1], [3, 1]],
-  [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1]],
+  [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]],
   [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [2, 1]],
 ];
+/** Where each not-net goes among the twelve cube-net pictures, so nothing on the board sorts them for the class. */
+const NOT_NET_PLACES = [2, 6, 10];
 
 /** One net of an envelope drawn small, from its faces' corners, so every kind of net has a picture. */
 function NetPicture({ envelope, index }: { envelope: Envelope; index: number }) {
@@ -57,15 +62,17 @@ function cellsNet(e: Envelope, netIndex: number, cells: readonly (readonly [numb
 
 /**
  * Choose net (Tim, 12 Dec 2026: the old Set up was "quite obtuse"): pictures, never names. A lesson's own nets come
- * first, then the eleven cube nets and a cuboid, some that are not nets, and drawing one from a single square.
+ * first, then one numbered set: the eleven cube nets and a cuboid with some that are not nets mixed in, and drawing one
+ * from a single square. The picker opens on the board, so it never says which are nets (review USE-08): no headings,
+ * no names under the pictures and no colour for the not-nets. Only the buttons' accessible names say what each is.
  */
 function NetsPicker({ envelope, netIndex, lesson, build, onPick, onBuild }: { envelope: Envelope; netIndex: number; lesson: Envelope | null; build: boolean; onPick: (e: Envelope, net?: number, drawing?: boolean) => void; onBuild: (b: boolean) => void }) {
   const at = envelope.document.nets[netIndex] ? netIndex : 0;
   const id = envelope.document.nets[at].id;
   const presets = useMemo(
     () => [
-      ...CUBE_NET_NAMES.map((name, i) => ({ name, label: i === 4 ? "Cross" : i === 9 ? "Staircase" : name.split(",")[0], e: makeNet(envelope, id, { type: "cube", net: i + 1, side: 1 }) })),
-      { name: "Cuboid", label: "Cuboid", e: makeNet(envelope, id, { type: "cuboid", length: 3, width: 1, height: 2 }) },
+      ...CUBE_NET_NAMES.map((name, i) => ({ name, e: makeNet(envelope, id, { type: "cube", net: i + 1, side: 1 }) })),
+      { name: "Cuboid", e: makeNet(envelope, id, { type: "cuboid", length: 3, width: 1, height: 2 }) },
     ],
     [envelope, id],
   );
@@ -76,8 +83,13 @@ function NetsPicker({ envelope, netIndex, lesson, build, onPick, onBuild }: { en
       return [];
     }
   }), [envelope, at]);
-  const pick = (key: string, label: string, name: string, e: Envelope, index: number, onClick: () => void, not = false) => (
-    <button key={key} type="button" className={`live-pick${not ? " is-not" : ""}`} aria-label={name} onClick={onClick}>
+  const mixed = useMemo(() => {
+    const out: { key: string; name: string; e: Envelope }[] = presets.map((o) => ({ key: o.name, name: o.name, e: o.e }));
+    notNets.forEach((e, i) => out.splice(Math.min(NOT_NET_PLACES[i] ?? out.length, out.length), 0, { key: `not${i}`, name: `Not a net ${i + 1}`, e }));
+    return out;
+  }, [presets, notNets]);
+  const pick = (key: string, label: string, name: string, e: Envelope, index: number, onClick: () => void) => (
+    <button key={key} type="button" className="live-pick" aria-label={name} onClick={onClick}>
       <NetPicture envelope={e} index={index} />
       <small>{label}</small>
     </button>
@@ -87,10 +99,8 @@ function NetsPicker({ envelope, netIndex, lesson, build, onPick, onBuild }: { en
       <h4>This question</h4>
       <div className="live-picks">{lesson.document.nets.map((n, i) => pick(n.id, String.fromCharCode(65 + i), `This question's net ${String.fromCharCode(65 + i)}`, lesson, i, () => onPick(lesson, i)))}</div>
     </>}
-    <h4>Cube nets</h4>
-    <div className="live-picks">{presets.map((o) => pick(o.name, o.label, o.name, o.e, at, () => onPick(o.e, at)))}</div>
-    <h4>Not nets</h4>
-    <div className="live-picks">{notNets.map((e, i) => pick(`not${i}`, "Not a net", `Not a net ${i + 1}`, e, at, () => onPick(e, at), true))}</div>
+    {lesson && <h4>More shapes</h4>}
+    <div className="live-picks">{mixed.map((o, i) => pick(o.key, String(i + 1), o.name, o.e, at, () => onPick(o.e, at)))}</div>
     <div className="live-setup-row">
       <button type="button" onClick={() => onPick(oneSquare(envelope, at), at, true)}>Draw your own</button>
       <button type="button" aria-pressed={build} onClick={() => onBuild(!build)}>Add or take away squares</button>

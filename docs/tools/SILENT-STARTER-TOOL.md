@@ -111,7 +111,7 @@ big"): the selected starter's card as large as the screen allows, full screen wh
 lets it, with a navy strip on the right: a countdown timer (5 minutes to start, 1 to 30, start,
 pause, reset; it stops at 0:00 and turns red), "Starter n of N" with previous and next, and the
 pink answers switch (teacher only; a pink Answers tag sits over the card's corner while it is on).
-Keys: left and right arrows change starter, space starts or pauses, A shows answers, Escape
+Keys: left and right arrows change starter, space starts or pauses, Shift+A shows answers, Escape
 closes and returns to the Board button. The board never changes the run.
 
 ## Still to build

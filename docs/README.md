@@ -48,12 +48,13 @@ Per-tool records:
 - [Resource library](content/RESOURCE-LIBRARY.md): the page listing every booklet, A3 worksheet, starter and skill sheet by year and unit, its list in the private bank, and how to add and publish resources.
 - [Booklet maker](tools/BOOKLET-MAKER.md): the A4 unit booklet document, its layout and the AI lesson standard.
 - [Silent starter tool](tools/SILENT-STARTER-TOOL.md): runs of six silent starters, A5 cards printed two per A4, and the board view.
+- [Paper cutter](content/PAPER-CUTTER.md): how a new exam paper (GCSE, ELC test or task, A level) is cut into question-bank files, code first with a model only for flagged questions.
 - [Worked solutions: the standard](content/WORKED-SOLUTIONS.md) and [their files and registration](content/WORKED-SOLUTION-REGISTRATION.md).
 - [Automatic question accessibility](content/ACCESSIBILITY-TESTING.md).
 - [Question engine](content/QUESTION-ENGINE.md): question families, difficulty levels, seeds and planned sets, the shared way MathsDock makes new-numbers questions (shadows, Model board whiteboards, starters, practice).
 - [Typical grade](content/TYPICAL-GRADE.md): the cohort-free difficulty and Pearson's assessment objective of each question part, and how to use them when choosing questions.
 - [Past-paper examples in Graph tool and Ratio tables](content/TOOL-SOURCE-EXAMPLES.md).
-- [Mock set 1](mock-set-01/README.md).
+- Mock set 1: its evidence moved to the private bank with the catalogue (`public/bank/assets/data/mock-set-01/`).
 
 ## archive/ — historical records
 
@@ -64,6 +65,7 @@ Kept for context; do not follow them as current instructions.
 
 ## Example and data folders
 
-The example folders (`*-examples/`, `mock-set-01/`, `brand/`, `number-line-card-example.json`,
-`performance-import-report.json`) stay at the top of `docs/` because scripts, unit tests and
-browser tests read or regenerate them at these paths.
+The example folders (`*-examples/`, `brand/`, `number-line-card-example.json`) stay at the top of
+`docs/` because scripts, unit tests and browser tests read or regenerate them at these paths.
+Exam data (the question catalogue, Pearson performance data, the performance import report and
+mock-set evidence) lives in the private bank's `data/` folder, never here (`bankData.ts`).

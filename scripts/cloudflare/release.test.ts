@@ -9,13 +9,13 @@ const roots: string[] = [];
 afterEach(() => {for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true});});
 function fixture(path = "bank/assets/one.pdf") {
   const root = mkdtempSync(join(tmpdir(), "mathsdock-release-")); roots.push(root);
-  mkdirSync(join(root, "bank/assets"), {recursive: true});
+  mkdirSync(join(root, "bank/assets/data"), {recursive: true});
   writeFileSync(join(root, "bank/assets/one.pdf"), "%PDF-test");
   writeFileSync(join(root, "bank/assets/two.pdf"), "%PDF-test");
   writeFileSync(join(root, "bank/assets/view.png"), "png-test");
   const q = {id: "one", marks: 4, questionPdf: path, printPdf: "bank/assets/two.pdf", schemePdf: path,
     questionViews: [{preview: "bank/assets/view.png", width: 100}], schemeViews: []};
-  writeFileSync(join(root, "bank/catalogue.json"), JSON.stringify({version: "test", questions: [q]}));
+  writeFileSync(join(root, "bank/assets/data/catalogue.json"), JSON.stringify({version: "test", questions: [q]}));
   return root;
 }
 describe("Cloudflare release construction", () => {
@@ -36,7 +36,7 @@ describe("Cloudflare release construction", () => {
     writeFileSync(join(root, "bank/assets/part.png"), "png-part");
     const catalogue = {version: "test", questions: [{id: "one", marks: 4, questionPdf: "bank/assets/one.pdf", printPdf: "bank/assets/one.pdf", schemePdf: "bank/assets/one.pdf",
       questionViews: [{preview: "bank/assets/view.png"}], schemeViews: [], cuts: [{id: "a", pdf: "bank/assets/part.pdf", views: [{preview: "bank/assets/part.png"}]}]}]};
-    writeFileSync(join(root, "bank/catalogue.json"), JSON.stringify(catalogue));
+    writeFileSync(join(root, "bank/assets/data/catalogue.json"), JSON.stringify(catalogue));
     const release = prepareRelease(root, "commit");
     const cut = JSON.parse(release.catalogueJson).questions[0].cuts[0];
     expect(cut.pdf).toBe(`bank/assets/sha256/${digest("%PDF-part")}.pdf`);
@@ -50,7 +50,7 @@ describe("Cloudflare release construction", () => {
     const workedSolution = {schemaVersion: 2, revision: "w1", basedOnQuestionRevision: "r1", data: "bank/assets/worked/one/w1.json", dataSha256: digest('{"schemaVersion":2}')};
     const catalogue = {version: "test", questions: [{id: "one", revision: "r1", marks: 4, questionPdf: "bank/assets/one.pdf", printPdf: "bank/assets/one.pdf", schemePdf: "bank/assets/one.pdf",
       questionViews: [{preview: "bank/assets/view.png"}], schemeViews: [], workedSolution}]};
-    writeFileSync(join(root, "bank/catalogue.json"), JSON.stringify(catalogue));
+    writeFileSync(join(root, "bank/assets/data/catalogue.json"), JSON.stringify(catalogue));
     const release = prepareRelease(root, "commit");
     const key = `bank/assets/sha256/${digest('{"schemaVersion":2}')}.json`;
     expect(JSON.parse(release.catalogueJson).questions[0].workedSolution).toEqual({...workedSolution, data: key});

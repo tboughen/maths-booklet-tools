@@ -20,7 +20,7 @@ def main():
 
     manifest_path = workspace / "00 - Maths Paper Bank/Print-ready papers/Year 11 HPPs and mini mocks/build-manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    bank = json.loads(Path("public/bank/catalogue.json").read_text(encoding="utf-8"))
+    bank = json.loads(Path("public/bank/assets/data/catalogue.json").read_text(encoding="utf-8"))
     known = {topic["code"] for topic in bank["topics"]}
     connection = sqlite3.connect((workspace / "data/paper_bank.sqlite").as_uri() + "?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row

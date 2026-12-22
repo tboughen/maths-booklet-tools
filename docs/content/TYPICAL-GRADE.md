@@ -1,7 +1,7 @@
 # Typical grade
 
 A question part's **typical grade** is the lowest grade at which students got at least half of its
-marks, read from Pearson's success rates by grade (`public/bank/performance-parts.json`). Use it, not
+marks, read from Pearson's success rates by grade (`public/bank/assets/data/performance-parts.json`). Use it, not
 the raw national percentage, when choosing questions for a grade: the raw percentage depends on who
 sat the paper, and November is mostly a resit cohort. Agreed with Tim on 5 December 2026.
 

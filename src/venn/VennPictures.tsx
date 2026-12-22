@@ -74,7 +74,7 @@ export function VennPictures({
       title="Sorting pictures"
       icon={Star}
       summary={picturesSummary(pictures)}
-      help="Counters, cubes, stars, balls and pencils from Early number. Choose each picture's correct region. Pupils sort it: the picture prints under the diagram, and the answers copy shows it in its region."
+      help="Counters, cubes, stars, balls, pencils, apples, cups, trees, cars and people from Early number. Choose each picture's correct region. Pupils sort it: the picture prints under the diagram, and the answers copy shows it in its region."
     >
       {pictures.length === 0 && (
         <p className="md-kit-note">Put pictures in the loops, or under the diagram for pupils to sort.</p>

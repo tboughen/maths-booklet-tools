@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs";
 import {describe,it,expect} from "vitest";
 import {verifyCatalogue,verifyQuestionDetail,emptyRoute,filterQuestions,bankPapers,paperName,matchPapers,levelLabel,readRoute,routeQuery} from "./model";
-const bank=verifyCatalogue(JSON.parse(readFileSync("public/bank/catalogue.json","utf8")));
+const bank=verifyCatalogue(JSON.parse(readFileSync("public/bank/assets/data/catalogue.json","utf8")));
 const questions=bank.questions.filter(q=>q.collection==="ks2");
 describe("KS2 2026 tests (pilot)",()=>{
   it("keeps all 80 questions, 88 parts and 110 marks of the three papers",()=>{

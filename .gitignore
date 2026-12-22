@@ -21,3 +21,4 @@ tmp/usability
 output/resource-samples/
 output/resource-word/
 output/cut-out-cards/
+__pycache__/

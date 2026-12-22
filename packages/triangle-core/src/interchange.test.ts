@@ -99,6 +99,21 @@ describe("Triangle interchange", () => {
     expect(core.getLabel(unlinked, "a:T1-C").text).toBe("y");
     expect(core.getLabel(unlinked, "e:BC").answerVisible).toBe(false);
   });
+  it("never prints the unit twice on an answer that already carries it (review MCB-05)", async () => {
+    const e = await edit(scaffold(), [{ op: "set_saved_answer", ref: "e:BC", answer: "10 cm" }]);
+    const l = core.getLabel(e, "e:BC");
+    expect(l.unit).toBe("cm");
+    expect(l.answer).toBe("10");
+    expect(core.shown(e, l, true)).toBe("10 cm");
+    // A file saved before the fix keeps "10 cm" and still prints it once.
+    expect(core.shown(e, { ...l, answer: "10 cm" }, true)).toBe("10 cm");
+    expect(core.shown(e, { ...l, answer: "10" }, true)).toBe("10 cm");
+    expect(core.shown(e, { ...l, answer: "71°", unit: "°" }, true)).toBe("71°");
+    // Only a unit standing on its own is taken off: "5 cm" in a label in metres keeps its "m".
+    expect(core.stripUnit("5 cm", "m")).toBe("5 cm");
+    expect(core.stripUnit("5 cm²", "m²")).toBe("5 cm²");
+    expect(core.stripUnit("5m", "m")).toBe("5");
+  });
   it("rejects oversized batches, invalid tuples, unknown fields and forged provenance", async () => {
     await expect(edit(scaffold(), Array.from({ length: 31 }, () => ({ op: "worked_copy" })))).rejects.toThrow();
     const e = scaffold();

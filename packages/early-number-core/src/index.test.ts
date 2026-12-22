@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as m from "./index";
 import * as io from "./interchange";
 import { examples, plainSets } from "./examples";
+import { objectSvg } from "./pictures";
 
 const one = (item: m.Item, extra: Partial<m.EarlyDocument> = {}) => m.envelopeOf(m.documentOf([item], extra));
 const pupil = (e: m.Envelope) => m.renderSvg(m.forView(e, "pupil", true));
@@ -65,6 +66,18 @@ describe("early number core", () => {
     expect(pupil(e)).not.toContain(m.ANSWER_COLOUR);
     expect(answers(e)).toContain(m.ANSWER_COLOUR);
     for (const o of m.OBJECTS) expect(() => m.renderSvg(one({ ...m.newObjects("n1", 3, o), second: 1, answer: 1 }))).not.toThrow();
+  });
+
+  it("draws everyday objects (apples, cups, trees, cars, people) inside the same 7.6 mm square as a counter", () => {
+    for (const o of ["apple", "cup", "tree", "car", "person"] as const) {
+      expect(m.OBJECTS).toContain(o);
+      const svg = objectSvg(o, 0, 0, "#004c8c", "#2b2b2b");
+      const coords = [...svg.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].flatMap((c) => [Number(c[1]), Number(c[2])]);
+      expect(coords.length).toBeGreaterThan(4);
+      for (const v of coords) expect(Math.abs(v), o).toBeLessThanOrEqual(m.OBJECT_MM / 2 + 0.01);
+      // The answer copy draws the outline only, dashed, with no fill.
+      expect(objectSvg(o, 0, 0, "#004c8c", "#cc0000", true)).not.toContain("#004c8c");
+    }
   });
 
   it("refuses impossible objects", () => {
@@ -321,5 +334,19 @@ describe("early number connector", () => {
     expect(m.renderSvg(m.forView(t, "answer", true))).toContain("<circle");
     expect(() => one({ ...m.newTrack("n1", 0, 10), ringed: [12] })).toThrow(/can't be ringed/);
     expect(one({ ...m.newTrack("n1", 0, 10), ringed: [] }).document.items[0]).not.toHaveProperty("ringed");
+  });
+});
+
+describe("the picture's words in the pupil copy (review USE-01)", () => {
+  const label = (e: m.Envelope) => m.renderSvg(e).match(/aria-label="([^"]*)"/)![1];
+  it("never give a count the pupil writes", () => {
+    const e = m.create();
+    expect(label(e)).toBe("Early number: a ten frame with counters to count");
+    const hidden = m.envelopeOf(m.documentOf([{ ...m.newFrame("n1", 10, 7), label: m.value("7", "hidden") }]));
+    expect(label(hidden)).not.toMatch(/7/);
+    const given = m.envelopeOf(m.documentOf([{ ...m.newFrame("n1", 10, 7), label: m.value("", "omit") }]));
+    expect(label(given)).toBe("Early number: a ten frame with 7 counters");
+    const track = m.envelopeOf(m.documentOf([{ ...m.newTrack("n1", 3, 12), hidden: [3, 12] }]));
+    expect(label(track)).not.toMatch(/\b(3|12)\b/);
   });
 });

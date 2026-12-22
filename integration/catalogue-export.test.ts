@@ -7,7 +7,7 @@ import { makePapers } from '../src/bank/export';
 import { verifyCatalogue } from '../src/bank/model';
 vi.mock('../src/bank/pdf',()=>({assetUrl:(p:string)=>p}));
 const root=path.resolve(process.cwd());
-const catalogue=verifyCatalogue(JSON.parse(await readFile('public/bank/catalogue.json','utf8')));
+const catalogue=verifyCatalogue(JSON.parse(await readFile('public/bank/assets/data/catalogue.json','utf8')));
 beforeEach(()=>{vi.stubGlobal('Blob',NodeBlob);vi.stubGlobal('fetch',vi.fn(async(p:string)=>{const bytes=await readFile(path.join('public',p));return{ok:true,arrayBuffer:async()=>new Uint8Array(bytes).buffer};}));});
 afterEach(()=>vi.unstubAllGlobals());
 describe('complete released catalogue integration',()=>{

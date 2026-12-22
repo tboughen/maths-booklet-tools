@@ -168,7 +168,7 @@ test('real clean Git/package fixture reuses exact catalogue and rejects altered 
   const root = temporary(), cache = resolve(root, 'cloudflare-release/package');
   for (const [p, text] of [
     ['.gitignore', 'cloudflare-release\ndist-cloudflare\n'],
-    ['public/bank/catalogue.json', '{"questions":[]}'], ['public/bank/assets/example/print.pdf', 'asset-data'],
+    ['public/bank/assets/data/catalogue.json', '{"questions":[]}'], ['public/bank/assets/example/print.pdf', 'asset-data'],
     ['package-lock.json', '{"version":1}'], ['wrangler.jsonc', '{}'], ['wrangler.preview.jsonc', '{}'], ['scripts/cloudflare/site-worker.mjs', '// fixture worker'], ['scripts/cloudflare/library-feedback.mjs', '// fixture worker module'],
     ['scripts/cloudflare/cover-requests.mjs', '// fixture worker module'], ['scripts/cloudflare/library-edits.mjs', '// fixture worker module'], ['scripts/cloudflare/adapt-requests.mjs', '// fixture worker module'], ['scripts/cloudflare/library-ideas.mjs', '// fixture worker module'], ['scripts/cloudflare/present-ink.mjs', '// fixture worker module'], ['scripts/cloudflare/pen-settings.mjs', '// fixture worker module'], ['scripts/cloudflare/teacher-settings.mjs', '// fixture worker module'], ['scripts/cloudflare/guest-access.mjs', '// fixture worker module'],
     ...policyFiles.map(p => [p, `// fixture ${p}`]),
@@ -186,8 +186,8 @@ test('real clean Git/package fixture reuses exact catalogue and rejects altered 
   packageRelease(root, { base: first, directory: cache });
   const reused = verifyReusableCatalogue(root, cache);
   assert.equal(reused.catalogueJson, catalogue); assert.equal(reused.manifest.sourceCommit, first);
-  for (const p of ['public/bank/catalogue.json', 'vite.config.ts', 'package-lock.json']) {
-    const original = p === 'public/bank/catalogue.json' ? catalogue : p === 'package-lock.json' ? '{"version":1}' : '// fixture vite.config.ts';
+  for (const p of ['public/bank/assets/data/catalogue.json', 'vite.config.ts', 'package-lock.json']) {
+    const original = p === 'public/bank/assets/data/catalogue.json' ? catalogue : p === 'package-lock.json' ? '{"version":1}' : '// fixture vite.config.ts';
     writeFileSync(resolve(root, p), original + ' ');
     assert.throws(() => verifyReusableCatalogue(root, cache), /clean, committed/);
     commit(); assert.throws(() => verifyReusableCatalogue(root, cache), /changed/);

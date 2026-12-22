@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { catalogueAssetPaths } from "./bankAssets";
 import { parseSchemeIndex, schemeIds, SCHEMES_PATH } from "./bankSchemes";
 import { INDEX_PATH, PAPER_FOLDER, splitCatalogue } from "./bankCatalogueSplit";
+import { BANK_DATA_FILES, CATALOGUE_SOURCE } from "./bankData";
 import { prepareRelease, prepareSchemes, sourceFingerprint } from "./scripts/cloudflare/release";
 import { verifyReusableCatalogue } from "./scripts/cloudflare/package.mjs";
 import { verifyCatalogueSolutionFiles } from "./scripts/bank/solution-files";
@@ -17,9 +18,9 @@ const sha256 = (text: string) => createHash("sha256").update(text).digest("hex")
 const splitJson = (json: string) => splitCatalogue(JSON.parse(json), sha256);
 let devSplit: { mtime: number; files: Map<string, string> } | undefined;
 function devSplitFile(path: string): string | undefined {
-  const mtime = statSync("public/bank/catalogue.json").mtimeMs;
+  const mtime = statSync(`public/${CATALOGUE_SOURCE}`).mtimeMs;
   if (devSplit?.mtime !== mtime) {
-    const split = splitJson(readFileSync("public/bank/catalogue.json", "utf8"));
+    const split = splitJson(readFileSync(`public/${CATALOGUE_SOURCE}`, "utf8"));
     devSplit = { mtime, files: new Map([[INDEX_PATH, split.index], ...split.files.map(f => [f.path, f.json] as [string, string])]) };
   }
   return devSplit.files.get(path);
@@ -36,6 +37,14 @@ export default defineConfig(({ command, mode }) => ({
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const path = decodeURIComponent((request.url || "").split("?")[0]).replace(/^\//, "");
+        // The catalogue and performance files come from the private bank's data folder.
+        const data = BANK_DATA_FILES[path as keyof typeof BANK_DATA_FILES];
+        if (data) {
+          response.setHeader("Content-Type", "application/json");
+          response.setHeader("Cache-Control", "no-cache");
+          response.end(readFileSync(join("public", data)));
+          return;
+        }
         if (path !== INDEX_PATH && !path.startsWith(PAPER_FOLDER)) return next();
         const body = devSplitFile(path);
         if (body === undefined) { response.statusCode = 404; response.end(); return; }
@@ -48,13 +57,14 @@ export default defineConfig(({ command, mode }) => ({
     name: "reviewed-question-bank-assets",
     apply: "build",
     async generateBundle() {
-      const catalogue = JSON.parse(readFileSync("public/bank/catalogue.json", "utf8"));
+      const catalogue = JSON.parse(readFileSync(`public/${CATALOGUE_SOURCE}`, "utf8"));
       // Pull-request builds that change nothing the solution files depend on check out only the
       // lite bank (scripts/ci/plan.mjs) and skip this file-by-file check. Releases always run it.
       const skipSolutionFiles = process.env.MATHSDOCK_SKIP_SOLUTION_FILES === "1";
       if (skipSolutionFiles && mode === "cloudflare") throw new Error("MATHSDOCK_SKIP_SOLUTION_FILES is for pull-request checks only; release builds verify every worked solution.");
       if (!skipSolutionFiles) await verifyCatalogueSolutionFiles("public", catalogue);
-      const add = (relative: string) => this.emitFile({type: "asset", fileName: relative, source: readFileSync(join("public", relative))});
+      const add = (relative: string, source = relative) => this.emitFile({type: "asset", fileName: relative, source: readFileSync(join("public", source))});
+      const addData = (served: keyof typeof BANK_DATA_FILES) => add(served, BANK_DATA_FILES[served]);
       const tree = (relative: string) => {
         for (const item of readdirSync(join("public", relative), {withFileTypes: true})) {
           const child = `${relative}/${item.name}`;
@@ -78,7 +88,7 @@ export default defineConfig(({ command, mode }) => ({
         // Hashing the scheme files is cheap, so a reused inventory gets the same index as a cold build.
         this.emitFile({type: "asset", fileName: SCHEMES_PATH, source: prepareSchemes("public").schemesJson});
         // Pearson success rates per question part, fetched by Assessment Follow-Up.
-        add("bank/performance-parts.json");
+        addData("bank/performance-parts.json");
         const split = splitJson(release.catalogueJson);
         this.emitFile({type: "asset", fileName: INDEX_PATH, source: split.index});
         for (const file of split.files) this.emitFile({type: "asset", fileName: file.path, source: file.json});
@@ -88,9 +98,9 @@ export default defineConfig(({ command, mode }) => ({
         mkdirSync("cloudflare-release/evidence", {recursive: true});
         writeFileSync("cloudflare-release/evidence/catalogue-build.json", JSON.stringify({ status: cached ? 'reused' : 'cold', reason: cacheReason }));
       } else {
-        add("bank/catalogue.json");
-        add("bank/performance-parts.json");
-        const split = splitJson(readFileSync("public/bank/catalogue.json", "utf8"));
+        addData("bank/catalogue.json");
+        addData("bank/performance-parts.json");
+        const split = splitJson(readFileSync(`public/${CATALOGUE_SOURCE}`, "utf8"));
         this.emitFile({type: "asset", fileName: INDEX_PATH, source: split.index});
         for (const file of split.files) this.emitFile({type: "asset", fileName: file.path, source: file.json});
         // Quick pull-request checks skip copying the multi-gigabyte bank; release builds never set this.

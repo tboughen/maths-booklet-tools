@@ -17,7 +17,7 @@ export function BankSearch({catalogue, value, onChange, topics, input, onTopic, 
   const papers = useMemo(() => catalogue ? bankPapers(catalogue) : [], [catalogue]);
   const matched = useMemo(() => matchPapers(papers, value), [papers, value]);
   const options: Option[] = [
-    ...matched.slice(0, 8).map(p => ({id: `${id}-p-${p.id}`, kind: "paper" as const, key: p.id, name: paperName(p), detail: `${p.ks2 ? "KS2" : p.tier === "H" ? "Higher" : "Foundation"} · ${p.calculator ? "Calculator" : "Non-calculator"} · ${formatCount(p.questions)} questions · ${formatCount(p.marks)} marks`})),
+    ...matched.slice(0, 8).map(p => ({id: `${id}-p-${p.id}`, kind: "paper" as const, key: p.id, name: paperName(p), detail: `${p.elc ? "ELC" : p.ks2 ? "KS2" : p.tier === "H" ? "Higher" : "Foundation"} · ${p.calculator ? "Calculator" : "Non-calculator"} · ${formatCount(p.questions)} questions · ${formatCount(p.marks)} marks`})),
     ...(matched.length ? [] : topics.slice(0, 12)).map(t => ({id: `${id}-t-${t.code}`, kind: "topic" as const, key: t.code, name: `${t.code} ${t.title}`, detail: `${formatCount(t.availableCount ?? t.pilotCount)} available`})),
   ];
   const close = () => {setOpen(false); setBrowse(false); setActive(-1);};
@@ -53,7 +53,7 @@ export function BankSearch({catalogue, value, onChange, topics, input, onTopic, 
     </div>}
     {browse && <div ref={grid} className="qb-suggest qb-browse" role="group" aria-label="All papers">
       {sets.map(set => <div key={set} className="qb-browse-row"><span>{set}</span>
-        {papers.filter(p => p.set === set).map(p => <button type="button" key={p.id} className="qb-button" aria-label={paperName(p)} onMouseDown={e => e.preventDefault()} onClick={() => {close(); onPaper(p.id);}}>{p.paper}{p.tier}</button>)}
+        {papers.filter(p => p.set === set).map(p => <button type="button" key={p.id} className="qb-button" aria-label={paperName(p)} onMouseDown={e => e.preventDefault()} onClick={() => {close(); onPaper(p.id);}}>{p.elc ? p.title : `${p.paper}${p.tier}`}</button>)}
       </div>)}
     </div>}
   </form>;

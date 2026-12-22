@@ -1,6 +1,6 @@
 /**
  * Assessment objectives (AO1 to AO3) for each real-paper part, from Pearson's Enhanced Skills grids
- * (public/bank/performance-parts.json, the same file as the typical grades). Pearson gives one main AO
+ * (public/bank/assets/data/performance-parts.json, the same file as the typical grades). Pearson gives one main AO
  * per part. Mock sets and KS2 tests have none, so they read "AO not given"; nothing is estimated.
  * GCSE maths has no AO4. See docs/content/TYPICAL-GRADE.md.
  */

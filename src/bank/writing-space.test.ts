@@ -6,7 +6,7 @@ import { PDFDocument, PDFArray, PDFRawStream, decodePDFRawStream } from "pdf-lib
 import { makePapers } from "./export";
 import { verifyCatalogue, type BankQuestion } from "./model";
 vi.mock("./pdf",()=>({assetUrl:(p:string)=>p}));
-const catalogue=verifyCatalogue(JSON.parse(await readFile("public/bank/catalogue.json","utf8")));
+const catalogue=verifyCatalogue(JSON.parse(await readFile("public/bank/assets/data/catalogue.json","utf8")));
 const q=catalogue.questions.find(q=>q.id==="1MA1_NOV_2021_2H_Q5")!;
 beforeEach(()=>{
   vi.stubGlobal("Blob",NodeBlob);
