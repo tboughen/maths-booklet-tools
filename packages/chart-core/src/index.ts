@@ -99,7 +99,8 @@ export const envelopeSchema = z
     document: z
       .object({
         kind: z.enum(kinds),
-        categories: z.array(plain(16)).min(1).max(MAX_CATEGORIES),
+        /** At most 16 characters; a pie chart's sector names may have up to 32, printed on two lines. */
+        categories: z.array(plain(32)).min(1).max(MAX_CATEGORIES),
         series: z.array(seriesSchema).min(1).max(MAX_SERIES),
         axis: z
           .object({
@@ -116,8 +117,16 @@ export const envelopeSchema = z
         wrongScale: z.array(plain(12)).max(41).optional(),
         grid: z.enum(gridChoices),
         /** Bar, dual and composite charts on a major grid: vertical grid lines too, one every axis step
-         * (a square grid behind the bars). Absent means horizontal lines only. Other kinds ignore it. */
+         * (a square grid behind the bars). Absent means horizontal lines only. Vertical line charts and
+         * line graphs draw them unless this is false (horizontal lines only, J19 1F Q7). Other kinds ignore it. */
         verticalGrid: z.boolean().optional(),
+        /** Bar-family axes: an arrowhead at the top of the vertical axis, or on both axes (J19 1F Q7).
+         * Absent means plain axes. */
+        axisArrows: z.enum(["vertical", "both"]).optional(),
+        /** Bar, dual and composite charts: bars and gaps in whole grid squares (small squares on a fine
+         * grid, otherwise one axis step), so each bar sits on grid lines (N25 2F Q7). Absent means bars
+         * centred in their space. */
+        barsOnGrid: z.boolean().optional(),
         /** Axis titles in bold, as some papers print them. Absent means regular weight. */
         boldTitles: z.boolean().optional(),
         key: z.boolean(),
@@ -194,7 +203,7 @@ export function validate(input: unknown): Envelope {
     const path = parsed.error.issues[0]?.path ?? [];
     if (path.includes("categories"))
       throw withFields(Error(
-        `Use 1 to ${MAX_CATEGORIES} category labels of at most 16 characters, without markup.`,
+        `Use 1 to ${MAX_CATEGORIES} category labels of at most 16 characters (32 for pie chart sectors), without markup.`,
       ), parsed.error);
     if (path.includes("name"))
       throw withFields(Error("Use data set names of at most 24 characters, without markup."), parsed.error);
@@ -217,7 +226,7 @@ export function validate(input: unknown): Envelope {
     if (path.includes("scatter"))
       throw withFields(Error(`Use at most ${MAX_POINTS} scatter points and 3 readings, values of at most 12 characters, axis titles of at most 40 characters and axis lengths from 40 to 160 mm.`), parsed.error);
     if (path.includes("pictogram"))
-      throw withFields(Error(`Choose a circle, square or grid (square in quarters) symbol from ${SYMBOL_MM.minimum} to ${SYMBOL_MM.maximum} mm, a key value of at most 12 characters and a unit of at most 24 characters, without markup.`), parsed.error);
+      throw withFields(Error(`Choose a circle, square, grid (square in quarters) or quartered (circle in quarters) symbol from ${SYMBOL_MM.minimum} to ${SYMBOL_MM.maximum} mm, a key value of at most 12 characters, a unit of at most 24 characters, without markup, and chosen quarters (top-left, top-right, bottom-right, bottom-left) for at most 3 quarters of a part symbol.`), parsed.error);
     if (path.includes("pie"))
       throw withFields(Error(`Choose a pie chart radius from ${PIE_RADIUS.minimum} to ${PIE_RADIUS.maximum} mm and a supported label choice.`), parsed.error);
     if (path.includes("xTitle") || path.includes("yTitle"))
@@ -225,6 +234,8 @@ export function validate(input: unknown): Envelope {
     throw withFields(Error("This is not a supported chart file (version 1 is supported)."), parsed.error);
   }
   const e = parsed.data;
+  if (e.document.kind !== "pie" && e.document.categories.some((c) => c.length > 16))
+    throw Error("Use category labels of at most 16 characters. Only a pie chart's sector names may be longer (up to 32, printed on two lines).");
   if (e.document.series.some((s) => s.values.length !== e.document.categories.length))
     throw Error("Each data set needs exactly one value for every category.");
   return e;
@@ -401,6 +412,8 @@ export function layout(e: Envelope): Frame {
   };
 }
 
+/** How far an arrowed axis runs past the scale, as on the grouped kinds' graph paper. */
+const AXIS_ARROW = 4;
 /** Bar-family positions and teacher-facing issues; issues block export. */
 export function axesLayout(e: Envelope) {
   const d = e.document,
@@ -477,17 +490,30 @@ export function axesLayout(e: Envelope) {
   const yTitle = wrap(d.yTitle, 18);
   const yTitleWidth = Math.max(0, ...yTitle.map((l) => textWidth(l)));
   const x0 = MARGIN + (yTitle.length ? yTitleWidth + 3 : 0) + tickWidth + 2.5;
-  const y0 = MARGIN + FONT * 0.5;
+  // An arrowed vertical axis runs on past the top of the scale.
+  const y0 = MARGIN + (d.axisArrows ? AXIS_ARROW + 1.5 : FONT * 0.5);
   const labelWidth = Math.max(0, ...d.categories.map((c) => textWidth(c)));
   // Neighbouring labels need half of each label's width plus a gap between centres.
   const widths = d.categories.map((c) => textWidth(c));
   const pairWidth = Math.max(widths[0] ?? 0, ...widths.slice(1).map((w, i) => (w + widths[i]) / 2));
-  const bw = d.barMm;
+  // Bars on whole grid squares: the bar width and the space round each bar are whole squares.
+  const square = d.grid === "fine" ? minor : major;
+  const onGrid = !!d.barsOnGrid && (d.kind === "bar" || d.kind === "dual" || d.kind === "composite");
+  const bw = onGrid ? Math.max(1, Math.round(d.barMm / square)) * square : d.barMm;
   // A vertical line chart and a line graph put each value on a vertical grid line.
   const pointKind = d.kind === "vline" || d.kind === "line";
-  const slot =
-    d.kind === "dual"
-      ? Math.max(bw * series.length + bw, labelWidth + 3)
+  const freeSlot = d.kind === "dual" ? Math.max(bw * series.length + bw, labelWidth + 3) : Math.max(bw * 2, labelWidth + 3);
+  const group = d.kind === "dual" ? bw * series.length : bw;
+  const slot = onGrid
+    ? // Whole squares, with the same whole number of squares either side of the bars.
+      (() => {
+        const g = Math.round(group / square);
+        let k = Math.max(g + 2, Math.ceil(freeSlot / square - 1e-6));
+        if ((k - g) % 2) k++;
+        return k * square;
+      })()
+    : d.kind === "dual"
+      ? freeSlot
       : pointKind
         ? // Whole grid squares: lines stand on vertical grid lines one square apart
           // (or a whole number of squares when labels need more room).
@@ -543,14 +569,16 @@ export function axesLayout(e: Envelope) {
   });
   const labelY = y0 + H + 1.5 + FONT * 0.8;
   const xTitleY = labelY + (d.xTitle ? FONT * 1.5 : 0);
-  let right = x0 + W + 1,
+  // An arrowed horizontal axis runs on past the last category.
+  const axisEnd = d.axisArrows === "both" ? AXIS_ARROW : 0;
+  let right = x0 + W + axisEnd + (axisEnd ? 2.5 : 1),
     bottom = xTitleY + FONT * 0.3;
   let key: null | { x: number; y: number; width: number; height: number; rows: { name: string; series: number; y: number }[] } = null;
   if (d.key && series.length > 1) {
     const rowH = FONT + 3,
       kw = 4 + Math.max(textWidth("Key:"), 11 + Math.max(...series.map((s) => textWidth(s.name)))) + 4,
       kh = 3 + FONT + series.length * rowH + 2,
-      kx = x0 + W + 6,
+      kx = x0 + W + axisEnd + 6,
       ky = Math.max(MARGIN, y0 + H / 2 - kh / 2);
     key = {
       x: kx,
@@ -644,7 +672,7 @@ export function renderSvg(e: Envelope): string {
     for (let i = 1; p.x + i * g.major <= right + 1e-6; i++) majors.push(`M${n(p.x + i * g.major)},${n(p.y)}V${n(bottom)}`);
     out.push(`<path d="${majors.join("")}" stroke="#a6a6a6" stroke-width="0.25" fill="none"/>`);
   }
-  if (d.grid === "major" && (d.kind === "vline" || d.kind === "line" || d.verticalGrid)) {
+  if (d.grid === "major" && (d.verticalGrid ?? (d.kind === "vline" || d.kind === "line"))) {
     // Square grid: a vertical line every step, the same spacing as the horizontal lines.
     const verticals: string[] = [];
     for (let i = 1; p.x + i * g.major <= right + 1e-6; i++) verticals.push(`M${n(p.x + i * g.major)},${n(p.y)}V${n(bottom)}`);
@@ -671,9 +699,15 @@ export function renderSvg(e: Envelope): string {
       );
   }
   // Axes and the numerical scale.
+  const arrowTop = d.axisArrows ? AXIS_ARROW : 0,
+    arrowRight = d.axisArrows === "both" ? AXIS_ARROW : 0;
   out.push(
-    `<path d="M${n(p.x)},${n(p.y)}V${n(bottom)}H${n(right)}" stroke="black" stroke-width="0.35" fill="none"/>`,
+    `<path d="M${n(p.x)},${n(p.y - arrowTop)}V${n(bottom)}H${n(right + arrowRight)}" stroke="black" stroke-width="0.35" fill="none"/>`,
   );
+  if (d.axisArrows)
+    out.push(
+      `<path d="M${n(p.x)},${n(p.y - arrowTop - 1.2)}l-1.1,2.8l2.2,0z${arrowRight ? `M${n(right + arrowRight + 1.2)},${n(bottom)}l-2.8,-1.1l0,2.2z` : ""}" fill="black" stroke="none"/>`,
+    );
   out.push(
     `<path d="${g.ticks.map((t) => `M${n(p.x - 1.5)},${n(t.y)}H${n(p.x)}`).join("")}" stroke="black" stroke-width="0.3" fill="none"/>`,
   );

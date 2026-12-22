@@ -15,6 +15,7 @@ import {
   singleSetNote,
   textWidth,
   type PictogramSymbol,
+  type QuarterName,
   boldTitle,
 } from "./shared";
 import type { Envelope, HitBox, Target } from "./index";
@@ -34,6 +35,8 @@ export type SymbolRow = {
   /** Whole symbols, then the part (0 ≤ part < 1) of one more. */
   whole: number;
   part: number;
+  /** The quarters the part symbol shows, when the teacher chose them. */
+  quarters?: QuarterName[];
   drawn: boolean;
   revealed: boolean;
   y: number;
@@ -86,8 +89,20 @@ export function pictogramLayout(e: Envelope) {
       notes.push(`${where}: ${formatNumber(v)} needs part of a circle that is not a whole number of quarters, which is hard to read. Try a key value that divides the data more evenly.`);
     if (part > 0 && part * size < 1)
       notes.push(`${where}: the part symbol is under 1 mm wide, which is hard to read.`);
-    rows.push({ category: ci, whole, part, drawn: c.show === "show", revealed: revealed(c), y });
+    const chosen = p.parts?.find((x) => x.category === ci);
+    let quarters: QuarterName[] | undefined;
+    if (chosen) {
+      const q = part * 4;
+      if (Math.abs(q - Math.round(q)) > 1e-9 || q === 0)
+        issues.push(`${where}: chosen quarters need a part symbol of a quarter, a half or three quarters; ${formatNumber(v)} needs ${q === 0 ? "whole symbols only" : "another part"}.`);
+      else if (new Set(chosen.quarters).size !== Math.round(q))
+        issues.push(`${where}: the part symbol is ${["", "a quarter", "a half", "three quarters"][Math.round(q)]}, so choose ${Math.round(q)} different quarter${Math.round(q) > 1 ? "s" : ""}.`);
+      else quarters = [...new Set(chosen.quarters)];
+    }
+    rows.push({ category: ci, whole, part, ...(quarters ? { quarters } : {}), drawn: c.show === "show", revealed: revealed(c), y });
   });
+  for (const x of p.parts ?? [])
+    if (x.category >= d.categories.length) issues.push(`Chosen quarters ${x.category + 1}: there is no category ${x.category + 1}.`);
 
   // Column widths: categories, then room for the most symbols any row needs (at least 5).
   const labelW = Math.max(18, ...d.categories.map((c) => textWidth(c)), header ? textWidth(d.xTitle) : 0) + 2 * PAD;
@@ -151,9 +166,82 @@ export function pictogramLayout(e: Envelope) {
   };
 }
 
+/** Quarters in clockwise order from 12 o'clock: each quarter's start angle, and its cell in a square. */
+const QUARTER: Record<QuarterName, { from: number; cell: [number, number] }> = {
+  "top-right": { from: 0, cell: [1, 0] },
+  "bottom-right": { from: 90, cell: [1, 1] },
+  "bottom-left": { from: 180, cell: [0, 1] },
+  "top-left": { from: 270, cell: [0, 0] },
+};
+/** The default quarters of a circle in quarters: anticlockwise from 12 o'clock, like a circle's parts. */
+const CIRCLE_QUARTERS: QuarterName[] = ["top-left", "bottom-left", "bottom-right"];
+/**
+ * Chosen quarters of a symbol: white quarters with the outline of their shape. A circle or a
+ * square shows only its outer edge and the edges where a chosen quarter meets one left out; a
+ * circle or square in quarters also keeps its dividing lines between chosen quarters.
+ */
+function quartersSvg(kind: PictogramSymbol, x: number, y: number, size: number, quarters: QuarterName[], ink: string) {
+  const r = size / 2,
+    cx = x + r,
+    cy = y + r,
+    divided = kind === "grid" || kind === "quartered";
+  const on = (q: QuarterName) => quarters.includes(q);
+  if (kind === "square" || kind === "grid") {
+    const fill = quarters.map((q) => `<rect x="${n(x + QUARTER[q].cell[0] * r)}" y="${n(y + QUARTER[q].cell[1] * r)}" width="${n(r)}" height="${n(r)}" fill="white" stroke="none"/>`);
+    const edges: string[] = [];
+    const cell = (i: number, j: number) => quarters.find((q) => QUARTER[q].cell[0] === i && QUARTER[q].cell[1] === j);
+    for (const q of quarters) {
+      const [i, j] = QUARTER[q].cell,
+        left = x + i * r,
+        top = y + j * r;
+      // Each edge once: an outer edge, or an inner edge next to a quarter left out; when divided, the
+      // edge between two chosen quarters is drawn by the lower or right one.
+      if (j === 0) edges.push(`M${n(left)},${n(top)}h${n(r)}`);
+      else if (!cell(i, 0) || divided) edges.push(`M${n(left)},${n(top)}h${n(r)}`);
+      if (j === 1) edges.push(`M${n(left)},${n(top + r)}h${n(r)}`);
+      else if (!cell(i, 1)) edges.push(`M${n(left)},${n(top + r)}h${n(r)}`);
+      if (i === 0) edges.push(`M${n(left)},${n(top)}v${n(r)}`);
+      else if (!cell(0, j) || divided) edges.push(`M${n(left)},${n(top)}v${n(r)}`);
+      if (i === 1) edges.push(`M${n(left + r)},${n(top)}v${n(r)}`);
+      else if (!cell(1, j)) edges.push(`M${n(left + r)},${n(top)}v${n(r)}`);
+    }
+    return fill.join("") + `<path d="${edges.join("")}" fill="none" stroke="${ink}" stroke-width="0.3" stroke-linecap="square"/>`;
+  }
+  const at = (deg: number) => ({ x: cx + r * Math.sin((deg * Math.PI) / 180), y: cy - r * Math.cos((deg * Math.PI) / 180) });
+  const fill = quarters.map((q) => {
+    const a = at(QUARTER[q].from),
+      b = at(QUARTER[q].from + 90);
+    return `<path d="M${n(cx)},${n(cy)}L${n(a.x)},${n(a.y)}A${n(r)},${n(r)} 0 0 1 ${n(b.x)},${n(b.y)}Z" fill="white" stroke="none"/>`;
+  });
+  const lines: string[] = [];
+  for (const q of quarters) {
+    const a = at(QUARTER[q].from),
+      b = at(QUARTER[q].from + 90);
+    lines.push(`M${n(a.x)},${n(a.y)}A${n(r)},${n(r)} 0 0 1 ${n(b.x)},${n(b.y)}`);
+  }
+  // A radius prints where a chosen quarter meets one left out, or between chosen quarters when divided.
+  for (const [deg, before, after] of [[0, "top-left", "top-right"], [90, "top-right", "bottom-right"], [180, "bottom-right", "bottom-left"], [270, "bottom-left", "top-left"]] as const) {
+    const count = Number(on(before)) + Number(on(after));
+    if (count === 1 || (count === 2 && divided)) {
+      const e = at(deg);
+      lines.push(`M${n(cx)},${n(cy)}L${n(e.x)},${n(e.y)}`);
+    }
+  }
+  return fill.join("") + `<path d="${lines.join("")}" fill="none" stroke="${ink}" stroke-width="0.3" stroke-linecap="round"/>`;
+}
+
 /** One symbol (or the given part of one) with its top-left corner at x, y. */
-function symbolSvg(kind: PictogramSymbol, x: number, y: number, size: number, part: number, ink: string) {
+function symbolSvg(kind: PictogramSymbol, x: number, y: number, size: number, part: number, ink: string, quarters?: QuarterName[]) {
   const stroke = `stroke="${ink}" stroke-width="0.3"`;
+  if (quarters && part < 1) return quartersSvg(kind, x, y, size, quarters, ink);
+  if (kind === "quartered") {
+    const r = size / 2;
+    if (part >= 1)
+      return `<circle cx="${n(x + r)}" cy="${n(y + r)}" r="${n(r)}" fill="white" ${stroke}/><path d="M${n(x + r)},${n(y)}V${n(y + size)}M${n(x)},${n(y + r)}H${n(x + size)}" fill="none" ${stroke}/>`;
+    const q = Math.round(part * 4);
+    if (Math.abs(part * 4 - q) < 1e-9 && q > 0) return quartersSvg(kind, x, y, size, CIRCLE_QUARTERS.slice(0, q), ink);
+    return symbolSvg("circle", x, y, size, part, ink);
+  }
   if (kind === "grid") {
     const h = size / 2;
     if (part >= 1)
@@ -212,7 +300,7 @@ export function pictogramSvg(e: Envelope): string {
     const ink = r.revealed ? CHART_ANSWER_COLOUR : "black",
       top = r.y + (g.rowH - g.size) / 2;
     for (let i = 0; i < r.whole + (r.part > 0 ? 1 : 0); i++)
-      out.push(symbolSvg(g.symbol, g.symbolsX + i * (g.size + GAP), top, g.size, i < r.whole ? 1 : r.part, ink));
+      out.push(symbolSvg(g.symbol, g.symbolsX + i * (g.size + GAP), top, g.size, i < r.whole ? 1 : r.part, ink, r.quarters));
   }
   // Key.
   const k = g.key;

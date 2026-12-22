@@ -94,7 +94,7 @@ describe("pictograms", () => {
     expect(e.document.pictogram?.key.show).toBe("hidden");
     const r = await io.revise({ envelope: e, baseHash: await io.hash(e), operations: [{ op: "set_presentation", presentation: { pictogram: { symbolMm: 8 } } }] });
     expect(r.document.pictogram).toEqual({ symbol: "circle", symbolMm: 8, key: { value: "4", show: "hidden" }, unit: "cycles" });
-    expect(() => parseFile(canonical({ ...r, document: { ...r.document, pictogram: { ...r.document.pictogram!, symbolMm: 20 } } }))).toThrow(/circle, square or grid/);
+    expect(() => parseFile(canonical({ ...r, document: { ...r.document, pictogram: { ...r.document.pictogram!, symbolMm: 20 } } }))).toThrow(/circle, square, grid/);
   });
 
   it("a square in quarters draws whole small closed squares for quarter parts", () => {
@@ -138,5 +138,61 @@ describe("pictograms", () => {
     const off = structuredClone(plainKey);
     off.document.pictogram!.emptyKey = false;
     expect(renderSvg(off)).toBe(renderSvg(plainKey));
+  });
+});
+
+describe("exam pictogram quarters", () => {
+  it("a circle in quarters draws its dividing lines; its parts are whole quarters anticlockwise from 12", () => {
+    const e = pictogram([["8", "show"], ["6", "show"]], "circle", "8");
+    e.document.pictogram!.symbol = "quartered";
+    const g = pictogramLayout(e);
+    expect(g.issues).toEqual([]);
+    const svg = renderSvg(e);
+    // Whole symbols (row 1 and the key) are circles with a cross.
+    expect((svg.match(/<circle [^>]*\/><path d="M[\d.]+,[\d.]+V[\d.]+M[\d.]+,[\d.]+H[\d.]+"/g) ?? []).length).toBe(2);
+    // Three quarters: three white quarter sectors.
+    expect((svg.match(/A5,5 0 0 1 [\d.]+,[\d.]+Z" fill="white" stroke="none"/g) ?? []).length).toBe(3);
+  });
+
+  it("chosen quarters set which quarters a part symbol shows, for circles and squares", () => {
+    const e = pictogram([["2", "show"], ["4", "show"], ["6", "show"]], "circle", "8");
+    e.document.pictogram!.parts = [
+      { category: 0, quarters: ["top-right"] },
+      { category: 1, quarters: ["top-left", "top-right"] },
+      { category: 2, quarters: ["top-right", "bottom-right", "bottom-left"] },
+    ];
+    expect(parseFile(canonical(e))).toEqual(e);
+    const g = pictogramLayout(e);
+    expect(g.issues).toEqual([]);
+    expect(g.rows.map((r) => r.quarters)).toEqual([["top-right"], ["top-left", "top-right"], ["top-right", "bottom-right", "bottom-left"]]);
+    const svg = renderSvg(e);
+    // The top half: one straight edge (two radii in one line) and two arcs; no radius up the middle.
+    const outlines = [...svg.matchAll(/<path d="([^"]+)" fill="none" stroke="black" stroke-width="0.3" stroke-linecap="round"\/>/g)].map((m) => m[1]);
+    expect(outlines).toHaveLength(3);
+    expect((outlines[1].match(/A/g) ?? []).length).toBe(2);
+    expect((outlines[1].match(/L/g) ?? []).length).toBe(2);
+    expect((outlines[0].match(/L/g) ?? []).length).toBe(2);
+    // Squares: the top-right quarter is a closed small square.
+    e.document.pictogram!.symbol = "square";
+    const sq = renderSvg(e);
+    const edges = [...sq.matchAll(/<path d="([^"]+)" fill="none" stroke="black" stroke-width="0.3" stroke-linecap="square"\/>/g)].map((m) => m[1]);
+    expect(edges[0].split("M").length - 1).toBe(4);
+    // The top half of a square is one rectangle: 6 edges of 5 mm, none down the middle.
+    expect(edges[1].split("M").length - 1).toBe(6);
+    // In a square in quarters the middle line stays.
+    e.document.pictogram!.symbol = "grid";
+    const gr = renderSvg(e);
+    const gEdges = [...gr.matchAll(/<path d="([^"]+)" fill="none" stroke="black" stroke-width="0.3" stroke-linecap="square"\/>/g)].map((m) => m[1]);
+    expect(gEdges[1].split("M").length - 1).toBe(7);
+  });
+
+  it("names chosen quarters that do not match the part", () => {
+    const e = pictogram([["4", "show"], ["8", "show"]], "circle", "8");
+    e.document.pictogram!.parts = [{ category: 0, quarters: ["top-left"] }, { category: 1, quarters: ["top-left"] }, { category: 5, quarters: ["top-left"] }];
+    expect(pictogramLayout(e).issues).toEqual([
+      "c1: the part symbol is a half, so choose 2 different quarters.",
+      "c2: chosen quarters need a part symbol of a quarter, a half or three quarters; 8 needs whole symbols only.",
+      "Chosen quarters 6: there is no category 6.",
+    ]);
   });
 });

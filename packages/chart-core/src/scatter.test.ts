@@ -223,3 +223,32 @@ describe("scatter graphs", () => {
     expect(scatterLayout(scatter((s) => void (s.xAxis.broken = true))).notes.join(" ")).toContain("zig-zag is not needed");
   });
 });
+
+describe("exam scatter options", () => {
+  it("draws darker lines at whole units on the fine grid", () => {
+    const e = scatter((s) => {
+      s.xAxis = { ...s.xAxis, min: "0", max: "20", step: "5", mm: 100 };
+      s.yAxis = { ...s.yAxis, min: "0", max: "10", step: "2", mm: 100 };
+      s.minor = 10;
+      s.unitLines = true;
+    });
+    const g = scatterLayout(e);
+    expect(g.issues).toEqual([]);
+    // 1–4, 6–9, … on x (16 lines); odd numbers on y (5 lines).
+    expect(g.unitLines.x).toEqual([1, 2, 3, 4, 6, 7, 8, 9, 11, 12, 13, 14, 16, 17, 18, 19]);
+    expect(g.unitLines.y).toEqual([1, 3, 5, 7, 9]);
+    const svg = renderSvg(e);
+    const units = svg.match(/<path d="([^"]+)" stroke="#b5b5b5" stroke-width="0.2"/);
+    expect(units![1].split("M").length - 1).toBe(21);
+    // Absent: unchanged; a unit that is not on the small squares' lines is named.
+    const plain = scatter();
+    expect(renderSvg(plain)).not.toContain("#b5b5b5");
+    const bad = scatter((s) => {
+      s.xAxis = { ...s.xAxis, min: "0", max: "20", step: "5", mm: 100 };
+      s.minor = 2;
+      s.unitLines = true;
+    });
+    expect(scatterLayout(bad).issues.join(" ")).toContain("horizontal axis");
+    expect(scatterLayout(scatter((s) => void ((s.grid = "major"), (s.unitLines = true)))).issues).toEqual(["Darker whole-unit lines need the fine grid."]);
+  });
+});

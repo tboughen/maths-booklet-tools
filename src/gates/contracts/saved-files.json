@@ -3814,7 +3814,7 @@
             "type": "array",
             "items": {
               "type": "string",
-              "maxLength": 16
+              "maxLength": 32
             }
           },
           "series": {
@@ -3949,6 +3949,16 @@
           "verticalGrid": {
             "type": "boolean"
           },
+          "axisArrows": {
+            "type": "string",
+            "enum": [
+              "vertical",
+              "both"
+            ]
+          },
+          "barsOnGrid": {
+            "type": "boolean"
+          },
           "boldTitles": {
             "type": "boolean"
           },
@@ -4003,6 +4013,12 @@
                     "label": {
                       "type": "string",
                       "maxLength": 8
+                    },
+                    "arc": {
+                      "type": "boolean"
+                    },
+                    "right": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -4010,6 +4026,11 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "startAngle": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 359
               }
             },
             "required": [
@@ -4026,7 +4047,8 @@
                 "enum": [
                   "circle",
                   "square",
-                  "grid"
+                  "grid",
+                  "quartered"
                 ]
               },
               "symbolMm": {
@@ -4061,6 +4083,39 @@
               },
               "emptyKey": {
                 "type": "boolean"
+              },
+              "parts": {
+                "maxItems": 12,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "category": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 11
+                    },
+                    "quarters": {
+                      "minItems": 1,
+                      "maxItems": 3,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "top-left",
+                          "top-right",
+                          "bottom-right",
+                          "bottom-left"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "category",
+                    "quarters"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -4310,6 +4365,9 @@
                   "all",
                   "plot"
                 ]
+              },
+              "unitLines": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -4484,6 +4542,9 @@
                       "white",
                       "grey"
                     ]
+                  },
+                  "numbersHidden": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -4646,6 +4707,14 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "flat": {
+                    "type": "string",
+                    "enum": [
+                      "start",
+                      "end",
+                      "both"
+                    ]
                   }
                 },
                 "required": [
@@ -4924,6 +4993,9 @@
                       "hidden",
                       "none"
                     ]
+                  },
+                  "answersOnly": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -5076,6 +5148,17 @@
                   "type": "string",
                   "maxLength": 24
                 }
+              },
+              "wrongScale": {
+                "maxItems": 41,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 12
+                }
+              },
+              "timeTicks": {
+                "type": "boolean"
               }
             },
             "required": [
