@@ -4,7 +4,7 @@ import { renderSvg as constructionSvg, type Envelope as ConstructionEnvelope } f
 import { answerLeaks } from "../../diagram-core/src/answer-leaks";
 import { diagramEnvelope, LAYOUTS, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource, type Side } from "./schema";
 import { SIZE, styles, type HouseStyle, type StyleId } from "./style";
-import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
+import { ANSWER_LINE_MIN, ANSWER_SLOT_GAP, answerFrame, loneSlot, rightSlot, answerHasFraction, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, esc, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_ANSWER_RAISE, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, hasFraction, stackAnswerText, inlineFraction, lineWidth, n, parseRuns, plainWidth, textSvg, titleRuns, wrap, type Line } from "./text";
 import { measuredWidths, type FontStyle } from "./metrics";
 import { ratioBottomBaselineMm } from "../../ratio-table-core/src/svg";
 import { tallyColumnRoom, tallyCount, tallyHeight, tallySvg, tallyWidth } from "./tally";
@@ -301,15 +301,19 @@ function answerRow(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, ct
   const tall = lines.some((l) => answerTexts(l).some((s) => answerHasFraction(s, maths)));
   const h = S.answerRow + (tall ? FRAC_ANSWER_EXTRA : 0);
   const base = h - 2.6;
-  const one = lone ? lines[0] : null;
+  // A right-hand line (right: true) on a row of its own is short and sits at the right margin.
+  const right = lines.length === 1 && !!lines[0].right;
+  const one = lone || right ? lines[0] : null;
   const slot = one?.blanks
     ? Math.min(w, answerNeed(one, maths))
+    : one && right
+    ? rightSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w, one.widthMm)
     : one
     ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w)
     : (w - (lines.length - 1) * ANSWER_SLOT_GAP) / lines.length;
   const out: string[] = [];
   lines.forEach((l, i) => {
-    const x0 = i * (slot + ANSWER_SLOT_GAP);
+    const x0 = right ? w - slot : i * (slot + ANSWER_SLOT_GAP);
     if (l.blanks) {
       out.push(frameSvg(l, x0, base, ctx));
       if (answerNeed(l, maths) > slot + 0.01) issue(ctx, `An answer frame needs ${n(answerNeed(l, maths) - slot)} mm more width than its row has. Give it a row of its own or a wider column.`);
@@ -544,7 +548,7 @@ export function items(list: Item[], w: number, ctx: AnyCtx, extra: number, first
     } else if (it.type === "part") {
       const label = partLabel(part++, ctx.romanParts);
       // An answer frame always takes a row of its own.
-      const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks ? it.items[0] : null;
+      const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks && !it.items[0].right ? it.items[0] : null;
       const textW = w - S.partIndent;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);

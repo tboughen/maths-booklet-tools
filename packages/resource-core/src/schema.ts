@@ -97,6 +97,14 @@ const answerLine = z
     /** Several short lines side by side on one row (e.g. three totals). */
     inline: z.boolean().default(false),
     /**
+     * true prints Edexcel's right-hand answer line: the prefix, a short line and the suffix together at the card's
+     * right margin ("Answer ............ cm³"), on a row of their own. The line is 40 mm unless widthMm says otherwise,
+     * longer only if the saved answer needs it. Ignored when the line shares a row with other inline lines.
+     */
+    right: z.literal(true).optional(),
+    /** With right: the length of the line itself in mm (18 to 120; default 40). */
+    widthMm: z.number().min(18).max(120).optional(),
+    /**
      * An answer frame: two or more short blanks (20 mm each) on one left-aligned line, with fixed
      * text before, between and after them, in place of one long line. The prefix comes before the
      * first blank, each blank's `before` text before it, and the suffix after the last blank:
