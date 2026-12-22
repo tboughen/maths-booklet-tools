@@ -619,7 +619,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 applyNow(freshVenn(), "start again", "Started again from the example");
                 setStatement(STARTER_STATEMENT);
                 setStartId("starter");
-                    startedAs.current = null;
+                startedAs.current = null;
               }}
               resetDisabled={blocked}
               exportDisabled={exportOff}
@@ -715,7 +715,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                   applyNow(x.make(), `open ${x.title.toLowerCase()}`, `${x.title} loaded`);
                   setStatement(x.statement);
                   setStartId(x.id);
-                    startedAs.current = null;
+                  startedAs.current = null;
                 },
               }))}
             />
@@ -901,7 +901,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 onText={(text, reading) => {
                   setStatement(text);
                   setStartId(null);
-                    startedAs.current = null;
+                  startedAs.current = null;
                   if (!reading.universe && !reading.sets.length) return null;
                   try {
                     typing.live("type-the-maths", drawStatement(e, reading), "type the maths");

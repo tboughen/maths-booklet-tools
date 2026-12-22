@@ -912,7 +912,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               onReset={() => {
                 applyNow(fresh(), "start again", "Started again from the dual bar chart");
                 setStartId("dual");
-                    startedAs.current = null;
+                startedAs.current = null;
               }}
               resetDisabled={blocked}
               exportDisabled={exportOff}
@@ -1403,7 +1403,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                           commit(changeKind(e, k), kindNames[k].toLowerCase());
                           setKindsOpen(false);
                           setStartId(null);
-                    startedAs.current = null;
+                          startedAs.current = null;
                         } catch (err) {
                           setMessage(err instanceof Error ? err.message : String(err));
                         }
