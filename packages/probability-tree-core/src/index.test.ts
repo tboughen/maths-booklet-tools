@@ -400,4 +400,18 @@ describe("path-end working keeps pupil spaces and left-out values (review, 21 No
       expect(layout(forView(e, "answer")).width).toBe(layout(e).width);
     }
   });
+
+  it("takes path spacing up to 40 mm and prints outcome names bold on two lines when asked", () => {
+    const stages = [{ outcomes: ["Wins race", "Does not win"], probabilities: ["0.3", "0.7"] }];
+    const plain = renderSvg(uniform(stages, { gapMm: 32 }));
+    expect(plain).not.toMatch(/font-weight="bold"[^>]*>Wins/);
+    const e = uniform(stages, { gapMm: 32, branchNames: { bold: true, twoLines: true } });
+    const svg = renderSvg(e);
+    expect(svg.match(/<text font-weight="bold"[^>]*>(Wins|race|Does|not win)</g)).toHaveLength(4);
+    expect(layout(e).issues).toEqual([]);
+    expect(() => uniform(stages, { gapMm: 41 })).toThrow();
+    // An empty style is not saved, so the drawing is unchanged.
+    expect(renderSvg(uniform(stages, { gapMm: 32, branchNames: {} }))).toBe(plain);
+  });
 });
+
