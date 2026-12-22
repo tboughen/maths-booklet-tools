@@ -8,7 +8,7 @@ const copies = ["venn", "charts", "probability-tree", "frequency-tree", "constru
 const previews = ["expanding-factorising", "triangle"];
 // Tools on the honest answer model show the copy in the status line under the preview instead
 // of the corner label, and download either copy from the Download menu (APP-HOUSE-STYLE.md).
-const chipTools = ["venn", "charts", "construction", "map", "elevations", "solids"];
+const chipTools = ["venn", "charts", "construction", "map"];
 const PINK = "rgb(176, 18, 91)";
 
 for (const tool of [...copies, ...previews])

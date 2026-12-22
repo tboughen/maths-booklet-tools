@@ -236,7 +236,7 @@ const TREES: [string, string, string[], string[], number][] = [
   ["/tools/area", "Shape", ["What pupils see"], ["Hole and shading", "Point names", "Printing"], 2],
   ["/tools/figures", "Add to the figure", ["What pupils see"], ["Shading and captions", "Printing"], 2],
   ["/tools/solids", "Solids and lines", ["What pupils see"], ["Add to the drawing", "More options"], 2],
-  ["/tools/nets", "Shape", ["What pupils see"], ["Nets", "Paper"], 2],
+  ["/tools/nets", "Shape", ["What pupils see"], ["More options"], 2],
   ["/tools/construction", "Points", ["What pupils see"], ["On the drawing", "More options"], 2],
   ["/tools/map", "Points", ["What pupils see"], ["Map features", "Scale", "On the map", "More options"], 3],
 ];
@@ -272,7 +272,7 @@ test("the tree tools use the kit: the tree's own values on the left, what is don
     if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
     if (["/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"].includes(path)) {
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" || path === "/tools/solids" ? "More options" : "Printing", exact: true }).click();
+      await page.getByRole("button", { name: path === "/tools/nets" ? "More options" : path === "/tools/construction" || path === "/tools/map" || path === "/tools/solids" ? "More options" : "Printing", exact: true }).click();
     }
     const sizes = await kitSizes(page);
     expect(sizes, path).toMatchObject({ buttons: [32], fields: [32], ticks: [16], faded: 0, cut: [] });
@@ -313,16 +313,16 @@ test("the tree tools keep one column in a smaller window, three on an upright mo
   }
 });
 
-test("Plans and elevations uses the kit: one folding column, the solid and the panels open, printing folded", async ({ page }) => {
+test("Plans and elevations uses the kit: one folding column, the solid open, panels and printing folded in More options", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools/elevations");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
   const solid = (await page.locator('.md-kit .panel-card[aria-label="The solid"]').boundingBox())!;
-  const panels = await chartCard(page, "Panels"), printing = await chartCard(page, "Printing");
-  expect(Math.abs(panels.x - solid.x)).toBeLessThanOrEqual(1);
-  expect(panels.y).toBeGreaterThan(solid.y + solid.height - 1);
-  expect(printing.y).toBeGreaterThan(panels.y);
+  // The campaign's focused first screen (change 3, Dec 2026): panels and printing share one folded More options card.
+  const more = await chartCard(page, "More options");
+  expect(Math.abs(more.x - solid.x)).toBeLessThanOrEqual(1);
+  expect(more.y).toBeGreaterThan(solid.y + solid.height - 1);
   expect(await stack.evaluate((el) => el.scrollHeight <= el.clientHeight || "more" in el.dataset)).toBe(true);
   expect((await page.locator(".editor-card").first().boundingBox())!.width).toBeGreaterThan(1200);
 
@@ -334,7 +334,8 @@ test("Plans and elevations uses the kit: one folding column, the solid and the p
   expect(await filled.boundingBox()).toMatchObject({ height: 32 });
   expect(await filled.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(230, 239, 255)");
   expect(await empty.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
-  // The widest solid there can be (six columns) still fits its card.
+  // The widest solid there can be (six columns) still fits its card. Growing the grid is folded under the plan.
+  await page.locator(".ev-grid-size > summary").click();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Add a column on the right", exact: true }).click();
   await expect(page.getByRole("button", { name: "Add a column on the right", exact: true })).toBeDisabled();
   const fits = await page.locator(".ev-heights").evaluate((el) => {
@@ -342,7 +343,7 @@ test("Plans and elevations uses the kit: one folding column, the solid and the p
     return el.getBoundingClientRect().right <= card.right - parseFloat(cardStyle.paddingRight) - parseFloat(cardStyle.borderRightWidth);
   });
   expect(fits).toBe(true);
-  await page.getByRole("button", { name: "Printing", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   const sizes = await kitSizes(page);
   expect(sizes).toMatchObject({ buttons: [32], fields: [32], faded: 0, cut: [] });
 

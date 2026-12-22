@@ -19,11 +19,14 @@ for (const tool of tools) {
             : child.className.split(" ")[0] || `${child.tagName.toLowerCase()}:${child.textContent?.trim()}`,
         ),
     );
-    expect(order.slice(0, 3), order.join(", ")).toEqual(["preview-zoom", "preview-detail", "resource-size"]);
+    // A tool on the honest answer model (campaign change 1) says which copy is showing just before the print size,
+    // and may flag a pupil space with no saved answer just after it.
+    const status = order[2] === "md-copy-status" ? 1 : 0;
+    expect([...order.slice(0, 2), ...order.slice(2 + status, 3 + status)], order.join(", ")).toEqual(["preview-zoom", "preview-detail", "resource-size"]);
     expect(order.at(-1), order.join(", ")).toBe("editor-foot-note");
     // Between the size and the note, only view controls: toggles that change what the screen shows (editing
     // guides) and the number line's "Finish drawing". Anything that changes the resource belongs in the inspector.
-    const slot = order.slice(3, -1);
+    const slot = order.slice(3 + status, -1).filter((name) => !(status && name === "md-copy-missing"));
     expect(slot.every((name) => viewOnly.has(name)), slot.join(", ")).toBe(true);
   });
 

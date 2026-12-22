@@ -15,7 +15,8 @@ import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorDownloadMenu, type MenuKind } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces, pupilSpaceGhost } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -64,6 +65,9 @@ import "./solids.css";
 import "../site/settings-kit.css";
 import { pointWords, sectionOf, sectionSize, solidWords, SECTION_KINDS, SECTION_NAMES, type SectionKind } from "../../packages/solid-core/src/words";
 import { FoldCard } from "../site/CardHelp";
+import { TypeTheMathsCard } from "./TypeTheMathsCard";
+import { pageHref } from "../site/routes";
+import { readSolid, typedSolid, TYPED_SOLID_EXAMPLE } from "./typedSolid";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { OptionsBox } from "../site/OptionsBox";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
@@ -326,7 +330,7 @@ function LabelFields({ value, isAngle, name, disabled, onChange, onVisibility, o
         </label>
       )}
       <p className="pt-note">{isAngle ? "Type angle sizes without the degree sign: 35 prints as 35° and x as x°." : "Type lengths with their units (8 cm)."} 1/2 prints as a stacked fraction.</p>
-      {v === "hidden" && value.answer && <p className="pt-note">The answers copy prints {printed(value, "answer", isAngle).text} here in pink; the pupil copy never shows it.</p>}
+      {v === "hidden" && value.answer && <p className="pt-note">The answers copy prints {printed(value, "answer", isAngle).text} here in red; the pupil copy never shows it.</p>}
     </>
   );
 }
@@ -368,6 +372,8 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
     coarse = useCoarsePointer();
   const allLabels = [...d.dims.map((m) => m.label), ...d.angles.map((a) => a.label)].filter(hasLabel);
   const spaceCount = allLabels.filter((l) => houseVisibility(l) === "hidden").length;
+  // The honest answer model (campaign change 1): pupil spaces and how many have a saved answer.
+  const tally = countPupilSpaces(allLabels, (l) => houseVisibility(l) === "hidden", (l) => !!l.answer.trim());
   // The box closes when its object goes (a removal, an undo).
   useEffect(() => {
     if (boxAnchor && (!current || !boxAnchor.isConnected)) setBoxAnchor(null);
@@ -433,6 +439,14 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
   const redo = () => !blocked && documentHistory.redo();
   function replace(next: Envelope, title: string, explanation = "This replaces the current drawing. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
+  }
+  /** An example opens at once as one undo step, from the strip or the gallery; the toolbar's notice offers Undo (USE-55). */
+  function openExample(resource: Envelope, title: string, id?: string) {
+    if (blocked || !commit(resource, exampleStep(title))) return;
+    setStartedFrom(id ? { id, text: canonical(validate(resource)) } : null);
+    setSelected(null);
+    setBoxAnchor(null);
+    setView("pupil");
   }
 
   // Autosave with protection for another tab's newer draft (the shared device-draft adapter).
@@ -1009,7 +1023,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
                   examples={solidsGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(r, title) => replace(r, `Open ${title}?`)}
+                  onUse={(r, title) => openExample(r, title)}
                   onWorked={(r) => commit(r, "use worked version")}
                 />
               }
@@ -1022,7 +1036,14 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(fresh(), "Reset the 3D solid?")}
+              onReset={() => {
+                // Start again at once (USE-55): the toolbar's notice offers Undo instead of a confirm question.
+                if (!blocked && commit(fresh(), stepName("Reset the 3D solid?"))) {
+                  setSelected(null);
+                  setBoxAnchor(null);
+                  setView("pupil");
+                }
+              }}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -1045,9 +1066,16 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
                 about: titleNote.item,
                 worked: worked.item,
                 both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                svg: { action: () => downloadImage(e, "svg", view), disabled: blocked || !!issue, success: "SVG download started." },
-                png: { action: () => downloadImage(e, "png", view), disabled: blocked || !!issue, success: "PNG download started." },
-                pdf: { action: () => downloadImage(e, "pdf", view), disabled: blocked || !!issue, success: "PDF download started." },
+                // "Which copy?" (campaign change 1): these are always the pupil copy, whatever the screen shows.
+                svg: { action: () => downloadImage(e, "svg", "pupil"), disabled: blocked || !!issue, success: "SVG download started." },
+                png: { action: () => downloadImage(e, "png", "pupil"), disabled: blocked || !!issue, success: "PNG download started." },
+                pdf: { action: () => downloadImage(e, "pdf", "pupil"), disabled: blocked || !!issue, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(e, "svg", "answer"), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png", "answer"), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf", "answer"), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                },
                 save: { action: () => downloadEditable(e), disabled: blocked, success: "Editable file download started." },
                 open: { action: () => file.current?.click(), disabled: blocked, success: "" },
                 link: { action: () => navigator.clipboard.writeText(solidsLink(e, location.href)), disabled: blocked, success: "Editable link copied." },
@@ -1072,14 +1100,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               ids={START_FROM}
               current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
               disabled={blocked}
-              onUse={(resource, title, id) => {
-                // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's diagram back.
-                if (commit(resource, exampleStep(title))) {
-                  setStartedFrom({ id, text: canonical(validate(resource)) });
-                  setSelected(null);
-                  setMessage(`${title} · Undo puts yours back.`);
-                }
-              }}
+              onUse={(resource, title, id) => openExample(resource, title, id)}
             />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
@@ -1097,11 +1118,14 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
                     const marked = a.kind !== "dim" || d.dims.find((x) => x.id === a.id)!.label.state !== "blank";
                     const own = a.kind === "dim" ? d.dims.find((x) => x.id === a.id)?.label : a.kind === "angle" ? d.angles.find((x) => x.id === a.id)?.label : undefined,
                       words = own && hasLabel(own) ? visibilityWords(houseVisibility(own)) : "";
+                    // The pink dashed teacher-only ghost round a pupil space (amber with no saved answer); never exported.
+                    const ghost = pupilSpaceGhost(!!own && hasLabel(own) && houseVisibility(own) === "hidden", !!own?.answer.trim());
                     return (
                       <button
                         key={k}
                         type="button"
-                        className={`fig-hit${current && keyOf(current.kind, current.id) === k ? " fig-current" : ""}${marked ? "" : " fig-unmarked"}`}
+                        data-missing-answer={ghost["data-missing-answer"]}
+                        className={`fig-hit${current && keyOf(current.kind, current.id) === k ? " fig-current" : ""}${marked ? "" : " fig-unmarked"}${ghost.className ? ` ${ghost.className}` : ""}`}
                         // The whole printed label is the target, never smaller than 24 px (GEO-13).
                         style={{
                           left: a.at.x * pxPerMm,
@@ -1131,7 +1155,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={<EditorHint tool="solids">Click a length, angle or corner to label or name it. Double-click a label for a pupil space. Turn the view in More options.</EditorHint>}
             />
@@ -1159,7 +1183,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               summary={spaceCount === 0 ? "No pupil spaces" : `${spaceCount} pupil space${spaceCount === 1 ? "" : "s"}`}
               help={
                 <>
-                  <p className="pt-note">Show: the length, size or letter prints on both copies. Pupil space: the pupil copy has nothing there, or an answer line; the answers copy prints the answer in pink. Leave out: nothing prints there on either copy.</p>
+                  <p className="pt-note">Show: the length, size or letter prints on both copies. Pupil space: the pupil copy has nothing there, or an answer line; the answers copy prints the answer in red. Leave out: nothing prints there on either copy.</p>
                   <p className="pt-note">Click a length, angle or corner on the drawing to change it.</p>
                 </>
               }
@@ -1172,6 +1196,22 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
                 Double-click a label for a pupil space.
               </PupilSpaceHint>
             </FoldCard>
+            <TypeTheMathsCard
+              tool="solids"
+              disabled={blocked}
+              placeholder={TYPED_SOLID_EXAMPLE}
+              examples={["cuboid 7 × 3 × 2 cm", "cylinder radius 4 cm height 10 cm", "cone diameter 6 cm slant 8 cm"]}
+              read={readSolid}
+              help="Type a shape and its lengths as you would say them. MathsDock draws the shape with those labels as given values; it never works anything out. Make a pupil space afterwards by double-clicking a label."
+              onDraw={(text) => {
+                const r = typedSolid(text);
+                if (blocked || !commit(r.e, `type ${r.title.toLowerCase()}`)) return false;
+                setStartedFrom(null);
+                setSelected(null);
+                setBoxAnchor(null);
+                return true;
+              }}
+            />
             <FoldCard
               tool="solids"
               title="Solids and lines"
@@ -1180,6 +1220,10 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               summary={`${d.solids.length} solid${d.solids.length === 1 ? "" : "s"} · ${d.lines.length} line${d.lines.length === 1 ? "" : "s"}`}
               help={<p className="pt-note">Solids and extra lines have no label to click on the drawing, so they are listed here. Removing a solid also removes the lengths, lines, angles and points on it; Undo brings them back.</p>}
             >
+              {/* GEO-17: one tool per job, said where the teacher is choosing. */}
+              <p className="pt-note">
+                Counting cubes, or a cuboid in layers? <a href={pageHref("cuboids")}>Cuboids</a> draws those.
+              </p>
               {d.solids.length === 1 && quickFields(d.solids[0])}
               <div className="pt-row fig-row">
                 {(["solid", "line"] as Kind[]).flatMap((kind) =>

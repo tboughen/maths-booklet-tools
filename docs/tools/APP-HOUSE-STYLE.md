@@ -341,7 +341,7 @@ shared shell; a tool adopts it with a few lines. Pink is teacher only; red #cc00
 - **Words**: What pupils see is always Show / Pupil space / Leave out (NUM-24); a variant says so in brackets
   ("Pupil space (no answer)").
 
-**Adopting it in a tool** (bar model, Venn, charts, constructions, maps, solids and elevations are next):
+**Adopting it in a tool** (bar model, Venn, charts, constructions and maps are next; 3D solids and Plans and elevations adopted it in wave B):
 1. `import { CopyStatus } from "../site/CopyStatus"` and `{ answersCopyNote, countPupilSpaces, pupilSpaceGhost }` from
    `../site/pupilSpaces`; compute `const tally = countPupilSpaces(…)`.
 2. Foot strip: `size={<CopyStatus teacher={view === "answer"} count={tally} width={…} height={…} />}`.

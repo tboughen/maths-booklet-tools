@@ -7,7 +7,7 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { measuresGallery } from "../examples/galleryCatalogue";
@@ -78,7 +78,9 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { LabelHit, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { visibilityStep, type Visibility } from "../editor-kit/visibility";
-import { Eye, Ruler, Scale } from "lucide-react";
+import { useLiveField } from "../editor-kit/liveField";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { Eye, Ruler, Scale, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:measures:v1");
 const LETTERS = "ABC";
 const range = (a: number, b: number, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, k) => a + k * step);
@@ -105,12 +107,13 @@ function initial() {
   return { e: fresh(), recovery: null, message: "" };
 }
 
-/** Lets each refused draft keep its reason on screen until that field is fixed or restored. */
-const FieldErrors = createContext<{ lastError: () => string; report: (field: string, error: string | null) => void }>({
-  lastError: () => "",
-  report: () => undefined,
-});
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. A refused draft stays, marked invalid. */
+/** The reason the last refused change gave, for a live field to show beside itself. */
+const FieldErrors = createContext<{ lastError: () => string }>({ lastError: () => "" });
+/**
+ * A text setting that applies as it is typed (campaign change 2): one undo step per visit, Escape puts back exactly
+ * what was there, and text that cannot be used stays with its reason beside it while the drawing keeps its last
+ * good version. `onVisitStart` reads what the diagram held when the visit began.
+ */
 function DraftField({
   label,
   value,
@@ -119,6 +122,7 @@ function DraftField({
   maxLength,
   inputMode,
   onHistory,
+  onVisitStart,
 }: {
   label: string;
   value: string;
@@ -127,57 +131,39 @@ function DraftField({
   maxLength: number;
   inputMode?: "decimal" | "text";
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
+  onVisitStart?: () => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
   const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  useEffect(() => () => errors.report(label, null), [errors, label]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
+  const field = useLiveField({
+    id: useId(),
+    value,
+    onVisitStart,
+    apply: (text) => {
+      if (!onCommit(text)) throw Error(errors.lastError() || `${label} cannot take that text.`);
+    },
+  });
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
-    <input
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
+    <>
+      <input
+        aria-label={label}
+        disabled={disabled}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (!field.draft && onHistory?.(ev)) return;
+          onKeyDown(ev);
+        }}
+      />
+      {field.message && (
+        <span id={field.errorId} className="measures-error" role="alert">
+          {field.message}
+        </span>
+      )}
+    </>
   );
 }
-
 
 /** A select of numbers that commits one undo step. */
 function NumberSelect({ label, value, options, disabled, onChange, format = String }: { label: string; value: number; options: number[]; disabled: boolean; onChange: (v: number) => void; format?: (v: number) => string }) {
@@ -195,12 +181,17 @@ function NumberSelect({ label, value, options, disabled, onChange, format = Stri
   );
 }
 const halfSteps = (a: number, b: number) => range(a * 2, b * 2).map((v) => v / 2);
+/** The "Start from" strip (campaign change 3): the plain pictures first, one press each, Undo puts the teacher's back. */
+const START_FROM = ["measures-plain-plain-ruler", "measures-plain-plain-dial", "measures-plain-plain-compare", "measures-plain-plain-balance", "measures-ruler-not-at-zero", "measures-kitchen-scale-kg"];
+/** The reading's own words in What pupils see (GEO-26). */
+const READING_HELP = { show: "Prints the reading on both copies. With nothing typed it is a blank: a dotted line for pupils, and the answers copy matches.", hidden: "A dotted line for pupils. The answers copy prints the saved reading in red." };
 const RING_WORDS = { none: "not ringed", ringed: "ringed", answer: "ringed on the answers copy only" } as const;
 
 export default function MeasuresPage({ active = true }: { active?: boolean }) {
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
     history = documentHistory.history;
+  const [startedFrom, setStartedFrom] = useState<{ id: string; text: string } | null>(null);
   const [recovery, setRecovery] = useState<string | null>(startup.recovery),
     [protectedCopy, setProtectedCopy] = useState(false),
     [message, setMessage] = useState(startup.message),
@@ -231,25 +222,24 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
   const letterHits = g.hits.filter((h) => h.slot === "letter");
   const reach = useTargetReach(readingHits, (96 / 25.4) * fitted.scale, coarse);
   const reading = readingOf(p);
+  /**
+   * What pupils see of the reading. An empty reading that shows is the tool's default blank: a dotted line for
+   * pupils with nothing saved. Like every tool's default blanks it is not counted as a pupil space (APP-HOUSE-STYLE,
+   * "Count"); its words say what it prints instead (GEO-26).
+   */
+  const readingState: Visibility | null = reading ? reading.show : null;
+  const blankReading = !!reading && reading.show === "show" && !reading.text.trim();
   const tally = countPupilSpaces(reading ? [reading] : [], (r) => r.show === "hidden", (r) => !!r.text.trim());
+  // What the reading showed when its field visit began, so typing never re-reads it from the live drawing.
+  const visitShow = useRef<Visibility>("show");
   const lettered = p.type === "compare" || p.type === "balance";
   const hiddenRings = lettered ? p.answer.length : 0;
 
   const lastError = useRef("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const fieldErrorContext = useRef({
-    lastError: () => lastError.current,
-    report: (field: string, error: string | null) =>
-      setFieldErrors((all) => {
-        if ((all[field] ?? null) === error) return all;
-        const next = { ...all };
-        if (error) next[field] = error;
-        else delete next[field];
-        return next;
-      }),
-  }).current;
-  const shownMessage = message || Object.values(fieldErrors)[0] || "";
-  function commit(next: Envelope | (() => Envelope), label?: string): boolean {
+  const fieldErrorContext = useRef({ lastError: () => lastError.current }).current;
+  const shownMessage = message;
+  /** Records a change as one undo step. A refused change says why in the foot strip, or only beside its field (`quiet`). */
+  function commit(next: Envelope | (() => Envelope), label?: string, quiet = false): boolean {
     if (recovery !== null) return false;
     try {
       const valid = validate(typeof next === "function" ? next() : next);
@@ -258,7 +248,7 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
       return true;
     } catch (err) {
       lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      if (!quiet) setMessage(lastError.current);
       return false;
     }
   }
@@ -287,8 +277,9 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
     setView("pupil");
   }
   function setVisibility(v: Visibility) {
-    if (blocked || !reading || reading.show === v) return;
-    if (v === "hidden" && !reading.text) return setMessage("This reading is a blank with no answer: pupils already see a dotted line. Type the answer first.");
+    if (blocked || !reading || readingState === v) return;
+    if (v === "hidden" && !reading.text.trim())
+      return setMessage("Nothing is typed, so pupils already see a dotted line and the answers copy matches. Type the reading, or press Use the drawn value as a hidden answer.");
     commit(() => setReading(e, { show: v }), visibilityStep(v, reading.text || "blank reading"));
   }
   /** One click on a letter: no ring, then ringed (or ringed on the answers copy only), then no ring. One undo step. */
@@ -386,6 +377,21 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
     }
   }
   const px = (mm: number, of: number) => `${(mm / of) * 100}%`;
+  /** The +/− steps beside the reading: half a centimetre on a ruler, one division on a dial. One undo step each. */
+  const stepper =
+    p.type === "ruler"
+      ? {
+          name: "The object's length",
+          steps: [["Shorter by 0.5 cm", "−", -0.5], ["Longer by 0.5 cm", "+", 0.5]] as const,
+          move: (by: number) => change<RulerPicture>(by < 0 ? "shorten the object" : "lengthen the object", (q) => void (q.objectCm = Math.round((q.objectCm + by) * 2) / 2)),
+        }
+      : p.type === "dial"
+        ? {
+            name: "The pointer",
+            steps: [[`Pointer down one division`, "−", -1], [`Pointer up one division`, "+", 1]] as const,
+            move: (by: number) => change<Dial>("move the pointer", (q) => void (q.value = Math.round((q.value + by * (q.major / q.minor)) * 1000) / 1000)),
+          }
+        : null;
 
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(answerSvg), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), WORKED_STEP) });
@@ -404,11 +410,12 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
               value={reading.text}
               maxLength={MAX_TEXT}
               disabled={blocked}
-              onCommit={(v) => commit(() => setReading(e, { text: v, show: reading.show === "omit" ? "show" : undefined }), "change reading")}
+              onVisitStart={() => void (visitShow.current = reading.show)}
+              onCommit={(v) => commit(() => setReading(e, { text: v, show: visitShow.current === "omit" ? "show" : visitShow.current }), "change reading", true)}
             />
           </label>
         </div>
-        <p className="pt-note">Empty is a dotted line for pupils. The tool never measures for them: type the answer, then make it a pupil space.</p>
+        <p className="pt-note">Empty is a dotted line for pupils with no answer saved. The tool never measures for them: type the answer, or press the button below.</p>
         <div className="pt-row">
           <button
             type="button"
@@ -682,6 +689,17 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
                   if (upload) void importFile(upload);
                 }}
               />
+              <StartFromStrip
+                tool="measures"
+                examples={measuresGallery}
+                ids={START_FROM}
+                current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
+                disabled={blocked}
+                onUse={(resource, title, id) => {
+                  accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                  setStartedFrom({ id, text: canonical(validate(resource)) });
+                }}
+              />
               <div className="pt-scroll editor-stage" ref={fitted.ref}>
                 <div className="pt-stage">
                   <div className="pt-resource" data-testid="measures-resource" style={{ width: ((g.width * 96) / 25.4) * fitted.scale, height: ((g.height * 96) / 25.4) * fitted.scale }}>
@@ -702,14 +720,14 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
                         <LabelHit
                           key="reading"
                           what="the reading"
-                          state={reading.show}
+                          state={readingState!}
                           text={reading.text}
                           selected={boxAnchor !== null}
                           boxOpen={boxAnchor !== null}
                           pupilView={view === "pupil"}
                           tipId="measures-quick-tip"
                           tipShown={tip?.key === "reading"}
-                          tipHandlers={quick.bind("reading", reading.show)}
+                          tipHandlers={quick.bind("reading", readingState!)}
                           disabled={blocked}
                           coarse={coarse}
                           reach={reach[k]}
@@ -719,11 +737,26 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
                           onVisibility={(nv) => setVisibility(nv)}
                         />
                       ))}
+                    {/* Edit what you see (R4): step the object's length or the pointer on the drawing. Editor only, never exported. */}
+                    {stepper && readingHits[0] && (
+                      <span
+                        className="measures-steps"
+                        role="group"
+                        aria-label={stepper.name}
+                        style={{ left: px(readingHits[0].x + readingHits[0].width, g.width), top: px(readingHits[0].y + readingHits[0].height, g.height) }}
+                      >
+                        {stepper.steps.map(([word, glyph, by]) => (
+                          <button key={word} type="button" aria-label={word} title={word} disabled={blocked} onClick={() => stepper.move(by)}>
+                            {glyph}
+                          </button>
+                        ))}
+                      </span>
+                    )}
                     <QuickTip id="measures-quick-tip" tip={tip && !boxAnchor ? tip : null} />
                   </div>
                   {boxAnchor && reading && (
                     <OptionsBox anchor={boxAnchor} anchorKey="reading" focusField={!coarse} title="The reading" onClose={() => setBoxAnchor(null)}>
-                      <VisibilitySwitch name="What pupils see" caption="What pupils see" value={reading.show} disabled={blocked} onChange={(v) => setVisibility(v)} />
+                      <VisibilitySwitch name="What pupils see" caption="What pupils see" help={READING_HELP} value={readingState!} disabled={blocked} onChange={(v) => setVisibility(v)} />
                       {readingFields()}
                     </OptionsBox>
                   )}
@@ -763,13 +796,13 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
                 defaultOpen
                 summary={
                   reading
-                    ? reading.show === "hidden"
+                    ? readingState === "hidden"
                       ? "The reading is a pupil space"
-                      : reading.show === "omit"
+                      : readingState === "omit"
                         ? "No reading printed"
-                        : reading.text
-                          ? "The reading shows"
-                          : "The reading is a blank"
+                        : blankReading
+                          ? "A blank: dotted line, no answer saved"
+                          : "The reading shows"
                     : hiddenRings
                       ? `${hiddenRings} letter${hiddenRings === 1 ? "" : "s"} ringed on the answers copy`
                       : "Everything shows"
@@ -782,7 +815,8 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
               >
                 {reading && (
                   <>
-                    <VisibilitySwitch name="Reading" caption="Reading" value={reading.show} disabled={blocked} onChange={(v) => setVisibility(v)} />
+                    <VisibilitySwitch name="Reading" caption="Reading" help={READING_HELP} value={readingState!} disabled={blocked} onChange={(v) => setVisibility(v)} />
+                    {blankReading && <p className="measures-blank">Nothing typed: pupils see a dotted line, and the answers copy matches the pupil copy.</p>}
                     {readingFields()}
                   </>
                 )}
@@ -808,7 +842,12 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
                       aria-label="Picture"
                       value={p.type}
                       disabled={blocked}
-                      onChange={(ev) => commit(() => setPicture(e, newPicture(ev.target.value as PictureType)), `change to ${PICTURE_NAMES[ev.target.value as PictureType].toLowerCase()}`)}
+                      onChange={(ev) => {
+                        const had = reading?.text.trim();
+                        // A new picture starts with its own blank reading: say so, so the answer never goes silently (GEO-26).
+                        if (commit(() => setPicture(e, newPicture(ev.target.value as PictureType)), `change to ${PICTURE_NAMES[ev.target.value as PictureType].toLowerCase()}`) && had)
+                          setMessage(`The saved reading ${had} ${unitOf(p)} went with the old picture. Undo brings it back.`);
+                      }}
                     >
                       {PICTURES.map((t) => (
                         <option key={t} value={t}>
@@ -822,8 +861,8 @@ export default function MeasuresPage({ active = true }: { active?: boolean }) {
               </FoldCard>
               <FoldCard
                 tool="measures"
-                title="Layout"
-                icon={Ruler}
+                title="More options"
+                icon={SlidersHorizontal}
                 summary={e.document.lines === "bold" ? "Bold lines" : "Normal lines"}
                 help={<p className="pt-note">Everything prints true size; nothing is shrunk to fit. Copy for Word carries the physical size shown under the diagram; preview zoom never changes it.</p>}
               >
