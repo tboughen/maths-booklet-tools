@@ -13,6 +13,8 @@ interface EquationPanelProps {
   onClose: () => void;
   /** Told when the form holds an equation not yet drawn (optional: an unfinished form locks nothing). */
   onPending?: (pending: boolean) => void;
+  /** Told the line the form would draw, as it is typed (null while it cannot be drawn), for a preview on the graph. */
+  onPreview?: (equation: LineEquation | null) => void;
   disabled?: boolean;
   persistent?: boolean;
 }
@@ -22,6 +24,7 @@ export function EquationPanel({
   onSubmit,
   onClose,
   onPending = () => {},
+  onPreview,
   disabled = false,
   persistent = false,
 }: EquationPanelProps) {
@@ -78,6 +81,28 @@ export function EquationPanel({
     setPending(false);
     setError("");
   }, [editing]);
+
+  // Live preview (campaign change 2): the line the form would draw, as it is typed. Nothing is saved until Enter.
+  useEffect(() => {
+    if (!onPreview) return;
+    if (!pending) return onPreview(null);
+    let next: LineEquation | null = null;
+    try {
+      if (inputMethod === "typed") next = parseLineInput(typed);
+      else if (mode === "vertical") {
+        const x = parseNumericInput(verticalX);
+        next = x === null ? null : { kind: "vertical", x };
+      } else {
+        const m = parseNumericInput(slope),
+          c = parseNumericInput(intercept);
+        next = m === null || c === null ? null : { kind: "slope", slope: m, intercept: c };
+      }
+    } catch {
+      next = null;
+    }
+    onPreview(next);
+  }, [onPreview, pending, inputMethod, typed, mode, verticalX, slope, intercept]);
+  useEffect(() => () => onPreview?.(null), [onPreview]);
 
   function submit() {
     if (disabled) return;

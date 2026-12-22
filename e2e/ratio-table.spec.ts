@@ -1108,7 +1108,7 @@ test("a hidden answer stays out of the pupil export, prints in the answers expor
   await page.keyboard.press("Escape");
   await expect(page.locator(".md-options-box")).toHaveCount(0);
   await page
-    .getByLabel("Teacher preview: show answers", { exact: true })
+    .getByLabel("Teacher copy: show answers", { exact: true })
     .check();
   await expect(preview.locator(".ratio-hidden-answer")).toHaveCount(1);
   for (const [name, file, shown] of [

@@ -70,7 +70,7 @@ import { InspectorEditor } from "./InspectorEditor";
 import "./value-graph.css";
 import "./value-graph-quick.css";
 import "../site/settings-kit.css";
-import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep } from "../editor-kit";
+import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep, useUndoNote } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 
 type Selection =
@@ -133,7 +133,8 @@ export default function ValueGraphPage({
   });
   const [startedFrom, setStartedFrom] = useState(() => ({ id: startup.example as string | null, envelope: startup.envelope }));
   const documentHistory = useDocumentHistory<ValueEnvelope>(startup.envelope),
-    { history, commit: record } = documentHistory;
+    { history, commit: record } = documentHistory,
+    undoNote = useUndoNote(documentHistory.history);
   const [recoverRaw, setRecoverRaw] = useState(startup.raw),
     [message, setMessage] = useState(startup.error);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -445,13 +446,9 @@ export default function ValueGraphPage({
     );
     const action = () =>
       change([{ op: "calculate_cells", columnIds: targets, overwrite }]);
-    if (overwrite)
-      ask(
-        "Replace selected values?",
-        `Calculate ${targets.length} values from the equation. Existing values in these cells will be replaced.`,
-        action,
-      );
-    else act(action);
+    // Undoable, so it happens at once with the toolbar's step note, never "Are you sure?" (campaign change 1).
+    act(action);
+    if (overwrite) undoNote.say(`Calculated ${targets.length} ${targets.length === 1 ? "value" : "values"} from the equation, replacing what was typed`);
   }
   function plot(source: "table" | "equation") {
     act(() => {
@@ -1441,6 +1438,7 @@ export default function ValueGraphPage({
               canUndo={!blocked && !!history.past.length}
               undoLabel={undoStepName(history)}
               resetStep={history.resetStep}
+              stepNote={undoNote.stepNote}
               active={active}
               redoLabel={redoStepName(history)}
               canRedo={!blocked && !!history.future.length}

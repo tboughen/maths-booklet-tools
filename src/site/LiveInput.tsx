@@ -58,7 +58,11 @@ export function LiveInput({
     if (event.key === "Enter" && multiline && event.shiftKey) return;
     if (event.key === "Escape" && field.draft) {
       // Put back what the visit began with; the Escape still reaches an options box so one press closes it.
+      const refused = !!field.draft.error;
       field.restore();
+      // A refused draft drew nothing: telling the page the saved text again clears its own refusal (a box that
+      // stayed open for the refused value can close).
+      if (refused) onType(value);
       onDone?.();
       if (!escapeCloses) {
         event.preventDefault();

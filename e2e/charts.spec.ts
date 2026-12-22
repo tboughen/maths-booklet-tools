@@ -520,7 +520,8 @@ test("a spreadsheet table pasted into the data grid spreads over the cells as on
   await page.evaluate(() => navigator.clipboard.writeText("Sport\tFrequency\nFootball\t11\nTennis\t6\nSwimming\t8\nRugby\t4\nNetball\t7\n"));
   await page.getByLabel("Category 1 label").click();
   await page.keyboard.press("Control+V");
-  await expect(page.getByRole("status").filter({ hasText: "Pasted 5 rows" })).toBeVisible();
+  // The step note is the toolbar's notice, with Undo (EditorToolbar stepNote).
+  await expect(page.locator(".editor-step-notice").filter({ hasText: "Pasted 5 rows" })).toBeVisible();
   const doc = (await saved(page)).document;
   expect(doc.categories).toEqual(["Football", "Tennis", "Swimming", "Rugby", "Netball"]);
   expect(doc.xTitle).toBe("Sport");
