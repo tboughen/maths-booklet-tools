@@ -382,7 +382,11 @@ export default function LessonBarModelPage({
       decoration: "brace",
       placement,
     };
-    if (shapeOperation([{ op: "set_annotation", annotation }], `add a bracket ${placement} ${barName(d, barId)}`)) setShapeBox({ kind: "annotation", id });
+    // The new bracket's click target is drawn by this change, so its box opens once it is there.
+    if (shapeOperation([{ op: "set_annotation", annotation }], `add a bracket ${placement} ${barName(d, barId)}`)) {
+      setShapeBox(null);
+      setTimeout(() => setShapeBox({ kind: "annotation", id }), 0);
+    }
   }
   function toggleLabel(t: BoxTarget, what: string) {
     const l = labelAt(t);
