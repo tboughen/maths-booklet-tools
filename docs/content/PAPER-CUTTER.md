@@ -115,3 +115,12 @@ Found while cutting the 9FM0/8FM0 Further Maths papers.
 
 `python3 -I scripts/bank/cutter/test_cutter.py` draws a small paper and checks the cut (no exam content).
 `compare.py NEW REF ids…` compares a new cut with an earlier reviewed one.
+
+### Word-made papers (Dec 2026)
+
+Emporium practice tests and problem-solving sets are Word files converted to PDF (LibreOffice, with LibreOffice Math
+installed so equations render, and only first table rows marked as repeat headers in mark schemes). They draw no page
+frame, so where most pages have none the cutter uses a fixed 30 pt frame and treats big diagrams as content; it
+ignores the running footer, rows of underscores, black rules drawn in forms, "Answer ALL ... questions" and "TOTAL
+MARK FOR PAPER" lines, and the `*`/`ˠ` markers problem-solving sets print before question numbers. Regression: 211
+papers (GCSE, A level, Further Maths) unchanged.

@@ -44,6 +44,16 @@ class Paper:
             pg.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_NONE,
                                 graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,
                                 text=pymupdf.PDF_REDACT_TEXT_NONE)
+        # a rule the redaction could not take out (Word-made papers draw it inside a form): paint it white
+        frameless = sum(list(q['frame'][:3]) == [30, 30, q['w'] - 30] for q in self.p['pages']) * 2 > len(self.p['pages'])
+        for d in (self.p['drawings'] if frameless else []):
+            if d['kind'] == 'rule':
+                pg = self.clean[d['page'] - 1]
+                R = pymupdf.Rect(d['rect'])
+                if any(abs(e['rect'].y0 - R.y0) < 1 and abs(e['rect'].x0 - R.x0) < 1 and abs(e['rect'].x1 - R.x1) < 1
+                       for e in pg.get_drawings()):
+                    w_ = (d.get('width') or 1) / 2 + 0.8
+                    pg.draw_rect(pymupdf.Rect(R.x0 - w_ - 1, R.y0 - w_, R.x1 + w_ + 1, R.y1 + w_), color=None, fill=(1, 1, 1), overlay=True)
         # paint out the page border so a crop near it never shows a sliver of it
         for i, pg in enumerate(self.clean):
             f = self.p['pages'][i]['frame']
@@ -262,7 +272,7 @@ class Paper:
                 best = None
                 for r in prow:
                     ov = min(gy1, r['bbox'][3]) - max(gy0, r['bbox'][1])
-                    if ov > 0.5 * gh and (min(o[2][2], r["bbox"][2]) - max(o[2][0], r["bbox"][0])) > -30:
+                    if ov > 0.5 * gh and (gx := min(o[2][2], r['bbox'][2]) - max(o[2][0], r['bbox'][0])) > -30:
                         best = r['id'] in U
                         if best: break
                 if best is None and gh < 40:

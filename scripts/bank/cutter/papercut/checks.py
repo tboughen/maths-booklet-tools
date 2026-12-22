@@ -6,7 +6,7 @@ from .common import shrink_row, contains, inter_area
 from .render import seg_image
 
 PAPER_FURNITURE = re.compile(
-    r'(DO NOT WRITE IN THIS AREA|\.+|_+|Turn over|TOTAL FOR .*|Question \d+ continued\.?|\*?[PS]\d+.*|Answer ALL questions.*|'
+    r'(DO NOT WRITE IN THIS AREA|\.+|_+|Turn over|TOTAL FOR .*|Question \d+ continued\.?|\*?[PS]\d+.*|Answer ALL questions.*|Answer ALL [A-Z -]+ questions\.?|TOTAL MARKS? FOR (THIS )?PAPER IS \d+|'
     r'Write your answers in the spaces provided\.?|You must (write down all the stages in|show all) your working\.?|'
     r'You are not allowed to use a calculator\.?|You can use a calculator\.?|Do NOT write on this page.*|BLANK PAGE|'
     r'\(Total for Part \d+ is \d+ marks?\)|Part \d+( \([^)]*\))?|TASK:.*|Task\s*[–-].*|Section [A-Z0-9]+.*)', re.I)
@@ -80,6 +80,10 @@ def check(P, U, spec, expected=None):
                 if row['page'] != pg or any(o[0] == 'row' and o[1] == row['id'] for o in s['objs']) or masked(s, row['bbox']) or masked_line(s, row):
                     continue
                 b = shrink_row(row['bbox'])
+                if re.fullmatch(r'_+', row['text'].replace(' ', '')):
+                    # a rule typed as underscores (Word-made papers print one under each Total line): its ink
+                    # is the foot of its box, so only that band counts
+                    b = [b[0], max(b[1], row['bbox'][3] - 3), b[2], row['bbox'][3]]
                 a = (b[2] - b[0]) * (b[3] - b[1])
                 if a > 0 and inter_area(c, b) > 0.2 * a:
                     flag(u['key'], f'p{pg} other text inside: {row["text"][:30]}')
