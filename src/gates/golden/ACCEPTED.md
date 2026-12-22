@@ -1281,3 +1281,46 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - charts: chart-pictogram-pictures: pixels 633e6a1ee5958d3e -> 3730574fdbd80886
 - charts: chart-pictogram-pictures (worked): svg 1e2f3add5421580a -> 6ad9410fe1fbfcca
 - charts: chart-pictogram-pictures (worked): pixels cc641a11718967a5 -> 56fefc8e246173a5
+
+## 2026-12-22: Area tool: curved edges print as true circular arcs instead of straight pieces (reported bug: sector arcs printed faceted); straight-sided shapes unchanged
+
+- area and perimeter: area-circle: svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-circle: pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-circle (worked): svg 6913f4f22560894b -> d7a72b5dc4b16223
+- area and perimeter: area-circle (worked): pixels 8856c9c09bbf871d -> 9321c9e26af7477c
+- area and perimeter: area-plain-circle: svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-plain-circle: pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-plain-circle (worked): svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-plain-circle (worked): pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-plain-quarter: svg 671c63e7e06aa084 -> 29bec37a0ac2d30f
+- area and perimeter: area-plain-quarter: pixels ebafc3b797e228d4 -> bcd5d3d748775b09
+- area and perimeter: area-plain-quarter (worked): svg 671c63e7e06aa084 -> 29bec37a0ac2d30f
+- area and perimeter: area-plain-quarter (worked): pixels ebafc3b797e228d4 -> bcd5d3d748775b09
+- area and perimeter: area-plain-rectangle-cut: svg 07634c02e1d6191c -> 942f4c657fdd54c3
+- area and perimeter: area-plain-rectangle-cut: pixels 0e0663d80209a38b -> 866e39166331dc6f
+- area and perimeter: area-plain-rectangle-cut (worked): svg 07634c02e1d6191c -> 942f4c657fdd54c3
+- area and perimeter: area-plain-rectangle-cut (worked): pixels 0e0663d80209a38b -> 866e39166331dc6f
+- area and perimeter: area-plain-rectangle-semicircle: svg 2e3e87af35d42ff8 -> ff794c88f99637c9
+- area and perimeter: area-plain-rectangle-semicircle: pixels 89584ee716471e1e -> fe44c4442a2e4a5b
+- area and perimeter: area-plain-rectangle-semicircle (worked): svg 2e3e87af35d42ff8 -> ff794c88f99637c9
+- area and perimeter: area-plain-rectangle-semicircle (worked): pixels 89584ee716471e1e -> fe44c4442a2e4a5b
+- area and perimeter: area-plain-sector: svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-plain-sector: pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-plain-sector (worked): svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-plain-sector (worked): pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-plain-semicircle: svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-plain-semicircle: pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-plain-semicircle (worked): svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-plain-semicircle (worked): pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-rectangle-semicircle: svg 66991c5a10e6c626 -> 5b5f10310e90b4ce
+- area and perimeter: area-rectangle-semicircle: pixels dfb3bc8c466be2cf -> 93ef86b2f9a99207
+- area and perimeter: area-rectangle-semicircle (worked): svg 66991c5a10e6c626 -> 5b5f10310e90b4ce
+- area and perimeter: area-rectangle-semicircle (worked): pixels dfb3bc8c466be2cf -> 93ef86b2f9a99207
+- area and perimeter: area-sector: svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-sector: pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-sector (worked): svg 2f6bbc567824c186 -> 1e10b2e93e1c1fc9
+- area and perimeter: area-sector (worked): pixels 526823b96a3a555c -> ef747dbdad1a104a
+- area and perimeter: area-semicircle: svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-semicircle: pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-semicircle (worked): svg 38203022feb638c7 -> 28bab5530536dd16
+- area and perimeter: area-semicircle (worked): pixels 2908943c5815a52e -> 4ed96a7daeab0009

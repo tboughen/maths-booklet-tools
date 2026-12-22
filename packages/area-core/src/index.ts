@@ -283,7 +283,10 @@ export function geometry(d: AreaDocument): Geometry {
       strokes.push(...polyline(pts));
       outline.push(...pts.slice(0, -1));
       if (!k) outlinePath.push({ to: a });
-      if (arc === "none") outlinePath.push({ to: b });
+      // A straight last side is the path's closing Z.
+      if (arc === "none") {
+        if (k < n - 1) outlinePath.push({ to: b });
+      }
       else {
         const mc = mul(add(a, b), 0.5);
         outlinePath.push(...arcSteps(mc, len(sub(b, a)) / 2, (Math.atan2(a.y - mc.y, a.x - mc.x) * 180) / Math.PI, arc === "out" ? 180 : -180));
@@ -389,7 +392,7 @@ export function geometry(d: AreaDocument): Geometry {
   const h = d.hole;
   if (h) {
     holeOutline = holeGeometry(h);
-    holePath = h.type === "circle" ? [{ to: { x: h.x + h.r, y: h.y } }, ...arcSteps({ x: h.x, y: h.y }, h.r, 0, 360)] : holeOutline.map((to) => ({ to }));
+    holePath = h.type === "circle" ? [{ to: { x: h.x + h.r, y: h.y } }, ...arcSteps({ x: h.x, y: h.y }, h.r, 0, 360)] : holeOutline.slice(0, -1).map((to) => ({ to }));
     strokes.push(...polyline(holeOutline));
     holeOutline = holeOutline.slice(0, -1);
     if (h.type === "rectangle") {
