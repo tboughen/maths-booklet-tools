@@ -23,7 +23,10 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
       await n.click(p.getByRole("button", { name: "Line by equation" }), "Line by equation");
       await n.typeHere("y = 2x + 1", "type y = 2x + 1");
       await n.key("Enter");
-      await n.click(p.getByRole("dialog").getByRole("button", { name: "On the pupil copy" }), "line: On the pupil copy → pupils draw it");
+      // A typed line is drawn with its box shut so it can be seen (ALG-07); select it to open its box.
+      await n.click(p.getByRole("button", { name: /^Objects \d/ }), "open Objects");
+      await n.click(p.getByRole("button", { name: /^Select Line / }).last(), "select the new line");
+      await n.click(p.getByRole("dialog").getByRole("button", { name: /on the pupil copy/i }), "line: hidden on the pupil copy → pupils draw it");
       await n.click(p.getByRole("dialog").getByRole("button", { name: "Close options" }), "close the options box");
       await n.openFold("Precise axis ranges");
       for (const [field, v] of [["x minimum", "-3"], ["x maximum", "3"], ["y minimum", "-5"], ["y maximum", "7"]]) {
