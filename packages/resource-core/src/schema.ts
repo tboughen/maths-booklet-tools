@@ -97,6 +97,14 @@ const answerLine = z
     /** Several short lines side by side on one row (e.g. three totals). */
     inline: z.boolean().default(false),
     /**
+     * true prints Edexcel's right-hand answer line: the prefix, a short line and the suffix together at the card's
+     * right margin ("Answer ............ cm³"), on a row of their own. The line is 40 mm unless widthMm says otherwise,
+     * longer only if the saved answer needs it. Ignored when the line shares a row with other inline lines.
+     */
+    right: z.literal(true).optional(),
+    /** With right: the length of the line itself in mm (18 to 120; default 40). */
+    widthMm: z.number().min(18).max(120).optional(),
+    /**
      * An answer frame: two or more short blanks (20 mm each) on one left-aligned line, with fixed
      * text before, between and after them, in place of one long line. The prefix comes before the
      * first blank, each blank's `before` text before it, and the suffix after the last blank:
@@ -279,6 +287,11 @@ export const cardSchema = z
   .object({
     title: text(60),
     items: itemList(itemSchema, 16, 1),
+    /**
+     * Lettered parts already used before this card: a question printed over two cards (an exam record's second page)
+     * carries on, so 2 starts this card's parts at c) instead of a). Unset starts at a).
+     */
+    firstPart: z.number().int().min(1).max(7).optional(),
     /** Starts a new labelled stage band (the next letter) above this card: stages on wider layouts. */
     stage: text(40).optional(),
     working: workingSchema.optional(),

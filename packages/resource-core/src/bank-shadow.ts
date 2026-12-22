@@ -5,7 +5,7 @@
  */
 import { validateBooklet } from "./booklet";
 import { a7Booklet } from "./booklet-fixtures";
-import { renderBooklet } from "./booklet-render";
+import { BOOKEND, renderBooklet } from "./booklet-render";
 import { EngineError, familyLevels, makeQuestion, type QuestionFamily } from "./engine/family";
 import { newSeed } from "./engine/random";
 import { familyById } from "./families";
@@ -51,7 +51,7 @@ function oneCard(card: Card, columns: 1 | 2) {
 const TITLE_ROW = 8;
 
 /** The card as it prints, cropped to the card. Null if the renderer cannot place it. */
-function picture(card: Card, columns: 1 | 2, view: "pupil" | "answers"): ShadowPicture | null {
+export function cardPicture(card: Card, columns: 1 | 2, view: "pupil" | "answers"): ShadowPicture | null {
   const rendered = renderBooklet(oneCard(card, columns), { view, style: "mathsdock", natural: true });
   const spot = rendered.cards.find((c) => c.section === 0 && c.card === 0);
   const page = spot ? rendered.pages[spot.page - 1] : undefined;
@@ -61,7 +61,9 @@ function picture(card: Card, columns: 1 | 2, view: "pupil" | "answers"): ShadowP
   const svg = page
     .replace(/width="[\d.]+mm" height="[\d.]+mm" viewBox="[^"]*"/, `width="${width}mm" height="${height}mm" viewBox="${spot.x - pad} ${spot.y - pad + TITLE_ROW} ${width} ${height}"`)
     .replace(/<rect width="210" height="297" fill="white"\/>/, "")
-    .replace(/(<rect [^>]*rx="2" fill="white") stroke="[^"]*" stroke-width="[^"]*"/, "$1");
+    .replace(/(<rect [^>]*rx="2" fill="white") stroke="[^"]*" stroke-width="[^"]*"/, "$1")
+    // A tall card reaches the footer, where the one-lesson booklet prints its "End of lesson 1 ... STOP" band: not the card's.
+    .replace(new RegExp(`<rect x="[\\d.]+" y="${BOOKEND.endTop}" width="[\\d.]+" height="${BOOKEND.endH}" rx="1.6"[\\s\\S]*?>${BOOKEND.stop}</tspan></text>`), "");
   // A page the crop did not catch would show the whole A4 sheet: better no card.
   if (!svg.includes(`width="${width}mm"`)) return null;
   return { svg, width, height };
@@ -79,7 +81,7 @@ export function makeShadow(familyId: string, level: number, seed: string = newSe
   try {
     const q = makeQuestion(family, level, seed);
     const columns = family.columns ?? 2;
-    const question = picture(q.card, columns, "pupil"), answers = picture(q.card, columns, "answers");
+    const question = cardPicture(q.card, columns, "pupil"), answers = cardPicture(q.card, columns, "answers");
     if (!question || !answers) return null;
     return { family: family.id, version: family.version, level, seed, levels: levels.map((l) => ({ level: l.level, name: l.name })), question, answers, answer: q.answer };
   } catch (e) {

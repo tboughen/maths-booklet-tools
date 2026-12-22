@@ -59,6 +59,12 @@ describe("teacher notes read back from the answers PDF", () => {
     expect(boxNote(box)).toBe("Ask: Is *a*^{2}*b*^{3}*c*^{4}?");
     expect(boxNote([item("Write 10", 7.99, 368), item("3", 5.61, 368 + 8 * 7.99 * 0.5, 28.8)])).toBe("Write 10^{3}");
   });
+  it("reads a small item below the line as a subscript, and writes it back", () => {
+    const item = (str: string, size: number, x: number, y: number, width: number) => ({ str, transform: [size, 0, 0, size, x, y], width });
+    const box = [item("Ask: Is", 7.99, 350, 25.91, 25), item("h", 9.21, 377, 25.91, 4.6), item("n", 5.61, 381.6, 23.6, 3.4), item("bigger?", 7.99, 387, 25.91, 25)];
+    expect(boxNote(box)).toBe("Ask: Is *h*_{n} bigger?");
+    expect(noteTokens("*h*_{n+1}")).toEqual([{ kind: "maths", text: "h" }, { kind: "sub", text: "n+1" }]);
+  });
   it("splits marked text back into runs for the screen", () => {
     expect(noteTokens("(*x* + 5)^{2} as 10^{−3}")).toEqual([
       { kind: "text", text: "(" },

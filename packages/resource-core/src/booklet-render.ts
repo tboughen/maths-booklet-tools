@@ -400,7 +400,7 @@ function keyIdeaBox(keyIdea: string, st: HouseStyle, maths: boolean): Frag {
     const f = keyIdeaLines(idea, tw, maths);
     // With maths notation on, the idea prints as typeset lines so its letters take the maths serif (N16);
     // otherwise, without a fraction or a power, it prints exactly as a paragraph always has.
-    const svg = maths || f.frac || f.lines.some((l) => l.some((r) => r.sup)) ? f.lines.map((l, k) => textSvg(l, left, k * f.line + f.first, S.body, st.ink)).join("") : para(idea, tw, st, { x: left }).svg;
+    const svg = maths || f.frac || f.lines.some((l) => l.some((r) => r.sup || r.sub)) ? f.lines.map((l, k) => textSvg(l, left, k * f.line + f.first, S.body, st.ink)).join("") : para(idea, tw, st, { x: left }).svg;
     out.push(at({ h: f.h, svg }, 0, y));
     y += f.h;
   });

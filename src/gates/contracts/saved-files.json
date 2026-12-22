@@ -1180,6 +1180,29 @@
                     "cross",
                     "tick"
                   ]
+                },
+                "labelAt": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "n",
+                        "ne",
+                        "e",
+                        "se",
+                        "s",
+                        "sw",
+                        "w",
+                        "nw",
+                        "auto"
+                      ]
+                    },
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 360
+                    }
+                  ]
                 }
               },
               "required": [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fracPieces, parseRuns, textSvg, wrap } from "./text";
+import { fracPieces, lineWidth, parseRuns, textSvg, wrap } from "./text";
 import { didYouKnowMaths, powersOnly, retrievalRowHeights } from "./booklet-render";
 import { typesetText } from "./typeset";
 import { runs } from "./docx";
@@ -65,5 +65,43 @@ describe("fold-over rows measure the maths they print", () => {
     const plain = retrievalRowHeights(r as never)[0];
     const maths = retrievalRowHeights(r as never, true)[0];
     expect(maths).toBeGreaterThanOrEqual(plain);
+  });
+});
+
+// Exam iteration formulas (1MA1 June 2024 3H Q17): h_{n+1} = 0.45h_n, x_1, u_n.
+describe("subscripts", () => {
+  const subs = (s: string) => parseRuns(s, "regular", true).filter((r) => r.sub).map((r) => r.text).join("");
+  it("lowers a subscript on a single letter, plain or typeset, with the base letter in the maths font", () => {
+    expect(subs("h_n")).toBe("n");
+    expect(subs("x_1")).toBe("1");
+    expect(subs("h_{n+1} = 0.45h_n")).toBe("n+1n");
+    expect(subs("*h*_{*n*+1} = 0.45*h*_*n*")).toBe("n+1n");
+    const r = parseRuns("h_{n+1}", "regular", true);
+    expect(r).toEqual([{ text: "h", style: "maths" }, { text: "n", style: "maths", sub: true }, { text: "+1", style: "regular", sub: true }]);
+    expect(parseRuns(typesetText("u_n = 3n"), "regular", true).find((x) => x.text === "u")?.style).toBe("maths");
+  });
+  it("leaves underscores in words, and all text without maths notation, as typed", () => {
+    for (const s of ["total_score", "x_axis", "file_2", "my_var", "a_bc", "h2o_x", "x_1000"])
+      expect(parseRuns(s, "regular", true).map((r) => r.text).join(""), s).toBe(s);
+    expect(parseRuns("h_n", "regular", false)).toEqual([{ text: "h_n", style: "regular" }]);
+  });
+  it("keeps a power and a subscript on one letter apart", () => {
+    const r = parseRuns("u_n^2", "regular", true);
+    expect(r.map((x) => [x.text, !!x.sub, !!x.sup])).toEqual([["u", false, false], ["n", true, false], ["2", false, true]]);
+  });
+  it("measures a subscript at a power's size", () => {
+    const [a] = wrap("h_n", 4, 200, "regular", true);
+    const [b] = wrap("*h*^n", 4, 200, "regular", true);
+    expect(lineWidth(a, 4)).toBeCloseTo(lineWidth(b, 4), 6);
+  });
+  it("prints a subscript smaller and lowered in SVG, back on the baseline after it, and as Word subscript", () => {
+    const [line] = wrap("*h*_{*n*+1} = 0.45*h*_*n*", 4, 200, "regular", true);
+    const svg = textSvg(line, 0, 10, 4, "#000");
+    expect(svg).toContain(`font-size="3.22" dy="0.8">n</tspan><tspan font-size="2.8">+1</tspan><tspan dy="-0.8"> </tspan>`);
+    expect(svg).not.toContain("_");
+    const xml = runs("h_{n+1} = 0.45h_n", {}, "regular", true);
+    expect(xml.match(/w:vertAlign w:val="subscript"/g)?.length).toBe(3);
+    expect(xml).not.toContain("superscript");
+    expect(xml).not.toContain("_");
   });
 });
