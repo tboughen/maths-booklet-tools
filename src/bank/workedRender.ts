@@ -85,7 +85,7 @@ async function svgImage(svg: string, width: number, height: number): Promise<HTM
 }
 
 /** A PNG of the worked solution as shown: each cut at 300 dpi, split where room is added, with its working. */
-export async function workedImage(question: BankQuestion, plan: WorkedPlan, options: WorkedOptions, caption: string): Promise<Blob> {
+export async function workedImage(question: BankQuestion, plan: WorkedPlan, options: WorkedOptions, caption: string, source?: string): Promise<Blob> {
   const shown = await layoutQuestionWorked(question, plan, options);
   const pages: HTMLCanvasElement[] = [];
   for (const item of shown.items) {
@@ -105,7 +105,7 @@ export async function workedImage(question: BankQuestion, plan: WorkedPlan, opti
     if (overlay) context.drawImage(await svgImage(overlay.svg, canvas.width, canvas.height), 0, 0, canvas.width, canvas.height);
     pages.push(canvas);
   }
-  return stackCanvases(pages, caption);
+  return stackCanvases(pages, caption, "left", source);
 }
 
 /**

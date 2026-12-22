@@ -41,6 +41,12 @@ export const siteHeaders = [
   '/bank/catalogue-index.json', '  Cache-Control: no-cache',
   // Paper detail files are named by their content hash (bankCatalogueSplit.ts), so they never change.
   '/bank/catalogue-papers/*', '  Cache-Control: public, max-age=31536000, immutable',
+  // Post-16 qualifications (bankCatalogueSplit.ts): the same rules in each bank/post16/<qualification>/ folder.
+  // Cloudflare allows one splat (*) in a rule, so the folder is a :placeholder, which matches one path segment.
+  '/bank/post16/qualifications.json', '  Cache-Control: no-cache',
+  '/bank/post16/:qualification/catalogue.json', '  Cache-Control: no-cache',
+  '/bank/post16/:qualification/catalogue-index.json', '  Cache-Control: no-cache',
+  '/bank/post16/:qualification/catalogue-papers/*', '  Cache-Control: public, max-age=31536000, immutable',
   '/assets/*', '  Cache-Control: public, max-age=31536000, immutable',
   '/*', ...Object.entries(securityHeaders).map(([name, value]) => `  ${name}: ${value}`),
   '',
@@ -49,7 +55,7 @@ export const siteHeaders = [
 export const robotsTxt = 'User-agent: *\nDisallow: /\n';
 
 // The subset of the Cloudflare _headers format that siteHeaders uses: a path pattern on its own line
-// (`*` matches anything), then indented `Name: value` lines. Every matching rule applies, in order.
+// (`*`, at most once, matches anything; `:name` matches one path segment), then indented `Name: value` lines. Every matching rule applies, in order.
 export function parseHeaders(text) {
   const rules = [];
   for (const line of text.split('\n')) {
@@ -64,7 +70,7 @@ export function parseHeaders(text) {
 export function headersFor(rules, pathname) {
   const headers = {};
   for (const { pattern, headers: add } of rules) {
-    const re = new RegExp(`^${pattern.split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`);
+    const re = new RegExp(`^${pattern.split('*').map(part => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/:[A-Za-z]\w*/g, '[^/]+')).join('.*')}$`);
     if (re.test(pathname)) Object.assign(headers, add);
   }
   return headers;

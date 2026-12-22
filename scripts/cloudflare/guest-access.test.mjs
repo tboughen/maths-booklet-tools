@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { route } from './site-worker.mjs';
-import { endExpiredGuests, guestsKey, whoIsIt } from './guest-access.mjs';
+import { endExpiredGuests, guestMay, guestsKey, whoIsIt } from './guest-access.mjs';
 
 // Guest teachers (guest-access.mjs): who may reach what, Settings > Guests, and the daily clean-up.
 const team = 'https://mathsdock.cloudflareaccess.com';
@@ -72,6 +72,31 @@ test('a guest marked for exam papers also reads the question bank, but nothing e
   for (const path of ['/api/settings/classes', '/api/library/feedback', '/api/guests']) assert.equal((await call(path, 'zjc@other.example')).status, 403, path);
   assert.equal((await call('/api/report', 'zjc@other.example', { method: 'POST', body: {} })).status, 403);
   assert.deepEqual((await (await call('/api/settings', 'zjc@other.example')).json()).access, { role: 'guest', until: shift(5), papers: true });
+});
+
+test('no guest reaches the post-16 (A level) questions, even with exam papers ticked; staff and the release checks do', async () => {
+  const post16 = ['/bank/post16/qualifications.json', '/bank/post16/alevel-maths/catalogue.json', '/bank/post16/alevel-maths/catalogue-index.json',
+    `/bank/post16/alevel-maths/catalogue-papers/9MA0_JUN_2023_03.${'c'.repeat(16)}.json`, '/bank/post16/alevel-further/catalogue-index.json', '/bank/post16', '/bank/post16/'];
+  for (const papers of [false, true]) {
+    const start = listed(shift(5)); if (papers) start.guests[0].papers = true;
+    const { call } = harness(start);
+    for (const path of post16) {
+      const response = await call(path, 'zjc@other.example');
+      assert.equal(response.status, 403, `${path} (papers: ${papers})`);
+      assert.match(await response.text(), /school staff only/);
+      assert.equal((await call(path, 'zjc@other.example', { method: 'HEAD' })).status, 403, `HEAD ${path}`);
+    }
+    if (papers) assert.equal((await call('/bank/catalogue-index.json', 'zjc@other.example')).status, 200, 'the GCSE bank is still open to them');
+    assert.equal((await call('/bank/post16/alevel-maths/catalogue-index.json', 'sam@school.example')).status, 200, 'staff');
+    assert.equal((await call('/bank/post16/alevel-maths/catalogue-index.json')).status, 200, 'release service token');
+  }
+  for (const method of ['GET', 'HEAD', 'POST']) for (const papers of [false, true]) {
+    assert.equal(guestMay('/bank/post16/alevel-maths/catalogue-index.json', method, papers), false);
+    assert.equal(guestMay('/bank/post16/qualifications.json', method, papers), false);
+  }
+  assert.equal(guestMay('/bank/catalogue-index.json', 'GET', true), true);
+  for (const path of ['/bank/POST16/alevel-maths/catalogue-index.json', '/bank/Post16/qualifications.json', '/bank/POST16']) assert.equal(guestMay(path, 'GET', true), false, path);
+  assert.equal(guestMay('/bank/post16x/catalogue.json', 'GET', true), true, 'only the post16 folder itself is held back');
 });
 
 test('exam papers are given per guest and taken away by a change without them', async () => {

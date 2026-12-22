@@ -10,3 +10,17 @@ export const BANK_DATA_FILES = Object.freeze({
 } as const);
 
 export const CATALOGUE_SOURCE = BANK_DATA_FILES["bank/catalogue.json"];
+
+// Post-16 qualifications (A level Maths from Dec 2026; A level Further Maths later) each have their own catalogue in
+// the bank, at data/post16/<qualification>/catalogue.json, made by scripts/bank/add-post16.py. The build and the
+// release find them by listing that folder, so adding a qualification needs its data only, no code change. They are
+// served under bank/post16/<qualification>/ (bankCatalogueSplit.ts), never in the GCSE catalogue, and are for school
+// staff only: the site Worker refuses bank/post16/ to every guest (scripts/cloudflare/guest-access.mjs).
+export const POST16_DATA_FOLDER = `${BANK_DATA_FOLDER}/post16`;
+/** A qualification id as its folder is named: "alevel-maths", "alevel-further". */
+export const QUALIFICATION_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** The source catalogue under public/ for a post-16 qualification. */
+export function post16CatalogueSource(qualification: string): string {
+  if (!QUALIFICATION_ID.test(qualification)) throw new Error(`"${qualification}" is not a qualification id.`);
+  return `${POST16_DATA_FOLDER}/${qualification}/catalogue.json`;
+}

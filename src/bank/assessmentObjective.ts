@@ -84,7 +84,7 @@ export function aoMix(entries: readonly { question: Pick<BankListQuestion, "aos"
     total += printed;
     for (const part of question.aos ?? []) {
       if (parts && !parts.includes(part.label)) continue;
-      marks[part.ao] += part.marks; given += part.marks; tiers.add(question.tier);
+      marks[part.ao] += part.marks; given += part.marks; if (question.tier === "F" || question.tier === "H") tiers.add(question.tier);
     }
   }
   return { marks, unknown: Math.max(0, total - given), total, tier: tiers.size === 1 ? [...tiers][0] : undefined };

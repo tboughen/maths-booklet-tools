@@ -140,7 +140,9 @@ export async function verifyRange(manifest, origin, metrics, fetcher = fetch) {
 // its sign-in page (302) or the Worker refuses (401/403).
 export async function verifyGate(manifest, origin, metrics, fetcher = fetch) {
   const asset = manifest.assets[0];
-  for (const url of [siteAssetUrl(origin, asset.key), siteAssetUrl(origin, 'bank/catalogue.json'), siteAssetUrl(origin, 'bank/catalogue-index.json')]) {
+  // Each post-16 qualification's catalogue (release.ts) is checked the same way.
+  const post16 = (manifest.qualifications ?? []).flatMap(({ id }) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) ? [`bank/post16/${id}/catalogue.json`, `bank/post16/${id}/catalogue-index.json`] : []);
+  for (const url of [siteAssetUrl(origin, asset.key), siteAssetUrl(origin, 'bank/catalogue.json'), siteAssetUrl(origin, 'bank/catalogue-index.json'), ...post16.map(path => siteAssetUrl(origin, path))]) {
     metrics.count('gateCheck');
     const response = await fetcher(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(15000) });
     await response.body?.cancel();
