@@ -118,6 +118,29 @@ default "All sources" view. Papers sort after KS2 and are named by set and title
 Entry 1 test", "ELC SAMs Task"); searching "ELC" or "entry level" finds them, narrowed by "specimen",
 "SAMs", "entry 3", "calculator" or "task".
 
+## Practice tests and problem-solving sets
+
+Pearson's GCSE (1MA1) practice tests, sets 12 to 24 (set 13 in versions A and B; Papers 1F, 2F/3F, 1H and 2H/3H),
+and problem-solving sets 1 to 4 (Foundation and Higher) live in the bank folder `practice-2026-12/`, in the same
+file layout, and join the GCSE catalogue as collection `practice` through `scripts/bank/add-practice.py` (1316
+questions, 1954 parts, 64 papers, December 2026). Paper ids are `1MA1_PT_SET_18_2F3F` and `1MA1_PS_SET_02_H`;
+each question keeps its paper title (`paperTitle`: "Practice set 18, Paper 2F/3F", "Problem-solving set 2,
+Higher"), its tier F or H and its calculator use (2F/3F and 2H/3H papers, and problem-solving questions not marked
+non-calculator on the cover). Each part's `codes` are GCSE topic codes two blind taggers gave and a third pass
+settled; there are no Sparx source codes, national averages, AOs or worked solutions.
+
+Where the mark scheme prints Pearson's averages by grade, the question keeps them as `gradeRates` (whole question,
+per cent of its marks); the Question Bank reads a typical grade from them by the rule in `typicalGrade.ts`, and
+every part of the question takes that grade. Problem-solving sets and Practice set 18 Paper 2F/3F (whose table
+cannot be read reliably) have none.
+
+Questions whose printed question or scheme is wrong in a way that changes the answer, and questions that repeat a
+bank question word for word, were left out (listed in the bank pull request). The Collection filter's "Practice
+tests" option and the Topic Paper Builder's paper type show only them; like KS2 and ELC they are in the default
+"All sources" view. Papers sort after the mock sets (practice sets in number order, then problem-solving sets), are
+named by their title and are found by searching "practice set 18 2F", "PT13B 1H", "practice tests",
+"problem solving set 2 higher" or "PS2 F".
+
 ## Post-16 qualifications
 
 A level Maths (Pearson Edexcel 8MA0 AS and 9MA0 A level; 509 questions, 1314 parts, 52 papers, December

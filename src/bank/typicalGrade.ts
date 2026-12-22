@@ -104,10 +104,15 @@ export function recordFor(data: PartPerformanceData, q: Pick<BankListQuestion, "
 /**
  * Typical grades for each measured part of a question, in part order. Parts without Pearson rates
  * (mock sets, KS2, a mark mismatch) are left out; `twin` is the question's crossover partner.
+ * A practice paper's question has whole-question rates (`gradeRates`), so each of its parts takes the question's grade.
  */
-export function questionTypicalGrades(data: PartPerformanceData | undefined, q: Pick<BankListQuestion, "paperId" | "number" | "parts" | "tier">, twin?: Pick<BankListQuestion, "paperId" | "number" | "parts">): PartTypicalGrade[] {
+export function questionTypicalGrades(data: PartPerformanceData | undefined, q: Pick<BankListQuestion, "paperId" | "number" | "parts" | "tier" | "gradeRates" | "marks">, twin?: Pick<BankListQuestion, "paperId" | "number" | "parts">): PartTypicalGrade[] {
   if (!data || (q.tier !== "F" && q.tier !== "H")) return []; // Pearson grades are GCSE only
   const tier = q.tier;
+  if (q.gradeRates) {
+    const typical = typicalGrade({label: "", marks: q.marks, percentage: Number.NaN, ao: null, common: false, grades: q.gradeRates}, tier, false);
+    return typical ? q.parts.map(part => ({ label: part.label, marks: part.marks, typical })) : [];
+  }
   const november = isNovember(q.paperId);
   return q.parts.flatMap(part => {
     const record = recordFor(data, q, part.label, part.marks);

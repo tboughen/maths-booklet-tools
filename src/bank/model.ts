@@ -15,7 +15,7 @@ export type QuestionTier = "F" | "H" | "A" | "AS";
 /** The tier filter: "all", or one tier. GCSE offers F and H; a post-16 qualification offers A and AS. */
 export type Tier = "all" | QuestionTier;
 export type CalculatorFilter = "all" | "yes" | "no";
-export type CollectionFilter = "all" | "past" | "mock" | "ks2" | "elc";
+export type CollectionFilter = "all" | "past" | "mock" | "practice" | "ks2" | "elc";
 /** "only" keeps questions that appear on both a Foundation and a Higher paper (a reviewed `equivalentId` pair). */
 export type CrossoverFilter = "all" | "only";
 /** "hide" (the default) leaves out questions from papers kept for the Year 11 revision programme (`revisionUse`). */
@@ -103,10 +103,15 @@ export interface BankListQuestion {
   equivalentSource?: string;
   /** Set when the paper is kept for the Year 11 revision programme: its use, such as "Mini-mock MM1". */
   revisionUse?: string;
-  /** ELC and post-16 questions: the paper's title, such as "Entry 1 test", "Task" or "A level Paper 3: Statistics". */
+  /** ELC, practice and post-16 questions: the paper's title, such as "Entry 1 test", "Practice set 18, Paper 2F/3F" or "A level Paper 3: Statistics". */
   paperTitle?: string;
   /** Earlier questions of the same paper (ids) that this question needs as context, as in an ELC task. */
   contextQuestions?: string[];
+  /**
+   * Practice papers: the whole question's success rate (%) at each grade of its tier, from the averages table
+   * printed with the paper's mark scheme. A typical grade is read from it as from Pearson's part rates (typicalGrade.ts).
+   */
+  gradeRates?: Record<string, number>;
   review: "reviewed" | "draft";
   revision: string;
   sourceErrata?: {note: string}[];
@@ -233,7 +238,7 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
     code: catalogue?.aliases[raw] || raw,
     tier: p.get("tier") === "F" || p.get("tier") === "H" ? p.get("tier") as Tier : "all",
     calculator: p.get("calc") === "yes" || p.get("calc") === "no" ? p.get("calc") as CalculatorFilter : "all",
-    collection: ["past", "mock", "ks2", "elc"].includes(p.get("collection") || "") ? p.get("collection") as CollectionFilter : "all",
+    collection: ["past", "mock", "practice", "ks2", "elc"].includes(p.get("collection") || "") ? p.get("collection") as CollectionFilter : "all",
     crossover: p.get("crossover") === "only" ? "only" : "all",
     ...readGrade(p.get("grade")),
     ao: readAo(p.get("ao")),
@@ -341,9 +346,12 @@ export function filterQuestions<Q extends BankListQuestion>(catalogue: BankCatal
   return (route.code ? distinctQuestions(questions, route.question) : questions).sort(compareAccessibility);
 }
 
-/** Which collection a question belongs to: an Edexcel exam paper, a mock paper, a KS2 test (STA) or an Entry Level Certificate paper. */
-export const collectionKind = (q: Pick<BankListQuestion, "collection">): "past" | "mock" | "ks2" | "elc" =>
-  q.collection === "ks2" ? "ks2" : q.collection === "elc" ? "elc" : /^mock/i.test(q.collection) ? "mock" : "past";
+/**
+ * Which collection a question belongs to: an Edexcel exam paper, a mock paper, a Pearson practice paper (practice
+ * tests and problem-solving sets), a KS2 test (STA) or an Entry Level Certificate paper.
+ */
+export const collectionKind = (q: Pick<BankListQuestion, "collection">): "past" | "mock" | "practice" | "ks2" | "elc" =>
+  q.collection === "ks2" ? "ks2" : q.collection === "elc" ? "elc" : q.collection === "practice" ? "practice" : /^mock/i.test(q.collection) ? "mock" : "past";
 
 /** "Foundation", "Higher" or, for a KS2 test or ELC question (both stored as tier F), "KS2" or "ELC". */
 export const levelLabel = (q: Pick<BankListQuestion, "collection" | "tier">): string =>
@@ -546,8 +554,10 @@ export interface BankPaper {
   ks2: boolean;
   /** An Entry Level Certificate paper, named by its set and title: "ELC Specimen Entry 1 test". */
   elc?: boolean;
-  /** ELC and post-16 papers: the paper's title, such as "Entry 3 calculator test" or "A level Paper 3: Statistics". */
+  /** ELC, practice and post-16 papers: the paper's title, such as "Entry 3 calculator test", "Practice set 18, Paper 2F/3F" or "A level Paper 3: Statistics". */
   title?: string;
+  /** A Pearson practice paper (practice test or problem-solving set), named by its title: "Practice set 13A, Paper 1H". */
+  practice?: boolean;
   /** A post-16 paper, named by its series and title: "June 2023 A level Paper 3: Statistics". */
   post16?: boolean;
   questions: number;
@@ -556,12 +566,19 @@ export interface BankPaper {
 }
 
 const MONTHS: Record<string, number> = {january: 1, february: 2, march: 3, april: 4, may: 5, june: 6, july: 7, august: 8, september: 9, october: 10, november: 11, december: 12};
-/** Exam series newest first, then mock sets in number order, then KS2 tests newest first, then ELC (specimen, then SAMs). */
+/**
+ * Exam series newest first, then mock sets in number order, then practice sets (12, 13A, 13B ... 24) and problem-solving
+ * sets in number order, then KS2 tests newest first, then ELC (specimen, then SAMs).
+ */
 function compareSets(a: string, b: string): number {
   const elc = (s: string) => /^ELC /.test(s);
   if (elc(a) || elc(b)) return elc(a) && elc(b) ? Number(/sam/i.test(a)) - Number(/sam/i.test(b)) || a.localeCompare(b) : elc(a) ? 1 : -1;
   const ks2 = (s: string) => /^KS2 /.test(s);
   if (ks2(a) || ks2(b)) return ks2(a) && ks2(b) ? b.localeCompare(a) : ks2(a) ? 1 : -1;
+  const practice = (s: string) => {const m = /^(Practice|Problem-solving) set (\d+)([A-Z]?)$/.exec(s); return m ? {kind: m[1] === "Practice" ? 0 : 1, n: Number(m[2]), v: m[3]} : null;};
+  const p = practice(a), r = practice(b);
+  if (p && r) return p.kind - r.kind || p.n - r.n || p.v.localeCompare(r.v);
+  if (p || r) return p ? 1 : -1;
   const series = (s: string) => {const m = /^(\w+) (\d{4})$/.exec(s); return m && MONTHS[m[1].toLowerCase()] ? Number(m[2]) * 12 + MONTHS[m[1].toLowerCase()] : null;};
   const mock = (s: string) => Number(/(\d+)\s*$/.exec(s)?.[1] ?? 0);
   const x = series(a), y = series(b);
@@ -576,7 +593,7 @@ const elcRank = (title = ""): number => {
   return t.startsWith("task") ? 9 : Number(/entry\s*(\d)/.exec(t)?.[1] ?? 8) * 2 + (/(?<!non[\s-])calculator/.test(t) ? 1 : 0);
 };
 
-/** Every paper in the bank, grouped by set (series newest first, then mocks, then KS2, then ELC), then Foundation 1-3, Higher 1-3. */
+/** Every paper in the bank, grouped by set (series newest first, then mocks, practice sets, KS2, then ELC), then Foundation 1-3, Higher 1-3. */
 export function bankPapers(catalogue: BankCatalogue<BankListQuestion>): BankPaper[] {
   const papers = new Map<string, BankPaper>();
   for (const q of catalogue.questions) {
@@ -584,37 +601,45 @@ export function bankPapers(catalogue: BankCatalogue<BankListQuestion>): BankPape
     if (found) {found.questions++; found.marks += q.marks; continue;}
     const post16 = q.tier === "A" || q.tier === "AS";
     // A post-16 paper's number is in its title: "A level Paper 3: Statistics" (paper id 9MA0_JUN_2023_31).
-    const number = post16 ? /\bPaper (\d[A-Z]?)\b/.exec(q.paperTitle ?? "")?.[1] : /_P?(\d)[FH]?$/.exec(q.paperId)?.[1];
-    papers.set(q.paperId, {id: q.paperId, set: q.set, paper: number === undefined ? "" : number.replace(/^0+(?=\d)/, ""), tier: q.tier, calculator: q.calculator, mock: /^mock/i.test(q.collection), ks2: collectionKind(q) === "ks2", ...(collectionKind(q) === "elc" ? {elc: true, title: q.paperTitle ?? ""} : {}), ...(post16 ? {post16: true, title: q.paperTitle ?? ""} : {}), questions: 1, marks: q.marks, revisionUse: q.revisionUse});
+    // A practice test's calculator paper is "2F/3F" (paper id 1MA1_PT_SET_18_2F3F): paper 2. A problem-solving set has no number.
+    const practice = collectionKind(q) === "practice";
+    const number = post16 ? /\bPaper (\d[A-Z]?)\b/.exec(q.paperTitle ?? "")?.[1] : practice ? /_(\d)[FH](?:3[FH])?$/.exec(q.paperId)?.[1] : /_P?(\d)[FH]?$/.exec(q.paperId)?.[1];
+    papers.set(q.paperId, {id: q.paperId, set: q.set, paper: number === undefined ? "" : number.replace(/^0+(?=\d)/, ""), tier: q.tier, calculator: q.calculator, mock: /^mock/i.test(q.collection), ks2: collectionKind(q) === "ks2", ...(collectionKind(q) === "elc" ? {elc: true, title: q.paperTitle ?? ""} : {}), ...(practice ? {practice: true, title: q.paperTitle ?? ""} : {}), ...(post16 ? {post16: true, title: q.paperTitle ?? ""} : {}), questions: 1, marks: q.marks, revisionUse: q.revisionUse});
   }
   return [...papers.values()].sort((a, b) => compareSets(a.set, b.set) || a.tier.localeCompare(b.tier) || (a.elc && b.elc ? elcRank(a.title) - elcRank(b.title) : 0) || a.paper.localeCompare(b.paper));
 }
 
-/** A paper's name as teachers say it: "November 2023 2H", "KS2 2026 Paper 2", "ELC Specimen Entry 1 test". */
-export const paperName = (paper: Pick<BankPaper, "set" | "paper" | "tier"> & {ks2?: boolean; elc?: boolean; post16?: boolean; title?: string}): string =>
-  paper.elc || paper.post16 ? `${paper.set} ${paper.title ?? ""}`.trim() : paper.ks2 ? `${paper.set} Paper ${paper.paper}` : `${paper.set} ${paper.paper}${paper.tier}`;
+/** A paper's name as teachers say it: "November 2023 2H", "KS2 2026 Paper 2", "ELC Specimen Entry 1 test", "Practice set 18, Paper 2F/3F". */
+export const paperName = (paper: Pick<BankPaper, "set" | "paper" | "tier"> & {ks2?: boolean; elc?: boolean; post16?: boolean; practice?: boolean; title?: string}): string =>
+  paper.practice ? paper.title || paper.set : paper.elc || paper.post16 ? `${paper.set} ${paper.title ?? ""}`.trim() : paper.ks2 ? `${paper.set} Paper ${paper.paper}` : `${paper.set} ${paper.paper}${paper.tier}`;
 
 /** A paper's level as its heading shows it: "Foundation", "Higher", "KS2", "ELC", "A level" or "AS". */
 export const paperLevel = (paper: Pick<BankPaper, "tier" | "ks2"> & {elc?: boolean}): string =>
   paper.elc ? "ELC" : paper.ks2 ? "KS2" : tierLabel(paper.tier);
 
-/** A paper's short name in the Browse all papers grid: "2H", "Entry 1 test", "A level Paper 3". */
-export const paperShortName = (paper: Pick<BankPaper, "paper" | "tier"> & {elc?: boolean; post16?: boolean; title?: string}): string =>
-  paper.elc ? paper.title ?? "" : paper.post16 ? (paper.title ?? "").replace(/:.*$/, "") : `${paper.paper}${paper.tier}`;
+/** A paper's short name in the Browse all papers grid: "2H", "Entry 1 test", "A level Paper 3", "2F/3F", "Higher". */
+export const paperShortName = (paper: Pick<BankPaper, "paper" | "tier"> & {elc?: boolean; post16?: boolean; practice?: boolean; title?: string}): string =>
+  paper.practice ? (paper.title ?? "").replace(/^.*,\s*(?:Paper\s+)?/, "") : paper.elc ? paper.title ?? "" : paper.post16 ? (paper.title ?? "").replace(/:.*$/, "") : `${paper.paper}${paper.tier}`;
 
 const MONTH_WORDS: Record<string, string> = {j: "june", jun: "june", june: "june", n: "november", nov: "november", november: "november", oct: "october", october: "october"};
 /**
  * Papers a typed search names, newest first: "nov 23 2h", "N23 2H", "November 2023 paper 2 higher",
- * "1MA1 June 2019 1F", "mock set 6 2h", "MS6 3F", "KS2 2026 paper 2", "ELC", "entry level specimen entry 3 calculator". Empty when the text names no series, year, mock set
+ * "1MA1 June 2019 1F", "mock set 6 2h", "MS6 3F", "KS2 2026 paper 2", "ELC", "entry level specimen entry 3 calculator",
+ * "practice set 18 2f", "PT13B 1H", "practice tests", "problem solving set 2 higher", "PS2 H". Empty when the text names no series, year, mock set
  * or paper code, so topic searches are left alone.
  */
 export function matchPapers(papers: BankPaper[], text: string): BankPaper[] {
   let rest = ` ${text.toLowerCase().replace(/1ma1|[89]ma0/g, " ").replace(/[_,./:-]/g, " ")} `;
   let month = "", year = "", mock = "", number = "", tier = "", ks2 = false, elc = false, part = "";
-  let elcSet = "", entry = "", task = false, calc = "";
+  let elcSet = "", entry = "", task = false, calc = "", practice = "", practiceSet = "";
   const take = (pattern: RegExp, apply: (m: RegExpMatchArray) => void) => {const m = rest.match(pattern); if (m) {apply(m); rest = rest.replace(m[0], " ");}};
   take(/\s(?:mock\s*(?:set\s*)?|ms\s*)(\d{1,2})\s/, m => {mock = String(Number(m[1]));});
   take(/\s(?:ks2|key\s*stage\s*2|sats)\s/, () => {ks2 = true;});
+  // Practice papers: "practice set 13b", "practice tests", "PT18"; problem-solving sets: "problem solving set 2", "PS2".
+  take(/\s(?:problem\s*solving(?:\s*sets?)?|ps(?:\s*set)?(?=\s*\d))\s*(\d{1,2})?\s/, m => {practice = "ps"; practiceSet = m[1] ? String(Number(m[1])) : "";});
+  if (!practice) take(/\s(?:practice(?:\s*(?:tests?|papers?))?(?:\s*sets?)?|pt(?:\s*set)?(?=\s*\d))\s*(\d{1,2}\s*[ab]?)?\s/, m => {practice = "pt"; practiceSet = m[1] ? m[1].replace(/\s+/g, "").replace(/^0+(?=\d)/, "").toUpperCase() : "";});
+  // A practice test's calculator paper is printed "2F-3F": "2f 3f" names paper 2.
+  if (practice) take(/\s([12])\s*([fh])\s*3\s*[fh]\s/, m => {number = m[1]; tier = m[2].toUpperCase();});
   take(/\s(?:elc|entry\s*level(?:\s*certificate)?)\s/, () => {elc = true;});
   if (elc) {
     take(/\s(specimen|spec|sams?|sample(?:\s*assessments?)?(?:\s*materials?)?)\s/, m => {elcSet = m[1].startsWith("spec") ? "specimen" : "sams";});
@@ -632,17 +657,25 @@ export function matchPapers(papers: BankPaper[], text: string): BankPaper[] {
   take(/\s(20\d{2})\s/, m => {year = m[1];});
   take(/\spaper\s*([123])\s/, m => {number = m[1];});
   take(/\s(foundation|higher)\s/, m => {tier = m[1][0].toUpperCase();});
+  if (practice && !tier) take(/\s([fh])\s/, m => {tier = m[1].toUpperCase();});
   if (!number) take(/\s([123])\s/, m => {number = m[1];});
   if (!year && month) take(/\s(\d{2})\s/, m => {year = `20${m[1]}`;});
-  if (!month && !year && !mock && !ks2 && !elc && !(number && tier)) return [];
+  if (!month && !year && !mock && !ks2 && !elc && !practice && !(number && tier)) return [];
   // Anything left over that is not a filler word means the text was not a paper.
-  if (rest.replace(/\b(paper|set|tier|calculator|non|exam|series)\b/g, " ").trim()) return [];
+  if (rest.replace(/\b(paper|set|tier|calculator|non|exam|series|tests?)\b/g, " ").trim()) return [];
   return papers.filter(p => {
     const set = p.set.toLowerCase();
     if (elc) {
       const title = (p.title ?? "").toLowerCase();
       return Boolean(p.elc) && (!elcSet || set.includes(elcSet === "specimen" ? "specimen" : "sam")) && (!(entry || number) || new RegExp(`entry\\s*${entry || number}\\b`).test(title))
         && (!task || title.startsWith("task")) && (!calc || p.calculator === (calc === "yes")) && !tier && !month && !year && !mock;
+    }
+    if (practice) {
+      // Paper 3 is printed with paper 2 ("2F-3F"), so "3f" finds it too.
+      const m = /^(\w+)[\w-]* set (\d+[A-Z]?)$/.exec(p.set);
+      return Boolean(p.practice) && m !== null && (m[1] === "Practice") === (practice === "pt")
+        && (!practiceSet || (/[A-Z]$/.test(practiceSet) ? m[2] === practiceSet : m[2].replace(/[A-Z]$/, "") === practiceSet))
+        && (!number || p.paper === (number === "3" ? "2" : number)) && (!tier || p.tier === tier) && !month && !year && !mock && !ks2 && !elc;
     }
     if (ks2) return p.ks2 && (!year || set.endsWith(year)) && (!number || p.paper === number) && !tier && !month;
     if (mock) return set === `mock set ${mock}` && (!number || p.paper === number) && (!tier || p.tier === tier) && !month && !year && !part;

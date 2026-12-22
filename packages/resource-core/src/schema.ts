@@ -22,6 +22,16 @@ export const text = (max: number) =>
     .max(max)
     .refine((s) => ![...s].some((c) => c.charCodeAt(0) < 32), "Use ordinary text without control characters.");
 
+/** Flowing text that may hold line breaks: a newline starts a new line at the paragraph's own spacing (as br{} does). */
+export const flowingText = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((s) => ![...s].some((c) => c.charCodeAt(0) < 32 && c !== "\n"), "Use ordinary text without control characters; a line break starts a new line.");
+
+/** align: "centre" centres an item across its card (a text item's every line, or a whole table). */
+const align = z.literal("centre").optional();
+
 export const cellSchema = z
   .object({
     text: text(40),
@@ -105,6 +115,13 @@ const answerLine = z
     /** With right: the length of the line itself in mm (18 to 120; default 40). */
     widthMm: z.number().min(18).max(120).optional(),
     /**
+     * A column-vector answer: two short blanks stacked one above the other inside tall round brackets, as Edexcel prints
+     * "( ...... ) over ( ...... )", after the prefix (e.g. "**a** =") and before the suffix. top and bottom are the saved
+     * answers, printed in the brackets only in the answers view (or in ink with given). With right: true the frame sits at
+     * the card's right margin. Not with blanks, answer or inline.
+     */
+    vector: z.object({ top: text(20).default(""), bottom: text(20).default("") }).strict().optional(),
+    /**
      * An answer frame: two or more short blanks (20 mm each) on one left-aligned line, with fixed
      * text before, between and after them, in place of one long line. The prefix comes before the
      * first blank, each blank's `before` text before it, and the suffix after the last blank:
@@ -121,10 +138,13 @@ const answerLine = z
   .superRefine((l, ctx) => {
     if (l.blanks && l.answer)
       ctx.addIssue({ code: "custom", path: ["answer"], message: "An answer frame keeps a saved answer in each of its blanks; leave answer empty." });
+    if (l.vector && (l.blanks || l.answer || l.inline))
+      ctx.addIssue({ code: "custom", path: ["vector"], message: "A column-vector answer keeps its saved answers in vector.top and vector.bottom, on a row of its own: leave answer and blanks out and inline off." });
   });
 
 const leafItems = [
-  z.object({ type: z.literal("text"), beside, text: text(600) }).strict(),
+  /** A newline (or br{}) in the text starts a new line; align: "centre" centres every line. */
+  z.object({ type: z.literal("text"), beside, text: flowingText(600), align }).strict(),
   z.object({ type: z.literal("info"), beside, text: text(400) }).strict(),
   z.object({ type: z.literal("claim"), beside, text: text(300) }).strict(),
   z.object({ type: z.literal("bullets"), beside, items: z.array(text(200)).min(1).max(8) }).strict(),
@@ -139,6 +159,10 @@ const leafItems = [
        */
       columns: z.array(text(40)).min(2).max(6).optional(),
       rows: z.array(z.array(cellSchema).min(2).max(6)).min(1).max(12),
+      /** "centre" centres the table across the card (a table keeps its natural width). */
+      align,
+      /** true prints the first row as an ordinary row: no shading and no bold, as a plain exam-paper table. */
+      plainHeader: z.literal(true).optional(),
     })
     .strict()
     .superRefine((t, ctx) => {

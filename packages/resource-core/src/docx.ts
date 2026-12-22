@@ -2,11 +2,11 @@ import { typesetForPrint } from "./typeset";
 import { zipSync, strToU8 } from "fflate";
 import { MATHS_FONT, MATHS_SCALE } from "./metrics";
 import { drawDiagram } from "../../diagram-core/src/registry";
-import { answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, BESIDE_GAP, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, partLabel, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View } from "./render";
+import { vectorAnswerLayout, vectorEntry, VECTOR_ANSWER, answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, BESIDE_GAP, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, partLabel, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View } from "./render";
 import { tallyColumnRoom, tallyCount, tallyPicture, tallyWidth } from "./tally";
 import { diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
 import { SIZE, styles, type HouseStyle } from "./style";
-import { fracPieces, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, rightSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
+import { fracPieces, hardLines, hasHardBreak, ROOT_CLOSE, ROOT_OPEN, type Piece, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, rightSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
 
 /**
  * Word (.docx) output for the A3 worksheet, built from the same source and the same layout as the
@@ -157,13 +157,7 @@ function fraction(f: { num: string; den: string; vector?: true }, o: RunStyle, d
   // same factor so they print at body size, as the layout measured them. An equation alone in its
   // paragraph is display maths, which Word prints at full size, so it is not enlarged (R25).
   const size = (o.sizeMm ?? S.body) / (display ? 1 : WORD_INLINE_FRACTION);
-  const part = (s: string) =>
-    fracPieces(s)
-      .map(({ c, sup }) => {
-        const r = rPr({ color: o.color, sizeMm: size, maths: fracStyle(c) === "maths", bold: bold && fracStyle(c) === "regular", sup });
-        return `<m:r><m:rPr><m:nor/></m:rPr>${r}<m:t xml:space="preserve">${x(c)}</m:t></m:r>`;
-      })
-      .join("");
+  const part = (s: string) => mathPieces(fracPieces(s), { color: o.color, sizeMm: size }, bold);
   // Word set fractions tight against their neighbours ("2½." touched), while the pages pad a
   // fraction 0.8 mm each side. A thin space at 0.55 of the text size either side, plus Word's own
   // equation spacing, puts every character within 0.2 mm of the PDF's position (real Word 16,
@@ -174,9 +168,37 @@ function fraction(f: { num: string; den: string; vector?: true }, o: RunStyle, d
     return `<m:oMath>${pad}<m:d><m:e><m:f><m:fPr><m:type m:val="noBar"/></m:fPr><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f></m:e></m:d>${pad}</m:oMath>`;
   return `<m:oMath>${pad}<m:f><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f>${pad}</m:oMath>`;
 }
-/** Marked-up text (**bold**, *italic*, and {3/4} with maths notation on) as Word runs. */
-export const runs = (source: string, o: RunStyle = {}, base: Run["style"] = "regular", maths = false, display = false) =>
-  wordRuns(parseRuns(source, base, maths), o, display);
+/**
+ * Pieces (a fraction part, a root's radicand) as normal-text maths runs in the sheet's font, letters italic; each run of
+ * root pieces inside a Word radical with no degree, as Word's own equation editor writes a square root.
+ */
+function mathPieces(pieces: Piece[], o: RunStyle, bold: boolean): string {
+  const one = ({ c, sup }: Piece) =>
+    `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ color: o.color, sizeMm: o.sizeMm, maths: fracStyle(c) === "maths", bold: bold && fracStyle(c) === "regular", sup })}<m:t xml:space="preserve">${x(c)}</m:t></m:r>`;
+  let out = "";
+  for (let i = 0; i < pieces.length; ) {
+    if (!pieces[i].root) {
+      out += one(pieces[i++]);
+      continue;
+    }
+    let inner = "";
+    while (i < pieces.length && pieces[i].root) inner += one(pieces[i++]);
+    out += `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${inner}</m:e></m:rad>`;
+  }
+  return out;
+}
+/** A square root in running text (sqrt{43.56}) as a Word radical. */
+const radical = (r: Run, o: RunStyle) => mathPieces(fracPieces(ROOT_OPEN + r.text + ROOT_CLOSE), o, !!o.bold || r.style === "bold");
+/**
+ * Marked-up text (**bold**, *italic*, and {3/4} with maths notation on) as Word runs. A line break (a newline or br{})
+ * is Word's own line break, so the next line keeps the paragraph's line spacing.
+ */
+export const runs = (source: string, o: RunStyle = {}, base: Run["style"] = "regular", maths = false, display = false): string =>
+  hasHardBreak(source)
+    ? hardLines(source)
+        .map((part) => wordRuns(parseRuns(part, base, maths), o, display))
+        .join("<w:r><w:br/></w:r>")
+    : wordRuns(parseRuns(source, base, maths), o, display);
 /** A heading or card title as Word runs, its typeset letters in the maths font (rule N16). */
 export const titleWordRuns = (source: string, o: RunStyle, maths: boolean) => wordRuns(titleRuns(source, maths), o, false);
 const wordRuns = (parsed: Run[], o: RunStyle, display: boolean) =>
@@ -186,6 +208,8 @@ const wordRuns = (parsed: Run[], o: RunStyle, display: boolean) =>
         ? fraction(r.frac, o, display, r.style === "bold")
         : r.dot || r.arrow
         ? `<m:oMath>${accent(r, { ...o, bold: o.bold || r.style === "bold", maths: r.style === "maths" })}</m:oMath>`
+        : r.root
+        ? `<m:oMath>${radical(r, o)}</m:oMath>`
         : run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: o.italic || r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub }),
     )
     .join("");
@@ -226,6 +250,8 @@ function mathRuns(source: string, o: RunStyle, boxed: boolean): string {
         ? fraction(r.frac, o, false, r.style === "bold").replace(/^<m:oMath>|<\/m:oMath>$/g, "")
         : r.dot || r.arrow
         ? accent(r, { ...o, bold: o.bold || r.style === "bold", maths: r.style === "maths" })
+        : r.root
+        ? radical(r, o)
         : `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ ...o, bold: o.bold || r.style === "bold", italic: r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub })}<m:t xml:space="preserve">${x(r.text)}</m:t></m:r>`,
     )
     .join("");
@@ -483,7 +509,37 @@ function answerCells(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, 
   });
   return { grid, cells };
 }
+/**
+ * A column-vector answer as on the SVG page: the prefix, then a Word column vector (an equation: two entries with no bar
+ * in round brackets) holding a row of dots in each entry on the pupil copy and the saved entries in the answer colour on
+ * the answers copy, then the suffix; at the right margin with right: true.
+ */
+function vectorAnswerRow(l: Extract<Leaf, { type: "answerLine" }>, w: number, indent: number, ctx: WordCtx): Block {
+  const size = S.body;
+  const maths = !!ctx.maths;
+  const shownText = (s: string) => (maths ? stackAnswerText(s) : s);
+  const widthOf = (s: string) => (maths ? lineWidth(parseRuns(shownText(s), "regular", true), size) : plainWidth(s, size));
+  const lay = vectorAnswerLayout(l, widthOf);
+  if (lay.width > w + 0.01) ctx.issues.push({ ...ctx.where, message: `A column-vector answer needs ${Math.round((lay.width - w) * 100) / 100} mm more width than its row has.` });
+  const grid: number[] = [];
+  const cells: string[] = [];
+  const add = (width: number, content: string, o: Partial<CellOpts> = {}) => {
+    if (width <= 0.01) return;
+    grid.push(width);
+    cells.push(cell(content, { width, vAlign: "center", ...o }));
+  };
+  if (l.right) add(w - lay.width, gap(END_MM));
+  if (l.prefix) add(lay.pre, para(runs(shownText(l.prefix), {}, "regular", maths)));
+  const show = ctx.view === "answers" || !!l.given;
+  const dots = ".".repeat(Math.max(6, Math.floor(lay.blank / plainWidth(".", size) / 1.4)));
+  const entry = (s: string) => (show && s.trim() ? vectorEntry(s) : dots);
+  const color = show ? (l.given ? ctx.st.ink : ctx.st.answer) : undefined;
+  add(2 * VECTOR_ANSWER.side + lay.blank, para(fraction({ num: entry(l.vector?.top ?? ""), den: entry(l.vector?.bottom ?? ""), vector: true }, { color }), { align: "center", atLeast: true }));
+  if (l.suffix) add(lay.post, para(runs(shownText(l.suffix), {}, "regular", maths)), { margin: { left: 1.8 } });
+  return table(grid, [row(cells, { mm: VECTOR_ANSWER.row, exact: true })], indent);
+}
 function answerRow(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, indent: number, ctx: WordCtx, lone = false): Block {
+  if (lines.length === 1 && lines[0].vector) return vectorAnswerRow(lines[0], w, indent, ctx);
   const { grid, cells } = answerCells(lines, w, ctx, lone);
   const below = grid.map((g) => cell(gap(END_MM), { width: g }));
   // A row holding a stacked fraction is taller, in both copies, as on the SVG page.
@@ -554,10 +610,14 @@ function dataTable(item: Extract<Leaf, { type: "table" }>, w: number, indent: nu
     const h = r.some((c) => c.state !== "supplied") ? S.tableAnswerRow : S.tableRow;
     return tall(r.filter((c) => !c.tally).map((c) => c.text)) ? Math.max(h, FRAC_TABLE_ROW) : h;
   };
-  // The heading row is bold; a hidden answer in it prints like any other, in the answer colour.
-  const rows = [rowXml(head.map((c) => ({ text: cellText(c), bold: c.state === "supplied", color: c.state === "hidden" ? st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), rowH(head), true)];
+  // The heading row is bold; a hidden answer in it prints like any other, in the answer colour. plainHeader prints it
+  // as an ordinary row, as on the SVG page.
+  const shaded = !item.plainHeader;
+  const rows = [rowXml(head.map((c) => ({ text: cellText(c), bold: shaded && c.state === "supplied", color: c.state === "hidden" ? st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), rowH(head), shaded)];
   for (const r of body) rows.push(rowXml(r.map((c) => ({ text: cellText(c), color: c.state === "hidden" ? st.answer : undefined, tally: c.tally, hidden: c.state === "hidden" })), rowH(r), false));
-  return table(widths, rows, indent);
+  // align "centre": a table at its natural width sits in the middle of the card, as on the SVG page.
+  const shift = item.align === "centre" ? Math.max(0, (w - widths.reduce((a, b) => a + b, 0)) / 2) : 0;
+  return table(widths, rows, indent + shift);
 }
 
 /** A tick box drawn as a bordered run of non-breaking spaces; shaded in the answers copy when chosen. */
@@ -642,7 +702,7 @@ function leaf(item: Leaf, w: number, indent: number, ctx: WordCtx, extra: number
   const st = ctx.st;
   switch (item.type) {
     case "text":
-      return para(mt(item.text, ctx), { left: indent, grow: grows(ctx, item.text) });
+      return para(mt(item.text, ctx), { left: indent, grow: grows(ctx, item.text), ...(item.align === "centre" ? { align: "center" as const } : {}) });
     case "info": {
       const pad = 2.4;
       return table(
@@ -738,7 +798,7 @@ export function items(list: Item[], w: number, indent: number, ctx: WordCtx, ext
       const label = partLabel(part++, ctx.romanParts);
       const textW = w - S.partIndent;
       // An answer frame always takes a row of its own.
-      const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks && !it.items[0].right ? it.items[0] : null;
+      const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks && !it.items[0].right && !it.items[0].vector ? it.items[0] : null;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
       const head = { left: indent + S.partIndent, hanging: S.partIndent };
