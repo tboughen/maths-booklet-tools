@@ -53,7 +53,7 @@ The MCP tool (step 2), a small browser editor (step 3) and A4 booklets (step 4) 
   size, optionally with blank axes: arrows, *x*, *y* and *O* but no numbers, so pupils choose the
   scale), `diagram` (a full editable Charts or Probability tree envelope) and `part` (a, b, c… holding further items).
 - `beside: true` on an item prints it to the right of the item before it, in one row (Tim,
-  15 November 2026): for example a small graph with its ratio table beside it. Two items a row.
+  15 November 2026): for example a small graph with its ratio table beside it. Two items a row, or up to four (each after the first with beside; see EXAM-RECORDS.md "Card layout items").
   A diagram or grid paper keeps its printed width and text takes the rest; two text items share
   the row equally. Not on the first item, after a part, or with inline answer lines. Word lays
   the row out as a borderless table of two cells. A row too wide for its card is reported. An answer line beside a working space sits at the bottom of the row, level with the

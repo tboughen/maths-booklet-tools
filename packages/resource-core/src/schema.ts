@@ -84,9 +84,10 @@ export const diagramSchema = diagramInput.superRefine((d, ctx) => {
 
 /**
  * beside: true prints an item to the right of the item before it, in one row of the card (a small
- * graph with its ratio table beside it). Only two items share a row. A diagram or grid paper keeps
+ * graph with its ratio table beside it). Up to BESIDE_MAX items share a row (each after the first has beside). A diagram or grid paper keeps
  * its printed width; text and other flowing items take the rest of the row (Tim, 15 Nov 2026).
  */
+export const BESIDE_MAX = 4;
 const beside = z.literal(true).optional();
 const answerLine = z
   .object({
@@ -142,10 +143,18 @@ const answerLine = z
       ctx.addIssue({ code: "custom", path: ["vector"], message: "A column-vector answer keeps its saved answers in vector.top and vector.bottom, on a row of its own: leave answer and blanks out and inline off." });
   });
 
+/** The tallest working or drawing space (mm): the printable height of one exam-paper card. */
+export const SPACE_MAX_MM = 263;
 const leafItems = [
   /** A newline (or br{}) in the text starts a new line; align: "centre" centres every line. */
   z.object({ type: z.literal("text"), beside, text: flowingText(600), align }).strict(),
   z.object({ type: z.literal("info"), beside, text: text(400) }).strict(),
+  /**
+   * A plain bordered box (an exam's word box, recipe, scale or offer box): unshaded, a thin black border, centred on the
+   * card. widthMm sets the box's outside width (the card's width when left out); align: "centre" centres every line of
+   * its text. A newline (or br{}) starts a new line.
+   */
+  z.object({ type: z.literal("box"), beside, text: flowingText(600), align, widthMm: z.number().min(20).max(400).optional() }).strict(),
   z.object({ type: z.literal("claim"), beside, text: text(300) }).strict(),
   z.object({ type: z.literal("bullets"), beside, items: z.array(text(200)).min(1).max(8) }).strict(),
   z
@@ -195,7 +204,8 @@ const leafItems = [
       beside,
       /** working: blank room for calculations. drawing: open area for a sketch or chart. */
       kind: z.enum(["working", "drawing"]),
-      heightMm: z.number().min(8).max(200),
+      /** Up to SPACE_MAX_MM: a whole printable exam page (the card height check still applies). */
+      heightMm: z.number().min(8).max(SPACE_MAX_MM),
       /**
        * Model working written in the space on the answers copy only, in the answer colour, from
        * the top. A line break starts a new line. The pupil copy keeps the space empty.
@@ -265,7 +275,11 @@ export function besideIssueAt(list: readonly Listed[], i: number): string | null
   const inline = (x: Listed) => x.type === "answerLine" && !!x.inline;
   if (!prev) return "The first item has beside, but there is no item before it to sit beside.";
   if (prev.type === "part") return "An item cannot sit beside a lettered part. Put both items inside the part instead.";
-  if (prev.beside) return "Only two items share a row: this item and the one before it both have beside.";
+  // Up to BESIDE_MAX items share a row: the first, then each with beside.
+  let start = i - 1;
+  while (start > 0 && list[start]?.beside) start--;
+  if (list[start]?.type === "part") return "An item cannot sit beside a lettered part. Put both items inside the part instead.";
+  if (i - start + 1 > BESIDE_MAX) return `Only ${BESIDE_MAX} items share a row: this item would be number ${i - start + 1} in its row.`;
   if (inline(it) || inline(prev)) return "Inline answer lines share a row already; they cannot also use beside.";
   return null;
 }
@@ -297,11 +311,31 @@ export const workingSchema = z
   .refine((s) => ![...s].some((c) => c.charCodeAt(0) < 32 && c !== "\n"), "Use ordinary text: line breaks are the only control characters allowed.")
   .describe("Hidden worked solution: stored with the question, never printed.");
 
-export const partSchema = z
+/**
+ * marks prints the part's marks as "(n)", bold at the card's right edge on a line of its own after the part's last
+ * item, as exam papers print them. Left out, nothing prints.
+ */
+const partMarks = z.number().int().min(1).max(30).optional();
+/**
+ * A roman sub-part inside a lettered part: (i), (ii)… printed at the part's text indent, its text indented again, as
+ * exam papers print "(a) (i)". Its items are leaf items only (no deeper parts).
+ */
+export const subPartSchema = z
   .object({
     type: z.literal("part"),
     text: text(400),
     items: itemList(leafSchema, 8).default([]),
+    marks: partMarks,
+    working: workingSchema.optional(),
+  })
+  .strict();
+export const partSchema = z
+  .object({
+    type: z.literal("part"),
+    text: text(400),
+    /** Leaf items, or roman sub-parts (a part inside a part prints (i), (ii)…). */
+    items: itemList(z.discriminatedUnion("type", [...leafItems, subPartSchema]), 8).default([]),
+    marks: partMarks,
     working: workingSchema.optional(),
   })
   .strict();
@@ -433,6 +467,7 @@ export type Side = z.infer<typeof sideSchema>;
 export type Card = z.infer<typeof cardSchema>;
 export type Item = z.infer<typeof itemSchema>;
 export type Leaf = z.infer<typeof leafSchema>;
+export type SubPart = z.infer<typeof subPartSchema>;
 export type Cell = z.infer<typeof cellSchema>;
 /**
  * A table's shaded heading row and the rows under it. With columns, the heading row is those

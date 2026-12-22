@@ -553,7 +553,9 @@ export default function StarterPage({ active = true }: { active?: boolean }) {
                       item.type === "part" ? (
                         <div key={k} className="ws-part">
                           <Field label="Part" value={item.text} max={400} multiline disabled={blocked} onCommit={(text) => setItem([k], { ...item, text })} />
-                          {item.items.map((leaf, j) => (
+                          {item.items.map((leaf, j) => leaf.type === "part" ? (
+                            <div key={j} className="ws-item"><p className="ws-note">Sub-part {"(" + (["i", "ii", "iii", "iv", "v", "vi", "vii", "viii"][j] ?? j + 1) + ")"} {leaf.text ? `"${leaf.text.slice(0, 40)}"` : ""}: ask the AI to change it.</p></div>
+                          ) : (
                             <LeafEditor key={j} item={leaf} set={(next) => setItem([k, j], next)} label="" disabled={blocked} />
                           ))}
                         </div>
