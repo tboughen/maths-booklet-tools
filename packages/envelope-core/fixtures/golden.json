@@ -2720,80 +2720,80 @@
  "map/default": {
   "schemaVersion": 1,
   "contentHash": "d3eeb1fdc0df0edb9fde514de00b32e798c154523d571b1ce065f01cfcfd99e5",
-  "pupilSvg": "58b29cb9a8e78e712a2ac2deec4266a12c590937552cbc5ae022b8eb34de4eeb",
-  "answerSvg": "58b29cb9a8e78e712a2ac2deec4266a12c590937552cbc5ae022b8eb34de4eeb"
+  "pupilSvg": "1a7c25538b00a60696f21df5278e560e6ce8d3786e1af23a6109c2a304d82663",
+  "answerSvg": "1a7c25538b00a60696f21df5278e560e6ce8d3786e1af23a6109c2a304d82663"
  },
  "map/example-coastguard-worked": {
   "schemaVersion": 1,
   "contentHash": "b5fdb3cf9206b0be49cb30629a262ea0557a16070afe82f0aa5fcdf4f337f5a9",
-  "pupilSvg": "c702ee5d8fc32dca8cc36cde3128a6030d920b1df675e37288a444f894ac35e6",
-  "answerSvg": "c702ee5d8fc32dca8cc36cde3128a6030d920b1df675e37288a444f894ac35e6"
+  "pupilSvg": "0239d65896af51f84cce8e4343398075d64a75fee4d7dbafe03f6acd35b86106",
+  "answerSvg": "0239d65896af51f84cce8e4343398075d64a75fee4d7dbafe03f6acd35b86106"
  },
  "map/example-coastguard": {
   "schemaVersion": 1,
   "contentHash": "5684fba3fd82e28be0f254fb799988cb9993ced459d4adf2aa41f6ca0ae2b901",
-  "pupilSvg": "04d67f1f5a06ea8585a40e43f661f96ba148eefaff7f233b2af9d3ae75ea8403",
-  "answerSvg": "91150d4633b329e40aa78fcac950b64f2a15009f706077cd1ea871e480d0eeb6"
+  "pupilSvg": "e3eedc39c7b3b85d29c1ab6702a392e6af0d43f6a6b376c9278abc844d7084cc",
+  "answerSvg": "8c2ac674f7d118ab204357d496a6fc21ed22b2ce0337d28d241df94a040cdda2"
  },
  "map/example-field-bearing-worked": {
   "schemaVersion": 1,
   "contentHash": "1d7c70bd650c6b44fccf40ac00a950624d28b9eb780a2c968ddf9299c153f434",
-  "pupilSvg": "15372cf77b3cae142bcb8be333366e2755bc9d7dfd7906ec82d96f25b501a565",
-  "answerSvg": "15372cf77b3cae142bcb8be333366e2755bc9d7dfd7906ec82d96f25b501a565"
+  "pupilSvg": "7509eb8bd4bdf71b2ec1f49a9078cbc1c4cd1e0716a2412b62f190eef535eccb",
+  "answerSvg": "7509eb8bd4bdf71b2ec1f49a9078cbc1c4cd1e0716a2412b62f190eef535eccb"
  },
  "map/example-field-bearing": {
   "schemaVersion": 1,
   "contentHash": "245cbc7122949b79cfdffe2a7ba6f02f146294c900b94ca012c71b716ef8e15e",
-  "pupilSvg": "3e8182dab98900f8d269fc970df80ea4daa0bf8b8ff6498871a8ae8b9b070798",
-  "answerSvg": "abfee0f03493e3df65d6bcd807654195e9c78938a0014c7199122e539dd5be6d"
+  "pupilSvg": "ac78c5f818921245e0b874422e4a06a5f5d9d4652598059e44827c8dfb42d7d9",
+  "answerSvg": "65bb96ab3e53e582af024bcc4d5c8a2bde48352a954d10b3ac390d73c3f3e97b"
  },
  "map/example-island-villages-worked": {
   "schemaVersion": 1,
   "contentHash": "6ec5baeeb9b680eb78c21e5f626b57853bae563a73ed8619e660a3e1149523ef",
-  "pupilSvg": "cce0e9287ee3c6db77a2b9bdf9e3d08bca19232192adbc15b7d5e8170a11e2f6",
-  "answerSvg": "cce0e9287ee3c6db77a2b9bdf9e3d08bca19232192adbc15b7d5e8170a11e2f6"
+  "pupilSvg": "60168c1bb7154a9e4433232f174fa5484d3dafe0c77e32ffb1e7fb9b654e997b",
+  "answerSvg": "60168c1bb7154a9e4433232f174fa5484d3dafe0c77e32ffb1e7fb9b654e997b"
  },
  "map/example-island-villages": {
   "schemaVersion": 1,
   "contentHash": "5bb47ffbf7801797ca715e5f9ae1963de9ddbb195d790de11c97625f85d0afb9",
-  "pupilSvg": "23664d946760386c044e8ab90edd8720a88c1b0f06652994fc31a7e3d1df4ddd",
-  "answerSvg": "7bd8ed73e160aafe477ddb54cb278dd666b70dd4852e0dc8520004487120467d"
+  "pupilSvg": "8c16e6384457bcc144ff50e72a1018483985ef7382d69bd2396623dc4252bbeb",
+  "answerSvg": "0073688266ebb79473c449acb146d78b04aa28e546c03d6bac6cfab8ed5e0db8"
  },
  "map/example-lake-and-roads-worked": {
   "schemaVersion": 1,
   "contentHash": "c000856c57c7dc1e1b300c69cee09c1edd1aee61f05a370acfb1de8253f83532",
-  "pupilSvg": "4d1f0b45d37edf180e4d8c480d81b71b28be5065ecc63ba01f4c9bb500253145",
-  "answerSvg": "4d1f0b45d37edf180e4d8c480d81b71b28be5065ecc63ba01f4c9bb500253145"
+  "pupilSvg": "71d8630864fa7886971447e70cab3134fdbc04971830db4e310915885b4bf32a",
+  "answerSvg": "71d8630864fa7886971447e70cab3134fdbc04971830db4e310915885b4bf32a"
  },
  "map/example-lake-and-roads": {
   "schemaVersion": 1,
   "contentHash": "9030ef21eb6fac3e181697ae25b499b281f094c7437115c7b890757a5d106995",
-  "pupilSvg": "d9b84a4bdd411ee77cd23f026ee5598851692b02b8cb82bb7451f6f200d5222f",
-  "answerSvg": "10ac9274bf62462e1a807d5ce9fdf70e929e60fdfd7a306f247fb98c60653fa9"
+  "pupilSvg": "056b54be84775d283b9b1012d19c0203f6d6b0b4f985dc1fa69ec934fc8261ad",
+  "answerSvg": "562f29e49a840d52e960edebf46bd62b0d63be38d4c8a875cf9e88fe1d8a1c7b"
  },
  "map/example-towns-in-a-box-worked": {
   "schemaVersion": 1,
   "contentHash": "f3f7619173b07bad68f2b096f26ca2bf0b000dad15d7394a424f4fc5576358fd",
-  "pupilSvg": "a3a53139341c663b229c814152dae9db810837101fd85fed619e7163d3f618ba",
-  "answerSvg": "a3a53139341c663b229c814152dae9db810837101fd85fed619e7163d3f618ba"
+  "pupilSvg": "bd14412cf755ae37c16445f8c16cc24688f153bd2016f2424032b0c54ad320c9",
+  "answerSvg": "bd14412cf755ae37c16445f8c16cc24688f153bd2016f2424032b0c54ad320c9"
  },
  "map/example-towns-in-a-box": {
   "schemaVersion": 1,
   "contentHash": "f8cec893bd9f97f503ce38b1b642febe87fa5db761b3799a35a437033af61796",
-  "pupilSvg": "1b5967cbe2e4d5217e011912fa64ac4e9a400dc636dc3a32f3aa18bd4ee89da4",
-  "answerSvg": "bcd31679b0a85fcdbd2cd7c248a8fdd10cbd1329d0a7b271264e5c1d62673b26"
+  "pupilSvg": "68edf95cfc5b852dee449929b622e01a28726525b8576c3eaaa6f398d22a3b07",
+  "answerSvg": "a38cf21fe8ac2e089b44ffb59f580e74cc3f54336efb232b399d4f325157d090"
  },
  "map/example-treasure-island-worked": {
   "schemaVersion": 1,
   "contentHash": "f750932c9f14ae35809192dbdc745a2c0d284c6c145f0621c0229c43995c5a96",
-  "pupilSvg": "68cd4fcd92ed5e1f71a5cb37760895d9ef8be1c17ab4c91124954f7442f5ff93",
-  "answerSvg": "68cd4fcd92ed5e1f71a5cb37760895d9ef8be1c17ab4c91124954f7442f5ff93"
+  "pupilSvg": "0fa277b70f010126be22119bdddbe7a76772b15c410c029473782e1da954b4b8",
+  "answerSvg": "0fa277b70f010126be22119bdddbe7a76772b15c410c029473782e1da954b4b8"
  },
  "map/example-treasure-island": {
   "schemaVersion": 1,
   "contentHash": "1a9e9c1ed62e054fc1ef0dcf8ec5198c2218ed8cdfb1b146cf364bbba92bace4",
-  "pupilSvg": "4292b9708bb866305efd8fa662c023f87fd23f391d074b4128f3879585fc2af0",
-  "answerSvg": "f4e78227d51bdc1ab6524afc039f701cebf2ef56f10289d4e0dcdeeb7179b112"
+  "pupilSvg": "aeaf7ace76d5a30a7256d90e48cf22dcc241e12712d98ab7722183fee548df8e",
+  "answerSvg": "f397599835e2f38de18efd3678d2586e7fa178086dbbe60c399e769a2e1dc402"
  },
  "map/plain-box": {
   "schemaVersion": 1,
@@ -3014,14 +3014,14 @@
  "area/example-circle-worked": {
   "schemaVersion": 1,
   "contentHash": "1201e4bd3fe7a1b7ffe7bf04c60648934423c17427c9cc286e61dfb87d003d41",
-  "pupilSvg": "6913f4f22560894bd75115485f82dfa3a1eb9321f4ae90d7e982d6fd8917afba",
-  "answerSvg": "d49be59c3a11cf5d367b08d6887067b4751d44fdd524ea106cb85a2274dfd84e"
+  "pupilSvg": "d7a72b5dc4b16223670d8860999c9c30860ac3226f2a09913169dfd1ba132632",
+  "answerSvg": "9ba78a1054f6cfcd0dc315b740ef24f24e4cf27355652d33501ebbd191c1ba0d"
  },
  "area/example-circle": {
   "schemaVersion": 1,
   "contentHash": "cb29f8229d9a50637479581d3ba5e59f00729055a849fd4a497af7d97d8c0c01",
-  "pupilSvg": "427a19962534035bb583a62e548d5a37f50a392dae932cfa819dc600298b2100",
-  "answerSvg": "427a19962534035bb583a62e548d5a37f50a392dae932cfa819dc600298b2100"
+  "pupilSvg": "4208f97df1a8a421f4b078f01854a2203c82fc60ad6b481a9347ae2d4a20ac03",
+  "answerSvg": "4208f97df1a8a421f4b078f01854a2203c82fc60ad6b481a9347ae2d4a20ac03"
  },
  "area/example-frame-worked": {
   "schemaVersion": 1,
@@ -3074,38 +3074,38 @@
  "area/example-rectangle-semicircle-worked": {
   "schemaVersion": 1,
   "contentHash": "99054dbf1e89bf97a2df875e436376a3ca3b68ce9fda2c35f221a46394ac0e6e",
-  "pupilSvg": "66991c5a10e6c62678d72be199ff25ce4f90c5821a642236895b477df21d96b3",
-  "answerSvg": "ffbef4d7de4681587ff9849a3db04a4c8bbaee21b21bc63c02aec81d4692765b"
+  "pupilSvg": "5b5f10310e90b4ce70f595442a4c71456032c0651ecfc6fadeaf06dbd3abaf3f",
+  "answerSvg": "698ceeea9aa7eaa53d117b5cc8a8ef3d5b5fbbb7e5e3786fa9d362d91a021103"
  },
  "area/example-rectangle-semicircle": {
   "schemaVersion": 1,
   "contentHash": "51dd1bf8d6ff087b21360dcc436b8d54fe3984254d2afb364cfd688214f77bcf",
-  "pupilSvg": "66991c5a10e6c62678d72be199ff25ce4f90c5821a642236895b477df21d96b3",
-  "answerSvg": "66991c5a10e6c62678d72be199ff25ce4f90c5821a642236895b477df21d96b3"
+  "pupilSvg": "5b5f10310e90b4ce70f595442a4c71456032c0651ecfc6fadeaf06dbd3abaf3f",
+  "answerSvg": "5b5f10310e90b4ce70f595442a4c71456032c0651ecfc6fadeaf06dbd3abaf3f"
  },
  "area/example-sector-worked": {
   "schemaVersion": 1,
   "contentHash": "a049e31bb61400b699394efe5ea12113eeae7dd5f9b5be251ab5d964df74891d",
-  "pupilSvg": "2f6bbc567824c1869d09173d3cacbc18e7e37c552989d0a74f32811e31b29a38",
-  "answerSvg": "68b89ad0233a1efbfa54f603a8cc0ab0202078eb5074bd4084f9892d4ab67bc7"
+  "pupilSvg": "1e10b2e93e1c1fc980b02b0927070784f6cfd189bc8cfde54e79972ab0261c05",
+  "answerSvg": "36ac29b5ee960828220374b493f836c933ae916f7a767ace4c1f884dd710a65c"
  },
  "area/example-sector": {
   "schemaVersion": 1,
   "contentHash": "864af97a4747af820fdd3eb7212b10f093ffd89721a56e8b209503e9ab6bd8a8",
-  "pupilSvg": "81137c7e6dd7ce5e439968618d78493c1efb60601073bdc8ed0b58cb3415e2aa",
-  "answerSvg": "81137c7e6dd7ce5e439968618d78493c1efb60601073bdc8ed0b58cb3415e2aa"
+  "pupilSvg": "0f66c300374157ba438ab5eb5525df985bae017b7d0e90baf078b74c7a3cfd78",
+  "answerSvg": "0f66c300374157ba438ab5eb5525df985bae017b7d0e90baf078b74c7a3cfd78"
  },
  "area/example-semicircle-worked": {
   "schemaVersion": 1,
   "contentHash": "d3d1c663849cd5b31ae06711fbfcf777454f8022c02e117f6969abc729e9e74d",
-  "pupilSvg": "38203022feb638c710181abcaa4eb2d4e636044ace120e069445e80bb78be56b",
-  "answerSvg": "6370588b0d6c9c65747e15efb55c19592fd8108f13a23c2536abd360d8c06ba4"
+  "pupilSvg": "28bab5530536dd16bda322787d5e9d37899ce6a5d3315f69878e726348f0fc87",
+  "answerSvg": "a7742bd9300f987285afa92dbd0a6db48be4e6aa36d11a1a1cbde87e36fd6812"
  },
  "area/example-semicircle": {
   "schemaVersion": 1,
   "contentHash": "aa0b127e769786badfa27a920d773831b57a51fec92505d00272ea9e47966a05",
-  "pupilSvg": "01ba9b147addfc2aea3effde9248774743e76f4dc7cc5cc6868244a3aa5f03ee",
-  "answerSvg": "01ba9b147addfc2aea3effde9248774743e76f4dc7cc5cc6868244a3aa5f03ee"
+  "pupilSvg": "537f41ecc3e7f8a4ed96834ced57326288c120c9f2ef5fdb0541018f5c0f1978",
+  "answerSvg": "537f41ecc3e7f8a4ed96834ced57326288c120c9f2ef5fdb0541018f5c0f1978"
  },
  "area/example-trapezium-worked": {
   "schemaVersion": 1,

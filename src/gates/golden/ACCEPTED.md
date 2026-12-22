@@ -1324,6 +1324,8 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - area and perimeter: area-semicircle: pixels 9277d06de91f758b -> 411490d39076a2e5
 - area and perimeter: area-semicircle (worked): svg 38203022feb638c7 -> 28bab5530536dd16
 - area and perimeter: area-semicircle (worked): pixels 2908943c5815a52e -> 4ed96a7daeab0009
+- Saved-envelope corpus (`packages/envelope-core/fixtures/golden.json`): pupil and answer SVG hashes of area/example-circle, example-rectangle-semicircle, example-sector, example-semicircle (and their -worked files) change for the same reason; contentHashes and every straight-sided area file unchanged.
+
 ## 2026-12-22: Maps: cross white edge no longer cuts lines ending at a place (exam diagram batch 2 bug fix)
 
 - maps: map-coastguard: svg e59973dd5014bff3 -> b38dff13654cfe55
@@ -1346,3 +1348,4 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - maps: map-treasure-island: pixels e8c96f2923885e3f -> 3d3fc717520446da
 - maps: map-treasure-island (worked): svg 68cd4fcd92ed5e1f -> 0fa277b70f010126
 - maps: map-treasure-island (worked): pixels e79dafa2f0d0900e -> 70e32cfc3931f194
+- Saved-envelope corpus (`packages/envelope-core/fixtures/golden.json`): pupil and answer SVG hashes of map/default and every map example (and -worked) change for the same reason (the cross's white edge is drawn under the lines, so roads reach the cross); contentHashes unchanged; no other family changed.
