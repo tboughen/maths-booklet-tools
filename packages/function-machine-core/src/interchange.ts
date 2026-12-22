@@ -12,12 +12,15 @@ export const outputViewSchema = z.enum(["pupil", "answer"]);
 
 /** A printed item: text ("" is a pupil blank) or {text, hidden}. */
 const item = z.union([text, z.object({ text, hidden: z.boolean().optional() }).strict()]);
+const sign = core.stepSchema.shape.sign.unwrap();
+/** A box: as an item, and optionally a sign printed before its pupil blank ({text: "", sign: "×"} prints "× ……"). */
+const opItem = z.union([text, z.object({ text, hidden: z.boolean().optional(), sign: sign.optional() }).strict()]);
 const machineInput = z
   .object({
     /** The word or number before the first box (default "input"). */
     start: item.optional(),
     /** The boxes, first to last: "× 3", "− 8", "" for an empty box. */
-    ops: z.array(item).min(1).max(core.MAX_STEPS),
+    ops: z.array(opItem).min(1).max(core.MAX_STEPS),
     /** Values on the arrows between boxes: one fewer than ops; null for nothing there. */
     between: z.array(item.nullable()).max(core.MAX_STEPS - 1).optional(),
     /** The word or number after the last box (default "output"). */
@@ -32,7 +35,7 @@ export const specSchema = z
     example: z.enum(exampleIds).optional(),
     worked: z.boolean().optional(),
     /** Shorthand for one machine: its boxes. */
-    ops: z.array(item).min(1).max(core.MAX_STEPS).optional(),
+    ops: z.array(opItem).min(1).max(core.MAX_STEPS).optional(),
     start: item.optional(),
     end: item.optional(),
     machines: z.array(machineInput).min(1).max(core.MAX_MACHINES).optional(),
@@ -54,7 +57,9 @@ const slotRef = z
   .regex(/^(start|end|op:[0-4]|out:[0-3])$/)
   .describe('"start", "end", "op:0" (the first box) or "out:0" (the value on the arrow after the first box).');
 export const operationSchema = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("set_item"), machineId: machineRef, slot: slotRef, text: text.optional(), show: show.optional() }).strict(),
+  z
+    .object({ op: z.literal("set_item"), machineId: machineRef, slot: slotRef, text: text.optional(), show: show.optional(), sign: z.enum([...sign.options, "none"]).optional().describe("A box only: the sign before its pupil blank; none removes it.") })
+    .strict(),
   z.object({ op: z.literal("remove_between"), machineId: machineRef, slot: slotRef }).strict(),
   z.object({ op: z.literal("add_box"), machineId: machineRef, after: z.number().int().min(-1).max(4).optional(), text: text.optional() }).strict(),
   z.object({ op: z.literal("remove_box"), machineId: machineRef, index: z.number().int().min(0).max(4) }).strict(),
@@ -92,7 +97,7 @@ function buildMachine(machineId: string, m: z.infer<typeof machineInput>): core.
     id: machineId,
     direction: m.direction ?? "right",
     start: toValue(m.start, "input"),
-    steps: m.ops.map((op, i) => ({ op: toValue(op, ""), out: i < m.ops.length - 1 && m.between?.[i] != null ? toValue(m.between[i]!, "") : null })),
+    steps: m.ops.map((op, i) => ({ op: toValue(op, ""), ...(typeof op === "object" && op.sign ? { sign: op.sign } : {}), out: i < m.ops.length - 1 && m.between?.[i] != null ? toValue(m.between[i]!, "") : null })),
     end: toValue(m.end, "output"),
   };
 }
@@ -140,6 +145,7 @@ export async function revise(input: unknown): Promise<core.Envelope> {
     switch (op.op) {
       case "set_item":
         e = core.setSlot(e, op.machineId, op.slot as core.Slot, { text: op.text, show: op.show });
+        if (op.sign) e = core.setSign(e, op.machineId, op.slot as core.Slot, op.sign === "none" ? undefined : op.sign);
         break;
       case "remove_between":
         e = core.setSlot(e, op.machineId, op.slot as core.Slot, null);
