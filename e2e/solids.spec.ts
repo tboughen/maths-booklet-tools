@@ -66,7 +66,7 @@ test("turns a cylinder's view, and changing a solid's type is one undo step", as
   await tilt.fill("25");
   await tilt.press("Enter");
   expect((await saved(page)).document.view).toEqual({ type: "turned", turn: 0, tilt: 25 });
-  await page.getByRole("button", { name: "Cylinder", exact: true }).click();
+  await page.getByRole("region", { name: "Solids and lines" }).getByRole("button", { name: "Cylinder", exact: true }).click();
   // A cone has no top rim, so the point on it and the height arrow to it go too, and say so.
   await box(page).getByRole("combobox", { name: "Solid type" }).selectOption("cone");
   expect((await saved(page)).document.solids[0]).toMatchObject({ type: "cone", r: 16, h: 42, top: 0 });

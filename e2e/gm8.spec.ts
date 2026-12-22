@@ -237,10 +237,13 @@ test("plans and elevations: build on the 3D drawing by clicking cube faces (GEO-
   await page.getByRole("button", { name: "Build on the 3D drawing" }).click();
   const before = (await saved(page, eKey)).document.heights as number[][];
   const total = (h: number[][]) => h.flat().reduce((a, b) => a + b, 0);
-  await page.locator(".ev-face-top").first().click();
+  const top = page.locator(".ev-face-top").first();
+  const name = (await top.getAttribute("aria-label"))!;
+  await top.click();
   const after = (await saved(page, eKey)).document.heights as number[][];
   expect(total(after)).toBe(total(before) + 1);
-  await page.locator(".ev-face-top").first().click({ modifiers: ["Shift"] });
+  // The same stack's top face, now one cube higher, takes the cube off again.
+  await page.locator(`.ev-face-top[aria-label="${name}"]`).click({ modifiers: ["Shift"] });
   expect(total((await saved(page, eKey)).document.heights)).toBe(total(before));
   // The build targets are editor furniture, never in the printed artwork.
   expect(await page.getByTestId("elevations-resource").locator(".pt-art .ev-face").count()).toBe(0);
