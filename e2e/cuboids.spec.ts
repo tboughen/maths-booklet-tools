@@ -256,7 +256,7 @@ test("source cube sizes and explicit worked choice have the right counts", async
     fullPage: true,
   });
 });
-test("examples require confirmation and cancellation preserves work", async ({
+test("examples load at once and Undo in the notice puts the work back (USE-55)", async ({
   page,
 }) => {
   await field(page, "Width", "7");
@@ -268,7 +268,10 @@ test("examples require confirmation and cancellation preserves work", async ({
     })
     .getByRole("button", { name: "Use this example", exact: true })
     .click();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Undo loading the example", exact: true })
+    .click();
   await expect(
     page.getByRole("textbox", { name: "Width", exact: true }),
   ).toHaveValue("7");
