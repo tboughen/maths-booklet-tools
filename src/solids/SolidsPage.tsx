@@ -1133,7 +1133,7 @@ export default function SolidsPage({ active = true }: { active?: boolean }) {
               scale={fitted.scale}
               size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
               status={message}
-              hint={<EditorHint tool="solids">Click a length, angle or corner to label or name it. Double-click a label for a pupil space. Turn the view under View.</EditorHint>}
+              hint={<EditorHint tool="solids">Click a length, angle or corner to label or name it. Double-click a label for a pupil space. Turn the view in More options.</EditorHint>}
             />
             {(issue || g.notes.length > 0) && (
               <div className="pt-status" aria-live="polite">

@@ -25,6 +25,7 @@ import { RatioDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
 import {
   canonical,
+  clickCube,
   create,
   cubeCount,
   DEFAULT_LABELS,
@@ -97,7 +98,9 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
     [busy, setBusy] = useState(false),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null),
     [selected, setSelected] = useState<number | null>(null),
-    [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null);
+    [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
+    // Build mode (GEO-19): clicks on the 3D drawing add and remove cubes instead of choosing the panel.
+    [building, setBuilding] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const stackRef = useMoreBelow<HTMLElement>(),
     coarse = useCoarsePointer();
@@ -214,6 +217,13 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
     }
   }
 
+  /** A click on a cube face: one cube added there (or the stack's top cube taken off), one undo step. */
+  function cubeClick(face: Parameters<typeof clickCube>[1], remove: boolean) {
+    if (!cubes || blocked) return;
+    const next = clickCube(cubes, face, remove);
+    if (!next) return setMessage(remove ? "The solid needs at least one cube." : `Stacks go up to ${MAX_HEIGHT} cubes, on up to ${MAX_SIDE} by ${MAX_SIDE} squares.`);
+    patch((n) => void (n.heights = next), remove ? "remove a cube" : "add a cube");
+  }
   function setHeight(r: number, c: number, h: number) {
     if (!cubes || cubes[r][c] === h) return;
     if (h === 0 && cubeCount(d) === cubes[r][c]) return setMessage("The solid needs at least one cube.");
@@ -388,6 +398,34 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                       />
                     );
                   })}
+                  {building &&
+                    cubes &&
+                    g.placed.map(({ x, y, b }, i) =>
+                      b.faces ? (
+                        <svg
+                          key={`build-${i}`}
+                          className="ev-build"
+                          aria-label="Build the solid: click a face to add a cube there; Shift+click or right-click a cube to take the top cube off its stack"
+                          role="group"
+                          style={{ left: (x + g.margin) * (96 / 25.4) * fitted.scale, top: (y + g.margin) * (96 / 25.4) * fitted.scale, width: b.width * (96 / 25.4) * fitted.scale, height: b.height * (96 / 25.4) * fitted.scale }}
+                          viewBox={`0 0 ${b.width} ${b.height}`}
+                        >
+                          {b.faces.map((f, k) => (
+                            <path
+                              key={k}
+                              className={`ev-face ev-face-${f.cell.side}`}
+                              d={`M${f.pts.map((q) => `${q.x} ${q.y}`).join("L")}Z`}
+                              aria-label={`${f.cell.side === "top" ? "Top" : f.cell.side === "front" ? "Front" : "Left"} face of the stack in row ${f.cell.r + 1}, column ${f.cell.x + 1}`}
+                              onClick={(ev) => cubeClick(f.cell, ev.shiftKey || ev.altKey)}
+                              onContextMenu={(ev) => {
+                                ev.preventDefault();
+                                cubeClick(f.cell, true);
+                              }}
+                            />
+                          ))}
+                        </svg>
+                      ) : null,
+                    )}
                 </div>
                 {boxAnchor && current !== null && (() => {
                   const i = current,
@@ -479,7 +517,7 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
               size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
-                <EditorHint tool="elevations">Click a panel to change it. Double-click it for a pupil space. Change the solid in the settings.</EditorHint>
+                <EditorHint tool="elevations">Click a panel to change it. Double-click it for a pupil space. Build the solid by clicking the plan squares, or press Build on the 3D drawing and click its faces.</EditorHint>
               }
             >
             </EditorFoot>
@@ -547,27 +585,40 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
               </label>
               {cubes ? (
                 <>
-<p className="pt-note">Seen from above: each square is a stack of cubes. The front of the solid is at the bottom of this grid.</p>
-              <table className="ev-heights">
+<div className="pt-row">
+                <button type="button" className={building ? "ev-build-on" : ""} aria-pressed={building} disabled={blocked} onClick={() => setBuilding((b) => !b)}>
+                  {building ? "Done building" : "Build on the 3D drawing"}
+                </button>
+              </div>
+              {building && <p className="pt-note">Click a face of the 3D drawing to put a cube against it. Shift+click or right-click a cube to take one off its stack. Each cube is one undo step.</p>}
+              <p className="pt-note">Seen from above (the plan): each square shows how many cubes stand on it. Click a square to add a cube; − takes one off.</p>
+              <table className="ev-heights ev-plan" aria-label="Cubes on each square, seen from above">
                 <tbody>
                   {cubes
                     .map((row, r) => (
                       <tr key={r}>
                         {row.map((h, c) => (
                           <td key={c}>
-                            <select
-                              aria-label={`Cubes in row ${r + 1} from the front, column ${c + 1} from the left`}
-                              className={h ? "ev-filled" : ""}
-                              value={h}
-                              disabled={blocked}
-                              onChange={(ev) => setHeight(r, c, Number(ev.target.value))}
-                            >
-                              {Array.from({ length: MAX_HEIGHT + 1 }, (_, v) => (
-                                <option key={v} value={v}>
-                                  {v || "·"}
-                                </option>
-                              ))}
-                            </select>
+                            <div className={`ev-cell${h ? " ev-filled" : ""}`}>
+                              <button
+                                type="button"
+                                className="ev-cell-add"
+                                aria-label={`Cubes in row ${r + 1} from the front, column ${c + 1} from the left: ${h}. Add a cube`}
+                                disabled={blocked || h >= MAX_HEIGHT}
+                                onClick={() => setHeight(r, c, h + 1)}
+                              >
+                                {h || "·"}
+                              </button>
+                              <button
+                                type="button"
+                                className="ev-cell-take"
+                                aria-label={`Take a cube off row ${r + 1} from the front, column ${c + 1} from the left`}
+                                disabled={blocked || h === 0}
+                                onClick={() => setHeight(r, c, h - 1)}
+                              >
+                                −
+                              </button>
+                            </div>
                           </td>
                         ))}
                       </tr>

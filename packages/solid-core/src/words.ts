@@ -71,7 +71,7 @@ export function pointWords(d: SolidsDocument, pid: string): string {
 export const SECTION_KINDS = ["rectangle", "triangle", "right-triangle", "trapezium", "l-shape", "hexagon"] as const;
 export type SectionKind = (typeof SECTION_KINDS)[number];
 export const SECTION_NAMES: Record<SectionKind, { shape: string; prism: string }> = {
-  rectangle: { shape: "Rectangle (cuboid)", prism: "Cuboid" },
+  rectangle: { shape: "Rectangle", prism: "Cuboid" },
   triangle: { shape: "Triangle", prism: "Triangular prism" },
   "right-triangle": { shape: "Right-angled triangle", prism: "Triangular prism" },
   trapezium: { shape: "Trapezium", prism: "Trapezoidal prism" },

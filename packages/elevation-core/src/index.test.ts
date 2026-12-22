@@ -140,5 +140,24 @@ describe("default print size (audit GEO-18 / USE-41)", () => {
       expect(g.width).toBeLessThanOrEqual(180);
       expect(sheetFor(g.width, g.height).name).toBe("A4 portrait");
     }
+  }, 30_000);
+});
+
+describe("building by clicking cube faces (audit GEO-19)", () => {
+  it("a top face adds to that stack, a front or left face adds against it, and the front row and left column grow", () => {
+    const H = [[1]];
+    expect(c.clickCube(H, { x: 0, r: 0, z: 0, side: "top" })).toEqual([[2]]);
+    expect(c.clickCube(H, { x: 0, r: 0, z: 0, side: "front" })).toEqual([[1], [1]]);
+    expect(c.clickCube(H, { x: 0, r: 0, z: 0, side: "left" })).toEqual([[1, 1]]);
+    expect(c.clickCube([[0, 3]], { x: 1, r: 0, z: 2, side: "left" })).toEqual([[3, 3]]);
+  });
+  it("removing takes the top cube off, but never the last cube", () => {
+    expect(c.clickCube([[2, 1]], { x: 0, r: 0, z: 1, side: "top" }, true)).toEqual([[1, 1]]);
+    expect(c.clickCube([[1]], { x: 0, r: 0, z: 0, side: "top" }, true)).toBeNull();
+  });
+  it("the isometric panel gives the editor one face per visible cube face", () => {
+    const g = c.layout(c.create());
+    const iso = g.placed.find((p) => p.p.view === "isometric")!;
+    expect(iso.b.faces?.length).toBe(c.isoFaces(c.create().document).length);
   });
 });

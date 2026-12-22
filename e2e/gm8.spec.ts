@@ -79,7 +79,10 @@ test("plans and elevations: edits the solid, adds a panel and undoes", async ({ 
   const art = page.getByTestId("elevations-resource").locator("svg");
   await expect(art).toBeVisible();
   await expect(art).toHaveAttribute("aria-label", /Solid of 7 cubes/);
-  await page.getByRole("combobox", { name: "Cubes in row 2 from the front, column 2 from the left" }).selectOption("2");
+  // The plan grid (GEO-19): a click on a square puts a cube on it, one undo step each.
+  const square = page.getByRole("button", { name: /^Cubes in row 2 from the front, column 2 from the left: \d+\. Add a cube$/ });
+  await square.click();
+  await square.click();
   await expect(art).toHaveAttribute("aria-label", /Solid of 9 cubes/);
   expect((await saved(page, eKey)).document.heights[1][1]).toBe(2);
   await page.getByRole("button", { name: "Add a row at the back" }).click();
@@ -92,7 +95,7 @@ test("plans and elevations: edits the solid, adds a panel and undoes", async ({ 
   await page.getByLabel("Teacher copy: show answers").check();
   expect(await art.innerHTML()).not.toBe(pupil);
   await page.getByLabel("Teacher copy: show answers").uncheck();
-  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Undo" }).click();
+  for (let i = 0; i < 4; i++) await page.getByRole("button", { name: "Undo" }).click();
   expect(await saved(page, eKey)).toEqual(JSON.parse(eCanonical(eCreate())));
 });
 
@@ -121,7 +124,9 @@ test("plans and elevations: refuses to remove the last cube and keeps one size o
   await page.getByRole("button", { name: "Remove the back row" }).click();
   await page.getByRole("button", { name: "Remove the right column" }).click();
   await page.getByRole("button", { name: "Remove the right column" }).click();
-  await page.getByRole("combobox", { name: "Cubes in row 1 from the front, column 1 from the left" }).selectOption("0");
+  const take = page.getByRole("button", { name: "Take a cube off row 1 from the front, column 1 from the left" });
+  await take.click();
+  await take.click();
   await expect(page.getByText("The solid needs at least one cube.")).toBeVisible();
   const e = eCreate();
   const size = page.locator(".resource-size").first();
@@ -225,4 +230,20 @@ test("plans and elevations: a solid made of shapes, each change one undo step, w
   // Every change undoes one at a time, back to the cube solid.
   for (let i = 0; i < 7; i++) await page.getByRole("button", { name: "Undo" }).click();
   expect(await saved(page, eKey)).toEqual(JSON.parse(eCanonical(eCreate())));
+});
+
+test("plans and elevations: build on the 3D drawing by clicking cube faces (GEO-19)", async ({ page }) => {
+  await page.goto("/tools/elevations");
+  await page.getByRole("button", { name: "Build on the 3D drawing" }).click();
+  const before = (await saved(page, eKey)).document.heights as number[][];
+  const total = (h: number[][]) => h.flat().reduce((a, b) => a + b, 0);
+  await page.locator(".ev-face-top").first().click();
+  const after = (await saved(page, eKey)).document.heights as number[][];
+  expect(total(after)).toBe(total(before) + 1);
+  await page.locator(".ev-face-top").first().click({ modifiers: ["Shift"] });
+  expect(total((await saved(page, eKey)).document.heights)).toBe(total(before));
+  // The build targets are editor furniture, never in the printed artwork.
+  expect(await page.getByTestId("elevations-resource").locator(".pt-art .ev-face").count()).toBe(0);
+  await page.getByRole("button", { name: "Done building" }).click();
+  await expect(page.locator(".ev-face")).toHaveCount(0);
 });
