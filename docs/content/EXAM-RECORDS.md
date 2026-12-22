@@ -102,3 +102,15 @@ Added 22 Dec 2026 (maths notation, which booklet cards use; all optional, old ca
 - Short right-hand answer line: `{ "type": "answerLine", "suffix": "cm³", "right": true }` puts the prefix, a 40 mm
   line and the suffix at the right margin, as Edexcel prints "............ cm³"; add `"widthMm": 30` (18 to 120) to
   change the line's length. The answers copy prints the red answer on it.
+- Column-vector answer: `{ "type": "answerLine", "prefix": "**a** =", "vector": { "top": "3", "bottom": "-2" } }`
+  prints two stacked dotted blanks inside tall round brackets, as Edexcel prints "( ...... ) over ( ...... )"; add
+  `"right": true` for the right margin. The answers copy prints the two red entries inside. No `answer`, `blanks` or
+  `inline` with it.
+- Centred text: `{ "type": "text", "text": "Diagram **NOT** accurately drawn", "align": "centre" }`. A table takes
+  `"align": "centre"` too, and `"plainHeader": true` for a first row with no shading and no bold.
+- Line break inside a text item: `"First line\nSecond line"` or `"First line br{} Second line"` starts a new line at
+  normal line spacing (not a paragraph gap). Close bold and italic before the break.
+- Square root: `sqrt{43.56}` prints √ with a bar over the whole radicand; also inside fractions, `{sqrt{3}/2}`.
+  Radicand up to 16 characters, no braces (and no slash inside a fraction).
+- Point names: `*ABCD*`, `*AN*`, `*OACB*` (any italic run of 2 to 5 capitals) print in maths italic like single
+  letters; `*AN*` is never read as the word "an".

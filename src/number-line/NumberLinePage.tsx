@@ -95,18 +95,25 @@ type Selection =
   | `connection:${string}`
   | "segment"
   | null;
+type ScaleKey = "minimum" | "maximum" | "step";
 function Field({
   label,
   value,
   onApply,
   pending,
   type = "text",
+  onDraft,
+  resetKey,
 }: {
   label: string;
   value: string | number;
   onApply: (v: string) => void;
   pending: (label: string, value: boolean) => void;
   type?: string;
+  /** Reports the field's unapplied text (null once it matches the saved value again). */
+  onDraft?: (draft: string | null) => void;
+  /** Changing it clears the draft, as a new saved value does: a group of fields applied together. */
+  resetKey?: number;
 }) {
   const [draft, setDraft] = useState(String(value)),
     [error, setError] = useState("");
@@ -117,11 +124,16 @@ function Field({
     setDraft(String(value));
     setError("");
     pending(label, false);
-  }, [value, label, pending]);
+    onDraft?.(null);
+    // onDraft is a fresh closure each render; the reset follows the saved value only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, label, pending, resetKey]);
   function applyDraft() {
     if (draft === committed.current && !error) return;
     try {
       onApply(draft);
+      // Enter applies and then blurs: the blur must not apply the same text again over the new line.
+      committed.current = draft;
       setError("");
       pending(label, false);
     } catch (e) {
@@ -141,6 +153,7 @@ function Field({
         onChange={(e) => {
           setDraft(e.target.value);
           pending(label, true);
+          onDraft?.(e.target.value);
         }}
         onBlur={() => {
           if (skipBlur.current) {
@@ -159,6 +172,7 @@ function Field({
             setDraft(committed.current);
             setError("");
             pending(label, false);
+            onDraft?.(null);
             e.currentTarget.blur();
           }
         }}
@@ -216,6 +230,8 @@ export default function NumberLinePage({
     moved: boolean;
   } | null>(null);
   const suppressClick = useRef<string | null>(null);
+  const scaleDrafts = useRef<Partial<Record<ScaleKey, string>>>({}),
+    [scaleVersion, setScaleVersion] = useState(0);
   current.current = history.present;
   // Mirrors the pending fields at once: a field's blur and the box's close come in the same press.
   const dirtyNow = useRef(new Set<string>()),
@@ -418,6 +434,15 @@ export default function NumberLinePage({
     } finally {
       setBusy(false);
     }
+  }
+  /**
+   * First tick, Last tick and Tick step are one scale (NUM-02): applying one also applies the others' unapplied
+   * drafts, so typing a new scale field by field is checked as a whole, not against the old saved line.
+   */
+  function scale(key: ScaleKey, v: string) {
+    change([{ op: "set_axis", axis: { ...scaleDrafts.current, [key]: v } }]);
+    scaleDrafts.current = {};
+    setScaleVersion((n) => n + 1);
   }
   function axis(
     key: "minimum" | "maximum" | "step" | "labelEvery" | "variable",
@@ -738,6 +763,20 @@ export default function NumberLinePage({
       value={value}
       onApply={onApply}
       pending={inputPending}
+    />
+  );
+  const scaleField = (label: string, key: ScaleKey) => (
+    <Field
+      key={label}
+      label={label}
+      value={d.axis[key]}
+      onApply={(v) => scale(key, v)}
+      pending={inputPending}
+      resetKey={scaleVersion}
+      onDraft={(v) => {
+        if (v === null) delete scaleDrafts.current[key];
+        else scaleDrafts.current[key] = v;
+      }}
     />
   );
   const s = d.solution;
@@ -1472,9 +1511,9 @@ export default function NumberLinePage({
             <section className="panel-card">
               <h2>Scale</h2>
               <div className="nl-scale-fields">
-                {field("First tick", d.axis.minimum, (v) => axis("minimum", v))}
-                {field("Last tick", d.axis.maximum, (v) => axis("maximum", v))}
-                {field("Tick step", d.axis.step, (v) => axis("step", v))}
+                {scaleField("First tick", "minimum")}
+                {scaleField("Last tick", "maximum")}
+                {scaleField("Tick step", "step")}
               </div>
             </section>
             </div>

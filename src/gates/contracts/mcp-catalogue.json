@@ -649,6 +649,10 @@
                                             "text": {
                                               "type": "string",
                                               "maxLength": 600
+                                            },
+                                            "align": {
+                                              "type": "string",
+                                              "const": "centre"
                                             }
                                           },
                                           "required": [
@@ -783,6 +787,14 @@
                                                   "additionalProperties": false
                                                 }
                                               }
+                                            },
+                                            "align": {
+                                              "type": "string",
+                                              "const": "centre"
+                                            },
+                                            "plainHeader": {
+                                              "type": "boolean",
+                                              "const": true
                                             }
                                           },
                                           "required": [
@@ -882,6 +894,22 @@
                                               "type": "number",
                                               "minimum": 18,
                                               "maximum": 120
+                                            },
+                                            "vector": {
+                                              "type": "object",
+                                              "properties": {
+                                                "top": {
+                                                  "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 20
+                                                },
+                                                "bottom": {
+                                                  "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 20
+                                                }
+                                              },
+                                              "additionalProperties": false
                                             },
                                             "blanks": {
                                               "minItems": 2,
@@ -1209,6 +1237,10 @@
                                                       "text": {
                                                         "type": "string",
                                                         "maxLength": 600
+                                                      },
+                                                      "align": {
+                                                        "type": "string",
+                                                        "const": "centre"
                                                       }
                                                     },
                                                     "required": [
@@ -1343,6 +1375,14 @@
                                                             "additionalProperties": false
                                                           }
                                                         }
+                                                      },
+                                                      "align": {
+                                                        "type": "string",
+                                                        "const": "centre"
+                                                      },
+                                                      "plainHeader": {
+                                                        "type": "boolean",
+                                                        "const": true
                                                       }
                                                     },
                                                     "required": [
@@ -1442,6 +1482,22 @@
                                                         "type": "number",
                                                         "minimum": 18,
                                                         "maximum": 120
+                                                      },
+                                                      "vector": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "top": {
+                                                            "default": "",
+                                                            "type": "string",
+                                                            "maxLength": 20
+                                                          },
+                                                          "bottom": {
+                                                            "default": "",
+                                                            "type": "string",
+                                                            "maxLength": 20
+                                                          }
+                                                        },
+                                                        "additionalProperties": false
                                                       },
                                                       "blanks": {
                                                         "minItems": 2,
@@ -2756,6 +2812,10 @@
                                             "text": {
                                               "type": "string",
                                               "maxLength": 600
+                                            },
+                                            "align": {
+                                              "type": "string",
+                                              "const": "centre"
                                             }
                                           },
                                           "required": [
@@ -2890,6 +2950,14 @@
                                                   "additionalProperties": false
                                                 }
                                               }
+                                            },
+                                            "align": {
+                                              "type": "string",
+                                              "const": "centre"
+                                            },
+                                            "plainHeader": {
+                                              "type": "boolean",
+                                              "const": true
                                             }
                                           },
                                           "required": [
@@ -2989,6 +3057,22 @@
                                               "type": "number",
                                               "minimum": 18,
                                               "maximum": 120
+                                            },
+                                            "vector": {
+                                              "type": "object",
+                                              "properties": {
+                                                "top": {
+                                                  "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 20
+                                                },
+                                                "bottom": {
+                                                  "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 20
+                                                }
+                                              },
+                                              "additionalProperties": false
                                             },
                                             "blanks": {
                                               "minItems": 2,
@@ -3316,6 +3400,10 @@
                                                       "text": {
                                                         "type": "string",
                                                         "maxLength": 600
+                                                      },
+                                                      "align": {
+                                                        "type": "string",
+                                                        "const": "centre"
                                                       }
                                                     },
                                                     "required": [
@@ -3450,6 +3538,14 @@
                                                             "additionalProperties": false
                                                           }
                                                         }
+                                                      },
+                                                      "align": {
+                                                        "type": "string",
+                                                        "const": "centre"
+                                                      },
+                                                      "plainHeader": {
+                                                        "type": "boolean",
+                                                        "const": true
                                                       }
                                                     },
                                                     "required": [
@@ -3549,6 +3645,22 @@
                                                         "type": "number",
                                                         "minimum": 18,
                                                         "maximum": 120
+                                                      },
+                                                      "vector": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "top": {
+                                                            "default": "",
+                                                            "type": "string",
+                                                            "maxLength": 20
+                                                          },
+                                                          "bottom": {
+                                                            "default": "",
+                                                            "type": "string",
+                                                            "maxLength": 20
+                                                          }
+                                                        },
+                                                        "additionalProperties": false
                                                       },
                                                       "blanks": {
                                                         "minItems": 2,
@@ -4133,6 +4245,10 @@
                                             "text": {
                                               "type": "string",
                                               "maxLength": 600
+                                            },
+                                            "align": {
+                                              "type": "string",
+                                              "const": "centre"
                                             }
                                           },
                                           "required": [
@@ -4267,6 +4383,14 @@
                                                   "additionalProperties": false
                                                 }
                                               }
+                                            },
+                                            "align": {
+                                              "type": "string",
+                                              "const": "centre"
+                                            },
+                                            "plainHeader": {
+                                              "type": "boolean",
+                                              "const": true
                                             }
                                           },
                                           "required": [
@@ -4367,6 +4491,26 @@
                                               "type": "number",
                                               "minimum": 18,
                                               "maximum": 120
+                                            },
+                                            "vector": {
+                                              "type": "object",
+                                              "properties": {
+                                                "top": {
+                                                  "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 20
+                                                },
+                                                "bottom": {
+                                                  "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 20
+                                                }
+                                              },
+                                              "required": [
+                                                "top",
+                                                "bottom"
+                                              ],
+                                              "additionalProperties": false
                                             },
                                             "blanks": {
                                               "minItems": 2,
@@ -4705,6 +4849,10 @@
                                                       "text": {
                                                         "type": "string",
                                                         "maxLength": 600
+                                                      },
+                                                      "align": {
+                                                        "type": "string",
+                                                        "const": "centre"
                                                       }
                                                     },
                                                     "required": [
@@ -4839,6 +4987,14 @@
                                                             "additionalProperties": false
                                                           }
                                                         }
+                                                      },
+                                                      "align": {
+                                                        "type": "string",
+                                                        "const": "centre"
+                                                      },
+                                                      "plainHeader": {
+                                                        "type": "boolean",
+                                                        "const": true
                                                       }
                                                     },
                                                     "required": [
@@ -4939,6 +5095,26 @@
                                                         "type": "number",
                                                         "minimum": 18,
                                                         "maximum": 120
+                                                      },
+                                                      "vector": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "top": {
+                                                            "default": "",
+                                                            "type": "string",
+                                                            "maxLength": 20
+                                                          },
+                                                          "bottom": {
+                                                            "default": "",
+                                                            "type": "string",
+                                                            "maxLength": 20
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "top",
+                                                          "bottom"
+                                                        ],
+                                                        "additionalProperties": false
                                                       },
                                                       "blanks": {
                                                         "minItems": 2,

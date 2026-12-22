@@ -59,9 +59,11 @@ test("what pupils see: a switch per kind, leave out prints no dotted line, clear
   await boot(page, examples.find((x) => x.id === "subject-formula")!.make(false));
   const sides = page.getByRole("group", { name: "Sides of the lines" });
   await sides.getByRole("button", { name: "Leave out" }).click();
-  const shows = (d: { first: { lhs: { show: string }; rhs: { show: string } }; steps: { line: { lhs: { show: string }; rhs: { show: string } } }[] }) =>
-    new Set([d.first.lhs, d.first.rhs, ...d.steps.flatMap((s) => [s.line.lhs, s.line.rhs])].map((v) => v.show));
+  // The switch sets the working lines; the question line always stays (ALG-12).
+  const shows = (d: { steps: { line: { lhs: { show: string }; rhs: { show: string } } }[] }) =>
+    new Set(d.steps.flatMap((s) => [s.line.lhs, s.line.rhs]).map((v) => v.show));
   expect(shows((await saved(page)).document)).toEqual(new Set(["omit"]));
+  expect((await saved(page)).document.first.lhs.show).toBe("show");
   await page.getByLabel("Teacher copy: show answers").check();
   await expect(art(page).locator("line[stroke-dasharray]")).toHaveCount(0);
   await page.getByLabel("Teacher copy: show answers").uncheck();
@@ -70,5 +72,6 @@ test("what pupils see: a switch per kind, leave out prints no dotted line, clear
   await page.getByRole("button", { name: "Clear pupil spaces" }).click();
   expect(shows((await saved(page)).document)).toEqual(new Set(["show"]));
   await page.getByRole("button", { name: "Undo" }).click();
-  expect((await saved(page)).document.first.lhs.show).toBe("hidden");
+  expect((await saved(page)).document.steps[0].line.lhs.show).toBe("hidden");
+  expect((await saved(page)).document.first.lhs.show).toBe("show");
 });

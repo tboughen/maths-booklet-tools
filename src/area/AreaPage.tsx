@@ -59,6 +59,7 @@ import {
 } from "../../packages/area-core/src";
 import { areaLink, LINK_PREFIX, parseAreaLink } from "./links";
 import { copyWord, downloadBoth, downloadEditable, downloadImage, printPng } from "./export";
+import { answersMatchPupil, noAnswersNote } from "./answersCopy";
 import { handleUndoKeys, objectKeyCommand, openDraft, redoLabel as redoStepName, stepName, undoLabel as undoStepName, useDocumentHistory, useDraftAutosave } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import "../probability-tree/probability-tree.css";
@@ -206,6 +207,8 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   const stackRef = useMoreBelow<HTMLElement>(),
     coarse = useCoarsePointer();
   const spaceCount = d.labels.filter((l) => houseVisibility(l) === "hidden").length;
+  // Never promise answers the answers copy would not hold.
+  const noAnswers = useMemo(() => (view === "answer" && answersMatchPupil(e) ? noAnswersNote(spaceCount) : undefined), [e, view, spaceCount]);
   // The box closes when its place goes (a new shape, an undo).
   useEffect(() => {
     if (boxAnchor && (!current || !boxAnchor.isConnected)) setBoxAnchor(null);
@@ -441,7 +444,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
-              answers={<AnswerCopyToggle checked={view === "answer"} disabled={blocked} onChange={(checked) => setView(checked ? "answer" : "pupil")} />}
+              answers={<AnswerCopyToggle checked={view === "answer"} disabled={blocked} noAnswers={noAnswers} onChange={(checked) => setView(checked ? "answer" : "pupil")} />}
               canUndo={!blocked && history.past.length > 0}
               undoLabel={undoStepName(history)}
               resetStep={history.resetStep}
