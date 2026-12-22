@@ -906,7 +906,7 @@ function describe(i: Item): string {
   }
   if (i.type === "objects") return toCount ? `${OBJECT_WORDS[i.object][1]} to count` : `${i.count} ${OBJECT_WORDS[i.object][i.count === 1 ? 0 : 1]}`;
   if (i.type === "part-whole") return `a part-whole model with ${i.parts.length} parts`;
-  if (i.type === "track") return `a number track from ${i.start} to ${i.end}`;
+  if (i.type === "track") return squareState(i, i.start) === "show" && squareState(i, i.end) === "show" ? `a number track from ${i.start} to ${i.end}` : `a number track of ${i.end - i.start + 1} squares, with missing numbers`;
   // Never the position word: it is the answer.
   if (i.type === "scene") return sceneWords(i);
   return "a number card";

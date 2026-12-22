@@ -121,6 +121,16 @@ export function applyBubble(side: Linear, op: string): Linear | null {
   return scale(side, Q.div(Q.q(1n), k));
 }
 
+/** A written decimal that is the exact value rounded to its own places (x = 2.33 for 7/3) is not wrong. */
+function roundedTo(exact: Linear, written: string): boolean {
+  const m = typesetSide(written).match(/^−?\d+\.(\d+)$/);
+  if (!m || !isConstant(exact)) return false;
+  const v = constOf(exact),
+    places = m[1].length;
+  const value = Number(v.n) / Number(v.d);
+  return Math.abs(value - Number(typesetSide(written).replace("−", "-"))) <= 0.5 * 10 ** -places + 1e-12;
+}
+
 const shown = (lhs: string, rel: string, rhs: string) => `${typesetSide(lhs)} ${rel} ${typesetSide(rhs)}`;
 
 /**
@@ -142,7 +152,7 @@ export function lineNotes(d: {
       const written = s.line[side].text ? readLinear(s.line[side].text) : null;
       if (!op || !from || !written) return false;
       const expected = applyBubble(from, op);
-      return !!expected && !sameLinear(expected, written);
+      return !!expected && !sameLinear(expected, written) && !roundedTo(expected, s.line[side].text);
     });
     if (wrong) {
       const ops = [s.left.op.text, s.right.op.text].filter(Boolean).map(typesetOp).join(" and ");

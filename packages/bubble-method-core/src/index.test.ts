@@ -245,3 +245,12 @@ describe("saved lines that no longer follow (review MCB-04)", () => {
     expect(bm.warnings({ ...spot, document: { ...spot.document, intentionalError: true } })).toEqual([]);
   });
 });
+
+describe("rounded answers in the bubble check", () => {
+  it("accepts a decimal rounded to its own places and still flags a wrong one", () => {
+    const step = (op: string, lhs: string, rhs: string) => ({ left: bm.bubble(op), right: bm.bubble(op), line: bm.line(lhs, rhs) });
+    expect(bm.warnings(bm.create(bm.line("3x", "7"), [step("÷3", "x", "2.33")]))).toEqual([]);
+    expect(bm.warnings(bm.create(bm.line("3x", "7"), [step("÷3", "x", "2.3")]))).toEqual([]);
+    expect(bm.warnings(bm.create(bm.line("3x", "7"), [step("÷3", "x", "2.34")]))).toHaveLength(1);
+  });
+});

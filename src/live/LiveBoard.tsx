@@ -394,7 +394,7 @@ function NetsPicker({ envelope, netIndex, lesson, build, onPick, onBuild }: { en
       <h4>This question</h4>
       <div className="live-picks">{lesson.document.nets.map((n, i) => pick(n.id, String.fromCharCode(65 + i), `This question's net ${String.fromCharCode(65 + i)}`, lesson, i, () => onPick(lesson, i)))}</div>
     </>}
-    {lesson && <h4>More nets</h4>}
+    {lesson && <h4>More shapes</h4>}
     <div className="live-picks">{mixed.map((o, i) => pick(o.key, String(i + 1), o.name, o.e, at, () => onPick(o.e, at)))}</div>
     <div className="live-setup-row">
       <button type="button" onClick={() => onPick(oneSquare(envelope, at), at, true)}>Draw your own</button>

@@ -109,6 +109,10 @@ describe("Triangle interchange", () => {
     expect(core.shown(e, { ...l, answer: "10 cm" }, true)).toBe("10 cm");
     expect(core.shown(e, { ...l, answer: "10" }, true)).toBe("10 cm");
     expect(core.shown(e, { ...l, answer: "71°", unit: "°" }, true)).toBe("71°");
+    // Only a unit standing on its own is taken off: "5 cm" in a label in metres keeps its "m".
+    expect(core.stripUnit("5 cm", "m")).toBe("5 cm");
+    expect(core.stripUnit("5 cm²", "m²")).toBe("5 cm²");
+    expect(core.stripUnit("5m", "m")).toBe("5");
   });
   it("rejects oversized batches, invalid tuples, unknown fields and forged provenance", async () => {
     await expect(edit(scaffold(), Array.from({ length: 31 }, () => ({ op: "worked_copy" })))).rejects.toThrow();

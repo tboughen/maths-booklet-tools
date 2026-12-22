@@ -346,5 +346,7 @@ describe("the picture's words in the pupil copy (review USE-01)", () => {
     expect(label(hidden)).not.toMatch(/7/);
     const given = m.envelopeOf(m.documentOf([{ ...m.newFrame("n1", 10, 7), label: m.value("", "omit") }]));
     expect(label(given)).toBe("Early number: a ten frame with 7 counters");
+    const track = m.envelopeOf(m.documentOf([{ ...m.newTrack("n1", 3, 12), hidden: [3, 12] }]));
+    expect(label(track)).not.toMatch(/\b(3|12)\b/);
   });
 });

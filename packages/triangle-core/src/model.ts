@@ -276,7 +276,9 @@ export function withUnit(text: string, unit: string) {
 /** "10 cm" with unit cm is "10"; text without the unit is unchanged. */
 export function stripUnit(text: string, unit: string) {
   const trimmed = text.trimEnd();
-  return unit && trimmed.endsWith(unit) && trimmed.length > unit.length ? trimmed.slice(0, -unit.length).trimEnd() : text;
+  // The unit must stand on its own: "5 cm" never loses an "m" to a label in metres.
+  const before = trimmed.slice(0, -unit.length);
+  return unit && trimmed.endsWith(unit) && before.trim() && !/[A-Za-z]$/.test(before) ? before.trimEnd() : text;
 }
 export function shown(e: Envelope, l: Label, showAnswers = false) {
   // A saved answer that already carries the unit ("10 cm") never prints it twice (review MCB-05).
