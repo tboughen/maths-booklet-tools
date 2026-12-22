@@ -114,6 +114,23 @@ Adding C preserves the first four regions and creates four empty regions.
 Removing populated/hidden/shaded C regions requires confirmation and is undoable.
 Neither operation merges values or silently calculates frequencies.
 
+### Exam placements (22 December 2026)
+
+Optional document fields for faithful copies of exam Venn diagrams; absent, nothing moves.
+
+- `boxAspect` (1 to 2.5): the universal set's box width ÷ height. The loops keep their size and sit
+  in the middle; a box too short for them (and their labels) is made just tall enough. A box with
+  no room under the loops puts the outside number in the bottom right corner unless
+  `outsidePlace` says otherwise.
+- `outsidePlace` (bottom | bottom-left | bottom-right | top-right | left | right): where the number
+  or members outside every set sit (November 2025 3H Q18, mock set 7 2H Q16).
+- `thirdLabel` (side | bottom, three sets only): `bottom` centres C's label under its loop; the
+  outside number then moves to the bottom right unless `outsidePlace` is set. Changing to one or
+  two sets drops it.
+
+The connector takes all three in the create spec; `set_layout` takes `outsidePlace` and
+`thirdLabel`, and `set_print` takes `boxAspect`; `null` returns each to the standard layout.
+
 ## Bounds and errors
 
 Print width 8..16 cm; text size 10..14 pt (house minimum 10 pt). UI offers integer widths/sizes. `lines: "normal" | "bold"` (optional, absent = normal) prints every stroke 1.5 times as thick; `set_print` and the create spec accept it. New diagrams start from the house style chosen on the booklet tools page.
