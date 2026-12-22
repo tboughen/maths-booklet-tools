@@ -3,7 +3,7 @@
  * connector, so every copy of a graph numbers and names things the same way.
  */
 import { axisNumberText, axisNumbersTouch, axisTickValues } from "./axis-scale";
-import { axesHidden, gridDivisions, isSketch } from "./diagram";
+import { axesHidden, fineDivisions, isSketch } from "./diagram";
 import { AXIS_LABEL_FONT_POINTS, axisLabelBoxWidth, pointsToDiagramUnits } from "./graphStyle";
 import type { AxisConfig, DiagramDocumentV1, NameStyle } from "./types";
 export type { NameStyle };
@@ -78,6 +78,14 @@ export function axisTicks(document: DiagramDocumentV1, axis: "x" | "y"): AxisTic
   const total = config.negativeSquares + config.positiveSquares;
   const skipOrigin = sharedOriginLabel(document);
   const step = config.unitsPerSquare;
+  if (config.numbers) {
+    // Chosen numbers: each at its own value, which need not be on a 1 cm line.
+    const min = origin - config.negativeSquares * step;
+    return config.numbers
+      .map((number) => ({ index: (number.at - min) / step, value: number.at, label: number.text ?? formatAxisValue(number.at, config) }))
+      .filter((tick) => tick.index > -1e-9 && tick.index < total + 1e-9 && !(skipOrigin && Math.abs(tick.index - config.negativeSquares) < 1e-9))
+      .sort((a, b) => a.index - b.index);
+  }
   // Every labelEvery-th line from the origin; at 0.5 per square, every 2nd line by default.
   const every = (config.labelEvery ?? (step === 0.5 ? 2 : 1)) * step;
   const min = origin - config.negativeSquares * step;
@@ -87,9 +95,9 @@ export function axisTicks(document: DiagramDocumentV1, axis: "x" | "y"): AxisTic
 }
 
 /** The square pitch (1 cm unless squareMm) and, for a fine grid, its smaller pitch, in millimetres. */
-export function gridPitchesMm(document: Pick<DiagramDocumentV1, "grid" | "squareMm">): number[] {
+export function gridPitchesMm(document: Pick<DiagramDocumentV1, "grid" | "squareMm" | "fineMm">): number[] {
   if (isSketch(document)) return [];
-  const divisions = gridDivisions(document);
+  const divisions = fineDivisions(document);
   const square = document.squareMm ?? 10;
   return divisions === 1 ? [square] : [square, square / divisions];
 }

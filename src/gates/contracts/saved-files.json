@@ -7564,6 +7564,31 @@
                     "description": "y only: print the title above the axis (Edexcel style), so the graph stays narrow beside a table.",
                     "type": "boolean",
                     "const": true
+                  },
+                  "numbers": {
+                    "description": "Chosen numbers in place of the automatic ones: each {at: value on the axis, text?: printed instead of the value}.",
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 12
+                        }
+                      },
+                      "required": [
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
@@ -7628,6 +7653,31 @@
                     "description": "y only: print the title above the axis (Edexcel style), so the graph stays narrow beside a table.",
                     "type": "boolean",
                     "const": true
+                  },
+                  "numbers": {
+                    "description": "Chosen numbers in place of the automatic ones: each {at: value on the axis, text?: printed instead of the value}.",
+                    "minItems": 1,
+                    "maxItems": 30,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "at": {
+                          "type": "number",
+                          "minimum": -1000000,
+                          "maximum": 1000000
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 12
+                        }
+                      },
+                      "required": [
+                        "at"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
@@ -7831,6 +7881,10 @@
                         "below-left",
                         "below-right"
                       ]
+                    },
+                    "marker": {
+                      "type": "string",
+                      "const": "none"
                     },
                     "answerOnly": {
                       "type": "boolean",
@@ -8389,6 +8443,167 @@
                             "c"
                           ],
                           "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "family": {
+                              "type": "string",
+                              "const": "sum"
+                            },
+                            "terms": {
+                              "minItems": 2,
+                              "maxItems": 4,
+                              "type": "array",
+                              "items": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "family": {
+                                        "type": "string",
+                                        "const": "polynomial"
+                                      },
+                                      "a": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "b": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "c": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "cubic": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      }
+                                    },
+                                    "required": [
+                                      "family",
+                                      "a",
+                                      "b",
+                                      "c"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "family": {
+                                        "type": "string",
+                                        "const": "reciprocal"
+                                      },
+                                      "k": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "c": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      }
+                                    },
+                                    "required": [
+                                      "family",
+                                      "k",
+                                      "c"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "family": {
+                                        "type": "string",
+                                        "const": "exponential"
+                                      },
+                                      "coefficient": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "base": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "c": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      }
+                                    },
+                                    "required": [
+                                      "family",
+                                      "coefficient",
+                                      "base",
+                                      "c"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "family": {
+                                        "type": "string",
+                                        "const": "trig"
+                                      },
+                                      "fn": {
+                                        "type": "string",
+                                        "enum": [
+                                          "sin",
+                                          "cos",
+                                          "tan"
+                                        ]
+                                      },
+                                      "amplitude": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "multiplier": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "shift": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      },
+                                      "c": {
+                                        "type": "number",
+                                        "minimum": -1000000,
+                                        "maximum": 1000000
+                                      }
+                                    },
+                                    "required": [
+                                      "family",
+                                      "fn",
+                                      "amplitude",
+                                      "multiplier",
+                                      "shift",
+                                      "c"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "family",
+                            "terms"
+                          ],
+                          "additionalProperties": false
                         }
                       ]
                     },
@@ -8640,6 +8855,24 @@
           "squareMm": {
             "type": "number",
             "description": "Grid square in mm, default 10."
+          },
+          "fineMm": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "description": "Fine grid pitch in mm (grid 5mm or 2mm), such as 2 with squareMm 20; must split the square into 2 to 10 parts."
+          },
+          "gridWeights": {
+            "anyOf": [
+              {
+                "type": "number",
+                "const": 1
+              },
+              {
+                "type": "number",
+                "const": 2
+              }
+            ],
+            "description": "Fine grid line weights: 2 fine + heavy square lines; 1 all one weight (plain 5 mm grid). Default 3."
           },
           "halos": {
             "type": "boolean",
@@ -8898,6 +9131,9 @@
                 "maximum": 6
               },
               "groupThousands": {
+                "type": "boolean"
+              },
+              "ticksAbove": {
                 "type": "boolean"
               }
             },
@@ -9180,6 +9416,10 @@
                 "label": {
                   "type": "string",
                   "pattern": "^(?=.{1,12}$)(?:[A-Za-z0-9]+|[A-Za-z][A-Za-z0-9]*(?: [A-Za-z][A-Za-z0-9]*)+|[−-]?[0-9]+(?: [0-9]{3})*(?:\\.[0-9]+)?|[−-]?[0-9]+\\/[1-9][0-9]*)$"
+                },
+                "style": {
+                  "type": "string",
+                  "const": "cross"
                 }
               },
               "required": [
@@ -9303,6 +9543,24 @@
             "required": [
               "minimum",
               "maximum"
+            ],
+            "additionalProperties": false
+          },
+          "shade": {
+            "type": "object",
+            "properties": {
+              "from": {
+                "type": "string",
+                "maxLength": 32
+              },
+              "to": {
+                "type": "string",
+                "maxLength": 32
+              }
+            },
+            "required": [
+              "from",
+              "to"
             ],
             "additionalProperties": false
           },
@@ -14759,6 +15017,35 @@
                   "caption": {
                     "type": "string",
                     "maxLength": 24
+                  },
+                  "drawGrid": {
+                    "type": "object",
+                    "properties": {
+                      "columns": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 40
+                      },
+                      "rows": {
+                        "type": "integer",
+                        "minimum": 2,
+                        "maximum": 30
+                      }
+                    },
+                    "required": [
+                      "columns",
+                      "rows"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "gapMm": {
+                    "type": "number",
+                    "minimum": 2,
+                    "maximum": 60
+                  },
+                  "hexagons": {
+                    "type": "string",
+                    "const": "flat"
                   }
                 },
                 "required": [

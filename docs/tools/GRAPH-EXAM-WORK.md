@@ -204,3 +204,35 @@ preview does not draw free text or the caption (saved files load: `isDiagramDocu
   line. Use `{kind: "line", equation: {kind: "slope", slope, intercept}}`.
 
 The graph capabilities budget rose to 49,500 bytes (measured 47,177).
+
+## Exam diagram options, batch 2 (22 Dec 2026)
+
+Optional saved fields, as above; graphs without them print exactly as before. The connector takes
+the same fields; `set_grid` also takes `fineMm` and `gridWeights` (null removes either). The editor
+does not offer them yet, and its preview still draws crosses on unmarked points, ignores `fineMm`
+and `gridWeights`, and numbers axes automatically (saved files load).
+
+- **Named grid points with no cross.** A point takes `marker: "none"`: its name (and coordinates)
+  print, the cross does not (Nov 2017, Jun 2019 3H Q8). Set `namePosition` to the point to centre
+  the letter on the grid crossing, or `nameSide` to put it beside.
+- **Chosen axis numbers.** An axis takes `numbers: [{at, text?}]` (1 to 30): only these numbers
+  print, each at its value, which need not be on a 1 cm line; `text` (up to 12 characters) prints
+  in place of the value (Nov 2018 2H Q2). Not with `numbersHidden`; each value must be on the axis
+  and appear once. The shared origin mark still replaces a number at the origin. Numbering every
+  5th line was already possible: `labelEvery: 5` (Jun 2023 1H Q9).
+- **Fine grid pitch.** `fineMm` sets the fine lines' pitch on a `5mm` or `2mm` grid; it must split
+  the square into 2 to 10 equal parts. `squareMm: 20, grid: "2mm", fineMm: 2` is 2 mm paper ruled
+  in 2 cm squares (Jun 2023 3H Q19). Print facts report both pitches.
+- **Grid weights.** `gridWeights: 2` prints a fine grid in two weights, fine lines and heavy square
+  lines, without the heavier lines every 2 squares; `gridWeights: 1` prints every line at the 1 cm
+  grid's weight, a plain grid of small squares (a 5 mm grid with no bolder 1 cm lines, Jun 2019 3H
+  Q8: `grid: "5mm", gridWeights: 1`). Omitted keeps the three Edexcel weights.
+- **Sums of curves.** An equation curve takes `{family: "sum", terms: [...]}` with 2 to 4 terms of
+  the other families, such as y = x² + 1/x (Jun 2023 3H Q17):
+  `{family: "sum", terms: [{family: "polynomial", a: 1}, {family: "reciprocal", k: 1}]}`. A
+  polynomial term may be linear inside a sum (y = x + 1/x). Values, gradients and asymptotes add,
+  so tangents, strips and readings work on it; it prints as "y = x² + 1/x" in descriptions.
+- **Already possible.** Points print italic by default; line names print bold by default and take
+  `nameStyle: "italic"` for papers that print them italic (Nov 2017 1H Q7, Q19); line labels take
+  `*A*` for italic. Lines run over the axis numbers with `halos: false` (Nov 2019): plotted lines
+  are drawn after the numbers, and without the white boxes nothing hides them.
