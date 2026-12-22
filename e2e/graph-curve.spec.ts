@@ -1,3 +1,4 @@
+import { openFolds, startBlank } from "./blank-start";
 import { test, expect } from "./release-fixtures";
 
 const key = "maths-booklet-tools:graph-envelope:v1";
@@ -5,9 +6,11 @@ const saved = async (page: import("@playwright/test").Page) =>
   JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key)) ?? "null")?.document;
 
 test("a travel graph through points and its reading lines are added, edited, hidden and undone", async ({ page }) => {
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   await page.evaluate((k) => localStorage.removeItem(k), key);
   await page.reload();
+  await startBlank(page);
   const canvas = page.locator(".graph-canvas");
 
   await page.getByRole("button", { name: "Graph through points", exact: true }).click();
@@ -33,9 +36,11 @@ test("a travel graph through points and its reading lines are added, edited, hid
 });
 
 test("an axis letter such as t prints at the arrow beside the title", async ({ page }) => {
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   await page.evaluate((k) => localStorage.removeItem(k), key);
   await page.reload();
+  await startBlank(page);
   await page.getByText("Exam-style axes and grid").click();
   const letter = page.getByLabel("x-axis letter", { exact: true });
   await letter.fill("tt");
@@ -48,9 +53,11 @@ test("an axis letter such as t prints at the arrow beside the title", async ({ p
 });
 
 test("a tangent and trapezium strips are added to a graph through points as hidden answers, and a circle is drawn", async ({ page }) => {
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   await page.evaluate((k) => localStorage.removeItem(k), key);
   await page.reload();
+  await startBlank(page);
   const canvas = page.locator(".graph-canvas");
 
   await page.getByRole("button", { name: "Graph through points", exact: true }).click();
@@ -85,9 +92,11 @@ test("a tangent and trapezium strips are added to a graph through points as hidd
 });
 
 test("an equation curve is added, retyped, given a tangent and undone", async ({ page }) => {
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   await page.evaluate((k) => localStorage.removeItem(k), key);
   await page.reload();
+  await startBlank(page);
   const canvas = page.locator(".graph-canvas");
 
   await page.getByRole("button", { name: "Equation curve", exact: true }).click();

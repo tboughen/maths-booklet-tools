@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { editorBase, test, expect } from "./release-fixtures";
 import {
   createGraph,
@@ -145,6 +146,7 @@ test("human creation works without a service and the bank ignores graph fragment
   const requests: string[] = [];
   page.on("request", (r) => requests.push(r.url()));
   await page.goto("/tools/graph");
+  await startBlank(page);
   await page
     .getByRole("button", { name: "Line by equation", exact: true })
     .click();

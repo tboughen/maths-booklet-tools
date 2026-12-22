@@ -414,10 +414,13 @@ export default function App({ active = true }: { active?: boolean }) {
   const lastSelected = useRef(document.selectedObjectId);
   const knownIds = useRef(new Set(document.objects.map((o) => o.id)));
   useEffect(() => {
-    // A newly drawn object is selected but its box stays shut, so the teacher sees what was drawn (ALG-07);
-    // a click on it opens the box.
+    // A newly drawn object that is already complete (a typed line, a point, a segment) is selected but its
+    // box stays shut, so the teacher sees what was drawn (ALG-07); a click on it opens the box. One that still
+    // needs its points or settings (a curve through points, a shape, a region...) opens its box beside the graph.
     const id = document.selectedObjectId;
-    if (id && id !== lastSelected.current && knownIds.current.has(id)) setBoxOpen(true);
+    const added = id && !knownIds.current.has(id) ? document.objects.find((o) => o.id === id) : undefined;
+    const complete = added && ["straight", "vertical", "point", "segment", "line"].includes(added.kind);
+    if (id && id !== lastSelected.current && !complete) setBoxOpen(true);
     lastSelected.current = id;
     knownIds.current = new Set(document.objects.map((o) => o.id));
   }, [document.selectedObjectId, document.objects]);
@@ -658,7 +661,8 @@ export default function App({ active = true }: { active?: boolean }) {
     if (locked()) return;
     const meaningfulDocument = { ...document, selectedObjectId: null };
     // The same in-page confirmation as every other editor; nothing to confirm for an untouched graph.
-    if (!sameDocument(meaningfulDocument, newBrowserGraph()))
+    // The untouched example it opened on is not the teacher's work either (Undo still brings it back).
+    if (!sameDocument(meaningfulDocument, newBrowserGraph()) && !nowExample)
       setPendingReset(true);
     else confirmReset();
   }
@@ -1083,7 +1087,7 @@ export default function App({ active = true }: { active?: boolean }) {
           onDraw={(graph) => {
             setTravelOpen(false);
             // Ask first whenever there is anything to lose, axes included, as Start again does.
-            if (sameDocument({ ...document, selectedObjectId: null }, newBrowserGraph())) drawTravel(graph);
+            if (nowExample || sameDocument({ ...document, selectedObjectId: null }, newBrowserGraph())) drawTravel(graph);
             else setPendingTravel(graph);
           }}
         />
