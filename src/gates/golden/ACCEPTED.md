@@ -1324,3 +1324,25 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - area and perimeter: area-semicircle: pixels 9277d06de91f758b -> 411490d39076a2e5
 - area and perimeter: area-semicircle (worked): svg 38203022feb638c7 -> 28bab5530536dd16
 - area and perimeter: area-semicircle (worked): pixels 2908943c5815a52e -> 4ed96a7daeab0009
+## 2026-12-22: Maps: cross white edge no longer cuts lines ending at a place (exam diagram batch 2 bug fix)
+
+- maps: map-coastguard: svg e59973dd5014bff3 -> b38dff13654cfe55
+- maps: map-field-bearing: svg 3e8182dab98900f8 -> ac78c5f818921245
+- maps: map-field-bearing: pixels 7221021bf7aa82e3 -> 7eb63f44742c47d1
+- maps: map-field-bearing (worked): svg 15372cf77b3cae14 -> 7509eb8bd4bdf71b
+- maps: map-field-bearing (worked): pixels e5a7c8413434d76b -> 912ac66132f6bc44
+- maps: map-island-villages: svg 23664d946760386c -> 8c16e6384457bcc1
+- maps: map-island-villages: pixels d622b10b2bc4a566 -> e20247945be33eed
+- maps: map-island-villages (worked): svg cce0e9287ee3c6db -> 60168c1bb7154a9e
+- maps: map-island-villages (worked): pixels 79ae4d2d3ce829a7 -> 2fa0fe1f3114b9c9
+- maps: map-lake-and-roads: svg d9b84a4bdd411ee7 -> 056b54be84775d28
+- maps: map-lake-and-roads: pixels df4f6063a1e1ee4c -> 22edef3ce8aaa5e1
+- maps: map-lake-and-roads (worked): svg 4d1f0b45d37edf18 -> 71d8630864fa7886
+- maps: map-lake-and-roads (worked): pixels dacfae8100346fb3 -> 5380eb84daf7db21
+- maps: map-towns-in-a-box: svg 1b5967cbe2e4d521 -> 68edf95cfc5b852d
+- maps: map-towns-in-a-box (worked): svg a3a53139341c663b -> bd14412cf755ae37
+- maps: map-towns-in-a-box (worked): pixels 1dc951927bb33caa -> 5bf6b35c11087b31
+- maps: map-treasure-island: svg 4292b9708bb86630 -> aeaf7ace76d5a30a
+- maps: map-treasure-island: pixels e8c96f2923885e3f -> 3d3fc717520446da
+- maps: map-treasure-island (worked): svg 68cd4fcd92ed5e1f -> 0fa277b70f010126
+- maps: map-treasure-island (worked): pixels e79dafa2f0d0900e -> 70e32cfc3931f194

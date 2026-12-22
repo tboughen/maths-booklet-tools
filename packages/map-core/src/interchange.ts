@@ -49,6 +49,8 @@ const mapSettings = {
   grid: z.enum(["none", "cm"]).optional(),
   frame: z.boolean().optional(),
   accuracy: core.documentSchema.shape.accuracy.optional(),
+  /** [x, y] cm: prints the accuracy note inside the map, left-aligned there; null puts it back under the map. */
+  accuracyAt: xy.nullable().optional(),
   crosses: core.documentSchema.shape.crosses.optional(),
 };
 export const specSchema = z
@@ -133,6 +135,8 @@ function setMap(e: core.Envelope, s: Partial<Record<keyof typeof mapSettings, un
   if (s.frame !== undefined) d.drawing.border = s.frame as boolean;
   if (s.accuracy !== undefined) d.accuracy = s.accuracy as core.MapDocument["accuracy"];
   if (s.crosses !== undefined) d.crosses = s.crosses as core.MapDocument["crosses"];
+  if (s.accuracyAt === null) delete d.accuracyAt;
+  else if (s.accuracyAt !== undefined) d.accuracyAt = s.accuracyAt as [number, number];
   return core.validate(n);
 }
 

@@ -26,10 +26,14 @@ export const pointInput = z
     label: text(40).optional(),
     labelHidden: z.boolean().optional(),
     labelAt: compass.optional(),
+    /** true prints the label upright (roman) instead of italic, for a word beside italic letters. */
+    upright: z.boolean().optional(),
     mark: core.pointSchema.shape.mark.optional(),
     answer: z.boolean().optional(),
   })
   .strict();
+const arrowInput = z.enum(["none", "start", "end", "both"]);
+const letterInput = z.enum(["above", "left", "right"]);
 export const objectInput = z.discriminatedUnion("type", [
   z
     .object({
@@ -39,6 +43,7 @@ export const objectInput = z.discriminatedUnion("type", [
       to: id,
       extend: z.array(num.min(0).max(30)).length(2).optional(),
       dash: z.boolean().optional(),
+      arrow: arrowInput.optional(),
       ...labelled,
       /** Explicitly writes the measured length into the label, in the scale's units. */
       measure: measure.optional(),
@@ -58,11 +63,11 @@ export const objectInput = z.discriminatedUnion("type", [
       measure: z.boolean().optional(),
     })
     .strict(),
-  z.object({ type: z.literal("north"), ...common, at: id, length: num.optional() }).strict(),
+  z.object({ type: z.literal("north"), ...common, at: id, length: num.optional(), letterAt: letterInput.optional() }).strict(),
   z
     .object({ type: z.literal("bearing"), ...common, from: id, to: id, northLine: z.boolean().optional(), ...labelled, measure: z.boolean().optional() })
     .strict(),
-  z.object({ type: z.literal("polygon"), ...common, points: z.array(id).min(3).max(12), dash: z.boolean().optional() }).strict(),
+  z.object({ type: z.literal("polygon"), ...common, points: z.array(id).min(3).max(12), dash: z.boolean().optional(), fill: z.boolean().optional() }).strict(),
   z
     .object({ type: z.literal("text"), ...common, x: num, y: num, text: text(40), hidden: z.boolean().optional(), italic: z.boolean().optional() })
     .strict(),
@@ -146,6 +151,9 @@ const objectFields = z
     italic: z.boolean(),
     rules: z.array(core.ruleSchema).min(1).max(core.MAX_RULES),
     pattern: z.enum(["solid", "hatch", "cross"]),
+    arrow: arrowInput,
+    letterAt: letterInput,
+    fill: z.boolean(),
     answer: z.boolean(),
   })
   .partial()
@@ -185,6 +193,7 @@ function point(p: PointInput): core.Point {
     y: p.y,
     label: lbl(p.label ?? p.id, p.labelHidden),
     labelAt: p.labelAt ?? "auto",
+    ...(p.upright ? { upright: true as const } : {}),
     mark: p.mark ?? "cross",
     role: role(p.answer),
   };
@@ -199,17 +208,17 @@ function object(d: core.ConstructionDocument, o: ObjectInput): core.Obj {
   const r = role(o.answer);
   switch (o.type) {
     case "segment":
-      return { id: oid, type: "segment", from: o.from, to: o.to, extend: (o.extend as [number, number]) ?? [0, 0], dash: !!o.dash, label: lbl(o.label, o.labelHidden), role: r };
+      return { id: oid, type: "segment", from: o.from, to: o.to, extend: (o.extend as [number, number]) ?? [0, 0], dash: !!o.dash, label: lbl(o.label, o.labelHidden), role: r, ...(o.arrow && o.arrow !== "none" ? { arrow: o.arrow } : {}) };
     case "arc":
       return { id: oid, type: "arc", center: o.center, radius: o.radius, start: o.start, sweep: o.sweep, dash: !!o.dash, role: r };
     case "angle":
       return { id: oid, type: "angle", at: o.at, from: o.from, to: o.to, style: o.style ?? "arc", reflex: !!o.reflex, label: lbl(o.label, o.labelHidden), role: r };
     case "north":
-      return { id: oid, type: "north", at: o.at, length: o.length ?? 2, role: r };
+      return { id: oid, type: "north", at: o.at, length: o.length ?? 2, role: r, ...(o.letterAt && o.letterAt !== "above" ? { letterAt: o.letterAt } : {}) };
     case "bearing":
       return { id: oid, type: "bearing", from: o.from, to: o.to, northLine: o.northLine ?? true, label: lbl(o.label, o.labelHidden), role: r };
     case "polygon":
-      return { id: oid, type: "polygon", points: o.points, dash: !!o.dash, role: r };
+      return { id: oid, type: "polygon", points: o.points, dash: !!o.dash, role: r, ...(o.fill ? { fill: true as const } : {}) };
     case "text":
       return { id: oid, type: "text", x: o.x, y: o.y, label: lbl(o.text, o.hidden), italic: !!o.italic, role: r };
     case "region":
@@ -270,12 +279,12 @@ function setDrawing(e: core.Envelope, s: Partial<Record<keyof typeof drawing, un
   return core.validate(n);
 }
 const APPLIES: Record<core.Obj["type"], string[]> = {
-  segment: ["from", "to", "extend", "dash", "label", "labelHidden", "answer"],
+  segment: ["from", "to", "extend", "dash", "arrow", "label", "labelHidden", "answer"],
   arc: ["center", "radius", "start", "sweep", "dash", "answer"],
   angle: ["at", "from", "to", "style", "reflex", "label", "labelHidden", "answer"],
-  north: ["at", "length", "answer"],
+  north: ["at", "length", "letterAt", "answer"],
   bearing: ["from", "to", "northLine", "label", "labelHidden", "answer"],
-  polygon: ["points", "dash", "answer"],
+  polygon: ["points", "dash", "fill", "answer"],
   text: ["x", "y", "text", "hidden", "italic", "answer"],
   region: ["rules", "pattern", "answer"],
 };
@@ -290,6 +299,8 @@ function setObject(e: core.Envelope, oid: string, fields: z.infer<typeof objectF
     if (k === "answer") continue;
     else if (k === "label" || k === "text") (o as { label: core.Label }).label.text = v as string;
     else if (k === "labelHidden" || k === "hidden") (o as { label: core.Label }).label.show = v ? "hidden" : "show";
+    // The plain states (no arrow, N above, no fill) are saved by leaving the field out.
+    else if ((k === "arrow" && v === "none") || (k === "letterAt" && v === "above") || (k === "fill" && !v)) delete o[k];
     else o[k] = v;
   }
   // Roles go through setRole so what is drawn from this object (or what it is drawn from) follows.
@@ -316,6 +327,10 @@ function setPoint(e: core.Envelope, pid: string, f: Partial<PointInput>) {
   if (f.label !== undefined) p.label.text = f.label;
   if (f.labelHidden !== undefined) p.label.show = f.labelHidden ? "hidden" : "show";
   if (f.labelAt !== undefined) p.labelAt = f.labelAt;
+  if (f.upright !== undefined) {
+    if (f.upright) p.upright = true;
+    else delete p.upright;
+  }
   if (f.mark !== undefined) p.mark = f.mark;
   if (f.answer !== undefined) return core.setRole(n, [pid], f.answer ? "answer" : "given");
   return core.validate(n);

@@ -225,4 +225,42 @@ describe("3D solids connector adapter", () => {
     // A horizontal diameter arrow close to its line is fine.
     expect(c.warnings(ex("cone-hemisphere")).join(" ")).not.toMatch(/slanting/);
   });
+
+  it("draws up to 8 solids, shades a sphere grey and prints bold letters centred on free points", () => {
+    const e = c.blank();
+    const d = e.document;
+    d.solids = Array.from({ length: 8 }, (_, i) => ({ id: "abcdefgh"[i], type: "sphere" as const, at: { x: i * 25 - 90, y: 0, z: 0 }, r: 8, equator: false, ...(i === 0 ? { shade: true as const } : {}) }));
+    d.points = [{ id: "la", place: { type: "at", x: -90, y: -14, z: 0 }, show: "none" }];
+    d.names = [{ id: "la", text: "A", bold: true, side: "centre" }];
+    const v = c.validate(e);
+    const svg = c.renderSvg(v);
+    expect(svg.match(/fill="#bfbfbf"/g)).toHaveLength(1);
+    expect(svg).toMatch(/font-weight="bold" fill="black">A</);
+    const g = c.layout(v);
+    const p = g.geometry.screen.get("la")!;
+    expect(g.names[0].centre).toEqual(p);
+    d.solids.push({ ...d.solids[1], id: "i" } as c.Solid);
+    expect(() => c.validate(e)).toThrow();
+  });
+
+  it("puts a name on the side asked for when there is room", () => {
+    const e = c.create();
+    e.document.names = [{ id: "p2", text: "B", side: "below" }];
+    const g = c.layout(c.validate(e));
+    const at = g.geometry.screen.get("p2")!;
+    expect(Math.abs(g.names[0].centre.x - at.x)).toBeLessThan(1e-6);
+    expect(g.names[0].centre.y).toBeLessThan(at.y);
+  });
+
+  it("draws a hollow solid all dashed and leaves documents without the new fields unchanged", () => {
+    const e = c.create();
+    const before = c.renderSvg(e);
+    expect(before).not.toContain("#bfbfbf");
+    e.document.solids.push({ id: "h", type: "cylinder", at: { x: 20, y: 10, z: -25 }, r: 5, h: 20, axis: "z", hollow: true });
+    const g = c.geometry(c.validate(e).document);
+    const own = g.pieces.slice(12); // after the cuboid's 12 edges
+    expect(g.pieces.filter((x) => x.hidden).length).toBeGreaterThan(3);
+    expect(own.every((x) => x.hidden)).toBe(true);
+  });
 });
+
