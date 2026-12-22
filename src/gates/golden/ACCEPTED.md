@@ -1264,3 +1264,20 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - geometry figures: figures-plain-vectors-oabc (worked): added
 - geometry figures: figures-vector-parallelogram: added
 - geometry figures: figures-vector-parallelogram (worked): added
+
+## 2026-12-22: Exam parity: closed part squares in pictograms; cone-sculpture slant-height arrow 8 mm from its edge
+
+- 3D solids: solids-cone-sculpture: json 4118530d46bfbb51 -> b1e3eb5dce738bed
+- 3D solids: solids-cone-sculpture: svg 36649a263e436fdc -> 5f44b69b28e6ae5c
+- 3D solids: solids-cone-sculpture: mm 72x114.3 -> 72x115.2
+- 3D solids: solids-cone-sculpture: png600 1701x2700 -> 1701x2721
+- 3D solids: solids-cone-sculpture: pixels ca19400314674626 -> 36c13faf53ffc2cd
+- 3D solids: solids-cone-sculpture (worked): json 4118530d46bfbb51 -> b1e3eb5dce738bed
+- 3D solids: solids-cone-sculpture (worked): svg 36649a263e436fdc -> 5f44b69b28e6ae5c
+- 3D solids: solids-cone-sculpture (worked): mm 72x114.3 -> 72x115.2
+- 3D solids: solids-cone-sculpture (worked): png600 1701x2700 -> 1701x2721
+- 3D solids: solids-cone-sculpture (worked): pixels ca19400314674626 -> 36c13faf53ffc2cd
+- charts: chart-pictogram-pictures: svg a98a8b00bfe225f0 -> 553c1ba23690c271
+- charts: chart-pictogram-pictures: pixels 633e6a1ee5958d3e -> 3730574fdbd80886
+- charts: chart-pictogram-pictures (worked): svg 1e2f3add5421580a -> 6ad9410fe1fbfcca
+- charts: chart-pictogram-pictures (worked): pixels cc641a11718967a5 -> 56fefc8e246173a5

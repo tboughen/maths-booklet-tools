@@ -2008,6 +2008,9 @@
                         "y",
                         "z"
                       ]
+                    },
+                    "down": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -2341,6 +2344,14 @@
                   "enum": [
                     "beside",
                     "arrow"
+                  ]
+                },
+                "heads": {
+                  "type": "string",
+                  "enum": [
+                    "both",
+                    "a",
+                    "b"
                   ]
                 },
                 "offset": {
@@ -3657,6 +3668,12 @@
               "fine"
             ]
           },
+          "verticalGrid": {
+            "type": "boolean"
+          },
+          "boldTitles": {
+            "type": "boolean"
+          },
           "key": {
             "type": "boolean"
           },
@@ -3693,6 +3710,28 @@
                   "name-percent",
                   "none"
                 ]
+              },
+              "angleMarks": {
+                "maxItems": 12,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "category": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 11
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 8
+                    }
+                  },
+                  "required": [
+                    "category"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -3708,7 +3747,8 @@
                 "type": "string",
                 "enum": [
                   "circle",
-                  "square"
+                  "square",
+                  "grid"
                 ]
               },
               "symbolMm": {
@@ -3740,6 +3780,9 @@
               "unit": {
                 "type": "string",
                 "maxLength": 24
+              },
+              "emptyKey": {
+                "type": "boolean"
               }
             },
             "required": [
@@ -17918,6 +17961,29 @@
             "enum": [
               "grey",
               "colour"
+            ]
+          },
+          "boxAspect": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 2.5
+          },
+          "outsidePlace": {
+            "type": "string",
+            "enum": [
+              "bottom",
+              "bottom-left",
+              "bottom-right",
+              "top-right",
+              "left",
+              "right"
+            ]
+          },
+          "thirdLabel": {
+            "type": "string",
+            "enum": [
+              "side",
+              "bottom"
             ]
           }
         },

@@ -17,18 +17,18 @@
    "pixels": "38130a46d3279f27"
   },
   "3D solids: solids-cone-sculpture": {
-   "json": "4118530d46bfbb51",
-   "svg": "36649a263e436fdc",
-   "mm": "72x114.3",
-   "png600": "1701x2700",
-   "pixels": "ca19400314674626"
+   "json": "b1e3eb5dce738bed",
+   "svg": "5f44b69b28e6ae5c",
+   "mm": "72x115.2",
+   "png600": "1701x2721",
+   "pixels": "36c13faf53ffc2cd"
   },
   "3D solids: solids-cone-sculpture (worked)": {
-   "json": "4118530d46bfbb51",
-   "svg": "36649a263e436fdc",
-   "mm": "72x114.3",
-   "png600": "1701x2700",
-   "pixels": "ca19400314674626"
+   "json": "b1e3eb5dce738bed",
+   "svg": "5f44b69b28e6ae5c",
+   "mm": "72x115.2",
+   "png600": "1701x2721",
+   "pixels": "36c13faf53ffc2cd"
   },
   "3D solids: solids-cuboid-diagonal": {
    "json": "5d11b3c7298423c7",
@@ -1642,17 +1642,17 @@
   },
   "charts: chart-pictogram-pictures": {
    "json": "643e48944e9c0cdb",
-   "svg": "a98a8b00bfe225f0",
+   "svg": "553c1ba23690c271",
    "mm": "145.9x60",
    "png600": "3446x1417",
-   "pixels": "633e6a1ee5958d3e"
+   "pixels": "3730574fdbd80886"
   },
   "charts: chart-pictogram-pictures (worked)": {
    "json": "4294c1f1ffd65b91",
-   "svg": "1e2f3add5421580a",
+   "svg": "6ad9410fe1fbfcca",
    "mm": "145.9x60",
    "png600": "3446x1417",
-   "pixels": "cc641a11718967a5"
+   "pixels": "56fefc8e246173a5"
   },
   "charts: chart-pie-complete": {
    "json": "afefc206d2a7a4bd",
