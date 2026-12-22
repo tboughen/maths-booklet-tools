@@ -99,7 +99,8 @@ export const envelopeSchema = z
     document: z
       .object({
         kind: z.enum(kinds),
-        categories: z.array(plain(16)).min(1).max(MAX_CATEGORIES),
+        /** At most 16 characters; a pie chart's sector names may have up to 32, printed on two lines. */
+        categories: z.array(plain(32)).min(1).max(MAX_CATEGORIES),
         series: z.array(seriesSchema).min(1).max(MAX_SERIES),
         axis: z
           .object({
@@ -194,7 +195,7 @@ export function validate(input: unknown): Envelope {
     const path = parsed.error.issues[0]?.path ?? [];
     if (path.includes("categories"))
       throw withFields(Error(
-        `Use 1 to ${MAX_CATEGORIES} category labels of at most 16 characters, without markup.`,
+        `Use 1 to ${MAX_CATEGORIES} category labels of at most 16 characters (32 for pie chart sectors), without markup.`,
       ), parsed.error);
     if (path.includes("name"))
       throw withFields(Error("Use data set names of at most 24 characters, without markup."), parsed.error);
@@ -225,6 +226,8 @@ export function validate(input: unknown): Envelope {
     throw withFields(Error("This is not a supported chart file (version 1 is supported)."), parsed.error);
   }
   const e = parsed.data;
+  if (e.document.kind !== "pie" && e.document.categories.some((c) => c.length > 16))
+    throw Error("Use category labels of at most 16 characters. Only a pie chart's sector names may be longer (up to 32, printed on two lines).");
   if (e.document.series.some((s) => s.values.length !== e.document.categories.length))
     throw Error("Each data set needs exactly one value for every category.");
   return e;

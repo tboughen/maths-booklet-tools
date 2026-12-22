@@ -29,11 +29,18 @@ export const pieSchema = z
           .object({
             category: z.number().int().min(0).max(11),
             label: z.string().max(8).refine((t) => ![...t].some((c) => c.charCodeAt(0) < 32 || c === "<" || c === ">"), "Use ordinary text without markup.").optional(),
+            /** false prints the angle without its arc (N19). Absent means the arc prints. */
+            arc: z.boolean().optional(),
+            /** A right-angle square at the centre instead of the arc and angle, for a 90° sector (N17 2F Q5). */
+            right: z.boolean().optional(),
           })
           .strict(),
       )
       .max(12)
       .optional(),
+    /** Where the first sector starts, in whole degrees clockwise from 12 o'clock (N25 3F Q6). The
+     * starting radius is drawn there. Absent means 0, straight up. */
+    startAngle: z.number().int().min(0).max(359).optional(),
   })
   .strict();
 export type PieSettings = z.infer<typeof pieSchema>;

@@ -143,7 +143,7 @@ export const createSchema = z
         example: z.enum(exampleNames).optional(),
         worked: z.boolean().optional(),
         kind: z.enum(core.kinds).optional(),
-        categories: z.array(z.string().max(16)).min(1).max(core.MAX_CATEGORIES).optional(),
+        categories: z.array(z.string().max(32)).min(1).max(core.MAX_CATEGORIES).optional(),
         series: z.array(seriesSpec).min(1).max(core.MAX_SERIES).optional(),
         axis: axis.optional(),
         presentation: presentation.optional(),
@@ -165,8 +165,8 @@ export const operationSchema = z.discriminatedUnion("op", [
       hidden: z.boolean().optional(),
     })
     .strict(),
-  z.object({ op: z.literal("set_category"), category: index, label: z.string().max(16) }).strict(),
-  z.object({ op: z.literal("add_category"), label: z.string().max(16).optional() }).strict(),
+  z.object({ op: z.literal("set_category"), category: index, label: z.string().max(32) }).strict(),
+  z.object({ op: z.literal("add_category"), label: z.string().max(32).optional() }).strict(),
   z.object({ op: z.literal("remove_category"), category: index }).strict(),
   z
     .object({ op: z.literal("add_series"), name: z.string().max(24), fill: z.enum(core.fills).optional() })
