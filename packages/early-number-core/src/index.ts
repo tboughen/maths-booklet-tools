@@ -4,7 +4,7 @@
  *
  * - Ten frames: a five frame, a ten frame or a double ten frame, each cell empty, a counter in the first
  *   colour, a counter in the second colour (for bonds) or a hidden answer counter (an empty cell for pupils).
- * - Counters and objects: up to 20 counters, cubes, stars, balls or pencils, in a row, in rows of ten in
+ * - Counters and objects: up to 20 counters, cubes, stars, balls, pencils, apples, cups, trees, cars or people, in a row, in rows of ten in
  *   groups of five, or scattered; in a box or not; a ring round the first few. Hidden answer objects leave
  *   room for pupils to draw them and print only on the answers copy.
  * - Part-whole models: the whole on top and two or three parts below, each a number, a blank or a hidden answer.
