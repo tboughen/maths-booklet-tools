@@ -21,7 +21,9 @@ export function performanceFor(question: BankListQuestion, count = paperCounts[q
   const measured = scores[`${question.paperId}/${question.number}`];
   if (measured && measured.marks === question.marks) return {kind: "measured", percentage: measured.percentage};
   if (!Number.isInteger(count) || count < 1 || question.number < 1 || question.number > count) return undefined;
-  const percentage = estimatePercentage(count === 1 ? .5 : (question.number-1)/(count-1), data.curves[question.tier]);
+  const curve = (data.curves as Record<string, {position: number; percentage: number}[] | undefined>)[question.tier];
+  if (!curve) return undefined; // no Pearson curve for a post-16 tier
+  const percentage = estimatePercentage(count === 1 ? .5 : (question.number-1)/(count-1), curve);
   return percentage === undefined ? undefined : {kind: "estimated", percentage};
 }
 
@@ -31,7 +33,8 @@ export function withPerformance<C extends BankCatalogue<BankListQuestion>>(catal
 }
 
 export function compareAccessibility(a: BankListQuestion, b: BankListQuestion): number {
-  if (a.tier !== b.tier) return a.tier === "F" ? -1 : 1;
+  // GCSE: Foundation first. Post-16 tiers (A level, AS) carry no order of their own, so their questions keep paper order.
+  if (a.tier !== b.tier && (a.tier === "F" || b.tier === "F")) return a.tier === "F" ? -1 : 1;
   const first = a.performance?.percentage, second = b.performance?.percentage;
   if (first === undefined && second !== undefined) return 1;
   if (first !== undefined && second === undefined) return -1;

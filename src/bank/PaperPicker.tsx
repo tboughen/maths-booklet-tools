@@ -15,7 +15,7 @@ export function PaperPicker({catalogue, current, onOpen, label = "Open a paper",
   const [shown, setShown] = useState<string | undefined>(undefined);
   useEffect(() => {
     const open = papers.find(p => p.id === current);
-    if (open) {setSet(open.set); setPaper(open.paper); setTier(open.tier); if (open.elc) setElcId(open.id); setShown(open.id);}
+    if (open) {setSet(open.set); setPaper(open.paper); setTier(open.tier === "H" ? "H" : "F"); if (open.elc) setElcId(open.id); setShown(open.id);}
     else if (shown && !current) {setSet(""); setShown(undefined);}
   }, [papers, current, shown]);
   const elcPapers = papers.filter(p => p.elc && p.set === set);

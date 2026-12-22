@@ -7,6 +7,12 @@ import { emptyDraft, hasDraftIntent, type PaperDraft } from "./paper-builder";
  * loads, exactly as a draft kept in memory is. "Clear paper" removes it.
  */
 export const PAPER_STORAGE_KEY = copyStorageKey("mathsdock:paper-draft:v1");
+/**
+ * Each post-16 qualification (qualifications.ts) keeps its own paper, so A level questions never join a GCSE paper
+ * and switching qualification never loses either. GCSE (no id) keeps the key it always had.
+ */
+export const paperStorageKey = (qualification?: string): string =>
+  qualification ? copyStorageKey(`mathsdock:paper-draft:${qualification}:v1`) : PAPER_STORAGE_KEY;
 
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(v => typeof v === "string");
 
@@ -22,19 +28,19 @@ export function parsePaperDraft(value: unknown): PaperDraft | null {
   return draft;
 }
 
-export function loadPaperDraft(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): PaperDraft {
+export function loadPaperDraft(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage, key = PAPER_STORAGE_KEY): PaperDraft {
   try {
-    const saved = storage?.getItem(PAPER_STORAGE_KEY);
+    const saved = storage?.getItem(key);
     return (saved && parsePaperDraft(JSON.parse(saved))) || emptyDraft();
   } catch {
     return emptyDraft();
   }
 }
 
-export function savePaperDraft(draft: PaperDraft, storage: Pick<Storage, "setItem" | "removeItem"> | undefined = globalThis.localStorage): void {
+export function savePaperDraft(draft: PaperDraft, storage: Pick<Storage, "setItem" | "removeItem"> | undefined = globalThis.localStorage, key = PAPER_STORAGE_KEY): void {
   try {
-    if (!hasDraftIntent(draft) && !draft.excluded.length) storage?.removeItem(PAPER_STORAGE_KEY);
-    else storage?.setItem(PAPER_STORAGE_KEY, JSON.stringify({ schema: 1, ...draft }));
+    if (!hasDraftIntent(draft) && !draft.excluded.length) storage?.removeItem(key);
+    else storage?.setItem(key, JSON.stringify({ schema: 1, ...draft }));
   } catch {
     // Storage can be full or blocked (private windows); the paper still works for this visit.
   }
