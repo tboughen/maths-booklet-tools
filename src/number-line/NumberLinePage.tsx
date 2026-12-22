@@ -27,7 +27,8 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote } from "../site/pupilSpaces";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -61,16 +62,17 @@ import {
   type Operation,
   type Secondary,
   type LineDocument,
+  revealedAnswers,
 } from "../../packages/number-line-core/src";
 import { EditorToolbar } from "../site/EditorToolbar";
 import { PageHeading, Panel } from "../site/PageHeading";
 import { RatioDialog as ResourceDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
-import { copyWord, downloadImage, printPng } from "./export";
+import { copyWord, downloadBoth, downloadImage, printPng } from "./export";
 import "./number-line.css";
 import "../site/settings-kit.css";
 import { nearestTick, TAP_REACH } from "./hitTest";
-import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, operationLabel } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, operationLabel } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 const STORAGE = copyStorageKey("maths-booklet-tools:number-line:v1");
 /** A new number line starts from the house style's lines (U111); its text is always 11 pt. */
@@ -499,6 +501,16 @@ export default function NumberLinePage({
   const numbered = ticks(d).filter((v) => labelled(d, v)),
     secondNumbered = d.secondary ? secondaryTicks(d).filter((_, i) => labelled(d, ticks(d)[i])) : [],
     nlSpaces = numbered.filter((v) => tickSees(v) === "hidden").length + secondNumbered.filter((v) => secondarySees(v) === "hidden").length;
+  // The status line also counts a hidden solution and a hidden saved answer: the answers copy shows both.
+  const nlHidden = (() => {
+    try {
+      const r = revealedAnswers(history.present);
+      return (r.solution ? 1 : 0) + (r.answer ? 1 : 0);
+    } catch {
+      return 0;
+    }
+  })();
+  const nlTally = { spaces: nlSpaces + nlHidden, answered: nlSpaces + nlHidden };
   function toggleTick(v: string) {
     setTickSees([v], togglePupilSpace(tickSees(v)), `tick ${v}`);
   }
@@ -851,9 +863,12 @@ export default function NumberLinePage({
                   examples={numberLineGallery}
                   active={active}
                   disabled={blocked || !!pending}
-                  onUse={(resource, title) =>
-                    replacement(resource, `Open ${title}?`)
-                  }
+                  onUse={(resource, title) => {
+                    // Loads at once; the toolbar's notice offers Undo (USE-55).
+                    if (blocked) return;
+                    commit(resource, exampleStep(title));
+                    setSelection(null);
+                  }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -865,7 +880,11 @@ export default function NumberLinePage({
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replacement(fresh(), "Reset this number line?")}
+              onReset={() => {
+                if (blocked) return;
+                commit(fresh(), stepName("Reset this number line?"));
+                setSelection(null);
+              }}
               resetDisabled={blocked}
               exportDisabled={blocked}
               busy={busy}
@@ -919,6 +938,14 @@ export default function NumberLinePage({
                   disabled: blocked,
                   success: "PDF download started.",
                 },
+                // Answer-line ticks print their values in red; a hidden solution and saved answer show too.
+                answers: {
+                  note: answersCopyNote(nlTally),
+                  svg: { action: () => downloadImage(history.present, "svg", true), disabled: blocked, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(history.present, "png", true), disabled: blocked, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(history.present, "pdf", true), disabled: blocked, success: "Answers PDF download started." },
+                },
+                both: { action: () => downloadBoth(history.present), disabled: blocked, success: "Pupil and answers ZIP download started." },
                 save: {
                   action: () =>
                     downloadBlob(
@@ -1140,7 +1167,7 @@ export default function NumberLinePage({
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={m.widthCm} height={m.heightCm} />}
+              size={<CopyStatus teacher={false} count={nlTally} width={m.widthCm} height={m.heightCm} />}
               status={message}
               hint={
                 <EditorHint

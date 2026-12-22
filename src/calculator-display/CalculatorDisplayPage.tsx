@@ -64,7 +64,8 @@ import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
 import { Calculator, Eye, Keyboard, Ruler } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:calculator-display:v1");
-const STATE_NAMES: Record<State, string> = { shown: "Shown", hidden: "Pupils fill it (answer saved)", blank: "Blank for pupils (nothing saved)" };
+// One wording for what pupils see in every tool (NUM-24): Show and Pupil space, saying whether an answer is saved.
+const STATE_NAMES: Record<State, string> = { shown: "Show", hidden: "Pupil space (answer saved)", blank: "Pupil space (no answer)" };
 const FORMAT_NAMES: Record<Format, string> = { standard: "Standard form (3.2 × 10⁵)", decimal: "Decimal (320000)", e: "E notation (3.2E5)" };
 const WIDTHS = [40, 50, 60, 70, 80, 90, 100, 120];
 const isMinus = (s: string) => s.replace(/−/g, "-");
@@ -369,7 +370,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
   const sequence = d.keys.every((k) => k.key !== "") ? d.keys.map((k) => k.key).join(" ") : "";
   const stateSelect = (id: string, state: State, allowBlank = true) => (
     <label>
-      Pupils see
+      What pupils see
       <select aria-label={`${partName(id)}: pupils see`} value={state} disabled={blocked} onChange={(ev) => setState(id, ev.target.value as State)}>
         {(["shown", "hidden", ...(allowBlank ? ["blank"] : [])] as State[]).map((s) => (
           <option key={s} value={s}>
@@ -489,7 +490,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
             </select>
           </label>
           <label>
-            Pupils see
+            What pupils see
             <select
               aria-label={`Key ${j + 1}: pupils see`}
               value={k.state}
@@ -610,7 +611,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                       const found = parts.find((x) => x.id === h.id);
                       if (!found) return null;
                       const shownText = found.id.startsWith("key") && found.part.text ? keyText(found.part.text as KeyId) : found.part.text;
-                      const words = `${found.name}${shownText ? ` ${shownText}` : ""}: ${found.part.state === "shown" ? "shown" : found.part.state === "hidden" ? "pupils fill it" : "blank"}`;
+                      const words = `${found.name}${shownText ? ` ${shownText}` : ""}: ${found.part.state === "shown" ? "shown" : found.part.state === "hidden" ? "pupil space" : "pupil space, no answer"}`;
                       return (
                         <button
                           key={h.id}
@@ -656,7 +657,7 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                 icon={Eye}
                 defaultOpen
                 summary={hidden === 0 ? "Everything shows" : `${hidden} part${hidden === 1 ? "" : "s"} for pupils`}
-                help={<p className="pt-note">A part for pupils prints as a dashed box. "Pupils fill it" saves the answer, printed in red only on the answers copy; "Blank" saves nothing. A shown 0 is a value.</p>}
+                help={<p className="pt-note">A part for pupils prints as a dashed box. "Pupil space (answer saved)" prints the answer in red only on the answers copy; "Pupil space (no answer)" saves nothing. A shown 0 is a value.</p>}
               >
                 {parts.map((x) => (
                   <div key={x.id} className="pt-fields">

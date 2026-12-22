@@ -17,7 +17,7 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
@@ -73,7 +73,7 @@ import { Box, Eye, Paintbrush, Printer, Tag } from "lucide-react";
 import { CuboidField as Field, type FieldHandle } from "./CuboidField";
 import "./cuboid.css";
 import "../site/settings-kit.css";
-import { createHistory, handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { createHistory, handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 const STORAGE = copyStorageKey("maths-booklet-tools:cuboids:v1");
 /** A new drawing starts from the house style's lines (U111); its text is always 11 pt. */
@@ -503,9 +503,13 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                   examples={cuboidGallery}
                   active={active}
                   disabled={blocked || !!pending}
-                  onUse={(resource, title) =>
-                    replacement(resource, `Open ${title}?`)
-                  }
+                  onUse={(resource, title) => {
+                    // Loads at once; the toolbar's notice offers Undo (USE-55).
+                    if (blocked) return;
+                    commit(resource, exampleStep(title));
+                    setSelected(resource.document.shapes[0].id);
+                    closeEditor();
+                  }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -517,7 +521,13 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replacement(newDocument(), "Reset these cuboids?")}
+              onReset={() => {
+                if (blocked) return;
+                const fresh = newDocument();
+                commit(fresh, stepName("Reset these cuboids?"));
+                setSelected(fresh.document.shapes[0].id);
+                closeEditor();
+              }}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -564,6 +574,13 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                   action: () => downloadImage(e, "pdf"),
                   disabled: blocked || !!issue,
                   success: "PDF download started.",
+                },
+                // No answers copy of its own yet: the menu offers the same three choices and says it matches.
+                answers: {
+                  note: "Cuboids keeps no separate answers yet, so it matches the pupil copy.",
+                  svg: { action: () => downloadImage(e, "svg"), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png"), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf"), disabled: blocked || !!issue, success: "Answers PDF download started." },
                 },
                 save: {
                   action: () => downloadEditable(e),
@@ -665,7 +682,11 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
               onZoom={setZoom}
               scale={fitted.scale}
               size={
-                <ResourceSize
+                <CopyStatus
+                  teacher={false}
+                  // Every answer line on every cuboid. Cuboids prints no answers copy of its own yet, so none is "saved".
+                  count={{ spaces: e.document.shapes.reduce((n, sh) => n + Object.values(sh.labels).filter((l) => l.mode === "blank").length, 0), answered: 0 }}
+                  noAnswerModel="the answers copy matches the pupil copy"
                   width={cropSize.key === cropKey ? cropSize.width : undefined}
                   height={cropSize.key === cropKey ? cropSize.height : undefined}
                   pending={

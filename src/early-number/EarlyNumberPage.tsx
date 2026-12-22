@@ -104,7 +104,8 @@ const CELL_WORDS: Record<CellCode, string> = { ".": "empty", a: "first colour co
 const SQUARE_NEXT: Record<SquareState, SquareState> = { show: "blank", blank: "hidden", hidden: "show" };
 const SQUARE_WORDS: Record<SquareState, string> = { show: "shown", blank: "blank", hidden: "hidden answer" };
 const PART_NEXT: Record<CardPart, CardPart> = { show: "blank", blank: "hidden", hidden: "show", omit: "show" };
-const PART_WORDS: Record<CardPart, string> = { show: "Shown", blank: "Blank for pupils", hidden: "Hidden answer", omit: "Left out" };
+// One wording for what pupils see in every tool (NUM-24): Show, Pupil space, Leave out. A blank is a pupil space with no answer.
+const PART_WORDS: Record<CardPart, string> = { show: "Show", blank: "Pupil space, no answer", hidden: "Pupil space", omit: "Leave out" };
 const ADD: { type: ItemType; name: string }[] = [
   { type: "frame", name: "Ten frame" },
   { type: "objects", name: "Counters or objects" },
@@ -1135,18 +1136,18 @@ export default function EarlyNumberPage({ active = true }: { active?: boolean })
                         />
                       </label>
                       <label>
-                        Label prints
+                        What pupils see
                         <select
                           aria-label={`Item ${LETTERS[k]}: label prints`}
                           value={item.label.show}
                           disabled={blocked}
                           onChange={(ev) => setVisibility({ itemId: item.id, slot: "label" }, ev.target.value as Visibility)}
                         >
-                          <option value="show">{item.label.text ? "Shown" : "As a blank"}</option>
+                          <option value="show">{item.label.text ? "Show" : "Show (a blank line)"}</option>
                           <option value="hidden" disabled={!item.label.text}>
-                            As a hidden answer
+                            Pupil space
                           </option>
-                          <option value="omit">Not at all</option>
+                          <option value="omit">Leave out</option>
                         </select>
                       </label>
                     </div>
