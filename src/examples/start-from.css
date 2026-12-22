@@ -1,0 +1,111 @@
+/* "Start from" strip (campaign change 3): real example pictures under the toolbar. Screen only. */
+.start-from {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 8px 40px 8px 16px;
+  border-bottom: 1px solid var(--line, #d9dee5);
+  background: #f7f9fb;
+}
+.start-from-lead {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 150px;
+  flex: none;
+  font-size: 12px;
+  color: #4a5563;
+  line-height: 1.35;
+}
+.start-from-lead strong {
+  font-size: 14px;
+  color: #173c65;
+}
+.start-from-list {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  min-width: 0;
+}
+.start-from-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 132px;
+  height: 100%;
+  min-height: 92px;
+  padding: 5px;
+  border: 1px solid #d9dee5;
+  border-radius: 8px;
+  background: #fff;
+  color: #1f2933;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.start-from-card:hover:not(:disabled) {
+  border-color: #173c65;
+}
+.start-from-card[aria-current="true"] {
+  border: 2px solid #1d6fe0;
+  padding: 4px;
+}
+.start-from-card[aria-current="true"] span {
+  color: #1d4f9c;
+}
+.start-from-card img {
+  width: 120px;
+  height: 56px;
+  object-fit: contain;
+  background: #fff;
+}
+.start-from-all {
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  border-style: dashed;
+  color: #1d4f9c;
+  font-weight: 600;
+}
+.start-from-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #4a5563;
+  cursor: pointer;
+}
+.start-from--folded {
+  display: block;
+  padding: 2px 16px;
+}
+.start-from-unfold {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #1d4f9c;
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (max-height: 800px) {
+  .start-from-card { min-height: 76px; width: 112px; }
+  .start-from-card img { width: 100px; height: 42px; }
+  .start-from-lead span { display: none; }
+  .start-from-lead { width: auto; }
+}

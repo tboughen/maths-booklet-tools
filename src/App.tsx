@@ -1,6 +1,7 @@
 import type { MenuKind } from "./site/EditorDownloadMenu";
 import { ExampleGallery, ReturnToDiagram } from "./examples/ExampleGallery";
 import { graphGallery } from "./examples/galleryCatalogue";
+import { StartFromStrip } from "./examples/StartFromStrip";
 import { EditorFoot } from "./site/EditorFoot";
 import { EditorHint } from "./site/EditorHint";
 import { ResourceSaveStatus } from "./site/ResourceSaveStatus";
@@ -19,7 +20,7 @@ import { getExportMetrics } from "./export/svg";
 import { RatioDialog } from "./ratio-table/RatioDialog";
 import { renderDiagramPng } from "./export/png";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Eye, X } from "lucide-react";
+import { Check, Eye, SlidersHorizontal, X } from "lucide-react";
 import { OptionsBox } from "./site/OptionsBox";
 import { VisibilitySwitch } from "./site/VisibilitySwitch";
 import { PupilSpaceHint } from "./site/LabelTargets";
@@ -70,7 +71,7 @@ import {
   downloadDiagramPng,
   downloadDiagramSvg,
 } from "./export/clipboard";
-import { LAST_GOOD_NOTE, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName } from "./editor-kit";
+import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName } from "./editor-kit";
 
 
 interface ToastState {
@@ -86,8 +87,25 @@ function sameDocument(
   return JSON.stringify(first) === JSON.stringify(second);
 }
 
+/** The plain example a first visit opens on (campaign change 3), and the Start from strip's pictures. */
+const FIRST_EXAMPLE = "graph-plain-straight-line";
+const START_FROM = [FIRST_EXAMPLE, "graph-plain-axes", "graph-plain-first-quadrant", "graph-plain-two-lines", "graph-plain-shape", "graph-plain-region"];
+function exampleGraph(id: string): GraphDocument | null {
+  const example = graphGallery.find((e) => e.id === id);
+  return example ? { ...example.make(false), selectedObjectId: null } : null;
+}
+
 export default function App({ active = true }: { active?: boolean }) {
-  const [startup] = useState(() => loadDiagramRecovery(newBrowserGraph));
+  const [opened] = useState({ example: null as string | null });
+  const [startup] = useState(() =>
+    loadDiagramRecovery(() => {
+      // Nothing saved on this device: open on a finished plain example rather than blank axes.
+      const first = exampleGraph(FIRST_EXAMPLE);
+      if (!first) return newBrowserGraph();
+      opened.example = FIRST_EXAMPLE;
+      return first;
+    }),
+  );
   const [recoveryConflict, setRecoveryConflict] = useState(startup.conflict);
   const [recoveryReason, setRecoveryReason] = useState(
     "A saved graph could not be read by this version. Its original data will be kept as a recovery copy. Continue with the last readable graph?",
@@ -169,6 +187,9 @@ export default function App({ active = true }: { active?: boolean }) {
     if (!locked()) action();
   };
   const document = history.present;
+  // The Start from strip ticks the example showing until the teacher changes it.
+  const [startedFrom, setStartedFrom] = useState(() => ({ id: opened.example, document: startup.document }));
+  const nowExample = startedFrom.id && sameDocument({ ...document, selectedObjectId: null }, { ...startedFrom.document, selectedObjectId: null }) ? startedFrom.id : null;
   const exportMetrics = getExportMetrics(document);
   const selectedObject = getSelectedObject(document);
   const editingObject = editingEquationId
@@ -769,12 +790,22 @@ export default function App({ active = true }: { active?: boolean }) {
             />
             {titleNote.dialog}
             {worked.dialog}
-            {drafts.pending && (
-              <p className="graph-pending-note" role="status">
-                {LAST_GOOD_NOTE}
-              </p>
-            )}
             {/* A press on the graph moves the box to the object pressed rather than closing it (the stage is an options anchor). */}
+              <StartFromStrip
+                tool="graph"
+                examples={graphGallery}
+                ids={START_FROM}
+                current={nowExample}
+                disabled={blocked}
+                onUse={(resource, _title, id) => {
+                  const next = { ...resource, selectedObjectId: null };
+                  commit(next, "use example");
+                  setStartedFrom({ id, document: next });
+                  setTool("select");
+                  setEquationOpen(false);
+                  setEditingEquationId(null);
+                }}
+              />
               <GraphCanvas
                 zoom={previewZoom}
                 onScale={setViewScale}
@@ -913,6 +944,7 @@ export default function App({ active = true }: { active?: boolean }) {
             )}
             <fieldset className="graph-control-group" disabled={blocked}>
               <GraphTools
+                part="main"
                 tool={tool}
                 onToolChange={(next) => {
                   if (locked()) return;
@@ -943,9 +975,28 @@ export default function App({ active = true }: { active?: boolean }) {
                 act(() => commit(setAxisScale(document, axis, value)))
               }
             />
-            <section className="panel-card">
-              <details>
-                <summary>Print settings</summary>
+            {/* Everything else, folded under one line (campaign change 3). */}
+            <FoldCard
+              tool="graph"
+              title="More options"
+              icon={SlidersHorizontal}
+              summary="Shapes, regions, curves, circles, reading lines · graph font"
+            >
+              <fieldset className="graph-control-group" disabled={blocked}>
+                <GraphTools
+                  part="more"
+                  tool={tool}
+                  onToolChange={() => {}}
+                  onEquation={() => openEquationEditor()}
+                  onShape={addShape}
+                  onRegion={addRegion}
+                  onCurve={addCurve}
+                  onReading={addReading}
+                  onCircle={addCircle}
+                  onFunction={addFunction}
+                />
+              </fieldset>
+                <h3 className="graph-more-heading">Print</h3>
                 <p>
                   Grid squares print at 1 cm. Preview zoom changes the view
                   only.
@@ -968,8 +1019,7 @@ export default function App({ active = true }: { active?: boolean }) {
                     ? "Use original graph font"
                     : "Use portable graph font"}
                 </button>
-              </details>
-            </section>
+            </FoldCard>
             </div>
             <div>
             <fieldset className="graph-control-group" disabled={blocked}>

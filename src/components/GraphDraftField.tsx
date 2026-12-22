@@ -61,9 +61,12 @@ export function GraphDraftField({
         </p>
       )}
       {field.message && (
-        <p id={field.errorId} className="field-error" role="alert">
-          {field.message}
-        </p>
+        <>
+          <p id={field.errorId} className="field-error" role="alert">
+            {field.message}
+          </p>
+          <p className="field-hint">The graph keeps the last good value. Copy and Download use it. Escape puts it back.</p>
+        </>
       )}
     </div>
   );

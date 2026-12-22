@@ -91,7 +91,8 @@ export function AxisSettings({
           </div>
         );
       })}
-      <details>
+      {/* Open from the start: the ranges are among the first things a teacher sets (campaign change 3). */}
+      <details open>
         <summary>Precise axis ranges</summary>
         {(["x", "y"] as const).map((axis) => (
           <div className="graph-axis-ranges" key={axis}>
@@ -135,20 +136,25 @@ export function AxisSettings({
                       document.axes[axis][
                         minimum ? "positiveSquares" : "negativeSquares"
                       ];
-                    if (!Number.isInteger(squares) || squares < 0)
+                    // Teacher-worded reasons, beside the field (campaign change 2).
+                    const crossing = formatAxisValue(document.axes[axis].origin ?? 0, document.axes[axis]);
+                    const end = axis === "x" ? (minimum ? "left end" : "right end") : minimum ? "bottom" : "top";
+                    if (squares < 0)
                       throw Error(
-                        "Use a whole number of grid squares and keep the range on its side of the axis.",
+                        `The ${end} of the ${axis}-axis must be ${minimum ? "at or below" : "at or above"} ${crossing}, where the axes cross.`,
                       );
-                    if (
-                      squares + other < AXIS_LIMITS[axis].minTotal ||
-                      squares + other > AXIS_LIMITS[axis].maxTotal
-                    )
+                    const step = document.axes[axis].unitsPerSquare;
+                    if (!Number.isInteger(squares))
                       throw Error(
-                        "The axis must have " +
-                          AXIS_LIMITS[axis].minTotal +
-                          " to " +
-                          AXIS_LIMITS[axis].maxTotal +
-                          " squares.",
+                        step === 1
+                          ? "Type a whole number, such as 6."
+                          : `Each square is ${step} on this axis. Type a multiple of ${step}, or change the scale above.`,
+                      );
+                    if (squares + other < AXIS_LIMITS[axis].minTotal)
+                      throw Error(`The ${axis}-axis needs at least ${AXIS_LIMITS[axis].minTotal} squares.`);
+                    if (squares + other > AXIS_LIMITS[axis].maxTotal)
+                      throw Error(
+                        `That makes ${squares + other} squares; the ${axis}-axis fits up to ${AXIS_LIMITS[axis].maxTotal}.${step < 2 ? " Try 1 square = 2 units above." : ""}`,
                       );
                     onDocument({
                       ...document,
