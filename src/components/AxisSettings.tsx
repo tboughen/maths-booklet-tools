@@ -434,10 +434,6 @@ export function AxisSettings({
           minutes per square numbers every half hour.
         </p>
       </details>
-      <p className="panel-note">
-        Use the + and − buttons at each axis end to change the number of
-        squares.
-      </p>
     </section>
   );
 }

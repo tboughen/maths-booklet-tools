@@ -410,6 +410,8 @@ div.ratio-label {
 .ratio-arrow-target:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
+  /* A soft halo as well, so focus still shows on an arrow that is already selected (its arrow and label share it). */
+  box-shadow: 0 0 0 6px #0f62fe33;
 }
 .ratio-row-target {
   border: 1px dashed var(--blue);

@@ -984,7 +984,7 @@ export default function App({ active = true }: { active?: boolean }) {
               tool="graph"
               title="More options"
               icon={SlidersHorizontal}
-              summary="Shapes, regions, curves, circles, reading lines · graph font"
+              summary="Shapes, regions, curves, circles, font"
             >
               <fieldset className="graph-control-group" disabled={blocked}>
                 <GraphTools

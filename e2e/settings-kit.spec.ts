@@ -1,4 +1,4 @@
-import { startBlank } from "./blank-start";
+import { openFolds, startBlank } from "./blank-start";
 import { test, expect, type Page } from "./release-fixtures";
 import { comparativeBarCharts } from "../packages/resource-core/src/fixtures";
 
@@ -606,11 +606,13 @@ test("Triangles uses the kit: one folding column, and a clicked label opens its 
 
 test("Ratio tables uses the kit: one folding column, with what is selected in the box beside the table", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
+  // The table's settings are folded under More options (campaign change 3).
+  await openFolds(page, "ratio-table", ["More options"]);
   await page.goto("/tools/ratio-table");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
   // One column (the usability rollout, 22 Nov 2026), in the order the cards are read.
-  const column = [await chartCard(page, "What pupils see"), await chartCard(page, "Table tools"), await chartCard(page, "Table settings")];
+  const column = [await chartCard(page, "What pupils see"), await chartCard(page, "Table tools"), await chartCard(page, "More options")];
   expect(Math.max(...column.map((c) => c.x)) - Math.min(...column.map((c) => c.x))).toBeLessThanOrEqual(1);
   expect(column.map((c) => c.y)).toEqual([...column.map((c) => c.y)].sort((a, b) => a - b));
   expect((await page.locator(".editor-card").first().boundingBox())!.width).toBeGreaterThan(1200);
@@ -636,7 +638,8 @@ test("Ratio tables uses the kit: one folding column, with what is selected in th
   expect(Math.abs(operation.y - factor.y)).toBeLessThanOrEqual(1);
   expect(factor.x).toBeGreaterThan(operation.x + operation.width);
   // Once the arrow is on the table, the button that removes it is still red.
-  await box.getByRole("button", { name: "Add arrow", exact: true }).click();
+  // (The opening example already has this arrow; a blank table needs it added.)
+  if (await box.getByRole("button", { name: "Add arrow", exact: true }).count()) await box.getByRole("button", { name: "Add arrow", exact: true }).click();
   expect(await box.getByRole("button", { name: "Remove arrow", exact: true }).evaluate((el) => getComputedStyle(el).color)).toBe("rgb(173, 67, 61)");
   await page.keyboard.press("Escape");
 
@@ -648,6 +651,8 @@ test("Ratio tables uses the kit: one folding column, with what is selected in th
 
 test("Table of values uses the kit: one column, what pupils see first, then the card a tool opens, then the tools", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
+  // The further tools are folded under More options (campaign change 3).
+  await openFolds(page, "value-graph", ["More options"]);
   await page.goto("/tools/value-table-graph");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
@@ -667,7 +672,9 @@ test("Table of values uses the kit: one column, what pupils see first, then the 
     const editor = page.locator(".md-kit .panel-card.vg-inspector-editor");
     await expect(editor.getByRole("heading", { name: heading, exact: true })).toBeVisible();
     const [open, beside] = [(await editor.boundingBox())!, await chartCard(page, "Table and graph")];
-    expect([open.x, open.y], tool).toEqual([empty.x, empty.y]);
+    // The open card takes the hint's place: the same column, under the cards above it.
+    expect(open.x, tool).toBe(empty.x);
+    expect(open.y, tool).toBeGreaterThan(seen.y + seen.height);
     expect(beside.x, tool).toBe(tools.x);
     expect(beside.y, tool).toBeGreaterThan(open.y + open.height);
     const sizes = await kitSizes(page, twoLines);
@@ -679,10 +686,10 @@ test("Table of values uses the kit: one column, what pupils see first, then the 
   const pair = await Promise.all(twoLines.map(async (name) => (await page.getByRole("button", { name, exact: true }).boundingBox())!.height));
   expect(pair[0]).toBe(pair[1]);
 
-  // Inside "Table and graph" the heading over the further tools, and the line shown while a point is placed, keep the gap.
+  // The line shown while a point is placed keeps the gap.
   await page.getByRole("button", { name: "Add point or segment", exact: true }).click();
   await page.getByRole("button", { name: "Place point on grid", exact: true }).click();
-  expect(await page.locator(".md-kit :is(.vg-secondary-tools, .vg-placing)").evaluateAll((all) => all.map((el) => Math.round(el.children[1].getBoundingClientRect().top - el.children[0].getBoundingClientRect().bottom)))).toEqual([8, 8]);
+  expect(await page.locator(".md-kit .vg-placing").evaluateAll((all) => all.map((el) => Math.round(el.children[1].getBoundingClientRect().top - el.children[0].getBoundingClientRect().bottom)))).toEqual([8]);
   await page.getByRole("button", { name: "Cancel placement", exact: true }).click();
   await page.getByRole("button", { name: "Layout", exact: true }).click();
 
@@ -707,11 +714,13 @@ test("Table of values uses the kit: one column, what pupils see first, then the 
 
 test("Graph tool uses the kit: one folding column, with what is selected in the box beside the graph", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
+  // Printing and the rarer drawing tools are folded under More options (campaign change 3).
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
   const objects = page.locator(".md-kit .panel-card.objects-panel");
-  const printing = page.locator(".md-kit .panel-card").filter({ hasText: "Print settings" });
+  const printing = page.locator(".md-kit .panel-card").filter({ has: page.getByRole("heading", { name: "More options", exact: true }) });
   const optionsBox = page.locator(".md-options-box");
   const cards = async () => [await chartCard(page, "Drawing tools"), await chartCard(page, "Axis scale"), (await printing.boundingBox())!, (await objects.boundingBox())!];
   // One column (the usability rollout, 23 Nov 2026): the drawing tools, the axes, printing, then the list of objects.
@@ -740,7 +749,11 @@ test("Graph tool uses the kit: one folding column, with what is selected in the 
     expect(sizes.fields.every((height) => height === 32), `${what}: ${sizes.fields}`).toBe(true);
   };
   await fits("nothing selected");
+  // With More options folded, the settings fit the window.
+  const moreToggle = stack.locator(".md-fold-toggle").filter({ hasText: "More options" });
+  await moreToggle.click();
   expect(await stack.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await moreToggle.click();
 
   // Each thing that can be added opens its options in the box beside the graph, clear of the settings.
   for (const [add, heading] of [["Add shape", "Shape"], ["Shade a region", "Shaded region"], ["Graph through points", "Graph through points"], ["Equation curve", "Equation curve"], ["Add circle", "Circle"], ["Reading lines", "Reading lines"]]) {
@@ -761,13 +774,16 @@ test("Graph tool uses the kit: one folding column, with what is selected in the 
   expect(await form.getByRole("button", { name: "Add line", exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(15, 98, 254)");
   await fits("Line by equation");
   await form.getByRole("button", { name: "Add line", exact: true }).click();
-  await expect(optionsBox.getByRole("heading", { name: "Straight line", exact: true })).toBeVisible();
-  await fits("Straight line", optionsBox);
+  // A new line keeps its box shut so the graph stays in view (ALG-07); choosing it opens the box.
+  await expect(optionsBox).toHaveCount(0);
 
-  // The list of objects: one row for each, the selected one marked.
+  // The list of objects: one row for each (the opening example's line, six added, the new line), the selected one marked.
   await objects.getByRole("button", { name: "Objects" }).click();
   const rows = objects.locator(".objects-list button");
-  await expect(rows).toHaveCount(7);
+  await expect(rows).toHaveCount(8);
+  await rows.last().click();
+  await expect(optionsBox.getByRole("heading", { name: "Straight line", exact: true })).toBeVisible();
+  await fits("Straight line", optionsBox);
   expect(await rows.evaluateAll((all) => all.map((row) => [row.getAttribute("aria-pressed"), getComputedStyle(row).backgroundColor].join(" ")).filter((mark) => mark.startsWith("true")))).toEqual(["true rgb(230, 239, 255)"]);
   expect(await objects.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
 
@@ -793,6 +809,8 @@ test("Graph tool: What pupils see leaves objects for pupils to draw, and a doubl
   await page.goto("/tools/graph");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  // From a blank graph: the opening example already has objects.
+  await startBlank(page);
   await page.getByRole("button", { name: "Line by equation", exact: true }).click();
   await page.getByRole("button", { name: "Add line", exact: true }).click();
   await page.keyboard.press("Escape");

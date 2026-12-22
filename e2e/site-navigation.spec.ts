@@ -106,6 +106,7 @@ test("home and overview keep the two sections distinct; bare and existing URLs s
 test("immediate tool switching retains graphs, ratio edits and separate undo histories", async ({
   page,
 }) => {
+  // Both tools open on their plain examples: the graph's has one line, the ratio table's three rows.
   await page.goto("/tools/graph");
   await addLine(page);
   await switchTool(page, "Ratio tables");
@@ -117,7 +118,7 @@ test("immediate tool switching retains graphs, ratio edits and separate undo his
   // Observe that completed interaction before directing the keyboard shortcut
   // to the workspace; otherwise its pending focus can steal Control+z.
   await expect(
-    current(page).getByLabel("Row 3 x value", { exact: true }),
+    current(page).getByLabel("Row 4 Pens value", { exact: true }),
   ).toBeFocused();
   const ratioWorkspace = current(page).getByRole("region", {
     name: "Ratio table workspace",
@@ -126,23 +127,23 @@ test("immediate tool switching retains graphs, ratio edits and separate undo his
   await expect(ratioWorkspace).toBeFocused();
   await page.keyboard.press("Control+z");
   await expect(
-    current(page).getByLabel("Row 3 x value", { exact: true }),
+    current(page).getByLabel("Row 4 Pens value", { exact: true }),
   ).toHaveCount(0);
   await switchTool(page, "Graph tool");
   await expect(
-    current(page).getByRole("button", { name: /Objects 1/ }),
+    current(page).getByRole("button", { name: /Objects 2/ }),
   ).toBeVisible();
   await current(page)
     .getByRole("button", { name: "Undo", exact: true })
     .click();
   await expect(
-    current(page).getByRole("button", { name: /Objects 0/ }),
+    current(page).getByRole("button", { name: /Objects 1/ }),
   ).toBeVisible();
   await current(page)
     .getByRole("button", { name: "Redo", exact: true })
     .click();
   await expect(
-    current(page).getByRole("button", { name: /Objects 1/ }),
+    current(page).getByRole("button", { name: /Objects 2/ }),
   ).toBeVisible();
   await expect
     .poll(() =>
@@ -153,7 +154,7 @@ test("immediate tool switching retains graphs, ratio edits and separate undo his
         graphKey,
       ),
     )
-    .toBe(1);
+    .toBe(2);
   await expect
     .poll(() =>
       page.evaluate(
@@ -162,22 +163,23 @@ test("immediate tool switching retains graphs, ratio edits and separate undo his
         ratioKey,
       ),
     )
-    .toBe(2);
+    .toBe(3);
 });
 
 test("invalid ratio drafts survive leaving and returning without silently replacing their values", async ({
   page,
 }) => {
   await page.goto("/tools/ratio-table");
-  const field = current(page).getByLabel("Row 1 x value", { exact: true });
+  const field = current(page).getByLabel("Row 1 Pens value", { exact: true });
   await field.fill("1/");
   await switchTool(page, "Graph tool");
   await switchTool(page, "Ratio tables");
   await expect(field).toHaveValue("1/");
   await expect(field).toHaveAttribute("aria-invalid", "true");
+  // Nothing locks while a draft is unusable (campaign change 2): copies use the last good table.
   await expect(
     current(page).getByRole("button", { name: "Copy for Word" }),
-  ).toBeDisabled();
+  ).toBeEnabled();
 });
 
 test("Question bank keeps filters, question, scheme and selection through section navigation and exports both presets", async ({
@@ -304,7 +306,7 @@ test("storage failure retains current work through tool navigation", async ({
   await switchTool(page, "Ratio tables");
   await switchTool(page, "Graph tool");
   await expect(
-    current(page).getByRole("button", { name: /Objects 1/ }),
+    current(page).getByRole("button", { name: /Objects 2/ }),
   ).toBeVisible();
   await expect(current(page).locator(".resource-save-status")).toHaveText(
     "Not saved on device",
