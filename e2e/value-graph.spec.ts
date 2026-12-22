@@ -339,10 +339,9 @@ test("explicit calculations, true curve and straight-join error remain separate"
   await page
     .getByRole("button", { name: "Calculate whole row", exact: true })
     .click();
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Continue", exact: true })
-    .click();
+  // Replacing typed values is undoable, so it happens at once and the toolbar's step note offers Undo (no confirm).
+  await expect(page.locator(".editor-step-notice")).toContainText("replacing what was typed");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: /^Close (editor|options)$/ }).click();
   await page
     .getByRole("button", { name: "Plot table values", exact: true })

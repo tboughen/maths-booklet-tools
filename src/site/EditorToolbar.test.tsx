@@ -136,3 +136,53 @@ describe("reset notice (U25)", () => {
     expect(host!.contains(document.activeElement)).toBe(true);
   });
 });
+
+describe("step note (campaign change 1)", () => {
+  let root: Root | undefined;
+  let host: HTMLDivElement | undefined;
+  afterEach(() => {
+    act(() => root?.unmount());
+    host?.remove();
+  });
+  const render = (stepNote?: { text: string; onClose: () => void }, resetStep?: number, onUndo: () => void = () => {}) =>
+    act(() =>
+      root!.render(
+        <EditorToolbar
+          canUndo
+          canRedo={false}
+          onUndo={onUndo}
+          onRedo={() => {}}
+          undoLabel="paste a table"
+          resetStep={resetStep}
+          stepNote={stepNote}
+          onReset={() => {}}
+          onCopy={() => {}}
+          onCopyClipboard={() => {}}
+          menuOpen={false}
+          onMenuChange={() => {}}
+        />,
+      ),
+    );
+
+  it("says what the step did in the notice's place, and its Undo undoes once and closes it", () => {
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const onUndo = vi.fn(),
+      onClose = vi.fn();
+    render({ text: "Pasted 5 rows", onClose }, undefined, onUndo);
+    const note = host.querySelector(".editor-step-notice");
+    expect(note?.textContent).toContain("✓ Pasted 5 rows.");
+    act(() => (host!.querySelector('[aria-label="Undo this step"]') as HTMLButtonElement).click());
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives way to the Start again notice", () => {
+    host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    render(undefined);
+    render({ text: "Pasted 5 rows", onClose: () => {} }, 2);
+    expect(host.querySelector(".editor-step-notice")).toBeNull();
+    expect(host.querySelector(".editor-reset-notice")?.textContent).toContain("Started again.");
+  });
+});

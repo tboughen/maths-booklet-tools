@@ -526,7 +526,7 @@ export default function NumberLinePage({
   })();
   const nlTally = { spaces: nlSpaces + nlHidden, answered: nlSpaces + nlHidden };
   // Show answers (campaign change 1): the screen and the copy buttons show the answers copy; Download offers both.
-  const showing = showAnswers && nlTally.spaces > 0;
+  const showing = showAnswers;
   function toggleTick(v: string) {
     setTickSees([v], togglePupilSpace(tickSees(v)), `tick ${v}`);
   }
