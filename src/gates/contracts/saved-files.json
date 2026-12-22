@@ -1344,6 +1344,27 @@
                 },
                 "vector": {
                   "type": "boolean"
+                },
+                "heads": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b",
+                    "both",
+                    "none"
+                  ]
+                },
+                "weight": {
+                  "type": "string",
+                  "enum": [
+                    "normal",
+                    "bold"
+                  ]
+                },
+                "tickAt": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
                 }
               },
               "required": [
@@ -1423,6 +1444,17 @@
                 },
                 "shade": {
                   "type": "boolean"
+                },
+                "radius": {
+                  "type": "number",
+                  "minimum": 3,
+                  "maximum": 40
+                },
+                "inside": {
+                  "type": "boolean"
+                },
+                "degree": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -1449,7 +1481,16 @@
                 },
                 "points": {
                   "minItems": 3,
-                  "maxItems": 12,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]{0,7}$"
+                  }
+                },
+                "holes": {
+                  "minItems": 1,
+                  "maxItems": 4,
                   "type": "array",
                   "items": {
                     "type": "string",
@@ -1516,6 +1557,243 @@
               "normal",
               "bold"
             ]
+          },
+          "dimensions": {
+            "maxItems": 16,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "a": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "b": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "label": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "value",
+                        "symbol",
+                        "blank",
+                        "answer-line",
+                        "hidden"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "maxLength": 24
+                    },
+                    "answer": {
+                      "type": "string",
+                      "maxLength": 24
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "text",
+                    "answer"
+                  ],
+                  "additionalProperties": false
+                },
+                "heads": {
+                  "type": "string",
+                  "enum": [
+                    "a",
+                    "b",
+                    "both"
+                  ]
+                },
+                "offset": {
+                  "type": "number",
+                  "minimum": -60,
+                  "maximum": 60
+                },
+                "inline": {
+                  "type": "boolean"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "left",
+                    "right"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "a",
+                "b",
+                "label"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "arcs": {
+            "maxItems": 12,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "centre": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "from": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "to": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "r": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 150
+                },
+                "style": {
+                  "type": "string",
+                  "enum": [
+                    "solid",
+                    "dashed",
+                    "dotted"
+                  ]
+                },
+                "weight": {
+                  "type": "string",
+                  "enum": [
+                    "normal",
+                    "bold"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "centre",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "regions": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "boundary": {
+                  "minItems": 2,
+                  "maxItems": 80,
+                  "type": "array",
+                  "items": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9]{0,7}$"
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "arc": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9]{0,7}$"
+                          },
+                          "cw": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "arc"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "circle": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "holes": {
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]{0,7}$"
+                  }
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "curves": {
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]{0,7}$"
+                },
+                "points": {
+                  "minItems": 2,
+                  "maxItems": 40,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]{0,7}$"
+                  }
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "style": {
+                  "type": "string",
+                  "enum": [
+                    "solid",
+                    "dashed",
+                    "dotted"
+                  ]
+                },
+                "weight": {
+                  "type": "string",
+                  "enum": [
+                    "normal",
+                    "bold"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "points"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
