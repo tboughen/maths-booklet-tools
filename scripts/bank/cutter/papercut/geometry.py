@@ -99,13 +99,15 @@ class Paper:
             num = q['number']
             qcodes = self.codes.get(num) or {}
             from .catalogue import resolve
+            figs = q.get('figures') or []  # tails.trim: figures kept from the pages after the last mark
             out.append({'key': f'Q{num}', 'kind': 'question', 'q': num, 'label': '', 'ranges': q['ranges'],
-                        'context': list(q.get('context', []))})
+                        'context': list(q.get('context', [])), 'figures': figs})
             parts = q.get('parts') or []
             if len(parts) < 2:
                 continue
             if q.get('stem'):
-                out.append({'key': f'Q{num}-stem', 'kind': 'stem', 'q': num, 'label': 'stem', 'ranges': q['stem'], 'context': []})
+                out.append({'key': f'Q{num}-stem', 'kind': 'stem', 'q': num, 'label': 'stem', 'ranges': q['stem'], 'context': [],
+                            'figures': [f for f in figs if 'stem' in f['to']]})
             # group (i)/(ii) under one letter when codes match
             groups = []
             for p in parts:
@@ -133,12 +135,14 @@ class Paper:
                     out.append({'key': f'Q{num}{lab}', 'kind': 'part', 'q': num, 'label': lab,
                                 'members': [m['label'] for m in mem],
                                 'ranges': [r for m in mem for r in m['ranges']], 'context': sorted(set(ctx)),
-                                'requires': sorted({x for m in mem for x in m.get('requires', [])} - {mm['label'] for mm in mem})})
+                                'requires': sorted({x for m in mem for x in m.get('requires', [])} - {mm['label'] for mm in mem}),
+                                'figures': [f for f in figs if set(f['to']) & {m['label'] for m in mem}]})
                 else:
                     for m in mem:
                         out.append({'key': f"Q{num}{m['label']}", 'kind': 'part', 'q': num, 'label': m['label'],
                                     'members': [m['label']], 'ranges': m['ranges'], 'context': sorted(set(m.get('context', []))),
-                                    'requires': sorted(set(m.get('requires', [])))})
+                                    'requires': sorted(set(m.get('requires', []))),
+                                    'figures': [f for f in figs if m['label'] in f['to']]})
         # map context labels to unit labels (a member of a merged group -> group label)
         for u in out:
             if u['kind'] != 'part': continue
@@ -376,12 +380,69 @@ class Paper:
             c[2] = (edge + ix1) / 2
         return [round(float(v), 2) for v in c]
 
+    def figure_segment(self, f):
+        """A figure kept from a page after the question's last mark: a crop of that region alone. Ink
+        outside the figure's box does not set the crop; text rows of the page that are not the figure's
+        (the "Question N continued" heading beside its top) are painted out where the crop meets them,
+        and other ink in the padding (a spare copy beside it, answer lines below) narrows the padding."""
+        pg = f['page']; R = f['rect']; inn = self.inner(pg)
+        def px(v): return int(round(v * Z))
+        mine = set(f['rows'])
+        foreign = [sp for r in self.p['rows'] if r['page'] == pg and r['id'] not in mine
+                   for sp in r['spans'] if sp[4].strip()]
+        full = (self.gray(pg) < INK).copy()
+        H, W = full.shape
+        near_ = [sp for sp in foreign if sp[2] > R[0] - 2 * PAD and sp[0] < R[2] + 2 * PAD
+                 and sp[3] > R[1] - 2 * PAD and sp[1] < R[3] + 2 * PAD]
+        for sp in near_:
+            full[max(0, px(sp[1] - 0.8)):px(sp[3] + 0.8) + 1, max(0, px(sp[0] - 0.8)):px(sp[2] + 0.8) + 1] = False
+        y0, y1, x0, x1 = max(0, px(R[1] - 2)), min(H, px(R[3] + 2)), max(0, px(R[0] - 2)), min(W, px(R[2] + 2))
+        ys, xs = np.nonzero(full[y0:y1, x0:x1])
+        if len(ys) == 0:
+            return None
+        y0, y1, x0, x1 = y0 + ys.min(), y0 + ys.max() + 1, x0 + xs.min(), x0 + xs.max() + 1
+        # a line of the figure that is not an object of its own (a floor drawn past the labels) goes on
+        # beyond the box: follow ink that touches the edge
+        lo = [px(inn[0]), px(inn[1])]; hi = [px(inn[2]), px(inn[3])]
+        def touch(a, b):
+            return (a & (b | np.roll(b, 1) | np.roll(b, -1))).any()
+        grew = True
+        while grew:
+            grew = False
+            if x0 > lo[0] and touch(full[y0:y1, x0 - 1], full[y0:y1, x0]): x0 -= 1; grew = True
+            if x1 < hi[0] and touch(full[y0:y1, x1], full[y0:y1, x1 - 1]): x1 += 1; grew = True
+            if y0 > lo[1] and touch(full[y0 - 1, x0:x1], full[y0, x0:x1]): y0 -= 1; grew = True
+            if y1 < hi[1] and touch(full[y1, x0:x1], full[y1 - 1, x0:x1]): y1 += 1; grew = True
+        ix0, ix1, iy0, iy1 = x0 / Z, x1 / Z, y0 / Z, y1 / Z
+        c = [max(inn[0], ix0 - PAD), max(inn[1], iy0 - PAD), min(inn[2], ix1 + PAD), min(inn[3], iy1 + PAD)]
+        def strip(a0, b0, a1, b1):
+            return full[max(0, px(b0)):px(b1), max(0, px(a0)):px(a1)]
+        a = strip(c[0], c[1], c[2], iy0)
+        if a.any(): c[1] = (c[1] + (np.nonzero(a.any(axis=1))[0].max() + 1) / Z + iy0) / 2
+        a = strip(c[0], iy1, c[2], c[3])
+        if a.any(): c[3] = (iy1 + np.nonzero(a.any(axis=1))[0].min() / Z + iy1) / 2
+        a = strip(c[0], c[1], ix0, c[3])
+        if a.any(): c[0] = (c[0] + (np.nonzero(a.any(axis=0))[0].max() + 1) / Z + ix0) / 2
+        a = strip(ix1, c[1], c[2], c[3])
+        if a.any(): c[2] = (ix1 + np.nonzero(a.any(axis=0))[0].min() / Z + ix1) / 2
+        c = [round(float(v), 2) for v in c]
+        mask = [[sp[0] - 0.8, sp[1] - 0.8, sp[2] + 0.8, sp[3] + 0.8] for sp in near_
+                if sp[2] > c[0] and sp[0] < c[2] and sp[3] > c[1] and sp[1] < c[3]]
+        rows = [self.p['byid'][i] for i in f['rows'] if i in self.p['byid']]
+        return {'page': pg, 'band': [c[1], c[3]], 'objs': [('row', r['id'], r['bbox']) for r in rows], 'mask': mask,
+                'crop': c, 'figure': True}
+
     def geometry(self, spec):
         res = []
         for u in self.units(spec):
             segs = self.owned(u, drop_total=(u['kind'] != 'question'))
             for s in segs:
                 s['crop'] = self.crop_for(s)
+            for f in u.get('figures') or []:
+                s = self.figure_segment(f)
+                if s:
+                    segs.append(s)
+            segs.sort(key=lambda s: s['page'])
             u['segments'] = [s for s in segs if s['crop']]
             res.append(u)
         return res
