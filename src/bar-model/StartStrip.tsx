@@ -56,7 +56,7 @@ export function StartStrip({
             >
               <img src={previewUrl(`bar-plain-${s.id}`)} alt="" />
               <span>
-                {now && <b>✓ Now · </b>}
+                {now && <b>✓ </b>}
                 {SHORT[s.id] ?? s.title}
               </span>
             </button>
