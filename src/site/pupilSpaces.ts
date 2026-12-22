@@ -46,10 +46,12 @@ export function answersCopyNote(count: PupilSpaceCount): string | undefined {
 /** Opens the options box of the first pupil space with no saved answer, where the teacher can type it. */
 export function openFirstMissingAnswer(from: Element | null) {
   const card = from?.closest(".editor-card") ?? document;
-  const target = card.querySelector<HTMLElement>("[data-missing-answer]");
+  const target = card.querySelector<HTMLElement | SVGElement>("[data-missing-answer]") as HTMLElement | null;
   if (!target) return false;
   target.scrollIntoView?.({ block: "nearest", inline: "nearest" });
-  target.click();
+  // An SVG target (a triangle's angle wedge) has no click(): send the same keyboard-style click a button gets.
+  if (typeof target.click === "function") target.click();
+  else target.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 }));
   return true;
 }
 

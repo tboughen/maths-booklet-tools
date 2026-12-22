@@ -81,10 +81,17 @@ export function stateFor(ref: string, l: Label, v: Visibility, mark?: LabelDraft
   if (v === "show") away.delete(ref);
   else away.add(ref);
   // Leave out on an untouched blank saves it as left out, so it never reads as a pupil space later.
-  if (now === v) return v === "omit" ? "hidden" : l.state;
+  if (now === v) return v === "omit" ? "hidden" : savedSpace(l.state, l, v, mark);
   lastState.set(`${ref}:${now}`, l.state);
-  return v === "omit" ? "hidden" : (lastState.get(`${ref}:${v}`) ?? (v === "show" ? "value" : "blank"));
+  return v === "omit" ? "hidden" : savedSpace(lastState.get(`${ref}:${v}`) ?? (v === "show" ? "value" : "blank"), l, v, mark);
 }
+/**
+ * A pupil space must be saved, so it lasts beyond this session and Undo reverses it (GEO-01 follow-up): an untouched
+ * blank (no saved answer, no arc) reads as left out once this session's memory is gone, so Pupil space saves it as
+ * an answer line, which prints a line for pupils on the pupil copy.
+ */
+const savedSpace = (state: Label["state"], l: Label, v: Visibility, mark?: LabelDraft["mark"]): Label["state"] =>
+  v === "hidden" && state === "blank" && !l.answer && (mark === undefined || mark === "none" || mark === "right") ? "answer-line" : state;
 
 export function labelState(
   draft: LabelDraft,

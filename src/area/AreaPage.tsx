@@ -14,7 +14,8 @@ import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
 import { EditorDownloadMenu, type MenuKind } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces, pupilSpaceGhost } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -59,7 +60,6 @@ import {
 } from "../../packages/area-core/src";
 import { areaLink, LINK_PREFIX, parseAreaLink } from "./links";
 import { copyWord, downloadBoth, downloadEditable, downloadImage, printPng } from "./export";
-import { answersMatchPupil, noAnswersNote } from "./answersCopy";
 import { handleUndoKeys, objectKeyCommand, openDraft, redoLabel as redoStepName, stepName, exampleStep, undoLabel as undoStepName, useDocumentHistory, useDraftAutosave } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import "../probability-tree/probability-tree.css";
@@ -207,8 +207,8 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
   const stackRef = useMoreBelow<HTMLElement>(),
     coarse = useCoarsePointer();
   const spaceCount = d.labels.filter((l) => houseVisibility(l) === "hidden").length;
+  const tally = countPupilSpaces(d.labels, (l) => houseVisibility(l) === "hidden", (l) => !!l.answer.trim());
   // Never promise answers the answers copy would not hold.
-  const noAnswers = useMemo(() => (view === "answer" && answersMatchPupil(e) ? noAnswersNote(spaceCount) : undefined), [e, view, spaceCount]);
   // The box closes when its place goes (a new shape, an undo).
   useEffect(() => {
     if (boxAnchor && (!current || !boxAnchor.isConnected)) setBoxAnchor(null);
@@ -453,7 +453,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
-              answers={<AnswerCopyToggle checked={view === "answer"} disabled={blocked} noAnswers={noAnswers} onChange={(checked) => setView(checked ? "answer" : "pupil")} />}
+              answers={<AnswerCopyToggle checked={view === "answer"} disabled={blocked} onChange={(checked) => setView(checked ? "answer" : "pupil")} />}
               canUndo={!blocked && history.past.length > 0}
               undoLabel={undoStepName(history)}
               resetStep={history.resetStep}
@@ -485,9 +485,15 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                 about: titleNote.item,
                 worked: worked.item,
                 both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                svg: { action: () => downloadImage(e, "svg", view), disabled: blocked || !!issue, success: "SVG download started." },
-                png: { action: () => downloadImage(e, "png", view), disabled: blocked || !!issue, success: "PNG download started." },
-                pdf: { action: () => downloadImage(e, "pdf", view), disabled: blocked || !!issue, success: "PDF download started." },
+                svg: { action: () => downloadImage(e, "svg", "pupil"), disabled: blocked || !!issue, success: "SVG download started." },
+                png: { action: () => downloadImage(e, "png", "pupil"), disabled: blocked || !!issue, success: "PNG download started." },
+                pdf: { action: () => downloadImage(e, "pdf", "pupil"), disabled: blocked || !!issue, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(e, "svg", "answer"), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png", "answer"), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf", "answer"), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                },
                 save: { action: () => downloadEditable(e), disabled: blocked, success: "Editable file download started." },
                 open: { action: () => file.current?.click(), disabled: blocked, success: "" },
                 link: { action: () => navigator.clipboard.writeText(areaLink(e, location.href)), disabled: blocked, success: "Editable link copied." },
@@ -521,7 +527,11 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
                     <button
                       key={a.id}
                       type="button"
-                      className={`area-hit${a.id === current ? " area-current" : ""}${d.labels.some((x) => x.id === a.id) ? "" : " area-unmarked"}`}
+                      {...(() => {
+                        const m = d.labels.find((x) => x.id === a.id);
+                        const ghost = pupilSpaceGhost(!!m && houseVisibility(m) === "hidden", !!m?.answer.trim());
+                        return { ...ghost, className: `area-hit${a.id === current ? " area-current" : ""}${m ? "" : " area-unmarked"} ${ghost.className}` };
+                      })()}
                       style={{ left: a.at.x * pxPerMm, top: a.at.y * pxPerMm }}
                       aria-label={`Select the label on ${a.name} (${a.id})${(() => {
                         const m = d.labels.find((x) => x.id === a.id);
@@ -625,7 +635,7 @@ export default function AreaPage({ active = true }: { active?: boolean }) {
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint tool="area">Click a side, line or the middle of the shape to label it. Double-click it for a pupil space.</EditorHint>

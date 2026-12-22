@@ -97,3 +97,20 @@
   color: var(--md-ink-2, #52687c);
   font-size: 12px;
 }
+/* With the status line the strip's controls fill a row, so the note always has a row of its own: the strip keeps
+   one height whether or not the missing-answer flag shows, and the diagram never resizes when it appears. */
+.site-app .booklet-editor .editor-foot:has(.md-copy-status) .editor-foot-note,
+.site-app .site-page--tool .booklet-editor .workspace .editor-foot:has(.md-copy-status) .editor-foot-note { flex-basis: 100%; }
+/* An SVG target (a triangle's angle wedge) draws its ghost with its own stroke and fill. */
+:is(polygon, path, rect, circle).md-ghost {
+  outline: 0;
+  stroke: var(--md-pink, #b0125b);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+  vector-effect: non-scaling-stroke;
+  fill: color-mix(in srgb, var(--md-pink, #b0125b) 10%, transparent);
+}
+:is(polygon, path, rect, circle).md-ghost.md-ghost-missing {
+  stroke: #c27c00;
+  fill: color-mix(in srgb, #f0a500 14%, transparent);
+}
