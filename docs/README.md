@@ -17,6 +17,7 @@ Start here for any new tool or substantial tool change.
 - [App house style](tools/APP-HOUSE-STYLE.md): the website's named colours and sizes, interface font, icon bank and app bar.
 - [All tools card previews](tools/TOOL-CARD-PREVIEWS.md).
 - [Using the guidance in future conversations](tools/USING-TOOL-GUIDANCE.md).
+- [Novice benchmark](tools/USABILITY-BENCHMARK.md): the on-demand scripted usability proxy score for every diagram tool, and how to update its task scripts.
 
 Per-tool records:
 

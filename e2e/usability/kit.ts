@@ -17,13 +17,38 @@ export const STEP_TIMEOUT = 4000;
 
 export type Step = {
   n: number;
-  kind: "click" | "dblclick" | "type" | "key" | "select" | "check" | "fold" | "confirm";
+  kind: "click" | "dblclick" | "type" | "key" | "select" | "check" | "fold" | "confirm" | "paste";
   note: string;
   /** The control was on screen (inside the viewport and visible) before the step, with no scrolling or unfolding. */
   inView: boolean;
   /** Download or Examples was disabled straight after the step (a page lock). */
   locked: boolean;
+  /** For typing steps: the drawing changed while typing, before any Enter (liveness, R5). */
+  live?: boolean;
 };
+
+/** A fingerprint of the drawing: the largest SVG in the main area outside the settings column. */
+export async function drawingPrint(page: Page): Promise<string> {
+  return page
+    .locator("main")
+    .evaluate((main) => {
+      const back = [...main.querySelectorAll("button")].find((b) => /Return to diagram/.test(b.textContent || ""));
+      const column = main.querySelector("aside, [role=complementary]") ?? back?.parentElement;
+      const svgs = [...main.querySelectorAll("svg")].filter((s) => !column?.contains(s) && !s.closest("button"));
+      const big = svgs.sort((a, b) => {
+        const ra = a.getBoundingClientRect();
+        const rb = b.getBoundingClientRect();
+        return rb.width * rb.height - ra.width * ra.height;
+      })[0];
+      if (!big) return "";
+      // Leave out editor furniture that changes with focus (selection rings, handles, hover).
+      const text = big.outerHTML.replace(/\s(class|data-[\w-]+|aria-[\w-]+|tabindex)="[^"]*"/g, "");
+      let h = 0;
+      for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
+      return `${text.length}:${h}`;
+    })
+    .catch(() => "");
+}
 
 /** The settings column: the main area's aside, else the column that holds "↑ Return to diagram" (every tool has one). */
 export function settingsColumn(page: Page): Locator {
@@ -74,19 +99,37 @@ export class Novice {
   private async act(kind: Step["kind"], note: string, target: Locator | null, run: () => Promise<unknown>) {
     const n = this.steps.length + 1;
     const inView = target ? await inViewport(this.page, target) : true;
+    const before = kind === "type" ? await drawingPrint(this.page) : "";
     try {
       await run();
     } catch (error) {
       throw new StepFailed(n, note, error);
     }
-    await this.page.waitForTimeout(120);
-    this.steps.push({ n, kind, note, inView, locked: await toolbarLocked(this.page) });
+    await this.page.waitForTimeout(kind === "type" ? 250 : 120);
+    const step: Step = { n, kind, note, inView, locked: await toolbarLocked(this.page) };
+    if (kind === "type") step.live = (await drawingPrint(this.page)) !== before;
+    this.steps.push(step);
   }
 
-  click(target: Locator, note: string) {
+  /**
+   * If an open options box covers the next target, a person closes it first (its Close button, else
+   * Escape): one counted action noted "covered", so boxes that hide the next target show in the count.
+   */
+  private async uncover(target: Locator) {
+    const ok = await target.click({ trial: true, timeout: 800 }).then(() => true, () => false);
+    if (ok) return;
+    const box = this.page.locator("dialog[open], [role=dialog]").filter({ visible: true }).last();
+    if (!(await box.count())) return;
+    const close = box.getByRole("button", { name: /^(Close options|Close|Done)$/ });
+    if (await close.count()) await this.act("click", "close the options box (covered: it hid the next target)", close.first(), () => close.first().click({ timeout: STEP_TIMEOUT }));
+    else await this.act("key", "Escape (covered: an options box hid the next target)", null, () => this.page.keyboard.press("Escape"));
+  }
+  async click(target: Locator, note: string) {
+    await this.uncover(target);
     return this.act("click", note, target, () => target.click({ timeout: STEP_TIMEOUT }));
   }
-  dblclick(target: Locator, note: string) {
+  async dblclick(target: Locator, note: string) {
+    await this.uncover(target);
     return this.act("dblclick", note, target, () => target.dblclick({ timeout: STEP_TIMEOUT }));
   }
   /** Types a value into a field (replacing what was there) without committing it: one action. */
@@ -98,6 +141,23 @@ export class Novice {
     return this.act("type", note, null, async () => {
       await this.page.keyboard.press("ControlOrMeta+a");
       await this.page.keyboard.type(text);
+    });
+  }
+  /** Pastes tab-separated text (a spreadsheet selection) into a field: one action, like Ctrl+V. */
+  paste(target: Locator, text: string, note: string) {
+    return this.act("paste", note, target, async () => {
+      await target.click({ timeout: STEP_TIMEOUT });
+      await target.evaluate((el, value) => {
+        const data = new DataTransfer();
+        data.setData("text/plain", value);
+        const event = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+        // A field that does not handle the paste gets the text typed in, as a browser would.
+        if (el.dispatchEvent(event) && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) {
+          const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!;
+          setter.call(el, value.replace(/\r?\n/g, " "));
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      }, text);
     });
   }
   key(key: string, note = key) {
@@ -217,7 +277,7 @@ export type Exports = {
 };
 
 /** Downloads the pupil SVG and, if the tool offers one, the answers SVG (from its own menu item or from the ZIP). */
-export async function grabExports(page: Page): Promise<Exports> {
+export async function grabExports(page: Page, { answers: wantAnswers = true } = {}): Promise<Exports> {
   const out: Exports = { menu: [], menuText: "", pupilSvg: null, answersSvg: null, answersVia: null };
   try {
     const { items, text } = await downloadMenu(page);
@@ -226,6 +286,7 @@ export async function grabExports(page: Page): Promise<Exports> {
     await closeMenu(page);
     const pupil = await pressMenuItem(page, /^(?!.*answer)(?!.*both).*\bSVG\b/i);
     out.pupilSvg = pupil ? pupil.toString("utf8") : null;
+    if (!wantAnswers) return out;
     const answers = await pressMenuItem(page, /answer.*\bSVG\b|\bSVG\b.*answer/i);
     if (answers) {
       out.answersSvg = answers.toString("utf8");

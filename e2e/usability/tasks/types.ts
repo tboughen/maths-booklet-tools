@@ -15,10 +15,17 @@ export type ToolTask = {
   source: string;
   /** Actions the audit counted on its own run (null if not counted). */
   auditActions: number | null;
-  /** The most actions this task should need (set from the audit's best known path). */
+  /**
+   * The most actions this task should need, counted the benchmark way (click, double-click, select, tick, key
+   * and each typed value are one action each). For tools the audit rated R1 ≥ 4 it is the cleanest route
+   * known today (a regression guard); for tools rated R1 ≤ 3 it is the campaign target (the shortcut or
+   * typed route the audit found or the report proposes).
+   */
   budget: number;
   /** A value the task saves as a hidden answer: it must not print on the pupil copy and must print on the answers copy. */
   hiddenAnswer?: string;
+  /** The task hides something whose value is not printable as one string (a bar, a stacked fraction): the answers copy must exist and differ. */
+  hasHidden?: boolean;
   /** Values that must print on the pupil copy once the task is done. */
   pupilHas?: string[];
   /** Values that must not print on the pupil copy (besides hiddenAnswer). */

@@ -20,6 +20,10 @@ export const thresholds = {
   minStepsInView: 0.8,
   /** Distinct printed words or numbers for a default diagram to count as a real example, not an empty frame. */
   minDefaultTokens: 4,
+  /** Share of typing steps whose text shows on the drawing before Enter (change 2: live edits). */
+  minLiveTyping: 0.75,
+  /** Largest printed size that fits an A4 portrait question area, in cm (A4 minus 15 mm margins). */
+  a4: { width: 18, height: 26.7 },
   /** A picture-only default (no printed text at all) counts as content with at least this many drawn shapes. */
   minPictureShapes: 6,
   minExamples: 4,
@@ -39,7 +43,7 @@ export const flagships = ["bar-model", "graph", "charts", "venn"];
 
 type ExportSide = { printed: string[]; meta: string[]; shapes: number; via?: string | null; identical?: boolean } | null;
 type ExportSummary = { menu: string[]; menuText: string; error?: string; pupil: ExportSide; answers: ExportSide };
-type Step = { n: number; kind: string; note: string; inView: boolean; locked: boolean };
+type Step = { n: number; kind: string; note: string; inView: boolean; locked: boolean; live?: boolean };
 export type Raw = {
   tool: string;
   viewport: "1920" | "1366";
@@ -50,12 +54,13 @@ export type Raw = {
     moreOptionsCard: boolean; typeTheMathsCard: boolean; whatPupilsSeeCard: boolean; showAnswersSwitch: boolean;
     statusLine: string | null; printSizeText: string | null; tipLine: boolean; diagramTargets: number; jargon: string[];
   };
-  defaultExports: ExportSummary;
+  defaultExports?: ExportSummary;
   task?: {
-    card: string; source: string; budget: number; auditActions: number | null; hiddenAnswer: string | null; pupilHas: string[];
+    card: string; source: string; budget: number; auditActions: number | null; hiddenAnswer: string | null; hasHidden?: boolean; pupilHas: string[];
     pupilLacks: string[]; error: string | null; actions: number; steps: Step[]; confirms: string[]; ms: number;
   };
   undo?: { enabled: boolean; label: string };
+  printSizeAfterTask?: string | null;
   taskExports?: ExportSummary;
   examples?: { galleryOpens: boolean; examples: number; verbs: string[]; confirmVerb: string | null; undoNotice: boolean; error?: string };
 };
@@ -93,7 +98,8 @@ function taskCorrect(r: Raw | undefined): { pass: boolean | null; detail: string
   return { pass: true, detail: `${t.actions} actions` };
 }
 
-const share = (steps: Step[]) => (steps.length ? steps.filter((s) => s.inView).length / steps.length : 1);
+/** Share of steps whose control was on screen and not inside a folded card (opening a fold is a search). */
+const share = (steps: Step[]) => (steps.length ? steps.filter((s) => s.inView && s.kind !== "fold").length / steps.length : 1);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 // ---------- Checks ----------
@@ -112,7 +118,7 @@ export function checksFor(big?: Raw, small?: Raw): Check[] {
   if (big?.task) add("R1.within-budget", "R1", done.pass === true && big.task.actions <= big.task.budget, `${big.task.actions} actions, budget ${big.task.budget}${big.task.auditActions != null ? `, audit ${big.task.auditActions}` : ""}`);
 
   // R2 never a blank page
-  const dp = big?.defaultExports.pupil;
+  const dp = big?.defaultExports?.pupil;
   add("R2.default-printable", "R2", !!fs && fs.exportsEnabled && !!dp && dp.shapes >= 3, fs ? `exports ${fs.exportsEnabled ? "on" : "OFF"} at load; ${dp ? `${dp.shapes} shapes` : "no SVG"}` : "not measured");
   const tokens = dp ? distinctTokens(dp.printed) : 0;
   const picture = tokens === 0 && (dp?.shapes ?? 0) >= thresholds.minPictureShapes;
@@ -122,7 +128,7 @@ export function checksFor(big?: Raw, small?: Raw): Check[] {
   add("R2.examples-gallery", "R2", ex ? ex.galleryOpens && ex.examples >= thresholds.minExamples : null, ex ? `${ex.examples} examples${ex.error ? `; ${ex.error}` : ""}` : "not measured");
 
   // R3 default path correct and print-ready
-  add("R3.pupil-copy-downloads", "R3", !!dp, dp ? `${dp.shapes} shapes` : big?.defaultExports.error ?? "no SVG");
+  add("R3.pupil-copy-downloads", "R3", !!dp, dp ? `${dp.shapes} shapes` : big?.defaultExports?.error ?? "no SVG");
   const hidden = big?.task?.hiddenAnswer;
   const tp = big?.taskExports?.pupil;
   const ta = big?.taskExports?.answers;
@@ -134,7 +140,13 @@ export function checksFor(big?: Raw, small?: Raw): Check[] {
     add("R3.answers-copy-differs", "R3", !!ta && !ta.identical, ta ? (ta.identical ? "answers SVG identical to pupil SVG" : "differs") : "no answers copy to download");
   } else if (hidden) {
     add("R3.no-answer-on-pupil-copy", "R3", null, "task did not finish");
+  } else if (big?.task?.hasHidden && !big.task.error) {
+    add("R3.answers-copy-differs", "R3", !!ta && !ta.identical, ta ? (ta.identical ? "answers SVG identical to pupil SVG" : "differs") : "no answers copy to download");
   }
+  const sizes = [fs?.printSizeText, big?.printSizeAfterTask].filter(Boolean) as string[];
+  const parsed = sizes.map((t) => t.match(/([\d.]+)\s*×\s*([\d.]+)\s*cm/)).filter(Boolean).map((m) => [Number(m![1]), Number(m![2])]);
+  const tooBig = parsed.filter(([w, h]) => w > thresholds.a4.width || h > thresholds.a4.height);
+  add("R3.fits-a4-portrait", "R3", parsed.length ? tooBig.length === 0 : null, parsed.length ? (tooBig.length ? `prints ${tooBig.map(([w, h]) => `${w} × ${h} cm`).join(", ")}: wider or taller than an A4 portrait page (${thresholds.a4.width} × ${thresholds.a4.height} cm)` : parsed.map(([w, h]) => `${w} × ${h} cm`).join(", ")) : "no print size shown");
   const editorText = [...(dp?.printed ?? []), ...(tp?.printed ?? [])].filter((s) => EDITOR_TEXT.test(s));
   add("R3.no-editor-text-in-export", "R3", !!dp && editorText.length === 0, editorText.length ? `export prints: ${editorText.slice(0, 3).join(" | ")}` : "clean");
 
@@ -142,12 +154,15 @@ export function checksFor(big?: Raw, small?: Raw): Check[] {
   add("R5.status-line", "R5", fs ? !!fs.statusLine : null, fs?.statusLine ?? "no \"Pupil copy · … · prints …\" status line");
   const typeSteps = [...(big?.task?.steps ?? []), ...(small?.task?.steps ?? [])].filter((s) => s.kind === "type");
   const lockedTyping = typeSteps.filter((s) => s.locked);
+  const liveSteps = typeSteps.filter((s) => s.live !== undefined);
+  const liveShare = liveSteps.length ? liveSteps.filter((s) => s.live).length / liveSteps.length : 1;
+  add("R5.typing-shows-on-drawing", "R5", liveSteps.length ? liveShare >= thresholds.minLiveTyping : null, liveSteps.length ? `${pct(liveShare)} of typing steps changed the drawing before Enter${liveShare < 1 ? `; not live: ${liveSteps.filter((s) => !s.live).map((s) => s.note).slice(0, 3).join("; ")}` : ""}` : "task types nothing");
   add("R5.typing-keeps-toolbar", "R5", typeSteps.length ? lockedTyping.length === 0 : null, typeSteps.length ? (lockedTyping.length ? `toolbar locked while typing: ${lockedTyping.map((s) => s.note).slice(0, 3).join("; ")}` : `${typeSteps.length} typing steps, toolbar stayed on`) : "task types nothing");
 
   // R6 findability
   for (const [r, label] of [[big, "1920"], [small, "1366"]] as const) {
     const steps = r?.task?.error ? null : r?.task?.steps;
-    add(`R6.controls-in-view-${label}`, "R6", steps ? share(steps) >= thresholds.minStepsInView : null, steps ? `${pct(share(steps))} of steps on screen without scrolling/unfolding` : "task did not finish");
+    add(`R6.controls-in-view-${label}`, "R6", steps ? share(steps) >= thresholds.minStepsInView : null, steps ? `${pct(share(steps))} of steps on screen without scrolling or unfolding${steps.some((s) => s.kind === "fold" || !s.inView) ? ` (searched: ${steps.filter((s) => s.kind === "fold" || !s.inView).map((s) => s.note).slice(0, 3).join("; ")})` : ""}` : "task did not finish");
   }
 
   // R7 focused controls
@@ -176,9 +191,9 @@ export function checksFor(big?: Raw, small?: Raw): Check[] {
   add("R11.what-pupils-see-card", "R11", fs ? fs.whatPupilsSeeCard : null, fs?.whatPupilsSeeCard ? "present" : "no What pupils see card");
   add("R11.single-example-verb", "R11", ex ? ex.verbs.length === 1 && !ex.confirmVerb : null, ex ? `gallery: ${ex.verbs.join(" / ") || "none"}${ex.confirmVerb ? `; then confirm "${ex.confirmVerb}"` : ""}` : "");
   add("R11.show-answers-switch", "R11", fs ? fs.showAnswersSwitch : null, fs?.showAnswersSwitch ? "present" : "no Show answers switch");
-  const menu = big?.defaultExports.menuText ?? "";
+  const menu = big?.defaultExports?.menuText ?? "";
   const shared = /Pupil copy/i.test(menu) && /Answers? copy/i.test(menu) && /\bBoth\b/i.test(menu);
-  add("R11.download-pupil-answers-both", "R11", !!menu && shared, menu ? (shared ? "Pupil copy / Answers copy / Both" : `menu: ${big!.defaultExports.menu.join(" / ")}`) : "no menu");
+  add("R11.download-pupil-answers-both", "R11", !!menu && shared, menu ? (shared ? "Pupil copy / Answers copy / Both" : `menu: ${big!.defaultExports!.menu.join(" / ")}`) : "no menu");
 
   // R12 help in context
   add("R12.tip-line", "R12", fs ? fs.tipLine : null, fs?.tipLine ? "hint under the preview" : "no hint line");

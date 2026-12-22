@@ -13,7 +13,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { toolIds, type ToolId } from "../../src/site/routes";
 import { Novice, StepFailed, grabExports, svgText, svgShapeCount, viewports, type ViewportName, type Exports } from "./kit";
-import { measureFirstScreen, measureExamples, undoState } from "./measure";
+import { measureFirstScreen, measureExamples, readPrintSize, undoState } from "./measure";
 import { tasks } from "./tasks";
 import { rawDir } from "../../tools/usability-benchmark/paths";
 
@@ -50,8 +50,18 @@ for (const vp of (Object.keys(viewports) as ViewportName[]).filter((v) => !sizes
       const loadMs = Date.now() - t0;
       const result: Record<string, unknown> = { tool, viewport: vp, loadMs, measuredAt: new Date().toISOString() };
 
+      const phases: Record<string, number> = { load: loadMs };
+      let mark = Date.now();
+      const lap = (name: string) => {
+        phases[name] = Date.now() - mark;
+        mark = Date.now();
+      };
+      result.phases = phases;
       result.firstScreen = await measureFirstScreen(page);
-      result.defaultExports = exportSummary(await grabExports(page));
+      lap("firstScreen");
+      // The default exports and the Examples flow are the same at any screen size: measured at 1920 only.
+      if (vp === "1920") result.defaultExports = exportSummary(await grabExports(page));
+      lap("defaultExports");
 
       const task = tasks[tool];
       if (task) {
@@ -75,6 +85,7 @@ for (const vp of (Object.keys(viewports) as ViewportName[]).filter((v) => !sizes
           budget: task.budget,
           auditActions: task.auditActions,
           hiddenAnswer: task.hiddenAnswer ?? null,
+          hasHidden: !!(task.hiddenAnswer || task.hasHidden),
           pupilHas: task.pupilHas ?? [],
           pupilLacks: task.pupilLacks ?? [],
           error,
@@ -83,10 +94,14 @@ for (const vp of (Object.keys(viewports) as ViewportName[]).filter((v) => !sizes
           confirms: n.confirms,
           ms: Date.now() - started,
         };
+        lap("task");
         result.undo = await undoState(page);
-        result.taskExports = exportSummary(await grabExports(page));
+        result.printSizeAfterTask = await readPrintSize(page);
+        result.taskExports = exportSummary(await grabExports(page, { answers: vp === "1920" }));
+        lap("taskExports");
       }
       if (vp === "1920") result.examples = await measureExamples(browser, url, viewports[vp]);
+      lap("examples");
 
       const dir = rawDir();
       await mkdir(dir, { recursive: true });

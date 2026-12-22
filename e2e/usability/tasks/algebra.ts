@@ -59,9 +59,7 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
       await n.type(p.getByRole("textbox", { name: "Question expression" }), "(x+5)(x-2)", "Question expression");
       await n.key("Enter");
       await editInPlace(n, /^Row 1, column 3: /, "+5");
-      await n.key("Escape", "close the options box");
       await editInPlace(n, /^Row 3, column 1: /, "-2");
-      await n.key("Escape", "close the options box");
       await n.check(p.getByRole("checkbox", { name: "Print question" }), "Print question");
       await n.select(p.getByRole("combobox", { name: "Answer lines" }), { label: "1 line" }, "Answer lines: 1 line");
     },
@@ -71,18 +69,14 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
     card: "5 → ×3 → +2 → output as a pupil space (answer 17), with an answers copy.",
     source: "audit/algebra/tasks.md F1",
     auditActions: 16,
-    budget: 8,
+    budget: 13,
     hiddenAnswer: "17",
     pupilHas: ["5", "× 3", "+ 2"],
     async run(n) {
       await editInPlace(n, "Edit the start", "5");
-      await n.key("Escape", "close the options box");
       await editInPlace(n, "Edit the box 1", "x3");
-      await n.key("Escape", "close the options box (it covers box 2)");
       await editInPlace(n, "Edit the box 2", "+2");
-      await n.key("Escape", "close the options box");
       await editInPlace(n, "Edit the end", "17");
-      await n.key("Escape", "close the options box");
       await n.dblclick(n.page.getByRole("button", { name: /^Edit the end/ }), "double-click the end for a pupil space");
     },
   },
@@ -91,7 +85,7 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
     card: "Solve 5x − 4 = 21: the teacher fills +4 / +4 and 5x = 25 as hidden answers (pupil spaces), with an answers copy.",
     source: "audit/algebra/tasks.md B2",
     auditActions: 20,
-    budget: 14,
+    budget: 22,
     hiddenAnswer: "25",
     pupilHas: ["21"],
     async run(n) {
@@ -106,11 +100,9 @@ export const algebraTasks: Partial<Record<ToolId, ToolTask>> = {
       ];
       for (const [name, v] of items) {
         await editInPlace(n, name, v);
-        await n.key("Escape", "close the options box (it covers the next item)");
       }
       for (const [name] of items.slice(2)) {
         await n.dblclick(p.getByRole("button", { name }), `double-click ${name.source} for a pupil space`);
-        await n.key("Escape", "close the options box");
       }
     },
   },

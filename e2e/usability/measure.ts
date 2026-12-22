@@ -30,6 +30,14 @@ export type FirstScreen = {
 
 const JARGON = /\b(px|viewBox|schema|node|svg element|DOM|null|undefined|NaN)\b|\(rule [A-Z]+\d+\)|\((p|pb|c|a|n|s)\d+\)|\bid\b/g;
 
+async function visibleTextIn(page: Page, re: RegExp) {
+  for (const el of await page.locator("main").getByText(re).all()) if (await el.isVisible().catch(() => false)) return (await el.innerText()).replace(/\s+/g, " ").trim();
+  return null;
+}
+
+/** The print size the page shows ("Prints at 12.00 × 8.50 cm" or a status line's "prints 12 × 8 cm"). */
+export const readPrintSize = (page: Page) => visibleTextIn(page, /prints (at )?[\d.]+\s*×\s*[\d.]+\s*cm/i);
+
 export async function measureFirstScreen(page: Page): Promise<FirstScreen> {
   const column = settingsColumn(page);
   const size = page.viewportSize()!;
@@ -62,12 +70,23 @@ export async function measureFirstScreen(page: Page): Promise<FirstScreen> {
   const shown = async (l: ReturnType<Page["locator"]>) => (await l.count()) > 0 && (await l.first().isVisible().catch(() => false));
 
   const statusLine = await visibleText(/^(Pupil copy|Teacher copy|Answers copy)\s*·/);
-  const printSizeText = await visibleText(/prints (at )?[\d.]+\s*×\s*[\d.]+\s*cm/i);
+  const printSizeText = await readPrintSize(page);
+  // A "Start from" strip of example previews: a region, group or list named "Start from", or a visible
+  // heading/caption starting "Start from" outside the settings column (a "Start from a shape" field label does not count).
   const startFrom =
     (await shown(page.getByRole("region", { name: /^Start from/i }))) ||
-    (await shown(page.getByRole("group", { name: /^Start from/i }))) ||
+    (await shown(page.getByRole("group", { name: /^Start from/i }).filter({ hasNot: page.getByRole("combobox") }))) ||
     (await shown(page.getByRole("navigation", { name: /^Start from/i }))) ||
-    !!(await visibleText(/^Start from\b/, page.locator("main").filter({ hasNot: column }).first()).catch(() => null));
+    (await shown(page.getByRole("list", { name: /^Start from/i }))) ||
+    (await page.locator("main").evaluate((main) => {
+      const back = [...main.querySelectorAll("button")].find((b) => /Return to diagram/.test(b.textContent || ""));
+      const column = main.querySelector("aside, [role=complementary]") ?? back?.parentElement;
+      return [...main.querySelectorAll("h2, h3, h4, p, span, strong, div")].some((el) => {
+        if (el.children.length > 2 || column?.contains(el) || el.closest("label")) return false;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && /^Start from\b/.test((el.textContent || "").trim());
+      });
+    }).catch(() => false));
   const moreOptions = await shown(column.getByRole("button", { name: /^More options/ }).or(column.locator("summary").filter({ hasText: /^More options/ })));
   const typeTheMaths = await shown(column.getByRole("heading", { name: /Type the maths/i }).or(column.getByRole("textbox", { name: /Type the maths/i })));
   const whatPupilsSee = await shown(page.getByRole("region", { name: "What pupils see" }).or(column.getByRole("heading", { name: "What pupils see" })));

@@ -74,7 +74,7 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
     card: "Factor tree for 60 (60 → 6 × 10 → 2 × 3, 2 × 5) with the primes circled and the answer line 60 = 2² × 3 × 5.",
     source: "audit/number/tasks.md FT-T1",
     auditActions: 24,
-    budget: 14,
+    budget: 26,
     pupilHas: ["60", "6", "10"],
     async run(n) {
       const p = n.page;
@@ -84,7 +84,6 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
         await n.type(p.getByRole("textbox", { name: "First factor" }), a, `first factor ${a}`);
         await n.type(p.getByRole("textbox", { name: "Second factor" }), b, `second factor ${b}`);
         await n.click(p.getByRole("button", { name: "Split into two" }), "Split into two");
-        await n.key("Escape", "close the options box (it covers the next number)");
       };
       await split(/^Edit the number at top/, "60", "6", "10");
       await split(/^Edit the number at level 1 6$/, null, "2", "3");
@@ -92,7 +91,6 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
       for (const [leaf, i] of [["2", 0], ["3", 0], ["2", 1], ["5", 0]] as const) {
         await n.click(p.getByRole("button", { name: new RegExp(`^Edit the number at level 2 ${leaf}$`) }).nth(i), `click ${leaf}`);
         await n.check(p.getByRole("checkbox", { name: "Circle this number" }), `circle ${leaf}`);
-        await n.key("Escape", "close the options box");
       }
       await n.type(p.getByRole("textbox", { name: "Answer for the tree" }), "2^2 x 3 x 5", "answer 2^2 x 3 x 5");
     },
@@ -102,7 +100,7 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
     card: "Long multiplication 346 × 27 with the working rows and the answer (9342) as pupil spaces.",
     source: "audit/number/tasks.md WM-T2",
     auditActions: 7,
-    budget: 8,
+    budget: 9,
     // No hiddenAnswer: the SVG prints one digit per square and carries between them, so 9342 is never one string.
     pupilHas: ["346", "27"],
     async run(n) {
@@ -114,7 +112,6 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
       await n.click(p.getByRole("button", { name: "Edit number 2" }), "number 2");
       await n.type(p.getByRole("textbox", { name: "Digits of number 2" }), "27", "27");
       await n.key("Enter");
-      await n.key("Escape", "close the options box");
       await n.openFold("Work the method out");
       await n.click(p.getByRole("button", { name: "Work out", exact: true }), "Work out");
     },
