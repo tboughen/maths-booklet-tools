@@ -55,13 +55,16 @@ import { download, copyForWord, printPng } from "./export";
 import { freshValueGraph, STORAGE_KEY } from "./persistence";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { Field } from "./Field";
+import { fitGraph, graphTooSmall } from "../../packages/value-graph-core/src/fit";
+import { evaluateExact } from "../../packages/value-graph-core/src/families";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { equationText } from "../../packages/value-graph-core/src/svg";
 import { parseEquation } from "./equation";
 import { OptionsBox } from "../site/OptionsBox";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { PupilSpaceHint } from "../site/LabelTargets";
 import { FoldCard } from "../site/CardHelp";
-import { Eye } from "lucide-react";
+import { Eye, SlidersHorizontal, Table2 } from "lucide-react";
 import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { InspectorEditor } from "./InspectorEditor";
 import "./value-graph.css";
@@ -93,6 +96,9 @@ type Pending = { title: string; description: string; action: () => void };
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "This action could not be completed.";
 const uniqueId = (prefix: string) => prefix + crypto.randomUUID().slice(0, 12);
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "quadratic-plain-straight-line-table";
+const START_FROM = [FIRST_EXAMPLE, "quadratic-plain-table", "quadratic-plain-y-equals-x-squared", "quadratic-plain-roots-turning-point", "quadratic-fractions"];
 export default function ValueGraphPage({
   active = true,
 }: {
@@ -105,15 +111,26 @@ export default function ValueGraphPage({
       : copyStorageKey(STORAGE_KEY);
   });
   const [startup] = useState(() => {
-    const start = openDraft({ key: storageKey, parse: parseFile, fresh: freshValueGraph, recoveryMessage: "The saved resource needs recovery. Its original data has been preserved." });
+    let example: string | null = null;
+    // Nothing saved on this device: open on a finished plain example (campaign change 3).
+    const first = () => {
+      const plain = quadraticGallery.find((e) => e.id === FIRST_EXAMPLE);
+      if (!plain) return freshValueGraph();
+      example = FIRST_EXAMPLE;
+      const e = plain.make(false);
+      if (freshValueGraph().document.print.lines === "bold") e.document.print.lines = "bold";
+      return e;
+    };
+    const start = openDraft({ key: storageKey, parse: parseFile, fresh: first, recoveryMessage: "The saved resource needs recovery. Its original data has been preserved." });
     let opened: string | null = null;
     try {
       opened = localStorage.getItem(storageKey);
     } catch {
       /* Saving reports the failure. */
     }
-    return { envelope: start.document, raw: start.recovery, error: start.message, opened };
+    return { envelope: start.document, raw: start.recovery, error: start.message, opened, example };
   });
+  const [startedFrom, setStartedFrom] = useState(() => ({ id: startup.example as string | null, envelope: startup.envelope }));
   const documentHistory = useDocumentHistory<ValueEnvelope>(startup.envelope),
     { history, commit: record } = documentHistory;
   const [recoverRaw, setRecoverRaw] = useState(startup.raw),
@@ -148,7 +165,8 @@ export default function ValueGraphPage({
   const envelope = history.present,
     d = envelope.document,
     g = d.graph;
-  const blocked = recoverRaw !== null || busy || pendingFields.size > 0;
+  // Fields apply as typed (campaign change 2): a field holding text that cannot be drawn locks nothing.
+  const blocked = recoverRaw !== null || busy;
   // Mirrors the pending fields at once: a field's blur and the box's close come in the same press.
   const pendingNow = useRef(new Set<string>());
   const onPending = useCallback(
@@ -173,6 +191,20 @@ export default function ValueGraphPage({
   function change(ops: ValueOperation[]) {
     commit(apply(current.current, ops), operationLabel(ops));
   }
+  /**
+   * A new equation or x range: the graph paper follows the table when the curve would leave it (ALG-08), in the
+   * same undo step. A grid that already fits is kept as the teacher set it. Layout only: nothing is filled.
+   */
+  function changeTable(ops: ValueOperation[]) {
+    let next = apply(current.current, ops);
+    const fitted = graphTooSmall(next.document) ? fitGraph(next.document) : null;
+    if (fitted) {
+      next = apply(next, [{ op: "set_graph", settings: fitted }]);
+      setFittedNote(true);
+    }
+    commit(next, operationLabel(ops));
+  }
+  const [fittedNote, setFittedNote] = useState(false);
   function act(action: () => void) {
     if (blocked) return;
     try {
@@ -454,17 +486,54 @@ export default function ValueGraphPage({
       ]);
     });
   }
-  function generateRange() {
-    act(() => {
-      const columns = rangeColumns(range.start, range.end, range.step);
-      setPending({
-        title: "Replace the x-value range?",
-        description:
-          "This replaces the table with blank y cells and removes table-linked points. Independent points and curves are retained.",
-        action: () => change([{ op: "replace_columns", columns }]),
-      });
-    });
+  /** The table's x range, read from its columns when they are evenly spaced. */
+  const tableRange = useMemo(() => {
+    const xs = d.columns.map((c) => c.x);
+    if (xs.length < 2) return null;
+    try {
+      const step = fractionString(rational(
+        parseNumber(xs[1]).n * parseNumber(xs[0]).d - parseNumber(xs[0]).n * parseNumber(xs[1]).d,
+        parseNumber(xs[1]).d * parseNumber(xs[0]).d,
+      ));
+      const again = rangeColumns(xs[0], xs[xs.length - 1], step).map((c) => c.x);
+      return again.length === xs.length && again.every((x, i) => parseNumber(x).n * parseNumber(xs[i]).d === parseNumber(xs[i]).n * parseNumber(x).d)
+        ? { start: xs[0], end: xs[xs.length - 1], step }
+        : null;
+    } catch {
+      return null;
+    }
+  }, [d.columns]);
+  const shownRange = tableRange ?? range;
+  /**
+   * x from, to and step apply as typed (ALG-09): the table takes the new x values at once (blank y cells) and the
+   * grid follows it. One undo step per field; no confirm.
+   */
+  function rangeFields(prefix: string) {
+    return (["start", "end", "step"] as const).map((k) =>
+      field(
+        { start: "x from", end: "x to", step: "x step" }[k],
+        shownRange[k],
+        (v) => {
+          const next = { ...shownRange, [k]: v.trim() };
+          const columns = rangeColumns(next.start, next.end, next.step);
+          setRange(next);
+          const same = columns.length === d.columns.length && columns.every((c, i) => c.x === d.columns[i].x);
+          if (!same) changeTable([{ op: "replace_columns", columns }]);
+        },
+        prefix + k,
+      ),
+    );
   }
+  /** Given y values that no longer match the equation (ALG-09), for a chip that clears them on request. */
+  const disagreeing = d.columns.filter((c) => {
+    if (c.y.kind !== "value") return false;
+    try {
+      const want = parseNumber(evaluateExact(d.equation, c.x)), have = parseNumber(c.y.value);
+      return want.n * have.d !== have.n * want.d;
+    } catch {
+      return false;
+    }
+  });
   function fit() {
     act(() => {
       const pts = g.series.flatMap((s) => s.points),
@@ -643,7 +712,7 @@ export default function ValueGraphPage({
     </button>
   );
   const close = (how?: "escape" | "away" | "button") => {
-    if (recoverRaw === null && !busy && !pendingNow.current.size) {
+    if (recoverRaw === null && !busy && (how !== "away" || !pendingNow.current.size)) {
       setSelection(null);
       // The editor card sits above its opener (U21), so focus the opener after the card has gone. A press
       // elsewhere keeps the focus where it went.
@@ -702,7 +771,7 @@ export default function ValueGraphPage({
               "Equation",
               equationText(d.equation),
               (value) =>
-                change([
+                changeTable([
                   { op: "set_equation", equation: parseEquation(value) },
                 ]),
               "question-equation",
@@ -866,21 +935,8 @@ export default function ValueGraphPage({
         return (
           <>
             <div className="vg-fields">
-              {(["start", "end", "step"] as const).map((k) =>
-                field(
-                  "Range " + k,
-                  range[k],
-                  (v) => {
-                    parseNumber(v);
-                    setRange((previous) => ({ ...previous, [k]: v }));
-                  },
-                  "range-" + k,
-                ),
-              )}
+              {rangeFields("range-")}
             </div>
-            <button disabled={blocked} onClick={generateRange}>
-              Replace x-value range
-            </button>
             <button disabled={blocked} onClick={() => calculate(true)}>
               Calculate whole row
             </button>
@@ -1523,14 +1579,20 @@ export default function ValueGraphPage({
                 </button>
               </div>
             )}
-            {pendingFields.size > 0 && (
-              <p className="vg-message" role="status">
-                Apply or cancel the unfinished input before calculating,
-                changing structure or exporting.
-              </p>
-            )}
             {!!renderError && <p role="alert">{renderError}</p>}
 
+            <StartFromStrip
+              tool="value-table-graph"
+              examples={quadraticGallery}
+              ids={START_FROM}
+              current={startedFrom.id && canonical(startedFrom.envelope) === canonical(envelope) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, _title, id) => {
+                setSelection(null);
+                commit(resource, "use example");
+                setStartedFrom({ id, envelope: resource });
+              }}
+            />
             <div className="vg-scroll editor-stage" ref={fitted.ref}>
               <div
                 className={`vg-editor-frame${compact ? " is-compact" : ""}`}
@@ -1971,6 +2033,44 @@ export default function ValueGraphPage({
                 </PupilSpaceHint>
               </FoldCard>
             )}
+            {/* The first things a teacher sets, typed straight in (campaign changes 2, 3 and 5). */}
+            <FoldCard tool="value-graph" title="Equation and table" icon={Table2} defaultOpen summary={`${equationText(d.equation)} · x from ${shownRange.start} to ${shownRange.end}`}>
+              <div className="vg-first">
+                {field(
+                  "Equation",
+                  equationText(d.equation),
+                  (value) => changeTable([{ op: "set_equation", equation: parseEquation(value) }]),
+                  "card-equation",
+                )}
+                <div className="vg-fields vg-fields--three">{rangeFields("card-range-")}</div>
+                <p className="vg-first-hint">For example y = 2x + 1, y = x² − 3, y = 6/x. The grid follows the table.</p>
+                {fittedNote && (
+                  <p className="vg-chip" role="status">
+                    Grid fitted to the table.{" "}
+                    <button type="button" onClick={() => { setFittedNote(false); undo(); }}>Undo</button>{" "}
+                    <button type="button" aria-label="Dismiss" onClick={() => setFittedNote(false)}>×</button>
+                  </p>
+                )}
+                {!fittedNote && graphTooSmall(d) && (
+                  <p className="vg-chip vg-chip--amber" role="status">
+                    The curve leaves the grid over this table.{" "}
+                    <button type="button" disabled={blocked} onClick={() => act(() => { const f = fitGraph(d); if (f) change([{ op: "set_graph", settings: f }]); })}>Fit grid to the table</button>
+                  </p>
+                )}
+                {disagreeing.length > 0 && (
+                  <p className="vg-chip vg-chip--amber" role="status">
+                    {disagreeing.length === 1 ? "1 given y value doesn't" : `${disagreeing.length} given y values don't`} match {equationText(d.equation)} (x = {disagreeing.map((c) => c.x).join(", ")}).{" "}
+                    <button
+                      type="button"
+                      disabled={blocked}
+                      onClick={() => act(() => change(disagreeing.map((c) => ({ op: "set_cell" as const, columnId: c.id, y: { kind: "blank" as const } }))))}
+                    >
+                      Clear {disagreeing.length === 1 ? "it" : "them"}
+                    </button>
+                  </p>
+                )}
+              </div>
+            </FoldCard>
             {selection && !localSelection ? (
               <InspectorEditor
                 title={contextTitle}
@@ -2059,8 +2159,9 @@ export default function ValueGraphPage({
                   Draw curve
                 </button>
               </div>
+            </section>
+            <FoldCard tool="value-graph" title="More options" icon={SlidersHorizontal} summary="Points, segments, graph options, objects, layout">
               <div className="vg-secondary-tools">
-                <h3>More graph tools</h3>
                 <div className="specialist-actions">
                   <button
                     disabled={blocked}
@@ -2090,6 +2191,8 @@ export default function ValueGraphPage({
                   </button>
                 </div>
               </div>
+            </FoldCard>
+            <section className="panel-card vg-workflow vg-workflow--placing" hidden={mode !== "point"}>
               {mode === "point" && (
                 <div className="vg-placing">
                   <p>Click the grid to place a point.</p>
