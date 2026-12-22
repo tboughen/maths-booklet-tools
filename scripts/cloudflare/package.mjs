@@ -83,9 +83,11 @@ export function verifyQualificationCatalogues(site, inventory) {
   const named = inventory.qualifications ?? [];
   if (!Array.isArray(named)) throw new Error('Packaged inventory has malformed qualifications');
   const ids = named.map(q => q?.id);
-  if (new Set(ids).size !== ids.length || JSON.stringify(ids) !== JSON.stringify([...ids].sort())) throw new Error('Packaged inventory repeats or misorders a qualification');
+  // The inventory keeps the Question bank's listing order (release.ts post16Qualifications: A level Maths first),
+  // so it is not alphabetical; the qualification list below must follow the same order.
+  if (ids.some(id => typeof id !== 'string') || new Set(ids).size !== ids.length) throw new Error('Packaged inventory repeats a qualification');
   const present = existsSync(resolve(site, 'bank/post16')) ? readdirSync(resolve(site, 'bank/post16'), { withFileTypes: true }).filter(item => item.isDirectory()).map(item => item.name).sort() : [];
-  if (JSON.stringify(present) !== JSON.stringify(ids)) throw new Error('Packaged post-16 catalogues differ from the inventory');
+  if (JSON.stringify(present) !== JSON.stringify([...ids].sort())) throw new Error('Packaged post-16 catalogues differ from the inventory');
   if (!named.length) {
     if (existsSync(resolve(site, 'bank/post16/qualifications.json'))) throw new Error('Packaged qualification list names qualifications the inventory does not');
     return;
