@@ -1,5 +1,6 @@
 import { pathLink } from "../site/routes";
 import {
+  COPY_MENU_NOTE_PUPIL,
   EditorDownloadMenu,
   type DownloadAction,
   type MenuKind,
@@ -181,6 +182,8 @@ export function GraphExchange({
         onBusyChange={onBusyChange}
         onMessage={onMessage}
         wordHelp
+        // The graph has no Show answers switch: its copy buttons copy the pupil copy.
+        copyNote={COPY_MENU_NOTE_PUPIL}
         actions={diagramFileMenu({
           about,
           worked,
