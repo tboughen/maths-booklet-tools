@@ -26,6 +26,11 @@ describe("expanded quadratic editing", () => {
     ])
       expect(() => parseEquation(input)).toThrow();
   });
+  it("points a straight line or a constant to the Graph tool (ALG-01)", () => {
+    for (const input of ["y = 2x + 1", "y = -x", "y = 3", "x²-x²+x"])
+      expect(() => parseEquation(input)).toThrow(/straight line, use the Graph tool/);
+    expect(() => parseEquation("")).toThrow(/Include an x²/);
+  });
   it("reads cubic, reciprocal and exponential equations and round-trips the printed form (U84)", () => {
     expect(parseEquation("y = x³ − 4x")).toEqual({ a: "0", b: "-4", c: "0", cubic: "1" });
     expect(parseEquation("y=x^3")).toEqual({ a: "0", b: "0", c: "0", cubic: "1" });

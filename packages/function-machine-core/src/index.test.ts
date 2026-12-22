@@ -56,6 +56,24 @@ describe("function machines", () => {
     expect(fm.complete(machine("", ["√"], "3")).envelope.document.machines[0].start.text).toBe("9");
   });
 
+  it("treats a placeholder end left for pupils as no answer, and fills it when asked (ALG-02)", () => {
+    const e = fm.setSlot(machine("6", ["× 3", "− 8"], "output"), "m1", "end", { show: "hidden" });
+    const answers = fm.renderSvg(fm.forView(e, "answer", true));
+    expect(answers).not.toContain("output");
+    expect(fm.renderSvg(e)).not.toContain("output");
+    expect(fm.hasHidden(e)).toBe(false);
+    const done = fm.complete(e).envelope.document.machines[0];
+    expect(done.end).toEqual({ text: "10", show: "hidden" });
+    expect(done.steps[0].out).toEqual({ text: "18", show: "hidden" });
+    // Kept a pupil space even when filled items are shown.
+    expect(fm.complete(e, undefined, false).envelope.document.machines[0].end).toEqual({ text: "10", show: "hidden" });
+    // Backwards: an "input" pupil space is filled from a numeric end.
+    const back = fm.setSlot(machine("input", ["× 5", "− 2"], "28"), "m1", "start", { show: "hidden" });
+    expect(fm.complete(back).envelope.document.machines[0].start).toEqual({ text: "6", show: "hidden" });
+    // A shown placeholder is a label the teacher kept, and a real hidden answer still prints.
+    expect(fm.renderSvg(fm.forView(machine("6", ["× 3"], "output"), "answer"))).toContain("output");
+  });
+
   it("adds the inverse machine beneath, running right to left", () => {
     const e = fm.addInverse(machine("input", ["× 5", "− 2"], "28"), "m1");
     const inv = e.document.machines[1];

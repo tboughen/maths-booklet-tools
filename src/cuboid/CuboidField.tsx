@@ -79,7 +79,9 @@ export function CuboidField({
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
-            if (apply()) onApplied?.();
+            // A refused value keeps the focus, so Escape can put it back (audit GEO-15).
+            if (!apply()) return;
+            onApplied?.();
             e.currentTarget.blur();
           }
           if (e.key === "Escape") {

@@ -1,3 +1,4 @@
+import { stripUnit } from "../../envelope-core/src/units";
 import { aboutShape } from "../../envelope-core/src/about";
 import { z } from "zod";
 import { parseNumber } from "../../ratio-table-core/src/numbers";
@@ -274,12 +275,7 @@ export function withUnit(text: string, unit: string) {
   return stripUnit(text, unit) !== text ? text.trimEnd() : text + (unit === "°" ? "" : " ") + unit;
 }
 /** "10 cm" with unit cm is "10"; text without the unit is unchanged. */
-export function stripUnit(text: string, unit: string) {
-  const trimmed = text.trimEnd();
-  // The unit must stand on its own: "5 cm" never loses an "m" to a label in metres.
-  const before = trimmed.slice(0, -unit.length);
-  return unit && trimmed.endsWith(unit) && before.trim() && !/[A-Za-z]$/.test(before) ? before.trimEnd() : text;
-}
+export { stripUnit };
 export function shown(e: Envelope, l: Label, showAnswers = false) {
   // A saved answer that already carries the unit ("10 cm") never prints it twice (review MCB-05).
   if (l.answer && (l.answerVisible || showAnswers)) return l.prefix + withUnit(l.answer, l.unit);

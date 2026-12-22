@@ -450,3 +450,16 @@ test("a deliberately wrong scale prints as typed, keeps an invalid draft visible
   await box.uncheck();
   expect((await saved(page)).document.wrongScale).toBeUndefined();
 });
+
+test("double-clicking a histogram bar leaves that class for pupils, and What pupils see counts it (STA-10)", async ({ page }) => {
+  await boot(page, examples.find((x) => x.id === "histogram-complete")!.make(false));
+  // The example already leaves one class for pupils to draw.
+  await expect(page.getByText("Pupils draw some values")).toBeVisible();
+  await expect(page.getByText("Every value is drawn")).toHaveCount(0);
+  await page.getByRole("button", { name: /Edit class 1: 0 to 2.5/ }).dblclick();
+  expect((await saved(page)).document.grouped.classes[0].graph).toBe("hidden");
+  await page.getByRole("button", { name: /Edit class 1: 0 to 2.5/ }).dblclick();
+  expect((await saved(page)).document.grouped.classes[0].graph).toBe("show");
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect((await saved(page)).document.grouped.classes[0].graph).toBe("hidden");
+});

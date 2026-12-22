@@ -35,6 +35,16 @@ test("types the answer for a pupil space in its options box, for the answers cop
   expect((await saved(page)).document.labels.find((l: Saved) => l.id === "e3").answer).toBe("");
 });
 
+test("the answers switch does not promise answers when no pupil space has one (GEO-29)", async ({ page }) => {
+  await boot(page, example("trapezium"));
+  await page.getByRole("checkbox", { name: /answers/i }).filter({ visible: true }).first().check();
+  await expect(page.locator(".answer-chip-note")).toHaveText("No answer is saved for the pupil space, so downloads match the pupil copy. Click it and type the answer.");
+  await page.getByRole("checkbox", { name: /answers/i }).filter({ visible: true }).first().uncheck();
+  await boot(page, example("trapezium", true));
+  await page.getByRole("checkbox", { name: /answers/i }).filter({ visible: true }).first().check();
+  await expect(page.locator(".answer-chip-note")).toHaveText("Downloads show the answers too.");
+});
+
 test("What pupils see: double-click for a pupil space, leave every label out, and clear the spaces", async ({ page }) => {
   await boot(page, example("l-shape"));
   const given = (await saved(page)).document.labels.find((l: Saved) => l.state === "value") as Saved;

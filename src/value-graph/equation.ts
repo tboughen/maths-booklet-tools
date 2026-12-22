@@ -79,7 +79,12 @@ export function parseEquation(input: string): Equation {
     );
     pos = term.lastIndex;
   }
-  if (!count || (!sums.a.n && !sums.cubic.n && !sums.reciprocal.n))
+  // A straight line (or a constant) is not a curve family here: say where to draw it (ALG-01).
+  if (count && !sums.a.n && !sums.cubic.n && !sums.reciprocal.n)
+    throw Error(
+      "This is a straight line. This tool plots curves; for a straight line, use the Graph tool and choose Line by equation.",
+    );
+  if (!count)
     throw Error(
       "Include an x², x³ or k/x term, or write an exponential such as y = 2ˣ.",
     );

@@ -120,7 +120,15 @@ export function parseFile(text: string) {
 export async function hash(e: Envelope) {
   return sha256Hex(canonical(e));
 }
-export const hasHidden = (e: Envelope) => e.document.machines.some((m) => values(m).some((v) => v.show === "hidden" && !!v.text));
+/**
+ * The default end words ("input", "output") are placeholders, not answers: an end left for pupils
+ * with one of them still in it has no answer to print, and Work the machines out fills it (ALG-02).
+ */
+export const isPlaceholder = (v: Value) => /^(input|output)$/i.test(v.text);
+/** A hidden end that still holds a placeholder word. */
+const heldPlaceholder = (m: Machine, v: Value) => (v === m.start || v === m.end) && v.show === "hidden" && isPlaceholder(v);
+export const hasHidden = (e: Envelope) =>
+  e.document.machines.some((m) => values(m).some((v) => v.show === "hidden" && !!v.text && !heldPlaceholder(m, v)));
 
 /* ---------- Building ---------- */
 
@@ -331,9 +339,9 @@ export function complete(e: Envelope, machineId?: string, hidden = true, between
       if (text.length > MAX_TEXT) return;
       if (i === 0 || i === m.steps.length) {
         const v = i === 0 ? m.start : m.end;
-        if (!v.text) {
-          // A left-out blank stays left out once filled.
-          Object.assign(v, value(text, v.show === "omit" ? "omit" : visibility));
+        if (!v.text || heldPlaceholder(m, v)) {
+          // A left-out blank stays left out once filled; a pupil-space placeholder stays a pupil space.
+          Object.assign(v, value(text, v.show === "omit" ? "omit" : v.show === "hidden" ? "hidden" : visibility));
           filled++;
         }
       } else {
@@ -415,6 +423,8 @@ export function warnings(e: Envelope): string[] {
 const REVEALED = new WeakSet<Value>();
 /** Every answer the answers copy prints, so both copies keep the same size. */
 const ANSWERED = new WeakSet<Value>();
+/** A placeholder end left for pupils: the answers copy prints its blank, not the word. */
+const NO_ANSWER = new WeakSet<Value>();
 /** The answers copy prints hidden answers; with `mark` they print in the answer colour. */
 export function forView(e: Envelope, view: "pupil" | "answer", mark = false): Envelope {
   if (view === "pupil") return e;
@@ -423,8 +433,9 @@ export function forView(e: Envelope, view: "pupil" | "answer", mark = false): En
     for (const v of values(m)) {
       // A left-out item stays out of the teacher copy too.
       if (v.show === "omit") continue;
+      if (heldPlaceholder(m, v)) NO_ANSWER.add(v);
       if (v.show === "hidden" && v.text) ANSWERED.add(v);
-      if (mark && v.show === "hidden" && v.text) REVEALED.add(v);
+      if (mark && v.show === "hidden" && v.text && !NO_ANSWER.has(v)) REVEALED.add(v);
       v.show = "show";
     }
   return n;
@@ -446,7 +457,7 @@ const ROW_GAP = 7;
 const HEAD = 2.2;
 const MAX_WIDTH_MM = 180;
 
-const printed = (v: Value) => (v.show === "show" ? v.text : "");
+const printed = (v: Value) => (v.show === "show" && !NO_ANSWER.has(v) ? v.text : "");
 /** An answer (hidden, or revealed on the answers copy) takes the room of its blank or of its text, whichever is wider, on both copies. */
 const isAnswer = (v: Value) => !!v.text && (v.show === "hidden" || ANSWERED.has(v));
 const room = (v: Value, blank: number, as = (t: string) => t) => (isAnswer(v) ? Math.max(blank, mathsWidth(as(v.text))) : printed(v) ? mathsWidth(as(printed(v))) : blank);

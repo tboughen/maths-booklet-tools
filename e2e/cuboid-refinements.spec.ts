@@ -193,6 +193,21 @@ test("floating label editors escape the white resource at every viewport and zoo
     }
   }
 });
+test("an edge accepts 7 cm, and a refused value keeps the focus so Escape puts it back (GEO-15)", async ({ page }) => {
+  await page.getByRole("button", { name: "Edit width label on cuboid-1", exact: true }).click();
+  await input(page, "Edit width", "7 cm");
+  await expect(resource(page)).toContainText("7 cm");
+  await expect(page.getByRole("button", { name: "Copy image", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "Edit width label on cuboid-1", exact: true }).click();
+  const field = page.getByRole("textbox", { name: "Edit width", exact: true });
+  await input(page, "Edit width", "7 mm");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toBeFocused();
+  await expect(page.getByText("Finish the box you are typing in first: press Enter to use it, or Escape to put it back.", { exact: false })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Copy image", exact: true })).toBeEnabled();
+  await expect(resource(page)).toContainText("7 cm");
+});
 test("invalid input stays in the box, Escape puts the value back and Escape again closes it", async ({
   page,
 }) => {

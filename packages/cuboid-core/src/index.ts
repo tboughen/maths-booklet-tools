@@ -9,6 +9,7 @@ import {
 } from "../../ratio-table-core/src/numbers";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 import { toBase64Url } from "../../envelope-core/src/index";
+import { stripUnit } from "../../envelope-core/src/units";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
 export const RENDERER_VERSION = "cuboids-2" as const;
@@ -206,8 +207,17 @@ export function setUnit(s: Shape, unit: Shape["unit"]): Shape {
     ) as Shape["dimensions"],
   };
 }
+/** A length typed in the cuboid's own unit ("7 cm" on a cuboid in cm) is its number, as the triangle and area
+ * labels allow (audit GEO-15). Another unit is refused by name; nothing is converted. */
+export function inUnit(s: Pick<Shape, "unit">, input: string): string {
+  const t = stripUnit(input, s.unit);
+  const other = t === input ? input.trim().match(/^(.*\d)\s*(mm|cm|m)$/) : null;
+  if (other)
+    throw Error(`This cuboid is measured in ${s.unit}. Type ${other[1].trim()} or ${other[1].trim()} ${s.unit}, or change the cuboid's units.`);
+  return t;
+}
 export function setDimension(s: Shape, a: Axis, v: string): Shape {
-  const d = dimension(v);
+  const d = dimension(inUnit(s, v));
   return {
     ...s,
     dimensions: s.cube
@@ -216,7 +226,7 @@ export function setDimension(s: Shape, a: Axis, v: string): Shape {
   };
 }
 export function setCubeSide(s: Shape, input: string): Shape {
-  const d = dimension(input);
+  const d = dimension(inUnit(s, input));
   const r = parseNumber(d);
   return {
     ...s,

@@ -9,6 +9,8 @@ import {
   saveAnswer,
   calculate,
   isStale,
+  allLabels,
+  starter,
 } from "../../packages/triangle-core/src";
 import { example } from "../../packages/triangle-core/src/examples";
 import {
@@ -16,6 +18,10 @@ import {
   canMarkRight,
   labelDraft,
   labelState,
+  seesAt,
+  seesOfLabel,
+  stateFor,
+  forgetLabelStates,
 } from "./labelDraft";
 import { printedInputBasis, calculationContexts } from "./calculationContext";
 import { angleWedge, geometryHits } from "./interaction";
@@ -132,5 +138,38 @@ describe("triangle label choices", () => {
       expect.arrayContaining(["a:T1-A", "a:T2-A"]),
     );
     expect(angleWedge(e, g, "a:T1-A")).not.toBe(angleWedge(e, g, "a:T2-A"));
+  });
+});
+
+describe("what pupils see of untouched labels (audit GEO-01)", () => {
+  const spaces = (e: ReturnType<typeof create>) =>
+    allLabels(e).filter((l) => l.kind !== "caption" && seesAt(e, l.ref) === "hidden").map((l) => l.ref);
+  it("counts no pupil spaces on the starter or Missing hypotenuse, and reads unmarked angles as left out", () => {
+    forgetLabelStates();
+    const s = starter();
+    expect(spaces(s)).toEqual([]);
+    for (const a of s.document.angles) expect(seesAt(s, `a:${a.id}`)).toBe("omit");
+    expect(spaces(example("missing-side"))).toEqual([]);
+  });
+  it("still counts answer lines, blanks with a saved answer and marked blanks as pupil spaces", () => {
+    forgetLabelStates();
+    const e = starter(),
+      [a, b] = e.document.angles.filter((v) => v.mark !== "right");
+    a.label = { ...a.label, answer: "37" };
+    b.mark = "arc";
+    const ab = e.document.edges[0];
+    ab.label = { ...ab.label, state: "answer-line" };
+    expect(spaces(e).sort()).toEqual([`a:${a.id}`, `a:${b.id}`, `e:${ab.id}`].sort());
+  });
+  it("a teacher's Pupil space choice on an untouched blank reads as a pupil space, and Leave out saves hidden", () => {
+    forgetLabelStates();
+    const e = starter(),
+      a = e.document.angles.find((v) => v.mark === "none")!,
+      ref = `a:${a.id}`;
+    expect(stateFor(ref, a.label, "hidden", a.mark)).toBe("blank");
+    expect(seesAt(e, ref)).toBe("hidden");
+    forgetLabelStates();
+    expect(stateFor(ref, a.label, "omit", a.mark)).toBe("hidden");
+    expect(seesOfLabel(a.label)).toBe("hidden");
   });
 });

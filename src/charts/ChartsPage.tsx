@@ -1,4 +1,5 @@
 import { housePreference, setLines } from "../site/houseStyle";
+import { drawnStates, setDrawn, toggleClass } from "./pupilSees";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { useTitleNote } from "../site/TitleNote";
 import { useWorkedNotes } from "../site/WorkedNotes";
@@ -493,15 +494,13 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   const s0Hidden = (ci: number) => d.series[0].values[ci]?.show === "hidden";
 
   // Every value drawn, every value for pupils to draw, or some of each (Show all also shows a hidden key).
-  // Only the values a pupil draws (bars, line points, plotted points): Show all in Data also shows keys and readings.
-  const drawnCells = [...d.series.flatMap((x) => x.values), ...(d.kind === "scatter" ? (d.scatter?.points ?? []) : [])],
-    chartSees: Visibility | "mixed" = commonVisibility(drawnCells.map((c) => (c.show === "hidden" ? "hidden" : "show"))) ?? "show",
-    drawnHidden = drawnCells.filter((c) => c.show === "hidden").length;
+  // Only the values a pupil draws (bars, points, classes, box-plot values, stems and leaves): Show all in Data also shows keys and readings.
+  const drawnCells = drawnStates(d),
+    chartSees: Visibility | "mixed" = commonVisibility(drawnCells) ?? "show",
+    drawnHidden = drawnCells.filter((c) => c === "hidden").length;
   function setValuesShown(show: "show" | "hidden") {
     if (blocked) return;
-    const n = structuredClone(e);
-    for (const x of n.document.series) for (const c of x.values) c.show = show;
-    if (n.document.kind === "scatter") for (const p of n.document.scatter?.points ?? []) p.show = show;
+    const n = setDrawn(e, show);
     try {
       commit(n, show === "hidden" ? "pupils draw every value" : "show every value");
     } catch (err) {
@@ -517,6 +516,18 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     cell.show = togglePupilSpace(cell.show === "hidden" ? "hidden" : "show") === "hidden" ? "hidden" : "show";
     try {
       commit(n, cell.show === "hidden" ? "pupils draw a value" : "draw a value");
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : String(err));
+    }
+  }
+  /** Double-click a histogram bar or a polygon or cumulative frequency point: pupils draw that class, and again it is drawn. */
+  function toggleClassDrawn(category: number, second: boolean) {
+    if (blocked) return;
+    const n = toggleClass(e, category, second);
+    if (!n) return;
+    const c = n.document.grouped!.classes[category];
+    try {
+      commit(n, (second ? c.graph2 : c.graph) === "hidden" ? "pupils draw a value" : "draw a value");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : String(err));
     }
@@ -916,9 +927,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                             : `Edit ${mark}: ${d.categories[t.category] || `category ${t.category + 1}`}${series.length > 1 ? `, ${d.series[t.series].name}` : ""}`
                         }
                         title={
-                          klass
-                            ? undefined
-                            : hiddenHere
+                          hiddenHere
                               ? "Pupils draw this. Click to edit · double-click to draw it"
                               : "Click to edit · double-click for pupils to draw it"
                         }
@@ -930,7 +939,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                           height: px(t.height, g.height),
                         }}
                         onClick={() => focusField(id)}
-                        onDoubleClick={() => !klass && toggleDrawn(t.series, t.category, !!point)}
+                        onDoubleClick={() => (klass ? toggleClassDrawn(t.category, second) : toggleDrawn(t.series, t.category, !!point))}
                       />
                     );
                   })}
