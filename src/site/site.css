@@ -140,6 +140,8 @@ body { background: #f2f5f8; }
 .qb-page-search { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; flex: 0 0 auto; }
 .qb-page-search .qb-search-form { flex: 0 1 520px; }
 .qb-page-search .qb-pilot { margin-left: auto; }
+/* GCSE or a post-16 qualification (src/bank/qualifications.ts), before the search. */
+.qb-page-search .qb-qualification { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .qb-display .qb-page-search { display: none; }
 .site-app:has(.site-page:not([hidden]) .qb-display) > .site-navigation { display: none; }
 @media (min-width: 1101px) {

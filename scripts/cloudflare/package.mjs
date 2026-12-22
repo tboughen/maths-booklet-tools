@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cleanSource, fileManifest, assertEqual, json, save, sha256, digestObject, repository } from './common.mjs';
 import { classify } from './classify.mjs';
@@ -16,6 +16,7 @@ export function packageRelease(root, { base, directory = resolve(root, 'cloudfla
   const inventory = validateInventory(json(resolve(root, 'cloudflare-release/manifest.json')));
   if (inventory.sourceCommit !== source.commit) throw new Error('Built inventory has a different source commit');
   if (sha256(readFileSync(resolve(root, 'dist-cloudflare/bank/catalogue.json'))) !== inventory.catalogueSha256) throw new Error('Built catalogue differs from its inventory');
+  verifyQualificationCatalogues(resolve(root, 'dist-cloudflare'), inventory);
   if (existsSync(resolve(root, 'dist-cloudflare/bank/assets'))) throw new Error('Question objects must remain outside the website package');
   verifySchemeIndex(resolve(root, 'dist-cloudflare'), inventory);
   mkdirSync(directory, { recursive: true });
@@ -66,8 +67,37 @@ export function verifyPackage(directory, { allowExpiredForRecovery = false, allo
   if (sha256(readFileSync(resolve(directory, 'site/bank/catalogue.json'))) !== inventory.catalogueSha256) throw new Error('Packaged catalogue does not match inventory');
   // A recovery package published before the split (8 Nov 2026) has no index; anything newer must.
   verifySplitCatalogue(resolve(directory, 'site'), { allowUnsplit: allowExpiredForRecovery });
+  verifyQualificationCatalogues(resolve(directory, 'site'), inventory);
   verifySchemeIndex(resolve(directory, 'site'), inventory);
   return release;
+}
+const qualificationId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const post16Folder = id => {
+  if (!qualificationId.test(id)) throw new Error('Packaged qualification has an invalid id');
+  return `bank/post16/${id}/`;
+};
+// Each post-16 qualification the inventory names (bankData.ts, release.ts) must be in the site with the catalogue the
+// inventory hashed, a split that matches it, and a line in bank/post16/qualifications.json; the site holds no other
+// post-16 catalogue. A package from before post-16 qualifications (Dec 2026) names none and has none.
+export function verifyQualificationCatalogues(site, inventory) {
+  const named = inventory.qualifications ?? [];
+  if (!Array.isArray(named)) throw new Error('Packaged inventory has malformed qualifications');
+  const ids = named.map(q => q?.id);
+  if (new Set(ids).size !== ids.length || JSON.stringify(ids) !== JSON.stringify([...ids].sort())) throw new Error('Packaged inventory repeats or misorders a qualification');
+  const present = existsSync(resolve(site, 'bank/post16')) ? readdirSync(resolve(site, 'bank/post16'), { withFileTypes: true }).filter(item => item.isDirectory()).map(item => item.name).sort() : [];
+  if (JSON.stringify(present) !== JSON.stringify(ids)) throw new Error('Packaged post-16 catalogues differ from the inventory');
+  if (!named.length) {
+    if (existsSync(resolve(site, 'bank/post16/qualifications.json'))) throw new Error('Packaged qualification list names qualifications the inventory does not');
+    return;
+  }
+  if (!existsSync(resolve(site, 'bank/post16/qualifications.json'))) throw new Error('Packaged qualification list is missing');
+  const list = json(resolve(site, 'bank/post16/qualifications.json'));
+  if (list.schemaVersion !== 1 || !Array.isArray(list.qualifications) || JSON.stringify(list.qualifications.map(q => q?.id)) !== JSON.stringify(ids)) throw new Error('Packaged qualification list differs from the inventory');
+  for (const { id, catalogueSha256 } of named) {
+    const folder = post16Folder(id);
+    if (!/^[a-f0-9]{64}$/.test(catalogueSha256) || sha256(readFileSync(resolve(site, `${folder}catalogue.json`))) !== catalogueSha256) throw new Error(`Packaged ${id} catalogue does not match inventory`);
+    verifySplitCatalogue(site, { folder });
+  }
 }
 // Every scheme the packaged index names must be an immutable JSON object in the inventory, so the
 // page never points at a file the release did not upload. Older packages have no index.
@@ -85,12 +115,15 @@ export function verifySchemeIndex(site, inventory) {
 // version, the same questions in order, and an existing detail file for every paper that holds
 // exactly that paper's questions. `allowUnsplit` accepts a recovery package from before the split,
 // which has no index at all; a package with an index is always checked in full.
-export function verifySplitCatalogue(site, { allowUnsplit = false } = {}) {
-  if (allowUnsplit && !existsSync(resolve(site, 'bank/catalogue-index.json'))) return;
-  const catalogue = json(resolve(site, 'bank/catalogue.json')), index = json(resolve(site, 'bank/catalogue-index.json'));
+// `folder` is the catalogue's folder: bank/ for GCSE, bank/post16/<qualification>/ for a post-16 qualification.
+export function verifySplitCatalogue(site, { allowUnsplit = false, folder = 'bank/' } = {}) {
+  if (folder !== 'bank/' && !/^bank\/post16\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/.test(folder)) throw new Error('Packaged catalogue folder is invalid');
+  if (allowUnsplit && !existsSync(resolve(site, `${folder}catalogue-index.json`))) return;
+  const catalogue = json(resolve(site, `${folder}catalogue.json`)), index = json(resolve(site, `${folder}catalogue-index.json`));
   if (index.version !== catalogue.version || index.questions?.length !== catalogue.questions.length || index.questions.some((q, i) => q.id !== catalogue.questions[i].id)) throw new Error('Packaged catalogue index does not match the catalogue');
+  const paperPath = new RegExp(`^${folder.replaceAll('/', '\\/')}catalogue-papers\\/[A-Za-z0-9_-]+\\.[a-f0-9]{16}\\.json$`);
   for (const [paperId, path] of Object.entries(index.papers || {})) {
-    if (!/^bank\/catalogue-papers\/[A-Za-z0-9_-]+\.[a-f0-9]{16}\.json$/.test(path) || !existsSync(resolve(site, path))) throw new Error(`Packaged catalogue detail for ${paperId} is missing`);
+    if (!paperPath.test(path) || !existsSync(resolve(site, path))) throw new Error(`Packaged catalogue detail for ${paperId} is missing`);
     const detail = json(resolve(site, path)), expected = catalogue.questions.filter(q => q.paperId === paperId).map(q => q.id);
     if (detail.version !== catalogue.version || detail.paperId !== paperId || JSON.stringify(Object.keys(detail.questions)) !== JSON.stringify(expected)) throw new Error(`Packaged catalogue detail for ${paperId} does not match the catalogue`);
   }
@@ -110,7 +143,9 @@ export function verifyReusableCatalogue(root, cache) {
     lockfile: sha256(readFileSync(resolve(root, 'package-lock.json'))), node: process.versions.node,
   });
   const manifest = json(resolve(cache, 'inventory.json'));
-  return { catalogueJson: readFileSync(resolve(cache, 'site/bank/catalogue.json'), 'utf8'), manifest: { ...manifest, sourceCommit: source.commit } };
+  // The post-16 catalogues come from the same verified package (verifyPackage checked each against the inventory).
+  const post16 = (manifest.qualifications ?? []).map(({ id }) => ({ id, catalogueJson: readFileSync(resolve(cache, `site/${post16Folder(id)}catalogue.json`), 'utf8') }));
+  return { catalogueJson: readFileSync(resolve(cache, 'site/bank/catalogue.json'), 'utf8'), post16, manifest: { ...manifest, sourceCommit: source.commit } };
 }
 export function validateReusableInputs(actual, expected) {
   for (const name of ['bankTree', 'transformationId', 'lockfile']) {

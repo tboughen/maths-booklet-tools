@@ -11,6 +11,10 @@
 //
 // The question bank page loads the index first and fetches a paper file only when a question from
 // that paper is opened, previewed or exported.
+//
+// Each post-16 qualification (bankData.ts) has the same three kinds of file in its own folder,
+// bank/post16/<qualification>/: catalogue.json, catalogue-index.json and catalogue-papers/. The GCSE
+// files stay where they always were, so every existing link and cache rule keeps working.
 
 /** Question fields that live in the per-paper files, not in the index. `parts` is in both: the
  * index keeps each part's label, marks and codes, and the detail file the whole part. */
@@ -28,11 +32,31 @@ export type DetailKey = (typeof DETAIL_KEYS)[number];
 
 export const INDEX_PATH = "bank/catalogue-index.json";
 export const PAPER_FOLDER = "bank/catalogue-papers/";
-const paperFile = /^bank\/catalogue-papers\/[A-Za-z0-9_-]+\.[a-f0-9]{16}\.json$/;
+/** The GCSE catalogue's folder. */
+export const GCSE_FOLDER = "bank/";
+/** Every post-16 qualification's files sit under here, so the site Worker can keep guests out with one rule. */
+export const POST16_FOLDER = "bank/post16/";
+/** The post-16 qualifications the build found: `{schemaVersion: 1, qualifications: [{id, label, questions}]}`. */
+export const QUALIFICATIONS_PATH = `${POST16_FOLDER}qualifications.json`;
+const qualificationId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const paperName = /^[A-Za-z0-9_-]+\.[a-f0-9]{16}\.json$/;
 
-/** True for a paper detail path as the index lists it. */
-export const paperDetailPath = (path: unknown): path is string =>
-  typeof path === "string" && paperFile.test(path);
+/** The folder of a qualification's catalogue files: "bank/" for GCSE (no id), "bank/post16/<id>/" otherwise. */
+export function catalogueFolder(qualification?: string): string {
+  if (qualification === undefined) return GCSE_FOLDER;
+  if (!qualificationId.test(qualification)) throw new Error(`"${qualification}" is not a qualification id.`);
+  return `${POST16_FOLDER}${qualification}/`;
+}
+
+/** The served paths of a qualification's catalogue, index and paper detail folder. */
+export function cataloguePaths(qualification?: string): { catalogue: string; index: string; papers: string } {
+  const folder = catalogueFolder(qualification);
+  return { catalogue: `${folder}catalogue.json`, index: `${folder}catalogue-index.json`, papers: `${folder}catalogue-papers/` };
+}
+
+/** True for a paper detail path as the index lists it, in the given catalogue folder (GCSE by default). */
+export const paperDetailPath = (path: unknown, folder = GCSE_FOLDER): path is string =>
+  typeof path === "string" && path.startsWith(`${folder}catalogue-papers/`) && paperName.test(path.slice(`${folder}catalogue-papers/`.length));
 
 interface SplittableQuestion {
   id: string;
@@ -57,11 +81,14 @@ export interface PaperDetailFile {
 /**
  * Splits a verified catalogue into its index and one detail file per paper. `hash` returns a hex
  * digest of a string (SHA-256 in the build). The output is deterministic for the same catalogue.
+ * `folder` is the catalogue's folder (`catalogueFolder`): GCSE by default.
  */
 export function splitCatalogue(
   catalogue: SplittableCatalogue,
   hash: (text: string) => string,
+  folder = GCSE_FOLDER,
 ): { index: string; files: { path: string; json: string }[] } {
+  if (folder !== GCSE_FOLDER && folder !== catalogueFolder(folder.slice(POST16_FOLDER.length, -1))) throw new Error(`${folder} is not a catalogue folder.`);
   const byPaper = new Map<string, PaperDetailFile>();
   const questions = catalogue.questions.map((question) => {
     if (!/^[A-Za-z0-9_-]+$/.test(question.paperId || ""))
@@ -89,7 +116,7 @@ export function splitCatalogue(
   const papers: Record<string, string> = {};
   for (const [paperId, paper] of [...byPaper].sort(([a], [b]) => a.localeCompare(b))) {
     const json = JSON.stringify(paper);
-    const path = `${PAPER_FOLDER}${paperId}.${hash(json).slice(0, 16)}.json`;
+    const path = `${folder}catalogue-papers/${paperId}.${hash(json).slice(0, 16)}.json`;
     papers[paperId] = path;
     files.push({ path, json });
   }

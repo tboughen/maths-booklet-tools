@@ -5,14 +5,21 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BankIndex } from "./catalogueLoader";
 import { PAPER_STORAGE_KEY } from "./paper-storage";
 
-const mocks = vi.hoisted(() => ({index: undefined as unknown, loaded: false, detail: undefined as Record<string, unknown> | undefined, tagsFail: false}));
+const mocks = vi.hoisted(() => {
+  class StaffOnlyError extends Error {}
+  return {index: undefined as unknown, loaded: false, detail: undefined as Record<string, unknown> | undefined, tagsFail: false,
+    // Post-16 qualifications: the index each one serves (or a refusal), which were asked for, and who is signed in.
+    post16: {} as Record<string, unknown>, asked: [] as (string | undefined)[], access: undefined as {role: string; papers?: boolean} | undefined, StaffOnlyError};
+});
 vi.mock("./catalogueLoader", () => ({
-  fetchCatalogueIndex: () => Promise.resolve(mocks.index).then(index => { mocks.loaded = true; return index; }),
+  StaffOnlyError: mocks.StaffOnlyError,
+  fetchCatalogueIndex: (qualification?: string) => { mocks.asked.push(qualification); return (qualification === undefined ? Promise.resolve(mocks.index) : mocks.post16[qualification] ? Promise.resolve(mocks.post16[qualification]) : Promise.reject(new mocks.StaffOnlyError("A level questions are for school staff only."))).then(index => { mocks.loaded = true; return index; }); },
   createDetailLoader: () => ({load: (questions: Record<string, unknown>[]) => mocks.detail ? Promise.resolve(questions.map(q => ({...q, ...mocks.detail}))) : new Promise(() => undefined)}),
 }));
 vi.mock("./PdfView", () => ({PdfView: () => null}));
 vi.mock("./readiness", async original => ({...await original<typeof import("./readiness")>(), loadQuestionTags: async () => mocks.tagsFail ? null : ({kind: "question-scheme-tags", objectives: {"NP1.01": {year: 7, term: 1, text: "Understand the term multiple"}, "A7.03": {year: 9, term: 1, text: "Find the gradient of a line"}}, parts: {"q1#1": {on: ["A7.03"], readyAfter: "A7.03"}}})}));
 vi.mock("../worksheet/ai/scheme", () => ({loadSchoolScheme: async () => ({units: [{code: "A7", title: "Straight line graphs"}]})}));
+vi.mock("../site/siteSettings", async original => ({...await original<typeof import("../site/siteSettings")>(), useSettingsSync: () => ({status: "idle", access: mocks.access})}));
 vi.mock("./pdf", () => ({assetUrl: (p: string) => p, downloadBlob: vi.fn(), preloadQuestion: vi.fn(), questionImage: vi.fn(), stackImage: vi.fn()}));
 
 import QuestionBank from "./QuestionBank";
@@ -39,7 +46,7 @@ beforeAll(() => {
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.setAttribute("open", ""); };
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.removeAttribute("open"); };
 });
-afterEach(() => { localStorage.clear(); mocks.loaded = false; mocks.detail = undefined; mocks.tagsFail = false; });
+afterEach(() => { localStorage.clear(); mocks.loaded = false; mocks.detail = undefined; mocks.tagsFail = false; mocks.post16 = {}; mocks.asked = []; mocks.access = undefined; vi.unstubAllGlobals(); });
 
 describe("question bank: a link's invalid view", () => {
   it("reports a badly written view after the catalogue loads and writes back the corrected address", async () => {
@@ -167,5 +174,81 @@ describe("question bank: clearing the search", () => {
     await act(async () => fireEvent.submit(box.closest("form")!));
     expect(location.search, "no topic is chosen; other filters stay").toBe("?tier=F");
     expect(box).toHaveValue("");
+  });
+});
+
+describe("question bank: qualifications", () => {
+  const alevelQuestion = {...question, id: "8MA0_JUN_2023_01_Q1", paperId: "8MA0_JUN_2023_01", qualification: "alevel-maths", tier: "AS", level: "AS", calculator: true, collection: "past",
+    set: "June 2023", paperTitle: "AS Paper 1: Pure Mathematics", codes: ["P7.3"], parts: [{label: "1", marks: 2, codes: ["P7.3"]}], source: "June 2023 AS P1 Q1", number: 1};
+  const alevelIndex = {...index("alevel-v1"), qualification: "alevel-maths", title: "A level Maths question bank", pilotCodes: undefined, reviewedAt: undefined,
+    publication: {status: "complete", label: "Reviewed questions", heading: "A level Maths", description: "1 reviewed question is available."},
+    papers: {"8MA0_JUN_2023_01": "bank/post16/alevel-maths/catalogue-papers/8MA0_JUN_2023_01.0123456789abcdef.json"}, questions: [alevelQuestion],
+    topics: [{code: "P7.3", title: "Second derivatives", strand: "Pure: Differentiation", level: "AS", bankCount: 1, availableCount: 1}]} as unknown as BankIndex;
+  const list = () => vi.stubGlobal("fetch", vi.fn(async (url: string) => url.endsWith("bank/post16/qualifications.json")
+    ? Response.json({schemaVersion: 1, qualifications: [{id: "alevel-maths", label: "A level Maths", questions: 509}]}) : new Response("", {status: 404})));
+
+  it("opens A level from its address with its own catalogue, level filter and topics, and none of GCSE's filters", async () => {
+    mocks.index = index(); mocks.post16["alevel-maths"] = alevelIndex; list();
+    const view = {id: "question-1", label: "Question 1", page: 1, width: 500, height: 100, description: "", repeatedContext: "", sourcePages: [1], preview: "q.png"};
+    mocks.detail = {questionViews: [view], schemeViews: [{...view, id: "scheme-1"}], questionPdf: "q.pdf", printPdf: "p.pdf", schemePdf: "s.pdf", printPages: [{width: 500, height: 100}]};
+    await loaded("?qual=alevel-maths");
+    expect(mocks.asked).toEqual(["alevel-maths"]);
+    expect(await screen.findByRole("heading", {level: 1, name: "A level Maths"})).toBeInTheDocument();
+    const choice = await screen.findByRole("combobox", {name: "Qualification"});
+    await waitFor(() => expect(within(choice).getAllByRole("option").map(o => o.textContent)).toEqual(["GCSE", "A level Maths"]));
+    expect(choice).toHaveValue("alevel-maths");
+    expect(screen.getByRole("combobox", {name: "Level"})).toBeInTheDocument();
+    expect(within(screen.getByRole("combobox", {name: "Level"})).getAllByRole("option").map(o => o.textContent)).toEqual(["AS and A level", "AS", "A level"]);
+    for (const gone of ["Tier", "Crossover", "Collection", "Assessment objective", "Year 11 revision papers"]) expect(screen.queryByRole("combobox", {name: gone})).toBeNull();
+    expect(screen.queryByText("Show national average score")).toBeNull();
+    expect(screen.queryByRole("button", {name: "Choose terms and units"})).toBeNull();
+    expect(await screen.findByText("AS · Calculator · 2 marks")).toBeInTheDocument();
+    // Its topics are listed under their strand before anything is typed.
+    await act(async () => fireEvent.focus(screen.getByRole("combobox", {name: "Topic code, topic or paper"})));
+    expect(within(screen.getByRole("listbox", {name: "Suggestions"})).getByText("Pure: Differentiation")).toBeInTheDocument();
+    expect(within(screen.getByRole("listbox", {name: "Suggestions"})).getByRole("option")).toHaveTextContent("P7.3 Second derivatives");
+    // A filter keeps the qualification in the address.
+    await act(async () => fireEvent.change(screen.getByRole("combobox", {name: "Level"}), {target: {value: "AS"}}));
+    expect(location.search).toBe("?qual=alevel-maths&tier=AS");
+  });
+
+  it("switches between GCSE and A level, each with its own catalogue and paper", async () => {
+    mocks.index = index(); mocks.post16["alevel-maths"] = alevelIndex; list();
+    localStorage.setItem(PAPER_STORAGE_KEY, JSON.stringify({schema: 1, codes: [], manual: {q1: "q1"}, excluded: [], order: [], version: "v1"}));
+    await loaded("");
+    const choice = await screen.findByRole("combobox", {name: "Qualification"});
+    await waitFor(() => expect(within(choice).getAllByRole("option")).toHaveLength(2));
+    await act(async () => fireEvent.change(choice, {target: {value: "alevel-maths"}}));
+    expect(location.search).toBe("?qual=alevel-maths");
+    expect(await screen.findByRole("heading", {level: 1, name: "A level Maths"})).toBeInTheDocument();
+    expect(mocks.asked).toEqual([undefined, "alevel-maths"]);
+    // The GCSE paper stays as it was; A level starts with its own, empty one.
+    expect(JSON.parse(localStorage.getItem(PAPER_STORAGE_KEY)!).manual).toEqual({q1: "q1"});
+    expect(screen.queryByRole("button", {name: /Review paper/})).toBeNull();
+    await act(async () => fireEvent.change(screen.getByRole("combobox", {name: "Qualification"}), {target: {value: "gcse"}}));
+    expect(location.search).toBe("");
+    await waitFor(() => expect(screen.getByRole("button", {name: "Review paper (1)"})).toBeInTheDocument());
+  });
+
+  it("says A level questions are for school staff only when the site refuses them, and offers GCSE", async () => {
+    mocks.index = index();
+    history.replaceState({}, "", "/question-bank?qual=alevel-maths");
+    render(<QuestionBank/>);
+    const heading = await screen.findByRole("heading", {name: "For school staff only"});
+    expect(heading.closest(".qb-empty")).toHaveTextContent("A level questions are for school staff only.");
+    expect(heading.closest(".qb-empty")).not.toHaveTextContent("connection");
+    await act(async () => fireEvent.click(screen.getByRole("button", {name: "Show GCSE questions"})));
+    expect(location.search).toBe("");
+    await waitFor(() => expect(mocks.asked).toEqual(["alevel-maths", undefined]));
+    await waitFor(() => expect(screen.queryByRole("heading", {name: "For school staff only"})).toBeNull());
+  });
+
+  it("never offers the choice to a guest, even one allowed the exam papers", async () => {
+    mocks.index = index(); mocks.access = {role: "guest", papers: true};
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { asked.push(url); return Response.json({schemaVersion: 1, qualifications: [{id: "alevel-maths"}]}); }));
+    await loaded("");
+    expect(screen.queryByRole("combobox", {name: "Qualification"})).toBeNull();
+    expect(asked.filter(url => url.includes("post16"))).toEqual([]);
   });
 });

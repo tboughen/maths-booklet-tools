@@ -38,3 +38,20 @@ test('only a recovery package from before the split may lack the index', () => {
   verifySplitCatalogue(unsplit, { allowUnsplit: true });
   assert.throws(() => verifySplitCatalogue(site({ index: c => ({ ...goodIndex(c), version: 'old' }), papers: goodPapers }), { allowUnsplit: true }), /index does not match/);
 });
+
+test('a post-16 qualification\'s split catalogue is checked in its own folder only', () => {
+  const folder = 'bank/post16/alevel-maths/';
+  const root = mkdtempSync(resolve(tmpdir(), 'mathsdock-split-test-'));
+  mkdirSync(resolve(root, `${folder}catalogue-papers`), { recursive: true });
+  const catalogue = { version: 'a1', questions: [{ id: 'A_Q1', paperId: 'A' }] };
+  const paper = `${folder}catalogue-papers/A.0123456789abcdef.json`;
+  writeFileSync(resolve(root, `${folder}catalogue.json`), JSON.stringify(catalogue));
+  writeFileSync(resolve(root, `${folder}catalogue-index.json`), JSON.stringify({ version: 'a1', questions: [{ id: 'A_Q1', paperId: 'A' }], papers: { A: paper } }));
+  writeFileSync(resolve(root, paper), JSON.stringify({ version: 'a1', paperId: 'A', questions: { A_Q1: {} } }));
+  verifySplitCatalogue(root, { folder });
+  // A paper file named in another folder (GCSE's) is refused, as is a folder that is not a qualification's.
+  writeFileSync(resolve(root, `${folder}catalogue-index.json`), JSON.stringify({ version: 'a1', questions: [{ id: 'A_Q1', paperId: 'A' }], papers: { A: 'bank/catalogue-papers/A.0123456789abcdef.json' } }));
+  assert.throws(() => verifySplitCatalogue(root, { folder }), /A is missing/);
+  assert.throws(() => verifySplitCatalogue(root, { folder: 'bank/post16/../' }), /folder is invalid/);
+  assert.throws(() => verifySplitCatalogue(root), /ENOENT/);
+});

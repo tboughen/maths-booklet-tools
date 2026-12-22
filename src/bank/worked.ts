@@ -47,9 +47,9 @@ export async function loadWorked(question: BankQuestion, plan: WorkedPlan, optio
 }
 
 /** A PNG of the worked solution with the given options; loads the renderer if it is not loaded yet. */
-export async function workedImageBlob(question: BankQuestion, plan: WorkedPlan, options: WorkedOptions, caption: string): Promise<Blob> {
+export async function workedImageBlob(question: BankQuestion, plan: WorkedPlan, options: WorkedOptions, caption: string, source?: string): Promise<Blob> {
   const { workedImage } = await import("./workedRender");
-  return workedImage(question, plan, options, caption);
+  return workedImage(question, plan, options, caption, source);
 }
 
 /** One surface of a printed worked solution: the cut, the room added inside and below it, and the working as a PNG. */

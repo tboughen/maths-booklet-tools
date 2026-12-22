@@ -4,7 +4,7 @@ import { resolve, sep } from "node:path";
 import { catalogueAssetPaths, type CatalogueAssets } from "../../bankAssets.ts";
 import { bankAssetPath } from "../../workedSolution.ts";
 import { parseSchemeIndex, schemeIds, schemeSourcePath, SCHEMES_PATH } from "../../bankSchemes.ts";
-import { CATALOGUE_SOURCE } from "../../bankData.ts";
+import { CATALOGUE_SOURCE, POST16_DATA_FOLDER, QUALIFICATION_ID, post16CatalogueSource } from "../../bankData.ts";
 
 // Question files are served by the website's own Worker at /bank/assets/*, behind
 // Cloudflare Access. There is no separate public asset origin.
@@ -15,10 +15,14 @@ export interface ReleaseAsset {
   key: string; sha256: string; md5: string; bytes: number;
   contentType: string; sources: string[];
 }
+/** A post-16 qualification's released catalogue (bank/post16/<id>/catalogue.json). */
+export interface ReleaseQualification { id: string; sourceCatalogueSha256: string; catalogueSha256: string }
 export interface ReleaseManifest {
   schemaVersion: 1; assetOrigin: string; bucket: string; sourceCommit: string;
   sourceFingerprint: string;
   sourceCatalogueSha256: string; catalogueSha256: string; assets: ReleaseAsset[];
+  /** The post-16 catalogues released beside the GCSE one, in id order; their assets are in `assets`. */
+  qualifications?: ReleaseQualification[];
 }
 export const digest = (data: Uint8Array | string, algorithm = "sha256") => createHash(algorithm).update(data).digest("hex");
 
@@ -72,10 +76,52 @@ export function prepareSchemes(publicRoot: string): { schemesJson: string; asset
 
 const contentTypes = { pdf: "application/pdf", png: "image/png", json: "application/json" } as const;
 
+/**
+ * The post-16 qualifications in the bank checkout (bankData.ts): every folder under data/post16 that holds a
+ * catalogue.json, in id order. A checkout without the folder (the lite bank of a pull-request check) has none.
+ */
+export function post16Qualifications(publicRoot: string): string[] {
+  const folder = resolve(publicRoot, POST16_DATA_FOLDER);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder, { withFileTypes: true })
+    .filter(item => item.isDirectory() && existsSync(resolve(folder, item.name, "catalogue.json")))
+    .map(item => {
+      if (!QUALIFICATION_ID.test(item.name)) throw new Error(`Post-16 folder "${item.name}" is not a qualification id.`);
+      return item.name;
+    })
+    .sort();
+}
+
+type QualifiedCatalogue = { qualification?: unknown; questions: (CatalogueAssets["questions"][number] & { id?: unknown; qualification?: unknown })[] };
+
+/**
+ * Keeps the qualifications apart: the GCSE catalogue (no id) holds no question of another qualification, and a
+ * post-16 catalogue names its own qualification on itself and on every question.
+ */
+export function checkQualification(catalogue: QualifiedCatalogue, qualification?: string): void {
+  if (qualification === undefined) {
+    const stray = catalogue.questions.find(q => q.qualification !== undefined && q.qualification !== "gcse");
+    if (stray || (catalogue.qualification !== undefined && catalogue.qualification !== "gcse")) throw new Error(`The GCSE catalogue holds a question from another qualification${stray ? ` (${String(stray.id)})` : ""}.`);
+    return;
+  }
+  if (catalogue.qualification !== qualification) throw new Error(`The ${qualification} catalogue names another qualification.`);
+  const stray = catalogue.questions.find(q => q.qualification !== qualification);
+  if (stray) throw new Error(`The ${qualification} catalogue holds a question from another qualification (${String(stray.id)}).`);
+}
+
+/** The source catalogue for a qualification (GCSE without an id), read and checked. */
+export function readQualificationCatalogue(publicRoot: string, qualification?: string): { source: Buffer; catalogue: QualifiedCatalogue } {
+  const source = readFileSync(resolve(publicRoot, qualification === undefined ? CATALOGUE_SOURCE : post16CatalogueSource(qualification)));
+  const catalogue = JSON.parse(source.toString()) as QualifiedCatalogue;
+  checkQualification(catalogue, qualification);
+  return { source, catalogue };
+}
+
 export function prepareRelease(publicRoot: string, sourceCommit: string, fingerprint = "") {
-  const source = readFileSync(resolve(publicRoot, CATALOGUE_SOURCE));
-  const catalogue = JSON.parse(source.toString()) as CatalogueAssets;
-  const paths = catalogueAssetPaths(catalogue);
+  const { source, catalogue } = readQualificationCatalogue(publicRoot);
+  const post16 = post16Qualifications(publicRoot).map(id => ({ id, ...readQualificationCatalogue(publicRoot, id) }));
+  // One inventory for every qualification: identical bytes share one object, whichever catalogue names them.
+  const paths = [...new Set([catalogue, ...post16.map(q => q.catalogue)].flatMap(c => catalogueAssetPaths(c)))].sort();
   const pathMap = new Map<string, string>();
   const objects = new Map<string, ReleaseAsset>();
   for (const path of paths) {
@@ -91,22 +137,30 @@ export function prepareRelease(publicRoot: string, sourceCommit: string, fingerp
     else objects.set(key, { key, sha256, md5: digest(data, "md5"), bytes: data.length,
       contentType: contentTypes[extension], sources: [path] });
   }
-  for (const question of catalogue.questions) {
-    for (const field of ["questionPdf", "printPdf", "schemePdf"] as const) question[field] = pathMap.get(question[field])!;
-    for (const view of [...question.questionViews, ...question.schemeViews]) view.preview = pathMap.get(view.preview)!;
-    for (const cut of question.cuts ?? []) {
-      cut.pdf = pathMap.get(cut.pdf)!;
-      for (const view of cut.views) view.preview = pathMap.get(view.preview)!;
+  const rewrite = (questions: CatalogueAssets["questions"]) => {
+    for (const question of questions) {
+      for (const field of ["questionPdf", "printPdf", "schemePdf"] as const) question[field] = pathMap.get(question[field])!;
+      for (const view of [...question.questionViews, ...question.schemeViews]) view.preview = pathMap.get(view.preview)!;
+      for (const cut of question.cuts ?? []) {
+        cut.pdf = pathMap.get(cut.pdf)!;
+        for (const view of cut.views) view.preview = pathMap.get(view.preview)!;
+      }
+      if (question.workedSolution) question.workedSolution.data = pathMap.get(question.workedSolution.data)!;
     }
-    if (question.workedSolution) question.workedSolution.data = pathMap.get(question.workedSolution.data)!;
-  }
+  };
+  rewrite(catalogue.questions);
   const catalogueJson = JSON.stringify(catalogue);
+  const qualifications = post16.map(q => {
+    rewrite(q.catalogue.questions);
+    return { id: q.id, source: q.source, catalogueJson: JSON.stringify(q.catalogue) };
+  });
   const { schemesJson, assets: schemes } = prepareSchemes(publicRoot);
   for (const asset of schemes) if (!objects.has(asset.key)) objects.set(asset.key, asset);
   const manifest: ReleaseManifest = {
     schemaVersion: 1, assetOrigin, bucket: bucketName, sourceCommit, sourceFingerprint: fingerprint,
     sourceCatalogueSha256: digest(source), catalogueSha256: digest(catalogueJson),
     assets: [...objects.values()].sort((a, b) => a.key.localeCompare(b.key)),
+    qualifications: qualifications.map(q => ({ id: q.id, sourceCatalogueSha256: digest(q.source), catalogueSha256: digest(q.catalogueJson) })),
   };
-  return { catalogueJson, schemesJson, manifest };
+  return { catalogueJson, schemesJson, manifest, post16: qualifications.map(({ id, catalogueJson }) => ({ id, catalogueJson })) };
 }

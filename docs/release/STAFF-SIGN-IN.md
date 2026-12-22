@@ -30,8 +30,13 @@ temporary access: the diagram tools, Live tools, the Worksheet, Starter and
 Booklet builders, and the Resource library to view, download and Present. Exam
 papers stay school-only, except for a guest marked "Exam papers" (a teacher at
 another Edexcel school, Tim 9 December 2026), who may also read `/bank/*`.
-Problem reports, library feedback and requests, and the list of shared classes
-stay school-only for every guest.
+Problem reports, library feedback and requests, the list of shared classes and
+the post-16 (A level) questions under `/bank/post16/` (Tim, 22 December 2026)
+stay school-only for every guest, even one marked "Exam papers". Their question
+files are named by content hash, so keeping guests from the post-16 catalogues
+keeps them from the questions; the Question Bank hides its Qualification choice
+from guests and says "A level questions are for school staff only." if the site
+refuses them (`docs/content/QUESTION-CUTS.md`, Post-16 qualifications).
 
 - **Who is who.** `STAFF_DOMAINS` (in `wrangler.jsonc`, `hanleycastlehs.org.uk`)
   names the school's email domains. Anyone else is a guest only while they are on
