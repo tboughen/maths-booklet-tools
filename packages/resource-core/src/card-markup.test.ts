@@ -143,9 +143,10 @@ describe("square roots with a bar over the radicand", () => {
 });
 
 describe("multi-letter point names", () => {
-  it("prints an italic run of 2 to 5 capitals in the maths italic", () => {
-    for (const name of ["AN", "ABCD", "OACB", "ABCDE"]) expect(parseRuns(`*${name}*`, "regular", true)[0].style).toBe("maths");
-    expect(parseRuns("*ABCDEF*", "regular", true)[0].style).toBe("italic");
+  it("prints an italic run of 2 to 10 capitals in the maths italic", () => {
+    // Up to 10 since 22 Dec 2026 (cuboid ABCDEFGH printed in the prose italic before).
+    for (const name of ["AN", "ABCD", "OACB", "ABCDE", "ABCDEFGH"]) expect(parseRuns(`*${name}*`, "regular", true)[0].style).toBe("maths");
+    expect(parseRuns("*ABCDEFGHIJK*", "regular", true)[0].style).toBe("italic");
     expect(parseRuns("*an*", "regular", true)[0].style).toBe("italic");
   });
 });

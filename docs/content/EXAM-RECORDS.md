@@ -111,6 +111,28 @@ Added 22 Dec 2026 (maths notation, which booklet cards use; all optional, old ca
 - Line break inside a text item: `"First line\nSecond line"` or `"First line br{} Second line"` starts a new line at
   normal line spacing (not a paragraph gap). Close bold and italic before the break.
 - Square root: `sqrt{43.56}` prints √ with a bar over the whole radicand; also inside fractions, `{sqrt{3}/2}`.
-  Radicand up to 16 characters, no braces (and no slash inside a fraction).
-- Point names: `*ABCD*`, `*AN*`, `*OACB*` (any italic run of 2 to 5 capitals) print in maths italic like single
-  letters; `*AN*` is never read as the word "an".
+  Radicand up to 24 pieces; powers and subscripts with braces are allowed inside (`sqrt{x_{n}^2 + 1}`).
+- Point names: `*ABCD*`, `*AN*`, `*OACB*`, `*ABCDEFGH*` (any italic run of 2 to 10 capitals) print in STIX maths
+  italic like single letters; `*AN*` is never read as the word "an".
+
+Added 22 Dec 2026 (text and typesetting; SVG/PDF, Word and booklet pages all print these):
+
+- Function names print upright, as Edexcel prints them: `"f(x) = 3x + 2"`, `"Find fg(4)"`, `"gf(x)"`, `"f^-1(x)"`
+  print f, g, h, fg upright with an italic *x*. A lone letter is upright too once the same text calls it
+  (`"The function f is such that f(x) = 2x"`). `h(h + 3)` (the letter inside its own bracket) and letters you typeset
+  (`*f*(*d* + 2)`) stay italic. sin, cos, tan and log are upright everywhere, now inside fractions too
+  (`{sin x/cos x}`), and so is any word of four or more letters in a fraction part (`{force/area}`).
+- Units print upright: after a number (`5 m`, `40p`), in a rate named with a word (`"30 newtons/m²"`), beside "per"
+  (`"80 g per m²"`), in `£000s` and `1990s`, and as an answer line's unit suffix: `{ "type": "answerLine", "suffix": "p" }`,
+  `"suffix": "newtons/m²"`, `"suffix": "g per m²"`.
+- Upright override: `up{...}` prints its letters upright (bold in bold text) anywhere, in running text, a power, a
+  fraction part or a root: `"up{f}(*x*)"`, `"{up{m}/s}"`, `"2^{up{k}}"`. Single algebra letters stay italic without it.
+- Stacked fractions take up to 30 pieces a side (was 12 characters) and may hold powers, subscripts and roots:
+  `"{(x + 1)(x − 2)(x + 3)/x^2 + 3x − 10}"`, `"{x_1 + x_2/2}"`, `"{x^{1/2}/sqrt{y}}"`. A numerator with a descender
+  (g, y) or a subscript sits a little higher, and a denominator with a power a little lower, so neither touches the bar.
+- Fractional index: `"27^{2/3}"`, `"8^{-1/3}"`, `"x^{1/n}"` print a small stacked fraction in the exponent (in Word, a
+  superscript fraction on its base) at ordinary line height. Power of a power: `"12^{50^2}"` raises the 2 again, smaller.
+- Root with an index: `"sqrt[3]{x}"` prints ∛*x* with its bar (Word: a radical with a degree). Root over a fraction:
+  `"sqrt{{a + b/c}}"` or `"sqrt[3]{{8 − x/2}}"` draws one radical as tall as the fraction, its bar across all of it.
+- Recurring dots (`dot{4}`) now sit centred over their digit: each dotted digit (and each `vec{}`) starts its own text
+  element, so kerning earlier in the line can no longer shift the letters from their marks.

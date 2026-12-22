@@ -15,7 +15,24 @@ const MATHS_ATTR = ` font-family="'${MATHS_FONT}'" font-style="italic"`;
  * arrow across all its letters; and a square root sqrt{43.56} is a run marked `root` holding the radicand, printed
  * after a drawn radical sign whose bar (vinculum) runs across the whole radicand.
  */
-export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean; sub?: boolean; dot?: true; arrow?: true; root?: true };
+export type Run = {
+  text: string;
+  style: FontStyle;
+  /** A stacked fraction or column vector; `root` puts the whole fraction under a radical (sqrt{{a/b}}), `index` is its root index. */
+  frac?: { num: string; den: string; vector?: true; root?: true; index?: string };
+  sup?: boolean;
+  sub?: boolean;
+  /** A power of a power (12^{50^2}): raised again, smaller, above a raised run. Always with `sup`. */
+  sup2?: true;
+  /**
+   * A fractional index (27^{2/3}): a small stacked fraction in the exponent. Always with `sup`; `text` holds the index written
+   * flat ("2/3"), which is what a reader that does not draw it prints.
+   */
+  ifrac?: { num: string; den: string; sign?: string };
+  dot?: true;
+  arrow?: true;
+  root?: true;
+};
 export type Line = Run[];
 
 /** Stacked fractions: digits at this share of the body size, with this much side padding (mm). */
@@ -28,8 +45,16 @@ export const FRAC_LINE = 2.4;
  * its exact line and clips it at the foot of a table cell (real-Word check, 11 November 2026).
  */
 export const FRAC_FOOT = 1;
-/** {numerator/denominator}: one slash, no braces inside, up to 12 characters a side. */
-export const FRACTION = /\{([^{}/]{1,12})\/([^{}/]{1,12})\}/g;
+/**
+ * One piece of a fraction part: a character other than a brace or slash, or a braced power or subscript (^{1/2}, _{n+1}),
+ * or a root, a root with an index or an upright stretch (sqrt{3}, sqrt[3]{x}, up{cm}), each with its braces.
+ */
+const FRACTION_PIECE = "(?:[^{}/]|[\\^_]\\{(?:[^{}]|\\{[^{}]{1,8}\\}){1,12}\\}|(?<![A-Za-z])\\\\?(?:sqrt(?:\\[[^[\\]{}]{1,3}\\])?|up)\\{[^{}/]{1,30}\\})";
+/**
+ * {numerator/denominator}: one slash at the top level, up to 30 pieces a side (FRACTION_PIECE: a power, subscript, root or
+ * upright stretch counts as one). Before 22 Dec 2026 a side was 12 characters with no braces.
+ */
+export const FRACTION = new RegExp(`\\{(${FRACTION_PIECE}{1,30})\\/(${FRACTION_PIECE}{1,30})\\}`, "g");
 /**
  * A column vector with maths notation on: [3;−2] prints as an exam paper's column vector, its two entries stacked in
  * one pair of tall brackets (translations, GM13.01). Each entry is a number (up to three digits, optionally with up
@@ -46,7 +71,7 @@ export const VECTOR_BRACKET = 1.3;
 export const SUP_SCALE = 0.7;
 export const SUP_RAISE = 0.36;
 /** A power with maths notation on: ^5, ^-2, ^n, or a braced one such as ^{2n} or ^{-1}. */
-const POWER = /\^(?:\{([^{}]{1,8})\}|([−-]?\d{1,3}(?!\d)|[−-]?[a-z](?![a-z])))/g;
+const POWER = /\^(?:\{((?:[^{}]|\{[^{}]{1,6}\}){1,12})\}|([−-]?\d{1,3}(?!\d)|[−-]?[a-z](?![a-z])))/g;
 /** A subscript prints at a raised power's size, its baseline this share of the text size down. */
 export const SUB_DROP = 0.2;
 /**
@@ -91,6 +116,11 @@ function powerRuns(runs: Run[]): Run[] {
       if (before) out.push({ text: before, style: r.style });
       // Letters in a power or subscript print in italic, as maths letters do; digits and signs stay upright.
       const script = sub ? m[3] ?? m[4] : m[1] ?? m[2];
+      if (!sub && m[1] !== undefined) {
+        out.push(...indexRuns(script, r.style));
+        at = m.index + m[0].length;
+        continue;
+      }
       for (const piece of script.replace(/-/g, "−").match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [])
         out.push({ text: piece, style: /[A-Za-z]/.test(piece) ? "maths" : r.style, ...(sub ? { sub: true } : { sup: true }) });
       at = m.index + m[0].length;
@@ -98,6 +128,27 @@ function powerRuns(runs: Run[]): Run[] {
     if (at < r.text.length) out.push({ text: r.text.slice(at), style: r.style });
   }
   return out;
+}
+
+/** Raised runs for a power's text: letters as maths letters, digits and signs in the run's style. */
+const raised = (text: string, style: FontStyle, extra: Partial<Run> = {}): Run[] =>
+  (text.replace(/-/g, "−").match(/[A-Za-z]+|[^A-Za-z]+/g) ?? []).map((piece) => ({ text: piece, style: /[A-Za-z]/.test(piece) ? "maths" : style, sup: true, ...extra }));
+/** A fractional index: an optional sign, then a number or a letter over a number or a letter (2/3, −1/2, 1/n). */
+const INDEX_FRACTION = /^([−-]?)(\d{1,3}|[a-z])\/(\d{1,3}|[a-z])$/;
+/**
+ * A braced power ^{...}: a fractional index (27^{2/3}) is one raised run marked `ifrac`, drawn as a small stacked fraction;
+ * a power of a power (12^{50^2}, 2^{3^{n}}) is raised once and its own power raised again (`sup2`); anything else is raised
+ * as written, as before.
+ */
+function indexRuns(script: string, style: FontStyle): Run[] {
+  const f = script.replace(/\s+/g, "").match(INDEX_FRACTION);
+  if (f) {
+    const sign = f[1] ? "−" : "";
+    return [{ text: `${sign}${f[2]}/${f[3]}`, style, sup: true, ifrac: { num: f[2], den: f[3], ...(sign ? { sign } : {}) } }];
+  }
+  const nested = script.match(/^([^^{}]+)\^(?:\{([^{}]{1,6})\}|([^{}^]{1,6}))$/);
+  if (nested) return [...raised(nested[1], style), ...raised(nested[2] ?? nested[3], style, { sup2: true })];
+  return raised(script, style);
 }
 
 /**
@@ -156,9 +207,26 @@ function accentRuns(runs: Run[]): Run[] {
  * parseRuns rewrites each root to the radicand between ROOT_OPEN and ROOT_CLOSE (private-use characters), so a root
  * passes through the fraction pattern as ordinary characters; rootRuns then makes each one in running text a `root` run.
  */
-const ROOT_MARKUP = /(?<![A-Za-z])\\?sqrt\{([^{}\ue000\ue001]{1,16})\}/g;
+const ROOT_MARKUP = /(?<![A-Za-z])\\?sqrt(?:\[([^[\]{}]{1,3})\])?\{((?:[^{}\ue000\ue001]|[\^_]\{[^{}]{1,8}\}){1,24})\}/g;
 export const ROOT_OPEN = "\ue000";
 export const ROOT_CLOSE = "\ue001";
+/**
+ * A root's index (sqrt[3]{x}, the cube root; sqrt[n]{x}) is written between INDEX_OPEN and INDEX_CLOSE straight after
+ * ROOT_OPEN, and prints small above the radical's hook.
+ */
+export const INDEX_OPEN = "\ue002";
+export const INDEX_CLOSE = "\ue003";
+/**
+ * Upright text with maths notation on: up{cm}, up{f}(x), up{sin} prints its letters upright (regular, or bold in bold text),
+ * never as maths letters, wherever it is: in running text, a power, a fraction part or a root. parseRuns writes it between
+ * UP_OPEN and UP_CLOSE; uprightRuns and fracPieces read the markers.
+ */
+const UP_MARKUP = /(?<![A-Za-z])\\?up\{([^{}]{1,40})\}/g;
+export const UP_OPEN = "\ue004";
+export const UP_CLOSE = "\ue005";
+/** A root written for the pieces reader: its index (if any), then its radicand, letters unmarked. */
+const rootMarkup = (index: string | undefined, radicand: string) =>
+  ROOT_OPEN + (index ? INDEX_OPEN + index.replace(/\*/g, "") + INDEX_CLOSE : "") + radicand.replace(/\*/g, "") + ROOT_CLOSE;
 const ROOT_RUN = /\ue000([^\ue001]*)\ue001/g;
 /** Splits plain runs at each root: the radicand becomes a `root` run in the run's weight. */
 function rootRuns(runs: Run[]): Run[] {
@@ -260,12 +328,17 @@ function plainRuns(source: string, base: FontStyle): Run[] {
 /** **bold** text that holds a stacked fraction: the fraction prints bold too ("**Gradient = {1/2}**"). */
 /** Bold pairs in reading order, so the closing ** of one run never pairs with the opening ** of the next. */
 const BOLD_PAIR = /\*\*((?:(?!\*\*).)+?)\*\*/g;
-const HAS_FRACTION = /\{[^{}/]{1,12}\/[^{}/]{1,12}\}/;
+const HAS_FRACTION = new RegExp(FRACTION.source);
 /**
- * A fraction or a column vector, in reading order. A braced fraction straight after ^ is a fraction index (27^{−2/3},
- * NP16.07): it stays in the text, and powerRuns raises it whole as "−2/3", as a stacked fraction cannot be raised.
+ * A fraction under a root, written sqrt{{a/b}} (or sqrt[3]{{a/b}} with an index): the radical's bar spans the whole stacked
+ * fraction. parseRuns leaves it alone when it rewrites ordinary roots, as its radicand starts with a brace.
  */
-const STACKED = new RegExp(`(?<!\\^)${FRACTION.source}|${COLUMN_VECTOR.source}`, "g");
+const ROOTED_FRACTION = `(?<![A-Za-z])\\\\?sqrt(?:\\[([^[\\]{}]{1,3})\\])?\\{${FRACTION.source}\\}`;
+/**
+ * A fraction under a root, a fraction or a column vector, in reading order. A braced fraction straight after ^ is a
+ * fractional index (27^{−2/3}, NP16.07): it stays in the text, and powerRuns raises it as a small stacked fraction.
+ */
+const STACKED = new RegExp(`${ROOTED_FRACTION}|(?<!\\^)${FRACTION.source}|${COLUMN_VECTOR.source}`, "g");
 
 function fractionRuns(source: string, base: FontStyle, bold: boolean): Run[] {
   const runs: Run[] = [];
@@ -273,8 +346,9 @@ function fractionRuns(source: string, base: FontStyle, bold: boolean): Run[] {
   for (const m of source.matchAll(STACKED)) {
     if (m.index > at) runs.push(...plainRuns(source.slice(at, m.index), base));
     const style = bold ? "bold" : "regular";
-    if (m[1] !== undefined) runs.push({ text: "", style, frac: { num: m[1].trim(), den: m[2].trim() } });
-    else runs.push({ text: "", style, frac: { num: m[3].replace(/-/g, "−"), den: m[4].replace(/-/g, "−"), vector: true } });
+    if (m[2] !== undefined) runs.push({ text: "", style, frac: { num: m[2].trim(), den: m[3].trim(), root: true, ...(m[1] ? { index: m[1].replace(/\*/g, "") } : {}) } });
+    else if (m[4] !== undefined) runs.push({ text: "", style, frac: { num: m[4].trim(), den: m[5].trim() } });
+    else runs.push({ text: "", style, frac: { num: m[6].replace(/-/g, "−"), den: m[7].replace(/-/g, "−"), vector: true } });
     at = m.index + m[0].length;
   }
   if (at < source.length) runs.push(...plainRuns(source.slice(at), base));
@@ -292,8 +366,10 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
   source = source.replace(SUB_BASE_ITALIC, "$1_$2").replace(SUB_BASE_BRACED, (_, b: string, p: string) => `${b}_{${p.replace(/\*/g, "")}}`);
   // A vector's letters may come typeset (vec{*CA*}): the arrow run styles its own letters.
   source = source.replace(/(vec\{)([^{}]{1,16})\}/g, (_, v: string, p: string) => `${v}${p.replace(/\*/g, "")}}`);
+  // Upright text (up{cm}) is marked first, so it is upright inside roots, powers and fraction parts too; its letters lose any typesetting.
+  if (source.includes("up{")) source = source.replace(UP_MARKUP, (_, p: string) => UP_OPEN + p.replace(/\*/g, "") + UP_CLOSE);
   // A square root's radicand may come typeset too (sqrt{2*x*}): the root styles its own letters.
-  if (source.includes("sqrt{")) source = source.replace(ROOT_MARKUP, (_, p: string) => ROOT_OPEN + p.replace(/\*/g, "") + ROOT_CLOSE);
+  if (source.includes("sqrt")) source = source.replace(ROOT_MARKUP, (_, index: string | undefined, p: string) => rootMarkup(index, p));
   const runs: Run[] = [];
   let at = 0;
   for (const m of source.matchAll(BOLD_PAIR)) {
@@ -304,15 +380,41 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
     at = m.index + m[0].length;
   }
   if (at < source.length) runs.push(...fractionRuns(source.slice(at), base, false));
-  return mathsLetters(accentRuns(powerRuns(rootRuns(runs))));
+  return uprightRuns(mathsLetters(accentRuns(powerRuns(rootRuns(runs)))));
+}
+
+/**
+ * Text marked upright (up{...}, between UP_OPEN and UP_CLOSE) prints in the text's own upright weight: maths letters and
+ * italic become regular, bold stays bold. Fractions and roots read the markers themselves (fracPieces); here the markers
+ * are dropped from every other run.
+ */
+function uprightRuns(runs: Run[]): Run[] {
+  if (!runs.some((r) => !r.frac && !r.root && /[\ue004\ue005]/.test(r.text))) return runs;
+  const out: Run[] = [];
+  let up = false;
+  for (const r of runs) {
+    if (r.frac || r.root || r.ifrac) {
+      out.push(r);
+      continue;
+    }
+    for (const piece of r.text.split(/([\ue004\ue005])/)) {
+      if (piece === UP_OPEN || piece === UP_CLOSE) {
+        up = piece === UP_OPEN;
+        continue;
+      }
+      if (!piece) continue;
+      out.push(up && (r.style === "maths" || r.style === "italic") ? { ...r, text: piece, style: "regular" } : { ...r, text: piece });
+    }
+  }
+  return out;
 }
 
 /**
  * A typeset maths letter (*x*, *mx*) prints in the maths font. Longer italic words, and short English
- * words a teacher italicised for emphasis (*not*, *one*), stay in the prose italic. An italic run of two to five
- * capitals is always a point name (*AN*, *ABCD*, *OACB*), never a word, so it prints in the maths font too.
+ * words a teacher italicised for emphasis (*not*, *one*), stay in the prose italic. An italic run of two to ten
+ * capitals is always a point name (*AN*, *ABCD*, *OACB*, *ABCDEFGH*), never a word, so it prints in the maths font too.
  */
-const POINT_NAME = /^[A-Z]{2,5}$/;
+const POINT_NAME = /^[A-Z]{2,10}$/;
 function mathsLetters(runs: Run[]): Run[] {
   return runs.map((r) =>
     r.style === "italic" && !r.frac && ((/^[A-Za-z]{1,3}$/.test(r.text) && (r.text.length === 1 || !PROSE_WORDS.has(r.text.toLowerCase()))) || POINT_NAME.test(r.text)) ? { ...r, style: "maths" } : r,
@@ -345,31 +447,83 @@ export const fracStyle = (c: string): FontStyle => (/[A-Za-z]/.test(c) ? "maths"
  * A fraction part's characters, each marked raised when it belongs to a power (x^6, a², 5^n), and marked `root` when it
  * is under a square root (between ROOT_OPEN and ROOT_CLOSE, which are not printed).
  */
-export type Piece = { c: string; sup: boolean; root?: true };
+export type Piece = {
+  c: string;
+  sup: boolean;
+  /** Lowered: a subscript (_1, _{n+1}). */
+  sub?: true;
+  root?: true;
+  /** Printed upright, never as a maths letter: up{...}, or a function name or unit word (sin, cos, cm) in the part. */
+  up?: true;
+  /** The root index (sqrt[3]{x}), carried by the first piece under that root. */
+  index?: string;
+};
+/** Function names that print upright in a fraction part or a root, as in running text; any other upright letters are written up{…}. */
+const UPRIGHT_WORD = /[A-Za-z]+/g;
+const FUNCTION_WORDS = new Set(["sin", "cos", "tan", "log", "ln", "exp"]);
 export function fracPieces(s: string): Piece[] {
   const out: Piece[] = [];
   const t = s.replace(/\*/g, "").replace(/([²³])(?![A-Za-z\d])/g, (c) => (c === "²" ? "^2" : "^3"));
   let under = false;
+  let up = false;
+  let index: string | undefined;
+  const push = (c: string, sup: boolean, sub = false) => {
+    const p: Piece = { c, sup };
+    if (sub) p.sub = true;
+    if (under) p.root = true;
+    if (up) p.up = true;
+    if (index !== undefined) {
+      p.index = index;
+      index = undefined;
+    }
+    out.push(p);
+  };
   for (let i = 0; i < t.length; i++) {
-    if (t[i] === ROOT_OPEN || t[i] === ROOT_CLOSE) {
-      under = t[i] === ROOT_OPEN;
+    const c = t[i];
+    if (c === ROOT_OPEN || c === ROOT_CLOSE) {
+      under = c === ROOT_OPEN;
       continue;
     }
-    // The same powers as inline text (POWER): ^5, ^-2, ^n, never ^1000 or ^ab.
-    const m = t[i] === "^" ? t.slice(i + 1).match(/^([−-]?\d{1,3}(?!\d)|[−-]?[a-z](?![a-z]))/) : null;
+    if (c === UP_OPEN || c === UP_CLOSE) {
+      up = c === UP_OPEN;
+      continue;
+    }
+    if (c === INDEX_OPEN) {
+      const end = t.indexOf(INDEX_CLOSE, i);
+      index = t.slice(i + 1, end < 0 ? t.length : end);
+      i = end < 0 ? t.length : end;
+      continue;
+    }
+    // The same powers as inline text (POWER): ^5, ^-2, ^n, never ^1000 or ^ab; and a braced power or subscript (^{1/2},
+    // _{n+1}) raised or lowered whole. A subscript counts after a letter only (x_1), as in running text.
+    const braced = c === "^" || (c === "_" && /[A-Za-z]/.test(t[i - 1] ?? "")) ? t.slice(i + 1).match(/^\{([^{}]{1,12})\}/) : null;
+    const m = braced ?? (c === "^" ? t.slice(i + 1).match(/^([−-]?\d{1,3}(?!\d)|[−-]?[a-z](?![a-z]))/) : c === "_" && /[A-Za-z]/.test(t[i - 1] ?? "") ? t.slice(i + 1).match(/^(\d{1,2}(?!\d)|[a-z](?![a-z]))/) : null);
     if (m) {
-      for (const c of m[1]) out.push(under ? { c, sup: true, root: true } : { c, sup: true });
-      i += m[1].length;
-    } else out.push(under ? { c: t[i], sup: false, root: true } : { c: t[i], sup: false });
+      for (const d of m[1]) push(d, c === "^", c === "_");
+      i += m[0].length;
+    } else push(c, false);
   }
+  // Function names (sin, cos, tan, log) and words (force, area: four letters or more) print upright, as they do in running
+  // text; single letters and short products (x, ab) stay maths letters.
+  const plain = out.map((p) => (p.sup || p.sub ? " " : p.c)).join("");
+  for (const w of plain.matchAll(UPRIGHT_WORD))
+    if (FUNCTION_WORDS.has(w[0]) || w[0].length >= 4) for (let k = w.index; k < w.index + w[0].length; k++) out[k].up = true;
   return out;
 }
-const pieceAdvance = ({ c, sup }: Piece, bold: boolean) => advance(c, bold && fracStyle(c) === "regular" ? "bold" : fracStyle(c)) * (sup ? SUP_SCALE : 1);
+/** A piece's font: upright pieces in the text's own weight, letters in the maths font, digits and signs upright. */
+export const pieceStyle = (p: Piece, bold = false): FontStyle => (p.up ? (bold ? "bold" : "regular") : bold && fracStyle(p.c) === "regular" ? "bold" : fracStyle(p.c));
+const pieceAdvance = (p: Piece, bold: boolean) => advance(p.c, pieceStyle(p, bold)) * (p.sup || p.sub ? SUP_SCALE : 1);
+/** A root index prints at this share of the text size; past INDEX_ROOM (shares of the size) it widens the radical's room. */
+export const INDEX_SCALE = 0.6;
+const INDEX_ROOM = 0.3;
+const indexWidth = (index: string) => [...index].reduce((w, c) => w + advance(c, fracStyle(c)), 0) * INDEX_SCALE;
+/** Extra room (shares of the size) a root index needs before the radical sign. */
+const indexExtra = (index: string | undefined) => (index ? Math.max(0, indexWidth(index) - INDEX_ROOM) : 0);
 /** Pieces' width (mm at this size): their characters, and a radical sign before and a bar overhang after each root. */
 export function piecesWidth(pieces: Piece[], size: number, bold = false) {
   let w = 0;
   pieces.forEach((p, i) => {
-    if (p.root && !pieces[i - 1]?.root) w += RADICAL.sign;
+    if (p.root && !pieces[i - 1]?.root) w += RADICAL.sign + indexExtra(p.index);
     w += pieceAdvance(p, bold);
     if (p.root && !pieces[i + 1]?.root) w += RADICAL.after;
   });
@@ -382,8 +536,33 @@ const rootPieces = (r: Run) => fracPieces(ROOT_OPEN + r.text + ROOT_CLOSE);
  * A fraction's width allows its parts at full body size, wider than they print, because Word and
  * LibreOffice set equations with their own spacing: the layout must never under-measure a line.
  */
-export const runWidth = (r: Run, size: number) =>
-  r.root ? piecesWidth(rootPieces(r), size, r.style === "bold") / FRAC_SCALE : r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup || r.sub ? SUP_SCALE : 1);
+export const runWidth = (r: Run, size: number): number => {
+  const bold = r.style === "bold";
+  if (r.root) return piecesWidth(rootPieces(r), size, bold) / FRAC_SCALE;
+  if (r.frac) {
+    const w = Math.max(fracPartWidth(r.frac.num, size, bold), fracPartWidth(r.frac.den, size, bold)) / FRAC_SCALE + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0);
+    // A fraction under a root (sqrt{{a/b}}): the radical sign (and any index) before it, the bar's overhang after it.
+    return r.frac.root ? w + (RADICAL.sign + indexExtra(r.frac.index) + RADICAL.after) * size : w;
+  }
+  if (r.ifrac) return indexFractionWidth(r.ifrac, size);
+  return textWidth(r.text, r.style, size) * (r.sup2 ? SUP_SCALE * SUP_SCALE : r.sup || r.sub ? SUP_SCALE : 1);
+};
+/**
+ * A fractional index (27^{2/3}): parts at IFRAC_SCALE of the text size, centred one above the other, with IFRAC_PAD (a share
+ * of the size) each side and its sign before it.
+ */
+export const IFRAC_SCALE = 0.6;
+const IFRAC_PAD = 0.06;
+const indexFractionParts = (f: NonNullable<Run["ifrac"]>, size: number) => {
+  const fs = size * IFRAC_SCALE;
+  const sign = f.sign ? advance(f.sign) * fs : 0;
+  const part = Math.max(piecesWidth(fracPieces(f.num), fs), piecesWidth(fracPieces(f.den), fs)) / FRAC_SCALE;
+  return { fs, sign, part, pad: IFRAC_PAD * size };
+};
+function indexFractionWidth(f: NonNullable<Run["ifrac"]>, size: number) {
+  const p = indexFractionParts(f, size);
+  return p.sign + p.part + 2 * p.pad;
+}
 /** A column vector's bracket room at this text size (mm). */
 const vectorBracket = (size: number) => VECTOR_BRACKET * (size / (11 * (25.4 / 72)));
 export const lineWidth = (l: Line, size: number) => l.reduce((w, r) => w + runWidth(r, size), 0);
@@ -410,7 +589,7 @@ export function wrap(source: string, size: number, width: number, base: FontStyl
   // gaps[i]: how many spaces come before words[i].
   const gaps: number[] = [0];
   for (const run of parseRuns(source, base, maths)) {
-    if (run.frac || run.root) {
+    if (run.frac || run.root || run.ifrac) {
       words[words.length - 1].push(run);
       continue;
     }
@@ -419,7 +598,7 @@ export function wrap(source: string, size: number, width: number, base: FontStyl
       if (part === " ") {
         if (words[words.length - 1].length) { words.push([]); gaps.push(1); }
         else gaps[gaps.length - 1]++;
-      } else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}), ...(run.sub ? { sub: true } : {}), ...(run.dot ? { dot: true } : {}), ...(run.arrow ? { arrow: true } : {}) });
+      } else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}), ...(run.sub ? { sub: true } : {}), ...(run.dot ? { dot: true } : {}), ...(run.arrow ? { arrow: true } : {}), ...(run.sup2 ? { sup2: true as const } : {}), ...(run.ifrac ? { ifrac: run.ifrac } : {}) });
     }
   }
   const lines: Line[] = [];
@@ -471,16 +650,22 @@ export function textSvg(line: Line, x: number, y: number, size: number, fill: st
 }
 
 function plainTextSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end" = "start"): string {
-  if (hasFraction(line) || line.some((r) => r.root)) return fractionLineSvg(line, x, y, size, fill, anchor);
+  if (hasFraction(line) || line.some((r) => r.root || r.ifrac || r.dot || r.arrow)) return fractionLineSvg(line, x, y, size, fill, anchor);
+  return runsTextSvg(line, x, y, size, fill, anchor);
+}
+/** A run's baseline above the line's own, as a share of the size: a power up, a power's power higher, a subscript down. */
+const runShift = (r: Run) => (r.sup2 ? SUP_RAISE * (1 + SUP_SCALE) : r.sup ? SUP_RAISE : r.sub ? -SUB_DROP : 0);
+/** One text element for runs with no fraction or root; any dot or arrow among them is drawn by accentMarks. */
+function runsTextSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end" = "start"): string {
   // A raised power is a smaller tspan moved up by dy, a subscript one moved down; the next run moves back to the baseline.
   let shift = 0;
   const spans = line
     .map((r) => {
       let attr = r.style === "bold" ? ' font-weight="600"' : r.style === "italic" ? ' font-style="italic"' : r.style === "maths" ? MATHS_ATTR : "";
-      const scale = (r.sup || r.sub ? SUP_SCALE : 1) * (r.style === "maths" ? MATHS_SCALE : 1);
+      const scale = (r.sup2 ? SUP_SCALE * SUP_SCALE : r.sup || r.sub ? SUP_SCALE : 1) * (r.style === "maths" ? MATHS_SCALE : 1);
       if (scale !== 1) attr += ` font-size="${n(size * scale)}"`;
       // shift: how far the baseline is above the line's own (a power up, a subscript down).
-      const target = r.sup ? SUP_RAISE : r.sub ? -SUB_DROP : 0;
+      const target = runShift(r);
       if (target !== shift) attr += ` dy="${n((shift - target) * size)}"`;
       shift = target;
       return attr ? `<tspan${attr}>${esc(r.text)}</tspan>` : esc(r.text);
@@ -492,7 +677,9 @@ function plainTextSvg(line: Line, x: number, y: number, size: number, fill: stri
 /**
  * The drawn marks of a line's recurring-decimal dots and vector arrows (nothing when it has none): each dot a filled
  * circle centred over its digit, each arrow one stroke with a filled head across all its letters, shifted right a little
- * for the italic lean. They sit above the letters and below the line above (DOT_RISE, ARROW_RISE).
+ * for the italic lean. They sit above the letters and below the line above (DOT_RISE, ARROW_RISE). fractionLineSvg starts
+ * each dotted digit and each vector in a text element of its own, at the x its mark is measured from, so kerning in the
+ * text before it can never move the letters away from their mark (a dot printed a quarter of a digit right, 22 Dec 2026).
  */
 function accentMarks(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end"): string {
   if (!line.some((r) => r.dot || r.arrow)) return "";
@@ -515,6 +702,23 @@ function accentMarks(line: Line, x: number, y: number, size: number, fill: strin
   return out.join("");
 }
 
+const heavy = (fill: string, bold: boolean) => bold || fill.toLowerCase() === ANSWER_INK;
+/**
+ * A drawn radical sign from x: a short tick, the hook down to `bottom` and the long stroke up to `top`, then the bar to
+ * `end`. An index (sqrt[3]{x}) prints small above the tick, its right edge at the hook; `extra` is the room it took (mm).
+ */
+function radicalSvg(x: number, bottom: number, top: number, end: number, s: number, fill: string, bold: boolean, index?: string): string {
+  const sw = RADICAL.stroke * s * (heavy(fill, bold) ? 1.3 : 1);
+  const extra = indexExtra(index) * s;
+  const x0 = x + extra;
+  const path = `<path data-mark="root" d="M ${n(x0 + 0.03 * s)} ${n(bottom - 0.36 * s)} L ${n(x0 + 0.13 * s)} ${n(bottom - 0.42 * s)} L ${n(x0 + 0.28 * s)} ${n(bottom + 0.04 * s)} L ${n(x0 + 0.5 * s)} ${n(top)} L ${n(end)} ${n(top)}" fill="none" stroke="${fill}" stroke-width="${n(sw)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if (!index) return path;
+  const iw = indexWidth(index) * s;
+  // On a tall radical (over a fraction) the index rises with it, to about half its height.
+  const rise = Math.max(0.5 * s, 0.45 * (bottom - top));
+  return path + `<g data-mark="root-index">${piecesText(fracPieces(index), x0 + 0.3 * s - iw, bottom - rise, s * INDEX_SCALE, fill, bold)}</g>`;
+}
+
 /**
  * Pieces (a fraction part, or a root's radicand) drawn left to right from x on one baseline: letters in the maths font,
  * powers raised, and each run of root pieces after a drawn radical sign whose bar spans them all.
@@ -524,17 +728,15 @@ function piecesSvg(pieces: Piece[], x: number, baseline: number, fs: number, fil
   let at = x;
   for (let i = 0; i < pieces.length; ) {
     const root = !!pieces[i].root;
-    let j = i;
-    while (j < pieces.length && !!pieces[j].root === root) j++;
+    let j = i + 1;
+    // A root ends where the pieces leave it, or where a second root starts with its own index.
+    while (j < pieces.length && !!pieces[j].root === root && pieces[j].index === undefined) j++;
     const group = pieces.slice(i, j);
     const w = group.reduce((t, p) => t + pieceAdvance(p, bold), 0) * fs;
     if (root) {
-      const s = fs, start = at + RADICAL.sign * s, end = start + w + RADICAL.after * s * 0.7;
+      const s = fs, index = group[0].index, start = at + (RADICAL.sign + indexExtra(index)) * s, end = start + w + RADICAL.after * s * 0.7;
       const top = baseline - (group.some((p) => p.sup) ? RADICAL.raisedTop : RADICAL.top) * s;
-      const sw = RADICAL.stroke * s * (bold || fill.toLowerCase() === ANSWER_INK ? 1.3 : 1);
-      out.push(
-        `<path data-mark="root" d="M ${n(at + 0.03 * s)} ${n(baseline - 0.36 * s)} L ${n(at + 0.13 * s)} ${n(baseline - 0.42 * s)} L ${n(at + 0.28 * s)} ${n(baseline + 0.04 * s)} L ${n(at + 0.5 * s)} ${n(top)} L ${n(end)} ${n(top)}" fill="none" stroke="${fill}" stroke-width="${n(sw)}" stroke-linejoin="round" stroke-linecap="round"/>`,
-      );
+      out.push(radicalSvg(at, baseline, top, end, s, fill, bold, index));
       out.push(piecesText(group, start, baseline, fs, fill, bold));
       at = start + w + RADICAL.after * s;
     } else {
@@ -545,23 +747,39 @@ function piecesSvg(pieces: Piece[], x: number, baseline: number, fs: number, fil
   }
   return out.join("");
 }
-/** One text element for pieces, from x: letters in the maths font, powers raised by dy (never an absolute y). */
-function piecesText(pieces: Piece[], x: number, baseline: number, fs: number, fill: string, bold: boolean): string {
-  let raised = false;
-  const spans = pieces
-    .map(({ c, sup }) => {
-      const letter = fracStyle(c) === "maths";
+/**
+ * Pieces as tspans: letters in the maths font, upright pieces in the text's own font, powers raised and subscripts lowered
+ * by dy (never an absolute y, which would split centred text into chunks); the next piece moves back to the baseline.
+ */
+function pieceSpans(pieces: Piece[], fs: number): string {
+  let shift = 0;
+  return pieces
+    .map((p) => {
+      const letter = !p.up && fracStyle(p.c) === "maths";
       let attr = letter ? MATHS_ATTR : "";
-      const scale = (sup ? SUP_SCALE : 1) * (letter ? MATHS_SCALE : 1);
+      const scale = (p.sup || p.sub ? SUP_SCALE : 1) * (letter ? MATHS_SCALE : 1);
       if (scale !== 1) attr += ` font-size="${n(fs * scale)}"`;
-      if (sup) attr += raised ? "" : ` dy="${n(-fs * SUP_RAISE)}"`;
-      else if (raised) attr += ` dy="${n(fs * SUP_RAISE)}"`;
-      raised = sup;
-      return attr ? `<tspan${attr}>${esc(c)}</tspan>` : esc(c);
+      const target = p.sup ? SUP_RAISE : p.sub ? -SUB_DROP : 0;
+      if (target !== shift) attr += ` dy="${n((shift - target) * fs)}"`;
+      shift = target;
+      return attr ? `<tspan${attr}>${esc(p.c)}</tspan>` : esc(p.c);
     })
     .join("");
-  return `<text x="${n(x)}" y="${n(baseline)}" font-size="${n(fs)}" fill="${fill}"${answerStroke(fill, fs)}${bold ? ' font-weight="600"' : ""} xml:space="preserve">${spans}</text>`;
 }
+/** One text element for pieces, from x (or centred on x). */
+function piecesText(pieces: Piece[], x: number, baseline: number, fs: number, fill: string, bold: boolean, middle = false): string {
+  return `<text x="${n(x)}" y="${n(baseline)}" font-size="${n(fs)}" fill="${fill}"${answerStroke(fill, fs)}${middle ? ' text-anchor="middle"' : ""}${bold ? ' font-weight="600"' : ""} xml:space="preserve">${pieceSpans(pieces, fs)}</text>`;
+}
+
+/** Letters whose maths italic hangs below the baseline (STIX Two Text Italic): a numerator holding one is lifted clear of the bar. */
+const DESCENDER = /[fgjpqyβγμρφχψ]/;
+/**
+ * How far a numerator's baseline is lifted (shares of the size) so nothing in it touches the bar: a subscript, or a maths
+ * letter with a descender (g, y). Brackets and digits sit clear as they are.
+ */
+export const numeratorLift = (pieces: Piece[]) => (pieces.some((p) => p.sub) ? 0.24 : pieces.some((p) => !p.up && !p.sup && DESCENDER.test(p.c)) ? 0.2 : 0);
+/** How far a denominator's baseline drops (shares of the size) so its powers clear the bar (2^10 over 2^5). */
+export const denominatorDrop = (pieces: Piece[]) => (pieces.some((p) => p.sup) ? 0.15 : 0);
 
 /** A line with stacked fractions: plain pieces as text, each fraction as two centred parts and a bar. */
 function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end") {
@@ -571,36 +789,32 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
   let pending: Line = [];
   const flush = () => {
     if (!pending.length) return;
-    out.push(plainTextSvg(pending, at, y, size, fill));
+    out.push(runsTextSvg(pending, at, y, size, fill));
     at += lineWidth(pending, size);
     pending = [];
   };
   const fs = size * FRAC_SCALE;
   // The bar sits on the maths axis (the height of a minus sign); the parts clear it by 0.55 mm.
   const axis = y - size * 0.27;
-  // A power in a part is a smaller tspan moved up by dy (never an absolute y, which would split the
-  // centred text into chunks); the next character moves back down to the baseline.
-  const part = (s: string, cx: number, baseline: number, bold = false) => {
-    let raised = false;
-    const spans = fracPieces(s)
-      .map(({ c, sup }) => {
-        const letter = fracStyle(c) === "maths";
-        let attr = letter ? MATHS_ATTR : "";
-        const scale = (sup ? SUP_SCALE : 1) * (letter ? MATHS_SCALE : 1);
-        if (scale !== 1) attr += ` font-size="${n(fs * scale)}"`;
-        if (sup) attr += raised ? "" : ` dy="${n(-fs * SUP_RAISE)}"`;
-        else if (raised) attr += ` dy="${n(fs * SUP_RAISE)}"`;
-        raised = sup;
-        return attr ? `<tspan${attr}>${esc(c)}</tspan>` : esc(c);
-      })
-      .join("");
-    return `<text x="${n(cx)}" y="${n(baseline)}" font-size="${n(fs)}" fill="${fill}"${answerStroke(fill, fs)} text-anchor="middle"${bold ? ' font-weight="600"' : ""} xml:space="preserve">${spans}</text>`;
-  };
+  const part = (s: string, cx: number, baseline: number, bold = false) => piecesText(fracPieces(s), cx, baseline, fs, fill, bold, true);
   for (const r of line) {
     if (r.root) {
       // A square root: its radical sign and bar drawn, the radicand as text.
       flush();
       out.push(`<g data-root="true">${piecesSvg(rootPieces(r), at, y, size, fill, r.style === "bold")}</g>`);
+      at += runWidth(r, size);
+      continue;
+    }
+    if (r.dot || r.arrow) {
+      // A dotted digit or a vector starts a text element of its own, so its mark sits exactly over it (accentMarks).
+      flush();
+      out.push(runsTextSvg([r], at, y, size, fill));
+      at += runWidth(r, size);
+      continue;
+    }
+    if (r.ifrac) {
+      flush();
+      out.push(indexFractionSvg(r, at, y, size, fill));
       at += runWidth(r, size);
       continue;
     }
@@ -610,16 +824,19 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
     }
     flush();
     const w = runWidth(r, size);
-    const cx = at + w / 2;
-    // The bar overhangs the wider part by 0.4 mm each side.
     const bold = r.style === "bold";
+    // A fraction under a root is drawn after the radical sign's room; the bar spans the fraction.
+    const signRoom = r.frac.root ? (RADICAL.sign + indexExtra(r.frac.index)) * size : 0;
+    const fw = r.frac.root ? w - signRoom - RADICAL.after * size : w;
+    const cx = at + signRoom + fw / 2;
+    // The bar overhangs the wider part by 0.4 mm each side.
     const half = Math.max(fracPartWidth(r.frac.num, size, bold), fracPartWidth(r.frac.den, size, bold)) / 2 + 0.4;
     if (r.frac.vector) {
       // A column vector: the entries centred one above the other, in tall round brackets, as exam papers print them.
       const top = axis - 0.55, bottom = axis + 0.55 + fs * 0.728;
       const hi = top - fs * 0.78, lo = bottom + fs * 0.22, mid = (hi + lo) / 2, b = vectorBracket(size);
       const wide = half + b * 0.35;
-      const sw = bold || fill.toLowerCase() === ANSWER_INK ? 0.4 : 0.28;
+      const sw = heavy(fill, bold) ? 0.4 : 0.28;
       const bracket = (x0: number, dir: 1 | -1) =>
         `<path d="M ${n(x0)} ${n(hi)} Q ${n(x0 - dir * b * 0.75)} ${n(mid)} ${n(x0)} ${n(lo)}" fill="none" stroke="${fill}" stroke-width="${sw}"/>`;
       out.push(`<g data-fraction="vector">${bracket(cx - wide, 1)}${part(r.frac.num, cx, top, bold)}${part(r.frac.den, cx, bottom, bold)}${bracket(cx + wide, -1)}</g>`);
@@ -627,24 +844,43 @@ function fractionLineSvg(line: Line, x: number, y: number, size: number, fill: s
       continue;
     }
     // A part holding a square root is drawn piece by piece from its left edge, its radical drawn; a denominator holding
-    // one moves down a little so the radical's bar clears the fraction bar.
+    // one moves down a little so the radical's bar clears the fraction bar, as does one holding a power. A numerator with
+    // a descender or a subscript moves up, clear of the bar.
     const rooted = (s: string) => s.includes(ROOT_OPEN);
-    const numSvg = (s: string, baseline: number) => (rooted(s) ? piecesSvg(fracPieces(s), cx - fracPartWidth(s, size, bold) / 2, baseline, fs, fill, bold) : part(s, cx, baseline, bold));
+    const partSvg = (s: string, baseline: number) => (rooted(s) ? piecesSvg(fracPieces(s), cx - fracPartWidth(s, size, bold) / 2, baseline, fs, fill, bold) : part(s, cx, baseline, bold));
+    const numBase = axis - 0.55 - numeratorLift(fracPieces(r.frac.num)) * fs;
+    const denBase = axis + 0.55 + fs * 0.728 + Math.max(rooted(r.frac.den) ? ROOT_DEN_DROP : 0, denominatorDrop(fracPieces(r.frac.den)) * fs);
     // A bold fraction ("**Gradient = {1/2}**") has bold parts and a heavier bar, to match its words.
-    if (rooted(r.frac.num) || rooted(r.frac.den)) {
-      out.push(
-        `<g data-fraction="stacked">${numSvg(r.frac.num, axis - 0.55)}<line x1="${n(cx - half)}" y1="${n(axis)}" x2="${n(cx + half)}" y2="${n(axis)}" stroke="${fill}" stroke-width="${bold || fill.toLowerCase() === ANSWER_INK ? 0.45 : 0.3}"/>${numSvg(r.frac.den, axis + 0.55 + fs * 0.728 + (rooted(r.frac.den) ? ROOT_DEN_DROP : 0))}</g>`,
-      );
-      at += w;
-      continue;
-    }
-    out.push(
-      `<g data-fraction="stacked">${part(r.frac.num, cx, axis - 0.55, bold)}<line x1="${n(cx - half)}" y1="${n(axis)}" x2="${n(cx + half)}" y2="${n(axis)}" stroke="${fill}" stroke-width="${bold || fill.toLowerCase() === ANSWER_INK ? 0.45 : 0.3}"/>${part(r.frac.den, cx, axis + 0.55 + fs * 0.728, bold)}</g>`,
-    );
+    const stacked = `${partSvg(r.frac.num, numBase)}<line x1="${n(cx - half)}" y1="${n(axis)}" x2="${n(cx + half)}" y2="${n(axis)}" stroke="${fill}" stroke-width="${heavy(fill, bold) ? 0.45 : 0.3}"/>${partSvg(r.frac.den, denBase)}`;
+    if (r.frac.root) {
+      // The radical runs from below the denominator to above the numerator, its bar across the whole fraction.
+      const numPieces = fracPieces(r.frac.num);
+      const top = numBase - (numPieces.some((p) => p.sup) ? 1.02 : 0.88) * fs - (rooted(r.frac.num) ? 0.2 * fs : 0);
+      const radical = radicalSvg(at, denBase + 0.05 * size, top, cx + half + RADICAL.after * size * 0.7, size, fill, bold, r.frac.index);
+      out.push(`<g data-fraction="stacked" data-root="true">${radical}${stacked}</g>`);
+    } else out.push(`<g data-fraction="stacked">${stacked}</g>`);
     at += w;
   }
   flush();
   return out.join("");
+}
+
+/**
+ * A fractional index (27^{2/3}) as exam papers print it: a small stacked fraction raised beside its base, its bar a little
+ * above the middle of the digits and its sign (if any) on the bar's level. It fits the ordinary line height.
+ */
+export const IFRAC_BAR = 0.62;
+function indexFractionSvg(r: Run, at: number, y: number, size: number, fill: string): string {
+  const f = r.ifrac!;
+  const bold = r.style === "bold";
+  const p = indexFractionParts(f, size);
+  const bar = y - IFRAC_BAR * size;
+  const cx = at + p.sign + p.pad + p.part / 2;
+  const half = p.part / 2 + p.pad * 0.6;
+  const sign = f.sign ? `<text x="${n(at)}" y="${n(bar + 0.27 * p.fs)}" font-size="${n(p.fs)}" fill="${fill}"${answerStroke(fill, p.fs)}${bold ? ' font-weight="600"' : ""}>${esc(f.sign)}</text>` : "";
+  const num = piecesText(fracPieces(f.num), cx, bar - 0.07 * size, p.fs, fill, bold, true);
+  const den = piecesText(fracPieces(f.den), cx, bar + 0.07 * size + 0.728 * p.fs, p.fs, fill, bold, true);
+  return `<g data-fraction="index">${sign}${num}<line x1="${n(cx - half)}" y1="${n(bar)}" x2="${n(cx + half)}" y2="${n(bar)}" stroke="${fill}" stroke-width="${heavy(fill, bold) ? 0.3 : 0.2}"/>${den}</g>`;
 }
 
 /** Gap between answer lines that share a row (mm). */
