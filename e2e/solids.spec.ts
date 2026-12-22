@@ -23,7 +23,7 @@ test("starts as a cuboid with its hidden edges dashed and three lengths given", 
   expect(await texts(page)).toContain("8 cm");
   expect(await texts(page)).toContain("Diagram NOT accurately drawn");
   expect(await art(page).locator("[stroke-dasharray]").count()).toBeGreaterThan(0);
-  await fold(page, "View");
+  await fold(page, "More options");
   await page.getByRole("checkbox", { name: /Dash the hidden edges/ }).uncheck();
   expect(await art(page).locator("[stroke-dasharray]").count()).toBe(0);
   expect((await saved(page)).document.hidden).toBe("none");
@@ -31,9 +31,10 @@ test("starts as a cuboid with its hidden edges dashed and three lengths given", 
 
 test("labels a length in its options box, makes it a pupil space for the answers copy and undoes", async ({ page }) => {
   await boot(page);
-  await page.getByRole("button", { name: "Select length p1p2 (w)" }).click();
-  await expect(box(page)).toContainText("Length p1p2");
-  const text = box(page).getByRole("textbox", { name: "Text of length p1p2" });
+  // Teacher words, not ids (GEO-12): the length is named by its label, its text box by the corners it joins.
+  await page.getByRole("button", { name: "Select length 8 cm" }).click();
+  await expect(box(page)).toContainText("Length 8 cm");
+  const text = box(page).getByRole("textbox", { name: "Text of length from front corner 1 to front corner 2" });
   await text.fill("12 cm");
   await text.press("Enter");
   await box(page).getByRole("group", { name: "What pupils see" }).getByRole("button", { name: "Pupil space" }).click();
@@ -49,7 +50,7 @@ test("labels a length in its options box, makes it a pupil space for the answers
 test("names a corner, and an angle size takes a degree sign", async ({ page }) => {
   await boot(page, example("triangular-prism"));
   expect(await texts(page)).toContain("35°");
-  await page.getByRole("button", { name: /\(pb3\)/ }).click();
+  await page.getByRole("button", { name: /^Select (back corner 3|E)\b/ }).click();
   await expect(box(page)).toContainText("Point E");
   const name = box(page).getByRole("textbox", { name: "Point name" });
   await name.fill("G");
@@ -60,12 +61,12 @@ test("names a corner, and an angle size takes a degree sign", async ({ page }) =
 
 test("turns a cylinder's view, and changing a solid's type is one undo step", async ({ page }) => {
   await boot(page, example("cylinder-tank"));
-  await fold(page, "View");
+  await fold(page, "More options");
   const tilt = page.getByRole("textbox", { name: "Tilt" });
   await tilt.fill("25");
   await tilt.press("Enter");
   expect((await saved(page)).document.view).toEqual({ type: "turned", turn: 0, tilt: 25 });
-  await page.getByRole("button", { name: "Cylinder c", exact: true }).click();
+  await page.getByRole("button", { name: "Cylinder", exact: true }).click();
   // A cone has no top rim, so the point on it and the height arrow to it go too, and say so.
   await box(page).getByRole("combobox", { name: "Solid type" }).selectOption("cone");
   expect((await saved(page)).document.solids[0]).toMatchObject({ type: "cone", r: 16, h: 42, top: 0 });
@@ -76,7 +77,7 @@ test("turns a cylinder's view, and changing a solid's type is one undo step", as
 
 test("removing a point takes the lines and lengths on it, says so, and Undo brings them back", async ({ page }) => {
   await boot(page, example("square-pyramid"));
-  await page.getByRole("button", { name: /\(m\)/ }).click();
+  await page.getByRole("button", { name: /^Select M\b/ }).click();
   await box(page).getByRole("button", { name: "Remove point" }).click();
   await expect(page.getByRole("status")).toContainText("built on it were removed too");
   const d = (await saved(page)).document;
@@ -94,10 +95,10 @@ test("adds a length, an angle, a midpoint and a second solid from the Add panel"
   await add.getByRole("combobox", { name: "First point" }).selectOption("p1");
   await add.getByRole("combobox", { name: "Second point" }).selectOption("p3");
   await add.getByRole("button", { name: "Length from first to second" }).click();
-  await expect(page.getByRole("button", { name: /^Select length p1p3/, pressed: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Select length from front corner 1 to front corner 3/, pressed: true })).toBeVisible();
   await add.getByRole("combobox", { name: "Third point" }).selectOption("p2");
   await add.getByRole("button", { name: "Angle at the second point" }).click();
-  await expect(page.getByRole("button", { name: /^Select angle p1p3p2/, pressed: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Select angle at front corner 3/, pressed: true })).toBeVisible();
   await add.getByRole("button", { name: "Midpoint of first and second" }).click();
   await add.getByRole("combobox", { name: "New solid" }).selectOption("cylinder");
   await add.getByRole("button", { name: "Add the solid" }).click();
@@ -111,7 +112,7 @@ test("adds a length, an angle, a midpoint and a second solid from the Add panel"
 test("What pupils see: double-click a length for a pupil space, leave every label out, and clear the spaces", async ({ page }) => {
   await boot(page);
   const before = (await saved(page)).document.dims.find((m: { id: string }) => m.id === "w").label;
-  await page.getByRole("button", { name: "Select length p1p2 (w)" }).dblclick();
+  await page.getByRole("button", { name: "Select length 8 cm" }).dblclick();
   expect((await saved(page)).document.dims.find((m: { id: string }) => m.id === "w").label).toEqual({ state: "hidden", text: "", answer: before.text });
   await page.keyboard.press("Escape");
   await page.getByRole("group", { name: "Labels", exact: true }).getByRole("button", { name: "Leave out" }).click();

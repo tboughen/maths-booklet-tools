@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { elevationsGallery } from "../examples/galleryCatalogue";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
 import { ResourceSaveStatus } from "../site/ResourceSaveStatus";
@@ -79,7 +80,11 @@ function initial() {
   return { e: start.document, recovery: start.recovery, message: start.message };
 }
 
+/** The "Start from" strip (campaign change 3): plain examples first, one press each, Undo puts the teacher"s back. */
+const START_FROM = ["elevations-plain-l-shape", "elevations-plain-steps", "elevations-plain-row", "elevations-plain-triangular-prism", "elevations-plain-cylinder", "elevations-draw-views"];
+
 export default function ElevationsPage({ active = true }: { active?: boolean }) {
+  const [startedFrom, setStartedFrom] = useState<{ id: string; text: string } | null>(null);
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
     history = documentHistory.history;
@@ -335,6 +340,21 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                 const upload = ev.target.files?.[0];
                 ev.target.value = "";
                 if (upload) void importFile(upload);
+              }}
+            />
+            <StartFromStrip
+              tool="elevations"
+              examples={elevationsGallery}
+              ids={START_FROM}
+              current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's diagram back.
+                if (commit(resource, `use ${title.toLowerCase()}`)) {
+                  setStartedFrom({ id, text: canonical(validate(resource)) });
+                  setSelected(null);
+                  setMessage(`${title} · Undo puts yours back.`);
+                }
               }}
             />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
