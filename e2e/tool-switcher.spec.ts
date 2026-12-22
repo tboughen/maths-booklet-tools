@@ -298,6 +298,6 @@ test("the Diagram builder's search shows matching examples from every tool, and 
   await page.getByRole("button", { name: "Use this drawing" }).click();
   await expect(shown(page).getByRole("button", { name: /^Undo/ })).toHaveAttribute("title", /Undo open Triangular prism/);
   // The tool's own gallery leads with the same plain shapes.
-  await shown(page).getByRole("button", { name: "Examples" }).click();
+  await shown(page).getByRole("button", { name: "Examples", exact: true }).click();
   await expect(page.locator(".example-gallery-group-title")).toHaveText(["Plain shapes", "Exam-style examples"]);
 });
