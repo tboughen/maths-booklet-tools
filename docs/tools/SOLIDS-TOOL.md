@@ -20,7 +20,7 @@ volume. This family draws the plain line drawings that exam questions use.
 Sizes are mm in 3D: x across, y up and z towards you (so "back" is negative z). Everything stays within 120 mm of
 the origin.
 
-- `solids` (1 to 4). Each has an `id` of 1 to 3 lower-case letters, which names its corners and centres:
+- `solids` (1 to 8; raised from 4 on 22 December 2026 for rows of labelled solids such as June 2018 3H Q13). Each has an `id` of 1 to 3 lower-case letters, which names its corners and centres:
   - `prism {at, section, length, axis}`: a cross-section of 3 to 12 corners, anticlockwise, carried `length` mm along
     its axis. With axis z the section faces you and runs back. With axis x the section is the left end and runs right.
     With axis y the section is the bottom and runs up. Its corners are `id1..idn` at the start and `idb1..idbn` at the
@@ -32,14 +32,21 @@ the origin.
     with `top` above 0 is a frustum with that top radius. `down: true` (optional) turns a cone the other way along its
     axis: upright, its base is at the top and its apex points down, so a hemisphere with its flat face down sits on it
     (an ice-cream cone). Rim degrees keep the axis's frame.
-  - `sphere {at, r, equator}`: centre `ido`. The equator is optional, with its back half dashed.
+  - `sphere {at, r, equator}`: centre `ido`. The equator is optional, with its back half dashed. `shade: true` (optional) fills
+    the outline 25% grey (#bfbfbf) under the lines, as the papers shade a ball (June 2019 1H Q12).
   - `hemisphere {at, r, flat}`: the middle of the flat face `ido`. The flat face can be up (a bowl, or a base for a
     cone) or down (a dome).
+  - Any solid takes `hollow: true` (optional): every edge, outline and rim of it is dashed, for a hollow or a solid
+    hidden inside another (November 2023 3H Q19).
 - `points` (up to 20): extra points `{id, place, show}`. A place is `at {x, y, z}`, `along {a, b, t}` (t = 0 at a, 1 at
   b) or `rim {solid, end, deg}` on a round solid's base or top rim. On an upright solid (axis y), deg goes round
   from the right: 90 is the back and 270 is nearest you. On axis z, 0 is the right and 90 the top; on axis x, 0 is
   the back and 90 the top.
-- `names`: the letters printed beside points, `{id, text}`, in italic capitals as in the papers.
+- `names`: the letters printed beside points, `{id, text}`, in italic capitals as in the papers. `bold: true` (optional) prints
+  the letter bold and upright, as papers letter whole shapes (June 2019 1H Q12). `side` (optional: `above`, `below`,
+  `left`, `right`, `above-left`, `above-right`, `below-left`, `below-right`) is tried first, straight out from the point,
+  before the roomiest side (November 2023 3H Q24); `centre` prints the letter on the point itself, so an `at` point
+  with `show: none` places a free letter, such as **A** under a solid.
 - `lines` (up to 20): extra straight lines between points, solid, dashed or dotted, such as heights, diagonals and
   radii.
 - `dims` (up to 12): lengths, `{id, a, b, kind, offset, gap, side, label}`. A `beside` length puts its label beside the

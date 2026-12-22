@@ -46,7 +46,7 @@ export const specSchema = z
     example: z.enum(exampleIds).optional().describe("A starting drawing redrawn from a Question Bank question; revise the result to change it."),
     solids: z.array(core.solidSchema).min(1).max(core.LIMITS.solids).optional().describe("The solids (prism, pyramid, cylinder, cone, sphere, hemisphere), each with an id of 1-3 letters that names its corners and centres."),
     points: z.array(pointInput).max(core.LIMITS.points).optional().describe("Extra points: {id, place: at {x,y,z} | along {a,b,t} | rim {solid, end, deg}}."),
-    names: z.array(core.nameSchema).max(40).optional().describe("Letters printed beside points: {id, text} such as {id:'p1', text:'A'}."),
+    names: z.array(core.nameSchema).max(40).optional().describe("Letters beside points: {id, text, bold?, side?} such as {id:'p1', text:'A'}; side centre puts a letter on an 'at' point."),
     lines: z.array(lineInput).max(core.LIMITS.lines).optional().describe("Extra lines between points (diagonals, heights, radii): {id, a, b, style?}."),
     dims: z.array(dimInput).max(core.LIMITS.dims).optional().describe("Lengths: {id, a, b, label, kind beside|arrow, offset?, gap?, side?, heads? both|a|b}."),
     angles: z.array(angleInput).max(core.LIMITS.angles).optional().describe("Marked angles: {id, at, from, to, mark arc|right|none, label}."),
