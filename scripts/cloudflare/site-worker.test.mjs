@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ukToday } from './cover-requests.mjs';
-import worker, { serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, serveTeacherSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
+import worker, { route, serveBankAsset, serveLibrary, serveLibraryFeedback, serveCoverRequests, serveLibraryEdits, serveAdaptRequests, serveLibraryIdeas, servePresentInk, servePenSettings, serveTeacherSettings, submitReport, reportRepo, verifyAccessToken, accessSettings, gatedCache } from './site-worker.mjs';
 import { schoolYear } from './teacher-settings.mjs';
 import { soundRecord } from './present-ink.mjs';
 import { soundPens } from './pen-settings.mjs';
@@ -246,6 +246,21 @@ test('release smoke check fails if the bank answers without sign-in', async () =
   await verifyGate(manifest, 'https://mathsdock.co.uk', metrics, async (url, init) => { seen.push([url, init.redirect]); return new Response(null, { status: 302, headers: { location: `${team}/cdn-cgi/access/login` } }); });
   assert.deepEqual(seen, [[`https://mathsdock.co.uk/${key}`, 'manual'], ['https://mathsdock.co.uk/bank/catalogue.json', 'manual'], ['https://mathsdock.co.uk/bank/catalogue-index.json', 'manual']]);
   await assert.rejects(verifyGate(manifest, 'https://mathsdock.co.uk', metrics, async () => new Response('open', { status: 200 })), /not behind staff sign-in/);
+  // A post-16 qualification's catalogue and index are checked too, and an open one stops the release.
+  const post16 = { assets: [{ key }], qualifications: [{ id: 'alevel-maths' }] };
+  seen.length = 0;
+  await verifyGate(post16, 'https://mathsdock.co.uk', metrics, async (url, init) => { seen.push([url, init.redirect]); return new Response(null, { status: 403 }); });
+  assert.deepEqual(seen.slice(3).map(([url]) => url), ['https://mathsdock.co.uk/bank/post16/alevel-maths/catalogue.json', 'https://mathsdock.co.uk/bank/post16/alevel-maths/catalogue-index.json']);
+  await assert.rejects(verifyGate(post16, 'https://mathsdock.co.uk', metrics, async url => new Response(null, { status: String(url).includes('/post16/') ? 200 : 403 })), /post16\/alevel-maths\/catalogue\.json answered 200/);
+});
+
+test('the post-16 catalogues need sign-in like the rest of the bank', async () => {
+  const env = { ...env0, BANK: bucket(), ASSETS: { fetch: async () => new Response('static') } };
+  const refused = await route(new Request('https://mathsdock.co.uk/bank/post16/alevel-maths/catalogue-index.json'), env, { fetcher: certs });
+  assert.equal(refused.status, 403);
+  assert.match(await refused.text(), /Staff sign-in is required/);
+  const staff = await route(new Request('https://mathsdock.co.uk/bank/post16/alevel-maths/catalogue-index.json', { headers: { 'Cf-Access-Jwt-Assertion': await token() } }), env, { fetcher: certs });
+  assert.equal(await staff.text(), 'static');
 });
 
 // Resource library feedback.

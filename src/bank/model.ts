@@ -3,11 +3,17 @@ import type { PartPerformanceData } from "./partPerformance";
 import { gradeInRange, type PartTypicalGrade } from "./typicalGrade";
 import { hasAo, readAo, type Ao, type PartAo } from "./assessmentObjective";
 import { bankAssetPath, validateWorkedSolution, type WorkedSolution } from "../../workedSolution";
-import { paperDetailPath, type DetailKey } from "../../bankCatalogueSplit";
+import { catalogueFolder, paperDetailPath, type DetailKey } from "../../bankCatalogueSplit";
 import { SCHEME_UNIT } from "./schemeCodes";
 import { normalizeCode } from "./normalizeCode";
 
-export type Tier = "all" | "F" | "H";
+/**
+ * A question's tier as the catalogue stores it: Foundation or Higher for GCSE (KS2 and ELC questions are stored as F),
+ * A level ("A") or AS for a post-16 qualification (qualifications.ts).
+ */
+export type QuestionTier = "F" | "H" | "A" | "AS";
+/** The tier filter: "all", or one tier. GCSE offers F and H; a post-16 qualification offers A and AS. */
+export type Tier = "all" | QuestionTier;
 export type CalculatorFilter = "all" | "yes" | "no";
 export type CollectionFilter = "all" | "past" | "mock" | "ks2" | "elc";
 /** "only" keeps questions that appear on both a Foundation and a Higher paper (a reviewed `equivalentId` pair). */
@@ -42,6 +48,8 @@ export interface BankPart {
   needsUpTo?: string[];
   /** ELC parts: the Entry level (1, 2 or 3) the part is set at. */
   entryLevel?: number;
+  /** A level Statistics parts that use the large data set. */
+  largeDataSet?: boolean;
 }
 
 /**
@@ -78,7 +86,11 @@ export interface BankListQuestion {
   paperId: string;
   number: number;
   order: number;
-  tier: "F" | "H";
+  tier: QuestionTier;
+  /** Post-16 questions: their qualification id ("alevel-maths"); absent for GCSE. */
+  qualification?: string;
+  /** Post-16 questions: "AS" or "A level", matching the tier. */
+  level?: string;
   calculator: boolean;
   collection: string;
   marks: number;
@@ -91,7 +103,7 @@ export interface BankListQuestion {
   equivalentSource?: string;
   /** Set when the paper is kept for the Year 11 revision programme: its use, such as "Mini-mock MM1". */
   revisionUse?: string;
-  /** ELC questions: the paper's title, such as "Entry 1 test" or "Task"; ELC paper ids carry no paper number. */
+  /** ELC and post-16 questions: the paper's title, such as "Entry 1 test", "Task" or "A level Paper 3: Statistics". */
   paperTitle?: string;
   /** Earlier questions of the same paper (ids) that this question needs as context, as in an ELC task. */
   contextQuestions?: string[];
@@ -130,8 +142,11 @@ export interface BankTopic {
   title: string;
   strand: string;
   bankCount: number;
-  pilotCount: number;
+  /** GCSE topics only; post-16 topics give availableCount. */
+  pilotCount?: number;
   availableCount?: number;
+  /** Post-16 topics: "AS" or "A level", the first course that teaches it. */
+  level?: string;
 }
 
 export interface BankCatalogue<Q extends BankListQuestion = BankQuestion> {
@@ -139,8 +154,12 @@ export interface BankCatalogue<Q extends BankListQuestion = BankQuestion> {
   schemaVersion: 1;
   version: string;
   title: string;
-  reviewedAt: string;
-  pilotCodes: string[];
+  /** GCSE only. */
+  reviewedAt?: string;
+  /** GCSE only: the topics suggested before anything is typed. */
+  pilotCodes?: string[];
+  /** Post-16 catalogues: their qualification id; absent for GCSE. */
+  qualification?: string;
   aliases: Record<string, string>;
   topics: BankTopic[];
   questions: Q[];
@@ -153,6 +172,8 @@ export interface BankCatalogue<Q extends BankListQuestion = BankQuestion> {
 }
 
 export interface BankRoute {
+  /** A post-16 qualification (`qual=alevel-maths`); absent for GCSE, so every older link opens GCSE as before. */
+  qualification?: string;
   bankView?: "questions" | "topics";
   code: string;
   tier: Tier;
@@ -181,13 +202,31 @@ export interface BankRoute {
 export const emptyRoute: BankRoute = {bankView: "questions", code: "", tier: "all", calculator: "all", collection: "all", crossover: "all", revision: "hide", gradeMin: 0, gradeMax: 0, ao: 0, question: "", view: 0};
 export { normalizeCode };
 
+/** The qualification an address names (`qual=alevel-maths`), or undefined for GCSE (no `qual`, or `qual=gcse`). */
+export function readQualification(search: string): string | undefined {
+  const raw = (new URLSearchParams(search).get("qual") || "").trim().toLowerCase();
+  return raw && raw !== "gcse" && QUALIFICATION.test(raw) ? raw : undefined;
+}
+const QUALIFICATION = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 export function readRoute(search: string, catalogue?: BankCatalogue<BankListQuestion>): BankRoute {
   const p = new URLSearchParams(search);
   const raw = normalizeCode(p.get("code") || "");
   const paper = (p.get("paper") || "").trim().toUpperCase();
+  const qualification = readQualification(search);
+  const qual = qualification ? {qualification} : {};
   // A paper is opened whole, with no topic. Its Year 11 revision questions are shown (filterQuestions),
   // but the revision filter stays hidden, so leaving the paper does not include them elsewhere.
-  if (paper) return {...emptyRoute, bankView: "questions", paper, question: p.get("question") || "", ...readView(p.get("view"), viewCount(catalogue, p.get("question") || ""))};
+  if (paper) return {...emptyRoute, ...qual, bankView: "questions", paper, question: p.get("question") || "", ...readView(p.get("view"), viewCount(catalogue, p.get("question") || ""))};
+  // A post-16 qualification has no Paper builder, scheme units, KS2 or ELC collections, crossover, Year 11 revision
+  // papers, typical grades or AOs: only its topic, its level (tier A or AS) and the question.
+  if (qualification) return {
+    ...emptyRoute, ...qual, bankView: "questions",
+    code: catalogue?.aliases[raw] || raw,
+    tier: p.get("tier") === "A" || p.get("tier") === "AS" ? p.get("tier") as Tier : "all",
+    question: p.get("question") || "",
+    ...readView(p.get("view"), viewCount(catalogue, p.get("question") || "")),
+  };
   return {
     bankView: p.get("bankView") === "topics" ? "topics" : "questions",
     ...schemeUnitsOf(p.get("units"), p.get("taught")),
@@ -250,6 +289,7 @@ function readView(raw: string | null, count: number | undefined): Pick<BankRoute
 /** The query string for a bank route, without the page path; empty for the default route. */
 export function routeQuery(route: BankRoute): string {
   const p = new URLSearchParams();
+  if (route.qualification) p.set("qual", route.qualification);
   if (route.paper) {
     p.set("paper", route.paper);
     if (route.question) p.set("question", route.question);
@@ -289,7 +329,11 @@ export const collectionKind = (q: Pick<BankListQuestion, "collection">): "past" 
 
 /** "Foundation", "Higher" or, for a KS2 test or ELC question (both stored as tier F), "KS2" or "ELC". */
 export const levelLabel = (q: Pick<BankListQuestion, "collection" | "tier">): string =>
-  collectionKind(q) === "ks2" ? "KS2" : collectionKind(q) === "elc" ? "ELC" : q.tier === "H" ? "Higher" : "Foundation";
+  q.tier === "A" || q.tier === "AS" ? tierLabel(q.tier) : collectionKind(q) === "ks2" ? "KS2" : collectionKind(q) === "elc" ? "ELC" : q.tier === "H" ? "Higher" : "Foundation";
+
+/** A tier's name: "Foundation", "Higher", "A level" or "AS". */
+export const tierLabel = (tier: QuestionTier): string =>
+  ({F: "Foundation", H: "Higher", A: "A level", AS: "AS"} as const)[tier];
 
 export const questionIdentity = (q: BankListQuestion): string => q.equivalentId ? [q.id, q.equivalentId].sort().join("|") : q.id;
 
@@ -394,17 +438,22 @@ function cutsValid(q: BankQuestion): boolean {
 
 const QUESTION_FAILED = "A question failed its catalogue check. Please report the affected question.";
 
-export function verifyCatalogue(data: unknown): BankCatalogue {
-  return checkCatalogue(data, true) as BankCatalogue;
+/** Checks a whole catalogue: GCSE without `qualification`, or a post-16 qualification's (qualifications.ts). */
+export function verifyCatalogue(data: unknown, qualification?: string): BankCatalogue {
+  return checkCatalogue(data, true, qualification) as BankCatalogue;
 }
 
-/** Checks the light catalogue index (`bank/catalogue-index.json`); details are checked as they load. */
-export function verifyCatalogueIndex(data: unknown): BankCatalogue<BankListQuestion> & {papers: Record<string, string>} {
-  const d = checkCatalogue(data, false);
+/**
+ * Checks the light catalogue index (`bank/catalogue-index.json`, or `bank/post16/<qualification>/catalogue-index.json`
+ * with `qualification`); details are checked as they load.
+ */
+export function verifyCatalogueIndex(data: unknown, qualification?: string): BankCatalogue<BankListQuestion> & {papers: Record<string, string>} {
+  const d = checkCatalogue(data, false, qualification);
   const papers = d.papers;
   if (!papers || typeof papers !== "object") throw new Error("This catalogue could not be read. Reload the page or use a saved PDF.");
+  const folder = catalogueFolder(qualification);
   for (const q of d.questions) {
-    if (!paperDetailPath(papers[q.paperId])) failQuestion(QUESTION_FAILED, q.id, "paperId");
+    if (!paperDetailPath(papers[q.paperId], folder)) failQuestion(QUESTION_FAILED, q.id, "paperId");
     if (!Number.isInteger(q.questionViewCount) || (q.questionViewCount ?? 0) < 1) failQuestion(QUESTION_FAILED, q.id, "questionViewCount");
     if (typeof q.hasWorkedSolution !== "boolean") failQuestion(QUESTION_FAILED, q.id, "hasWorkedSolution");
   }
@@ -421,11 +470,15 @@ export function verifyQuestionDetail(q: BankQuestion): BankQuestion {
   return q;
 }
 
-function checkCatalogue(data: unknown, detail: boolean): BankCatalogue<BankListQuestion> {
+function checkCatalogue(data: unknown, detail: boolean, qualification?: string): BankCatalogue<BankListQuestion> {
   const d = data as BankCatalogue<BankListQuestion>;
   if (d?.schemaVersion !== 1 || !Array.isArray(d.questions) || !Array.isArray(d.topics) || !d.version || !d.aliases) {
     throw new Error("This catalogue could not be read. Reload the page or use a saved PDF.");
   }
+  // The qualifications never mix: the GCSE catalogue holds no post-16 question, and a post-16 catalogue holds only
+  // its own qualification's questions, each at A level or AS.
+  const gcse = (value: unknown) => value === undefined || value === "gcse";
+  if (qualification === undefined ? !gcse(d.qualification) : d.qualification !== qualification) throw new Error("This catalogue is for another qualification. Reload the page.");
   const ids = new Set<string>();
   const byId = new Map(d.questions.map(q => [q.id, q]));
   const codes = new Set(d.topics.map(t => t.code));
@@ -435,6 +488,8 @@ function checkCatalogue(data: unknown, detail: boolean): BankCatalogue<BankListQ
     if (q.review !== "reviewed" && !(d.publication?.status === "draft" && q.review === "draft")) {
       failQuestion("This question has not passed review and cannot be included in a released catalogue.", q.id, "review");
     }
+    if (qualification === undefined ? !gcse(q.qualification) : q.qualification !== qualification) failQuestion(QUESTION_FAILED, q.id, "qualification");
+    if (qualification !== undefined && q.tier !== "A" && q.tier !== "AS") failQuestion(QUESTION_FAILED, q.id, "tier");
     if (ids.has(q.id)) failQuestion(QUESTION_FAILED, q.id, "id (duplicate)");
     const missing = detail ? missingDetail(full) : null;
     if (missing) failQuestion(QUESTION_FAILED, q.id, missing);
@@ -466,15 +521,17 @@ export interface BankPaper {
   set: string;
   /** "1", "2" or "3". */
   paper: string;
-  tier: "F" | "H";
+  tier: QuestionTier;
   calculator: boolean;
   mock: boolean;
   /** A KS2 test paper (STA), named "KS2 2026 Paper 2". */
   ks2: boolean;
   /** An Entry Level Certificate paper, named by its set and title: "ELC Specimen Entry 1 test". */
   elc?: boolean;
-  /** ELC papers: the paper's title, such as "Entry 3 calculator test". */
+  /** ELC and post-16 papers: the paper's title, such as "Entry 3 calculator test" or "A level Paper 3: Statistics". */
   title?: string;
+  /** A post-16 paper, named by its series and title: "June 2023 A level Paper 3: Statistics". */
+  post16?: boolean;
   questions: number;
   marks: number;
   revisionUse?: string;
@@ -507,24 +564,35 @@ export function bankPapers(catalogue: BankCatalogue<BankListQuestion>): BankPape
   for (const q of catalogue.questions) {
     const found = papers.get(q.paperId);
     if (found) {found.questions++; found.marks += q.marks; continue;}
-    papers.set(q.paperId, {id: q.paperId, set: q.set, paper: /_P?(\d)[FH]?$/.exec(q.paperId)?.[1] ?? "", tier: q.tier, calculator: q.calculator, mock: /^mock/i.test(q.collection), ks2: collectionKind(q) === "ks2", ...(collectionKind(q) === "elc" ? {elc: true, title: q.paperTitle ?? ""} : {}), questions: 1, marks: q.marks, revisionUse: q.revisionUse});
+    const post16 = q.tier === "A" || q.tier === "AS";
+    // A post-16 paper's number is in its title: "A level Paper 3: Statistics" (paper id 9MA0_JUN_2023_31).
+    const number = post16 ? /\bPaper (\d)\b/.exec(q.paperTitle ?? "")?.[1] : /_P?(\d)[FH]?$/.exec(q.paperId)?.[1];
+    papers.set(q.paperId, {id: q.paperId, set: q.set, paper: number === undefined ? "" : String(Number(number)), tier: q.tier, calculator: q.calculator, mock: /^mock/i.test(q.collection), ks2: collectionKind(q) === "ks2", ...(collectionKind(q) === "elc" ? {elc: true, title: q.paperTitle ?? ""} : {}), ...(post16 ? {post16: true, title: q.paperTitle ?? ""} : {}), questions: 1, marks: q.marks, revisionUse: q.revisionUse});
   }
   return [...papers.values()].sort((a, b) => compareSets(a.set, b.set) || a.tier.localeCompare(b.tier) || (a.elc && b.elc ? elcRank(a.title) - elcRank(b.title) : 0) || a.paper.localeCompare(b.paper));
 }
 
 /** A paper's name as teachers say it: "November 2023 2H", "KS2 2026 Paper 2", "ELC Specimen Entry 1 test". */
-export const paperName = (paper: Pick<BankPaper, "set" | "paper" | "tier"> & {ks2?: boolean; elc?: boolean; title?: string}): string =>
-  paper.elc ? `${paper.set} ${paper.title ?? ""}`.trim() : paper.ks2 ? `${paper.set} Paper ${paper.paper}` : `${paper.set} ${paper.paper}${paper.tier}`;
+export const paperName = (paper: Pick<BankPaper, "set" | "paper" | "tier"> & {ks2?: boolean; elc?: boolean; post16?: boolean; title?: string}): string =>
+  paper.elc || paper.post16 ? `${paper.set} ${paper.title ?? ""}`.trim() : paper.ks2 ? `${paper.set} Paper ${paper.paper}` : `${paper.set} ${paper.paper}${paper.tier}`;
 
-const MONTH_WORDS: Record<string, string> = {j: "june", jun: "june", june: "june", n: "november", nov: "november", november: "november"};
+/** A paper's level as its heading shows it: "Foundation", "Higher", "KS2", "ELC", "A level" or "AS". */
+export const paperLevel = (paper: Pick<BankPaper, "tier" | "ks2"> & {elc?: boolean}): string =>
+  paper.elc ? "ELC" : paper.ks2 ? "KS2" : tierLabel(paper.tier);
+
+/** A paper's short name in the Browse all papers grid: "2H", "Entry 1 test", "A level Paper 3". */
+export const paperShortName = (paper: Pick<BankPaper, "paper" | "tier"> & {elc?: boolean; post16?: boolean; title?: string}): string =>
+  paper.elc ? paper.title ?? "" : paper.post16 ? (paper.title ?? "").replace(/:.*$/, "") : `${paper.paper}${paper.tier}`;
+
+const MONTH_WORDS: Record<string, string> = {j: "june", jun: "june", june: "june", n: "november", nov: "november", november: "november", oct: "october", october: "october"};
 /**
  * Papers a typed search names, newest first: "nov 23 2h", "N23 2H", "November 2023 paper 2 higher",
  * "1MA1 June 2019 1F", "mock set 6 2h", "MS6 3F", "KS2 2026 paper 2", "ELC", "entry level specimen entry 3 calculator". Empty when the text names no series, year, mock set
  * or paper code, so topic searches are left alone.
  */
 export function matchPapers(papers: BankPaper[], text: string): BankPaper[] {
-  let rest = ` ${text.toLowerCase().replace(/1ma1/g, " ").replace(/[_,./-]/g, " ")} `;
-  let month = "", year = "", mock = "", number = "", tier = "", ks2 = false, elc = false;
+  let rest = ` ${text.toLowerCase().replace(/1ma1|[89]ma0/g, " ").replace(/[_,./:-]/g, " ")} `;
+  let month = "", year = "", mock = "", number = "", tier = "", ks2 = false, elc = false, part = "";
   let elcSet = "", entry = "", task = false, calc = "";
   const take = (pattern: RegExp, apply: (m: RegExpMatchArray) => void) => {const m = rest.match(pattern); if (m) {apply(m); rest = rest.replace(m[0], " ");}};
   take(/\s(?:mock\s*(?:set\s*)?|ms\s*)(\d{1,2})\s/, m => {mock = String(Number(m[1]));});
@@ -538,7 +606,11 @@ export function matchPapers(papers: BankPaper[], text: string): BankPaper[] {
     take(/\s(?:tests?)\s/, () => {});
   }
   take(/\s([123])\s*([fh])\s/, m => {number = m[1]; tier = m[2].toUpperCase();});
-  take(/\s(?:(jun|june|nov|november)\s*(\d{2}|\d{4})?|(j|n)\s*(\d{2}|\d{4}))\s/, m => {const y = m[2] ?? m[4]; month = MONTH_WORDS[m[1] ?? m[3]]; if (y) year = y.length === 2 ? `20${y}` : y;});
+  // Post-16 papers: "June 2023 A level paper 3", "AS paper 1", "June 2022 statistics".
+  take(/\s(?:a\s*level|alevel)\s/, () => {tier = "A";});
+  take(/\sas\s/, () => {tier = "AS";});
+  take(/\s(pure|statistics|mechanics)(?:\s+(?:and\s+(?:statistics|mechanics)|mathematics))?\s/, m => {part = m[1];});
+  take(/\s(?:(jun|june|nov|november|oct|october)\s*(\d{2}|\d{4})?|(j|n)\s*(\d{2}|\d{4}))\s/, m => {const y = m[2] ?? m[4]; month = MONTH_WORDS[m[1] ?? m[3]]; if (y) year = y.length === 2 ? `20${y}` : y;});
   take(/\s(20\d{2})\s/, m => {year = m[1];});
   take(/\spaper\s*([123])\s/, m => {number = m[1];});
   take(/\s(foundation|higher)\s/, m => {tier = m[1][0].toUpperCase();});
@@ -555,7 +627,8 @@ export function matchPapers(papers: BankPaper[], text: string): BankPaper[] {
         && (!task || title.startsWith("task")) && (!calc || p.calculator === (calc === "yes")) && !tier && !month && !year && !mock;
     }
     if (ks2) return p.ks2 && (!year || set.endsWith(year)) && (!number || p.paper === number) && !tier && !month;
-    if (mock) return set === `mock set ${mock}` && (!number || p.paper === number) && (!tier || p.tier === tier) && !month && !year;
-    return (!month || set.startsWith(month)) && (!year || set.endsWith(year)) && (!number || p.paper === number) && (!tier || p.tier === tier) && (!(month || year) || !p.mock);
+    if (mock) return set === `mock set ${mock}` && (!number || p.paper === number) && (!tier || p.tier === tier) && !month && !year && !part;
+    return (!month || set.startsWith(month)) && (!year || set.endsWith(year)) && (!number || p.paper === number) && (!tier || p.tier === tier) && (!(month || year) || !p.mock)
+      && (!part || Boolean(p.post16 && (p.title ?? "").toLowerCase().includes(part)));
   });
 }

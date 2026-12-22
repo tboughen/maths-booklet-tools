@@ -117,3 +117,35 @@ Bank as "Uses question 1 of this paper as context"). ELC questions are stored as
 default "All sources" view. Papers sort after KS2 and are named by set and title ("ELC Specimen
 Entry 1 test", "ELC SAMs Task"); searching "ELC" or "entry level" finds them, narrowed by "specimen",
 "SAMs", "entry 3", "calculator" or "task".
+
+## Post-16 qualifications
+
+A level Maths (Pearson Edexcel 8MA0 AS and 9MA0 A level; 509 questions, 1314 parts, 52 papers, December
+2026) is a separate qualification, not part of the GCSE catalogue. Its question folders are in the bank at
+`post16-2026-12/<id>/`, in the same file layout and with the same stem and part cuts, and its catalogue is
+`data/post16/alevel-maths/catalogue.json`, made by `scripts/bank/add-post16.py`. The catalogue has the GCSE
+schema plus `qualification` (on the catalogue and every question) and `topicListVersion`; each question has
+`level` ("AS" or "A level"), tier `AS` or `A`, `paperTitle` ("A level Paper 3: Statistics") and A level topic
+codes such as `P7.3` or `S5.2`, and a part may carry `largeDataSet: true`. There are no performance data,
+grades, AOs, scheme units, worked solutions or Sparx codes.
+
+- **Served apart.** The build and the release list `data/post16/` (`bankData.ts`, `post16Qualifications` in
+  `scripts/cloudflare/release.ts`) and serve each qualification under `bank/post16/<qualification>/`:
+  `catalogue.json`, `catalogue-index.json` and `catalogue-papers/` (`bankCatalogueSplit.ts`), plus
+  `bank/post16/qualifications.json`, the list the Question Bank offers. Its files join the same R2 inventory
+  by SHA-256. The GCSE catalogue and index never hold a post-16 question; the build, release and browser all
+  check this.
+- **Staff only.** The site Worker refuses everything under `/bank/post16/` to guests, even those allowed the
+  exam papers (`guestMay` in `scripts/cloudflare/guest-access.mjs`; `docs/release/STAFF-SIGN-IN.md`).
+- **In the app.** The Question Bank's Qualification choice (`src/bank/qualifications.ts`) adds `qual=alevel-maths`
+  to the address; without it the bank is GCSE exactly as before. A level has a Level filter (AS, A level),
+  its own topics grouped by strand, papers by series and title ("June 2023 A level Paper 3: Statistics"),
+  part cuts, mark schemes and exports, and keeps its own paper on the device. The GCSE-only filters (tier,
+  calculator, collection, crossover, typical grade, AO, Year 11 revision, terms and units) and the national
+  average are not shown. The Paper Builder, Topic Paper Builder and Assessment Follow-Up stay GCSE only.
+
+To add A level Further Maths: cut its papers into a new bank folder in this layout, then run
+`python3 -I scripts/bank/add-post16.py <questions.json> <bank-checkout> <further-topics.json>` with
+`"qualification": "alevel-further"` in the questions file and its own topic list. That makes
+`data/post16/alevel-further/catalogue.json`; commit it in the bank, update the bank link here and rebuild.
+No code change is needed: the build finds the folder, and the Question Bank lists "A level Further Maths".

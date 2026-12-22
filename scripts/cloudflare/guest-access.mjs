@@ -64,12 +64,15 @@ export async function whoIsIt(claims, env, now = Date.now()) {
 /**
  * What a guest may reach among the paths the Worker sees (Tim's choice, 9 Dec 2026: tools and the Resource library to
  * view, download and Present). A guest marked `papers` (a teacher at another Edexcel school, Tim 9 Dec 2026) may also
- * read the question bank. Everything else here is school-only: problem reports, library feedback and requests, and the
- * list of shared classes.
+ * read the GCSE question bank. Everything else here is school-only: problem reports, library feedback and requests,
+ * the list of shared classes, and the post-16 (A level) questions under /bank/post16/ (Tim, 22 Dec 2026), which no
+ * guest reaches even with Exam papers ticked. Their files are named by content hash, so keeping guests from the
+ * post-16 catalogues keeps them from the questions.
  */
 export function guestMay(pathname, method, papers = false) {
   // Odd spellings (encoded characters, dot segments, doubled slashes) are refused rather than reasoned about.
   if (/%|\/\.\.?(\/|$)|\/\//.test(pathname)) return false;
+  if (pathname === '/bank/post16' || pathname.startsWith('/bank/post16/')) return false;
   if (pathname.startsWith('/bank/pdfjs/')) return true; // PDF.js fonts and maps, used by Present too
   if (papers && pathname.startsWith('/bank/')) return method === 'GET' || method === 'HEAD';
   if (pathname.startsWith('/library-data/')) return method === 'GET' || method === 'HEAD';

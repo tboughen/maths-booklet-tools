@@ -55,7 +55,7 @@ export function GuestsSection() {
   return (
     <section className="settings-card" aria-labelledby="settings-guests">
       <h2 id="settings-guests">Guests</h2>
-      <p className="settings-intro">Teachers from other schools can use the Diagram builder, Live tools, the Worksheet, Starter and Booklet builders, and the Resource library (to view, download and Present) until their last day. They see the Question bank, Paper builder and Assessment follow-up only if you tick Exam papers, and never send feedback or requests or see colleagues’ classes. Only you see this section.</p>
+      <p className="settings-intro">Teachers from other schools can use the Diagram builder, Live tools, the Worksheet, Starter and Booklet builders, and the Resource library (to view, download and Present) until their last day. They see the GCSE Question bank, Paper builder and Assessment follow-up only if you tick Exam papers, never see A level questions, and never send feedback or requests or see colleagues’ classes. Only you see this section.</p>
       {list === null ? <p className="settings-value">{error || "Loading…"}</p> : <>
         <p className="settings-note">{accessWords(list.access)}</p>
         {list.guests.length ? (
@@ -79,7 +79,7 @@ export function GuestsSection() {
           <input id="settings-guest-note" value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} />
         </Row>
         <Row label="Exam papers" note="Only for a teacher at another Edexcel school. Feedback, requests and colleagues' classes stay school-only.">
-          <label className="settings-share"><input type="checkbox" checked={papers} onChange={(e) => setPapers(e.target.checked)} />Can use the Question bank, Paper builder and Assessment follow-up</label>
+          <label className="settings-share"><input type="checkbox" checked={papers} onChange={(e) => setPapers(e.target.checked)} />Can use the GCSE Question bank, Paper builder and Assessment follow-up (A level questions stay school-only)</label>
         </Row>
         <p className="settings-add"><button type="button" disabled={busy || !email.trim() || !until} onClick={() => void add()}>{list.guests.some((g) => g.email === email.trim().toLowerCase()) ? "Save changes" : "Add guest"}</button></p>
         {error && <p className="settings-error" role="alert">{error}</p>}

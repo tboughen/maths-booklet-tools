@@ -106,14 +106,15 @@ export function recordFor(data: PartPerformanceData, q: Pick<BankListQuestion, "
  * (mock sets, KS2, a mark mismatch) are left out; `twin` is the question's crossover partner.
  */
 export function questionTypicalGrades(data: PartPerformanceData | undefined, q: Pick<BankListQuestion, "paperId" | "number" | "parts" | "tier">, twin?: Pick<BankListQuestion, "paperId" | "number" | "parts">): PartTypicalGrade[] {
-  if (!data) return [];
+  if (!data || (q.tier !== "F" && q.tier !== "H")) return []; // Pearson grades are GCSE only
+  const tier = q.tier;
   const november = isNovember(q.paperId);
   return q.parts.flatMap(part => {
     const record = recordFor(data, q, part.label, part.marks);
     if (!record) return [];
     const twinPart = twin?.parts.find(p => partKey(p.label) === partKey(part.label) && p.marks === part.marks) ?? (twin?.parts.length === 1 && q.parts.length === 1 ? twin.parts[0] : undefined);
     const twinRecord = twin && twinPart ? recordFor(data, twin, twinPart.label, twinPart.marks) : undefined;
-    const typical = typicalGrade(record, q.tier, november, twinRecord);
+    const typical = typicalGrade(record, tier, november, twinRecord);
     return typical ? [{ label: part.label, marks: part.marks, typical }] : [];
   });
 }

@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assetFile, digest, prepareRelease } from "./release";
-import { verifySchemeIndex } from "./package.mjs";
+import { assetFile, digest, post16Qualifications, prepareRelease } from "./release";
+import { verifyQualificationCatalogues, verifySchemeIndex } from "./package.mjs";
+import { splitCatalogue } from "../../bankCatalogueSplit";
 import { validateWorkedSolution } from "../../workedSolution";
 const roots: string[] = [];
 afterEach(() => {for (const root of roots.splice(0)) rmSync(root, {recursive: true, force: true});});
@@ -91,6 +92,57 @@ describe("Cloudflare release construction", () => {
     expect(JSON.parse(prepareRelease(root, "commit").schemesJson)).toEqual({schemaVersion: 1});
     writeFileSync(join(root, "bank/schemes.json"), JSON.stringify({schemaVersion: 1, school: "bank/assets/../catalogue.json"}));
     expect(() => prepareRelease(root, "commit")).toThrow(/scheme index/);
+  });
+  it("releases each post-16 qualification's catalogue and assets beside GCSE, sharing identical bytes", () => {
+    const root = fixture();
+    const before = prepareRelease(root, "commit");
+    expect(before.manifest.qualifications).toEqual([]);
+    expect(before.post16).toEqual([]);
+    mkdirSync(join(root, "bank/assets/data/post16/alevel-maths"), {recursive: true});
+    mkdirSync(join(root, "bank/assets/post16-2026-12/A1"), {recursive: true});
+    writeFileSync(join(root, "bank/assets/post16-2026-12/A1/question.pdf"), "%PDF-alevel");
+    writeFileSync(join(root, "bank/assets/post16-2026-12/A1/question-1.png"), "png-alevel");
+    const question = {id: "A1", paperId: "P1", qualification: "alevel-maths", tier: "AS", marks: 3, questionPdf: "bank/assets/post16-2026-12/A1/question.pdf", printPdf: "bank/assets/post16-2026-12/A1/question.pdf",
+      schemePdf: "bank/assets/two.pdf", questionViews: [{preview: "bank/assets/post16-2026-12/A1/question-1.png"}], schemeViews: []};
+    writeFileSync(join(root, "bank/assets/data/post16/alevel-maths/catalogue.json"), JSON.stringify({version: "a1", qualification: "alevel-maths", questions: [question]}));
+    // A folder with no catalogue is not a qualification yet.
+    mkdirSync(join(root, "bank/assets/data/post16/alevel-further"), {recursive: true});
+    expect(post16Qualifications(root)).toEqual(["alevel-maths"]);
+    const release = prepareRelease(root, "commit");
+    // GCSE is released exactly as before.
+    expect(release.catalogueJson).toBe(before.catalogueJson);
+    expect(release.manifest.catalogueSha256).toBe(before.manifest.catalogueSha256);
+    expect(release.post16.map(q => q.id)).toEqual(["alevel-maths"]);
+    const released = JSON.parse(release.post16[0].catalogueJson);
+    expect(released.questions[0].questionPdf).toBe(`bank/assets/sha256/${digest("%PDF-alevel")}.pdf`);
+    expect(released.questions[0].schemePdf).toBe(JSON.parse(release.catalogueJson).questions[0].printPdf);
+    expect(release.manifest.qualifications).toEqual([{id: "alevel-maths", sourceCatalogueSha256: digest(JSON.stringify({version: "a1", qualification: "alevel-maths", questions: [question]})), catalogueSha256: digest(release.post16[0].catalogueJson)}]);
+    expect(release.manifest.assets.map(a => a.key)).toEqual(expect.arrayContaining([released.questions[0].questionPdf, released.questions[0].questionViews[0].preview]));
+    expect(release.manifest.assets).toHaveLength(before.manifest.assets.length + 2);
+    // The packaged site must hold exactly that catalogue, its split and the list naming it.
+    const site = mkdtempSync(join(tmpdir(), "mathsdock-site-")); roots.push(site);
+    const folder = "bank/post16/alevel-maths/";
+    const split = splitCatalogue(released, text => digest(text), folder);
+    mkdirSync(join(site, folder, "catalogue-papers"), {recursive: true});
+    writeFileSync(join(site, `${folder}catalogue.json`), release.post16[0].catalogueJson);
+    writeFileSync(join(site, `${folder}catalogue-index.json`), split.index);
+    for (const file of split.files) writeFileSync(join(site, file.path), file.json);
+    expect(() => verifyQualificationCatalogues(site, release.manifest)).toThrow(/qualification list/);
+    writeFileSync(join(site, "bank/post16/qualifications.json"), JSON.stringify({schemaVersion: 1, qualifications: [{id: "alevel-maths", label: "A level Maths", questions: 1}]}));
+    expect(() => verifyQualificationCatalogues(site, release.manifest)).not.toThrow();
+    expect(() => verifyQualificationCatalogues(site, {...release.manifest, qualifications: []})).toThrow(/differ from the inventory/);
+    expect(() => verifyQualificationCatalogues(site, {...release.manifest, qualifications: [{...release.manifest.qualifications![0], catalogueSha256: "0".repeat(64)}]})).toThrow(/does not match inventory/);
+    // A question of another qualification in a post-16 catalogue, or in the GCSE one, stops the release.
+    writeFileSync(join(root, "bank/assets/data/post16/alevel-maths/catalogue.json"), JSON.stringify({version: "a1", qualification: "alevel-maths", questions: [{...question, qualification: "alevel-further"}]}));
+    expect(() => prepareRelease(root, "commit")).toThrow(/another qualification \(A1\)/);
+    writeFileSync(join(root, "bank/assets/data/post16/alevel-maths/catalogue.json"), JSON.stringify({version: "a1", qualification: "alevel-maths", questions: [question]}));
+    const gcse = JSON.parse(before.catalogueJson);
+    writeFileSync(join(root, "bank/assets/data/catalogue.json"), JSON.stringify({version: "test", questions: [{...question}]}));
+    expect(() => prepareRelease(root, "commit")).toThrow(/GCSE catalogue holds a question from another qualification/);
+    expect(gcse.questions).toHaveLength(1);
+    mkdirSync(join(root, "bank/assets/data/post16/Bad_Name"), {recursive: true});
+    writeFileSync(join(root, "bank/assets/data/post16/Bad_Name/catalogue.json"), "{}");
+    expect(() => post16Qualifications(root)).toThrow(/not a qualification id/);
   });
   it("refuses traversal, missing files and malformed catalogue paths before uploading", () => {
     expect(() => prepareRelease(fixture("bank/assets/../secret.pdf"), "commit")).toThrow();

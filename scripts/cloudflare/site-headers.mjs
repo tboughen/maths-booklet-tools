@@ -41,6 +41,11 @@ export const siteHeaders = [
   '/bank/catalogue-index.json', '  Cache-Control: no-cache',
   // Paper detail files are named by their content hash (bankCatalogueSplit.ts), so they never change.
   '/bank/catalogue-papers/*', '  Cache-Control: public, max-age=31536000, immutable',
+  // Post-16 qualifications (bankCatalogueSplit.ts): the same rules in each bank/post16/<qualification>/ folder.
+  '/bank/post16/qualifications.json', '  Cache-Control: no-cache',
+  '/bank/post16/*/catalogue.json', '  Cache-Control: no-cache',
+  '/bank/post16/*/catalogue-index.json', '  Cache-Control: no-cache',
+  '/bank/post16/*/catalogue-papers/*', '  Cache-Control: public, max-age=31536000, immutable',
   '/assets/*', '  Cache-Control: public, max-age=31536000, immutable',
   '/*', ...Object.entries(securityHeaders).map(([name, value]) => `  ${name}: ${value}`),
   '',
