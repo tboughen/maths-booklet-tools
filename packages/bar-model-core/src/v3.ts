@@ -161,6 +161,10 @@ export function divided(total: string, count: number) {
 export function boundary(e: Envelope, a: legacy.Anchor): Q {
   const b = e.document.bars.find((b) => b.id === a.barId);
   if (!b) throw Error(`Unknown bar ${a.barId}.`);
+  if (legacy.isBarEdge(a))
+    return legacy.exact(
+      sum([b.offset, ...(a.edge === "bar-end" ? b.parts.map((p) => p.weight) : [])]),
+    );
   const i = b.parts.findIndex((p) => p.id === a.partId);
   if (i < 0) throw Error(`Unknown section ${a.partId}.`);
   return legacy.exact(
@@ -209,7 +213,12 @@ export function validate(raw: unknown): Envelope {
       x1 = boundary(e, ends.from),
       x2 = boundary(e, ends.to);
     if (x2.n * x1.d <= x1.n * x2.d)
-      throw Error(`Annotation ${a.id} must run left to right.`);
+      throw Error(
+        a.scope.kind === "range" &&
+          (legacy.isBarEdge(a.scope.from) || legacy.isBarEdge(a.scope.to))
+          ? `The bracket ${visible(a.label) ? `“${visible(a.label)}” ` : ""}would have no length: its bar ends would meet or cross. Keep one bar longer, or remove the bracket first.`
+          : `Annotation ${a.id} must run left to right.`,
+      );
     const i = e.document.bars.findIndex((b) => b.id === ends.from.barId),
       j = e.document.bars.findIndex((b) => b.id === ends.to.barId);
     if (a.placement === "between" && (i === j || Math.abs(i - j) !== 1))
@@ -286,10 +295,11 @@ export function fresh(
     annotations = [
       {
         id: "difference",
+        // Bar ends, not section edges: the difference follows sections added to either bar (NUM-01).
         scope: {
           kind: "range",
-          from: { barId: c.id, partId: c.parts.at(-1)!.id, edge: "end" },
-          to: { barId: b.id, partId: b.parts.at(-1)!.id, edge: "end" },
+          from: { barId: c.id, edge: "bar-end" },
+          to: { barId: b.id, edge: "bar-end" },
         },
         label: label(),
         decoration: "dimension",

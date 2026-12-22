@@ -8,41 +8,50 @@ const card = (page: Page, heading: string) =>
   page.locator(".md-kit .site-panel").filter({ has: page.getByRole("heading", { name: heading, exact: true }) });
 const box = async (page: Page, heading: string) => (await card(page, heading).boundingBox())!;
 
+// Bar modelling's cards since 22 Dec 2026 (campaign change 3): Type the maths, What pupils see, Bars, then everything
+// else folded in More options.
+const foldCard = (page: Page, name: string) => page.locator(`.md-kit section[aria-label="${name}"]`).first();
+const foldBox = async (page: Page, name: string) => (await foldCard(page, name).boundingBox())!;
+const openMore = async (page: Page) => {
+  const more = page.getByRole("button", { name: "More options", exact: true });
+  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+};
+
 test("Bar models: a wide window sets the settings in one folding column, with 32 px controls", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools/bar-model");
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
-  const [model, whole, title, examples] = await Promise.all(
-    ["Current model", "Whole labels and ranges", "Title and calculations", "Lesson examples"].map((name) => box(page, name)),
-  );
-  // One column (the usability rollout, 23 Nov 2026), What pupils see first.
-  const seen = (await page.locator('.md-kit section[aria-label="What pupils see"]').first().boundingBox())!;
-  expect([model.x, whole.x, title.x, examples.x]).toEqual([seen.x, seen.x, seen.x, seen.x]);
-  expect(model.y).toBeGreaterThan(seen.y + seen.height);
-  expect(whole.y).toBeGreaterThan(model.y + model.height);
+  const [typed, seen, bars, more] = await Promise.all(["Type the maths", "What pupils see", "Bars", "More options"].map((name) => foldBox(page, name)));
+  // One column, Type the maths first, then What pupils see.
+  expect([seen.x, bars.x, more.x]).toEqual([typed.x, typed.x, typed.x]);
+  expect(seen.y).toBeGreaterThan(typed.y + typed.height);
+  expect(bars.y).toBeGreaterThan(seen.y + seen.height);
+  expect(more.y).toBeGreaterThan(bars.y + bars.height);
+  // More options starts folded: its controls are out of the way.
+  await expect(page.getByRole("button", { name: "Print settings", exact: true })).toBeHidden();
   // Nothing is squeezed: the diagram keeps most of the window.
   const stage = (await page.locator(".editor-card").first().boundingBox())!;
   expect(stage.width).toBeGreaterThan(1200);
+  for (const name of ["Draw", "+ Add a bar"]) expect((await page.getByRole("button", { name, exact: true }).boundingBox())!.height, name).toBe(32);
+  for (const name of ["Type the maths", "Name of bar 1", "Total"]) expect((await page.getByRole("textbox", { name, exact: true }).boundingBox())!.height, name).toBe(32);
 
-  for (const name of ["Edit quantity name", "Select all sections", "Add bar", "Edit title", "Worked R4"]) {
+  await openMore(page);
+  for (const name of ["Tick every part", "Add a bar", "Edit title"]) {
     const button = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
     expect(button.height, name).toBe(32);
   }
-  for (const name of ["Bar", "Label position", "Fill", "Output"])
+  for (const name of ["Bar", "Labels to edit", "Fill", "Output"])
     expect((await page.getByLabel(name, { exact: true }).boundingBox())!.height, name).toBe(32);
-  expect(await page.getByLabel("Section 1", { exact: true }).boundingBox()).toMatchObject({ width: 16, height: 16 });
+  expect(await page.getByLabel("Part 1", { exact: true }).boundingBox()).toMatchObject({ width: 16, height: 16 });
   // The diagram's own buttons are not settings.
   expect((await page.getByRole("button", { name: "+ Section", exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-  // A card stays in the column when another opens or a form appears above it.
-  await page.getByText("Start a new model", { exact: true }).click();
+  // A card stays in the column when a form appears above it.
+  await page.getByText("Blank models", { exact: true }).click();
   await expect(page.getByLabel("Equal sections", { exact: true })).toBeVisible();
-  expect((await box(page, "Title and calculations")).x).toBe(title.x);
-  await page.getByRole("button", { name: "Edit quantity name", exact: true }).click();
-  await expect(page.getByLabel("Saved label", { exact: true })).toBeFocused();
+  expect((await foldBox(page, "More options")).x).toBe(more.x);
   // What went wrong stands out from the notes around it.
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await page.getByRole("button", { name: "Add calculation line", exact: true }).click();
   await page.getByLabel("Saved label", { exact: true }).fill("9/10/2026");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
@@ -52,7 +61,7 @@ test("Bar models: a wide window sets the settings in one folding column, with 32
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
   // A dialog that opens from the settings is not a settings card and keeps its own buttons.
-  await page.getByRole("button", { name: "Pupil model R1", exact: true }).click();
+  await page.getByRole("button", { name: "Remove this bar", exact: true }).click();
   const cancel = page.getByRole("dialog").getByRole("button", { name: "Cancel", exact: true });
   expect((await cancel.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 });
@@ -60,20 +69,21 @@ test("Bar models: a wide window sets the settings in one folding column, with 32
 test("a smaller window keeps one column of settings, and a phone gets finger-sized controls", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/tools/bar-model");
-  const model = await box(page, "Current model"), title = await box(page, "Title and calculations");
-  expect(title.x).toBe(model.x);
-  expect(title.y).toBeGreaterThan(model.y + model.height);
-  expect((await page.getByRole("button", { name: "Edit quantity name", exact: true }).boundingBox())!.height).toBe(32);
+  const typed = await foldBox(page, "Type the maths"), bars = await foldBox(page, "Bars");
+  expect(bars.x).toBe(typed.x);
+  expect(bars.y).toBeGreaterThan(typed.y + typed.height);
+  expect((await page.getByRole("button", { name: "+ Add a bar", exact: true }).boundingBox())!.height).toBe(32);
   // A wide window keeps the one column, and the diagram gets the room.
   await page.setViewportSize({ width: 1800, height: 900 });
-  expect((await box(page, "Title and calculations")).x).toBe((await box(page, "Current model")).x);
+  expect((await foldBox(page, "Bars")).x).toBe((await foldBox(page, "Type the maths")).x);
   expect((await page.locator(".editor-card").first().boundingBox())!.width).toBeGreaterThan(1100);
 
   await page.setViewportSize({ width: 375, height: 800 });
-  for (const name of ["Edit quantity name", "Edit inside label", "Worked R4"])
+  await openMore(page);
+  for (const name of ["+ Add a bar", "Label inside", "Draw"])
     expect((await page.getByRole("button", { name, exact: true }).first().boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
   expect((await page.getByLabel("Bar", { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  expect((await page.getByText("Section 1", { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect((await page.getByText("Part 1", { exact: true }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -81,8 +91,8 @@ test("an upright monitor sets the same cards in three columns under the diagram"
   await page.setViewportSize({ width: 1080, height: 1920 });
   await page.goto("/tools/bar-model");
   const lefts = new Set<number>();
-  for (const name of ["Start a new model", "Current model", "Whole labels and ranges", "Title and calculations", "Lesson examples"]) {
-    const b = await box(page, name);
+  for (const name of ["Type the maths", "What pupils see", "Bars", "More options"]) {
+    const b = await foldBox(page, name);
     lefts.add(Math.round(b.x));
     expect(b.width, name).toBeLessThan(360);
   }

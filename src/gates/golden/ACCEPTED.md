@@ -1269,3 +1269,9 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 
 - plotting quadratics: quadratic-plain-straight-line-table: added
 - plotting quadratics: quadratic-plain-straight-line-table (worked): added
+## 2026-12-22: Bar model BM03/BM06 differences now anchored to the bar ends (NUM-01); saved JSON changes, artwork identical
+
+- bar model: bar-BM03: json d20c637b7b8e1687 -> 33151bcb39d344e5
+- bar model: bar-BM03 (worked): json 810216393bf42eb7 -> 3b036547f4019821
+- bar model: bar-BM06: json 7db7a032a591b78b -> d445d8b4a3c24c9d
+- bar model: bar-BM06 (worked): json 7db7a032a591b78b -> d445d8b4a3c24c9d

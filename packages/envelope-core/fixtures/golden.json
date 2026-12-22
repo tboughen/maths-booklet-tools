@@ -759,7 +759,7 @@
   "schemaVersion": 3,
   "contentHash": "d6c30d9490679a4f9590bbe0b2937cc2c132088885db9ca40ac797bd07bf8ac9",
   "pupilSvg": "975a900e9c970f21fae48b86caebc0e046ed3f467ce4b82dd271a9b1e437de7c",
-  "answerSvg": "975a900e9c970f21fae48b86caebc0e046ed3f467ce4b82dd271a9b1e437de7c"
+  "answerSvg": "722699d88462286d908f90b0173e8069040cb6cf41bca586380c84ee1f623c1b"
  },
  "bar-model/v3-lesson-r2-p-worked": {
   "schemaVersion": 3,
@@ -771,7 +771,7 @@
   "schemaVersion": 3,
   "contentHash": "3ebe8a11c270cd6f2173d9bbdfc1bf83766ce40a3af6e22a89d08cbb6afd516d",
   "pupilSvg": "d389ec98fe8d983aec414e02a6a328294c298ace6d504a843669b50e3f92ab1a",
-  "answerSvg": "d389ec98fe8d983aec414e02a6a328294c298ace6d504a843669b50e3f92ab1a"
+  "answerSvg": "3253714c86676e15b03fc4640ad797e22e1272b53778ebccfb3379b075f59be3"
  },
  "bar-model/v3-lesson-r3a-worked": {
   "schemaVersion": 3,
@@ -783,7 +783,7 @@
   "schemaVersion": 3,
   "contentHash": "29be9f03d361ffc0631aadb7ab1d52e7ae381949255aaaef726b69adbe09b124",
   "pupilSvg": "da039e2fbdbd27e78da40b7e4f1ba5bdb477861ff15b9739459966e20b9bb42c",
-  "answerSvg": "151994981915cabdb4546cd2a63e6d755e060e506130b9a8e9eebcf516e681d1"
+  "answerSvg": "e36be55b53433fe8c41f3bd9458904a956572f3d83da79a14ebbe6a6114bab2c"
  },
  "bar-model/v3-lesson-r3b-worked": {
   "schemaVersion": 3,
@@ -795,7 +795,7 @@
   "schemaVersion": 3,
   "contentHash": "3f51343f59b278b9d5a4780c87e01859e6eb104627e85eae8e418a218cd762ef",
   "pupilSvg": "97c741bf1b2b903342af1f849662183501d9c9558a0e14b8910cd4b1dcadceed",
-  "answerSvg": "e8edd0107c4ffe56842bfd040275e3db34c817e7bee48857d815194d641d85f2"
+  "answerSvg": "5a7e3ec59f30c92f797190cadafb7f3b719909a5528ad1d0af0a560a5ee6f0bd"
  },
  "bar-model/v3-lesson-r3c-worked": {
   "schemaVersion": 3,
@@ -807,7 +807,7 @@
   "schemaVersion": 3,
   "contentHash": "11b3d00f3148650f8a6617448485505bfbdbd27d75eea89342a92fa632fdab8b",
   "pupilSvg": "c76560cbe686c14af3beff94b109f0c6afde1be4f689584a9cde4f83cf633171",
-  "answerSvg": "229544b8a18776e99a0d15263dfe9ead893515ff14a037ce19f0bad6a4020feb"
+  "answerSvg": "8e2a1eae5fb5788ce6ec0753142969b4acb25639a968115752cf4a2c02861680"
  },
  "bar-model/v3-lesson-r3d-worked": {
   "schemaVersion": 3,
@@ -819,7 +819,7 @@
   "schemaVersion": 3,
   "contentHash": "abf51df1023c4247fa535fc1ee13e646bd783065516e7739b56e69c6475efb50",
   "pupilSvg": "17042c7b3c63fc998306b6678d96f589daab0d225116e0f8cc2f7bdd1ad745a7",
-  "answerSvg": "2b01398559011f5a2419471835a82479557c8269a966b95e4c966ba88a47d239"
+  "answerSvg": "8b0f82a12534adbd03d3792579b2df8f412bc5e91dba076d84703383d4e35883"
  },
  "bar-model/v3-lesson-r4-worked": {
   "schemaVersion": 3,
@@ -843,7 +843,7 @@
   "schemaVersion": 3,
   "contentHash": "6133e7a3048bda3c2662128b4b2688c21ff52efef5c578fb3a43f440e2447cb4",
   "pupilSvg": "e2c2fd60e841f26f4a06b620eec33534ef3960fcb9d285849e8980ea6f57f1c9",
-  "answerSvg": "2ef8d9d67e7179d4f21c73cd95ebe0f97533170b4e4a48dd90c38c68a289eaa1"
+  "answerSvg": "73c4eb78a7d35b91b4bb9157b111ae1591b8d3acb0dd7fbf52a9e120b4172e1b"
  },
  "charts/default": {
   "schemaVersion": 1,
