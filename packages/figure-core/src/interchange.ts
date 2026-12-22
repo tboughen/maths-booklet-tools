@@ -57,6 +57,8 @@ const angleInput = z
     radius: z.union([z.number().finite().min(3).max(40), z.literal("auto")]).optional(),
     inside: z.boolean().optional(),
     degree: z.boolean().optional(),
+    /** A fixed label place: {deg?, mm} from the vertex (deg left out: the middle of the angle); "auto" clears it. */
+    labelAt: z.union([z.object({ deg: z.number().finite().min(0).max(360).optional(), mm: z.number().finite().min(0).max(60) }).strict(), z.literal("auto")]).optional(),
   })
   .strict();
 const fillInput = core.fillSchema;
@@ -107,7 +109,7 @@ export const specSchema = z
     arcs: z.array(arcInput).max(core.LIMITS.arcs).optional().describe("Arcs: {id, centre, from, to, r?, style?, weight?}, anticlockwise from from to to."),
     regions: z.array(regionInput).max(core.LIMITS.regions).optional().describe("Grey regions: {id, boundary: [point, {arc: centre, cw?}, point ...] | circle, holes?: [circle ids]}."),
     curves: z.array(curveInput).max(core.LIMITS.curves).optional().describe("Smooth curves: {id, points, closed?, style?, weight?}."),
-    regular: z.array(regularInput).max(4).optional().describe("Regular polygons: {id, centre:{x,y}, sides, r|side, rotate?, names?}; adds points id1.. and sides ide1.."),
+    regular: z.array(regularInput).max(10).optional().describe("Regular polygons: {id, centre:{x,y}, sides, r|side, rotate?, names?}; adds points id1.. and sides ide1.."),
     settings: settings.optional().describe("notToScale, fontPt (10-14) and lines (normal or bold)."),
   })
   .strict();
@@ -205,7 +207,8 @@ function setAngle(d: core.FigureDocument, a: z.infer<typeof angleInput>) {
     if (a.radius !== undefined) out.radius = a.radius === "auto" ? undefined : a.radius;
     if (a.inside !== undefined) out.inside = a.inside || undefined;
     if (a.degree !== undefined) out.degree = a.degree ? undefined : false;
-    for (const k of ["radius", "inside", "degree"] as const) if (out[k] === undefined) delete out[k];
+    if (a.labelAt !== undefined) out.labelAt = a.labelAt === "auto" ? undefined : a.labelAt;
+    for (const k of ["radius", "inside", "degree", "labelAt"] as const) if (out[k] === undefined) delete out[k];
     return out;
   });
 }
