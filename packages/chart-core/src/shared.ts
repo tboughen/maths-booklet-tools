@@ -470,6 +470,12 @@ export const timeseriesSchema = z
     /** A second time series on the same axes, drawn dashed, with a key naming both. */
     second: z.boolean(),
     names: z.array(plain(24)).length(2),
+    /** Deliberately uneven scale for "what is misleading" questions (J19 3H Q4): the numbers printed
+     * instead of the even ones, bottom to top, one per vertical axis step. Values are still placed
+     * on the even scale. Absent means the true scale. */
+    wrongScale: z.array(plain(12)).max(41).optional(),
+    /** false leaves out the tick marks under the times (J19 3F Q27). Absent means a tick at each time. */
+    timeTicks: z.boolean().optional(),
   })
   .strict();
 export type TimeseriesSettings = z.infer<typeof timeseriesSchema>;

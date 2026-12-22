@@ -27,7 +27,13 @@ export function timeseriesLayout(e: Envelope) {
   const ys = paperScale(s.yAxis, "vertical", issues);
   const yTitle = wrap(s.yAxis.title, 24, ""),
     yTitleWidth = Math.max(0, ...yTitle.map(runWidth));
-  const tickWidth = Math.max(...ys.ticks.map((t) => runWidth(plain(formatNumber(t)))));
+  // A deliberately wrong scale prints its own numbers in place of the even ones.
+  const wrong = s.wrongScale;
+  if (wrong && ys.ok && wrong.length !== ys.ticks.length)
+    issues.push(`The deliberately wrong scale needs ${ys.ticks.length} numbers, one for each vertical axis number from the bottom (it has ${wrong.length}).`);
+  const tickLabels = ys.ticks.map((t, i) => (wrong && wrong.length === ys.ticks.length ? wrong[i].replace("-", "−") : formatNumber(t)));
+  if (wrong && wrong.length === ys.ticks.length) notes.push("The vertical scale numbers are deliberately wrong: misleading, for pupils to spot. Values are placed on the even scale.");
+  const tickWidth = Math.max(...tickLabels.map((t) => runWidth(plain(t))));
   const slot = s.slotMm,
     W = s.points.length * slot,
     H = ys.length;
@@ -119,7 +125,7 @@ export function timeseriesLayout(e: Envelope) {
   if (width > 180) issues.push("The graph is wider than 18 cm. Use fewer times or a shorter space between them.");
   if (height > 260) issues.push("The graph is taller than 26 cm. Use fewer or shorter steps on the vertical axis.");
   if (!given && !points2.some(Boolean)) notes.push("There are no values yet: the graph is a blank grid for pupils to plot on.");
-  return { settings: s, width, height, plot: { x: x0, y: y0, width: W, height: H }, corner, ys, X, Y, yTitle, labels, labelsShown: s.points.map((p) => ({ drawn: p.labelShow === "show", revealed: labelRevealed(p) })), labelY, groups: hasGroups ? groups : [], groupY, titleLines, titleY, points, lines, points2, lines2, key, targets, issues, notes };
+  return { settings: s, width, height, plot: { x: x0, y: y0, width: W, height: H }, corner, ys, tickLabels, X, Y, yTitle, labels, labelsShown: s.points.map((p) => ({ drawn: p.labelShow === "show", revealed: labelRevealed(p) })), labelY, groups: hasGroups ? groups : [], groupY, titleLines, titleY, points, lines, points2, lines2, key, targets, issues, notes };
 }
 
 export function timeseriesSvg(e: Envelope): string {
@@ -137,8 +143,8 @@ export function timeseriesSvg(e: Envelope): string {
   const zig = g.settings.yBreak ? `V${n(bottom + 4.5)}l-2,-1l4,-1.5l-2,-1` : "";
   out.push(`<path d="M${n(p.x)},${n(c)}H${n(right + ARROW)}M${n(p.x)},${n(c)}${zig}V${n(p.y - ARROW)}" stroke="black" stroke-width="${n(AXIS_W)}" fill="none" stroke-linejoin="round"/>`);
   out.push(`<path d="M${n(right + ARROW + 1.2)},${n(c)}l-2.8,-1.1l0,2.2zM${n(p.x)},${n(p.y - ARROW - 1.2)}l-1.1,2.8l2.2,0z" fill="black" stroke="none"/>`);
-  out.push(`<path d="${g.labels.map((_, i) => `M${n(g.X(i))},${n(c)}v1.2`).join("")}${g.ys.ticks.map((v) => `M${n(p.x)},${n(g.Y(v))}h-1.2`).join("")}" stroke="black" stroke-width="0.3" fill="none"/>`);
-  g.ys.ticks.forEach((v) => out.push(richText(plain(formatNumber(v)), p.x - 2, g.Y(v) + FONT * 0.33, "end")));
+  out.push(`<path d="${g.settings.timeTicks === false ? "" : g.labels.map((_, i) => `M${n(g.X(i))},${n(c)}v1.2`).join("")}${g.ys.ticks.map((v) => `M${n(p.x)},${n(g.Y(v))}h-1.2`).join("")}" stroke="black" stroke-width="0.3" fill="none"/>`);
+  g.ys.ticks.forEach((v, i) => out.push(richText(plain(g.tickLabels[i]), p.x - 2, g.Y(v) + FONT * 0.33, "end")));
   if (g.settings.yBreak && g.ys.lo !== 0) out.push(richText(plain("0"), p.x - 2, c + FONT * 0.33, "end"));
   // A hidden label leaves its space for pupils to write; answers copies print it in pink.
   g.labels.forEach((l, i) => l && g.labelsShown[i].drawn && out.push(richText(plain(l), g.X(i), g.labelY, "middle", ink(g.labelsShown[i].revealed))));

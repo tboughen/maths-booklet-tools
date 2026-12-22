@@ -57,6 +57,8 @@ const presentation = z
       .partial()
       .extend({
         yAxis: axisPatch,
+        /** null removes a deliberately wrong scale. */
+        wrongScale: core.timeseriesSchema.shape.wrongScale.unwrap().nullable().optional(),
         // Hidden labels and a second series are optional on each time.
         points: z
           .array(
@@ -110,7 +112,10 @@ function present(d: core.ChartDocument, p: Presentation) {
   }
   if (timeseries) {
     const now = core.timeseriesOf(d);
-    d.timeseries = { ...now, ...timeseries, yAxis: { ...now.yAxis, ...timeseries.yAxis } };
+    const { wrongScale: wrong, ...fields } = timeseries;
+    d.timeseries = { ...now, ...fields, yAxis: { ...now.yAxis, ...timeseries.yAxis } };
+    if (wrong === null) delete d.timeseries.wrongScale;
+    else if (wrong) d.timeseries.wrongScale = wrong;
   }
   if (stemleaf) {
     const now = core.stemleafOf(d);
