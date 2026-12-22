@@ -1,3 +1,4 @@
+import { openFolds, startBlank } from "./blank-start";
 import { test, expect } from "./release-fixtures";
 
 const key = "maths-booklet-tools:graph-envelope:v1";
@@ -5,9 +6,11 @@ const saved = async (page: import("@playwright/test").Page) =>
   JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key)) ?? "null")?.document;
 
 test("an inequality region is added, edited, shaded on the other side, hidden as an answer and undone (U73)", async ({ page }) => {
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   await page.evaluate((k) => localStorage.removeItem(k), key);
   await page.reload();
+  await startBlank(page);
   const canvas = page.locator(".graph-canvas");
   await page.getByRole("button", { name: "Shade a region", exact: true }).click();
   await expect(canvas.locator(".graph-region")).toHaveCount(1);

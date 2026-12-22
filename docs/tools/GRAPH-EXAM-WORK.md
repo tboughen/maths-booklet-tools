@@ -151,3 +151,88 @@ with `buildTravelGraph` (`packages/graph-core/src/travel.ts`):
   the Graph tool for "distance-time", "speed-time", "velocity" and "travel".
 - The connector already draws these graphs from `axes`, `grid` and segments (see the graph
   createGuide's travel example); it has no separate journey request.
+
+## Exam diagram options (22 Dec 2026)
+
+For rebuilding Edexcel 1MA1 questions as engine records that draw faithful copies of the
+printed diagrams. Every option is an optional saved field; a graph without it prints exactly as
+before (the output goldens did not change). The connector takes the same fields in the spec;
+`set_grid` takes `originPosition`, `squareMm` (null restores 10) and `halos`, and `set_texts` and
+`set_caption` replace the free texts and the caption. The editor does not offer these yet, and its
+preview does not draw free text or the caption (saved files load: `isDiagramDocument` accepts them).
+
+- **Axis with no numbers.** `axes.y.numbersHidden: true` prints no numbers on that axis, as a
+  histogram with no frequency density scale (Nov 2025 2H Q17). The origin mark still prints.
+  `labelEvery` now goes up to 26 (the longest axis).
+- **Rich axis titles.** A title may hold up to 3 lines separated by `\n` (`"Frequency\ndensity"`),
+  and `*t*` prints t in italic (`"Time (*t* seconds)"`, Nov 2025 2H Q16). `**B**` prints bold.
+  Runs print as Unicode mathematical italic and bold letters (`rich-text.ts`), as names already
+  do, so every copy shows the same glyphs from the bundled STIX fonts.
+- **Name styles.** Any named object takes `nameStyle: "bold" | "italic" | "upright"` (bold shape
+  names, Nov 2025 3H Q11). Omitted keeps lines bold, points italic and shapes upright.
+- **Free text.** `texts: [{at, text, side?, style?: "italic" | "bold", answerOnly?}]` on the
+  graph (not an object, so editor code that walks objects is unaffected): up to 20 one-line texts
+  of up to 60 characters, centred on `at` or on a `side` of it, such as a label beside a curve.
+  `*x*` and `**B**` runs work inside. Answer-only texts print only on the answers copy, in pink.
+- **Caption.** `caption` prints one line (up to 120 characters) centred under the graph, such as
+  "Diagram **NOT** accurately drawn"; the artwork gains the height.
+- **Origin mark.** `originPosition: "below-left" | "below-right" | "above-left" | "above-right"`
+  places the O at that corner of the crossing. Omitted keeps the Edexcel placement. Sketch axes
+  (grid `none`) already put the origin anywhere through `negativeSquares` and `positiveSquares`;
+  four sketches where y = x runs through O use, for example, 1 negative square on each axis and
+  `originPosition: "below-right"` so the line misses the O.
+- **Nothing cut off at the edge (fix).** Line labels, free text, a caption, point names and
+  coordinates on a chosen side and vector arrowheads that reach past the grid now widen the
+  artwork on that side (Nov 2025 1F Q12). Both copies take their size from the whole drawing,
+  answers included, so the pupil and answers copies stay the same size. An arrowhead that would
+  cross the plot's edge is drawn outside the plot clip; every other head is where it was.
+- **Longer labels.** Line labels take up to 60 characters (was 16). A hyphen in a line label
+  still prints as a minus sign; use free text for words such as "y-axis".
+- **Halos off.** `halos: false` drops the white boxes behind axis numbers and the white outline
+  round names, labels and texts, so grid and plotted lines run through them.
+- **Square size.** `squareMm` (4 to 20, to 0.1 mm; omitted is 10) prints each grid square at that
+  size, such as 8 for exam grids (Nov 2025 2H Q15, mock 7 2F Q13 and Q17). Type, crosses, line
+  weights and gaps keep their physical sizes; fine grids divide the square (8 mm with `2mm` gives
+  1.6 mm lines); `unitsPerSquare` still counts squares. Print facts report the pitch.
+- **Point name and coordinate sides.** A point takes `nameSide` (any label side) for its name and
+  `coordinatesSide` to print its coordinates apart from the name (mock 7 1H Q21: name above,
+  coordinates below). A chosen side is kept at the grid's edge instead of being pulled back over
+  the cross (the misplacement reported for mock 7 2F Q16, where the clamp inside the plot put a
+  right-side name on its cross). An explicit `namePosition` is still kept inside the plot.
+- **Straight lines as equation curves.** Not possible by design: a `function` needs an x² or x³
+  term, k/x, a power or a trig function, and refuses y = mx + c with a message pointing to a
+  line. Use `{kind: "line", equation: {kind: "slope", slope, intercept}}`.
+
+The graph capabilities budget rose to 49,500 bytes (measured 47,177).
+
+## Exam diagram options, batch 2 (22 Dec 2026)
+
+Optional saved fields, as above; graphs without them print exactly as before. The connector takes
+the same fields; `set_grid` also takes `fineMm` and `gridWeights` (null removes either). The editor
+does not offer them yet, and its preview still draws crosses on unmarked points, ignores `fineMm`
+and `gridWeights`, and numbers axes automatically (saved files load).
+
+- **Named grid points with no cross.** A point takes `marker: "none"`: its name (and coordinates)
+  print, the cross does not (Nov 2017, Jun 2019 3H Q8). Set `namePosition` to the point to centre
+  the letter on the grid crossing, or `nameSide` to put it beside.
+- **Chosen axis numbers.** An axis takes `numbers: [{at, text?}]` (1 to 30): only these numbers
+  print, each at its value, which need not be on a 1 cm line; `text` (up to 12 characters) prints
+  in place of the value (Nov 2018 2H Q2). Not with `numbersHidden`; each value must be on the axis
+  and appear once. The shared origin mark still replaces a number at the origin. Numbering every
+  5th line was already possible: `labelEvery: 5` (Jun 2023 1H Q9).
+- **Fine grid pitch.** `fineMm` sets the fine lines' pitch on a `5mm` or `2mm` grid; it must split
+  the square into 2 to 10 equal parts. `squareMm: 20, grid: "2mm", fineMm: 2` is 2 mm paper ruled
+  in 2 cm squares (Jun 2023 3H Q19). Print facts report both pitches.
+- **Grid weights.** `gridWeights: 2` prints a fine grid in two weights, fine lines and heavy square
+  lines, without the heavier lines every 2 squares; `gridWeights: 1` prints every line at the 1 cm
+  grid's weight, a plain grid of small squares (a 5 mm grid with no bolder 1 cm lines, Jun 2019 3H
+  Q8: `grid: "5mm", gridWeights: 1`). Omitted keeps the three Edexcel weights.
+- **Sums of curves.** An equation curve takes `{family: "sum", terms: [...]}` with 2 to 4 terms of
+  the other families, such as y = x² + 1/x (Jun 2023 3H Q17):
+  `{family: "sum", terms: [{family: "polynomial", a: 1}, {family: "reciprocal", k: 1}]}`. A
+  polynomial term may be linear inside a sum (y = x + 1/x). Values, gradients and asymptotes add,
+  so tangents, strips and readings work on it; it prints as "y = x² + 1/x" in descriptions.
+- **Already possible.** Points print italic by default; line names print bold by default and take
+  `nameStyle: "italic"` for papers that print them italic (Nov 2017 1H Q7, Q19); line labels take
+  `*A*` for italic. Lines run over the axis numbers with `halos: false` (Nov 2019): plotted lines
+  are drawn after the numbers, and without the white boxes nothing hides them.

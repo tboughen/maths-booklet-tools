@@ -1264,3 +1264,299 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - geometry figures: figures-plain-vectors-oabc (worked): added
 - geometry figures: figures-vector-parallelogram: added
 - geometry figures: figures-vector-parallelogram (worked): added
+
+## 2026-12-22: Exam parity: closed part squares in pictograms; cone-sculpture slant-height arrow 8 mm from its edge
+
+- 3D solids: solids-cone-sculpture: json 4118530d46bfbb51 -> b1e3eb5dce738bed
+- 3D solids: solids-cone-sculpture: svg 36649a263e436fdc -> 5f44b69b28e6ae5c
+- 3D solids: solids-cone-sculpture: mm 72x114.3 -> 72x115.2
+- 3D solids: solids-cone-sculpture: png600 1701x2700 -> 1701x2721
+- 3D solids: solids-cone-sculpture: pixels ca19400314674626 -> 36c13faf53ffc2cd
+- 3D solids: solids-cone-sculpture (worked): json 4118530d46bfbb51 -> b1e3eb5dce738bed
+- 3D solids: solids-cone-sculpture (worked): svg 36649a263e436fdc -> 5f44b69b28e6ae5c
+- 3D solids: solids-cone-sculpture (worked): mm 72x114.3 -> 72x115.2
+- 3D solids: solids-cone-sculpture (worked): png600 1701x2700 -> 1701x2721
+- 3D solids: solids-cone-sculpture (worked): pixels ca19400314674626 -> 36c13faf53ffc2cd
+- charts: chart-pictogram-pictures: svg a98a8b00bfe225f0 -> 553c1ba23690c271
+- charts: chart-pictogram-pictures: pixels 633e6a1ee5958d3e -> 3730574fdbd80886
+- charts: chart-pictogram-pictures (worked): svg 1e2f3add5421580a -> 6ad9410fe1fbfcca
+- charts: chart-pictogram-pictures (worked): pixels cc641a11718967a5 -> 56fefc8e246173a5
+
+## 2026-12-22: Area tool: curved edges print as true circular arcs instead of straight pieces (reported bug: sector arcs printed faceted); straight-sided shapes unchanged
+
+- area and perimeter: area-circle: svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-circle: pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-circle (worked): svg 6913f4f22560894b -> d7a72b5dc4b16223
+- area and perimeter: area-circle (worked): pixels 8856c9c09bbf871d -> 9321c9e26af7477c
+- area and perimeter: area-plain-circle: svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-plain-circle: pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-plain-circle (worked): svg 427a19962534035b -> 4208f97df1a8a421
+- area and perimeter: area-plain-circle (worked): pixels 54df19a7cf653f4b -> a556065f24ca3ed5
+- area and perimeter: area-plain-quarter: svg 671c63e7e06aa084 -> 29bec37a0ac2d30f
+- area and perimeter: area-plain-quarter: pixels ebafc3b797e228d4 -> bcd5d3d748775b09
+- area and perimeter: area-plain-quarter (worked): svg 671c63e7e06aa084 -> 29bec37a0ac2d30f
+- area and perimeter: area-plain-quarter (worked): pixels ebafc3b797e228d4 -> bcd5d3d748775b09
+- area and perimeter: area-plain-rectangle-cut: svg 07634c02e1d6191c -> 942f4c657fdd54c3
+- area and perimeter: area-plain-rectangle-cut: pixels 0e0663d80209a38b -> 866e39166331dc6f
+- area and perimeter: area-plain-rectangle-cut (worked): svg 07634c02e1d6191c -> 942f4c657fdd54c3
+- area and perimeter: area-plain-rectangle-cut (worked): pixels 0e0663d80209a38b -> 866e39166331dc6f
+- area and perimeter: area-plain-rectangle-semicircle: svg 2e3e87af35d42ff8 -> ff794c88f99637c9
+- area and perimeter: area-plain-rectangle-semicircle: pixels 89584ee716471e1e -> fe44c4442a2e4a5b
+- area and perimeter: area-plain-rectangle-semicircle (worked): svg 2e3e87af35d42ff8 -> ff794c88f99637c9
+- area and perimeter: area-plain-rectangle-semicircle (worked): pixels 89584ee716471e1e -> fe44c4442a2e4a5b
+- area and perimeter: area-plain-sector: svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-plain-sector: pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-plain-sector (worked): svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-plain-sector (worked): pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-plain-semicircle: svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-plain-semicircle: pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-plain-semicircle (worked): svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-plain-semicircle (worked): pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-rectangle-semicircle: svg 66991c5a10e6c626 -> 5b5f10310e90b4ce
+- area and perimeter: area-rectangle-semicircle: pixels dfb3bc8c466be2cf -> 93ef86b2f9a99207
+- area and perimeter: area-rectangle-semicircle (worked): svg 66991c5a10e6c626 -> 5b5f10310e90b4ce
+- area and perimeter: area-rectangle-semicircle (worked): pixels dfb3bc8c466be2cf -> 93ef86b2f9a99207
+- area and perimeter: area-sector: svg 81137c7e6dd7ce5e -> 0f66c300374157ba
+- area and perimeter: area-sector: pixels 70f6d1a7df95fa3d -> 86794f7285832e9c
+- area and perimeter: area-sector (worked): svg 2f6bbc567824c186 -> 1e10b2e93e1c1fc9
+- area and perimeter: area-sector (worked): pixels 526823b96a3a555c -> ef747dbdad1a104a
+- area and perimeter: area-semicircle: svg 01ba9b147addfc2a -> 537f41ecc3e7f8a4
+- area and perimeter: area-semicircle: pixels 9277d06de91f758b -> 411490d39076a2e5
+- area and perimeter: area-semicircle (worked): svg 38203022feb638c7 -> 28bab5530536dd16
+- area and perimeter: area-semicircle (worked): pixels 2908943c5815a52e -> 4ed96a7daeab0009
+- Saved-envelope corpus (`packages/envelope-core/fixtures/golden.json`): pupil and answer SVG hashes of area/example-circle, example-rectangle-semicircle, example-sector, example-semicircle (and their -worked files) change for the same reason; contentHashes and every straight-sided area file unchanged.
+
+## 2026-12-22: Maps: cross white edge no longer cuts lines ending at a place (exam diagram batch 2 bug fix)
+
+- maps: map-coastguard: svg e59973dd5014bff3 -> b38dff13654cfe55
+- maps: map-field-bearing: svg 3e8182dab98900f8 -> ac78c5f818921245
+- maps: map-field-bearing: pixels 7221021bf7aa82e3 -> 7eb63f44742c47d1
+- maps: map-field-bearing (worked): svg 15372cf77b3cae14 -> 7509eb8bd4bdf71b
+- maps: map-field-bearing (worked): pixels e5a7c8413434d76b -> 912ac66132f6bc44
+- maps: map-island-villages: svg 23664d946760386c -> 8c16e6384457bcc1
+- maps: map-island-villages: pixels d622b10b2bc4a566 -> e20247945be33eed
+- maps: map-island-villages (worked): svg cce0e9287ee3c6db -> 60168c1bb7154a9e
+- maps: map-island-villages (worked): pixels 79ae4d2d3ce829a7 -> 2fa0fe1f3114b9c9
+- maps: map-lake-and-roads: svg d9b84a4bdd411ee7 -> 056b54be84775d28
+- maps: map-lake-and-roads: pixels df4f6063a1e1ee4c -> 22edef3ce8aaa5e1
+- maps: map-lake-and-roads (worked): svg 4d1f0b45d37edf18 -> 71d8630864fa7886
+- maps: map-lake-and-roads (worked): pixels dacfae8100346fb3 -> 5380eb84daf7db21
+- maps: map-towns-in-a-box: svg 1b5967cbe2e4d521 -> 68edf95cfc5b852d
+- maps: map-towns-in-a-box (worked): svg a3a53139341c663b -> bd14412cf755ae37
+- maps: map-towns-in-a-box (worked): pixels 1dc951927bb33caa -> 5bf6b35c11087b31
+- maps: map-treasure-island: svg 4292b9708bb86630 -> aeaf7ace76d5a30a
+- maps: map-treasure-island: pixels e8c96f2923885e3f -> 3d3fc717520446da
+- maps: map-treasure-island (worked): svg 68cd4fcd92ed5e1f -> 0fa277b70f010126
+- maps: map-treasure-island (worked): pixels e79dafa2f0d0900e -> 70e32cfc3931f194
+- Saved-envelope corpus (`packages/envelope-core/fixtures/golden.json`): pupil and answer SVG hashes of map/default and every map example (and -worked) change for the same reason (the cross's white edge is drawn under the lines, so roads reach the cross); contentHashes unchanged; no other family changed.
+
+## 2026-12-22: Exam diagram batch 2: deliberate behaviour fixes with no gallery golden change
+
+- Geometry figures: equal-length ticks move clear of parallel-line arrows on the same side, instead of printing over them.
+- Geometry figures: an inside angle label with no radius given grows its arc, up to 30 mm, until the label fits inside.
+- Geometry figures: equal-length ticks on circles now print (they were dropped).
+- Charts: box plots with no row labels start further right, so the first axis number is no longer clipped.
+- No output golden changed: no gallery example uses these cases.
+## 2026-12-22: New plain example: straight line from a table of values (ALG-01, Plotting quadratics allows linear equations)
+
+- plotting quadratics: quadratic-plain-straight-line-table: added
+- plotting quadratics: quadratic-plain-straight-line-table (worked): added
+## 2026-12-22: Bar model BM03/BM06 differences now anchored to the bar ends (NUM-01); saved JSON changes, artwork identical
+
+- bar model: bar-BM03: json d20c637b7b8e1687 -> 33151bcb39d344e5
+- bar model: bar-BM03 (worked): json 810216393bf42eb7 -> 3b036547f4019821
+- bar model: bar-BM06: json 7db7a032a591b78b -> d445d8b4a3c24c9d
+- bar model: bar-BM06 (worked): json 7db7a032a591b78b -> d445d8b4a3c24c9d
+## 2026-12-22: Elevations default widest row 26 cm -> 17 cm so new diagrams and gallery examples fit A4 portrait (audit GEO-18 / USE-41); panels wrap to a second row, type size unchanged
+
+- plans and elevations: elevations-cylinder-views: json f840eee833f97761 -> 5527bac4817c326a
+- plans and elevations: elevations-cylinder-views: svg f90d41bc99427997 -> 1e2219eff4afd4a3
+- plans and elevations: elevations-cylinder-views: mm 236x109.3 -> 133x196.2
+- plans and elevations: elevations-cylinder-views: png600 5575x2582 -> 3142x4635
+- plans and elevations: elevations-cylinder-views: pixels 31930d394ddf4716 -> 4c573390b715bb7d
+- plans and elevations: elevations-cylinder-views (worked): json 6567b3df38cec4c1 -> 62e958f9ddf41c78
+- plans and elevations: elevations-cylinder-views (worked): svg 1e3e4072846c83fc -> d81dfda040dfc385
+- plans and elevations: elevations-cylinder-views (worked): mm 236x109.3 -> 133x196.2
+- plans and elevations: elevations-cylinder-views (worked): png600 5575x2582 -> 3142x4635
+- plans and elevations: elevations-cylinder-views (worked): pixels 4d4343a9d3dabc30 -> 753d254ae349f050
+- plans and elevations: elevations-draw-solid: json 18466b2dbad26c01 -> 0e9b371c5eb620d2
+- plans and elevations: elevations-draw-solid: svg f6f88264beff9e7d -> 5c73440ccc1f945f
+- plans and elevations: elevations-draw-solid: mm 193x152.9 -> 167.7x152.9
+- plans and elevations: elevations-draw-solid: png600 4559x3612 -> 3961x3612
+- plans and elevations: elevations-draw-solid: pixels 65798a9a5907e745 -> f5cf7880c6745116
+- plans and elevations: elevations-draw-solid (worked): json a7439d5e994cbad5 -> 64404194b10f3cf3
+- plans and elevations: elevations-draw-solid (worked): svg 5955c80ef7a3202b -> 2d6aac22ead97ace
+- plans and elevations: elevations-draw-solid (worked): mm 193x152.9 -> 167.7x152.9
+- plans and elevations: elevations-draw-solid (worked): png600 4559x3612 -> 3961x3612
+- plans and elevations: elevations-draw-solid (worked): pixels 4bbba657c148a3f5 -> 412d838c9b8e8eec
+- plans and elevations: elevations-draw-views: json 9c27a7412b7eaeae -> a833d63a7a94a45a
+- plans and elevations: elevations-draw-views: svg b24220dfdbf1e565 -> b9fd6bc11cfc2a38
+- plans and elevations: elevations-draw-views: mm 260.4x76 -> 150.4x142.9
+- plans and elevations: elevations-draw-views: png600 6151x1795 -> 3553x3376
+- plans and elevations: elevations-draw-views: pixels 22774b4d2b5b1c4f -> 91666fe70c7a9037
+- plans and elevations: elevations-draw-views (worked): json 70a86a47aaf0751c -> 3042f6a3db3d351e
+- plans and elevations: elevations-draw-views (worked): svg 11ce0352fb757a7a -> ac2f74785b07e402
+- plans and elevations: elevations-draw-views (worked): mm 260.4x76 -> 150.4x142.9
+- plans and elevations: elevations-draw-views (worked): png600 6151x1795 -> 3553x3376
+- plans and elevations: elevations-draw-views (worked): pixels fc8125b43462a27a -> 3e294d39dce2bb7b
+- plans and elevations: elevations-plain-blank-views: json d134c9c77ffabbb4 -> 8986a3bc4cd1a5f2
+- plans and elevations: elevations-plain-blank-views: svg b24220dfdbf1e565 -> b9fd6bc11cfc2a38
+- plans and elevations: elevations-plain-blank-views: mm 260.4x76 -> 150.4x142.9
+- plans and elevations: elevations-plain-blank-views: png600 6151x1795 -> 3553x3376
+- plans and elevations: elevations-plain-blank-views: pixels 22774b4d2b5b1c4f -> 91666fe70c7a9037
+- plans and elevations: elevations-plain-blank-views (worked): json d134c9c77ffabbb4 -> 8986a3bc4cd1a5f2
+- plans and elevations: elevations-plain-blank-views (worked): svg b24220dfdbf1e565 -> b9fd6bc11cfc2a38
+- plans and elevations: elevations-plain-blank-views (worked): mm 260.4x76 -> 150.4x142.9
+- plans and elevations: elevations-plain-blank-views (worked): png600 6151x1795 -> 3553x3376
+- plans and elevations: elevations-plain-blank-views (worked): pixels 22774b4d2b5b1c4f -> 91666fe70c7a9037
+- plans and elevations: elevations-plain-cone: json 4fe306a9651b2a28 -> 8e63f56f2cacc96e
+- plans and elevations: elevations-plain-cone: svg 7eac0c6dcc3eafe1 -> 2555195287f784b2
+- plans and elevations: elevations-plain-cone: mm 236x162.1 -> 166x162.1
+- plans and elevations: elevations-plain-cone: png600 5575x3829 -> 3921x3829
+- plans and elevations: elevations-plain-cone: pixels 5f831f35b12bec48 -> dea89003b3ac43cc
+- plans and elevations: elevations-plain-cone (worked): json 4fe306a9651b2a28 -> 8e63f56f2cacc96e
+- plans and elevations: elevations-plain-cone (worked): svg 7eac0c6dcc3eafe1 -> 2555195287f784b2
+- plans and elevations: elevations-plain-cone (worked): mm 236x162.1 -> 166x162.1
+- plans and elevations: elevations-plain-cone (worked): png600 5575x3829 -> 3921x3829
+- plans and elevations: elevations-plain-cone (worked): pixels 5f831f35b12bec48 -> dea89003b3ac43cc
+- plans and elevations: elevations-plain-cylinder: json 1de12cf3dcf8785f -> afb05b2639c692d7
+- plans and elevations: elevations-plain-cylinder: svg f3c86ce63e8ef596 -> b1f091435b4352c7
+- plans and elevations: elevations-plain-cylinder: mm 236x196.2 -> 166x196.2
+- plans and elevations: elevations-plain-cylinder: png600 5575x4635 -> 3921x4635
+- plans and elevations: elevations-plain-cylinder: pixels 0a4e5f9486433b18 -> e9c9edc56eccefcd
+- plans and elevations: elevations-plain-cylinder (worked): json 1de12cf3dcf8785f -> afb05b2639c692d7
+- plans and elevations: elevations-plain-cylinder (worked): svg f3c86ce63e8ef596 -> b1f091435b4352c7
+- plans and elevations: elevations-plain-cylinder (worked): mm 236x196.2 -> 166x196.2
+- plans and elevations: elevations-plain-cylinder (worked): png600 5575x4635 -> 3921x4635
+- plans and elevations: elevations-plain-cylinder (worked): pixels 0a4e5f9486433b18 -> e9c9edc56eccefcd
+- plans and elevations: elevations-plain-l-shape: json f8b125fb17c093ee -> 6fbb20b5b9e9c340
+- plans and elevations: elevations-plain-l-shape: svg e0edd3a13d8be79c -> f30019fb3c5ba98d
+- plans and elevations: elevations-plain-l-shape: mm 260.4x66 -> 150.4x122.9
+- plans and elevations: elevations-plain-l-shape: png600 6151x1559 -> 3553x2903
+- plans and elevations: elevations-plain-l-shape: pixels 652a790310cea6c6 -> 9076fa97d6d47282
+- plans and elevations: elevations-plain-l-shape (worked): json f8b125fb17c093ee -> 6fbb20b5b9e9c340
+- plans and elevations: elevations-plain-l-shape (worked): svg e0edd3a13d8be79c -> f30019fb3c5ba98d
+- plans and elevations: elevations-plain-l-shape (worked): mm 260.4x66 -> 150.4x122.9
+- plans and elevations: elevations-plain-l-shape (worked): png600 6151x1559 -> 3553x2903
+- plans and elevations: elevations-plain-l-shape (worked): pixels 652a790310cea6c6 -> 9076fa97d6d47282
+- plans and elevations: elevations-plain-row: json 3726ee97f850445f -> 9d52f256a1f1ce0c
+- plans and elevations: elevations-plain-row: svg 08bbe1de36de5a8f -> de683e0d955a3925
+- plans and elevations: elevations-plain-row: mm 230.4x112.9 -> 160.4x112.9
+- plans and elevations: elevations-plain-row: png600 5443x2667 -> 3789x2667
+- plans and elevations: elevations-plain-row: pixels 86e28fb437fb1769 -> c6197051eec74610
+- plans and elevations: elevations-plain-row (worked): json 3726ee97f850445f -> 9d52f256a1f1ce0c
+- plans and elevations: elevations-plain-row (worked): svg 08bbe1de36de5a8f -> de683e0d955a3925
+- plans and elevations: elevations-plain-row (worked): mm 230.4x112.9 -> 160.4x112.9
+- plans and elevations: elevations-plain-row (worked): png600 5443x2667 -> 3789x2667
+- plans and elevations: elevations-plain-row (worked): pixels 86e28fb437fb1769 -> c6197051eec74610
+- plans and elevations: elevations-plain-square-pyramid: json 9a7cf777800f2f6b -> 38eed549bfe0609a
+- plans and elevations: elevations-plain-square-pyramid: svg 31eddc0785a742d8 -> 8989541f31b871fd
+- plans and elevations: elevations-plain-square-pyramid: mm 256.3x147.9 -> 133x224.8
+- plans and elevations: elevations-plain-square-pyramid: png600 6054x3494 -> 3142x5310
+- plans and elevations: elevations-plain-square-pyramid: pixels d16720177d5c7fc3 -> 9dc22153e6cb8b88
+- plans and elevations: elevations-plain-square-pyramid (worked): json 9a7cf777800f2f6b -> 38eed549bfe0609a
+- plans and elevations: elevations-plain-square-pyramid (worked): svg 31eddc0785a742d8 -> 8989541f31b871fd
+- plans and elevations: elevations-plain-square-pyramid (worked): mm 256.3x147.9 -> 133x224.8
+- plans and elevations: elevations-plain-square-pyramid (worked): png600 6054x3494 -> 3142x5310
+- plans and elevations: elevations-plain-square-pyramid (worked): pixels d16720177d5c7fc3 -> 9dc22153e6cb8b88
+- plans and elevations: elevations-plain-steps: json 041113295d671267 -> 79f90309ad4238fd
+- plans and elevations: elevations-plain-steps: svg 62aab2e66635a8bc -> bf3fd05b129bcf8f
+- plans and elevations: elevations-plain-steps: mm 260.4x86 -> 150.4x152.9
+- plans and elevations: elevations-plain-steps: png600 6151x2031 -> 3553x3612
+- plans and elevations: elevations-plain-steps: pixels 27ff668b799cbfe3 -> 913c8a0d199419f2
+- plans and elevations: elevations-plain-steps (worked): json 041113295d671267 -> 79f90309ad4238fd
+- plans and elevations: elevations-plain-steps (worked): svg 62aab2e66635a8bc -> bf3fd05b129bcf8f
+- plans and elevations: elevations-plain-steps (worked): mm 260.4x86 -> 150.4x152.9
+- plans and elevations: elevations-plain-steps (worked): png600 6151x2031 -> 3553x3612
+- plans and elevations: elevations-plain-steps (worked): pixels 27ff668b799cbfe3 -> 913c8a0d199419f2
+- plans and elevations: elevations-plain-triangular-prism: json 4aeab66250a36736 -> cadcc7130ff6d9fc
+- plans and elevations: elevations-plain-triangular-prism: svg 925b695b2bf51fc3 -> a718740727a5b410
+- plans and elevations: elevations-plain-triangular-prism: mm 195x162.9 -> 133x249.8
+- plans and elevations: elevations-plain-triangular-prism: png600 4606x3848 -> 3142x5901
+- plans and elevations: elevations-plain-triangular-prism: pixels 6b05d162fd4fe24b -> 76b60a810979bfd0
+- plans and elevations: elevations-plain-triangular-prism (worked): json 4aeab66250a36736 -> cadcc7130ff6d9fc
+- plans and elevations: elevations-plain-triangular-prism (worked): svg 925b695b2bf51fc3 -> a718740727a5b410
+- plans and elevations: elevations-plain-triangular-prism (worked): mm 195x162.9 -> 133x249.8
+- plans and elevations: elevations-plain-triangular-prism (worked): png600 4606x3848 -> 3142x5901
+- plans and elevations: elevations-plain-triangular-prism (worked): pixels 6b05d162fd4fe24b -> 76b60a810979bfd0
+- plans and elevations: elevations-prism-elevations: json 6be2fe7ec32ae88e -> d9ce47757d948a09
+- plans and elevations: elevations-prism-elevations: svg 6f2659c4d0607ed1 -> 16b4ceb87be758fd
+- plans and elevations: elevations-prism-elevations: mm 223.7x177.9 -> 153x177.9
+- plans and elevations: elevations-prism-elevations: png600 5284x4202 -> 3614x4202
+- plans and elevations: elevations-prism-elevations: pixels 85de6748736a65bd -> d2e8c70742d81d16
+- plans and elevations: elevations-prism-elevations (worked): json 8200c33e2466f8cd -> fe21fdabb34d9fc5
+- plans and elevations: elevations-prism-elevations (worked): svg b7f89967f80c995f -> 84205879c1908551
+- plans and elevations: elevations-prism-elevations (worked): mm 223.7x177.9 -> 153x177.9
+- plans and elevations: elevations-prism-elevations (worked): png600 5284x4202 -> 3614x4202
+- plans and elevations: elevations-prism-elevations (worked): pixels 2cff95a6aec31d70 -> a40b38c22f669025
+- plans and elevations: elevations-prism-side-elevation: json 50b8784547524d34 -> f7ff27b4649b271c
+- plans and elevations: elevations-prism-side-elevation: svg f45ccceb3b39d0e7 -> 20eb6f808a7259e9
+- plans and elevations: elevations-prism-side-elevation: mm 213x69.9 -> 153x146.8
+- plans and elevations: elevations-prism-side-elevation: png600 5031x1651 -> 3614x3468
+- plans and elevations: elevations-prism-side-elevation: pixels 3062f943a40012b1 -> b628e54dde873f9a
+- plans and elevations: elevations-prism-side-elevation (worked): json eb60b20f914ae5f5 -> cfb947b5916a0ba6
+- plans and elevations: elevations-prism-side-elevation (worked): svg 5e798267a69e4c4f -> 2227293544551a02
+- plans and elevations: elevations-prism-side-elevation (worked): mm 213x69.9 -> 153x146.8
+- plans and elevations: elevations-prism-side-elevation (worked): png600 5031x1651 -> 3614x3468
+- plans and elevations: elevations-prism-side-elevation (worked): pixels e04c0b9cbe939eab -> 06fe9c911fbc5997
+- plans and elevations: elevations-pyramid-roof-plan: json 7136e1a48e020a65 -> 39c3bcd4bb01178c
+- plans and elevations: elevations-pyramid-roof-plan: svg 747b60e42cc505d0 -> a83efb58e677a1a3
+- plans and elevations: elevations-pyramid-roof-plan: mm 256.3x121 -> 133x227.9
+- plans and elevations: elevations-pyramid-roof-plan: png600 6054x2858 -> 3142x5383
+- plans and elevations: elevations-pyramid-roof-plan: pixels fc33c9158244c63c -> 7d13bf886165b0cc
+- plans and elevations: elevations-pyramid-roof-plan (worked): json 478c612bbd54319b -> 7b9b72e4ead0747c
+- plans and elevations: elevations-pyramid-roof-plan (worked): svg 8ade793e1f3c9e9d -> 3fc490d8efe0f929
+- plans and elevations: elevations-pyramid-roof-plan (worked): mm 256.3x121 -> 133x227.9
+- plans and elevations: elevations-pyramid-roof-plan (worked): png600 6054x2858 -> 3142x5383
+- plans and elevations: elevations-pyramid-roof-plan (worked): pixels dcd9e5466806259f -> 5dcd30f4a4ab01bd
+- plans and elevations: elevations-scale-2cm: json c943c26b8dfb6660 -> 8111c5f8394f59eb
+- plans and elevations: elevations-scale-2cm: svg fb6c0bea7fdd7ca9 -> d9b08b6f41655f49
+- plans and elevations: elevations-scale-2cm: mm 261.7x89.9 -> 171.7x186.8
+- plans and elevations: elevations-scale-2cm: png600 6182x2124 -> 4056x4413
+- plans and elevations: elevations-scale-2cm: pixels 1fc1a8318397ef9a -> 2c75b265f2fdcd7e
+- plans and elevations: elevations-scale-2cm (worked): json 452a38d6006ad791 -> 260daecf68e840f1
+- plans and elevations: elevations-scale-2cm (worked): svg 3ffb63b0818cdecb -> ab8afa8bb7102d0a
+- plans and elevations: elevations-scale-2cm (worked): mm 261.7x89.9 -> 171.7x186.8
+- plans and elevations: elevations-scale-2cm (worked): png600 6182x2124 -> 4056x4413
+- plans and elevations: elevations-scale-2cm (worked): pixels a36669d6024c4b85 -> 1394a085754892b2
+- plans and elevations: elevations-steps: json 01bf9290fce8bf4d -> 96034a14a34ecf0c
+- plans and elevations: elevations-steps: svg 58e631b9295f3f3f -> 7638398d3de9fcf1
+- plans and elevations: elevations-steps: mm 260.4x86 -> 150.4x152.9
+- plans and elevations: elevations-steps: png600 6151x2031 -> 3553x3612
+- plans and elevations: elevations-steps: pixels 6a20ed9045149cce -> 6532edb33c12572a
+- plans and elevations: elevations-steps (worked): json 5429c1435ed3db7c -> 549328b10e0f453e
+- plans and elevations: elevations-steps (worked): svg 73d735dc5dc4266f -> 84051bf71099639a
+- plans and elevations: elevations-steps (worked): mm 260.4x86 -> 150.4x152.9
+- plans and elevations: elevations-steps (worked): png600 6151x2031 -> 3553x3612
+- plans and elevations: elevations-steps (worked): pixels a932cd5e3754fc5d -> c76f240693f15de2
+
+## 2026-12-22: Angles: neighbouring marked angles at one vertex step their arcs out 2.5 mm so two arcs no longer join into one semicircle or three-quarter circle (audit GEO-06)
+
+- angle diagrams: angles-algebra-line: svg d53627a4ebf83720 -> 25607aa02a226142
+- angle diagrams: angles-algebra-line: pixels c111ac7ecf43ce1e -> 186a835842135ef7
+- angle diagrams: angles-algebra-line (worked): svg d53627a4ebf83720 -> 25607aa02a226142
+- angle diagrams: angles-algebra-line (worked): pixels c111ac7ecf43ce1e -> 186a835842135ef7
+- angle diagrams: angles-parallel: svg a615968dd1fea637 -> 7d3b6acc151b357e
+- angle diagrams: angles-parallel: pixels 5e1429c93ad21c3a -> 11bebacd8fa69000
+- angle diagrams: angles-parallel (worked): svg 27ecdc2322ceb83b -> f2eaccbdca617054
+- angle diagrams: angles-parallel (worked): pixels 3493147bd571721a -> 589463b6c87cc6cc
+- angle diagrams: angles-plain-point: svg 9a2dbb79badd8516 -> dd01f53312817cf0
+- angle diagrams: angles-plain-point: pixels c460c2eb19f5a079 -> 7546c6548497a470
+- angle diagrams: angles-plain-point (worked): svg 9a2dbb79badd8516 -> dd01f53312817cf0
+- angle diagrams: angles-plain-point (worked): pixels c460c2eb19f5a079 -> 7546c6548497a470
+- angle diagrams: angles-plain-straight-line: svg d05ff450a8b3f96f -> 264dba929f4d0c62
+- angle diagrams: angles-plain-straight-line: pixels 2801603a78c2c082 -> 45122679d84001eb
+- angle diagrams: angles-plain-straight-line (worked): svg d05ff450a8b3f96f -> 264dba929f4d0c62
+- angle diagrams: angles-plain-straight-line (worked): pixels 2801603a78c2c082 -> 45122679d84001eb
+- angle diagrams: angles-point: svg ca0ccde576163e3a -> 13b3e6abff5a0e59
+- angle diagrams: angles-point: pixels 1964f0b739f9f90c -> 2cbc862b7ff86bae
+- angle diagrams: angles-point (worked): svg 95ed34e9c7b75496 -> a945af0b32997a5e
+- angle diagrams: angles-point (worked): pixels 5678f89654830a49 -> 2a639333378e79f4
+- angle diagrams: angles-straight-line: svg 8b8c3c7186970334 -> a1201b28003a46aa
+- angle diagrams: angles-straight-line: pixels 6986c1dbb8f6edc4 -> df089fd951124ad4
+- angle diagrams: angles-straight-line (worked): svg d189c241cad74d65 -> 2edefcfd7d09bf00
+- angle diagrams: angles-straight-line (worked): pixels 27322f284843fa58 -> 05244141501169ce
+- angle diagrams: angles-vertically-opposite: svg 0903ceebe401907a -> d959f18e2bb38ff7
+- angle diagrams: angles-vertically-opposite: pixels cb0de7db313d76e8 -> b97cb7d6ccac85d5
+- angle diagrams: angles-vertically-opposite (worked): svg 471f1cb14cf219e5 -> 2250f0453a43b3a0
+- angle diagrams: angles-vertically-opposite (worked): pixels 700f281cb8248521 -> b5e2afb54f6656d2

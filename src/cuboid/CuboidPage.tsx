@@ -6,6 +6,7 @@ import { housePreference, setLines } from "../site/houseStyle";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { cuboidGallery } from "../examples/galleryCatalogue";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
@@ -17,7 +18,7 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
@@ -73,7 +74,7 @@ import { Box, Eye, Paintbrush, Printer, Tag } from "lucide-react";
 import { CuboidField as Field, type FieldHandle } from "./CuboidField";
 import "./cuboid.css";
 import "../site/settings-kit.css";
-import { createHistory, handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { createHistory, handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 const STORAGE = copyStorageKey("maths-booklet-tools:cuboids:v1");
 /** A new drawing starts from the house style's lines (U111); its text is always 11 pt. */
@@ -96,7 +97,10 @@ const labelSees = (mode: Label["mode"] | Appearance["area"]["mode"]): Visibility
 const isEdge = (k: string) => (axes as readonly string[]).includes(k);
 const KEY_NAMES: Record<Target["key"], string> = { width: "Width", depth: "Depth", height: "Height", front: "Front face", top: "Top face", side: "Side face", area: "Face area" };
 
+/** The Start from strip's pictures (campaign change 3). A first visit already opens on a plain labelled cuboid. */
+const START_FROM = ["cuboid-plain-cuboid", "cuboid-plain-cube", "cuboid-plain-cubes", "cuboid-plain-layers", "cuboid-missing-height", "cuboid-base-area"];
 export default function CuboidPage({ active = true }: { active?: boolean }) {
+  const [startedFrom, setStartedFrom] = useState<{ id: string; e: Envelope } | null>(null);
   const [startup] = useState(initial),
     documentHistory = useDocumentHistory<Envelope>(startup.e, { equals: (a, b) => canonical(a) === canonical(b) }),
     { history, setHistory } = documentHistory;
@@ -141,7 +145,8 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
     s = d.shapes.find((x) => x.id === selected) ?? d.shapes[0],
     l = s.labels[labelKey];
   const a = appearance(s);
-  const blocked = busy || recovery !== null || dirty.size > 0,
+  // Fields apply as typed (campaign change 2): an unfinished field never locks the page.
+  const blocked = busy || recovery !== null,
     issue = exportIssue(e);
   let m: ReturnType<typeof layout> | null = null;
   try {
@@ -352,20 +357,20 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
     value: string | number,
     onApply: (v: string) => void,
     floating = false,
+    inBox = floating,
   ) {
     return (
       <Field
         key={`${inputEpoch}-${s.id}-${labelKey}-${label}`}
         controlRef={floating ? inlineField : undefined}
         onApplied={floating ? closeEditor : undefined}
-        onCancelled={floating ? closeEditor : undefined}
+        // Escape puts the value back and closes a box beside the drawing, with focus back on its label.
+        onCancelled={inBox ? cancelEditor : undefined}
         label={label}
         value={value}
         onApply={onApply}
         pending={inputPending}
-        disabled={
-          busy || recovery !== null || (dirty.size > 0 && !dirty.has(label))
-        }
+        disabled={busy || recovery !== null}
       />
     );
   }
@@ -415,6 +420,10 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
     setInline(null);
     setBoxAnchor(null);
   }
+  function cancelEditor() {
+    if (boxAnchor?.isConnected) boxAnchor.focus({ preventScroll: true });
+    closeEditor();
+  }
   /** The live options box beside a label: what it says, what pupils see, and what it shows. Each change is one undo step. */
   function labelBox(k: Target["key"]) {
     const sees = seesOf(s, k),
@@ -441,9 +450,9 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
     return (
       <div className="cb-box">
         {edge && shows === "value"
-          ? field(`Edit ${k}`, s.dimensions[k as (typeof axes)[number]], (v) => changeShape((x) => setDimension(x, k as (typeof axes)[number], v)))
+          ? field(`Edit ${k}`, s.dimensions[k as (typeof axes)[number]], (v) => changeShape((x) => setDimension(x, k as (typeof axes)[number], v)), false, true)
           : // A face area is worked out from the dimensions; typing over it makes it the label's own text.
-            field(`Edit ${k === "area" ? "face area" : k}`, shows === "text" ? (k === "area" ? a.area.text : l.text) : computed, (v) => typeText(v))}
+            field(`Edit ${k === "area" ? "face area" : k}`, shows === "text" ? (k === "area" ? a.area.text : l.text) : computed, (v) => typeText(v), false, true)}
         <VisibilitySwitch name="What pupils see" caption="What pupils see" value={sees} disabled={blocked} onChange={(v) => setSees(s.id, [k], v, `${name} label`)} />
         <label>
           Shows{" "}
@@ -503,9 +512,13 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                   examples={cuboidGallery}
                   active={active}
                   disabled={blocked || !!pending}
-                  onUse={(resource, title) =>
-                    replacement(resource, `Open ${title}?`)
-                  }
+                  onUse={(resource, title) => {
+                    // Loads at once; the toolbar's notice offers Undo (USE-55).
+                    if (blocked) return;
+                    commit(resource, exampleStep(title));
+                    setSelected(resource.document.shapes[0].id);
+                    closeEditor();
+                  }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
               }
@@ -517,7 +530,13 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replacement(newDocument(), "Reset these cuboids?")}
+              onReset={() => {
+                if (blocked) return;
+                const fresh = newDocument();
+                commit(fresh, stepName("Reset these cuboids?"));
+                setSelected(fresh.document.shapes[0].id);
+                closeEditor();
+              }}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -565,6 +584,13 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                   disabled: blocked || !!issue,
                   success: "PDF download started.",
                 },
+                // No answers copy of its own yet: the menu offers the same three choices and says it matches.
+                answers: {
+                  note: "Cuboids keeps no separate answers yet, so it matches the pupil copy.",
+                  svg: { action: () => downloadImage(e, "svg", true), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(e, "png", true), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(e, "pdf", true), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                },
                 save: {
                   action: () => downloadEditable(e),
                   disabled: blocked,
@@ -591,6 +617,23 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                 {issue}
               </p>
             )}
+            <StartFromStrip
+              tool="cuboids"
+              examples={cuboidGallery}
+              ids={START_FROM}
+              current={startedFrom && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                try {
+                  closeEditor();
+                  commit(resource, exampleStep(title));
+                  setSelected(resource.document.shapes[0].id);
+                  setStartedFrom({ id, e: resource });
+                } catch (err) {
+                  setMessage(err instanceof Error ? err.message : String(err));
+                }
+              }}
+            />
             <div
               className="cb-scroll editor-stage"
               ref={fitted.ref}
@@ -665,7 +708,11 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
               onZoom={setZoom}
               scale={fitted.scale}
               size={
-                <ResourceSize
+                <CopyStatus
+                  teacher={false}
+                  // Every answer line on every cuboid. Cuboids prints no answers copy of its own yet, so none is "saved".
+                  count={{ spaces: e.document.shapes.reduce((n, sh) => n + Object.values(sh.labels).filter((l) => l.mode === "blank").length, 0), answered: 0 }}
+                  noAnswerModel="the answers copy matches the pupil copy"
                   width={cropSize.key === cropKey ? cropSize.width : undefined}
                   height={cropSize.key === cropKey ? cropSize.height : undefined}
                   pending={
@@ -717,13 +764,6 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
                   />
                 ))}
             </div>
-            {dirty.size > 0 && (
-              <p className="cb-message cb-error" role="status">
-                Finish the box you are typing in first: press Enter to use it,
-                or Escape to put it back. Then you can export or change other
-                settings.
-              </p>
-            )}
             {recovery !== null && (
               <div className="cb-message">
                 <p>Protect the recovery data before starting afresh.</p>

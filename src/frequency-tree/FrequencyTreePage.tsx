@@ -20,7 +20,8 @@ import {
   type MenuKind,
 } from "../site/EditorDownloadMenu";
 import { diagramFileMenu } from "../site/fileMenu";
-import { ResourceSize } from "../site/ResourceSize";
+import { CopyStatus } from "../site/CopyStatus";
+import { answersCopyNote, countPupilSpaces } from "../site/pupilSpaces";
 import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
 import { formatResourceSize } from "../site/resourceSizeFormat";
 import { EditorToolbar } from "../site/EditorToolbar";
@@ -60,7 +61,7 @@ import {
 } from "../../packages/frequency-tree-core/src";
 import { LINK_PREFIX, frequencyTreeLink, parseFrequencyTreeLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
-import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
+import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
@@ -126,7 +127,7 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
   const file = useRef<HTMLInputElement>(null);
   const e = history.present,
     d = e.document,
-    displayed = forView(e, view),
+    displayed = forView(e, view, true),
     g = layout(displayed),
     blocked = busy || recovery !== null || pending !== null;
   const fitted = useResourceFit((g.width * 96) / 25.4, (g.height * 96) / 25.4, zoom, (w) => (w < 500 ? 72 : 120));
@@ -186,6 +187,7 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
     commit(n, undefined, visibilityStep(v, `all ${KINDS.find((k) => k.kind === kind)!.name.toLowerCase()}`));
   }
   const spaceCount = allSpaces(d);
+  const tally = countPupilSpaces(KINDS.flatMap((k) => labelsOf(d, k.kind)), (l) => l.show === "hidden", (l) => !!l.text.trim());
   function clearSpaces() {
     const n = structuredClone(e);
     for (const kind of KINDS) for (const l of labelsOf(n.document, kind.kind)) if (l.show === "hidden") l.show = "show";
@@ -207,6 +209,15 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
   }
   function replace(next: Envelope, title: string, explanation = "This replaces the current tree. You can undo the replacement.") {
     if (!blocked) setPending({ e: next, title, explanation });
+  }
+  /** Loads a whole resource at once: an example, Start again, or a confirmed file or link. Undo brings the work back (USE-55). */
+  function accept(p: NonNullable<typeof pending>, label = stepName(p.title)) {
+    if (busy || recovery !== null) return;
+    consumeLink();
+    commit(p.e, undefined, label);
+    setPending(null);
+    setSelected(null);
+    setView("pupil");
   }
 
   // Autosave with protection for another tab's newer draft.
@@ -303,7 +314,7 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
                   examples={frequencyTreeGallery}
                   active={active}
                   disabled={blocked}
-                  onUse={(resource, title) => replace(resource, `Open ${title}?`)}
+                  onUse={(resource, title) => accept({ e: resource, title, explanation: "" }, exampleStep(title))}
                   onWorked={(resource) => commit(resource, undefined, "use worked version")}
                 />
               }
@@ -316,7 +327,7 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(fresh(), "Reset the tree?")}
+              onReset={() => accept({ e: fresh(), title: "Reset the tree?", explanation: "" })}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
               menuDisabled={blocked}
@@ -339,9 +350,15 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
                 about: titleNote.item,
                 worked: worked.item,
                 both: { action: () => downloadBoth(e), disabled: blocked || !!issue, success: "Pupil and answers ZIP download started." },
-                svg: { action: () => downloadImage(displayed, "svg", view === "answer"), disabled: blocked || !!issue, success: "SVG download started." },
-                png: { action: () => downloadImage(displayed, "png", view === "answer"), disabled: blocked || !!issue, success: "PNG download started." },
-                pdf: { action: () => downloadImage(displayed, "pdf", view === "answer"), disabled: blocked || !!issue, success: "PDF download started." },
+                svg: { action: () => downloadImage(e, "svg"), disabled: blocked || !!issue, success: "SVG download started." },
+                png: { action: () => downloadImage(e, "png"), disabled: blocked || !!issue, success: "PNG download started." },
+                pdf: { action: () => downloadImage(e, "pdf"), disabled: blocked || !!issue, success: "PDF download started." },
+                answers: {
+                  note: answersCopyNote(tally),
+                  svg: { action: () => downloadImage(forView(e, "answer", true), "svg", true), disabled: blocked || !!issue, success: "Answers SVG download started." },
+                  png: { action: () => downloadImage(forView(e, "answer", true), "png", true), disabled: blocked || !!issue, success: "Answers PNG download started." },
+                  pdf: { action: () => downloadImage(forView(e, "answer", true), "pdf", true), disabled: blocked || !!issue, success: "Answers PDF download started." },
+                },
                 save: { action: () => downloadEditable(e), disabled: blocked, success: "Editable file download started." },
                 open: { action: () => file.current?.click(), disabled: blocked, success: "" },
                 link: {
@@ -464,7 +481,7 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
               zoom={zoom}
               onZoom={setZoom}
               scale={fitted.scale}
-              size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
+              size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
                 <EditorHint tool="frequency-tree">
@@ -767,14 +784,7 @@ export default function FrequencyTreePage({ active = true }: { active?: boolean 
               consumeLink();
               setPending(null);
             }}
-            onConfirm={() => {
-              if (busy || recovery !== null) return;
-              consumeLink();
-              commit(pending.e, undefined, stepName(pending.title));
-              setPending(null);
-              setSelected(null);
-              setView("pupil");
-            }}
+            onConfirm={() => accept(pending)}
           >
             <p>{pending.explanation}</p>
             <div className="ratio-import-preview" dangerouslySetInnerHTML={{ __html: renderSvg(pending.e) }} />

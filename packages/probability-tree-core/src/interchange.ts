@@ -20,6 +20,7 @@ const settings = z
     blankStyle: core.documentSchema.shape.blankStyle,
     branchMm: core.documentSchema.shape.branchMm,
     gapMm: core.documentSchema.shape.gapMm,
+    branchNames: core.branchNamesSchema,
     lines: core.documentSchema.shape.lines,
   })
   .partial()

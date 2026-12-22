@@ -368,7 +368,7 @@ describe("line lengths for measuring (rule N43)", () => {
     expect(c.measureArms(accurate(70).document)[0].arms.map(Math.round)).toEqual([35, 35]);
   });
   it("notes arms too short to measure, but never on a diagram not accurately drawn", () => {
-    expect(c.warnings(accurate(120))).not.toContainEqual(expect.stringMatching(/N43/));
+    expect(c.warnings(accurate(120))).not.toContainEqual(expect.stringMatching(/protractor/));
     expect(c.warnings(accurate(70))).toContainEqual(expect.stringMatching(/^Angle x has arms of 35 mm and 35 mm: too short/));
     const sketch = accurate(70);
     sketch.document.notToScale = true;
@@ -385,5 +385,23 @@ describe("line lengths for measuring (rule N43)", () => {
     square.document.figure = { type: "straight-line", rays: [90] };
     square.document.angles = [c.angle("s1", c.label(), "right")];
     expect(c.measureArms(square.document)).toEqual([]);
+  });
+});
+
+describe("neighbouring arcs stay apart (audit GEO-06)", () => {
+  it("two marked angles on a straight line get different arc radii", () => {
+    for (const ex of examples) {
+      const e = ex.make(true);
+      const g = c.layout(e);
+      const arcs = g.labels.filter((l) => l.arc !== undefined);
+      for (const a of arcs)
+        for (const b of arcs) {
+          if (a === b || Math.hypot(a.slot.vertex.x - b.slot.vertex.x, a.slot.vertex.y - b.slot.vertex.y) > 0.01) continue;
+          const turn = (x: number) => ((x % 360) + 360) % 360;
+          const meet = Math.min(turn(a.slot.start + a.slot.sweep - b.slot.start), 360 - turn(a.slot.start + a.slot.sweep - b.slot.start)) < 0.5;
+          const marked = (id: string) => !["none", "right"].includes(e.document.angles.find((x) => x.id === id)!.mark);
+          if (meet && marked(a.id) && marked(b.id)) expect(Math.abs(a.arc! - b.arc!), `${ex.title}: ${a.id} and ${b.id}`).toBeGreaterThan(1.5);
+        }
+    }
   });
 });

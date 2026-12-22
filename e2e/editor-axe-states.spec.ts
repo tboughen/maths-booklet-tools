@@ -47,7 +47,8 @@ for (const tool of editors)
 
 // Invalid drafts stay visible with their errors; the error state must be as accessible as the rest.
 const invalidDrafts: { tool: string; field: string; text: string }[] = [
-  { tool: "ratio-table", field: "Row 1 x value", text: "1/0" },
+  // The ratio table opens on its unitary example (Pens, Cost (£)).
+  { tool: "ratio-table", field: "Row 1 Pens value", text: "1/0" },
   { tool: "number-line", field: "First tick", text: "abc" },
 ];
 for (const { tool, field, text } of invalidDrafts)

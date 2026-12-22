@@ -315,3 +315,23 @@ it("fits all reference pupil/worked examples at 10/12/14pt in colour and grey wi
           expect(ink.y + ink.height).toBeLessThanOrEqual(g.height - 3.99);
         }
 });
+it("anchors the comparison difference to the bar ends, so it follows sections added or removed (NUM-01)", () => {
+  const e = v.fresh("comparison", 5, [3, 5], true, [3, 1]);
+  expect(e.document.annotations[0].scope).toEqual({ kind: "range", from: { barId: "b2", edge: "bar-end" }, to: { barId: "b1", edge: "bar-end" } });
+  const part = { id: "extra", weight: "1", labels: { inside: v.label() }, fill: "none" as const };
+  const grown = api.apply(e, [{ op: "append_section", barId: "b1", part }]);
+  const [before, after] = [e, grown].map((x) => v.layout(x).annotations[0]);
+  expect(after.x2 - before.x2).toBeCloseTo(10);
+  // Removing the last section needs no brace choice: the bar end is still there.
+  const back = api.apply(grown, [{ op: "remove_part", barId: "b1", partId: "extra" }]);
+  expect(v.layout(back).annotations[0].x2).toBeCloseTo(before.x2);
+  // Equal sections keep the bar ends, so the difference stays.
+  expect(api.apply(e, [{ op: "equal_sections", barId: "b1", count: 6 }]).document.annotations).toHaveLength(1);
+  // A difference that would vanish is refused in teacher words, never silently moved.
+  expect(() => api.apply(e, [{ op: "append_section", barId: "b2", part }, { op: "append_section", barId: "b2", part: { ...part, id: "extra2" } }])).toThrow(/no length/);
+  // Section anchors still never reattach.
+  const fixed = structuredClone(e);
+  fixed.document.annotations[0].scope = { kind: "range", from: { barId: "b2", partId: "b2p1", edge: "end" }, to: { barId: "b1", partId: "b1p3", edge: "end" } };
+  expect(() => api.apply(v.validate(fixed), [{ op: "remove_part", barId: "b1", partId: "b1p3" }])).toThrow(/annotations/);
+  expect(() => v.validate({ ...fixed, document: { ...fixed.document, annotations: [{ ...fixed.document.annotations[0], scope: { kind: "range", from: { barId: "b2", edge: "end" }, to: { barId: "b1", edge: "bar-end" } } }] } })).toThrow();
+});

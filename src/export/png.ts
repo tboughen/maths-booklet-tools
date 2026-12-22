@@ -1,4 +1,5 @@
 import { getExportMetrics, renderDiagramSvg } from "./svg";
+import type { GraphView } from "../../packages/graph-core/src/types";
 import type { DiagramDocumentV1 } from "../domain/types";
 import { embedPortableFonts } from "./portable";
 
@@ -185,11 +186,11 @@ export async function svgToPng(svg: string, widthCm: number, heightCm: number, d
   }
 }
 
-export async function renderDiagramPng(document: DiagramDocumentV1): Promise<Blob> {
+export async function renderDiagramPng(document: DiagramDocumentV1, view: GraphView = "pupil"): Promise<Blob> {
   const metrics = getExportMetrics(document);
   const size = getPngRasterSize(metrics.widthCm, metrics.heightCm);
   if (size.width * size.height > 32_000_000) throw new Error("The graph is too large to print. Move distant equation labels closer to the grid.");
-  const source = renderDiagramSvg(document);
+  const source = renderDiagramSvg(document, view);
   const svg = document.styleProfile === "portable-v1" ? await embedPortableFonts(source) : source;
   return svgToPng(svg, metrics.widthCm, metrics.heightCm, PRINT_DPI);
 }

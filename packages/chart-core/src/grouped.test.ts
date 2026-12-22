@@ -371,3 +371,53 @@ describe("a table beside the graph", () => {
     expect(renderSvg(e)).toContain(`<rect x="${n(t.x)}" y="${n(t.y)}"`);
   });
 });
+
+describe("exam histogram and curve options", () => {
+  it("an unnumbered frequency density axis prints no numbers or ticks and keeps no room for them", () => {
+    const numbered = groupedLayout(grouped("histogram"));
+    const e = grouped("histogram", (g) => void (g.histogram.numbersHidden = true));
+    const g = groupedLayout(e);
+    expect(g.issues).toEqual([]);
+    expect(g.plot.x).toBeLessThan(numbered.plot.x);
+    const svg = renderSvg(e);
+    expect(svg).not.toContain(">0.5<");
+    expect(svg).not.toContain(">2.5<");
+    expect(svg).toContain(">Frequency<");
+    // Bars are unchanged.
+    expect(g.bars[0].height).toBeCloseTo(numbered.bars[0].height, 9);
+    // The other kinds keep their numbers.
+    expect(renderSvg(grouped("polygon", (x) => void (x.histogram.numbersHidden = true)))).toContain(">10<");
+  });
+
+  it("a horizontal title wider than a short graph moves the graph right instead of blocking export", () => {
+    const e = grouped("histogram", (g) => {
+      g.classes = [{ ...blankGroupedClass(), lower: "0", upper: "10", frequency: "5" }];
+      g.xAxis = { min: "0", max: "10", step: "5", stepMm: 10, title: "Length of each phone call in whole minutes" };
+      g.histogram.numbersHidden = true;
+    });
+    const g = groupedLayout(e);
+    expect(g.issues).toEqual([]);
+    const title = g.xTitle.map((l) => l.reduce((w, r) => w + r.t.length, 0));
+    expect(title.length).toBeGreaterThan(0);
+    expect(g.plot.x + g.plot.width / 2).toBeGreaterThan(20);
+  });
+
+  it("a cumulative frequency curve can leave its first point flat (and meet its last flat)", () => {
+    const curve = (flat?: "start" | "end" | "both") => groupedLayout(grouped("cumulative", (g) => void (flat && (g.cumulative.flat = flat)))).curve;
+    const plain = curve(),
+      start = curve("start"),
+      both = curve("both");
+    // First control point of the first part is level with the start (0 at the lowest boundary).
+    const c1 = (path: string) => path.match(/^M([\d.]+),([\d.]+)C([\d.]+),([\d.]+)/)!.slice(1).map(Number);
+    const [, y0, , y1] = c1(start[0].path);
+    expect(y1).toBeCloseTo(y0, 6);
+    const [, p0, , p1] = c1(plain[0].path);
+    expect(p1).not.toBeCloseTo(p0, 3);
+    // The last part's second control point is level with the last point.
+    const last = both[both.length - 1].path.match(/ ([\d.]+),([\d.]+) ([\d.]+),([\d.]+)$/)!.slice(1).map(Number);
+    expect(last[1]).toBeCloseTo(last[3], 6);
+    // Untouched parts in the middle are the same as the plain curve.
+    expect(start[3].path).toBe(plain[3].path);
+    expect(parseFile(canonical(grouped("cumulative", (g) => void (g.cumulative.flat = "both")))).document.grouped?.cumulative.flat).toBe("both");
+  });
+});

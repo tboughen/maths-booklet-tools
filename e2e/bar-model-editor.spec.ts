@@ -4,13 +4,49 @@ import * as c from "../packages/bar-model-core/src/versioned";
 import * as v from "../packages/bar-model-core/src/v3";
 import { verifyPrintBytes } from "../packages/graph-core/src/png-bytes";
 import { denseFixture } from "../packages/bar-model-core/src/stress-fixture";
+import { lessonExample } from "../packages/bar-model-core/src/examples";
+// These routes use the settings under "More options" (the folded card since 22 Dec 2026), so it starts open.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("mathsdock:fold:bar-model:More options", "open"));
+});
+/** Opens a saved model through File > Open, as a teacher would with an editable file. */
+async function openModel(page: Page, e: c.Envelope) {
+  await page.getByLabel("Open bar model file").setInputFiles({
+    name: "model.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(c.canonical(e)),
+  });
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Open bar model", exact: true })
+    .click();
+}
+/** Drags across parts `from` to `to` (1-based) of a bar on the drawing and brackets them (NUM-06). */
+async function bracketParts(page: Page, barId: string, from: number, to: number, placement: "Above" | "Below", text: string) {
+  const parts = page.locator(`.site-page:not([hidden]) [data-bm-target^="section:${barId}:"][data-bm-target$=":inside"]`);
+  const a = (await parts.nth(from - 1).boundingBox())!,
+    b = (await parts.nth(to - 1).boundingBox())!;
+  if (from === to) await parts.nth(from - 1).click();
+  else {
+    await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(a.x + a.width * 0.9, a.y + a.height / 2, { steps: 3 });
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 6 });
+    await page.mouse.up();
+  }
+  await page.locator(".md-options-box").getByRole("button", { name: placement, exact: true }).click();
+  await label(page, text);
+}
+/** Clicks the nth bracket on the drawing (0-based). */
+const bracket = (page: Page, n = 0) =>
+  page.locator('.site-page:not([hidden]) [data-bm-target^="annotation:"]').nth(n);
 test("both clipboard routes carry the actual artwork and denied copying offers a file fallback", async ({
   page,
   context,
 }, info) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/tools/bar-model");
-  await page.getByRole("button", { name: "Worked R5", exact: true }).click();
+  await openModel(page, lessonExample("R5", true));
   const e = await saved(page),
     g = c.layout(e),
     before = c.canonical(e);
@@ -111,10 +147,8 @@ async function openStarters(page: Page) {
 }
 async function useStarter(page: Page, name: string) {
   await openStarters(page);
+  // One undoable step, no confirm (NUM-11).
   await page.getByRole("button", { name, exact: true }).click();
-  await page
-    .getByRole("button", { name: "Use this model", exact: true })
-    .click();
 }
 async function referenceUnit(page: Page) {
   await page
@@ -123,27 +157,14 @@ async function referenceUnit(page: Page) {
   await page.getByLabel("Shared unit width (mm)", { exact: true }).fill("12");
   await page.getByRole("button", { name: "Apply", exact: true }).click();
 }
-async function addRange(page: Page, from: number, to: number, text: string) {
-  await page
-    .getByRole("button", { name: "Add whole or range label", exact: true })
-    .click();
-  await page.getByLabel("Scope", { exact: true }).selectOption("range");
-  await page
-    .getByLabel("From boundary", { exact: true })
-    .selectOption({ label: `Bar 1, section ${from}, start` });
-  await page
-    .getByLabel("To boundary", { exact: true })
-    .selectOption({ label: `Bar 1, section ${to}, end` });
-  await page.getByLabel("Placement", { exact: true }).selectOption("below");
-  await label(page, text);
-}
-test("fresh lesson default is two blank parts and reading does not save", async ({
+test("a new bar model opens on the finished sharing example and reading does not save", async ({
   page,
 }) => {
   await page.goto("/tools/bar-model");
   const e = await saved(page);
   expect(e.schemaVersion).toBe(3);
-  expect(e.document.bars[0].parts).toHaveLength(2);
+  expect(e.document.sourceId).toBe("plain-sharing");
+  expect(e.document.bars.map((b) => b.parts.length)).toEqual([2, 3]);
   expect(
     await page.evaluate(() =>
       localStorage.getItem("maths-booklet-tools:bar-model:v2"),
@@ -159,34 +180,24 @@ test("teacher route creates dual-label fractions with two bulk actions and frien
   await referenceUnit(page);
   await page
     .getByRole("button", {
-      name: "Set inside labels for whole bar",
+      name: "Same inside label for every part",
       exact: true,
     })
     .click();
   await label(page, "1/5");
   await page
-    .getByLabel("Label position", { exact: true })
+    .getByLabel("Labels to edit", { exact: true })
     .selectOption("above");
   await page
     .getByRole("button", {
-      name: "Set above labels for whole bar",
+      name: "Same above label for every part",
       exact: true,
     })
     .click();
   await label(page, "9");
-  await page
-    .getByRole("button", { name: "Edit whole bar annotation 1", exact: true })
-    .click();
+  await bracket(page).click();
   await label(page, "45");
-  await page
-    .getByRole("button", { name: "Add whole or range label", exact: true })
-    .click();
-  await page.getByLabel("Scope", { exact: true }).selectOption("range");
-  await page
-    .getByLabel("To boundary", { exact: true })
-    .selectOption({ label: "Bar 1, section 4, end" });
-  await page.getByLabel("Placement", { exact: true }).selectOption("below");
-  await label(page, "36");
+  await bracketParts(page, "b1", 1, 4, "Below", "36");
   await page
     .getByRole("button", { name: "Add calculation line", exact: true })
     .click();
@@ -208,7 +219,7 @@ test("teacher route creates dual-label fractions with two bulk actions and frien
   await info.attach("operator-task.json", {
     body: JSON.stringify({
       actor: "automated operator",
-      task: "R4 from visible Equal sections starter",
+      task: "R4 from the Equal sections blank model",
       elapsedMs: Date.now() - started,
       bulkLabelActions: 2,
       jsonOrTechnicalIdInput: false,
@@ -225,22 +236,16 @@ test("teacher route creates seven-four comparison and between difference without
   await page.getByLabel("Shorter bar length (shared units)").fill("4");
   await useStarter(page, "Comparison");
   await referenceUnit(page);
-  await page
-    .getByRole("button", { name: "Edit quantity name", exact: true })
-    .click();
-  await label(page, "Mia");
-  await page
-    .getByLabel("Bar", { exact: true })
-    .selectOption({ label: "Bar 2" });
-  await page
-    .getByRole("button", { name: "Edit quantity name", exact: true })
-    .click();
-  await label(page, "Jack");
-  await page
-    .getByRole("button", { name: "Edit range annotation 1", exact: true })
-    .click();
+  for (const [n, name] of [
+    [1, "Mia"],
+    [2, "Jack"],
+  ] as const) {
+    await page.getByRole("textbox", { name: `Name of bar ${n}`, exact: true }).fill(name);
+    await page.getByRole("textbox", { name: `Name of bar ${n}`, exact: true }).press("Enter");
+  }
+  await bracket(page).click();
   expect(
-    await page.getByLabel("Saved label", { exact: true }).inputValue(),
+    await page.locator(".md-options-box").getByLabel("Label text", { exact: true }).inputValue(),
   ).toBe("");
   await label(page, "3");
   for (const [bar, text] of [
@@ -249,9 +254,11 @@ test("teacher route creates seven-four comparison and between difference without
   ]) {
     await page.getByLabel("Bar", { exact: true }).selectOption({ label: bar });
     await page
-      .getByRole("button", { name: "Add whole or range label", exact: true })
+      .getByRole("button", { name: `Add a bracket over ${bar.slice(7)}`, exact: true })
       .click();
-    await page.getByLabel("Decoration", { exact: true }).selectOption("none");
+    const box = page.locator(".md-options-box");
+    await box.getByText("Bracket and position").click();
+    await box.getByLabel("Line", { exact: true }).selectOption("none");
     await label(page, text);
   }
   await page
@@ -278,13 +285,14 @@ test("teacher route creates the unequal part-whole model with literal captions",
 }, info) => {
   const started = Date.now();
   await page.goto("/tools/bar-model");
+  await useStarter(page, "Part-whole");
   await referenceUnit(page);
   for (const [index, weight, text] of [
     [0, "2", "b"],
     [1, "3", "c"],
   ] as const) {
     await page
-      .getByRole("button", { name: "Relative length", exact: true })
+      .getByRole("button", { name: "Length", exact: true })
       .nth(index)
       .click();
     await page.getByLabel("Relative length", { exact: true }).fill(weight);
@@ -297,11 +305,11 @@ test("teacher route creates the unequal part-whole model with literal captions",
       .click();
     await label(page, text);
   }
+  await bracket(page).click();
+  await page.locator(".md-options-box").getByText("Bracket and position").click();
   await page
-    .getByRole("button", { name: "Edit whole bar annotation 1", exact: true })
-    .click();
-  await page
-    .getByLabel("Decoration", { exact: true })
+    .locator(".md-options-box")
+    .getByLabel("Line", { exact: true })
     .selectOption("dimension");
   await label(page, "a");
   for (const text of ["a = b + c", "a - b = c"]) {
@@ -336,7 +344,7 @@ test("teacher route creates inline ratio shares and a nested difference with key
   await referenceUnit(page);
   await page
     .getByRole("button", {
-      name: "Set inside labels for whole bar",
+      name: "Same inside label for every part",
       exact: true,
     })
     .click();
@@ -345,19 +353,15 @@ test("teacher route creates inline ratio shares and a nested difference with key
     [1, "Eve"],
     [2, "Fred"],
   ] as const) {
-    await page
-      .getByRole("button", {
-        name: `Edit range annotation ${number}`,
-        exact: true,
-      })
-      .focus();
+    await bracket(page, number - 1).focus();
     await page.keyboard.press("Enter");
     await page.keyboard.type(text);
     await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
   }
-  await addRange(page, 1, 3, "9");
-  await addRange(page, 4, 8, "15");
-  await addRange(page, 7, 8, "6");
+  await bracketParts(page, "b1", 1, 3, "Below", "9");
+  await bracketParts(page, "b1", 4, 8, "Below", "15");
+  await bracketParts(page, "b1", 7, 8, "Below", "6");
   await page
     .getByRole("button", { name: "Add calculation line", exact: true })
     .click();
@@ -399,7 +403,7 @@ test("slot edits retain drafts, explicit copy previews hidden destinations and U
     .click();
   await label(page, "b");
   await page
-    .getByRole("button", { name: "Move or copy selected label", exact: true })
+    .getByRole("button", { name: "Move or copy the ticked part's label", exact: true })
     .click();
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   let e = await saved(page);
@@ -415,7 +419,7 @@ test("downloads retain actual SVG fonts and verified 600ppi PNG with native dime
   page,
 }, info) => {
   await page.goto("/tools/bar-model");
-  await page.getByRole("button", { name: "Worked R5", exact: true }).click();
+  await openModel(page, lessonExample("R5", true));
   const e = await saved(page),
     g = c.layout(e);
   for (const format of ["SVG", "PNG (600 ppi)"]) {
@@ -462,7 +466,7 @@ for (const width of [320, 375, 768, 1440])
       path: info.outputPath(`dense-${width}.png`),
       fullPage: true,
     });
-    await page.getByRole("button", { name: "Worked R4", exact: true }).click();
+    await openModel(page, lessonExample("R4", true));
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -485,24 +489,16 @@ for (const width of [320, 375, 768, 1440])
         );
       });
     expect(overlap).toBe(false);
-    await page
-      .getByRole("button", { name: "Edit quantity name", exact: true })
-      .click();
-    await page
-      .getByLabel("Saved label", { exact: true })
-      .fill(
-        "Long quantity name with fractions and unknowns "
-          .repeat(2)
-          .slice(0, 80),
-      );
-    await expect(
-      page.getByRole("button", { name: "Apply", exact: true }),
-    ).toBeVisible();
+    const name = page.getByRole("textbox", { name: "Name of bar 1", exact: true });
+    await name.fill(
+      "Long quantity name with fractions and unknowns ".repeat(2).slice(0, 80),
+    );
+    await expect(name).toBeInViewport();
     await page.screenshot({
       path: info.outputPath(`focused-${width}.png`),
       fullPage: true,
     });
-    await page.getByRole("button", { name: "Apply", exact: true }).click();
+    await name.press("Enter");
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,

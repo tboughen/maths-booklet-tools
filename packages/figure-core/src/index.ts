@@ -20,6 +20,7 @@ import { ANSWER_COLOUR } from "../../envelope-core/src/answer-state";
 import { BOLD_LINE_FACTOR, boldLines, LINE_WEIGHTS, MIN_TEXT_PT } from "../../envelope-core/src/house-style";
 import { degrees, runs, textHeight, textSvg, textWidth } from "../../area-core/src/index";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
+import { smoothCurveSegments } from "../../graph-core/src/curve";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
 export const RENDERER_VERSION = "figures-1" as const;
@@ -44,11 +45,20 @@ export const PLACES = ["free", "on", "along", "ratio", "meet", "tangent", "tange
 export const DIRECTIONS = ["none", "ab", "ba"] as const;
 export type Direction = (typeof DIRECTIONS)[number];
 export type PlaceType = (typeof PLACES)[number];
+/** Filled arrowheads at a line's ends: at a, at b or at both (dimension lines, arrows on lines). */
+export const HEADS = ["a", "b", "both"] as const;
+export type Heads = (typeof HEADS)[number];
+/** A line's weight: bold draws it twice as thick (one edge picked out). Normal is never saved. */
+export const WEIGHTS = ["normal", "bold"] as const;
 export const MAX_LABEL = 24;
-export const LIMITS = { points: 40, circles: 4, segments: 60, angles: 40, fills: 8, captions: 8 } as const;
+export const LIMITS = { points: 80, circles: 4, segments: 120, angles: 40, fills: 8, captions: 8, dimensions: 16, arcs: 12, regions: 8, curves: 8 } as const;
+/** The shading of regions bounded by arcs and lines: 25% black, as exam papers shade, with no outline. */
+export const REGION_GREY = "#bfbfbf";
 /** Every point and circle centre stays within this many mm of the origin. */
 export const REACH = 150;
 
+const LIMITS_POINTS = 80,
+  LIMITS_CIRCLES = 4;
 const plain = (max: number) =>
   z
     .string()
@@ -103,6 +113,21 @@ export const pointSchema = z
   })
   .strict();
 export const circleSchema = z.object({ id, centre: id, r: z.number().finite().min(5).max(90), style: z.enum(STYLES) }).strict();
+const heads = () =>
+  z
+    .enum([...HEADS, "none"])
+    .transform((v) => (v === "none" ? undefined : v))
+    .optional();
+const weight = () =>
+  z
+    .enum(WEIGHTS)
+    .transform((v) => (v === "bold" ? v : undefined))
+    .optional();
+const lineStyle = () =>
+  z
+    .enum(STYLES)
+    .transform((v) => (v === "solid" ? undefined : v))
+    .optional();
 export const segmentSchema = z
   .object({
     id,
@@ -128,6 +153,18 @@ export const segmentSchema = z
       .boolean()
       .transform((v) => v || undefined)
       .optional(),
+    /** Filled arrowheads at the line's ends (a, b or both), pointing outwards. None is never saved. */
+    heads: heads(),
+    /** Bold draws this line twice as thick, as a paper picks out one edge. Normal is never saved. */
+    weight: weight(),
+    /** Where the equal-side ticks sit, as a fraction of the way from a to b (0.5, the middle, is never saved). */
+    tickAt: z
+      .number()
+      .finite()
+      .min(0)
+      .max(1)
+      .transform((v) => (v === 0.5 ? undefined : v))
+      .optional(),
   })
   .strict();
 export const angleSchema = z
@@ -140,9 +177,126 @@ export const angleSchema = z
     label: labelSchema,
     mark: z.enum(MARKS),
     shade: z.boolean(),
+    /** The arc's radius in mm, for a larger arc than the automatic 5 to 9 mm. Left out means automatic. */
+    radius: z.number().finite().min(3).max(40).optional(),
+    /** The label sits inside the arc, between it and the vertex (use with a larger radius). Off is never saved. */
+    inside: z
+      .boolean()
+      .transform((v) => v || undefined)
+      .optional(),
+    /** false prints the label as typed, without a degree sign (an angle named x or 2y). True is never saved. */
+    degree: z
+      .boolean()
+      .transform((v) => (v ? undefined : false))
+      .optional(),
+    /**
+     * A fixed place for the label: its middle mm from the vertex, in direction deg (anticlockwise from the right).
+     * Left out, deg is the middle of the angle. Left out altogether, the label goes in the nearest clear place.
+     */
+    labelAt: z
+      .object({ deg: z.number().finite().min(0).max(360).optional(), mm: z.number().finite().min(0).max(60) })
+      .strict()
+      .optional(),
   })
   .strict();
-export const fillSchema = z.object({ id, points: z.array(id).min(3).max(12) }).strict();
+/** Circles cut out of a filled region: their insides are left white (even-odd fill). */
+const holes = z.array(id).min(1).max(LIMITS_CIRCLES).optional();
+export const fillSchema = z.object({ id, points: z.array(id).min(3).max(LIMITS_POINTS), holes }).strict();
+/**
+ * A dimension line: a straight line with filled arrowheads between two points (or offset beside them, with
+ * extension lines back to the points) and a length label, as a paper shows an overall length.
+ */
+export const dimensionSchema = z
+  .object({
+    id,
+    a: id,
+    b: id,
+    label: labelSchema,
+    /** Which ends have arrowheads. Both is the default and is never saved. */
+    heads: z
+      .enum(HEADS)
+      .transform((v) => (v === "both" ? undefined : v))
+      .optional(),
+    /** mm the line sits beside the points, positive to the left looking from a to b; extension lines join it to them. */
+    offset: z
+      .number()
+      .finite()
+      .min(-60)
+      .max(60)
+      .transform((v) => (v === 0 ? undefined : v))
+      .optional(),
+    /** The label sits in a gap in the middle of the line instead of beside it. Off is never saved. */
+    inline: z
+      .boolean()
+      .transform((v) => v || undefined)
+      .optional(),
+    /** Which side the label goes, looking from a to b; auto puts it away from the figure. */
+    side: z
+      .enum(SIDES)
+      .transform((v) => (v === "auto" ? undefined : v))
+      .optional(),
+  })
+  .strict();
+/** An arc of a circle round a centre point, anticlockwise from the direction of from to the direction of to. */
+export const arcSchema = z
+  .object({
+    id,
+    centre: id,
+    from: id,
+    to: id,
+    /** The radius in mm. Left out, the arc passes through from. */
+    r: z.number().finite().min(1).max(150).optional(),
+    style: lineStyle(),
+    weight: weight(),
+  })
+  .strict();
+/** One step of a region's boundary: a point, or an arc round a centre from the point before it to the point after it. */
+export const boundaryStepSchema = z.union([
+  id,
+  z
+    .object({
+      arc: id,
+      /** Go clockwise round the centre (anticlockwise is the default and is never saved). */
+      cw: z
+        .boolean()
+        .transform((v) => v || undefined)
+        .optional(),
+    })
+    .strict(),
+]);
+/**
+ * A grey region bounded by straight lines and circular arcs (a segment between a chord and its arc, a sector,
+ * the part of a shape outside a circle), or the inside of a whole circle. Holes cut circles out of it.
+ */
+export const regionSchema = z
+  .object({
+    id,
+    /** Points in order round the region; an {arc: centre} step between two points follows the circle round that centre. */
+    boundary: z.array(boundaryStepSchema).min(2).max(LIMITS_POINTS * 2).optional(),
+    /** A whole circle's inside, instead of a boundary. */
+    circle: id.optional(),
+    holes,
+  })
+  .strict();
+/** A smooth curve through points in order (closed joins the last back to the first), as papers draw curved edges. */
+export const curveSchema = z
+  .object({
+    id,
+    points: z.array(id).min(2).max(LIMITS_POINTS),
+    closed: z
+      .boolean()
+      .transform((v) => v || undefined)
+      .optional(),
+    style: lineStyle(),
+    weight: weight(),
+  })
+  .strict();
+const optionalList = <T extends z.ZodType>(item: T, max: number) =>
+  z
+    .array(item)
+    .max(max)
+    .transform((v) => (v.length ? v : undefined))
+    .optional();
 export const captionSchema = z.object({ id, x: coord, y: coord, text: plain(32), bold: z.boolean() }).strict();
 export const documentSchema = z
   .object({
@@ -168,6 +322,14 @@ export const documentSchema = z
       .enum(LINE_WEIGHTS)
       .transform((v) => (v === "bold" ? v : undefined))
       .optional(),
+    /** Dimension lines with arrowheads and a length. An empty list is never saved. */
+    dimensions: optionalList(dimensionSchema, LIMITS.dimensions),
+    /** Arcs of circles (semicircles, quarter circles, sector edges). An empty list is never saved. */
+    arcs: optionalList(arcSchema, LIMITS.arcs),
+    /** Grey regions bounded by lines and arcs, or whole circles, drawn under every line. An empty list is never saved. */
+    regions: optionalList(regionSchema, LIMITS.regions),
+    /** Smooth curves through points. An empty list is never saved. */
+    curves: optionalList(curveSchema, LIMITS.curves),
   })
   .strict();
 export const envelopeSchema = z
@@ -181,6 +343,11 @@ export type Circle = z.infer<typeof circleSchema>;
 export type Segment = z.infer<typeof segmentSchema>;
 export type Angle = z.infer<typeof angleSchema>;
 export type Label = z.infer<typeof labelSchema>;
+export type Dimension = z.infer<typeof dimensionSchema>;
+export type Arc = z.infer<typeof arcSchema>;
+export type Region = z.infer<typeof regionSchema>;
+export type BoundaryStep = z.infer<typeof boundaryStepSchema>;
+export type Curve = z.infer<typeof curveSchema>;
 export type View = "pupil" | "answer";
 export type P = { x: number; y: number };
 
@@ -329,10 +496,30 @@ export function resolve(d: FigureDocument): Resolved {
 
 /** A drawn straight piece in figure mm, with its marks. */
 /** A drawn line: a and b include any extension; mid is the middle of the side between its two points, where marks go. */
-export type Piece = { a: P; b: P; mid: P; style: LineStyle; ticks: number; arrows: number; direction?: "ab" | "ba"; id?: string };
+export type Piece = {
+  a: P;
+  b: P;
+  mid: P;
+  style: LineStyle;
+  ticks: number;
+  arrows: number;
+  direction?: "ab" | "ba";
+  id?: string;
+  /** Filled arrowheads at the drawn ends. */
+  heads?: Heads;
+  weight?: "bold";
+  /** Where the ticks go, when not at mid. */
+  tick?: P;
+};
+/** A drawn arc: centre, radius, start direction and anticlockwise sweep in degrees. */
+export type ArcPiece = { id: string; c: P; r: number; start: number; sweep: number; style: LineStyle; weight?: "bold" };
+/** A drawn smooth curve, as cubic Béziers from its first point (figure mm). */
+export type CurvePiece = { id: string; start: P; beziers: { c1: P; c2: P; end: P }[]; style: LineStyle; weight?: "bold"; closed: boolean };
+/** A dimension line (a to b, already offset), its arrowheads and its extension lines back to the points. */
+export type DimensionPiece = { id: string; a: P; b: P; heads: Heads; extensions: [P, P][] };
 /** An angle the figure marks: at vertex, from direction start, sweeping anticlockwise. */
 export type Slot = { id: string; vertex: P; start: number; sweep: number; name: string };
-export type Geometry = Resolved & { pieces: Piece[]; slots: Slot[]; obstacles: [P, P][] };
+export type Geometry = Resolved & { pieces: Piece[]; slots: Slot[]; obstacles: [P, P][]; arcs: ArcPiece[]; curves: CurvePiece[]; dimensions: DimensionPiece[] };
 
 const CIRCLE_STEPS = 96;
 function circleChords(c: P, r: number): [P, P][] {
@@ -349,7 +536,11 @@ export function geometry(d: FigureDocument): Geometry {
     const a = at(s.a),
       b = at(s.b),
       u = unit(sub(b, a));
-    return { a: add(a, mul(u, -s.extend[0])), b: add(b, mul(u, s.extend[1])), mid: mul(add(a, b), 0.5), style: s.style, ticks: s.ticks, arrows: s.arrows, direction: s.direction, id: s.id };
+    const piece: Piece = { a: add(a, mul(u, -s.extend[0])), b: add(b, mul(u, s.extend[1])), mid: mul(add(a, b), 0.5), style: s.style, ticks: s.ticks, arrows: s.arrows, direction: s.direction, id: s.id };
+    if (s.heads) piece.heads = s.heads;
+    if (s.weight) piece.weight = s.weight;
+    if (s.tickAt !== undefined) piece.tick = add(a, mul(sub(b, a), s.tickAt));
+    return piece;
   });
   const slots: Slot[] = d.angles.map((g) => {
     const v = at(g.at),
@@ -359,7 +550,79 @@ export function geometry(d: FigureDocument): Geometry {
   });
   const obstacles: [P, P][] = pieces.map((p) => [p.a, p.b]);
   for (const c of r.circles.values()) obstacles.push(...circleChords(c.c, c.r));
-  return { ...r, pieces, slots, obstacles };
+  const arcs: ArcPiece[] = (d.arcs ?? []).map((x) => {
+    const c = at(x.centre),
+      start = heading(sub(at(x.from), c));
+    const piece: ArcPiece = { id: x.id, c, r: x.r ?? len(sub(at(x.from), c)), start, sweep: ccw(start, heading(sub(at(x.to), c))), style: x.style ?? "solid" };
+    if (x.weight) piece.weight = x.weight;
+    return piece;
+  });
+  for (const x of arcs) obstacles.push(...chords(arcSamples(x.c, x.r, x.start, x.sweep)));
+  const curves: CurvePiece[] = (d.curves ?? []).map((x) => {
+    const pts = x.points.map(at);
+    const piece: CurvePiece = { id: x.id, start: pts[0], beziers: curveBeziers(pts, !!x.closed), style: x.style ?? "solid", closed: !!x.closed };
+    if (x.weight) piece.weight = x.weight;
+    return piece;
+  });
+  for (const x of curves) obstacles.push(...chords(curveSamples(x)));
+  const dimensions: DimensionPiece[] = (d.dimensions ?? []).map((x) => {
+    const a = at(x.a),
+      b = at(x.b),
+      left = perp(unit(sub(b, a))),
+      off = x.offset ?? 0;
+    const da = add(a, mul(left, off)),
+      db = add(b, mul(left, off));
+    const extensions: [P, P][] = [];
+    if (Math.abs(off) > 0.3) {
+      // Extension lines start a little off the figure and run just past the dimension line, as in technical drawing.
+      const s = Math.sign(off);
+      for (const [p, q] of [
+        [a, da],
+        [b, db],
+      ])
+        extensions.push([add(p, mul(left, s * Math.min(DIMENSION.gap, Math.abs(off) / 2))), add(q, mul(left, s * DIMENSION.past))]);
+    }
+    return { id: x.id, a: da, b: db, heads: x.heads ?? "both", extensions };
+  });
+  for (const x of dimensions) obstacles.push([x.a, x.b], ...x.extensions);
+  return { ...r, pieces, slots, obstacles, arcs, curves, dimensions };
+}
+
+/** Extension lines leave this gap at the figure and run this far past the dimension line (mm). */
+const DIMENSION = { gap: 1, past: 1.5 };
+/** Points along an arc, about every 3.75 degrees. */
+function arcSamples(c: P, r: number, start: number, sweep: number): P[] {
+  const steps = Math.max(2, Math.ceil(sweep / 3.75));
+  return Array.from({ length: steps + 1 }, (_, i) => add(c, mul(dir(start + (sweep * i) / steps), r)));
+}
+const chords = (list: P[]): [P, P][] => list.slice(1).map((q, i) => [list[i], q]);
+/** A smooth curve through points (uniform Catmull-Rom as cubic Béziers, the Graph tool's curve); closed wraps round. */
+function curveBeziers(pts: P[], closed: boolean): { c1: P; c2: P; end: P }[] {
+  if (!closed || pts.length < 3) return smoothCurveSegments(closed ? [...pts, pts[0]] : pts);
+  const n = pts.length;
+  return smoothCurveSegments([pts[n - 1], ...pts, pts[0], pts[1]]).slice(1, n + 1);
+}
+function curveSamples(x: { start: P; beziers: { c1: P; c2: P; end: P }[] }): P[] {
+  const out = [x.start];
+  let p0 = x.start;
+  for (const b of x.beziers) {
+    for (let i = 1; i <= 12; i++) {
+      const t = i / 12,
+        s = 1 - t;
+      out.push(add(add(mul(p0, s * s * s), mul(b.c1, 3 * s * s * t)), add(mul(b.c2, 3 * s * t * t), mul(b.end, t * t * t))));
+    }
+    p0 = b.end;
+  }
+  return out;
+}
+/** The points a region's boundary passes through, with the arc (centre and direction) leaving each one. */
+export function regionCorners(steps: BoundaryStep[]): { point: string; arc?: { centre: string; cw: boolean } }[] {
+  const out: { point: string; arc?: { centre: string; cw: boolean } }[] = [];
+  for (const s of steps) {
+    if (typeof s === "string") out.push({ point: s });
+    else if (out.length) out[out.length - 1].arc = { centre: s.arc, cw: !!s.cw };
+  }
+  return out;
 }
 
 /** The points (and, for an on place, the circle) a place is built on, read field by field. */
@@ -381,7 +644,17 @@ export function placeRefs(place: Place): { points: string[]; circle?: string } {
       return { points: [place.from, place.a, place.b] };
   }
 }
-export type Dependents = { points: string[]; circles: string[]; segments: string[]; angles: string[]; fills: string[] };
+export type Dependents = {
+  points: string[];
+  circles: string[];
+  segments: string[];
+  angles: string[];
+  fills: string[];
+  dimensions?: string[];
+  arcs?: string[];
+  regions?: string[];
+  curves?: string[];
+};
 /**
  * Everything built on a point or circle. direct: only objects that use it themselves; otherwise
  * also everything built on those, all the way down. The object itself is not listed.
@@ -414,13 +687,23 @@ export function dependents(d: FigureDocument, kind: "point" | "circle", rid: str
     }
   // A direct check counts only what uses the object itself; a full one, everything removed with it.
   const used = (x: string) => (direct ? kind === "point" && x === rid : points.has(x));
+  // A circle used as a hole or a whole-circle region goes with it.
+  const cut = (x: string) => (direct ? kind === "circle" && x === rid : circles.has(x));
   const out = {
     points: [...points].filter((x) => !(kind === "point" && x === rid)),
     circles: [...circles].filter((x) => !(kind === "circle" && x === rid)),
     segments: d.segments.filter((s) => used(s.a) || used(s.b)).map((s) => s.id),
     angles: d.angles.filter((a) => [a.at, a.from, a.to].some(used)).map((a) => a.id),
-    fills: d.fills.filter((f) => f.points.some(used)).map((f) => f.id),
-  };
+    fills: d.fills.filter((f) => f.points.some(used) || (f.holes ?? []).some(cut)).map((f) => f.id),
+  } as Dependents;
+  // Objects added in December 2026 are listed only when the figure has them, so older callers see the same lists.
+  if (d.dimensions) out.dimensions = d.dimensions.filter((x) => used(x.a) || used(x.b)).map((x) => x.id);
+  if (d.arcs) out.arcs = d.arcs.filter((x) => [x.centre, x.from, x.to].some(used)).map((x) => x.id);
+  if (d.regions)
+    out.regions = d.regions
+      .filter((x) => (x.boundary ?? []).some((s) => (typeof s === "string" ? used(s) : used(s.arc))) || (x.circle !== undefined && cut(x.circle)) || (x.holes ?? []).some(cut))
+      .map((x) => x.id);
+  if (d.curves) out.curves = d.curves.filter((x) => x.points.some(used)).map((x) => x.id);
   return out;
 }
 
@@ -464,6 +747,10 @@ export function validate(input: unknown): Envelope {
   unique(d.angles, "angles");
   unique(d.fills, "fills");
   unique(d.captions, "captions");
+  unique(d.dimensions ?? [], "dimension lines");
+  unique(d.arcs ?? [], "arcs");
+  unique(d.regions ?? [], "regions");
+  unique(d.curves ?? [], "curves");
   for (const c of d.circles) if (!pts.has(c.centre)) throw Error(`Circle ${c.id} has centre ${c.centre}, which is not a point in the figure.`);
   const g = resolve(d);
   const ref = (pid: string, by: string) => {
@@ -492,6 +779,54 @@ export function validate(input: unknown): Envelope {
     tidy(a.label, `Angle ${a.id}`, "size");
   }
   for (const f of d.fills) for (const pid of f.points) ref(pid, `Fill ${f.id}`);
+  const circleIds = new Set(d.circles.map((c) => c.id));
+  const circleRef = (cid: string, by: string) => {
+    if (!circleIds.has(cid)) throw Error(`${by} refers to circle ${cid}, which is not in the figure.`);
+  };
+  for (const f of d.fills) for (const cid of f.holes ?? []) circleRef(cid, `Fill ${f.id}'s hole`);
+  for (const x of d.dimensions ?? []) {
+    const a = ref(x.a, `Dimension line ${x.id}`),
+      b = ref(x.b, `Dimension line ${x.id}`);
+    if (len(sub(b, a)) < 2) throw Error(`Dimension line ${x.id} runs from ${x.a} to ${x.b}, which are less than 2 mm apart: there is no room for its arrowheads.`);
+    tidy(x.label, `The label on dimension line ${x.id}`, "length");
+  }
+  for (const x of d.arcs ?? []) {
+    const c = ref(x.centre, `Arc ${x.id}`),
+      p = ref(x.from, `Arc ${x.id}`),
+      q = ref(x.to, `Arc ${x.id}`);
+    if (len(sub(p, c)) < 0.5 || len(sub(q, c)) < 0.5) throw Error(`Arc ${x.id} needs its from and to points away from its centre ${x.centre}, to give its directions.`);
+    if (x.r === undefined && len(sub(p, c)) < 1) throw Error(`Arc ${x.id} passes through ${x.from}, which is less than 1 mm from its centre. Give a radius r.`);
+  }
+  for (const x of d.regions ?? []) {
+    const by = `Region ${x.id}`;
+    if ((x.boundary === undefined) === (x.circle === undefined)) throw Error(`${by} needs either a boundary (points in order) or a circle, not ${x.boundary ? "both" : "neither"}.`);
+    if (x.circle !== undefined) circleRef(x.circle, by);
+    for (const cid of x.holes ?? []) circleRef(cid, `${by}'s hole`);
+    if (!x.boundary) continue;
+    const steps = x.boundary;
+    if (typeof steps[0] !== "string") throw Error(`${by}'s boundary must start with a point, not an arc.`);
+    steps.forEach((st, i) => {
+      if (typeof st !== "string" && i > 0 && typeof steps[i - 1] !== "string") throw Error(`${by}'s boundary has two arcs in a row; put the point where they meet between them.`);
+    });
+    const corners = regionCorners(steps);
+    if (corners.length < 2 || (corners.length === 2 && !corners.some((k) => k.arc))) throw Error(`${by}'s boundary needs at least 3 points, or 2 points joined by an arc.`);
+    corners.forEach((k, i) => {
+      const p = ref(k.point, by);
+      if (!k.arc) return;
+      const nextId = corners[(i + 1) % corners.length].point,
+        q = ref(nextId, by),
+        c = ref(k.arc.centre, by);
+      if (len(sub(q, p)) < 0.5) throw Error(`${by} has an arc from ${k.point} to ${nextId}, which are in the same place. Use a circle region for a whole circle.`);
+      if (Math.abs(len(sub(p, c)) - len(sub(q, c))) > 0.5)
+        throw Error(`${by} has an arc round ${k.arc.centre} from ${k.point} to ${nextId}, but they are not the same distance from ${k.arc.centre} (${n(len(sub(p, c)))} and ${n(len(sub(q, c)))} mm).`);
+    });
+  }
+  for (const x of d.curves ?? []) {
+    const pts = x.points.map((pid) => ref(pid, `Curve ${x.id}`));
+    pts.forEach((p, i) => {
+      if (i && len(sub(p, pts[i - 1])) < 0.5) throw Error(`Curve ${x.id} goes through ${x.points[i - 1]} and then ${x.points[i]}, which are in the same place.`);
+    });
+  }
   for (const p of d.points) p.name = p.name.trim();
   for (const c of d.captions) c.text = c.text.trim();
   d.captions = d.captions.filter((c) => c.text);
@@ -505,7 +840,7 @@ export function parseFile(text: string) {
   return validate(JSON.parse(text));
 }
 
-const labels = (d: FigureDocument) => [...d.segments.map((s) => s.label), ...d.angles.map((a) => a.label)];
+const labels = (d: FigureDocument) => [...d.segments.map((s) => s.label), ...d.angles.map((a) => a.label), ...(d.dimensions ?? []).map((x) => x.label)];
 export const hasHidden = (e: Envelope) => labels(e.document).some((l) => l.state !== "value" && l.answer);
 
 /* ---------- Building ---------- */
@@ -529,6 +864,22 @@ export function create(): Envelope {
   return validate(e);
 }
 
+/**
+ * The corners of a regular polygon (figure mm, anticlockwise), from its centre and its radius (centre to corner)
+ * or side length. Unturned, its bottom side is level: corner 1 is bottom left, corner 2 bottom right. rotate turns
+ * it anticlockwise in degrees. Corners are rounded to 0.001 mm, so they save as ordinary free points.
+ */
+export function regularCorners(centre: P, sides: number, size: { r?: number; side?: number }, rotate = 0): P[] {
+  if (!Number.isInteger(sides) || sides < 3) throw Error("A regular polygon needs a whole number of sides, 3 or more.");
+  const r = size.r ?? (size.side !== undefined ? size.side / (2 * Math.sin(Math.PI / sides)) : NaN);
+  if (!(r > 0)) throw Error("Give a regular polygon a radius r or a side length, more than 0 mm.");
+  const round = (v: number) => Math.round(v * 1000) / 1000 || 0;
+  return Array.from({ length: sides }, (_, k) => {
+    const p = add(centre, mul(dir(270 - 180 / sides + (360 * k) / sides + rotate), r));
+    return { x: round(p.x), y: round(p.y) };
+  });
+}
+
 /* ---------- Text ---------- */
 
 const n = (v: number) => String(Math.round(v * 1000) / 1000);
@@ -537,6 +888,11 @@ const FAMILY = "STIX Two Text,STIX Two Math,serif";
 const LINE_TEXT = "______";
 /** What a label prints on one copy, and whether it is in the answer colour. Empty text prints nothing. Angle sizes take a degree sign. */
 export function printed(l: Label, view: View, isAngle = false): { text: string; answer: boolean } {
+  return printedLabel(l, view, isAngle);
+}
+/** An angle's label prints with a degree sign unless the angle says degree: false. */
+const angleText = (a: Angle, view: View) => printedLabel(a.label, view, a.degree !== false);
+function printedLabel(l: Label, view: View, isAngle: boolean): { text: string; answer: boolean } {
   const fmt = (t: string) => (isAngle ? degrees(t) : t);
   if (view === "answer" && l.state !== "value" && l.answer) return { text: fmt(l.answer), answer: true };
   if (l.state === "value") return { text: fmt(l.text), answer: false };
@@ -596,7 +952,8 @@ const ARC = 5;
 const CAPTION = "Diagram NOT accurately drawn";
 type Rect = { x: number; y: number; w: number; h: number };
 export type PlacedText = { id: string; text: { pupil: string; answer: string }; centre: P; box: Rect; clear: boolean };
-export type PlacedAngle = PlacedText & { slot: Slot; radius: number };
+/** arc: the radius the angle's arc is drawn at, when the layout chose it (an inside label with no radius given). */
+export type PlacedAngle = PlacedText & { slot: Slot; radius: number; arc?: number };
 export type Layout = {
   width: number;
   height: number;
@@ -608,6 +965,8 @@ export type Layout = {
   geometry: Geometry;
   angles: PlacedAngle[];
   sides: PlacedText[];
+  /** Dimension line labels. */
+  dimensions: PlacedText[];
   names: { id: string; text: string; centre: P }[];
   /** Tick marks across the side a point lies on (figure mm). */
   ticks: { id: string; a: P; b: P }[];
@@ -706,6 +1065,36 @@ export function arrowhead(p: Piece, bold = false): [P, P, P] | null {
     back = add(p.mid, mul(u, (-ARROWHEAD.length * k) / 2));
   return [tip, add(back, mul(w, ARROWHEAD.half * k)), add(back, mul(w, -ARROWHEAD.half * k))];
 }
+/** A filled arrowhead with its tip at tip, pointing along u (a unit vector). */
+function headAt(tip: P, u: P, bold: boolean): [P, P, P] {
+  const k = bold ? BOLD_LINE_FACTOR : 1,
+    back = add(tip, mul(u, -ARROWHEAD.length * k)),
+    w = perp(u);
+  return [tip, add(back, mul(w, ARROWHEAD.half * k)), add(back, mul(w, -ARROWHEAD.half * k))];
+}
+/** Which ends of a line from a to b carry heads. */
+const headEnds = (h: Heads | undefined) => ({ a: h === "a" || h === "both", b: h === "b" || h === "both" });
+/** Every arrowhead at the end of a line or a dimension line (figure mm), pointing outwards. */
+export function endHeads(g: Pick<Geometry, "pieces" | "dimensions">, bold = false): [P, P, P][] {
+  const out: [P, P, P][] = [];
+  for (const x of [...g.pieces, ...g.dimensions]) {
+    const e = headEnds(x.heads),
+      u = unit(sub(x.b, x.a));
+    if (e.a) out.push(headAt(x.a, mul(u, -1), bold));
+    if (e.b) out.push(headAt(x.b, u, bold));
+  }
+  return out;
+}
+/** The arc a region's boundary follows from p to q round a centre: radius, start direction and anticlockwise sweep. */
+function regionArc(g: Pick<Geometry, "points">, p: string, q: string, centre: string, cw: boolean) {
+  const c = g.points.get(centre)!,
+    a = g.points.get(p)!,
+    b = g.points.get(q)!,
+    s = heading(sub(a, c)),
+    e = heading(sub(b, c));
+  // A clockwise arc from p to q is the anticlockwise arc from q to p.
+  return { c, r: len(sub(a, c)), start: cw ? e : s, sweep: cw ? ccw(e, s) : ccw(s, e), cw };
+}
 const TICK = 1.3;
 /**
  * The line a ticked point sits on: the line it is placed along (along, ratio or foot), otherwise a
@@ -720,6 +1109,13 @@ function tickedLine(d: FigureDocument, g: Geometry, p: Point): P | null {
       along = dot(sub(at, pc.a), u),
       off = Math.abs(cross(u, sub(at, pc.a)));
     if (off < 0.3 && along > 0.5 && along < len(sub(pc.b, pc.a)) - 0.5) return u;
+  }
+  // On a circle (or an arc), the tick goes across the curve, along the radius.
+  const round = pl.type === "on" ? g.circles.get(pl.circle) : [...g.circles.values()].find((c) => Math.abs(len(sub(at, c.c)) - c.r) < 0.3);
+  if (round) return perp(unit(sub(at, round.c)));
+  for (const x of g.arcs) {
+    const v = sub(at, x.c);
+    if (Math.abs(len(v) - x.r) < 0.3 && ccw(x.start, heading(v)) <= x.sweep + 0.5) return perp(unit(v));
   }
   return null;
 }
@@ -763,7 +1159,7 @@ export function layout(e: Envelope): Layout {
     if (p.show !== "tick") continue;
     const u = tickedLine(d, g, p);
     if (!u) {
-      notes.push(`Point ${p.name || p.id} has a tick mark but is not on a side, so the tick does not print. Use a dot or a cross.`);
+      notes.push(`Point ${p.name || p.id} has a tick mark but is not on a side or a circle, so the tick does not print. Use a dot or a cross.`);
       continue;
     }
     const at = g.points.get(p.id)!,
@@ -775,9 +1171,10 @@ export function layout(e: Envelope): Layout {
   const clearOf = (box: Rect, pad = 0.5) => !obstacles.some(([a, b]) => hitsSegment(grow(box, pad), a, b)) && !placed.some((p) => overlaps(p, box));
   // Dots and crosses are obstacles for text too.
   for (const p of d.points) if (p.show === "dot" || p.show === "cross") placed.push(boxAt(g.points.get(p.id)!, 1.6, 1.6));
-  // So are vector arrowheads.
-  for (const pc of g.pieces) {
-    const head = arrowhead(pc, d.lines === "bold");
+  // So are vector arrowheads and arrowheads at the ends of lines.
+  const bold = d.lines === "bold";
+  const heads = [...g.pieces.map((pc) => arrowhead(pc, bold)), ...endHeads(g, bold)];
+  for (const head of heads) {
     if (!head) continue;
     const xs = head.map((q) => q.x),
       ys = head.map((q) => q.y);
@@ -787,8 +1184,10 @@ export function layout(e: Envelope): Layout {
   const angles: PlacedAngle[] = [];
   for (const a of d.angles) {
     const slot = slots.get(a.id)!;
-    const radius = arcRadius(slot.sweep) + (a.mark === "double" ? 1 : a.mark === "triple" ? 2 : 0);
-    const text = { pupil: printed(a.label, "pupil", true).text, answer: printed(a.label, "answer", true).text };
+    let base = a.radius ?? arcRadius(slot.sweep);
+    const extra = a.mark === "double" ? 1 : a.mark === "triple" ? 2 : 0;
+    let radius = base + extra;
+    const text = { pupil: angleText(a, "pupil").text, answer: angleText(a, "answer").text };
     const w = Math.max(text.pupil ? textWidth(text.pupil, font) : 0, text.answer ? textWidth(text.answer, font) : 0);
     if (!w) {
       angles.push({ id: a.id, text, slot, radius, centre: slot.vertex, box: boxAt(slot.vertex, 0, 0), clear: true });
@@ -796,6 +1195,47 @@ export function layout(e: Envelope): Layout {
     }
     const h = Math.max(textHeight(text.pupil, font), textHeight(text.answer, font));
     let chosen: Rect | null = null;
+    let arc: number | undefined;
+    if (a.labelAt) {
+      // A fixed place: kept even when it is not clear, with a note for the teacher.
+      const u = dir(a.labelAt.deg ?? slot.start + slot.sweep / 2);
+      const box = boxAt(add(slot.vertex, mul(u, a.labelAt.mm)), w, h);
+      if (!clearOf(box, 0.3)) notes.push(`The label for ${slot.name} (${a.id}) is at a fixed place that touches a line or another label. Move it.`);
+      placed.push(box);
+      angles.push({ id: a.id, text, slot, radius, centre: { x: box.x + w / 2, y: box.y + h / 2 }, box, clear: true });
+      continue;
+    }
+    if (a.inside) {
+      // Inside the arc: the clear place nearest the arc whose box stays within it (and off the vertex).
+      const insideAt = (r: number) => {
+        let best = -Infinity,
+          got: Rect | null = null;
+        for (const t of FRACTIONS) {
+          const u = dir(slot.start + slot.sweep * t),
+            reach = Math.hypot(w, h) / 2;
+          for (let at = r - 0.6 - reach; at > reach + 0.6; at -= 0.2) {
+            if (at <= best + 1e-9) break;
+            const box = boxAt(add(slot.vertex, mul(u, at)), w, h);
+            if (clearOf(box, 0.4)) {
+              got = box;
+              best = at;
+              break;
+            }
+          }
+        }
+        return got;
+      };
+      chosen = insideAt(base);
+      // With no radius given, the arc grows (up to 30 mm) until the label fits inside it.
+      for (let r = base + 0.5; !chosen && a.radius === undefined && r <= 30; r += 0.5) {
+        chosen = insideAt(r);
+        if (chosen) {
+          arc = base = r;
+          radius = r + extra;
+        }
+      }
+      if (!chosen) notes.push(`The label for ${slot.name} (${a.id}) does not fit inside its arc, so it prints outside. Give the arc a larger radius.`);
+    }
     // Nearest clear place inside the angle: first clear of everything close to the arc, then
     // allowing it to sit across a circle's curve (straight lines and labels stay clear), then
     // further out.
@@ -805,7 +1245,7 @@ export function layout(e: Envelope): Layout {
       [40, (b) => clearOf(b)],
     ];
     // In each pass the clear place whose middle is nearest the vertex wins (on the bisector on a tie).
-    for (const [reach, ok] of passes) {
+    for (const [reach, ok] of chosen ? [] : passes) {
       let best = Infinity;
       for (let dist = radius + 0.8; dist < radius + reach; dist += 0.4)
         for (const t of FRACTIONS) {
@@ -827,7 +1267,9 @@ export function layout(e: Envelope): Layout {
       issues.push(`The label for ${slot.name} (${a.id}) has no clear space. Make the figure larger or the label shorter.`);
     }
     placed.push(chosen);
-    angles.push({ id: a.id, text, slot, radius, centre: { x: chosen.x + w / 2, y: chosen.y + h / 2 }, box: chosen, clear });
+    const placedAngle: PlacedAngle = { id: a.id, text, slot, radius, centre: { x: chosen.x + w / 2, y: chosen.y + h / 2 }, box: chosen, clear };
+    if (arc !== undefined) placedAngle.arc = arc;
+    angles.push(placedAngle);
   }
 
   const sides: PlacedText[] = [];
@@ -862,6 +1304,55 @@ export function layout(e: Envelope): Layout {
     }
     placed.push(chosen);
     sides.push({ id: s.id, text, centre: { x: chosen.x + w / 2, y: chosen.y + h / 2 }, box: chosen, clear });
+  }
+
+  const dims: PlacedText[] = [];
+  const middle = (() => {
+    const all = [...g.points.values()];
+    return mul(all.reduce(add, { x: 0, y: 0 }), 1 / all.length);
+  })();
+  for (const x of d.dimensions ?? []) {
+    const piece = g.dimensions.find((q) => q.id === x.id)!;
+    const text = { pupil: printed(x.label, "pupil").text, answer: printed(x.label, "answer").text };
+    const w = Math.max(text.pupil ? labelWidth(text.pupil, font) : 0, text.answer ? labelWidth(text.answer, font) : 0);
+    if (!w) continue;
+    const h = Math.max(textHeight(text.pupil, font), textHeight(text.answer, font));
+    const a = piece.a,
+      b = piece.b,
+      u = unit(sub(b, a)),
+      left = perp(u);
+    let chosen: Rect | null = null;
+    if (x.inline) {
+      // In a gap at the middle of the line: the line is broken round the label when drawn.
+      chosen = boxAt(mul(add(a, b), 0.5), w, h);
+      if (!placed.some((q) => overlaps(q, chosen!))) {
+        placed.push(chosen);
+        dims.push({ id: x.id, text, centre: mul(add(a, b), 0.5), box: chosen, clear: true });
+        continue;
+      }
+      chosen = null;
+    }
+    // Away from the figure: the side the line is offset to, else the side away from the figure's middle.
+    const away = x.offset ? Math.sign(x.offset) : dot(sub(middle, a), left) > 0 ? -1 : 1;
+    const order = x.side === "left" ? [1] : x.side === "right" ? [-1] : [away, -away];
+    search: for (const sign of order)
+      for (let dist = 1.2; dist < 14; dist += 0.4)
+        for (const t of ALONG) {
+          const nrm = mul(left, sign);
+          const box = boxAt(add(add(a, mul(sub(b, a), t)), mul(nrm, dist + reachOf(nrm, w, h))), w, h);
+          if (clearOf(box, 0.4)) {
+            chosen = box;
+            break search;
+          }
+        }
+    const clear = chosen !== null;
+    if (!chosen) {
+      const nrm = mul(left, order[0]);
+      chosen = boxAt(add(mul(add(a, b), 0.5), mul(nrm, 1.5 + reachOf(nrm, w, h))), w, h);
+      issues.push(`The label on dimension line ${x.id} has no clear space. Make the figure larger or the label shorter.`);
+    }
+    placed.push(chosen);
+    dims.push({ id: x.id, text, centre: { x: chosen.x + w / 2, y: chosen.y + h / 2 }, box: chosen, clear });
   }
 
   const names: Layout["names"] = [];
@@ -912,6 +1403,22 @@ export function layout(e: Envelope): Layout {
     take(t.a);
     take(t.b);
   }
+  for (const x of g.arcs) arcSamples(x.c, x.r, x.start, x.sweep).forEach(take);
+  for (const x of g.curves) curveSamples(x).forEach(take);
+  for (const x of g.dimensions) [x.a, x.b, ...x.extensions.flat()].forEach(take);
+  for (const head of heads) head?.forEach(take);
+  for (const x of d.regions ?? []) {
+    if (x.circle !== undefined) {
+      const c = g.circles.get(x.circle)!;
+      take(add(c.c, { x: c.r, y: c.r }));
+      take(sub(c.c, { x: c.r, y: c.r }));
+    }
+    regionCorners(x.boundary ?? []).forEach((k, i, all) => {
+      if (!k.arc) return;
+      const span = regionArc(g, k.point, all[(i + 1) % all.length].point, k.arc.centre, k.arc.cw);
+      arcSamples(span.c, span.r, span.start, span.sweep).forEach(take);
+    });
+  }
   for (const l of angles) {
     const reach = l.radius + (d.angles.find((a) => a.id === l.id)!.shade ? 1.5 : 0.3);
     for (let i = 0; i <= 16; i++) take(add(l.slot.vertex, mul(dir(l.slot.start + (l.slot.sweep * i) / 16), reach)));
@@ -949,7 +1456,7 @@ export function layout(e: Envelope): Layout {
   height = Math.ceil(height * 10) / 10;
   if (width > 270) issues.push(`The figure is ${n(width / 10)} cm wide. Make it smaller.`);
   if (height > 270) issues.push(`The figure is ${n(height / 10)} cm tall. Make it smaller.`);
-  return { width, height, font, map, unmap, geometry: g, angles, sides, names, ticks, caption, issues, notes: [...teacherNotes(d, g), ...notes] };
+  return { width, height, font, map, unmap, geometry: g, angles, sides, dimensions: dims, names, ticks, caption, issues, notes: [...teacherNotes(d, g), ...notes] };
 }
 
 /** Teacher-only notes (never printed): a right-angle mark on an angle drawn far from 90°, and repeated point names. */
@@ -978,6 +1485,8 @@ export const warnings = (e: Envelope) => {
 
 const MAIN = 0.26; // 0.75 pt, as Edexcel's geometry diagrams
 const THIN = 0.2;
+/** A bold line picked out from the rest: twice the ordinary weight (1.5 pt). */
+const HEAVY = 0.52;
 const dash = (style: LineStyle) => (style === "dashed" ? ' stroke-dasharray="1.6 1.1"' : style === "dotted" ? ' stroke-dasharray="0.15 0.7" stroke-linecap="round"' : "");
 function arcPath(c: P, r: number, start: number, sweep: number, map: Layout["map"]) {
   const a = map(add(c, mul(dir(start), r))),
@@ -1013,8 +1522,9 @@ function chevrons(s: Piece, count: number, map: Layout["map"]) {
 function tickMarks(s: Piece, count: number, map: Layout["map"]) {
   const u = unit(sub(s.b, s.a)),
     nrm = perp(u),
-    mid = s.mid,
     out: string[] = [];
+  // A side with parallel arrows too: the ticks move back towards a, clear of the arrows (unless tickAt places them).
+  const mid = s.tick ?? (s.arrows ? add(s.mid, mul(u, -((s.arrows - 1) * 0.8 + 0.9 + (count - 1) * 0.45 + 1.2))) : s.mid);
   for (let i = 0; i < count; i++) {
     const c = add(mid, mul(u, (i - (count - 1) / 2) * 0.9));
     const p = map(add(c, mul(nrm, 1.3))),
@@ -1035,20 +1545,83 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     const m = map(p);
     return `${n(m.x)} ${n(m.y)}`;
   };
-  // Grey fills and angle shading first, under every line.
-  for (const f of d.fills) out.push(`<path d="M${f.points.map((pid) => pt(geo.points.get(pid)!)).join("L")}Z" fill="#c8c8c8" stroke="none"/>`);
+  // Grey fills and angle shading first, under every line. Holes are circles cut out (even-odd fill).
+  const circlePath = (cid: string) => {
+    const c = geo.circles.get(cid)!,
+      m = map(c.c);
+    return `M${n(m.x + c.r)} ${n(m.y)}A${n(c.r)} ${n(c.r)} 0 1 0 ${n(m.x - c.r)} ${n(m.y)}A${n(c.r)} ${n(c.r)} 0 1 0 ${n(m.x + c.r)} ${n(m.y)}Z`;
+  };
+  const cutOut = (holes: string[] | undefined) => (holes?.length ? holes.map(circlePath).join("") : "");
+  for (const f of d.fills)
+    out.push(`<path d="M${f.points.map((pid) => pt(geo.points.get(pid)!)).join("L")}Z${cutOut(f.holes)}" fill="#c8c8c8"${f.holes?.length ? ' fill-rule="evenodd"' : ""} stroke="none"/>`);
+  for (const x of d.regions ?? []) {
+    let path = x.circle !== undefined ? circlePath(x.circle) : "";
+    const corners = regionCorners(x.boundary ?? []);
+    corners.forEach((k, i) => {
+      if (!i) path += `M${pt(geo.points.get(k.point)!)}`;
+      const next = corners[(i + 1) % corners.length].point,
+        q = map(geo.points.get(next)!);
+      if (!k.arc) {
+        if (i < corners.length - 1) path += `L${n(q.x)} ${n(q.y)}`;
+        return;
+      }
+      const span = regionArc(geo, k.point, next, k.arc.centre, k.arc.cw);
+      // SVG y runs down, so anticlockwise in the figure is sweep-flag 0.
+      path += `A${n(span.r)} ${n(span.r)} 0 ${span.sweep > 180 ? 1 : 0} ${k.arc.cw ? 1 : 0} ${n(q.x)} ${n(q.y)}`;
+    });
+    if (corners.length) path += "Z";
+    path += cutOut(x.holes);
+    out.push(`<path class="region" d="${path}" fill="${REGION_GREY}" fill-rule="evenodd" stroke="none"/>`);
+  }
   for (const l of g.angles) {
-    if (!d.angles.find((a) => a.id === l.id)!.shade) continue;
-    const arc = arcPath(l.slot.vertex, l.radius + 1.5, l.slot.start, l.slot.sweep, map);
+    const a = d.angles.find((x) => x.id === l.id)!;
+    if (!a.shade) continue;
+    // A chosen radius shades up to the arc; the automatic one a little beyond it, as before.
+    const arc = arcPath(l.slot.vertex, a.radius ?? l.arc ?? l.radius + 1.5, l.slot.start, l.slot.sweep, map);
     out.push(`<path d="M${pt(l.slot.vertex)}L${arc.slice(1)}Z" fill="#d9d9d9" stroke="none"/>`);
   }
   for (const c of geo.circles.values()) {
     const m = map(c.c);
     out.push(`<circle cx="${n(m.x)}" cy="${n(m.y)}" r="${n(c.r)}" fill="none" stroke="black" stroke-width="${MAIN}"${dash(c.style)}/>`);
   }
+  const width = (w?: "bold") => (w === "bold" ? HEAVY : MAIN);
+  for (const x of geo.arcs) out.push(`<path d="${arcPath(x.c, x.r, x.start, x.sweep, map)}" fill="none" stroke="black" stroke-width="${width(x.weight)}" stroke-linecap="round"${dash(x.style)}/>`);
+  for (const x of geo.curves) {
+    const path = `M${pt(x.start)}${x.beziers.map((b) => `C${pt(b.c1)} ${pt(b.c2)} ${pt(b.end)}`).join("")}${x.closed ? "Z" : ""}`;
+    out.push(`<path d="${path}" fill="none" stroke="black" stroke-width="${width(x.weight)}" stroke-linecap="round" stroke-linejoin="round"${dash(x.style)}/>`);
+  }
+  // A line with an arrowhead stops inside the head, so its round end never shows past the tip.
+  const drawn = (p: { a: P; b: P; heads?: Heads }) => {
+    const e = headEnds(p.heads),
+      u = unit(sub(p.b, p.a)),
+      k = (ARROWHEAD.length * (d.lines === "bold" ? BOLD_LINE_FACTOR : 1)) / 2;
+    return `M${pt(e.a ? add(p.a, mul(u, k)) : p.a)}L${pt(e.b ? add(p.b, mul(u, -k)) : p.b)}`;
+  };
   for (const style of STYLES) {
-    const list = geo.pieces.filter((p) => p.style === style);
-    if (list.length) out.push(`<path d="${list.map((p) => `M${pt(p.a)}L${pt(p.b)}`).join("")}" fill="none" stroke="black" stroke-width="${MAIN}" stroke-linecap="round"${dash(style)}/>`);
+    const list = geo.pieces.filter((p) => p.style === style && !p.weight);
+    if (list.length) out.push(`<path d="${list.map(drawn).join("")}" fill="none" stroke="black" stroke-width="${MAIN}" stroke-linecap="round"${dash(style)}/>`);
+    const heavy = geo.pieces.filter((p) => p.style === style && p.weight === "bold");
+    if (heavy.length) out.push(`<path d="${heavy.map(drawn).join("")}" fill="none" stroke="black" stroke-width="${HEAVY}" stroke-linecap="round"${dash(style)}/>`);
+  }
+  if (geo.dimensions.length) {
+    const lines: string[] = [];
+    for (const x of geo.dimensions) {
+      const placed = g.dimensions.find((q) => q.id === x.id);
+      const inline = placed && d.dimensions!.find((q) => q.id === x.id)!.inline && placed.clear && len(sub(placed.centre, mul(add(x.a, x.b), 0.5))) < 1e-6;
+      if (!inline) {
+        lines.push(drawn(x));
+        continue;
+      }
+      // Break the line round its label, leaving 1 mm either side.
+      const u = unit(sub(x.b, x.a)),
+        gap = reachOf(u, placed.box.w, placed.box.h) + 1,
+        mid = mul(add(x.a, x.b), 0.5),
+        half = len(sub(x.b, x.a)) / 2;
+      if (half - gap > ARROWHEAD.length) lines.push(drawn({ a: x.a, b: add(mid, mul(u, -gap)), heads: headEnds(x.heads).a ? "a" : undefined }), drawn({ a: add(mid, mul(u, gap)), b: x.b, heads: headEnds(x.heads).b ? "b" : undefined }));
+    }
+    out.push(`<path class="dimension" d="${lines.join("")}" fill="none" stroke="black" stroke-width="${MAIN}" stroke-linecap="round"/>`);
+    const ext = geo.dimensions.flatMap((x) => x.extensions);
+    if (ext.length) out.push(`<path class="dimension" d="${ext.map(([p, q]) => `M${pt(p)}L${pt(q)}`).join("")}" fill="none" stroke="black" stroke-width="${THIN}" stroke-linecap="round"/>`);
   }
   const marks: string[] = [];
   for (const p of geo.pieces) {
@@ -1061,7 +1634,7 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     if (a.mark === "right") marks.push(rightMark(l.slot, map));
     else {
       const count = a.mark === "double" ? 2 : a.mark === "triple" ? 3 : 1;
-      const base = arcRadius(l.slot.sweep);
+      const base = a.radius ?? l.arc ?? arcRadius(l.slot.sweep);
       for (let i = 0; i < count; i++) marks.push(arcPath(l.slot.vertex, base + i * 0.9, l.slot.start, l.slot.sweep, map));
     }
   }
@@ -1071,6 +1644,7 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     const head = arrowhead(p, d.lines === "bold");
     if (head) out.push(`<path class="vector-arrow" d="M${head.map(pt).join("L")}Z" fill="black" stroke="none"/>`);
   }
+  for (const head of endHeads(geo, d.lines === "bold")) out.push(`<path class="arrowhead" d="M${head.map(pt).join("L")}Z" fill="black" stroke="none"/>`);
   if (g.ticks.length) out.push(`<path d="${g.ticks.map((t) => `M${pt(t.a)}L${pt(t.b)}`).join("")}" fill="none" stroke="black" stroke-width="${MAIN}" stroke-linecap="round"/>`);
   for (const p of d.points) {
     const m = map(geo.points.get(p.id)!);
@@ -1081,11 +1655,16 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   for (const l of [...g.angles, ...g.sides]) {
     const isAngle = "slot" in l;
     const seg = isAngle ? undefined : d.segments.find((s) => s.id === l.id)!;
-    const lab = seg ? seg.label : d.angles.find((a) => a.id === l.id)!.label;
-    const p = printed(lab, view, isAngle);
+    const p = seg ? printed(seg.label, view) : angleText(d.angles.find((a) => a.id === l.id)!, view);
     if (!p.text) continue;
     const c = map(l.centre);
     texts.push(labelSvg(p.text, c.x, c.y, g.font, p.answer ? ANSWER_COLOUR : "black", !!seg?.vector));
+  }
+  for (const l of g.dimensions) {
+    const p = printed(d.dimensions!.find((x) => x.id === l.id)!.label, view);
+    if (!p.text) continue;
+    const c = map(l.centre);
+    texts.push(labelSvg(p.text, c.x, c.y, g.font, p.answer ? ANSWER_COLOUR : "black"));
   }
   for (const nm of g.names) {
     const c = map(nm.centre);
@@ -1110,6 +1689,7 @@ export function altText(e: Envelope): string {
   const parts = [`Geometry figure${d.circles.length ? ` with ${d.circles.length === 1 ? "a circle" : `${d.circles.length} circles`}` : ""}`];
   if (named.length) parts.push(`points ${named.join(", ")}`);
   const sides = d.segments.filter((s) => s.label.state === "value").map((s) => `${nameOf(d, s.a)}${nameOf(d, s.b)} ${s.label.text}`);
+  for (const x of d.dimensions ?? []) if (x.label.state === "value") sides.push(`${nameOf(d, x.a)}${nameOf(d, x.b)} ${x.label.text}`);
   if (sides.length) parts.push(`lengths ${sides.join(", ")}`);
   const given = d.angles.filter((a) => a.label.state === "value").map((a) => `angle ${nameOf(d, a.from)}${nameOf(d, a.at)}${nameOf(d, a.to)} ${degrees(a.label.text)}`);
   if (given.length) parts.push(given.join(", "));

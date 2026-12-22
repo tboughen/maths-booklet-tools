@@ -110,7 +110,8 @@ async function rasterImage(m: Awaited<ReturnType<typeof prepareImage>>) {
 export async function printPng(e: Envelope): Promise<Blob> {
   return rasterImage(await prepareImage(e));
 }
-export async function downloadImage(e: Envelope, format: "png" | "svg" | "pdf") {
+/** `answers` names the file as the answers copy (Cuboids draws the same picture for both copies so far). */
+export async function downloadImage(e: Envelope, format: "png" | "svg" | "pdf", answers = false) {
   const blob =
     format === "pdf"
       ? await svgPdf((await prepareImage(e)).svg)
@@ -119,7 +120,7 @@ export async function downloadImage(e: Envelope, format: "png" | "svg" | "pdf") 
       : new Blob([(await prepareImage(e)).svg], {
           type: "image/svg+xml;charset=utf-8",
         });
-  downloadBlob(blob, downloadName("cuboids", format, { resource: e }));
+  downloadBlob(blob, downloadName("cuboids", format, { resource: e, answers }));
 }
 export function downloadEditable(e: Envelope) {
   downloadBlob(

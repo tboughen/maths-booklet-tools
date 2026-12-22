@@ -2,7 +2,7 @@ import { aboutShape } from "../../envelope-core/src/about";
 import { z } from "zod";
 import { glyphAdvance } from "../../ratio-table-core/src/font-metrics";
 import { defineEnvelope } from "../../envelope-core/src/index";
-import { armNote, NORTH_LINE_MIN_MM } from "../../envelope-core/src/measure-lines";
+import { armRule, easiestLevel, NORTH_LINE_MIN_MM } from "../../envelope-core/src/measure-lines";
 
 /** The drawing rules version this core writes and reads: the one source for schemas, guides and the connector (M19). */
 export const RENDERER_VERSION = "construction-1" as const;
@@ -50,6 +50,8 @@ export const pointSchema = z
     /** Printed beside the point in italics, as on exam papers. */
     label: labelSchema,
     labelAt: compass,
+    /** true prints the label upright (roman), for a word such as "Port" beside italic letters (J19 3H Q22). Absent means italic. */
+    upright: z.literal(true).optional(),
     mark: z.enum(["cross", "dot", "none"]),
     role,
     group,
@@ -68,6 +70,8 @@ export const segmentSchema = z
     dash: z.boolean(),
     /** Printed beside the middle of the segment, for example "7 cm" or "40 m". */
     label: labelSchema,
+    /** Filled arrowheads at the drawn ends (after any extension): a ray or a direction. Absent means none. */
+    arrow: z.enum(["start", "end", "both"]).optional(),
   })
   .strict();
 export const arcSchema = z
@@ -97,7 +101,14 @@ export const angleSchema = z
   })
   .strict();
 export const northSchema = z
-  .object({ ...base, type: z.literal("north"), at: id, length: cm(0.8, 12) })
+  .object({
+    ...base,
+    type: z.literal("north"),
+    at: id,
+    length: cm(0.8, 12),
+    /** Where the letter N sits: beside the arrow's tip on the left or right (J22), or above it when absent. */
+    letterAt: z.enum(["left", "right"]).optional(),
+  })
   .strict();
 export const bearingSchema = z
   .object({
@@ -112,7 +123,14 @@ export const bearingSchema = z
   })
   .strict();
 export const polygonSchema = z
-  .object({ ...base, type: z.literal("polygon"), points: z.array(id).min(3).max(12), dash: z.boolean() })
+  .object({
+    ...base,
+    type: z.literal("polygon"),
+    points: z.array(id).min(3).max(12),
+    dash: z.boolean(),
+    /** true fills the shape 25% grey (#bfbfbf) under its outline, as papers shade a shape. Absent means unfilled. */
+    fill: z.literal(true).optional(),
+  })
   .strict();
 export const textSchema = z
   .object({ ...base, type: z.literal("text"), x: coord, y: coord, label: labelSchema, italic: z.boolean() })
@@ -873,6 +891,30 @@ export function pointByBearing(
   return validate(n);
 }
 
+/**
+ * Adds the bearing of `to` from `from` as one well-formed unit (audit GEO-23): it reuses a north line already at `from`
+ * (a north line object, or another bearing's own) instead of drawing a second one over it, and it joins `from` to `to`
+ * with a line unless one is already there. The joining line takes the bearing's role, so an answer bearing adds
+ * nothing to the pupil copy. Nothing is measured: the label stays empty until Measure is pressed.
+ */
+export function addBearing(e: Envelope, o: { from: string; to: string; role?: Role; label?: Label }): Envelope {
+  const n = structuredClone(e),
+    d = n.document;
+  requirePoint(d, o.from);
+  requirePoint(d, o.to);
+  if (o.from === o.to) throw Error("Choose two different points for a bearing.");
+  const role = o.role ?? "given";
+  const pointRole = (ref: string) => pointById(d, ref)!.role;
+  // A given bearing cannot reuse a north line that only the answers copy shows.
+  const usable = (x: Obj) => role === "answer" || x.role === "given";
+  const hasNorth = d.objects.some((x) => usable(x) && ((x.type === "north" && x.at === o.from) || (x.type === "bearing" && x.northLine && x.from === o.from)));
+  const joined = d.objects.some((x) => x.type === "segment" && !x.group && ((x.from === o.from && x.to === o.to) || (x.from === o.to && x.to === o.from)));
+  const lineRole: Role = role === "answer" || pointRole(o.from) === "answer" || pointRole(o.to) === "answer" ? "answer" : "given";
+  if (!joined) d.objects.push(segment(freshId(d, "s"), o.from, o.to, { role: lineRole }));
+  d.objects.push({ id: freshId(d, "bearing"), type: "bearing", from: o.from, to: o.to, northLine: !hasNorth, label: o.label ?? label(""), role: role === "given" && lineRole === "answer" ? "answer" : role });
+  return validate(n);
+}
+
 /** Writes the measured length of a segment (in a scale's units) into its label. */
 export function measureSegment(e: Envelope, sid: string, scale: { cm: number; per: number; unit: string } = { cm: 1, per: 1, unit: "cm" }): Envelope {
   const n = structuredClone(e),
@@ -1087,6 +1129,10 @@ function draw(e: Envelope, reserve?: Box) {
     if (o.type !== "region") continue;
     as(o.id, () => { if (o.pattern === "solid") shade(d, o, Wmm, Hmm, shades); else hatch(d, o, Wmm, Hmm, paths); });
   }
+  // Filled shapes, in the same grey and also under everything.
+  for (const o of objects)
+    if (o.type === "polygon" && o.fill)
+      as(o.id, () => shades.push(o.points.map((k, i) => { const q = P(byId.get(k)!); return `${i ? "L" : "M"}${f(q.x)} ${f(q.y)}`; }).join("") + "Z"));
 
   // 2. Lines, arcs and shapes.
   const incident = new Map<string, number[]>();
@@ -1106,7 +1152,14 @@ function draw(e: Envelope, reserve?: Box) {
           u = unit(sub(b, a));
         const s = sub(a, mul(u, o.extend[0])),
           t = add(b, mul(u, o.extend[1]));
-        line(P(s), P(t), STROKE, o.dash);
+        if (o.arrow) {
+          // The line runs a little way into each arrowhead, not to its tip (as on a north line).
+          const ps = P(s), pt = P(t), v = unit(sub(pt, ps)), into = 1.8 * 1.6 - 0.6;
+          const head = o.arrow === "both" || o.arrow === "start", tail = o.arrow === "both" || o.arrow === "end";
+          line(head ? add(ps, mul(v, into)) : ps, tail ? sub(pt, mul(v, into)) : pt, STROKE, o.dash);
+          if (head) arrowhead(ps, mul(v, -1), 1.8);
+          if (tail) arrowhead(pt, v, 1.8);
+        } else line(P(s), P(t), STROKE, o.dash);
         touch(o.from, b);
         touch(o.to, a);
         if (o.extend[0] > 0) touch(o.from, s);
@@ -1163,7 +1216,7 @@ function draw(e: Envelope, reserve?: Box) {
         break;
       }
       case "north":
-        north(P(byId.get(o.at)!), o.length * 10);
+        north(P(byId.get(o.at)!), o.length * 10, o.letterAt);
         touch(o.at, add(byId.get(o.at)!, { x: 0, y: 1 }));
         break;
       case "bearing": {
@@ -1213,12 +1266,14 @@ function draw(e: Envelope, reserve?: Box) {
       p2 = sub(back, side);
     paths.push({ d: `M${f(tip.x)} ${f(tip.y)}L${f(p1.x)} ${f(p1.y)}L${f(p2.x)} ${f(p2.y)}Z`, width: 0.1, dash: false, fill: true });
   }
-  function north(c: Vec, lmm: number) {
+  function north(c: Vec, lmm: number, letterAt?: "left" | "right") {
     const top = { x: c.x, y: c.y - lmm };
     // The line runs a little way into the arrowhead, not to its tip.
     line(c, { x: top.x, y: top.y + 1.8 * 1.6 - 0.6 }, STROKE);
     arrowhead(top, { x: 0, y: -1 }, 1.8);
-    placeText("N", top.x, top.y - 2.2, false, false);
+    if (!letterAt) placeText("N", top.x, top.y - 2.2, false, false);
+    // Beside the tip: clear of the arrowhead's half-width, level with its middle.
+    else placeText("N", top.x + (letterAt === "right" ? 1 : -1) * (1.9 + textWidth("N") / 2), top.y + 1.6 + FONT * 0.34, false, false);
   }
 
   // 3. Points and their labels.
@@ -1244,10 +1299,11 @@ function draw(e: Envelope, reserve?: Box) {
         { a: choices[0], gap: -1 },
       ).a;
     }
-    const w = textWidth(typeset(p.label.text), true);
+    const italic = !p.upright;
+    const w = textWidth(typeset(p.label.text), italic);
     const off = offsetFor(w, ang, p.mark === "cross" ? 2.1 : p.mark === "dot" ? 1.6 : 1.2);
-    placeText(p.label.text, c.x + off.dx, c.y + off.dy + FONT * 0.34, true, false);
-    texts[texts.length - 1].italic = true;
+    placeText(p.label.text, c.x + off.dx, c.y + off.dy + FONT * 0.34, italic, false);
+    texts[texts.length - 1].italic = italic;
     texts[texts.length - 1].part = p.id;
   }
 
@@ -1378,7 +1434,11 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
         o.role !== "given" ? [] : o.type === "north" && o.at === at ? [o.length * 10] : o.type === "bearing" && o.northLine && o.from === at ? [ownNorth(o)] : [],
       ),
     );
-  const named = (ref: string) => pointById(d, ref)?.label.text.trim() || ref;
+  // Only a point name pupils see is quoted: a name left as a pupil space is never shown in a note.
+  const named = (ref: string) => {
+    const l = pointById(d, ref)?.label;
+    return (l?.show === "show" && l.text.trim()) || "a point";
+  };
   const out: { id: string; what: string; arms: [number, number]; ownNorth?: boolean; north?: boolean }[] = [];
   // A size printed beside the angle ("64°", "070°") is given, not measured.
   const sized = (l: { text: string; show: string }) => l.show === "show" && /\d/.test(l.text);
@@ -1401,16 +1461,63 @@ export function measureArms(d: ConstructionDocument): { id: string; what: string
   return out.map((t) => ({ ...t, arms: t.arms.map((v) => Math.round(v * 10) / 10) as [number, number] }));
 }
 
-/** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure (rule N43). */
+/**
+ * Teacher words for lines too short to measure (audit GEO-24): what to do first, the levels after, and no rule codes or
+ * fractions of a millimetre.
+ */
+function shortLinesNote(what: string, arms: readonly [number, number], north = false): string | null {
+  const best = easiestLevel(arms, north);
+  if (best === "supported") return null;
+  const lengthen = north ? "Lengthen the north line or the line to the point" : "Lengthen its lines";
+  if (!best) return `${what}: the lines are too short to measure with a protractor. ${lengthen}: Exam level needs ${armRule("exam", north)}, Supported level ${armRule("supported", north)}.`;
+  if (best === "exam")
+    return `${what}: the lines are long enough for Exam level (Years 10 and 11), but short for Standard and Supported level. ${lengthen} to ${armRule("standard", north)} for Years 8 and 9, or ${armRule("supported", north)} for Year 7.`;
+  return `${what}: the lines are long enough for Exam and Standard level, but short for Supported level (Year 7). ${lengthen} to ${armRule("supported", north)} for Year 7.`;
+}
+/** Notes for given angles and bearings on an accurate drawing whose lines are too short to measure. */
 export const measureNotes = (e: Envelope): string[] =>
   measureArms(e.document).flatMap(({ id, what, arms, ownNorth, north }) => {
-    const note = armNote(what, arms, north),
+    const note = shortLinesNote(what, arms, north),
       o = objectById(e.document, id);
     // A bearing's own north line is drawn 15 to 24 mm long; a north line object sets its own length.
     const shortNorth = ownNorth && o?.type === "bearing" && arms[0] < NORTH_LINE_MIN_MM.supported && arms[0] <= arms[1];
     const at = o?.type === "bearing" ? pointById(e.document, o.from)?.label.text.trim() || o.from : "";
-    return !note ? [] : shortNorth ? `${note} Draw a north line object at ${at} instead of the bearing's own north line: 5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level.` : note;
+    return !note ? [] : shortNorth ? `${note} The bearing's own north line is short: add a north line at ${at} (5.5 cm for Supported, 4 cm for Standard, 3 cm for Exam level).` : note;
   });
+
+/**
+ * Where a printed length or angle disagrees with the true-size drawing (audit GEO-27): Edexcel prints "Diagram NOT
+ * accurately drawn" under such a diagram. Only labels pupils see are checked (a pupil space is never measured here, so
+ * no answer is shown), and only plain "7 cm", "7.5cm" or "64°" text. The editor offers the note; nothing changes until
+ * the teacher presses it.
+ */
+export function drawnMismatches(e: Envelope): string[] {
+  const d = e.document;
+  if (d.notAccurate) return [];
+  const out: string[] = [];
+  // Only a point name pupils see is quoted (a name left as a pupil space is never shown).
+  const name = (ref: string) => {
+    const l = pointById(d, ref)?.label;
+    return l?.show === "show" ? l.text.trim() : "";
+  };
+  for (const o of d.objects) {
+    if (o.role !== "given" || !("label" in o) || o.label.show !== "show") continue;
+    const t = o.label.text.trim();
+    if (o.type === "segment" && !o.group) {
+      const m = /^(\d+(?:\.\d+)?)\s*cm$/i.exec(t);
+      if (!m) continue;
+      const drawn = dist(requirePoint(d, o.from), requirePoint(d, o.to));
+      if (Math.abs(drawn - Number(m[1])) > 0.05) out.push(`${name(o.from) && name(o.to) ? `${name(o.from)}${name(o.to)}` : "A line"} is labelled ${t} but drawn ${round(drawn, 1)} cm long.`);
+    }
+    if (o.type === "angle" && o.style === "arc") {
+      const m = /^(\d+(?:\.\d+)?)\s*°$/.exec(t);
+      if (!m) continue;
+      const drawn = angleSpan(d, o).size;
+      if (Math.abs(drawn - Number(m[1])) > 0.5) out.push(`The angle at ${name(o.at) || "its vertex"} is labelled ${t} but drawn ${Math.round(drawn)}°.`);
+    }
+  }
+  return out;
+}
 
 /** Tests whether a point (in cm, y up) meets every rule of a region. */
 function regionTest(d: ConstructionDocument, o: Of<"region">) {

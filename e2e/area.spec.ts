@@ -35,14 +35,21 @@ test("types the answer for a pupil space in its options box, for the answers cop
   expect((await saved(page)).document.labels.find((l: Saved) => l.id === "e3").answer).toBe("");
 });
 
-test("the answers switch does not promise answers when no pupil space has one (GEO-29)", async ({ page }) => {
+test("the status line flags a pupil space with no saved answer, and Add one opens it (GEO-29)", async ({ page }) => {
   await boot(page, example("trapezium"));
+  const status = page.getByTestId("copy-status");
+  await expect(status).toHaveText(/Pupil copy.*1 pupil space \(0 with answers\)/);
+  const flag = page.locator(".md-copy-missing");
+  await expect(flag).toContainText("1 pupil space has no answer saved");
+  await expect(page.locator(".area-hit[data-missing-answer]")).toHaveCount(1);
+  await flag.getByRole("button", { name: "Add one" }).click();
+  await expect(page.locator(".md-options-box")).toBeVisible();
   await page.getByRole("checkbox", { name: /answers/i }).filter({ visible: true }).first().check();
-  await expect(page.locator(".answer-chip-note")).toHaveText("No answer is saved for the pupil space, so downloads match the pupil copy. Click it and type the answer.");
+  await expect(status).toHaveText(/Teacher copy.*answers showing/);
   await page.getByRole("checkbox", { name: /answers/i }).filter({ visible: true }).first().uncheck();
   await boot(page, example("trapezium", true));
-  await page.getByRole("checkbox", { name: /answers/i }).filter({ visible: true }).first().check();
-  await expect(page.locator(".answer-chip-note")).toHaveText("Downloads show the answers too.");
+  await expect(status).toHaveText(/1 pupil space \(1 with answer\)/);
+  await expect(flag).toHaveCount(0);
 });
 
 test("What pupils see: double-click for a pupil space, leave every label out, and clear the spaces", async ({ page }) => {

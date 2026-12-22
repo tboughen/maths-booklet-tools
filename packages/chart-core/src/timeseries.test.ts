@@ -215,3 +215,35 @@ describe("time series graphs", () => {
     expect(answer).toEqual(pupil);
   });
 });
+
+describe("exam time series options", () => {
+  it("prints a deliberately uneven scale in place of the even numbers, with a note", () => {
+    const e = times(undefined, (s) => void (s.wrongScale = ["0", "10", "20", "40", "60", "100", "150"]));
+    const g = timeseriesLayout(e);
+    expect(g.issues).toEqual([]);
+    expect(g.notes.some((x) => x.includes("deliberately wrong"))).toBe(true);
+    const svg = renderSvg(e);
+    expect(svg).toContain(">150<");
+    expect(svg).not.toContain(">50<");
+    // Values stay on the even scale.
+    expect(g.points[0]!.y).toBeCloseTo(timeseriesLayout(times()).points[0]!.y, 9);
+    const bad = timeseriesLayout(times(undefined, (s) => void (s.wrongScale = ["0", "5"])));
+    expect(bad.issues).toEqual(["The deliberately wrong scale needs 7 numbers, one for each vertical axis number from the bottom (it has 2)."]);
+  });
+
+  it("can leave out the tick marks under the times", () => {
+    const ticks = (svg: string) => (svg.match(/v1\.2/g) ?? []).length;
+    const plain = renderSvg(times());
+    const none = renderSvg(times(undefined, (s) => void (s.timeTicks = false)));
+    expect(ticks(plain) - ticks(none)).toBe(4);
+    expect(none).toContain("h-1.2");
+  });
+});
+
+it("the connector sets and removes a time series' wrong scale", async () => {
+  const e = io.create({ spec: { kind: "timeseries", presentation: { timeseries: { wrongScale: ["0", "10", "20", "40", "60", "100", "150"], timeTicks: false } } } });
+  expect(e.document.timeseries?.wrongScale).toHaveLength(7);
+  expect(e.document.timeseries?.timeTicks).toBe(false);
+  const r = await io.revise({ envelope: e, baseHash: await io.hash(e), operations: [{ op: "set_presentation", presentation: { timeseries: { wrongScale: null } } }] });
+  expect(r.document.timeseries && "wrongScale" in r.document.timeseries).toBe(false);
+});

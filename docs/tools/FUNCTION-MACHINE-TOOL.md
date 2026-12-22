@@ -19,6 +19,10 @@ worksheets and booklets, and embedded in worked solutions through `validate` and
   `steps`, an `end` ("output" by default) and a `direction`: `right` as printed, or `left` (arrows right to left).
 - Each step is `{ op, out }`: the operation in the box and the value on the arrow after it. `out` is null when
   nothing is printed there, and is always null on the last box (the end follows it).
+- `sign` (optional, on a step: `+`, `−`, `×` or `÷`; added 22 December 2026 for June 2022): when the box's
+  operation is not printed (a blank, or a hidden answer on the pupil copy), the box prints the sign and a dotted
+  blank for its number, "× ……". The answers copy prints the saved operation as usual. Connector: `{text, hidden?,
+  sign}` in `ops`, and `sign` on `set_item` for a box (`none` removes it).
 - Every printed item is `{ text, show }`, at most 16 characters. Empty text is a pupil blank: a dotted line, or an
   empty box with a dotted line for an operation, as on the paper. A hidden item is a saved answer: pupils see the
   blank and the answers copy prints it in dark pink. An answer takes the room of its blank or its text, whichever

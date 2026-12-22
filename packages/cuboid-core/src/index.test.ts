@@ -224,4 +224,17 @@ describe("edge lengths typed with the cuboid's unit (audit GEO-15)", () => {
     expect(() => setDimension(m, "height", "3 cm")).toThrow("measured in m");
     expect(setCubeSide(s, "1 cm").cubeSideCm).toBe(setCubeSide(s, "1").cubeSideCm);
   });
+
+  it("puts the height label beside the right-hand upright edge when asked, and leaves other cuboids unchanged", () => {
+    const e = create();
+    e.document.shapes[0].arrows = false;
+    const plain = renderSvg(e);
+    const heightX = () => layout(validate(e)).targets.find((x) => x.key === "height")!.x;
+    const left = heightX();
+    e.document.shapes[0].heightSide = "right";
+    expect(heightX()).toBeGreaterThan(left + 20);
+    expect(renderSvg(e)).not.toBe(plain);
+    delete e.document.shapes[0].heightSide;
+    expect(renderSvg(e)).toBe(plain);
+  });
 });

@@ -104,6 +104,9 @@ export const documentSchema = z
     scale: scaleSchema.nullable(),
     /** "Diagram accurately drawn", "Diagram NOT accurately drawn" or nothing. */
     accuracy: z.enum(["none", "accurate", "not-accurate"]),
+    /** Prints the accuracy note inside the map, left-aligned on its baseline at (x, y) cm, as N17 2F Q9 does.
+     * Absent puts it under the map on the right. */
+    accuracyAt: xy.optional(),
     /** Plain crosses (0.5 pt) or bold place crosses (1.25 pt), both as measured on Edexcel maps. */
     crosses: z.enum(["plain", "bold"]),
   })
@@ -478,7 +481,12 @@ export function layout(e: Envelope, view: View = "pupil") {
       width = Math.max(width, wording ? left + blockW + MARGIN : 0, left + (scaleNow.bar ? scaleNow.bar.count * 10 + 14 : 0) + MARGIN);
     }
   }
-  if (d.accuracy !== "none") {
+  if (d.accuracy !== "none" && d.accuracyAt) {
+    const t = d.accuracy === "accurate" ? ACCURATE : NOT_ACCURATE,
+      [ax, ay] = d.accuracyAt;
+    if (ax < 0 || ay < 0 || ax * 10 + textWidth(t) > F.width + 0.01 || ay > d.drawing.height) issues.push("The accuracy note runs outside the map. Move it inside, or put it under the map.");
+    texts.push({ text: t, x: F.x + ax * 10, y: F.y + F.height - ay * 10, italic: false, anchor: "start", answer: false });
+  } else if (d.accuracy !== "none") {
     const t = d.accuracy === "accurate" ? ACCURATE : NOT_ACCURATE,
       w = textWidth(t);
     const right = Math.max(F.x + F.width, F.x + w);
@@ -551,6 +559,16 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     for (let y = 0; y <= F.height + 1e-6; y += 10) lines.push(`M${n(F.x)} ${n(F.y + F.height - y)}H${n(F.x + F.width)}`);
     out.push(`<path d="${lines.join("")}" fill="none" stroke="#9a9a9a" stroke-width="0.2"/>`);
   }
+  // A thin white edge keeps each cross readable on the grid. It goes under the map's lines, so a road or line that
+  // ends at a place runs right into its cross, as on Edexcel maps (an edge drawn over them cut about 1.5 mm off a line
+  // along a cross's arm). On grey shading Edexcel prints the cross plain (Jun 2025 2H Q4), so a shaded map has none.
+  const bold = d.crosses === "bold";
+  const crossPath = (m: { x: number; y: number }) => {
+    const s = bold ? 1.35 : 1.1;
+    return `M${n(m.x - s)} ${n(m.y - s)}L${n(m.x + s)} ${n(m.y + s)}M${n(m.x - s)} ${n(m.y + s)}L${n(m.x + s)} ${n(m.y - s)}`;
+  };
+  if (!g.shades.length && d.drawing.grid === "cm")
+    for (const m of g.marks) if (m.mark !== "dot") out.push(`<path d="${crossPath(m)}" stroke="white" stroke-width="${bold ? 1.1 : 0.9}" stroke-linecap="round"/>`);
   const clip = clipName(e);
   out.push(`<defs><clipPath id="${clip}"><rect x="${n(F.x)}" y="${n(F.y)}" width="${n(F.width)}" height="${n(F.height)}"/></clipPath></defs>`);
   if (g.featurePaths.length) {
@@ -570,16 +588,9 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   out.push(`</g>`);
   for (const p of g.lines) out.push(`<path d="${p.d}" fill="none" stroke="${ink(p.answer)}" stroke-width="${n(p.width)}"${p.dash ? ` stroke-dasharray="${p.dash}" stroke-linecap="round"` : ""}/>`);
   for (const b of g.boxes) out.push(`<rect x="${n(b.x)}" y="${n(b.y)}" width="${n(b.width)}" height="${n(b.height)}" fill="none" stroke="black" stroke-width="0.25"/>`);
-  const bold = d.crosses === "bold";
   for (const m of g.marks) {
     if (m.mark === "dot") out.push(`<circle cx="${n(m.x)}" cy="${n(m.y)}" r="0.6" fill="${ink(m.answer)}"/>`);
-    else {
-      const s = bold ? 1.35 : 1.1;
-      const path = `M${n(m.x - s)} ${n(m.y - s)}L${n(m.x + s)} ${n(m.y + s)}M${n(m.x - s)} ${n(m.y + s)}L${n(m.x + s)} ${n(m.y - s)}`;
-      // A thin white edge keeps the cross readable on hatching, a grid or a coastline. On grey shading Edexcel prints
-      // the cross plain (Jun 2025 2H Q4), so a map with a shaded region leaves the edge off.
-      out.push(`${g.shades.length ? "" : `<path d="${path}" stroke="white" stroke-width="${bold ? 1.1 : 0.9}" stroke-linecap="round"/>`}<path d="${path}" stroke="${ink(m.answer)}" stroke-width="${bold ? 0.44 : 0.25}" stroke-linecap="round"/>`);
-    }
+    else out.push(`<path d="${crossPath(m)}" stroke="${ink(m.answer)}" stroke-width="${bold ? 0.44 : 0.25}" stroke-linecap="round"/>`);
   }
   for (const t of g.texts)
     out.push(
@@ -614,7 +625,10 @@ export function decodeLinkHash(hashText: string): Envelope {
   }
 }
 
-/** The starting map: the island example's outline with two villages, ready to edit. */
+/**
+ * The starting map: the island example's outline with two villages, ready to edit. The north lines are 3 cm, the Exam
+ * level minimum for measuring a bearing (NORTH_LINE_MIN_MM), so a bearing added from either village can be measured.
+ */
 export function create(): Envelope {
   const e = blank(14, 10);
   const d = e.document;
@@ -622,7 +636,7 @@ export function create(): Envelope {
     feature("island", "island", [[1.5, 5], [3, 8.5], [6.5, 9.2], [10, 8.6], [12.4, 6.2], [12, 2.6], [8.5, 1.2], [4, 1.4]], { seed: 731 }),
   );
   d.drawing.points.push(cn.newPoint("A", 4.5, 6.5), cn.newPoint("B", 9, 3.5));
-  d.drawing.objects.push({ id: "nA", type: "north", at: "A", length: 2, role: "given" }, { id: "nB", type: "north", at: "B", length: 2, role: "given" });
+  d.drawing.objects.push({ id: "nA", type: "north", at: "A", length: 3, role: "given" }, { id: "nB", type: "north", at: "B", length: 3, role: "given" });
   d.scale = scale("1 km");
   d.crosses = "bold";
   return validate(e);

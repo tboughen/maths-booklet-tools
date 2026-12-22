@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apply, defaultEnvelope, evaluate, rangeColumns, renderSvg, warnings } from "./interchange";
 import { equationText } from "./svg";
-import { curvePathData, equationProblem } from "./families";
+import { curvePathData, equationFamily, equationProblem } from "./families";
 
 const withEquation = (equation: object, columns = rangeColumns("-3", "3", "1"), curve = true) => {
   const e = defaultEnvelope();
@@ -25,7 +25,10 @@ describe("cubic, reciprocal and exponential tables (U84)", () => {
     expect(() => withEquation({ a: "0", b: "0", c: "0", exponential: { coefficient: "1", base: "2" } }, rangeColumns("0", "2", "1/2"))).toThrow(/whole-number x/);
     expect(equationProblem({ a: "1", b: "0", c: "0", reciprocal: "2" })).toMatch(/only k\/x and a constant/);
     expect(equationProblem({ a: "0", b: "0", c: "0", exponential: { coefficient: "1", base: "1" } })).toMatch(/other than 1/);
-    expect(equationProblem({ a: "0", b: "0", c: "0" })).toMatch(/nonzero coefficient a/);
+    // Straight lines and constants are allowed (ALG-01), drawn as one ruled line.
+    expect(equationProblem({ a: "0", b: "0", c: "0" })).toBeNull();
+    expect(equationFamily({ a: "0", b: "2", c: "1" })).toBe("linear");
+    expect(curvePathData({ a: "0", b: "2", c: "1" }, -2, 3, (x) => x, (y) => -y, { min: -5, max: 10 })).toBe("M-2 3L3 -7");
   });
 
   it("prints exam notation", () => {

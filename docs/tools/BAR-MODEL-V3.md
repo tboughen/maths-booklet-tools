@@ -14,16 +14,25 @@ Each bar stores `id`, `name:{text,state}`, exact nonnegative `offset`, and parts
 Each part stores `id`, positive exact `weight`, `labels:{inside,above?,below?}`
 and one semantic `fill:none|neutral|blue|green|amber`. Every label is
 `{text,state:value|blank|question|line|hidden}`. All five states retain entered
-text; only value prints it. Question prints `?`; line prints an answer space.
+text; only value prints it on the pupil copy. The answers copy (Show answers, answer
+downloads, outputView answer) prints the saved text of every hidden label and of every
+pupil space (blank, question, line) that keeps an answer, in the answer colour; pupil
+spaces with nothing saved stay as they are. Question prints `?`; line prints an answer space.
 Choosing a label position never moves or copies content. Bulk assignment is one
 literal edit, with no continuing linkage or calculation.
 
 An annotation has `id`, `scope`, `label`, `decoration:none|brace|dimension` and
 `placement:above|below|inside|between`. Scope is either `{kind:"whole",barId}`
 (follows the current whole bar) or `{kind:"range",from,to}` (fixed endpoint IDs).
-Endpoints are `{barId,partId,edge:"start"|"end"}`. Between-bar annotations derive
-their gap from adjacent endpoint bars. Reordering or removing bars never silently
-selects another gap or boundary. Inside whole labels must fit a continuous interval
+An endpoint is either a section edge `{barId,partId,edge:"start"|"end"}`, which stays
+with that section, or a bar end `{barId,edge:"bar-start"|"bar-end"}`, which follows the
+whole bar as sections are added or removed (22 Dec 2026, NUM-01; no backwards
+compatibility needed, Tim). The comparison starter, Type the maths and the comparison
+examples (BM03, BM06, R2-P, R2-C) anchor their difference to the two bar ends, so it
+stays right when a teacher adds a section. A range whose bar ends would meet or cross is
+refused in teacher words. Between-bar annotations derive their gap from adjacent endpoint
+bars. Reordering or removing bars never silently selects another gap or boundary, and
+section-edge anchors never reattach. Inside whole labels must fit a continuous interval
 without meeting any divider; the editor keeps an invalid draft and offers outside
 placement. Above/below annotations use deterministic first-fit lanes.
 
@@ -94,3 +103,16 @@ Examples live in `packages/bar-model-core/src/examples.json`; `docs/bar-model-ex
 holds the lesson sources. Reproduce native output with
 `node scripts/bar-model-v3-review.mjs NEW_OUTPUT_DIRECTORY`; use `--write-examples` only for
 deliberate website asset refreshes.
+
+## Type the maths (editor)
+
+The editor's first card reads teacher notation in the browser (`describe.ts`, no AI):
+`share £60 in the ratio 3:2` (one bar, shares braced above, total below), `3/8 of 48`
+(8 parts, 3 shaded, whole above, empty answer line under the shaded parts),
+`5 vs 3, difference 16` or `Mia 3 Jack 1 difference 16` (two bars, a difference between
+the bar ends), `A : B = 2 : 7, B is 35`, and linear equations such as `x + 7 = 19`,
+`3x + 5 = 26` or `4x + 3 = 2x + 11` (letter parts, total above; two sides as two bars of
+one length). Chips show how it was read. It draws structure and labels only, as one
+undoable step. The only route to a worked value is the pink, teacher-only "Make each part
+a pupil space" (or "Add an answer line for x") button: it saves the value as an answer line
+that keeps the answer, keeps labels the teacher typed, and is one Undo step.

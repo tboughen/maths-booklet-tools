@@ -6,12 +6,15 @@ import {
   MAX_AXIS_TITLE_LENGTH,
   cloneDefaultDocument,
   getBounds,
+  isFineMm,
+  isSquareMm,
   isUnitsPerSquare,
   pointInBounds,
   visibleStraightPoints,
 } from "./diagram";
 import {
   LABEL_SIDES,
+  MAX_LABEL_EVERY,
   MAX_LABEL_TEXT_LENGTH,
   OBJECT_NAME_PATTERN,
   coordinatesPrintable,
@@ -26,9 +29,10 @@ import {
   pointsForEquation,
   equationForObject,
 } from "./equations";
-import type { AxisConfig, DiagramDocumentV1, FunctionEquation, GraphObject, StraightObject } from "./types";
+import type { AxisConfig, DiagramDocumentV1, FunctionEquation, FunctionTerm, GraphObject, GraphText, StraightObject } from "./types";
 import { POLYGON_MAX_VERTICES, POLYGON_MIN_VERTICES, formatVertices, polygonInBounds, polygonProblem } from "./polygon";
 import { gradientTriangleProblem } from "./gradient-triangle";
+import { plainText } from "./rich-text";
 import { axesCrossing, circleVisible, curveProblem, curveVisible, readingLegs, readingVisible } from "./curve";
 import { stripObjects, tangentObject } from "./working";
 import { formatFunction, functionProblem, functionVisible } from "./function";
@@ -94,13 +98,42 @@ const nameInput = z
   .describe(
     "Exam-style name printed beside the object: a capital letter, optional prime and optional subscript number (A, B, P′, L, L1, L2). Lines print bold (L₁), points italic beside their cross (A).",
   );
+const nameStyleSchema = z.enum(["bold", "italic", "upright"]);
+const MAX_TEXTS = 20;
+export const MAX_CAPTION_LENGTH = 120;
+const oneLine = (max: number) =>
+  z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((t) => t.trim() === t, "Text cannot start or end with a space.")
+    .refine((t) => ![...t].some((c) => c.charCodeAt(0) < 32), "Text must be one line.");
+const textStyleSchema = z.enum(["italic", "bold"]);
+const originPositionSchema = z
+  .enum(["below-left", "below-right", "above-left", "above-right"])
+  .describe("Origin mark beside the crossing; default Edexcel placement.");
+const squareMmSchema = z
+  .number()
+  .refine(isSquareMm, "Use a square of 4 to 20 mm, to 0.1 mm.")
+  .describe("Grid square in mm, default 10.");
+const fineMmSchema = z
+  .number()
+  .positive()
+  .describe("Fine grid pitch in mm (grid 5mm or 2mm), such as 2 with squareMm 20; must split the square into 2 to 10 parts.");
+const gridWeightsSchema = z
+  .union([z.literal(1), z.literal(2)])
+  .describe("Fine grid line weights: 2 fine + heavy square lines; 1 all one weight (plain 5 mm grid). Default 3.");
+const halosSchema = z
+  .literal(false)
+  .describe("false: no white boxes or outlines behind text.");
+const captionSchema = oneLine(MAX_CAPTION_LENGTH).describe("One line under the graph.");
 const answerOnlyInput = z
   .boolean()
   .optional()
   .describe(
     "true makes this a hidden answer: drawn in the answer colour only on the answers copy (outputView answer, or a worksheet's answers view); the pupil copy stays blank for the pupil to draw. Use for the line or shape a pupil is asked to draw.",
   );
-const functionInput = z
+const functionTermInput = z
   .discriminatedUnion("family", [
     z.object({ family: z.literal("polynomial"), cubic: numeric.optional(), a: numeric.optional(), b: numeric.optional(), c: numeric.optional() }).strict(),
     z.object({ family: z.literal("reciprocal"), k: numeric, c: numeric.optional() }).strict(),
@@ -111,16 +144,32 @@ const functionInput = z
       .describe("y = amplitude fn(multiplier x + shift) + c, x in degrees."),
   ])
   .describe("polynomial y = cubic x³ + a x² + b x + c; reciprocal y = k/x + c; exponential y = coefficient × baseˣ + c; omitted terms are 0 (amplitude, multiplier and coefficient 1).");
-const functionSaved = z.discriminatedUnion("family", [
+const functionInput = z.discriminatedUnion("family", [
+  ...functionTermInput.options,
+  z
+    .object({ family: z.literal("sum"), terms: z.array(functionTermInput).min(2).max(4) })
+    .strict()
+    .describe("y = the sum of 2 to 4 terms, such as x² + 1/x; a polynomial term may be linear."),
+]);
+const functionTermSaved = z.discriminatedUnion("family", [
   z.object({ family: z.literal("polynomial"), a: finite, b: finite, c: finite, cubic: finite.optional() }).strict(),
   z.object({ family: z.literal("reciprocal"), k: finite, c: finite }).strict(),
   z.object({ family: z.literal("exponential"), coefficient: finite, base: finite, c: finite }).strict(),
   z.object({ family: z.literal("trig"), fn: z.enum(["sin", "cos", "tan"]), amplitude: finite, multiplier: finite, shift: finite, c: finite }).strict(),
 ]);
+const functionSaved = z.discriminatedUnion("family", [
+  ...functionTermSaved.options,
+  z.object({ family: z.literal("sum"), terms: z.array(functionTermSaved).min(2).max(4) }).strict(),
+]);
 const titleSchema = z
   .string()
   .max(MAX_AXIS_TITLE_LENGTH)
-  .refine((t) => t.trim().length > 0 && t.trim() === t && ![...t].some((c) => c.charCodeAt(0) < 32), "Use a short single-line title without leading or trailing spaces.");
+  .refine(
+    (t) => t.split("\n").length <= 3 && t.split("\n").every((line) => line.trim().length > 0 && line.trim() === line && ![...line].some((c) => c.charCodeAt(0) < 32)),
+    "Use a short title of up to 3 lines (\\n between lines) without leading or trailing spaces.",
+  );
+const MAX_AXIS_NUMBERS = 30;
+const MAX_AXIS_NUMBER_TEXT = 12;
 export const axisSchema = z
   .object({
     negativeSquares: z.number().int().nonnegative(),
@@ -140,9 +189,10 @@ export const axisSchema = z
       .number()
       .int()
       .min(1)
-      .max(10)
+      .max(MAX_LABEL_EVERY)
       .optional()
       .describe("Number every nth 1 cm line from the origin. Omit for every line (every second line at 0.5 a square)."),
+    numbersHidden: z.literal(true).optional(),
     format: z
       .enum(["number", "time"])
       .optional()
@@ -154,11 +204,17 @@ export const axisSchema = z
       .describe("Italic letter at the arrow, such as t."),
     title: titleSchema
       .optional()
-      .describe("Axis title in words with its unit in brackets, such as \"Distance from home (km)\" or \"Time of day\". Replaces the italic x or y."),
+      .describe("Axis title in words with its unit in brackets, such as \"Distance from home (km)\". Replaces the italic x or y. \\n breaks the line (\"Frequency\\ndensity\"); *t* prints t italic (\"Time (*t* seconds)\")."),
     titleAbove: z
       .literal(true)
       .optional()
       .describe("y only: print the title above the axis (Edexcel style), so the graph stays narrow beside a table."),
+    numbers: z
+      .array(z.object({ at: finite, text: oneLine(MAX_AXIS_NUMBER_TEXT).optional() }).strict())
+      .min(1)
+      .max(MAX_AXIS_NUMBERS)
+      .optional()
+      .describe("Chosen numbers in place of the automatic ones: each {at: value on the axis, text?: printed instead of the value}."),
   })
   .strict();
 const gridSchema = z
@@ -202,6 +258,19 @@ const gradientTriangleInput = z
   .strict()
   .optional()
   .describe("A right-angled gradient triangle drawn with dashed legs between the line and a horizontal and vertical leg. Not for vertical or horizontal lines.");
+const textInput = z
+  .object({
+    at: inputCoordinate,
+    text: oneLine(MAX_LABEL_TEXT_LENGTH),
+    side: labelSideSchema.optional().describe("Omit to centre on at."),
+    style: textStyleSchema.optional(),
+    answerOnly: z.boolean().optional(),
+  })
+  .strict();
+const textsInput = z.array(textInput).max(MAX_TEXTS).describe("Free text, such as a curve's label. *x* italic, **B** bold.");
+const textSaved = z
+  .object({ at: coordinate, text: oneLine(MAX_LABEL_TEXT_LENGTH), side: labelSideSchema.optional(), style: textStyleSchema.optional(), answerOnly: z.literal(true).optional() })
+  .strict();
 const linesSchema = z
   .enum(LINE_WEIGHTS)
   .describe("normal (default) or bold: bold makes the axes and everything plotted 1.5 times as heavy; the grid keeps its weight.");
@@ -232,6 +301,10 @@ const axesSchema = z
       c.addIssue({ code: "custom", path: ["x", "titleAbove"], message: "Only the y-axis title can print above its axis." });
     if (axes.y.titleAbove && !axes.y.title)
       c.addIssue({ code: "custom", path: ["y", "titleAbove"], message: "Give the y-axis a title to print above it." });
+    for (const key of ["x", "y"] as const) {
+      const problem = axisNumbersProblem(axes[key]);
+      if (problem) c.addIssue({ code: "custom", path: [key, "numbers"], message: problem });
+    }
   });
 export const equationSchema = z.discriminatedUnion("kind", [
   z
@@ -253,7 +326,8 @@ const straightInput = {
       "Print the equation on the diagram only when the user explicitly asks to show or label it. Plotting an equation alone does not request a printed label. Default false.",
     ),
   equationLabelPosition: inputCoordinate.optional(),
-  name: nameInput.optional(),
+  nameStyle: nameStyleSchema.optional(),
+      name: nameInput.optional(),
   namePosition: inputCoordinate
     .optional()
     .describe("Centre of the printed name in graph coordinates. Omit to place it automatically."),
@@ -297,6 +371,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
         .max(POLYGON_MAX_VERTICES)
         .describe("3 to 12 corners in order, such as a triangle (1, 1), (4, 1), (1, 3). The shape closes itself."),
       shaded: z.boolean().optional().describe("true shades the shape grey. Default unshaded."),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate
         .optional()
@@ -309,6 +384,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       id: identifier.optional(),
       kind: z.literal("point"),
       position: inputCoordinate,
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate
         .optional()
@@ -318,6 +394,9 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
         .describe(
           'Print the coordinates after the name, as A(2, 3): "show" prints them; "blank" leaves ( ……… , ……… ) for pupils to write ("write down the coordinates of A") and prints them only on the answers copy. Omit for none.',
         ),
+      nameSide: labelSideSchema.optional(),
+      coordinatesSide: labelSideSchema.optional().describe("Coordinates apart from the name, on this side."),
+      marker: z.literal("none").optional().describe("none: no cross, only the name (a named grid point)."),
       answerOnly: answerOnlyInput,
     })
     .strict(),
@@ -347,6 +426,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       points: z.array(inputCoordinate).min(2).max(MAX_CURVE_POINTS).describe("2 to 40 points in order."),
       smooth: z.boolean().optional().describe("Smooth through every point; omitted joins with straight pieces."),
       strokeStyle: z.enum(["solid", "dashed"]).optional(),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -371,6 +451,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       from: numeric.optional().describe("Start x; omitted is the grid's left edge."),
       to: numeric.optional(),
       strokeStyle: z.enum(["solid", "dashed"]).optional(),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -384,6 +465,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       centre: inputCoordinate,
       radius: numeric,
       strokeStyle: z.enum(["solid", "dashed"]).optional(),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -422,6 +504,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
       of: identifier.describe("An earlier polygon's id."),
       transformation: transformationSchema,
       shaded: z.boolean().optional(),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional(),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -447,6 +530,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
         .boolean()
         .default(true)
         .describe("Draw each boundary line across the grid. Set false when the lines are already separate line objects."),
+      nameStyle: nameStyleSchema.optional(),
       name: nameInput.optional().describe("Region name printed upright in the middle of the region, usually R."),
       namePosition: inputCoordinate.optional(),
       answerOnly: answerOnlyInput,
@@ -462,10 +546,21 @@ export const graphSpecSchema = z
     axesHidden: axesHiddenSchema.optional(),
     originLabel: originLabelSchema.optional(),
     lines: linesSchema.optional(),
+    originPosition: originPositionSchema.optional(),
+    squareMm: squareMmSchema.optional(),
+    fineMm: fineMmSchema.optional(),
+    gridWeights: gridWeightsSchema.optional(),
+    halos: halosSchema.optional(),
+    texts: textsInput.optional(),
+    caption: captionSchema.optional(),
     objects: z.array(objectInputSchema).max(50),
   })
   .strict()
-  .refine((spec) => !(spec.axesHidden && spec.grid === "none"), { message: NO_AXES_ON_SKETCH, path: ["axesHidden"] });
+  .refine((spec) => !(spec.axesHidden && spec.grid === "none"), { message: NO_AXES_ON_SKETCH, path: ["axesHidden"] })
+  .superRefine((spec, c) => {
+    const problem = fineGridProblem(spec);
+    if (problem) c.addIssue({ code: "custom", path: ["fineMm"], message: problem });
+  });
 const objectSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -474,6 +569,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       vertices: z.array(coordinate).min(POLYGON_MIN_VERTICES).max(POLYGON_MAX_VERTICES),
       shaded: z.literal(true).optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -484,8 +580,12 @@ const objectSchema = z.discriminatedUnion("kind", [
       kind: z.literal("point"),
       position: coordinate,
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       coordinates: coordinatesSchema.optional(),
+      nameSide: labelSideSchema.optional(),
+      coordinatesSide: labelSideSchema.optional(),
+      marker: z.literal("none").optional(),
       answerOnly: z.literal(true).optional(),
     })
     .strict(),
@@ -500,6 +600,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       equationVisible: z.boolean(),
       equationLabelPosition: coordinate.optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
       labels: z
@@ -519,6 +620,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       shade: z.enum(["wanted", "unwanted"]),
       boundaries: z.boolean(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -531,6 +633,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       smooth: z.literal(true).optional(),
       strokeStyle: z.literal("dashed").optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -544,6 +647,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       to: finite.optional(),
       strokeStyle: z.literal("dashed").optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -556,6 +660,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       radius: finite.positive(),
       strokeStyle: z.literal("dashed").optional(),
       name: nameSchema.optional(),
+      nameStyle: nameStyleSchema.optional(),
       namePosition: coordinate.optional(),
       answerOnly: z.literal(true).optional(),
     })
@@ -580,10 +685,19 @@ const documentSchema = z
     axesHidden: z.literal(true).optional(),
     originLabel: originLabelSchema.optional(),
     lines: z.literal("bold").optional(),
+    originPosition: originPositionSchema.optional(),
+    squareMm: squareMmSchema.optional(),
+    fineMm: fineMmSchema.optional(),
+    gridWeights: gridWeightsSchema.optional(),
+    halos: z.literal(false).optional(),
+    texts: z.array(textSaved).min(1).max(MAX_TEXTS).optional(),
+    caption: captionSchema.optional(),
   })
   .strict()
   .superRefine((d, c) => {
     if (d.axesHidden && d.grid === "none") c.addIssue({ code: "custom", path: ["axesHidden"], message: NO_AXES_ON_SKETCH });
+    const fineProblem = fineGridProblem(d);
+    if (fineProblem) c.addIssue({ code: "custom", path: ["fineMm"], message: fineProblem });
     const ids = new Set<string>();
     for (const o of d.objects) {
       if (ids.has(o.id))
@@ -742,6 +856,7 @@ function makeObjects(
     rays: input.rays,
   });
   if (input.namePosition) objects[0].namePosition = input.namePosition;
+  if (input.nameStyle) objects[0].nameStyle = input.nameStyle;
   return objects;
 }
 function makeObject(
@@ -754,9 +869,19 @@ function makeObject(
     ...("name" in input && input.name ? { name: input.name } : {}),
     ...("namePosition" in input && input.namePosition ? { namePosition: input.namePosition } : {}),
     ...(input.answerOnly ? { answerOnly: true as const } : {}),
+    ...("nameStyle" in input && input.nameStyle ? { nameStyle: input.nameStyle } : {}),
   };
   if (input.kind === "point")
-    return { id, kind: "point", position: input.position, ...named, ...(input.coordinates ? { coordinates: input.coordinates } : {}) };
+    return {
+      id,
+      kind: "point",
+      position: input.position,
+      ...named,
+      ...(input.coordinates ? { coordinates: input.coordinates } : {}),
+      ...(input.nameSide ? { nameSide: input.nameSide } : {}),
+      ...(input.coordinatesSide ? { coordinatesSide: input.coordinatesSide } : {}),
+      ...(input.marker ? { marker: input.marker } : {}),
+    };
   if (input.kind === "polygon")
     return {
       id,
@@ -854,6 +979,15 @@ function makeObject(
     ...(input.arrow ? { arrow: input.arrow } : {}),
   };
 }
+function savedText(t: z.output<typeof textInput>): GraphText {
+  return {
+    at: { x: t.at.x, y: t.at.y },
+    text: t.text,
+    ...(t.side ? { side: t.side } : {}),
+    ...(t.style ? { style: t.style } : {}),
+    ...(t.answerOnly ? { answerOnly: true as const } : {}),
+  };
+}
 export function createGraph(value: unknown): GraphEnvelope {
   const input = parse(graphSpecSchema, value);
   const document = cloneDefaultDocument();
@@ -862,6 +996,13 @@ export function createGraph(value: unknown): GraphEnvelope {
   if (input.axesHidden) document.axesHidden = true;
   if (input.originLabel === "0") document.originLabel = "0";
   if (input.lines === "bold") document.lines = "bold";
+  if (input.originPosition) document.originPosition = input.originPosition;
+  if (input.squareMm !== undefined && input.squareMm !== 10) document.squareMm = input.squareMm;
+  if (input.halos === false) document.halos = false;
+  if (input.fineMm !== undefined) document.fineMm = input.fineMm;
+  if (input.gridWeights !== undefined) document.gridWeights = input.gridWeights;
+  if (input.texts?.length) document.texts = input.texts.map(savedText);
+  if (input.caption) document.caption = input.caption;
   document.styleProfile = "portable-v1";
   // One at a time, so an image can refer to a shape made before it.
   document.objects = [];
@@ -886,8 +1027,15 @@ const operationSchema = z.discriminatedUnion("op", [
       grid: gridSchema.optional(),
       axesHidden: z.boolean().optional().describe("true: a plain grid with no axes; false: draw the axes."),
       originLabel: originLabelSchema.optional(),
+      originPosition: originPositionSchema.nullable().optional(),
+      squareMm: squareMmSchema.nullable().optional(),
+      halos: z.boolean().optional(),
+      fineMm: fineMmSchema.nullable().optional(),
+      gridWeights: gridWeightsSchema.nullable().optional(),
     })
     .strict(),
+  z.object({ op: z.literal("set_texts"), texts: textsInput }).strict(),
+  z.object({ op: z.literal("set_caption"), caption: captionSchema.nullable() }).strict(),
   z
     .object({
       op: z.literal("set_name"),
@@ -912,6 +1060,31 @@ export const revisionSchema = z
     operations: z.array(operationSchema).max(100),
   })
   .strict();
+/** fineMm needs a fine grid and must split the square into 2 to 10 parts; gridWeights needs a fine grid. */
+export function fineGridProblem(d: Pick<DiagramDocumentV1, "grid" | "squareMm" | "fineMm" | "gridWeights">): string | null {
+  const fine = d.grid === "5mm" || d.grid === "2mm";
+  if (d.fineMm !== undefined) {
+    if (!fine) return "fineMm needs grid 5mm or 2mm.";
+    if (!isFineMm(d.fineMm, d.squareMm ?? 10)) return `Use a fineMm that splits the ${d.squareMm ?? 10} mm square into 2 to 10 equal parts, such as ${(d.squareMm ?? 10) / 5}.`;
+  }
+  if (d.gridWeights !== undefined && !fine) return "gridWeights needs grid 5mm or 2mm.";
+  return null;
+}
+/** Chosen axis numbers must sit on the axis, once each, and not on an axis with numbers hidden. */
+export function axisNumbersProblem(a: AxisConfig): string | null {
+  if (!a.numbers) return null;
+  if (a.numbersHidden) return "Use numbers or numbersHidden, not both.";
+  const origin = a.origin ?? 0,
+    min = origin - a.negativeSquares * a.unitsPerSquare,
+    max = origin + a.positiveSquares * a.unitsPerSquare;
+  const seen = new Set<number>();
+  for (const number of a.numbers) {
+    if (number.at < min - 1e-9 || number.at > max + 1e-9) return `Put each number on the axis, from ${min} to ${max}; ${number.at} is off it.`;
+    if (seen.has(number.at)) return `${number.at} is numbered twice.`;
+    seen.add(number.at);
+  }
+  return null;
+}
 function canonicalAxis(a: AxisConfig): AxisConfig {
   return {
     negativeSquares: a.negativeSquares,
@@ -923,6 +1096,8 @@ function canonicalAxis(a: AxisConfig): AxisConfig {
     ...(a.title !== undefined ? { title: a.title } : {}),
     ...(a.titleAbove ? { titleAbove: true as const } : {}),
     ...(a.name !== undefined ? { name: a.name } : {}),
+    ...(a.numbersHidden ? { numbersHidden: true as const } : {}),
+    ...(a.numbers ? { numbers: a.numbers.map((number) => ({ at: number.at, ...(number.text !== undefined ? { text: number.text } : {}) })) } : {}),
   };
 }
 function canonicalName(o: GraphObject) {
@@ -930,10 +1105,13 @@ function canonicalName(o: GraphObject) {
     ...(o.name ? { name: o.name } : {}),
     ...(o.namePosition ? { namePosition: { x: o.namePosition.x, y: o.namePosition.y } } : {}),
     ...(o.answerOnly ? { answerOnly: true as const } : {}),
+    // Later settings join only when present, so older graphs keep their hashes.
+    ...(o.nameStyle ? { nameStyle: o.nameStyle } : {}),
   };
 }
 /** A saved equation with every term present, in a fixed order. */
 function canonicalFunction(e: FunctionEquation): FunctionEquation {
+  if (e.family === "sum") return { family: e.family, terms: e.terms.map((t) => canonicalFunction(t) as FunctionTerm) };
   if (e.family === "polynomial") return { family: e.family, a: e.a, b: e.b, c: e.c, ...(e.cubic ? { cubic: e.cubic } : {}) };
   if (e.family === "reciprocal") return { family: e.family, k: e.k, c: e.c };
   if (e.family === "exponential") return { family: e.family, coefficient: e.coefficient, base: e.base, c: e.c };
@@ -941,6 +1119,7 @@ function canonicalFunction(e: FunctionEquation): FunctionEquation {
 }
 /** Fills an input equation's omitted terms. */
 function functionEquationFrom(e: z.output<typeof functionInput>): FunctionEquation {
+  if (e.family === "sum") return { family: e.family, terms: e.terms.map((t) => functionEquationFrom(t) as FunctionTerm) };
   if (e.family === "polynomial") return canonicalFunction({ family: e.family, a: e.a ?? 0, b: e.b ?? 0, c: e.c ?? 0, cubic: e.cubic });
   if (e.family === "reciprocal") return { family: e.family, k: e.k, c: e.c ?? 0 };
   if (e.family === "exponential") return { family: e.family, coefficient: e.coefficient ?? 1, base: e.base, c: e.c ?? 0 };
@@ -989,6 +1168,9 @@ export function canonicalEnvelope(envelope: GraphEnvelope): string {
           position: { x: o.position.x, y: o.position.y },
           ...canonicalName(o),
           ...(o.coordinates ? { coordinates: o.coordinates } : {}),
+          ...(o.nameSide ? { nameSide: o.nameSide } : {}),
+          ...(o.coordinatesSide ? { coordinatesSide: o.coordinatesSide } : {}),
+          ...(o.marker ? { marker: o.marker } : {}),
         }
       : o.kind === "polygon"
       ? {
@@ -1053,6 +1235,13 @@ export function canonicalEnvelope(envelope: GraphEnvelope): string {
       // O is the default (Edexcel), so only a 0 origin mark is part of the hash.
       ...(document.originLabel === "0" ? { originLabel: "0" } : {}),
       ...(document.lines ? { lines: document.lines } : {}),
+      ...(document.originPosition ? { originPosition: document.originPosition } : {}),
+      ...(document.squareMm !== undefined ? { squareMm: document.squareMm } : {}),
+      ...(document.halos === false ? { halos: false as const } : {}),
+      ...(document.fineMm !== undefined ? { fineMm: document.fineMm } : {}),
+      ...(document.gridWeights !== undefined ? { gridWeights: document.gridWeights } : {}),
+      ...(document.texts?.length ? { texts: document.texts.map((t) => ({ at: { x: t.at.x, y: t.at.y }, text: t.text, ...(t.side ? { side: t.side } : {}), ...(t.style ? { style: t.style } : {}), ...(t.answerOnly ? { answerOnly: true as const } : {}) })) } : {}),
+      ...(document.caption ? { caption: document.caption } : {}),
     }),
     ...aboutOf(envelope),
   });
@@ -1083,6 +1272,11 @@ export async function reviseGraph(value: unknown): Promise<GraphEnvelope> {
       if (op.grid !== undefined) {
         if (op.grid === "1cm") delete document.grid;
         else document.grid = op.grid;
+        // fineMm and gridWeights belong to a fine grid; leaving it drops them (an explicit value below still applies).
+        if (op.grid === "1cm" || op.grid === "none") {
+          delete document.fineMm;
+          delete document.gridWeights;
+        }
       }
       if (op.axesHidden !== undefined) {
         if (op.axesHidden) document.axesHidden = true;
@@ -1092,6 +1286,26 @@ export async function reviseGraph(value: unknown): Promise<GraphEnvelope> {
         if (op.originLabel === "O") delete document.originLabel;
         else document.originLabel = "0";
       }
+      if (op.originPosition === null) delete document.originPosition;
+      else if (op.originPosition) document.originPosition = op.originPosition;
+      if (op.squareMm === null || op.squareMm === 10) delete document.squareMm;
+      else if (op.squareMm !== undefined) document.squareMm = op.squareMm;
+      if (op.halos === true) delete document.halos;
+      else if (op.halos === false) document.halos = false;
+      if (op.fineMm === null) delete document.fineMm;
+      else if (op.fineMm !== undefined) document.fineMm = op.fineMm;
+      if (op.gridWeights === null) delete document.gridWeights;
+      else if (op.gridWeights !== undefined) document.gridWeights = op.gridWeights;
+      continue;
+    }
+    if (op.op === "set_texts") {
+      if (op.texts.length) document.texts = op.texts.map(savedText);
+      else delete document.texts;
+      continue;
+    }
+    if (op.op === "set_caption") {
+      if (op.caption) document.caption = op.caption;
+      else delete document.caption;
       continue;
     }
     if (op.op === "add_object") {
@@ -1212,7 +1426,7 @@ export function describeGraph(envelope: GraphEnvelope): string {
   const objects = d.objects
     .map((o) =>
       o.kind === "function"
-        ? `${o.id}: ${o.strokeStyle === "dashed" ? "dashed " : ""}curve ${formatFunction(o.equation)}${o.equation.family === "trig" ? " (x in degrees)" : ""}${o.from !== undefined || o.to !== undefined ? ` from x = ${o.from ?? b.xMin} to ${o.to ?? b.xMax}` : ""}${named(o)}`
+        ? `${o.id}: ${o.strokeStyle === "dashed" ? "dashed " : ""}curve ${formatFunction(o.equation)}${o.equation.family === "trig" || (o.equation.family === "sum" && o.equation.terms.some((t) => t.family === "trig")) ? " (x in degrees)" : ""}${o.from !== undefined || o.to !== undefined ? ` from x = ${o.from ?? b.xMin} to ${o.to ?? b.xMax}` : ""}${named(o)}`
         : o.kind === "circle"
         ? `${o.id}: ${o.strokeStyle === "dashed" ? "dashed " : ""}circle centre (${o.centre.x}, ${o.centre.y}) radius ${o.radius}${named(o)}`
         : o.kind === "curve"
@@ -1222,7 +1436,7 @@ export function describeGraph(envelope: GraphEnvelope): string {
         : o.kind === "region"
         ? `${o.id}: region ${o.inequalities.join(", ")}${named(o)}, ${o.shade === "wanted" ? "region shaded" : "unwanted side shaded, region left clear"}${o.boundaries ? ", boundaries drawn (dashed for < and >)" : ""}`
         : o.kind === "point"
-        ? `${o.id}: point (${o.position.x}, ${o.position.y})${named(o)}`
+        ? `${o.id}: ${o.marker === "none" ? "unmarked " : ""}point (${o.position.x}, ${o.position.y})${named(o)}`
         : o.kind === "polygon"
         ? `${o.id}: ${o.shaded ? "shaded " : ""}shape with corners ${formatVertices(o.vertices)}${named(o)}`
         : `${o.id}: ${o.strokeStyle ?? "solid"} ${o.display}${named(o)}, ${equationForObject(o as StraightObject)}, equation ${o.equationVisible ? "shown" : "hidden"}${o.labels ? `, labelled ${o.labels.map((l) => `"${l.text}" at (${l.at.x}, ${l.at.y})`).join(" and ")}` : ""}${o.gradientTriangle ? `, gradient triangle from x = ${o.gradientTriangle.x} with run ${o.gradientTriangle.run}${o.gradientTriangle.labels ? ` (${o.gradientTriangle.labels === "blank" ? "blank labels" : "run and rise printed"})` : ""}` : ""}`,
@@ -1243,6 +1457,17 @@ export function describeGraph(envelope: GraphEnvelope): string {
         ? ` ${d.grid} fine grid.`
         : "",
     d.originLabel === "0" ? " Origin labelled 0." : "",
+    d.originPosition ? ` Origin mark ${d.originPosition} of the crossing.` : "",
+    d.squareMm !== undefined ? ` Squares ${d.squareMm} mm.` : "",
+    d.fineMm !== undefined ? ` Fine lines every ${d.fineMm} mm.` : "",
+    d.gridWeights !== undefined ? (d.gridWeights === 1 ? " Every grid line one weight." : " Fine lines and heavy square lines only.") : "",
+    d.axes.x.numbers ? ` x-axis numbered at ${d.axes.x.numbers.map((m) => m.text ?? m.at).join(", ")}.` : "",
+    d.axes.y.numbers ? ` y-axis numbered at ${d.axes.y.numbers.map((m) => m.text ?? m.at).join(", ")}.` : "",
+    d.axes.x.numbersHidden ? " No x-axis numbers." : "",
+    d.axes.y.numbersHidden ? " No y-axis numbers." : "",
+    d.halos === false ? " No white boxes or outlines behind text." : "",
+    d.texts?.length ? ` Text: ${d.texts.map((t) => `"${plainText(t.text)}" at (${t.at.x}, ${t.at.y})${t.answerOnly ? " (answer only)" : ""}`).join(", ")}.` : "",
+    d.caption ? ` Caption "${plainText(d.caption)}".` : "",
   ].join("");
   return `Coordinate graph: ${range("x", b.xMin, b.xMax)}, ${range("y", b.yMin, b.yMax)}; scales ${d.axes.x.unitsPerSquare} and ${d.axes.y.unitsPerSquare} units per 1 cm square.${extras} ${objects || "Empty grid."}`;
 }

@@ -1,0 +1,12 @@
+/* Campaign 2026-12 editor rules, loaded with the page to keep the first-load CSS budget. */
+/* STA-05: with the pointer over the drawing, every click target shows faintly, so a teacher can see what is
+   clickable before hovering each one. Editor only. */
+@media (hover: hover) {
+  .vn-resource:hover .vn-target:not(.pt-hidden-answer):not(:hover) {
+    outline: 1px dotted #9fb3cc;
+  }
+}
+/* A pupil space shows as the shared pink ghost (STA-04), also while it is selected. */
+.vn-target.pt-hidden-answer.pt-selected {
+  outline: 1.5px dashed #b5487a;
+}

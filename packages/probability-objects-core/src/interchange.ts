@@ -103,8 +103,8 @@ export function buildObject(objectId: string, input: z.infer<typeof objectInput>
     if (input.angles && input.angles.length !== input.labels.length) throw Error("Give one angle per label (null for an equal share of what is left).");
     if (input.fills && input.fills.length !== input.labels.length) throw Error("Give one fill per label.");
     s.sectors = input.labels.map((l, i) => ({ label: toValue(l), fill: input.fills?.[i] ?? "none", angle: input.angles?.[i] ?? null }));
-    if (input.shape === "polygon") {
-      s.shape = "polygon";
+    if (input.shape === "polygon" || input.shape === "parallelogram") {
+      s.shape = input.shape;
       s.pointer = "stick";
       s.pointerAngle = 25;
     }

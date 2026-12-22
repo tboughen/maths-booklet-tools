@@ -33,7 +33,10 @@ export function GraphTools({
   onCircle,
   onFunction,
   onTravel,
+  part = "all",
 }: {
+  /** "main": the everyday tools first (campaign change 3); "more": the rest, for the More options card. */
+  part?: "all" | "main" | "more";
   tool: DrawingTool;
   onToolChange: (tool: DrawingTool) => void;
   onEquation: () => void;
@@ -46,30 +49,8 @@ export function GraphTools({
   /** Opens the distance–time and speed–time journey form. */
   onTravel?: () => void;
 }) {
-  return (
-    <section className="panel-card graph-tools">
-      <h2>Drawing tools</h2>
-      <div className="tool-group" role="group" aria-label="Drawing tool">
-        {tools.map((item) => {
-          const Icon = item.icon;
-          return (
-            <button
-              key={item.id}
-              className="tool-button"
-              aria-pressed={tool === item.id}
-              title={item.help}
-              onClick={() => onToolChange(item.id)}
-            >
-              <Icon size={18} aria-hidden="true" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
-      <button className="secondary-panel-button" onClick={onEquation}>
-        <Plus size={16} aria-hidden="true" />
-        <span>Line by equation</span>
-      </button>
+  const others = (
+    <>
       {onShape && (
         <button className="secondary-panel-button" onClick={onShape}>
           <Triangle size={16} aria-hidden="true" />
@@ -106,6 +87,33 @@ export function GraphTools({
           <span>Reading lines</span>
         </button>
       )}
+    </>
+  );
+  if (part === "more") return <div className="graph-tools graph-tools--more" role="group" aria-label="More drawing tools">{others}</div>;
+  return (
+    <section className="panel-card graph-tools">
+      <h2>Drawing tools</h2>
+      <div className="tool-group" role="group" aria-label="Drawing tool">
+        {tools.map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              className="tool-button"
+              aria-pressed={tool === item.id}
+              title={item.help}
+              onClick={() => onToolChange(item.id)}
+            >
+              <Icon size={18} aria-hidden="true" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+      <button className="secondary-panel-button" onClick={onEquation}>
+        <Plus size={16} aria-hidden="true" />
+        <span>Line by equation</span>
+      </button>
       {/* In place of a note that repeated the hint under the graph, so the column keeps its height
           (release check, 8 Dec 2026). */}
       {onTravel ? (
@@ -119,6 +127,7 @@ export function GraphTools({
           axis ends.
         </p>
       )}
+      {part === "all" && others}
     </section>
   );
 }

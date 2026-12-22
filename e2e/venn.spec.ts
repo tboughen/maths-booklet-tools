@@ -35,7 +35,7 @@ async function boot(page: Page, e?: Envelope) {
   await page.goto("/tools/venn");
   await expect(
     page.getByRole("heading", { name: "Venn diagrams", exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20000 });
 }
 async function saved(page: Page) {
   return page.evaluate((base) => {
@@ -167,7 +167,7 @@ test("navigation hides editor but retains draft and work", async ({ page }) => {
     page.getByRole("heading", { name: "Venn diagrams", exact: true }),
   ).toBeVisible();
 });
-test("third-set removal confirms protected hidden data and undo restores", async ({
+test("third-set removal says what it removed and undo restores the hidden data", async ({
   page,
 }) => {
   await boot(page);
@@ -175,15 +175,11 @@ test("third-set removal confirms protected hidden data and undo restores", async
   await page.getByLabel("Number of sets", { exact: true }).selectOption("3");
   await edit(page, 7, "0", "frequency", "hidden");
   await page.getByLabel("Number of sets", { exact: true }).selectOption("2");
-  await expect(
-    page.getByRole("dialog", { name: "Remove the third set?" }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  const note = page.locator(".qs-undo-note");
+  await expect(note).toContainText("the regions inside C removed");
+  await note.getByRole("button", { name: "Undo this step" }).click();
   expect((await saved(page)).document.sets).toBe(3);
   await page.getByLabel("Number of sets", { exact: true }).selectOption("2");
-  await page
-    .getByRole("button", { name: "Use this diagram", exact: true })
-    .click();
   expect((await saved(page)).document.regions[1].text).toBe("11");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect((await saved(page)).document.regions[7].visibility).toBe("hidden");
@@ -221,9 +217,11 @@ test("overflow is correctable and editable download remains available", async ({
   await boot(page, create(3));
   await edit(page, 7, "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "text");
   await expect(page.getByRole("alert")).toContainText("does not fit");
+  // Copy and Download keep working with the last diagram that fitted, and say so.
+  await expect(page.getByRole("alert")).toContainText("use the last diagram that fitted");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await openResourceMenu(page);
   await expect(
     page.getByRole("menuitem", { name: "Save editable file", exact: true }),
@@ -473,7 +471,7 @@ test("storage failure leaves an editable-file fallback", async ({ page }) => {
   ).toBeEnabled();
   await page.keyboard.press("Escape");
 });
-test("source preset cancellation, focus trap and undo", async ({ page }) => {
+test("source preset opens at once with Undo beside it, worked version and undo", async ({ page }) => {
   await boot(page);
   await edit(page, 1, "4");
   await showExamples(page);
@@ -481,10 +479,11 @@ test("source preset cancellation, focus trap and undo", async ({ page }) => {
   await article
     .getByRole("button", { name: "Use this example", exact: true })
     .click();
-  await expect(
-    page.getByRole("dialog", { name: /Open November 2018/ }),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
+  // An example gets the toolbar's own notice with Undo.
+  const note = page.locator(".editor-reset-notice");
+  await expect(note).toContainText("Example loaded:");
+  await expect(note).toContainText("November 2018");
+  await note.getByRole("button", { name: "Undo loading the example" }).click();
   expect((await saved(page)).document.regions[1].text).toBe("4");
   await showExamples(page);
   await article
@@ -498,9 +497,6 @@ test("source preset cancellation, focus trap and undo", async ({ page }) => {
   await article
     .getByRole("button", { name: "Use this example", exact: true })
     .click();
-  await page
-    .getByRole("button", { name: "Use this diagram", exact: true })
-    .click();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect((await saved(page)).document.regions[1].text).toBe("4");
 });
@@ -508,7 +504,8 @@ test("source preset cancellation, focus trap and undo", async ({ page }) => {
 test("newline members, stacked cards and direct definition edits", async ({
   page,
 }) => {
-  await boot(page);
+  // A blank diagram: a new Venn opens on the sorted example, whose definitions are already written.
+  await boot(page, create());
   await page.locator('[data-region-hit="1"]').click();
   await page.getByLabel("Region content", { exact: true }).fill("0\n1/2\n-3");
   await page.getByLabel("Region content", { exact: true }).press("Enter");

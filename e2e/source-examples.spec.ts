@@ -9,14 +9,13 @@ import { getExportMetrics } from "../src/export/svg";
 import { ratioMetrics } from "../packages/ratio-table-core/src/interchange";
 import { graphExamples, ratioExamples } from "../src/examples/sourceExamples";
 
-for (const [tool, examples, key, confirm] of [
+for (const [tool, examples, key] of [
   [
     "graph",
     graphExamples,
     "maths-booklet-tools:graph-envelope:v1",
-    "Replace graph",
   ],
-  ["ratio-table", ratioExamples, "mathsdock:ratio-table:v1", "Replace table"],
+  ["ratio-table", ratioExamples, "mathsdock:ratio-table:v1"],
 ] as const) {
   test(`${tool} source examples protect edits, preserve scaffolds and offer explicit worked output`, async ({
     page,
@@ -55,23 +54,19 @@ for (const [tool, examples, key, confirm] of [
           exact: true,
         })
         .click();
-      await expect(page.getByRole("dialog")).toBeVisible();
-      expect(await stored()).toBe(before);
+      // Examples load at once; Undo in the notice restores the edits (USE-55).
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect.poll(stored).not.toBe(before);
       await page
-        .getByRole("dialog")
-        .getByRole("button", { name: "Cancel", exact: true })
+        .getByRole("button", { name: "Undo loading the example", exact: true })
         .click();
-      expect(await stored()).toBe(before);
+      await expect.poll(stored).toBe(before);
       await showExamples(page);
       await card
         .getByRole("button", {
           name: "Use this example",
           exact: true,
         })
-        .click();
-      await page
-        .getByRole("dialog")
-        .getByRole("button", { name: confirm, exact: true })
         .click();
       await expect.poll(stored).not.toBe(before);
       const scaffold = JSON.parse((await stored())!).document;

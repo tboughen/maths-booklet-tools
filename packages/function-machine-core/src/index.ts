@@ -35,6 +35,9 @@ export const stepSchema = z
   .object({
     /** The operation in the box, such as "× 3" or "− 8"; empty is a box for pupils to fill. */
     op: valueSchema,
+    /** A sign printed before the pupil blank when the box's operation is not printed: "× ……" (J22). Absent means
+     * the whole box is a blank. The answers copy prints the saved operation as usual. */
+    sign: z.enum(["+", "−", "×", "÷"]).optional(),
     /** The value on the arrow after this box, or null for nothing there. Always null on the last box. */
     out: valueSchema.nullable(),
   })
@@ -127,6 +130,8 @@ export async function hash(e: Envelope) {
 export const isPlaceholder = (v: Value) => /^(input|output)$/i.test(v.text);
 /** A hidden end that still holds a placeholder word. */
 const heldPlaceholder = (m: Machine, v: Value) => (v === m.start || v === m.end) && v.show === "hidden" && isPlaceholder(v);
+/** A pupil space with a saved answer: hidden, with text that is not a placeholder word. */
+export const hasSavedAnswer = (m: Machine, v: Value) => v.show === "hidden" && !!v.text.trim() && !heldPlaceholder(m, v);
 export const hasHidden = (e: Envelope) =>
   e.document.machines.some((m) => values(m).some((v) => v.show === "hidden" && !!v.text && !heldPlaceholder(m, v)));
 
@@ -180,6 +185,16 @@ export function setSlot(e: Envelope, machineId: string, slot: Slot, change: { te
   if (!v.text && change.show === "hidden") throw Error("A blank cannot hold a hidden answer. Enter the answer, then hide it.");
   // A blank keeps a chosen state (show or left out); an emptied hidden item becomes a plain blank.
   v.show = change.show ?? (!v.text && v.show === "hidden" ? "show" : v.show);
+  return validate(n);
+}
+/** Sets or clears (undefined) the sign printed before a box's pupil blank. */
+export function setSign(e: Envelope, machineId: string, slot: Slot, sign: Step["sign"]): Envelope {
+  if (!slot.startsWith("op:")) throw Error("Only a box takes a sign before its blank.");
+  const n = clone(e),
+    step = machineOf(n.document, machineId).steps[Number(slot.slice(3))];
+  if (!step) throw Error(`There is no box ${Number(slot.slice(3)) + 1} in this machine.`);
+  if (sign) step.sign = sign;
+  else delete step.sign;
   return validate(n);
 }
 /** Adds an empty box after box `after` (-1 for the front); the end stays at the end. */
@@ -465,7 +480,9 @@ const room = (v: Value, blank: number, as = (t: string) => t) => (isAnswer(v) ? 
 export const opLabel = (t: string) => typeset(t).replace(/^([+−×÷])\s*/, "$1 ");
 const tall = (v: Value) => (v.text ? mathsHeight(v.text) : FONT * 1.2);
 export type Hit = { machineId: string; slot: Slot; x: number; y: number; width: number; height: number };
-type Box = { x: number; width: number; op: Value; slot: Slot };
+type Box = { x: number; width: number; op: Value; slot: Slot; sign?: string };
+/** Space between a printed sign and its blank. */
+const SIGN_GAP = 1.2;
 type Label = { cx: number; cy: number; v: Value; blank: number; slot: Slot };
 type Arrow = { x1: number; x2: number; y: number };
 type Row = { machine: Machine; y: number; boxes: Box[]; labels: Label[]; arrows: Arrow[]; width: number; left: number };
@@ -498,8 +515,8 @@ export function layout(e: Envelope) {
       if (before) labels.push({ cx: x + len / 2, cy: cy - 2.4 - tall(before) / 2, v: before, blank: BLANK_OUT, slot: `out:${i - 1}` });
       x += len;
       const tip = d.boxShape === "pentagon" ? POINT : 0;
-      const width = Math.max(BOX_MIN, room(s.op, BLANK_OP, opLabel) + BOX_PAD) + tip;
-      boxes.push({ x, width, op: s.op, slot: `op:${i}` });
+      const width = Math.max(BOX_MIN, room(s.op, BLANK_OP + (s.sign ? mathsWidth(s.sign) + SIGN_GAP : 0), opLabel) + BOX_PAD) + tip;
+      boxes.push({ x, width, op: s.op, slot: `op:${i}`, ...(s.sign ? { sign: s.sign } : {}) });
       x += width;
     });
     arrows.push({ x1: x, x2: x + ARROW_MIN, y: cy });
@@ -574,7 +591,12 @@ export function renderSvg(e: Envelope): string {
       const cx = (body.from + body.to) / 2;
       const p = printed(b.op);
       if (p) out.push(mathsMarkup(opLabel(p), cx, r.y, ink(b.op)));
-      else if (b.op.show !== "omit") out.push(dotted(body.from + 1.5, body.to - 1.5, r.y + 3));
+      else if (b.op.show !== "omit" && b.sign) {
+        // The sign, then the blank for its number.
+        const sw = mathsWidth(b.sign),
+          from = cx - (sw + SIGN_GAP + BLANK_OP) / 2;
+        out.push(mathsMarkup(b.sign, from + sw / 2, r.y, "black"), dotted(from + sw + SIGN_GAP, from + sw + SIGN_GAP + BLANK_OP, r.y + FONT * 0.4));
+      } else if (b.op.show !== "omit") out.push(dotted(body.from + 1.5, body.to - 1.5, r.y + 3));
     }
     for (const l of r.labels) {
       const p = printed(l.v);

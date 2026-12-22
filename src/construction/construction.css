@@ -38,3 +38,61 @@
 .md-kit .pt-fields.cn-scale {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
+/* Draw from a point (GEO-22): the usual next steps in the point's own box. */
+.cn-actions {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #dbe3ec);
+}
+.cn-actions-title {
+  margin: 0;
+  font-weight: 600;
+  font-size: 13px;
+}
+.cn-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.cn-actions-row button {
+  min-height: 28px;
+}
+.cn-actions-with,
+.cn-actions-radius {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.cn-actions-radius input {
+  width: 4.5em;
+}
+.cn-place summary {
+  cursor: pointer;
+  font-size: 13px;
+  margin: 4px 0;
+}
+.cn-more + .cn-more {
+  border-top: 1px solid var(--line, #dbe3ec);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+.cn-more h3 {
+  font-size: 14px;
+  margin: 4px 0 8px;
+}
+.md-options-box .cn-actions-radius input,
+.md-kit .cn-actions-radius input {
+  flex: none;
+  width: 4.5em;
+  min-width: 0;
+}
+.cn-mismatch p {
+  color: #8a4b00;
+}
+.cn-mismatch button {
+  margin-left: 4px;
+}

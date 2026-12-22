@@ -17,6 +17,7 @@ import {
   type GroupedKind,
   type GroupedSettings,
   type PaperAxis,
+  boldTitle,
 } from "./shared";
 import type { Envelope, Target } from "./index";
 
@@ -174,12 +175,13 @@ type Point = { x: number; y: number };
  * meets a hidden one the answers copy may show a slight corner.
  */
 type Tangents = [number, number][];
-function tangents(p: Point[], cut: boolean[]): Tangents {
+function tangents(p: Point[], cut: boolean[], flat?: "start" | "end" | "both"): Tangents {
   const k = p.length,
     d = p.slice(1).map((q, i) => (q.y - p[i].y) / (q.x - p[i].x));
   const m = p.map((_, i) => {
-    if (i === 0) return d[0];
-    if (i === k - 1) return d[k - 2];
+    // A flat end leaves (or meets) its point level, as a hand-drawn S-shaped curve does.
+    if (i === 0) return flat === "start" || flat === "both" ? 0 : d[0];
+    if (i === k - 1) return flat === "end" || flat === "both" ? 0 : d[k - 2];
     if (cut[i - 1] && !cut[i]) return d[i];
     if (cut[i] && !cut[i - 1]) return d[i - 1];
     return d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
@@ -287,10 +289,16 @@ export function groupedLayout(e: Envelope) {
   // Layout: an optional table, then the graph with its vertical title on the left.
   const yTitle = wrap(yAxis.title, 24, g.variable),
     yTitleWidth = Math.max(0, ...yTitle.map(runWidth));
-  const tickWidth = Math.max(...ys.ticks.map((t) => runWidth([{ t: formatNumber(t), italic: false }])));
+  // An unnumbered histogram axis keeps no room for numbers.
+  const yNumbers = !(kind === "histogram" && g.histogram.numbersHidden);
+  const tickWidth = yNumbers ? Math.max(...ys.ticks.map((t) => runWidth([{ t: formatNumber(t), italic: false }]))) : 0;
   const W = xs.length,
     H = ys.length;
-  const x0 = MARGIN + (yTitle.length ? yTitleWidth + 3 : 0) + tickWidth + 2.5;
+  const xTitle = wrap(g.xAxis.title, Math.max(W, 40), g.variable),
+    xTitleWidth = Math.max(0, ...xTitle.map(runWidth));
+  // A horizontal title wider than a short graph reaches out past the grid on both sides: the graph
+  // moves right so the title still starts inside the drawing.
+  const x0 = Math.max(MARGIN + (yTitle.length ? yTitleWidth + 3 : 0) + tickWidth + 2.5, MARGIN + xTitleWidth / 2 - W / 2);
 
   let table: GroupedTable | null = null;
   if (g.table !== "none") {
@@ -443,7 +451,7 @@ export function groupedLayout(e: Envelope) {
       const pts = plotted.map((q) => q.p);
       // What pupils see: a part whose two points both print on the pupil copy.
       const cut = plotted.slice(1).map((q, j) => !(q.drawn && !q.revealed && plotted[j].drawn && !plotted[j].revealed));
-      const m = cumulative && g.cumulative.curve === "smooth" && pts.length > 2 ? tangents(pts, cut) : null;
+      const m = cumulative && g.cumulative.curve === "smooth" && pts.length > 2 ? tangents(pts, cut, g.cumulative.flat) : null;
       curve = plotted.slice(1).map((q, j) => {
         const a = pts[j],
           b = q.p;
@@ -503,8 +511,6 @@ export function groupedLayout(e: Envelope) {
   }
   if (!g.classes.some((c) => c.frequency.trim())) notes.push("There are no frequencies yet. Enter them in the Classes table.");
 
-  const xTitle = wrap(g.xAxis.title, Math.max(W, 40), g.variable),
-    xTitleWidth = Math.max(0, ...xTitle.map(runWidth));
   const xLabelY = y0 + H + 1.5 + FONT * 0.8,
     xTitleY = xLabelY + (xTitle.length ? FONT * 1.7 : 0);
   const lastLabel = runWidth([{ t: formatNumber(xs.ticks[xs.ticks.length - 1] ?? 0), italic: false }]) / 2;
@@ -512,10 +518,9 @@ export function groupedLayout(e: Envelope) {
   const right = Math.max(x0 + W + ARROW + 1.5, key ? key.x + key.width : 0, X(xs.ticks[xs.ticks.length - 1] ?? 0) + lastLabel, x0 + W / 2 + xTitleWidth / 2, table ? table.x + table.widths[0] + table.widths[1] : 0);
   const width = Math.ceil((right + MARGIN) * 10) / 10,
     height = Math.ceil((Math.max(xTitleY + Math.max(0, xTitle.length - 1) * LINE + FONT * 0.3, beside ? y0 + tableH : 0) + MARGIN) * 10) / 10;
-  if (x0 + W / 2 - xTitleWidth / 2 < MARGIN) issues.push("The horizontal axis title is wider than the graph. Use a shorter title or a longer axis.");
   if (width > 180) issues.push(beside ? "The graph and the table beside it are wider than 18 cm. Put the table above the graph, or use fewer or shorter steps on the horizontal axis." : "The graph is wider than 18 cm. Use fewer or shorter steps on the horizontal axis.");
   if (height > 260) issues.push("The graph and its table are taller than 26 cm. Use fewer or shorter steps on the vertical axis, or no table.");
-  return { kind, settings: g, width, height, plot: { x: x0, y: y0, width: W, height: H }, xs, ys, X, Y, yTitle, xTitle, xLabelY, xTitleY, table, bars, points, curve, points2, curve2, key, readings, targets, issues, notes };
+  return { kind, settings: g, yNumbers, width, height, plot: { x: x0, y: y0, width: W, height: H }, xs, ys, X, Y, yTitle, xTitle, xLabelY, xTitleY, table, bars, points, curve, points2, curve2, key, readings, targets, issues, notes };
 }
 
 export function groupedSvg(e: Envelope): string {
@@ -556,14 +561,14 @@ export function groupedSvg(e: Envelope): string {
   out.push(`<path d="M${n(p.x)},${n(bottom)}H${n(right + ARROW)}M${n(p.x)},${n(bottom)}V${n(p.y - ARROW)}" stroke="black" stroke-width="${n(AXIS_W)}" fill="none"/>`);
   out.push(`<path d="M${n(right + ARROW + 1.2)},${n(bottom)}l-2.8,-1.1l0,2.2zM${n(p.x)},${n(p.y - ARROW - 1.2)}l-1.1,2.8l2.2,0z" fill="black" stroke="none"/>`);
   out.push(
-    `<path d="${g.xs.ticks.map((v) => `M${n(g.X(v))},${n(bottom)}v1.2`).join("")}${g.ys.ticks.map((v) => `M${n(p.x)},${n(g.Y(v))}h-1.2`).join("")}" stroke="black" stroke-width="0.3" fill="none"/>`,
+    `<path d="${g.xs.ticks.map((v) => `M${n(g.X(v))},${n(bottom)}v1.2`).join("")}${g.yNumbers ? g.ys.ticks.map((v) => `M${n(p.x)},${n(g.Y(v))}h-1.2`).join("") : ""}" stroke="black" stroke-width="0.3" fill="none"/>`,
   );
   const num = (v: number) => [{ t: formatNumber(v), italic: false }];
   g.xs.ticks.forEach((v) => out.push(richText(num(v), g.X(v), g.xLabelY)));
-  g.ys.ticks.forEach((v) => out.push(richText(num(v), p.x - 2, g.Y(v) + FONT * 0.33, "end")));
+  if (g.yNumbers) g.ys.ticks.forEach((v) => out.push(richText(num(v), p.x - 2, g.Y(v) + FONT * 0.33, "end")));
   const midY = p.y + p.height / 2 - ((g.yTitle.length - 1) * LINE) / 2;
-  g.yTitle.forEach((l, i) => out.push(richText(l, MARGIN, midY + i * LINE + FONT * 0.33, "start")));
-  g.xTitle.forEach((l, i) => out.push(richText(l, p.x + p.width / 2, g.xTitleY + i * LINE)));
+  g.yTitle.forEach((l, i) => out.push(boldTitle(richText(l, MARGIN, midY + i * LINE + FONT * 0.33, "start"), e.document.boldTitles)));
+  g.xTitle.forEach((l, i) => out.push(boldTitle(richText(l, p.x + p.width / 2, g.xTitleY + i * LINE), e.document.boldTitles)));
   // Data.
   for (const b of g.bars) {
     if (!b.drawn) continue;

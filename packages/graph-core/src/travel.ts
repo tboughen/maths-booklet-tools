@@ -116,6 +116,19 @@ function scales(spec: TravelGraphSpec) {
   };
 }
 
+/**
+ * The time axis ends on a numbered line (ALG-18), and one numbered step past a journey that ends at the very end
+ * of the axis, so the last line never runs into the arrowhead. Stays within the squares allowed (and before
+ * midnight on a clock axis).
+ */
+function timeSquares(scale: { unitsPerSquare: number; squares: number }, every: number, total: number, length: number): number {
+  const fits = (squares: number) => squares <= MAX_X_SQUARES && squares * scale.unitsPerSquare < length;
+  let squares = Math.ceil(scale.squares / every) * every;
+  if (!fits(squares)) return scale.squares;
+  if (cleanNumber(squares * scale.unitsPerSquare) <= cleanNumber(total) && fits(squares + every)) squares += every;
+  return squares;
+}
+
 /** Specific reasons the journey cannot be drawn yet; empty when it can. */
 export function travelGraphProblems(spec: TravelGraphSpec): string[] {
   const problems: string[] = [];
@@ -154,13 +167,14 @@ export function buildTravelGraph(spec: TravelGraphSpec): DiagramDocumentV1 {
   const xScale = fit.x!;
   const yScale = fit.y!;
   const clock = spec.time === "clock";
+  const every = clock ? clockLabelEvery(xScale.unitsPerSquare) : xScale.squares > 12 ? 2 : 1;
   const x: AxisConfig = {
     negativeSquares: 0,
-    positiveSquares: xScale.squares,
+    positiveSquares: timeSquares(xScale, every, fit.total, clock ? DAY - fit.origin : Infinity),
     unitsPerSquare: xScale.unitsPerSquare,
     title: TIME_TITLE[spec.time],
-    ...(clock ? { origin: fit.origin, format: "time" as const, labelEvery: clockLabelEvery(xScale.unitsPerSquare) } : {}),
-    ...(!clock && xScale.squares > 12 ? { labelEvery: 2 } : {}),
+    ...(clock ? { origin: fit.origin, format: "time" as const, labelEvery: every } : {}),
+    ...(!clock && every === 2 ? { labelEvery: 2 } : {}),
   };
   const y: AxisConfig = {
     negativeSquares: 0,

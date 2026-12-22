@@ -43,11 +43,8 @@ async function useExample(
     await galleryCard(p, title).getByRole("button", { name: "Use worked version", exact: true }).click();
     await expect(p.locator('dialog.example-gallery[open]')).toHaveCount(0);
   } else {
+    // Examples load at once; the notice offers Undo (USE-55).
     await chooseExample(p, title);
-    await p
-      .getByRole("dialog")
-      .getByRole("button", { name: "Use these cuboids", exact: true })
-      .click();
   }
 }
 test.beforeEach(async ({ page }) => {
@@ -159,7 +156,7 @@ test("non-dividing cube view is refused and original dimensions are retained", a
     1,
   );
 });
-test("invalid draft blocks exports and remains correctable with Escape", async ({
+test("an invalid draft locks nothing, exports keep the last good drawing and Escape puts it back", async ({
   page,
 }) => {
   await field(page, "Width", "0");
@@ -168,7 +165,8 @@ test("invalid draft blocks exports and remains correctable with Escape", async (
   ).toHaveValue("0");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  await expect(resource(page)).toContainText("4 cm");
   await expect(
     page.getByRole("textbox", { name: "Width", exact: true }),
   ).toHaveAttribute("aria-invalid", "true");
@@ -259,7 +257,7 @@ test("source cube sizes and explicit worked choice have the right counts", async
     fullPage: true,
   });
 });
-test("examples require confirmation and cancellation preserves work", async ({
+test("examples load at once and Undo in the notice puts the work back (USE-55)", async ({
   page,
 }) => {
   await field(page, "Width", "7");
@@ -271,7 +269,10 @@ test("examples require confirmation and cancellation preserves work", async ({
     })
     .getByRole("button", { name: "Use this example", exact: true })
     .click();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Undo loading the example", exact: true })
+    .click();
   await expect(
     page.getByRole("textbox", { name: "Width", exact: true }),
   ).toHaveValue("7");
@@ -296,7 +297,7 @@ test("navigation retains valid and invalid input without inactive shortcuts", as
   ).toHaveValue("bad");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
 });
 test("editable file and editor link reopening require confirmation", async ({
   page,
@@ -570,7 +571,7 @@ test("source question link opens the matching published diagram", async ({
   await expect(page).toHaveURL(/\/tools\/cuboids/);
   await source.close();
 });
-test("an invalid inline draft is protected from a second editor", async ({
+test("an invalid inline draft locks nothing and the side field keeps the last good value", async ({
   page,
 }) => {
   await page
@@ -582,10 +583,10 @@ test("an invalid inline draft is protected from a second editor", async ({
   ).toHaveValue("bad");
   await expect(
     page.getByRole("textbox", { name: "Width", exact: true }),
-  ).toBeDisabled();
+  ).toHaveValue("4");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await page
     .getByRole("textbox", { name: "Edit width", exact: true })
     .press("Escape");

@@ -124,4 +124,25 @@ describe("spinners, dice and bags", () => {
     const blanks = (svg: string) => (svg.match(/stroke-dasharray/g) ?? []).length;
     expect(blanks(po.renderSvg(e))).toBe(blanks(po.renderSvg(po.setLabel(e, id, "sector:1", { show: "show" }))) - 1);
   });
+
+  it("draws a parallelogram spinner cut corner to corner into 4", () => {
+    const e = po.create();
+    const s = { ...po.newSpinner("s1", ["A", "B", "C", "D"]), shape: "parallelogram" as const, pointer: "stick" as const };
+    e.document.objects = [s];
+    const svg = po.renderSvg(po.validate(e));
+    expect(svg).toContain("<path d=\"M-14 -11L20 -11L14 11L-20 11Z\"");
+    expect(po.warnings(po.validate(e))).toEqual([]);
+    e.document.objects = [{ ...s, sectors: s.sectors.slice(0, 3) }];
+    expect(() => po.validate(e)).toThrow(/4 sectors/);
+  });
+
+  it("keeps a parallelogram spinner from the connector and describes it as one", () => {
+    const e = spinner(["A", "B", "C", "D"], { shape: "parallelogram" });
+    const s = e.document.objects[0] as po.Spinner;
+    expect(s.shape).toBe("parallelogram");
+    const svg = po.renderSvg(e);
+    expect(svg).toContain("parallelogram spinner with 4 equal sectors");
+    expect(svg).not.toContain("circular spinner");
+  });
 });
+

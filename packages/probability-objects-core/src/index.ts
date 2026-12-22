@@ -59,8 +59,9 @@ export const spinnerSchema = z
   .object({
     id,
     type: z.literal("spinner"),
-    /** A circle, or a regular polygon with one side per sector (equal sectors only). */
-    shape: z.enum(["circle", "polygon"]),
+    /** A circle, a regular polygon with one side per sector (equal sectors only), or a parallelogram cut corner to
+     * corner into 4 (N23 3H Q2). */
+    shape: z.enum(["circle", "polygon", "parallelogram"]),
     sectors: z.array(sectorSchema).min(MIN_SECTORS).max(MAX_SECTORS),
     /** Where the first sector starts, in degrees clockwise from 12 o'clock. */
     rotation: z.number().min(0).lt(360),
@@ -162,6 +163,8 @@ function checkSpinner(s: Spinner) {
     if (a.some((x) => Math.abs(x - a[0]) > EPS)) throw Error("A polygon spinner has equal sectors. Use a circle for sectors of different sizes.");
     if (s.sectors.length < 3) throw Error("A polygon spinner needs at least 3 sides. Use a circle for 2 sectors.");
   }
+  if (s.shape === "parallelogram" && (s.sectors.length !== 4 || s.sectors.some((x) => x.angle !== null)))
+    throw Error("A parallelogram spinner has 4 sectors, one per side, with no angles given.");
 }
 export function validate(input: unknown): Envelope {
   const parsed = envelopeSchema.safeParse(input);
@@ -450,7 +453,8 @@ function layoutSpinner(s: Spinner): Drawn {
   const R = s.sizeMm / 2,
     angles = sectorAngles(s),
     n = s.sectors.length,
-    poly = s.shape === "polygon";
+    para = s.shape === "parallelogram",
+    poly = s.shape === "polygon" || para;
   const starts: number[] = [];
   angles.reduce((a, x) => (starts.push(a), a + x), s.rotation);
   // Work in coordinates centred on (0, 0), then shift to the bounding box.
@@ -458,10 +462,34 @@ function layoutSpinner(s: Spinner): Drawn {
     hits: Drawn["hits"] = [],
     notes: string[] = [];
   const pts: { x: number; y: number }[] = [];
-  const vertex = (k: number) => at(0, 0, R, s.rotation + (k * 360) / n);
+  // A parallelogram leaning right, as wide as the spinner and a little over half as tall; corners clockwise from the top left.
+  const corners = [
+    { x: -0.7 * R, y: -0.55 * R },
+    { x: R, y: -0.55 * R },
+    { x: 0.7 * R, y: 0.55 * R },
+    { x: -R, y: 0.55 * R },
+  ];
+  const vertex = (k: number) => (para ? corners[((k % 4) + 4) % 4] : at(0, 0, R, s.rotation + (k * 360) / n));
   /** Distance from the centre to the outline in a direction. */
   const edgeAt = (deg: number) => {
     if (!poly) return R;
+    if (para) {
+      // Where a ray from the centre leaves the parallelogram.
+      const u = at(0, 0, 1, deg);
+      let best = Infinity;
+      for (let k = 0; k < 4; k++) {
+        const a = corners[k],
+          b = corners[(k + 1) % 4],
+          ex = b.x - a.x,
+          ey = b.y - a.y,
+          den = u.x * ey - u.y * ex;
+        if (Math.abs(den) < EPS) continue;
+        const t = (a.x * ey - a.y * ex) / den,
+          v = (a.x * u.y - a.y * u.x) / den;
+        if (t > EPS && v >= -EPS && v <= 1 + EPS) best = Math.min(best, t);
+      }
+      return best;
+    }
     const step = 360 / n,
       off = ((((deg - s.rotation) % step) + step) % step) - step / 2;
     return (R * Math.cos(Math.PI / n)) / Math.cos((off * Math.PI) / 180);
@@ -505,6 +533,17 @@ function layoutSpinner(s: Spinner): Drawn {
     });
   // Labels, part way out along the middle of each sector.
   s.sectors.forEach((sec, i) => {
+    if (para) {
+      // In the middle of the sector's triangle.
+      const p = vertex(i),
+        q = vertex(i + 1),
+        c = { x: (p.x + q.x) / 3, y: (p.y + q.y) / 3 };
+      const w = labelWidth(sec.label),
+        h = sec.label.text ? mathsHeight(sec.label.text) : FONT * 1.2;
+      parts.push(labelMarkup(sec.label, c.x, c.y, s.emptyLabels, sec.fill === "hatched" || sec.fill === "dotted"));
+      hits.push({ slot: `sector:${i}`, x: c.x - Math.max(w, 5) / 2 - 1, y: c.y - Math.max(h, 5) / 2 - 0.5, width: Math.max(w, 5) + 2, height: Math.max(h, 5) + 1 });
+      return;
+    }
     const mid = starts[i] + angles[i] / 2;
     // Distance from the centre to the edge along the middle of the sector.
     const edge = poly ? R * Math.cos(Math.PI / n) : R;
@@ -691,7 +730,7 @@ export const exportIssue = (e: Envelope) => layout(e).issues[0] ?? null;
 function describe(o: ProbabilityObject): string {
   const list = (vs: Value[], blank: string) => vs.map((v) => printed(v) || blank).join(", ");
   if (o.type === "spinner")
-    return `${o.shape === "polygon" ? `${o.sectors.length}-sided` : "circular"} spinner with ${o.sectors.length} ${o.sectors.some((s) => s.angle !== null) ? "" : "equal "}sectors: ${list(o.sectors.map((s) => s.label), "blank")}`;
+    return `${o.shape === "polygon" ? `${o.sectors.length}-sided` : o.shape === "parallelogram" ? "parallelogram" : "circular"} spinner with ${o.sectors.length} ${o.sectors.some((s) => s.angle !== null) ? "" : "equal "}sectors: ${list(o.sectors.map((s) => s.label), "blank")}`;
   if (o.type === "dice") return `${o.view === "cube" ? "dice showing" : "dice faces"} ${list(o.faces, "blank")}`;
   return `bag of ${o.groups.reduce((a, g) => a + g.count, 0)} counters: ${o.groups.map((g) => `${g.count} ${printed(g.label) || (g.fill === "none" ? "plain" : g.fill)}`).join(", ")}`;
 }
