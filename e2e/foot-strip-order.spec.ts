@@ -12,7 +12,9 @@ for (const tool of tools) {
     await expect(zoom).toBeVisible();
     const order = await zoom.evaluate((select) =>
       [...select.closest(".editor-foot")!.children]
-        .filter((child) => !child.classList.contains("sr-only"))
+        // The status line (CopyStatus, wave A #852) is words about the copy, not a control: which copy shows,
+        // its pupil spaces and any missing answers. It sits beside the print size it replaced.
+        .filter((child) => !child.classList.contains("sr-only") && !child.classList.contains("md-copy-status") && !child.classList.contains("md-copy-missing"))
         .map((child) =>
           child.tagName === "LABEL" && child.querySelector('input[type="checkbox"]')
             ? "checkbox"
