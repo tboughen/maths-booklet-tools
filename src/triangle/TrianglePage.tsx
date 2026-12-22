@@ -95,7 +95,7 @@ import {
   labelDraft,
   applyLabelDraft,
   type LabelDraft as Draft,
-  seesOfLabel,
+  seesAt,
   stateFor,
   forgetLabelStates,
 } from "./labelDraft";
@@ -234,6 +234,8 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
     [busy, setBusy] = useState(false),
     [menu, setMenu] = useState<MenuKind | false>(false),
     [showAnswers, setShowAnswers] = useState(false),
+    // Making an untouched blank a pupil space saves nothing new, so redraw the switches by hand.
+    [, setSeesTick] = useState(0),
     [structure, setStructure] = useState<{
       kind: "joined" | "split";
       edge: string;
@@ -333,8 +335,12 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
     )
       .map(([group, kind]) => [group, labels.filter((l) => l.kind === kind).map((l) => l.ref)] as const)
       .filter(([, refs]) => refs.length),
-    spaces = labels.filter((l) => l.kind !== "caption" && seesOfLabel(l.label) === "hidden").map((l) => l.ref),
-    seenSummary = spaces.length ? `${spaces.length} pupil ${spaces.length === 1 ? "space" : "spaces"}` : "Every label shows",
+    spaces = labels.filter((l) => l.kind !== "caption" && seesAt(e, l.ref) === "hidden").map((l) => l.ref),
+    seenSummary = spaces.length
+      ? `${spaces.length} pupil ${spaces.length === 1 ? "space" : "spaces"}`
+      : labels.every((l) => l.kind === "caption" || seesAt(e, l.ref) === "show")
+        ? "Every label shows"
+        : "No pupil spaces",
     chosen = labels.find((v) => v.ref === selected),
     selectedLabel = chosen?.label,
     t = d.triangles.find((t) => t.id === triangleId) ?? d.triangles[0],
@@ -524,14 +530,15 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
     let n = committed.current;
     for (const ref of refs) {
       const l = getLabel(n, ref);
-      const state = stateFor(ref, l, v);
+      const state = stateFor(ref, l, v, n.document.angles.find((a) => `a:${a.id}` === ref)?.mark);
       n = editLabel(n, ref, { state, ...(state === "symbol" && !l.text && !l.shared ? { text: "x" } : {}) });
     }
     if (canonical(n) !== canonical(committed.current)) commit(n, visibilityStep(v, what));
+    else setSeesTick((t) => t + 1);
   }
   /** Double-click: a pupil space, and again back to the value. */
   function toggleSees(ref: string) {
-    const now = seesOfLabel(getLabel(committed.current, ref));
+    const now = seesAt(committed.current, ref);
     setSees([ref], togglePupilSpace(now), refName(committed.current, ref).toLowerCase());
   }
   /** Escape: the box's typing is put back, nothing committed. */
@@ -1168,7 +1175,7 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                             }}
                           >
                             <title>
-                              {`${refName(e, ref)}: ${seesOfLabel(a.label) === "hidden" ? TARGET_TIP_SPACE : TARGET_TIP}`}
+                              {`${refName(e, ref)}: ${seesAt(e, ref) === "hidden" ? TARGET_TIP_SPACE : TARGET_TIP}`}
                             </title>
                           </polygon>
                         );
@@ -1206,7 +1213,7 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                           data-tr-anchor={a.ref}
                           data-options-anchor
                           aria-label={`Edit ${refName(display, a.ref).toLowerCase()}`}
-                          title={`${refName(display, a.ref)}: ${seesOfLabel(getLabel(display, a.ref)) === "hidden" ? TARGET_TIP_SPACE : TARGET_TIP} · drag to move`}
+                          title={`${refName(display, a.ref)}: ${seesAt(display, a.ref) === "hidden" ? TARGET_TIP_SPACE : TARGET_TIP} · drag to move`}
                           onDoubleClick={() => toggleSees(a.ref)}
                           disabled={labelBlocked && !drag.current}
                           onClick={(event) => {
@@ -1665,7 +1672,7 @@ export default function TrianglePage({ active = true }: { active?: boolean }) {
                   name={group}
                   caption={group}
                   disabled={blocked}
-                  value={commonVisibility(refs.map((r) => seesOfLabel(getLabel(e, r)))) ?? "show"}
+                  value={commonVisibility(refs.map((r) => seesAt(e, r))) ?? "show"}
                   help={{
                     hidden: "Pupils see spaces to fill in. The answers copy shows saved answers.",
                     omit: "Nothing prints on the pupil copy. Saved answers still print in the answers copy.",

@@ -46,9 +46,24 @@ export function labelDraft(e: Envelope, ref: string): LabelDraft {
 }
 
 /** What pupils see of a triangle label (the usability pilot's three words): a given or an unknown shows; a blank
- * or an answer line is a pupil space; a hidden label is left out. */
-export const seesOfLabel = (l: Label): Visibility =>
-  l.state === "hidden" ? "omit" : l.state === "blank" || l.state === "answer-line" ? "hidden" : "show";
+ * or an answer line is a pupil space; a hidden label is left out. Given its ref (and an angle's mark), an untouched
+ * label (blank, no saved answer, not made a pupil space this session, and no arc on an angle) reads as left out: it
+ * prints nothing on either copy, so it is not a pupil space (audit GEO-01). The saved state is unchanged. */
+export const seesOfLabel = (l: Label, ref?: string, mark?: LabelDraft["mark"]): Visibility =>
+  l.state === "hidden"
+    ? "omit"
+    : l.state === "answer-line"
+      ? "hidden"
+      : l.state === "blank"
+        ? ref !== undefined && untouched(l, ref, mark)
+          ? "omit"
+          : "hidden"
+        : "show";
+const untouched = (l: Label, ref: string, mark?: LabelDraft["mark"]) =>
+  !l.answer && !away.has(ref) && (mark === undefined || mark === "none" || mark === "right");
+/** What pupils see of the label at `ref` in a diagram. */
+export const seesAt = (e: Envelope, ref: string): Visibility =>
+  seesOfLabel(getLabel(e, ref), ref, e.document.angles.find((a) => `a:${a.id}` === ref)?.mark);
 // This session's last state of each kind for a label, so Show after a pupil space brings back an unknown x, and a
 // pupil space after Show brings back its answer line.
 const lastState = new Map<string, Label["state"]>();
@@ -61,11 +76,12 @@ export const forgetLabelStates = () => {
 /** The teacher made this label a pupil space (or left it out) this session: typing then never makes it print. */
 export const chosenAway = (ref: string) => away.has(ref);
 /** The saved state for a new choice of what pupils see. */
-export function stateFor(ref: string, l: Label, v: Visibility): Label["state"] {
-  const now = seesOfLabel(l);
+export function stateFor(ref: string, l: Label, v: Visibility, mark?: LabelDraft["mark"]): Label["state"] {
+  const now = seesOfLabel(l, ref, mark);
   if (v === "show") away.delete(ref);
   else away.add(ref);
-  if (now === v) return l.state;
+  // Leave out on an untouched blank saves it as left out, so it never reads as a pupil space later.
+  if (now === v) return v === "omit" ? "hidden" : l.state;
   lastState.set(`${ref}:${now}`, l.state);
   return v === "omit" ? "hidden" : (lastState.get(`${ref}:${v}`) ?? (v === "show" ? "value" : "blank"));
 }

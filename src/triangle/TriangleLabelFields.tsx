@@ -73,7 +73,7 @@ export function TriangleLabelFields({
     right = canMarkRight(e, draft.ref),
     patch = (change: Partial<Label>) =>
       update({ value: { ...draft.value, ...change } });
-  const sees = seesOfLabel(draft.value),
+  const sees = seesOfLabel(draft.value, draft.ref, draft.mark),
     // Only a label with nothing in it yet, never made a pupil space on purpose, shows what is typed.
     blankHeld = !!draft.value.answer || savedText(e, draft.ref) !== "" || chosenAway(draft.ref);
   const display = (
@@ -86,7 +86,7 @@ export function TriangleLabelFields({
           hidden: "Pupils see a space to fill in. The answers copy shows the saved answer, if there is one.",
           omit: "Nothing prints on the pupil copy. A saved answer still prints in the answers copy.",
         }}
-        onChange={(v) => update(labelState(draft, stateFor(draft.ref, draft.value, v)))}
+        onChange={(v) => update(labelState(draft, stateFor(draft.ref, draft.value, v, draft.mark)))}
       />
       {sees === "show" && !vertex && (
         <TriangleChoices
