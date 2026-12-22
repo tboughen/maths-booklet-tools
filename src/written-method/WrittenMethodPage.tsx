@@ -75,6 +75,8 @@ import "./written-method-editor.css";
 import { Calculator, Eye, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:written-method:v1");
 /** The Start from strip's pictures (campaign change 3); a first visit opens on the finished column addition. */
+/** The sign Type the maths writes between the numbers of each method. */
+const SUM_SIGN: Record<Method, string> = { add: "+", subtract: "−", multiply: "×", "short-division": "÷", "long-division": "÷" };
 const START_FROM = ["wm-plain-column-add", "wm-plain-column-subtract", "wm-plain-long-multiplication", "wm-plain-short-division", "wm-plain-long-division"];
 type Doc = Envelope["document"];
 /** Place-value column names for the small-digit inputs. */
@@ -201,7 +203,6 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [hideFilled, setHideFilled] = useState(true),
     [decimals, setDecimals] = useState(false),
-    [typed, setTyped] = useState(""),
     [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope }>(() => ({ id: null, e: startup.e })),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   const file = useRef<HTMLInputElement>(null),
@@ -291,27 +292,38 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
   /** What a row showed before this visit to its field typed anything, so a pupil space retyped stays one. */
   const visitShow = useRef<Visibility | null>(null);
   /**
-   * Type the maths (change 4): set out the typed sum, picking the method and the numbers, as one undoable step.
-   * Long multiplication gets one empty working row for each digit of the second number; nothing is worked out.
+   * Type the maths (changes 2 and 4): the box shows the sum the drawing sets out, and typing a new one sets it out as
+   * it is typed, as one undo step per visit. It picks the method and the numbers only; nothing is worked out. The same
+   * method with the same count of numbers changes just the numbers; another method starts its layout afresh, with one
+   * empty working row for each digit of a long multiplication's second number. Escape puts back the sum it began with.
    */
-  function setOut(text: string) {
+  const sumText = d.numbers.every((x) => x.value.text) ? d.numbers.map((x) => x.value.text).join(` ${SUM_SIGN[d.method]} `) : "";
+  function applySum(text: string) {
     const read = parseSum(text);
-    if (typeof read === "string") return;
-    const ok = commit(() => {
-      const n = setMethod(e, read.method);
-      n.document.numbers = read.numbers.map((t, i) => ({ id: `n${i + 1}`, value: value(t) }));
-      let next = n;
-      const rows = read.method === "multiply" ? read.numbers[1].replace(/\D/g, "").length : 0;
+    if (typeof read === "string") throw Error(read);
+    // A division keeps the kind already drawn unless the text says long or short.
+    const method = isDivision(read.method) && isDivision(d.method) && !/\b(long|short)\b/i.test(text) ? d.method : read.method;
+    const old = d.numbers;
+    let next: Envelope;
+    const rows = method === "multiply" ? read.numbers[1].replace(/\D/g, "").length : 0;
+    if (method === d.method && read.numbers.length === old.length) {
+      next = structuredClone(e);
+      next.document.numbers = old.map((x, i) => ({ ...x, value: { ...x.value, text: read.numbers[i] } }));
+      // Empty working rows follow the second number's digits; rows with anything typed in them are kept.
+      if (method === "multiply" && d.working.every((r) => !r.value.text) && d.marks.length === 0) {
+        next.document.working = [];
+        if (rows > 1) for (let i = 0; i < rows; i++) next = addRow(next);
+      }
+    } else {
+      next = setMethod(e, method);
+      next.document.numbers = read.numbers.map((t, i) => ({ id: `n${i + 1}`, value: value(t, old[i]?.value.show ?? "show") }));
       if (rows > 1) for (let i = 0; i < rows; i++) next = addRow(next);
-      return next;
-    }, `set out ${read.reading.replace(/^[^:]*: /, "")}`);
-    if (ok) {
-      setTyped("");
-      setSelected(null);
-      setBoxAnchor(null);
     }
+    documentHistory.commit(validate(next), `set out ${read.numbers.join(` ${SUM_SIGN[method]} `)}`);
+    setMessage("");
   }
-  const typedReading = typed.trim() ? parseSum(typed) : null;
+  const sumField = useLiveField({ id: "wm-type", value: sumText, apply: applySum });
+  const sumReading = sumField.draft && !sumField.draft.error ? parseSum(sumField.draft.text) : null;
   const rowName = (row: string) => {
     if (row === "answer") return division ? "the answer (above the bus stop)" : "the answer";
     if (row === "remainder") return "the remainder";
@@ -745,37 +757,23 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
               summary={METHOD_NAMES[d.method]}
               help={<p className="pt-note">Type the sum to set it out, or pick a method: changing the method keeps the numbers and clears the working, answer and small digits. Both can be undone.</p>}
             >
-              <form
-                className="wm-type"
-                onSubmit={(ev) => {
-                  ev.preventDefault();
-                  setOut(typed);
-                }}
-              >
+              <div className="pt-fields wm-type">
                 <label>
                   Type the maths
-                  <input
-                    aria-label="Type the maths"
-                    value={typed}
-                    maxLength={60}
-                    placeholder="346 x 27"
-                    disabled={blocked}
-                    aria-invalid={typeof typedReading === "string" ? true : undefined}
-                    aria-describedby="wm-type-reading"
-                    onChange={(ev) => setTyped(ev.target.value)}
-                  />
+                  <input aria-label="Type the maths" maxLength={60} placeholder="346 x 27" disabled={blocked} {...sumField.inputProps} />
                 </label>
-                <button type="submit" disabled={blocked || !typedReading || typeof typedReading === "string"}>
-                  Set out
-                </button>
-              </form>
-              <p id="wm-type-reading" className={typeof typedReading === "string" ? "pt-note wm-type-error" : "pt-note"} aria-live="polite">
-                {typedReading === null
-                  ? "Such as 346 x 27, 4758 + 2696, 6003 − 2478 or 936 ÷ 4. Sets out the numbers only: nothing is worked out."
-                  : typeof typedReading === "string"
-                    ? typedReading
-                    : `Reads as ${typedReading.reading}. Press Enter to set it out.`}
-              </p>
+              </div>
+              {sumField.message ? (
+                <p id={sumField.errorId} className="pt-error md-live-error" role="alert">
+                  {sumField.message} The drawing keeps the last sum; Escape puts it back.
+                </p>
+              ) : (
+                <p className="pt-note" aria-live="polite">
+                  {sumReading && typeof sumReading !== "string"
+                    ? `Set out as ${sumReading.reading}. Nothing is worked out.`
+                    : "Type a sum, such as 346 x 27, 4758 + 2696, 6003 − 2478 or 936 ÷ 4. It sets out the numbers only: nothing is worked out."}
+                </p>
+              )}
               <div className="pt-fields">
                 <label>
                   Method

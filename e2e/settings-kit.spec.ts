@@ -928,13 +928,14 @@ test("Algebra tiles, Function machines and Written methods stay usable when they
   // A small digit keeps its narrow field.
   expect((await small.first().boundingBox())!.width).toBeLessThan(60);
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Layout", exact: true }).click();
+  // Campaign change 3 (wave B): written methods fold square size and lines into More options.
+  await page.getByRole("button", { name: "More options", exact: true }).click();
 
   // Lists side by side share the card evenly and never overlap, at the narrowest two-column window too.
   await page.setViewportSize({ width: 1800, height: 1000 });
   const square = (await page.getByRole("combobox", { name: "Square size", exact: true }).boundingBox())!;
   const lines = (await page.getByRole("combobox", { name: "Lines", exact: true }).boundingBox())!;
-  const layout = await chartCard(page, "Layout");
+  const layout = await chartCard(page, "More options");
   expect(square.x + square.width).toBeLessThanOrEqual(lines.x);
   expect(lines.x + lines.width).toBeLessThanOrEqual(layout.x + layout.width);
   expect(Math.abs(square.width - lines.width)).toBeLessThanOrEqual(1);

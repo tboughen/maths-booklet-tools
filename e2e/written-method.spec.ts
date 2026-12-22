@@ -84,20 +84,28 @@ test("what pupils see: a switch per kind, leave out prints nothing in either cop
   expect((await saved(page)).document.answer.show).toBe("hidden");
 });
 
-test("Type the maths sets out a sum: the method, the numbers and empty working rows, nothing worked out", async ({ page }) => {
+test("Type the maths shows the sum and sets out a new one as it is typed: method, numbers and empty working rows, nothing worked out", async ({ page }) => {
   await page.goto("/tools/written-method");
+  const doc = () => page.evaluate(() => JSON.parse(localStorage.getItem("maths-booklet-tools:written-method:v1") ?? "null").document);
   const typed = page.getByRole("textbox", { name: "Type the maths" });
+  // The box shows the sum on the drawing (the first screen's column addition).
+  await expect(typed).toHaveValue("4758 + 2696");
+  await typed.fill("346 x 2");
   await typed.fill("346 x 27");
-  await expect(page.getByText("Reads as Long multiplication: 346 × 27.")).toBeVisible();
-  await typed.press("Enter");
-  const d = await page.evaluate(() => JSON.parse(localStorage.getItem("maths-booklet-tools:written-method:v1") ?? "null").document);
+  await expect(page.getByText("Set out as Long multiplication: 346 × 27.")).toBeVisible();
+  let d = await doc();
   expect(d.method).toBe("multiply");
   expect(d.numbers.map((n: { value: { text: string } }) => n.value.text)).toEqual(["346", "27"]);
   expect(d.working.map((r: { value: { text: string } }) => r.value.text)).toEqual(["", ""]);
   expect(d.answer.text).toBe("");
+  // Text that cannot be read keeps the last good drawing, with the reason beside the box.
   await typed.fill("346 x");
+  await typed.press("Enter");
   await expect(page.getByText("Type two numbers with a sign between them, such as 346 x 27.")).toBeVisible();
-  await page.getByRole("button", { name: /^Undo/ }).first().click();
-  const back = await page.evaluate(() => JSON.parse(localStorage.getItem("maths-booklet-tools:written-method:v1") ?? "null").document);
-  expect(back.method).not.toBe("multiply");
+  expect((await doc()).numbers.map((n: { value: { text: string } }) => n.value.text)).toEqual(["346", "27"]);
+  // Escape puts back the sum the visit began with, leaving no step.
+  await typed.press("Escape");
+  await expect(typed).toHaveValue("4758 + 2696");
+  d = await doc();
+  expect(d.method).toBe("add");
 });

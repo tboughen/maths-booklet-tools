@@ -701,7 +701,9 @@ export default function CalculatorDisplayPage({ active = true }: { active?: bool
                     {g.hits.map((h) => {
                       const found = parts.find((x) => x.id === h.id);
                       if (!found) return null;
-                      const shownText = found.id.startsWith("key") && found.part.text ? keyText(found.part.text as KeyId) : found.part.text;
+                      // A pupil space keeps its answer out of the name while the pupil copy shows (as in factor trees).
+                      const readable = found.part.state === "shown" || view === "answer";
+                      const shownText = !readable ? "" : found.id.startsWith("key") && found.part.text ? keyText(found.part.text as KeyId) : found.part.text;
                       const words = `${found.name}${shownText ? ` ${shownText}` : ""}: ${found.part.state === "shown" ? "shown" : found.part.state === "hidden" ? "pupil space" : "pupil space, no answer"}`;
                       return (
                         <button
