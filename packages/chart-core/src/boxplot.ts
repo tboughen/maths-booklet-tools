@@ -19,7 +19,10 @@ export function boxplotLayout(e: Envelope) {
   const xs = paperScale(b.axis, "horizontal", issues);
   const labels = b.rows.map((r) => wrap(r.label, 30, ""));
   const labelWidth = Math.max(0, ...labels.flat().map(runWidth));
-  const x0 = MARGIN + (labelWidth ? labelWidth + 4 : 0),
+  // The first scale number is centred under the grid's left edge, so the grid starts far enough
+  // in for half of it (J18 1H Q10, N23 1H Q11: a plot with no label clipped it).
+  const firstHalf = xs.ticks.length ? runWidth([{ t: formatNumber(xs.ticks[0]), italic: false }]) / 2 : 0;
+  const x0 = MARGIN + Math.max(labelWidth ? labelWidth + 4 : 0, firstHalf),
     y0 = MARGIN + 1,
     W = xs.length,
     H = b.rows.length * b.bandMm;
