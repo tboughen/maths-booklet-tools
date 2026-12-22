@@ -20,6 +20,20 @@ export const pieSchema = z
   .object({
     radiusMm: z.number().int().min(PIE_RADIUS.minimum).max(PIE_RADIUS.maximum),
     labels: z.enum(pieLabelChoices),
+    /** Angle arcs at the centre: a small arc in each listed sector with its angle written inside the
+     * sector, apart from the sector names. label replaces the worked angle (e.g. "x" or "?"). Absent
+     * means none. A sector left for pupils draws its arc only on answers copies, in pink. */
+    angleMarks: z
+      .array(
+        z
+          .object({
+            category: z.number().int().min(0).max(11),
+            label: z.string().max(8).refine((t) => ![...t].some((c) => c.charCodeAt(0) < 32 || c === "<" || c === ">"), "Use ordinary text without markup.").optional(),
+          })
+          .strict(),
+      )
+      .max(12)
+      .optional(),
   })
   .strict();
 export type PieSettings = z.infer<typeof pieSchema>;

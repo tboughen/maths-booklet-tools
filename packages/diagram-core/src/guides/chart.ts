@@ -22,6 +22,7 @@ export const chartConfig = {
     pie: {
       radiusMm: { minimum: chart.PIE_RADIUS.minimum, maximum: chart.PIE_RADIUS.maximum, default: chart.PIE_RADIUS.standard },
       labels: chart.pieLabelChoices,
+      angleMarks: "optional [{category, label?}]: an arc at the centre with the sector's angle written inside it, apart from the names; label replaces the angle (e.g. x); a hidden sector's mark prints only on answers copies",
       drawing:
         "sectors clockwise in category order from a radius drawn upwards from the centre; angle = 360 × value ÷ total of series 0; every value needs a number; hidden values leave their sectors (edges and labels) for pupils to draw; the circle and starting radius always print at true size",
     },
