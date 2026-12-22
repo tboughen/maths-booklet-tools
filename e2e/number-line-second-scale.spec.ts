@@ -7,6 +7,8 @@ const saved = (page: import("@playwright/test").Page) => page.evaluate((k) => JS
 test("adds a percentage bar, leaves an answer line for pupils, keeps label states when the range changes and undoes (U109)", async ({ page }) => {
   const blank = canonical(create({ axis: { minimum: "0", maximum: "40", step: "4", variable: "" } }));
   await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [key, blank]);
+  // The second scale is a rarer task, folded until it is used.
+  await page.addInitScript(() => localStorage.setItem("mathsdock:fold:number-line:Second scale", "open"));
   await page.goto("/tools/number-line");
   const art = page.getByTestId("number-line-resource").locator("svg");
   await page.getByRole("button", { name: "Add a second scale" }).click();

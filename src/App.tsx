@@ -761,7 +761,7 @@ export default function App({ active = true }: { active?: boolean }) {
                   disabled: blocked,
                   action: () => {
                     if (locked())
-                      throw Error("Apply or cancel unfinished input first.");
+                      throw Error("Wait for the copy to finish, or deal with the protected data, first.");
                     return downloadDiagramSvg(document);
                   },
                   success: "SVG download started.",
@@ -771,7 +771,7 @@ export default function App({ active = true }: { active?: boolean }) {
                   disabled: blocked,
                   action: () => {
                     if (locked())
-                      throw Error("Apply or cancel unfinished input first.");
+                      throw Error("Wait for the copy to finish, or deal with the protected data, first.");
                     return downloadDiagramPng(document);
                   },
                   success: "PNG download started.",
@@ -781,7 +781,7 @@ export default function App({ active = true }: { active?: boolean }) {
                   disabled: blocked,
                   action: () => {
                     if (locked())
-                      throw Error("Apply or cancel unfinished input first.");
+                      throw Error("Wait for the copy to finish, or deal with the protected data, first.");
                     return downloadDiagramPdf(document);
                   },
                   success: "PDF download started.",

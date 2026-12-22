@@ -297,7 +297,7 @@ export default function NumberLinePage({
   function replacement(envelope: Envelope, title: string) {
     if (blocked) {
       setMessage(
-        "Apply or cancel unfinished input before replacing this number line.",
+        "Wait for the copy to finish, or deal with the protected data, before replacing this number line.",
       );
       return;
     }

@@ -134,7 +134,7 @@ export function GraphExchange({
       const incoming = parseGraphFile(await selected.text());
       if (!available.current)
         throw Error(
-          "Apply or cancel unfinished input before opening another graph.",
+          "Wait for the copy to finish, or deal with the protected data, before opening another graph.",
         );
       onClose();
       setPending(incoming);
@@ -186,7 +186,7 @@ export function GraphExchange({
             disabled: !enabled,
             action: () => {
               if (!available.current)
-                throw Error("Apply or cancel unfinished input first.");
+                throw Error("Wait for the copy to finish, or deal with the protected data, first.");
               const envelope = graphEnvelope(document);
               downloadBlob(
                 new Blob([JSON.stringify(envelope, null, 2)], {
@@ -207,7 +207,7 @@ export function GraphExchange({
             disabled: !enabled,
             action: () => {
               if (!available.current)
-                throw Error("Apply or cancel unfinished input first.");
+                throw Error("Wait for the copy to finish, or deal with the protected data, first.");
               return navigator.clipboard.writeText(
                 pathLink(editorLink(graphEnvelope(document), location.href)),
               );
