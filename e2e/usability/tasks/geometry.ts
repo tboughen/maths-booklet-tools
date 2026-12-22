@@ -144,6 +144,9 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
       const p = n.page;
       const moveB = async () => {
         await n.clickToEdit(p.getByRole("button", { name: /^Select point B/ }), "click B");
+        // Exact position sits in the point box's "Position and mark" fold (wave A).
+        const across = p.getByRole("dialog").getByRole("textbox", { name: "Distance across in centimetres" });
+        if (!(await across.isVisible().catch(() => false))) await n.click(p.getByRole("dialog").getByText("Position and mark", { exact: true }), "open Position and mark");
         await n.type(p.getByRole("dialog").getByRole("textbox", { name: "Distance across in centimetres" }), "10.5", "Across 10.5");
         await n.key("Enter");
       };

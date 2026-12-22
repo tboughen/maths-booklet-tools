@@ -53,8 +53,11 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
         ["B, outside A", "2, 4, 8, 10, 14, 16, 20"],
         ["Outside all sets", "1, 5, 7, 11, 13, 17, 19"],
       ];
-      for (const [region, members] of regions) await relabel(n, `Edit region: ${region}`, members);
-      await n.dblclick(p.getByRole("button", { name: "Edit region: A and B" }), "double-click the intersection for a pupil space");
+      // A region's button name gains ", pupil space" when it is one (the opening example already has the intersection as one).
+      for (const [region, members] of regions) await relabel(n, new RegExp(`^Edit region: ${region}(, pupil space)?$`), members);
+      const middle = p.getByRole("button", { name: /^Edit region: A and B(, pupil space)?$/ });
+      if (!/pupil space/.test((await middle.getAttribute("aria-label")) ?? ""))
+        await n.dblclick(middle, "double-click the intersection for a pupil space");
     },
   },
 
@@ -68,7 +71,8 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       const p = n.page;
       const column = settingsColumn(p);
-      await n.click(column.getByRole("button", { name: "Bar chart", exact: true }), "Bar chart");
+      // The Start from strip above the drawing (shared with the other tools) holds the chart types.
+      await n.click(p.getByRole("button", { name: "Bar chart", exact: true }).first(), "Bar chart");
       const rows = column.getByRole("table").first().getByRole("row");
       // Paste first (the Datawrapper habit); type the table only if the paste did not fill it.
       await n.paste(column.getByRole("textbox", { name: "Category 1 label" }), fruit.map((r) => r.join("\t")).join("\n"), "paste the 5 × 2 table");

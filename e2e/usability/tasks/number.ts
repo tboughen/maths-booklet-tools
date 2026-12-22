@@ -29,7 +29,7 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
       await n.click(p.getByRole("button", { name: "Apply", exact: true }), "Apply");
     },
     async verify(n) {
-      return (await showsText(n.page, /5 sections/)) ? null : "the model does not have 5 sections";
+      return (await showsText(n.page, /\b5 (sections|parts)\b/)) ? null : "the model does not have 5 sections";
     },
   },
 

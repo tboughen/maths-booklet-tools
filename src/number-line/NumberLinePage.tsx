@@ -77,7 +77,7 @@ import "./number-line.css";
 import "./number-line-quick.css";
 import "../site/settings-kit.css";
 import { nearestTick, TAP_REACH } from "./hitTest";
-import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, operationLabel } from "../editor-kit";
+import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useUndoNote, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, operationLabel } from "../editor-kit";
 import { downloadName } from "../export/filenames";
 const STORAGE = copyStorageKey("maths-booklet-tools:number-line:v1");
 /** A new number line starts from the house style's lines (U111); its text is always 11 pt. */
@@ -177,6 +177,7 @@ export default function NumberLinePage({
   const [startedFrom, setStartedFrom] = useState(() => ({ id: startup.example as string | null, envelope: startup.envelope }));
   const documentHistory = useDocumentHistory<Envelope>(startup.envelope, { equals: (a, b) => canonical(a) === canonical(b) }),
     history = documentHistory.history;
+  const undoNote = useUndoNote(history);
   const [message, setMessage] = useState(startup.error),
     [recovery, setRecovery] = useState<string | null>(startup.recovery),
     [recoverySaved, setRecoverySaved] = useState(false);
@@ -897,6 +898,7 @@ export default function NumberLinePage({
               canRedo={!blocked && history.future.length > 0}
               onUndo={undo}
               onRedo={redo}
+              stepNote={undoNote.stepNote}
               answers={<AnswerCopyToggle checked={showAnswers} disabled={blocked} onChange={setShowAnswers} />}
               onReset={() => {
                 if (blocked) return;
@@ -1543,7 +1545,6 @@ export default function NumberLinePage({
               )}
               <NotationPanel
                 envelope={history.present}
-                active={active}
                 disabled={
                   busy ||
                   !!recovery ||
@@ -1552,8 +1553,9 @@ export default function NumberLinePage({
                 onPending={(value) =>
                   inputPending("Inequality or value", value)
                 }
-                onApply={(next) => {
+                onApply={(next, note) => {
                   commit(next);
+                  undoNote.say(note);
                   setSelection(null);
                   setMode("select");
                   setFirst(null);

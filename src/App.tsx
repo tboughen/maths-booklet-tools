@@ -611,6 +611,9 @@ export default function App({ active = true }: { active?: boolean }) {
         objects: [...document.objects, object],
         selectedObjectId: object.id,
       });
+      // The new line's options box opens beside it (without taking focus), so "On the pupil copy" is one click away.
+      boxFocus.current = false;
+      setBoxOpen(true);
     }
     setEquationOpen(false);
     setEditingEquationId(null);
