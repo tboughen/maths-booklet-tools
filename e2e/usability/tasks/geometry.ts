@@ -4,7 +4,7 @@ import type { ToolTask } from "./types";
 
 /** Clicks a label on the diagram (its options box focuses the text), types, and presses Enter: three actions. */
 async function relabel(n: Novice, name: string | RegExp, value: string) {
-  await n.click(n.page.getByRole("button", { name, exact: typeof name === "string" }).first(), `click ${name}`);
+  await n.clickToEdit(n.page.getByRole("button", { name, exact: typeof name === "string" }).first(), `click ${name}`);
   await n.typeHere(value, `type ${value}`);
   await n.key("Enter");
 }
@@ -34,7 +34,7 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       const p = n.page;
       await relabel(n, /^Select angle 1\b/, "48");
-      await n.click(p.getByRole("button", { name: /^Select angle 2\b/ }), "click x");
+      await n.clickToEdit(p.getByRole("button", { name: /^Select angle 2\b/ }), "click x");
       await n.type(p.getByRole("dialog").getByRole("textbox", { name: /^Saved answer/ }), "132", "Saved answer 132");
       await n.key("Enter");
     },
@@ -62,7 +62,7 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     pupilHas: ["55°"],
     pupilLacks: ["62°"],
     async run(n) {
-      await n.click(n.page.getByRole("button", { name: /^Select angle/ }).first(), "click 62°");
+      await n.clickToEdit(n.page.getByRole("button", { name: /^Select angle/ }).first(), "click 62°");
       await n.typeHere("55", "type 55");
       await n.key("Enter");
     },
@@ -143,7 +143,7 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       const p = n.page;
       const moveB = async () => {
-        await n.click(p.getByRole("button", { name: /^Select point B/ }), "click B");
+        await n.clickToEdit(p.getByRole("button", { name: /^Select point B/ }), "click B");
         await n.type(p.getByRole("dialog").getByRole("textbox", { name: "Distance across in centimetres" }), "10.5", "Across 10.5");
         await n.key("Enter");
       };

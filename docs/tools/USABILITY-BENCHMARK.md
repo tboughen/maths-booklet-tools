@@ -36,8 +36,8 @@ For each tool in `src/site/routes.ts` (`toolIds`), at 1920×1080 and 1366×768, 
 | Area | Measured |
 |---|---|
 | First screen (R2, R7, R11, R12) | exports on with no edits; the default pupil SVG has real content (≥ 4 distinct printed words or numbers, or a picture of ≥ 6 shapes); settings controls visible above the fold (card headers and help left out); the settings column's height in screens; a visible "Start from" strip; a folded "More options" card; "What pupils see" card; Show answers switch; a status line ("Pupil copy · … · prints …"); the hint line under the preview |
-| Task (R1, R5, R6, R9) | one scripted task per tool from the audit's task cards, counting actions; whether it finished correctly (values on the pupil copy, optional on-screen check); actions against a budget; whether each control was already on screen; whether any step disabled Download or Examples (a page lock), and whether typing alone did |
-| Exports (R3) | the pupil SVG and the answers SVG (its own menu item, else from the ZIP); the task's hidden answer must not print on the pupil copy or sit in its hidden text, and must print on the answers copy; the answers copy must differ; no editor wording in exports |
+| Task (R1, R5, R6, R9) | one scripted task per tool from the audit's task cards, counting actions; whether it finished correctly (values on the pupil copy, optional on-screen check); actions against a budget; whether each control was already on screen; whether typed text showed on the drawing before Enter (liveness); whether any step disabled Download or Examples (a page lock), and whether typing alone did |
+| Exports (R3) | the printed size fits an A4 portrait page (18 × 26.7 cm); the pupil SVG and the answers SVG (its own menu item, else from the ZIP); the task's hidden answer must not print on the pupil copy or sit in its hidden text, and must print on the answers copy; the answers copy must differ; no editor wording in exports |
 | Examples (R2, R10, R11) | the gallery opens with ≥ 4 examples; the open verbs used; whether choosing one asks a confirm question or shows an undo notice instead |
 | Undo (R10) | Undo is on after the task and names the action |
 | Download menu (R11) | Pupil copy / Answers copy / Both |
@@ -49,7 +49,8 @@ spaces removed (written methods print one digit per square).
 
 One click, double-click, select, tick, key press or typed value (into one field) is one action, so a label
 edit on the drawing is usually three (click, type, Enter). When an options box covers the next target the
-novice closes it first, and that costs an action noted "covered". Confirm dialogs cost an action and are
+novice closes it first, and that costs an action noted "covered"; when a click on a label does not open it
+(the old box stays), the novice closes the box and clicks again, also counted. Confirm dialogs cost an action and are
 listed. Counts are therefore higher than the audit's hand counts for the same route.
 
 ### Budgets

@@ -41,8 +41,9 @@ export async function drawingPrint(page: Page): Promise<string> {
         return rb.width * rb.height - ra.width * ra.height;
       })[0];
       if (!big) return "";
-      // Leave out editor furniture that changes with focus (selection rings, handles, hover).
-      const text = big.outerHTML.replace(/\s(class|data-[\w-]+|aria-[\w-]+|tabindex)="[^"]*"/g, "");
+      // What a person sees change while typing: the drawn text and the number of drawn elements (not sizes,
+      // which move with the preview zoom and layout).
+      const text = `${big.querySelectorAll("*").length}|${big.textContent ?? ""}`;
       let h = 0;
       for (let i = 0; i < text.length; i++) h = (h * 31 + text.charCodeAt(i)) | 0;
       return `${text.length}:${h}`;
@@ -131,6 +132,23 @@ export class Novice {
   async dblclick(target: Locator, note: string) {
     await this.uncover(target);
     return this.act("dblclick", note, target, () => target.dblclick({ timeout: STEP_TIMEOUT }));
+  }
+  /**
+   * Clicks a label on the drawing to edit it. If no text field has the focus afterwards (the click only
+   * closed, or did not move, the open box), the novice closes the box and clicks again: counted, noted.
+   */
+  async clickToEdit(target: Locator, note: string) {
+    await this.click(target, note);
+    const editing = () => this.page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return !!el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
+    });
+    if (await editing()) return;
+    // The click did not open the label: close whatever box is still open, then click again.
+    const box = this.page.locator("dialog[open], [role=dialog]").filter({ visible: true }).last();
+    const close = box.getByRole("button", { name: /^(Close options|Close|Done)$/ });
+    if (await close.count()) await this.act("click", "close the options box (the click did not move it)", close.first(), () => close.first().click({ timeout: STEP_TIMEOUT }));
+    await this.click(target, `${note} again`);
   }
   /** Types a value into a field (replacing what was there) without committing it: one action. */
   type(target: Locator, text: string, note: string) {

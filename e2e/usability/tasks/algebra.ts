@@ -4,7 +4,7 @@ import type { ToolTask } from "./types";
 
 /** Clicks something on the diagram whose options box focuses its text field, types, and presses Enter: three actions. */
 async function editInPlace(n: Novice, name: string | RegExp, value: string) {
-  await n.click(n.page.getByRole("button", { name, exact: typeof name === "string" }).first(), `click ${name}`);
+  await n.clickToEdit(n.page.getByRole("button", { name, exact: typeof name === "string" }).first(), `click ${name}`);
   await n.typeHere(value, `type ${value}`);
   await n.key("Enter");
 }

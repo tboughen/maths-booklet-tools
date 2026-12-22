@@ -4,7 +4,7 @@ import type { ToolTask } from "./types";
 
 /** Clicks a label on the diagram (its options box focuses the text), types, and presses Enter: three actions. */
 async function relabel(n: Novice, name: string | RegExp, value: string) {
-  await n.click(n.page.getByRole("button", { name, exact: typeof name === "string" }).first(), `click ${name}`);
+  await n.clickToEdit(n.page.getByRole("button", { name, exact: typeof name === "string" }).first(), `click ${name}`);
   await n.typeHere(value, `type ${value}`);
   await n.key("Enter");
 }
@@ -178,7 +178,7 @@ export const statisticsTasks: Partial<Record<ToolId, ToolTask>> = {
       const p = n.page;
       await n.click(p.getByRole("button", { name: "Add a sector" }), "Add a sector");
       for (const [i, v] of ["A", "B", "B", "C", "A"].entries()) {
-        await n.click(p.getByRole("button", { name: `Edit the spinner, sector ${i + 1}` }), `sector ${i + 1}`);
+        await n.clickToEdit(p.getByRole("button", { name: `Edit the spinner, sector ${i + 1}` }), `sector ${i + 1}`);
         await n.typeHere(v, `type ${v}`);
         await n.key("Enter");
       }

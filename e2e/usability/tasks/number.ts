@@ -79,7 +79,7 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       const p = n.page;
       const split = async (node: RegExp, value: string | null, a: string, b: string) => {
-        await n.click(p.getByRole("button", { name: node }).first(), `click ${node.source}`);
+        await n.clickToEdit(p.getByRole("button", { name: node }).first(), `click ${node.source}`);
         if (value) await n.type(p.getByRole("textbox", { name: /^Text of the number/ }), value, `number ${value}`);
         await n.type(p.getByRole("textbox", { name: "First factor" }), a, `first factor ${a}`);
         await n.type(p.getByRole("textbox", { name: "Second factor" }), b, `second factor ${b}`);
@@ -89,7 +89,7 @@ export const numberTasks: Partial<Record<ToolId, ToolTask>> = {
       await split(/^Edit the number at level 1 6$/, null, "2", "3");
       await split(/^Edit the number at level 1 10$/, null, "2", "5");
       for (const [leaf, i] of [["2", 0], ["3", 0], ["2", 1], ["5", 0]] as const) {
-        await n.click(p.getByRole("button", { name: new RegExp(`^Edit the number at level 2 ${leaf}$`) }).nth(i), `click ${leaf}`);
+        await n.clickToEdit(p.getByRole("button", { name: new RegExp(`^Edit the number at level 2 ${leaf}$`) }).nth(i), `click ${leaf}`);
         await n.check(p.getByRole("checkbox", { name: "Circle this number" }), `circle ${leaf}`);
       }
       await n.type(p.getByRole("textbox", { name: "Answer for the tree" }), "2^2 x 3 x 5", "answer 2^2 x 3 x 5");
