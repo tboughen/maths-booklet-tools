@@ -1,13 +1,13 @@
 // Exam records' command line (docs/content/EXAM-RECORDS.md). Records live in the private bank
 // (public/bank/assets/exam-records/<paper>/Q<nn>.json, or BANK_DIR); makers in
-// packages/resource-core/src/exam-records/makers/<paper>/q<nn>.ts.
+// the bank too: exam-records/makers/<paper>/q<nn>.ts (they hold exam values).
 //
 //   node scripts/exam-records/records.mjs check <question|paper> [--samples 2000]
 //        faithful copy against the official answers, then the variants: no failures, the exam's features kept, variety,
 //        every card valid and rendered at print size with no renderer issue
 //   node scripts/exam-records/records.mjs render <question> <outDir> [--variants 5]
 //        PNGs at print size: copy.png, copy-answers.png, v1.png ... (picture check beside the exam crop)
-//   node scripts/exam-records/records.mjs paper <paper> <outDir> [--pupils 30] [--seed S]
+//   node scripts/exam-records/records.mjs paper <paper> <outDir> [--pupils 36] [--seed S]
 //        copy.pdf (faithful copy), class-set.pdf (one variant paper per pupil), answers.pdf, mark-schemes.pdf, set.json
 //   node scripts/exam-records/records.mjs blind <paper> <outDir> [--seed S]
 //        one variant paper for a blind solver: solver/questions.pdf + solver-key.json (kept out of solver/)
@@ -19,8 +19,8 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const bank = resolve(process.env.BANK_DIR || join(root, "public/bank/assets"));
-const makersDir = join(root, "packages/resource-core/src/exam-records/makers");
-const makerFiles = readdirSync(makersDir, { withFileTypes: true })
+const makersDir = join(bank, "exam-records/makers");
+const makerFiles = !existsSync(makersDir) ? [] : readdirSync(makersDir, { withFileTypes: true })
   .filter((d) => d.isDirectory())
   .flatMap((d) => readdirSync(join(makersDir, d.name)).filter((f) => /^q\d+\.ts$/.test(f)).map((f) => join(makersDir, d.name, f)));
 
@@ -65,10 +65,15 @@ function loadRecords(target) {
 }
 const makerFor = (r) => e.MAKERS.find((m) => m.question === r.question);
 
+// A printed paper page holds 281 mm (A4 less 8 mm margins); the question's padding, its total line and the rule
+// under it take about 18 mm. A taller card cannot sit on one page with its total, so the paper would break it.
+const TALLEST_CARD_MM = 263;
 function renderIssues(cards, columns) {
   return cards.flatMap((card, i) => {
     const pupil = e.cardPicture(card, columns, "pupil"), answers = e.cardPicture(card, columns, "answers");
-    return pupil && answers ? [] : [`Card ${i + 1} cannot be drawn at print size (too tall for one page?).`];
+    if (!pupil || !answers) return [`Card ${i + 1} cannot be drawn at print size (too tall for one page?).`];
+    const tall = Math.max(pupil.height, answers.height);
+    return tall > TALLEST_CARD_MM ? [`Card ${i + 1} is ${tall.toFixed(0)} mm tall: a printed paper page holds a card of at most ${TALLEST_CARD_MM} mm.`] : [];
   });
 }
 
@@ -159,17 +164,18 @@ function ownIds(svg) {
 function paperHtml(records, made, { title, subtitle, view }) {
   const qs = records.map((r, i) => {
     const pics = made[i].cards.map((c) => e.cardPicture(c, r.columns, view));
-    const body = pics.map((pic, j) => `<div class="card${j ? " next" : ""}">${pic ? ownIds(pic.svg) : "<p>[cannot draw]</p>"}</div>`).join("");
-    return `<section class="q"><div class="num">${r.number}</div>${body}
+    // The number sits inside the first card, so a card that moves to the next page takes its number with it.
+    const body = pics.map((pic, j) => `<div class="card${j ? " next" : ""}">${j ? "" : `<div class="num">${r.number}</div>`}${pic ? ownIds(pic.svg) : "<p>[cannot draw]</p>"}</div>`).join("");
+    return `<section class="q">${body}
       <div class="total">(Total for Question ${r.number} is ${r.marks} mark${r.marks === 1 ? "" : "s"})</div></section>`;
   }).join("\n");
   const total = records.reduce((s, r) => s + r.marks, 0);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    @page { size: A4; margin: 12mm 5mm 12mm 5mm; }
+    @page { size: A4; margin: 8mm 5mm 8mm 5mm; }
     body { font-family: Inter, Arial, sans-serif; margin: 0; }
     .cover { break-after: page; padding: 40mm 10mm 0; } .cover h1 { font-size: 22pt; margin: 0 0 4mm; } .cover p { font-size: 12pt; }
     .q { position: relative; break-inside: avoid; padding: 2mm 0 4mm 8mm; border-bottom: 0.3mm solid #000; margin-bottom: 4mm; }
-    .num { position: absolute; left: 0; top: 2mm; font-weight: 700; font-size: 12pt; border: 0.3mm solid #000; padding: 0 1.4mm; }
+    .card { position: relative; } .num { position: absolute; left: -8mm; top: 0; font-weight: 700; font-size: 12pt; border: 0.3mm solid #000; padding: 0 1.4mm; }
     .card svg { display: block; } .card.next { break-before: page; } .q { break-inside: auto; } .card { break-inside: avoid; } .total { text-align: right; font-weight: 700; font-size: 10pt; margin-top: 1mm; }
   </style></head><body><div class="cover"><h1>${esc(title)}</h1><p>${esc(subtitle)}</p><p>Total marks: ${total}</p></div>${qs}</body></html>`;
 }
@@ -253,7 +259,7 @@ try {
   if (!records.length) throw new Error(`No records for ${target}`);
   if (cmd === "check") process.exitCode = check(records, Number(opt("samples", 2000))) ? 1 : 0;
   else if (cmd === "render") await render(records, outDir, Number(opt("variants", 5)));
-  else if (cmd === "paper") await paper(records, outDir, Number(opt("pupils", 30)), opt("seed", "CLASS"));
+  else if (cmd === "paper") await paper(records, outDir, Number(opt("pupils", 36)), opt("seed", "CLASS"));
   else if (cmd === "blind") await blind(records, outDir, opt("seed", "BLIND"));
   else throw new Error(`Unknown command ${cmd}`);
 } finally {

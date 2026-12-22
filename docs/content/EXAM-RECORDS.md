@@ -16,13 +16,17 @@ The first paper is June 2024 Paper 1H (`1MA1_JUN_2024_1H`, 23 questions, 80 mark
 | What | Where | Why |
 | --- | --- | --- |
 | Framework (`ExamMaker`, record schema, slot filling, checks) | `packages/resource-core/src/exam-records/` | Public code, no exam text |
-| One maker per question (draws values, works the answer two ways, lists the features) | `packages/resource-core/src/exam-records/makers/<paper>/qNN.ts` | Public code, no exam text |
+| One maker per question (draws values, works the answer two ways, lists the features) | bank `exam-records/makers/<paper>/qNN.ts`, found by `exam-records/makers.ts` | Its comments and ranges describe the exam's values: **private bank only** |
 | One record per question (wording template, pinned exam values, official answers, mark-scheme lines) | bank `exam-records/<PAPER>/QNN.json` | Pearson wording: **private bank only** |
 | Script (check, render, paper, blind) | `scripts/exam-records/records.mjs` | |
 | Suite test | `packages/resource-core/src/exam-records/exam-records.test.ts` | Skips if the bank is not checked out |
 
-Never put a record, a template, the pinned values or the official answers in this (public) repository. Makers hold
-only maths: how to draw values, solve and describe the question. Original papers and official mark schemes never go in
+A class set is 36 pupils (`paper --pupils 36`, the default), so a maker should give at least 36 different variants
+where the question allows it. Every card must fit one printed page (263 mm or less); `check` reports a taller one.
+
+Never put a record, a maker, a template, the pinned values or the official answers in this (public) repository.
+Makers import the framework by a relative path from the bank checkout (`../../../../../../packages/...`), and
+`tsconfig.app.json` includes the bank's makers folder, so `npm run typecheck` checks them when the bank is present. Original papers and official mark schemes never go in
 either repository; the record's `scheme` lines are written by us and checked against the maker.
 
 ## The maker

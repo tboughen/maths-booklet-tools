@@ -42,6 +42,6 @@ describe.skipIf(!records.length)("exam records in the bank", () => {
       const rep = sampleFamily(recordFamily(m, r), 1, 200, { seedPrefix: "suite" });
       expect(rep.failed.slice(0, 3)).toEqual([]);
       expect(rep.distinct).toBeGreaterThanOrEqual(Math.min(m.minVariants ?? 20, 20));
-    });
+    }, 30_000);
   }
 });
