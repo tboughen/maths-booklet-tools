@@ -6,7 +6,7 @@ import { parseNumericInput } from "../domain/equations";
 import type { AxisConfig, GraphEditorDocument, GridSize } from "../domain/types";
 import type { UnitsPerSquare } from "../domain/types";
 import { formatAxisValue, parseTimeOfDay, xNumbersCrowded } from "../../packages/graph-core/src/axes";
-import { MAX_AXIS_ORIGIN, MAX_AXIS_TITLE_LENGTH } from "../../packages/graph-core/src/diagram";
+import { MAX_AXIS_ORIGIN, MAX_AXIS_TITLE_LENGTH, withGrid } from "../../packages/graph-core/src/diagram";
 
 const grids: Array<{ value: GridSize; label: string }> = [
   { value: "1cm", label: "1 cm" },
@@ -183,10 +183,7 @@ export function AxisSettings({
                   className={active ? "active" : ""}
                   aria-pressed={active}
                   onClick={() => {
-                    const next = { ...document };
-                    if (grid.value === "1cm") delete next.grid;
-                    else next.grid = grid.value;
-                    onDocument(next);
+                    onDocument(withGrid(document, grid.value));
                   }}
                 >
                   {grid.label}

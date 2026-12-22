@@ -5,6 +5,7 @@ import type {
   DiagramDocumentV1,
   GraphEditorDocument,
   GraphObject,
+  GridSize,
   StraightObject,
   SvgLayout,
   UnitsPerSquare,
@@ -75,6 +76,19 @@ export function fineDivisions(document: Pick<DiagramDocumentV1, "grid" | "square
   const own = gridDivisions(document);
   if (own === 1 || document.fineMm === undefined) return own;
   return Math.round((document.squareMm ?? 10) / document.fineMm);
+}
+
+/** The document with its grid changed. 1cm is saved as no grid field; fineMm and gridWeights belong to a
+ * fine grid only, so they go when the grid becomes 1cm or none (keeping the file valid). */
+export function withGrid<T extends Pick<DiagramDocumentV1, "grid" | "fineMm" | "gridWeights">>(document: T, grid: GridSize): T {
+  const next = { ...document };
+  if (grid === "1cm") delete next.grid;
+  else next.grid = grid;
+  if (grid !== "5mm" && grid !== "2mm") {
+    delete next.fineMm;
+    delete next.gridWeights;
+  }
+  return next;
 }
 
 /** True when fineMm divides the square into 2 to 10 equal parts (to 0.1 mm). */

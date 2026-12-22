@@ -7,6 +7,7 @@ import { createGraph, describeGraph, documentFromEnvelope, graphHash, reviseGrap
 import { graphPrintFacts, renderDiagramSvg } from "./svg";
 import { axisTicks } from "./axes";
 import { isDiagramDocument } from "./legacy-validation";
+import { withGrid } from "./diagram";
 import { formatFunction, functionValue, asymptotes } from "./function";
 import type { FunctionEquation } from "./types";
 
@@ -91,6 +92,22 @@ describe("fine grid pitch and weights", () => {
     const revised = await reviseGraph({ envelope: e, baseHash: await graphHash(e), operations: [{ op: "set_grid", fineMm: null, gridWeights: null }] });
     expect(revised.document.fineMm).toBeUndefined();
     expect(revised.document.gridWeights).toBeUndefined();
+  });
+  it("drops fineMm and gridWeights when the grid becomes 1 cm or none, in revisions and the editor", async () => {
+    const e = createGraph(spec({ squareMm: 20, grid: "2mm", fineMm: 2, gridWeights: 2 }));
+    for (const grid of ["1cm", "none"] as const) {
+      const revised = await reviseGraph({ envelope: e, baseHash: await graphHash(e), operations: [{ op: "set_grid", grid }] });
+      expect(revised.document.fineMm).toBeUndefined();
+      expect(revised.document.gridWeights).toBeUndefined();
+      const edited = withGrid(documentFromEnvelope(e), grid);
+      expect(edited).not.toHaveProperty("fineMm");
+      expect(edited).not.toHaveProperty("gridWeights");
+      expect(isDiagramDocument(edited)).toBe(true);
+    }
+    expect(withGrid(documentFromEnvelope(e), "1cm")).not.toHaveProperty("grid");
+    // Moving between fine grids keeps them; an explicit fine pitch with a 1 cm grid is still refused.
+    expect(withGrid(documentFromEnvelope(e), "5mm")).toMatchObject({ fineMm: 2, gridWeights: 2 });
+    await expect(reviseGraph({ envelope: e, baseHash: await graphHash(e), operations: [{ op: "set_grid", grid: "1cm", fineMm: 2 }] })).rejects.toThrow(/needs grid/);
   });
   it("prints a 5 mm grid at one weight with gridWeights 1", () => {
     const svg = renderDiagramSvg(make({ grid: "5mm", gridWeights: 1, axes: { x: axis(0, 4), y: axis(0, 3) } }));

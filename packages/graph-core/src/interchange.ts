@@ -1272,6 +1272,11 @@ export async function reviseGraph(value: unknown): Promise<GraphEnvelope> {
       if (op.grid !== undefined) {
         if (op.grid === "1cm") delete document.grid;
         else document.grid = op.grid;
+        // fineMm and gridWeights belong to a fine grid; leaving it drops them (an explicit value below still applies).
+        if (op.grid === "1cm" || op.grid === "none") {
+          delete document.fineMm;
+          delete document.gridWeights;
+        }
       }
       if (op.axesHidden !== undefined) {
         if (op.axesHidden) document.axesHidden = true;
