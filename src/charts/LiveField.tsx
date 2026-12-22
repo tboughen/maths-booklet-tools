@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 /**
  * A field that applies as it is typed (campaign change 2): every change goes to `onType`, which returns an error in
  * teacher words when the text cannot be used. The text stays in the field with its error underneath, and the
- * diagram keeps its last good drawing. Leaving the field ends the undo step (`onDone`). Escape puts back the text the
+ * diagram keeps its last good drawing. Leaving the field ends the undo step (`onDone`) and keeps a refused draft. Escape puts back the text the
  * field had when typing started, then lets the Escape pass on (an options box closes).
  */
 export function LiveField({
@@ -56,18 +56,14 @@ export function LiveField({
     disabled,
     maxLength,
     placeholder,
-    onBlur: () => {
-      if (error) {
-        // Leaving a refused draft keeps the last good value: the field shows it again.
-        setText(value);
-        setError(null);
-      }
-      done();
-    },
+    // Leaving a refused draft keeps it visible with its error (never silently thrown away); the diagram keeps its
+    // last good drawing until the text is fixed, or Escape puts the old text back.
+    onBlur: done,
   };
   const key = (ev: React.KeyboardEvent) => {
-    if (ev.key === "Escape" && typing.current !== null && typing.current !== text) {
-      const back = typing.current;
+    if (ev.key === "Escape" && ((typing.current !== null && typing.current !== text) || error)) {
+      // A refused draft left earlier goes back to the saved value.
+      const back = typing.current ?? value;
       setText(back);
       setError(null);
       onType(back);

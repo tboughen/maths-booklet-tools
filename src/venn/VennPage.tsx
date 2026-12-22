@@ -223,14 +223,22 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     const keys = targetKeys.split(" ");
     resourceRef.current?.querySelectorAll<HTMLElement>(".vn-target").forEach((el, i) => {
       if (keys[i]) el.dataset.vnAnchor = keys[i];
+      if (keys[i]?.startsWith("region-")) el.dataset.regionHit = keys[i].slice(7);
+      else delete el.dataset.regionHit;
     });
   });
   const issue = [...g.issues, workedIssue(answerSvg, e)].filter(Boolean).join(" "),
     note = warnings(e);
   // Change 2: a diagram that does not fit keeps its message, and Copy and Download use the last diagram that did.
-  const lastGood = useRef<Envelope | null>(null);
-  if (!issue) lastGood.current = e;
-  const out = issue ? lastGood.current : e,
+  // Each copy keeps its own last good diagram: a label that only overflows in the answers copy never stops the pupil copy.
+  const other = view === "answer" ? "pupil" : "answer",
+    otherIssue = [...layout(forView(e, other)).issues, workedIssue(answerSvg, e)].filter(Boolean).join(" ");
+  const lastGood = useRef<{ pupil: Envelope | null; answer: Envelope | null; both: Envelope | null }>({ pupil: null, answer: null, both: null });
+  if (!issue) lastGood.current[view] = e;
+  if (!otherIssue) lastGood.current[other] = e;
+  if (!issue && !otherIssue) lastGood.current.both = e;
+  const out = lastGood.current[view],
+    bothOut = lastGood.current.both,
     outShown = out ? forView(out, view) : displayed,
     exportOff = blocked || !out;
   const nested = d.sets === 2 && arrangement(e).includes("inside");
@@ -268,8 +276,11 @@ export default function VennPage({ active = true }: { active?: boolean }) {
       update(n.document);
       typing.live(key, validate(n), label);
       setMessage("");
+      refused.current = false;
       return null;
     } catch (err) {
+      // A refused value keeps its options box open until it is fixed or Escape puts the saved text back.
+      if (box) refused.current = true;
       return err instanceof Error ? err.message : String(err);
     }
   }
@@ -277,6 +288,8 @@ export default function VennPage({ active = true }: { active?: boolean }) {
   function applyNow(next: Envelope, label: string, said: string) {
     if (blocked) return;
     closeBox();
+    // A different diagram never borrows the last one's good copy.
+    lastGood.current = { pupil: null, answer: null, both: null };
     commit(next, label);
     setSelected(null);
     setView("pupil");
@@ -330,7 +343,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
       applyNow(
         n,
         `${arrangementNames[value].toLowerCase()} layout`,
-        `${arrangementNames[value]} · cleared ${[...new Set([...removed, ...(d.pictures ?? []).filter((p) => !activeMasks(n).includes(p.mask)).map((p) => p.mask)])].map((i) => regionName(i, e)).join("; ")}`,
+        `${arrangementNames[value]} · cleared ${[...new Set([...removed, ...(d.pictures ?? []).filter((p) => !activeMasks(n).includes(p.mask)).map((p) => p.mask)])].map((i) => regionName(i, e)).join("; ")}${removed.some((i) => d.regions[i].visibility === "hidden") ? " (including hidden answers)" : ""}`,
       );
     else {
       commit(n);
@@ -633,7 +646,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               actions={diagramFileMenu({
                 about: titleNote.item,
                 worked: worked.item,
-                both: { action: () => downloadBoth(out ?? e), disabled: exportOff, success: "Pupil and answers ZIP download started." },
+                both: { action: () => downloadBoth(bothOut ?? e), disabled: blocked || !bothOut, success: "Pupil and answers ZIP download started." },
                 svg: {
                   action: () => downloadImage(outShown, "svg", answers),
                   disabled: exportOff,
@@ -1370,6 +1383,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
             onConfirm={() => {
               if (busy || recovery !== null || draft !== null) return;
               consumeVennLink();
+              lastGood.current = { pupil: null, answer: null, both: null };
               commit(pending.e, stepName(pending.title));
               setPending(null);
               setSelected(null);
@@ -1434,11 +1448,18 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                         aria-label="Content type"
                         value={r.kind}
                         disabled={blocked}
-                        onChange={(ev) =>
-                          boxEdit((n) => {
-                            n.regions[box.index].kind = ev.target.value as Region["kind"];
-                          }, "content type")
-                        }
+                        onChange={(ev) => {
+                          const kind = ev.target.value as Region["kind"];
+                          if (boxEdit((n) => {
+                            n.regions[box.index].kind = kind;
+                          }, "content type")) return;
+                          // The old text does not suit the new type: the type still changes, the text starts blank, and Undo brings it back.
+                          if (boxEdit((n) => {
+                            n.regions[box.index].kind = kind;
+                            n.regions[box.index].text = "";
+                          }, "content type"))
+                            undoNote.say("Content type changed · the old text did not fit, so the region starts blank");
+                        }}
                       >
                         {kinds.map((k) => (
                           <option key={k} value={k}>

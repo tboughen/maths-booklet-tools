@@ -65,6 +65,7 @@ export function UndoNote({ text, onUndo, onClose }: { text: string; onUndo: () =
       <span>{text}</span>
       <button
         type="button"
+        aria-label="Undo this step"
         onClick={() => {
           onUndo();
           onClose();

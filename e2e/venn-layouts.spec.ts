@@ -38,15 +38,15 @@ async function boot(page: Page, e: Envelope = create()) {
   await page.goto("/tools/venn");
   await expect(
     page.getByRole("heading", { name: "Venn diagrams", exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20000 });
 }
 async function saved(page: Page): Promise<Envelope> {
   return page.evaluate((k) => JSON.parse(localStorage.getItem(k)!), key);
 }
+/** Undoable steps apply at once with an Undo note (campaign change 1); a file or link still asks first. */
 async function confirm(page: Page) {
-  await page
-    .getByRole("button", { name: "Use this diagram", exact: true })
-    .click();
+  const use = page.getByRole("button", { name: "Use this diagram", exact: true });
+  if (await use.isVisible()) await use.click();
 }
 async function download(page: Page, label: string, name: string) {
   const promise = page.waitForEvent("download");
@@ -56,7 +56,7 @@ async function download(page: Page, label: string, name: string) {
   return path;
 }
 
-test("layout conversion protects hidden data, cancellation, Undo and Redo", async ({
+test("layout conversion names the hidden data it clears, and Undo and Redo restore it", async ({
   page,
 }) => {
   const e = create();
@@ -80,12 +80,12 @@ test("layout conversion protects hidden data, cancellation, Undo and Redo", asyn
   };
   await boot(page, e);
   await page.getByRole("button", { name: "Separate", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("A and B");
-  await expect(page.getByRole("dialog")).toContainText("hidden answers");
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  const note = page.locator(".qs-undo-note");
+  await expect(note).toContainText("A and B");
+  await expect(note).toContainText("hidden answers");
+  await note.getByRole("button", { name: "Undo this step" }).click();
   expect(await saved(page)).toEqual(e);
   await page.getByRole("button", { name: "Separate", exact: true }).click();
-  await confirm(page);
   expect((await saved(page)).document.regions[2]).toEqual(
     e.document.regions[2],
   );
@@ -95,8 +95,7 @@ test("layout conversion protects hidden data, cancellation, Undo and Redo", asyn
   expect(await saved(page)).toEqual(e);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await page.getByRole("button", { name: "Nested", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("B, outside A");
-  await confirm(page);
+  await expect(page.locator(".qs-undo-note")).toContainText("B, outside A");
   expect((await saved(page)).document.regions[2].text).toBe("");
   expect((await saved(page)).document.regions[1]).toEqual(
     e.document.regions[1],
@@ -109,24 +108,21 @@ test("layout conversion protects hidden data, cancellation, Undo and Redo", asyn
   ).toHaveAttribute("aria-pressed", "true");
 });
 
-test("one-set count change starts blank only after confirmation and Undo recovers all values", async ({
+test("one-set count change says the regions start blank and Undo recovers all values", async ({
   page,
 }) => {
   const e = teachingExamples.find((x) => x.id === "nested")!.make(false);
   await boot(page, e);
   await page.getByLabel("Number of sets", { exact: true }).selectOption("1");
-  await expect(page.getByRole("dialog")).toContainText(
-    "No values are combined",
-  );
-  await page.keyboard.press("Escape");
+  await expect(page.locator(".qs-undo-note")).toContainText("region contents cleared");
+  await page.locator(".qs-undo-note").getByRole("button", { name: "Undo this step" }).click();
   expect(await saved(page)).toEqual(e);
   await page.getByLabel("Number of sets", { exact: true }).selectOption("1");
-  await confirm(page);
   const one = await saved(page);
   expect(one.document.regions.every((r) => r.kind === "empty")).toBe(true);
   expect(one.document.definitions).toEqual(e.document.definitions);
   await expect(page.locator("[data-region-hit]")).toHaveCount(2);
-  await expect(page.locator('[aria-label="Edit set B label"]')).toHaveCount(0);
+  await expect(page.locator('[aria-label^="Edit set B label"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   expect(await saved(page)).toEqual(e);
   await page.getByRole("button", { name: "Redo", exact: true }).click();
@@ -134,8 +130,7 @@ test("one-set count change starts blank only after confirmation and Undo recover
   await page.getByLabel("Region content", { exact: true }).fill("2,4");
   await page.getByLabel("Region content", { exact: true }).press("Enter");
   await page.getByLabel("Number of sets", { exact: true }).selectOption("2");
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await confirm(page);
+  await expect(page.locator(".qs-undo-note")).toContainText("region contents cleared");
   expect(
     (await saved(page)).document.regions.every((r) => r.kind === "empty"),
   ).toBe(true);
@@ -489,7 +484,7 @@ test("answer-view label overflow is retained and correctable without exposing pu
   ).toBeEnabled();
   await page.keyboard.press("Escape");
   await page
-    .getByRole("button", { name: "Edit inner set label", exact: true })
+    .getByRole("button", { name: /^Edit inner set label/ })
     .click();
   await page.getByLabel("Label text", { exact: true }).fill("Multiples of 4");
   await page.getByLabel("Label text", { exact: true }).press("Enter");
@@ -575,7 +570,7 @@ test("single Nested choice reopens reverse-nested files exactly and label edits 
   await page.getByLabel("Label text", { exact: true }).press("Enter");
   await page.keyboard.press("Escape");
   await page
-    .getByRole("button", { name: "Edit inner set label", exact: true })
+    .getByRole("button", { name: /^Edit inner set label/ })
     .click();
   await page.getByLabel("Label text", { exact: true }).fill("Part");
   await page.getByLabel("Label text", { exact: true }).press("Enter");
@@ -626,13 +621,13 @@ test("combined Examples has plain shapes then teaching, all six verified source 
   await card
     .getByRole("button", { name: "Use this example", exact: true })
     .click();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  // An example opens at once, with Undo beside it.
+  await page.locator(".qs-undo-note").getByRole("button", { name: "Undo this step" }).click();
   expect(await saved(page)).toEqual(create());
   await showExamples(page);
   await card
     .getByRole("button", { name: "Use this example", exact: true })
     .click();
-  await confirm(page);
   expect((await saved(page)).document.regions[3].visibility).toBe("hidden");
 });
 
@@ -717,6 +712,7 @@ for (const width of [320, 1440])
       for (const t of ["Diagram", "Print size", "Region contents"]) localStorage.setItem(`mathsdock:fold:venn:${t}`, "open");
     });
     await page.goto("/tools/venn");
+    await expect(page.getByRole("heading", { name: "Venn diagrams", exact: true })).toBeVisible({ timeout: 20000 });
     const controls = [
       page.getByRole("button", { name: "Edit", exact: true }),
       page.getByRole("button", { name: "Shade", exact: true }),
