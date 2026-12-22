@@ -11,3 +11,17 @@
 .nl-secondary-labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 
 .nl-box { display: grid; gap: 8px; }
+/* A new scale that works once the drawing comes off the line (NUM-02). */
+.nl-scale-offer {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #fff7e6;
+  color: #5c3b00;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.nl-scale-offer button {
+  margin-top: 6px;
+  display: block;
+}

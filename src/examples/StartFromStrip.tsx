@@ -70,7 +70,7 @@ export function StartFromStrip<T>({
               disabled={disabled}
               onClick={() => onUse(example.make(false), example.title, example.id)}
             >
-              <img src={previewUrl(example.id)} alt="" width={120} height={60} loading="lazy" />
+              <img src={previewUrl(example.id)} alt="" width={64} height={36} loading="lazy" />
               <span>
                 {current === example.id && (
                   <>

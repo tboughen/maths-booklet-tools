@@ -521,6 +521,8 @@ export default function ValueGraphPage({
           if (!same) changeTable([{ op: "replace_columns", columns }]);
         },
         prefix + k,
+        // In the table's box the cursor starts in "x from"; the card's fields wait for a click.
+        prefix === "range-" && k === "start",
       ),
     );
   }

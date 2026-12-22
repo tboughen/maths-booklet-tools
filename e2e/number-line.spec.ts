@@ -305,3 +305,26 @@ test("bold lines are saved, printed and undoable; normal lines are not saved (U1
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(async () => JSON.parse(await saved()).document.lines).toBe("bold");
 });
+test("a new scale that leaves the drawing off the line is offered, never forced, as one undo step (NUM-02)", async ({ page }) => {
+  // Draw −1 ≤ x < 3 on the blank line, then type the 6 to 8 scale field by field.
+  const field = page.getByLabel("Inequality or value", { exact: true });
+  await field.fill("-1 <= x < 3");
+  await page.getByRole("button", { name: "Apply drawing", exact: true }).click();
+  for (const [label, value] of [["First tick", "6"], ["Last tick", "8"], ["Tick step", "0.5"]]) {
+    const f = page.getByLabel(label, { exact: true });
+    await f.fill(value);
+    await f.press("Tab");
+  }
+  const offer = page.getByRole("button", { name: "Take the drawing off and use this scale", exact: true });
+  await expect(offer).toBeVisible();
+  await expect(page.getByText("is off a 6 to 8 line.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy image", exact: true })).toBeEnabled();
+  // Nothing has changed yet: the line still has its drawing.
+  await expect(page.getByTestId("number-line-resource").locator("circle")).toHaveCount(2);
+  await offer.click();
+  await expect(page.getByTestId("number-line-resource").locator("circle")).toHaveCount(0);
+  await expect(page.getByLabel("Tick step", { exact: true })).toHaveValue("0.5");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.getByTestId("number-line-resource").locator("circle")).toHaveCount(2);
+  await expect(page.getByLabel("First tick", { exact: true })).toHaveValue("-5");
+});

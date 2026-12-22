@@ -256,7 +256,9 @@ test("on a tall window nothing done in the settings resizes the diagram", async 
   await expect(page.locator(STAGE)).toBeVisible();
   const before = await tall(page);
   const shown = page.locator(".site-page:not([hidden])");
-  for (const name of ["Precise axis ranges", "Exam-style axes and grid", "Print settings"]) await shown.locator(".inspector-stack summary").filter({ hasText: name }).click();
+  // "Precise axis ranges" starts open; open the rest, including the folded "More options".
+  await shown.locator(".inspector-stack summary").filter({ hasText: "Exam-style axes and grid" }).click();
+  await shown.locator(".md-fold-toggle").filter({ hasText: "More options" }).click();
   const after = await tall(page);
   expect(after.workspace.scroll, "the settings are now longer than the room left").toBeGreaterThan(0);
   expect(after.card).toEqual(before.card);

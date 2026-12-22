@@ -406,6 +406,11 @@ div.ratio-label {
 .ratio-arrow-target:hover {
   background: #0f62fe12;
 }
+/* A curved arrow reached with Tab shows where focus is (the ratio table now opens on an example with arrows). */
+.ratio-arrow-target:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
 .ratio-row-target {
   border: 1px dashed var(--blue);
   background: #0f62fe08;

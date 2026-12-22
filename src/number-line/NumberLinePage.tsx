@@ -10,6 +10,7 @@ import { aboutOf } from "../../packages/envelope-core/src/about";
 import { pathLink, readPage } from "../site/routes";
 import { useResourceFit } from "../site/useResourceFit";
 import { NotationPanel } from "./NotationPanel";
+import { notationSummary } from "./notation";
 import { OptionsBox } from "../site/OptionsBox";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { PupilSpaceHint } from "../site/LabelTargets";
@@ -117,6 +118,7 @@ function Field({
   type = "text",
   onDraft,
   resetKey,
+  quiet = false,
 }: {
   label: string;
   value: string | number;
@@ -127,6 +129,8 @@ function Field({
   onDraft?: (draft: string | null) => void;
   /** Changing it clears the draft, as a new saved value does: a group of fields applied together. */
   resetKey?: number;
+  /** Hide the field's own message while a note for the whole group explains it (the scale offer). */
+  quiet?: boolean;
 }) {
   const field = useLiveField({ id: useId(), value: String(value), apply: onApply, resetKey });
   // Only text that cannot be drawn is reported: a field never locks the page (campaign change 2).
@@ -142,8 +146,8 @@ function Field({
   return (
     <label className="nl-field">
       {label}
-      <input aria-label={label} type={type} data-pending={invalid} {...field.inputProps} />
-      {field.message && (
+      <input aria-label={label} type={type} data-pending={invalid} {...field.inputProps} {...(quiet && field.message ? { "aria-describedby": "nl-scale-offer" } : {})} />
+      {field.message && !quiet && (
         <span id={field.errorId} className="nl-error" role="alert">
           {field.message} <small className="nl-error-keep">The line keeps its last good value; Escape puts it back.</small>
         </span>
@@ -199,6 +203,8 @@ export default function NumberLinePage({
   const suppressClick = useRef<string | null>(null);
   const scaleDrafts = useRef<Partial<Record<ScaleKey, string>>>({}),
     [scaleVersion, setScaleVersion] = useState(0);
+  // A new scale that works once the drawing comes off the line (NUM-02): offered beside the Scale fields.
+  const [offLine, setOffLine] = useState<{ axis: Partial<Record<ScaleKey, string>>; drawing: string } | null>(null);
   current.current = history.present;
   // Mirrors the pending fields at once: a field's blur and the box's close come in the same press.
   const dirtyNow = useRef(new Set<string>()),
@@ -406,9 +412,48 @@ export default function NumberLinePage({
    * drafts, so typing a new scale field by field is checked as a whole, not against the old saved line.
    */
   function scale(key: ScaleKey, v: string) {
-    change([{ op: "set_axis", axis: { ...scaleDrafts.current, [key]: v } }]);
+    const next = { ...scaleDrafts.current, [key]: v };
+    try {
+      change([{ op: "set_axis", axis: next }]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const document = current.current.document;
+      // The scale itself is fine but the drawing is off it: offer to take the drawing off, never do it unasked.
+      if (/within the visible range/.test(message) && document.solution) {
+        try {
+          apply(current.current, [{ op: "set_solution", solution: null }, { op: "set_axis", axis: { ...document.axis, ...next } }]);
+          const drawing = notationSummary(document.solution, document.axis.variable);
+          setOffLine({ axis: next, drawing });
+          throw Error(`${drawing} is off this line. Type a range that includes it, or use the button under Scale.`);
+        } catch (inner) {
+          if (inner instanceof Error && inner.message.includes("is off this line")) throw inner;
+        }
+      }
+      setOffLine(null);
+      throw error;
+    }
+    setOffLine(null);
     scaleDrafts.current = {};
     setScaleVersion((n) => n + 1);
+  }
+  /** Takes the drawing off the line and uses the typed scale, as one undo step. */
+  function useOffLineScale() {
+    if (!offLine || blocked) return;
+    const document = current.current.document;
+    try {
+      commit(
+        apply(current.current, [
+          { op: "set_solution", solution: null },
+          { op: "set_axis", axis: { ...document.axis, ...offLine.axis } },
+        ]),
+        "new scale",
+      );
+      setOffLine(null);
+      scaleDrafts.current = {};
+      setScaleVersion((n) => n + 1);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
   }
   function axis(
     key: "minimum" | "maximum" | "step" | "labelEvery" | "variable",
@@ -739,6 +784,7 @@ export default function NumberLinePage({
       onApply={(v) => scale(key, v)}
       pending={inputPending}
       resetKey={scaleVersion}
+      quiet={!!offLine}
       onDraft={(v) => {
         if (v === null) delete scaleDrafts.current[key];
         else scaleDrafts.current[key] = v;
@@ -1488,6 +1534,14 @@ export default function NumberLinePage({
                 {scaleField("Last tick", "maximum")}
                 {scaleField("Tick step", "step")}
               </div>
+              {offLine && (
+                <p id="nl-scale-offer" className="nl-scale-offer" role="status">
+                  {offLine.drawing} is off a {offLine.axis.minimum ?? d.axis.minimum} to {offLine.axis.maximum ?? d.axis.maximum} line.{" "}
+                  <button type="button" disabled={blocked} onClick={useOffLineScale}>
+                    Take the drawing off and use this scale
+                  </button>
+                </p>
+              )}
             </section>
             </div>
             <div>

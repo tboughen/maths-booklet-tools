@@ -266,19 +266,15 @@ export function RatioCanvas({
                         inputKey={`inline-cell-${row.id}-${column}`}
                         allowEmpty
                         onPending={onPending}
-                        // "?" is a pupil space (NUM-13): a value already there is kept as its hidden answer.
+                        // "?" typed over a cell is a pupil space with no answer saved (NUM-13): the text it
+                        // replaces is not kept as an answer. Double-click keeps a value as the hidden answer.
                         onPupilSpace={() =>
                           onOperations([
                             {
                               op: "set_cell",
                               rowId: row.id,
                               column: column as 0 | 1 | 2,
-                              cell:
-                                cell.kind === "number"
-                                  ? { kind: "hidden", value: cell.value, line: true }
-                                  : cell.kind === "hidden"
-                                    ? cell
-                                    : { kind: "answer-line" },
+                              cell: { kind: "answer-line" },
                             },
                           ])
                         }

@@ -13,7 +13,8 @@ for (const width of [1440, 1024, 900, 375, 320]) {
         "Add one square at the positive end of the x-axis",
       ],
       ["ratio-table", "Edit headings", "Add column"],
-      ["value-table-graph", "Graph options", "Add column"],
+      // The rarer graph tools are folded under "More options"; Table settings stays in view.
+      ["value-table-graph", "Table settings", "Add column"],
     ]) {
       await page.goto(`/?tool=${tool}`);
       const current = page.locator(".site-page:not([hidden])");
@@ -117,10 +118,11 @@ test("quadratic specialist settings preserve direct editing and pupil blanks", a
   await page
     .getByRole("button", { name: "Table settings", exact: true })
     .click();
+  // The table's box opens with the cursor in its first x-value field.
   await expect(
     page
-      .getByRole("complementary")
-      .getByRole("textbox", { name: "Range start", exact: true }),
+      .locator(".md-options-box")
+      .getByRole("textbox", { name: "x from", exact: true }),
   ).toBeFocused();
   await page.getByRole("button", { name: /^Close (editor|options)$/ }).click();
   await page

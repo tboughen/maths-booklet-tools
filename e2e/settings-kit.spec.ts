@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { test, expect, type Page } from "./release-fixtures";
 import { comparativeBarCharts } from "../packages/resource-core/src/fixtures";
 
@@ -455,6 +456,8 @@ test("Venn diagrams uses the kit: one folding column, with a region's options in
 test("Number lines uses the kit: one column, what pupils see first, a clicked tick's options in the box beside the drawing", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/tools/number-line");
+  // From a blank line: the opening example's drawing can't share the line with a second scale.
+  await startBlank(page);
   const stack = page.locator(".inspector-stack.md-kit");
   await expect(stack).toBeVisible();
   const more = page.locator(".md-kit .panel-card").filter({ hasText: "More settings" });
@@ -489,6 +492,8 @@ test("Number lines uses the kit: one column, what pupils see first, a clicked ti
   await step.press("Escape");
   await expect(page.locator(".md-kit .nl-scale-fields [role=alert]")).toHaveCount(0);
 
+  // The second scale is folded until it is used.
+  await page.locator(".md-fold-toggle").filter({ hasText: "Second scale" }).click();
   await page.getByRole("button", { name: "Add a second scale", exact: true }).click();
   await expect(page.getByRole("button", { name: "Remove second scale", exact: true })).toBeVisible();
 

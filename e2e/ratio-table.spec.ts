@@ -1176,3 +1176,21 @@ test("double-click a cell for a pupil space, leave every value out in one step, 
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(first).toEqual({ kind: "number", value: "4" });
 });
+test("typing ? in a cell makes a pupil space with no answer saved, and nothing locks (NUM-13)", async ({ page }) => {
+  await seed(page, JSON.stringify(simple));
+  await page.goto("/tools/ratio-table");
+  const cell = page.getByLabel("Row 2 x value", { exact: true });
+  await cell.click();
+  await cell.fill("?");
+  await cell.press("Tab");
+  await expect
+    .poll(async () => (await stored(page)).document.rows[1].cells[0])
+    .toEqual({ kind: "answer-line" });
+  await expect(cell).not.toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("button", { name: "Copy for Word", exact: true })).toBeEnabled();
+  // One undo step puts the 1 back.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect
+    .poll(async () => (await stored(page)).document.rows[1].cells[0])
+    .toEqual({ kind: "number", value: "1" });
+});
