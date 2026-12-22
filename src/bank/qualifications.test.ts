@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogueFolder, cataloguePaths, paperDetailPath, QUALIFICATIONS_PATH } from "../../bankCatalogueSplit";
 import { emptyRoute, levelLabel, readQualification, readRoute, routeQuery, tierLabel } from "./model";
-import { GCSE, gcseQualification, loadQualifications, parseQualifications, post16Qualification, qualificationFor, STAFF_ONLY_MESSAGE } from "./qualifications";
+import { GCSE, gcseQualification, loadQualifications, parseQualifications, post16Qualification, qualificationFor, sourceLabel, STAFF_ONLY_MESSAGE } from "./qualifications";
 import { paperStorageKey, PAPER_STORAGE_KEY } from "./paper-storage";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -23,6 +23,14 @@ describe("qualification registry", () => {
     expect(qualificationFor("alevel-further")).toMatchObject({label: "A level Further Maths", staffOnly: true, paths: {index: "bank/post16/alevel-further/catalogue-index.json"}});
     expect(post16Qualification("core-maths", "Core Maths").label).toBe("Core Maths");
     expect(STAFF_ONLY_MESSAGE).toBe("A level questions are for school staff only.");
+  });
+
+  it("names the exam board and subject on exported images for each qualification and level", () => {
+    expect(sourceLabel(gcseQualification, "H")).toBe("Edexcel GCSE Mathematics");
+    expect(sourceLabel(post16Qualification("alevel-maths"), "A")).toBe("Edexcel A level Mathematics");
+    expect(sourceLabel(post16Qualification("alevel-maths"), "AS")).toBe("Edexcel AS Mathematics");
+    expect(sourceLabel(post16Qualification("alevel-further"), "AS")).toBe("Edexcel AS Further Mathematics");
+    expect(sourceLabel(post16Qualification("core-maths", "Core Maths"), "A")).toBe("Edexcel Core Maths");
   });
 
   it("reads the build's list, GCSE first, leaving out anything it cannot trust", () => {
@@ -88,7 +96,9 @@ describe("qualification in the Question bank address", () => {
   });
 
   it("round-trips an A level address with its topic, level, paper and question", () => {
-    const topic = readRoute("?qual=alevel-maths&code=p7.3&tier=AS&question=8MA0_JUN_2023_01_Q4&view=2");
+    // Without the catalogue an A level code keeps its case (P1.1a is a real code); the catalogue matches it later.
+    expect(readRoute("?qual=alevel-maths&code=p7.3").code).toBe("p7.3");
+    const topic = readRoute("?qual=alevel-maths&code=P7.3&tier=AS&question=8MA0_JUN_2023_01_Q4&view=2");
     expect(topic).toMatchObject({qualification: "alevel-maths", code: "P7.3", tier: "AS", question: "8MA0_JUN_2023_01_Q4", view: 1, bankView: "questions"});
     expect(routeQuery(topic)).toBe("?qual=alevel-maths&code=P7.3&tier=AS&question=8MA0_JUN_2023_01_Q4&view=2");
     expect(readRoute(routeQuery(topic))).toEqual(topic);

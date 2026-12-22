@@ -8,7 +8,7 @@ import { cataloguePaths, splitCatalogue, catalogueFolder } from "../../bankCatal
 import { post16CatalogueSource } from "../../bankData";
 import { checkQualification, post16Qualifications } from "../../scripts/cloudflare/release";
 import { createDetailLoader, fetchCatalogueIndex, StaffOnlyError } from "./catalogueLoader";
-import { bankPapers, filterQuestions, matchPapers, paperName, readRoute, verifyCatalogue, verifyCatalogueIndex } from "./model";
+import { bankPapers, filterQuestions, matchPapers, paperName, readRoute, routeQuery, verifyCatalogue, verifyCatalogueIndex } from "./model";
 import { withPerformance } from "./performance";
 import { servedParts } from "./cuts";
 
@@ -93,6 +93,31 @@ describe("A level Maths catalogue", () => {
     expect(topic.length).toBe(alevel.topics.find(t => t.code === "P7.3")?.availableCount);
     // No Pearson data exists for A level, so performance enrichment leaves every question without a score.
     expect(withPerformance(alevel).questions.every(q => q.performance === undefined)).toBe(true);
+  });
+
+  it("keeps a lower-case topic code (P1.1a) through a shared link and a reload, and still opens an old P1.1A link", () => {
+    expect(alevel.topics.some(t => t.code === "P1.1a")).toBe(true);
+    const opened = readRoute("?qual=alevel-maths&code=P1.1a", alevel);
+    expect(opened.code).toBe("P1.1a");
+    const link = routeQuery(opened);
+    expect(link).toBe("?qual=alevel-maths&code=P1.1a");
+    // Reload: the page first reads the address without a catalogue, then again once the catalogue has loaded.
+    expect(readRoute(link).code).toBe("P1.1a");
+    expect(readRoute(link, alevel)).toEqual(opened);
+    expect(filterQuestions(alevel, opened).length).toBe(alevel.topics.find(t => t.code === "P1.1a")?.availableCount);
+    // Links made before codes kept their case said P1.1A (and any case is matched).
+    expect(readRoute("?qual=alevel-maths&code=P1.1A", alevel).code).toBe("P1.1a");
+    expect(readRoute("?qual=alevel-maths&code=p1.1a", alevel).code).toBe("P1.1a");
+    // GCSE codes are still written in capitals.
+    expect(routeQuery(readRoute("?code=n1.1"))).toBe("?code=N1.1");
+  });
+
+  it("numbers Further Maths option papers (Paper 3A, 4B) after the plain paper", () => {
+    const base = alevel.questions.find(q => q.paperId === "9MA0_JUN_2023_31")!;
+    const paper = (id: string, title: string) => ({...base, id: `${id}_Q1`, paperId: id, paperTitle: title, set: "June 2024"});
+    const papers = bankPapers({...alevel, questions: [paper("9FM0_JUN_2024_3B", "A level Paper 3B: Further Statistics 1"), paper("9FM0_JUN_2024_3A", "A level Paper 3A: Further Pure Mathematics 1"), paper("9FM0_JUN_2024_03", "A level Paper 3: Core"), paper("9FM0_JUN_2024_4B", "A level Paper 4B: Further Mechanics 1")]});
+    expect(papers.map(p => p.paper)).toEqual(["3", "3A", "3B", "4B"]);
+    expect(papers.every(p => typeof p.paper === "string")).toBe(true);
   });
 
   it("is checked as its own qualification and never accepted as GCSE, or GCSE as it", () => {

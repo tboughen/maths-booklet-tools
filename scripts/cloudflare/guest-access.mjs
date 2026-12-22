@@ -72,7 +72,9 @@ export async function whoIsIt(claims, env, now = Date.now()) {
 export function guestMay(pathname, method, papers = false) {
   // Odd spellings (encoded characters, dot segments, doubled slashes) are refused rather than reasoned about.
   if (/%|\/\.\.?(\/|$)|\/\//.test(pathname)) return false;
-  if (pathname === '/bank/post16' || pathname.startsWith('/bank/post16/')) return false;
+  // Case-insensitive, so no other spelling of the folder (/bank/POST16/) slips past.
+  const lower = pathname.toLowerCase();
+  if (lower === '/bank/post16' || lower.startsWith('/bank/post16/')) return false;
   if (pathname.startsWith('/bank/pdfjs/')) return true; // PDF.js fonts and maps, used by Present too
   if (papers && pathname.startsWith('/bank/')) return method === 'GET' || method === 'HEAD';
   if (pathname.startsWith('/library-data/')) return method === 'GET' || method === 'HEAD';

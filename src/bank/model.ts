@@ -222,7 +222,7 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
   // papers, typical grades or AOs: only its topic, its level (tier A or AS) and the question.
   if (qualification) return {
     ...emptyRoute, ...qual, bankView: "questions",
-    code: catalogue?.aliases[raw] || raw,
+    code: post16Code(p.get("code") || "", catalogue),
     tier: p.get("tier") === "A" || p.get("tier") === "AS" ? p.get("tier") as Tier : "all",
     question: p.get("question") || "",
     ...readView(p.get("view"), viewCount(catalogue, p.get("question") || "")),
@@ -242,6 +242,23 @@ export function readRoute(search: string, catalogue?: BankCatalogue<BankListQues
     question: p.get("question") || "",
     ...readView(p.get("view"), viewCount(catalogue, p.get("question") || "")),
   };
+}
+
+/**
+ * A post-16 topic code as the catalogue writes it. A level codes keep their case (P1.1a), so the code is
+ * matched to the loaded catalogue's topics and aliases case-insensitively: an older link that says P1.1A
+ * still finds P1.1a. Without a catalogue the code is kept as written, less spaces.
+ */
+function post16Code(raw: string, catalogue?: BankCatalogue<BankListQuestion>): string {
+  const code = raw.replace(/\s/g, "");
+  if (!code || !catalogue) return code;
+  const key = code.toUpperCase();
+  const exact = catalogue.topics.find(t => t.code === code)?.code ?? catalogue.aliases[code];
+  if (exact) return exact;
+  const topic = catalogue.topics.find(t => t.code.toUpperCase() === key)?.code;
+  if (topic) return topic;
+  const alias = Object.entries(catalogue.aliases).find(([from]) => from.toUpperCase() === key)?.[1];
+  return alias ?? code;
 }
 
 /** The chosen scheme units in an address ("NP10,GM3"), kept only when written like unit codes, without repeats. */
@@ -297,7 +314,8 @@ export function routeQuery(route: BankRoute): string {
     return `?${p}`;
   }
   if (route.bankView === "topics") p.set("bankView", "topics");
-  if (route.code) p.set("code", normalizeCode(route.code));
+  // A post-16 code keeps its case (P1.1a); GCSE codes are written in capitals.
+  if (route.code) p.set("code", route.qualification ? route.code.replace(/\s/g, "") : normalizeCode(route.code));
   if (route.tier !== "all") p.set("tier", route.tier);
   if (route.calculator !== "all") p.set("calc", route.calculator);
   if (route.collection !== "all") p.set("collection", route.collection);
@@ -566,8 +584,8 @@ export function bankPapers(catalogue: BankCatalogue<BankListQuestion>): BankPape
     if (found) {found.questions++; found.marks += q.marks; continue;}
     const post16 = q.tier === "A" || q.tier === "AS";
     // A post-16 paper's number is in its title: "A level Paper 3: Statistics" (paper id 9MA0_JUN_2023_31).
-    const number = post16 ? /\bPaper (\d)\b/.exec(q.paperTitle ?? "")?.[1] : /_P?(\d)[FH]?$/.exec(q.paperId)?.[1];
-    papers.set(q.paperId, {id: q.paperId, set: q.set, paper: number === undefined ? "" : String(Number(number)), tier: q.tier, calculator: q.calculator, mock: /^mock/i.test(q.collection), ks2: collectionKind(q) === "ks2", ...(collectionKind(q) === "elc" ? {elc: true, title: q.paperTitle ?? ""} : {}), ...(post16 ? {post16: true, title: q.paperTitle ?? ""} : {}), questions: 1, marks: q.marks, revisionUse: q.revisionUse});
+    const number = post16 ? /\bPaper (\d[A-Z]?)\b/.exec(q.paperTitle ?? "")?.[1] : /_P?(\d)[FH]?$/.exec(q.paperId)?.[1];
+    papers.set(q.paperId, {id: q.paperId, set: q.set, paper: number === undefined ? "" : number.replace(/^0+(?=\d)/, ""), tier: q.tier, calculator: q.calculator, mock: /^mock/i.test(q.collection), ks2: collectionKind(q) === "ks2", ...(collectionKind(q) === "elc" ? {elc: true, title: q.paperTitle ?? ""} : {}), ...(post16 ? {post16: true, title: q.paperTitle ?? ""} : {}), questions: 1, marks: q.marks, revisionUse: q.revisionUse});
   }
   return [...papers.values()].sort((a, b) => compareSets(a.set, b.set) || a.tier.localeCompare(b.tier) || (a.elc && b.elc ? elcRank(a.title) - elcRank(b.title) : 0) || a.paper.localeCompare(b.paper));
 }

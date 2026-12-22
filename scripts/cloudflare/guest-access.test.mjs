@@ -95,6 +95,7 @@ test('no guest reaches the post-16 (A level) questions, even with exam papers ti
     assert.equal(guestMay('/bank/post16/qualifications.json', method, papers), false);
   }
   assert.equal(guestMay('/bank/catalogue-index.json', 'GET', true), true);
+  for (const path of ['/bank/POST16/alevel-maths/catalogue-index.json', '/bank/Post16/qualifications.json', '/bank/POST16']) assert.equal(guestMay(path, 'GET', true), false, path);
   assert.equal(guestMay('/bank/post16x/catalogue.json', 'GET', true), true, 'only the post16 folder itself is held back');
 });
 

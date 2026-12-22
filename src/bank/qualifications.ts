@@ -66,5 +66,20 @@ export async function loadQualifications(signal?: AbortSignal): Promise<Qualific
   }
 }
 
+/** The exam board and subject on every image a qualification exports. */
+const SOURCES: Record<string, { a: string; as: string }> = {
+  "alevel-maths": { a: "Edexcel A level Mathematics", as: "Edexcel AS Mathematics" },
+  "alevel-further": { a: "Edexcel A level Further Mathematics", as: "Edexcel AS Further Mathematics" },
+};
+export const GCSE_SOURCE = "Edexcel GCSE Mathematics";
+
+/** The source line under an exported image: "Edexcel GCSE Mathematics", or "Edexcel AS Mathematics" for an AS question. */
+export function sourceLabel(qualification: Pick<Qualification, "id" | "label" | "gcse">, tier?: string): string {
+  if (qualification.gcse || qualification.id === GCSE) return GCSE_SOURCE;
+  const known = SOURCES[qualification.id];
+  if (known) return tier === "AS" ? known.as : known.a;
+  return `Edexcel ${qualification.label}`;
+}
+
 /** What the Question bank says when a guest (or anyone the site refuses) asks for a staff-only qualification. */
 export const STAFF_ONLY_MESSAGE = "A level questions are for school staff only.";

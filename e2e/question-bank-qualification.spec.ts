@@ -46,3 +46,14 @@ test("Qualification switches GCSE to A level and back, and each keeps to its own
   await expect(page).toHaveURL(/\/question-bank$/);
   await expect(count).toHaveText(gcseCount!);
 });
+
+test("an A level topic with a lower-case code (P1.1a) keeps it through a reload, and an old P1.1A link finds it", async ({ page }) => {
+  await page.goto("/question-bank?qual=alevel-maths&code=P1.1A&question=8MA0_JUN_2018_01_Q2");
+  await expect(page).toHaveURL(/[?&]code=P1\.1a(&|$)/);
+  const info = page.locator(".qb-view-info");
+  await expect(info).toContainText("Matched parts: 2i, 2ii");
+  await page.reload();
+  await expect(page).toHaveURL(/[?&]code=P1\.1a(&|$)/);
+  await expect(page.locator(".qb-source-heading")).toContainText("June 2018 AS P1 Q2");
+  await expect(info).toContainText("Matched parts: 2i, 2ii");
+});
