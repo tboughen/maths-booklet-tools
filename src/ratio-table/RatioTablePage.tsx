@@ -9,6 +9,7 @@ import { speakRatio } from "./speakRatio";
 import { houseRatio } from "./house";
 import { pathLink } from "../site/routes";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import {
   ratioGallery,
   ratioTeachingGallery,
@@ -96,12 +97,25 @@ function saveGuidesPreference(on: boolean) {
   }
 }
 
+/** The plain example a first visit opens on, and the Start from strip's pictures (campaign change 3). */
+const FIRST_EXAMPLE = "ratio-plain-unitary";
+const START_FROM = [FIRST_EXAMPLE, "ratio-plain-multiplier", "ratio-plain-recipe", "ratio-plain-best-buy", "ratio-simple", "ratio-fraction"];
 export default function RatioTablePage({
   active = true,
 }: {
   active?: boolean;
 }) {
-  const [startup] = useState(loadRatioRecovery);
+  const [opened] = useState({ example: null as string | null });
+  const [startup] = useState(() =>
+    loadRatioRecovery(() => {
+      // Nothing saved on this device: open on a finished plain example (campaign change 3).
+      const plain = ratioTeachingGallery.find((e) => e.id === FIRST_EXAMPLE);
+      if (!plain) return houseRatio(starterRatioTable());
+      opened.example = FIRST_EXAMPLE;
+      return houseRatio(plain.make(false));
+    }),
+  );
+  const [startedFrom, setStartedFrom] = useState(() => ({ id: opened.example, envelope: startup.envelope }));
   const [recovery, setRecovery] = useState(startup.recovery),
     [recoveryDownloaded, setRecoveryDownloaded] = useState(false);
   const {
@@ -145,7 +159,8 @@ export default function RatioTablePage({
     warnings = ratioWarnings(envelope),
     answerSvg = renderRatioSvg(document, "answer"),
     notesIssue = workedIssue(answerSvg, envelope);
-  const exportDisabled = !!recovery || busy || pendingInputs.size > 0;
+  // Fields apply as typed (campaign change 2): a cell holding text that is not a number locks nothing; exports use the last good table.
+  const exportDisabled = !!recovery || busy;
   const onInputPending = useCallback(
     (key: string, value: boolean) =>
       setPendingInputs((previous) => {
@@ -344,7 +359,7 @@ export default function RatioTablePage({
   function replace(next: RatioEnvelope, title: string) {
     setPending({ envelope: next, title, confirmLabel: "Replace table" });
   }
-  const structureDisabled = !!recovery || pendingInputs.size > 0;
+  const structureDisabled = !!recovery;
   useEffect(() => {
     if (!active) return;
     function clickAway(event: MouseEvent) {
@@ -380,16 +395,6 @@ export default function RatioTablePage({
     setSelectionActive(true);
   }
   function selectItem(next: RatioSelection) {
-    if (
-      Array.from(pendingInputs).some((key) => !key.startsWith("inline-")) &&
-      JSON.stringify(selection) !== JSON.stringify(next)
-    ) {
-      setMessage(
-        "Finish or cancel the panel input before selecting another item. Press Enter to apply it or Escape to cancel.",
-      );
-      setSelectionActive(false);
-      return;
-    }
     showSelection(next);
   }
   function addRow() {
@@ -471,7 +476,8 @@ export default function RatioTablePage({
             from: arrowFrom,
             to: rowId,
             operation: "multiply",
-            factor: "2",
+            // Unset until the teacher types it (NUM-15): prints as an answer line, never a wrong × 2.
+            factor: "",
           },
         },
         {
@@ -543,9 +549,7 @@ export default function RatioTablePage({
             text={
               recovery
                 ? "Recovery needed"
-                : pendingInputs.size
-                  ? "Finish editing to save"
-                  : saveState === "saving"
+                : saveState === "saving"
                     ? "Saving…"
                     : saveState === "error"
                       ? "Not saved on device"
@@ -554,9 +558,7 @@ export default function RatioTablePage({
             state={
               recovery
                 ? "error"
-                : pendingInputs.size
-                  ? "pending"
-                  : saveState === "saving"
+                : saveState === "saving"
                     ? "saving"
                     : saveState === "error"
                       ? "error"
@@ -723,6 +725,20 @@ export default function RatioTablePage({
               aria-label="Open editable ratio-table file"
               onChange={(e) => void openFile(e.target.files?.[0])}
             />
+            <StartFromStrip
+              tool="ratio-table"
+              examples={[...ratioTeachingGallery, ...ratioGallery]}
+              ids={START_FROM}
+              current={startedFrom.id && JSON.stringify(startedFrom.envelope) === JSON.stringify(envelope) ? startedFrom.id : null}
+              disabled={!!recovery}
+              onUse={(resource, _title, id) => {
+                const next = houseRatio(resource);
+                setSelection(null);
+                setBoxAnchor(null);
+                commit(next, "use example");
+                setStartedFrom({ id, envelope: next });
+              }}
+            />
             <RatioCanvas
               envelope={envelope}
               zoom={zoom}
@@ -781,8 +797,8 @@ export default function RatioTablePage({
                   document={document}
                   selection={selection}
                   inputVersion={inputVersion}
-                  pendingInputs={pendingInputs.size > 0}
-                  factorDisabled={Array.from(pendingInputs).some((key) => key.startsWith("inline-factor-"))}
+                  pendingInputs={false}
+                  factorDisabled={false}
                   onSelect={selectItem}
                   onPending={onInputPending}
                   onOperations={operations}
@@ -830,12 +846,6 @@ export default function RatioTablePage({
             <div className="ratio-preview-footer">
               <span>Zoom and editing guides do not appear in exports.</span>
             </div>
-            {pendingInputs.size > 0 && (
-              <p className="ratio-message" role="status">
-                Finish or cancel the current input before exporting. Press Enter
-                to apply it or Escape to cancel.
-              </p>
-            )}
           </Panel>
           <aside ref={stackRef} className="inspector-stack md-kit md-kit--one" aria-label="Ratio-table settings">
             <ReturnToDiagram />
@@ -848,10 +858,8 @@ export default function RatioTablePage({
                 document={document}
                 selection={selection}
                 inputVersion={inputVersion}
-                pendingInputs={pendingInputs.size > 0}
-                factorDisabled={Array.from(pendingInputs).some((key) =>
-                  key.startsWith("inline-factor-"),
-                )}
+                pendingInputs={false}
+                factorDisabled={false}
                 onSelect={selectItem}
                 onPending={onInputPending}
                 onOperations={operations}

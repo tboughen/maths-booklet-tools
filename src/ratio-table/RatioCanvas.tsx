@@ -266,6 +266,22 @@ export function RatioCanvas({
                         inputKey={`inline-cell-${row.id}-${column}`}
                         allowEmpty
                         onPending={onPending}
+                        // "?" is a pupil space (NUM-13): a value already there is kept as its hidden answer.
+                        onPupilSpace={() =>
+                          onOperations([
+                            {
+                              op: "set_cell",
+                              rowId: row.id,
+                              column: column as 0 | 1 | 2,
+                              cell:
+                                cell.kind === "number"
+                                  ? { kind: "hidden", value: cell.value, line: true }
+                                  : cell.kind === "hidden"
+                                    ? cell
+                                    : { kind: "answer-line" },
+                            },
+                          ])
+                        }
                         onFocus={() =>
                           onSelect({ kind: "cell", rowId: row.id, column })
                         }
@@ -356,7 +372,7 @@ export function RatioCanvas({
                             ) + 6,
                         document.showArrows ? 90 : 52,
                       )}
-                      aria-label={`Edit scaling arrow ${row + 1} to ${row + 2}, ${laneName}, ${step.operation === "multiply" ? "multiply" : "divide"} by ${step.factor}`}
+                      aria-label={`Edit scaling arrow ${row + 1} to ${row + 2}, ${laneName}, ${step.operation === "multiply" ? "multiply" : "divide"} by ${step.factor || "a number not set yet"}`}
                       aria-haspopup="dialog"
                       data-options-anchor=""
                       disabled={structureDisabled}
@@ -389,6 +405,8 @@ export function RatioCanvas({
                             )}
                             <NumberInput
                               value={step.factor}
+                              allowEmpty
+                              onPupilSpace={() => onOperations([{ op: "set_transition", transition: { ...step, factor: "" } }])}
                               label={`Row ${row + 1} ${laneName} arrow factor`}
                               inputKey={inputKey}
                               disabled={

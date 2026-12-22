@@ -15,7 +15,8 @@ describe("ratio cell visibility", () => {
     expect(withCellVisibility({ kind: "number", value: "4" }, "omit")).toEqual({ kind: "empty", value: "4" });
     expect(withCellVisibility({ kind: "empty", value: "4" }, "show")).toEqual({ kind: "number", value: "4" });
     expect(withCellVisibility({ kind: "hidden", value: "4", line: true }, "show")).toEqual({ kind: "number", value: "4" });
-    expect(withCellVisibility({ kind: "empty" }, "hidden")).toBe("Type the answer first, then make it a pupil space.");
+    // A pupil space needs no answer (NUM-14): an empty cell becomes an answer line.
+    expect(withCellVisibility({ kind: "empty" }, "hidden")).toEqual({ kind: "answer-line" });
     expect(withCellVisibility({ kind: "answer-line" }, "show")).toBe("Type the value first, then show it.");
     expect(withCellVisibility({ kind: "answer-line" }, "omit")).toEqual({ kind: "empty" });
   });

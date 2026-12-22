@@ -96,7 +96,11 @@ export const transitionSchema = z
     from: id,
     to: id,
     operation: z.enum(["multiply", "divide"]),
-    factor: z.string().min(1).max(32),
+    /**
+     * The number in "× 3" or "÷ 3". Empty means not set yet (NUM-15): both copies print an answer line and the
+     * maths checks skip the step, so a new arrow never prints a wrong number.
+     */
+    factor: z.string().max(32),
     /** The operation label prints only in the answers copy; the pupil copy shows an answer line. */
     hidden: z.boolean().optional(),
     /**
@@ -230,7 +234,8 @@ export function normalizeDocument(input: unknown): RatioDocument {
         "Each scaling step must connect two adjacent rows, with one step per pair.",
       );
     fromIds.add(step.from);
-    step.factor = canonicalRatioNumber(step.factor);
+    if (step.factor.trim()) step.factor = canonicalRatioNumber(step.factor);
+    else step.factor = "";
     if (!step.hidden) delete step.hidden;
     if (step.side && document.headings.length !== 2)
       throw new RatioError(

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { applyRatioOperations, createRatioTable, ratioMetrics, ratioPrintFacts, renderRatioSvg } from "./interchange";
+import { applyRatioOperations, createRatioTable, ratioMetrics, ratioPrintFacts, ratioWarnings, renderRatioSvg } from "./interchange";
 
 // Tim's A7 marking (16 Nov 2026): a hidden scale factor needs room to write "÷ 3" by hand, and a
 // step may print on one side of the table only.
@@ -58,5 +58,24 @@ describe("a step on one side only", () => {
     expect(() => createRatioTable({ table: [["1", "2", "3"], ["2", "4", "6"]], steps: ["left: × 2"] })).toThrow(/two-column/);
     const wider = applyRatioOperations(right, [{ op: "add_column", heading: { text: "z", italic: true, direction: "none" } }]);
     expect(wider.document.transitions[0]).not.toHaveProperty("side");
+  });
+});
+
+describe("an arrow whose number is not set yet (NUM-15)", () => {
+  it("prints an answer line on both copies and is skipped by the checks", () => {
+    const e = createRatioTable({ table: [["4", "6"], ["10", "15"]] });
+    const [a, b] = e.document.rows;
+    if (!a || !b) return;
+    const next = applyRatioOperations(e, [
+      { op: "set_transition", transition: { from: a.id, to: b.id, operation: "multiply", factor: "" } },
+      { op: "set_annotation_visibility", mode: "annotated", showArrows: true, showOperations: true },
+    ] as never);
+    expect(next.document.transitions[0].factor).toBe("");
+    expect(ratioWarnings(next).join(" ")).not.toMatch(/does not take/);
+    for (const view of ["pupil", "answer"] as const) {
+      const svg = renderRatioSvg(next.document, view);
+      expect(svg).toContain('data-unset="true"');
+      expect(svg).not.toMatch(/ratio-operation"[^>]*>[^<]*<text/);
+    }
   });
 });

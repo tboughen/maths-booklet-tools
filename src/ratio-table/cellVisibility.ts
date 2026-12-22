@@ -22,6 +22,8 @@ function fromHouse(l: HouseLabel): RatioCell {
 export const cellVisibility = (c: RatioCell): Visibility => houseVisibility(toHouse(c));
 /** The cell with a new visibility, or why it cannot have it (as a sentence for the status line). */
 export function withCellVisibility(c: RatioCell, v: Visibility): RatioCell | string {
+  // An empty cell can be a pupil space without an answer (NUM-14): an answer line, as in the bar model.
+  if (v === "hidden" && c.kind === "empty" && !c.value) return { kind: "answer-line" };
   const next = withHouseVisibility(toHouse(c), v, "the value");
   return typeof next === "string" ? next.replace(" or a letter", "") : fromHouse(next);
 }

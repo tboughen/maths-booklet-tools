@@ -147,7 +147,7 @@ describe("exact ratio-table documents and revisions", () => {
       },
     ]);
     expect(ratioWarnings(envelope).join(" ")).toMatch(
-      /operation disagrees.*different ratio/,
+      /Row 1 to row 2 \(y\): ÷ 3 does not take .*Row 2 has a different ratio from row 1/,
     );
     expect(envelope.document.rows[1].cells[1]).toEqual({
       kind: "number",
