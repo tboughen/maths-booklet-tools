@@ -286,7 +286,7 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
   function replacement(next: Envelope, title: string) {
     if (blocked) {
       setMessage(
-        "Apply or cancel unfinished input before replacing your cuboids.",
+        "Finish the box you are typing in first: press Enter to use it, or Escape to put it back. Then replace your cuboids.",
       );
       return;
     }
@@ -719,8 +719,9 @@ export default function CuboidPage({ active = true }: { active?: boolean }) {
             </div>
             {dirty.size > 0 && (
               <p className="cb-message cb-error" role="status">
-                Apply or cancel unfinished input before exporting or changing
-                other settings.
+                Finish the box you are typing in first: press Enter to use it,
+                or Escape to put it back. Then you can export or change other
+                settings.
               </p>
             )}
             {recovery !== null && (

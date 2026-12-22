@@ -209,3 +209,19 @@ describe("Cuboid mathematics and teaching intent", () => {
     expect(heights[1] / heights[0]).toBeCloseTo(3);
   });
 });
+
+describe("edge lengths typed with the cuboid's unit (audit GEO-15)", () => {
+  it("accepts 7 cm on a cuboid in cm, as 7, and refuses another unit by name without converting", () => {
+    const s = newShape();
+    expect(s.unit).toBe("cm");
+    expect(setDimension(s, "width", "7 cm").dimensions.width).toBe("7");
+    expect(setDimension(s, "width", "7.5cm").dimensions.width).toBe("7.5");
+    expect(setDimension(s, "width", "7").dimensions.width).toBe("7");
+    expect(() => setDimension(s, "width", "7 mm")).toThrow("This cuboid is measured in cm. Type 7 or 7 cm, or change Units.");
+    expect(() => setDimension(s, "width", "7 kg")).toThrow();
+    const m = setUnit(s, "m");
+    expect(setDimension(m, "height", "3 m").dimensions.height).toBe("3");
+    expect(() => setDimension(m, "height", "3 cm")).toThrow("measured in m");
+    expect(setCubeSide(s, "1 cm").cubeSideCm).toBe(setCubeSide(s, "1").cubeSideCm);
+  });
+});
