@@ -6,7 +6,7 @@ import { renderStarterRun, type StarterRun } from "../../packages/resource-core/
  * The board view (Tim, 18 Nov 2026: "same card, big"): the selected starter's card as large as
  * the screen allows, at 16:9, with a strip down the right for the timer, the starter's place in
  * the run and the answers switch. Pink means teacher only, as everywhere in MathsDock.
- * Keys: left and right arrows change starter, space starts or pauses the timer, A shows answers,
+ * Keys: left and right arrows change starter, space starts or pauses the timer, Shift+A shows answers,
  * Escape closes.
  */
 const MINUTE = 60;
@@ -86,7 +86,8 @@ export function StarterBoard({ run, starter, onStarter, onClose }: { run: Starte
       else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
       else if (e.key === " ") setRunning((r) => left > 0 && !r);
-      else if (e.key.toLowerCase() === "a" && !e.ctrlKey && !e.metaKey && !e.altKey) setAnswers((a) => !a);
+      // Shift+A, never a bare A, so a stray key press never shows the class the answers.
+      else if (e.key.toLowerCase() === "a" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) setAnswers((a) => !a);
       else return;
       e.preventDefault();
       e.stopPropagation();

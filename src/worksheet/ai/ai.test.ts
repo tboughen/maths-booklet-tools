@@ -183,6 +183,8 @@ function claudeTurn(input: unknown, id: string) {
 function openaiTurn(input: unknown, id: string) {
   const args = JSON.stringify(input);
   const item = { type: "function_call", id: `fc_${id}`, call_id: `call_${id}`, name: TOOL_NAME, arguments: args, status: "completed" };
+  const reasoning = { type: "reasoning", id: `rs_${id}`, summary: [{ type: "summary_text", text: "Plan" }], encrypted_content: `enc_${id}` };
+  const message = { type: "message", id: `msg_${id}`, role: "assistant", status: "completed", content: [{ type: "output_text", text: "Here it is.", annotations: [] }] };
   const base = { id: `resp_${id}`, object: "response", created_at: 1, model: "gpt-test", output: [] as object[], status: "in_progress", parallel_tool_calls: true, tool_choice: "auto", tools: [], error: null, incomplete_details: null, instructions: null, metadata: {}, temperature: 1, top_p: 1 };
   let n = 0;
   const ev = (type: string, data: object) => ({ data: { type, sequence_number: n++, ...data } });
@@ -192,7 +194,7 @@ function openaiTurn(input: unknown, id: string) {
     ev("response.function_call_arguments.delta", { item_id: item.id, output_index: 0, delta: args }),
     ev("response.function_call_arguments.done", { item_id: item.id, output_index: 0, arguments: args, name: TOOL_NAME }),
     ev("response.output_item.done", { output_index: 0, item }),
-    ev("response.completed", { response: { ...base, status: "completed", output: [item], usage: { input_tokens: 120, input_tokens_details: { cached_tokens: 20 }, output_tokens: 800, output_tokens_details: { reasoning_tokens: 300 }, total_tokens: 920 } } }),
+    ev("response.completed", { response: { ...base, status: "completed", output: [reasoning, message, item], usage: { input_tokens: 120, input_tokens_details: { cached_tokens: 20 }, output_tokens: 800, output_tokens_details: { reasoning_tokens: 300 }, total_tokens: 920 } } }),
   ]);
 }
 
@@ -245,7 +247,12 @@ describe("making a worksheet", () => {
     expect(result.model).toBe("gpt-test");
     expect(result.usage).toEqual({ input: 200, output: 1600, cacheRead: 40, cacheWrite: 0 });
     expect(bodies[0]).toMatchObject({ store: false, include: ["reasoning.encrypted_content"], reasoning: { effort: "medium" }, instructions: systemPrompt });
-    expect((bodies[1].input as object[]).at(-1)).toEqual(expect.objectContaining({ type: "function_call_output", call_id: "call_1", output: expect.stringContaining("mm more height") }));
+    const replay = bodies[1].input as Record<string, unknown>[];
+    expect(replay.at(-1)).toEqual(expect.objectContaining({ type: "function_call_output", call_id: "call_1", output: expect.stringContaining("mm more height") }));
+    // Only documented fields go back: the SDK's parsed_arguments / parsed made OpenAI refuse the repair turn.
+    expect(JSON.stringify(replay)).not.toMatch(/"parsed(_arguments)?"/);
+    expect(replay[1]).toEqual({ type: "reasoning", id: "rs_1", summary: [{ type: "summary_text", text: "Plan" }], encrypted_content: "enc_1" });
+    expect(replay[3]).toEqual({ type: "function_call", id: "fc_1", call_id: "call_1", name: TOOL_NAME, arguments: expect.any(String) });
   });
 
   it("with Gemini: requires the tool, keeps thought signatures and sends the function response back", async () => {

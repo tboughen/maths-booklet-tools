@@ -76,6 +76,8 @@ test("shows a starter big on the board with a timer, changes starter and shows a
   const view = page.viewportSize()!;
   expect(box!.height > view.height * 0.9 || box!.width > view.width * 0.75).toBe(true);
   await page.keyboard.press("a");
+  await expect(page.getByRole("button", { name: "Show answers" })).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Shift+A");
   await expect(page.getByRole("button", { name: "Hide answers" })).toHaveAttribute("aria-pressed", "true");
   // A new starter opens with its answers hidden.
   await page.keyboard.press("ArrowRight");

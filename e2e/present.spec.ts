@@ -149,6 +149,8 @@ test("a library lesson opens straight into Present with its pages, Pupil | Answe
   await expect(pages).toHaveCount(0);
   await ribbon.getByRole("button", { name: "Show answers" }).click();
   await expect(first.locator(".qb-canvas-host canvas")).toHaveAttribute("aria-label", "Page 1 (answers)");
+  // The page itself says the answers are on, not only the pink eye.
+  await expect(present.getByRole("status").filter({ hasText: "Answers showing" })).toBeVisible();
   await expect(first.locator("svg.qb-annotations")).toHaveAttribute("data-strokes", "1");
   await page.keyboard.press("Control+z");
   await expect(first.locator("svg.qb-annotations")).toHaveCount(1);
@@ -161,6 +163,14 @@ test("a library lesson opens straight into Present with its pages, Pupil | Answe
   await page.keyboard.press("Escape");
   await expect(present).toBeVisible();
   await ribbon.getByRole("button", { name: "Hide answers" }).click();
+  await expect(present.getByText("Answers showing")).toHaveCount(0);
+  // A bare A never shows the answers; Shift+A does.
+  await page.keyboard.press("a");
+  await expect(ribbon.getByRole("button", { name: "Show answers" })).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("Shift+A");
+  await expect(ribbon.getByRole("button", { name: "Hide answers" })).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Shift+A");
+  await expect(ribbon.getByRole("button", { name: "Show answers" })).toHaveAttribute("aria-pressed", "false");
 
   // A coloured overlay from ⋯ tints the sides, as in the Question Bank.
   await ribbon.getByRole("button", { name: "More", exact: true }).click();
@@ -1393,10 +1403,17 @@ test("a Model button on the Worked example and Our turn opens the Model board in
   await expect(open).toHaveCount(1);
   await expect(page.locator(`.present-side[data-side="${example.side}"] .present-model-open`)).toHaveCount(2);
   await expect(open).toHaveText("Model");
+  // Answers left on behind a board would show the class when the teacher goes Back (review USE-02): opening a
+  // board turns them off, the eye does nothing on the board, and the page comes back as the pupil copy.
+  const eye = page.getByRole("complementary", { name: "Present controls" }).getByRole("button", { name: /^(Show|Hide) answers$/ });
+  await eye.click();
+  await expect(eye).toHaveAttribute("aria-pressed", "true");
   await open.scrollIntoViewIfNeeded();
   await open.click();
   const board = page.getByRole("region", { name: `Model: ${spot.model!.title}` });
   await expect(board).toBeVisible();
+  await expect(eye).toBeDisabled();
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
   // It opens in Display, with no heading or buttons of its own above the cards: the ribbon holds the board's ticks,
   // indented under the lesson's code, and Back.
   const ribbon = page.getByRole("complementary", { name: "Present controls" });
@@ -1488,6 +1505,8 @@ test("a Model button on the Worked example and Our turn opens the Model board in
   await ribbon.getByRole("button", { name: `Back to page ${example.side}` }).click();
   await expect(board).toBeHidden();
   await expect(ribbon.getByRole("group", { name: "Page" })).toBeVisible();
+  await expect(eye).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator(`.present-side[data-side="${example.side}"] .qb-canvas-host canvas`)).toHaveAttribute("aria-label", `Page ${example.side}`);
   // Opened from Our turn, the worked example shows in full beside it.
   await page.getByRole("button", { name: "Model the Our turn" }).click();
   await expect(board.locator(".present-model-card").first().getByRole("button", { name: "Next step" })).toBeDisabled();

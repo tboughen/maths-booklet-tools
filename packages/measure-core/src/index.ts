@@ -767,14 +767,22 @@ function readingSvg(p: Picture, g: Geometry): string[] {
   return [shownText ? text(unitX - 1.5, y, shownText, FONT, "end", fill) : dotted(cx, y), text(unitX, y, unitOf(p), FONT, "start")];
 }
 
+/**
+ * The picture in words, for the SVG's label (screen readers, and Word's alt text after Copy for Word). It says
+ * only what the pupil copy gives: a reading the pupil writes is never in it (review USE-01).
+ */
 function describe(p: Picture): string {
+  const r = readingOf(p),
+    given = !!r && r.show === "show" && !!r.text;
   if (p.type === "ruler")
-    return p.ruler
-      ? `a ${p.object} on a ${p.lengthCm} cm ruler, from ${num(p.startCm)} cm to ${num(p.startCm + p.objectCm)} cm`
-      : `a ${p.object} ${num(p.objectCm)} cm long, drawn true size, to measure`;
+    return !p.ruler
+      ? `a ${p.object}, drawn true size, to measure`
+      : given
+        ? `a ${p.object} on a ${p.lengthCm} cm ruler, from ${num(p.startCm)} cm to ${num(p.startCm + p.objectCm)} cm`
+        : `a ${p.object} on a ${p.lengthCm} cm ruler, from ${num(p.startCm)} cm, to measure`;
   if (p.type === "compare")
     return p.style === "towers" ? `towers of ${p.items.map((i) => i.size).join(", ")} cubes, lettered A to ${LETTERS[p.items.length - 1]}` : `${p.items.length} ${p.object}s lettered A to ${LETTERS[p.items.length - 1]}`;
-  if (p.type === "dial") return `a scale dial from 0 to ${p.max} ${p.unit} with the pointer at ${num(p.value)} ${p.unit}`;
+  if (p.type === "dial") return `a scale dial from 0 to ${p.max} ${p.unit}${given ? ` with the pointer at ${num(p.value)} ${p.unit}` : ", to read"}`;
   return `a balance with a ${p.loads[0]} (A) and a ${p.loads[1]} (B), ${p.heavier === "level" ? "level" : `the ${p.heavier} pan lower`}`;
 }
 

@@ -268,11 +268,19 @@ export const basis = (e: Envelope) =>
   });
 export const isStale = (e: Envelope, l: Label) =>
   !!l.calculation && l.calculation.basis !== basis(e);
+/** Text with the label's unit after it, unless the text already ends with that unit ("10 cm"). */
+export function withUnit(text: string, unit: string) {
+  if (!text || !unit) return text;
+  return stripUnit(text, unit) !== text ? text.trimEnd() : text + (unit === "°" ? "" : " ") + unit;
+}
+/** "10 cm" with unit cm is "10"; text without the unit is unchanged. */
+export function stripUnit(text: string, unit: string) {
+  const trimmed = text.trimEnd();
+  return unit && trimmed.endsWith(unit) && trimmed.length > unit.length ? trimmed.slice(0, -unit.length).trimEnd() : text;
+}
 export function shown(e: Envelope, l: Label, showAnswers = false) {
-  if (l.answer && (l.answerVisible || showAnswers))
-    return (
-      l.prefix + l.answer + (l.unit ? (l.unit === "°" ? "" : " ") + l.unit : "")
-    );
+  // A saved answer that already carries the unit ("10 cm") never prints it twice (review MCB-05).
+  if (l.answer && (l.answerVisible || showAnswers)) return l.prefix + withUnit(l.answer, l.unit);
   if (l.state === "hidden" || l.state === "blank") return "";
   if (l.state === "answer-line")
     return l.prefix + "____" + (l.unit ? " " + l.unit : "");
@@ -526,11 +534,7 @@ export function editLabel(e: Envelope, ref: string, update: Partial<Label>) {
   }
   // "71°" or "5 cm" typed into a label whose unit prints after it would print the unit twice.
   const unit = update.unit ?? l.unit;
-  if (update.text && unit && !ref.startsWith("c:")) {
-    const trimmed = update.text.trimEnd();
-    if (trimmed.endsWith(unit) && trimmed.length > unit.length)
-      update = { ...update, text: trimmed.slice(0, -unit.length).trimEnd() };
-  }
+  if (update.text && unit && !ref.startsWith("c:")) update = { ...update, text: stripUnit(update.text, unit) };
   Object.assign(l, update);
   return validate(n);
 }
