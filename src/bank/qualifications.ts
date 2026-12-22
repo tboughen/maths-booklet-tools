@@ -1,6 +1,6 @@
 // The qualifications the Question bank offers (Tim, 22 Dec 2026). GCSE is built in and stays the default: an address
-// without `qual` opens it exactly as before. Each post-16 qualification (A level Maths now, A level Further Maths
-// later) is found by the build in the bank's data/post16 folder (bankData.ts) and listed in
+// without `qual` opens it exactly as before. Each post-16 qualification (A level Maths and A level Further Maths,
+// 22 Dec 2026) is found by the build in the bank's data/post16 folder (bankData.ts) and listed in
 // bank/post16/qualifications.json, so adding one needs its data only. Post-16 questions are for school staff only:
 // the site Worker refuses everything under bank/post16/ to guests, even those allowed the exam papers.
 import { cataloguePaths, QUALIFICATIONS_PATH } from "../../bankCatalogueSplit";
