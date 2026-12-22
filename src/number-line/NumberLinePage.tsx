@@ -73,6 +73,7 @@ import { RatioDialog as ResourceDialog } from "../ratio-table/RatioDialog";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
 import { copyWord, downloadBoth, downloadImage, printPng } from "./export";
 import "./number-line.css";
+import "./number-line-quick.css";
 import "../site/settings-kit.css";
 import { nearestTick, TAP_REACH } from "./hitTest";
 import { handleUndoKeys, objectKeyCommand, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep, operationLabel } from "../editor-kit";

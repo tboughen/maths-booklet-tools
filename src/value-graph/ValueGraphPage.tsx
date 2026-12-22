@@ -68,6 +68,7 @@ import { Eye, SlidersHorizontal, Table2 } from "lucide-react";
 import { TARGET_TIP, TARGET_TIP_SPACE, commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { InspectorEditor } from "./InspectorEditor";
 import "./value-graph.css";
+import "./value-graph-quick.css";
 import "../site/settings-kit.css";
 import { handleUndoKeys, openDraft, useDocumentHistory, useDraftAutosave, redoLabel as redoStepName, undoLabel as undoStepName, operationLabel, stepName, exampleStep } from "../editor-kit";
 import { downloadName } from "../export/filenames";

@@ -36,6 +36,7 @@ import { barLessonGallery } from "../examples/barLessonGallery";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { houseModel } from "./house";
 import "./bar-model.css";
+import "./bar-model-quick.css";
 import { OptionsBox } from "../site/OptionsBox";
 import { LiveText } from "../site/LiveText";
 import { VisibilitySwitch } from "../site/VisibilitySwitch";

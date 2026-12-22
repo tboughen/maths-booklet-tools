@@ -76,6 +76,7 @@ import "../probability-tree/probability-tree.css";
 import { commonVisibility, togglePupilSpace, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { Eye, Paintbrush, Ruler, Shapes, Type, Wrench } from "lucide-react";
 import "./venn.css";
+import "./venn-quick.css";
 import "../site/settings-kit.css";
 import { downloadName } from "../export/filenames";
 

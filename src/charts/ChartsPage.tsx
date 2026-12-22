@@ -99,6 +99,7 @@ import {
 import { chartEditorLink, parseChartLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import "./charts.css";
+import "./charts-quick.css";
 import "../site/settings-kit.css";
 import { DraftField } from "./DraftField";
 import { GroupedCards } from "./GroupedCards";

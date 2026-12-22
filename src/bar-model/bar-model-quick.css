@@ -1,0 +1,87 @@
+/* Campaign 2026-12 editor rules (Start from, Type the maths, cards). Loaded with the page, not in the
+   first-load stylesheet, to keep the first-load CSS budget. */
+/* Campaign changes 3, 4 and 6 (22 Dec 2026): Start from, Type the maths, Bars, boxes on the drawing. */
+.bm-start {
+  position: relative;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 6px 36px 6px 12px;
+  border-bottom: 1px solid var(--md-line, #d9e2ee);
+  background: var(--md-page, #f2f5f8);
+}
+/* One compact row (about 57 px), so the diagram keeps its room at 1920 x 1080 and on a laptop. */
+.bm-start-words { flex: none; color: var(--md-ink, #14263d); font-size: 13px; font-weight: 600; }
+.bm-start-words span { display: none; }
+.bm-start-list { display: flex; gap: 6px; min-width: 0; overflow-x: auto; }
+.bm-start-item {
+  display: grid;
+  grid-template-columns: 52px auto;
+  gap: 6px;
+  align-items: center;
+  height: 44px;
+  flex: none;
+  padding: 3px 8px 3px 3px;
+  border: 1px solid var(--md-line, #d9e2ee);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--md-ink, #14263d);
+  font: 500 12px/1.2 var(--md-font, sans-serif);
+  text-align: left;
+  cursor: pointer;
+}
+.bm-start-item img { width: 52px; height: 36px; object-fit: contain; }
+.bm-start-item:hover:not(:disabled) { border-color: var(--md-blue, #0f62fe); }
+.bm-start-item--now { border: 2px solid var(--md-blue, #0f62fe); }
+.bm-start-item--now b { color: var(--md-blue, #0f62fe); font-weight: 600; }
+.bm-start-all { grid-template-columns: auto; padding: 0 10px; border-style: dashed; color: var(--md-blue, #0f62fe); }
+.bm-start-close { position: absolute; top: 50%; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; margin-top: -14px; padding: 0; border: 0; background: transparent; color: var(--md-ink-2, #3b4f66); cursor: pointer; }
+
+.bm-type { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.md-kit .panel-card .bm-type .bm-type-draw { background: var(--md-navy, #173c65); border-color: var(--md-navy, #173c65); color: #fff; font-weight: 600; }
+.md-kit .panel-card .bm-type .bm-type-draw:disabled { background: var(--md-page, #f2f5f8); color: var(--md-ink-3, #6b7c90); border-color: var(--md-line, #d9e2ee); }
+.bm-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bm-chips-title { width: 100%; color: var(--md-ink-2, #3b4f66); font-size: 12px; font-weight: 600; }
+.bm-chip {
+  display: inline-flex;
+  gap: 4px;
+  align-items: baseline;
+  padding: 2px 8px;
+  border: 1px solid var(--md-line-strong, #b5c3d5);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--md-ink-2, #3b4f66);
+  font-size: 12px;
+}
+.bm-chip b { color: var(--md-ink, #14263d); font-weight: 600; }
+.bm-chip:not(.bm-chip--assumed):not(.bm-chip--example)::before { content: ""; align-self: center; width: 6px; height: 6px; border-radius: 50%; background: var(--md-green, #1b7a4d); }
+.bm-chip--assumed { border-style: dashed; }
+.md-kit .panel-card .bm-chip--example { min-height: 26px; padding: 2px 8px; border-style: dashed; border-radius: 6px; font-weight: 400; }
+.bm-chips p { width: 100%; }
+.md-kit .panel-card p.bm-type-error { color: var(--md-red, #b3261e); font-size: 13px; }
+.bm-workout { display: grid; gap: 4px; }
+.md-kit .panel-card .bm-workout-button { border: 1px solid var(--md-pink, #b0125b); color: var(--md-pink, #b0125b); background: #fff; font-weight: 600; }
+.md-kit .panel-card .bm-workout-button:hover:not(:disabled) { border-color: var(--md-pink, #b0125b); background: #fbeaf2; }
+.md-kit .panel-card .bm-workout p { color: var(--md-pink, #b0125b); }
+
+.bm-bars { display: grid; gap: 8px; }
+.bm-bars-head, .bm-bars-row { display: grid; grid-template-columns: minmax(0, 1fr) 118px; gap: 8px; align-items: center; }
+.bm-bars-head { color: var(--md-ink-2, #3b4f66); font-size: 12px; font-weight: 500; }
+.bm-bars-row input { width: 100%; }
+.bm-stepper { display: grid; grid-template-columns: 34px 1fr 34px; gap: 4px; align-items: center; }
+.bm-stepper output { text-align: center; font-weight: 600; }
+.md-kit .panel-card .bm-stepper button { padding: 0; }
+.bm-bars-total { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: end; }
+.bm-bars-total > input { align-self: end; }
+.md-kit .panel-card p.bm-bars-hint { padding: 6px 8px; border-radius: 6px; background: var(--md-page, #f2f5f8); }
+.bm-more { display: grid; gap: 14px; }
+
+.bm-box-more { display: grid; gap: 8px; padding-top: 8px; border-top: 1px solid var(--md-line, #d9e2ee); }
+.bm-box label:has(> input[type="checkbox"]) { display: flex; gap: 6px; align-items: center; }
+.bm-box-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bm-box-fold > summary { cursor: pointer; font-weight: 500; }
+.bm-box-fold { display: grid; gap: 8px; }
+.bm-box-fold[open] > :not(summary) { margin-top: 6px; }
+.bm-box p { margin: 0; color: var(--md-ink-2, #3b4f66); font-size: 12px; }
+.bm-box-remove { justify-self: start; }
+.bm-hit.bm-hit--range { outline: 2px solid var(--md-blue, #0f62fe); background: #0f62fe1f; z-index: 1; }
