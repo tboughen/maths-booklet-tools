@@ -80,6 +80,10 @@ const contentTypes = { pdf: "application/pdf", png: "image/png", json: "applicat
  * The post-16 qualifications in the bank checkout (bankData.ts): every folder under data/post16 that holds a
  * catalogue.json, in id order. A checkout without the folder (the lite bank of a pull-request check) has none.
  */
+/** The order the Question bank lists post-16 qualifications in (Tim, 22 Dec 2026): A level Maths first; any other after these, by id. */
+const POST16_ORDER = ["alevel-maths", "alevel-further"];
+const post16Rank = (id: string) => { const i = POST16_ORDER.indexOf(id); return i < 0 ? POST16_ORDER.length : i; };
+
 export function post16Qualifications(publicRoot: string): string[] {
   const folder = resolve(publicRoot, POST16_DATA_FOLDER);
   if (!existsSync(folder)) return [];
@@ -89,7 +93,7 @@ export function post16Qualifications(publicRoot: string): string[] {
       if (!QUALIFICATION_ID.test(item.name)) throw new Error(`Post-16 folder "${item.name}" is not a qualification id.`);
       return item.name;
     })
-    .sort();
+    .sort((a, b) => post16Rank(a) - post16Rank(b) || a.localeCompare(b));
 }
 
 type QualifiedCatalogue = { qualification?: unknown; questions: (CatalogueAssets["questions"][number] & { id?: unknown; qualification?: unknown })[] };
