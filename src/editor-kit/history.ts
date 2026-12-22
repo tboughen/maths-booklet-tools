@@ -22,6 +22,12 @@ export interface History<T> {
    * other recorded step clear it (selection and other `replacePresent` changes keep it), so the toolbar's "Resource reset" notice follows the event, not the step's name.
    */
   resetStep?: number;
+  /**
+   * Live typing (campaign change 2): the typing session that recorded the latest step. A further step from the
+   * same session replaces that step's result instead of adding another, so typing "12" in a field is one undo step.
+   * Undo, redo and any other step clear it.
+   */
+  merge?: string;
 }
 
 /** One limit for every editor. Older steps fall off the start of the history. */
@@ -35,6 +41,8 @@ export interface PushOptions<T> {
   /** Changes equal to the present are not recorded. Defaults to `Object.is`. */
   equals?: (a: T, b: T) => boolean;
   limit?: number;
+  /** The live typing session making this change (see `History.merge`). */
+  merge?: string;
 }
 
 const labels = (list: string[] | undefined, length: number, from: "end" | "start") => {
@@ -53,13 +61,26 @@ export function createHistory<T>(present: T): History<T> {
 export function pushHistory<T>(history: History<T>, next: T, options: PushOptions<T> = {}): History<T> {
   const equals = options.equals ?? Object.is;
   if (equals(history.present, next)) return history;
+  if (options.merge && history.merge === options.merge && history.past.length) {
+    // The same typing session: the step it recorded now ends at `next`. A session typed back to where it began
+    // leaves no step at all.
+    const before = history.past[history.past.length - 1];
+    if (equals(before, next)) return undoToStart(history);
+    return { ...history, present: next, future: [] };
+  }
   const limit = Math.max(1, options.limit ?? EDITOR_HISTORY_LIMIT);
   const past = [...history.past, history.present];
   const done = [...labels(history.done, history.past.length, "end"), options.label ?? ""];
   const drop = Math.max(0, past.length - limit);
   const pushes = (history.pushes ?? 0) + 1;
   const reset = options.reset ?? isResetStep(options.label);
-  return { past: past.slice(drop), present: next, future: [], done: done.slice(drop), undone: [], pushes, resetStep: reset ? pushes : undefined };
+  return { past: past.slice(drop), present: next, future: [], done: done.slice(drop), undone: [], pushes, resetStep: reset ? pushes : undefined, ...(options.merge ? { merge: options.merge } : {}) };
+}
+
+/** Drop the latest step without keeping it for redo (a typing session that ended where it began). */
+function undoToStart<T>(history: History<T>): History<T> {
+  const done = labels(history.done, history.past.length, "end");
+  return { past: history.past.slice(0, -1), present: history.past[history.past.length - 1], future: [], done: done.slice(0, -1), undone: [], pushes: history.pushes };
 }
 
 export function undoHistory<T>(history: History<T>): History<T> {

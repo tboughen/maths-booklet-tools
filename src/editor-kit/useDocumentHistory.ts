@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "r
 import { createHistory, pushHistory, redoHistory, redoLabel, replacePresent, undoHistory, undoLabel, type History } from "./history";
 import { handleUndoKeys } from "./shortcuts";
 import { DocumentChangeContext } from "./documentChange";
+import { liveEditSession } from "./liveField";
 
 export interface DocumentHistoryOptions<T> {
   /** Treat a change equal to the present as no change (no undo step). */
@@ -20,7 +21,11 @@ export function useDocumentHistory<T>(initial: T | (() => T), options: DocumentH
   const [history, setHistory] = useState<History<T>>(() => options.from ?? createHistory(typeof initial === "function" ? (initial as () => T)() : initial));
   const settings = useRef(options);
   settings.current = options;
-  const commit = useCallback((next: T, label?: string) => setHistory(h => pushHistory(h, next, { ...settings.current, label })), []);
+  const commit = useCallback((next: T, label?: string) => {
+    // A change made while a live field applies what is being typed joins that field's one undo step.
+    const merge = liveEditSession();
+    setHistory(h => pushHistory(h, next, { ...settings.current, label, ...(merge ? { merge } : {}) }));
+  }, []);
   const undo = useCallback(() => setHistory(undoHistory), []);
   const redo = useCallback(() => setHistory(redoHistory), []);
   const replace = useCallback((next: T) => setHistory(h => replacePresent(h, next)), []);
