@@ -6,6 +6,7 @@ import {
   MAX_AXIS_TITLE_LENGTH,
   cloneDefaultDocument,
   getBounds,
+  isFineMm,
   isSquareMm,
   isUnitsPerSquare,
   pointInBounds,
@@ -28,7 +29,7 @@ import {
   pointsForEquation,
   equationForObject,
 } from "./equations";
-import type { AxisConfig, DiagramDocumentV1, FunctionEquation, GraphObject, GraphText, StraightObject } from "./types";
+import type { AxisConfig, DiagramDocumentV1, FunctionEquation, FunctionTerm, GraphObject, GraphText, StraightObject } from "./types";
 import { POLYGON_MAX_VERTICES, POLYGON_MIN_VERTICES, formatVertices, polygonInBounds, polygonProblem } from "./polygon";
 import { gradientTriangleProblem } from "./gradient-triangle";
 import { plainText } from "./rich-text";
@@ -115,6 +116,13 @@ const squareMmSchema = z
   .number()
   .refine(isSquareMm, "Use a square of 4 to 20 mm, to 0.1 mm.")
   .describe("Grid square in mm, default 10.");
+const fineMmSchema = z
+  .number()
+  .positive()
+  .describe("Fine grid pitch in mm (grid 5mm or 2mm), such as 2 with squareMm 20; must split the square into 2 to 10 parts.");
+const gridWeightsSchema = z
+  .union([z.literal(1), z.literal(2)])
+  .describe("Fine grid line weights: 2 fine + heavy square lines; 1 all one weight (plain 5 mm grid). Default 3.");
 const halosSchema = z
   .literal(false)
   .describe("false: no white boxes or outlines behind text.");
@@ -125,7 +133,7 @@ const answerOnlyInput = z
   .describe(
     "true makes this a hidden answer: drawn in the answer colour only on the answers copy (outputView answer, or a worksheet's answers view); the pupil copy stays blank for the pupil to draw. Use for the line or shape a pupil is asked to draw.",
   );
-const functionInput = z
+const functionTermInput = z
   .discriminatedUnion("family", [
     z.object({ family: z.literal("polynomial"), cubic: numeric.optional(), a: numeric.optional(), b: numeric.optional(), c: numeric.optional() }).strict(),
     z.object({ family: z.literal("reciprocal"), k: numeric, c: numeric.optional() }).strict(),
@@ -136,11 +144,22 @@ const functionInput = z
       .describe("y = amplitude fn(multiplier x + shift) + c, x in degrees."),
   ])
   .describe("polynomial y = cubic x³ + a x² + b x + c; reciprocal y = k/x + c; exponential y = coefficient × baseˣ + c; omitted terms are 0 (amplitude, multiplier and coefficient 1).");
-const functionSaved = z.discriminatedUnion("family", [
+const functionInput = z.discriminatedUnion("family", [
+  ...functionTermInput.options,
+  z
+    .object({ family: z.literal("sum"), terms: z.array(functionTermInput).min(2).max(4) })
+    .strict()
+    .describe("y = the sum of 2 to 4 terms, such as x² + 1/x; a polynomial term may be linear."),
+]);
+const functionTermSaved = z.discriminatedUnion("family", [
   z.object({ family: z.literal("polynomial"), a: finite, b: finite, c: finite, cubic: finite.optional() }).strict(),
   z.object({ family: z.literal("reciprocal"), k: finite, c: finite }).strict(),
   z.object({ family: z.literal("exponential"), coefficient: finite, base: finite, c: finite }).strict(),
   z.object({ family: z.literal("trig"), fn: z.enum(["sin", "cos", "tan"]), amplitude: finite, multiplier: finite, shift: finite, c: finite }).strict(),
+]);
+const functionSaved = z.discriminatedUnion("family", [
+  ...functionTermSaved.options,
+  z.object({ family: z.literal("sum"), terms: z.array(functionTermSaved).min(2).max(4) }).strict(),
 ]);
 const titleSchema = z
   .string()
@@ -149,6 +168,8 @@ const titleSchema = z
     (t) => t.split("\n").length <= 3 && t.split("\n").every((line) => line.trim().length > 0 && line.trim() === line && ![...line].some((c) => c.charCodeAt(0) < 32)),
     "Use a short title of up to 3 lines (\\n between lines) without leading or trailing spaces.",
   );
+const MAX_AXIS_NUMBERS = 30;
+const MAX_AXIS_NUMBER_TEXT = 12;
 export const axisSchema = z
   .object({
     negativeSquares: z.number().int().nonnegative(),
@@ -188,6 +209,12 @@ export const axisSchema = z
       .literal(true)
       .optional()
       .describe("y only: print the title above the axis (Edexcel style), so the graph stays narrow beside a table."),
+    numbers: z
+      .array(z.object({ at: finite, text: oneLine(MAX_AXIS_NUMBER_TEXT).optional() }).strict())
+      .min(1)
+      .max(MAX_AXIS_NUMBERS)
+      .optional()
+      .describe("Chosen numbers in place of the automatic ones: each {at: value on the axis, text?: printed instead of the value}."),
   })
   .strict();
 const gridSchema = z
@@ -274,6 +301,10 @@ const axesSchema = z
       c.addIssue({ code: "custom", path: ["x", "titleAbove"], message: "Only the y-axis title can print above its axis." });
     if (axes.y.titleAbove && !axes.y.title)
       c.addIssue({ code: "custom", path: ["y", "titleAbove"], message: "Give the y-axis a title to print above it." });
+    for (const key of ["x", "y"] as const) {
+      const problem = axisNumbersProblem(axes[key]);
+      if (problem) c.addIssue({ code: "custom", path: [key, "numbers"], message: problem });
+    }
   });
 export const equationSchema = z.discriminatedUnion("kind", [
   z
@@ -365,6 +396,7 @@ export const objectInputSchema = z.discriminatedUnion("kind", [
         ),
       nameSide: labelSideSchema.optional(),
       coordinatesSide: labelSideSchema.optional().describe("Coordinates apart from the name, on this side."),
+      marker: z.literal("none").optional().describe("none: no cross, only the name (a named grid point)."),
       answerOnly: answerOnlyInput,
     })
     .strict(),
@@ -516,13 +548,19 @@ export const graphSpecSchema = z
     lines: linesSchema.optional(),
     originPosition: originPositionSchema.optional(),
     squareMm: squareMmSchema.optional(),
+    fineMm: fineMmSchema.optional(),
+    gridWeights: gridWeightsSchema.optional(),
     halos: halosSchema.optional(),
     texts: textsInput.optional(),
     caption: captionSchema.optional(),
     objects: z.array(objectInputSchema).max(50),
   })
   .strict()
-  .refine((spec) => !(spec.axesHidden && spec.grid === "none"), { message: NO_AXES_ON_SKETCH, path: ["axesHidden"] });
+  .refine((spec) => !(spec.axesHidden && spec.grid === "none"), { message: NO_AXES_ON_SKETCH, path: ["axesHidden"] })
+  .superRefine((spec, c) => {
+    const problem = fineGridProblem(spec);
+    if (problem) c.addIssue({ code: "custom", path: ["fineMm"], message: problem });
+  });
 const objectSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -547,6 +585,7 @@ const objectSchema = z.discriminatedUnion("kind", [
       coordinates: coordinatesSchema.optional(),
       nameSide: labelSideSchema.optional(),
       coordinatesSide: labelSideSchema.optional(),
+      marker: z.literal("none").optional(),
       answerOnly: z.literal(true).optional(),
     })
     .strict(),
@@ -648,6 +687,8 @@ const documentSchema = z
     lines: z.literal("bold").optional(),
     originPosition: originPositionSchema.optional(),
     squareMm: squareMmSchema.optional(),
+    fineMm: fineMmSchema.optional(),
+    gridWeights: gridWeightsSchema.optional(),
     halos: z.literal(false).optional(),
     texts: z.array(textSaved).min(1).max(MAX_TEXTS).optional(),
     caption: captionSchema.optional(),
@@ -655,6 +696,8 @@ const documentSchema = z
   .strict()
   .superRefine((d, c) => {
     if (d.axesHidden && d.grid === "none") c.addIssue({ code: "custom", path: ["axesHidden"], message: NO_AXES_ON_SKETCH });
+    const fineProblem = fineGridProblem(d);
+    if (fineProblem) c.addIssue({ code: "custom", path: ["fineMm"], message: fineProblem });
     const ids = new Set<string>();
     for (const o of d.objects) {
       if (ids.has(o.id))
@@ -837,6 +880,7 @@ function makeObject(
       ...(input.coordinates ? { coordinates: input.coordinates } : {}),
       ...(input.nameSide ? { nameSide: input.nameSide } : {}),
       ...(input.coordinatesSide ? { coordinatesSide: input.coordinatesSide } : {}),
+      ...(input.marker ? { marker: input.marker } : {}),
     };
   if (input.kind === "polygon")
     return {
@@ -955,6 +999,8 @@ export function createGraph(value: unknown): GraphEnvelope {
   if (input.originPosition) document.originPosition = input.originPosition;
   if (input.squareMm !== undefined && input.squareMm !== 10) document.squareMm = input.squareMm;
   if (input.halos === false) document.halos = false;
+  if (input.fineMm !== undefined) document.fineMm = input.fineMm;
+  if (input.gridWeights !== undefined) document.gridWeights = input.gridWeights;
   if (input.texts?.length) document.texts = input.texts.map(savedText);
   if (input.caption) document.caption = input.caption;
   document.styleProfile = "portable-v1";
@@ -984,6 +1030,8 @@ const operationSchema = z.discriminatedUnion("op", [
       originPosition: originPositionSchema.nullable().optional(),
       squareMm: squareMmSchema.nullable().optional(),
       halos: z.boolean().optional(),
+      fineMm: fineMmSchema.nullable().optional(),
+      gridWeights: gridWeightsSchema.nullable().optional(),
     })
     .strict(),
   z.object({ op: z.literal("set_texts"), texts: textsInput }).strict(),
@@ -1012,6 +1060,31 @@ export const revisionSchema = z
     operations: z.array(operationSchema).max(100),
   })
   .strict();
+/** fineMm needs a fine grid and must split the square into 2 to 10 parts; gridWeights needs a fine grid. */
+export function fineGridProblem(d: Pick<DiagramDocumentV1, "grid" | "squareMm" | "fineMm" | "gridWeights">): string | null {
+  const fine = d.grid === "5mm" || d.grid === "2mm";
+  if (d.fineMm !== undefined) {
+    if (!fine) return "fineMm needs grid 5mm or 2mm.";
+    if (!isFineMm(d.fineMm, d.squareMm ?? 10)) return `Use a fineMm that splits the ${d.squareMm ?? 10} mm square into 2 to 10 equal parts, such as ${(d.squareMm ?? 10) / 5}.`;
+  }
+  if (d.gridWeights !== undefined && !fine) return "gridWeights needs grid 5mm or 2mm.";
+  return null;
+}
+/** Chosen axis numbers must sit on the axis, once each, and not on an axis with numbers hidden. */
+export function axisNumbersProblem(a: AxisConfig): string | null {
+  if (!a.numbers) return null;
+  if (a.numbersHidden) return "Use numbers or numbersHidden, not both.";
+  const origin = a.origin ?? 0,
+    min = origin - a.negativeSquares * a.unitsPerSquare,
+    max = origin + a.positiveSquares * a.unitsPerSquare;
+  const seen = new Set<number>();
+  for (const number of a.numbers) {
+    if (number.at < min - 1e-9 || number.at > max + 1e-9) return `Put each number on the axis, from ${min} to ${max}; ${number.at} is off it.`;
+    if (seen.has(number.at)) return `${number.at} is numbered twice.`;
+    seen.add(number.at);
+  }
+  return null;
+}
 function canonicalAxis(a: AxisConfig): AxisConfig {
   return {
     negativeSquares: a.negativeSquares,
@@ -1024,6 +1097,7 @@ function canonicalAxis(a: AxisConfig): AxisConfig {
     ...(a.titleAbove ? { titleAbove: true as const } : {}),
     ...(a.name !== undefined ? { name: a.name } : {}),
     ...(a.numbersHidden ? { numbersHidden: true as const } : {}),
+    ...(a.numbers ? { numbers: a.numbers.map((number) => ({ at: number.at, ...(number.text !== undefined ? { text: number.text } : {}) })) } : {}),
   };
 }
 function canonicalName(o: GraphObject) {
@@ -1037,6 +1111,7 @@ function canonicalName(o: GraphObject) {
 }
 /** A saved equation with every term present, in a fixed order. */
 function canonicalFunction(e: FunctionEquation): FunctionEquation {
+  if (e.family === "sum") return { family: e.family, terms: e.terms.map((t) => canonicalFunction(t) as FunctionTerm) };
   if (e.family === "polynomial") return { family: e.family, a: e.a, b: e.b, c: e.c, ...(e.cubic ? { cubic: e.cubic } : {}) };
   if (e.family === "reciprocal") return { family: e.family, k: e.k, c: e.c };
   if (e.family === "exponential") return { family: e.family, coefficient: e.coefficient, base: e.base, c: e.c };
@@ -1044,6 +1119,7 @@ function canonicalFunction(e: FunctionEquation): FunctionEquation {
 }
 /** Fills an input equation's omitted terms. */
 function functionEquationFrom(e: z.output<typeof functionInput>): FunctionEquation {
+  if (e.family === "sum") return { family: e.family, terms: e.terms.map((t) => functionEquationFrom(t) as FunctionTerm) };
   if (e.family === "polynomial") return canonicalFunction({ family: e.family, a: e.a ?? 0, b: e.b ?? 0, c: e.c ?? 0, cubic: e.cubic });
   if (e.family === "reciprocal") return { family: e.family, k: e.k, c: e.c ?? 0 };
   if (e.family === "exponential") return { family: e.family, coefficient: e.coefficient ?? 1, base: e.base, c: e.c ?? 0 };
@@ -1094,6 +1170,7 @@ export function canonicalEnvelope(envelope: GraphEnvelope): string {
           ...(o.coordinates ? { coordinates: o.coordinates } : {}),
           ...(o.nameSide ? { nameSide: o.nameSide } : {}),
           ...(o.coordinatesSide ? { coordinatesSide: o.coordinatesSide } : {}),
+          ...(o.marker ? { marker: o.marker } : {}),
         }
       : o.kind === "polygon"
       ? {
@@ -1161,6 +1238,8 @@ export function canonicalEnvelope(envelope: GraphEnvelope): string {
       ...(document.originPosition ? { originPosition: document.originPosition } : {}),
       ...(document.squareMm !== undefined ? { squareMm: document.squareMm } : {}),
       ...(document.halos === false ? { halos: false as const } : {}),
+      ...(document.fineMm !== undefined ? { fineMm: document.fineMm } : {}),
+      ...(document.gridWeights !== undefined ? { gridWeights: document.gridWeights } : {}),
       ...(document.texts?.length ? { texts: document.texts.map((t) => ({ at: { x: t.at.x, y: t.at.y }, text: t.text, ...(t.side ? { side: t.side } : {}), ...(t.style ? { style: t.style } : {}), ...(t.answerOnly ? { answerOnly: true as const } : {}) })) } : {}),
       ...(document.caption ? { caption: document.caption } : {}),
     }),
@@ -1208,6 +1287,10 @@ export async function reviseGraph(value: unknown): Promise<GraphEnvelope> {
       else if (op.squareMm !== undefined) document.squareMm = op.squareMm;
       if (op.halos === true) delete document.halos;
       else if (op.halos === false) document.halos = false;
+      if (op.fineMm === null) delete document.fineMm;
+      else if (op.fineMm !== undefined) document.fineMm = op.fineMm;
+      if (op.gridWeights === null) delete document.gridWeights;
+      else if (op.gridWeights !== undefined) document.gridWeights = op.gridWeights;
       continue;
     }
     if (op.op === "set_texts") {
@@ -1338,7 +1421,7 @@ export function describeGraph(envelope: GraphEnvelope): string {
   const objects = d.objects
     .map((o) =>
       o.kind === "function"
-        ? `${o.id}: ${o.strokeStyle === "dashed" ? "dashed " : ""}curve ${formatFunction(o.equation)}${o.equation.family === "trig" ? " (x in degrees)" : ""}${o.from !== undefined || o.to !== undefined ? ` from x = ${o.from ?? b.xMin} to ${o.to ?? b.xMax}` : ""}${named(o)}`
+        ? `${o.id}: ${o.strokeStyle === "dashed" ? "dashed " : ""}curve ${formatFunction(o.equation)}${o.equation.family === "trig" || (o.equation.family === "sum" && o.equation.terms.some((t) => t.family === "trig")) ? " (x in degrees)" : ""}${o.from !== undefined || o.to !== undefined ? ` from x = ${o.from ?? b.xMin} to ${o.to ?? b.xMax}` : ""}${named(o)}`
         : o.kind === "circle"
         ? `${o.id}: ${o.strokeStyle === "dashed" ? "dashed " : ""}circle centre (${o.centre.x}, ${o.centre.y}) radius ${o.radius}${named(o)}`
         : o.kind === "curve"
@@ -1348,7 +1431,7 @@ export function describeGraph(envelope: GraphEnvelope): string {
         : o.kind === "region"
         ? `${o.id}: region ${o.inequalities.join(", ")}${named(o)}, ${o.shade === "wanted" ? "region shaded" : "unwanted side shaded, region left clear"}${o.boundaries ? ", boundaries drawn (dashed for < and >)" : ""}`
         : o.kind === "point"
-        ? `${o.id}: point (${o.position.x}, ${o.position.y})${named(o)}`
+        ? `${o.id}: ${o.marker === "none" ? "unmarked " : ""}point (${o.position.x}, ${o.position.y})${named(o)}`
         : o.kind === "polygon"
         ? `${o.id}: ${o.shaded ? "shaded " : ""}shape with corners ${formatVertices(o.vertices)}${named(o)}`
         : `${o.id}: ${o.strokeStyle ?? "solid"} ${o.display}${named(o)}, ${equationForObject(o as StraightObject)}, equation ${o.equationVisible ? "shown" : "hidden"}${o.labels ? `, labelled ${o.labels.map((l) => `"${l.text}" at (${l.at.x}, ${l.at.y})`).join(" and ")}` : ""}${o.gradientTriangle ? `, gradient triangle from x = ${o.gradientTriangle.x} with run ${o.gradientTriangle.run}${o.gradientTriangle.labels ? ` (${o.gradientTriangle.labels === "blank" ? "blank labels" : "run and rise printed"})` : ""}` : ""}`,
@@ -1371,6 +1454,10 @@ export function describeGraph(envelope: GraphEnvelope): string {
     d.originLabel === "0" ? " Origin labelled 0." : "",
     d.originPosition ? ` Origin mark ${d.originPosition} of the crossing.` : "",
     d.squareMm !== undefined ? ` Squares ${d.squareMm} mm.` : "",
+    d.fineMm !== undefined ? ` Fine lines every ${d.fineMm} mm.` : "",
+    d.gridWeights !== undefined ? (d.gridWeights === 1 ? " Every grid line one weight." : " Fine lines and heavy square lines only.") : "",
+    d.axes.x.numbers ? ` x-axis numbered at ${d.axes.x.numbers.map((m) => m.text ?? m.at).join(", ")}.` : "",
+    d.axes.y.numbers ? ` y-axis numbered at ${d.axes.y.numbers.map((m) => m.text ?? m.at).join(", ")}.` : "",
     d.axes.x.numbersHidden ? " No x-axis numbers." : "",
     d.axes.y.numbersHidden ? " No y-axis numbers." : "",
     d.halos === false ? " No white boxes or outlines behind text." : "",

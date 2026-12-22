@@ -39,6 +39,16 @@ export interface AxisConfig {
   /** The italic letter at the arrow, such as t or v, in place of x or y. With a title, both
    * print: the letter at the arrow and the title beside the axis, as velocity–time graphs do. */
   name?: string;
+  /** Numbers printed at chosen values in place of the automatic numbering, such as an axis
+   * numbered only at 0, 3 and 7.5 or with words (Nov 2018 2H Q2). Each number sits at its value
+   * on the axis; text, when given, prints in place of the value. Not with numbersHidden. */
+  numbers?: AxisNumber[];
+}
+
+/** One chosen axis number: its value on the axis and, optionally, the text printed there. */
+export interface AxisNumber {
+  at: number;
+  text?: string;
 }
 
 interface BaseObject {
@@ -78,6 +88,9 @@ export interface PointObject extends BaseObject, NamedObject {
   /** Prints the coordinates apart from the name, on this side of the cross (mock 7 1H Q21 prints
    * the name above and the coordinates below). Omitted: the coordinates follow the name, A(2, 3). */
   coordinatesSide?: LabelSide;
+  /** "none" prints the name (and coordinates) without the cross, as papers name grid points
+   * (Nov 2017 and Jun 2019 3H Q8). Omitted draws the cross. */
+  marker?: "none";
 }
 
 /** Where a short label sits beside the point it labels. */
@@ -190,7 +203,18 @@ export type FunctionEquation =
   | { family: "polynomial"; a: number; b: number; c: number; cubic?: number }
   | { family: "reciprocal"; k: number; c: number }
   | { family: "exponential"; coefficient: number; base: number; c: number }
-  | { family: "trig"; fn: "sin" | "cos" | "tan"; amplitude: number; multiplier: number; shift: number; c: number };
+  | { family: "trig"; fn: "sin" | "cos" | "tan"; amplitude: number; multiplier: number; shift: number; c: number }
+  | SumEquation;
+
+/** One part of a sum: any family but another sum. */
+export type FunctionTerm = Exclude<FunctionEquation, SumEquation>;
+
+/** The sum of 2 to 4 curves, such as y = x² + 1/x (Jun 2023 3H Q17): the polynomial part may be
+ * linear here (y = x + 1/x). */
+export interface SumEquation {
+  family: "sum";
+  terms: FunctionTerm[];
+}
 
 /** An equation curve drawn exactly (quadratic, cubic, reciprocal, exponential, trig in degrees),
  * between from and to when given, else across the grid. */
@@ -250,6 +274,14 @@ export interface DiagramDocumentV1 {
   /** The printed size of one grid square in millimetres, such as 8 for exam grids of about 8 mm
    * (Nov 2025 2H Q15). Type, crosses and line weights keep their sizes. Omitted means 10 (1 cm). */
   squareMm?: number;
+  /** The fine grid's pitch in millimetres, such as 2 with squareMm 20 for 2 mm lines in 2 cm
+   * squares (Jun 2023 3H Q19). It must divide the square into 2 to 10 equal parts. Overrides the
+   * fine pitch of grid "5mm" or "2mm"; not with grid "1cm" or "none". Omitted: the grid's own. */
+  fineMm?: number;
+  /** The number of line weights on a fine grid. 2: fine lines and heavy square lines (no heavier
+   * lines every 2 squares), as 2 mm paper ruled in 2 cm squares (Jun 2023 3H Q19). 1: every line
+   * one weight, the 1 cm grid's, as a plain 5 mm grid (Jun 2019 3H Q8). Omitted: three weights. */
+  gridWeights?: 1 | 2;
   /** false prints axis numbers without their white boxes and text without its white outline, so
    * grid lines and plotted lines run up to and through them. Omitted keeps both. */
   halos?: false;

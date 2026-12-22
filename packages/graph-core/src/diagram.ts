@@ -69,6 +69,21 @@ export function gridDivisions(document: Pick<DiagramDocumentV1, "grid">): 1 | 2 
   return document.grid === "5mm" ? 2 : document.grid === "2mm" ? 5 : 1;
 }
 
+/** Fine squares per grid square in print: the grid's own (gridDivisions), or squareMm / fineMm
+ * when fineMm is set on a fine grid. */
+export function fineDivisions(document: Pick<DiagramDocumentV1, "grid" | "squareMm" | "fineMm">): number {
+  const own = gridDivisions(document);
+  if (own === 1 || document.fineMm === undefined) return own;
+  return Math.round((document.squareMm ?? 10) / document.fineMm);
+}
+
+/** True when fineMm divides the square into 2 to 10 equal parts (to 0.1 mm). */
+export function isFineMm(fineMm: unknown, squareMm = 10): boolean {
+  if (typeof fineMm !== "number" || !Number.isFinite(fineMm) || fineMm <= 0) return false;
+  const parts = squareMm / fineMm;
+  return Math.abs(parts - Math.round(parts)) < 1e-9 && Math.round(parts) >= 2 && Math.round(parts) <= 10;
+}
+
 export function createEditorLayout(document: DiagramDocumentV1): SvgLayout {
   const square = 60;
   const horizontalSquares =
@@ -467,7 +482,21 @@ export function isAxisConfig(value: unknown): value is AxisConfig {
         candidate.title.trim().length > 0 &&
         candidate.title.length <= MAX_AXIS_TITLE_LENGTH)) &&
     (candidate.titleAbove === undefined || candidate.titleAbove === true) &&
-    (candidate.name === undefined || (typeof candidate.name === "string" && /^[a-zA-Z]$/.test(candidate.name)))
+    (candidate.name === undefined || (typeof candidate.name === "string" && /^[a-zA-Z]$/.test(candidate.name))) &&
+    (candidate.numbers === undefined ||
+      (candidate.numbersHidden === undefined &&
+        Array.isArray(candidate.numbers) &&
+        candidate.numbers.length >= 1 &&
+        candidate.numbers.length <= 30 &&
+        candidate.numbers.every(
+          (number) =>
+            number &&
+            typeof number === "object" &&
+            Object.keys(number).every((key) => key === "at" || key === "text") &&
+            typeof number.at === "number" &&
+            Number.isFinite(number.at) &&
+            (number.text === undefined || (typeof number.text === "string" && number.text.length > 0 && number.text.length <= 12)),
+        )))
   );
 }
 

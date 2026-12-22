@@ -6,6 +6,7 @@ import {
   coordinateToSvg,
   getBounds,
   gridDivisions,
+  fineDivisions,
   isSketch,
   pointInBounds,
   squareUnits,
@@ -634,16 +635,18 @@ function autoLabelPosition(
 function gridMarkup(document: DiagramDocumentV1, layout: SvgLayout): string {
   if (isSketch(document)) return "";
   const { x: ax, y: ay } = document.axes;
-  const divisions = gridDivisions(document);
+  const divisions = fineDivisions(document);
+  // gridWeights 1: a fine grid printed at one weight, as a plain grid of small squares.
+  const uniform = divisions > 1 && document.gridWeights === 1;
   // Exam parity: a 1 cm grid on its own is one weight; graph paper with a fine grid has three,
   // with the heavier 1 cm lines every 2 cm from the axes, as on Edexcel papers.
-  const weights = divisions === 1
+  const weights = divisions === 1 || uniform
     ? [gridWidth(CENTIMETRE_GRID_STROKE_POINTS)]
     : [FINE_GRID_STROKE_POINTS.fine, FINE_GRID_STROKE_POINTS.centimetre, FINE_GRID_STROKE_POINTS.twoCentimetre].map(gridWidth);
   const tiers: string[][] = weights.map(() => []);
   const step = layout.square / divisions;
   const tier = (index: number, fromOrigin: number) =>
-    divisions === 1 ? 0 : index % divisions !== 0 ? 0 : (fromOrigin / divisions) % 2 === 0 ? 2 : 1;
+    divisions === 1 || uniform ? 0 : index % divisions !== 0 ? 0 : document.gridWeights === 2 || (fromOrigin / divisions) % 2 === 0 ? 2 : 1;
   for (let index = 0; index <= (ax.negativeSquares + ax.positiveSquares) * divisions; index += 1) {
     const x = layout.plotLeft + index * step;
     tiers[tier(index, Math.abs(index - ax.negativeSquares * divisions))].push(
@@ -658,7 +661,7 @@ function gridMarkup(document: DiagramDocumentV1, layout: SvgLayout): string {
     );
   }
   // Lighter lines first, so heavier ones sit on top.
-  const names = divisions === 1 ? ["grid-lines"] : ["grid-lines grid-lines-fine", "grid-lines", "grid-lines grid-lines-heavy"];
+  const names = divisions === 1 || uniform ? ["grid-lines"] : ["grid-lines grid-lines-fine", "grid-lines", "grid-lines grid-lines-heavy"];
   return tiers
     .map((lines, i) => (lines.length ? `<g class="${names[i]}" stroke="#a9abaa" stroke-width="${n(weights[i])}" fill="none">${lines.join("")}</g>` : ""))
     .filter(Boolean)
@@ -728,7 +731,7 @@ const CROSS_CLEARANCE = 4;
 function crossBoxes(document: DiagramDocumentV1, layout: SvgLayout): { l: number; r: number; t: number; b: number }[] {
   const reach = POINT_MARK_HALF_SIZE + GRID_STROKE_WIDTH;
   return document.objects.flatMap((o) => {
-    if (o.kind !== "point" || !pointInBounds(o.position, layout.bounds)) return [];
+    if (o.kind !== "point" || o.marker === "none" || !pointInBounds(o.position, layout.bounds)) return [];
     const p = coordinateToSvg(o.position, layout);
     return [{ l: p.x - reach, r: p.x + reach, t: p.y - reach, b: p.y + reach }];
   });
@@ -1335,6 +1338,7 @@ function objectsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: Gra
         object.position.y > layout.bounds.yMax
       )
         continue;
+      if (object.marker === "none") continue;
       const size = POINT_MARK_HALF_SIZE;
       pointsOut.push(
         `<path d="M ${n(point.x - size)} ${n(point.y - size)} L ${n(point.x + size)} ${n(point.y + size)} M ${n(point.x - size)} ${n(point.y + size)} L ${n(point.x + size)} ${n(point.y - size)}"/>`,
