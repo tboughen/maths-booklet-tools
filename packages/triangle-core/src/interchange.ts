@@ -188,7 +188,8 @@ export function applyOperations(source: m.Envelope, operations: z.infer<typeof o
       case "set_saved_answer": {
         const l = m.getLabel(e, op.ref);
         if ((l.answer || l.state === "value") && !op.overwrite) throw Error("Explicit overwrite is required for an occupied answer target.");
-        l.answer = op.answer; l.answerVisible = false; l.calculation = null; break;
+        // The label prints its own unit after the answer, so "10 cm" is saved as "10".
+        l.answer = m.stripUnit(op.answer, l.unit); l.answerVisible = false; l.calculation = null; break;
       }
       case "keep_answer_manual": {
         const l = m.getLabel(e, op.ref);

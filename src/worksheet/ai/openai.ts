@@ -16,6 +16,33 @@ export async function listOpenAIModels(apiKey: string, signal?: AbortSignal): Pr
     .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
 }
 
+/**
+ * Turns the output of one response into input items for the next request. The SDK's stream
+ * helper adds fields of its own (`parsed_arguments` on function calls, `parsed` on text), and
+ * OpenAI refuses any field it does not document ("Unknown parameter: input[2].parsed_arguments"),
+ * so only the documented fields are copied. Reasoning (with its encrypted content) and the
+ * function calls are carried forward; anything else is not needed for the next turn.
+ */
+export function replayItems(output: readonly OpenAI.Responses.ResponseOutputItem[]): ResponseInputItem[] {
+  const items: ResponseInputItem[] = [];
+  for (const item of output) {
+    if (item.type === "reasoning") {
+      items.push({
+        type: "reasoning",
+        id: item.id,
+        summary: item.summary.map((s) => ({ type: "summary_text", text: s.text })),
+        ...(item.encrypted_content ? { encrypted_content: item.encrypted_content } : {}),
+      });
+    } else if (item.type === "function_call") {
+      items.push({ type: "function_call", call_id: item.call_id, name: item.name, arguments: item.arguments, ...(item.id ? { id: item.id } : {}) });
+    } else if (item.type === "message") {
+      const text = item.content.flatMap((c) => (c.type === "output_text" ? [{ type: "output_text" as const, text: c.text, annotations: [] }] : []));
+      if (text.length) items.push({ type: "message", role: "assistant", id: item.id, status: "completed", content: text });
+    }
+  }
+  return items;
+}
+
 function friendly(e: unknown): Error {
   if (e instanceof OpenAI.APIUserAbortError) return new MakerError("Stopped.");
   if (e instanceof OpenAI.AuthenticationError) return new MakerError("OpenAI did not accept this API key. Check it in AI settings. A ChatGPT subscription does not include API access: the key must come from platform.openai.com.");
@@ -71,7 +98,7 @@ export async function makeWithOpenAI<T>(job: Job<T>, o: RunOptions): Promise<Job
           : `The model ran out of room before finishing the ${job.noun}. Try a lower thinking level or a shorter request.`,
       );
     const calls = response.output.filter((item): item is OpenAI.Responses.ResponseFunctionToolCall => item.type === "function_call");
-    input.push(...(response.output as ResponseInputItem[]));
+    input.push(...replayItems(response.output));
     const call = calls.find((c) => c.name === job.toolName);
     if (!call) {
       input.push({ role: "user", content: `Submit the complete ${job.noun} now by calling ${job.toolName}.` });

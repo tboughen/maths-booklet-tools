@@ -18,6 +18,7 @@ import { sha256Hex, toBase64Url } from "../../envelope-core/src/index";
 import { aboutShape } from "../../envelope-core/src/about";
 import { boldLines, LINE_WEIGHTS } from "../../envelope-core/src/house-style";
 import { FONT, esc, heightOf, markupAt, markupCentred, termSpans, typesetOp, typesetSide, widthOf } from "./maths";
+import { lineNotes } from "./check";
 
 export { FONT, typesetOp, typesetSide } from "./maths";
 
@@ -253,6 +254,8 @@ export function warnings(e: Envelope): string[] {
     // An empty bubble is a pupil blank, so only two written bubbles are compared.
     if (l && r && l !== r) say(`the bubbles differ (${l} and ${r}). Balancing does the same to both sides.`);
   });
+  // Saved lines that no longer follow, such as old hidden answers after the question changed.
+  out.push(...lineNotes(d));
   return [...new Set(out)];
 }
 

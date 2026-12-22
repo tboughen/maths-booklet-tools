@@ -48,8 +48,8 @@ test("split hosting displays question/scheme canvases, PNG previews and both rea
   await page.getByRole("button", {name: "Find", exact: true}).click();
   await page.getByRole("button", {name: "Select question", exact: true}).click();
   await (await navLink(page, "Paper builder")).click();
-  await page.getByRole("searchbox", {name: "Search codes or topics"}).fill("U538");
-  await page.getByRole("checkbox", {name: "Include questions for U538", exact: true}).check();
+  await page.getByRole("searchbox", {name: "Search codes or topics"}).fill("NP9.12");
+  await page.getByRole("checkbox", {name: "Include questions for NP9.12", exact: true}).check();
   await page.getByRole("region", {name: "Your paper", exact: true}).getByRole("button", {name: "Review paper", exact: true}).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("3 complete questions · 11 marks");

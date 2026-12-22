@@ -90,11 +90,20 @@ test("Choose net shows pictures: a cube net, a net that is not one, and drawing 
   await board.getByRole("button", { name: "Choose net" }).click();
   const picker = board.getByRole("group", { name: "Choose net" });
   await expect(picker.locator(".live-pick")).toHaveCount(15);
+  // The picker is on the board, so nothing on it says which pictures are nets (review USE-08).
+  await expect(picker).not.toContainText(/net|Cross|Staircase|Cuboid/i);
+  await expect(picker.locator(".live-pick small")).toHaveText(Array.from({ length: 15 }, (_, i) => String(i + 1)));
   await picker.getByRole("button", { name: "3-3" }).click();
   await expect(picker).toHaveCount(0);
   await expect(board.locator(".live-nets-face")).toHaveCount(6);
   await expect(page).toHaveURL(/#nets=/);
   await board.getByRole("button", { name: "Choose net" }).click();
+  // Every not-net folds until two faces meet, so the class sees it fail.
+  for (const n of [1, 2]) {
+    await picker.getByRole("button", { name: `Not a net ${n}` }).click();
+    await expect(board.getByRole("button", { name: "Next fold" })).toBeEnabled();
+    await board.getByRole("button", { name: "Choose net" }).click();
+  }
   await picker.getByRole("button", { name: "Not a net 3" }).click();
   await board.getByRole("slider", { name: "Fold" }).fill("100");
   await expect(board.locator(".live-nets-face")).toHaveCount(6);
