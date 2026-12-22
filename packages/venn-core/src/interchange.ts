@@ -55,6 +55,8 @@ export const specSchema = z
     boxAspect: z.number().min(1).max(2.5).optional(),
     outsidePlace: z.enum(OUTSIDE_PLACES).optional(),
     thirdLabel: z.enum(["side", "bottom"]).optional(),
+    labelAngles: z.array(z.number().min(0).max(360).nullable()).length(3).optional(),
+    memberStyle: z.enum(["commas", "spread"]).optional(),
   })
   .strict();
 export const outputViewSchema = z.enum(["pupil", "answer"]);
@@ -84,6 +86,7 @@ export function createVenn(raw: unknown = {}): Envelope {
   const { labels, definitions, regions, ...settings } = s;
   Object.assign(e.document, settings);
   if (e.document.lines === "normal") delete e.document.lines;
+  if ((e.document.memberStyle as string | undefined) === "commas") delete e.document.memberStyle;
   if (!e.document.pictures?.length) delete e.document.pictures;
   if (e.document.pictureColours === "grey" || !e.document.pictures) delete e.document.pictureColours;
   unique(labels ?? [], (v) => v.set);
@@ -132,6 +135,9 @@ export const operationSchema = z.discriminatedUnion("op", [
       /** null returns to the standard place. */
       outsidePlace: z.enum(OUTSIDE_PLACES).nullable().optional(),
       thirdLabel: z.enum(["side", "bottom"]).nullable().optional(),
+      /** Degrees on each loop for A, B, C (null: standard place); null for the whole list returns all to standard. */
+      labelAngles: z.array(z.number().min(0).max(360).nullable()).length(3).nullable().optional(),
+      memberStyle: z.enum(["commas", "spread"]).optional(),
       discardIncompatible: z.boolean().optional(),
     })
     .strict(),
@@ -213,6 +219,10 @@ export function apply(raw: Envelope, operations: unknown): Envelope {
       else if (o.outsidePlace) next.document.outsidePlace = o.outsidePlace;
       if (o.thirdLabel === null) delete next.document.thirdLabel;
       else if (o.thirdLabel) next.document.thirdLabel = o.thirdLabel;
+      if (o.labelAngles === null || (o.labelAngles && o.labelAngles.every((a) => a === null))) delete next.document.labelAngles;
+      else if (o.labelAngles) next.document.labelAngles = o.labelAngles;
+      if (o.memberStyle === "spread") next.document.memberStyle = "spread";
+      else if (o.memberStyle === "commas") delete next.document.memberStyle;
       const lost = before.document.regions.some(
         (r, i) =>
           hasRegionData(r) &&

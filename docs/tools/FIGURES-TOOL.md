@@ -125,7 +125,20 @@ yet remove the dimension lines, arcs, regions or curves built on it (`dependents
   prints outside as before); `degree: false` prints the label as typed, without the degree sign (x, 2y).
 - Tick position: a segment's `tickAt` (0 to 1 along a to b; 0.5 is the middle) moves its equal-side ticks. A tick at a
   point on a side was already there (`show: "tick"`).
-- Polygons with many corners: a fill takes up to 40 points (was 12); a figure takes 40 points and 60 sides.
+- Polygons with many corners: a fill takes up to 80 points (was 12, then 40); a figure takes 80 points and 120 sides,
+  and the connector up to 10 regular polygons, so a ring of eight octagons (June 2023 2H Q24) fits.
+
+### Exam features, batch 2 (22 December 2026)
+
+- Ticks on a circle: a point with `show: "tick"` that is on no side but lies on a circle (or an arc) gets its tick
+  across the curve, along the radius (November 2017 2H Q3). Before, it printed no tick, with a note.
+- Fixed angle label place: an angle's `labelAt: {deg?, mm}` puts the label's middle `mm` from the vertex in direction
+  `deg` (anticlockwise from the right); without `deg` it goes on the bisector, so `{mm: 4}` sits the label near the
+  vertex. It is kept even when it touches a line, with a teacher note. The connector clears it with `"auto"`.
+- Inside labels with no radius: `inside: true` without a `radius` grows the arc (up to 30 mm) until the label fits
+  between it and the vertex, and the arc and shading are drawn at that radius. With a `radius`, nothing changes.
+- Ticks and arrows on one side: equal-side ticks on a side that also has parallel arrows move back towards a, 1.2 mm
+  clear of the arrows (November 2023 2F Q19); before, they printed on top of each other. `tickAt` still places them.
 
 ## Not yet supported
 

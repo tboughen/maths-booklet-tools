@@ -74,6 +74,12 @@ export const shapeSchema = z.discriminatedUnion("type", [
       heights: z.array(z.object({ corner: z.number().int().min(1).max(MAX_CORNERS), side: z.number().int().min(1).max(MAX_CORNERS) }).strict()).max(4),
       /** Corners (1 to n) with a right-angle mark. */
       rightAngles: z.array(z.number().int().min(1).max(MAX_CORNERS)).max(MAX_CORNERS),
+      /** Sides (1 to n) with a semicircle on them that also draw the straight side, its diameter. An empty list is never saved. */
+      diameters: z
+        .array(z.number().int().min(1).max(MAX_CORNERS))
+        .max(MAX_CORNERS)
+        .transform((v) => (v.length ? v : undefined))
+        .optional(),
     })
     .strict(),
   /** A circle or part of one, centre at the origin. A sector turns anticlockwise from the right. */
@@ -88,6 +94,19 @@ export const shapeSchema = z.discriminatedUnion("type", [
       line: z.enum(["radius", "diameter", "none"]),
       /** A dot at the centre. */
       centre: z.boolean(),
+      /** Turns the shape anticlockwise by this many degrees (a sector with startDeg -angleDeg/2 is symmetric about the horizontal). 0 is never saved. */
+      startDeg: z
+        .number()
+        .finite()
+        .min(-360)
+        .max(360)
+        .transform((v) => (v === 0 || v === 360 || v === -360 ? undefined : v))
+        .optional(),
+      /** false leaves out a sector's angle arc at the centre. True is never saved. */
+      angleMark: z
+        .boolean()
+        .transform((v) => (v ? undefined : false))
+        .optional(),
     })
     .strict(),
 ]);
@@ -120,6 +139,11 @@ export const documentSchema = z
     lines: z
       .enum(LINE_WEIGHTS)
       .transform((v) => (v === "bold" ? v : undefined))
+      .optional(),
+    /** Point names in italic (O, A, B as some papers print a sector's points). Upright is the default and is never saved. */
+    nameStyle: z
+      .enum(["upright", "italic"])
+      .transform((v) => (v === "italic" ? v : undefined))
       .optional(),
   })
   .strict();
@@ -176,7 +200,17 @@ export type Geometry = {
   outline: P[];
   holeOutline: P[] | null;
   centreDot: P | null;
+  /** The outline and the hole as drawn: straight steps and true circular arcs (y up), for the SVG. */
+  outlinePath: PathStep[];
+  holePath: PathStep[] | null;
 };
+/** One step of a drawn outline: a straight line to a point, or a circular arc to it (ccw: anticlockwise, y up). */
+export type PathStep = { to: P; arc?: { r: number; ccw: boolean } };
+/** Arc steps from the direction start round a centre, each at most 90°, so every SVG arc is unambiguous. */
+function arcSteps(c: P, r: number, startDeg: number, sweepDeg: number): PathStep[] {
+  const pieces = Math.max(1, Math.ceil(Math.abs(sweepDeg) / 90 - 1e-9));
+  return Array.from({ length: pieces }, (_, i) => ({ to: add(c, mul(dir(startDeg + (sweepDeg * (i + 1)) / pieces), r)), arc: { r, ccw: sweepDeg > 0 } }));
+}
 
 const ARC_STEPS = 32;
 /** Points along a semicircle on a to b, bulging out (to the right of travel) or in. */
@@ -233,7 +267,8 @@ export function geometry(d: AreaDocument): Geometry {
     slots: Slot[] = [];
   let outline: P[] = [],
     angleArc: Geometry["angleArc"] = null,
-    centreDot: P | null = null;
+    centreDot: P | null = null,
+    outlinePath: PathStep[] = [];
   if (s.type === "polygon") {
     const c = s.corners,
       n = c.length;
@@ -247,6 +282,16 @@ export function geometry(d: AreaDocument): Geometry {
       const pts = arc === "none" ? [a, b] : semicircle(a, b, arc);
       strokes.push(...polyline(pts));
       outline.push(...pts.slice(0, -1));
+      if (!k) outlinePath.push({ to: a });
+      // A straight last side is the path's closing Z.
+      if (arc === "none") {
+        if (k < n - 1) outlinePath.push({ to: b });
+      }
+      else {
+        const mc = mul(add(a, b), 0.5);
+        outlinePath.push(...arcSteps(mc, len(sub(b, a)) / 2, (Math.atan2(a.y - mc.y, a.x - mc.x) * 180) / Math.PI, arc === "out" ? 180 : -180));
+      }
+      if (arc !== "none" && s.diameters?.includes(k + 1)) strokes.push({ a, b });
       const mid = mul(add(a, b), 0.5),
         r = len(sub(b, a)) / 2;
       // A straight side's label sits outside it; an added semicircle's beyond its top; a cut-out's in the space it leaves.
@@ -287,6 +332,7 @@ export function geometry(d: AreaDocument): Geometry {
       const ring = arcPoints(o, r, 0, 360);
       strokes.push(...polyline(ring));
       outline = ring.slice(0, -1);
+      outlinePath = [{ to: { x: r, y: 0 } }, ...arcSteps(o, r, 0, 360)];
       slots.push({ id: "arc", name: "the circumference", at: add(o, mul(dir(45), r)), away: [dir(45)] });
       if (s.line === "radius") {
         strokes.push({ a: o, b: { x: r, y: 0 } });
@@ -302,6 +348,7 @@ export function geometry(d: AreaDocument): Geometry {
     } else {
       const arc = arcPoints(o, r, 0, sweep);
       // Outline: centre (or the diameter) and the arc.
+      outlinePath = [{ to: { x: r, y: 0 } }, ...arcSteps(o, r, 0, sweep)];
       if (s.part === "semicircle") {
         strokes.push(...polyline(arc), { a: { x: -r, y: 0 }, b: { x: r, y: 0 } });
         outline = arc;
@@ -312,21 +359,40 @@ export function geometry(d: AreaDocument): Geometry {
         const end = mul(dir(sweep), r);
         strokes.push(...polyline(arc), { a: o, b: { x: r, y: 0 } }, { a: o, b: end });
         outline = [o, ...arc];
+        outlinePath = [{ to: o }, ...outlinePath];
         slots.push({ id: "r", name: "the first radius", at: { x: r / 2, y: 0 }, away: [dir(270)] });
         slots.push({ id: "r2", name: "the second radius", at: mul(dir(sweep), r / 2), away: [dir(sweep + 90)] });
         slots.push({ id: "angle", name: "the angle at the centre", at: o, away: [dir(sweep / 2)], inside: true, from: (s.part === "sector" && sweep < 30 ? 9 : 6) + 1 });
         if (s.part === "quarter") squares.push({ at: o, u: dir(0), v: dir(90) });
-        else angleArc = { start: 0, sweep };
+        else if (s.angleMark !== false) angleArc = { start: 0, sweep };
         points.a = { at: { x: r, y: 0 }, out: dir(0) };
         points.b = { at: end, out: dir(sweep) };
       }
       slots.push({ id: "arc", name: "the arc", at: mul(dir(sweep / 2), r), away: [dir(sweep / 2)] });
     }
+    if (s.startDeg) {
+      // A turned shape: everything drawn so far turns about the centre (a hole stays where it is).
+      const t = s.startDeg,
+        turn = (p: P): P => {
+          const c = Math.cos(rad(t)),
+            sn = Math.sin(rad(t));
+          return { x: p.x * c - p.y * sn, y: p.x * sn + p.y * c };
+        };
+      strokes.splice(0, strokes.length, ...strokes.map((x) => ({ a: turn(x.a), b: turn(x.b) })));
+      squares.splice(0, squares.length, ...squares.map((q) => ({ at: turn(q.at), u: turn(q.u), v: turn(q.v) })));
+      for (const k of Object.keys(points)) points[k] = { at: turn(points[k].at), out: turn(points[k].out) };
+      slots.splice(0, slots.length, ...slots.map((x) => ({ ...x, at: turn(x.at), away: x.away.map(turn) })));
+      outline = outline.map(turn);
+      outlinePath = outlinePath.map((x) => ({ ...x, to: turn(x.to) }));
+      if (angleArc) angleArc = { ...angleArc, start: angleArc.start + t };
+    }
   }
-  let holeOutline: P[] | null = null;
+  let holeOutline: P[] | null = null,
+    holePath: PathStep[] | null = null;
   const h = d.hole;
   if (h) {
     holeOutline = holeGeometry(h);
+    holePath = h.type === "circle" ? [{ to: { x: h.x + h.r, y: h.y } }, ...arcSteps({ x: h.x, y: h.y }, h.r, 0, 360)] : holeOutline.slice(0, -1).map((to) => ({ to }));
     strokes.push(...polyline(holeOutline));
     holeOutline = holeOutline.slice(0, -1);
     if (h.type === "rectangle") {
@@ -339,7 +405,7 @@ export function geometry(d: AreaDocument): Geometry {
     }
   }
   slots.push({ id: "area", name: "inside the shape", at: interiorPoint(outline, holeOutline), away: [], inside: true });
-  return { strokes, edges, dashed, squares, angleArc, points, slots, outline, holeOutline, centreDot };
+  return { strokes, edges, dashed, squares, angleArc, points, slots, outline, holeOutline, centreDot, outlinePath, holePath };
 }
 
 function shoelace(pts: P[]) {
@@ -438,7 +504,13 @@ export function validate(input: unknown): Envelope {
     if (twice) throw Error(`The height from corner ${twice.corner} to side ${twice.side} is drawn twice.`);
     if (s.rightAngles.some((k) => k > n)) throw Error(`Right-angle marks go at corners 1 to ${n}.`);
     if (new Set(s.rightAngles).size !== s.rightAngles.length) throw Error("List each right-angle corner once.");
+    for (const k of s.diameters ?? []) {
+      if (k > n) throw Error(`Diameters go on sides 1 to ${n}.`);
+      if (s.arcs[k - 1] === "none") throw Error(`Side ${k} is straight, so it has no semicircle whose diameter could be drawn.`);
+    }
+    if (s.diameters && new Set(s.diameters).size !== s.diameters.length) throw Error("List each diameter side once.");
   }
+  if (s.type === "circle" && s.angleMark === false && s.part !== "sector") throw Error("Only a sector has an angle arc to leave out; remove angleMark.");
   if (s.type === "circle" && s.part !== "full" && s.line !== "none") throw Error("Only a whole circle draws a radius or diameter line; set line to none.");
   const g = geometry(d);
   // Semicircle sides must not cross other sides either: check the outline as drawn.
@@ -945,6 +1017,16 @@ const pathOf = (pts: P[], map: Layout["map"], close = true) =>
     return `${i ? "L" : "M"}${n(q.x)} ${n(q.y)}`;
   }).join("") + (close ? "Z" : "");
 
+/** An outline as SVG path data: straight steps and true arcs (SVG y runs down, so anticlockwise is sweep-flag 0). */
+const stepsPath = (steps: PathStep[], map: Layout["map"], close = true) =>
+  steps
+    .map((st, i) => {
+      const q = map(st.to);
+      if (!i) return `M${n(q.x)} ${n(q.y)}`;
+      return st.arc ? `A${n(st.arc.r)} ${n(st.arc.r)} 0 0 ${st.arc.ccw ? 0 : 1} ${n(q.x)} ${n(q.y)}` : `L${n(q.x)} ${n(q.y)}`;
+    })
+    .join("") + (close ? "Z" : "");
+
 /** The artwork at its printed size in mm. The answers copy adds saved answers in the answer colour. */
 export function renderSvg(e: Envelope, view: View = "pupil"): string {
   const d = validate(structuredClone(e)).document;
@@ -967,9 +1049,12 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     out.push(`<path d="${gl.join("")}" fill="none" stroke="#a6a6a6" stroke-width="0.2"/>`);
   }
   // Shading first, under every line: grey prints in black and white.
-  if (d.shaded === "shape") out.push(`<path d="${pathOf(geo.outline, map)}${geo.holeOutline ? pathOf(geo.holeOutline, map) : ""}" fill="#d9d9d9" fill-rule="evenodd" stroke="none"/>`);
-  if (d.shaded === "hole" && geo.holeOutline) out.push(`<path d="${pathOf(geo.holeOutline, map)}" fill="#d9d9d9" stroke="none"/>`);
-  const strokes = [pathOf(geo.outline, map), ...(geo.holeOutline ? [pathOf(geo.holeOutline, map)] : [])];
+  // Curved edges print as true circular arcs, never as straight pieces.
+  const outlineD = stepsPath(geo.outlinePath, map),
+    holeD = geo.holePath ? stepsPath(geo.holePath, map) : "";
+  if (d.shaded === "shape") out.push(`<path d="${outlineD}${holeD}" fill="#d9d9d9" fill-rule="evenodd" stroke="none"/>`);
+  if (d.shaded === "hole" && holeD) out.push(`<path d="${holeD}" fill="#d9d9d9" stroke="none"/>`);
+  const strokes = [outlineD, ...(holeD ? [holeD] : [])];
   // Lines that are not part of either outline: a circle's radius or diameter, a sector's radii and a hole's radius.
   const extra = geo.strokes.filter((s) => !onRing(s, geo.outline) && !(geo.holeOutline && onRing(s, geo.holeOutline)));
   out.push(`<path d="${strokes.join("")}${extra.map((s) => pathOf([s.a, s.b], map, false)).join("")}" fill="none" stroke="black" stroke-width="0.4" stroke-linejoin="round" stroke-linecap="round"/>`);
@@ -981,7 +1066,7 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   }
   if (geo.angleArc) {
     const r = geo.angleArc.sweep < 30 ? 9 : 6;
-    marks.push(pathOf(arcPoints({ x: 0, y: 0 }, r, geo.angleArc.start, geo.angleArc.sweep), map, false));
+    marks.push(stepsPath([{ to: mul(dir(geo.angleArc.start), r) }, ...arcSteps({ x: 0, y: 0 }, r, geo.angleArc.start, geo.angleArc.sweep)], map, false));
   }
   if (marks.length) out.push(`<path d="${marks.join("")}" fill="none" stroke="black" stroke-width="0.3" stroke-linejoin="round"/>`);
   if (geo.centreDot) {
@@ -997,8 +1082,9 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
   }
   for (const nm of g.names) {
     const c = map(nm.centre);
-    // Point names are upright capitals, as on exam papers.
-    out.push(`<text x="${n(c.x)}" y="${n(c.y + g.font * 0.34)}" text-anchor="middle" font-family="${FAMILY}" font-size="${n(g.font)}" fill="black">${esc(nm.text)}</text>`);
+    // Point names are upright capitals, as on exam papers, unless the diagram asks for italic.
+    const italic = d.nameStyle === "italic" ? ' font-style="italic"' : "";
+    out.push(`<text x="${n(c.x)}" y="${n(c.y + g.font * 0.34)}" text-anchor="middle" font-family="${FAMILY}" font-size="${n(g.font)}"${italic} fill="black">${esc(nm.text)}</text>`);
   }
   if (g.caption) out.push(`<text x="${n(g.caption.x)}" y="${n(g.caption.y)}" text-anchor="middle" font-family="${FAMILY}" font-size="${n((MIN_TEXT_PT * 25.4) / 72)}" fill="black">${CAPTION}</text>`);
   const body = boldLines(out.join(""), d.lines);

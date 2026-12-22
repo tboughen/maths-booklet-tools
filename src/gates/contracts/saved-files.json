@@ -590,6 +590,15 @@
                       "minimum": 1,
                       "maximum": 12
                     }
+                  },
+                  "diameters": {
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 12
+                    }
                   }
                 },
                 "required": [
@@ -636,6 +645,14 @@
                     ]
                   },
                   "centre": {
+                    "type": "boolean"
+                  },
+                  "startDeg": {
+                    "type": "number",
+                    "minimum": -360,
+                    "maximum": 360
+                  },
+                  "angleMark": {
                     "type": "boolean"
                   }
                 },
@@ -815,6 +832,13 @@
               "normal",
               "bold"
             ]
+          },
+          "nameStyle": {
+            "type": "string",
+            "enum": [
+              "upright",
+              "italic"
+            ]
           }
         },
         "required": [
@@ -934,7 +958,7 @@
         "properties": {
           "points": {
             "minItems": 1,
-            "maxItems": 40,
+            "maxItems": 80,
             "type": "array",
             "items": {
               "type": "object",
@@ -1252,7 +1276,7 @@
             }
           },
           "segments": {
-            "maxItems": 60,
+            "maxItems": 120,
             "type": "array",
             "items": {
               "type": "object",
@@ -1455,6 +1479,25 @@
                 },
                 "degree": {
                   "type": "boolean"
+                },
+                "labelAt": {
+                  "type": "object",
+                  "properties": {
+                    "deg": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 360
+                    },
+                    "mm": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 60
+                    }
+                  },
+                  "required": [
+                    "mm"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -1481,7 +1524,7 @@
                 },
                 "points": {
                   "minItems": 3,
-                  "maxItems": 40,
+                  "maxItems": 80,
                   "type": "array",
                   "items": {
                     "type": "string",
@@ -1703,7 +1746,7 @@
                 },
                 "boundary": {
                   "minItems": 2,
-                  "maxItems": 80,
+                  "maxItems": 160,
                   "type": "array",
                   "items": {
                     "anyOf": [
@@ -1762,7 +1805,7 @@
                 },
                 "points": {
                   "minItems": 2,
-                  "maxItems": 40,
+                  "maxItems": 80,
                   "type": "array",
                   "items": {
                     "type": "string",
@@ -11662,6 +11705,13 @@
                 "type": "null"
               }
             ]
+          },
+          "labelLetters": {
+            "type": "string",
+            "enum": [
+              "upright",
+              "italic"
+            ]
           }
         },
         "required": [
@@ -18811,6 +18861,27 @@
               "side",
               "bottom"
             ]
+          },
+          "labelAngles": {
+            "minItems": 3,
+            "maxItems": 3,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 360
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "memberStyle": {
+            "type": "string",
+            "const": "spread"
           }
         },
         "required": [

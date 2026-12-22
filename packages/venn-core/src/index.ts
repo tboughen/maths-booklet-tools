@@ -90,6 +90,11 @@ export const envelopeSchema = z
         outsidePlace: z.enum(OUTSIDE_PLACES).optional(),
         /** Three sets only: "bottom" prints C's label centred under its loop. Absent means beside it. */
         thirdLabel: z.enum(["side", "bottom"]).optional(),
+        /** Where each set's label (A, B, C) sits on its loop, in degrees anticlockwise from the right; null keeps
+         * the standard place. Absent means every label in its standard place. */
+        labelAngles: z.array(z.number().min(0).max(360).nullable()).length(3).optional(),
+        /** "spread" prints a members region's items spaced out without commas, as some papers do. Absent means commas. */
+        memberStyle: z.literal("spread").optional(),
       })
       .strict(),
     ...aboutShape,
@@ -300,6 +305,8 @@ export function validate(input: unknown): Envelope {
   }
   if (e.document.thirdLabel && e.document.sets !== 3)
     throw Error("Place the third set's label only on a three-set diagram.");
+  if (e.document.labelAngles?.some((a, i) => a !== null && i >= e.document.sets))
+    throw Error("Give a label angle only for the diagram's own sets (null for the others).");
   if (e.document.sets === 2 && e.document.regions.slice(4).some(hasRegionData))
     throw Error("A two-set document cannot contain third-set region data.");
   {
@@ -335,6 +342,11 @@ export function changeSets(e: Envelope, sets: 1 | 2 | 3) {
   const n = structuredClone(e);
   n.document.sets = sets;
   if (sets !== 3) delete n.document.thirdLabel;
+  if (n.document.labelAngles) {
+    const kept = n.document.labelAngles.map((a, i) => (i < sets ? a : null));
+    if (kept.some((a) => a !== null)) n.document.labelAngles = kept;
+    else delete n.document.labelAngles;
+  }
   n.document.arrangement = "overlap";
   n.document.caption = "off";
   if (e.document.sets === 1 || sets === 1)
@@ -562,6 +574,13 @@ export function geometry(e: Envelope) {
     const c = circles[2];
     labelPoints[3] = { x: c.x, y: c.y + c.ry + font * 0.95 };
   }
+  d.labelAngles?.forEach((deg, i) => {
+    const c = circles[i];
+    if (deg === null || !c) return;
+    // On the loop at that angle (y runs down on the page, so anticlockwise is a negative angle here).
+    const t = (-deg * Math.PI) / 180;
+    labelPoints[i + 1] = { x: c.x + c.rx * Math.cos(t), y: c.y + c.ry * Math.sin(t) };
+  });
   if (d.boxAspect) {
     const boxTop = head + 2,
       top = Math.min(...circles.map((c) => c.y - c.ry), ...labelPoints.slice(1).map((p) => p.y - font * 0.8)),
@@ -790,7 +809,10 @@ function content(
   if (!tokens.length) return { svg: "" };
   const tall = tokens.some((t) => !!numberParts(t)),
     rowHeight = tall ? f * 2.15 : f * 1.45,
-    half = tall ? f : f * 0.65;
+    half = tall ? f : f * 0.65,
+    // Spread members: no commas, and a wider gap between items.
+    spread = e.document.memberStyle === "spread" && r.kind === "members",
+    gap = spread ? f * 1.4 : f * 0.6;
   for (let rows = 1; rows <= 9; rows++) {
     let used = 0;
     const chunks: string[] = [];
@@ -808,7 +830,7 @@ function content(
       const start = used;
       let width = 0;
       while (used < tokens.length) {
-        const next = tokenWidth(tokens[used], f) + (used > start ? f * 0.6 : 0);
+        const next = tokenWidth(tokens[used], f) + (used > start ? gap : 0);
         if (width + next > right - left) break;
         width += next;
         used++;
@@ -822,11 +844,11 @@ function content(
             ? `<path d="M${x},${y + f * 0.3}h${w}" stroke="black" stroke-width=".22"/>`
             : tokenSvg(tokens[i], x + w / 2, y, f, r.kind === "algebra"),
         );
-        if (!line && r.kind === "members" && i < used - 1)
+        if (!line && r.kind === "members" && !spread && i < used - 1)
           chunks.push(
             textSvg(",", x + w + 0.25, y + f * 0.3, f, false, "start"),
           );
-        x += w + f * 0.6;
+        x += w + gap;
       }
     }
     if (used === tokens.length) return { svg: inkAnswer(chunks.join(""), r) };

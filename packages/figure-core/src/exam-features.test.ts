@@ -174,9 +174,9 @@ describe("exam diagram features", () => {
     });
   });
 
-  it("notes when a label cannot fit inside its arc and prints it outside", () => {
+  it("notes when a label cannot fit inside a chosen arc and prints it outside", () => {
     const e = io.create({
-      spec: { points: [free("a", 0, 0), free("b", 50, 0), free("c", 20, 35)], segments: [{ id: "ab", a: "a", b: "b" }], angles: [{ id: "x", at: "a", from: "b", to: "c", label: { text: "148" }, inside: true }] },
+      spec: { points: [free("a", 0, 0), free("b", 50, 0), free("c", 20, 35)], segments: [{ id: "ab", a: "a", b: "b" }], angles: [{ id: "x", at: "a", from: "b", to: "c", label: { text: "148" }, inside: true, radius: 5 }] },
     });
     expect(c.warnings(e).join(" ")).toMatch(/does not fit inside its arc/);
   });

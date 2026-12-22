@@ -51,13 +51,13 @@ export type Heads = (typeof HEADS)[number];
 /** A line's weight: bold draws it twice as thick (one edge picked out). Normal is never saved. */
 export const WEIGHTS = ["normal", "bold"] as const;
 export const MAX_LABEL = 24;
-export const LIMITS = { points: 40, circles: 4, segments: 60, angles: 40, fills: 8, captions: 8, dimensions: 16, arcs: 12, regions: 8, curves: 8 } as const;
+export const LIMITS = { points: 80, circles: 4, segments: 120, angles: 40, fills: 8, captions: 8, dimensions: 16, arcs: 12, regions: 8, curves: 8 } as const;
 /** The shading of regions bounded by arcs and lines: 25% black, as exam papers shade, with no outline. */
 export const REGION_GREY = "#bfbfbf";
 /** Every point and circle centre stays within this many mm of the origin. */
 export const REACH = 150;
 
-const LIMITS_POINTS = 40,
+const LIMITS_POINTS = 80,
   LIMITS_CIRCLES = 4;
 const plain = (max: number) =>
   z
@@ -188,6 +188,14 @@ export const angleSchema = z
     degree: z
       .boolean()
       .transform((v) => (v ? undefined : false))
+      .optional(),
+    /**
+     * A fixed place for the label: its middle mm from the vertex, in direction deg (anticlockwise from the right).
+     * Left out, deg is the middle of the angle. Left out altogether, the label goes in the nearest clear place.
+     */
+    labelAt: z
+      .object({ deg: z.number().finite().min(0).max(360).optional(), mm: z.number().finite().min(0).max(60) })
+      .strict()
       .optional(),
   })
   .strict();
@@ -944,7 +952,8 @@ const ARC = 5;
 const CAPTION = "Diagram NOT accurately drawn";
 type Rect = { x: number; y: number; w: number; h: number };
 export type PlacedText = { id: string; text: { pupil: string; answer: string }; centre: P; box: Rect; clear: boolean };
-export type PlacedAngle = PlacedText & { slot: Slot; radius: number };
+/** arc: the radius the angle's arc is drawn at, when the layout chose it (an inside label with no radius given). */
+export type PlacedAngle = PlacedText & { slot: Slot; radius: number; arc?: number };
 export type Layout = {
   width: number;
   height: number;
@@ -1101,6 +1110,13 @@ function tickedLine(d: FigureDocument, g: Geometry, p: Point): P | null {
       off = Math.abs(cross(u, sub(at, pc.a)));
     if (off < 0.3 && along > 0.5 && along < len(sub(pc.b, pc.a)) - 0.5) return u;
   }
+  // On a circle (or an arc), the tick goes across the curve, along the radius.
+  const round = pl.type === "on" ? g.circles.get(pl.circle) : [...g.circles.values()].find((c) => Math.abs(len(sub(at, c.c)) - c.r) < 0.3);
+  if (round) return perp(unit(sub(at, round.c)));
+  for (const x of g.arcs) {
+    const v = sub(at, x.c);
+    if (Math.abs(len(v) - x.r) < 0.3 && ccw(x.start, heading(v)) <= x.sweep + 0.5) return perp(unit(v));
+  }
   return null;
 }
 
@@ -1143,7 +1159,7 @@ export function layout(e: Envelope): Layout {
     if (p.show !== "tick") continue;
     const u = tickedLine(d, g, p);
     if (!u) {
-      notes.push(`Point ${p.name || p.id} has a tick mark but is not on a side, so the tick does not print. Use a dot or a cross.`);
+      notes.push(`Point ${p.name || p.id} has a tick mark but is not on a side or a circle, so the tick does not print. Use a dot or a cross.`);
       continue;
     }
     const at = g.points.get(p.id)!,
@@ -1168,8 +1184,9 @@ export function layout(e: Envelope): Layout {
   const angles: PlacedAngle[] = [];
   for (const a of d.angles) {
     const slot = slots.get(a.id)!;
-    const base = a.radius ?? arcRadius(slot.sweep);
-    const radius = base + (a.mark === "double" ? 1 : a.mark === "triple" ? 2 : 0);
+    let base = a.radius ?? arcRadius(slot.sweep);
+    const extra = a.mark === "double" ? 1 : a.mark === "triple" ? 2 : 0;
+    let radius = base + extra;
     const text = { pupil: angleText(a, "pupil").text, answer: angleText(a, "answer").text };
     const w = Math.max(text.pupil ? textWidth(text.pupil, font) : 0, text.answer ? textWidth(text.answer, font) : 0);
     if (!w) {
@@ -1178,20 +1195,43 @@ export function layout(e: Envelope): Layout {
     }
     const h = Math.max(textHeight(text.pupil, font), textHeight(text.answer, font));
     let chosen: Rect | null = null;
+    let arc: number | undefined;
+    if (a.labelAt) {
+      // A fixed place: kept even when it is not clear, with a note for the teacher.
+      const u = dir(a.labelAt.deg ?? slot.start + slot.sweep / 2);
+      const box = boxAt(add(slot.vertex, mul(u, a.labelAt.mm)), w, h);
+      if (!clearOf(box, 0.3)) notes.push(`The label for ${slot.name} (${a.id}) is at a fixed place that touches a line or another label. Move it.`);
+      placed.push(box);
+      angles.push({ id: a.id, text, slot, radius, centre: { x: box.x + w / 2, y: box.y + h / 2 }, box, clear: true });
+      continue;
+    }
     if (a.inside) {
       // Inside the arc: the clear place nearest the arc whose box stays within it (and off the vertex).
-      let best = -Infinity;
-      for (const t of FRACTIONS) {
-        const u = dir(slot.start + slot.sweep * t),
-          reach = Math.hypot(w, h) / 2;
-        for (let at = base - 0.6 - reach; at > reach + 0.6; at -= 0.2) {
-          if (at <= best + 1e-9) break;
-          const box = boxAt(add(slot.vertex, mul(u, at)), w, h);
-          if (clearOf(box, 0.4)) {
-            chosen = box;
-            best = at;
-            break;
+      const insideAt = (r: number) => {
+        let best = -Infinity,
+          got: Rect | null = null;
+        for (const t of FRACTIONS) {
+          const u = dir(slot.start + slot.sweep * t),
+            reach = Math.hypot(w, h) / 2;
+          for (let at = r - 0.6 - reach; at > reach + 0.6; at -= 0.2) {
+            if (at <= best + 1e-9) break;
+            const box = boxAt(add(slot.vertex, mul(u, at)), w, h);
+            if (clearOf(box, 0.4)) {
+              got = box;
+              best = at;
+              break;
+            }
           }
+        }
+        return got;
+      };
+      chosen = insideAt(base);
+      // With no radius given, the arc grows (up to 30 mm) until the label fits inside it.
+      for (let r = base + 0.5; !chosen && a.radius === undefined && r <= 30; r += 0.5) {
+        chosen = insideAt(r);
+        if (chosen) {
+          arc = base = r;
+          radius = r + extra;
         }
       }
       if (!chosen) notes.push(`The label for ${slot.name} (${a.id}) does not fit inside its arc, so it prints outside. Give the arc a larger radius.`);
@@ -1227,7 +1267,9 @@ export function layout(e: Envelope): Layout {
       issues.push(`The label for ${slot.name} (${a.id}) has no clear space. Make the figure larger or the label shorter.`);
     }
     placed.push(chosen);
-    angles.push({ id: a.id, text, slot, radius, centre: { x: chosen.x + w / 2, y: chosen.y + h / 2 }, box: chosen, clear });
+    const placedAngle: PlacedAngle = { id: a.id, text, slot, radius, centre: { x: chosen.x + w / 2, y: chosen.y + h / 2 }, box: chosen, clear };
+    if (arc !== undefined) placedAngle.arc = arc;
+    angles.push(placedAngle);
   }
 
   const sides: PlacedText[] = [];
@@ -1480,8 +1522,9 @@ function chevrons(s: Piece, count: number, map: Layout["map"]) {
 function tickMarks(s: Piece, count: number, map: Layout["map"]) {
   const u = unit(sub(s.b, s.a)),
     nrm = perp(u),
-    mid = s.tick ?? s.mid,
     out: string[] = [];
+  // A side with parallel arrows too: the ticks move back towards a, clear of the arrows (unless tickAt places them).
+  const mid = s.tick ?? (s.arrows ? add(s.mid, mul(u, -((s.arrows - 1) * 0.8 + 0.9 + (count - 1) * 0.45 + 1.2))) : s.mid);
   for (let i = 0; i < count; i++) {
     const c = add(mid, mul(u, (i - (count - 1) / 2) * 0.9));
     const p = map(add(c, mul(nrm, 1.3))),
@@ -1534,7 +1577,7 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     const a = d.angles.find((x) => x.id === l.id)!;
     if (!a.shade) continue;
     // A chosen radius shades up to the arc; the automatic one a little beyond it, as before.
-    const arc = arcPath(l.slot.vertex, a.radius !== undefined ? a.radius : l.radius + 1.5, l.slot.start, l.slot.sweep, map);
+    const arc = arcPath(l.slot.vertex, a.radius ?? l.arc ?? l.radius + 1.5, l.slot.start, l.slot.sweep, map);
     out.push(`<path d="M${pt(l.slot.vertex)}L${arc.slice(1)}Z" fill="#d9d9d9" stroke="none"/>`);
   }
   for (const c of geo.circles.values()) {
@@ -1591,7 +1634,7 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
     if (a.mark === "right") marks.push(rightMark(l.slot, map));
     else {
       const count = a.mark === "double" ? 2 : a.mark === "triple" ? 3 : 1;
-      const base = a.radius ?? arcRadius(l.slot.sweep);
+      const base = a.radius ?? l.arc ?? arcRadius(l.slot.sweep);
       for (let i = 0; i < count; i++) marks.push(arcPath(l.slot.vertex, base + i * 0.9, l.slot.start, l.slot.sweep, map));
     }
   }
