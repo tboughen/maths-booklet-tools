@@ -14,7 +14,7 @@ export { boxplotLayout } from "./boxplot";
 export { timeseriesLayout } from "./timeseries";
 export { stemleafLayout } from "./stemleaf";
 export { scatterLayout } from "./scatter";
-import { FONT, MARGIN, CHART_ANSWER_COLOUR, PIE_RADIUS, SYMBOL_MM, MAX_CLASSES, MAX_BOX_ROWS, MAX_STEM_ROWS, MAX_TIMES, timeseriesSchema, stemKeyComplete, boxValueNames, boxplotSchema, stemleafSchema, groupedSchema, markGraphRevealed, markGraph2Revealed, markTableRevealed, markLabelRevealed, markValue2Revealed, esc, formatNumber, markAnswerKey, markRevealed, markToPlot, n, pictogramKeyHidden, singleSetNote, pictogramSchema, pieSchema, scatterSchema, MAX_POINTS, readNumber, revealed, text, textWidth } from "./shared";
+import { boldTitle, FONT, MARGIN, CHART_ANSWER_COLOUR, PIE_RADIUS, SYMBOL_MM, MAX_CLASSES, MAX_BOX_ROWS, MAX_STEM_ROWS, MAX_TIMES, timeseriesSchema, stemKeyComplete, boxValueNames, boxplotSchema, stemleafSchema, groupedSchema, markGraphRevealed, markGraph2Revealed, markTableRevealed, markLabelRevealed, markValue2Revealed, esc, formatNumber, markAnswerKey, markRevealed, markToPlot, n, pictogramKeyHidden, singleSetNote, pictogramSchema, pieSchema, scatterSchema, MAX_POINTS, readNumber, revealed, text, textWidth } from "./shared";
 export { pictogramLayout } from "./pictogram";
 export * from "./shared";
 export { pieLayout, round1 } from "./pie";
@@ -115,6 +115,11 @@ export const envelopeSchema = z
          * (for "what is wrong with this chart?" questions). Absent means the true scale. Bars still use the true scale. */
         wrongScale: z.array(plain(12)).max(41).optional(),
         grid: z.enum(gridChoices),
+        /** Bar, dual and composite charts on a major grid: vertical grid lines too, one every axis step
+         * (a square grid behind the bars). Absent means horizontal lines only. Other kinds ignore it. */
+        verticalGrid: z.boolean().optional(),
+        /** Axis titles in bold, as some papers print them. Absent means regular weight. */
+        boldTitles: z.boolean().optional(),
         key: z.boolean(),
         heightMm: z.number().int().min(25).max(140),
         barMm: z.number().int().min(5).max(20),
@@ -212,7 +217,7 @@ export function validate(input: unknown): Envelope {
     if (path.includes("scatter"))
       throw withFields(Error(`Use at most ${MAX_POINTS} scatter points and 3 readings, values of at most 12 characters, axis titles of at most 40 characters and axis lengths from 40 to 160 mm.`), parsed.error);
     if (path.includes("pictogram"))
-      throw withFields(Error(`Choose a circle or square symbol from ${SYMBOL_MM.minimum} to ${SYMBOL_MM.maximum} mm, a key value of at most 12 characters and a unit of at most 24 characters, without markup.`), parsed.error);
+      throw withFields(Error(`Choose a circle, square or grid (square in quarters) symbol from ${SYMBOL_MM.minimum} to ${SYMBOL_MM.maximum} mm, a key value of at most 12 characters and a unit of at most 24 characters, without markup.`), parsed.error);
     if (path.includes("pie"))
       throw withFields(Error(`Choose a pie chart radius from ${PIE_RADIUS.minimum} to ${PIE_RADIUS.maximum} mm and a supported label choice.`), parsed.error);
     if (path.includes("xTitle") || path.includes("yTitle"))
@@ -639,7 +644,7 @@ export function renderSvg(e: Envelope): string {
     for (let i = 1; p.x + i * g.major <= right + 1e-6; i++) majors.push(`M${n(p.x + i * g.major)},${n(p.y)}V${n(bottom)}`);
     out.push(`<path d="${majors.join("")}" stroke="#a6a6a6" stroke-width="0.25" fill="none"/>`);
   }
-  if (d.grid === "major" && (d.kind === "vline" || d.kind === "line")) {
+  if (d.grid === "major" && (d.kind === "vline" || d.kind === "line" || d.verticalGrid)) {
     // Square grid: a vertical line every step, the same spacing as the horizontal lines.
     const verticals: string[] = [];
     for (let i = 1; p.x + i * g.major <= right + 1e-6; i++) verticals.push(`M${n(p.x + i * g.major)},${n(p.y)}V${n(bottom)}`);
@@ -674,9 +679,9 @@ export function renderSvg(e: Envelope): string {
   );
   for (const t of g.ticks) out.push(text(t.label, p.x - 2.2, t.y + FONT * 0.33, "end"));
   const midY = p.y + p.height / 2 - ((g.yTitle.length - 1) * FONT * 1.15) / 2;
-  g.yTitle.forEach((line, i) => out.push(text(line, 2, midY + i * FONT * 1.15 + FONT * 0.33, "start")));
+  g.yTitle.forEach((line, i) => out.push(boldTitle(text(line, 2, midY + i * FONT * 1.15 + FONT * 0.33, "start"), d.boldTitles)));
   d.categories.forEach((c, i) => out.push(text(c, g.centres[i], g.labelY)));
-  if (d.xTitle) out.push(text(d.xTitle, p.x + p.width / 2, g.xTitleY));
+  if (d.xTitle) out.push(boldTitle(text(d.xTitle, p.x + p.width / 2, g.xTitleY), d.boldTitles));
   if (g.key) {
     const k = g.key;
     out.push(

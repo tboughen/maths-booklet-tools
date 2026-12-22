@@ -57,6 +57,9 @@ export const arrangements = [
   "a-inside-b",
 ] as const;
 export type Arrangement = (typeof arrangements)[number];
+/** Places for the region outside every set, inside the universal set's box. */
+export const OUTSIDE_PLACES = ["bottom", "bottom-left", "bottom-right", "top-right", "left", "right"] as const;
+export type OutsidePlace = (typeof OUTSIDE_PLACES)[number];
 export const envelopeSchema = z
   .object({
     tool: z.literal("venn"),
@@ -79,6 +82,14 @@ export const envelopeSchema = z
         pictures: z.array(pictureSchema).max(MAX_PICTURES).optional(),
         /** Grey (dark grey and white, for photocopying; the default) or colour (dark blue and amber). */
         pictureColours: z.enum(["grey", "colour"]).optional(),
+        /** The universal set's box shape, width ÷ height (1 to 2.5). The loops keep their size and sit in the
+         * middle; a box too short for them is made just tall enough. Absent means the standard box. */
+        boxAspect: z.number().min(1).max(2.5).optional(),
+        /** Where the number (or members) outside every set sits in the box. Absent means the standard place,
+         * under the loops. */
+        outsidePlace: z.enum(OUTSIDE_PLACES).optional(),
+        /** Three sets only: "bottom" prints C's label centred under its loop. Absent means beside it. */
+        thirdLabel: z.enum(["side", "bottom"]).optional(),
       })
       .strict(),
     ...aboutShape,
@@ -287,6 +298,8 @@ export function validate(input: unknown): Envelope {
     if (p.label !== undefined && [...p.label].some((c) => c.charCodeAt(0) < 32 || c === "<" || c === ">"))
       throw Error("Use ordinary text for a picture label, without markup.");
   }
+  if (e.document.thirdLabel && e.document.sets !== 3)
+    throw Error("Place the third set's label only on a three-set diagram.");
   if (e.document.sets === 2 && e.document.regions.slice(4).some(hasRegionData))
     throw Error("A two-set document cannot contain third-set region data.");
   {
@@ -321,6 +334,7 @@ export function regionName(mask: number, e: Envelope) {
 export function changeSets(e: Envelope, sets: 1 | 2 | 3) {
   const n = structuredClone(e);
   n.document.sets = sets;
+  if (sets !== 3) delete n.document.thirdLabel;
   n.document.arrangement = "overlap";
   n.document.caption = "off";
   if (e.document.sets === 1 || sets === 1)
@@ -448,7 +462,7 @@ export function geometry(e: Envelope) {
   const caption = e.document.caption;
   const footer = caption === "off" ? 0 : 12;
   const tray = trayLayout(e, font);
-  const height = (d.sets === 3 ? 105 : 85) * scale + head + footer + tray.height;
+  let height = (d.sets === 3 ? 105 : 85) * scale + head + footer + tray.height;
   const points =
     d.sets === 2
       ? [
@@ -540,6 +554,43 @@ export function geometry(e: Envelope) {
       if (arrangement(e) === "a-inside-b") anchors[2] = point(42, 40);
     }
   }
+  // Optional placements (exam parity): the third label under its loop, a box of another shape,
+  // and a chosen place for the region outside every set. Absent, nothing here changes the layout.
+  let boxHeight = height - head - footer - tray.height - 4,
+    squat = false;
+  if (d.sets === 3 && d.thirdLabel === "bottom") {
+    const c = circles[2];
+    labelPoints[3] = { x: c.x, y: c.y + c.ry + font * 0.95 };
+  }
+  if (d.boxAspect) {
+    const boxTop = head + 2,
+      top = Math.min(...circles.map((c) => c.y - c.ry), ...labelPoints.slice(1).map((p) => p.y - font * 0.8)),
+      bottom = Math.max(...circles.map((c) => c.y + c.ry), ...labelPoints.slice(1).map((p) => p.y + font * 0.7)),
+      wanted = Math.max((d.widthCm * 10 - 4) / d.boxAspect, bottom - top + 8 * scale),
+      shift = boxTop + (wanted - (bottom - top)) / 2 - top;
+    circles = circles.map((c) => ({ ...c, y: c.y + shift }));
+    anchors = anchors.map((p, i) => (i ? { x: p.x, y: p.y + shift } : { x: p.x, y: boxTop + wanted - 7 * scale }));
+    labelPoints = labelPoints.map((p, i) => (i ? { x: p.x, y: p.y + shift } : p));
+    height += wanted - boxHeight;
+    boxHeight = wanted;
+    // A wide box leaves no room under the loops: the outside number goes to the bottom right corner.
+    if (wanted - (bottom - top) < 24 * scale) squat = true;
+  }
+  const place: OutsidePlace | undefined = d.outsidePlace ?? ((d.sets === 3 && d.thirdLabel === "bottom") || squat ? "bottom-right" : undefined);
+  if (place) {
+    const left = 2 + 9 * scale,
+      right = d.widthCm * 10 - 2 - 9 * scale,
+      top = head + 2 + 7 * scale,
+      bottom = head + 2 + boxHeight - 7 * scale;
+    anchors[0] = {
+      bottom: { x: (d.widthCm * 10) / 2, y: bottom },
+      "bottom-left": { x: left, y: bottom },
+      "bottom-right": { x: right, y: bottom },
+      "top-right": { x: right, y: top },
+      left: { x: left, y: head + 2 + boxHeight / 2 },
+      right: { x: right, y: head + 2 + boxHeight / 2 },
+    }[place];
+  }
   return {
     width: d.widthCm * 10,
     height,
@@ -570,7 +621,7 @@ export function geometry(e: Envelope) {
       x: 2,
       y: head + 2,
       width: d.widthCm * 10 - 4,
-      height: height - head - footer - tray.height - 4,
+      height: boxHeight,
     },
   };
 }

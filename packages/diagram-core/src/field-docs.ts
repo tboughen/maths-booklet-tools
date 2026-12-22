@@ -64,6 +64,9 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     lines,
     pictures: "Sorting pictures (up to 20): counter, cube, star, ball, pencil, apple, cup, tree, car or person, dark or light, the correct region mask, place region (drawn there) or sort (under the diagram for pupils; answers show it in its region), optional label.",
     pictureColours: "grey (default, photocopies) or colour.",
+    boxAspect: "Box width ÷ height, 1 to 2.5; the loops keep their size, centred.",
+    outsidePlace: "Where the outside number sits: bottom, bottom-left, bottom-right, top-right, left or right.",
+    thirdLabel: "Three sets: side (default) or bottom (C's label centred under its loop).",
   },
   "algebra-grid": {
     example: "A saved starter grid (single, double, signed, cubic, factor and others) that keeps pupil blanks.",
@@ -95,7 +98,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     categories: "Category labels along the horizontal axis, up to 12.",
     series: "Up to 4 data series (bar and vline draw the first only), one numeric-string value or null (blank) per category, with a fill.",
     axis: "Vertical axis min, max, step and minor divisions; it starts at 0.",
-    presentation: "Axis titles, grid (none, major or fine), key, heights and widths in millimetres, and bold lines.",
+    presentation: "Axis titles (boldTitles), grid (none, major or fine; verticalGrid), key, heights and widths in millimetres, and bold lines.",
   },
   "probability-tree": {
     example,

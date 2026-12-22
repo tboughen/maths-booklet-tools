@@ -1,6 +1,6 @@
 import { boldLines } from "../../envelope-core/src/house-style";
 import { ARROW, AXIS_W, DASH, LINE, keySvg, lineKey, paperGrid, paperScale, richText, runWidth, wrap, type Run } from "./grouped";
-import { CHART_ANSWER_COLOUR, FONT, MARGIN, esc, formatNumber, labelRevealed, n, readNumber, revealed, timeseriesOf, value2Revealed } from "./shared";
+import { boldTitle, CHART_ANSWER_COLOUR, FONT, MARGIN, esc, formatNumber, labelRevealed, n, readNumber, revealed, timeseriesOf, value2Revealed } from "./shared";
 import type { Envelope, Target } from "./index";
 
 /**
@@ -144,8 +144,8 @@ export function timeseriesSvg(e: Envelope): string {
   g.labels.forEach((l, i) => l && g.labelsShown[i].drawn && out.push(richText(plain(l), g.X(i), g.labelY, "middle", ink(g.labelsShown[i].revealed))));
   for (const gr of g.groups) if (gr.text) out.push(richText(plain(gr.text), (g.X(gr.from) + g.X(gr.to)) / 2, g.groupY));
   const midY = p.y + p.height / 2 - ((g.yTitle.length - 1) * LINE) / 2;
-  g.yTitle.forEach((l, i) => out.push(richText(l, MARGIN, midY + i * LINE + FONT * 0.33, "start")));
-  g.titleLines.forEach((l, i) => out.push(richText(l, p.x + p.width / 2, g.titleY + i * LINE)));
+  g.yTitle.forEach((l, i) => out.push(boldTitle(richText(l, MARGIN, midY + i * LINE + FONT * 0.33, "start"), e.document.boldTitles)));
+  g.titleLines.forEach((l, i) => out.push(boldTitle(richText(l, p.x + p.width / 2, g.titleY + i * LINE), e.document.boldTitles)));
   for (const l of g.lines) if (l.drawn) out.push(`<path d="${l.path}" stroke="${ink(l.revealed)}" stroke-width="${n(LINE_W)}" fill="none" stroke-linecap="round"/>`);
   for (const l of g.lines2) if (l.drawn) out.push(`<path d="${l.path}" stroke="${ink(l.revealed)}" stroke-width="${n(LINE_W)}" stroke-dasharray="${DASH}" fill="none"/>`);
   for (const q of [...g.points, ...g.points2])

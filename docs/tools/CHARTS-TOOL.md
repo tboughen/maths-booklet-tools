@@ -81,9 +81,9 @@ A pictogram is another kind of the same document: one row per category from the 
 - **Drawing (Edexcel style):** a ruled table with the categories on the left and the symbols on
   the right, and a framed key beside it: "Key: [symbol] represents 8 pictures". If side by side
   would be wider than 18 cm, the key goes under the table. Each row draws value ÷ key symbols
-  (at most 20). Part symbols are exact: part of a square is its left part drawn open on the right,
-  and part of a circle is a sector anticlockwise from 12 o'clock, so a half is the left half,
-  as in the papers.
+  (at most 20). Part symbols are exact: part of a square is its left part, a closed rectangle
+  (open right edges were changed to closed, 22 Dec 2026, to match the papers), and part of a
+  circle is a sector anticlockwise from 12 o'clock, so a half is the left half, as in the papers.
 - **Settings (`pictogram`):** symbol (circle or square), symbol size 6–14 mm (default 10), the
   key value (`key: {value, show}`) and the unit printed after it. The horizontal and vertical
   axis titles become the category and symbol column headings; with both empty there is no
@@ -290,6 +290,29 @@ labelled grid only.
   each misleading feature.
 - **More examples:** two shops' quarterly sales with a key, and June 2019 3F Q27 (axis from 6,
   quarter 1 missing, a curve).
+
+## Exam parity options (22 December 2026)
+
+Optional fields for faithful copies of exam diagrams. Absent, a chart draws exactly as before.
+
+- **Square in quarters (`pictogram.symbol: "grid"`):** a square divided 2 by 2. A quarter is one
+  small closed square (top left), a half the left column, three quarters three small squares.
+  Parts that are not whole quarters draw the closed left part with the quarter lines, with a note.
+- **Empty key box (`pictogram.emptyKey: true`):** the key box keeps its size but prints only
+  "Key:" on the pupil copy (mock set 7 3F Q6); answers copies print the whole key in pink. A
+  blank key value is allowed while no row has a value.
+- **Pie angle arcs (`pie.angleMarks: [{category, label?}]`):** a 5 mm arc at the centre in each
+  listed sector, with its angle written inside the sector, separate from the sector names (names
+  move clear of it). `label` replaces the worked angle, such as `x` (printed in italics). A hidden
+  sector's arc and angle print only on answers copies, in pink. A pie drawn on the answers copy
+  only (mock set 7 2F Q14) was already possible: hide every value.
+- **Vertical grid lines (`verticalGrid: true`):** bar, dual and composite charts on a major grid
+  get a vertical line every axis step, a square grid behind the bars.
+- **Bold axis titles (`boldTitles: true`):** axis titles (pictogram column headings) in bold, on
+  every kind that prints them.
+
+The connector takes `verticalGrid` and `boldTitles` in `presentation`, and the pictogram and pie
+fields inside `presentation.pictogram` and `presentation.pie`.
 
 ## Line weight (U111)
 

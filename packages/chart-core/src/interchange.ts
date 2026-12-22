@@ -33,6 +33,8 @@ const presentation = z
     /** Deliberately wrong vertical scale numbers, bottom to top; null removes them. */
     wrongScale: z.array(z.string().max(12)).max(41).nullable().optional(),
     grid: z.enum(core.gridChoices).optional(),
+    verticalGrid: z.boolean().optional(),
+    boldTitles: z.boolean().optional(),
     key: z.boolean().optional(),
     heightMm: z.number().int().min(25).max(140).optional(),
     barMm: z.number().int().min(5).max(20).optional(),

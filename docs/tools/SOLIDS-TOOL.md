@@ -29,7 +29,9 @@ the origin.
     `top` from 0.1 to 0.9 cuts it to a frustum. Its corners are `id1..idn`, with the apex `idt` or a frustum top
     `idb1..idbn`.
   - `cylinder {at, r, h, axis}` and `cone {at, r, h, top, axis}`: base centre `ido`, top centre or apex `idt`. A cone
-    with `top` above 0 is a frustum with that top radius.
+    with `top` above 0 is a frustum with that top radius. `down: true` (optional) turns a cone the other way along its
+    axis: upright, its base is at the top and its apex points down, so a hemisphere with its flat face down sits on it
+    (an ice-cream cone). Rim degrees keep the axis's frame.
   - `sphere {at, r, equator}`: centre `ido`. The equator is optional, with its back half dashed.
   - `hemisphere {at, r, flat}`: the middle of the flat face `ido`. The flat face can be up (a bowl, or a base for a
     cone) or down (a dome).
@@ -43,7 +45,9 @@ the origin.
 - `dims` (up to 12): lengths, `{id, a, b, kind, offset, gap, side, label}`. A `beside` length puts its label beside the
   edge. An `arrow` length draws a double-headed arrow `offset` mm from the line, with the label beside it or in a gap
   in the arrow (`gap`), as the papers do for cylinders and cones. `side` is left or right looking from a to b; `auto`
-  puts the label outside the solid.
+  puts the label outside the solid. `heads` (optional) is `both` (absent), `a` or `b`: a one-headed arrow with its head
+  at that end. Exam papers draw a slant-height arrow at least 8 mm from its slanting edge, so an arrow beside a
+  slanting edge nearer than 8 mm gets a teacher note (`SLANT_ARROW_MM`); the cone-sculpture example now uses 8 mm.
 - `angles` (up to 8): `{id, at, from, to, mark, label}`. The mark is an arc, a right-angle mark (drawn as a square in
   the plane of the angle) or nothing.
 - `view`. `oblique {angle, scale}` keeps the front face true shape and draws depth at the angle (45 is up and right)

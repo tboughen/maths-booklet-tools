@@ -23,9 +23,10 @@ describe("pictograms", () => {
     expect(g.rows.map((r) => [r.whole, r.part])).toEqual([[3, 0], [3, 0.5], [2, 0.5], [0, 0.25]]);
   });
 
-  it("part squares are open on the right; part circles are left sectors", () => {
+  it("part squares are closed rectangles; part circles are left sectors", () => {
     const sq = renderSvg(pictogram([["12", "show"]]));
-    expect(sq).toMatch(/<path d="M[\d.]+,[\d.]+H[\d.]+V[\d.]+H[\d.]+" fill="none"/);
+    expect(sq).toContain(`width="5" height="10" fill="white"`);
+    expect(sq).not.toMatch(/<path d="M[\d.]+,[\d.]+H[\d.]+V[\d.]+H[\d.]+" fill="none"/);
     const half = renderSvg(pictogram([["2", "show"]], "circle", "4"));
     // The half circle's arc ends at the bottom of the circle, left of 12 o'clock, sweeping anticlockwise.
     expect(half).toMatch(/A5,5 0 0 0 /);
@@ -93,6 +94,49 @@ describe("pictograms", () => {
     expect(e.document.pictogram?.key.show).toBe("hidden");
     const r = await io.revise({ envelope: e, baseHash: await io.hash(e), operations: [{ op: "set_presentation", presentation: { pictogram: { symbolMm: 8 } } }] });
     expect(r.document.pictogram).toEqual({ symbol: "circle", symbolMm: 8, key: { value: "4", show: "hidden" }, unit: "cycles" });
-    expect(() => parseFile(canonical({ ...r, document: { ...r.document, pictogram: { ...r.document.pictogram!, symbolMm: 20 } } }))).toThrow(/circle or square symbol/);
+    expect(() => parseFile(canonical({ ...r, document: { ...r.document, pictogram: { ...r.document.pictogram!, symbolMm: 20 } } }))).toThrow(/circle, square or grid/);
+  });
+
+  it("a square in quarters draws whole small closed squares for quarter parts", () => {
+    const e = pictogram([["8", "show"], ["2", "show"], ["4", "show"], ["6", "show"]], "square", "8");
+    e.document.pictogram!.symbol = "grid";
+    const g = pictogramLayout(e);
+    expect(g.issues).toEqual([]);
+    const svg = renderSvg(e);
+    // A quarter is one small square, a half two, three quarters three; each 5 mm and closed.
+    expect((svg.match(/width="5" height="5" fill="white"/g) ?? []).length).toBe(1 + 2 + 3);
+    // A whole symbol (and the key's) has its quarter lines.
+    expect((svg.match(/V[\d.]+M[\d.]+,[\d.]+H[\d.]+" fill="none"/g) ?? []).length).toBe(2);
+    expect(pictogramLayout(pictogram([["1", "show"]], "square", "3")).notes.join(" ")).not.toMatch(/quarters/);
+    const odd = pictogram([["1", "show"]], "square", "3");
+    odd.document.pictogram!.symbol = "grid";
+    expect(pictogramLayout(odd).notes.join(" ")).toMatch(/not a whole number of quarters/);
+  });
+
+  it("an empty key box prints only Key: for pupils and the whole key in pink on answers copies", () => {
+    const e = pictogram([["8", "show"]], "circle", "8");
+    e.document.pictogram!.emptyKey = true;
+    expect(parseFile(canonical(e))).toEqual(e);
+    const pupil = renderSvg(e);
+    expect(pupil).toContain(">Key:<");
+    expect(pupil).not.toContain("represents");
+    expect(hasHidden(e)).toBe(true);
+    const answer = forView(e, "answer", true);
+    const a = renderSvg(answer);
+    expect(a).toContain(`fill="${PINK}">represents<`);
+    expect(a).toContain(`fill="${PINK}">8<`);
+    expect(layout(answer).width).toBe(layout(e).width);
+    // No value and no data yet: nothing to complain about; data without a key still needs it.
+    const blank = pictogram([["", "show"]], "circle", "");
+    blank.document.pictogram!.emptyKey = true;
+    expect(pictogramLayout(blank).issues).toEqual([]);
+    expect(renderSvg(forView(blank, "answer", true))).not.toContain("represents");
+    blank.document.series[0].values[0].value = "4";
+    expect(pictogramLayout(blank).issues[0]).toMatch(/Enter what one symbol represents/);
+    // Absent and false draw the same as before.
+    const plainKey = pictogram([["8", "show"]], "circle", "8");
+    const off = structuredClone(plainKey);
+    off.document.pictogram!.emptyKey = false;
+    expect(renderSvg(off)).toBe(renderSvg(plainKey));
   });
 });

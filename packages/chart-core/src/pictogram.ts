@@ -15,6 +15,7 @@ import {
   singleSetNote,
   textWidth,
   type PictogramSymbol,
+  boldTitle,
 } from "./shared";
 import type { Envelope, HitBox, Target } from "./index";
 
@@ -22,9 +23,11 @@ import type { Envelope, HitBox, Target } from "./index";
  * Pictograms as Edexcel prints them: a ruled table with the categories on the left and a row of
  * symbols on the right, and a framed key beside it ("Key: [symbol] represents 8 pictures").
  * Each row draws value ÷ key symbols from the first data set. A part symbol is exact: a sector
- * of a circle anticlockwise from 12 o'clock (a half is the left half), or the left part of a
- * square drawn open on its right, so a part always starts where the whole symbols end.
- * A hidden row is left for pupils to draw; a hidden key value leaves an answer line. Millimetres.
+ * of a circle anticlockwise from 12 o'clock (a half is the left half), the left part of a
+ * square (a closed rectangle), or whole small squares of a square in quarters (top left, then
+ * the left half, then three of the four), so a part always starts where the whole symbols end.
+ * A hidden row is left for pupils to draw; a hidden key value leaves an answer line; an empty
+ * key box prints only "Key:" for pupils. Millimetres.
  */
 export type SymbolRow = {
   category: number;
@@ -51,7 +54,11 @@ export function pictogramLayout(e: Envelope) {
   if (d.series.length > 1)
     notes.push(singleSetNote("Pictogram"));
   const key = readNumber(p.key.value);
-  if (!p.key.value.trim())
+  // An empty key box with no value is fine while no row needs the key to be drawn.
+  const emptyKey = !!p.emptyKey && (!answerKey(p.key) || !p.key.value.trim());
+  if (!p.key.value.trim() && p.emptyKey && !s.values.some((c) => c.value.trim())) {
+    /* nothing to draw yet */
+  } else if (!p.key.value.trim())
     issues.push("Enter what one symbol represents in the key. A hidden key still needs its value, saved as the answer.");
   else if (key === null || key <= 0) issues.push("The key value must be a positive number.");
   const rows: SymbolRow[] = [];
@@ -75,7 +82,7 @@ export function pictogramLayout(e: Envelope) {
       issues.push(`${where}: ${formatNumber(v)} needs ${Math.ceil(exact)} symbols. Use at most ${MAX_SYMBOLS}; increase the key value.`);
       return;
     }
-    if (p.symbol === "circle" && part > 0 && Math.abs(part * 4 - Math.round(part * 4)) > 1e-9)
+    if (p.symbol !== "square" && part > 0 && Math.abs(part * 4 - Math.round(part * 4)) > 1e-9)
       notes.push(`${where}: ${formatNumber(v)} needs part of a circle that is not a whole number of quarters, which is hard to read. Try a key value that divides the data more evenly.`);
     if (part > 0 && part * size < 1)
       notes.push(`${where}: the part symbol is under 1 mm wide, which is hard to read.`);
@@ -136,7 +143,7 @@ export function pictogramLayout(e: Envelope) {
     size,
     symbol: p.symbol,
     rows,
-    key: { x: kx, y: ky, width: keyW, height: keyH, value: keyValue, rest: keyRest, valueW, shown: p.key.show === "show" || answerKey(p.key), revealed: revealed(p.key) },
+    key: { x: kx, y: ky, width: keyW, height: keyH, value: keyValue, rest: keyRest, valueW, shown: p.key.show === "show" || answerKey(p.key), revealed: revealed(p.key), empty: emptyKey },
     targets,
     labels,
     issues,
@@ -147,11 +154,24 @@ export function pictogramLayout(e: Envelope) {
 /** One symbol (or the given part of one) with its top-left corner at x, y. */
 function symbolSvg(kind: PictogramSymbol, x: number, y: number, size: number, part: number, ink: string) {
   const stroke = `stroke="${ink}" stroke-width="0.3"`;
+  if (kind === "grid") {
+    const h = size / 2;
+    if (part >= 1)
+      return `<rect x="${n(x)}" y="${n(y)}" width="${n(size)}" height="${n(size)}" fill="white" ${stroke}/><path d="M${n(x + h)},${n(y)}V${n(y + size)}M${n(x)},${n(y + h)}H${n(x + size)}" fill="none" ${stroke}/>`;
+    // Quarters are whole small squares: top left, then the left half, then three of the four.
+    const q = Math.round(part * 4);
+    if (Math.abs(part * 4 - q) < 1e-9 && q > 0) {
+      const cells = [[0, 0], [0, 1], [1, 0]].slice(0, q);
+      return cells.map(([i, j]) => `<rect x="${n(x + i * h)}" y="${n(y + j * h)}" width="${n(h)}" height="${n(h)}" fill="white" ${stroke}/>`).join("");
+    }
+    // Any other part: the left part of the square, closed, with the quarter lines inside it.
+    const w = size * part;
+    return `<rect x="${n(x)}" y="${n(y)}" width="${n(w)}" height="${n(size)}" fill="white" ${stroke}/><path d="M${n(x)},${n(y + h)}H${n(x + w)}${w > h ? `M${n(x + h)},${n(y)}V${n(y + size)}` : ""}" fill="none" ${stroke}/>`;
+  }
   if (kind === "square") {
     if (part >= 1) return `<rect x="${n(x)}" y="${n(y)}" width="${n(size)}" height="${n(size)}" fill="white" ${stroke}/>`;
-    // Edexcel draws part of a square open on its right: top, left and bottom edges.
-    const w = size * part;
-    return `<path d="M${n(x + w)},${n(y)}H${n(x)}V${n(y + size)}H${n(x + w)}" fill="none" ${stroke}/>`;
+    // Part of a square is its left part, a closed rectangle.
+    return `<rect x="${n(x)}" y="${n(y)}" width="${n(size * part)}" height="${n(size)}" fill="white" ${stroke}/>`;
   }
   const r = size / 2,
     cx = x + r,
@@ -181,8 +201,8 @@ export function pictogramSvg(e: Envelope): string {
   out.push(`<path d="${rules.join("")}" stroke="black" stroke-width="0.3" fill="none"/>`);
   if (g.headH) {
     const y = g.y0 + g.headH / 2 + FONT * 0.33;
-    if (d.xTitle.trim()) out.push(text(d.xTitle, g.x0 + PAD, y, "start"));
-    if (d.yTitle.trim()) out.push(text(d.yTitle, g.x0 + g.labelW + PAD, y, "start"));
+    if (d.xTitle.trim()) out.push(boldTitle(text(d.xTitle, g.x0 + PAD, y, "start"), d.boldTitles));
+    if (d.yTitle.trim()) out.push(boldTitle(text(d.yTitle, g.x0 + g.labelW + PAD, y, "start"), d.boldTitles));
   }
   d.categories.forEach((c, ci) =>
     out.push(text(c, g.x0 + PAD, g.y0 + g.headH + ci * g.rowH + g.rowH / 2 + FONT * 0.33, "start")),
@@ -198,15 +218,20 @@ export function pictogramSvg(e: Envelope): string {
   const k = g.key;
   out.push(`<rect x="${n(k.x)}" y="${n(k.y)}" width="${n(k.width)}" height="${n(k.height)}" fill="white" stroke="black" stroke-width="0.3"/>`);
   out.push(text("Key:", k.x + PAD, k.y + PAD + FONT * 0.8, "start"));
+  const label = `Pictogram${d.categories.length ? ` of ${d.categories.filter(Boolean).join(", ")}` : ""}`;
+  const svg = (body: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${n(g.width)}mm" height="${n(g.height)}mm" viewBox="0 0 ${n(g.width)} ${n(g.height)}" role="img" aria-label="${esc(label)}">${boldLines(body, d.lines)}</svg>`;
+  // An empty key box: the frame and "Key:" only, the same size as the full key.
+  if (k.empty) return svg(out.join(""));
+  const keyInk = k.revealed && pictogramOf(d).emptyKey ? CHART_ANSWER_COLOUR : "black";
   const sy = k.y + PAD + FONT * 1.3,
     ty = sy + g.size / 2 + FONT * 0.33,
     tx = k.x + PAD + g.size + 3;
-  out.push(symbolSvg(g.symbol, k.x + PAD, sy, g.size, 1, "black"));
-  out.push(text("represents", tx, ty, "start"));
+  out.push(symbolSvg(g.symbol, k.x + PAD, sy, g.size, 1, keyInk));
+  out.push(text("represents", tx, ty, "start", keyInk));
   const vx = tx + textWidth("represents ");
   if (k.shown) out.push(text(k.value, vx + k.valueW / 2, ty, "middle", k.revealed ? CHART_ANSWER_COLOUR : "black"));
   else out.push(`<line x1="${n(vx)}" y1="${n(ty + 0.8)}" x2="${n(vx + k.valueW)}" y2="${n(ty + 0.8)}" stroke="black" stroke-width="0.3" stroke-dasharray="0.3 0.6"/>`);
-  if (k.rest) out.push(text(k.rest.trim(), vx + k.valueW + textWidth(" "), ty, "start"));
-  const label = `Pictogram${d.categories.length ? ` of ${d.categories.filter(Boolean).join(", ")}` : ""}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${n(g.width)}mm" height="${n(g.height)}mm" viewBox="0 0 ${n(g.width)} ${n(g.height)}" role="img" aria-label="${esc(label)}">${boldLines(out.join(""), d.lines)}</svg>`;
+  if (k.rest) out.push(text(k.rest.trim(), vx + k.valueW + textWidth(" "), ty, "start", keyInk));
+  return svg(out.join(""));
 }

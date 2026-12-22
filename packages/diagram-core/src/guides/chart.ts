@@ -13,6 +13,8 @@ export const chartConfig = {
     kindNames: chart.kindNames,
     fills: chart.fills,
     grids: chart.gridChoices,
+    verticalGrid: "bar, dual and composite on a major grid: true adds vertical grid lines every axis step",
+    boldTitles: "true prints axis titles (pictogram column headings) in bold",
     minorSquaresPerStep: [1, 2, 4, 5, 10],
     categories: { minimum: 1, maximum: chart.MAX_CATEGORIES },
     series: { minimum: 1, maximum: chart.MAX_SERIES },
@@ -22,6 +24,7 @@ export const chartConfig = {
     pie: {
       radiusMm: { minimum: chart.PIE_RADIUS.minimum, maximum: chart.PIE_RADIUS.maximum, default: chart.PIE_RADIUS.standard },
       labels: chart.pieLabelChoices,
+      angleMarks: "optional [{category, label?}]: an arc at the centre with the sector's angle written inside it, apart from the names; label replaces the angle (e.g. x); a hidden sector's mark prints only on answers copies",
       drawing:
         "sectors clockwise in category order from a radius drawn upwards from the centre; angle = 360 × value ÷ total of series 0; every value needs a number; hidden values leave their sectors (edges and labels) for pupils to draw; the circle and starting radius always print at true size",
     },
@@ -60,8 +63,9 @@ export const chartConfig = {
       maximumSymbolsPerRow: chart.MAX_SYMBOLS,
       key: "{value: numeric string, show: show|hidden}; hidden prints an answer line in the key for pupils to complete",
       unit: "text after the key value, e.g. represents 8 pictures",
+      emptyKey: "true prints an empty Key: box for pupils (symbol and value left out); answers copies print the whole key",
       drawing:
-        "ruled table, categories left, value ÷ key symbols per row from series 0; part symbols are exact (a sector of a circle, a half is the left half; part of a square open on its right); blank value = empty row; hidden value = row left for pupils to draw; xTitle and yTitle are the column headings (both empty = no heading row)",
+        "ruled table, categories left, value ÷ key symbols per row from series 0; part symbols are exact (a sector of a circle, a half is the left half; part of a square is its closed left part; grid = a square in quarters, a quarter is one small closed square); blank value = empty row; hidden value = row left for pupils to draw; xTitle and yTitle are the column headings (both empty = no heading row)",
     },
     maximumWidthCm: 18,
     maximumAxisSteps: 40,

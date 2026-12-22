@@ -55,6 +55,9 @@ export type LineStyle = (typeof STYLES)[number];
 export const MARKS = ["none", "arc", "right"] as const;
 export const DIM_KINDS = ["beside", "arrow"] as const;
 export const SIDES = ["auto", "left", "right"] as const;
+export const HEADS = ["both", "a", "b"] as const;
+/** Edexcel prints an arrow beside a slanting edge (a slant height) at least this far from it, in mm. */
+export const SLANT_ARROW_MM = 8;
 export const SHOWS = ["none", "dot"] as const;
 export const MAX_LABEL = 24;
 export const LIMITS = {
@@ -145,6 +148,9 @@ export const solidSchema = z.discriminatedUnion("type", [
       h: size(1, 150),
       top: size(0, 80),
       axis: z.enum(AXES),
+      /** true turns the cone the other way along its axis: upright (axis y), the base is at the top and the
+       * apex points down, as for an ice-cream cone with a hemisphere on it. Absent means base first. */
+      down: z.boolean().optional(),
     })
     .strict(),
   /** A sphere: centre at `at` (ido) and radius r; equator draws its rim with the back half dashed. */
@@ -204,6 +210,8 @@ export const dimSchema = z
     b: id,
     /** beside: the label sits beside the edge or line ab. arrow: a double-headed arrow drawn offset mm from ab (0 is on it), the label in a gap in the arrow or beside it. */
     kind: z.enum(DIM_KINDS),
+    /** An arrow's heads: both ends (absent), or only the a or b end, as for a one-headed slant-height or radius arrow. */
+    heads: z.enum(HEADS).optional(),
     offset: z.number().finite().min(-40).max(40),
     gap: z.boolean(),
     side: z.enum(SIDES),
@@ -517,8 +525,9 @@ export function build(d: SolidsDocument): Built {
       }
       faces.set(s.id, outward(points, list));
     } else if (s.type === "cylinder" || s.type === "cone") {
-      const a = unit3(AXIS[s.axis]),
-        [e1, e2] = frame(a);
+      // A cone pointing down runs the other way along its axis; rim angles keep the axis's frame.
+      const [e1, e2] = frame(unit3(AXIS[s.axis])),
+        a = mul3(unit3(AXIS[s.axis]), s.type === "cone" && s.down ? -1 : 1);
       points.set(`${s.id}o`, at);
       points.set(`${s.id}t`, add3(at, mul3(a, s.h)));
       rounds.set(s.id, {
@@ -1463,6 +1472,18 @@ export function teacherNotes(
         `Angle ${a.id} has a right-angle mark but its arms meet at ${Math.round(deg)}° in the solid.`,
       );
   }
+  // An arrow beside a slanting edge sits at least SLANT_ARROW_MM from it, as Edexcel prints slant heights.
+  for (const m of d.dims) {
+    if (m.kind !== "arrow" || m.offset === 0) continue;
+    const a = g.screen.get(m.a),
+      b = g.screen.get(m.b);
+    if (!a || !b) continue;
+    const deg = Math.abs((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI) % 90;
+    if (deg > 10 && deg < 80 && Math.abs(m.offset) < SLANT_ARROW_MM)
+      notes.push(
+        `Length ${m.id}'s arrow is ${Math.abs(m.offset)} mm from a slanting edge. Exam papers draw a slant-height arrow at least ${SLANT_ARROW_MM} mm away: set its offset to ${SLANT_ARROW_MM} or more.`,
+      );
+  }
   const seen = new Map<string, string>();
   for (const nm of d.names) {
     const before = seen.get(nm.text);
@@ -1581,7 +1602,8 @@ export function renderSvg(e: Envelope, view: View = "pupil"): string {
         path([add(mid, mul(u, half)), b]),
       );
     } else marks.push(path([a, b]));
-    heads.push(head(a, b, map), head(b, a, map));
+    if (dm.heads !== "b") heads.push(head(a, b, map));
+    if (dm.heads !== "a") heads.push(head(b, a, map));
   }
   if (marks.length)
     out.push(
