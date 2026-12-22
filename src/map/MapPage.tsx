@@ -85,7 +85,8 @@ import {
 import { LINK_PREFIX, mapLink, parseMapLink } from "./links";
 import { addBearing } from "../../packages/construction-core/src";
 import { movePointWithConstructions } from "../../packages/construction-core/src/follow";
-import { PointActions, constructionName } from "../construction/PointActions";
+import { PointActions } from "../construction/PointActions";
+import { constructionName } from "../construction/constructionNames";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
 import { downloadName } from "../export/filenames";
@@ -100,7 +101,7 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { PupilSpaceHint } from "../site/LabelTargets";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { commonVisibility, TARGET_TIP, TARGET_TIP_SPACE, togglePupilSpace, visibilityStep, visibilityWords, type Visibility } from "../editor-kit/visibility";
-import { DraftingCompass, Eye, Frame, MapPin, PaintBucket, PenLine, Ruler, Waves } from "lucide-react";
+import { Eye, Frame, MapPin, PenLine, Ruler, Waves } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:map:v1");
 const scaleSummary = (s: Scale) => `${scaleWords(s).before}${s.value.show === "hidden" ? " …" : ` ${s.value.text}`}`.trim();

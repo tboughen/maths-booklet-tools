@@ -5,7 +5,7 @@ import { answerSize, previewArt, workedIssue } from "../export/worked";
 import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
 import { constructionGallery } from "../examples/galleryCatalogue";
@@ -63,7 +63,8 @@ import {
 import { LINK_PREFIX, constructionLink, parseConstructionLink } from "./links";
 import { addBearing } from "../../packages/construction-core/src";
 import { movePointWithConstructions } from "../../packages/construction-core/src/follow";
-import { PointActions, constructionName } from "./PointActions";
+import { PointActions } from "./PointActions";
+import { constructionName } from "./constructionNames";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { openDraft, useDraftAutosave, handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName } from "../editor-kit";
 import { downloadName } from "../export/filenames";
@@ -77,7 +78,7 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { PupilSpaceHint } from "../site/LabelTargets";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { commonVisibility, TARGET_TIP, TARGET_TIP_SPACE, togglePupilSpace, visibilityStep, visibilityWords, type Visibility } from "../editor-kit/visibility";
-import { DraftingCompass, Eye, Frame, MapPin, PaintBucket, PenLine } from "lucide-react";
+import { Eye, Frame, MapPin, PenLine } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:construction:v1");
 type Doc = Envelope["document"];
