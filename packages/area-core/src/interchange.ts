@@ -19,12 +19,18 @@ const shapeInput = z
     arcs: z.array(z.enum(core.ARCS)).max(core.MAX_CORNERS).optional(),
     heights: z.array(z.object({ corner: z.number().int(), side: z.number().int() }).strict()).max(4).optional(),
     rightAngles: z.array(z.number().int()).max(core.MAX_CORNERS).optional(),
+    /** Sides with a semicircle that also draw their diameter (the straight side). */
+    diameters: z.array(z.number().int()).max(core.MAX_CORNERS).optional(),
     /** circle */
     part: z.enum(core.PARTS).optional(),
     radiusMm: z.number().finite().optional(),
     angleDeg: z.number().finite().optional(),
     line: z.enum(["radius", "diameter", "none"]).optional(),
     centre: z.boolean().optional(),
+    /** Turn the circle part anticlockwise by degrees (a sector symmetric about the horizontal: -angleDeg/2). */
+    startDeg: z.number().finite().optional(),
+    /** false leaves out a sector's angle arc. */
+    angleMark: z.boolean().optional(),
   })
   .strict();
 const labelInput = z
@@ -44,6 +50,7 @@ const settings = z
     notToScale: z.boolean(),
     fontPt: z.number().int().min(10).max(14),
     lines: z.enum(["normal", "bold"]),
+    nameStyle: z.enum(["upright", "italic"]),
   })
   .partial()
   .strict();
@@ -88,6 +95,8 @@ export function toShape(input: ShapeInput, base?: core.Shape): core.Shape {
       angleDeg: input.angleDeg ?? b?.angleDeg ?? (part === "sector" ? 110 : 90),
       line: input.line ?? (part === "full" ? (b?.part === "full" ? b.line : "radius") : "none"),
       centre: input.centre ?? (b ? b.centre : part === "full"),
+      startDeg: input.startDeg ?? b?.startDeg,
+      angleMark: input.angleMark ?? (part === "sector" ? b?.angleMark : undefined),
     };
   }
   const b = base?.type === "polygon" ? base : undefined;
@@ -121,6 +130,7 @@ export function toShape(input: ShapeInput, base?: core.Shape): core.Shape {
     arcs: input.arcs ?? (sameCount ? b.arcs : Array(count).fill("none")),
     heights: input.heights ?? (sameCount ? b.heights : []),
     rightAngles: input.rightAngles ?? (sameCount ? b.rightAngles : []),
+    diameters: input.diameters ?? (sameCount ? b.diameters : undefined),
   };
 }
 function defaultState(text: string, answer: string): core.LabelState {
@@ -146,9 +156,10 @@ function toLabel(input: LabelInput, base?: core.Label): core.Label {
   return out;
 }
 function applySettings(d: core.AreaDocument, s: z.infer<typeof settings>) {
-  const { fontPt, lines, ...rest } = s;
+  const { fontPt, lines, nameStyle, ...rest } = s;
   Object.assign(d, rest);
   if (fontPt !== undefined) d.fontPt = fontPt === 11 ? undefined : fontPt;
+  if (nameStyle !== undefined) d.nameStyle = nameStyle === "italic" ? "italic" : undefined;
   if (lines !== undefined) d.lines = lines === "bold" ? "bold" : undefined;
 }
 function setLabels(d: core.AreaDocument, labels: LabelInput[]) {
