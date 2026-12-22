@@ -1,6 +1,7 @@
 import type { MenuKind } from "./site/EditorDownloadMenu";
 import { ExampleGallery, ReturnToDiagram } from "./examples/ExampleGallery";
 import { graphGallery } from "./examples/galleryCatalogue";
+import { StartFromStrip } from "./examples/StartFromStrip";
 import { EditorFoot } from "./site/EditorFoot";
 import { EditorHint } from "./site/EditorHint";
 import { ResourceSaveStatus } from "./site/ResourceSaveStatus";
@@ -20,7 +21,7 @@ import { getExportMetrics } from "./export/svg";
 import { RatioDialog } from "./ratio-table/RatioDialog";
 import { renderDiagramPng } from "./export/png";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Eye, X } from "lucide-react";
+import { Check, Eye, SlidersHorizontal, X } from "lucide-react";
 import { OptionsBox } from "./site/OptionsBox";
 import { VisibilitySwitch } from "./site/VisibilitySwitch";
 import { PupilSpaceHint } from "./site/LabelTargets";
@@ -88,8 +89,25 @@ function sameDocument(
   return JSON.stringify(first) === JSON.stringify(second);
 }
 
+/** The plain example a first visit opens on (campaign change 3), and the Start from strip's pictures. */
+const FIRST_EXAMPLE = "graph-plain-straight-line";
+const START_FROM = [FIRST_EXAMPLE, "graph-plain-axes", "graph-plain-first-quadrant", "graph-plain-two-lines", "graph-plain-shape", "graph-plain-region"];
+function exampleGraph(id: string): GraphDocument | null {
+  const example = graphGallery.find((e) => e.id === id);
+  return example ? { ...example.make(false), selectedObjectId: null } : null;
+}
+
 export default function App({ active = true }: { active?: boolean }) {
-  const [startup] = useState(() => loadDiagramRecovery(newBrowserGraph));
+  const [opened] = useState({ example: null as string | null });
+  const [startup] = useState(() =>
+    loadDiagramRecovery(() => {
+      // Nothing saved on this device: open on a finished plain example rather than blank axes.
+      const first = exampleGraph(FIRST_EXAMPLE);
+      if (!first) return newBrowserGraph();
+      opened.example = FIRST_EXAMPLE;
+      return first;
+    }),
+  );
   const [recoveryConflict, setRecoveryConflict] = useState(startup.conflict);
   const [recoveryReason, setRecoveryReason] = useState(
     "A saved graph could not be read by this version. Its original data will be kept as a recovery copy. Continue with the last readable graph?",
@@ -164,12 +182,16 @@ export default function App({ active = true }: { active?: boolean }) {
   const [previewZoom, setPreviewZoom] = useState(0);
   // Told by the canvas once it has measured its space; 0 until then.
   const [viewScale, setViewScale] = useState(0);
-  const blocked = recoveryConflict || copying || drafts.pending;
-  const locked = () => recoveryConflict || copying || hasPendingDraft();
+  // Fields apply as typed (campaign change 2): an unfinished field never locks the page.
+  const blocked = recoveryConflict || copying;
+  const locked = () => recoveryConflict || copying;
   const act = (action: () => void) => {
     if (!locked()) action();
   };
   const document = history.present;
+  // The Start from strip ticks the example showing until the teacher changes it.
+  const [startedFrom, setStartedFrom] = useState(() => ({ id: opened.example, document: startup.document }));
+  const nowExample = startedFrom.id && sameDocument({ ...document, selectedObjectId: null }, { ...startedFrom.document, selectedObjectId: null }) ? startedFrom.id : null;
   const exportMetrics = getExportMetrics(document);
   const selectedObject = getSelectedObject(document);
   const editingObject = editingEquationId
@@ -193,14 +215,14 @@ export default function App({ active = true }: { active?: boolean }) {
   const replaceWithoutHistory = replacePresentDocument;
 
   const undo = useCallback(() => {
-    if (hasPendingDraft() || recoveryConflict) return;
+    if (recoveryConflict) return;
     stepBack();
-  }, [hasPendingDraft, recoveryConflict, stepBack]);
+  }, [recoveryConflict, stepBack]);
 
   const redo = useCallback(() => {
-    if (hasPendingDraft() || recoveryConflict) return;
+    if (recoveryConflict) return;
     stepForward();
-  }, [hasPendingDraft, recoveryConflict, stepForward]);
+  }, [recoveryConflict, stepForward]);
 
   useEffect(() => {
     if (recoveryConflict) {
@@ -262,7 +284,7 @@ export default function App({ active = true }: { active?: boolean }) {
       const target = event.target as HTMLElement | null;
       if (target?.matches("input, textarea, select, [contenteditable='true']"))
         return;
-      if (hasPendingDraft() || recoveryConflict) return;
+      if (recoveryConflict) return;
       if (handleUndoKeys(event, { undo, redo })) return;
       if (event.key === "Escape") {
         setTool("select");
@@ -375,7 +397,6 @@ export default function App({ active = true }: { active?: boolean }) {
     replaceWithoutHistory,
     selectedObject,
     undo,
-    hasPendingDraft,
     recoveryConflict,
   ]);
 
@@ -393,10 +414,18 @@ export default function App({ active = true }: { active?: boolean }) {
   const [boxOpen, setBoxOpen] = useState(false);
   const boxFocus = useRef(false);
   const lastSelected = useRef(document.selectedObjectId);
+  const knownIds = useRef(new Set(document.objects.map((o) => o.id)));
   useEffect(() => {
-    if (document.selectedObjectId && document.selectedObjectId !== lastSelected.current) setBoxOpen(true);
-    lastSelected.current = document.selectedObjectId;
-  }, [document.selectedObjectId]);
+    // A newly drawn object that is already complete (a typed line, a point, a segment) is selected but its
+    // box stays shut, so the teacher sees what was drawn (ALG-07); a click on it opens the box. One that still
+    // needs its points or settings (a curve through points, a shape, a region...) opens its box beside the graph.
+    const id = document.selectedObjectId;
+    const added = id && !knownIds.current.has(id) ? document.objects.find((o) => o.id === id) : undefined;
+    const complete = added && ["straight", "vertical", "point", "segment", "line"].includes(added.kind);
+    if (id && id !== lastSelected.current && !complete) setBoxOpen(true);
+    lastSelected.current = id;
+    knownIds.current = new Set(document.objects.map((o) => o.id));
+  }, [document.selectedObjectId, document.objects]);
   function closeBox(how: "escape" | "away" | "button") {
     // Escape and Close put back an unfinished field; a press elsewhere keeps it, and the box, open.
     if (how !== "away") drafts.clear();
@@ -685,7 +714,7 @@ export default function App({ active = true }: { active?: boolean }) {
           <ResourceSaveStatus
             text={saveMessage}
             state={
-              saveState === "saved" && drafts.pending ? "pending" : saveState
+              saveState
             }
           />
         </PageHeading>
@@ -751,7 +780,7 @@ export default function App({ active = true }: { active?: boolean }) {
                   disabled: blocked,
                   action: () => {
                     if (locked())
-                      throw Error("Apply or cancel unfinished input first.");
+                      throw Error("Wait for the copy to finish, or deal with the protected data, first.");
                     return downloadDiagramSvg(document);
                   },
                   success: "SVG download started.",
@@ -761,7 +790,7 @@ export default function App({ active = true }: { active?: boolean }) {
                   disabled: blocked,
                   action: () => {
                     if (locked())
-                      throw Error("Apply or cancel unfinished input first.");
+                      throw Error("Wait for the copy to finish, or deal with the protected data, first.");
                     return downloadDiagramPng(document);
                   },
                   success: "PNG download started.",
@@ -771,7 +800,7 @@ export default function App({ active = true }: { active?: boolean }) {
                   disabled: blocked,
                   action: () => {
                     if (locked())
-                      throw Error("Apply or cancel unfinished input first.");
+                      throw Error("Wait for the copy to finish, or deal with the protected data, first.");
                     return downloadDiagramPdf(document);
                   },
                   success: "PDF download started.",
@@ -780,13 +809,22 @@ export default function App({ active = true }: { active?: boolean }) {
             />
             {titleNote.dialog}
             {worked.dialog}
-            {drafts.pending && (
-              <p className="graph-pending-note" role="status">
-                Unapplied changes. Apply or cancel the unfinished field before
-                exporting or changing this graph.
-              </p>
-            )}
             {/* A press on the graph moves the box to the object pressed rather than closing it (the stage is an options anchor). */}
+              <StartFromStrip
+                tool="graph"
+                examples={graphGallery}
+                ids={START_FROM}
+                current={nowExample}
+                disabled={blocked}
+                onUse={(resource, _title, id) => {
+                  const next = { ...resource, selectedObjectId: null };
+                  commit(next, "use example");
+                  setStartedFrom({ id, document: next });
+                  setTool("select");
+                  setEquationOpen(false);
+                  setEditingEquationId(null);
+                }}
+              />
               <GraphCanvas
                 zoom={previewZoom}
                 onScale={setViewScale}
@@ -818,7 +856,8 @@ export default function App({ active = true }: { active?: boolean }) {
                 }
                 anchorKey={selectedObject.id}
                 placeBy={globalThis.document.querySelector<HTMLElement>(".graph-stage svg") as HTMLElement | null}
-                bounds={globalThis.document.querySelector<HTMLElement>(".graph-editor .editor-card")}
+                // Across the whole workspace, so with no room beside the graph the box sits over the settings, not the graph (ALG-07).
+                bounds={globalThis.document.querySelector<HTMLElement>(".graph-editor .workspace")}
                 takeFocus={boxFocus.current}
                 hidden={!active}
                 title="Selected object"
@@ -904,11 +943,6 @@ export default function App({ active = true }: { active?: boolean }) {
               <EquationPanel
                 key={`${editingEquationId ?? "new"}-${equationRevision}`}
                 disabled={recoveryConflict || copying}
-                onPending={(pending) =>
-                  pending
-                    ? drafts.edit("equation", "pending", "")
-                    : drafts.cancel("equation")
-                }
                 editing={editingStraight}
                 onSubmit={submitEquation}
                 onClose={() => {
@@ -932,6 +966,7 @@ export default function App({ active = true }: { active?: boolean }) {
             )}
             <fieldset className="graph-control-group" disabled={blocked}>
               <GraphTools
+                part="main"
                 tool={tool}
                 onToolChange={(next) => {
                   if (locked()) return;
@@ -962,9 +997,28 @@ export default function App({ active = true }: { active?: boolean }) {
                 act(() => commit(setAxisScale(document, axis, value)))
               }
             />
-            <section className="panel-card">
-              <details>
-                <summary>Print settings</summary>
+            {/* Everything else, folded under one line (campaign change 3). */}
+            <FoldCard
+              tool="graph"
+              title="More options"
+              icon={SlidersHorizontal}
+              summary="Shapes, regions, curves, circles, font"
+            >
+              <fieldset className="graph-control-group" disabled={blocked}>
+                <GraphTools
+                  part="more"
+                  tool={tool}
+                  onToolChange={() => {}}
+                  onEquation={() => openEquationEditor()}
+                  onShape={addShape}
+                  onRegion={addRegion}
+                  onCurve={addCurve}
+                  onReading={addReading}
+                  onCircle={addCircle}
+                  onFunction={addFunction}
+                />
+              </fieldset>
+                <h3 className="graph-more-heading">Print</h3>
                 <p>
                   Grid squares print at 1 cm. Preview zoom changes the view
                   only.
@@ -987,8 +1041,7 @@ export default function App({ active = true }: { active?: boolean }) {
                     ? "Use original graph font"
                     : "Use portable graph font"}
                 </button>
-              </details>
-            </section>
+            </FoldCard>
             </div>
             <div>
             <fieldset className="graph-control-group" disabled={blocked}>
@@ -1052,7 +1105,7 @@ export default function App({ active = true }: { active?: boolean }) {
           onDraw={(graph) => {
             setTravelOpen(false);
             // Ask first whenever there is anything to lose, axes included, as Start again does.
-            if (sameDocument({ ...document, selectedObjectId: null }, newBrowserGraph())) drawTravel(graph);
+            if (nowExample || sameDocument({ ...document, selectedObjectId: null }, newBrowserGraph())) drawTravel(graph);
             else setPendingTravel(graph);
           }}
         />

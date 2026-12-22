@@ -49,7 +49,7 @@ export function speakRatio(envelope: RatioEnvelope, view: "pupil" | "answer" = "
   const operations = d.mode === "annotated" && d.showOperations
     ? d.transitions.map((t) => t.hidden && view === "pupil"
         ? ` Row ${rowNumber(t.from)} to row ${rowNumber(t.to)}: operation hidden.`
-        : ` Row ${rowNumber(t.from)} to row ${rowNumber(t.to)}: ${t.operation === "multiply" ? "multiply" : "divide"} by ${speakNumber(t.factor)}.`).join("")
+        : ` Row ${rowNumber(t.from)} to row ${rowNumber(t.to)}: ${t.operation === "multiply" ? "multiply" : "divide"} by ${t.factor ? speakNumber(t.factor) : "a number not set yet"}.`).join("")
     : "";
   const notes = d.mode === "simple"
     ? "Scaling annotations hidden."

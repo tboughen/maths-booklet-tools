@@ -156,7 +156,7 @@ test("non-dividing cube view is refused and original dimensions are retained", a
     1,
   );
 });
-test("invalid draft blocks exports and remains correctable with Escape", async ({
+test("an invalid draft locks nothing, exports keep the last good drawing and Escape puts it back", async ({
   page,
 }) => {
   await field(page, "Width", "0");
@@ -165,7 +165,8 @@ test("invalid draft blocks exports and remains correctable with Escape", async (
   ).toHaveValue("0");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  await expect(resource(page)).toContainText("4 cm");
   await expect(
     page.getByRole("textbox", { name: "Width", exact: true }),
   ).toHaveAttribute("aria-invalid", "true");
@@ -296,7 +297,7 @@ test("navigation retains valid and invalid input without inactive shortcuts", as
   ).toHaveValue("bad");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
 });
 test("editable file and editor link reopening require confirmation", async ({
   page,
@@ -570,7 +571,7 @@ test("source question link opens the matching published diagram", async ({
   await expect(page).toHaveURL(/\/tools\/cuboids/);
   await source.close();
 });
-test("an invalid inline draft is protected from a second editor", async ({
+test("an invalid inline draft locks nothing and the side field keeps the last good value", async ({
   page,
 }) => {
   await page
@@ -582,10 +583,10 @@ test("an invalid inline draft is protected from a second editor", async ({
   ).toHaveValue("bad");
   await expect(
     page.getByRole("textbox", { name: "Width", exact: true }),
-  ).toBeDisabled();
+  ).toHaveValue("4");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await page
     .getByRole("textbox", { name: "Edit width", exact: true })
     .press("Escape");

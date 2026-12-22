@@ -72,49 +72,63 @@ export function RatioInspector({
           onFocus={() => onSelect(selection)}
           onCommit={(text) => change(headingFromText(heading, text))}
         />
-        <label className="ratio-label">
-          Heading arrow
-          <select
-            aria-label={`Column ${column + 1} heading arrow`}
-            disabled={pendingInputs}
-            value={heading.direction}
-            onChange={(event) =>
-              change(
-                {
-                  direction: event.target
-                    .value as RatioDocument["headings"][number]["direction"],
-                },
-                true,
-              )
+        {/* The rarer heading choices fold away so the box stays small beside the table (campaign change 3).
+            A heading hidden from pupils opens with them showing; an arrow already shows at the end of the heading text. */}
+        <details
+          className="ratio-heading-more"
+          ref={(el) => {
+            // Set once when the box opens, then left to the teacher (unticking a choice never snaps it shut).
+            if (el && !el.dataset.ready) {
+              el.dataset.ready = "1";
+              el.open = heading.hidden === true;
             }
-          >
-            <option value="none">None</option>
-            <option value="right">Right →</option>
-            <option value="up">Up ↑</option>
-            <option value="down">Down ↓</option>
-          </select>
-        </label>
-        <p className="panel-note">
-          You can also type →, ↑ or ↓ at the end of the heading.
-        </p>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={heading.italic}
-            disabled={pendingInputs}
-            onChange={(event) => change({ italic: event.target.checked }, true)}
-          />
-          Italic maths heading
-        </label>
-        <label className="check-row">
-          <input
-            type="checkbox"
-            checked={heading.hidden === true}
-            disabled={pendingInputs}
-            onChange={(event) => change({ hidden: event.target.checked || undefined }, true)}
-          />
-          Hidden heading (answers copy only)
-        </label>
+          }}
+        >
+          <summary>Arrow, italic, hidden</summary>
+          <label className="ratio-label">
+            Heading arrow
+            <select
+              aria-label={`Column ${column + 1} heading arrow`}
+              disabled={pendingInputs}
+              value={heading.direction}
+              onChange={(event) =>
+                change(
+                  {
+                    direction: event.target
+                      .value as RatioDocument["headings"][number]["direction"],
+                  },
+                  true,
+                )
+              }
+            >
+              <option value="none">None</option>
+              <option value="right">Right →</option>
+              <option value="up">Up ↑</option>
+              <option value="down">Down ↓</option>
+            </select>
+          </label>
+          <p className="panel-note">
+            You can also type →, ↑ or ↓ at the end of the heading.
+          </p>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={heading.italic}
+              disabled={pendingInputs}
+              onChange={(event) => change({ italic: event.target.checked }, true)}
+            />
+            Italic maths heading
+          </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={heading.hidden === true}
+              disabled={pendingInputs}
+              onChange={(event) => change({ hidden: event.target.checked || undefined }, true)}
+            />
+            Hidden heading (answers copy only)
+          </label>
+        </details>
       </div>
     );
   }
@@ -137,7 +151,8 @@ export function RatioInspector({
           from: document.rows[fromIndex].id,
           to: document.rows[fromIndex + 1].id,
           operation: step?.operation ?? ("multiply" as const),
-          factor: step?.factor ?? "2",
+          // A new arrow's number starts unset (NUM-15): nothing wrong prints before the teacher types it.
+          factor: step?.factor ?? "",
           hidden: step?.hidden ?? false,
           ...(step?.side ? { side: step.side } : {}),
         }
@@ -171,14 +186,17 @@ export function RatioInspector({
   // Every cell that has something to show or a space: a plain empty cell has neither.
   const cells = document.rows.flatMap((r) => r.cells.map((c, column) => ({ row: r, column, c }))).filter(({ c }) => c.kind !== "empty" || !!c.value);
   const spaceCount =
-    cells.filter(({ c }) => c.kind === "hidden").length + document.headings.filter((h) => h.hidden).length + document.transitions.filter((t) => t.hidden).length;
+    // Every pupil space counts, with or without a saved answer (an answer line, an arrow whose number is not set).
+    cells.filter(({ c }) => c.kind === "hidden" || c.kind === "answer-line").length +
+    document.headings.filter((h) => h.hidden).length +
+    document.transitions.filter((t) => t.hidden || !t.factor).length;
   const settingsCard = (
     <FoldCard
       tool="ratio-table"
-      title="Table settings"
+      // Folded under one line (campaign change 3): the table is edited on the drawing itself.
+      title="More options"
       icon={Grid3X3}
-      defaultOpen
-      summary={`${document.rows.length} rows · ${document.headings.length} column${document.headings.length === 1 ? "" : "s"}`}
+      summary={`${document.rows.length} rows · ${document.headings.length} column${document.headings.length === 1 ? "" : "s"} · ${document.size === "large" ? "large" : "standard"} size · ${document.mode === "annotated" ? "scaling arrows" : "no arrows"}`}
     >
 
         <label className="ratio-label">
@@ -438,10 +456,19 @@ export function RatioInspector({
             <p className="panel-note">
               {(() => {
                 const c = row.cells[selection.column];
-                if (c.kind === "hidden") return "Pupils see a space. The value prints in the answers copy only, in the answer colour.";
-                if (c.kind === "answer-line") return "An answer line with no saved answer. Type the answer in the cell to save it for the answers copy.";
+                if (c.kind === "hidden")
+                  return (
+                    <>
+                      {/* NUM-14: a value typed into a pupil space is its hidden answer; one press shows it instead. */}
+                      <strong>{c.value}</strong> is the hidden answer: pupils see {c.line ? "an answer line" : "a space"}, and the answers copy prints it.{" "}
+                      <button type="button" className="text-action" disabled={pendingInputs} onClick={() => setCellVisibility(row.id, selection.column, "show")}>
+                        Show {c.value} to pupils
+                      </button>
+                    </>
+                  );
+                if (c.kind === "answer-line") return "A pupil space with no saved answer. Type the answer in the cell to keep it for the answers copy, or leave it.";
                 if (c.kind === "empty") return c.value ? "Left out: kept here, but printed in neither copy." : "Nothing prints here. Type a value in the cell.";
-                return "Type in the cell. Numbers, decimals and fractions are supported.";
+                return "Type in the cell: numbers, decimals and fractions, or ? for a pupil space.";
               })()}
             </p>
           </>
@@ -515,6 +542,8 @@ export function RatioInspector({
                     onSelect({ kind: "step", from: transition.from })
                   }
                   value={transition.factor}
+                  allowEmpty
+                  onPupilSpace={() => setStep({ factor: "" })}
                   onPending={onPending}
                   onCommit={(factor) => setStep({ factor })}
                 />

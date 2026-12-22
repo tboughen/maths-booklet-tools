@@ -12,7 +12,9 @@ const frame = (page: Page) =>
     const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     const card = box(".site-page:not([hidden]) .editor-card"), stage = box(selector), settings = box(".site-page:not([hidden]) .inspector-stack");
     const foot = box(".site-page:not([hidden]) .editor-card > .editor-foot");
-    return { page: document.documentElement.scrollHeight, cardBottom: card.bottom, stage: stage.height, stageBottom: stage.bottom, settingsBottom: settings.bottom, footTop: foot.top, foot: foot.height };
+    // The Start from strip of examples (campaign change 3) sits between the toolbar and the stage.
+    const strip = document.querySelector(".site-page:not([hidden]) .editor-card .start-from")?.getBoundingClientRect().height ?? 0;
+    return { strip, page: document.documentElement.scrollHeight, cardBottom: card.bottom, stage: stage.height, stageBottom: stage.bottom, settingsBottom: settings.bottom, footTop: foot.top, foot: foot.height };
   }, STAGE);
 
 for (const tool of toolIds)
@@ -26,7 +28,7 @@ for (const tool of toolIds)
     expect(at.settingsBottom).toBeLessThanOrEqual(1080);
     expect(at.stageBottom).toBeLessThanOrEqual(1080);
     // Two tools keep their own entry grid under the diagram; the rest give it nearly everything.
-    expect(at.stage).toBeGreaterThanOrEqual(["two-way-table", "sample-space"].includes(tool) ? 480 : 800);
+    expect(at.stage + at.strip).toBeGreaterThanOrEqual(["two-way-table", "sample-space"].includes(tool) ? 480 : 800);
     expect(Math.abs(at.footTop - at.stageBottom), "the foot strip is straight under the stage").toBeLessThanOrEqual(1);
     expect(at.foot, "one row at this width").toBeLessThanOrEqual(40);
   });
@@ -256,7 +258,9 @@ test("on a tall window nothing done in the settings resizes the diagram", async 
   await expect(page.locator(STAGE)).toBeVisible();
   const before = await tall(page);
   const shown = page.locator(".site-page:not([hidden])");
-  for (const name of ["Precise axis ranges", "Exam-style axes and grid", "Print settings"]) await shown.locator(".inspector-stack summary").filter({ hasText: name }).click();
+  // "Precise axis ranges" starts open; open the rest, including the folded "More options".
+  await shown.locator(".inspector-stack summary").filter({ hasText: "Exam-style axes and grid" }).click();
+  await shown.locator(".md-fold-toggle").filter({ hasText: "More options" }).click();
   const after = await tall(page);
   expect(after.workspace.scroll, "the settings are now longer than the room left").toBeGreaterThan(0);
   expect(after.card).toEqual(before.card);

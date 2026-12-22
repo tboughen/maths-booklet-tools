@@ -46,5 +46,7 @@ export function parseFunctionText(input: string): FunctionEquation {
   const e = parseEquation(input);
   if (e.exponential) return { family: "exponential", coefficient: value(e.exponential.coefficient), base: value(e.exponential.base), c: value(e.c) };
   if (e.reciprocal && value(e.reciprocal)) return { family: "reciprocal", k: value(e.reciprocal), c: value(e.c) };
+  // Plotting quadratics now reads straight lines too; on a graph they are drawn with Line by equation.
+  if (!value(e.a) && !(e.cubic && value(e.cubic))) throw Error("That is a straight line: use Line by equation to draw it.");
   return { family: "polynomial", a: value(e.a), b: value(e.b), c: value(e.c), ...(e.cubic && value(e.cubic) ? { cubic: value(e.cubic) } : {}) };
 }

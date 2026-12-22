@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { switchTool } from "./tool-switcher";
 import { test, expect, type Page } from "./release-fixtures";
 import { readFile } from "node:fs/promises";
@@ -244,15 +245,18 @@ test("number-line quick input preserves teaching state, offers an explicit widen
   page,
 }) => {
   await page.goto("/tools/number-line");
+  // From a blank line: the opening example already has a drawing.
+  await startBlank(page);
   const key = "maths-booklet-tools:number-line:v1";
   await expect.poll(() => saved(page, key)).not.toBeNull();
   const original = await saved(page, key);
   await page
     .getByRole("textbox", { name: "Inequality or value", exact: true })
     .fill("-3 < x <= 1");
+  // Nothing locks while the input is being typed (campaign change 2): copies use the current diagram.
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await page
     .getByRole("button", { name: "Apply drawing", exact: true })
     .click();
@@ -303,6 +307,7 @@ test("invalid notation survives tool navigation; Escape restores exports and mod
   page,
 }) => {
   await page.goto("/tools/number-line");
+  await startBlank(page);
   const field = page.getByRole("textbox", {
     name: "Inequality or value",
     exact: true,
@@ -313,10 +318,12 @@ test("invalid notation survives tool navigation; Escape restores exports and mod
   await switchTool(page, "Triangles");
   await switchTool(page, "Number lines");
   await expect(field).toHaveValue("x != 2");
+  // An unusable draft locks nothing (campaign change 2): copies use the last good line.
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await field.press("Escape");
+  await expect(field).toHaveValue("");
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
   ).toBeEnabled();
@@ -338,6 +345,8 @@ test("typed straight-line input edits existing models, rejects nonlinear drafts 
   page,
 }) => {
   await page.goto("/tools/graph");
+  // From a blank graph: the opening example already has a line.
+  await startBlank(page);
   const key = "maths-booklet-tools:graph-envelope:v1";
   await expect.poll(() => saved(page, key)).not.toBeNull();
   const before = await saved(page, key);
@@ -354,9 +363,10 @@ test("typed straight-line input edits existing models, rejects nonlinear drafts 
   await field.fill("y=x^2");
   await field.press("Enter");
   await expect(page.getByRole("alert")).toContainText("not supported");
+  // An unusable draft locks nothing (campaign change 2): copies use the last good graph.
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await field.fill("y = 1/2x - 2");
   await field.press("Enter");
   await expect
@@ -372,6 +382,7 @@ test("number-line: on a blank line, Widen the line to fit draws and widens in on
   page,
 }) => {
   await page.goto("/tools/number-line");
+  await startBlank(page);
   const key = "maths-booklet-tools:number-line:v1";
   await expect.poll(() => saved(page, key)).not.toBeNull();
   const original = await saved(page, key);

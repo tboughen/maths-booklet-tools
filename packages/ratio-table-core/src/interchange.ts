@@ -417,6 +417,8 @@ export function applyRatioOperations(
             "overwrite_required",
             "The next row contains values. Confirm before replacing them.",
           );
+        if (!step.factor)
+          throw new RatioError("invalid_operation", "Type the arrow's number first, then fill the next row.");
         // Mixed numbers in, mixed numbers out: the filled row keeps the table's own notation.
         const mixed =
           isMixedNumber(step.factor) ||
@@ -474,12 +476,16 @@ const known = (
 export function ratioWarnings(envelope: RatioEnvelope): string[] {
   const document = envelope.document,
     warnings: string[] = [];
+  // Rows by their number on the page, never their internal ids (NUM-15, change 6).
+  const rowName = (id: string) => `row ${document.rows.findIndex((r) => r.id === id) + 1}`;
+  const Row = (id: string) => rowName(id).replace(/^r/, "R");
+  const show = (v: string) => v.replace("-", "−");
   for (const step of document.transitions) {
     const source = document.rows.find((r) => r.id === step.from)!,
       target = document.rows.find((r) => r.id === step.to)!;
     source.cells.forEach((cell, column) => {
       const other = target.cells[column];
-      if (!known(cell) || !known(other)) return;
+      if (!step.factor || !known(cell) || !known(other)) return;
       const a = parseNumber(cell.value),
         b = parseNumber(other.value),
         factor = parseNumber(step.factor);
@@ -489,7 +495,7 @@ export function ratioWarnings(envelope: RatioEnvelope): string[] {
           : a.n * factor.d * b.d === b.n * a.d * factor.n;
       if (!matches)
         warnings.push(
-          `${step.from} to ${step.to}: the operation disagrees with column ${column + 1}. Values have been kept.`,
+          `${Row(step.from)} to ${rowName(step.to)} (${document.headings[column]?.text || `column ${column + 1}`}): ${step.operation === "multiply" ? "×" : "÷"} ${show(step.factor)} does not take ${show(cell.value)} to ${show(other.value)}. The values are kept as typed.`,
         );
     });
   }
@@ -524,7 +530,7 @@ export function ratioWarnings(envelope: RatioEnvelope): string[] {
           )
         )
           warnings.push(
-            `${row.id} has a different ratio from ${reference.id}. Values have been kept.`,
+            `${Row(row.id)} has a different ratio from ${rowName(reference.id)}. The values are kept as typed.`,
           );
       }
     } else if (complete.length)
@@ -548,7 +554,7 @@ export function ratioWarnings(envelope: RatioEnvelope): string[] {
   for (const row of pairs) {
     if (!row.x.n && row.y.n)
       warnings.push(
-        `${row.id} has zero x and nonzero y, so it is not a direct-proportion pair. Values have been kept.`,
+        `${Row(row.id)} has zero in the first column and not in the second, so it is not a direct-proportion pair. The values are kept as typed.`,
       );
     else if (
       reference &&
@@ -558,7 +564,7 @@ export function ratioWarnings(envelope: RatioEnvelope): string[] {
       )
     )
       warnings.push(
-        `${row.id} has a different ratio from ${reference.id}. Values have been kept.`,
+        `${Row(row.id)} has a different ratio from ${rowName(reference.id)}. The values are kept as typed.`,
       );
   }
   if (pairs.length && !reference && pairs.every((row) => !row.y.n))

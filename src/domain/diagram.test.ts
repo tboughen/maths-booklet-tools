@@ -85,7 +85,13 @@ describe("diagram domain", () => {
 
     expect(changed.axes.x.unitsPerSquare).toBe(2);
     expect(changed.objects[0]).toEqual(point);
-    expect(getBounds(changed).xMax).toBe(10);
+    // The range stays -5 to 5 and the graph halves (ALG-06).
+    expect(getBounds(changed).xMax).toBe(6);
+    expect(getBounds(changed).xMin).toBe(-6);
+    expect(changed.axes.x.positiveSquares).toBe(3);
+    const y = setAxisScale({ ...document, axes: { ...document.axes, y: { negativeSquares: 0, positiveSquares: 20, unitsPerSquare: 1 } } }, "y", 2);
+    expect(getBounds(y)).toMatchObject({ yMin: 0, yMax: 20 });
+    expect(y.axes.y.positiveSquares).toBe(10);
   });
 
   it("clips infinite lines and finite segments to the visible grid", () => {

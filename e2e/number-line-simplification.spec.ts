@@ -1,3 +1,4 @@
+import { startBlank } from "./blank-start";
 import { clickResourceAction } from "./resource-actions";
 import { test, expect, type Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
@@ -31,6 +32,7 @@ test.beforeEach(async ({ page }) => {
       ),
     )
     .not.toBeNull();
+  await startBlank(page);
 });
 test("default settings show notation and scale within the inspector with optional sections closed", async ({
   page,
@@ -362,7 +364,7 @@ test("ray direction is contextual and its endpoint toggles with keyboard and cli
     "right",
   );
 });
-test("invalid collapsed draft stays visible and blocks drawing and exports until cancelled", async ({
+test("invalid collapsed draft stays visible while drawing and exports carry on with the last good line", async ({
   page,
 }) => {
   await interval(page);
@@ -374,11 +376,13 @@ test("invalid collapsed draft stays visible and blocks drawing and exports until
   await expect(page.getByLabel("Width (cm)", { exact: true })).toBeVisible();
   await settings(page, "More settings").click();
   await expect(page.getByLabel("Width (cm)", { exact: true })).toBeVisible();
+  // Nothing locks: the endpoint still changes type and Copy uses the last good line.
   await endpoint(page, "-2").click();
-  await expect(circle(page, "-2")).toHaveAttribute("fill", "#111");
+  await expect(circle(page, "-2")).toHaveAttribute("fill", "white");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  await expect(page.getByLabel("Width (cm)", { exact: true })).toHaveValue("0");
   await page.getByLabel("Width (cm)", { exact: true }).press("Escape");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),

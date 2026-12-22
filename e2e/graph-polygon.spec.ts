@@ -1,3 +1,4 @@
+import { openFolds, startBlank } from "./blank-start";
 import { test, expect } from "./release-fixtures";
 
 const key = "maths-booklet-tools:graph-envelope:v1";
@@ -5,9 +6,11 @@ const saved = async (page: import("@playwright/test").Page) =>
   JSON.parse((await page.evaluate((k) => localStorage.getItem(k), key)) ?? "null")?.document;
 
 test("a shape for a transformation is added, edited, shaded, hidden as an answer, moved and undone", async ({ page }) => {
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   await page.evaluate((k) => localStorage.removeItem(k), key);
   await page.reload();
+  await startBlank(page);
   const canvas = page.locator(".graph-canvas");
   await page.getByRole("button", { name: "Add shape", exact: true }).click();
   await expect(canvas.locator(".graph-polygon")).toHaveCount(1);
@@ -37,9 +40,11 @@ test("a shape for a transformation is added, edited, shaded, hidden as an answer
 });
 
 test("a shape's image is drawn by reflection and enlargement as an undoable hidden answer", async ({ page }) => {
+  await openFolds(page, "graph", ["More options"]);
   await page.goto("/tools/graph");
   await page.evaluate((k) => localStorage.removeItem(k), key);
   await page.reload();
+  await startBlank(page);
   const canvas = page.locator(".graph-canvas");
   await page.getByRole("button", { name: "Add shape", exact: true }).click();
   const corners = page.getByLabel("Shape corners", { exact: true });

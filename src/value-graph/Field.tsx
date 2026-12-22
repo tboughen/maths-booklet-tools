@@ -1,4 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef } from "react";
+import { useLiveField } from "../editor-kit/liveField";
+/**
+ * A setting that applies as it is typed (campaign change 2). Text that cannot be used stays in the field with its
+ * reason under it, the diagram keeps its last good version, and nothing else on the page is locked.
+ * `onPending` reports only whether the field holds text that is not drawn.
+ */
 export function Field({
   label,
   value,
@@ -12,72 +18,22 @@ export function Field({
   onPending: (pending: boolean) => void;
   autoFocus?: boolean;
 }) {
-  const [draft, setDraft] = useState(value),
-    [error, setError] = useState("");
-  useEffect(() => {
-    setDraft(value);
-    setError("");
-  }, [value]);
-  function commit() {
-    if (draft === value) {
-      onPending(false);
-      setError("");
-      return;
-    }
-    try {
-      onCommit(draft);
-      setError("");
-      onPending(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Check this value.");
-      onPending(true);
-    }
-  }
-  function cancel() {
-    setDraft(value);
-    setError("");
-    onPending(false);
-  }
+  const id = useId();
+  const field = useLiveField({ id, value, apply: onCommit });
+  const invalid = field.invalid;
+  const report = useRef(onPending);
+  report.current = onPending;
+  useEffect(() => report.current(invalid), [invalid]);
+  useEffect(() => () => report.current(false), []);
   return (
     <div className="vg-field">
       <label>
         <span>{label}</span>
-        <input
-          aria-label={label}
-          value={draft}
-          aria-invalid={!!error}
-          autoFocus={autoFocus}
-          onChange={(e) => {
-            setDraft(e.target.value);
-            onPending(true);
-          }}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              commit();
-            }
-            if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
-              cancel();
-            }
-          }}
-        />
+        <input aria-label={label} autoFocus={autoFocus} {...field.inputProps} />
       </label>
-      {(draft !== value || error) && (
-        <div className="vg-actions">
-          <button onMouseDown={(e) => e.preventDefault()} onClick={commit}>
-            Apply
-          </button>
-          <button onMouseDown={(e) => e.preventDefault()} onClick={cancel}>
-            Cancel
-          </button>
-        </div>
-      )}
-      {error && (
-        <span className="vg-field-error" role="alert">
-          {error}
+      {field.message && (
+        <span id={field.errorId} className="vg-field-error" role="alert">
+          {field.message} <small className="vg-field-keep">The diagram keeps the last good value; Escape puts it back.</small>
         </span>
       )}
     </div>

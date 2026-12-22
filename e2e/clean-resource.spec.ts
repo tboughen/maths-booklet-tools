@@ -193,7 +193,7 @@ for (const tool of ["graph", "ratio-table", "value-table-graph"]) {
   });
 }
 
-test("denied image copy offers a fallback and invalid drafts cannot copy", async ({
+test("denied image copy offers a fallback, and an invalid draft copies the last good resource", async ({
   page,
 }) => {
   await page.goto("/tools/value-table-graph");
@@ -219,10 +219,11 @@ test("denied image copy offers a fallback and invalid drafts cannot copy", async
   await page
     .getByRole("textbox", { name: "Edit y for column 1", exact: true })
     .fill("invalid");
+  // An invalid draft locks nothing: copies use the last good table and graph.
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await expect(
     page.getByRole("button", { name: "Copy for Word", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
 });

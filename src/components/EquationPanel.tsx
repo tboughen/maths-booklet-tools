@@ -11,7 +11,8 @@ interface EquationPanelProps {
   editing?: StraightObject;
   onSubmit: (equation: LineEquation, showEquation: boolean) => void;
   onClose: () => void;
-  onPending: (pending: boolean) => void;
+  /** Told when the form holds an equation not yet drawn (optional: an unfinished form locks nothing). */
+  onPending?: (pending: boolean) => void;
   disabled?: boolean;
   persistent?: boolean;
 }
@@ -20,7 +21,7 @@ export function EquationPanel({
   editing,
   onSubmit,
   onClose,
-  onPending,
+  onPending = () => {},
   disabled = false,
   persistent = false,
 }: EquationPanelProps) {
@@ -40,7 +41,7 @@ export function EquationPanel({
     existing?.kind === "vertical" ? String(existing.x) : "0",
   );
   const [showEquation, setShowEquation] = useState(
-    editing?.equationVisible ?? true,
+    editing?.equationVisible ?? false,
   );
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
@@ -72,7 +73,7 @@ export function EquationPanel({
       setSlope(String(next.slope));
       setIntercept(String(next.intercept));
     } else if (next?.kind === "vertical") setVerticalX(String(next.x));
-    setShowEquation(editing?.equationVisible ?? true);
+    setShowEquation(editing?.equationVisible ?? false);
     setTyped(formatEquation(next ?? { kind: "slope", slope: 1, intercept: 0 }));
     setPending(false);
     setError("");

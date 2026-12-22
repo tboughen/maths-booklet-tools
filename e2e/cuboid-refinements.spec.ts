@@ -103,14 +103,19 @@ test("invalid floating drafts survive navigation while inactive overlays stay hi
   await expect(
     page.getByRole("textbox", { name: "Edit width", exact: true }),
   ).toHaveValue("bad");
+  // Nothing locks while a box holds a mistake: exports use the last good drawing.
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
+  await expect(resource(page)).toContainText("4 cm");
   await page.getByRole("textbox", { name: "Edit width", exact: true }).press("Escape");
 });
 test("opening an example closes the options box first", async ({
   page,
 }) => {
+  // With the Start from strip folded the box sits under the drawing, clear of the Examples button.
+  await page.evaluate(() => localStorage.setItem("mathsdock:start-from-folded:cuboids", "1"));
+  await page.reload();
   await page
     .getByRole("button", { name: "Edit width label on cuboid-1", exact: true })
     .click();
@@ -203,7 +208,8 @@ test("an edge accepts 7 cm, and a refused value keeps the focus so Escape puts i
   await input(page, "Edit width", "7 mm");
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(field).toBeFocused();
-  await expect(page.getByText("Finish the box you are typing in first: press Enter to use it, or Escape to put it back.", { exact: false })).toBeVisible();
+  await expect(page.getByText("The drawing keeps the last good value; Escape puts it back.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy image", exact: true })).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Copy image", exact: true })).toBeEnabled();
   await expect(resource(page)).toContainText("7 cm");
@@ -220,7 +226,7 @@ test("invalid input stays in the box, Escape puts the value back and Escape agai
   await expect(field).toHaveAttribute("aria-invalid", "true");
   await expect(
     page.getByRole("button", { name: "Copy image", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await page.setViewportSize({ width: 375, height: 300 });
   const dialog = page.getByRole("dialog", { name: "Height", exact: true });
   await expect

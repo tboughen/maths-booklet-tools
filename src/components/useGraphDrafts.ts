@@ -1,39 +1,18 @@
-import { useCallback, useRef, useState } from "react";
+import { useLiveDrafts } from "../editor-kit/liveField";
 
-type Entry = { text: string; error?: string };
+/**
+ * The graph editor's field drafts (campaign change 2): fields apply as typed, so a draft is only text that cannot
+ * be drawn yet. Drafts belong to the editor, not to an input that selection could unmount. Nothing is locked by a
+ * draft: `pending` only says that the diagram and its exports are the last good version.
+ */
 export function useGraphDrafts() {
-  const [entries, setEntries] = useState<Record<string, Entry>>({});
-  const current = useRef(entries);
-  const change = useCallback((id: string, entry?: Entry) => {
-    const next = { ...current.current };
-    if (entry) next[id] = entry;
-    else delete next[id];
-    current.current = next;
-    setEntries(next);
-  }, []);
-  const cancel = useCallback((id: string) => change(id), [change]);
-  const edit = useCallback(
-    (id: string, text: string, committed: string) => {
-      change(id, text === committed ? undefined : { text });
-    },
-    [change],
-  );
-  const clear = useCallback(() => {
-    current.current = {};
-    setEntries({});
-  }, []);
-  const hasPending = useCallback(
-    () => Object.keys(current.current).length > 0,
-    [],
-  );
+  const drafts = useLiveDrafts();
   return {
-    entries,
-    change,
-    cancel,
-    clear,
-    edit,
-    hasPending,
-    pending: Object.keys(entries).length > 0,
+    ...drafts,
+    /** Put back one field's text (Escape, Close). */
+    cancel: (id: string) => drafts.set(id),
+    hasPending: () => Object.values(drafts.entries).some((d) => d.error),
+    pending: drafts.invalid > 0,
   };
 }
 export type GraphDrafts = ReturnType<typeof useGraphDrafts>;

@@ -132,6 +132,13 @@
   "tool": "ratio-table"
  },
  {
+  "id": "quadratic-plain-straight-line-table",
+  "title": "Straight line y = 2x + 1",
+  "description": "A table of values for y = 2x + 1 from x = −3 to 3 with two values given, and graph paper that fits it.",
+  "tool": "value-table-graph",
+  "plain": true
+ },
+ {
   "id": "quadratic-plain-table",
   "title": "Table of values with blank graph paper",
   "description": "y = x² − 3 for x from −3 to 3: the table blank and the graph paper empty.",
