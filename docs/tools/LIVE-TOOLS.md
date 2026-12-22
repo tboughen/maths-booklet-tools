@@ -50,7 +50,7 @@ The Diagram builder makes a thing (a picture to print, true size is the product)
 sequence the class watches, scaled to the screen). They share code rather than copy it: a Live tool draws with the same
 `packages/*-core` renderers, uses the Model board's frame, buttons and keys, and opens inside Present with its pen.
 Live tools never print. A tool with a matching diagram family hands over to it instead ("Open as diagram", later): the
-`diagram` field in `src/live/liveToolList.ts` names it.
+`diagram` field in `src/live/liveToolInfo.ts` names it.
 
 ## Rules every live tool follows (Tim, 5 Dec 2026)
 
@@ -104,9 +104,10 @@ in a list until then.
 Every Teaching tool is one folder in `src/live/<id>/`, and the board (`LiveBoard.tsx`), Home, the top bar and Present
 never name a tool (the Live tools page names only the two games, which have screens of their own):
 
-- **`src/live/liveToolList.ts`** lists every tool once: id, group (`teaching` or `games`), name, short line, the V3.1
-  scheme units it serves (`units`, school.json codes) and the matching Diagram builder tool (`diagram`). It imports
-  nothing, so Home and the top bar read it without loading tool code (`registry.ts` `liveToolLinks`).
+- **`src/live/liveToolList.ts`** lists every tool once: id, group (`teaching` or `games`), name and short line. It
+  imports nothing, so Home and the top bar read it without loading tool code (`registry.ts` `liveToolLinks`).
+  **`liveToolInfo.ts`** gives each tool's V3.1 scheme units (`units`, school.json codes) and matching Diagram builder
+  tool (`diagram`), kept out of Home's first load.
 - **The address** (`LiveAddress` in `liveLinks.ts`): `read(params, hash)` with fallbacks, and `write(setup)`. The
   setup type goes in `Setups`, the codec in `ADDRESSES`.
 - **The tool** (`BoardTool` in `src/live/boardTool.ts`, listed in `boardTools.ts`): `startView` (what the class has

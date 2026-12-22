@@ -3,6 +3,7 @@ import { BOARD_TOOLS } from "./boardTools";
 import type { BoardTool } from "./boardTool";
 import { liveStateHref, readLiveState, startSetup, type BoardToolId } from "./liveLinks";
 import { isGame, LIVE_TOOLS } from "./liveToolList";
+import { LIVE_TOOL_INFO } from "./liveToolInfo";
 
 const where = (href: string) => { const u = new URL(href, "https://mathsdock.co.uk/live-tools"); return { search: u.search, hash: u.hash }; };
 const boardIds = LIVE_TOOLS.filter((t) => !isGame(t.id)).map((t) => t.id as BoardToolId);
@@ -16,8 +17,9 @@ describe("board tools", () => {
   });
   it("names real scheme units and Diagram builder tools", () => {
     for (const t of LIVE_TOOLS) {
-      for (const u of t.units) expect(u).toMatch(/^(GM|A|NP|SP)\d{1,2}$/);
-      if (t.group === "teaching") expect(t.diagram).toBeTruthy();
+      const info = LIVE_TOOL_INFO[t.id];
+      for (const u of info.units) expect(u).toMatch(/^(GM|A|NP|SP)\d{1,2}$/);
+      if (t.group === "teaching") expect(info.diagram).toBeTruthy();
     }
   });
   it("round-trips each tool's starting setup through its address, with a predict question", () => {
