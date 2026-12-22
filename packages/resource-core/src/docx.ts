@@ -6,7 +6,7 @@ import { answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besid
 import { tallyColumnRoom, tallyCount, tallyPicture, tallyWidth } from "./tally";
 import { diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
 import { SIZE, styles, type HouseStyle } from "./style";
-import { fracPieces, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
+import { fracPieces, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, rightSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
 
 /**
  * Word (.docx) output for the A3 worksheet, built from the same source and the same layout as the
@@ -181,8 +181,23 @@ export const runs = (source: string, o: RunStyle = {}, base: Run["style"] = "reg
 export const titleWordRuns = (source: string, o: RunStyle, maths: boolean) => wordRuns(titleRuns(source, maths), o, false);
 const wordRuns = (parsed: Run[], o: RunStyle, display: boolean) =>
   parsed
-    .map((r) => (r.frac ? fraction(r.frac, o, display, r.style === "bold") : run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: o.italic || r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub })))
+    .map((r) =>
+      r.frac
+        ? fraction(r.frac, o, display, r.style === "bold")
+        : r.dot || r.arrow
+        ? `<m:oMath>${accent(r, { ...o, bold: o.bold || r.style === "bold", maths: r.style === "maths" })}</m:oMath>`
+        : run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: o.italic || r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub }),
+    )
     .join("");
+/**
+ * A recurring-decimal dot (dot{4}) or a vector arrow (vec{CA}) as a Word equation accent: the digit or letters as
+ * normal-text maths in the sheet's font, with a dot above (U+0307) or one arrow across them all (U+20D7), as Word's own
+ * equation editor writes them.
+ */
+function accent(r: Run, o: RunStyle): string {
+  const style = rPr(o);
+  return `<m:acc><m:accPr><m:chr m:val="${r.dot ? "\u0307" : "\u20d7"}"/><m:ctrlPr>${style}</m:ctrlPr></m:accPr><m:e><m:r><m:rPr><m:nor/></m:rPr>${style}<m:t xml:space="preserve">${x(r.text)}</m:t></m:r></m:e></m:acc>`;
+}
 /**
  * Runs that fill a paragraph on their own (an answer-line cell, a table cell). When they are only
  * fractions, Word treats each equation as display maths and prints its parts at full size, so the
@@ -209,6 +224,8 @@ function mathRuns(source: string, o: RunStyle, boxed: boolean): string {
     .map((r) =>
       r.frac
         ? fraction(r.frac, o, false, r.style === "bold").replace(/^<m:oMath>|<\/m:oMath>$/g, "")
+        : r.dot || r.arrow
+        ? accent(r, { ...o, bold: o.bold || r.style === "bold", maths: r.style === "maths" })
         : `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ ...o, bold: o.bold || r.style === "bold", italic: r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub })}<m:t xml:space="preserve">${x(r.text)}</m:t></m:r>`,
     )
     .join("");
@@ -385,12 +402,20 @@ function answerCells(lines: Extract<Leaf, { type: "answerLine" }>[], w: number, 
   // Plain sheets keep their saved measurements exactly.
   const widthOf = (s: string) => (maths ? lineWidth(parseRuns(shownText(s), "regular", true), size) : plainWidth(s, size));
   // A lone inline line is short and left-aligned, as on the SVG page.
-  const one = lone ? lines[0] : null;
+  // A right-hand line (right: true) on a row of its own is short and sits at the right margin, as on the SVG page.
+  const right = lines.length === 1 && !!lines[0].right;
+  const one = lone || right ? lines[0] : null;
   const slot = one?.blanks
     ? Math.min(w, answerNeed(one, maths))
+    : one && right
+    ? rightSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w, one.widthMm)
     : one
     ? loneSlot(one.prefix ? widthOf(one.prefix) + 1.8 : 0, one.suffix ? widthOf(one.suffix) + 1.8 : 0, one.answer ? widthOf(one.answer) * (one.given ? 1 : ANSWER_SCALE) : 0, w)
     : (w - (lines.length - 1) * ANSWER_SLOT_GAP) / lines.length;
+  if (right && w - slot > 0.01) {
+    grid.push(w - slot);
+    cells.push(cell(gap(END_MM), { width: w - slot }));
+  }
   lines.forEach((l, i) => {
     if (i) {
       grid.push(ANSWER_SLOT_GAP);
@@ -713,7 +738,7 @@ export function items(list: Item[], w: number, indent: number, ctx: WordCtx, ext
       const label = partLabel(part++, ctx.romanParts);
       const textW = w - S.partIndent;
       // An answer frame always takes a row of its own.
-      const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks ? it.items[0] : null;
+      const only = it.items.length === 1 && it.items[0].type === "answerLine" && !it.items[0].inline && !it.items[0].blanks && !it.items[0].right ? it.items[0] : null;
       const wrapped = wrap(it.text, S.body, textW, "regular", ctx.maths);
       const lastW = lineWidth(wrapped[wrapped.length - 1], S.body);
       const head = { left: indent + S.partIndent, hanging: S.partIndent };

@@ -71,6 +71,15 @@ The MCP tool (step 2), a small browser editor (step 3) and A4 booklets (step 4) 
   sign, so other square brackets ([see;also], [ab;cd]) never stack. It works inside `**bold**` too. It
   takes a fraction's line height; Word gets a bracketed fraction with no bar. On a plain sheet the vector
   prints as typed and gets a note like an inline fraction's.
+- With `notation: "maths"`, `dot{4}` prints the digit 4 with a recurring-decimal dot centred above it
+  (`0.3dot{4}dot{6}` is 0.3464646…), and `vec{CA}` (one to four letters) prints the letters as maths
+  letters with one arrow across them all; a typeset `*CA*` followed by the combining arrow U+20D7 prints
+  the same. A leading backslash (`\dot{4}`, `\vec{CA}`) is allowed. Word gets equation accents (U+0307,
+  U+20D7). Neither counts straight after a letter; on a plain sheet both print as typed (22 Dec 2026).
+- `answerLine` `right: true` prints Edexcel's right-hand answer line: prefix, a 40 mm line (`widthMm`
+  18 to 120 to change it; longer only if the saved answer needs it) and suffix together at the right
+  margin, on a row of their own, in the SVG, PDF and Word files. The answers copy writes the red
+  answer on it as usual. Lines without `right` print exactly as before (22 Dec 2026).
 - On a `notation: "maths"` sheet, an answer line's prefix, suffix and saved answer print fractions
   stacked too: `1/3`, `2 1/2`, `2½` and `{1/3}` all stack (a mixed number as the whole number beside
   a stacked fraction). A row holding one is 1.8 mm taller in both copies, and a saved fraction answer

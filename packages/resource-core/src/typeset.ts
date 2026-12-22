@@ -120,8 +120,11 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
   return out.join("");
 }
 
-/** Markup segments (**bold**, *italic*), fractions and column vectors: their letters are left as they are. */
-const PROTECTED = new RegExp(`(\\*\\*.+?\\*\\*|\\*.+?\\*|${FRACTION.source}|${COLUMN_VECTOR.source})`, "g");
+/**
+ * Markup segments (**bold**, *italic*), fractions, column vectors, recurring-decimal dots (dot{4}) and vector arrows
+ * (vec{CA}): their letters are left as they are.
+ */
+const PROTECTED = new RegExp(`(\\*\\*.+?\\*\\*|\\*.+?\\*|${FRACTION.source}|${COLUMN_VECTOR.source}|(?<![A-Za-z])\\\\?(?:dot|vec)\\{[^{}]{1,16}\\})`, "g");
 
 /** Web addresses print exactly as typed. */
 const ADDRESS = /(?:https?:\/\/|www\.)\S+/g;

@@ -83,10 +83,22 @@ every SVG its own ids, because several SVGs on one HTML page otherwise share cli
 
 ## Known gaps (from the 1H trial)
 
-Card types MathsDock does not have yet, which the copy fakes or leaves out: short right-aligned answer lines; centred
-text; part marks printed as "(3)"; recurring-decimal dots (1H Q18 writes 0.151515... instead, so it is easier than the
-exam until dots exist); cube-root sign; axes without a grid; Venn diagrams without commas; three diagrams in a row;
-answer bars on a histogram.
+Card types MathsDock does not have yet, which the copy fakes or leaves out: centred text; part marks printed as "(3)";
+cube-root sign; axes without a grid; Venn diagrams without commas; three diagrams in a row;
+answer bars on a histogram. (Short right-aligned answer lines and recurring-decimal dots now exist: see Card
+text markup below; 1H Q18 can use `0.dot{1}dot{5}`.)
 
 Added for 2H/3H (22 Dec 2026): a card's `firstPart` (parts on a continuation page carry on at c) instead of a)),
 subscripts in maths text (`h_n`, `h_{n+1}`), and `labelAt` on figures points (choose the side a point's name goes).
+
+## Card text markup
+
+Added 22 Dec 2026 (maths notation, which booklet cards use; all optional, old cards print as before):
+
+- Recurring decimal: `0.3dot{4}dot{6}` prints 0.346 with dots over the 4 and the 6 (one `dot{d}` per dotted digit;
+  `\dot{4}` also works). Write the dots instead of 0.3464646….
+- Vector: `vec{CA}` prints *CA* with one arrow across both letters. Records that already write `*CA*⃗` (combining
+  arrow U+20D7) now print the same single arrow, and so does `*A*\u2060*T*⃗`.
+- Short right-hand answer line: `{ "type": "answerLine", "suffix": "cm³", "right": true }` puts the prefix, a 40 mm
+  line and the suffix at the right margin, as Edexcel prints "............ cm³"; add `"widthMm": 30` (18 to 120) to
+  change the line's length. The answers copy prints the red answer on it.
