@@ -62,7 +62,7 @@ export const SPEC_FIELD_DOCS: Readonly<Record<DiagramKind, Readonly<Record<strin
     widthCm,
     fontPt: "Printed text size in points, 10 to 14.",
     lines,
-    pictures: "Sorting pictures (up to 20): counter, cube, star, ball or pencil, dark or light, the correct region mask, place region (drawn there) or sort (under the diagram for pupils; answers show it in its region), optional label.",
+    pictures: "Sorting pictures (up to 20): counter, cube, star, ball, pencil, apple, cup, tree, car or person, dark or light, the correct region mask, place region (drawn there) or sort (under the diagram for pupils; answers show it in its region), optional label.",
     pictureColours: "grey (default, photocopies) or colour.",
   },
   "algebra-grid": {
