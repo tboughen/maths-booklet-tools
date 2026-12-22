@@ -953,7 +953,7 @@ export default function MapPage({ active = true }: { active?: boolean }) {
               size={<ResourceSize width={g.width / 10} height={g.height / 10} />}
               status={message}
               hint={
-                <EditorHint tool="map">Click a place to draw from it (join, bearing, circle, bisector); drag it and its constructions follow. Double-click empty map for a new place. Choose a feature in Map features to drag its points.</EditorHint>
+                <EditorHint tool="map">Click a place to join, bisect, or add a bearing or circle; drag it and its constructions follow. Double-click empty map for a new place.</EditorHint>
               }
             >
             </EditorFoot>

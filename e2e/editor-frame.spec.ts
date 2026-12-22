@@ -12,7 +12,9 @@ const frame = (page: Page) =>
     const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
     const card = box(".site-page:not([hidden]) .editor-card"), stage = box(selector), settings = box(".site-page:not([hidden]) .inspector-stack");
     const foot = box(".site-page:not([hidden]) .editor-card > .editor-foot");
-    return { page: document.documentElement.scrollHeight, cardBottom: card.bottom, stage: stage.height, stageBottom: stage.bottom, settingsBottom: settings.bottom, footTop: foot.top, foot: foot.height };
+    // The Start from strip (campaign change 3, 22 Dec 2026) is screen-only room above the stage that the teacher can hide.
+    const strip = document.querySelector(".site-page:not([hidden]) .editor-card .start-from")?.getBoundingClientRect().height ?? 0;
+    return { page: document.documentElement.scrollHeight, cardBottom: card.bottom, stage: stage.height, stageBottom: stage.bottom, settingsBottom: settings.bottom, footTop: foot.top, foot: foot.height, strip };
   }, STAGE);
 
 for (const tool of toolIds)
@@ -26,7 +28,9 @@ for (const tool of toolIds)
     expect(at.settingsBottom).toBeLessThanOrEqual(1080);
     expect(at.stageBottom).toBeLessThanOrEqual(1080);
     // Two tools keep their own entry grid under the diagram; the rest give it nearly everything.
-    expect(at.stage).toBeGreaterThanOrEqual(["two-way-table", "sample-space"].includes(tool) ? 480 : 800);
+    // A Start from strip shares that room with the stage; hiding it gives the stage the rest.
+    expect(at.stage + at.strip).toBeGreaterThanOrEqual(["two-way-table", "sample-space"].includes(tool) ? 480 : 800);
+    expect(at.strip, "the Start from strip stays one row of cards").toBeLessThanOrEqual(150);
     expect(Math.abs(at.footTop - at.stageBottom), "the foot strip is straight under the stage").toBeLessThanOrEqual(1);
     expect(at.foot, "one row at this width").toBeLessThanOrEqual(40);
   });

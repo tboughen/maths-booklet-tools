@@ -32,7 +32,7 @@
   overflow-x: auto;
   min-width: 0;
 }
-.start-from-card {
+.start-from .start-from-card {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -51,40 +51,45 @@
   text-align: left;
   cursor: pointer;
 }
-.start-from-card:hover:not(:disabled) {
+.start-from .start-from-card:hover:not(:disabled) {
   border-color: #173c65;
 }
-.start-from-card[aria-current="true"] {
+.start-from .start-from-card[aria-current="true"] {
   border: 2px solid #1d6fe0;
   padding: 4px;
 }
-.start-from-card[aria-current="true"] span {
+.start-from .start-from-card[aria-current="true"] span {
   color: #1d4f9c;
 }
-.start-from-card img {
+.start-from .start-from-card img {
   width: 120px;
   height: 56px;
   object-fit: contain;
   background: #fff;
 }
-.start-from-all {
+.start-from .start-from-all {
   align-items: center;
   justify-content: center;
+  flex-direction: column;
   width: 96px;
+  text-align: center;
   border-style: dashed;
   color: #1d4f9c;
   font-weight: 600;
 }
-.start-from-close {
+.start-from .start-from-close {
   position: absolute;
   top: 6px;
   right: 8px;
   display: grid;
   place-items: center;
   width: 28px;
+  min-width: 0;
   height: 28px;
+  min-height: 0;
   padding: 0;
   border: 0;
+  box-shadow: none;
   background: transparent;
   color: #4a5563;
   cursor: pointer;
@@ -93,7 +98,7 @@
   display: block;
   padding: 2px 16px;
 }
-.start-from-unfold {
+.start-from .start-from-unfold {
   padding: 2px 0;
   border: 0;
   background: none;
@@ -104,8 +109,17 @@
   cursor: pointer;
 }
 @media (max-height: 800px) {
-  .start-from-card { min-height: 76px; width: 112px; }
-  .start-from-card img { width: 100px; height: 42px; }
+  .start-from .start-from-card { min-height: 76px; width: 112px; }
+  .start-from .start-from-card img { width: 100px; height: 42px; }
   .start-from-lead span { display: none; }
   .start-from-lead { width: auto; }
+}
+/* A short laptop window (1366 x 650): the cards become one row of 24 px word chips, so the foot strip stays in view. */
+@media (max-height: 700px) {
+  .start-from { padding: 3px 40px 3px 16px; gap: 8px; }
+  .start-from-lead { flex-direction: row; align-items: center; }
+  .start-from .start-from-card { min-height: 0; height: 24px; width: auto; padding: 0 8px; justify-content: center; white-space: nowrap; }
+  .start-from .start-from-card img { display: none; }
+  .start-from .start-from-all { flex-direction: row; width: auto; }
+  .start-from .start-from-close { top: 1px; height: 24px; }
 }

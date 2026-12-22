@@ -80,7 +80,7 @@ test("plans and elevations: edits the solid, adds a panel and undoes", async ({ 
   await expect(art).toBeVisible();
   await expect(art).toHaveAttribute("aria-label", /Solid of 7 cubes/);
   // The plan grid (GEO-19): a click on a square puts a cube on it, one undo step each.
-  const square = page.getByRole("button", { name: /^Cubes in row 2 from the front, column 2 from the left: \d+\. Add a cube$/ });
+  const square = page.getByRole("button", { name: /^Row 2 from the front, column 2 from the left: \d+ cubes?\. Add a cube$/ });
   await square.click();
   await square.click();
   await expect(art).toHaveAttribute("aria-label", /Solid of 9 cubes/);
@@ -124,7 +124,8 @@ test("plans and elevations: refuses to remove the last cube and keeps one size o
   await page.getByRole("button", { name: "Remove the back row" }).click();
   await page.getByRole("button", { name: "Remove the right column" }).click();
   await page.getByRole("button", { name: "Remove the right column" }).click();
-  const take = page.getByRole("button", { name: "Take a cube off row 1 from the front, column 1 from the left" });
+  await page.getByRole("button", { name: "Takes one off", exact: true }).click();
+  const take = page.getByRole("button", { name: /^Row 1 from the front, column 1 from the left: \d+ cubes?\. Take a cube off$/ });
   await take.click();
   await take.click();
   await expect(page.getByText("The solid needs at least one cube.")).toBeVisible();

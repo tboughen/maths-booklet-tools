@@ -100,7 +100,9 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
     [selected, setSelected] = useState<number | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     // Build mode (GEO-19): clicks on the 3D drawing add and remove cubes instead of choosing the panel.
-    [building, setBuilding] = useState(false);
+    [building, setBuilding] = useState(false),
+    // The plan grid's click: add a cube (the default) or take one off.
+    [taking, setTaking] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const stackRef = useMoreBelow<HTMLElement>(),
     coarse = useCoarsePointer();
@@ -239,6 +241,8 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
   }
   function setHeight(r: number, c: number, h: number) {
     if (!cubes || cubes[r][c] === h) return;
+    if (h < 0) return setMessage("That square has no cubes to take off.");
+    if (h > MAX_HEIGHT) return setMessage(`A stack can be at most ${MAX_HEIGHT} cubes high.`);
     if (h === 0 && cubeCount(d) === cubes[r][c]) return setMessage("The solid needs at least one cube.");
     patch((n) => void (n.heights![r][c] = h), `set height to ${h}`);
   }
@@ -604,7 +608,15 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                 </button>
               </div>
               {building && <p className="pt-note">Click a face of the 3D drawing to put a cube against it. Shift+click or right-click a cube to take one off its stack. Each cube is one undo step.</p>}
-              <p className="pt-note">Seen from above (the plan): each square shows how many cubes stand on it. Click a square to add a cube; − takes one off.</p>
+              <p className="pt-note">Seen from above (the plan): each square shows how many cubes stand on it. Click a square to {taking ? "take a cube off it" : "add a cube"}; Shift+click does the opposite.</p>
+              <div className="pt-row ev-plan-mode" role="group" aria-label="A click on a square">
+                <button type="button" aria-pressed={!taking} onClick={() => setTaking(false)}>
+                  Adds a cube
+                </button>
+                <button type="button" aria-pressed={taking} onClick={() => setTaking(true)}>
+                  Takes one off
+                </button>
+              </div>
               <table className="ev-heights ev-plan" aria-label="Cubes on each square, seen from above">
                 <tbody>
                   {cubes
@@ -612,26 +624,19 @@ export default function ElevationsPage({ active = true }: { active?: boolean }) 
                       <tr key={r}>
                         {row.map((h, c) => (
                           <td key={c}>
-                            <div className={`ev-cell${h ? " ev-filled" : ""}`}>
-                              <button
-                                type="button"
-                                className="ev-cell-add"
-                                aria-label={`Cubes in row ${r + 1} from the front, column ${c + 1} from the left: ${h}. Add a cube`}
-                                disabled={blocked || h >= MAX_HEIGHT}
-                                onClick={() => setHeight(r, c, h + 1)}
-                              >
-                                {h || "·"}
-                              </button>
-                              <button
-                                type="button"
-                                className="ev-cell-take"
-                                aria-label={`Take a cube off row ${r + 1} from the front, column ${c + 1} from the left`}
-                                disabled={blocked || h === 0}
-                                onClick={() => setHeight(r, c, h - 1)}
-                              >
-                                −
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              className={`ev-cell${h ? " ev-filled" : ""}`}
+                              aria-label={`Row ${r + 1} from the front, column ${c + 1} from the left: ${h} ${h === 1 ? "cube" : "cubes"}. ${taking ? "Take a cube off" : "Add a cube"}`}
+                              disabled={blocked}
+                              onClick={(ev) => setHeight(r, c, h + (taking !== ev.shiftKey ? -1 : 1))}
+                              onContextMenu={(ev) => {
+                                ev.preventDefault();
+                                setHeight(r, c, h - 1);
+                              }}
+                            >
+                              {h || "·"}
+                            </button>
                           </td>
                         ))}
                       </tr>

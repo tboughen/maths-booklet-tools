@@ -214,9 +214,9 @@ const TREES: [string, string, string[], string[], number][] = [
   ["/tools/angles", "Figure", ["What pupils see"], ["Point names", "Printing"], 2],
   ["/tools/area", "Shape", ["What pupils see"], ["Hole and shading", "Point names", "Printing"], 2],
   ["/tools/figures", "Add to the figure", ["What pupils see"], ["Shading and captions", "Printing"], 2],
-  ["/tools/solids", "Solids and lines", ["What pupils see"], ["Add to the drawing", "More options"], 3],
+  ["/tools/solids", "Solids and lines", ["What pupils see"], ["Add to the drawing", "More options"], 2],
   ["/tools/nets", "Shape", ["What pupils see"], ["Nets", "Paper"], 2],
-  ["/tools/construction", "Points", ["What pupils see"], ["On the drawing", "More options"], 3],
+  ["/tools/construction", "Points", ["What pupils see"], ["On the drawing", "More options"], 2],
   ["/tools/map", "Points", ["What pupils see"], ["Map features", "Scale", "On the map", "More options"], 3],
 ];
 
@@ -308,7 +308,8 @@ test("Plans and elevations uses the kit: one folding column, the solid and the p
   // The grid of heights stays a small grid, and a square with cubes on it stays marked.
   const grid = (await page.locator(".ev-heights").boundingBox())!;
   expect(grid.width).toBeLessThan(solid.width / 2);
-  const filled = page.locator(".ev-heights select.ev-filled").first(), empty = page.locator(".ev-heights select:not(.ev-filled)").first();
+  // Since 22 Dec 2026 each square is a button that adds a cube (GEO-19).
+  const filled = page.locator(".ev-heights button.ev-filled").first(), empty = page.locator(".ev-heights button.ev-cell:not(.ev-filled)").first();
   expect(await filled.boundingBox()).toMatchObject({ height: 32 });
   expect(await filled.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(230, 239, 255)");
   expect(await empty.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe("rgb(255, 255, 255)");
