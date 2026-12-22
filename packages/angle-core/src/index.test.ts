@@ -368,7 +368,7 @@ describe("line lengths for measuring (rule N43)", () => {
     expect(c.measureArms(accurate(70).document)[0].arms.map(Math.round)).toEqual([35, 35]);
   });
   it("notes arms too short to measure, but never on a diagram not accurately drawn", () => {
-    expect(c.warnings(accurate(120))).not.toContainEqual(expect.stringMatching(/N43/));
+    expect(c.warnings(accurate(120))).not.toContainEqual(expect.stringMatching(/protractor/));
     expect(c.warnings(accurate(70))).toContainEqual(expect.stringMatching(/^Angle x has arms of 35 mm and 35 mm: too short/));
     const sketch = accurate(70);
     sketch.document.notToScale = true;
