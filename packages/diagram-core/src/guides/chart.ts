@@ -60,8 +60,9 @@ export const chartConfig = {
       maximumSymbolsPerRow: chart.MAX_SYMBOLS,
       key: "{value: numeric string, show: show|hidden}; hidden prints an answer line in the key for pupils to complete",
       unit: "text after the key value, e.g. represents 8 pictures",
+      emptyKey: "true prints an empty Key: box for pupils (symbol and value left out); answers copies print the whole key",
       drawing:
-        "ruled table, categories left, value ÷ key symbols per row from series 0; part symbols are exact (a sector of a circle, a half is the left half; part of a square open on its right); blank value = empty row; hidden value = row left for pupils to draw; xTitle and yTitle are the column headings (both empty = no heading row)",
+        "ruled table, categories left, value ÷ key symbols per row from series 0; part symbols are exact (a sector of a circle, a half is the left half; part of a square is its closed left part; grid = a square in quarters, a quarter is one small closed square); blank value = empty row; hidden value = row left for pupils to draw; xTitle and yTitle are the column headings (both empty = no heading row)",
     },
     maximumWidthCm: 18,
     maximumAxisSteps: 40,

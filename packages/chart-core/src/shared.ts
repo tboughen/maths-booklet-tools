@@ -27,11 +27,11 @@ export type PieSettings = z.infer<typeof pieSchema>;
 export const PIE_DEFAULTS: PieSettings = { radiusMm: PIE_RADIUS.standard, labels: "name" };
 export const pieOf = (d: { pie?: PieSettings }): PieSettings => d.pie ?? PIE_DEFAULTS;
 
-/** Pictogram symbols. Parts are exact: a sector of a circle, or the left part of a square drawn
- * open on its right, as Edexcel prints them. */
-export const symbolChoices = ["circle", "square"] as const;
+/** Pictogram symbols. Parts are exact: a sector of a circle, the left part of a square (a closed
+ * rectangle), or whole small squares of a square divided 2 by 2 (a quarter is one small square). */
+export const symbolChoices = ["circle", "square", "grid"] as const;
 export type PictogramSymbol = (typeof symbolChoices)[number];
-export const symbolNames: Record<PictogramSymbol, string> = { circle: "Circle", square: "Square" };
+export const symbolNames: Record<PictogramSymbol, string> = { circle: "Circle", square: "Square", grid: "Square in quarters" };
 export const SYMBOL_MM = { minimum: 6, maximum: 14, standard: 10 } as const;
 export const MAX_SYMBOLS = 20;
 export const pictogramSchema = z
@@ -45,6 +45,9 @@ export const pictogramSchema = z
       .string()
       .max(24)
       .refine((s) => ![...s].some((c) => c.charCodeAt(0) < 32 || c === "<" || c === ">"), "Use ordinary text without markup."),
+    /** An empty key box: pupils copy only "Key:" and draw the symbol and its value themselves. Answers
+     * copies print the whole key. Absent means the key prints as `key.show` says. */
+    emptyKey: z.boolean().optional(),
   })
   .strict();
 export type PictogramSettings = z.infer<typeof pictogramSchema>;
@@ -134,7 +137,7 @@ export const markToPlot = (c: object) => void TO_PLOT.add(c);
 export const toPlot = (c: object) => TO_PLOT.has(c);
 /** A pictogram whose key value is hidden for pupils to complete. */
 export const pictogramKeyHidden = (d: { kind: string; pictogram?: PictogramSettings }) =>
-  d.kind === "pictogram" && d.pictogram?.key.show === "hidden";
+  d.kind === "pictogram" && (d.pictogram?.key.show === "hidden" || !!d.pictogram?.emptyKey);
 /** The note every single-set kind gives when other data sets exist. */
 export const singleSetNote = (name: string) =>
   `A ${name.toLowerCase()} draws only the first data set. The other data sets are kept for dual and composite bar charts.`;
