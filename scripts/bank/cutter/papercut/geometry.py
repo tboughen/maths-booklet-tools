@@ -262,7 +262,7 @@ class Paper:
                 best = None
                 for r in prow:
                     ov = min(gy1, r['bbox'][3]) - max(gy0, r['bbox'][1])
-                    if ov > 0.5 * gh and (gx := min(o[2][2], r['bbox'][2]) - max(o[2][0], r['bbox'][0])) > -30:
+                    if ov > 0.5 * gh and (min(o[2][2], r["bbox"][2]) - max(o[2][0], r["bbox"][0])) > -30:
                         best = r['id'] in U
                         if best: break
                 if best is None and gh < 40:
