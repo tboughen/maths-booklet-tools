@@ -40,8 +40,8 @@ export function savePaperDraft(draft: PaperDraft, storage: Pick<Storage, "setIte
   }
 }
 
-/** A short line about a paper for Home's "Carry on" row: "3 Sparx codes · 2 chosen questions". */
+/** A short line about a paper for Home's "Carry on" row: "3 scheme codes · 2 chosen questions". */
 export function paperSummary(draft: PaperDraft): string {
   const count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
-  return [...count(draft.codes.length, "Sparx code", "Sparx codes"), ...count(Object.keys(draft.manual).length, "chosen question", "chosen questions")].join(" · ");
+  return [...count(draft.codes.length, "scheme code", "scheme codes"), ...count(Object.keys(draft.manual).length, "chosen question", "chosen questions")].join(" · ");
 }
