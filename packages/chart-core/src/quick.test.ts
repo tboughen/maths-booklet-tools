@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { create, layout, kinds } from "./index";
-import { axisNeeds, changeKind, fittedAxis, kindEmpty, niceAxis, readTable, withTable } from "./quick";
+import { axisNeeds, changeKind, fittedAxis, kindEmpty, niceAxis, readClasses, readTable, withClasses, withTable } from "./quick";
 
 describe("exam axis", () => {
   it("chooses 1, 2 or 5 steps, at most 10, an even count, ending at or above the data", () => {
@@ -80,5 +80,36 @@ describe("changing chart type", () => {
     const back = changeKind(changeKind(scatter, "bar"), "scatter");
     expect(back.document.scatter!.points[0].x).toBe("99");
     expect(changeKind(create(), "bar").document.series[0].values[0].value).toBe("5");
+  });
+});
+
+describe("typed classes", () => {
+  it("reads exam inequalities, ranges and spreadsheet rows, and says what it left out", () => {
+    const want = [
+      { lower: "0", upper: "10", frequency: "8" },
+      { lower: "10", upper: "15", frequency: "12" },
+    ];
+    expect(readClasses("0 < t ≤ 10: 8, 10 < t ≤ 15: 12")?.classes).toEqual(want);
+    expect(readClasses("0-10 8\n10-15 12")?.classes).toEqual(want);
+    expect(readClasses("0-10, 8, 10-15, 12")?.classes).toEqual(want);
+    expect(readClasses("Time\tFrequency\n0<t≤10\t8\n10<t≤15\t12")).toEqual({ classes: want, dropped: ["Time\tFrequency"] });
+    expect(readClasses("0\t10\t8\n10\t15\t12")?.classes).toEqual(want);
+    expect(readClasses("hello")).toBeNull();
+  });
+  it("keeps pupil spaces in place and grows both axes to a nice exam scale, never shrinking them", () => {
+    let e = changeKind(create(), "histogram");
+    e = structuredClone(e);
+    e.document.grouped!.classes[1].graph = "hidden";
+    const n = withClasses(e, readClasses("0-10 8, 10-15 12, 15-30 9, 30-40 4, 40-80 20")!);
+    const g = n.document.grouped!;
+    expect(g.classes).toHaveLength(5);
+    expect(g.classes[1].graph).toBe("hidden");
+    expect(g.classes[0].graph).toBe("show");
+    expect(Number(g.xAxis.max)).toBeGreaterThanOrEqual(80);
+    // The densest class is 12 / 5 = 2.4.
+    expect(Number(g.histogram.yAxis.max)).toBeGreaterThanOrEqual(2.4);
+    expect(layout(n).issues).toEqual([]);
+    const small = withClasses(n, readClasses("0-10 1")!);
+    expect(small.document.grouped!.xAxis.max).toBe(g.xAxis.max);
   });
 });

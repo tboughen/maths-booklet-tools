@@ -27,8 +27,8 @@ Branch evidence, not production state. Findings STA-01 to STA-04; mock-ups in
 - **Definitions print as exam lines**: "ξ = {…}", "A = {…}" (`definitionLine`). Text that
   already contains "=" prints as typed; braces are added unless typed.
 - **Click a label or region** on the drawing: the shared `LabelHit` targets and the options
-  box ("What pupils see" first). Double-click toggles a pupil space; a pupil space shows a
-  pink dotted ghost on screen only.
+  box ("What pupils see" first). Double-click toggles a pupil space and closes the box (STA-19);
+  a pupil space shows a pink dotted ghost on screen only.
 - **Live text.** Region, label and definition text applies as typed; one field's typing is
   one undo step. A refused value stays in the field with its error (it is never thrown
   away), the drawing keeps its last good version, the box stays open, and Escape puts the

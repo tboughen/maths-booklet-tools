@@ -4,6 +4,7 @@
  * answer: the axis is layout, and the data is what the teacher typed.
  */
 import { addSeries, defaultFill, drawnSeries, formatNumber, groupedKind, readNumber, singleSet, validate, MAX_CATEGORIES, MAX_SERIES, type Envelope, type Kind } from "./index";
+import { MAX_CLASSES } from "./shared";
 import { plainShapes } from "./examples";
 
 /** The steps an exam axis uses: 1, 2 and 5 times a power of ten. */
@@ -185,5 +186,95 @@ export function changeKind(e: Envelope, kind: Kind): Envelope {
   // Stacked totals can reach above the axis: the axis grows to fit them (layout, never an answer).
   const need = axisNeeds(n);
   if (need && !n.document.wrongScale) n.document.axis = { ...n.document.axis, ...need };
+  return validate(n);
+}
+
+/** Grouped classes typed or pasted as text, for a histogram, frequency polygon or cumulative frequency graph. */
+export type ReadClasses = { classes: { lower: string; upper: string; frequency: string }[]; dropped: string[] };
+
+/**
+ * Reads classes as a teacher types them from a question: "0 < t ≤ 10: 8, 10 < t ≤ 15: 12", "0-10 8", "0 to 10, 8"
+ * on a line each, or spreadsheet rows (lower, upper, frequency, or a class such as "0-10" and its frequency). Each
+ * class needs its two boundaries and a frequency; a row that is not three numbers (a heading) is left out and said.
+ */
+export function readClasses(text: string): ReadClasses | null {
+  const t = text.replace(/\r/g, "").trim();
+  if (!t) return null;
+  const lines = t.split("\n").map((x) => x.trim()).filter(Boolean);
+  // One line of several classes: commas or semicolons separate them.
+  const items = lines.length === 1 ? t.split(/[;,]/).flatMap((x) => (x.trim() ? [x.trim()] : [])) : lines;
+  const classes: ReadClasses["classes"] = [],
+    dropped: string[] = [];
+  for (const item of joinPairs(items)) {
+    // "0-10" is a range, not a negative number: a minus straight after a digit separates.
+    const numbers = item.replace(/(\d)\s*[-–—]\s*(?=\d)/g, "$1 ").match(/-?\d+(?:\.\d+)?/g) ?? [];
+    if (numbers.length !== 3) {
+      dropped.push(item);
+      continue;
+    }
+    if (classes.length >= MAX_CLASSES) {
+      dropped.push(item);
+      continue;
+    }
+    const [lower, upper, frequency] = numbers;
+    classes.push({ lower, upper, frequency });
+  }
+  return classes.length ? { classes, dropped } : null;
+}
+/** "0-10, 8, 10-15, 12" on one line reads as pairs: a class and its frequency. */
+function joinPairs(items: string[]): string[] {
+  const count = (s: string) => (s.replace(/(\d)\s*[-–—]\s*(?=\d)/g, "$1 ").match(/-?\d+(?:\.\d+)?/g) ?? []).length;
+  if (items.every((x) => count(x) === 3)) return items;
+  const out: string[] = [];
+  for (let i = 0; i < items.length; i++) {
+    if (count(items[i]) === 2 && count(items[i + 1] ?? "") === 1) {
+      out.push(`${items[i]} ${items[i + 1]}`);
+      i++;
+    } else out.push(items[i]);
+  }
+  return out;
+}
+
+/**
+ * The typed classes in the chart: each class keeps what pupils see of the class in the same place (its table cell
+ * and its bar or point), so a pupil space stays one. The horizontal axis and the vertical axis grow to a nice exam
+ * scale when the classes reach past them; they never shrink. Nothing is worked out for pupils: frequency density
+ * is the axis's reach only, and the chart draws it as it always does.
+ */
+export function withClasses(e: Envelope, read: ReadClasses): Envelope {
+  const n = structuredClone(e),
+    g = n.document.grouped;
+  if (!g) return n;
+  const old = g.classes;
+  g.classes = read.classes.map((c, i) => ({
+    ...c,
+    table: old[i]?.table ?? "show",
+    graph: old[i]?.graph ?? "show",
+    frequency2: old[i]?.frequency2 ?? "",
+    graph2: old[i]?.graph2 ?? "show",
+  }));
+  const num = (s: string) => readNumber(s) ?? 0;
+  const lows = g.classes.map((c) => num(c.lower)),
+    highs = g.classes.map((c) => num(c.upper)),
+    freqs = g.classes.map((c) => num(c.frequency));
+  // A grown axis keeps its printed length within `room` mm: its steps get shorter on paper (never its type).
+  const grow = (axis: { min: string; max: string; step: string; stepMm: number }, top: number, room: number, bottom = 0) => {
+    const max = readNumber(axis.max),
+      min = readNumber(axis.min);
+    if (min !== null && bottom < min) axis.min = formatNumber(Math.min(0, bottom));
+    if (max === null || top > max) {
+      const from = readNumber(axis.min) ?? 0,
+        nice = niceAxis(top - from);
+      axis.max = formatNumber(from + nice.max);
+      axis.step = formatNumber(nice.step);
+      const steps = Math.round(nice.max / nice.step);
+      axis.stepMm = Math.max(4, Math.min(axis.stepMm, Math.floor(room / steps / 2) * 2));
+    }
+  };
+  grow(g.xAxis, Math.max(...highs), 120, Math.min(...lows));
+  const kind = n.document.kind;
+  if (kind === "histogram") grow(g.histogram.yAxis, Math.max(...g.classes.map((_, i) => freqs[i] / Math.max(highs[i] - lows[i], 1e-9))), 100);
+  if (kind === "polygon") grow(g.polygon.yAxis, Math.max(...freqs), 100);
+  if (kind === "cumulative") grow(g.cumulative.yAxis, freqs.reduce((a, b) => a + b, 0), 100);
   return validate(n);
 }

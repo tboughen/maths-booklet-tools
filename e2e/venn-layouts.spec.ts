@@ -48,6 +48,10 @@ async function confirm(page: Page) {
   const use = page.getByRole("button", { name: "Use this diagram", exact: true });
   if (await use.isVisible()) await use.click();
 }
+/** A file from outside shows its preview first: wait for it, then use it. */
+async function useFile(page: Page) {
+  await page.getByRole("button", { name: "Use this diagram", exact: true }).click();
+}
 async function download(page: Page, label: string, name: string) {
   const promise = page.waitForEvent("download");
   await clickResourceAction(page, label);
@@ -226,7 +230,7 @@ test("caption choices, nested label edits, view export and editable-file present
   await expect(page.locator('[data-region-hit="1"]')).toHaveCount(1);
   await expect(page.locator('[data-region-hit="2"]')).toHaveCount(0);
   await page.locator("input[type=file]").setInputFiles(file);
-  await confirm(page);
+  await useFile(page);
   await expect(
     page.getByRole("checkbox", { name: "Teacher copy: show answers", exact: true }),
   ).not.toBeChecked();
@@ -325,7 +329,7 @@ for (const ex of teachingExamples)
       fullPage: true,
     });
     await page.locator("input[type=file]").setInputFiles(file);
-    await confirm(page);
+    await useFile(page);
     expect(await saved(page)).toEqual(e);
   });
 

@@ -560,3 +560,31 @@ test("every chart type opens on its plain example, never empty or in an error (S
     await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
   }
 });
+
+test("a histogram's classes typed as in the question, the axes growing to fit, and a double-clicked bar for pupils (T2, STA-10)", async ({ page }) => {
+  await boot(page);
+  await chartType(page, "Histogram");
+  const box = page.getByLabel("Type or paste the classes", { exact: true });
+  await box.fill("0 < t ≤ 10: 8, 10 < t ≤ 15: 12, 15 < t ≤ 30: 9, 30 < t ≤ 40: 4");
+  await box.press("Enter");
+  const g = (await saved(page)).document.grouped;
+  expect(g.classes.map((c: { lower: string; upper: string; frequency: string }) => [c.lower, c.upper, c.frequency])).toEqual([
+    ["0", "10", "8"],
+    ["10", "15", "12"],
+    ["15", "30", "9"],
+    ["30", "40", "4"],
+  ]);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Copy image" })).toBeEnabled();
+  // The whole typing is one undo step.
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  expect((await saved(page)).document.grouped.classes).toHaveLength(5);
+  await page.getByRole("button", { name: "Redo", exact: true }).click();
+  // Double-click the last two bars for pupils to draw; What pupils see says so.
+  const hits = page.locator(".ch-hit, [data-chart-target]").or(page.getByRole("button", { name: /^Edit bar/ }));
+  await expect(hits).toHaveCount(4);
+  await hits.nth(2).dblclick();
+  await hits.nth(3).dblclick();
+  expect((await saved(page)).document.grouped.classes.map((c: { graph: string }) => c.graph)).toEqual(["show", "show", "hidden", "hidden"]);
+  await expect(page.getByText("Pupils draw some values")).toBeVisible();
+});

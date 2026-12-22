@@ -195,6 +195,10 @@ export default function VennPage({ active = true }: { active?: boolean }) {
     answerSvg = renderSvg(forView(e, "answer")),
     g = layout(displayed),
     blocked = busy || recovery !== null || draft !== null || pending !== null;
+  // The Start from strip marks a start only while the diagram is still that start (an edit or Undo moves the mark).
+  const startedAs = useRef<string | null>(null);
+  if (startId && startedAs.current === null) startedAs.current = canonical(e);
+  const startNow = startId && startedAs.current === canonical(e) ? startId : null;
   const fitted = useResourceFit(
     (g.width * 96) / 25.4,
     (g.height * 96) / 25.4,
@@ -591,6 +595,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                     applyNow(resource, stepName(`Open ${title}?`), `${title} loaded`);
                     setStatement("");
                     setStartId(null);
+                    startedAs.current = null;
                   }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
@@ -614,6 +619,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 applyNow(freshVenn(), "start again", "Started again from the example");
                 setStatement(STARTER_STATEMENT);
                 setStartId("starter");
+                    startedAs.current = null;
               }}
               resetDisabled={blocked}
               exportDisabled={exportOff}
@@ -696,7 +702,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
               }}
             />
             <StartFrom
-              current={startId}
+              current={startNow}
               disabled={blocked}
               items={[
                 { id: "starter", title: "Numbers sorted", make: freshVenn, statement: STARTER_STATEMENT },
@@ -709,6 +715,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                   applyNow(x.make(), `open ${x.title.toLowerCase()}`, `${x.title} loaded`);
                   setStatement(x.statement);
                   setStartId(x.id);
+                    startedAs.current = null;
                 },
               }))}
             />
@@ -784,7 +791,12 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                       className="vn-target"
                       style={{ left: pct(t.x, g.width), top: pct(t.y, g.height), width: pct(t.width, g.width), height: pct(t.height, g.height) }}
                       onOpen={() => chooseRegion(t.mask, t.key)}
-                      onVisibility={(v) => mode !== "shade" && setRegionVisibility(t.mask, v)}
+                      onVisibility={(v) => {
+                        if (mode === "shade") return;
+                        setRegionVisibility(t.mask, v);
+                        // STA-19: a double-click closes the box, so the next region can be double-clicked at once.
+                        if (!refused.current) closeBox();
+                      }}
                     />
                   );
                 })}
@@ -810,7 +822,10 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                       className="vn-target"
                       style={{ left: pct(t.x, g.width), top: pct(t.y, g.height), width: pct(t.width, g.width), height: pct(t.height, g.height) }}
                       onOpen={() => openBox("label", t.index, t.key)}
-                      onVisibility={(v) => setLabelVisibility(t.index, v)}
+                      onVisibility={(v) => {
+                        setLabelVisibility(t.index, v);
+                        if (!refused.current) closeBox();
+                      }}
                     />
                   );
                 })}
@@ -886,6 +901,7 @@ export default function VennPage({ active = true }: { active?: boolean }) {
                 onText={(text, reading) => {
                   setStatement(text);
                   setStartId(null);
+                    startedAs.current = null;
                   if (!reading.universe && !reading.sets.length) return null;
                   try {
                     typing.live("type-the-maths", drawStatement(e, reading), "type the maths");

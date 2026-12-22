@@ -111,7 +111,7 @@ import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTarg
 import { OptionsBox } from "../site/OptionsBox";
 import { FoldCard } from "../site/CardHelp";
 import { BarChart3, Eye, SlidersHorizontal } from "lucide-react";
-import { axisNeeds, changeKind, fittedAxis, readTable, withTable } from "../../packages/chart-core/src/quick";
+import { axisNeeds, changeKind, fittedAxis, readClasses, readTable, withClasses, withTable } from "../../packages/chart-core/src/quick";
 import { plainShapes } from "../../packages/chart-core/src/examples";
 import { StartFrom, UndoNote } from "./QuickStart";
 import { svgThumb, useUndoNote } from "./quickStartHooks";
@@ -480,6 +480,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
   const [startId, setStartId] = useState<string | null>(() => (canonical(startup.e) === canonical(fresh()) ? "dual" : null));
   const [kindsOpen, setKindsOpen] = useState(false);
   const [typedData, setTypedData] = useState("");
+  const [typedClasses, setTypedClasses] = useState("");
   /** The options box beside a clicked bar, line, sector, row or category label (change 6). */
   const [box, setBox] = useState<{ key: string; series: number; category: number; label: boolean } | null>(null);
   const [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null);
@@ -488,6 +489,10 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
     displayed = forView(e, view, true),
     g = layout(displayed),
     blocked = busy || recovery !== null || pending !== null;
+  // The Start from strip marks a start only while the diagram is still that start (an edit or Undo moves the mark).
+  const startedAs = useRef<string | null>(null);
+  if (startId && startedAs.current === null) startedAs.current = canonical(e);
+  const startNow = startId && startedAs.current === canonical(e) ? startId : null;
   const fitted = useResourceFit(
     (g.width * 96) / 25.4,
     (g.height * 96) / 25.4,
@@ -884,6 +889,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                   onUse={(resource, title) => {
                     applyNow(resource, stepName(`Open ${title}?`), `${title} loaded`);
                     setStartId(null);
+                    startedAs.current = null;
                   }}
                   onWorked={(resource) => commit(resource, "use worked version")}
                 />
@@ -906,6 +912,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               onReset={() => {
                 applyNow(fresh(), "start again", "Started again from the dual bar chart");
                 setStartId("dual");
+                    startedAs.current = null;
               }}
               resetDisabled={blocked}
               exportDisabled={exportOff}
@@ -987,7 +994,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
               }}
             />
             <StartFrom
-              current={startId}
+              current={startNow}
               disabled={blocked}
               items={["dual", "bar", "pie", "line", "pictogram", "histogram"].map((id) => {
                 const shape = plainShapes.find((x) => x.id === id)!;
@@ -998,6 +1005,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                   use: () => {
                     applyNow(shape.make(), `open ${shape.title.toLowerCase()}`, `${shape.title} loaded`);
                     setStartId(id);
+                    startedAs.current = null;
                   },
                 };
               })}
@@ -1069,7 +1077,12 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                             setBoxAnchor(anchor);
                             setSelected(`ch-value-${t.series}-${t.category}`);
                           }}
-                          onVisibility={(v) => toggleDrawn(t.series, t.category, false, v)}
+                          onVisibility={(v) => {
+                            toggleDrawn(t.series, t.category, false, v);
+                            // STA-19: a double-click closes the box, so a run of double-clicks along the bars never lands on it.
+                            setBox(null);
+                            setBoxAnchor(null);
+                          }}
                         />
                       );
                     }
@@ -1390,6 +1403,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                           commit(changeKind(e, k), kindNames[k].toLowerCase());
                           setKindsOpen(false);
                           setStartId(null);
+                    startedAs.current = null;
                         } catch (err) {
                           setMessage(err instanceof Error ? err.message : String(err));
                         }
@@ -1406,6 +1420,35 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
                   Shows the first data set. {d.series.slice(1).map((x) => x.name || "The others").join(", ")} {d.series.length === 2 ? "is" : "are"} kept for dual and composite bar charts.
                 </p>
               )}
+            {grouped && (
+              <label className="qs-type">
+                Type or paste the classes
+                <LiveField
+                  label="Type or paste the classes"
+                  multiline
+                  value={typedClasses}
+                  maxLength={2000}
+                  placeholder="0 < t ≤ 10: 8, 10 < t ≤ 15: 12 (or 0-10 8 on a line each, or paste rows)"
+                  disabled={blocked}
+                  onType={(t) => {
+                    setTypedClasses(t);
+                    const read = readClasses(t);
+                    if (!read) return t.trim() ? "Type each class with its frequency, such as 0 < t ≤ 10: 8, 10 < t ≤ 15: 12." : null;
+                    return liveTry("type-classes", (n) => void Object.assign(n, withClasses({ ...e, document: n }, read).document), "type the classes");
+                  }}
+                  onDone={endTyping}
+                />
+                {(() => {
+                  const read = readClasses(typedClasses);
+                  return read ? (
+                    <span className="qs-field-note">
+                      {read.classes.length} {read.classes.length === 1 ? "class" : "classes"}
+                      {read.dropped.length ? ` · left out: ${read.dropped.join("; ")}` : ""}. The axes grow to fit; pupil spaces stay where they were.
+                    </span>
+                  ) : null;
+                })()}
+              </label>
+            )}
             {categorical && (
             <>
               <label className="qs-type">
