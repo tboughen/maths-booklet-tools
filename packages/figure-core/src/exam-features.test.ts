@@ -206,4 +206,8 @@ describe("exam diagram features", () => {
     expect(next.document.dimensions).toBeUndefined();
     expect(next.document.segments.map((s) => s.id)).toEqual(["te1", "te2", "te3"]);
   });
+  it("refuses a regular polygon whose ids would replace existing objects", async () => {
+    const e = io.create({ spec: { points: [free("p1", 0, 0), free("q", 20, 0)], segments: [{ id: "s", a: "p1", b: "q" }] } });
+    await expect(io.revise({ envelope: e, baseHash: await c.hash(e), operations: [{ op: "add_regular", regular: { id: "p", centre: { x: 50, y: 50 }, sides: 4, r: 10 } }] })).rejects.toThrow(/would replace p1/);
+  });
 });

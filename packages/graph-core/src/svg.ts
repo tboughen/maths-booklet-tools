@@ -498,6 +498,7 @@ function contentBoxes(document: DiagramDocumentV1, metrics: ExportMetrics): Box[
     }
   }
   for (const text of document.texts ?? []) {
+    if (!pointInBounds(text.at, layout.bounds)) continue;
     const place = graphTextPlacement(text, layout);
     boxes.push(textBox(place.x, place.baseline, place.anchor, labelWidth(text.text, AXIS_LABEL_FONT_SIZE), AXIS_LABEL_FONT_SIZE));
   }
@@ -1519,7 +1520,7 @@ function boldInk(markup: string, lines: DiagramDocumentV1["lines"]): string {
 /** Free text: upright, italic or bold, with any *italic* or **bold** runs; answer-only text only
  * on the answers copy, in the answer colour. */
 function textsMarkup(document: DiagramDocumentV1, layout: SvgLayout, view: GraphView): string {
-  const texts = (document.texts ?? []).filter((t) => view === "answer" || !t.answerOnly);
+  const texts = (document.texts ?? []).filter((t) => (view === "answer" || !t.answerOnly) && pointInBounds(t.at, layout.bounds));
   if (!texts.length) return "";
   const marks = texts.map((t) => {
     const place = graphTextPlacement(t, layout);

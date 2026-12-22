@@ -195,6 +195,10 @@ function setDimension(d: core.FigureDocument, x: z.infer<typeof dimensionInput>)
 function addRegular(d: core.FigureDocument, x: z.infer<typeof regularInput>) {
   if ((x.r === undefined) === (x.side === undefined)) throw Error(`Regular polygon ${x.id} needs r (centre to corner) or side, not ${x.r === undefined ? "neither" : "both"}.`);
   const corners = core.regularCorners(x.centre, x.sides, { r: x.r, side: x.side }, x.rotate ?? 0);
+  const ids = corners.flatMap((_, k) => [`${x.id}${k + 1}`, `${x.id}e${k + 1}`]);
+  const used = new Set(Object.values(d).flatMap((v) => (Array.isArray(v) ? v.map((o: { id?: unknown }) => o?.id).filter((i) => typeof i === "string") : [])));
+  const clash = ids.filter((i) => used.has(i));
+  if (clash.length) throw Error(`Regular polygon ${x.id} would replace ${clash.join(", ")}: choose another id.`);
   corners.forEach((c, k) => setPoint(d, { id: `${x.id}${k + 1}`, place: core.free(c.x, c.y), name: x.names?.[k] ?? "" }));
   corners.forEach((_, k) => setSegment(d, { id: `${x.id}e${k + 1}`, a: `${x.id}${k + 1}`, b: `${x.id}${((k + 1) % x.sides) + 1}`, style: x.style }));
 }

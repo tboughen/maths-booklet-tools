@@ -215,7 +215,9 @@ const split = (key: string) => {
 };
 /** Every id the figure uses, so a new object never takes one already in use. */
 function nextId(d: FigureDocument, prefix: string) {
-  const used = new Set([...d.points, ...d.circles, ...d.segments, ...d.angles, ...d.fills, ...d.captions].map((x) => x.id));
+  const used = new Set(
+    [...d.points, ...d.circles, ...d.segments, ...d.angles, ...d.fills, ...d.captions, ...(d.dimensions ?? []), ...(d.arcs ?? []), ...(d.regions ?? []), ...(d.curves ?? [])].map((x) => x.id),
+  );
   for (let k = 1; ; k++) if (!used.has(`${prefix}${k}`)) return `${prefix}${k}`;
 }
 /** Removes an object and everything built on it. Returns how many other objects went with it. */
@@ -227,7 +229,16 @@ function removeWithDependents(d: FigureDocument, kind: Kind, rid: string): numbe
   d.segments = drop(d.segments, gone.segments, kind === "segment") as typeof d.segments;
   d.angles = drop(d.angles, gone.angles, kind === "angle") as typeof d.angles;
   d.fills = drop(d.fills, gone.fills, false) as typeof d.fills;
-  return gone.points.length + gone.circles.length + gone.segments.length + gone.angles.length + gone.fills.length;
+  // Dimensions, arcs, regions and curves (made through the connector) go with the points they use.
+  let extra = 0;
+  for (const k of ["dimensions", "arcs", "regions", "curves"] as const) {
+    const ids = gone[k] ?? [];
+    const list = d[k];
+    if (!list || !ids.length) continue;
+    extra += ids.length;
+    (d as Record<string, unknown>)[k] = list.filter((x) => !ids.includes(x.id));
+  }
+  return gone.points.length + gone.circles.length + gone.segments.length + gone.angles.length + gone.fills.length + extra;
 }
 
 /** A label that says something: a line with nothing typed and no answer is simply unlabelled. */

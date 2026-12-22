@@ -69,6 +69,11 @@ describe("3. name styles, free text and a caption", () => {
     expect(pupil.match(/width="[^"]+cm"/)![0]).toBe(answer.match(/width="[^"]+cm"/)![0]);
     expect(getExportMetrics(d).width).toBeGreaterThan(getExportMetrics(make({})).width);
   });
+  it("leaves out a free text placed off the grid instead of growing the artwork", () => {
+    const d = make({ texts: [{ at: { x: 100000, y: 0 }, text: "far" }] });
+    expect(getExportMetrics(d).width).toBe(getExportMetrics(make({})).width);
+    expect(renderDiagramSvg(d)).not.toContain(">far<");
+  });
   it("prints a caption under the graph and adds height for it", () => {
     const plain = getExportMetrics(make({})), d = make({ caption: "Diagram **NOT** accurately drawn" });
     const m = getExportMetrics(d);
