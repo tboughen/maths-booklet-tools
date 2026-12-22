@@ -6,6 +6,35 @@ charts, vertical line charts, pie charts, pictograms, scatter graphs, histograms
 polygons and cumulative frequency graphs. Browser editing and export need no service; the optional MCP connector adds
 `diagram_capabilities` (kind `charts`), `create_diagram` (kind `charts`) and `revise_diagram` (kind `charts`) (see below).
 
+## Campaign changes, 22 December 2026 (diagram usability campaign)
+
+Branch evidence, not production state. Findings STA-05 to STA-13, STA-17, STA-19 to STA-25.
+
+- **Every chart type opens on a plain example** (fruit, pets, rainfall…), never an empty
+  frame. "Start from" thumbnails at the top of the settings offer the common types.
+- **Settings.** "What pupils see", then one foldable card "Chart and data": the chart type
+  is one line with "Change…", which shows each type drawn with *this* data
+  (`KindThumb`). Data entry is on the first laptop screen. Fills, axes, the key and help
+  are in "More options". The permanent teacher notes and "(rule N43)" are gone; the pie
+  hidden-sector notes are merged into one.
+- **Type or paste the data.** One line ("Apple 12, Banana 7, Cherry 5"), lines, or a table
+  pasted from a spreadsheet, into the data box or straight into the grid (`readTable`,
+  `withTable` in `packages/chart-core/src/quick.ts`). A header row names the data sets and
+  axes; more than one data set on a single-set type becomes a dual bar chart. Up to 12
+  categories and 4 data sets; anything dropped is said.
+- **The axis fits the data.** While the teacher has not set the axis, it grows to a nice
+  exam scale (steps of 1, 2 or 5 × 10ⁿ, at most 10 steps; `niceAxis`). Once the teacher sets
+  the end or step, a value above it shows a chip "Extend to N" instead of switching exports
+  off; "Fit the axis to the data" in More options hands it back.
+- **Click a bar, line, sector or pictogram row** for its options box beside it: value
+  (live), What pupils see (shown or pupil space), and the angle for a pie.
+- **Live data entry.** Grid cells apply as typed; one cell's typing is one undo step;
+  Enter moves down. Invalid numbers stay visible with their error.
+- **Exports never switch off for a fixable problem**: Copy and Download use the last chart
+  that had no problem, and say so.
+- No schema change. MCP output changes only through the pie note merge and the N43 text
+  (service redeploy needed for those to reach the connector).
+
 ## Why one tool
 
 All four share a categorical horizontal axis, a numerical vertical axis from 0 with an end

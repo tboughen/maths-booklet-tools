@@ -869,7 +869,7 @@ export default function ChartsPage({ active = true }: { active?: boolean }) {
       >
         <PageHeading
           title="Statistical charts"
-          description="Make bar, dual, composite and vertical line charts and line graphs on exam-style axes, pie charts at true size, pictograms, scatter graphs, histograms, frequency polygons, cumulative frequency graphs, box plots, stem-and-leaf diagrams and time series graphs."
+          description="Every GCSE statistical chart, from bar charts and pie charts to histograms and box plots, on exam-style axes at true size."
         >
           <ResourceSaveStatus text={saveState} />
         </PageHeading>
