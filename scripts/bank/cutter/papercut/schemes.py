@@ -123,3 +123,62 @@ def cut_schemes(src, pages, outroot, pid, numbers=None):
         out.close()
     write_json(os.path.join(outroot, f'{pid}.schemes.json'), {str(n): [b[0] for b in v] for n, v in sorted(by_q.items())})
     return {n: [b[0] for b in v] for n, v in by_q.items()}
+
+
+QLABEL = re.compile(r'^(\d+)\s*(\(.*)?$')
+
+
+def cut_page_schemes(src, outroot, pid, numbers=None):
+    """A level mark schemes: every question starts with a 'Question | Scheme | Marks | AOs' header and runs,
+    notes included, until the next question's header (often mid-page, under the last notes of the question
+    before). Each page piece is cropped to its content and kept as one page of <pid>_Q<n>/scheme.pdf
+    (scheme-<i>.png). Returns {n: [source pages]}."""
+    doc = pymupdf.open(src)
+    owner, current = {}, None
+    for pi, page in enumerate(doc):
+        words = page.get_text('words')
+        text = ' '.join(w[4] for w in words)
+        if not words or ('Pearson Education Limited' in text and len(words) < 60):
+            continue  # blank page or the closing company notice
+        heads = []
+        for w in words:
+            if w[4] == 'Question' and w[0] < 120 and {'Scheme', 'Marks'} <= {x[4] for x in words if abs(x[1] - w[1]) < 4}:
+                below = sorted([x for x in words if w[3] < x[1] < w[3] + 40 and x[0] < w[2] + 20],
+                               key=lambda x: (x[1], x[0]))
+                m = QLABEL.match(below[0][4]) if below else None
+                heads.append((w[1], int(m.group(1)) if m else None))
+        cuts = [(0, current)] + heads
+        for k, (y0, n) in enumerate(cuts):
+            n = n if n is not None else current
+            y1 = cuts[k + 1][0] if k + 1 < len(cuts) else page.rect.height
+            current = n
+            if n is None:
+                continue
+            top = y0 - 6 if k else 0
+            boxes = [pymupdf.Rect(w[:4]) for w in words] + [d['rect'] for d in page.get_drawings()]
+            boxes = [b for b in boxes if b.y0 >= top and b.y1 <= y1 - 2 and b.y1 < page.rect.height - 20
+                     and b.height < page.rect.height * 0.9]
+            if not [b for b in boxes if b.height > 0]:
+                continue
+            box = pymupdf.Rect(boxes[0])
+            for b in boxes[1:]:
+                box |= b
+            if box.height < 12:
+                continue
+            owner.setdefault(n, []).append((pi, (box + (-4, -4, 4, 4)) & page.rect))
+    os.makedirs(outroot, exist_ok=True)
+    result = {}
+    for n, pieces in sorted(owner.items()):
+        if numbers is not None and n not in numbers:
+            continue
+        qdir = os.path.join(outroot, f'{pid}_Q{n}')
+        os.makedirs(qdir, exist_ok=True)
+        out = pymupdf.open()
+        for i, (pi, box) in enumerate(pieces):
+            pg = out.new_page(width=box.width, height=box.height)
+            pg.show_pdf_page(pg.rect, doc, pi, clip=box)
+            pg.get_pixmap(dpi=150).save(os.path.join(qdir, f'scheme-{i + 1}.png'))
+        out.save(os.path.join(qdir, 'scheme.pdf'), garbage=3, deflate=True)
+        result[n] = [pi + 1 for pi, _ in pieces]
+    write_json(os.path.join(outroot, f'{pid}.schemes.json'), {str(k): v for k, v in result.items()})
+    return result
