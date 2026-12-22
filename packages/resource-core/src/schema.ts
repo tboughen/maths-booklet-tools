@@ -279,6 +279,11 @@ export const cardSchema = z
   .object({
     title: text(60),
     items: itemList(itemSchema, 16, 1),
+    /**
+     * Lettered parts already used before this card: a question printed over two cards (an exam record's second page)
+     * carries on, so 2 starts this card's parts at c) instead of a). Unset starts at a).
+     */
+    firstPart: z.number().int().min(1).max(7).optional(),
     /** Starts a new labelled stage band (the next letter) above this card: stages on wider layouts. */
     stage: text(40).optional(),
     working: workingSchema.optional(),

@@ -9,7 +9,7 @@ From a set of records for a whole paper, `scripts/exam-records/records.mjs` prin
 pupil a different paper of the same difficulty, each with its own answers and mark scheme.
 
 The first paper is June 2024 Paper 1H (`1MA1_JUN_2024_1H`, 23 questions, 80 marks), built 22 Dec 2026 as the trial for
-"rebuild every bank question in the engine".
+"rebuild every bank question in the engine", followed the same day by Papers 2H and 3H (22 and 21 questions).
 
 ## Where things live
 
@@ -82,4 +82,7 @@ every SVG its own ids, because several SVGs on one HTML page otherwise share cli
 Card types MathsDock does not have yet, which the copy fakes or leaves out: short right-aligned answer lines; centred
 text; part marks printed as "(3)"; recurring-decimal dots (1H Q18 writes 0.151515... instead, so it is easier than the
 exam until dots exist); cube-root sign; axes without a grid; Venn diagrams without commas; three diagrams in a row;
-answer bars on a histogram; the first part letter on a continuation page.
+answer bars on a histogram.
+
+Added for 2H/3H (22 Dec 2026): a card's `firstPart` (parts on a continuation page carry on at c) instead of a)),
+subscripts in maths text (`h_n`, `h_{n+1}`), and `labelAt` on figures points (choose the side a point's name goes).

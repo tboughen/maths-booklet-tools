@@ -1114,7 +1114,7 @@ function readShown(): NoteKinds {
 
 /** A teacher note as printed: raised powers and maths letters in the maths serif (teacher-notes-read.ts marks them). */
 function NoteText({ note }: { note?: string }) {
-  return <>{noteTokens(note ?? "").map((t, i) => (t.kind === "sup" ? <sup key={i} className="present-note-sup">{t.text}</sup> : t.kind === "maths" ? <i key={i} className="present-note-maths">{t.text}</i> : <Fragment key={i}>{t.text}</Fragment>))}</>;
+  return <>{noteTokens(note ?? "").map((t, i) => (t.kind === "sup" ? <sup key={i} className="present-note-sup">{t.text}</sup> : t.kind === "sub" ? <sub key={i} className="present-note-sub">{t.text}</sub> : t.kind === "maths" ? <i key={i} className="present-note-maths">{t.text}</i> : <Fragment key={i}>{t.text}</Fragment>))}</>;
 }
 
 /**

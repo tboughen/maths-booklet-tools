@@ -32,6 +32,7 @@ import {
   dragTo,
   hitAnchors,
   label as makeLabel,
+  LABEL_AT,
   layout,
   LIMITS,
   MARKS,
@@ -75,6 +76,7 @@ type Kind = "point" | "circle" | "segment" | "angle";
 const MARK_NAMES: Record<Mark, string> = { none: "No mark", arc: "Arc", double: "Double arc", triple: "Triple arc", right: "Right angle" };
 const STYLE_NAMES: Record<(typeof STYLES)[number], string> = { solid: "Solid", dashed: "Dashed", dotted: "Dotted" };
 const SHOW_NAMES: Record<(typeof SHOWS)[number], string> = { none: "Nothing", dot: "Dot", cross: "Cross", tick: "Tick across its side" };
+const LABEL_AT_NAMES: Record<(typeof LABEL_AT)[number], string> = { n: "Above", ne: "Above right", e: "Right", se: "Below right", s: "Below", sw: "Below left", w: "Left", nw: "Above left" };
 const SIDE_NAMES: Record<(typeof SIDES)[number], string> = { auto: "Outside the shape", left: "Left (looking along it)", right: "Right (looking along it)" };
 const PLACE_NAMES: Record<PlaceType, string> = {
   free: "Anywhere",
@@ -657,6 +659,30 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                     {SHOW_NAMES[x]}
                   </option>
                 ))}
+              </select>,
+            )}
+            {labelled(
+              "Name side",
+              <select
+                aria-label="Name side"
+                value={p.labelAt === undefined ? "auto" : String(p.labelAt)}
+                disabled={blocked || !p.name}
+                onChange={(ev) =>
+                  patch((n) => {
+                    const q = n.points.find((x) => x.id === id)!;
+                    const v = ev.target.value;
+                    if (v === "auto") delete q.labelAt;
+                    else q.labelAt = (LABEL_AT as readonly string[]).includes(v) ? (v as (typeof LABEL_AT)[number]) : Number(v);
+                  }, "point name side")
+                }
+              >
+                <option value="auto">Auto (widest gap)</option>
+                {LABEL_AT.map((x) => (
+                  <option key={x} value={x}>
+                    {LABEL_AT_NAMES[x]}
+                  </option>
+                ))}
+                {typeof p.labelAt === "number" && <option value={String(p.labelAt)}>At {Math.round(p.labelAt)}°</option>}
               </select>,
             )}
           </div>

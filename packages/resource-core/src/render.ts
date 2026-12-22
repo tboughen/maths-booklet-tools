@@ -528,9 +528,9 @@ function leaf(item: Leaf, w: number, ctx: AnyCtx, extra: number): Frag {
 }
 
 /** A card's items laid out in a column `w` wide, without the card frame (silent starters draw their own slots). */
-export function items(list: Item[], w: number, ctx: AnyCtx, extra: number): Frag {
+export function items(list: Item[], w: number, ctx: AnyCtx, extra: number, firstPart = 0): Frag {
   const frags: Frag[] = [];
-  let part = 0;
+  let part = firstPart;
   const at0 = ctx.markAt ?? "";
   const mark = (i: number, svg: string) => (ctx.marks ? `<g data-item="${at0}${i}">${svg}</g>` : svg);
   const marked = (i: number, f: Frag): Frag => (ctx.marks ? { ...f, svg: mark(i, f.svg) } : f);
@@ -777,7 +777,7 @@ export function card(c: Card, number: number | string | null, w: number, ctx: An
   ctx.romanParts = typeof number === "string";
   let body: Frag;
   try {
-    body = items(c.items, w - pad * 2, ctx, extra);
+    body = items(c.items, w - pad * 2, ctx, extra, c.firstPart ?? 0);
   } finally {
     ctx.romanParts = roman;
   }

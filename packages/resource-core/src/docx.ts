@@ -119,6 +119,8 @@ export interface RunStyle {
   spacingMm?: number;
   /** A raised power (x^5 with maths notation): Word's own superscript, as the pages print it. */
   sup?: boolean;
+  /** A subscript (h_n with maths notation): Word's own subscript, as the pages print it. */
+  sub?: boolean;
   /** A maths letter: STIX Two Text Italic at MATHS_SCALE times the size, as the pages print it. */
   maths?: boolean;
 }
@@ -132,6 +134,7 @@ function rPr(o: RunStyle): string {
   const answer = o.color?.toLowerCase() === ANSWER_INK;
   if (answer) p.push("<w:b/><w:bCs/>");
   if (o.sup) p.push(`<w:vertAlign w:val="superscript"/>`);
+  else if (o.sub) p.push(`<w:vertAlign w:val="subscript"/>`);
   if (o.spacingMm) p.push(`<w:spacing w:val="${Math.round(o.spacingMm * 56.693)}"/>`);
   const base = answer ? (o.sizeMm ?? S.body) * ANSWER_SCALE : o.sizeMm;
   const size = o.maths ? (base ?? S.body) * MATHS_SCALE : base;
@@ -178,7 +181,7 @@ export const runs = (source: string, o: RunStyle = {}, base: Run["style"] = "reg
 export const titleWordRuns = (source: string, o: RunStyle, maths: boolean) => wordRuns(titleRuns(source, maths), o, false);
 const wordRuns = (parsed: Run[], o: RunStyle, display: boolean) =>
   parsed
-    .map((r) => (r.frac ? fraction(r.frac, o, display, r.style === "bold") : run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: o.italic || r.style === "italic", maths: r.style === "maths", sup: r.sup })))
+    .map((r) => (r.frac ? fraction(r.frac, o, display, r.style === "bold") : run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: o.italic || r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub })))
     .join("");
 /**
  * Runs that fill a paragraph on their own (an answer-line cell, a table cell). When they are only
@@ -206,7 +209,7 @@ function mathRuns(source: string, o: RunStyle, boxed: boolean): string {
     .map((r) =>
       r.frac
         ? fraction(r.frac, o, false, r.style === "bold").replace(/^<m:oMath>|<\/m:oMath>$/g, "")
-        : `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ ...o, bold: o.bold || r.style === "bold", italic: r.style === "italic", maths: r.style === "maths", sup: r.sup })}<m:t xml:space="preserve">${x(r.text)}</m:t></m:r>`,
+        : `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ ...o, bold: o.bold || r.style === "bold", italic: r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub })}<m:t xml:space="preserve">${x(r.text)}</m:t></m:r>`,
     )
     .join("");
   return `<m:oMath>${boxed ? `<m:borderBox><m:e>${inner}</m:e></m:borderBox>` : inner}</m:oMath>`;
@@ -696,9 +699,9 @@ function leaf(item: Leaf, w: number, indent: number, ctx: WordCtx, extra: number
 }
 
 /** A card's items as Word blocks, `w` wide (silent starters place them in their own slot cells). */
-export function items(list: Item[], w: number, indent: number, ctx: WordCtx, extra: number): Block[] {
+export function items(list: Item[], w: number, indent: number, ctx: WordCtx, extra: number, firstPart = 0): Block[] {
   const blocks: Block[] = [];
-  let part = 0;
+  let part = firstPart;
   for (let i = 0; i < list.length; i++) {
     const it = list[i];
     if (it.type === "answerLine" && it.inline) {
@@ -817,7 +820,7 @@ export function cardCell(c: Card, number: number | string | null, w: number, ctx
   ctx.romanParts = typeof number === "string";
   let body: string;
   try {
-    body = gap(pad - rule.width) + stack([titleRow, ...items(c.items, inner, 0, ctx, extra)], S.itemGap) + endGap(pad - rule.width);
+    body = gap(pad - rule.width) + stack([titleRow, ...items(c.items, inner, 0, ctx, extra, c.firstPart ?? 0)], S.itemGap) + endGap(pad - rule.width);
   } finally {
     ctx.romanParts = roman;
   }

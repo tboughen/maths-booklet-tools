@@ -374,4 +374,73 @@ describe("geometry figure connector adapter", () => {
       expect(r.document.points.find((p) => p.id === "x")!.show).toBe("tick");
     });
   });
+
+  describe("chosen side for a point's name (labelAt)", () => {
+    // A centre O with a dot and a radius to the right: automatically its name goes opposite the radius (left).
+    const centre = (labelAt?: c.Point["labelAt"]) => {
+      const e = c.blank();
+      e.document.circles = [{ id: "c", centre: "o", r: 30, style: "solid" }];
+      e.document.points.push(c.point("a", c.on("c", 0), "A"));
+      e.document.segments = [c.segment("oa", "o", "a")];
+      if (labelAt !== undefined) e.document.points[0].labelAt = labelAt;
+      return c.validate(e);
+    };
+    const nameAt = (e: c.Envelope, pid: string) => {
+      const l = c.layout(e);
+      return { at: l.geometry.points.get(pid)!, centre: l.names.find((n) => n.id === pid)!.centre, issues: l.issues };
+    };
+
+    it("maps compass sides to degrees anticlockwise from the right", () => {
+      expect(c.LABEL_AT.map(c.labelAtDeg)).toEqual([90, 45, 0, 315, 270, 225, 180, 135]);
+      expect(c.labelAtDeg(200)).toBe(200);
+    });
+
+    it("leaves today's automatic placement when absent, and puts the name on the chosen side when set", () => {
+      const auto = nameAt(centre(), "o");
+      expect(auto.centre.x).toBeLessThan(auto.at.x);
+      expect(Math.abs(auto.centre.y - auto.at.y)).toBeLessThan(Math.abs(auto.centre.x - auto.at.x));
+      const sw = nameAt(centre("sw"), "o");
+      expect(sw.centre.x).toBeLessThan(sw.at.x - 1);
+      expect(sw.centre.y).toBeLessThan(sw.at.y - 1);
+      expect(sw.issues).toEqual([]);
+      const up = nameAt(centre(90), "o");
+      expect(up.centre.y).toBeGreaterThan(up.at.y + 1);
+      expect(Math.abs(up.centre.x - up.at.x)).toBeLessThan(Math.abs(up.centre.y - up.at.y));
+    });
+
+    it("labels an inner shape's vertex inside it, away from the outer shape", () => {
+      // A vertex P of an inner square sits near A on an outer one; automatically P's name goes outwards towards A.
+      const e = c.blank();
+      const d = e.document;
+      d.points = [c.point("a", c.free(20, 20), "A"), c.point("b", c.free(-20, 20), "B"), c.point("c", c.free(-20, -20), "C"), c.point("e", c.free(20, -20), "D")];
+      d.points.push(c.point("p", c.free(14, 14), "P"), c.point("q", c.free(-14, 14), "Q"), c.point("r", c.free(-14, -14), "R"), c.point("s", c.free(14, -14), "S"));
+      d.segments = ["ab", "bc", "ce", "ea", "pq", "qr", "rs", "sp"].map((k) => c.segment(k, k[0], k[1]));
+      const auto = nameAt(c.validate(structuredClone(e)), "p");
+      expect(auto.centre.x).toBeGreaterThan(auto.at.x);
+      d.points.find((x) => x.id === "p")!.labelAt = "sw";
+      const inside = nameAt(c.validate(e), "p");
+      expect(inside.centre.x).toBeLessThan(inside.at.x);
+      expect(inside.centre.y).toBeLessThan(inside.at.y);
+    });
+
+    it("saves only a chosen side: auto is never saved, files without it load unchanged, bad values are refused", () => {
+      const plain = centre();
+      expect("labelAt" in plain.document.points[0]).toBe(false);
+      expect(c.canonical(plain)).not.toContain("labelAt");
+      expect(centre("auto" as never).document.points[0].labelAt).toBeUndefined();
+      expect(c.canonical(centre("auto" as never))).not.toContain("labelAt");
+      expect(c.parseFile(c.canonical(centre("sw"))).document.points[0].labelAt).toBe("sw");
+      expect(() => centre("up" as never)).toThrow();
+      expect(() => centre(400)).toThrow();
+    });
+
+    it("sets and clears it through the connector, keeping it on other point edits", async () => {
+      const e = io.create({ spec: { points: [{ id: "o", place: c.free(0, 0), name: "O", show: "dot", labelAt: "sw" }] } });
+      expect(e.document.points[0].labelAt).toBe("sw");
+      const kept = await io.revise({ envelope: e, baseHash: await c.hash(e), operations: [{ op: "set_point", point: { id: "o", name: "O" } }] });
+      expect(kept.document.points[0].labelAt).toBe("sw");
+      const cleared = await io.revise({ envelope: kept, baseHash: await c.hash(kept), operations: [{ op: "set_point", point: { id: "o", labelAt: "auto" } }] });
+      expect("labelAt" in cleared.document.points[0]).toBe(false);
+    });
+  });
 });

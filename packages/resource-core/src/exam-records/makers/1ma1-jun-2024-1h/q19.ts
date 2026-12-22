@@ -1,5 +1,5 @@
 /**
- * June 2024 1H Q19: a triangle ABD with C on BD; ABC and DAB are similar isosceles triangles (AB = AC, AD = BD).
+ * June 2024 1H Q19: a triangle ABD with C on BD; the two isosceles triangles ABC (AB = AC) and DAB (AD = BD) are similar.
  * Given BC : CD as a ratio, find AB : AD.
  * Method: AB/BC = BD/AB, so AB² = BC × BD and AB : AD = √BC : √BD.
  * Difficulty kept: BC : CD is given in its simplest form, BC and BD = BC + CD are both square numbers (BC 4, 9 or 16,

@@ -332,4 +332,5 @@
 .present-exit-ask div { display: flex; flex-wrap: wrap; gap: 6px; }
 /* Teacher notes as printed (Tim, 16 Dec 2026): a raised power and a maths letter in the exam paper's serif italic. */
 .present-note-sup { font-size: 0.7em; line-height: 0; vertical-align: 0.36em; }
+.present-note-sub { font-size: 0.7em; line-height: 0; vertical-align: -0.2em; }
 .present-note-maths { font-family: "STIX Two Text", serif; font-style: italic; font-size: 1.15em; line-height: 0; }

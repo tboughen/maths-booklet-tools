@@ -17,6 +17,8 @@ export const figuresConfig = {
       foot: "{type:'foot', from, a, b}: foot of the perpendicular from a point to line ab",
     },
     pointShows: core.SHOWS,
+    pointLabelAt:
+      "Optional labelAt on a point fixes the side its name prints on: 'n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw' (n is up the page) or a number of degrees anticlockwise from the right (0 to 360). Left out (or 'auto' on a revision, which clears it) the name goes in the widest gap between the lines at the point. Use it when the automatic side is ambiguous, e.g. an inner shape's vertex names inside that shape, or a centre O at 'sw' of its dot.",
     lineStyles: core.STYLES,
     labelStates: core.STATES,
     marks: core.MARKS,
@@ -30,7 +32,7 @@ export const figuresConfig = {
   },
   createDescription:
     'Geometry figures in Edexcel style, "Diagram NOT accurately drawn" by default: named points, circles, chords, tangents, straight lines, side lengths and marked angles. Use for circle theorems, similar and congruent shapes, parallel lines in triangles and geometric proofs. spec: {example?|points, circles?, segments?, angles?, fills?, captions?, settings?}. ' +
-    "points: [{id, place, name?:'A', show?:'dot'|'cross'}]; ids are short lower case (a, b2, o). Place each point exactly by its geometry (placeTypes in diagram_capabilities) so the figure stays true when points move: points on a circle 'on', a tangent's ends 'tangent', the external point of two tangents 'tangents', chords crossing 'meet', a point on a side 'along', a midpoint or a point dividing a side 'ratio'. A circle's centre is a 'free' point, usually with show:'dot' and name 'O'. " +
+    "points: [{id, place, name?:'A', show?:'dot'|'cross', labelAt?:'sw'|degrees}]; labelAt fixes the side of the name (otherwise the widest gap). ids are short lower case (a, b2, o). Place each point exactly by its geometry (placeTypes in diagram_capabilities) so the figure stays true when points move: points on a circle 'on', a tangent's ends 'tangent', the external point of two tangents 'tangents', chords crossing 'meet', a point on a side 'along', a midpoint or a point dividing a side 'ratio'. A circle's centre is a 'free' point, usually with show:'dot' and name 'O'. " +
     "circles: [{id, centre, r}] (mm). segments: [{id, a, b, label?, style?:'dashed', extend?:[mm past a, mm past b], ticks?:1-3 (equal sides), arrows?:1-3 (parallel, pointing a to b), direction?:'ab'|'ba' (mid-side vector arrow), vector?:true (bold vector letters), side?}]; show:'tick' marks a point on a side. Draw only lines the paper's diagram draws. label {text:'9 cm'} is a given length (state value); {text:'x'} a letter; no text a blank; give answer only if the user asks. " +
     "angles: [{id, at, from, to, label?, mark?}] the angle at vertex at, sweeping ANTICLOCKWISE from the arm towards from to the arm towards to (swap from and to for the other side). label {text:'62'} prints 62°; a letter {text:'x'} prints x°. mark arc (default), double, triple (matching angles in similar shapes), right, none. " +
     "fills: [{id, points:[...]}] grey regions. captions: [{id, x, y, text:'Triangle A', bold?}] (mm, the text's centre). Two separate shapes (similar pairs) are just points set side by side. Never calculate or fill answers unless asked. outputView pupil (default) or answer.",

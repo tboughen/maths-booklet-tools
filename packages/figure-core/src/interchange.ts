@@ -21,6 +21,8 @@ const pointInput = z
     place: core.placeSchema.optional(),
     name: z.string().max(3).optional(),
     show: z.enum(core.SHOWS).optional(),
+    /** The side for the name: n, ne, e, se, s, sw, w, nw (n is up) or degrees anticlockwise from the right; auto clears it. */
+    labelAt: z.union([z.enum([...core.LABEL_AT, "auto"]), z.number().finite().min(0).max(360)]).optional(),
   })
   .strict();
 const circleInput = z.object({ id, centre: id.optional(), r: z.number().finite().min(5).max(90).optional(), style: z.enum(core.STYLES).optional() }).strict();
@@ -57,7 +59,7 @@ export const specSchema = z
   .object({
     example: z.enum(exampleIds).optional().describe("A starting figure redrawn from a Question Bank question; revise the result to change it."),
     worked: z.boolean().optional().describe("With example: also save the mark scheme's answers, printed only on the answers copy."),
-    points: z.array(pointInput).max(core.LIMITS.points).optional().describe("The points: each {id, place, name?, show?}. Every other object refers to points by id."),
+    points: z.array(pointInput).max(core.LIMITS.points).optional().describe("The points: each {id, place, name?, show?, labelAt?}. labelAt fixes the side the name prints on (n, ne, e, se, s, sw, w, nw, or degrees anticlockwise from the right); left out, it goes in the widest gap. Every other object refers to points by id."),
     circles: z.array(circleInput).max(core.LIMITS.circles).optional().describe("Circles: {id, centre (a point id), r in mm, style?}."),
     segments: z.array(segmentInput).max(core.LIMITS.segments).optional().describe("Straight lines between two points, with optional extension, ticks, parallel arrows, a vector arrow and a length or vector label."),
     angles: z.array(angleInput).max(core.LIMITS.angles).optional().describe("Marked angles: vertex at, sweeping anticlockwise from the arm to from to the arm to to."),
@@ -106,7 +108,12 @@ function upsert<T extends { id: string }>(list: T[], item: { id: string }, make:
   else list.push(make(undefined));
 }
 function setPoint(d: core.FigureDocument, p: z.infer<typeof pointInput>) {
-  upsert(d.points, p, (b) => ({ id: p.id, place: p.place ?? need(b?.place, `point (${p.id}: place)`), name: p.name ?? b?.name ?? "", show: p.show ?? b?.show ?? "none" }));
+  upsert(d.points, p, (b) => {
+    const out: core.Point = { id: p.id, place: p.place ?? need(b?.place, `point (${p.id}: place)`), name: p.name ?? b?.name ?? "", show: p.show ?? b?.show ?? "none" };
+    const at = p.labelAt === undefined ? b?.labelAt : p.labelAt === "auto" ? undefined : typeof p.labelAt === "number" ? p.labelAt % 360 : p.labelAt;
+    if (at !== undefined) out.labelAt = at;
+    return out;
+  });
 }
 function setCircle(d: core.FigureDocument, c: z.infer<typeof circleInput>) {
   upsert(d.circles, c, (b) => ({ id: c.id, centre: c.centre ?? need(b?.centre, `circle (${c.id}: centre)`), r: c.r ?? need(b?.r, `circle (${c.id}: r)`), style: c.style ?? b?.style ?? "solid" }));

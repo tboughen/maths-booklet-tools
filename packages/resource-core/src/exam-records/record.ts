@@ -137,6 +137,7 @@ export function pinnedProblems<V>(maker: ExamMaker<V>, record: ExamRecord): stri
   }
   for (const label of Object.keys(answers)) if (!record.parts.some((p) => p.label === label)) out.push(`The maker answers a part "${label}" the record does not have.`);
   if (record.parts.reduce((s, p) => s + p.marks, 0) !== record.marks) out.push("The parts' marks do not add up to the question's marks.");
+  for (const line of record.scheme) if (!record.parts.some((p) => p.label === line.part)) out.push(`A mark scheme line names part "${line.part}", which the record does not have.`);
   try { recordCards(maker, record, v); } catch (e) { out.push(`The copy's card is not valid: ${e instanceof Error ? e.message : String(e)}`); }
   try { recordScheme(maker, record, v); } catch (e) { out.push(`The copy's mark scheme cannot be filled: ${e instanceof Error ? e.message : String(e)}`); }
   return out;

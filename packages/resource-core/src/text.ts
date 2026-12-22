@@ -8,9 +8,10 @@ const MATHS_ATTR = ` font-family="'${MATHS_FONT}'" font-style="italic"`;
  * A run of text in one style. Markup: **bold** and *italic*; everything else prints as typed.
  * With maths notation on (a worksheet's `notation: "maths"`), {3/4} is a stacked fraction: a run
  * whose `frac` holds the numerator and denominator, printed one above the other; and a power
- * x^5, x^-2, x^n or x^{2n} is a raised run (`sup`), printed smaller above the baseline.
+ * x^5, x^-2, x^n or x^{2n} is a raised run (`sup`), printed smaller above the baseline; and a subscript
+ * h_n, x_1 or h_{n+1} on a single letter is a lowered run (`sub`), printed smaller below it.
  */
-export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean };
+export type Run = { text: string; style: FontStyle; frac?: { num: string; den: string; vector?: true }; sup?: boolean; sub?: boolean };
 export type Line = Run[];
 
 /** Stacked fractions: digits at this share of the body size, with this much side padding (mm). */
@@ -42,20 +43,52 @@ export const SUP_SCALE = 0.7;
 export const SUP_RAISE = 0.36;
 /** A power with maths notation on: ^5, ^-2, ^n, or a braced one such as ^{2n} or ^{-1}. */
 const POWER = /\^(?:\{([^{}]{1,8})\}|([−-]?\d{1,3}(?!\d)|[−-]?[a-z](?![a-z])))/g;
-/** Splits each plain run at its powers: the power becomes a raised run in the same style. */
+/** A subscript prints at a raised power's size, its baseline this share of the text size down. */
+export const SUB_DROP = 0.2;
+/**
+ * A subscript with maths notation on: _n, _1, _12, or a braced one such as _{n+1}. It counts only straight after a single
+ * letter (h_n, x_1, u_{n−1}, *h*_*n*, 0.45h_n), never inside a word, so snake_case words (total_score, x_axis, file_2)
+ * print as typed.
+ */
+const SCRIPT = new RegExp(`${POWER.source}|_(?:\\{([^{}]{1,8})\\}|(\\d{1,2}(?!\\d)|[a-z](?![a-z])))`, "g");
+/**
+ * A lone letter at the end of a run's text: no letter or underscore before it, though a number may be (0.45h_n, 2x_1), as
+ * long as that number does not follow a letter (h2o_x stays as typed).
+ */
+const LONE_BASE = /(?<![A-Za-z_][\d.]*)[A-Za-z]$/;
+/** A subscript's typeset letters on a lone (or typeset) letter: x_*n*, *h*_{*n*+1}. */
+const SUB_BASE_ITALIC = /((?<![A-Za-z_][\d.]*)\*[A-Za-z]\*|(?<![A-Za-z_][\d.]*)[A-Za-z])_\*([a-z])\*/g;
+const SUB_BASE_BRACED = /((?<![A-Za-z_][\d.]*)\*[A-Za-z]\*|(?<![A-Za-z_][\d.]*)[A-Za-z])_\{([^{}]{1,16})\}/g;
+/** Splits each plain run at its powers and subscripts: each becomes a raised or lowered run in the same style. */
 function powerRuns(runs: Run[]): Run[] {
   const out: Run[] = [];
   for (const r of runs) {
-    if (r.frac || !r.text.includes("^")) {
+    if (r.frac || !/[\^_]/.test(r.text)) {
       out.push(r);
       continue;
     }
     let at = 0;
-    for (const m of r.text.matchAll(POWER)) {
-      if (m.index > at) out.push({ text: r.text.slice(at, m.index), style: r.style });
-      // Letters in a power print in italic, as maths letters do; digits and signs stay upright.
-      for (const piece of (m[1] ?? m[2]).replace(/-/g, "−").match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [])
-        out.push({ text: piece, style: /[A-Za-z]/.test(piece) ? "maths" : r.style, sup: true });
+    for (const m of r.text.matchAll(SCRIPT)) {
+      const sub = m[0][0] === "_";
+      let before = r.text.slice(at, m.index);
+      if (sub) {
+        // The base is a lone letter just before the underscore in this run, or a typeset letter (*h*) that is the run before.
+        const prev = out[out.length - 1];
+        const inText = LONE_BASE.test(r.text.slice(0, m.index));
+        const typesetBase = m.index === 0 && !!prev && !prev.frac && !prev.sup && !prev.sub && (prev.style === "italic" || prev.style === "maths") && /^[A-Za-z]$/.test(prev.text);
+        if (!inText && !typesetBase) continue;
+        if (inText) {
+          // The base letter prints as a maths letter, as a typeset letter does.
+          if (before.length > 1) out.push({ text: before.slice(0, -1), style: r.style });
+          out.push({ text: before.slice(-1), style: r.style === "bold" ? "bold" : "maths" });
+          before = "";
+        }
+      }
+      if (before) out.push({ text: before, style: r.style });
+      // Letters in a power or subscript print in italic, as maths letters do; digits and signs stay upright.
+      const script = sub ? m[3] ?? m[4] : m[1] ?? m[2];
+      for (const piece of script.replace(/-/g, "−").match(/[A-Za-z]+|[^A-Za-z]+/g) ?? [])
+        out.push({ text: piece, style: /[A-Za-z]/.test(piece) ? "maths" : r.style, ...(sub ? { sub: true } : { sup: true }) });
       at = m.index + m[0].length;
     }
     if (at < r.text.length) out.push({ text: r.text.slice(at), style: r.style });
@@ -157,6 +190,8 @@ export function parseRuns(source: string, base: FontStyle = "regular", maths = f
   // Straight before a letter or digit (a title's untypeset x²y) the glyph stays: ^2y would not read as a power.
   source = source.replace(/([²³])(?![A-Za-z\d])/g, (c) => (c === "²" ? "^2" : "^3"));
   source = source.replace(/\^\*([a-z])\*/g, "^$1").replace(/\^\{([^{}]{1,16})\}/g, (_, p: string) => `^{${p.replace(/\*/g, "")}}`);
+  // A subscript's letters too (*h*_*n*, *h*_{*n*+1}): only after a letter, so a word's underscore is left alone.
+  source = source.replace(SUB_BASE_ITALIC, "$1_$2").replace(SUB_BASE_BRACED, (_, b: string, p: string) => `${b}_{${p.replace(/\*/g, "")}}`);
   const runs: Run[] = [];
   let at = 0;
   for (const m of source.matchAll(BOLD_PAIR)) {
@@ -223,7 +258,7 @@ const fracPartWidth = (s: string, size: number, bold = false) =>
  * LibreOffice set equations with their own spacing: the layout must never under-measure a line.
  */
 export const runWidth = (r: Run, size: number) =>
-  r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup ? SUP_SCALE : 1);
+  r.frac ? (Math.max(fracPartWidth(r.frac.num, size, r.style === "bold"), fracPartWidth(r.frac.den, size, r.style === "bold")) / FRAC_SCALE) + 2 * FRAC_PAD + (r.frac.vector ? 2 * vectorBracket(size) : 0) : textWidth(r.text, r.style, size) * (r.sup || r.sub ? SUP_SCALE : 1);
 /** A column vector's bracket room at this text size (mm). */
 const vectorBracket = (size: number) => VECTOR_BRACKET * (size / (11 * (25.4 / 72)));
 export const lineWidth = (l: Line, size: number) => l.reduce((w, r) => w + runWidth(r, size), 0);
@@ -248,7 +283,7 @@ export function wrap(source: string, size: number, width: number, base: FontStyl
       if (part === " ") {
         if (words[words.length - 1].length) { words.push([]); gaps.push(1); }
         else gaps[gaps.length - 1]++;
-      } else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}) });
+      } else if (part) words[words.length - 1].push({ text: part, style: run.style, ...(run.sup ? { sup: true } : {}), ...(run.sub ? { sub: true } : {}) });
     }
   }
   const lines: Line[] = [];
@@ -301,16 +336,17 @@ export function textSvg(line: Line, x: number, y: number, size: number, fill: st
 
 function plainTextSvg(line: Line, x: number, y: number, size: number, fill: string, anchor: "start" | "middle" | "end" = "start"): string {
   if (hasFraction(line)) return fractionLineSvg(line, x, y, size, fill, anchor);
-  // A raised power is a smaller tspan moved up by dy; the next run moves back down to the baseline.
-  let raised = false;
+  // A raised power is a smaller tspan moved up by dy, a subscript one moved down; the next run moves back to the baseline.
+  let shift = 0;
   const spans = line
     .map((r) => {
       let attr = r.style === "bold" ? ' font-weight="600"' : r.style === "italic" ? ' font-style="italic"' : r.style === "maths" ? MATHS_ATTR : "";
-      const scale = (r.sup ? SUP_SCALE : 1) * (r.style === "maths" ? MATHS_SCALE : 1);
+      const scale = (r.sup || r.sub ? SUP_SCALE : 1) * (r.style === "maths" ? MATHS_SCALE : 1);
       if (scale !== 1) attr += ` font-size="${n(size * scale)}"`;
-      if (r.sup) attr += raised ? "" : ` dy="${n(-size * SUP_RAISE)}"`;
-      else if (raised) attr += ` dy="${n(size * SUP_RAISE)}"`;
-      raised = !!r.sup;
+      // shift: how far the baseline is above the line's own (a power up, a subscript down).
+      const target = r.sup ? SUP_RAISE : r.sub ? -SUB_DROP : 0;
+      if (target !== shift) attr += ` dy="${n((shift - target) * size)}"`;
+      shift = target;
       return attr ? `<tspan${attr}>${esc(r.text)}</tspan>` : esc(r.text);
     })
     .join("");
