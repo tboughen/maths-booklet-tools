@@ -7,9 +7,50 @@
 > mean the same mode. Don't bring the word Display back into the interface (the Calculator display tool is unrelated).
 
 Live tools are for working in front of a class, not for printing: a net that folds up off the board, a
-straight-line graph that grows from its table. The page is `/live-tools` (`src/live/`). It is not a home card or a top-bar link: the home cards and the bar
-stay as they are (Tim), and a ninth link made the bar overflow at 1366 × 768. Lessons open it, or type the address. A lesson opens the
-same tool set up for its question, over the booklet in Present.
+straight-line graph that grows from its table. The page is `/live-tools` (`src/live/`), one of the four hubs on Home
+and in the top bar (Tim, 5 Dec 2026), with Teaching and Games and quizzes headings. A lesson opens the same tool set up
+for its question, over the booklet in Present.
+
+## What Live tools are for (Tim, 20 Dec 2026)
+
+Tim agreed this standard, with all its recommendations, on 20 Dec 2026 (spec:
+https://claude.ai/artifact/RucHPBB7dPTjzf5K3Jnv7q). Every new tool is checked against it before it is built.
+
+A Live tool shows maths **changing**, in front of the class, one step at a time, with the teacher deciding what
+appears next. Its three jobs, most important first:
+
+1. **Explain**: make a relationship visible (gradient and steepness, coefficients and the curve, nets and solids,
+   trials and probability).
+2. **Predict, then check**: the class commits to an answer on whiteboards, then the teacher steps or slides to test it.
+3. **Settle a disagreement**: "Is it a net?" "Is the dice fair?" The tool behaves like the real thing.
+
+They are not for printing, pupils' independent practice, homework or drawing a worksheet diagram. Pupils don't use
+their own devices: the teacher drives the board by touch, mouse or a clicker.
+
+**In a lesson** a Live tool is a 2 to 8 minute moment, opened from the blue chip on a booklet question and closed with
+`Back to page n`. A lesson has 0 to 2 chips, only where movement teaches. The moments it serves:
+
+| Moment | Where in the booklet | Example |
+| --- | --- | --- |
+| Hook and predict | Start of a stage, before the Worked example | "What happens to the line if c is negative?" |
+| Explain the why | Beside the Worked example (I do) | Fold the GM2.07 net while pupils watch |
+| What if | After Our turn (We do) | Make a negative in the quadratic |
+| Settle it | After Your turn, or on a mistake card | "Is net D a net?" "Is it fair?" |
+
+### Which home? Ask in this order
+
+1. Does it only replay a booklet worked example or whiteboard question exactly as printed? **Model board**
+   (docs/tools/PRESENT-BOOKLETS.md).
+2. Is it a blank surface for the teacher's pen? **Present maths object** (a grid on the pen rail's Maths button).
+3. Is the finished picture what matters, at true size, for paper? **Diagram builder.**
+4. Is the change, or the order things appear in, what teaches? **Live tool.**
+5. Is it a whole-lesson game with teams and a score? **Live tools, Games and quizzes** (below).
+
+The Diagram builder makes a thing (a picture to print, true size is the product). A Live tool makes an event (a
+sequence the class watches, scaled to the screen). They share code rather than copy it: a Live tool draws with the same
+`packages/*-core` renderers, uses the Model board's frame, buttons and keys, and opens inside Present with its pen.
+Live tools never print. A tool with a matching diagram family hands over to it instead ("Open as diagram", later): the
+`diagram` field in `src/live/liveToolInfo.ts` names it.
 
 ## Rules every live tool follows (Tim, 5 Dec 2026)
 
@@ -27,6 +68,78 @@ same tool set up for its question, over the booklet in Present.
    line, the gradient triangle and the equation appear only when the teacher asks, one value per click.
 7. **Live tool colour is bright blue `#0a72c9`.** Purple means feedback.
 8. **Every tool is checked by Tim by hand before it is linked from lessons.** He has preferences.
+
+Rules 4 and 5 are the nets' own version of "behave like the real thing"; every tool states its own (relative
+frequency: seeded trials that land like a real dice). Rule 7's colours on the board: run blue, rise green, equation and
+answers red.
+
+## More rules (Tim, 20 Dec 2026)
+
+9. **One idea per tool, one tool per topic.** A tool shows one relationship. A new question type in the same topic is
+   an option in Set up (two graphs crossing is an option on the graph tools), not a new tool.
+10. **At most three controls in Set up** beyond the table's range and Fit (sliders or one picker). More means two
+    tools. The predict question box is the board's own and doesn't count. Relative frequency (18 Dec) predates this
+    rule and has more; it is trimmed only if Tim's hand check finds Set up crowded.
+11. **Everything is a step.** Each step shows one thing; `Step back` undoes exactly one; the clicker keys step it.
+12. **The address is the setup.** Set up only changes plain named values in the address (`m=2&c=1`), so a question
+    engine family can link to the tool set up for its question. Missing or broken values fall back to the tool's
+    starting setup, never an error.
+13. **Same address and step, same picture.** Randomness is seeded from the address, so a saved view, Step back and the
+    class's ink always line up.
+14. **Ink stays on the maths.** The tool is laid out at a fixed size for its setup and scaled to its card.
+15. **A revealed result may be labelled; nothing else may.** "Turning point: (1, −4)" in red at its step is the answer,
+    so it is allowed. "Watch how the curve moves" is an instruction, so it never appears. The teacher's predict question
+    shows only when tapped.
+16. **The school's maths rules apply on the board too**: stacked fractions, unsimplified probabilities (N15), digits
+    move and the point stays (N54), exact values and the scheme's vocabulary.
+
+Practical limits: it fits a 1366 × 768 laptop with the printed question beside it and a 1920 × 1080 board, touch
+targets are at least 44 px, it works with no MCP or network, and its code loads only when the page or a chip opens it.
+
+**When to build one:** only when a booklet question in a unit taught within about four weeks will link it. Ideas wait
+in a list until then.
+
+## Build contract
+
+Every Teaching tool is one folder in `src/live/<id>/`, and the board (`LiveBoard.tsx`), Home, the top bar and Present
+never name a tool (the Live tools page names only the two games, which have screens of their own):
+
+- **`src/live/liveToolList.ts`** lists every tool once: id, group (`teaching` or `games`), name and short line. It
+  imports nothing, so Home and the top bar read it without loading tool code (`registry.ts` `liveToolLinks`).
+  **`liveToolInfo.ts`** gives each tool's V3.1 scheme units (`units`, school.json codes) and matching Diagram builder
+  tool (`diagram`), kept out of Home's first load.
+- **The address** (`LiveAddress` in `liveLinks.ts`): `read(params, hash)` with fallbacks, and `write(setup)`. The
+  setup type goes in `Setups`, the codec in `ADDRESSES`.
+- **The tool** (`BoardTool` in `src/live/boardTool.ts`, listed in `boardTools.ts`): `startView` (what the class has
+  seen, rebuilt from a saved view), `keepView` (after Set up changes the setup), `Tool` (draws the stage and hands the
+  board a `LiveFrame`: drawing, fixed size, steps) and `Setup` (the Set up card). Optional `setupLabel` and
+  `wideSetup`, and `saveView` when part of the view is for this lesson only (the nets' build mode is never saved).
+- A saved view is `{ href, <tool id>: view }`, kept with the class's ink (Present, `live-…` keys).
+
+`boardTools.test.ts` checks that every Teaching tool has a board tool, that each starting setup round-trips through its
+address with a predict question, and that a broken saved view opens the starting view.
+
+### Checklist before a tool goes to Tim
+
+- [ ] Passes "Which home?": the change is what teaches.
+- [ ] Names the booklet question or question-engine family that will link it, in a unit taught within about 4 weeks.
+- [ ] Drawn by an existing `*-core` renderer; if the picture doesn't exist, the diagram family is built first (New
+      diagram tool first, Tim 9 Dec 2026).
+- [ ] Steps listed in order, each showing one thing, nothing visible before its step.
+- [ ] Address documented here with an example link and its fallback.
+- [ ] Seeded if it has randomness.
+- [ ] No words on the board except labelled results at their step.
+- [ ] Fits 1366 × 768 with the printed question beside it; clicker keys step it.
+- [ ] Unit tests for the maths and the address; a Playwright test in the `live-tools` project.
+- [ ] A section in this file.
+- [ ] Independent review, then Tim's hand check (rule 8), then the chip goes into lessons.
+
+## Games and quizzes
+
+Whole-class games (the escape room and puzzle quiz below) sit in Live tools under their own heading, with their own
+screen and full screen button, never on the Live board. Lighter rules apply: rules 2 (no explainer text on the screen
+beyond the game's own story), 7 (no purple, which means feedback) and 13 (a class code makes the same game every time),
+and they may print team packs and teacher sheets.
 
 ## Folding nets
 
@@ -179,6 +292,6 @@ a tool.
 - The pen draws over the tool. That ink is kept with the class's ink for the build under its own key (`live-…`,
   `liveInkSide` in `src/library/present/teacherNotes.ts`) and saved to the site like page ink
   (`scripts/cloudflare/present-ink.mjs` accepts those keys). What the class saw (the board's address and step) is
-  saved in the same record under `live` (`{ "live-…": { href, graph | nets } }`), so the tool reopens where the class
+  saved in the same record under `live` (`{ "live-…": { href, <tool id>: view } }`), so the tool reopens where the class
   left it. A view whose address is over 20,000 characters (a huge built net) is left out of the save. Changing the
   table's range keeps each value with its own x.

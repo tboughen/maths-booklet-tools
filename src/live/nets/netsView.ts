@@ -1,7 +1,10 @@
 /** What the class has seen on the nets board, kept with the class's ink (LiveBoard.tsx). */
 type View = { ax: number; ay: number };
-/** What the class has seen: which net, how far each face is folded, the dots, and how the board is turned. */
-export type NetsView = { net: number; folds: number[]; dots: number[]; turn: View | null };
+/**
+ * What the class has seen: which net, how far each face is folded, the dots, and how the board is turned. `build`
+ * (adding or taking away squares) is for this lesson only: a saved view never reopens in it.
+ */
+export type NetsView = { net: number; folds: number[]; dots: number[]; turn: View | null; build?: boolean };
 export const netsStart = (net = 0): NetsView => ({ net, folds: [], dots: [], turn: null });
 /** A saved view, checked: anything odd starts flat. */
 export function fitNetsView(v: unknown, nets: number): NetsView {
