@@ -74,9 +74,17 @@ matches).
 ## Printing
 
 - `render <question> <outDir> [--variants N]`: PNGs and SVG of the copy (with and without answers) and N variants.
-- `paper <paper> <outDir> [--pupils 30] [--seed S]`: `copy.pdf` (+ answers, mark scheme), one paper per pupil in
+- `paper <paper> <outDir> [--pupils 36] [--seed S]`: `copy.pdf` (+ answers, mark scheme), one paper per pupil in
   `pupils/` (+ answers, mark scheme), and `class-set*.pdf` merged for printing. `set.json` lists which variant each pupil
-  got. Pages are A4, questions keep the exam's working space, and long questions use the record's page split.
+  got and the seed each question used (that seed alone makes the question again). Pages are A4, questions keep the
+  exam's working space, and long questions use the record's page split.
+- Class sets (`classSetQuestions` in `record.ts`): no two pupils get the same variant of a question (same maker `key` or
+  same answers) while the maker has enough. Pupil p tries `<S>-<p>-Q<n>`, then `.1`, `.2` …; when a maker has fewer
+  variants than pupils, repeats are spread evenly and the run prints "only N different variants for P pupils". The same
+  seed and pupil count always give the same set.
+- Page breaks (`paper-html.ts`): a card never splits, a question's later cards start a new page, and the total line and
+  the rule under it sit inside the last card's block, so a total never starts a page alone. Nothing is scaled to fit; a
+  card over 263 mm fails `check`.
 
 PNGs come from Chromium with the STIX and Inter fonts embedded (resvg dropped STIX italic text). The paper composer gives
 every SVG its own ids, because several SVGs on one HTML page otherwise share clip-path ids.

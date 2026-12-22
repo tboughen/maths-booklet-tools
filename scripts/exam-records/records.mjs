@@ -8,13 +8,15 @@
 //   node scripts/exam-records/records.mjs render <question> <outDir> [--variants 5]
 //        PNGs at print size: copy.png, copy-answers.png, v1.png ... (picture check beside the exam crop)
 //   node scripts/exam-records/records.mjs paper <paper> <outDir> [--pupils 36] [--seed S]
-//        copy.pdf (faithful copy), class-set.pdf (one variant paper per pupil), answers.pdf, mark-schemes.pdf, set.json
+//        copy.pdf (+ -answers, -mark-scheme), pupils/paper-NN.pdf (+ -answers, -mark-scheme), class-set.pdf
+//        (+ -answers, -mark-schemes) merged for printing, set.json. No two pupils get the same variant of a question
+//        while its maker has enough; a smaller pool repeats evenly and the run says so.
 //   node scripts/exam-records/records.mjs blind <paper> <outDir> [--seed S]
 //        one variant paper for a blind solver: solver/questions.pdf + solver-key.json (kept out of solver/)
 import { build } from "esbuild";
 import { createRequire } from "node:module";
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -31,6 +33,7 @@ await build({
     contents: [
       'export * from "./packages/resource-core/src/exam-records/record.ts";',
       'export { cardPicture } from "./packages/resource-core/src/bank-shadow.ts";',
+      'export { paperHtml as paperPagesHtml } from "./packages/resource-core/src/exam-records/paper-html.ts";',
       'export { sampleFamily } from "./packages/resource-core/src/engine/family.ts";',
       ...makerFiles.map((f, i) => `import m${i} from "./${relative(root, f).replace(/\\/g, "/")}";`),
       `export const MAKERS = [${makerFiles.map((_, i) => `m${i}`).join(", ")}];`,
@@ -64,6 +67,16 @@ function loadRecords(target) {
     .sort((a, b) => a.number - b.number);
 }
 const makerFor = (r) => e.MAKERS.find((m) => m.question === r.question);
+// paper, blind and render need every question's maker; say which are missing instead of failing inside the engine.
+function needMakers(records) {
+  const missing = records.filter((r) => !makerFor(r)).map((r) => r.question);
+  if (missing.length) throw new Error(`No maker for ${missing.join(", ")} (bank exam-records/makers/<paper>/qNN.ts).`);
+}
+const positiveInt = (name, v) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 1) throw new Error(`--${name} needs a whole number of at least 1, not ${JSON.stringify(v)}.`);
+  return n;
+};
 
 // A printed paper page holds 281 mm (A4 less 8 mm margins); the question's padding, its total line and the rule
 // under it take about 18 mm. A taller card cannot sit on one page with its total, so the paper would break it.
@@ -153,31 +166,11 @@ async function render(records, dir, variants) {
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const plain = (s) => esc(String(s).replace(/\{([^{}/]+)\/([^{}]+)\}/g, "$1/$2").replace(/\*([^*]+)\*/g, "$1"));
 
-// Every picture keeps its own ids: two SVGs on one HTML page that share an id (a clip path, a pattern) would draw with
-// the first one's, so a later diagram could lose a shape.
-let svgCount = 0;
-function ownIds(svg) {
-  const p = `s${++svgCount}-`;
-  return svg.replace(/\bid="([^"]+)"/g, `id="${p}$1"`).replace(/url\(#([^)]+)\)/g, `url(#${p}$1)`).replace(/href="#([^"]+)"/g, `href="#${p}$1"`);
-}
-
+// The printed pages (cover, cards at print size, total lines, page breaks) are paper-html.ts in resource-core.
 function paperHtml(records, made, { title, subtitle, view }) {
-  const qs = records.map((r, i) => {
-    const pics = made[i].cards.map((c) => e.cardPicture(c, r.columns, view));
-    // The number sits inside the first card, so a card that moves to the next page takes its number with it.
-    const body = pics.map((pic, j) => `<div class="card${j ? " next" : ""}">${j ? "" : `<div class="num">${r.number}</div>`}${pic ? ownIds(pic.svg) : "<p>[cannot draw]</p>"}</div>`).join("");
-    return `<section class="q">${body}
-      <div class="total">(Total for Question ${r.number} is ${r.marks} mark${r.marks === 1 ? "" : "s"})</div></section>`;
-  }).join("\n");
-  const total = records.reduce((s, r) => s + r.marks, 0);
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    @page { size: A4; margin: 8mm 5mm 8mm 5mm; }
-    body { font-family: Inter, Arial, sans-serif; margin: 0; }
-    .cover { break-after: page; padding: 40mm 10mm 0; } .cover h1 { font-size: 22pt; margin: 0 0 4mm; } .cover p { font-size: 12pt; }
-    .q { position: relative; break-inside: avoid; padding: 2mm 0 4mm 8mm; border-bottom: 0.3mm solid #000; margin-bottom: 4mm; }
-    .card { position: relative; } .num { position: absolute; left: -8mm; top: 0; font-weight: 700; font-size: 12pt; border: 0.3mm solid #000; padding: 0 1.4mm; }
-    .card svg { display: block; } .card.next { break-before: page; } .q { break-inside: auto; } .card { break-inside: avoid; } .total { text-align: right; font-weight: 700; font-size: 10pt; margin-top: 1mm; }
-  </style></head><body><div class="cover"><h1>${esc(title)}</h1><p>${esc(subtitle)}</p><p>Total marks: ${total}</p></div>${qs}</body></html>`;
+  return e.paperPagesHtml(records.map((r, i) => ({
+    number: r.number, marks: r.marks, pictures: made[i].cards.map((c) => e.cardPicture(c, r.columns, view)?.svg ?? null),
+  })), { title, subtitle });
 }
 
 function schemeHtml(records, made, title) {
@@ -190,7 +183,7 @@ function schemeHtml(records, made, title) {
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
     @page { size: A4; margin: 14mm; } body { font-family: Inter, Arial, sans-serif; font-size: 9.5pt; }
     table { border-collapse: collapse; width: 100%; } td { border: 0.2mm solid #999; padding: 1mm 2mm; vertical-align: top; }
-    tr.head td { background: #eef; break-after: avoid; } tr { break-inside: avoid; } .total { margin-right: 6mm; }
+    tr.head td { background: #eef; break-after: avoid; } tr { break-inside: avoid; }
   </style></head><body><h2>${esc(title)}</h2><table>${rows}</table></body></html>`;
 }
 
@@ -227,15 +220,19 @@ async function paper(records, dir, pupils, seed) {
   await pdf(paperHtml(records, copy, { title: `${name}: MathsDock copy`, subtitle: "Faithful copy rebuilt from the exam record", view: "pupil" }), join(dir, "copy.pdf"));
   await pdf(paperHtml(records, copy, { title: `${name}: MathsDock copy (answers)`, subtitle: "Faithful copy with answers", view: "answers" }), join(dir, "copy-answers.pdf"));
   await pdf(schemeHtml(records, copy, `${name}: MathsDock copy, mark scheme`), join(dir, "copy-mark-scheme.pdf"));
+  // Each question's variants are chosen across the whole set, so no two pupils get the same one while the maker has
+  // enough; set.json keeps the seed each question used (it alone makes that question again).
+  const picked = records.map((r) => e.classSetQuestions(makerFor(r), r, pupils, seed));
   const set = [], pupilFiles = [], answerFiles = [], schemeFiles = [];
   for (let p = 1; p <= pupils; p++) {
     const s = `${seed}-${p}`;
-    const made = records.map((r) => e.recordQuestion(makerFor(r), r, `${s}-Q${r.number}`));
+    const made = picked.map((x) => x.questions[p - 1]);
     const t = `${name}: shadow paper ${p} of ${pupils}`;
     const f = join(dir, "pupils", `paper-${String(p).padStart(2, "0")}`);
-    await pdf(paperHtml(records, made, { title: t, subtitle: `Pupil ${p}. Same questions, forms and difficulty as the exam; new values. Seed ${s}.`, view: "pupil" }), `${f}.pdf`);
-    await pdf(paperHtml(records, made, { title: `${t} (answers)`, subtitle: `Seed ${s}`, view: "answers" }), `${f}-answers.pdf`);
-    await pdf(schemeHtml(records, made, `${t}: mark scheme (seed ${s})`), `${f}-mark-scheme.pdf`);
+    const from = `Set seed ${seed}, pupil ${p} of ${pupils}`;
+    await pdf(paperHtml(records, made, { title: t, subtitle: `Pupil ${p}. Same questions, forms and difficulty as the exam; new values. ${from}.`, view: "pupil" }), `${f}.pdf`);
+    await pdf(paperHtml(records, made, { title: `${t} (answers)`, subtitle: from, view: "answers" }), `${f}-answers.pdf`);
+    await pdf(schemeHtml(records, made, `${t}: mark scheme (${from.toLowerCase()})`), `${f}-mark-scheme.pdf`);
     pupilFiles.push(`${f}.pdf`); answerFiles.push(`${f}-answers.pdf`); schemeFiles.push(`${f}-mark-scheme.pdf`);
     set.push({ pupil: p, seed: s, questions: made.map((q, i) => ({ question: records[i].question, seed: q.seed, answers: q.answers })) });
   }
@@ -243,6 +240,10 @@ async function paper(records, dir, pupils, seed) {
   await mergePdfs(answerFiles, join(dir, "class-set-answers.pdf"));
   await mergePdfs(schemeFiles, join(dir, "class-set-mark-schemes.pdf"));
   writeFileSync(join(dir, "set.json"), JSON.stringify(set, null, 1));
+  for (const { spread: x } of picked) {
+    if (x.fixed) console.log(`  ${x.question}: fixed copy, every pupil has the exam's own question.`);
+    else if (x.distinct < x.pupils) console.log(`  ${x.question}: only ${x.distinct} different variants for ${x.pupils} pupils; each is used ${x.leastUses === x.mostUses ? x.mostUses : `${x.leastUses} to ${x.mostUses}`} times.`);
+  }
   console.log(`Wrote ${dir}`);
 }
 
@@ -255,14 +256,16 @@ async function blind(records, dir, seed) {
 }
 
 try {
+  if (!target) throw new Error("Usage: records.mjs <check|render|paper|blind> <question|paper> [outDir] (see the top of this file).");
+  if (["render", "paper", "blind"].includes(cmd) && !outDir) throw new Error(`${cmd} needs an output folder.`);
   const records = loadRecords(target);
   if (!records.length) throw new Error(`No records for ${target}`);
-  if (cmd === "check") process.exitCode = check(records, Number(opt("samples", 2000))) ? 1 : 0;
-  else if (cmd === "render") await render(records, outDir, Number(opt("variants", 5)));
-  else if (cmd === "paper") await paper(records, outDir, Number(opt("pupils", 36)), opt("seed", "CLASS"));
+  if (cmd !== "check") needMakers(records);
+  if (cmd === "check") process.exitCode = check(records, positiveInt("samples", opt("samples", 2000))) ? 1 : 0;
+  else if (cmd === "render") await render(records, outDir, positiveInt("variants", opt("variants", 5)));
+  else if (cmd === "paper") await paper(records, outDir, positiveInt("pupils", opt("pupils", 36)), opt("seed", "CLASS"));
   else if (cmd === "blind") await blind(records, outDir, opt("seed", "BLIND"));
   else throw new Error(`Unknown command ${cmd}`);
 } finally {
   await browser?.close();
 }
-void basename;
