@@ -1264,3 +1264,8 @@ higher and waits for Tim (`docs/AUTONOMOUS-LOOP-POLICY.md`).
 - geometry figures: figures-plain-vectors-oabc (worked): added
 - geometry figures: figures-vector-parallelogram: added
 - geometry figures: figures-vector-parallelogram (worked): added
+
+## 2026-12-22: New plain example: straight line from a table of values (ALG-01, Plotting quadratics allows linear equations)
+
+- plotting quadratics: quadratic-plain-straight-line-table: added
+- plotting quadratics: quadratic-plain-straight-line-table (worked): added
