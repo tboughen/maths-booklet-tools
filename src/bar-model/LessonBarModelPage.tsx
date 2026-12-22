@@ -6,14 +6,10 @@ import { workedOf } from "../../packages/envelope-core/src/worked";
 import { TITLE_NOTE_STEP, withAbout } from "../site/titleNoteData";
 import { aboutOf } from "../../packages/envelope-core/src/about";
 import { pathLink } from "../site/routes";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as c from "../../packages/bar-model-core/src/versioned";
 import * as v3 from "../../packages/bar-model-core/src/v3";
 import * as api from "../../packages/bar-model-core/src/versioned-interchange";
-import {
-  lessonExample,
-  lessonExampleNames,
-} from "../../packages/bar-model-core/src/examples";
 import { EditorToolbar } from "../site/EditorToolbar";
 import {
   EditorDownloadMenu,
@@ -28,10 +24,15 @@ import { EditorHint } from "../site/EditorHint";
 import { useResourceFit } from "../site/useResourceFit";
 import { copyPngToClipboard, downloadBlob } from "../export/clipboard";
 import { copyWord, printPng, downloadImage, downloadEditable } from "./export";
-import { saveStorage, type Startup } from "./storage";
+import { saveStorage, firstModel, type Startup } from "./storage";
+import { TypeTheMaths } from "./TypeTheMaths";
+import { StartStrip } from "./StartStrip";
+import { workOut as workOutAnswers, type Reading } from "../../packages/bar-model-core/src/describe";
+import { AnswerCopyToggle } from "../site/AnswerPreviewToggle";
+import { Rows3, SlidersHorizontal } from "lucide-react";
 import { RatioDialog } from "../ratio-table/RatioDialog";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
-import { barLessonGallery, lessonTitles } from "../examples/barLessonGallery";
+import { barLessonGallery } from "../examples/barLessonGallery";
 import { LINE_WEIGHTS, LINE_WEIGHT_NAMES, type LineWeight } from "../../packages/envelope-core/src/house-style";
 import { houseModel } from "./house";
 import "./bar-model.css";
@@ -52,7 +53,6 @@ type LabelTarget =
   | { kind: "title" };
 type Draft =
   | { kind: "label"; target: LabelTarget; label: c.Label }
-  | { kind: "annotation"; annotation: v3.Annotation }
   | {
       kind: "caption";
       caption: v3.Envelope["document"]["captions"][number] & {
@@ -88,6 +88,34 @@ const error = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** A label clicked on the drawing: one section's label in one place, or a bar's quantity name. */
 type BoxTarget = { kind: "section"; barId: string; partId: string; slot: v3.Slot } | { kind: "name"; barId: string };
 const boxKey = (t: BoxTarget) => (t.kind === "name" ? `name:${t.barId}` : `section:${t.barId}:${t.partId}:${t.slot}`);
+/** A bracket or total clicked on the drawing, or several parts of one bar dragged across (change 6). */
+type ShapeBox = { kind: "annotation"; id: string } | { kind: "parts"; barId: string; partIds: string[] };
+const shapeKey = (t: ShapeBox) => (t.kind === "annotation" ? `annotation:${t.id}` : `parts:${t.barId}:${t.partIds.join(",")}`);
+/** A bar's name as teachers read it: its printed name, or "Bar 2". */
+const barName = (d: v3.Envelope["document"], barId: string) => {
+  const i = d.bars.findIndex((b) => b.id === barId),
+    name = i >= 0 ? c.visible(d.bars[i].name) : "";
+  return name || `Bar ${i + 1}`;
+};
+/** One end of a bracket in words: "the end of Mia", "the start of part 3 of Bar 1". */
+function endWords(d: v3.Envelope["document"], a: c.Anchor) {
+  const bar = barName(d, a.barId);
+  if (!("partId" in a)) return `the ${a.edge === "bar-end" ? "end" : "start"} of ${bar}`;
+  const j = d.bars.find((b) => b.id === a.barId)?.parts.findIndex((p) => p.id === a.partId) ?? -1;
+  return `the ${a.edge} of part ${j + 1} of ${bar}`;
+}
+/** What a bracket spans, in words. */
+function spanWords(d: v3.Envelope["document"], a: v3.Annotation) {
+  if (a.scope.kind === "whole") return `The whole of ${barName(d, a.scope.barId)}`;
+  const { from, to } = a.scope;
+  if ("partId" in from && "partId" in to && from.barId === to.barId && from.edge === "start" && to.edge === "end") {
+    const parts = d.bars.find((b) => b.id === from.barId)!.parts,
+      i = parts.findIndex((p) => p.id === from.partId) + 1,
+      j = parts.findIndex((p) => p.id === to.partId) + 1;
+    return i === j ? `Part ${i} of ${barName(d, from.barId)}` : `Parts ${i} to ${j} of ${barName(d, from.barId)}`;
+  }
+  return `From ${endWords(d, from)} to ${endWords(d, to)}`;
+}
 /** An empty blank is no label at all (every section has one), not a pupil space. */
 const isEmpty = (l: c.Label) => l.state === "blank" && !l.text;
 /** What pupils see of a label: a value prints; blank, ? and an answer line are pupil spaces; hidden is left out. */
@@ -162,10 +190,14 @@ export default function LessonBarModelPage({
     }),
     { history, setHistory } = documentHistory,
     e = history.present;
+  // Show answers (USE-16): the screen and the image downloads show the answers copy; editable files keep the model.
+  const [view, setView] = useState<"pupil" | "answer">("pupil");
+  const shown = useMemo(() => (view === "answer" ? c.forView(e, "answer", true) : e), [e, view]);
   const d = e.document,
-    g = useMemo(() => c.layout(e), [e]);
+    g = useMemo(() => c.layout(shown), [shown]);
   const lessonGeometry = g;
-  const artwork = useMemo(() => c.renderSvg(e), [e]);
+  const artwork = useMemo(() => c.renderSvg(shown), [shown]);
+  const answersSaved = useMemo(() => c.hasHiddenAnswers(e), [e]);
   const [draft, setDraft] = useState<Draft | null>(null),
     [draftError, setDraftError] = useState(""),
     [message, setMessage] = useState(startup.message),
@@ -192,6 +224,13 @@ export default function LessonBarModelPage({
     [menu, setMenu] = useState<MenuKind | false>(false),
     [busy, setBusy] = useState(false),
     [zoom, setZoom] = useState(0);
+  const [shapeBox, setShapeBox] = useState<ShapeBox | null>(null),
+    [shapeError, setShapeError] = useState(""),
+    // The last Type the maths reading drawn, for its summary and the explicit work-it-out button.
+    [reading, setReading] = useState<{ reading: Reading; typed: string } | null>(null),
+    // Parts of one bar dragged across: the bar and the first and current part.
+    drag = useRef<{ barId: string; from: number; to: number; moved: boolean } | null>(null),
+    [dragRange, setDragRange] = useState<{ barId: string; ids: string[] } | null>(null);
   const expected = useRef(startup.expected),
     dirty = useRef(false),
     file = useRef<HTMLInputElement>(null),
@@ -231,12 +270,25 @@ export default function LessonBarModelPage({
     documentHistory.commit(valid, label);
     setMessage("");
   }
-  function operation(ops: api.Operation[]) {
-    if (guard.current) return;
+  function operation(ops: api.Operation[], label?: string) {
+    if (guard.current) return false;
     try {
-      commit(api.apply(e, ops), operationLabel(ops));
+      commit(api.apply(e, ops), label ?? operationLabel(ops));
+      return true;
     } catch (err) {
       setMessage(error(err));
+      return false;
+    }
+  }
+  /** One undoable change from a box beside the drawing; false (reason shown in the box) when refused. */
+  function shapeOperation(ops: api.Operation[], label: string) {
+    try {
+      commit(api.apply(e, ops), label);
+      setShapeError("");
+      return true;
+    } catch (err) {
+      setShapeError(error(err));
+      return false;
     }
   }
   function undo() {
@@ -305,8 +357,32 @@ export default function LessonBarModelPage({
   }
   function openBox(t: BoxTarget) {
     if (guard.current || refusedBox.current) return;
+    setShapeBox(null);
     setLabelBox(t);
     setBoxError("");
+  }
+  function openShape(t: ShapeBox) {
+    if (guard.current || refusedBox.current) return;
+    setLabelBox(null);
+    setShapeError("");
+    setShapeBox(t);
+  }
+  /** A new bracket over parts of one bar, opened at once for its label (NUM-06). */
+  function braceParts(barId: string, partIds: string[], placement: "above" | "below") {
+    const bar = d.bars.find((b) => b.id === barId)!,
+      ids = bar.parts.filter((p) => partIds.includes(p.id)).map((p) => p.id),
+      id = freshId("bracket");
+    const whole = ids.length === bar.parts.length;
+    const annotation: v3.Annotation = {
+      id,
+      scope: whole
+        ? { kind: "whole", barId }
+        : { kind: "range", from: { barId, partId: ids[0], edge: "start" }, to: { barId, partId: ids.at(-1)!, edge: "end" } },
+      label: c.label(),
+      decoration: "brace",
+      placement,
+    };
+    if (shapeOperation([{ op: "set_annotation", annotation }], `add a bracket ${placement} ${barName(d, barId)}`)) setShapeBox({ kind: "annotation", id });
   }
   function toggleLabel(t: BoxTarget, what: string) {
     const l = labelAt(t);
@@ -378,9 +454,6 @@ export default function LessonBarModelPage({
                 : [{ op: "set_title", label: draft.label }];
           break;
         }
-        case "annotation":
-          ops = [{ op: "set_annotation", annotation: draft.annotation }];
-          break;
         case "caption":
           ops = [
             {
@@ -525,6 +598,24 @@ export default function LessonBarModelPage({
     window.addEventListener("hashchange", changed);
     return () => window.removeEventListener("hashchange", changed);
   }, [active, blocked]);
+  // Dragging across parts of one bar selects them; letting go opens their box (shade or brace these, NUM-06).
+  useEffect(() => {
+    const up = () => {
+      const g0 = drag.current;
+      if (!g0) return;
+      setTimeout(() => {
+        if (drag.current === g0) drag.current = null;
+      }, 0);
+      setDragRange(null);
+      if (!g0.moved) return;
+      const bar = d.bars.find((b) => b.id === g0.barId);
+      if (!bar) return;
+      const [a, b] = [Math.min(g0.from, g0.to), Math.max(g0.from, g0.to)];
+      openShape({ kind: "parts", barId: bar.id, partIds: bar.parts.slice(a, b + 1).map((p) => p.id) });
+    };
+    window.addEventListener("pointerup", up);
+    return () => window.removeEventListener("pointerup", up);
+  });
   const drafting = draft !== null;
   useEffect(() => {
     if (drafting && active) {
@@ -545,59 +636,185 @@ export default function LessonBarModelPage({
       setBusy(false);
     }
   }
+  /**
+   * An example, a worked version or Start again replaces the model as one undoable step, with no
+   * confirm: the message says so and Undo puts the model back (NUM-11, campaign change 1).
+   */
   function replace(envelope: c.Envelope, title: string, worked = false) {
     if (guard.current) return;
-    if (worked) {
-      forgetLabelStates();
-      commit(envelope, "use worked version");
-    }
-    else setPending({ envelope, title });
+    forgetLabelStates();
+    setLabelBox(null);
+    setShapeBox(null);
+    commit(envelope, worked ? "use worked version" : title ? `open “${title}”` : "start again");
+    setSelectedBar(envelope.document.bars[0].id);
+    setSelectedParts([]);
+    setMessage(`${worked ? "Worked version" : title ? `“${title}”` : "A new model"} opened · Undo puts back your model`);
   }
-  function endpointControl(
-    title: string,
-    value: c.Anchor,
-    onChange: (a: c.Anchor) => void,
-  ): ReactNode {
-    return (
-      <label>
-        {title}
-        <select
-          aria-label={title}
-          value={JSON.stringify(value)}
-          onChange={(ev) => onChange(JSON.parse(ev.target.value) as c.Anchor)}
-        >
-          {d.bars.flatMap((bar, i) =>
-            bar.parts.flatMap((p, j) =>
-              (["start", "end"] as const).map((edge) => (
-                <option
-                  key={`${p.id}-${edge}`}
-                  value={JSON.stringify({ barId: bar.id, partId: p.id, edge })}
-                >{`Bar ${i + 1}, section ${j + 1}, ${edge}`}</option>
-              )),
-            ),
-          )}
-        </select>
-      </label>
-    );
+  /** Type the maths: draw what was read, structure and labels only, as one undoable step. */
+  function drawReading(r: Reading, typed: string) {
+    if (guard.current) return;
+    replace(houseModel(structuredClone(r.envelope)), "");
+    setReading({ reading: r, typed });
+    setMessage(`Drew “${typed}” · bars and labels only · Undo puts back your model`);
   }
+  const workOutResult = useMemo(
+    () => (reading?.reading.workOut ? workOutAnswers(e, reading.reading.workOut) : null),
+    [e, reading],
+  );
   const labelDraft =
     draft?.kind === "label"
       ? draft.label
-      : draft?.kind === "annotation"
-        ? draft.annotation.label
-        : draft?.kind === "caption"
-          ? draft.caption.label
-          : null;
+      : draft?.kind === "caption"
+        ? draft.caption.label
+        : null;
   const updateLabel = (label: c.Label) =>
     setDraft((old) =>
       old?.kind === "label"
         ? { ...old, label }
-        : old?.kind === "annotation"
-          ? { ...old, annotation: { ...old.annotation, label } }
-          : old?.kind === "caption"
-            ? { ...old, caption: { ...old.caption, label } }
-            : old,
+        : old?.kind === "caption"
+          ? { ...old, caption: { ...old.caption, label } }
+          : old,
     );
+  // The Bars card (campaign change 3): a name and equal parts per bar, add a bar, and the total.
+  const totalAnnotation = d.annotations.find((a) => a.scope.kind === "whole"),
+    totalCaption = totalAnnotation ? undefined : d.captions.find((x) => /^total\b/i.test(x.label.text)),
+    totalText = totalAnnotation?.label.text ?? totalCaption?.label.text ?? "",
+    [totalWhere, setTotalWhere] = useState(""),
+    where =
+      totalAnnotation && totalAnnotation.scope.kind === "whole"
+        ? `${totalAnnotation.placement === "below" ? "below" : "above"}:${totalAnnotation.scope.barId}`
+        : totalCaption
+          ? "caption"
+          : totalWhere && (totalWhere === "caption" || d.bars.some((b) => totalWhere.endsWith(`:${b.id}`)))
+            ? totalWhere
+            : d.bars.length === 1
+              ? `below:${d.bars[0].id}`
+              : "caption";
+  /** Operations that put the total `text` at `place` ("above:b1", "below:b1" or "caption"), replacing the old one. */
+  function totalOps(text: string, place: string, keep?: c.Label): api.Operation[] {
+    const ops: api.Operation[] = [];
+    if (totalAnnotation) ops.push({ op: "remove_annotation", annotationId: totalAnnotation.id });
+    if (totalCaption) ops.push({ op: "remove_caption", captionId: totalCaption.id });
+    if (!text.trim()) return ops;
+    const label = keep ? { ...keep, text } : c.label(text);
+    if (place === "caption")
+      ops.push({ op: "add_caption", caption: { id: totalCaption?.id ?? freshId("caption"), label, alignment: "left", format: "plain" } });
+    else {
+      const [placement, barId] = place.split(":") as ["above" | "below", string];
+      ops.push({ op: "set_annotation", annotation: { ...(totalAnnotation ?? {}), id: totalAnnotation?.id ?? freshId("total"), scope: { kind: "whole", barId }, label, decoration: totalAnnotation?.decoration ?? "brace", placement } });
+    }
+    return ops;
+  }
+  function removeLastPart(barId: string) {
+    const bar = d.bars.find((b) => b.id === barId)!,
+      p = bar.parts.at(-1)!;
+    const ops: api.Operation[] = [{ op: "remove_part", barId, partId: p.id, discardSpans: true }];
+    const holds =
+      Object.values(p.labels).some((l) => l && !isEmpty(l)) ||
+      d.annotations.some((a) => a.scope.kind === "range" && [a.scope.from, a.scope.to].some((x) => "partId" in x && x.partId === p.id));
+    if (!holds) return void operation(ops, `remove a part from ${barName(d, barId)}`);
+    try {
+      setPending({ envelope: api.apply(e, ops), title: `Remove the last part of ${barName(d, barId)}? Its labels and any bracket ending on it go too. Undo puts them back.` });
+    } catch (err) {
+      setMessage(error(err));
+    }
+  }
+  const partCount = d.bars.reduce((n, b) => n + b.parts.length, 0);
+  const barsSummary = `${d.bars.length === 1 ? "1 bar" : `${d.bars.length} bars`} · ${d.bars.map((b) => `${c.visible(b.name) || barName(d, b.id)} ${b.parts.length}`).join(", ")}${totalText ? ` · total ${totalText.replace(/^total:?\s*/i, "")}` : ""}`;
+  const moreSummary = [
+    d.presentation.output === "colour" ? "Colour" : "Grey",
+    `${d.annotations.length} ${d.annotations.length === 1 ? "bracket" : "brackets"}`,
+    d.captions.length ? `${d.captions.length} working ${d.captions.length === 1 ? "line" : "lines"}` : "",
+    `${d.presentation.unitMm} mm a part`,
+    "lengths, title, print sizes",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const barsCard = (
+    <div className="bm-bars">
+      <div className="bm-bars-head" aria-hidden="true">
+        <span>Bar name</span>
+        <span>Equal parts</span>
+      </div>
+      {d.bars.map((b, i) => (
+        <div className="bm-bars-row" key={b.id}>
+          <LiveText
+            key={`${b.id}:${b.name.state}`}
+            label={`Name of bar ${i + 1}`}
+            value={b.name.text}
+            onCommit={(text) => operation([{ op: "set_quantity_name", barId: b.id, label: { text, state: isEmpty(b.name) || !text ? (text ? "value" : "blank") : b.name.state } }], `name bar ${i + 1}`)}
+          />
+          <span className="bm-stepper" role="group" aria-label={`Parts in ${barName(d, b.id)}`}>
+            <button type="button" aria-label={`One part fewer in ${barName(d, b.id)}`} disabled={blocked || b.parts.length <= 1} onClick={() => removeLastPart(b.id)}>
+              −
+            </button>
+            <output aria-live="polite">{b.parts.length}</output>
+            <button
+              type="button"
+              aria-label={`One more part in ${barName(d, b.id)}`}
+              disabled={blocked || b.parts.length >= 24 || partCount >= 96}
+              onClick={() =>
+                operation(
+                  [{ op: "append_section", barId: b.id, part: { id: freshId("section"), weight: b.parts.at(-1)!.weight, labels: { inside: c.label() }, fill: "none" } }],
+                  `add a part to ${barName(d, b.id)}`,
+                )
+              }
+            >
+              +
+            </button>
+          </span>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="bm-bars-add"
+        disabled={blocked || d.bars.length >= 6 || partCount > 94}
+        onClick={() => {
+          const id = freshId("bar");
+          operation(
+            [{ op: "append_bar", bar: { id, name: c.label(), offset: "0", parts: [1, 2].map((n) => ({ id: `${id}p${n}`, weight: "1", labels: { inside: c.label() }, fill: "none" as const })) } }],
+            "add a bar",
+          );
+        }}
+      >
+        + Add a bar
+      </button>
+      <div className="bm-bars-total">
+        <label>
+          Total
+          <LiveText
+            key={`total:${totalAnnotation?.id ?? totalCaption?.id ?? "none"}`}
+            label="Total"
+            value={totalText}
+            onCommit={(text) => (text === totalText ? true : operation(totalOps(text, where, totalAnnotation?.label ?? totalCaption?.label), text ? "set the total" : "remove the total"))}
+          />
+        </label>
+        <label>
+          Where
+          <select
+            aria-label="Where the total goes"
+            value={where}
+            disabled={blocked}
+            onChange={(ev) => {
+              setTotalWhere(ev.target.value);
+              if (totalText) operation(totalOps(totalText, ev.target.value, totalAnnotation?.label ?? totalCaption?.label), "move the total");
+            }}
+          >
+            {d.bars.flatMap((b) => [
+              <option key={`above:${b.id}`} value={`above:${b.id}`}>
+                Bracket above {barName(d, b.id)}
+              </option>,
+              <option key={`below:${b.id}`} value={`below:${b.id}`}>
+                Bracket below {barName(d, b.id)}
+              </option>,
+            ])}
+            <option value="caption">A line under the model</option>
+          </select>
+        </label>
+      </div>
+      <p className="bm-bars-hint">Click a part on the drawing to type in it. Double-click it for a pupil space. Drag across parts to shade or bracket them.</p>
+    </div>
+  );
   const titleNote = useTitleNote({ active, about: aboutOf(e), disabled: blocked, onSave: (about) => commit(withAbout(e, about), TITLE_NOTE_STEP) });
   const worked = useWorkedNotes({ active, notes: workedOf(e), size: answerSize(c.renderSvg(c.forView(e, "answer"))), disabled: blocked, onSave: (notes) => commit(withWorkedNotes(e, notes), WORKED_STEP) });
   return (
@@ -640,15 +857,25 @@ export default function LessonBarModelPage({
               canRedo={!blocked && !!history.future.length}
               onUndo={undo}
               onRedo={redo}
-              onReset={() => replace(houseModel(v3.fresh()), "Start a new model?")}
+              onReset={() => replace(firstModel(), "")}
               resetDisabled={blocked}
               exportDisabled={blocked || !!issue}
+              answers={
+                // Hook for the shared status line and Download (pupil / answers / both) the shell is building:
+                // `view` and `shown` are this tool's answers copy; wire them in when that lands.
+                <AnswerCopyToggle
+                  checked={view === "answer"}
+                  disabled={blocked}
+                  noAnswers={answersSaved ? undefined : "No answers saved yet: make a pupil space that keeps its answer."}
+                  onChange={(checked) => setView(checked ? "answer" : "pupil")}
+                />
+              }
               menuDisabled={blocked}
               busy={busy}
-              onCopy={() => void output(() => copyWord(e), "Copied for Word")}
+              onCopy={() => void output(() => copyWord(shown), "Copied for Word")}
               onCopyClipboard={() =>
                 void output(
-                  () => copyPngToClipboard(() => printPng(e)),
+                  () => copyPngToClipboard(() => printPng(shown)),
                   "Image copied",
                 )
               }
@@ -668,15 +895,15 @@ export default function LessonBarModelPage({
                 about: titleNote.item,
                 worked: worked.item,
                 svg: {
-                  action: () => downloadImage(e, "svg"),
+                  action: () => downloadImage(shown, "svg"),
                   disabled: blocked || !!issue,
                 },
                 png: {
-                  action: () => downloadImage(e, "png"),
+                  action: () => downloadImage(shown, "png"),
                   disabled: blocked || !!issue,
                 },
                 pdf: {
-                  action: () => downloadImage(e, "pdf"),
+                  action: () => downloadImage(shown, "pdf"),
                   disabled: blocked || !!issue,
                 },
                 save: {
@@ -722,6 +949,7 @@ export default function LessonBarModelPage({
                 }
               }}
             />
+            <StartStrip current={d.sourceId} disabled={blocked} onUse={(envelope, title) => replace(houseModel(envelope), title)} />
             <div ref={fit.ref} className="bm-scroll editor-stage">
               <div
                 className="bm-stage"
@@ -761,7 +989,19 @@ export default function LessonBarModelPage({
                             .map((s) => (
                               <button
                                 key={`${p.part.id}-${s}`}
-                                className="bm-hit"
+                                className={`bm-hit${s === "inside" && dragRange?.barId === r.bar.id && dragRange.ids.includes(p.part.id) ? " bm-hit--range" : ""}`}
+                                onPointerDown={(ev) => {
+                                  if (s !== "inside" || blocked || ev.button !== 0) return;
+                                  drag.current = { barId: r.bar.id, from: j, to: j, moved: false };
+                                }}
+                                onPointerEnter={() => {
+                                  const g0 = drag.current;
+                                  if (s !== "inside" || !g0 || g0.barId !== r.bar.id || g0.to === j) return;
+                                  g0.to = j;
+                                  g0.moved = true;
+                                  const [a, b] = [Math.min(g0.from, j), Math.max(g0.from, j)];
+                                  setDragRange({ barId: r.bar.id, ids: r.parts.slice(a, b + 1).map((x) => x.part.id) });
+                                }}
                                 disabled={blocked}
                                 aria-label={`Edit bar ${i + 1} section ${j + 1} ${s} label`}
                                 data-options-anchor
@@ -788,6 +1028,8 @@ export default function LessonBarModelPage({
                                         )) * px,
                                 }}
                                 onClick={() => {
+                                  if (drag.current?.moved) return;
+                                  drag.current = null;
                                   setSelectedBar(r.bar.id);
                                   setSelectedParts([p.part.id]);
                                   setSlot(s);
@@ -798,12 +1040,23 @@ export default function LessonBarModelPage({
                         )}
                       </div>
                     ))}
-                  {lessonGeometry.annotations.map((a, i) => (
+                  {lessonGeometry.annotations.map((a) => (
                       <button
                         key={a.annotation.id}
                         className="bm-hit"
                         disabled={blocked}
-                        aria-label={`Edit annotation ${i + 1}`}
+                        data-options-anchor
+                        data-bm-target={`annotation:${a.annotation.id}`}
+                        title={TARGET_TIP}
+                        aria-label={`Edit ${a.annotation.decoration === "none" ? "label" : "bracket"} ${c.visible(a.annotation.label) ? `“${c.visible(a.annotation.label)}”` : `over ${spanWords(d, a.annotation).toLowerCase()}`}`}
+                        onDoubleClick={() => {
+                          // The saved bracket, never the answers-copy one on screen.
+                          const saved = d.annotations.find((x) => x.id === a.annotation.id);
+                          if (!saved || blocked) return;
+                          const l = saved.label;
+                          const v = togglePupilSpace(seesOf(l));
+                          shapeOperation([{ op: "set_annotation", annotation: { ...saved, label: { ...l, state: stateFor(`annotation:${saved.id}`, l, v) } } }], visibilityStep(v, "bracket label"));
+                        }}
                         style={{
                           left: Math.min(a.x1, a.textLeft) * px,
                           top: (a.textY - a.labelHeight / 2 - 1) * px,
@@ -812,12 +1065,7 @@ export default function LessonBarModelPage({
                             px,
                           height: Math.max(4, a.labelHeight + 2) * px,
                         }}
-                        onClick={() =>
-                          start({
-                            kind: "annotation",
-                            annotation: structuredClone(a.annotation),
-                          })
-                        }
+                        onClick={() => openShape({ kind: "annotation", id: a.annotation.id })}
                       />
                     ))}
                 </div>
@@ -904,6 +1152,17 @@ export default function LessonBarModelPage({
                 drawing. */}
             <div className="md-kit-cards">
             <div>
+            <TypeTheMaths
+              disabled={blocked}
+              drawn={reading?.reading.summary ?? ""}
+              workOut={reading?.reading.workOut && workOutResult ? reading.reading.workOut : null}
+              onDraw={drawReading}
+              onWorkOut={() => {
+                if (!workOutResult || guard.current) return;
+                commit(workOutResult, reading!.reading.workOut!.button.toLowerCase());
+                setMessage("Saved as answers in pupil spaces · Show answers to check them · Undo puts it back");
+              }}
+            />
             <FoldCard tool="bar-model" title="What pupils see" icon={Eye} defaultOpen summary={spaceCount ? `${spaceCount} pupil ${spaceCount === 1 ? "space" : "spaces"}` : "Every label shows"} help="Each label prints, leaves a pupil space (empty, ? or an answer line) or is left out. Click a label on the drawing for its own choice.">
               {(
                 [
@@ -1075,6 +1334,174 @@ export default function LessonBarModelPage({
                       </label>
                     )}
                     {boxError && <p role="alert">{boxError}</p>}
+                    {t.kind === "section" && t.slot === "inside" && (() => {
+                      const part = d.bars[bi].parts.find((p) => p.id === t.partId)!;
+                      return (
+                        <div className="bm-box-more">
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={part.fill !== "none"}
+                              disabled={!!boxError}
+                              onChange={(ev) => operation([{ op: "set_fill", barId: t.barId, partIds: [t.partId], fill: ev.target.checked ? "neutral" : "none" }], ev.target.checked ? "shade a part" : "unshade a part")}
+                            />
+                            Shade this part
+                          </label>
+                          <span className="bm-box-row">
+                            Bracket this part:
+                            <button type="button" disabled={!!boxError} onClick={() => braceParts(t.barId, [t.partId], "above")}>Above</button>
+                            <button type="button" disabled={!!boxError} onClick={() => braceParts(t.barId, [t.partId], "below")}>Below</button>
+                          </span>
+                          <p>Drag across parts to shade or bracket several at once.</p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                </OptionsBox>
+              );
+            })()}
+            {shapeBox && (() => {
+              const t = shapeBox,
+                key = shapeKey(t);
+              const close = () => {
+                setShapeBox(null);
+                setShapeError("");
+              };
+              if (t.kind === "parts") {
+                const bar = d.bars.find((b) => b.id === t.barId);
+                const parts = bar?.parts.filter((p) => t.partIds.includes(p.id)) ?? [];
+                if (!bar || !parts.length) return null;
+                const i = bar.parts.indexOf(parts[0]) + 1,
+                  j = bar.parts.indexOf(parts.at(-1)!) + 1,
+                  title = `${barName(d, bar.id)}, parts ${i} to ${j}`,
+                  shaded = parts.every((p) => p.fill !== "none");
+                return (
+                  <OptionsBox
+                    anchor={document.querySelector<HTMLElement>(`[data-bm-target="section:${bar.id}:${parts[0].id}:inside"]`)}
+                    anchorKey={key}
+                    focusField={false}
+                    bounds={document.querySelector<HTMLElement>(".editor-card")}
+                    placeBy={document.querySelector<HTMLElement>(".bm-art")}
+                    hidden={!active || !!pending}
+                    title={title}
+                    onClose={close}
+                  >
+                    <div className="bm-box">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={shaded}
+                          onChange={(ev) => shapeOperation([{ op: "set_fill", barId: bar.id, partIds: parts.map((p) => p.id), fill: ev.target.checked ? "neutral" : "none" }], `${ev.target.checked ? "shade" : "unshade"} parts ${i} to ${j}`)}
+                        />
+                        Shade these parts
+                      </label>
+                      <span className="bm-box-row">
+                        Bracket these parts:
+                        <button type="button" onClick={() => braceParts(bar.id, parts.map((p) => p.id), "above")}>Above</button>
+                        <button type="button" onClick={() => braceParts(bar.id, parts.map((p) => p.id), "below")}>Below</button>
+                      </span>
+                      {shapeError && <p role="alert">{shapeError}</p>}
+                    </div>
+                  </OptionsBox>
+                );
+              }
+              const a = d.annotations.find((x) => x.id === t.id);
+              if (!a) return null;
+              const l = a.label,
+                sees = seesOf(l),
+                isBracket = a.decoration !== "none",
+                title = isBracket ? "Bracket" : "Label",
+                set = (next: v3.Annotation, step: string) => shapeOperation([{ op: "set_annotation", annotation: next }], step);
+              const ends = v3.endpoints(e, a),
+                twoBars = ends.from.barId !== ends.to.barId;
+              return (
+                <OptionsBox
+                  anchor={document.querySelector<HTMLElement>(`[data-bm-target="${key}"]`)}
+                  anchorKey={key}
+                  bounds={document.querySelector<HTMLElement>(".editor-card")}
+                  placeBy={document.querySelector<HTMLElement>(".bm-art")}
+                  hidden={!active || !!pending}
+                  title={`${title}: ${spanWords(d, a).toLowerCase()}`}
+                  onClose={(how) => {
+                    if (how === "away" && shapeError) return;
+                    close();
+                  }}
+                >
+                  <div className="bm-box">
+                    <LiveText
+                      key={key}
+                      label="Label text"
+                      value={l.text}
+                      invalid={!!shapeError}
+                      onCommit={(text) => set({ ...a, label: { text, state: isEmpty(l) ? "value" : l.state } }, `edit the ${title.toLowerCase()} label`)}
+                      onRevert={() => setShapeError("")}
+                    />
+                    <VisibilitySwitch
+                      name="What pupils see"
+                      caption="What pupils see"
+                      value={sees}
+                      help={{ hidden: "Pupils see a space, a ? or an answer line. The text stays saved." }}
+                      onChange={(v) => set({ ...a, label: { ...l, state: stateFor(key, l, v) } }, visibilityStep(v, `${title.toLowerCase()} label`))}
+                    />
+                    {sees === "hidden" && (
+                      <label>
+                        Pupils see
+                        <select aria-label="Pupils see" value={l.state} onChange={(ev) => set({ ...a, label: { ...l, state: ev.target.value as c.Label["state"] } }, "change the pupil space")}>
+                          <option value="line">An answer line</option>
+                          <option value="question">A question mark</option>
+                          <option value="blank">An empty space</option>
+                        </select>
+                      </label>
+                    )}
+                    <details className="bm-box-fold">
+                      <summary>Bracket and position</summary>
+                      <label>
+                        Line
+                        <select aria-label="Line" value={a.decoration} onChange={(ev) => set({ ...a, decoration: ev.target.value as v3.Annotation["decoration"] }, "change the bracket line")}>
+                          <option value="brace">Curly bracket</option>
+                          <option value="dimension">Measuring line</option>
+                          <option value="none">No line (label only)</option>
+                        </select>
+                      </label>
+                      <label>
+                        Where
+                        <select aria-label="Where" value={a.placement} onChange={(ev) => set({ ...a, placement: ev.target.value as v3.Annotation["placement"] }, "move the bracket")}>
+                          <option value="above">Above the bar</option>
+                          <option value="below">Below the bar</option>
+                          {!twoBars && <option value="inside">Inside the bar (no line)</option>}
+                          {(twoBars || a.placement === "between") && <option value="between">Between the bars</option>}
+                        </select>
+                      </label>
+                      <label>
+                        Spans
+                        <select
+                          aria-label="Spans"
+                          value={a.scope.kind === "whole" ? `whole:${a.scope.barId}` : "current"}
+                          onChange={(ev) => {
+                            if (ev.target.value === "current") return;
+                            set({ ...a, scope: { kind: "whole", barId: ev.target.value.slice(6) } }, "change what the bracket spans");
+                          }}
+                        >
+                          {a.scope.kind === "range" && <option value="current">{spanWords(d, a)}</option>}
+                          {d.bars.map((b) => (
+                            <option key={b.id} value={`whole:${b.id}`}>
+                              The whole of {barName(d, b.id)} (follows added parts)
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <p>To bracket other parts, drag across them on the drawing.</p>
+                    </details>
+                    {shapeError && <p role="alert">{shapeError}</p>}
+                    <button
+                      type="button"
+                      className="bm-box-remove"
+                      onClick={() => {
+                        if (shapeOperation([{ op: "remove_annotation", annotationId: a.id }], `remove the ${title.toLowerCase()}`)) close();
+                      }}
+                    >
+                      Remove this {title.toLowerCase()}
+                    </button>
                   </div>
                 </OptionsBox>
               );
@@ -1115,152 +1542,6 @@ export default function LessonBarModelPage({
                     )}
                   {labelDraft && (
                     <LabelFields value={labelDraft} onChange={updateLabel} />
-                  )}
-                  {draft.kind === "annotation" && (
-                    <>
-                      <label>
-                        Scope
-                        <select
-                          aria-label="Scope"
-                          value={draft.annotation.scope.kind}
-                          onChange={(ev) => {
-                            if (!currentBar) return;
-                            const scope: v3.Annotation["scope"] =
-                              ev.target.value === "whole"
-                                ? { kind: "whole", barId: currentBar.id }
-                                : {
-                                    kind: "range",
-                                    from: {
-                                      barId: currentBar.id,
-                                      partId: currentBar.parts[0].id,
-                                      edge: "start",
-                                    },
-                                    to: {
-                                      barId: currentBar.id,
-                                      partId: currentBar.parts.at(-1)!.id,
-                                      edge: "end",
-                                    },
-                                  };
-                            setDraft({
-                              ...draft,
-                              annotation: { ...draft.annotation, scope },
-                            });
-                          }}
-                        >
-                          <option value="whole">
-                            Whole bar (follows added sections)
-                          </option>
-                          <option value="range">
-                            Fixed section boundaries
-                          </option>
-                        </select>
-                      </label>
-                      {draft.annotation.scope.kind === "whole" ? (
-                        <label>
-                          Whole bar
-                          <select
-                            aria-label="Whole bar"
-                            value={draft.annotation.scope.barId}
-                            onChange={(ev) =>
-                              setDraft({
-                                ...draft,
-                                annotation: {
-                                  ...draft.annotation,
-                                  scope: {
-                                    kind: "whole",
-                                    barId: ev.target.value,
-                                  },
-                                },
-                              })
-                            }
-                          >
-                            {d.bars.map((b, i) => (
-                              <option key={b.id} value={b.id}>
-                                Bar {i + 1}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      ) : (
-                        <>
-                          {endpointControl(
-                            "From boundary",
-                            draft.annotation.scope.from,
-                            (from) => {
-                              if (draft.annotation.scope.kind === "range")
-                                setDraft({
-                                  ...draft,
-                                  annotation: {
-                                    ...draft.annotation,
-                                    scope: { ...draft.annotation.scope, from },
-                                  },
-                                });
-                            },
-                          )}
-                          {endpointControl(
-                            "To boundary",
-                            draft.annotation.scope.to,
-                            (to) => {
-                              if (draft.annotation.scope.kind === "range")
-                                setDraft({
-                                  ...draft,
-                                  annotation: {
-                                    ...draft.annotation,
-                                    scope: { ...draft.annotation.scope, to },
-                                  },
-                                });
-                            },
-                          )}
-                        </>
-                      )}
-                      <label>
-                        Decoration
-                        <select
-                          aria-label="Decoration"
-                          value={draft.annotation.decoration}
-                          onChange={(ev) =>
-                            setDraft({
-                              ...draft,
-                              annotation: {
-                                ...draft.annotation,
-                                decoration: ev.target
-                                  .value as v3.Annotation["decoration"],
-                              },
-                            })
-                          }
-                        >
-                          {["none", "brace", "dimension"].map((s) => (
-                            <option key={s}>{s}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Placement
-                        <select
-                          aria-label="Placement"
-                          value={draft.annotation.placement}
-                          onChange={(ev) =>
-                            setDraft({
-                              ...draft,
-                              annotation: {
-                                ...draft.annotation,
-                                placement: ev.target
-                                  .value as v3.Annotation["placement"],
-                              },
-                            })
-                          }
-                        >
-                          {["above", "below", "inside", "between"].map((s) => (
-                            <option key={s}>{s}</option>
-                          ))}
-                        </select>
-                      </label>
-                      <p>
-                        Inside totals must clear all dividers. Between-bar
-                        differences attach to adjacent bars; moving bars never
-                        silently changes the gap.
-                      </p>
-                    </>
                   )}
                   {draft.kind === "caption" && (
                     <>
@@ -1586,118 +1867,30 @@ export default function LessonBarModelPage({
                 </form>
               </Panel>
             )}
-            <Panel>
-              {/* A generator for a new model, kept apart from the current model's inspector (U106):
-                  its settings never describe the diagram on screen. */}
-              <details className="bm-settings bm-start-model">
-                <summary>
-                  <h2>Start a new model</h2>
-                </summary>
-                <p>
-                  These settings only shape a new model. Starting one replaces
-                  the current model; Undo brings it back.
-                </p>
-                <label>
-                  Equal sections
-                  <input
-                    type="number"
-                    min={1}
-                    max={24}
-                    value={count}
-                    disabled={blocked}
-                    onChange={(ev) => setCount(ev.target.value)}
-                  />
-                </label>
-                {comparisonLengths.map((length, i) => (
-                  <label key={i}>
-                    {i === 0
-                      ? "Longer bar length (shared units)"
-                      : "Shorter bar length (shared units)"}
-                    <input
-                      type="number"
-                      min={1}
-                      max={24}
-                      value={length}
-                      disabled={blocked}
-                      onChange={(ev) =>
-                        setComparisonLengths((values) =>
-                          values.map((value, j) =>
-                            j === i ? ev.target.value : value,
-                          ),
-                        )
-                      }
-                    />
-                  </label>
-                ))}
-                <label>
-                  Ratio groups
-                  <input
-                    value={ratio}
-                    disabled={blocked}
-                    onChange={(ev) => setRatio(ev.target.value)}
-                  />
-                </label>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={partitioned}
-                    disabled={blocked}
-                    onChange={(ev) => setPartitioned(ev.target.checked)}
-                  />
-                  Show equal units in comparison
-                </label>
-                <div className="bm-actions">
-                  {v3.starters.map((starter) => (
-                    <button
-                      key={starter}
-                      disabled={blocked}
-                      onClick={() => {
-                        try {
-                          replace(
-                            houseModel(
-                              v3.fresh(
-                                starter,
-                                Number(count),
-                                ratio.split(":").map(Number),
-                                partitioned,
-                                comparisonLengths.map(Number),
-                              ),
-                            ),
-                            `Start ${starter.replaceAll("-", " ")}?`,
-                          );
-                        } catch (err) {
-                          setMessage(error(err));
-                        }
-                      }}
-                    >
-                      {
-                        {
-                          "part-whole": "Part-whole",
-                          comparison: "Comparison",
-                          "equal-sections": "Equal sections",
-                          "inline-ratio": "Inline ratio",
-                        }[starter]
-                      }
-                    </button>
-                  ))}
-                </div>
-              </details>
-            </Panel>
             {d && currentBar && (
-              <Panel>
+              <FoldCard tool="bar-model" title="Bars" icon={Rows3} defaultOpen summary={barsSummary} help="Name each bar and set its equal parts. Click a part on the drawing to type in it; drag across parts to shade or bracket them.">
+                {barsCard}
+              </FoldCard>
+            )}
+            {d && currentBar && (
+              <FoldCard tool="bar-model" title="More options" icon={SlidersHorizontal} summary={moreSummary} help="Everything else: brackets and totals, part lengths, labels above or below parts, title and working lines, print sizes and blank models.">
+                <div className="bm-more">
                 <div className="bm-settings">
-                  <h2>Current model</h2>
-                  <p role="status">
-                    {d.bars.length} {d.bars.length === 1 ? "bar" : "bars"} ·{" "}
-                    {d.bars.reduce((n, b) => n + b.parts.length, 0)}{" "}
-                    {d.bars.reduce((n, b) => n + b.parts.length, 0) === 1
-                      ? "section"
-                      : "sections"}
-                    {d.annotations.length
-                      ? ` · ${d.annotations.length} ${d.annotations.length === 1 ? "annotation" : "annotations"}`
-                      : ""}
-                  </p>
-                  <h3>Sections and labels</h3>
+                  <h3>Brackets and totals</h3>
+                  {d.annotations.map((a) => (
+                    <div className="bm-actions" key={a.id}>
+                      <button disabled={blocked} onClick={() => openShape({ kind: "annotation", id: a.id })}>
+                        {c.visible(a.label) ? `“${c.visible(a.label)}”` : a.label.state === "line" ? "Answer line" : "No label"}: {spanWords(d, a).replace(/^./, (x) => x.toLowerCase())}
+                      </button>
+                    </div>
+                  ))}
+                  <button disabled={blocked || d.annotations.length >= 18} onClick={() => braceParts(currentBar.id, currentBar.parts.map((p) => p.id), "above")}>
+                    Add a bracket over {barName(d, currentBar.id)}
+                  </button>
+                  <p>Click a bracket on the drawing to change it. Drag across parts to bracket some of them.</p>
+                </div>
+                <div className="bm-settings">
+                  <h3>Parts and labels</h3>
                   <label>
                     Bar
                     <select
@@ -1717,35 +1910,20 @@ export default function LessonBarModelPage({
                       ))}
                     </select>
                   </label>
-                  <button
-                    disabled={blocked}
-                    onClick={() =>
-                      start({
-                        kind: "label",
-                        target: { kind: "name", barId: currentBar.id },
-                        label: structuredClone(currentBar.name),
-                      })
-                    }
-                  >
-                    Edit quantity name
-                  </button>
                   <label>
-                    Label position
+                    Labels to edit
                     <select
-                      aria-label="Label position"
+                      aria-label="Labels to edit"
                       value={slot}
                       disabled={blocked}
                       onChange={(ev) => setSlot(ev.target.value as v3.Slot)}
                     >
-                      {v3.slots.map((s) => (
-                        <option key={s}>{s}</option>
-                      ))}
+                      <option value="inside">Inside the parts</option>
+                      <option value="above">Above the parts</option>
+                      <option value="below">Below the parts</option>
                     </select>
                   </label>
-                  <p>
-                    Choose a position, then edit that independent label.
-                    Selecting a position never moves a label.
-                  </p>
+                  <p>A part can have a label inside, above and below; each is its own label.</p>
                   <div className="bm-section-list">
                     {currentBar.parts.map((p, i) => (
                       <div key={p.id}>
@@ -1762,13 +1940,13 @@ export default function LessonBarModelPage({
                               )
                             }
                           />
-                          Section {i + 1}
+                          Part {i + 1}
                         </label>
                         <button
                           disabled={blocked}
                           onClick={() => editSection(currentBar.id, p.id)}
                         >
-                          Edit {slot} label
+                          Label {slot}
                         </button>
                         <button
                           disabled={blocked}
@@ -1782,7 +1960,7 @@ export default function LessonBarModelPage({
                             })
                           }
                         >
-                          Relative length
+                          Length
                         </button>
                       </div>
                     ))}
@@ -1793,7 +1971,7 @@ export default function LessonBarModelPage({
                       setSelectedParts(currentBar.parts.map((p) => p.id));
                     }}
                   >
-                    Select all sections
+                    Tick every part
                   </button>
                   <button
                     disabled={blocked}
@@ -1810,8 +1988,8 @@ export default function LessonBarModelPage({
                       })
                     }
                   >
-                    Set {slot} labels for{" "}
-                    {chosen.length ? "selection" : "whole bar"}
+                    Same {slot} label for{" "}
+                    {chosen.length ? "ticked parts" : "every part"}
                   </button>
                   <button
                     disabled={blocked || chosen.length !== 1}
@@ -1833,10 +2011,10 @@ export default function LessonBarModelPage({
                       });
                     }}
                   >
-                    Move or copy selected label
+                    Move or copy the ticked part's label
                   </button>
                   <label>
-                    Fill
+                    Shading
                     <select
                       aria-label="Fill"
                       value={fill}
@@ -1844,7 +2022,9 @@ export default function LessonBarModelPage({
                       onChange={(ev) => setFill(ev.target.value as typeof fill)}
                     >
                       {v3.fills.map((s) => (
-                        <option key={s}>{s}</option>
+                        <option key={s} value={s}>
+                          {{ none: "None (white)", neutral: "Grey", blue: "Blue", green: "Green", amber: "Amber" }[s]}
+                        </option>
                       ))}
                     </select>
                   </label>
@@ -1861,7 +2041,7 @@ export default function LessonBarModelPage({
                       ])
                     }
                   >
-                    Apply fill to {chosen.length ? "selection" : "whole bar"}
+                    Shade {chosen.length ? "ticked parts" : "every part"}
                   </button>
                   <button
                     disabled={blocked}
@@ -1874,7 +2054,7 @@ export default function LessonBarModelPage({
                       })
                     }
                   >
-                    Make equal sections
+                    Make the parts equal
                   </button>
                   <button
                     disabled={blocked || d.bars.length >= 6}
@@ -1901,7 +2081,7 @@ export default function LessonBarModelPage({
                       ]);
                     }}
                   >
-                    Add bar
+                    Add a bar
                   </button>
                   <button
                     disabled={blocked || d.bars.length <= 1}
@@ -1916,14 +2096,14 @@ export default function LessonBarModelPage({
                             },
                           ]),
                           title:
-                            "Remove this bar and its annotations? Saved labels will be discarded. Undo restores them.",
+                            "Remove this bar and its brackets? Its saved labels go too. Undo puts them back.",
                         });
                       } catch (err) {
                         setMessage(error(err));
                       }
                     }}
                   >
-                    Remove bar
+                    Remove this bar
                   </button>
                   <button
                     disabled={blocked || d.bars.length < 2}
@@ -1938,67 +2118,11 @@ export default function LessonBarModelPage({
                       operation([{ op: "reorder_bars", barIds: ids }]);
                     }}
                   >
-                    Move bar up
+                    Move this bar up
                   </button>
                 </div>
-              </Panel>
-            )}
-            {d && currentBar && (
-              <Panel>
                 <div className="bm-settings">
-                  <h2>Whole labels and ranges</h2>
-                  {d.annotations.map((a, i) => (
-                    <div className="bm-actions" key={a.id}>
-                      <button
-                        disabled={blocked}
-                        onClick={() =>
-                          start({
-                            kind: "annotation",
-                            annotation: structuredClone(a),
-                          })
-                        }
-                      >
-                        Edit {a.scope.kind === "whole" ? "whole bar" : "range"}{" "}
-                        annotation {i + 1}
-                      </button>
-                      <button
-                        disabled={blocked}
-                        onClick={() =>
-                          operation([
-                            { op: "remove_annotation", annotationId: a.id },
-                          ])
-                        }
-                      >
-                        Remove annotation {i + 1}
-                      </button>
-                    </div>
-                  ))}
-                  <button
-                    disabled={blocked || d.annotations.length >= 18}
-                    onClick={() =>
-                      start({
-                        kind: "annotation",
-                        annotation: {
-                          id: freshId("annotation"),
-                          scope: { kind: "whole", barId: currentBar.id },
-                          label: c.label(),
-                          decoration: "brace",
-                          placement: "above",
-                        },
-                      })
-                    }
-                  >
-                    Add whole or range label
-                  </button>
-                </div>
-              </Panel>
-            )}
-            </div>
-            <div>
-            {d && (
-              <Panel>
-                <div className="bm-settings">
-                  <h2>Title and calculations</h2>
+                  <h3>Title and working lines</h3>
                   <button
                     disabled={blocked}
                     onClick={() =>
@@ -2107,54 +2231,103 @@ export default function LessonBarModelPage({
                   >
                     Print settings
                   </button>
-                  <details>
-                    <summary>Advanced identifiers</summary>
-                    <pre>
-                      {JSON.stringify(
-                        {
-                          bars: d.bars.map((b) => ({
-                            id: b.id,
-                            sections: b.parts.map((p) => p.id),
-                          })),
-                          annotations: d.annotations.map((a) => a.id),
-                        },
-                        null,
-                        2,
-                      )}
-                    </pre>
-                  </details>
                 </div>
-              </Panel>
-            )}
-            <Panel>
-              <div className="bm-settings">
-                <h2>Lesson examples</h2>
+                <details className="bm-settings bm-start-model">
+                <summary>
+                  <h3>Blank models</h3>
+                </summary>
                 <p>
-                  Independent teaching examples based on the supplied
-                  structures. Worked versions replace the current model; one
-                  Undo restores it.
+                  These settings only shape a new model. Starting one replaces
+                  the current model; Undo brings it back.
                 </p>
-                {lessonExampleNames.map((name) => (
-                  <div key={name} className="bm-actions">
-                    <span>{lessonTitles[name]}</span>
-                    <button
+                <label>
+                  Equal sections
+                  <input
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={count}
+                    disabled={blocked}
+                    onChange={(ev) => setCount(ev.target.value)}
+                  />
+                </label>
+                {comparisonLengths.map((length, i) => (
+                  <label key={i}>
+                    {i === 0
+                      ? "Longer bar length (shared units)"
+                      : "Shorter bar length (shared units)"}
+                    <input
+                      type="number"
+                      min={1}
+                      max={24}
+                      value={length}
                       disabled={blocked}
-                      onClick={() =>
-                        replace(lessonExample(name), `Open ${name} pupil model?`)
+                      onChange={(ev) =>
+                        setComparisonLengths((values) =>
+                          values.map((value, j) =>
+                            j === i ? ev.target.value : value,
+                          ),
+                        )
                       }
-                    >
-                      Pupil model {name}
-                    </button>
-                    <button
-                      disabled={blocked}
-                      onClick={() => replace(lessonExample(name, true), "", true)}
-                    >
-                      Worked {name}
-                    </button>
-                  </div>
+                    />
+                  </label>
                 ))}
-              </div>
-            </Panel>
+                <label>
+                  Ratio groups
+                  <input
+                    value={ratio}
+                    disabled={blocked}
+                    onChange={(ev) => setRatio(ev.target.value)}
+                  />
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={partitioned}
+                    disabled={blocked}
+                    onChange={(ev) => setPartitioned(ev.target.checked)}
+                  />
+                  Show equal units in comparison
+                </label>
+                <div className="bm-actions">
+                  {v3.starters.map((starter) => (
+                    <button
+                      key={starter}
+                      disabled={blocked}
+                      onClick={() => {
+                        try {
+                          replace(
+                            houseModel(
+                              v3.fresh(
+                                starter,
+                                Number(count),
+                                ratio.split(":").map(Number),
+                                partitioned,
+                                comparisonLengths.map(Number),
+                              ),
+                            ),
+                            `Start ${starter.replaceAll("-", " ")}?`,
+                          );
+                        } catch (err) {
+                          setMessage(error(err));
+                        }
+                      }}
+                    >
+                      {
+                        {
+                          "part-whole": "Part-whole",
+                          comparison: "Comparison",
+                          "equal-sections": "Equal sections",
+                          "inline-ratio": "Inline ratio",
+                        }[starter]
+                      }
+                    </button>
+                  ))}
+                </div>
+              </details>
+                </div>
+              </FoldCard>
+            )}
             </div>
             </div>
           </div>
