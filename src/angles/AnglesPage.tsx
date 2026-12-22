@@ -1,4 +1,7 @@
 import { useTitleNote } from "../site/TitleNote";
+import { LiveDraftField, type CommitResult } from "../figures/LiveDraftField";
+import { typedLabel } from "../figures/typedLabel";
+import { StartFromStrip } from "../examples/StartFromStrip";
 import { useWorkedNotes } from "../site/WorkedNotes";
 import { WORKED_STEP, withWorkedNotes } from "../site/workedNotesData";
 import { answerSize, previewArt, workedIssue } from "../export/worked";
@@ -78,6 +81,8 @@ import { houseVisibility, withHouseVisibility } from "../editor-kit/houseLabelVi
 import { Eye, Printer, Tag, Triangle } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:angles:v1");
+/** The Start from strip (campaign change 3): the plain diagrams, one press each. */
+const START_FROM = ["angles-plain-straight-line",  "angles-plain-point",  "angles-plain-vertically-opposite",  "angles-plain-parallel",  "angles-plain-triangle",  "angles-plain-pentagon"];
 type View = "pupil" | "answer";
 const MARK_NAMES: Record<Mark, string> = { arc: "Arc", double: "Double arc", triple: "Triple arc", right: "Right-angle mark", none: "No mark" };
 const POINT_NAMES: Record<string, string> = {
@@ -137,68 +142,31 @@ function initial() {
   return { e: fresh(), recovery: null, message: "" };
 }
 
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. */
-function DraftField({ label, value, onCommit, disabled, maxLength = 24, inputMode, invalid, onHistory }: {
+/**
+ * A settings field that applies as it is typed (campaign change 2, wave B): one undo step per visit, Escape puts back
+ * what the diagram held, and text that cannot be drawn keeps the last good drawing with its reason beside the field.
+ */
+function DraftField({ label, value, onCommit, disabled, maxLength = 24, inputMode, onHistory, onVisitStart, onEnter }: {
   /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
   label: string;
   value: string;
-  onCommit: (value: string) => boolean | void;
+  onCommit: (value: string) => CommitResult;
   disabled?: boolean;
   maxLength?: number;
   inputMode?: "decimal" | "text";
   invalid?: boolean;
+  onVisitStart?: () => void;
+  onEnter?: () => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [refused, setRefused] = useState(false);
-  useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [value, editing]);
-  const commit = () => {
-    if (draft === value) {
-      setEditing(false);
-      setRefused(false);
-      return;
-    }
-    // A refused value stays in the box, marked, so the teacher can correct it.
-    const ok = onCommit(draft) !== false;
-    setRefused(!ok);
-    if (ok) setEditing(false);
-  };
-  return (
-    <input
-      aria-label={label}
-      aria-invalid={invalid || refused || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || refused || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setRefused(false);
-        }
-      }}
-    />
-  );
+  return <LiveDraftField label={label} value={value} onCommit={onCommit} disabled={disabled} maxLength={maxLength} inputMode={inputMode} onHistory={onHistory} onVisitStart={onVisitStart} onEnter={onEnter} />;
 }
 
-const num = (s: string) => (/^-?\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : NaN);
+/** A number, with an optional "°" or "mm" after it (48, 48°, 30 mm). */
+const num = (s: string) => {
+  const t = s.trim().replace(/\s*(°|mm)$/i, "");
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+};
 
 export default function AnglesPage({ active = true }: { active?: boolean }) {
   const [startup] = useState(initial),
@@ -213,6 +181,10 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
     [menu, setMenu] = useState<MenuKind | false>(false),
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<string | null>(null),
+    // A message for the open options box, beside its cause (GEO-11).
+    [boxNote, setBoxNote] = useState(""),
+    // The Start from example now showing, until the teacher changes it.
+    [startedFrom, setStartedFrom] = useState<{ id: string; text: string } | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [drag, setDrag] = useState<{ e: Envelope; label: string } | null>(null),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
@@ -232,6 +204,8 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
   const slots = slotsOf(d);
   const current = selected && slots.some((s) => s.id === selected) ? selected : null;
   const marked = current ? d.angles.find((a) => a.id === current) : undefined;
+  const labelAtVisit = useRef<ReturnType<typeof makeAngle>["label"] | null>(null);
+  useEffect(() => setBoxNote(""), [selected]);
   const pxPerMm = (96 / 25.4) * fitted.scale;
   const stackRef = useMoreBelow<HTMLElement>(),
     coarse = useCoarsePointer();
@@ -273,11 +247,19 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
   }
   /** What pupils see of one angle's label: one undo step. Nothing typed yet gives a message instead. */
   function setVisibility(id: string, v: Visibility) {
-    const next = withHouseVisibility(d.angles.find((a) => a.id === id)?.label ?? makeAngle(id).label, v);
+    const label = d.angles.find((a) => a.id === id)?.label ?? makeAngle(id).label;
+    let next = withHouseVisibility(label, v);
+    // An angle with nothing typed becomes a pupil space at once, with no answer saved yet: the status line flags it
+    // and the box asks for the answer (GEO-11). A letter still needs its answer first, and the box says so.
+    if (typeof next === "string" && v === "hidden" && !label.text.trim() && !label.answer.trim()) next = { ...label, state: "hidden", text: "", answer: "" };
     if (typeof next === "string") {
-      setMessage(next);
+      if (boxAnchor) {
+        setBoxNote(next);
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.md-options-box input[aria-label^="Saved answer"]')?.focus());
+      } else setMessage(next);
       return false;
     }
+    setBoxNote("");
     return setAngle(id, (a) => void (a.label = next), visibilityStep(v, `angle ${slotName(id)}`));
   }
   /** Every marked angle at once; one undo step. Angles with nothing typed stay as they are. */
@@ -452,8 +434,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
     const lo = Math.max(rayRange[0], at > 0 ? sorted[at - 1] + 5 : gapAcross ? sorted[sorted.length - 1] - gapAcross + 5 : rayRange[0]);
     const hi = Math.min(rayRange[1], at < sorted.length - 1 ? sorted[at + 1] - 5 : gapAcross ? sorted[0] + gapAcross - 5 : rayRange[1]);
     if (!Number.isFinite(v) || v < lo || v > hi) {
-      setMessage(`Give a direction from ${Math.ceil(lo)} to ${Math.floor(hi)}°, between the neighbouring ${f.type === "crossing" ? "lines" : "rays"}, so every label stays with its angle.`);
-      return false;
+      return `Give a direction from ${Math.ceil(lo)} to ${Math.floor(hi)}°, between the neighbouring ${f.type === "crossing" ? "lines" : "rays"}, so every label stays with its angle.`;
     }
     const list = [...sorted];
     list[at] = v;
@@ -665,6 +646,20 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="angles"
+              examples={anglesGallery}
+              ids={START_FROM}
+              current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's diagram back.
+                if (busy || recovery !== null) return;
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setBoxAnchor(null);
+                setStartedFrom({ id, text: canonical(validate(resource)) });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -687,7 +682,8 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                         return { ...ghost, className: `ang-hit${a.id === current ? " ang-current" : ""}${m ? "" : " ang-unmarked"} ${ghost.className}` };
                       })()}
                       style={{ left: a.at.x * pxPerMm, top: a.at.y * pxPerMm }}
-                      aria-label={`Select ${a.name} (${a.id})${(() => {
+                      data-options-anchor
+                      aria-label={`Select ${a.name}${(() => {
                         const m = d.angles.find((x) => x.id === a.id);
                         const words = m ? visibilityWords(houseVisibility(m.label)) : "";
                         return words ? `, ${words}` : "";
@@ -712,6 +708,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                       <button
                         key={h.id}
                         type="button"
+                        data-options-anchor
                         className="ang-handle"
                         style={{ left: at.x * pxPerMm, top: at.y * pxPerMm }}
                         aria-label={`Drag ${h.name}`}
@@ -740,41 +737,25 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                 </div>
                 {boxAnchor && current && (
                   <OptionsBox anchor={boxAnchor} anchorKey={current} focusField={!coarse} title={slotName(current).replace(/^./, (c) => c.toUpperCase())} onClose={() => setBoxAnchor(null)}>
-                    <VisibilitySwitch
-                      name="What pupils see"
-                      caption="What pupils see"
-                      value={marked ? houseVisibility(marked.label) : "omit"}
-                      disabled={blocked}
-                      onChange={(v) => setVisibility(current, v)}
-                    />
+                    {boxNote && (
+                      <p className="pt-note ang-box-note" role="status">
+                        {boxNote}
+                      </p>
+                    )}
                     <div className="pt-fields">
                       <label>
-                        Size or letter
+                        {marked && houseVisibility(marked.label) === "hidden" && marked.label.state !== "symbol" ? "Saved answer (answers copy only)" : "Size or letter"}
                         <DraftField
                           key={`${current}-text`}
                           onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })}
                           label={`Text of ${slotName(current)}`}
                           value={marked ? (houseVisibility(marked.label) === "hidden" && marked.label.state !== "symbol" ? marked.label.answer : marked.label.text) : ""}
                           disabled={blocked}
-                          onCommit={(v) =>
-                            setAngle(current, (a) => {
-                              const t = v.trim();
-                              // A pupil space keeps its words as the saved answer; a letter keeps its own text.
-                              if (houseVisibility(a.label) === "hidden" && a.label.state !== "symbol") {
-                                a.label.answer = t;
-                                if (!t) a.label.state = "blank";
-                                return;
-                              }
-                              // A left-out label keeps what was typed and stays left out; an empty place shows what is typed.
-                              const was = a.label.text;
-                              a.label.text = t;
-                              // Typing a size or a letter shows it; clearing it leaves the mark only.
-                              if (!t && (a.label.state === "value" || a.label.state === "symbol")) a.label.state = "blank";
-                              else if (t && a.label.state === "blank" && !was) a.label.state = /\d/.test(t) && !a.label.answer ? "value" : "symbol";
-                              else if (t && a.label.state === "value" && !/\d/.test(t)) a.label.state = "symbol";
-                              else if (t && a.label.state === "symbol" && /\d/.test(t) && !a.label.answer) a.label.state = "value";
-                            }, "edit label")
-                          }
+                          // The label as it was when the teacher came into the field: typing is read from there, so a
+                          // pupil space stays a pupil space whatever is typed on the way (wave B).
+                          onVisitStart={() => void (labelAtVisit.current = (marked ?? makeAngle(current)).label)}
+                          onEnter={() => setBoxAnchor(null)}
+                          onCommit={(v) => setAngle(current, (a) => void (a.label = typedLabel(labelAtVisit.current ?? a.label, v)), "edit label")}
                         />
                       </label>
                       {marked?.label.state === "symbol" && (
@@ -786,10 +767,20 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                             label="Saved answer (answers copy only)"
                             value={marked.label.answer}
                             disabled={blocked}
+                            onEnter={() => setBoxAnchor(null)}
                             onCommit={(v) => setAngle(current, (a) => void (a.label.answer = v.trim()), "edit answer")}
                           />
                         </label>
                       )}
+                    </div>
+                    <VisibilitySwitch
+                      name="What pupils see"
+                      caption="What pupils see"
+                      value={marked ? houseVisibility(marked.label) : "omit"}
+                      disabled={blocked}
+                      onChange={(v) => setVisibility(current, v)}
+                    />
+                    <div className="pt-fields">
                       <label>
                         Mark
                         <select aria-label="Angle mark" value={marked?.mark ?? "arc"} disabled={blocked} onChange={(ev) => setAngle(current, (a) => void (a.mark = ev.target.value as Mark), "change mark")}>
@@ -817,7 +808,10 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                       Shade this angle
                     </label>
                     {marked && houseVisibility(marked.label) === "hidden" && marked.label.answer && (
-                      <p className="pt-note">The answers copy prints {degrees(marked.label.answer)} here in pink; the pupil copy never shows it.</p>
+                      <p className="pt-note">The answers copy prints {degrees(marked.label.answer)} here in red; the pupil copy never shows it.</p>
+                    )}
+                    {marked && houseVisibility(marked.label) === "hidden" && !marked.label.answer.trim() && (
+                      <p className="pt-note ang-box-note">Pupil space with no answer saved yet: type the answer above for the answers copy.</p>
                     )}
                     <p className="pt-note">A size prints with a degree sign (62°, (2x + 10)°); a letter prints as typed.</p>
                     <div className="md-options-actions">
@@ -899,13 +893,16 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
               </div>
               {(f.type === "straight-line" || f.type === "point" || f.type === "crossing") && (
                 <>
+                  {/* GEO-07: the drawn directions shape the drawing only, never the printed sizes, so they fold away. */}
+                  <details className="ang-shape">
+                  <summary>Shape of the drawing</summary>
                   <p className="pt-note">
-                    Directions are in degrees, anticlockwise from the right{f.type === "straight-line" ? ", between 5 and 175 above the line" : ""}. The drawing does not have to match the sizes you print.
+                    These move the lines on the drawing only, in degrees anticlockwise from the right{f.type === "straight-line" ? ", between 5 and 175 above the line" : ""}. The sizes pupils read are the labels you type on the angles; exam diagrams are not accurately drawn.
                   </p>
                   {[...rays].sort((a, b) => a - b).map((r, i) => (
                     <div key={i} className="pt-row ang-ray">
                       <label>
-                        {f.type === "crossing" ? `Line ${i + 1}` : `Ray ${i + 1}`}
+                        {f.type === "crossing" ? `Line ${i + 1} drawn at (°)` : `Ray ${i + 1} drawn at (°)`}
                         <DraftField label={`${f.type === "crossing" ? "Line" : "Ray"} ${i + 1} direction`} value={String(r)} inputMode="decimal" maxLength={6} disabled={blocked} onCommit={(v) => moveRay(i, v)} />
                       </label>
                       <button
@@ -918,6 +915,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                       </button>
                     </div>
                   ))}
+                  </details>
                   <div className="pt-row">
                     <button type="button" disabled={blocked || rays.length >= (f.type === "straight-line" ? 5 : f.type === "crossing" ? 3 : 8)} onClick={addRay}>
                       {f.type === "crossing" ? "Add a line" : "Add a ray"}
@@ -935,7 +933,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                     </select>
                   </label>
                   <label>
-                    Transversal angle (°)
+                    Transversal drawn at (°)
                     <DraftField
                       label="Transversal angle"
                       value={String(f.crossDeg)}
@@ -945,8 +943,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                       onCommit={(v) => {
                         const x = num(v);
                         if (!(x >= 20 && x <= 160)) {
-                          setMessage("Give the transversal an angle from 20 to 160°.");
-                          return false;
+                          return "Give the transversal an angle from 20 to 160°.";
                         }
                         return setFigure({ ...f, crossDeg: x }, "turn transversal");
                       }}
@@ -993,8 +990,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                           onCommit={(v) => {
                             const x = num(v);
                             if (!(x >= 20 && x <= 160)) {
-                              setMessage("Give the second transversal an angle from 20 to 160°.");
-                              return false;
+                              return "Give the second transversal an angle from 20 to 160°.";
                             }
                             return setFigure({ ...f, second: { ...f.second!, crossDeg: x } }, "turn second transversal");
                           }}
@@ -1011,8 +1007,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                           onCommit={(v) => {
                             const x = num(v);
                             if (!(x >= -80 && x <= 80)) {
-                              setMessage("Give an offset from -80 to 80 mm: how far along the top line the second transversal crosses, right of the first.");
-                              return false;
+                              return "Give an offset from -80 to 80 mm: how far along the top line the second transversal crosses, right of the first.";
                             }
                             return setFigure({ ...f, second: { ...f.second!, offsetMm: x } }, "move second transversal");
                           }}
@@ -1223,8 +1218,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                                   onCommit={(v) => {
                                     const x = num(v);
                                     if (!Number.isFinite(x)) {
-                                      setMessage("Give a number of millimetres.");
-                                      return false;
+                                      return "Give a number of millimetres.";
                                     }
                                     return setPolygon((p) => {
                                       p.corners = corners.map((q) => ({ x: Math.round(q.x * 10) / 10, y: Math.round(q.y * 10) / 10 }));
@@ -1283,9 +1277,10 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                   ))}
                 </div>
             </FoldCard>
+            {/* Focused first screen (campaign change 3): printing and the rarer settings are under More options. */}
             <FoldCard
               tool="angles"
-              title="Printing"
+              title="More options"
               icon={Printer}
               summary={`${d.sizeMm} mm${d.notToScale ? " · not accurately drawn" : ""}`}
               help={
@@ -1331,8 +1326,7 @@ export default function AnglesPage({ active = true }: { active?: boolean }) {
                     onCommit={(v) => {
                       const x = num(v);
                       if (!(x >= 0 && x <= 359)) {
-                        setMessage("Turn the figure by 0 to 359°.");
-                        return false;
+                        return "Turn the figure by 0 to 359°.";
                       }
                       return patch((n) => void (n.turnDeg = x), "turn figure");
                     }}

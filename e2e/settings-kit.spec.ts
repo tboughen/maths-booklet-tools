@@ -232,9 +232,10 @@ const TREES: [string, string, string[], string[], number][] = [
   ["/tools/bubble-method", "Steps", ["What pupils see"], ["Layout"], 2],
   ["/tools/written-method", "Method", ["What pupils see"], ["Work the method out", "Layout"], 3],
   ["/tools/algebra-tiles", "Tiles", ["What pupils see"], ["Expression and answer", "Layout"], 2],
-  ["/tools/angles", "Figure", ["What pupils see"], ["Point names", "Printing"], 2],
-  ["/tools/area", "Shape", ["What pupils see"], ["Hole and shading", "Point names", "Printing"], 2],
-  ["/tools/figures", "Add to the figure", ["What pupils see"], ["Shading and captions", "Printing"], 2],
+  // Wave B (campaign change 3): printing and the rarer settings fold into More options.
+  ["/tools/angles", "Figure", ["What pupils see"], ["Point names", "More options"], 2],
+  ["/tools/area", "Shape", ["What pupils see"], ["Hole and shading", "Point names", "More options"], 2],
+  ["/tools/figures", "Add to the figure", ["What pupils see"], ["More options"], 2],
   ["/tools/solids", "Solids and lines", ["What pupils see"], ["Add to the drawing", "More options"], 2],
   ["/tools/nets", "Shape", ["What pupils see"], ["Nets", "Paper"], 2],
   ["/tools/construction", "Points", ["What pupils see"], ["On the drawing", "More options"], 2],
@@ -272,7 +273,7 @@ test("the tree tools use the kit: the tree's own values on the left, what is don
     if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
     if (["/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"].includes(path)) {
       await page.keyboard.press("Escape");
-      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" || path === "/tools/solids" ? "More options" : "Printing", exact: true }).click();
+      await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : "More options", exact: true }).click();
     }
     const sizes = await kitSizes(page);
     expect(sizes, path).toMatchObject({ buttons: [32], fields: [32], ticks: [16], faded: 0, cut: [] });
@@ -618,9 +619,9 @@ test("Triangles uses the kit: one folding column, and a clicked label opens its 
   await page.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
 
-  // Finger-sized controls on a phone, More tools open too, and the page is no wider than the window.
+  // Finger-sized controls on a phone, More options open too, and the page is no wider than the window.
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.locator(".md-kit summary").filter({ hasText: "More tools" }).click();
+  await page.locator(".md-kit summary").filter({ hasText: "More options" }).click();
   expect(await tooSmall(page)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -948,6 +949,8 @@ test("Angle diagrams, Area and perimeter and Geometry figures: short fields keep
   expect((await figure.boundingBox())!.width).toBeGreaterThan(card.width - 40);
   // A ray's direction is a short field with its Remove button beside it, not under it.
   await figure.selectOption("point");
+  // GEO-07: the drawn directions fold under "Shape of the drawing".
+  await page.locator(".md-kit .ang-shape > summary").click();
   const ray = page.locator(".md-kit .ang-ray").first();
   const field = (await ray.locator("input").boundingBox())!, remove = (await ray.getByRole("button").boundingBox())!;
   expect(field.width).toBeLessThan(100);
@@ -956,7 +959,7 @@ test("Angle diagrams, Area and perimeter and Geometry figures: short fields keep
 
   await page.goto("/tools/area");
   const shape = page.locator(".md-kit .panel-card").filter({ has: page.getByRole("heading", { name: "Shape", exact: true }) });
-  await shape.locator("summary").click();
+  await shape.locator("summary", { hasText: "Corners, sides and heights" }).click();
   const table = shape.locator(".area-corner-table");
   await expect(table.locator("thead th")).toHaveCount(5);
   // All five columns are inside the card, a number field still shows four characters and the side shows "Straight".
@@ -976,8 +979,9 @@ test("Angle diagrams, Area and perimeter and Geometry figures: short fields keep
 
   // A caption's Bold tick stays a tick beside the caption's short fields.
   await page.goto("/tools/figures");
-  const captions = page.locator(".md-kit .panel-card").filter({ hasText: "Shading and captions" });
-  await page.getByRole("button", { name: "Shading and captions", exact: true }).click();
+  // Wave B: captions live in the folded More options card.
+  const captions = page.locator(".md-kit .panel-card").filter({ hasText: "More options" });
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await captions.getByRole("button", { name: "Add a caption", exact: true }).click();
   const bold = (await captions.getByRole("checkbox", { name: /Bold/ }).boundingBox())!;
   expect([bold.width, bold.height]).toEqual([16, 16]);

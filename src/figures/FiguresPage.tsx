@@ -8,6 +8,9 @@ import { aboutOf } from "../../packages/envelope-core/src/about";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { useResourceFit } from "../site/useResourceFit";
 import { ExampleGallery, ReturnToDiagram } from "../examples/ExampleGallery";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { LiveDraftField, type CommitResult } from "./LiveDraftField";
+import { typedLabel } from "./typedLabel";
 import { figuresGallery } from "../examples/galleryCatalogue";
 import { copyStorageKey } from "../site/copyDocument";
 import { EditorFoot } from "../site/EditorFoot";
@@ -69,9 +72,11 @@ import { PupilSpaceHint } from "../site/LabelTargets";
 import { useCoarsePointer } from "../site/labelTargetHooks";
 import { commonVisibility, TARGET_TIP, TARGET_TIP_SPACE, togglePupilSpace, visibilityStep, visibilityWords, type Visibility } from "../editor-kit/visibility";
 import { houseVisibility, withHouseVisibility } from "../editor-kit/houseLabelVisibility";
-import { Eye, Paintbrush, Plus, Printer } from "lucide-react";
+import { Eye, Plus, SlidersHorizontal } from "lucide-react";
 
 const STORAGE = copyStorageKey("maths-booklet-tools:figures:v1");
+/** The Start from strip (campaign change 3): plain figures first, one press each, Undo puts the teacher's back. */
+const START_FROM = ["figures-plain-chord", "figures-plain-tangent-radius", "figures-plain-centre-angle", "figures-plain-cyclic-quadrilateral", "figures-plain-similar-triangles", "figures-plain-vectors-oabc"];
 type View = "pupil" | "answer";
 type Kind = "point" | "circle" | "segment" | "angle";
 const MARK_NAMES: Record<Mark, string> = { none: "No mark", arc: "Arc", double: "Double arc", triple: "Triple arc", right: "Right angle" };
@@ -207,7 +212,11 @@ function DraftField({ label, value, onCommit, disabled, maxLength = 24, inputMod
   );
 }
 
-const num = (s: string) => (/^-?\d+(\.\d+)?$/.test(s.trim()) ? Number(s) : NaN);
+/** A number, with an optional "mm" or "°" after it (25, 25 mm, 45°). */
+const num = (s: string) => {
+  const t = s.trim().replace(/\s*(mm|°)$/i, "");
+  return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+};
 const round = (v: number) => Math.round(v * 100) / 100;
 const keyOf = (kind: Kind, id: string) => `${kind}:${id}`;
 const split = (key: string) => {
@@ -234,58 +243,53 @@ function removeWithDependents(d: FigureDocument, kind: Kind, rid: string): numbe
 /** A label that says something: a line with nothing typed and no answer is simply unlabelled. */
 const hasLabel = (l: Label) => l.state !== "blank" || !!l.text || !!l.answer;
 
-/** The label editor shared by sides and angles, in the options box: what pupils see, then the words. */
-function LabelFields({ value, isAngle, name, disabled, onChange, onVisibility, onHistory }: {
+/** The label editor shared by sides and angles, in the options box: the words first, then what pupils see. */
+function LabelFields({ value, isAngle, name, disabled, onChange, onVisibility, onHistory, onEnter }: {
   value: Label;
   isAngle: boolean;
   /** What the label is on, for the field's name: "line AB", "angle ABC". */
   name: string;
   disabled: boolean;
-  onChange: (update: (l: Label) => void, step: string) => boolean;
+  onChange: (update: (l: Label) => void, step: string) => CommitResult;
   onVisibility: (v: Visibility) => void;
   onHistory: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
+  onEnter: () => void;
 }) {
   const v = houseVisibility(value),
     space = v === "hidden" && value.state !== "symbol";
+  // The label as it was when the teacher came into a field, so typing reads the state from there (wave B hard rule).
+  const before = useRef(value);
+  const visit = () => void (before.current = value);
   return (
     <>
-      <VisibilitySwitch name="What pupils see" caption="What pupils see" value={v} disabled={disabled} onChange={onVisibility} />
       <div className="pt-fields">
         <label>
-          {isAngle ? "Size or letter" : "Length or letter"}
-          <DraftField
+          {space ? "Saved answer (answers copy only)" : isAngle ? "Size or letter" : "Length or letter"}
+          <LiveDraftField
             label={`Text of ${name}`}
             value={space ? value.answer : value.text}
             disabled={disabled}
             onHistory={onHistory}
-            onCommit={(t) =>
-              onChange((l) => {
-                const x = t.trim();
-                // A pupil space keeps its words as the saved answer; a letter keeps its own text.
-                if (space) {
-                  l.answer = x;
-                  if (!x) l.state = "blank";
-                  return;
-                }
-                // A left-out label keeps what was typed and stays left out; an empty place shows what is typed.
-                const was = l.text;
-                l.text = x;
-                // Typing a size or a letter shows it; clearing it leaves the place blank.
-                if (!x && (l.state === "value" || l.state === "symbol")) l.state = l.answer ? "hidden" : "blank";
-                else if (x && l.state === "blank" && !was) l.state = /\d/.test(x) && !l.answer ? "value" : "symbol";
-                else if (x && l.state === "value" && !/\d/.test(x)) l.state = "symbol";
-                else if (x && l.state === "symbol" && /\d/.test(x) && !l.answer) l.state = "value";
-              }, "edit label")
-            }
+            onVisitStart={visit}
+            onEnter={onEnter}
+            onCommit={(t) => onChange((l) => Object.assign(l, typedLabel(before.current, t)), "edit label")}
           />
         </label>
         {value.state === "symbol" && (
           <label>
             Saved answer
-            <DraftField label="Saved answer (answers copy only)" value={value.answer} disabled={disabled} onHistory={onHistory} onCommit={(t) => onChange((l) => void (l.answer = t.trim()), "edit answer")} />
+            <LiveDraftField
+              label="Saved answer (answers copy only)"
+              value={value.answer}
+              disabled={disabled}
+              onHistory={onHistory}
+              onEnter={onEnter}
+              onCommit={(t) => onChange((l) => void (l.answer = t.trim()), "edit answer")}
+            />
           </label>
         )}
       </div>
+      <VisibilitySwitch name="What pupils see" caption="What pupils see" value={v} disabled={disabled} onChange={onVisibility} />
       {space && (
         <label className="pt-hide">
           <input type="checkbox" disabled={disabled} checked={value.state === "answer-line"} onChange={(ev) => onChange((l) => void (l.state = ev.target.checked ? "answer-line" : "hidden"), "change pupil space")} />
@@ -293,7 +297,8 @@ function LabelFields({ value, isAngle, name, disabled, onChange, onVisibility, o
         </label>
       )}
       <p className="pt-note">{isAngle ? "Type angle sizes without the degree sign: 62 prints as 62° and x as x°." : "Type lengths with their units (8 cm)."} 1/2 prints as a stacked fraction.</p>
-      {v === "hidden" && value.answer && <p className="pt-note">The answers copy prints {printed(value, "answer", isAngle).text} here in pink; the pupil copy never shows it.</p>}
+      {v === "hidden" && value.answer && <p className="pt-note">The answers copy prints {printed(value, "answer", isAngle).text} here in red; the pupil copy never shows it.</p>}
+      {v === "hidden" && !value.answer.trim() && <p className="pt-note fig-box-note">Pupil space with no answer saved yet: type the answer above for the answers copy.</p>}
     </>
   );
 }
@@ -311,6 +316,10 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
     [busy, setBusy] = useState(false),
     [selected, setSelected] = useState<string | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
+    // A message for the open options box (a pupil space that needs its answer first), beside its cause (GEO-11).
+    [boxNote, setBoxNote] = useState(""),
+    // The Start from example now showing, until the teacher changes it.
+    [startedFrom, setStartedFrom] = useState<{ id: string; text: string } | null>(null),
     [drag, setDrag] = useState<{ e: Envelope; label: string } | null>(null),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null),
     [adding, setAdding] = useState<{ place: PlaceType; a: string; b: string; c: string; circle: string }>({ place: "free", a: "", b: "", c: "", circle: "" });
@@ -340,27 +349,42 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
   useEffect(() => {
     if (boxAnchor && (!current || !boxAnchor.isConnected)) setBoxAnchor(null);
   }, [boxAnchor, current]);
-  const nameOf = (pid: string) => d.points.find((p) => p.id === pid)?.name || pid;
+  useEffect(() => setBoxNote(""), [selected]);
+  // Teachers see point names only, never the ids inside the file (GEO-10): an unnamed point is "point 3".
+  const nameOf = (pid: string) => {
+    const i = d.points.findIndex((p) => p.id === pid);
+    return i < 0 ? "a removed point" : d.points[i].name || `point ${i + 1}`;
+  };
+  const named = (pid: string) => !!d.points.find((p) => p.id === pid)?.name;
+  const joined = (...ids: string[]) => (ids.every(named) ? ids.map(nameOf).join("") : ids.map(nameOf).join("–"));
   const describe = (kind: Kind, id: string) => {
-    if (kind === "point") return `Point ${nameOf(id)}`;
+    if (kind === "point") return `Point ${nameOf(id)}`.replace("Point point", "Point");
     if (kind === "circle") return `Circle centre ${nameOf(d.circles.find((c) => c.id === id)!.centre)}`;
     if (kind === "segment") {
       const s = d.segments.find((x) => x.id === id)!;
-      return `Line ${nameOf(s.a)}${nameOf(s.b)}`;
+      return `Line ${joined(s.a, s.b)}`;
     }
     const a = d.angles.find((x) => x.id === id)!;
-    return `Angle ${nameOf(a.from)}${nameOf(a.at)}${nameOf(a.to)}`;
+    return `Angle ${joined(a.from, a.at, a.to)}`;
   };
 
   /** The label on a line or an angle, with what pupils see changed: one undo step, or a message saying what to type. */
   function setVisibility(kind: Kind, id: string, v: Visibility) {
     const item = kind === "segment" ? d.segments.find((x) => x.id === id) : kind === "angle" ? d.angles.find((x) => x.id === id) : undefined;
     if (!item) return false;
-    const next = withHouseVisibility(item.label, v, kind === "angle" ? "the size" : "the length");
+    let next = withHouseVisibility(item.label, v, kind === "angle" ? "the size" : "the length");
+    // A place with nothing typed becomes a pupil space at once, with no answer saved: the status line flags it and
+    // the box asks for the answer (GEO-11). A letter still needs its answer first, and the box says so.
+    if (typeof next === "string" && v === "hidden" && !item.label.text.trim() && !item.label.answer.trim()) next = { ...item.label, state: "hidden", text: "", answer: "" };
     if (typeof next === "string") {
-      setMessage(next);
+      if (boxAnchor) {
+        setBoxNote(next);
+        // The field that finishes the job takes the cursor.
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.md-options-box input[aria-label^="Saved answer"]')?.focus());
+      } else setMessage(next);
       return false;
     }
+    setBoxNote("");
     return patch((n) => {
       const x = kind === "segment" ? n.segments.find((s) => s.id === id) : n.angles.find((a) => a.id === id);
       if (x) x.label = next;
@@ -393,6 +417,19 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
     const n = structuredClone(e);
     update(n.document);
     return commit(n, label);
+  }
+  /** A change typed in a live field: made at once, or the reason it cannot be drawn, shown beside the field. */
+  function tryPatch(update: (n: FigureDocument) => void, label?: string): CommitResult {
+    if (blocked || recovery !== null) return "Finish the step in progress first.";
+    const n = structuredClone(e);
+    update(n.document);
+    try {
+      documentHistory.commit(validate(n), label);
+      setMessage("");
+      return true;
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
   }
   function removeObject(kind: Kind, id: string) {
     let more = 0;
@@ -596,19 +633,16 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
 
   /* ---------- Fields ---------- */
 
-  const mmField = (labelText: string, value: number, apply: (v: number) => boolean, min: number, max: number) => (
-    <DraftField
+  const mmField = (labelText: string, value: number, apply: (v: number) => CommitResult, min: number, max: number) => (
+    <LiveDraftField
       label={labelText}
       value={String(round(value))}
       inputMode="decimal"
-      maxLength={7}
+      maxLength={10}
       disabled={blocked}
       onCommit={(v) => {
         const x = num(v);
-        if (!(x >= min && x <= max)) {
-          setMessage(`Give a number from ${min} to ${max}.`);
-          return false;
-        }
+        if (!(x >= min && x <= max)) return `Type a number from ${min} to ${max}.`;
         return apply(x);
       }}
     />
@@ -617,7 +651,7 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
     <select aria-label={aria} value={value} disabled={blocked} onChange={(ev) => onPick(ev.target.value)}>
       {list.map((x) => (
         <option key={x} value={x}>
-          {nameOf(x) === x ? x : `${nameOf(x)} (${x})`}
+          {nameOf(x)}
         </option>
       ))}
     </select>
@@ -633,6 +667,13 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
     if (!current) return null;
     const { kind, id } = current;
     const history = (ev: ReactKeyboardEvent<HTMLInputElement>) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true });
+    // Enter on a usable value closes the box, as in the other tools (GEO-03); Escape first puts back what was typed.
+    const done = () => setBoxAnchor(null);
+    const note = boxNote && (
+      <p className="pt-note fig-box-note" role="status">
+        {boxNote}
+      </p>
+    );
     const remove = (
       <div className="md-options-actions">
         <button
@@ -651,7 +692,7 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
       const p = d.points.find((x) => x.id === id)!,
         at = g.geometry.points.get(id)!;
       const setPlace = (update: (pl: Record<string, unknown>) => void, step: string) =>
-        patch((n) => {
+        tryPatch((n) => {
           const q = n.points.find((x) => x.id === id)!;
           update(q.place as unknown as Record<string, unknown>);
         }, step);
@@ -660,7 +701,7 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
           <div className="pt-fields">
             {labelled(
               "Name",
-              <DraftField label="Point name" onHistory={(ev) => handleUndoKeys(ev.nativeEvent, { undo, redo }, { inField: true })} value={p.name} maxLength={3} disabled={blocked} onCommit={(v) => patch((n) => void (n.points.find((x) => x.id === id)!.name = v.trim()), "name point")} />,
+              <LiveDraftField label="Point name" onHistory={history} onEnter={done} value={p.name} maxLength={3} disabled={blocked} onCommit={(v) => tryPatch((n) => void (n.points.find((x) => x.id === id)!.name = v.trim()), "name point")} />,
             )}
             {labelled(
               "Mark",
@@ -697,42 +738,44 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
               </select>,
             )}
           </div>
-          <h3 className="fig-sub">Placed {PLACE_NAMES[p.place.type].toLowerCase()}</h3>
-          <div className="pt-fields">
-            {PLACE_FIELDS[p.place.type].map((f) => {
-              const v = (p.place as unknown as Record<string, unknown>)[f.key];
-              if (f.ref === "circle")
-                return labelled(
-                  f.label,
-                  <select aria-label={f.label} value={String(v)} disabled={blocked} onChange={(ev) => setPlace((pl) => void (pl[f.key] = ev.target.value), "move point")}>
-                    {d.circles.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {describe("circle", c.id)}
-                      </option>
-                    ))}
-                  </select>,
-                  f.key,
-                );
-              if (f.ref)
-                return labelled(
-                  f.label,
-                  pointSelect(f.label, String(v), (x) => setPlace((pl) => void (pl[f.key] = x), "move point"), (f.ref === "onPoint" ? onPoints : pointIds).filter((x) => x !== id)),
-                  f.key,
-                );
-              return labelled(f.label, mmField(f.label, Number(v), (x) => setPlace((pl) => void (pl[f.key] = x), "move point"), f.min!, f.max!), f.key);
-            })}
-          </div>
-          {p.place.type !== "free" && (
-            <div className="pt-row">
-              <button
-                type="button"
-                disabled={blocked}
-                onClick={() => patch((n) => void (n.points.find((x) => x.id === id)!.place = { type: "free", x: round(at.x), y: round(at.y) }), "fix point")}
-              >
-                Fix it where it is (move freely)
-              </button>
+          <details className="fig-fold">
+            <summary>Where it sits: {PLACE_NAMES[p.place.type].toLowerCase()}</summary>
+            <div className="pt-fields">
+              {PLACE_FIELDS[p.place.type].map((f) => {
+                const v = (p.place as unknown as Record<string, unknown>)[f.key];
+                if (f.ref === "circle")
+                  return labelled(
+                    f.label,
+                    <select aria-label={f.label} value={String(v)} disabled={blocked} onChange={(ev) => setPlace((pl) => void (pl[f.key] = ev.target.value), "move point")}>
+                      {d.circles.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {describe("circle", c.id)}
+                        </option>
+                      ))}
+                    </select>,
+                    f.key,
+                  );
+                if (f.ref)
+                  return labelled(
+                    f.label,
+                    pointSelect(f.label, String(v), (x) => setPlace((pl) => void (pl[f.key] = x), "move point"), (f.ref === "onPoint" ? onPoints : pointIds).filter((x) => x !== id)),
+                    f.key,
+                  );
+                return labelled(f.label, mmField(f.label, Number(v), (x) => setPlace((pl) => void (pl[f.key] = x), "move point"), f.min!, f.max!), f.key);
+              })}
             </div>
-          )}
+            {p.place.type !== "free" && (
+              <div className="pt-row">
+                <button
+                  type="button"
+                  disabled={blocked}
+                  onClick={() => patch((n) => void (n.points.find((x) => x.id === id)!.place = { type: "free", x: round(at.x), y: round(at.y) }), "fix point")}
+                >
+                  Fix it where it is (move freely)
+                </button>
+              </div>
+            )}
+          </details>
           {remove}
           <p className="pt-note">Removing a point also removes the lines, angles, circles and points built on it. Undo brings them back.</p>
         </>
@@ -741,11 +784,12 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
     if (kind === "circle") {
       const c = d.circles.find((x) => x.id === id)!;
       const set = (update: (x: typeof c) => void, step: string) => patch((n) => update(n.circles.find((x) => x.id === id)!), step);
+      const live = (update: (x: typeof c) => void, step: string) => tryPatch((n) => update(n.circles.find((x) => x.id === id)!), step);
       return (
         <>
           <div className="pt-fields">
+            {labelled("Radius (mm)", mmField("Radius", c.r, (v) => live((x) => void (x.r = v), "change radius"), 5, 90))}
             {labelled("Centre", pointSelect("Circle centre", c.centre, (v) => set((x) => void (x.centre = v), "move circle")))}
-            {labelled("Radius (mm)", mmField("Radius", c.r, (v) => set((x) => void (x.r = v), "change radius"), 5, 90))}
             {labelled(
               "Line",
               <select aria-label="Circle line" value={c.style} disabled={blocked} onChange={(ev) => set((x) => void (x.style = ev.target.value as typeof c.style), "circle line")}>
@@ -764,21 +808,21 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
     if (kind === "segment") {
       const s = d.segments.find((x) => x.id === id)!;
       const set = (update: (x: typeof s) => void, step: string) => patch((n) => update(n.segments.find((x) => x.id === id)!), step);
+      const live = (update: (x: typeof s) => void, step: string) => tryPatch((n) => update(n.segments.find((x) => x.id === id)!), step);
       return (
         <>
+          {note}
+          <LabelFields
+            value={s.label}
+            isAngle={false}
+            name={describe("segment", id).replace(/^./, (c) => c.toLowerCase())}
+            disabled={blocked}
+            onHistory={history}
+            onEnter={done}
+            onVisibility={(v) => setVisibility("segment", id, v)}
+            onChange={(update, step) => live((x) => update(x.label), step)}
+          />
           <div className="pt-fields">
-            {labelled("From", pointSelect("Line from", s.a, (v) => set((x) => void (x.a = v), "change line")))}
-            {labelled("To", pointSelect("Line to", s.b, (v) => set((x) => void (x.b = v), "change line")))}
-            {labelled(
-              "Line",
-              <select aria-label="Line style" value={s.style} disabled={blocked} onChange={(ev) => set((x) => void (x.style = ev.target.value as typeof s.style), "line style")}>
-                {STYLES.map((x) => (
-                  <option key={x} value={x}>
-                    {STYLE_NAMES[x]}
-                  </option>
-                ))}
-              </select>,
-            )}
             {labelled(
               "Equal-side ticks",
               <select aria-label="Equal-side ticks" value={s.ticks} disabled={blocked} onChange={(ev) => set((x) => void (x.ticks = Number(ev.target.value)), "ticks")}>
@@ -799,60 +843,77 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                 ))}
               </select>,
             )}
-            {labelled(
-              "Vector arrow",
-              <select
-                aria-label="Vector arrow"
-                value={s.direction ?? "none"}
-                disabled={blocked}
-                onChange={(ev) => set((x) => void (x.direction = ev.target.value === "none" ? undefined : (ev.target.value as "ab" | "ba")), "vector arrow")}
-              >
-                <option value="none">None</option>
-                <option value="ab">{`${nameOf(s.a)} to ${nameOf(s.b)}`}</option>
-                <option value="ba">{`${nameOf(s.b)} to ${nameOf(s.a)}`}</option>
-              </select>,
-            )}
-            {labelled(
-              "Label letters",
-              <select aria-label="Label letters" value={s.vector ? "vector" : "plain"} disabled={blocked} onChange={(ev) => set((x) => void (x.vector = ev.target.value === "vector" || undefined), "label letters")}>
-                <option value="plain">Ordinary</option>
-                <option value="vector">Bold vector (a, b)</option>
-              </select>,
-            )}
-            {labelled(`Beyond ${nameOf(s.a)} (mm)`, mmField(`Extend beyond ${nameOf(s.a)}`, s.extend[0], (v) => set((x) => void (x.extend = [v, x.extend[1]]), "extend line"), 0, 80))}
-            {labelled(`Beyond ${nameOf(s.b)} (mm)`, mmField(`Extend beyond ${nameOf(s.b)}`, s.extend[1], (v) => set((x) => void (x.extend = [x.extend[0], v]), "extend line"), 0, 80))}
-            {labelled(
-              "Label side",
-              <select aria-label="Label side" value={s.side} disabled={blocked} onChange={(ev) => set((x) => void (x.side = ev.target.value as typeof s.side), "label side")}>
-                {SIDES.map((x) => (
-                  <option key={x} value={x}>
-                    {SIDE_NAMES[x]}
-                  </option>
-                ))}
-              </select>,
-            )}
           </div>
-          <LabelFields
-            value={s.label}
-            isAngle={false}
-            name={describe("segment", id).replace(/^./, (c) => c.toLowerCase())}
-            disabled={blocked}
-            onHistory={history}
-            onVisibility={(v) => setVisibility("segment", id, v)}
-            onChange={(update, step) => set((x) => update(x.label), step)}
-          />
+          <details className="fig-fold">
+            <summary>More for this line</summary>
+            <div className="pt-fields">
+              {labelled("From", pointSelect("Line from", s.a, (v) => set((x) => void (x.a = v), "change line")))}
+              {labelled("To", pointSelect("Line to", s.b, (v) => set((x) => void (x.b = v), "change line")))}
+              {labelled(
+                "Line",
+                <select aria-label="Line style" value={s.style} disabled={blocked} onChange={(ev) => set((x) => void (x.style = ev.target.value as typeof s.style), "line style")}>
+                  {STYLES.map((x) => (
+                    <option key={x} value={x}>
+                      {STYLE_NAMES[x]}
+                    </option>
+                  ))}
+                </select>,
+              )}
+              {labelled(
+                "Vector arrow",
+                <select
+                  aria-label="Vector arrow"
+                  value={s.direction ?? "none"}
+                  disabled={blocked}
+                  onChange={(ev) => set((x) => void (x.direction = ev.target.value === "none" ? undefined : (ev.target.value as "ab" | "ba")), "vector arrow")}
+                >
+                  <option value="none">None</option>
+                  <option value="ab">{`${nameOf(s.a)} to ${nameOf(s.b)}`}</option>
+                  <option value="ba">{`${nameOf(s.b)} to ${nameOf(s.a)}`}</option>
+                </select>,
+              )}
+              {labelled(
+                "Label letters",
+                <select aria-label="Label letters" value={s.vector ? "vector" : "plain"} disabled={blocked} onChange={(ev) => set((x) => void (x.vector = ev.target.value === "vector" || undefined), "label letters")}>
+                  <option value="plain">Ordinary</option>
+                  <option value="vector">Bold vector (a, b)</option>
+                </select>,
+              )}
+              {labelled(`Beyond ${nameOf(s.a)} (mm)`, mmField(`Extend beyond ${nameOf(s.a)}`, s.extend[0], (v) => live((x) => void (x.extend = [v, x.extend[1]]), "extend line"), 0, 80))}
+              {labelled(`Beyond ${nameOf(s.b)} (mm)`, mmField(`Extend beyond ${nameOf(s.b)}`, s.extend[1], (v) => live((x) => void (x.extend = [x.extend[0], v]), "extend line"), 0, 80))}
+              {labelled(
+                "Label side",
+                <select aria-label="Label side" value={s.side} disabled={blocked} onChange={(ev) => set((x) => void (x.side = ev.target.value as typeof s.side), "label side")}>
+                  {SIDES.map((x) => (
+                    <option key={x} value={x}>
+                      {SIDE_NAMES[x]}
+                    </option>
+                  ))}
+                </select>,
+              )}
+            </div>
+          </details>
           {remove}
         </>
       );
     }
     const a = d.angles.find((x) => x.id === id)!;
     const set = (update: (x: typeof a) => void, step: string) => patch((n) => update(n.angles.find((x) => x.id === id)!), step);
+    const live = (update: (x: typeof a) => void, step: string) => tryPatch((n) => update(n.angles.find((x) => x.id === id)!), step);
     return (
       <>
+        {note}
+        <LabelFields
+          value={a.label}
+          isAngle
+          name={describe("angle", id).replace(/^./, (c) => c.toLowerCase())}
+          disabled={blocked}
+          onHistory={history}
+          onEnter={done}
+          onVisibility={(v) => setVisibility("angle", id, v)}
+          onChange={(update, step) => live((x) => update(x.label), step)}
+        />
         <div className="pt-fields">
-          {labelled("Arm to", pointSelect("First arm", a.from, (v) => set((x) => void (x.from = v), "change angle")))}
-          {labelled("Vertex", pointSelect("Vertex", a.at, (v) => set((x) => void (x.at = v), "change angle")))}
-          {labelled("Arm to", pointSelect("Second arm", a.to, (v) => set((x) => void (x.to = v), "change angle")))}
           {labelled(
             "Mark",
             <select aria-label="Angle mark" value={a.mark} disabled={blocked} onChange={(ev) => set((x) => void (x.mark = ev.target.value as Mark), "angle mark")}>
@@ -868,20 +929,19 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
           <input type="checkbox" disabled={blocked} checked={a.shade} onChange={(ev) => set((x) => void (x.shade = ev.target.checked), "shade angle")} />
           Shade the angle
         </label>
-        <div className="pt-row">
-          <button type="button" disabled={blocked} onClick={() => set((x) => void ([x.from, x.to] = [x.to, x.from]), "other side")}>
-            Mark the angle on the other side
-          </button>
-        </div>
-        <LabelFields
-          value={a.label}
-          isAngle
-          name={describe("angle", id).replace(/^./, (c) => c.toLowerCase())}
-          disabled={blocked}
-          onHistory={history}
-          onVisibility={(v) => setVisibility("angle", id, v)}
-          onChange={(update, step) => set((x) => update(x.label), step)}
-        />
+        <details className="fig-fold">
+          <summary>Change which angle</summary>
+          <div className="pt-fields">
+            {labelled("One arm to", pointSelect("First arm", a.from, (v) => set((x) => void (x.from = v), "change angle")))}
+            {labelled("Corner at", pointSelect("Vertex", a.at, (v) => set((x) => void (x.at = v), "change angle")))}
+            {labelled("Other arm to", pointSelect("Second arm", a.to, (v) => set((x) => void (x.to = v), "change angle")))}
+          </div>
+          <div className="pt-row">
+            <button type="button" disabled={blocked} onClick={() => set((x) => void ([x.from, x.to] = [x.to, x.from]), "other side")}>
+              Mark the angle on the other side
+            </button>
+          </div>
+        </details>
         {remove}
       </>
     );
@@ -968,6 +1028,23 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="figures"
+              examples={figuresGallery}
+              ids={START_FROM}
+              current={startedFrom && startedFrom.text === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                // One press, one undo step, no confirm (campaign change 3): Undo puts the teacher's figure back.
+                consumeLink();
+                if (commit(resource, exampleStep(title))) {
+                  setStartedFrom({ id, text: canonical(validate(resource)) });
+                  setSelected(null);
+                  setBoxAnchor(null);
+                  setView("pupil");
+                }
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -984,7 +1061,9 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                     const k = keyOf(a.kind, a.id),
                       own = a.kind === "segment" ? d.segments.find((x) => x.id === a.id)!.label : a.kind === "angle" ? d.angles.find((x) => x.id === a.id)?.label : undefined,
                       marked = a.kind === "point" || (a.kind === "segment" ? d.segments.find((x) => x.id === a.id)!.label.state !== "blank" : true),
-                      words = own && hasLabel(own) ? visibilityWords(houseVisibility(own)) : "";
+                      words = own && hasLabel(own) ? visibilityWords(houseVisibility(own)) : "",
+                      // Names only, never the file's ids (GEO-10).
+                      shown = a.kind === "point" ? describe("point", a.id).replace(/^Point/, "point") : a.kind === "segment" ? describe("segment", a.id).replace(/^Line/, "side") : describe("angle", a.id).replace(/^Angle/, "angle");
                     return (
                       <button
                         key={k}
@@ -992,7 +1071,8 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                         {...pupilSpaceGhost(!!own && houseVisibility(own) === "hidden", !!own?.answer.trim())}
                         className={`fig-hit${current && keyOf(current.kind, current.id) === k ? " fig-current" : ""}${marked ? "" : " fig-unmarked"} ${own && houseVisibility(own) === "hidden" ? pupilSpaceGhost(true, !!own.answer.trim()).className : ""}`}
                         style={{ left: a.at.x * pxPerMm, top: a.at.y * pxPerMm }}
-                        aria-label={`Select ${a.name} (${a.id})${words ? `, ${words}` : ""}`}
+                        data-options-anchor
+                        aria-label={`Select ${shown}${words ? `, ${words}` : ""}`}
                         aria-pressed={!!current && keyOf(current.kind, current.id) === k}
                         aria-haspopup="dialog"
                         title={own ? (words === "pupil space" ? TARGET_TIP_SPACE : TARGET_TIP) : undefined}
@@ -1012,10 +1092,11 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                       <button
                         key={h.id}
                         type="button"
+                        data-options-anchor
                         className={`fig-handle${current && keyOf(current.kind, current.id) === k ? " fig-current" : ""}`}
                         style={{ left: at.x * pxPerMm, top: at.y * pxPerMm }}
-                        aria-label={`Drag ${h.name}`}
-                        title={`Drag ${h.name}, or click to change it. Arrow keys move it too; hold Shift for small steps.`}
+                        aria-label={`Drag ${describe("point", h.id).replace(/^Point/, "point")}`}
+                        title={`Drag ${describe("point", h.id).replace(/^Point/, "point")}, or click to change it. Arrow keys move it too; hold Shift for small steps.`}
                         disabled={blocked && !drag}
                         onPointerDown={(ev) => {
                           if (blocked || !resource.current) return;
@@ -1100,7 +1181,7 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                 Double-click a label for a pupil space.
               </PupilSpaceHint>
             </FoldCard>
-            <FoldCard tool="figures" title="Add to the figure" icon={Plus} defaultOpen summary={`${d.points.length} points · ${d.segments.length} lines · ${d.angles.length} angles`}>
+            <FoldCard tool="figures" title="Add to the figure" icon={Plus} summary={`${d.points.length} points · ${d.segments.length} lines · ${d.angles.length} angles`}>
               <div className="pt-fields">
                 {labelled("First point", pointSelect("First point", addA, (v) => setAdding({ ...adding, a: v })))}
                 {labelled("Second point", pointSelect("Second point", addB, (v) => setAdding({ ...adding, b: v }), pointIds.filter((x) => x !== addA)))}
@@ -1145,12 +1226,58 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                   Add the point
                 </button>
               </div>
-              <p className="pt-note">
-                A point on a line through the first and second points starts halfway; a point dividing a side starts at its midpoint (1 : 1). A foot of a perpendicular goes from the third point to the line through the first two. Change any of it once the point is
-                added.
-              </p>
+              <p className="pt-note">A new point starts in a sensible place (halfway along, at a midpoint); click it on the figure to change it.</p>
             </FoldCard>
-            <FoldCard tool="figures" title="Shading and captions" icon={Paintbrush} summary={`${d.fills.length} grey region${d.fills.length === 1 ? "" : "s"} · ${d.captions.length} caption${d.captions.length === 1 ? "" : "s"}`}>
+            {/* Focused first screen (campaign change 3): the rarer settings fold into one More options card. */}
+            <FoldCard
+              tool="figures"
+              title="More options"
+              icon={SlidersHorizontal}
+              summary={`${d.fontPt ?? 11} pt${d.notToScale ? " · not accurately drawn" : ""} · ${d.fills.length} grey region${d.fills.length === 1 ? "" : "s"} · ${d.captions.length} caption${d.captions.length === 1 ? "" : "s"}`}
+              help={
+                <>
+                  <p className="pt-note">
+                    Points can sit anywhere, on a circle, on a line through two points, where two lines cross, along a tangent, where two tangents meet, or at the foot of a perpendicular. Points built on others
+                    move with them, so a tangent stays a tangent when you drag the point it touches.
+                  </p>
+                  <p className="pt-note">
+                    The drawing never has to match the sizes you print: exam diagrams are not accurately drawn. A teacher note says when a right-angle mark is far from 90° or two points share a name.
+                  </p>
+                  <p className="pt-note">
+                    Copy for Word carries the physical size shown under the figure; preview zoom never changes it. Download PNG (600 ppi) or PDF if your browser blocks copying, and print at 100% (actual size).
+                  </p>
+                </>
+              }
+            >
+              <section className="fig-more" aria-label="Printing">
+                <h3 className="fig-sub">Printing</h3>
+                <div className="pt-fields">
+                  <label>
+                    Text size
+                    <select aria-label="Text size" value={d.fontPt ?? 11} disabled={blocked} onChange={(ev) => patch((n) => void (n.fontPt = Number(ev.target.value)), "change text size")}>
+                      {[10, 11, 12, 13, 14].filter((v) => v >= MIN_TEXT_PT).map((v) => (
+                        <option key={v} value={v}>
+                          {v} pt
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Lines
+                    <select aria-label="Lines" value={d.lines ?? "normal"} disabled={blocked} onChange={(ev) => patch((n) => setLines(n, ev.target.value as LineWeight), "change lines")}>
+                      {LINE_WEIGHTS.map((v) => (
+                        <option key={v} value={v}>
+                          {LINE_WEIGHT_NAMES[v]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="pt-hide">
+                  <input type="checkbox" disabled={blocked} checked={d.notToScale} onChange={(ev) => patch((n) => void (n.notToScale = ev.target.checked), "not accurately drawn")} />
+                  Print “Diagram NOT accurately drawn”
+                </label>
+              </section>
                 <h3 className="fig-sub">Grey regions</h3>
                 {d.fills.map((f, i) => (
                   <div key={f.id} className="pt-row fig-row">
@@ -1185,24 +1312,23 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                   <div key={c.id} className="pt-row fig-row">
                     <label>
                       Text
-                      <DraftField label={`Caption ${i + 1} text`} value={c.text} maxLength={32} disabled={blocked} onCommit={(v) => patch((n) => {
-                        const t = v.trim();
-                        if (t) n.captions.find((x) => x.id === c.id)!.text = t;
-                        else n.captions = n.captions.filter((x) => x.id !== c.id);
-                      }, "edit caption")} />
+                      <LiveDraftField label={`Caption ${i + 1} text`} value={c.text} maxLength={32} disabled={blocked} onCommit={(v) => (v.trim() ? tryPatch((n) => void (n.captions.find((x) => x.id === c.id)!.text = v.trim()), "edit caption") : "Type the caption's words, or press Remove.")} />
                     </label>
                     <label>
                       Across
-                      {mmField(`Caption ${i + 1} across`, c.x, (v) => patch((n) => void (n.captions.find((x) => x.id === c.id)!.x = v), "move caption"), -150, 150)}
+                      {mmField(`Caption ${i + 1} across`, c.x, (v) => tryPatch((n) => void (n.captions.find((x) => x.id === c.id)!.x = v), "move caption"), -150, 150)}
                     </label>
                     <label>
                       Up
-                      {mmField(`Caption ${i + 1} up`, c.y, (v) => patch((n) => void (n.captions.find((x) => x.id === c.id)!.y = v), "move caption"), -150, 150)}
+                      {mmField(`Caption ${i + 1} up`, c.y, (v) => tryPatch((n) => void (n.captions.find((x) => x.id === c.id)!.y = v), "move caption"), -150, 150)}
                     </label>
                     <label className="pt-hide">
                       <input type="checkbox" disabled={blocked} checked={c.bold} onChange={(ev) => patch((n) => void (n.captions.find((x) => x.id === c.id)!.bold = ev.target.checked), "bold caption")} />
                       Bold
                     </label>
+                    <button type="button" aria-label={`Remove caption ${i + 1}`} disabled={blocked} onClick={() => patch((n) => void (n.captions = n.captions.filter((x) => x.id !== c.id)), "remove caption")}>
+                      Remove
+                    </button>
                   </div>
                 ))}
                 <div className="pt-row">
@@ -1217,53 +1343,6 @@ export default function FiguresPage({ active = true }: { active?: boolean }) {
                     Add a caption
                   </button>
                 </div>
-            </FoldCard>
-            <FoldCard
-              tool="figures"
-              title="Printing"
-              icon={Printer}
-              summary={`${d.fontPt ?? 11} pt${d.notToScale ? " · not accurately drawn" : ""}`}
-              help={
-                <>
-                  <p className="pt-note">
-                    Points can sit anywhere, on a circle, on a line through two points, where two lines cross, along a tangent, where two tangents meet, or at the foot of a perpendicular. Points built on others
-                    move with them, so a tangent stays a tangent when you drag the point it touches.
-                  </p>
-                  <p className="pt-note">
-                    The drawing never has to match the sizes you print: exam diagrams are not accurately drawn. A teacher note says when a right-angle mark is far from 90° or two points share a name.
-                  </p>
-                  <p className="pt-note">
-                    Copy for Word carries the physical size shown above the figure; preview zoom never changes it. Download PNG (600 ppi) or PDF if your browser blocks copying, and print at 100% (actual size).
-                  </p>
-                </>
-              }
-            >
-              <div className="pt-fields">
-                <label>
-                  Text size
-                  <select aria-label="Text size" value={d.fontPt ?? 11} disabled={blocked} onChange={(ev) => patch((n) => void (n.fontPt = Number(ev.target.value)), "change text size")}>
-                    {[10, 11, 12, 13, 14].filter((v) => v >= MIN_TEXT_PT).map((v) => (
-                      <option key={v} value={v}>
-                        {v} pt
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Lines
-                  <select aria-label="Lines" value={d.lines ?? "normal"} disabled={blocked} onChange={(ev) => patch((n) => setLines(n, ev.target.value as LineWeight), "change lines")}>
-                    {LINE_WEIGHTS.map((v) => (
-                      <option key={v} value={v}>
-                        {LINE_WEIGHT_NAMES[v]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label className="pt-hide">
-                <input type="checkbox" disabled={blocked} checked={d.notToScale} onChange={(ev) => patch((n) => void (n.notToScale = ev.target.checked), "not accurately drawn")} />
-                Print “Diagram NOT accurately drawn”
-              </label>
             </FoldCard>
           </aside>
         </section>

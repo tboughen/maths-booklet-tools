@@ -280,7 +280,7 @@ async function pressMenuItem(page: Page, name: RegExp): Promise<Buffer | null> {
     await closeMenu(page);
     return null;
   }
-  const item = page.getByRole("menu").last().getByRole("menuitem").filter({ hasText: label.slice(0, 40) }).first();
+  const item = page.getByRole("menu").last().getByRole("menuitem", { name: label, exact: true }).first();
   const [download] = await Promise.all([page.waitForEvent("download", { timeout: 15000 }), item.click({ timeout: STEP_TIMEOUT })]);
   return readDownload(download);
 }

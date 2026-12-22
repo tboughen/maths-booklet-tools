@@ -15,12 +15,13 @@ const art = (page: Page) => page.getByTestId("area-resource").locator("svg").fir
 const texts = (page: Page) => art(page).locator("text").allTextContents();
 const example = (id: string, worked = false) => examples.find((x) => x.id === id)!.make(worked);
 const box = (page: Page) => page.locator(".md-options-box");
-const hit = (page: Page, id: string) => page.getByRole("button", { name: new RegExp(`^Select the label on .*\\(${id}\\)`) });
+// Targets are named in words, never by the file's ids (GEO-10); the place's id is on the button for tests.
+const hit = (page: Page, id: string) => page.locator(`.area-hit[data-slot="${id}"]`);
 const pressed = (page: Page) => page.locator(".area-hit[aria-pressed=true]");
 
 test("types the answer for a pupil space in its options box, for the answers copy only, and undoes", async ({ page }) => {
   await boot(page, example("l-shape"));
-  await page.getByRole("button", { name: "Select the label on side 3 (e3)" }).click();
+  await page.getByRole("button", { name: "Select the label on side 3" }).click();
   await expect(box(page)).toContainText("The label on side 3");
   const text = box(page).getByRole("textbox", { name: "Text of the label on side 3" });
   await text.fill("7 cm");
@@ -68,10 +69,10 @@ test("What pupils see: double-click for a pupil space, leave every label out, an
 
 test("removes a label in one undo step; Escape closes its options", async ({ page }) => {
   await boot(page, example("l-shape"));
-  await page.getByRole("button", { name: "Select the label on side 1 (e1)" }).click();
+  await page.getByRole("button", { name: "Select the label on side 1" }).click();
   await box(page).getByRole("button", { name: "Remove label" }).click();
   expect((await saved(page)).document.labels.map((l: Saved) => l.id)).not.toContain("e1");
-  await page.getByRole("button", { name: "Select the label on side 2 (e2)" }).click();
+  await page.getByRole("button", { name: "Select the label on side 2" }).click();
   await page.keyboard.press("Escape");
   await expect(box(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
@@ -80,7 +81,7 @@ test("removes a label in one undo step; Escape closes its options", async ({ pag
 
 test("Delete removes the selected label in one undo step", async ({ page }) => {
   await boot(page, example("l-shape"));
-  const target = page.getByRole("button", { name: "Select the label on side 1 (e1)" });
+  const target = page.getByRole("button", { name: "Select the label on side 1" });
   await target.click();
   await target.focus();
   await page.keyboard.press("Delete");
@@ -114,7 +115,7 @@ test("adds a shaded hole and a grid, and prints Diagram NOT accurately drawn by 
   const d = (await saved(page)).document;
   expect(d.hole.type).toBe("circle");
   expect(d.shaded).toBe("shape");
-  await page.getByRole("button", { name: "Printing", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("checkbox", { name: /Centimetre squares/ }).check();
   expect((await saved(page)).document.grid).toBe(true);
   await page.getByRole("checkbox", { name: "Print “Diagram NOT accurately drawn”" }).uncheck();
@@ -133,7 +134,7 @@ test("adding a corner splits the last side and drops its label; removing one dro
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(ids).toContain("e6");
   // A selected side lets go when the sides renumber, and Undo does not bring the selection back.
-  await page.getByRole("button", { name: "Select the label on side 6 (e6)" }).click();
+  await page.getByRole("button", { name: "Select the label on side 6" }).click();
   await expect(box(page)).toContainText("The label on side 6");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Add a corner" }).click();
@@ -144,15 +145,18 @@ test("adding a corner splits the last side and drops its label; removing one dro
   await expect.poll(ids).toContain("e6");
   await expect(pressed(page)).toHaveCount(0);
   // Editing a label, and undoing and redoing that edit, keeps the selection.
-  await page.getByRole("button", { name: "Select the label on side 2 (e2)" }).click();
+  await page.getByRole("button", { name: "Select the label on side 2" }).click();
   await box(page).getByRole("textbox", { name: "Text of the label on side 2" }).fill("6 cm");
   await box(page).getByRole("textbox", { name: "Text of the label on side 2" }).press("Enter");
   await expect.poll(async () => (await saved(page)).document.labels.find((l: Saved) => l.id === "e2").text).toBe("6 cm");
-  await page.keyboard.press("Escape");
+  // Enter on a usable value closes the box (wave B, GEO-03), keeping the selection.
+  await expect(box(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await page.getByRole("button", { name: "Redo" }).click();
   await expect(hit(page, "e2")).toHaveAttribute("aria-pressed", "true");
   // A stretch keeps the selection; a new shape lets it go.
+  // GEO-07: the drawing's width and height fold under "Shape of the drawing".
+  await page.locator(".area-shape-size > summary").click();
   const width = page.getByRole("textbox", { name: "Shape width" });
   await width.fill("80");
   await width.press("Enter");

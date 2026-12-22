@@ -50,7 +50,8 @@ export const geometryTasks: Partial<Record<ToolId, ToolTask>> = {
     async run(n) {
       await n.select(n.page.getByRole("combobox", { name: "Start from a shape" }), { label: "Rectangle" }, "Start from: Rectangle");
       await relabel(n, /label on side 1\b/, "8 cm");
-      await relabel(n, /label on side 3\b/, "8 cm");
+      // The rectangle's own example labels sit on sides 1 and 2 (12 cm, 7 cm); the card asks for 8 cm by 5 cm.
+      await relabel(n, /label on side 2\b/, "5 cm");
     },
   },
 
