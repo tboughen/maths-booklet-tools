@@ -21,3 +21,18 @@
 .fraction-editor .fraction-part[aria-disabled="true"] {
   pointer-events: none;
 }
+/* "Pupils shade it" parts: a teacher-only pink outline and hatch on the click layer, never exported (NUM-17). */
+.fraction-editor .fraction-part--pupils {
+  fill: url(#fs-pupils-hatch);
+  stroke: var(--md-pink, #b0125b);
+  stroke-width: 0.5;
+  stroke-dasharray: 1.2 0.8;
+}
+.fraction-editor .fraction-part--pupils:hover {
+  fill: rgba(176, 18, 91, 0.16);
+}
+.fs-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.fs-chip { border: 1px dashed var(--md-pink, #b0125b); border-radius: 999px; background: #fff; color: var(--md-ink, #10243e); padding: 3px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+.fs-chip:hover:not(:disabled) { background: #fbeaf2; }
+.fs-item > legend { padding: 0; }
+.md-kit .panel-card .fs-item-toggle { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 2px 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }

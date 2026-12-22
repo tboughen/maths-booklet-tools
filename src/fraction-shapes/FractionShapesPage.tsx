@@ -67,6 +67,7 @@ import {
 import { LINK_PREFIX, fractionShapesLink, parseFractionShapesLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { liveEditSession, useLiveField } from "../editor-kit/liveField";
 import "../site/settings-kit.css";
 import "./fraction-shapes.css";
 import { FoldCard } from "../site/CardHelp";
@@ -76,9 +77,14 @@ import { VisibilitySwitch } from "../site/VisibilitySwitch";
 import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
-import { Eye, PieChart, Ruler } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { ChevronDown, ChevronRight, Eye, PieChart, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:fraction-shapes:v1");
 const LETTERS = "ABCDEFGH";
+/** The Start from strip's pictures (campaign change 3); a first visit opens on the default shaded circle. */
+const START_FROM = ["fraction-shapes-plain-plain-circle", "fraction-shapes-plain-plain-grid", "fraction-shapes-plain-plain-polygon", "fraction-shapes-plain-plain-objects", "fraction-shapes-decagon-shaded"];
+/** A label typed as a fraction, such as 3/8, for the explicit "Shade 3 of 8" chip (change 5). */
+const FRACTION_LABEL = /^\s*(\d+)\s*\/\s*(\d+)\s*$/;
 const range = (a: number, b: number, step = 1) => Array.from({ length: Math.floor((b - a) / step) + 1 }, (_, k) => a + k * step);
 
 /** A new diagram starts from the house style's lines (U111). */
@@ -108,71 +114,68 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   lastError: () => "",
   report: () => undefined,
 });
-/** Keeps its draft while typing; Enter or leaving applies, Escape restores. A refused draft stays, marked invalid. */
+/**
+ * A live field (campaign change 2): what is typed applies as it is typed, one undo step per visit. Text that cannot
+ * be drawn stays in the field with its reason beside it, and the diagram keeps its last good version. Escape puts back
+ * exactly what the visit began with; with nothing typed it passes on, so it closes an options box.
+ */
 function DraftField({
+  id,
   label,
   value,
   onCommit,
   disabled,
   maxLength,
+  className,
   inputMode,
+  onFocus,
   onHistory,
 }: {
+  id?: string;
   label: string;
   value: string;
+  /** Use the typed text; false when it cannot be drawn (the page's last error says why). */
   onCommit: (value: string) => boolean;
   disabled?: boolean;
   maxLength: number;
+  className?: string;
   inputMode?: "decimal" | "text";
+  /** A visit begins: read what the value showed before typing, so a pupil space retyped stays a pupil space. */
+  onFocus?: () => void;
+  /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
   const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  useEffect(() => () => errors.report(label, null), [errors, label]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
+  const field = useLiveField({
+    id: id ?? `fs-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    value,
+    onVisitStart: onFocus,
+    apply: (text) => {
+      if (!onCommit(text)) throw Error(errors.lastError() || "This can't be drawn yet.");
+    },
+  });
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
-    <input
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
+    <>
+      <input
+        id={id}
+        className={className}
+        aria-label={label}
+        disabled={disabled}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (!field.draft && onHistory?.(ev)) return;
+          onKeyDown(ev);
+        }}
+      />
+      {field.message && (
+        <span id={field.errorId} className="pt-error md-live-error" role="alert">
+          {field.message}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -202,6 +205,9 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
     [selected, setSelected] = useState<string | null>(null),
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [brush, setBrush] = useState<"shaded" | "answer">("shaded"),
+    // The Shapes card shows one shape's settings at a time: null is the last shape, "" none (R7).
+    [expanded, setExpanded] = useState<string | null>(null),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope }>(() => ({ id: null, e: startup.e })),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
@@ -248,7 +254,7 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
       return true;
     } catch (err) {
       lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      if (!liveEditSession()) setMessage(lastError.current);
       return false;
     }
   }
@@ -271,6 +277,7 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
     setPending(null);
     setSelected(null);
     setBoxAnchor(null);
+    setExpanded(null);
     setView("pupil");
   }
   const itemTitle = (itemId: string) => {
@@ -280,6 +287,25 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
   function choose(itemId: string, anchor: HTMLElement) {
     setSelected(itemId);
     setBoxAnchor(anchor);
+    setExpanded(itemId);
+  }
+  /** What a label showed before this visit to its field typed anything, so a pupil space retyped stays one. */
+  const visitShow = useRef<Visibility | null>(null);
+  /**
+   * A label typed as a fraction whose shape has that many parts, shaded differently: the chip offers to shade the
+   * first parts to match. It is only ever offered; the teacher presses it (change 5). Hidden labels are not read,
+   * so nothing the pupils must find is acted on.
+   */
+  function shadeOffer(item: Item): { n: number; of: number } | null {
+    const m = FRACTION_LABEL.exec(item.label.text);
+    if (!m) return null;
+    const n = Number(m[1]),
+      of = Number(m[2]);
+    if (of !== partCount(item) || n > of || (item.shaded.length === n && item.answer.length === 0)) return null;
+    return { n, of };
+  }
+  function shadeFirst(item: Item, n: number) {
+    commit(() => setParts(setParts(e, item.id, range(0, partCount(item) - 1), "white"), item.id, n ? range(0, n - 1) : [], "shaded"), `shade ${n} of ${partCount(item)}`);
   }
   function setVisibility(itemId: string, v: Visibility) {
     const i = d.items.find((x) => x.id === itemId);
@@ -549,7 +575,11 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
             value={item.label.text}
             maxLength={MAX_TEXT}
             disabled={blocked}
-            onCommit={(v) => commit(() => setLabel(e, item.id, { text: v, show: item.label.show === "omit" ? "show" : undefined }), "change label")}
+            onFocus={() => (visitShow.current = null)}
+            onCommit={(v) => {
+              const was = (visitShow.current ??= item.label.show);
+              return commit(() => setLabel(e, item.id, { text: v, show: !v.trim() ? undefined : was === "hidden" ? "hidden" : was === "omit" ? "show" : undefined }), "change label");
+            }}
           />
         </label>
       </div>
@@ -652,11 +682,29 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
                   if (upload) void importFile(upload);
                 }}
               />
+              <StartFromStrip
+                tool="fraction-shapes"
+                examples={fractionShapesGallery}
+                ids={START_FROM}
+                current={startedFrom.id && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+                disabled={blocked}
+                onUse={(resource, title, id) => {
+                  accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                  setStartedFrom({ id, e: resource });
+                }}
+              />
               <div className="pt-scroll editor-stage" ref={fitted.ref}>
                 <div className="pt-stage">
                   <div className="pt-resource" data-testid="fraction-shapes-resource" style={{ width: ((g.width * 96) / 25.4) * fitted.scale, height: ((g.height * 96) / 25.4) * fitted.scale }}>
                     <div className="pt-art" dangerouslySetInnerHTML={{ __html: previewArt(renderSvg(displayed), e, view === "answer") }} />
                     <svg className="fraction-parts" viewBox={`0 0 ${g.width} ${g.height}`} aria-label="Parts to shade" role="group">
+                      {/* Teacher only: parts pupils shade wear a pink hatch on screen (NUM-17); this layer is never exported. */}
+                      <defs>
+                        <pattern id="fs-pupils-hatch" patternUnits="userSpaceOnUse" width="1.6" height="1.6" patternTransform="rotate(45)">
+                          <rect width="1.6" height="1.6" fill="rgba(176, 18, 91, 0.06)" />
+                          <line x1="0" y1="0" x2="0" y2="1.6" stroke="#b0125b" strokeWidth="0.35" strokeOpacity="0.55" />
+                        </pattern>
+                      </defs>
                       {g.placed.map((p) => {
                         const item = d.items.find((i) => i.id === p.item.id);
                         if (!item) return null;
@@ -668,7 +716,7 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
                                 <path
                                   key={s.part}
                                   d={s.d}
-                                  className="fraction-part"
+                                  className={`fraction-part${state === "answer" ? " fraction-part--pupils" : ""}`}
                                   role="button"
                                   tabIndex={blocked ? -1 : 0}
                                   aria-disabled={blocked || undefined}
@@ -719,6 +767,16 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
                     <OptionsBox anchor={boxAnchor} anchorKey={selectedItem.id} focusField={!coarse} title={itemTitle(selectedItem.id).replace(/^./, (c) => c.toUpperCase())} onClose={() => setBoxAnchor(null)}>
                       <VisibilitySwitch name="What pupils see" caption="What pupils see" value={selectedItem.label.show} disabled={blocked} onChange={(v) => setVisibility(selectedItem.id, v)} />
                       {itemFields(selectedItem, d.items.indexOf(selectedItem))}
+                      {(() => {
+                        const offer = selectedItem.label.show === "show" ? shadeOffer(selectedItem) : null;
+                        return offer ? (
+                          <div className="fs-chips" role="group" aria-label="Next step">
+                            <button type="button" className="fs-chip" disabled={blocked} onClick={() => shadeFirst(selectedItem, offer.n)}>
+                              Shade {offer.n} of {offer.of}
+                            </button>
+                          </div>
+                        ) : null;
+                      })()}
                     </OptionsBox>
                   )}
                 </div>
@@ -729,7 +787,7 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
                 scale={fitted.scale}
                 size={<CopyStatus teacher={view === "answer"} count={tally} width={g.width / 10} height={g.height / 10} />}
                 status={shownMessage}
-                hint={<EditorHint tool="fraction-shapes">Click a part to shade it; click again to clear it. Click a label to change it.</EditorHint>}
+                hint={<EditorHint tool="fraction-shapes">Click a part to shade it; click again to clear it. Click a label to change it; double-click it for a pupil space.</EditorHint>}
               ></EditorFoot>
               {(issue || notes.length > 0) && (
                 <div className="pt-status" aria-live="polite">
@@ -772,11 +830,19 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
                 </PupilSpaceHint>
               </FoldCard>
               <FoldCard tool="fraction-shapes" title="Shapes" icon={PieChart} defaultOpen summary={`${d.items.length} shape${d.items.length === 1 ? "" : "s"}`}>
-                {d.items.map((item, k) => (
-                  <fieldset key={item.id} className="md-kit-group">
+                {d.items.map((item, k) => {
+                  const open = expanded === null ? k === d.items.length - 1 : expanded === item.id;
+                  const Chevron = open ? ChevronDown : ChevronRight;
+                  return (
+                  <fieldset key={item.id} className="md-kit-group fs-item">
                     <legend>
-                      {LETTERS[k]}: {kindWords(item)}
+                      <button type="button" className="fs-item-toggle" aria-expanded={open} onClick={() => setExpanded(open ? "" : item.id)}>
+                        <Chevron size={14} aria-hidden="true" />
+                        {LETTERS[k]}: {kindWords(item)}
+                      </button>
                     </legend>
+                    {open && (
+                    <>
                     {itemFields(item, k)}
                     <div className="pt-row">
                       <button type="button" disabled={blocked || k === 0} onClick={() => commit(() => moveItem(e, item.id, -1), "move left")}>
@@ -797,27 +863,30 @@ export default function FractionShapesPage({ active = true }: { active?: boolean
                         </button>
                       )}
                     </div>
+                    </>
+                    )}
                   </fieldset>
-                ))}
+                  );
+                })}
                 <div className="pt-row">
-                  <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newCircle("f1")), "add circle")}>
+                  <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newCircle("f1")), "add circle") && setExpanded(null)}>
                     Add a circle
                   </button>
-                  <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newPolygon("f1")), "add polygon")}>
+                  <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newPolygon("f1")), "add polygon") && setExpanded(null)}>
                     Add a polygon
                   </button>
-                  <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newRectangle("f1", 5, 2)), "add grid")}>
+                  <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newRectangle("f1", 5, 2)), "add grid") && setExpanded(null)}>
                     Add a grid
                   </button>
-                  <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newObjects("f1")), "add objects")}>
+                  <button type="button" disabled={blocked || d.items.length >= MAX_ITEMS} onClick={() => commit(() => addItem(e, newObjects("f1")), "add objects") && setExpanded(null)}>
                     Add objects
                   </button>
                 </div>
               </FoldCard>
               <FoldCard
                 tool="fraction-shapes"
-                title="Layout"
-                icon={Ruler}
+                title="More options"
+                icon={SlidersHorizontal}
                 summary={d.perRow ? `${d.perRow} in each row` : "Rows fill the page width"}
                 help={<p className="pt-note">Shapes print at the size you set; nothing is shrunk to fit. Copy for Word carries the physical size shown under the diagram; preview zoom never changes it.</p>}
               >

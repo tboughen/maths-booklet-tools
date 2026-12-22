@@ -222,15 +222,15 @@ const ONE_COLUMN = new Set(["/tools/probability-tree", "/tools/frequency-tree", 
 const TREES: [string, string, string[], string[], number][] = [
   ["/tools/probability-tree", "Branches", ["What pupils see"], ["Fill probabilities", "Outcome columns", 'Questions and "given that"', "Layout"], 2],
   ["/tools/frequency-tree", "Total and groups", ["What pupils see"], ["Work out counts", "Questions", "Layout"], 2],
-  ["/tools/factor-tree", "Trees and answer lines", ["What pupils see"], ["Complete the trees", "Layout"], 2],
+  ["/tools/factor-tree", "Trees and answer lines", ["What pupils see"], ["More options"], 2],
   ["/tools/sample-space", "What pupils see", ["What pupils see"], ["Fill the cells", "Layout"], 2],
   ["/tools/two-way-table", "What pupils see", ["What pupils see"], ["Totals", "Layout"], 2],
   ["/tools/probability-objects", "Objects", ["What pupils see"], ["Layout"], 2],
-  ["/tools/money", "Coins and notes", ["What pupils see"], ["Layout"], 2],
-  ["/tools/early-number", "Items", ["What pupils see"], ["Layout"], 2],
+  ["/tools/money", "Coins and notes", ["What pupils see"], ["More options"], 2],
+  ["/tools/early-number", "Items", ["What pupils see"], ["More options"], 2],
   ["/tools/function-machine", "Machines", ["What pupils see"], ["Work the machines out", "Layout"], 2],
   ["/tools/bubble-method", "Steps", ["What pupils see"], ["Layout"], 2],
-  ["/tools/written-method", "Method", ["What pupils see"], ["Work the method out", "Layout"], 3],
+  ["/tools/written-method", "Method", ["What pupils see"], ["More options"], 2],
   ["/tools/algebra-tiles", "Tiles", ["What pupils see"], ["Expression and answer", "Layout"], 2],
   ["/tools/angles", "Figure", ["What pupils see"], ["Point names", "Printing"], 2],
   ["/tools/area", "Shape", ["What pupils see"], ["Hole and shading", "Point names", "Printing"], 2],
@@ -269,7 +269,9 @@ test("the tree tools use the kit: the tree's own values on the left, what is don
     expect((await page.locator(".editor-card").first().boundingBox())!.width, path).toBeGreaterThan(1200);
     // Some tools keep every field in a folded group: open one to measure it.
     if (path === "/tools/sample-space") await page.getByRole("button", { name: "Fill the cells", exact: true }).click();
-    if (["/tools/two-way-table", "/tools/money", "/tools/early-number", "/tools/function-machine", "/tools/bubble-method", "/tools/written-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
+    if (["/tools/two-way-table", "/tools/function-machine", "/tools/bubble-method", "/tools/algebra-tiles"].includes(path)) await page.getByRole("button", { name: "Layout", exact: true }).click();
+    // Campaign change 3 (wave B): the number tools fold their rarer settings into More options.
+    if (["/tools/money", "/tools/early-number", "/tools/written-method"].includes(path)) await page.getByRole("button", { name: "More options", exact: true }).click();
     if (["/tools/angles", "/tools/area", "/tools/figures", "/tools/solids", "/tools/nets", "/tools/construction", "/tools/map"].includes(path)) {
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: path === "/tools/nets" ? "Paper" : path === "/tools/construction" || path === "/tools/map" || path === "/tools/solids" ? "More options" : "Printing", exact: true }).click();

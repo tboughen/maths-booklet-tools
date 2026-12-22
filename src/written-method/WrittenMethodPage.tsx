@@ -50,6 +50,7 @@ import {
   setRow,
   shiftRow,
   validate,
+  value,
   warnings,
   type Envelope,
   type Method,
@@ -58,6 +59,7 @@ import { examples } from "../../packages/written-method-core/src/examples";
 import { LINK_PREFIX, parseWrittenMethodLink, writtenMethodLink } from "./links";
 import { copyWord, downloadEditable, downloadImage, printPng, downloadBoth } from "./export";
 import { handleUndoKeys, useDocumentHistory, redoLabel as redoStepName, undoLabel as undoStepName, stepName, exampleStep } from "../editor-kit";
+import { liveEditSession, useLiveField } from "../editor-kit/liveField";
 import "../site/settings-kit.css";
 import { FoldCard } from "../site/CardHelp";
 import { useMoreBelow } from "../site/useMoreBelow";
@@ -67,8 +69,13 @@ import { LabelHit, PupilSpaceHint, QuickTip } from "../site/LabelTargets";
 import { useCoarsePointer, useQuickTip, useTargetReach } from "../site/labelTargetHooks";
 import { commonVisibility, visibilityStep, type Visibility } from "../editor-kit/visibility";
 import { FONT } from "../../packages/function-machine-core/src/maths-text";
-import { Calculator, Eye, Ruler, Wand2 } from "lucide-react";
+import { StartFromStrip } from "../examples/StartFromStrip";
+import { parseSum } from "./typedSum";
+import "./written-method-editor.css";
+import { Calculator, Eye, SlidersHorizontal } from "lucide-react";
 const STORAGE = copyStorageKey("maths-booklet-tools:written-method:v1");
+/** The Start from strip's pictures (campaign change 3); a first visit opens on the finished column addition. */
+const START_FROM = ["wm-plain-column-add", "wm-plain-column-subtract", "wm-plain-long-multiplication", "wm-plain-short-division", "wm-plain-long-division"];
 type Doc = Envelope["document"];
 /** Place-value column names for the small-digit inputs. */
 const PLACE_NAMES: Record<number, string> = {
@@ -114,8 +121,9 @@ const FieldErrors = createContext<{ lastError: () => string; report: (field: str
   report: () => undefined,
 });
 /**
- * Keeps its draft while typing; Enter or leaving applies, Escape restores. A draft the table
- * refuses stays in the box, marked invalid, with the reason beside the table.
+ * A live field (campaign change 2): what is typed applies as it is typed, one undo step per visit. Text that cannot
+ * be drawn stays in the field with its reason beside it, and the diagram keeps its last good version. Escape puts back
+ * exactly what the visit began with; with nothing typed it passes on, so it closes an options box.
  */
 function DraftField({
   id,
@@ -132,65 +140,48 @@ function DraftField({
   id?: string;
   label: string;
   value: string;
+  /** Use the typed text; false when it cannot be drawn (the page's last error says why). */
   onCommit: (value: string) => boolean;
   disabled?: boolean;
   maxLength: number;
   className?: string;
   inputMode?: "decimal" | "text";
+  /** A visit begins: read what the value showed before typing, so a pupil space retyped stays a pupil space. */
   onFocus?: () => void;
   /** With nothing typed, Ctrl+Z / Ctrl+Y go to the diagram's undo; return true when handled. */
   onHistory?: (event: ReactKeyboardEvent<HTMLInputElement>) => boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const [editing, setEditing] = useState(false);
-  const [invalid, setInvalid] = useState(false);
   const errors = useContext(FieldErrors);
-  useEffect(() => {
-    if (!editing && !invalid) setDraft(value);
-  }, [value, editing, invalid]);
-  const commit = () => {
-    setEditing(false);
-    if (draft === value) {
-      errors.report(label, null);
-      return setInvalid(false);
-    }
-    const ok = onCommit(draft);
-    setInvalid(!ok);
-    errors.report(label, ok ? null : `${label}: ${errors.lastError()}`);
-  };
+  const field = useLiveField({
+    id: id ?? `wm-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    value,
+    onVisitStart: onFocus,
+    apply: (text) => {
+      if (!onCommit(text)) throw Error(errors.lastError() || "This can't be drawn yet.");
+    },
+  });
+  const { onKeyDown, ...inputProps } = field.inputProps;
   return (
-    <input
-      id={id}
-      className={className}
-      aria-label={label}
-      aria-invalid={invalid || undefined}
-      value={draft}
-      disabled={disabled}
-      maxLength={maxLength}
-      inputMode={inputMode}
-      onFocus={onFocus}
-      onChange={(ev) => {
-        setEditing(true);
-        setDraft(ev.target.value);
-      }}
-      onBlur={commit}
-      onKeyDown={(ev: ReactKeyboardEvent<HTMLInputElement>) => {
-        if (draft === value && !invalid && onHistory?.(ev)) return;
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          commit();
-        }
-        // Escape undoes typing; with nothing typed it passes on, so it closes the options box.
-        if (ev.key === "Escape" && (draft !== value || invalid)) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          setDraft(value);
-          setEditing(false);
-          setInvalid(false);
-          errors.report(label, null);
-        }
-      }}
-    />
+    <>
+      <input
+        id={id}
+        className={className}
+        aria-label={label}
+        disabled={disabled}
+        maxLength={maxLength}
+        inputMode={inputMode}
+        {...inputProps}
+        onKeyDown={(ev) => {
+          if (!field.draft && onHistory?.(ev)) return;
+          onKeyDown(ev);
+        }}
+      />
+      {field.message && (
+        <span id={field.errorId} className="pt-error md-live-error" role="alert">
+          {field.message}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -210,6 +201,8 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
     [boxAnchor, setBoxAnchor] = useState<HTMLElement | null>(null),
     [hideFilled, setHideFilled] = useState(true),
     [decimals, setDecimals] = useState(false),
+    [typed, setTyped] = useState(""),
+    [startedFrom, setStartedFrom] = useState<{ id: string | null; e: Envelope }>(() => ({ id: null, e: startup.e })),
     [pending, setPending] = useState<{ e: Envelope; title: string; explanation: string } | null>(null);
   const file = useRef<HTMLInputElement>(null),
     expected = useRef<string | null>(null);
@@ -264,7 +257,7 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
       return true;
     } catch (err) {
       lastError.current = err instanceof Error ? err.message : String(err);
-      setMessage(lastError.current);
+      if (!liveEditSession()) setMessage(lastError.current);
       return false;
     }
   }
@@ -295,6 +288,30 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
     setBoxAnchor(null);
     setView("pupil");
   }
+  /** What a row showed before this visit to its field typed anything, so a pupil space retyped stays one. */
+  const visitShow = useRef<Visibility | null>(null);
+  /**
+   * Type the maths (change 4): set out the typed sum, picking the method and the numbers, as one undoable step.
+   * Long multiplication gets one empty working row for each digit of the second number; nothing is worked out.
+   */
+  function setOut(text: string) {
+    const read = parseSum(text);
+    if (typeof read === "string") return;
+    const ok = commit(() => {
+      const n = setMethod(e, read.method);
+      n.document.numbers = read.numbers.map((t, i) => ({ id: `n${i + 1}`, value: value(t) }));
+      let next = n;
+      const rows = read.method === "multiply" ? read.numbers[1].replace(/\D/g, "").length : 0;
+      if (rows > 1) for (let i = 0; i < rows; i++) next = addRow(next);
+      return next;
+    }, `set out ${read.reading.replace(/^[^:]*: /, "")}`);
+    if (ok) {
+      setTyped("");
+      setSelected(null);
+      setBoxAnchor(null);
+    }
+  }
+  const typedReading = typed.trim() ? parseSum(typed) : null;
   const rowName = (row: string) => {
     if (row === "answer") return division ? "the answer (above the bus stop)" : "the answer";
     if (row === "remainder") return "the remainder";
@@ -512,6 +529,17 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
                 if (upload) void importFile(upload);
               }}
             />
+            <StartFromStrip
+              tool="written-method"
+              examples={writtenMethodGallery}
+              ids={START_FROM}
+              current={startedFrom.id && canonical(startedFrom.e) === canonical(e) ? startedFrom.id : null}
+              disabled={blocked}
+              onUse={(resource, title, id) => {
+                accept({ e: resource, title, explanation: "" }, exampleStep(title));
+                setStartedFrom({ id, e: resource });
+              }}
+            />
             <div className="pt-scroll editor-stage" ref={fitted.ref}>
               <div className="pt-stage">
                 <div
@@ -561,7 +589,11 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
                           maxLength={MAX_DIGITS + 2}
                           inputMode="decimal"
                           disabled={blocked}
-                          onCommit={(v) => commit(() => setRow(e, selected, { text: v }))}
+                          onFocus={() => (visitShow.current = null)}
+                          onCommit={(v) => {
+                            const was = (visitShow.current ??= selectedValue.show);
+                            return commit(() => setRow(e, selected, { text: v, show: v.trim() && was === "hidden" ? "hidden" : undefined }), "change digits");
+                          }}
                         />
                       </label>
                     </div>
@@ -711,8 +743,39 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
               icon={Calculator}
               defaultOpen
               summary={METHOD_NAMES[d.method]}
-              help={<p className="pt-note">Changing the method keeps the numbers and clears the working, answer and small digits. It can be undone.</p>}
+              help={<p className="pt-note">Type the sum to set it out, or pick a method: changing the method keeps the numbers and clears the working, answer and small digits. Both can be undone.</p>}
             >
+              <form
+                className="wm-type"
+                onSubmit={(ev) => {
+                  ev.preventDefault();
+                  setOut(typed);
+                }}
+              >
+                <label>
+                  Type the maths
+                  <input
+                    aria-label="Type the maths"
+                    value={typed}
+                    maxLength={60}
+                    placeholder="346 x 27"
+                    disabled={blocked}
+                    aria-invalid={typeof typedReading === "string" ? true : undefined}
+                    aria-describedby="wm-type-reading"
+                    onChange={(ev) => setTyped(ev.target.value)}
+                  />
+                </label>
+                <button type="submit" disabled={blocked || !typedReading || typeof typedReading === "string"}>
+                  Set out
+                </button>
+              </form>
+              <p id="wm-type-reading" className={typeof typedReading === "string" ? "pt-note wm-type-error" : "pt-note"} aria-live="polite">
+                {typedReading === null
+                  ? "Such as 346 x 27, 4758 + 2696, 6003 − 2478 or 936 ÷ 4. Sets out the numbers only: nothing is worked out."
+                  : typeof typedReading === "string"
+                    ? typedReading
+                    : `Reads as ${typedReading.reading}. Press Enter to set it out.`}
+              </p>
               <div className="pt-fields">
                 <label>
                   Method
@@ -750,51 +813,43 @@ export default function WrittenMethodPage({ active = true }: { active?: boolean 
                   Space for a remainder (r …) after the answer
                 </label>
               )}
-            </FoldCard>
-            <FoldCard
-              tool="written-method"
-              title="Work the method out"
-              icon={Wand2}
-              summary={hideFilled ? "Fills blanks as pupil spaces" : "Fills blanks for pupils to see"}
-              help={
-                <p className="pt-note">
-                  Work out fills the answer, the working rows and the small digits from the numbers. What you entered is kept. Nothing
-                  happens until you press the button, and it can be undone.
-                </p>
-              }
-            >
-              {division && (
+              <fieldset className="md-kit-group wm-workout">
+                <legend>Work it out (teacher only)</legend>
+                {division && (
+                  <label className="pt-hide">
+                    <input type="checkbox" disabled={blocked} checked={decimals} onChange={(ev) => setDecimals(ev.target.checked)} />
+                    Keep dividing past the point with zeros, instead of a remainder
+                  </label>
+                )}
                 <label className="pt-hide">
-                  <input type="checkbox" disabled={blocked} checked={decimals} onChange={(ev) => setDecimals(ev.target.checked)} />
-                  Keep dividing past the point with zeros, instead of a remainder
+                  <input type="checkbox" disabled={blocked} checked={hideFilled} onChange={(ev) => setHideFilled(ev.target.checked)} />
+                  Make what it fills pupil spaces
                 </label>
-              )}
-              <label className="pt-hide">
-                <input type="checkbox" disabled={blocked} checked={hideFilled} onChange={(ev) => setHideFilled(ev.target.checked)} />
-                Make what it fills pupil spaces
-              </label>
-              <div className="pt-row">
-                <button
-                  type="button"
-                  disabled={blocked}
-                  onClick={() => {
-                    try {
-                      const r = complete(e, hideFilled, division && decimals);
-                      if (r.filled) commit(r.envelope, "work out method");
-                      else setMessage("There is nothing to work out. Enter the numbers first; filled rows are kept as they are.");
-                    } catch (err) {
-                      setMessage(err instanceof Error ? err.message : String(err));
-                    }
-                  }}
-                >
-                  Work out
-                </button>
-              </div>
+                <div className="pt-row">
+                  <button
+                    type="button"
+                    className="wm-workout-button"
+                    disabled={blocked}
+                    onClick={() => {
+                      try {
+                        const r = complete(e, hideFilled, division && decimals);
+                        if (r.filled) commit(r.envelope, "work out method");
+                        else setMessage("There is nothing to work out. Enter the numbers first; filled rows are kept as they are.");
+                      } catch (err) {
+                        setMessage(err instanceof Error ? err.message : String(err));
+                      }
+                    }}
+                  >
+                    Work out
+                  </button>
+                </div>
+                <p className="pt-note">Fills the answer, the working rows and the small digits from the numbers. What you entered is kept; nothing happens until you press it, and Undo takes it back.</p>
+              </fieldset>
             </FoldCard>
             <FoldCard
               tool="written-method"
-              title="Layout"
-              icon={Ruler}
+              title="More options"
+              icon={SlidersHorizontal}
               summary={`${d.cellMm} mm squares${d.lines === "bold" ? " · bold lines" : ""}`}
               help={
                 <>

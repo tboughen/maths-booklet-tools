@@ -54,3 +54,25 @@ test("changes a circle to a grid and keeps print size in millimetres", async ({ 
   expect(svg.width).toMatch(/mm$/);
   expect(Number.parseFloat(svg.width!)).toBeCloseTo(Number(svg.viewBox!.split(" ")[2]), 3);
 });
+
+test("parts pupils shade wear a teacher-only hatch on screen; a typed 3/8 label offers Shade 3 of 8 and does nothing until pressed", async ({ page }) => {
+  await boot(page, create());
+  await page.getByRole("checkbox", { name: "Pupils shade it (answers copy only)" }).check();
+  await page.getByRole("button", { name: /^Part 3 of shape A/ }).click();
+  // The click layer marks the part (NUM-17); the drawing itself, which is what exports, has no pink.
+  await expect(page.locator(".fraction-part--pupils")).toHaveCount(1);
+  expect(await art(page).innerHTML()).not.toContain("b0125b");
+  await page.getByRole("checkbox", { name: "Pupils shade it (answers copy only)" }).uncheck();
+  await page.getByRole("combobox", { name: "Shape A: type" }).first().selectOption("rectangle");
+  await page.getByRole("combobox", { name: "Shape A: columns" }).first().selectOption("8");
+  await page.getByRole("button", { name: /^Edit the label of shape A/ }).click();
+  const label = page.getByRole("dialog").getByRole("textbox", { name: "Shape A: label" });
+  await label.fill("3/8");
+  const before = (await saved(page)).document.items[0];
+  const chip = page.getByRole("button", { name: "Shade 3 of 8" });
+  await expect(chip).toBeVisible();
+  expect((await saved(page)).document.items[0].shaded).toEqual(before.shaded);
+  await chip.click();
+  expect((await saved(page)).document.items[0]).toMatchObject({ shaded: [0, 1, 2], answer: [] });
+  await expect(chip).toHaveCount(0);
+});
