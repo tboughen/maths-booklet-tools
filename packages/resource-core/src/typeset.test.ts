@@ -16,7 +16,7 @@ describe("typesetting typed maths", () => {
     ["x >= -2 and y != 0", "*x* ≥ −2 and *y* ≠ 0"],
     ["sqrt 16 and sqrt(x)", "√16 and √(*x*)"],
     ["Area = pi r^2", "Area = π *r*²"],
-    ["f(x) = x^3", "*f*(*x*) = *x*³"],
+    ["f(x) = x^3", "f(*x*) = *x*³"], // f upright as a function name (22 Dec 2026)
     ["A 2 x 3 grid", "A 2 × 3 grid"],
     ["a = 3 and b = -2", "*a* = 3 and *b* = −2"],
     ["Simplify 5m + 2m", "Simplify 5*m* + 2*m*"],

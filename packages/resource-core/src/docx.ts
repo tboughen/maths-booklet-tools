@@ -1,12 +1,12 @@
 import { boxesForView, typesetForPrint } from "./typeset";
 import { zipSync, strToU8 } from "fflate";
-import { MATHS_FONT, MATHS_SCALE } from "./metrics";
+import { MATHS_FONT, MATHS_SCALE, type FontStyle } from "./metrics";
 import { drawDiagram } from "../../diagram-core/src/registry";
 import { vectorAnswerLayout, vectorEntry, VECTOR_ANSWER, answerNeed, answerTexts, besideBottom, besideExtra, besideLayout, besidePlacement, besideRowPlacement, BESIDE_GAP, BOX, boxWidth, partHead, partMarksText, card as measureCard, isReminder, columnBoxes, HEADER_RIGHT, letterColumns, letterOptionWidth, LETTERS, overflowMessage, paperSvg, planColumn, renderResource, scoreBox, SPACE_WORKING, STAGE_BAND, stageLetters, tooWideMessage, workingLines, type Ctx, type Issue, type View, setWidthIssues } from "./render";
 import { tallyColumnRoom, tallyCount, tallyPicture, tallyWidth } from "./tally";
 import { BESIDE_MAX, diagramEnvelope, tableRows, type Card, type Cell, type Diagram, type Item, type Leaf, type Resource } from "./schema";
 import { SIZE, styles, type HouseStyle } from "./style";
-import { fracPieces, hardLines, hasHardBreak, ROOT_CLOSE, ROOT_OPEN, type Piece, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, rightSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, fracStyle, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
+import { fracPieces, pieceStyle, SUP_SCALE, hardLines, hasHardBreak, ROOT_CLOSE, ROOT_OPEN, type Piece, ANSWER_INK, ANSWER_SCALE, emboldenAnswerText, ANSWER_SLOT_GAP, answerFrame, loneSlot, rightSlot, answerHasFraction, packAnswerLines, stubFits, FRAC_ANSWER_EXTRA, FRAC_CIRCLE_ROW, FRAC_TABLE_ROW, FRAC_FOOT, FRAC_LINE, stackAnswerText, hasFraction, lineWidth, parseRuns, plainWidth, titleRuns, wrap, type Run } from "./text";
 
 /**
  * Word (.docx) output for the A3 worksheet, built from the same source and the same layout as the
@@ -121,6 +121,8 @@ export interface RunStyle {
   sup?: boolean;
   /** A subscript (h_n with maths notation): Word's own subscript, as the pages print it. */
   sub?: boolean;
+  /** A power's power (12^{50^2}): Word's superscript, smaller and raised again. */
+  sup2?: boolean;
   /** A maths letter: STIX Two Text Italic at MATHS_SCALE times the size, as the pages print it. */
   maths?: boolean;
 }
@@ -133,10 +135,13 @@ function rPr(o: RunStyle): string {
   // A saved answer (answer colour) prints bold and ANSWER_SCALE larger, as on the PDF pages.
   const answer = o.color?.toLowerCase() === ANSWER_INK;
   if (answer) p.push("<w:b/><w:bCs/>");
-  if (o.sup) p.push(`<w:vertAlign w:val="superscript"/>`);
+  if (o.sup || o.sup2) p.push(`<w:vertAlign w:val="superscript"/>`);
+  // A power's power: raised a further third of the text size above Word's own superscript.
+  if (o.sup2) p.push(`<w:position w:val="${hp((o.sizeMm ?? S.body) * 0.3)}"/>`);
   else if (o.sub) p.push(`<w:vertAlign w:val="subscript"/>`);
   if (o.spacingMm) p.push(`<w:spacing w:val="${Math.round(o.spacingMm * 56.693)}"/>`);
-  const base = answer ? (o.sizeMm ?? S.body) * ANSWER_SCALE : o.sizeMm;
+  const plainBase = answer ? (o.sizeMm ?? S.body) * ANSWER_SCALE : o.sizeMm;
+  const base = o.sup2 ? (plainBase ?? S.body) * SUP_SCALE : plainBase;
   const size = o.maths ? (base ?? S.body) * MATHS_SCALE : base;
   if (size !== undefined) p.push(`<w:sz w:val="${hp(size)}"/><w:szCs w:val="${hp(size)}"/>`);
   // Only answers on an answer line are underlined, so the underline is Edexcel's dotted line.
@@ -152,7 +157,7 @@ export const tab = (o: RunStyle = {}) => `<w:r>${rPr(o)}<w:tab/></w:r>`;
  * editor. Its parts are "normal text" in the sheet's own font (Inter), not Cambria Math, so the
  * digits match the rest of the sheet; letters are italic, as in the SVG pages.
  */
-function fraction(f: { num: string; den: string; vector?: true; paren?: true }, o: RunStyle, display = false, bold = false): string {
+function fraction(f: { num: string; den: string; vector?: true; paren?: true; root?: true; index?: string }, o: RunStyle, display = false, bold = false): string {
   // Word sets an in-line fraction's parts smaller than the text; the parts are enlarged by the
   // same factor so they print at body size, as the layout measured them. An equation alone in its
   // paragraph is display maths, which Word prints at full size, so it is not enlarged (R25).
@@ -166,26 +171,35 @@ function fraction(f: { num: string; den: string; vector?: true; paren?: true }, 
   // A column vector ([3;−2]) is a fraction with no bar inside round brackets, as Word's own equation editor makes it.
   if (f.vector)
     return `<m:oMath>${pad}<m:d><m:e><m:f><m:fPr><m:type m:val="noBar"/></m:fPr><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f></m:e></m:d>${pad}</m:oMath>`;
+  const stacked = `<m:f><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f>`;
   // paren{3/4}: the fraction inside Word's own growing round brackets.
-  if (f.paren) return `<m:oMath>${pad}<m:d><m:e><m:f><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f></m:e></m:d>${pad}</m:oMath>`;
-  return `<m:oMath>${pad}<m:f><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f>${pad}</m:oMath>`;
+  if (f.paren) return `<m:oMath>${pad}<m:d><m:e>${stacked}</m:e></m:d>${pad}</m:oMath>`;
+  // A fraction under a root (sqrt{{a/b}}) is a Word radical holding the fraction, its index (if any) as the degree.
+  if (f.root) return `<m:oMath>${pad}${radicalXml(stacked, f.index ? mathPieces(fracPieces(f.index), { color: o.color, sizeMm: size }, bold) : "")}${pad}</m:oMath>`;
+  return `<m:oMath>${pad}${stacked}${pad}</m:oMath>`;
 }
+/** A Word radical around maths XML; with a degree (a root index) it shows it, without one it hides the degree. */
+const radicalXml = (inner: string, degree: string) =>
+  degree ? `<m:rad><m:deg>${degree}</m:deg><m:e>${inner}</m:e></m:rad>` : `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${inner}</m:e></m:rad>`;
 /**
  * Pieces (a fraction part, a root's radicand) as normal-text maths runs in the sheet's font, letters italic; each run of
  * root pieces inside a Word radical with no degree, as Word's own equation editor writes a square root.
  */
 function mathPieces(pieces: Piece[], o: RunStyle, bold: boolean): string {
-  const one = ({ c, sup }: Piece) =>
-    `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ color: o.color, sizeMm: o.sizeMm, maths: fracStyle(c) === "maths", bold: bold && fracStyle(c) === "regular", sup })}<m:t xml:space="preserve">${x(c)}</m:t></m:r>`;
+  const one = (p: Piece) => {
+    const style = pieceStyle(p, bold);
+    return `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ color: o.color, sizeMm: o.sizeMm, maths: style === "maths", bold: style === "bold", sup: p.sup, sub: p.sub })}<m:t xml:space="preserve">${x(p.c)}</m:t></m:r>`;
+  };
   let out = "";
   for (let i = 0; i < pieces.length; ) {
     if (!pieces[i].root) {
       out += one(pieces[i++]);
       continue;
     }
-    let inner = "";
-    while (i < pieces.length && pieces[i].root) inner += one(pieces[i++]);
-    out += `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${inner}</m:e></m:rad>`;
+    const index = pieces[i].index;
+    let inner = one(pieces[i++]);
+    while (i < pieces.length && pieces[i].root && pieces[i].index === undefined) inner += one(pieces[i++]);
+    out += radicalXml(inner, index ? mathPieces(fracPieces(index), o, bold) : "");
   }
   return out;
 }
@@ -195,6 +209,18 @@ function mathPieces(pieces: Piece[], o: RunStyle, bold: boolean): string {
  */
 const answerBox = (r: Run, o: RunStyle) =>
   `<m:borderBox><m:e><m:r><m:rPr><m:nor/></m:rPr>${rPr(r.text.trim() ? { sizeMm: o.sizeMm, color: ANSWER_INK } : { sizeMm: o.sizeMm, color: o.color })}<m:t xml:space="preserve">${x(r.text.trim() ? `\u2009${r.text.trim()}\u2009` : "\u2002\u2002\u2002")}</m:t></m:r></m:e></m:borderBox>`;
+/**
+ * A fractional index (27^{2/3}) as a Word equation: the base (the digits, letter or bracket just before it, taken from the
+ * run before) with a superscript stacked fraction, as Word's own equation editor writes it.
+ */
+function indexFraction(base: string, baseStyle: FontStyle, r: Run, o: RunStyle): string {
+  const f = r.ifrac!;
+  const bold = !!o.bold || r.style === "bold";
+  const part = (t: string) => mathPieces(fracPieces(t), { color: o.color, sizeMm: o.sizeMm }, bold);
+  const baseRun = `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ ...o, bold: bold && baseStyle !== "maths", maths: baseStyle === "maths" })}<m:t xml:space="preserve">${x(base)}</m:t></m:r>`;
+  const sign = f.sign ? `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ color: o.color, sizeMm: o.sizeMm, bold })}<m:t>${x(f.sign)}</m:t></m:r>` : "";
+  return `<m:sSup><m:e>${baseRun}</m:e><m:sup>${sign}<m:f><m:num>${part(f.num)}</m:num><m:den>${part(f.den)}</m:den></m:f></m:sup></m:sSup>`;
+}
 /** A square root in running text (sqrt{43.56}) as a Word radical. */
 const radical = (r: Run, o: RunStyle) => mathPieces(fracPieces(ROOT_OPEN + r.text + ROOT_CLOSE), o, !!o.bold || r.style === "bold");
 /**
@@ -210,9 +236,11 @@ export const runs = (source: string, o: RunStyle = {}, base: Run["style"] = "reg
 /** A heading or card title as Word runs, its typeset letters in the maths font (rule N16). */
 export const titleWordRuns = (source: string, o: RunStyle, maths: boolean) => wordRuns(titleRuns(source, maths), o, false);
 const wordRuns = (parsed: Run[], o: RunStyle, display: boolean) =>
-  parsed
-    .map((r) =>
-      r.frac
+  withIndexBases(parsed)
+    .map(({ r, base }) =>
+      r.ifrac && base
+        ? `<m:oMath>${indexFraction(base.text, base.style, r, o)}</m:oMath>`
+        : r.frac
         ? fraction(r.frac, o, display, r.style === "bold")
         : r.dot || r.arrow
         ? `<m:oMath>${accent(r, { ...o, bold: o.bold || r.style === "bold", maths: r.style === "maths" })}</m:oMath>`
@@ -220,9 +248,28 @@ const wordRuns = (parsed: Run[], o: RunStyle, display: boolean) =>
         ? `<m:oMath>${radical(r, o)}</m:oMath>`
         : r.box
         ? `<m:oMath>${answerBox(r, o)}</m:oMath>`
-        : run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: o.italic || r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub }),
+        : run(r.text, { ...o, bold: o.bold || r.style === "bold", italic: o.italic || r.style === "italic", maths: r.style === "maths", sup: r.sup && !r.sup2, sup2: r.sup2, sub: r.sub }),
     )
     .join("");
+/**
+ * Runs paired with the base of each fractional index after them: the number, letter or closing bracket that ends the run
+ * before the index is taken out of that run and given to the index, which Word prints as base and superscript fraction.
+ * An index with no such base prints its fraction flat and raised ("2/3"), as its text holds it.
+ */
+function withIndexBases(parsed: Run[]): { r: Run; base?: Run }[] {
+  const out: { r: Run; base?: Run }[] = [];
+  for (const r of parsed) {
+    const prev = out[out.length - 1];
+    const m = r.ifrac && prev && !prev.r.frac && !prev.r.root && !prev.r.ifrac && !prev.r.sup && !prev.r.sub && !prev.r.dot && !prev.r.arrow ? prev.r.text.match(/(?:\d+(?:\.\d+)?|[A-Za-z]|\))$/) : null;
+    if (m && prev) {
+      const rest = prev.r.text.slice(0, -m[0].length);
+      if (rest) prev.r = { ...prev.r, text: rest };
+      else out.pop();
+      out.push({ r, base: { text: m[0], style: prev.r.style } });
+    } else out.push({ r });
+  }
+  return out;
+}
 /**
  * A recurring-decimal dot (dot{4}) or a vector arrow (vec{CA}) as a Word equation accent: the digit or letters as
  * normal-text maths in the sheet's font, with a dot above (U+0307) or one arrow across them all (U+20D7), as Word's own
@@ -264,7 +311,7 @@ function mathRuns(source: string, o: RunStyle, boxed: boolean): string {
         ? radical(r, o)
         : r.box
         ? answerBox(r, o)
-        : `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ ...o, bold: o.bold || r.style === "bold", italic: r.style === "italic", maths: r.style === "maths", sup: r.sup, sub: r.sub })}<m:t xml:space="preserve">${x(r.text)}</m:t></m:r>`,
+        : `<m:r><m:rPr><m:nor/></m:rPr>${rPr({ ...o, bold: o.bold || r.style === "bold", italic: r.style === "italic", maths: r.style === "maths", sup: r.sup && !r.sup2, sup2: r.sup2, sub: r.sub })}<m:t xml:space="preserve">${x(r.text)}</m:t></m:r>`,
     )
     .join("");
   return `<m:oMath>${boxed ? `<m:borderBox><m:e>${inner}</m:e></m:borderBox>` : inner}</m:oMath>`;

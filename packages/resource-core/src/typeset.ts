@@ -51,8 +51,19 @@ const UNIT_LETTERS = "(?:mm|cm|m|km|g|kg|mg|ml|cl|l|s|h|N|W|mW)[²³]?";
 /** A stacked fraction or mixed number as typed: {3/4}, 2{1/2}. */
 const STACKED_NUMBER = /^[−-]?\d*\{\d+\/\d+\}$/;
 const COMPOUND_UNIT = new RegExp(`^${UNIT_LETTERS}(\\/${UNIT_LETTERS})?$`);
+/** A rate with a word before the slash: newtons/m², litres/min, people/km². */
+const WORD_RATE = new RegExp(`^[A-Za-z]{4,}\\/(?:${UNIT_LETTERS}|min|hour|day|week|year)$`);
+/**
+ * An answer line's suffix that is all units prints upright: cm³, g/cm³, p, newtons/m², g per m², litres per minute, m/s².
+ * Each word is a unit (UNIT_LETTERS or p), a word of four or more letters, "per", or a rate of those.
+ */
+const SUFFIX_UNIT_WORD = new RegExp(`^(?:${UNIT_LETTERS}|p|per|[A-Za-z]{4,})(?:\\/(?:${UNIT_LETTERS}|[A-Za-z]{3,}))?$`);
+const unitSuffix = (v: string) => {
+  const words = v.trim().split(/\s+/);
+  return words.length <= 4 && words.every((w) => SUFFIX_UNIT_WORD.test(w));
+};
 
-function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""): string {
+function italicLetters(s: string, offset = 0, event: boolean[] = [], before = "", fn: FunctionNames = { at: [], letters: new Set() }): string {
   const tokens = s.split(/(\s+)/);
   const words = tokens.map((t, i) => ({ t, i })).filter((w) => w.t && !/^\s+$/.test(w.t));
   const out = [...tokens];
@@ -80,6 +91,10 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
     const unit = core.match(COMPOUND_UNIT);
     // A stacked fraction or mixed number ({3/4} m, 2{1/2} kg) is a number too (NP9 engine families, 15 Dec 2026).
     if (unit && (unit[1] || /^[−-]?[\d.,]*\d$/.test(prev) || (STACKED_NUMBER.test(prev) && !byOperator))) return;
+    // A rate named with a word (newtons/m², pounds/kg), and a unit beside "per" (g per m², 300 g per m²), is upright (22 Dec 2026).
+    if (WORD_RATE.test(core) || (unit && !byOperator && (/^per$/i.test(prev) || /^per$/i.test(next)))) return;
+    // Thousands of pounds (£000s, $000s) and money amounts with an s are units, not × s.
+    if (/^[£$€]\d*0s$/.test(core)) return;
     // A square or cubic metre named on its own (to get m², 1000 cm² used as m²) is a unit when the same text names
     // other area or volume units (cm², 6 m², N/m²); without them, or beside an operator, m² is algebra (NP17.14 teacher
     // note printed an italic m, 16 Dec 2026).
@@ -94,6 +109,8 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
       out[w.i] = `${lead}*${core}*${tail}`;
       return;
     }
+    // A function's name on its own ("the function f") prints upright, as its calls do.
+    if (/^[fgh]$/.test(core) && fn.letters.has(core) && !byOperator) return;
     if (/^[a-z]$/.test(core)) {
       // A unit after a number (5 m, 3 g) stays upright; so does the word "a" unless it is maths (a = 3).
       // After a fraction only when no operator is beside it: {1/2} x + 3 is algebra, 2{1/2} m is a length.
@@ -110,6 +127,8 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
     if (!mathsy) return;
     const body = core.replace(/[a-z]+/g, (run, at: number, whole: string) => {
       if (run.length > 3 || UPRIGHT.has(run)) return run;
+      // A function's name (f(x), fg(3)) stays upright.
+      if (fn.at[offset + starts[w.i] + lead.length + at]) return run;
       if (run.length > 1 && event[offset + starts[w.i] + lead.length + at]) return run;
       // Joined to a capital or a longer word (Q3a, 3D): leave it.
       if (/[A-Z]/.test(whole[at - 1] ?? "") || /[A-Z]/.test(whole[at + run.length] ?? "")) return run;
@@ -122,10 +141,13 @@ function italicLetters(s: string, offset = 0, event: boolean[] = [], before = ""
 
 /**
  * Markup segments (**bold**, *italic*), fractions, column vectors, recurring-decimal dots (dot{4}), vector arrows
- * (vec{CA}), square roots (sqrt{43.56}, whose radicand styles its own letters) and line breaks (br{}): their letters are
- * left as they are.
+ * (vec{CA}), roots (sqrt{43.56}, sqrt[3]{x}, sqrt{{a/b}}, whose radicand styles its own letters), upright text (up{cm})
+ * answer boxes (box{<}), bracketed fractions (paren{a/b}) and line breaks (br{}): their letters are left as they are.
  */
-const PROTECTED = new RegExp(`(\\*\\*.+?\\*\\*|\\*.+?\\*|${FRACTION.source}|${COLUMN_VECTOR.source}|(?<![A-Za-z])\\\\?(?:dot|vec|sqrt)\\{[^{}]{1,16}\\}|(?<![A-Za-z])\\\\?box\\{[^{}]{0,3}\\}|(?<![A-Za-z])paren\\{[^{}]{1,25}\\}|(?<![A-Za-z])\\\\?br\\{\\})`, "g");
+const PROTECTED = new RegExp(
+  `(\\*\\*.+?\\*\\*|\\*.+?\\*|(?<![A-Za-z])\\\\?(?:dot|vec|sqrt(?:\\[[^[\\]{}]{1,3}\\])?|up)\\{(?:[^{}]|\\{[^{}]{0,60}\\}){1,60}\\}|${FRACTION.source}|${COLUMN_VECTOR.source}|(?<![A-Za-z])\\\\?box\\{[^{}]{0,3}\\}|(?<![A-Za-z])paren\\{[^{}]{1,25}\\}|(?<![A-Za-z])\\\\?br\\{\\})`,
+  "g",
+);
 
 /** Web addresses print exactly as typed. */
 const ADDRESS = /(?:https?:\/\/|www\.)\S+/g;
@@ -145,15 +167,16 @@ function typesetPlain(source: string, italic: boolean): string {
   const s = typesetSymbols(source);
   if (!italic) return s;
   const event = eventSpans(s);
+  const fn = functionNames(s);
   let out = "";
   let at = 0;
   let before = "";
   for (const m of s.matchAll(PROTECTED)) {
-    out += italicLetters(s.slice(at, m.index), at, event, before) + m[0];
+    out += italicLetters(s.slice(at, m.index), at, event, before, fn) + m[0];
     at = m.index + m[0].length;
     before = m[0];
   }
-  return out + italicLetters(s.slice(at), at, event, before);
+  return out + italicLetters(s.slice(at), at, event, before, fn);
 }
 
 /**
@@ -169,6 +192,36 @@ function eventSpans(s: string): boolean[] {
     if (depth === 0) for (let i = m.index + 2; i < end - 1; i++) mask[i] = true;
   }
   return mask;
+}
+
+/**
+ * Function names print upright, as exam papers print them: f(x), g(3), fg(x), gf(2), ff(x), f⁻¹(x), f^-1(x). A name is one
+ * to three of the letters f, g and h straight before a bracket (or before an inverse's −1 and a bracket), not after a
+ * letter, and only when the bracket does not hold the same letter on its own: h(h + 3) is h times a bracket, not a
+ * function. Once a letter is a function's name in a text, the letter on its own there is that function too ("The function
+ * f is such that f(x) = 2x"). `at` marks the names' characters; `letters` holds the function letters.
+ */
+type FunctionNames = { at: boolean[]; letters: Set<string> };
+const FUNCTION_CALL = /(?<![A-Za-z*])([fgh]{1,3})(?=\(|\^(?:\{[−-]1\}|[−-]1)\(|⁻¹)/g;
+function functionNames(s: string): FunctionNames {
+  const at: boolean[] = [];
+  const letters = new Set<string>();
+  for (const m of s.matchAll(FUNCTION_CALL)) {
+    const open = s.indexOf("(", m.index + m[1].length);
+    if (open >= 0) {
+      let depth = 0;
+      let end = open;
+      for (; end < s.length; end++) {
+        depth += s[end] === "(" ? 1 : s[end] === ")" ? -1 : 0;
+        if (depth === 0) break;
+      }
+      const inside = s.slice(open + 1, end).replace(/\*/g, "");
+      if ([...m[1]].some((c) => new RegExp(`(?<![A-Za-z])${c}(?![A-Za-z(])`).test(inside))) continue;
+    }
+    for (let i = 0; i < m[1].length; i++) at[m.index + i] = true;
+    for (const c of m[1]) letters.add(c);
+  }
+  return { at, letters };
 }
 
 /** A no-break space: Word and the page layout both keep the words either side of it on one line. */
@@ -269,7 +322,7 @@ function typesetValue(v: unknown, key: string, maths = true): unknown {
   if (typeof v === "string") {
     if (!maths) return FLOWING.has(key) ? keepTogether(v) : v;
     // An answer line's unit suffix ("g", "cm³", "g/cm³") prints upright.
-    if (key === "suffix" && COMPOUND_UNIT.test(v.trim())) return typesetSymbols(v);
+    if (key === "suffix" && (COMPOUND_UNIT.test(v.trim()) || unitSuffix(v))) return typesetSymbols(v);
     return BODY.has(key) ? (FLOWING.has(key) ? keepTogether(typesetText(v)) : typesetText(v)) : HEADINGS.has(key) ? typesetText(v, false) : v;
   }
   if (Array.isArray(v)) return v.map((x) => typesetValue(x, key, maths));
